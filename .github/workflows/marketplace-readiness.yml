@@ -48,7 +48,7 @@ jobs:
 
       - name: Run tests
         working-directory: atlassian/forge-app
-        run: npm test || npm run test:ci || echo "No test script configured"
+        run: npm test
 
       - name: Run marketplace readiness audit
         run: |
