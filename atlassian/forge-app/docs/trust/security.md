@@ -67,7 +67,7 @@ We follow coordinated vulnerability disclosure:
 
 **Runtime external URL literals in src/:** 20
 
-**Offline source scan (as of 2026-11-30):** Detected 20 external URL literal(s) in src/ (see evidence: /tmp/ft_marketplace_trustfacts_20261130T071625Z_19422/verifiers/01_scan/runtime_urls.txt).
+**Offline source scan:** Detected 20 external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
 **Classification:** URL literals found in src/resolvers/phase2_config.ts are input validation patterns (ALLOWED_WEBHOOK_ORIGINS), not actual egress endpoints. Actual external service URLs, if configured, are provided via environment/Forge storage, not hardcoded.
 
