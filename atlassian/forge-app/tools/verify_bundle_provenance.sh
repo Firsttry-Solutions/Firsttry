@@ -27,8 +27,10 @@ BUNDLE="$(ls -1 src/gadget-ui/dist/app.js | head -1)"
 echo "[verify_bundle_provenance] Bundle: $BUNDLE" | tee -a "$RUN_DIR/provenance.log"
 
 # Call strict hash verifier (will exit 1 on any error)
-HASH_JSON=$(node tools/strip_and_hash.js "$BUNDLE" 2>&1)
-HASH_EXIT=$?
+# Under set -e a bare failing command substitution would abort here before the output is logged,
+# hiding the real cause. Capture the exit code explicitly so failures are always reported.
+HASH_EXIT=0
+HASH_JSON=$(node tools/strip_and_hash.js "$BUNDLE" 2>&1) || HASH_EXIT=$?
 
 echo "[verify_bundle_provenance] strip_and_hash.js exit code: $HASH_EXIT" | tee -a "$RUN_DIR/provenance.log"
 echo "[verify_bundle_provenance] JSON output:" | tee -a "$RUN_DIR/provenance.log"
