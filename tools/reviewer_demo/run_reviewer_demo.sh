@@ -95,7 +95,7 @@ SCOPEMD
 {"timestamp":"$(date -u +'%Y-%m-%dT%H:%M:%SZ')","manifest":"$MANIFEST_PATH","result":"$SCOPE_STATUS","reason":"$SCOPE_REASON","scope_count":$ALLOWED_COUNT,"forbidden_found":$FORBIDDEN_FOUND,"suspicious_found":$SUSPICIOUS_FOUND}
 EOF
 
-  [[ "$SCOPE_STATUS" == "PASS" ]] && pass "Scopes: $ALLOWED_COUNT allowed, 0 forbidden" || fail "Scopes: $SCOPE_REASON"
+  if [[ "$SCOPE_STATUS" == "PASS" ]]; then pass "Scopes: $ALLOWED_COUNT allowed, 0 forbidden"; else fail "Scopes: $SCOPE_REASON"; fi
 fi
 
 # ============================================================================
@@ -105,8 +105,8 @@ fi
 log ""; log "======== PHASE 2: PRECHECK ========"
 PRECHECK_STATUS="PASS"
 
-[[ -d "$REPO_ROOT" ]] && pass "Repo root OK" || { PRECHECK_STATUS="FAIL"; fail "Repo root missing"; FIRST_BLOCKER="PRECHECK"; }
-[[ -n "${BASH_VERSION:-}" ]] && pass "Bash OK" || { PRECHECK_STATUS="FAIL"; fail "Bash missing"; FIRST_BLOCKER="PRECHECK"; }
+if [[ -d "$REPO_ROOT" ]]; then pass "Repo root OK"; else PRECHECK_STATUS="FAIL"; fail "Repo root missing"; FIRST_BLOCKER="PRECHECK"; fi
+if [[ -n "${BASH_VERSION:-}" ]]; then pass "Bash OK"; else PRECHECK_STATUS="FAIL"; fail "Bash missing"; FIRST_BLOCKER="PRECHECK"; fi
 
 for tool in jq grep sed sort find; do
   if ! command -v "$tool" >/dev/null 2>&1; then
@@ -116,7 +116,7 @@ for tool in jq grep sed sort find; do
   fi
 done
 
-[[ "$PRECHECK_STATUS" == "PASS" ]] && pass "PRECHECK: PASS" || fail "PRECHECK: FAIL"
+if [[ "$PRECHECK_STATUS" == "PASS" ]]; then pass "PRECHECK: PASS"; else fail "PRECHECK: FAIL"; fi
 echo "$PRECHECK_STATUS" > "$ARTIFACT_DIR/precheck_status.txt"
 
 cd "$REPO_ROOT" && git status > "$ARTIFACT_DIR/git_status.txt" 2>&1 || echo "Git error" > "$ARTIFACT_DIR/git_status.txt"
@@ -443,7 +443,7 @@ cat > "$ARTIFACT_DIR/summary.json" << EOF
     }
   },
   "first_blocker_file": "blocker_first.json",
-  "next_command": "bash tools/reviewer_demo/verify_demo_results.sh $(basename $ARTIFACT_DIR)"
+  "next_command": "bash tools/reviewer_demo/verify_demo_results.sh $(basename "$ARTIFACT_DIR")"
 }
 EOF
 
@@ -451,14 +451,14 @@ cat > "$ARTIFACT_DIR/SUMMARY.md" << EOF
 # FirstTry Marketplace Submission Readiness Report
 
 **Timestamp**: $(date -u +'%Y-%m-%dT%H:%M:%SZ')  
-**Artifact Directory**: $(basename $ARTIFACT_DIR)  
+**Artifact Directory**: $(basename "$ARTIFACT_DIR")  
 **Overall Result**: **$OVERALL_RESULT**
 
 ## Marketplace Readiness Criticals
 
 | Critical | Status | Evidence |
 |----------|--------|----------|
-| Single Reviewer Command Ready | $SINGLE_CMD_READY | run_reviewer_demo.sh completed $(basename $ARTIFACT_DIR) |
+| Single Reviewer Command Ready | $SINGLE_CMD_READY | run_reviewer_demo.sh completed $(basename "$ARTIFACT_DIR") |
 | Demo Flow Ready | $DEMO_FLOW_READY | reviewer_demo_recording_runbook.md (SKIPPED: no runtime environment) |
 | Read-Only Scope Proof Ready | $READ_ONLY_PROOF_READY | manifest_scope_audit.json |
 
@@ -499,7 +499,7 @@ $(jq -r 'if .blocker_id == "NONE" then "✅ No blockers - all checks passed" els
 
 \`\`\`bash
 # Verify this artifact directory:
-bash tools/reviewer_demo/verify_demo_results.sh $(basename $ARTIFACT_DIR)
+bash tools/reviewer_demo/verify_demo_results.sh $(basename "$ARTIFACT_DIR")
 
 # To re-run:
 bash tools/reviewer_demo/run_reviewer_demo.sh
@@ -528,7 +528,7 @@ log "Verify artifacts:"
 log "  bash tools/reviewer_demo/verify_demo_results.sh $ARTIFACT_DIR"
 
 cd "$ARTIFACT_DIR"
-sha256sum *.json *.txt *.md > hashes.txt 2>/dev/null || true
+sha256sum -- *.json *.txt *.md > hashes.txt 2>/dev/null || true
 
 log ""
 log "===== RESULT: $OVERALL_RESULT ====="

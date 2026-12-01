@@ -4,7 +4,7 @@ set -euo pipefail
 # Layer-0 Backbone Verification Script
 # Runs comprehensive tests and generates proof
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 echo "================================"
 echo "BACKBONE LAYER-0 VERIFICATION"
