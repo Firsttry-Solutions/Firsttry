@@ -40,7 +40,7 @@ fi
 # === STEP 2: Verify required tools exist and are tracked ===
 REQUIRED_TOOLS=(
   "tools/verify_bundle_provenance.sh"
-  "tools/strip_and_hash.js"
+  "tools/strip_and_hash.mjs"
   "tools/verify_runtime_acceptance_gate.sh"
   "tools/truth_table_check.mjs"
   "tools/verify_storage_state_rest_proof.mjs"

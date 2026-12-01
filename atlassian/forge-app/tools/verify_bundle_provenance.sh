@@ -4,7 +4,7 @@
 # SPEC (fail-closed, no warnings allowed):
 # - Find exactly 1 bundle file: src/gadget-ui/dist/app.js
 # - Extract anchor from block comment: /* FT_IDENTITY_ANCHOR_V1|git=...|bundle=...|time=... */
-# - Call strip_and_hash.js to:
+# - Call strip_and_hash.mjs to:
 #   * Verify exactly 1 block comment with anchor
 #   * Strip it and compute sha256 of stripped bytes
 #   * Verify computed prefix7 == embedded bundle (HARD FAIL if not)
@@ -30,14 +30,14 @@ echo "[verify_bundle_provenance] Bundle: $BUNDLE" | tee -a "$RUN_DIR/provenance.
 # Under set -e a bare failing command substitution would abort here before the output is logged,
 # hiding the real cause. Capture the exit code explicitly so failures are always reported.
 HASH_EXIT=0
-HASH_JSON=$(node tools/strip_and_hash.js "$BUNDLE" 2>&1) || HASH_EXIT=$?
+HASH_JSON=$(node tools/strip_and_hash.mjs "$BUNDLE" 2>&1) || HASH_EXIT=$?
 
-echo "[verify_bundle_provenance] strip_and_hash.js exit code: $HASH_EXIT" | tee -a "$RUN_DIR/provenance.log"
+echo "[verify_bundle_provenance] strip_and_hash.mjs exit code: $HASH_EXIT" | tee -a "$RUN_DIR/provenance.log"
 echo "[verify_bundle_provenance] JSON output:" | tee -a "$RUN_DIR/provenance.log"
 echo "$HASH_JSON" | tee -a "$RUN_DIR/provenance.log"
 
 if [ $HASH_EXIT -ne 0 ]; then
-  echo "ERROR: strip_and_hash.js failed with exit code $HASH_EXIT" | tee -a "$RUN_DIR/provenance.log"
+  echo "ERROR: strip_and_hash.mjs failed with exit code $HASH_EXIT" | tee -a "$RUN_DIR/provenance.log"
   exit 1
 fi
 

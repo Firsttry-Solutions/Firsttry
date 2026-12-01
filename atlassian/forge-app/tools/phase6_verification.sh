@@ -23,7 +23,7 @@ if [ -s "$RUN_DIR/05_git_status.txt" ]; then
   exit 1
 fi
 
-for f in tools/verify_bundle_provenance.sh tools/strip_and_hash.js tools/verify_runtime_acceptance_gate.sh e2e/phase6_runtime_probe.mjs tools/truth_table_check.mjs; do
+for f in tools/verify_bundle_provenance.sh tools/strip_and_hash.mjs tools/verify_runtime_acceptance_gate.sh e2e/phase6_runtime_probe.mjs tools/truth_table_check.mjs; do
   if ! git ls-files --error-unmatch "$f" >/dev/null 2>&1; then
     echo "STOP: UNTRACKED_REQUIRED_FILE=$f" | tee "$RUN_DIR/99_STOP_REPORT.txt"
     exit 1
@@ -60,8 +60,8 @@ echo "✅ LAYER 2: PASS" | tee -a "$RUN_DIR/02_layer_status.txt"
 # Verify hash matches
 echo "[LAYER 2] Verifying provenance JSON..."
 BUNDLE="$(ls -1 src/gadget-ui/dist/app.js | head -1)"
-node tools/strip_and_hash.js "$BUNDLE" 2>&1 | tee "$RUN_DIR/30_strip_and_hash.json" || {
-  echo "STOP: strip_and_hash.js failed" | tee "$RUN_DIR/99_STOP_REPORT.txt"
+node tools/strip_and_hash.mjs "$BUNDLE" 2>&1 | tee "$RUN_DIR/30_strip_and_hash.json" || {
+  echo "STOP: strip_and_hash.mjs failed" | tee "$RUN_DIR/99_STOP_REPORT.txt"
   exit 1
 }
 
