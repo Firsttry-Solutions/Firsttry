@@ -1,5 +1,7 @@
 # FirstTry Reliability & Failure Disclosure
 
+**Setup requirements:** The app is installed on a Jira Cloud site by a Jira/site administrator who approves the scopes declared in `manifest.yml`. Running an access review, exporting its result, reading or changing configuration and changing the schedule require Jira administrator permission, checked on the server (`atlassian/forge-app/src/security/requireJiraAdmin.ts`). The weekly snapshot schedule is off until an administrator enables it. No external service, API key or credential is required. Administrator action is part of installing and operating it.
+
 ## Overview
 
 FirstTry is designed for fail-closed operation: if anything goes wrong, the default is to DENY (most conservative policy decision), not to allow unexpected behavior.

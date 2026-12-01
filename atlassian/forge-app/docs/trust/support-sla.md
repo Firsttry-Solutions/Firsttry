@@ -1,5 +1,10 @@
 # Support SLA
 
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
+
 **Last updated: 2026-03-02**
 
 This document defines support channels and service level agreements for FirstTry.
@@ -115,7 +120,7 @@ FirstTry inherits Atlassian Forge platform SLA:
 <!-- BEGIN: GENERATED_FACTS -->
 ### Support Contact (Generated)
 
-**Email:** support@firsttry.solutions
+**Email:** *support contact channel being set up*
 
-For technical support, feature requests, or general inquiries, contact support@firsttry.solutions.
+For technical support, feature requests, or general inquiries, contact *support contact channel being set up*.
 <!-- END: GENERATED_FACTS -->

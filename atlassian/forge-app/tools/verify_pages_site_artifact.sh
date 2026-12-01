@@ -56,13 +56,14 @@ const site=process.argv[1];
 mapfile -t PORTAL_ROUTES <<< "$PORTAL_ROUTES_RAW"
 
 # ── allowlist ──────────────────────────────────────────────────────────────────
-ALLOWLIST=(
-  "contact@firsttry.run"
-  "support@firsttry.run"
-  "security.contact@firsttry.run"
-  "privacy@firsttry.run"
-  "emergency@firsttry.run"
-)
+# Verified addresses come ONLY from docs/CONTACTS_VERIFIED.json (initially empty: no contact address is verified, so any
+# e-mail address found in published output fails). Add an address only after the owner verifies the mailbox, with the entry
+# fields verify_publication.mjs requires.
+_ALLOW_JSON="$(cd "$SCRIPT_DIR/../../.." && pwd)/docs/CONTACTS_VERIFIED.json"
+ALLOWLIST=()
+if [ -f "$_ALLOW_JSON" ]; then
+  mapfile -t ALLOWLIST < <(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const e of d.verified_contacts||[])console.log(e.address)' "$_ALLOW_JSON")
+fi
 
 # ── forbidden directories ──────────────────────────────────────────────────────
 FORBIDDEN_DIRS=(
@@ -88,7 +89,7 @@ ERRORS=()
 add_error() { ERRORS+=("$1"); }
 in_allowlist() {
   local email="$1"
-  for a in "${ALLOWLIST[@]}"; do [[ "$a" == "$email" ]] && return 0; done
+  for a in ${ALLOWLIST[@]+"${ALLOWLIST[@]}"}; do [[ "$a" == "$email" ]] && return 0; done
   return 1
 }
 
@@ -204,7 +205,7 @@ while IFS= read -r email; do
 done <<< "$ALL_EMAILS"
 
 if [ -z "$ALL_EMAILS" ]; then
-  echo -e "  ${YELLOW}WARN${NC}: No email addresses found in site/ (expected at least 5)"
+  echo -e "  ${GREEN}OK${NC}: No email addresses in site/ (none are verified)"
 fi
 if $EMAIL_OK && [ -n "$ALL_EMAILS" ]; then
   echo -e "  ${GREEN}OK${NC}: All emails on approved allowlist"

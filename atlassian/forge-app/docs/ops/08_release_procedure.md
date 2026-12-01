@@ -2,7 +2,7 @@
 
 **Doc ID:** FT-OPS-008  
 **Version:** 1.0.0  
-**Owner:** operations@firsttry.run  
+**Owner:** *contact channel being set up*  
 **Last Updated:** 2026-03-01  
 **Review Cycle:** Quarterly  
 
@@ -242,7 +242,7 @@ Audit evidence: [Link to CI artifacts]
 Git tag: v1.0.1
 Deployment ID: abcdef1234567890
 
-For questions: operations@firsttry.run
+For questions: *contact channel being set up*
 ```
 
 ## Post-Release Checklist

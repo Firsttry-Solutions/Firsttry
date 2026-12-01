@@ -7,8 +7,8 @@
 ## Getting Support
 
 ### Support Email
-- **Primary**: contact@firsttry.run
-- **Alternative**: contact@firsttry.run (replace with your actual support contact)
+- **Primary**: *general contact channel being set up*
+- **Alternative**: *general contact channel being set up* (replace with your actual support contact)
 
 ### Support Hours
 - **Monday–Friday**: 9 AM–5 PM PT
@@ -210,4 +210,4 @@ For support escalations or questions about this policy:
 **Status Page:** Not documented
 
 ## Contact
-For support requests, contact: contact@firsttry.run
+For support requests, contact: *general contact channel being set up*
