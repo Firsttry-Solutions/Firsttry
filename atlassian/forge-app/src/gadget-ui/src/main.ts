@@ -413,7 +413,7 @@ try {
   console.log(`[UI_IDENTITY_RESOLVED] ${formatUiIdentity(UI_IDENTITY)}`);
   
   // NOTE: Identity anchor is now embedded via block comment appended by postbuild.mjs
-  // This ensures all anchor verification happens via provenance gates (strip_and_hash.js)
+  // This ensures all anchor verification happens via provenance gates (strip_and_hash.mjs)
   // No inline anchor needed
   
 } catch (err) {
