@@ -36,7 +36,7 @@ jobs:
       - name: Setup Node.js v20
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Source gates (incl. blocking enterprise_docs_gate) + deterministic build + byte-equality of site/ (same as the deployer)
         run: bash tools/pages_source_gates.sh
