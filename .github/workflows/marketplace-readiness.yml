@@ -25,6 +25,12 @@ jobs:
         with:
           fetch-depth: 0  # Full history for changelog validation
 
+      - name: Install ripgrep (required by repository gates)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ripgrep
+          rg --version
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
