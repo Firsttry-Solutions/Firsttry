@@ -1,8 +1,7 @@
 # Storage Usage Inventory
 
 **Auto-generated from:** Product facts extraction
-**Generated at:** 2026-11-30T07:16:31Z
-**Git SHA:** ddd5c127565940adeeaec56b16a7092d48d96e4b
+**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte.
 
 <!-- BEGIN: GENERATED -->
 

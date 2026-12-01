@@ -244,7 +244,7 @@ Questions about permissions or scope usage?
 <!-- BEGIN: GENERATED_FACTS -->
 ### Scopes (Generated)
 
-**Manifest scopes (as of 2026-11-30):**
+**Manifest scopes:**
 - `read:jira-user, read:jira-work, storage:app`
 
 **Purpose:**

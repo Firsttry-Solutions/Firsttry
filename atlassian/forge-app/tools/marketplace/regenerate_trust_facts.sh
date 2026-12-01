@@ -99,6 +99,18 @@ jq -n \
 
 echo "  Trust facts written: $TRUST_FACTS"
 
+# Execution-specific provenance is preserved HERE (evidence artifacts), not in the committed documents, which must be a
+# pure function of the repository contents so that regenerating an unchanged tree reproduces them exactly.
+jq -n \
+  --arg generated_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --arg git_sha "$(git rev-parse HEAD)" \
+  --arg evidence_dir "$E" \
+  --arg generator "tools/marketplace/regenerate_trust_facts.sh" \
+  --arg trust_facts_sha256 "$(sha256sum "$TRUST_FACTS" | cut -d' ' -f1)" \
+  '{generated_at_utc: $generated_at, git_sha: $git_sha, evidence_dir: $evidence_dir, generator: $generator, trust_facts_sha256: $trust_facts_sha256}' \
+  > "$E/artifacts/PROVENANCE.json"
+echo "  Provenance written: $E/artifacts/PROVENANCE.json"
+
 # ============================================================
 # PHASE 3: Generate markdown sections
 # ============================================================
@@ -164,7 +176,7 @@ insert_generated_block() {
 # 3A: access-scope-and-permissions.md
 SCOPES_BLOCK="### Scopes (Generated)
 
-**Manifest scopes (as of $(date -u +%Y-%m-%d)):**
+**Manifest scopes:**
 - \`$SCOPES\`
 
 **Purpose:**
@@ -187,7 +199,7 @@ if [[ "$RUNTIME_URL_COUNT" -eq 0 ]]; then
 
 **Runtime external URL literals in src/:** $RUNTIME_URL_COUNT
 
-**Offline source scan (as of $(date -u +%Y-%m-%d)):** No outbound runtime egress URL literals detected in src/** (see evidence: tools/marketplace/inventory_external_urls.sh).
+**Offline source scan:** No outbound runtime egress URL literals detected in src/** (see evidence: tools/marketplace/inventory_external_urls.sh).
 
 **Note:** This scan does not detect dynamic URL construction or environment variables. External service integrations, if any, are configured per-deployment and not hardcoded."
 else
@@ -195,7 +207,7 @@ else
 
 **Runtime external URL literals in src/:** $RUNTIME_URL_COUNT
 
-**Offline source scan (as of $(date -u +%Y-%m-%d)):** Detected $RUNTIME_URL_COUNT external URL literal(s) in src/ (see evidence: $E/verifiers/01_scan/runtime_urls.txt).
+**Offline source scan:** Detected $RUNTIME_URL_COUNT external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
 **Classification:** URL literals found in src/resolvers/phase2_config.ts are input validation patterns (ALLOWED_WEBHOOK_ORIGINS), not actual egress endpoints. Actual external service URLs, if configured, are provided via environment/Forge storage, not hardcoded.
 
@@ -321,8 +333,7 @@ fi
   echo "# Manifest Scopes Reference"
   echo ""
   echo "**Auto-generated from:** \`manifest.yml\`"
-  echo "**Generated at:** $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "**Git SHA:** $(git rev-parse HEAD 2>/dev/null || echo 'unknown')"
+  echo "**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte."
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""
@@ -362,8 +373,7 @@ fi
   echo "# External URLs Inventory"
   echo ""
   echo "**Auto-generated from:** Source code scan via \`tools/marketplace/inventory_external_urls.sh\`"
-  echo "**Generated at:** $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "**Git SHA:** $(git rev-parse HEAD 2>/dev/null || echo 'unknown')"
+  echo "**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte."
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""
@@ -406,8 +416,7 @@ STORAGE_USAGE_MD="$GENERATED_DIR/storage_usage_inventory.md"
   echo "# Storage Usage Inventory"
   echo ""
   echo "**Auto-generated from:** Product facts extraction"
-  echo "**Generated at:** $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "**Git SHA:** $(git rev-parse HEAD 2>/dev/null || echo 'unknown')"
+  echo "**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte."
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""

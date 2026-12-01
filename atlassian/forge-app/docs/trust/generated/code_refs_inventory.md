@@ -42,10 +42,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/access-review/immutability.ts`
 
-### src/access-review/legacyTypes.ts {#legacytypes-ts}
-
-**Path**: `src/access-review/legacyTypes.ts`
-
 ### src/access-review/lifecycle.ts {#lifecycle-ts}
 
 **Path**: `src/access-review/lifecycle.ts`
@@ -230,21 +226,9 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/backfill_selector.ts`
 
-### src/build/backend_build.ts {#backend_build-ts}
-
-**Path**: `src/build/backend_build.ts`
-
-### src/build/buildIdentityBackend.gen.ts {#buildidentitybackend-gen-ts}
-
-**Path**: `src/build/buildIdentityBackend.gen.ts`
-
 ### src/canonicalize.ts {#canonicalize-ts}
 
 **Path**: `src/canonicalize.ts`
-
-### src/collect/jiraConfigCollector.ts {#jiraconfigcollector-ts}
-
-**Path**: `src/collect/jiraConfigCollector.ts`
 
 ### src/compliance/controlMapping.ts {#controlmapping-ts}
 
@@ -590,10 +574,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/gadget-ui/src/__tests__/ui_build_meta.test.ts`
 
-### src/gadget-ui/src/build/buildIdentity.gen.ts {#buildidentity-gen-ts}
-
-**Path**: `src/gadget-ui/src/build/buildIdentity.gen.ts`
-
 ### src/gadget-ui/src/build/buildIdentityFooter.ts {#buildidentityfooter-ts}
 
 **Path**: `src/gadget-ui/src/build/buildIdentityFooter.ts`
@@ -750,10 +730,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/gadget-ui/src/uiErrorCapture.ts`
 
-### src/gadget-ui/src/ui_build_meta.ts {#ui_build_meta-ts}
-
-**Path**: `src/gadget-ui/src/ui_build_meta.ts`
-
 ### src/gadget-ui/src/ui_identity.ts {#ui_identity-ts}
 
 **Path**: `src/gadget-ui/src/ui_identity.ts`
@@ -810,6 +786,30 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/governance/snapshotSchema.ts`
 
+### src/index.ts {#index-ts}
+
+**Path**: `src/index.ts`
+
+### src/ingest.ts {#ingest-ts}
+
+**Path**: `src/ingest.ts`
+
+### src/ingest_timeline.ts {#ingest_timeline-ts}
+
+**Path**: `src/ingest_timeline.ts`
+
+### src/jira_ingest.ts {#jira_ingest-ts}
+
+**Path**: `src/jira_ingest.ts`
+
+### src/jobs/v565/jobStatus.ts {#jobstatus-ts}
+
+**Path**: `src/jobs/v565/jobStatus.ts`
+
+### src/jobs/v565/snapshotMasterEnqueueAdapter.ts {#snapshotmasterenqueueadapter-ts}
+
+**Path**: `src/jobs/v565/snapshotMasterEnqueueAdapter.ts`
+
 
 ## Test Files
 
@@ -824,10 +824,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tests/access-review.test.ts {#access-review-test-ts}
 
 **Path**: `tests/access-review.test.ts`
-
-### tests/access_review_legacy_modules_error_contract.test.ts {#access_review_legacy_modules_error_contract-test-ts}
-
-**Path**: `tests/access_review_legacy_modules_error_contract.test.ts`
 
 ### tests/admin/phase5_admin_page.test.ts {#phase5_admin_page-test-ts}
 
@@ -844,10 +840,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tests/audit_snapshot/export_contract.test.ts {#export_contract-test-ts}
 
 **Path**: `tests/audit_snapshot/export_contract.test.ts`
-
-### tests/audit_snapshot/export_throttle.test.ts {#export_throttle-test-ts}
-
-**Path**: `tests/audit_snapshot/export_throttle.test.ts`
 
 ### tests/audit_snapshot/forbidden_language_contract.test.ts {#forbidden_language_contract-test-ts}
 
@@ -893,12 +885,16 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `tests/backbone_fix_b_proof_panel.test.ts`
 
+### tests/backbone_fixes_verification.test.ts {#backbone_fixes_verification-test-ts}
+
+**Path**: `tests/backbone_fixes_verification.test.ts`
+
+### tests/backbone_layer0_handler_correlation.test.ts {#backbone_layer0_handler_correlation-test-ts}
+
+**Path**: `tests/backbone_layer0_handler_correlation.test.ts`
+
 
 ## Tools
-
-### tools/.build_meta.sh {#-build_meta-sh}
-
-**Path**: `tools/.build_meta.sh`
 
 ### tools/audit/v3_1/lib/common.sh {#common-sh}
 
@@ -975,6 +971,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tools/audit/v3_1/run_stability_5x.sh {#run_stability_5x-sh}
 
 **Path**: `tools/audit/v3_1/run_stability_5x.sh`
+
+### tools/audit/v3_1/selfcheck_pack.sh {#selfcheck_pack-sh}
+
+**Path**: `tools/audit/v3_1/selfcheck_pack.sh`
 
 
 **Note**: This is an inventory for anchor purposes only. For full source code, see the repository.
