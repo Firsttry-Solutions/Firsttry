@@ -12,103 +12,57 @@
 > # Security Policy
 > 
 > ---
-> **COMPLIANCE DISCLAIMER**: Any references to SOC 2, ISO 27001, HIPAA, GDPR, or Cloud Fortified in this document refer to Atlassian's platform-level certifications, NOT independent app-level certifications. FirstTry - Audit Evidence Snapshot for Jira inherits security posture from the Atlassian Forge platform. See the full security documentation in `docs/` for explicit disclaimers and detailed architecture.
+> **COMPLIANCE DISCLAIMER**: Any reference to SOC 2, ISO 27001, HIPAA, GDPR or Cloud Fortified in this repository refers to Atlassian's platform-level programmes, not to an independent app-level certification. FirstTry holds none of these certifications. The app does not state that a Jira site is compliant with any standard.
 > ---
 > 
+> **Status of this document (2026-11-29).** The earlier version of this file described "guarantees" (a 90-day automatic deletion job, console redaction of all logs, a non-bypassable policy-drift CI gate, GDPR/HIPAA/SOC 2 alignment). Checked against the code in `atlassian/forge-app/`, those were not implemented as stated. This version states only what the code does. The detailed correction record is `docs/README.md` and the claims ledger kept with the engineering records.
 > 
-> FirstTry - Audit Evidence Snapshot for Jira is committed to the highest standards of security and data protection. This document details the security guarantees built into the application.
+> ## What the app does (security-relevant facts)
 > 
-> ## Phase P1: Enterprise Safety Baseline
+> - **Scopes** (`manifest.yml`): `read:jira-user`, `read:jira-work`, `storage:app`. No Jira write scope.
+> - **Jira requests**: every Jira request in the code reachable from the manifest is a GET. Requests are made either as the viewing user (the administrator-permission check, `GET /rest/api/3/mypermissions?permissions=ADMINISTER`) or as the app (user search, group membership, project listing).
+> - **Authorisation**: running an access review, exporting its result, reading or changing configuration and the schedule controls require Jira administrator permission, verified on the server (`src/security/requireJiraAdmin.ts`). Any response other than an explicit administrator grant is a denial. Gadget display resolvers are available to any user who can view the gadget; they read stored records.
+> - **Data read**: the access review reads user accounts (including display name and email address, held in memory during the scan), membership of the group `jira-administrators`, and project metadata. The stored record keeps counts, account IDs of administrators-group members, and up to 10 "public" project keys.
+> - **External network**: the manifest declares no external permissions and no `remote` module. The reachable code has no HTTP client for external hosts.
+> - **Storage**: records are kept in the app's Forge storage (`storage:app`). Encryption at rest and tenant isolation of that storage are provided by the Atlassian Forge platform and are not verified by this repository.
+> - **Scheduled functions**: the daily drift function records a failed run and reads no Jira data; the weekly snapshot function is off unless an administrator enables it through a resolver call and runs without a user context. Neither implements any retention or deletion.
 > 
-> The P1 phase implements five critical security guarantees required for enterprise deployment. These guarantees are non-negotiable and protected by automated CI gates.
+> ## What the app does not do
 > 
-> ### P1.1: Logging Safety Guarantee
+> - **No data deletion or retention enforcement.** No clean-up job is wired to the manifest and no age-based deletion is reachable. Earlier text that stated a 90-day automatic deletion, a daily 2 AM UTC clean-up job or a "non-bypassable cleanup trigger" was incorrect. Stored records stay in the app's Forge storage until removed by other means. The retention code under `src/retention/` and the retention baseline in `audit/policy_baseline/` describe an unimplemented design.
+> - **No tamper-evident exports.** Hashes in the stored record and in the export are SHA-256 content digests computed and stored by the app itself; they do not protect against modification by a party with access to the app's storage, and the stored hash chain is written by the app. Do not rely on them as proof of integrity.
+> - **No global log redaction.** The console-redaction module is not loaded by the manifest handlers. Do not assume log output is free of identifiers.
+> - **No compliance determination.** Risk tier is always UNKNOWN; heuristic indications are labelled as heuristics.
 > 
-> **Requirement:** No sensitive data in logs
+> ## Repository checks
 > 
-> **Implementation:**
-> - Global console redaction (`src/security/console_enforcement.ts`)
-> - Automatic redaction of PII, credentials, tokens from all `console.*` calls
-> - Redaction patterns configured for tenant IDs, API tokens, email addresses, cloud IDs
-> - Fail-closed: any logging that might expose sensitive data throws an error
+> The repository contains tests under `tests/` (for example `tests/p1_*.test.ts`) and verification scripts under `tools/`. Passing them shows that those checks pass; it is not evidence that the behaviour a document once described exists. In particular:
 > 
-> **Test Coverage:** 35 adversarial tests in `tests/p1_logging_safety.test.ts`
+> - `audit/policy_drift_check.js` compares the manifest scopes and some baseline files to recorded baselines. It can be run locally (`node audit/policy_drift_check.js`). No GitHub Actions workflow in this repository runs it.
+> - Test counts are not stated here because they change; run `npm test` to obtain them.
 > 
-> **Verification:**
-> ```bash
-> npm test -- p1_logging_safety
-> ```
+> ## Vulnerability Reporting
 > 
-> ---
+> If you discover a security vulnerability, please:
 > 
-> ### P1.2: Data Retention Guarantee
+> 1. **Do NOT** open a public GitHub issue.
+> 2. Email *general contact channel being set up* with:
+>    - Description of the vulnerability
+>    - Steps to reproduce
+>    - Potential impact
+>    - Suggested remediation (if any)
 > 
-> **Requirement:** All data automatically deleted after 90 days
+> Response times are stated in the support policy, which is a legal text under owner review; this file makes no response-time commitment.
 > 
-> **Implementation:**
-> - Explicit 90-day TTL on all data (`src/retention/retention_policy.ts`)
-> - Automated cleanup job runs daily at 2 AM UTC
-> - Deletion strategy: FIFO (oldest data deleted first)
-> - Metadata (indices, config) preserved indefinitely for audit trail
-> - Scheduled in `manifest.yml` with non-bypassable cleanup trigger
+> ## Certification Status
 > 
-> **Policy:**
-> - Raw data: 90 days (automatic deletion)
-> - Daily aggregates: 90 days (automatic deletion)
-> - Weekly aggregates: 90 days (automatic deletion)
-> - Indices/metadata: indefinite (audit trail)
+> FirstTry Evidence – Audit Evidence for Jira is not independently certified. Atlassian holds the certifications of the Forge platform; they are not extended to this app by this document.
 > 
-> **Test Coverage:** 51 adversarial tests in `tests/p1_retention_policy.test.ts`
+> ## Further reading
 > 
-> **Verification:**
-> ```bash
-> npm test -- p1_retention_policy
-> ```
-> 
-> ---
-> 
-> ### P1.3: Export Truth Guarantee
-> 
-> **Requirement:** Exports must include metadata about data completeness
-> 
-> **Implementation:**
-> - Export schema version for backward compatibility (`src/phase9/export_truth.ts`)
-> - Metadata included in every export:
->   - `schemaVersion`: "1.0"
->   - `generatedAt`: timestamp of export
->   - `snapshotAge`: how old the underlying data is
->   - `completenessStatus`: "complete", "partial", or "incomplete"
->   - `missingDataList`: itemized list of what data is missing and why
->   - `warnings`: human-readable warnings about data quality
-> 
-> **Schema Breaking Changes:**
-> Breaking changes to the export schema require:
-> 1. Version increment in `EXPORT_SCHEMA_VERSION`
-> 2. Update to baseline in `audit/policy_baseline/export_schema.json`
-> 3. SECURITY.md update documenting the change
-> 4. Approval via policy drift gate
-> 
-> **Test Coverage:** 56 adversarial tests in `tests/p1_export_truth.test.ts`
-> 
-> **Verification:**
-> ```bash
-> npm test -- p1_export_truth
-> ```
-> 
-> ---
-> 
-> ### P1.4: Tenant Isolation Guarantee
-> 
-> **Requirement:** Storage data is isolated by tenant (Jira Cloud ID)
-> 
-> **Implementation:**
-> - Canonical tenant derivation from Forge context (`src/security/tenant_context.ts`)
-> - Tenant-scoped storage wrapper (`src/security/tenant_storage.ts`)
-> - Automatic key prefixing: all storage keys automatically include tenant ID
-> - Prevention of cross-tenant reads/writes
-> - Prevention of key traversal attacks (no `../` patterns)
-> - Fail-closed: missing tenant context causes immediate failure
-> 
+> - `README.md` (what the app does today)
+> - `docs/README.md` (index of customer- and reviewer-facing documents and which are historical)
+> - `docs/SCOPES_JUSTIFICATION.md`
 
 _(Excerpt from repository SECURITY.md)_
 

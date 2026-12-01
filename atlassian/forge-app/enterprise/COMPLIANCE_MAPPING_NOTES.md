@@ -78,7 +78,7 @@ FirstTry is not independently certified for compliance standards. This document 
 
 **Status**: ❌ **NOT FedRAMP-authorized**
 
-FirstTry is not suitable for US federal government use without explicit FedRAMP authorization. Contact `contact@firsttry.run` for authorization status.
+FirstTry is not suitable for US federal government use without explicit FedRAMP authorization. Contact *general contact channel being set up* for authorization status.
 
 ---
 
@@ -116,7 +116,7 @@ FirstTry:
 
 ### If your organization requires certification:
 
-1. **Contact us**: `contact@firsttry.run` (mention your compliance requirement)
+1. **Contact us**: *general contact channel being set up* (mention your compliance requirement)
 2. **Custom audit**: We can arrange a third-party security audit
 3. **BAA**: We can negotiate a Business Associate Agreement if needed
 4. **Alternatives**: Ask about compliance-certified alternatives
@@ -138,5 +138,5 @@ FirstTry is NOT suitable for:
 
 ## Contact
 
-For compliance questions or custom audit requests: `contact@firsttry.run`
+For compliance questions or custom audit requests: *general contact channel being set up*
 

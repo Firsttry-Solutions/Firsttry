@@ -1,5 +1,7 @@
 # Security and Trust Pack
 
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
 **Audit Date**: 2026-02-24 UTC  
 **Repository**: atlassian/forge-app  
 **Phase**: Phase 4 (Pre-automation)
@@ -151,7 +153,7 @@ Storage Debug Redaction Tests:
 
 **Policy**: Support contact documented, incident response procedure defined
 
-**Contact**: support@firsttry.run (verified via tests/security/scopeAllowlist.spec.ts)
+**Contact**: *support contact channel being set up* (verified via tests/security/scopeAllowlist.spec.ts)
 
 **Supporting Docs**:
 - SECURITY.md (exists at root level)
@@ -223,7 +225,7 @@ Storage Debug Redaction Tests:
 | 3 | No PII logging | ✅ PASS | tests/test_storage_debug_redaction.ts | Regression test in place |
 | 4 | Fail-closed gates | ✅ PASS | GAPS A-F all SEALED (46/46 tests) | Comprehensive enforcement |
 | 5 | Tenant isolation | ✅ PASS | tenantIsolation.spec.ts tests | Verified during test run |
-| 6 | Support SLA | ✅ PASS | contact@firsttry.run verified | Enforced by allowlist |
+| 6 | Support SLA | ✅ PASS | *general contact channel being set up* verified | Enforced by allowlist |
 | 7 | Threat model | 🟡 NOT PROVEN | Implicit in GAP tests | Formal doc not required Phase-4 |
 | 8 | API auth | 🟡 NOT PROVEN | requestJira present | Verify scopes in manifest.yml |
 | 9 | Rollback capable | ✅ PASS | Deterministic build identity | SLA not required Phase-4 |

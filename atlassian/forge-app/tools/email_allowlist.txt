@@ -1,5 +1,2 @@
-contact@firsttry.run
-emergency@firsttry.run
-security.contact@firsttry.run
-support@firsttry.run
-privacy@firsttry.run
+# No contact address is verified for FirstTry Evidence: this allowlist is intentionally empty.
+# Add an address only after the owner verifies the mailbox, in the same reviewed change as the gate self-test.

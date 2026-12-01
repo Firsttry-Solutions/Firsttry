@@ -1,5 +1,9 @@
 # Incident Response
 
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
+
 **Last updated: 2026-03-02**
 
 This document outlines FirstTry's security incident response process.

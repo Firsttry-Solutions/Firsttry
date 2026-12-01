@@ -1,6 +1,8 @@
 {
-  "support_email": "support@firsttry.solutions",
-  "security_email": "security@firsttry.solutions",
-  "privacy_email": "privacy@firsttry.solutions",
-  "disclosure_email": "security@firsttry.solutions"
+  "status": "contact channel being set up",
+  "note": "No contact address is verified or published for FirstTry Evidence.",
+  "support_email": null,
+  "security_email": null,
+  "privacy_email": null,
+  "disclosure_email": null
 }
