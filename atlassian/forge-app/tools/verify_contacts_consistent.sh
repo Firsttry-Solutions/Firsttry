@@ -26,13 +26,9 @@ CONTACTS=docs/CONTACTS.md
 # never a path that ships or is published as a current statement, and list the justification here.
 EXCLUDED_PATHS=(
   "docs/CHANGELOG.md"   # historical changelog: line 206 records, by name, an address that an earlier edit added; rewriting history is an owner decision
-  # Application source strings that still carry the legacy contact. This documentation-containment change does not modify application
-  # code; these two exact paths are removed from the application by the separate brand/rebrand change, and this exclusion must be
-  # deleted in that change (the scan then covers them again). They are runtime UI strings, not published documentation.
-  "src/gadget-ui/src/components/EnterpriseContractRenderer.ts"
-  "src/gadget-ui/src/l0_snapshot_mapper.ts"
 )
-ADDR_RE='[A-Za-z0-9._%+-]+@firsttry(\.[A-Za-z0-9-]+)+|firsttry\.(run|io|solutions)'
+PROVISIONAL="contact.us@opsiq.solutions"   # the only address permitted anywhere; provisional, pending owner verification
+ADDR_RE='[A-Za-z0-9._%+-]+@firsttry(\.[A-Za-z0-9-]+)+|firsttry\.(run|io|solutions)|contactus@opsiq|no-reply@opsiq'
 ANY_ADDR_RE='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+'
 STATEMENT_RE='contact channels? (is|are)? ?being set up'
 
@@ -48,10 +44,14 @@ if ! strip_comments "$CONTACTS" | grep -qiE "$STATEMENT_RE"; then
   exit 1
 fi
 
-# Rule 2: CONTACTS.md publishes no address and no mailto: (comments included)
-if grep -qiE "$ANY_ADDR_RE|mailto:" "$CONTACTS"; then
-  echo "FAIL: $CONTACTS publishes an e-mail address or mailto: link; no contact address is verified"
-  grep -niE "$ANY_ADDR_RE|mailto:" "$CONTACTS" || true
+# Rule 2: CONTACTS.md contains no address other than the provisional one, no mailto:, and labels it provisional
+OTHER=$(grep -oiE "$ANY_ADDR_RE" "$CONTACTS" | grep -viFx "$PROVISIONAL" || true)
+if [ -n "$OTHER" ] || grep -qi "mailto:" "$CONTACTS"; then
+  echo "FAIL: $CONTACTS publishes an address other than the provisional $PROVISIONAL, or a mailto: link"
+  exit 1
+fi
+if grep -qiE "$ANY_ADDR_RE" "$CONTACTS" && ! strip_comments "$CONTACTS" | grep -qi "provisional"; then
+  echo "FAIL: $CONTACTS lists an address without labelling it provisional"
   exit 1
 fi
 
@@ -60,8 +60,14 @@ SCAN=(src docs enterprise marketplace README.md SECURITY.md)
 EXISTING=()
 for p in "${SCAN[@]}"; do [ -e "$p" ] && EXISTING+=("$p"); done
 
+# Remove every occurrence of the provisional address (with or without mailto:) before testing, so only OTHER addresses remain.
+SCRUB_RE="(mailto:)?$(printf '%s' "$PROVISIONAL" | sed 's/\./\\./g')"
 BAD=$(grep -rniE "$ADDR_RE|mailto:[A-Za-z0-9._%+-]+@" "${EXISTING[@]}" \
-  --exclude-dir=node_modules --exclude-dir=.git --exclude=package-lock.json 2>/dev/null || true)
+  --exclude-dir=node_modules --exclude-dir=.git --exclude=package-lock.json 2>/dev/null \
+  | while IFS= read -r line; do
+      rest=$(printf '%s' "$line" | sed -E "s/$SCRUB_RE//Ig")
+      if printf '%s' "$rest" | grep -qiE "$ADDR_RE|mailto:[A-Za-z0-9._%+-]+@"; then printf '%s\n' "$line"; fi
+    done || true)
 for ex in "${EXCLUDED_PATHS[@]}"; do
   BAD=$(printf '%s\n' "$BAD" | awk -v p="$ex:" 'index($0, p) != 1')
 done
@@ -73,5 +79,5 @@ if [ -n "$BAD" ]; then
   exit 1
 fi
 
-echo "PASS: contact channel is stated as being set up; no FirstTry address or mailto: link is published"
+echo "PASS: contact channel is stated as being set up; only the provisional address is present"
 exit 0
