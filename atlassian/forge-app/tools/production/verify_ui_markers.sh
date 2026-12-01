@@ -24,7 +24,7 @@ if [[ ! -d "$E" ]] || [[ ! -d "$E/05_ui" ]]; then
   exit 1
 fi
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # ==============================================================================
 # Gate 1: List dist JS files
