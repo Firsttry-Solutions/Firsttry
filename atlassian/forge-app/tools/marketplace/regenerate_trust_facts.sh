@@ -51,8 +51,9 @@ echo "  [1C] Verify contacts..."
 if ! "$SCRIPT_DIR/verify_contacts.sh" "$E/verifiers"; then
   echo "FAIL" > "$FINAL_VERDICT"
   echo ""
-  echo "❌ FAIL: CONTACTS.json not filled"
-  echo "  Fill docs/trust/CONTACTS.json with real emails and re-run."
+  echo "❌ FAIL: CONTACTS.json is neither verified nor in the approved \"contact channel being set up\" state"
+  echo "  docs/trust/CONTACTS.json must either carry owner-verified addresses (listed in docs/CONTACTS_VERIFIED.json)"
+  echo "  or be in the approved \"contact channel being set up\" state with null addresses."
   exit 1
 fi
 
@@ -108,10 +109,20 @@ SCOPES=$(jq -r '.manifest_scopes | join(", ")' "$TRUST_FACTS")
 HAS_WEBTRIGGER=$(jq -r '.has_webtrigger' "$TRUST_FACTS")
 STORAGE_CALLS=$(jq -r '.storage_calls_count' "$TRUST_FACTS")
 RUNTIME_URL_COUNT=$(jq -r '.runtime_external_url_literals_count' "$TRUST_FACTS")
-SUPPORT_EMAIL=$(jq -r '.contacts.support_email' "$TRUST_FACTS")
-SECURITY_EMAIL=$(jq -r '.contacts.security_email' "$TRUST_FACTS")
-PRIVACY_EMAIL=$(jq -r '.contacts.privacy_email' "$TRUST_FACTS")
-DISCLOSURE_EMAIL=$(jq -r '.contacts.disclosure_email' "$TRUST_FACTS")
+# A null contact (approved state: "contact channel being set up", see verify_contacts.sh) is rendered as that statement, never as
+# the literal "null" and never as an address. A verified address is rendered unchanged.
+contact_or_pending() {
+  local value="$1" kind="$2"
+  if [[ "$value" == "null" || -z "$value" ]]; then
+    echo "*${kind} contact channel being set up*"
+  else
+    echo "$value"
+  fi
+}
+SUPPORT_EMAIL=$(contact_or_pending "$(jq -r '.contacts.support_email' "$TRUST_FACTS")" support)
+SECURITY_EMAIL=$(contact_or_pending "$(jq -r '.contacts.security_email' "$TRUST_FACTS")" security)
+PRIVACY_EMAIL=$(contact_or_pending "$(jq -r '.contacts.privacy_email' "$TRUST_FACTS")" privacy)
+DISCLOSURE_EMAIL=$(contact_or_pending "$(jq -r '.contacts.disclosure_email' "$TRUST_FACTS")" security)
 RETENTION_POLICY=$(jq -r '.retention_policy.default_retention' "$TRUST_FACTS")
 DELETION_SLA=$(jq -r '.retention_policy.deletion_sla_days' "$TRUST_FACTS")
 RETENTION_NOTES=$(jq -r '.retention_policy.notes' "$TRUST_FACTS")
