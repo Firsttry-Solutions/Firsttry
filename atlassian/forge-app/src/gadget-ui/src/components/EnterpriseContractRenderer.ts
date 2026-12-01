@@ -12,7 +12,7 @@ import { router } from '@forge/bridge';
 /**
  * Support URL for FirstTry (HTTPS only for sandbox compatibility)
  */
-const SUPPORT_URL = 'https://firsttry.run/support';
+const SUPPORT_URL = 'mailto:contact.us@opsiq.solutions';
 
 /**
  * Helper: Escape HTML entities
