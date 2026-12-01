@@ -51,16 +51,13 @@ jobs:
             exit 1
           fi
 
-      - name: Shellcheck (if available)
+      - name: Shellcheck (required)
         run: |
           set -euo pipefail
-          if command -v shellcheck >/dev/null 2>&1; then
-            shellcheck \
-              tools/reviewer_demo/run_reviewer_demo.sh \
-              tools/reviewer_demo/verify_demo_results.sh \
-              tools/reviewer_demo/proof_pack/build_reviewer_proof_pack.sh \
-              tools/reviewer_demo/proof_pack/verify_reviewer_proof_pack.sh \
-              tools/reviewer_demo/assert_no_nested_canonical_drift.sh
-          else
-            echo "shellcheck not available; skipping"
-          fi
+          bash tools/ci/require_tools.sh shellcheck
+          shellcheck \
+            tools/reviewer_demo/run_reviewer_demo.sh \
+            tools/reviewer_demo/verify_demo_results.sh \
+            tools/reviewer_demo/proof_pack/build_reviewer_proof_pack.sh \
+            tools/reviewer_demo/proof_pack/verify_reviewer_proof_pack.sh \
+            tools/reviewer_demo/assert_no_nested_canonical_drift.sh

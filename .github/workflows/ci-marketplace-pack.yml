@@ -102,7 +102,7 @@ jobs:
         working-directory: atlassian/forge-app
         run: |
           set -euo pipefail
-          bash tools/marketplace/build_docs_site_offline.sh /tmp/ft_marketplace_phase3_5_latest || true
+          bash tools/marketplace/build_docs_site_offline.sh /tmp/ft_marketplace_phase3_5_latest
 
       - name: Verify Marketplace Pack (Privacy & Security)
         working-directory: atlassian/forge-app
