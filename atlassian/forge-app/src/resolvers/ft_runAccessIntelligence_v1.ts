@@ -199,13 +199,16 @@ export const handler = async (request: any): Promise<any> => {
 
     await storage.set("ft:snapshot:last:v1", dashboardMeta);
     // Snapshot history index (aggregates only, newest first, capped): lets the customer list and re-export previous snapshots.
+    let historyIndexWritten = true;
     try {
       const prev = (await storage.get('ft:snapshot:index:v1')) as any;
       const entries: any[] = Array.isArray(prev?.entries) ? prev.entries : [];
       entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0 });
       await storage.set('ft:snapshot:index:v1', { schemaVersion: 1, entries: entries.slice(0, 100) });
     } catch (idxErr: any) {
-      console.log('[FT_SNAPSHOT_INDEX_WRITE_FAILED]', String(idxErr?.message || idxErr).slice(0, 120));
+      // The snapshot itself is already stored and authoritative; the history index is a derived list. The failure is reported, not hidden.
+      historyIndexWritten = false;
+      console.error('[FT_SNAPSHOT_INDEX_WRITE_FAILED]', JSON.stringify({ errorCode: 'FT_HISTORY_INDEX_WRITE_FAILED', reason: String(idxErr?.message || idxErr).slice(0, 120) }));
     }
     await storage.set("ft:snapshot:latest:governance", dashboardMeta);
 
@@ -274,6 +277,7 @@ export const handler = async (request: any): Promise<any> => {
       snapshotId,
       canonicalHash: snapshot.canonicalHash,
       riskTier,
+      historyIndexWritten,
       counts: {
         totalUsers: users.length,
         activeUsers: users.filter((u: any) => u.active).length,
