@@ -31,7 +31,11 @@ for f in "${FILES[@]}"; do
     1) continue ;;             # no matches in this file
     *) echo "GATE_ERROR: rg exited $rc while scanning $f" >&2; exit 2 ;;
   esac
-  emitted=$(printf '%s\n' "$hits" | grep -Ev '(===|!==)' || true)
+  # A comparison (=== / !==) that directly touches the quoted string only READS a status and is not an emission.
+  # Remove exactly those comparison operands, then anything still quoted is an emission. (A line merely containing === is
+  # NOT exempt: `x === y ? "UNKNOWN" : z` emits the value.)
+  command -v perl >/dev/null 2>&1 || { echo "MISSING_REQUIRED_TOOL: perl" >&2; exit 127; }
+  emitted=$(printf '%s\n' "$hits" | perl -ne 's/(?:===|!==)\s*"(?:UNKNOWN|INITIALIZING|NOT_AVAILABLE)"//g; s/"(?:UNKNOWN|INITIALIZING|NOT_AVAILABLE)"\s*(?:===|!==)//g; print if /"(?:UNKNOWN|INITIALIZING|NOT_AVAILABLE)"/') || { echo "GATE_ERROR: filter failed on $f" >&2; exit 2; }
   if [ -n "$emitted" ]; then
     echo "FORBIDDEN_STRING_FOUND in $f:" >&2
     printf '%s\n' "$emitted" >&2

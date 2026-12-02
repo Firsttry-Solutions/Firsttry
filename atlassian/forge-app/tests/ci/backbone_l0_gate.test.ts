@@ -61,6 +61,14 @@ describe('forbidden-string gate (fail closed)', () => {
     const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nif (raw.status === "INITIALIZING") {}\n')));
     expect(r.status).toBe(0);
   });
+  it('FAILS (1) when a forbidden value is emitted on a line that also contains === (ternary)', () => {
+    const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nconst y = a === b ? "UNKNOWN" : "OK";\n')));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('FORBIDDEN_STRING_FOUND in src/gadget-resolver.ts');
+  });
+  it('does not count a pure !== comparison against the string', () => {
+    expect(forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nif (raw.status !== "NOT_AVAILABLE") {}\nif ("UNKNOWN" === raw.x) {}\n'))).status).toBe(0);
+  });
   it('FAILS (3) when a required source file is missing', () => {
     const r = forbid(fixture((root) => fs.rmSync(path.join(root, 'src/backbone/scheduler.ts'))));
     expect(r.status).toBe(3);
