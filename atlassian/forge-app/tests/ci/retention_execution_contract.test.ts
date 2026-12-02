@@ -87,11 +87,16 @@ describe('entitlement source contract', () => {
   });
   it('plan assignment is refused outside a test runtime', async () => {
     const m = await import('../../src/entitlements/entitlement_engine');
-    const v = process.env.VITEST; const n = process.env.NODE_ENV;
+    const v = process.env.VITEST; const n = process.env.NODE_ENV; const o = process.env.FT_ALLOW_TEST_PLAN_ASSIGNMENT;
     try {
-      delete process.env.VITEST; process.env.NODE_ENV = 'production';
+      delete process.env.VITEST; delete process.env.FT_ALLOW_TEST_PLAN_ASSIGNMENT; process.env.NODE_ENV = 'production';
       expect(() => m.setTenantPlan('t', 'pro')).toThrow(/ENTITLEMENT_SET_PLAN_TEST_ONLY/);
-    } finally { if (v !== undefined) process.env.VITEST = v; process.env.NODE_ENV = n; }
+    } finally { if (v !== undefined) process.env.VITEST = v; if (o !== undefined) process.env.FT_ALLOW_TEST_PLAN_ASSIGNMENT = o; process.env.NODE_ENV = n; }
+  });
+  it('no deployed (manifest-reachable) module calls setTenantPlan or sets the opt-in variable', () => {
+    const hits = [...graph].filter((f) => !f.endsWith(path.join('entitlements', 'entitlement_engine.ts')))
+      .filter((f) => /setTenantPlan\s*\(|FT_ALLOW_TEST_PLAN_ASSIGNMENT/.test(fs.readFileSync(f, 'utf8'))).map(rel);
+    expect(hits).toEqual([]);
   });
   it('plans are isolated per tenant and a downgrade is visible immediately (test runtime)', async () => {
     const m = await import('../../src/entitlements/entitlement_engine');

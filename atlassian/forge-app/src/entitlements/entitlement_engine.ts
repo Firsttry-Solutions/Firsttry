@@ -71,8 +71,9 @@ const tenantEntitlementMap = new Map<string, TenantEntitlementRecord>();
  * @param planId The plan to assign
  */
 export function setTenantPlan(tenantKey: string, planId: PlanId): void {
-  // Test-only: a production runtime can never assign a plan through this function.
-  if (process.env.VITEST !== 'true' && process.env.NODE_ENV !== 'test') {
+  // Test/offline-simulation only (vitest, NODE_ENV=test, or the explicit FT_ALLOW_TEST_PLAN_ASSIGNMENT=1 opt-in used by
+  // tools/realworld/license_state_tests.ts). No deployed handler sets any of these, and no handler calls this function.
+  if (process.env.VITEST !== 'true' && process.env.NODE_ENV !== 'test' && process.env.FT_ALLOW_TEST_PLAN_ASSIGNMENT !== '1') {
     throw new Error('ENTITLEMENT_SET_PLAN_TEST_ONLY: plans cannot be assigned at runtime');
   }
   // This is an internal-only test helper
