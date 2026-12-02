@@ -13,6 +13,7 @@
 
 import { storage, api } from '@forge/api';
 import { makeStorageKey } from '../shared/storageKey';
+import { getEntitlements } from '../entitlements/entitlement_engine';
 import {
   Snapshot,
   SnapshotRun,
@@ -370,6 +371,14 @@ export class RetentionPolicyStorage {
     if (policy.tenant_id !== this.tenantId) {
       throw new Error('Tenant mismatch');
     }
+    if (!Number.isInteger(policy.max_days) || policy.max_days < 1) {
+      throw new Error('INVALID_RETENTION_POLICY: max_days must be a positive integer');
+    }
+    // Plan limits: a policy may not exceed the tenant's plan maximum. (Defaults are not maxima: the default is 90 for everyone.)
+    const ent = getEntitlements({ tenantKey: this.tenantId });
+    if (policy.max_days > ent.retentionDaysMax) {
+      throw new Error(`RETENTION_EXCEEDS_PLAN: ${policy.max_days} days > ${ent.retentionDaysMax} (${ent.planId})`);
+    }
 
     const key = getRetentionPolicyKey(this.tenantId);
     await storage.set(key, JSON.stringify(policy));
@@ -421,10 +430,29 @@ export class RetentionPolicyStorage {
  */
 export const LEGACY_RETENTION_CEILING_DAYS = 180;
 
+/**
+ * Grace period for a historical_unknown tenant. During it NOTHING is deleted by age or by record count: the tenant (or an
+ * administrator) can store an explicit policy, which then governs. After review_by (decided_at + grace) the bounded ceiling
+ * applies. The marker is the audit record and is readable through getRetentionReconciliation().
+ */
+export const RETENTION_RECONCILIATION_GRACE_DAYS = 30;
+
+export interface RetentionOriginMarker {
+  state: RetentionOriginState;
+  decided_at: string;
+  review_by?: string;
+}
+
 export type RetentionOriginState = 'default' | 'historical_unknown';
 
 export function getRetentionOriginKey(tenantId: string): string {
   return makeStorageKey(tenantId, 'phase6_retention_origin');
+}
+
+/** Tenant/administrator visibility into reconciliation state (null when never classified). */
+export async function getRetentionReconciliation(tenantId: string): Promise<RetentionOriginMarker | null> {
+  const raw = await storage.get(getRetentionOriginKey(tenantId));
+  return raw ? (JSON.parse(raw as string) as RetentionOriginMarker) : null;
 }
 
 /**
@@ -466,24 +494,36 @@ export class RetentionEnforcer {
     if (!stored) {
       const originKey = getRetentionOriginKey(this.tenantId);
       const rawOrigin = await storage.get(originKey);
-      let origin: RetentionOriginState | undefined = rawOrigin
-        ? (JSON.parse(rawOrigin as string) as { state: RetentionOriginState }).state
-        : undefined;
-      if (!origin) {
+      let marker: RetentionOriginMarker | undefined = rawOrigin ? (JSON.parse(rawOrigin as string) as RetentionOriginMarker) : undefined;
+      if (!marker) {
         const spansDefault = snapshots.some(
           (sn) => nowMs - isoDateDiffMs(sn.captured_at, '1970-01-01T00:00:00Z') > policy.max_days * dayMs,
         );
-        origin = spansDefault ? 'historical_unknown' : 'default';
-        await storage.set(originKey, JSON.stringify({ state: origin, decided_at: nowISO }));
+        marker = spansDefault
+          ? { state: 'historical_unknown', decided_at: nowISO, review_by: new Date(nowMs + RETENTION_RECONCILIATION_GRACE_DAYS * dayMs).toISOString() }
+          : { state: 'default', decided_at: nowISO };
+        // Persist BEFORE any deletion: if this write fails the job aborts having deleted nothing (fail closed), and an
+        // interrupted run re-reads the same marker on retry.
+        await storage.set(originKey, JSON.stringify(marker));
       }
-      if (origin === 'historical_unknown') {
+      if (marker.state === 'historical_unknown') {
+        const reviewByMs = marker.review_by ? isoDateDiffMs(marker.review_by, '1970-01-01T00:00:00Z') : 0;
+        if (nowMs <= reviewByMs) {
+          // Grace period: delete nothing (neither by age nor by record count).
+          console.warn('[FT_RETENTION_RECONCILE_REQUIRED]', { tenantId: this.tenantId, state: marker.state, review_by: marker.review_by, action: 'no deletion during grace' });
+          return { deleted_count: 0, reason: `Retention reconciliation grace period until ${marker.review_by}; no snapshots deleted` };
+        }
         effectiveMaxDays = Math.max(policy.max_days, LEGACY_RETENTION_CEILING_DAYS);
-        console.warn('[FT_RETENTION_RECONCILE_REQUIRED]', {
-          tenantId: this.tenantId,
-          state: origin,
-          default_days: policy.max_days,
-          effective_days: effectiveMaxDays,
+        console.warn('[FT_RETENTION_RECONCILE_OVERDUE]', {
+          tenantId: this.tenantId, state: marker.state, review_by: marker.review_by, default_days: policy.max_days, effective_days: effectiveMaxDays,
         });
+      }
+    } else {
+      // Plan downgrade or a policy that exceeds the current entitlement: NON-destructive. The stored policy is kept and
+      // flagged; shortening is an explicit administrator decision, never an automatic purge.
+      const ent = getEntitlements({ tenantKey: this.tenantId });
+      if (stored.max_days > ent.retentionDaysMax) {
+        console.warn('[FT_RETENTION_ENTITLEMENT_EXCEEDED]', { tenantId: this.tenantId, stored_days: stored.max_days, plan: ent.planId, plan_max_days: ent.retentionDaysMax });
       }
     }
     const maxAgeMs = effectiveMaxDays * dayMs;
