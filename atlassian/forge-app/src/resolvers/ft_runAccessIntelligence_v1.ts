@@ -60,6 +60,9 @@ function assertHex64(name: string, v: unknown): string {
  *   counts?: { totalUsers, activeUsers, externalUsers, globalAdmins, projectAdmins }
  * }
  */
+const SCAN_LOCK_KEY = 'ft:scan:lock:v1';
+const SCAN_LOCK_MS = 90_000;
+
 export const handler = async (request: any): Promise<any> => {
   const collectStats = { usersPages: 0, projectsPages: 0, groupLookups: 0, jiraCalls: 0, startedMs: Date.now(), adminGroups: new Set<string>() };
   console.log('[FT_PROOF_PHASE1_HANDLER_ENTRY] ft_runAccessIntelligence_v1 handler entered');
@@ -71,6 +74,20 @@ export const handler = async (request: any): Promise<any> => {
     correlationId,
     timestamp: startTimestamp,
   }));
+
+  // Duplicate/concurrent scan guard (best effort: Forge key-value storage has no atomic compare-and-set). A second request while a scan started
+  // less than SCAN_LOCK_MS ago is refused instead of repeating ~hundreds of Jira calls; the lock expires so a crashed scan never blocks for long.
+  let lockHeld = false;
+  try {
+    const lock: any = await storage.get(SCAN_LOCK_KEY);
+    if (lock && typeof lock.startedMs === 'number' && Date.now() - lock.startedMs < SCAN_LOCK_MS) {
+      return { ok: false, status: 'FAILED', reasonCode: 'SCAN_IN_PROGRESS', reason: 'An evidence collection is already running. Wait a minute and reload.' };
+    }
+    await storage.set(SCAN_LOCK_KEY, { startedMs: Date.now() });
+    lockHeld = true;
+  } catch (lockErr: any) {
+    console.error('[FT_SCAN_LOCK_ERROR]', JSON.stringify({ errorCode: 'FT_SCAN_LOCK_UNAVAILABLE', reason: String(lockErr?.message || lockErr).slice(0, 100) }));
+  }
 
   try {
     // STEP 1: Fetch all users with pagination (read-only)
@@ -293,6 +310,8 @@ export const handler = async (request: any): Promise<any> => {
     };
   } catch (error: any) {
     throw failClosed('FT_ACCESS_SCAN_ERROR', 'Access intelligence scan failed', error);
+  } finally {
+    if (lockHeld) { try { await storage.delete(SCAN_LOCK_KEY); } catch (e: any) { console.error('[FT_SCAN_LOCK_RELEASE_FAILED]', JSON.stringify({ errorCode: 'FT_SCAN_LOCK_RELEASE_FAILED' })); } }
   }
 };
 

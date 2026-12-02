@@ -44,7 +44,7 @@ function jira(u: string) {
   return json(404, {});
 }
 vi.mock('@forge/api', () => {
-  const storage = { get: vi.fn(async (k: string) => kv.get(k)), set: vi.fn(async (k: string, v: unknown) => { kv.set(k, v); }), delete: vi.fn(), query: vi.fn(() => ({ where: () => ({ limit: () => ({ getMany: async () => ({ results: [] }) }) }) })) };
+  const storage = { get: vi.fn(async (k: string) => kv.get(k)), set: vi.fn(async (k: string, v: unknown) => { kv.set(k, v); }), delete: vi.fn(async (k: string) => { kv.delete(k); }), query: vi.fn(() => ({ where: () => ({ limit: () => ({ getMany: async () => ({ results: [] }) }) }) })) };
   const api = { asApp: () => ({ requestJira: async (u: any) => jira(String(u?.value ?? u)) }), asUser: () => ({ requestJira: async (u: any) => jira(String(u?.value ?? u)) }) };
   return { storage, startsWith: (p: string) => p, WhereConditions: { beginsWith: (p: string) => p }, api, route: (s: TemplateStringsArray, ...v: unknown[]) => ({ value: String.raw(s, ...v) }), default: api };
 });
@@ -149,6 +149,21 @@ describe('access grants: findings, group-to-project table, CSV', () => {
     let f = entriesOf(p2.zip); const ev3 = JSON.parse(f['evidence.json'].toString()); ev3.accessGrants.findings = [{ id: 'X' }]; f['evidence.json'] = Buffer.from(JSON.stringify(ev3));
     f = withManifest(f, m => { const e = m.files.find((x: any) => x.path === 'evidence.json'); e.sha256 = sha256(f['evidence.json']); e.bytes = f['evidence.json'].length; m.evidenceCanonicalSha256 = sha256(canonicalJson(ev3)); });
     expect(codes(rezip(f))).toContain('INVALID_EVIDENCE');
+  });
+});
+
+describe('duplicate scan guard', () => {
+  it('refuses a second collection while one is running and releases the lock afterwards', async () => {
+    const { handler } = await import('../../src/gadget-resolver');
+    kv.clear();
+    kv.set('ft:scan:lock:v1', { startedMs: Date.now() });
+    const r: any = await (handler as any)({ call: { functionKey: 'ft_getDashboardState_v1', payload: { action: 'RUN_ACCESS_REVIEW' } }, context: CTX, action: 'RUN_ACCESS_REVIEW' });
+    expect(JSON.stringify(r)).toMatch(/SCAN_IN_PROGRESS|already running/);
+    expect([...kv.keys()].some(k => /^ft:snapshot:governance:/.test(k))).toBe(false);
+    kv.set('ft:scan:lock:v1', { startedMs: Date.now() - 120_000 });          // an expired lock (crashed scan) must not block
+    const ok: any = await (handler as any)({ call: { functionKey: 'ft_getDashboardState_v1', payload: { action: 'RUN_ACCESS_REVIEW' } }, context: CTX, action: 'RUN_ACCESS_REVIEW' });
+    expect(JSON.stringify(ok)).toMatch(/SUCCESS/);
+    expect(kv.has('ft:scan:lock:v1')).toBe(false);
   });
 });
 
