@@ -27,6 +27,7 @@
  *   invoke('exportTrustSnapshot', {})
  */
 
+import { resolveTenantIdentity } from './core/tenant_identity';
 import Resolver from '@forge/resolver';
 import api from '@forge/api';
 import { storage } from '@forge/api';
@@ -251,7 +252,13 @@ resolver.define('saveMonitoringConfig', safeResolver('saveMonitoringConfig', asy
 // PHASE 5.1.8: Enterprise Sellability Panels (FT_PROOF_ENTERPRISE_SELLABILITY_PANELS_WIRED_v1)
 resolver.define('ft_getEnterpriseSellabilityPanels_v1', safeResolver('ft_getEnterpriseSellabilityPanels_v1', async (request: any) => {
   try {
-    const tenantKey = request?.tenantKey || request?.context?.tenantKey || 'unknown';
+    // Tenant identity comes ONLY from the Forge invocation context. A client-supplied tenantKey is ignored and no fabricated
+    // identifier is ever used: without a valid installation context this fails closed before any tenant data is read.
+    const identity = resolveTenantIdentity(request?.context);
+    if (!identity) {
+      return { ok: false, status: 'ERROR', reason: 'TENANT_CONTEXT_MISSING', debugCode: 'FT_TENANT_CONTEXT_MISSING' };
+    }
+    const tenantKey = identity.tenantKey;
     const snapshot = request?.snapshot || {};
     
     const panelState = await buildEnterpriseSellabilityPanels(tenantKey, snapshot);
@@ -304,10 +311,11 @@ resolver.define('ft_v565_schedule_set', safeResolver('ft_v565_schedule_set', asy
   return { ok: true };
 }));
 
-resolver.define('ft_v565_schedule_catchup', safeResolver('ft_v565_schedule_catchup', async () => {
+resolver.define('ft_v565_schedule_catchup', safeResolver('ft_v565_schedule_catchup', async (req: any) => {
   const jobId = v565Crypto.randomUUID();
   try {
-    await enqueueSnapshotMaster({ jobId, executionContext: "APP", trigger: "CATCH_UP_APP", dryRun: false });
+    // Tenant identity from the Forge invocation context only (fails closed inside the adapter when absent).
+    await enqueueSnapshotMaster({ jobId, executionContext: "APP", trigger: "CATCH_UP_APP", dryRun: false, context: req?.context });
     return { ok: true, jobId };
   } catch (e: any) {
     return { ok: false, jobId, error: String(e?.message || e).slice(0, 220) };

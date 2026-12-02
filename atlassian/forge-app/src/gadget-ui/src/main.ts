@@ -1366,6 +1366,7 @@ async function loadStatus() {
             'INITIALIZING': 'initializing',
             'RUNNING': 'running',
             'DEGRADED': 'degraded',
+            'STALLED': 'error',
             'ERROR': 'error'
         }[statusValue] || 'initializing';
         setHTML('kpi-status', `<span class="status-pill ${pillClass}">${statusValue}</span>`);
@@ -1403,7 +1404,7 @@ async function loadStatus() {
         
         // Degraded reason (only show if degraded)
         const degradedReasonEl = document.getElementById('kpi-degraded-reason');
-        if (data.systemStatus === 'DEGRADED' && data.degradedReason) {
+        if ((data.systemStatus === 'DEGRADED' || data.systemStatus === 'INITIALIZING' || data.systemStatus === 'STALLED') && data.degradedReason) {
             setText('kpi-degraded-reason', data.degradedReason);
             if (degradedReasonEl) degradedReasonEl.classList.add('visible');
         } else {

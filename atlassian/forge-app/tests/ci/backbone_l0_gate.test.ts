@@ -58,7 +58,7 @@ describe('forbidden-string gate (fail closed)', () => {
     expect(r.stderr).toContain('FORBIDDEN_STRING_FOUND'); expect(r.stderr).toContain('src/gadget-resolver.ts');
   });
   it('does not count a comparison that merely reads a status', () => {
-    const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nif (raw.status === "INITIALIZING") {}\n')));
+    const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nif (raw.status === "NOT_AVAILABLE") {}\n')));
     expect(r.status).toBe(0);
   });
   it('FAILS (1) when a forbidden value is emitted on a line that also contains === (ternary)', () => {
@@ -70,7 +70,7 @@ describe('forbidden-string gate (fail closed)', () => {
     expect(forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nif (raw.status !== "NOT_AVAILABLE") {}\nif ("UNKNOWN" === raw.x) {}\n'))).status).toBe(0);
   });
   it('FAILS (1) for the template-literal, whitespace-padded and unquoted-key forms (audit-found loopholes)', () => {
-    for (const line of ['const a = `UNKNOWN`;', 'const b = " INITIALIZING ";', 'const c = { UNKNOWN: 1 };', 'const d = `${p}`+`NOT_AVAILABLE`;']) {
+    for (const line of ['const a = `UNKNOWN`;', 'const b = " NOT_AVAILABLE ";', 'const c = { UNKNOWN: 1 };', 'const d = `${p}`+`NOT_AVAILABLE`;']) {
       const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\n' + line + '\n')));
       expect(r.status, line).toBe(1);
     }
@@ -99,23 +99,23 @@ describe('forbidden-string gate (fail closed)', () => {
       `const a = { status: 'UNKNOWN' };`,
       `const a = { status: "UNKNOWN" };`,
       'const a = { status: `UNKNOWN` };',
-      `const a = { status: ' INITIALIZING ' };`,
+      `const a = { status: ' NOT_AVAILABLE ' };`,
       `const a = { status: "UNK" + "NOWN" };`,
       `const a = { status: 'NOT_' + 'AVAILABLE' };`,
       `const a = { status: ["UNK", "NOWN"].join("") };`,
       `const a = { status: "UNKNOWN".concat("") };`,
       `const a = { status: "unknown".toUpperCase() };`,
-      'const a = { status: `${p}INITIALIZING` };',
+      'const a = { status: `${p}NOT_AVAILABLE` };',
       `const K = "UNKNOWN"; const a = { status: K };`,
       `const K1 = "NOT_"; const K2 = "AVAILABLE"; const a = { status: K1 + K2 };`,
       `const a = { UNKNOWN: 1 };`,
-      `const a = { "INITIALIZING": 1 };`,
+      `const a = { "NOT_AVAILABLE": 1 };`,
       `const a = { ['NOT_AVAILABLE']: 1 };`,
       `const a = x ? 'UNKNOWN' : y;`,
       `const a = (x === y) ? "UNKNOWN" : "OK";`,
       `function f(s: string) { switch (s) { case 'UNKNOWN': return 1; } }`,
       `const a = { riskTier: 'LOW', status: 'UNKNOWN' };`,
-      `const a = { status: x || 'INITIALIZING' };`,
+      `const a = { status: x || 'NOT_AVAILABLE' };`,
       `return { status: 'NOT_AVAILABLE' };`,
       // audit-found bypass forms (final delta audit)
       `const p = ["UNK", "NOWN"]; const a = { status: p.join("") };`,
@@ -127,7 +127,7 @@ describe('forbidden-string gate (fail closed)', () => {
       `const a = { status: "UNKNOWNx".substring(0, 7) };`,
       `const a = { status: "UNKNOWNZ".split("Z")[0] };`,
       `const a = { status: "NWONKNU".split("").reverse().join("") };`,
-      `const a = { status: "INITIALIZING".replace("X", "") };`,
+      `const a = { status: "NOT_AVAILABLE".replace("X", "") };`,
       `const a = { status: "OWN".padStart(7, "UNKN") };`,
       `const a = { status: String.fromCharCode(85, 78, 75, 78, 79, 87, 78) };`,
       `const a = { status: atob("VU5LTk9XTg==") };`,
@@ -143,7 +143,7 @@ describe('forbidden-string gate (fail closed)', () => {
     it('catches constants imported with a .js specifier, via export { X as Y }, and via export default', () => {
       const cases: [string, string, string][] = [
         ['export const K = "UNKNOWN";', 'import { K } from "./consts.js";', 'K'],
-        ['const Q = "INITIALIZING"; export { Q as K };', 'import { K } from "./consts";', 'K'],
+        ['const Q = "NOT_AVAILABLE"; export { Q as K };', 'import { K } from "./consts";', 'K'],
         ['export default "NOT_AVAILABLE";', 'import K from "./consts";', 'K'],
       ];
       for (const [def, imp, use] of cases) {
@@ -163,7 +163,7 @@ describe('forbidden-string gate (fail closed)', () => {
       }));
       expect(r1.status).toBe(1);
       const r2 = forbid(fixture((root) => {
-        fs.writeFileSync(path.join(root, 'src/consts.ts'), 'export const K = "INITIALIZING";\n');
+        fs.writeFileSync(path.join(root, 'src/consts.ts'), 'export const K = "NOT_AVAILABLE";\n');
         edit(root, 'src/gadget-resolver.ts', (s) => s + '\nimport * as C from "./consts";\nconst a = { status: C.K };\n');
       }));
       expect(r2.status).toBe(1);
@@ -171,7 +171,7 @@ describe('forbidden-string gate (fail closed)', () => {
     for (const line of BAD) it(`catches: ${line}`, () => { expect(emit(line).status).toBe(1); });
     const OK = [
       `if (raw.status === 'UNKNOWN') {}`,
-      `if (raw.status !== "INITIALIZING") {}`,
+      `if (raw.status !== "NOT_AVAILABLE") {}`,
       'if (raw.status === `NOT_AVAILABLE`) {}',
       `if ('UNKNOWN' === raw.status) {}`,
       `const a = { riskTier: 'UNKNOWN' };`,
@@ -182,6 +182,9 @@ describe('forbidden-string gate (fail closed)', () => {
       `const a = { backendGitShaShort: SHA || 'unknown' };`,
       `const m = payload.marker || 'UNKNOWN_MARKER';`,
       `const a = { status: 'AVAILABLE' };`,
+      `const a = { status: 'INITIALIZING' };`, // genuine first-run state is allowed (owner decision)
+      'const a = { status: `INITIALIZING` };',
+      `const a = { status: ["INITIAL", "IZING"].join("") };`,
       `const p = ["OK", "FINE"]; const a = { status: p.join("") };`,
       `const a = { snapshotKind: ["UNK", "NOWN"].join("") };`,
     ];

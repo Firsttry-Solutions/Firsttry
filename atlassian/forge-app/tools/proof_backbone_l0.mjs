@@ -16,7 +16,8 @@ const contractPath = join(__dirname, "../src/backbone/contract.ts");
 const contractContent = fs.readFileSync(contractPath, "utf-8");
 
 // Verify contract doesn't contain forbidden runtime strings
-const forbidden = ["UNKNOWN", "INITIALIZING", "NOT_AVAILABLE"];
+// INITIALIZING is a genuine first-run state (owner decision); UNKNOWN and NOT_AVAILABLE remain forbidden.
+const forbidden = ["UNKNOWN", "NOT_AVAILABLE"];
 let hasError = false;
 
 for (const term of forbidden) {
