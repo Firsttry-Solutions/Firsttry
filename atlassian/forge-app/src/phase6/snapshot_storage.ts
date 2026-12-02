@@ -35,7 +35,7 @@ import { ImmutabilityViolationError } from '../shared/snapshotStatus';
 import { computeCanonicalHash } from './canonicalization';
 import { createSnapshotLock } from './distributed_lock';
 import { appendLedgerBlock_v1 } from '../backbone/ledger';
-import { isoDateDiffMs, compareISOStrings } from './iso_utils';
+import { compareISOStrings } from './iso_utils';
 
 /**
  * Helper: Fetch all keys matching a prefix using @forge/api storage.list()
