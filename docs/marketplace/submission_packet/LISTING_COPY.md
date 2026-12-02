@@ -28,7 +28,7 @@ FirstTry is a read-only Jira governance application designed for enterprise comp
 - Enterprise security validation
 
 ### Technical Details
-- **Architecture**: Forge app with guaranteed read-only scope
+- **Architecture**: Forge app whose Jira scopes are read-only (read:jira-user, read:jira-work) plus app-private storage (storage:app); see manifest.yml
 - **Data Access**: Jira users, work data (read-only), isolated app storage
 - **Network**: No external API calls, no data exfiltration
 - **Dashboard**: Optional gadget for governance status display
