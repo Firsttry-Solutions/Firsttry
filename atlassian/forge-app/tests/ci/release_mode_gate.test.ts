@@ -26,26 +26,22 @@ function tree(o: { contacts?: object | null; allow?: object | null; decision?: s
 }
 const SHA = 'a'.repeat(40);
 const WORKFLOWS = ['CI Core - Forge App Tests', 'Marketplace Readiness Audit', 'CI Marketplace Pack (Privacy & Security)', 'Reviewer Demo Guard', 'Validate Pages Publication'];
-interface Ev { decisionHash?: string; login?: string; type?: string; perm?: string | null; body?: string | null; runs?: { name: string; head_sha: string; conclusion: string }[] | null; head?: string; sha?: string }
+interface Ev { pr?: { state?: string; merged?: boolean; base?: string; head?: string; merge?: string } | null; issue?: number; decisionHash?: string; login?: string; type?: string; perm?: string | null; body?: string | null; runs?: { name: string; head_sha: string; conclusion: string }[] | null; head?: string; sha?: string }
 function evidence(o: Ev = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-gh-'));
   const sha = o.sha ?? SHA;
-  const body = o.body === undefined ? `RELEASE-APPROVE ${sha}\r\nCONTACT-MONITORING-VERIFIED\r\nFORGE-COLD-INSTALL-VERIFIED\r\nAUDIT-DECISION-SHA256 ${o.decisionHash ?? 'ACCEPT_HASH'}\r\n` : o.body;
-  if (body !== null) fs.writeFileSync(path.join(dir, 'comment.json'), JSON.stringify({ user: { login: o.login ?? 'owner', type: o.type ?? 'User' }, body }));
+  const body = o.body === undefined ? `RELEASE-APPROVE ${sha}\r\nCONTACT-MONITORING-VERIFIED\r\nFORGE-COLD-INSTALL-VERIFIED\r\n` : o.body;
+  if (body !== null) fs.writeFileSync(path.join(dir, 'comment.json'), JSON.stringify({ issue_url: `https://api.github.com/repos/o/r/issues/${o.issue ?? 7}`, user: { login: o.login ?? 'owner', type: o.type ?? 'User' }, body }));
+  if (o.pr !== null) fs.writeFileSync(path.join(dir, 'pr.json'), JSON.stringify({ state: o.pr?.state ?? 'open', merged: o.pr?.merged ?? false, base: { ref: o.pr?.base ?? 'main' }, head: { sha: o.pr?.head ?? sha }, merge_commit_sha: o.pr?.merge ?? null }));
   if (o.perm !== null) fs.writeFileSync(path.join(dir, 'perm.txt'), o.perm ?? 'admin');
   if (o.runs !== null) fs.writeFileSync(path.join(dir, 'runs.json'), JSON.stringify({ total_count: (o.runs ?? WORKFLOWS).length, workflow_runs: (o.runs ?? WORKFLOWS.map((name) => ({ name, head_sha: sha, conclusion: 'success', status: 'completed' }))).map((r: any) => ({ status: 'completed', ...r })) }));
   const bin = path.join(dir, 'bin'); fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env bash\nD="${dir}"\ncase "$2" in\n repos/*/issues/comments/*) cat "$D/comment.json" || exit 1;;\n repos/*/collaborators/*/permission) cat "$D/perm.txt" || exit 1;;\n repos/*/actions/runs*) cat "$D/runs.json" || exit 1;;\n *) exit 1;;\nesac\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env bash\nD="${dir}"\ncase "$2" in\nrepos/*/pulls/*) cat "$D/pr.json" || exit 1;;\n repos/*/issues/comments/*) cat "$D/comment.json" || exit 1;;\n repos/*/collaborators/*/permission) cat "$D/perm.txt" || exit 1;;\n repos/*/actions/runs*) cat "$D/runs.json" || exit 1;;\n *) exit 1;;\nesac\n`, { mode: 0o755 });
   return { bin, dir, head: o.head ?? SHA, sha };
 }
 const run = (args: string[], app?: string, ev: ReturnType<typeof evidence> | null = app ? evidence() : null) => {
   const full = [...args];
-  const di = args.indexOf('--audit-decision');
-  if (ev && di >= 0 && fs.existsSync(args[di + 1]) && fs.existsSync(path.join(ev.dir, 'comment.json'))) {
-    const h = crypto.createHash('sha256').update(fs.readFileSync(args[di + 1])).digest('hex');
-    const cp = path.join(ev.dir, 'comment.json'); fs.writeFileSync(cp, fs.readFileSync(cp, 'utf8').replace('ACCEPT_HASH', h));
-  }
-  if (app && ev && !args.includes('--release-sha')) full.push('--release-sha', ev.sha, '--approval-comment-id', '4242', '--repo', 'o/r');
+  if (app && ev && !args.includes('--release-sha')) full.push('--release-sha', ev.sha, '--approval-comment-id', '4242', '--repo', 'o/r', '--pr', '7');
   return spawnSync('bash', [GATE, ...full], { encoding: 'utf8', env: { ...process.env, ...(app && ev ? { FT_RELEASE_APP_ROOT: app, FT_RELEASE_SELFTEST: '1', FT_RELEASE_HEAD_SHA: ev.head, PATH: `${ev.bin}:${process.env.PATH}` } : {}) } });
 };
 
@@ -93,10 +89,17 @@ describe('release-mode gate', () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('CONDITIONAL_ACCEPT');
   });
-  it('a missing audit decision file blocks release', () => {
+  it('an audit decision file is optional and carries no authority: absent is fine, a supplied unreadable one blocks', () => {
     const t = tree({ decision: null });
-    expect(run(['--mode', 'release', '--audit-decision', t.dec], t.app).status).toBe(1);
-    expect(run(['--mode', 'release'], t.app).status).toBe(1);
+    expect(run(['--mode', 'release'], t.app).status).toBe(0);                      // evidence is the GitHub records, not the file
+    expect(run(['--mode', 'release', '--audit-decision', t.dec], t.app).status).toBe(1); // supplied but missing
+    const ok = tree();
+    expect(run(['--mode', 'release', '--audit-decision', ok.dec], ok.app).status).toBe(0);
+  });
+  it('an ACCEPT decision file alone can never authorise release (no GitHub evidence arguments)', () => {
+    const t = tree();
+    const r = spawnSync('bash', [GATE, '--mode', 'release', '--audit-decision', t.dec], { encoding: 'utf8', env: { ...process.env, FT_RELEASE_APP_ROOT: t.app, FT_RELEASE_SELFTEST: '1' } });
+    expect(r.status).toBe(1); expect(r.stderr).toContain('--release-sha');
   });
   it('the repository as committed is NOT releasable (contacts pending)', () => {
     const r = run(['--mode', 'release']);
@@ -184,12 +187,8 @@ describe('release-mode gate', () => {
       const r = spawnSync('bash', [GATE, '--mode', 'release', '--audit-decision', t.dec, '--release-sha', 'abc', '--approval-comment-id', 'x; rm -rf /', '--repo', 'o/r'], { encoding: 'utf8', env: { ...process.env, FT_RELEASE_APP_ROOT: t.app, FT_RELEASE_SELFTEST: '1', FT_RELEASE_HEAD_SHA: ev.head, PATH: `${ev.bin}:${process.env.PATH}` } });
       expect(r.status).toBe(1);
     });
-    it('blocks when the approval does not bind the audit-decision file by hash (wrong hash)', () => {
-      const t = tree(); const r = run(['--mode', 'release', '--audit-decision', t.dec], t.app, evidence({ body: `RELEASE-APPROVE ${SHA}\nCONTACT-MONITORING-VERIFIED\nFORGE-COLD-INSTALL-VERIFIED\nAUDIT-DECISION-SHA256 ${'0'.repeat(64)}\n` }));
-      expect(r.status).toBe(1); expect(r.stderr).toContain('AUDIT-DECISION-SHA256');
-    });
     it('ignores approval lines inside fenced code blocks, HTML comments and quoted prose', () => {
-      const lines = `RELEASE-APPROVE ${SHA}\nCONTACT-MONITORING-VERIFIED\nFORGE-COLD-INSTALL-VERIFIED\nAUDIT-DECISION-SHA256 ACCEPT_HASH`;
+      const lines = `RELEASE-APPROVE ${SHA}\nCONTACT-MONITORING-VERIFIED\nFORGE-COLD-INSTALL-VERIFIED`;
       expect(rel(evidence({ body: '```\n' + lines + '\n```' })).status).toBe(1);
       expect(rel(evidence({ body: '<!--\n' + lines + '\n-->' })).status).toBe(1);
       expect(rel(evidence({ body: lines.split('\n').map((l) => '> ' + l).join('\n') })).status).toBe(1);
@@ -219,5 +218,24 @@ describe('release-mode gate', () => {
       const j = JSON.parse(fs.readFileSync(rp, 'utf8')); j.total_count = 101; fs.writeFileSync(rp, JSON.stringify(j));
       expect(rel(dir).status).toBe(1);
     });
+
+  describe('approval is bound to a specific pull request (product reality check)', () => {
+    const rel = (ev: ReturnType<typeof evidence>) => { const t = tree({ decision: null }); return run(['--mode', 'release'], t.app, ev); };
+    it('passes for an open PR into main whose head is the release SHA and whose approval comment is on that PR', () => { const r = rel(evidence()); expect(r.status, r.stderr).toBe(0); expect(r.stderr).toContain('APPROVAL_IDENTITY: login=owner pr=7'); });
+    it('passes for a merged PR whose merge commit is the release SHA', () => { expect(rel(evidence({ pr: { state: 'closed', merged: true, head: 'f'.repeat(40), merge: SHA } })).status).toBe(0); });
+    it('blocks when the PR head is a different SHA', () => { const r = rel(evidence({ pr: { head: 'e'.repeat(40) } })); expect(r.status).toBe(1); expect(r.stderr).toContain('pull request #7'); });
+    it('blocks when the PR does not target main', () => { expect(rel(evidence({ pr: { base: 'develop' } })).status).toBe(1); });
+    it('blocks a closed, unmerged PR', () => { expect(rel(evidence({ pr: { state: 'closed', merged: false } })).status).toBe(1); });
+    it('blocks a merged PR whose merge commit is not the release SHA', () => { expect(rel(evidence({ pr: { state: 'closed', merged: true, merge: 'a1'.repeat(20) } })).status).toBe(1); });
+    it('blocks an approval comment that belongs to a different issue or pull request', () => { const r = rel(evidence({ issue: 8 })); expect(r.status).toBe(1); expect(r.stderr).toContain('does not belong to pull request #7'); });
+    it('blocks when the PR cannot be read', () => { expect(rel(evidence({ pr: null })).status).toBe(1); });
+    it('blocks a missing or malformed --pr', () => {
+      const t = tree({ decision: null }); const ev = evidence();
+      for (const bad of [[], ['--pr', 'x']]) {
+        const r = spawnSync('bash', [GATE, '--mode', 'release', '--release-sha', ev.sha, '--approval-comment-id', '4242', '--repo', 'o/r', ...bad], { encoding: 'utf8', env: { ...process.env, FT_RELEASE_APP_ROOT: t.app, FT_RELEASE_SELFTEST: '1', FT_RELEASE_HEAD_SHA: ev.head, PATH: `${ev.bin}:${process.env.PATH}` } });
+        expect(r.status).toBe(1);
+      }
+    });
+  });
   });
 });

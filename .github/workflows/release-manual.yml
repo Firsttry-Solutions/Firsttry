@@ -11,9 +11,14 @@ on:
         description: "GitHub comment id of the admin approval (lines RELEASE-APPROVE <sha>, CONTACT-MONITORING-VERIFIED, FORGE-COLD-INSTALL-VERIFIED)"
         required: true
         type: string
-      audit_decision_file:
-        description: "Repo-relative path to the enterprise audit decision file (must contain exactly ACCEPT)"
+      pr_number:
+        description: "Pull request number the approval comment belongs to (target main; head or merge commit must equal this ref's SHA)"
         required: true
+        type: string
+      audit_decision_file:
+        description: "OPTIONAL repo-relative audit decision file (must read exactly ACCEPT if given; it is NOT release evidence)"
+        required: false
+        default: ""
         type: string
 
 permissions:
@@ -52,17 +57,21 @@ jobs:
           set -euo pipefail
           npm test
 
-      - name: Release-mode gate (mandatory; verified contacts + ACCEPT audit decision)
+      - name: Release-mode gate (mandatory; verified contacts + GitHub-bound admin approval for this SHA and PR)
         working-directory: atlassian/forge-app
         env:
           AUDIT_DECISION_FILE: ${{ inputs.audit_decision_file }}
           APPROVAL_COMMENT_ID: ${{ inputs.approval_comment_id }}
+          PR_NUMBER: ${{ inputs.pr_number }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          case "$AUDIT_DECISION_FILE" in /*|*..*) echo "audit_decision_file must be a repo-relative path without '..'" >&2; exit 2 ;; esac
-          # The decision file must come from the enterprise audit; a missing file blocks. CONDITIONAL_ACCEPT does not authorise release.
-          bash tools/release/verify_release_mode.sh --mode release --audit-decision "$GITHUB_WORKSPACE/$AUDIT_DECISION_FILE" --release-sha "$GITHUB_SHA" --approval-comment-id "$APPROVAL_COMMENT_ID" --repo "$GITHUB_REPOSITORY"
+          args=(--mode release --release-sha "$GITHUB_SHA" --approval-comment-id "$APPROVAL_COMMENT_ID" --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY")
+          if [ -n "${AUDIT_DECISION_FILE:-}" ]; then
+            case "$AUDIT_DECISION_FILE" in /*|*..*) echo "audit_decision_file must be a repo-relative path without '..'" >&2; exit 2 ;; esac
+            args+=(--audit-decision "$GITHUB_WORKSPACE/$AUDIT_DECISION_FILE")
+          fi
+          bash tools/release/verify_release_mode.sh "${args[@]}"
 
       - name: Release note (no deploy)
         run: |

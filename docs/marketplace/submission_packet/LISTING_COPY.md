@@ -19,7 +19,7 @@ FirstTry is a read-only Jira governance application designed for enterprise comp
 - Deterministic governance workflows
 - Audit trail of all review decisions
 - Non-invasive dashboard gadget integration
-- Enterprise-grade scope restriction
+- Narrow, read-only Jira scope restriction
 
 ### Use Cases
 - Jira instance compliance monitoring

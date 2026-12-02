@@ -42,7 +42,7 @@
   "notes": [
     "Prices are in USD",
     "Pricing in this file is illustrative submission metadata and is not an offer; no plan is enforced by the app and no licensing source is configured in the manifest",
-    "No response-time, availability or service-level commitment is made for any tier",
+    "No support targets are defined for any tier",
     "Support contact: contact.us@opsiq.solutions (provisional shared mailbox; see docs/CONTACTS.md)"
   ]
 }

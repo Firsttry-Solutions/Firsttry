@@ -2,7 +2,7 @@
 # verify_release_mode.sh - fail-closed gate for RELEASE, Marketplace submission and public trust publication.
 #
 # Usage: verify_release_mode.sh --mode release|publication|engineering [--audit-decision <file>]
-#          [--release-sha <40-hex>] [--approval-comment-id <id>] [--repo <owner/name>]
+#          --pr <number> [--release-sha <40-hex>] [--approval-comment-id <id>] [--repo <owner/name>]
 #   The mode is MANDATORY. A missing or unknown mode exits 2: it can never silently select the permissive mode.
 #   release      : every contact (support, security, disclosure) must be a real address with a complete owner verification
 #                  entry in docs/CONTACTS_VERIFIED.json (a missing or empty artifact blocks); the "contact channel being set up"
@@ -12,8 +12,12 @@
 #                    * --release-sha must equal the checked-out HEAD;
 #                    * --approval-comment-id names a GitHub issue/PR comment, authored by a human account (type User) that holds
 #                      ADMIN permission on the repository, whose body contains the exact line "RELEASE-APPROVE <release-sha>"
-#                      and the attestation lines "CONTACT-MONITORING-VERIFIED" and (release only) "FORGE-COLD-INSTALL-VERIFIED" and
-#                      "AUDIT-DECISION-SHA256 <sha256 of the --audit-decision file>" (prose lines only: code fences and HTML comments ignored);
+#                      and the attestation lines "CONTACT-MONITORING-VERIFIED" and (release only) "FORGE-COLD-INSTALL-VERIFIED"
+#                      (prose lines only: code fences and HTML comments ignored);
+#                    * --pr names the pull request: it must target main and be open with head == --release-sha, or merged with
+#                      merge_commit_sha == --release-sha; the approval comment must belong to THAT pull request;
+#                    * an --audit-decision file is OPTIONAL and carries NO authority (a self-attested ACCEPT is not independent
+#                      evidence); if supplied it must still read exactly ACCEPT, otherwise it blocks;
 #                    * --repo must be Firsttry-Solutions/Firsttry;
 #                    * (release only) each required workflow must have a successful run for that exact SHA, queried live.
 #                  A self-attested JSON/text file alone can never authorise release. The gate fails closed when gh is unavailable.
@@ -22,11 +26,12 @@
 # FT_RELEASE_APP_ROOT overrides the app root; it is honoured ONLY together with FT_RELEASE_SELFTEST=1 (self-test hook).
 set -euo pipefail
 
-MODE=""; AUDIT=""; RSHA=""; ACID=""; REPO="${GITHUB_REPOSITORY:-}"
+MODE=""; AUDIT=""; RSHA=""; ACID=""; PRN=""; REPO="${GITHUB_REPOSITORY:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --mode) [ -z "$MODE" ] || { echo "RELEASE_MODE_ERROR: --mode given more than once" >&2; exit 2; }; MODE="${2:-}"; shift 2 ;;
     --audit-decision) [ -z "$AUDIT" ] || { echo "RELEASE_MODE_ERROR: --audit-decision given more than once" >&2; exit 2; }; AUDIT="${2:-}"; shift 2 ;;
+    --pr) PRN="${2:-}"; shift 2 ;;
     --release-sha) RSHA="${2:-}"; shift 2 ;;
     --approval-comment-id) ACID="${2:-}"; shift 2 ;;
     --repo) REPO="${2:-}"; shift 2 ;;
@@ -90,6 +95,7 @@ fi
 REQUIRED_WORKFLOWS=("CI Core - Forge App Tests" "Marketplace Readiness Audit" "CI Marketplace Pack (Privacy & Security)" "Reviewer Demo Guard" "Validate Pages Publication")
 evidence_ok=1
 if ! printf '%s' "$RSHA" | grep -Eq '^[0-9a-f]{40}$'; then note "--release-sha (40 hex) is required"; evidence_ok=0; fi
+if ! printf '%s' "$PRN" | grep -Eq '^[0-9]{1,9}$'; then note "--pr (numeric pull request number) is required"; evidence_ok=0; fi
 if ! printf '%s' "$ACID" | grep -Eq '^[0-9]{1,15}$'; then note "--approval-comment-id (numeric GitHub comment id) is required"; evidence_ok=0; fi
 if ! printf '%s' "$REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then note "--repo owner/name (or GITHUB_REPOSITORY) is required"; evidence_ok=0; fi
 ALLOWED_REPO="Firsttry-Solutions/Firsttry"
@@ -98,11 +104,21 @@ if [ "$evidence_ok" = 1 ]; then
   if [ "${FT_RELEASE_SELFTEST:-}" = "1" ]; then HEAD_SHA="${FT_RELEASE_HEAD_SHA:-}"; else HEAD_SHA=$(git -C "$APP_ROOT" rev-parse HEAD 2>/dev/null || echo ""); fi
   [ "$HEAD_SHA" = "$RSHA" ] || note "release sha $RSHA is not the checked-out HEAD (${HEAD_SHA:-unknown})"
   if ! command -v gh >/dev/null 2>&1; then note "gh is required to verify the approval record and CI results"; else
+    pr=$(gh api "repos/$REPO/pulls/$PRN" 2>/dev/null || echo "")
+    if ! printf '%s' "$pr" | jq -e 'type == "object" and (.head.sha | type == "string")' >/dev/null 2>&1; then
+      note "pull request #$PRN could not be read from $REPO"
+    else
+      ok_open=$(printf '%s' "$pr" | jq -r --arg s "$RSHA" '(.state == "open") and (.merged != true) and (.base.ref == "main") and (.head.sha == $s)')
+      ok_merged=$(printf '%s' "$pr" | jq -r --arg s "$RSHA" '(.merged == true) and (.base.ref == "main") and (.merge_commit_sha == $s)')
+      { [ "$ok_open" = "true" ] || [ "$ok_merged" = "true" ]; } || note "pull request #$PRN is not (open, base main, head $RSHA) nor (merged into main as $RSHA)"
+    fi
     comment=$(gh api "repos/$REPO/issues/comments/$ACID" 2>/dev/null || echo "")
     if ! printf '%s' "$comment" | jq -e 'type == "object" and (.user.login | type == "string")' >/dev/null 2>&1; then
       note "approval comment $ACID could not be read from $REPO"
     else
+      printf '%s' "$comment" | jq -e --arg p "/issues/$PRN" '(.issue_url // "") | endswith($p)' >/dev/null 2>&1 || note "approval comment $ACID does not belong to pull request #$PRN"
       login=$(printf '%s' "$comment" | jq -r '.user.login')
+      echo "APPROVAL_IDENTITY: login=$login pr=$PRN sha=$RSHA" >&2
       printf '%s' "$comment" | jq -e '.user.type == "User"' >/dev/null 2>&1 || note "approval comment author $login is not a human User account"
       perm=$(gh api "repos/$REPO/collaborators/$login/permission" --jq .permission 2>/dev/null || echo "")
       [ "$perm" = "admin" ] || note "approval comment author $login does not hold admin permission on $REPO (got '${perm:-none}')"
@@ -116,10 +132,6 @@ if [ "$evidence_ok" = 1 ]; then
   { while (1) { if (c) { i=index(line,"-->"); if (i==0) { line=""; break } line=substr(line,i+3); c=0 } else { i=index(line,"<!--"); if (i==0) break; j=index(substr(line,i+4),"-->"); if (j==0) { line=substr(line,1,i-1); c=1; break } line=substr(line,1,i-1) substr(line,i+4+j+2) } } print line }' )
       printf '%s\n' "$body" | grep -Fxq "RELEASE-APPROVE $RSHA" || note "approval comment lacks the exact line 'RELEASE-APPROVE $RSHA'"
       printf '%s\n' "$body" | grep -Fxq "CONTACT-MONITORING-VERIFIED" || note "approval comment lacks 'CONTACT-MONITORING-VERIFIED'"
-      if [ "$MODE" = "release" ] && [ -n "$AUDIT" ] && [ -f "$AUDIT" ]; then
-        dh=$(sha256sum "$AUDIT" | cut -d' ' -f1)
-        printf '%s\n' "$body" | grep -Fxq "AUDIT-DECISION-SHA256 $dh" || note "approval comment lacks the exact line 'AUDIT-DECISION-SHA256 $dh' (binds the decision file)"
-      fi
       if [ "$MODE" = "release" ]; then
         printf '%s\n' "$body" | grep -Fxq "FORGE-COLD-INSTALL-VERIFIED" || note "approval comment lacks 'FORGE-COLD-INSTALL-VERIFIED'"
       fi
@@ -139,12 +151,12 @@ if [ "$evidence_ok" = 1 ]; then
   fi
 fi
 
-if [ "$MODE" = "publication" ]; then :
-elif [ -z "$AUDIT" ] || [ ! -f "$AUDIT" ]; then
-  note "audit decision file required in release mode (--audit-decision) and not found"
-else
-  decision=$(cat "$AUDIT")   # command substitution drops trailing newlines only; any other whitespace or case change fails
-  [ "$decision" = "ACCEPT" ] || note "audit decision is '$decision': only ACCEPT authorises release (CONDITIONAL_ACCEPT does not)"
+# The audit decision file is NOT evidence. If one is supplied it must be readable and read exactly ACCEPT.
+if [ -n "$AUDIT" ]; then
+  if [ ! -f "$AUDIT" ]; then note "--audit-decision file not found"; else
+    decision=$(cat "$AUDIT")
+    [ "$decision" = "ACCEPT" ] || note "audit decision is '$decision': only ACCEPT is acceptable (and it is not release evidence by itself)"
+  fi
 fi
 
 if [ "$fail" -ne 0 ]; then
