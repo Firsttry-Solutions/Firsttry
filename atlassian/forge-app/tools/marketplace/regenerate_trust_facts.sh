@@ -540,6 +540,12 @@ LEGAL_MIRROR="$MIRROR_DIR/legal_mirror.md"
 } > "$LEGAL_MIRROR"
 echo "  Generated: $LEGAL_MIRROR"
 
+# Deterministic file listing: TRACKED files only, C-locale sort. Untracked build output and generated files
+# (e.g. gadget-ui/node_modules, *.gen.ts) must never change a committed inventory.
+tracked_files() {
+  git -C "$REPO_ROOT" ls-files -- "$1" | grep -E "$2" | LC_ALL=C sort | sed "s#^#$REPO_ROOT/#"
+}
+
 # [3H-4] code_refs_inventory.md
 CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
 {
@@ -557,7 +563,7 @@ CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
   echo ""
   # List src/ files (limit to first 200 for performance)
   if [[ -d "$REPO_ROOT/src" ]]; then
-    find "$REPO_ROOT/src" -type f \( -name "*.ts" -o -name "*.tsx" -o -name "*.js" \) 2>/dev/null | sort | head -200 | while read -r file; do
+    tracked_files src '\.(ts|tsx|js)$' | awk 'NR<=200' | while read -r file; do
       REL_PATH="${file#$REPO_ROOT/}"
       BASENAME=$(basename "$file")
       SLUG=$(echo "$BASENAME" | tr '[:upper:]' '[:lower:]' | tr '.' '-')
@@ -572,7 +578,7 @@ CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
   echo ""
   # List tests/ files
   if [[ -d "$REPO_ROOT/tests" ]]; then
-    find "$REPO_ROOT/tests" -type f \( -name "*.test.ts" -o -name "*.spec.ts" \) 2>/dev/null | sort | head -20 | while read -r file; do
+    tracked_files tests '\.(test|spec)\.ts$' | awk 'NR<=20' | while read -r file; do
       REL_PATH="${file#$REPO_ROOT/}"
       BASENAME=$(basename "$file")
       SLUG=$(echo "$BASENAME" | tr '[:upper:]' '[:lower:]' | tr '.' '-')
@@ -587,7 +593,7 @@ CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
   echo ""
   # List tools/ files
   if [[ -d "$REPO_ROOT/tools" ]]; then
-    find "$REPO_ROOT/tools" -type f \( -name "*.sh" -o -name "*.py" \) 2>/dev/null | sort | head -20 | while read -r file; do
+    tracked_files tools '\.(sh|py)$' | awk 'NR<=20' | while read -r file; do
       REL_PATH="${file#$REPO_ROOT/}"
       BASENAME=$(basename "$file")
       SLUG=$(echo "$BASENAME" | tr '[:upper:]' '[:lower:]' | tr '.' '-')
