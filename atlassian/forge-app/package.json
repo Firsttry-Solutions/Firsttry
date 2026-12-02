@@ -110,6 +110,7 @@
   "dependencies": {
     "@forge/api": "7.0.0",
     "@forge/bridge": "7.4.0",
+    "@forge/kvs": "^2.1.3",
     "@forge/resolver": "2.0.2",
     "pdfkit": "0.17.2"
   },
