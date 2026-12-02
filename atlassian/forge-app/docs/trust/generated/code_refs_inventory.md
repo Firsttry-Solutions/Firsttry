@@ -222,14 +222,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/backfill_selector.ts`
 
-### src/build/backend_build.ts {#backend_build-ts}
-
-**Path**: `src/build/backend_build.ts`
-
-### src/build/buildIdentityBackend.gen.ts {#buildidentitybackend-gen-ts}
-
-**Path**: `src/build/buildIdentityBackend.gen.ts`
-
 ### src/canonicalize.ts {#canonicalize-ts}
 
 **Path**: `src/canonicalize.ts`
@@ -810,6 +802,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/jobs/v565/jobStatus.ts`
 
+### src/jobs/v565/snapshotMasterEnqueueAdapter.ts {#snapshotmasterenqueueadapter-ts}
+
+**Path**: `src/jobs/v565/snapshotMasterEnqueueAdapter.ts`
+
+### src/jobs/v565/snapshotScheduleKickoff.ts {#snapshotschedulekickoff-ts}
+
+**Path**: `src/jobs/v565/snapshotScheduleKickoff.ts`
+
 
 ## Test Files
 
@@ -896,10 +896,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 ## Tools
 
-### tools/.build_meta.sh {#-build_meta-sh}
-
-**Path**: `tools/.build_meta.sh`
-
 ### tools/audit/v3_1/lib/common.sh {#common-sh}
 
 **Path**: `tools/audit/v3_1/lib/common.sh`
@@ -975,6 +971,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tools/audit/v3_1/run_stability_5x.sh {#run_stability_5x-sh}
 
 **Path**: `tools/audit/v3_1/run_stability_5x.sh`
+
+### tools/audit/v3_1/selfcheck_pack.sh {#selfcheck_pack-sh}
+
+**Path**: `tools/audit/v3_1/selfcheck_pack.sh`
 
 
 **Note**: This is an inventory for anchor purposes only. For full source code, see the repository.
