@@ -30,9 +30,16 @@ describe('paid licenses and editions', () => {
 describe('inactive and malformed licenses fail to baseline, never to a paid plan', () => {
   it('inactive -> baseline', () => { expect(deriveEntitlement(lic({ active: false, capabilitySet: 'capabilityadvanced' }))).toMatchObject({ planId: 'baseline', state: 'INACTIVE' }); });
   it('malformed shapes -> baseline (truthy strings, numbers, arrays, unknown editions are never "active")', () => {
-    for (const bad of ['active', 1, [], { active: 'true', capabilitySet: 'capabilityadvanced' }, { active: 1 }, lic({ capabilitySet: 'capabilitypremium' }), lic({ capabilitySet: 'CAPABILITYADVANCED' })]) {
+    for (const bad of ['active', 1, [], { active: 'true', capabilitySet: 'capabilityadvanced' }, { active: 1 }, lic({ capabilitySet: 'capabilitypremium' }), lic({ capabilitySet: 'capabilitypremium' })]) {
       const d = deriveEntitlement(bad as any); expect(d.planId, JSON.stringify(bad)).toBe('baseline'); expect(d.state).toBe(typeof bad === 'object' && !Array.isArray(bad) && (bad as any).active === undefined && (bad as any).isActive === undefined ? 'MALFORMED' : d.state);
     }
+  });
+});
+describe('capabilitySet casing (docs say capabilityadvanced, the installed SDK types say capabilityAdvanced)', () => {
+  it('Advanced and Standard are recognised in any casing; unknown values still fail to baseline', () => {
+    for (const c of ['capabilityadvanced', 'capabilityAdvanced', 'CAPABILITYADVANCED']) expect(deriveEntitlement(lic({ capabilitySet: c })).planId, c).toBe('pro');
+    for (const c of ['capabilitystandard', 'capabilityStandard']) expect(deriveEntitlement(lic({ capabilitySet: c })).state, c).toBe('ACTIVE_STANDARD');
+    expect(deriveEntitlement(lic({ capabilitySet: 'capabilityPremium' })).state).toBe('MALFORMED');
   });
 });
 describe('upgrade and downgrade (a pure function of the current license: no state, nothing deleted)', () => {

@@ -43,7 +43,8 @@ export function deriveEntitlement(license: unknown): DerivedEntitlement {
   if (activeRaw !== true && activeRaw !== false) return BASELINE('MALFORMED', 'active/isActive is not a boolean');
   if (activeRaw === false) return BASELINE('INACTIVE', 'license inactive');
   const evaluation = l.isEvaluation === true;
-  const cap = l.capabilitySet;
+  // The cited docs and the installed SDK types disagree on casing (capabilityadvanced vs capabilityAdvanced): compare case-insensitively.
+  const cap = typeof l.capabilitySet === 'string' ? l.capabilitySet.toLowerCase() : l.capabilitySet;
   if (cap === 'capabilityadvanced') {
     return { planId: 'pro', state: evaluation ? 'EVALUATION_ADVANCED' : 'ACTIVE_ADVANCED', edition: 'advanced', evaluation, basis: 'active license, capabilityadvanced' };
   }
