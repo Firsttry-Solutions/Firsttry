@@ -48,25 +48,36 @@ if (!VERSION || !PORTAL_TITLE || !Array.isArray(NAV) || !NAV.length) {
   process.exit(1);
 }
 
-const TODAY = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-const SITE  = path.join(REPO_ROOT, PUBLISH_ROOT);
+// Deterministic output: NO wall-clock value may enter the published artifact (tools/build_pages.sh rebuilds and
+// byte-compares). Dates shown on pages come only from the source documents themselves.
+// FT_PAGES_OUT (absolute path) overrides the output directory; the default is manifest.publish_root under the repo root.
+const SITE  = process.env.FT_PAGES_OUT
+  ? path.resolve(process.env.FT_PAGES_OUT)
+  : path.join(REPO_ROOT, PUBLISH_ROOT);
 
 console.log(`build_trust_portal.mjs — ${PORTAL_TITLE} v${VERSION}`);
 console.log(`  repo root : ${REPO_ROOT}`);
 console.log(`  output    : ${SITE}`);
 
 // ── 1. Clean + mkdir ──────────────────────────────────────────────────────────
-execSync(`rm -rf "${SITE}" _site`, { cwd: REPO_ROOT });
+fs.rmSync(SITE, { recursive: true, force: true });
 fs.mkdirSync(path.join(SITE, 'assets'), { recursive: true });
 
 // ── 2. Copy raw markdown to site/raw/ (transparency + "View raw" links) ───────
-for (const srcDir of publish_dirs) {
-  const fullSrc = path.join(REPO_ROOT, srcDir);
-  const rawDest = path.join(SITE, 'raw', path.basename(srcDir));
-  fs.mkdirSync(rawDest, { recursive: true });
-  execSync(`cp -r "${fullSrc}/." "${rawDest}/"`);
-  console.log(`  raw: ${srcDir}/ → site/raw/${path.basename(srcDir)}/`);
+// Only the documents listed in the manifest navigation are copied (never a whole source directory), so a stale or
+// unreviewed file that sits next to them in the source tree can never be published.
+const rawSeen = new Set();
+for (const group of NAV) {
+  for (const item of group.items) {
+    if (rawSeen.has(item.src)) continue;
+    rawSeen.add(item.src);
+    const fullSrc = path.join(REPO_ROOT, item.src);
+    const rawDest = path.join(SITE, 'raw', path.basename(path.dirname(item.src)));
+    fs.mkdirSync(rawDest, { recursive: true });
+    fs.copyFileSync(fullSrc, path.join(rawDest, path.basename(item.src)));
+  }
 }
+console.log(`  raw: ${rawSeen.size} manifest-listed source documents -> site/raw/`);
 
 // ── 3. Utilities ──────────────────────────────────────────────────────────────
 function escHtml(str) {
@@ -245,7 +256,7 @@ function buildPageHtml(item, mdContent) {
         </article>
       </main>
       <footer id="page-footer">
-        <p>Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} | ${escHtml(PORTAL_TITLE)} | Contact: <a href="mailto:security.contact@firsttry.run">security.contact@firsttry.run</a></p>
+        <p>Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} | ${escHtml(PORTAL_TITLE)} | Contact: security contact channel being set up</p>
       </footer>
     </div>
     ${metaPanel}
@@ -643,8 +654,8 @@ console.log('  wrote site/assets/portal.js');
 // ── 13. index.html — executive landing page ───────────────────────────────────
 // Quick-link cards: 5 key docs
 const QUICK_LINKS = [
-  { icon: '&#128196;', route: 'procurement/enterprise-pack-index.html',  id: 'FT-PROC-001', label: 'Enterprise Pack Index' },
-  { icon: '&#128274;', route: 'trust/security-overview.html',            id: 'FT-TRUST-001', label: 'Security Overview' },
+  { icon: '&#128196;', route: 'procurement/enterprise-pack-index.html',  id: 'FT-PROC-001', label: 'Documentation Index' },
+  { icon: '&#128196;', route: 'trust/security-overview.html',            id: 'FT-TRUST-001', label: 'Security Overview' },
   { icon: '&#128221;', route: 'procurement/security-questionnaire.html', id: 'FT-PROC-002', label: 'Security Questionnaire' },
   { icon: '&#9745;',   route: 'procurement/control-mapping-matrix.html', id: 'FT-PROC-003', label: 'Control Mapping' },
   { icon: '&#128202;', route: 'evidence/retention-policy.html',          id: 'FT-EVID-001', label: 'Evidence Index' },
@@ -683,14 +694,12 @@ const INDEX_HTML = `<!DOCTYPE html>
   </div>
   <div class="index-body">
     <div class="badge-row">
-      <span class="badge">No certifications claimed</span>
-      <span class="badge green">Read-only Forge app</span>
-      <span class="badge green">Fail-closed validation</span>
-      <span class="badge amber">Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} | ${escHtml(TODAY)} UTC</span>
+      <span class="badge">Documentation only</span>
+      <span class="badge amber">Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)}</span>
     </div>
     <div class="badge-row" style="margin-top:8px">
       <a href="https://github.com/Firsttry-Solutions/Firsttry/tree/main/atlassian/forge-app/docs" class="pack-cta" target="_blank" rel="noopener">&#128196;&nbsp; Browse Raw Docs</a>
-      <a href="procurement/enterprise-pack-index.html" class="pack-cta pack-cta-outline">&#128274;&nbsp; Start Here: Enterprise Pack Index</a>
+      <a href="procurement/enterprise-pack-index.html" class="pack-cta pack-cta-outline">&#128196;&nbsp; Start Here: Documentation Index</a>
     </div>
 
     <div class="nav-section">
@@ -704,28 +713,28 @@ const INDEX_HTML = `<!DOCTYPE html>
 
     <div class="contact-block">
       <h3>Contact</h3>
+      <p>Contact channel being set up. No contact address is published; none has been verified by the owner.</p>
       <ul>
-        <li>General enquiries: <a href="mailto:contact@firsttry.run">contact@firsttry.run</a></li>
-        <li>Support: <a href="mailto:support@firsttry.run">support@firsttry.run</a></li>
-        <li>Security disclosures: <a href="mailto:security.contact@firsttry.run">security.contact@firsttry.run</a></li>
-        <li>Privacy requests: <a href="mailto:privacy@firsttry.run">privacy@firsttry.run</a></li>
-        <li>Emergency (P1 incident): <a href="mailto:emergency@firsttry.run">emergency@firsttry.run</a></li>
+        <li>General enquiries: contact channel being set up</li>
+        <li>Support: support contact channel being set up</li>
+        <li>Security disclosures: security contact channel being set up</li>
+        <li>Privacy requests: privacy contact channel being set up</li>
       </ul>
     </div>
 
     <div class="nav-section">
       <h2>Disclaimers</h2>
       <ul class="disclaimer-list">
-        <li>No certifications claimed &mdash; documentation and evidence artifacts only</li>
-        <li>Zero runtime changes &mdash; no app code, manifest scopes, or egress modifications</li>
-        <li>Platform dependent &mdash; Atlassian Forge provides data residency, encryption, and uptime SLA</li>
-        <li>Fail-closed design &mdash; all CI validation gates exit non-zero on any error</li>
+        <li>These pages describe what the app does today. They are not a contract and make no commitment on service levels, reply times, retention or deletion.</li>
+        <li>No security or compliance attestation or third-party assurance report is claimed.</li>
+        <li>The app runs on Atlassian Forge; Atlassian provides the hosting platform and its storage.</li>
+        <li>Pages marked withdrawn were removed on 2026-11-30 because their content could not be supported by evidence.</li>
       </ul>
     </div>
 
     <p style="font-size:.78rem;color:var(--muted);margin-top:32px">
       Repository: <a href="https://github.com/Firsttry-Solutions/Firsttry">Firsttry-Solutions/Firsttry</a>
-      &nbsp;|&nbsp; Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} &nbsp;|&nbsp; Validated: ${escHtml(TODAY)} UTC
+      &nbsp;|&nbsp; Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)}
     </p>
   </div>
   <script src="assets/portal.js"></script>

@@ -245,9 +245,9 @@ If a data breach occurs:
 
 For data handling questions:
 
-- **Email**: contact@firsttry.run
-- **Privacy inquiries**: contact@firsttry.run
-- **Security inquiries**: contact@firsttry.run
+- **Email**: *general contact channel being set up*
+- **Privacy inquiries**: *general contact channel being set up*
+- **Security inquiries**: *general contact channel being set up*
 
 ---
 
@@ -266,4 +266,4 @@ When we make changes:
 ---
 
 **Last Updated**: January 2026  
-**For questions**: contact@firsttry.run
+**For questions**: *general contact channel being set up*

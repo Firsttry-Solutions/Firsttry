@@ -1,8 +1,8 @@
 # Manifest Scopes Reference
 
 **Auto-generated from:** `manifest.yml`
-**Generated at:** 2026-03-02T10:48:16Z
-**Git SHA:** 273236282e09f08b5c91e691340dc080c11119f7
+**Generated at:** 2026-11-30T07:16:31Z
+**Git SHA:** ddd5c127565940adeeaec56b16a7092d48d96e4b
 
 <!-- BEGIN: GENERATED -->
 

@@ -1,5 +1,7 @@
 # Production Readiness Index
 
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
 **Audit Date**: 2026-02-24 UTC  
 **Repository**: atlassian/forge-app  
 **Git Commit**: b3282f0fcce5d0ae2a7c7e35e654cf8f67290312  
@@ -124,7 +126,7 @@ All criteria must show **PASS** for production-ready verdict. Initial status: al
 - **Data retention** (storage redaction enforced) ✅  
 - **Fail-closed gate codes** (all GAPS A-F sealed) ✅  
 - **Tenant isolation** (verified) ✅  
-- **Support SLA** (contact@firsttry.run enforced) ✅
+- **Support SLA** (*general contact channel being set up* enforced) ✅
 
 **Description**: Security pack created with 9 sections mapping claims to evidence. Network egress **now verified deterministically** with automated gate that detects ALL HTTP client patterns.
 

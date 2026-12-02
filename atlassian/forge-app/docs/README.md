@@ -42,11 +42,15 @@
 
 **Core Docs**: [PRIVACY.md](PRIVACY.md), [TERMS.md](TERMS.md), [SECURITY.md](SECURITY.md), [SUPPORT.md](SUPPORT.md), [DATA_RETENTION.md](DATA_RETENTION.md)  
 **Technical Docs**: [EXTERNAL_APIS.md](EXTERNAL_APIS.md), [SCOPES_JUSTIFICATION.md](SCOPES_JUSTIFICATION.md), [ARCHITECTURE_DIAGRAM.md](trust/stubs/ARCHITECTURE_DIAGRAM.md), [EVIDENCE_INTEGRITY.md](EVIDENCE_INTEGRITY.md), [EXPORT_FORMAT.md](EXPORT_FORMAT.md)  
-**Operational Docs**: [UNINSTALL.md](UNINSTALL.md), [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md), [AUDIT_USAGE_GUIDE.md](trust/stubs/AUDIT_USAGE_GUIDE.md)
+**Operational Docs**: [UNINSTALL.md](UNINSTALL.md), [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md)
 
 ---
 
-## ⚠️ Internal Engineering Documentation (Not Customer-Facing)
+## Historical engineering records (may not describe current behaviour)
+
+The root of `atlassian/forge-app/` and this directory contain many phase, delivery, completion, verification and summary reports (`PHASE_*`, `*_COMPLETE*`, `*_SUMMARY*`, `HEARTBEAT_*`, `P4_P5_*` and similar). They are historical engineering records. They may describe designs, tests or claims that do not match the current code, and they are not a source of truth for customers or reviewers. The factual statement of current behaviour is the "What it does" section below, `../README.md` and `../manifest.yml`.
+
+## Internal Engineering Documentation (Not Customer-Facing)
 
 The following docs are **internal engineering/phase docs** and are **not required for customer approval or Marketplace review**. They document the development history and engineering decisions.
 
@@ -55,25 +59,26 @@ The following docs are **internal engineering/phase docs** and are **not require
 
 **Internal References** (not customer-facing): [DATA_FLOW.md](DATA_FLOW.md), [EVIDENCE_MODEL.md](EVIDENCE_MODEL.md), [OUTPUT_CONTRACT.md](OUTPUT_CONTRACT.md), [OPERATIONAL_BEHAVIOR.md](OPERATIONAL_BEHAVIOR.md), [REGENERATION_GUARANTEES.md](REGENERATION_GUARANTEES.md), [RELIABILITY.md](RELIABILITY.md), [CHANGELOG.md](CHANGELOG.md)
 
-What it does (factual)
-- Collects Jira metadata and generates governance evidence, drift signals, and exportable reports. Data storage is tenant-scoped Forge Storage.
+What it does (factual, verified against the code on 2026-11-29)
+- One Jira dashboard gadget. A Jira administrator can run an access review from the gadget: the app reads the Jira user list, the membership of the group `jira-administrators` and the project list, and stores a point-in-time record (counts, up to 10 administrators-group members, up to 10 "public" project keys, labelled heuristic indications; completeness PARTIAL, risk tier UNKNOWN) in the app's Forge storage. The administrator can export the stored record as a ZIP of report files.
+- It does not detect drift, track compliance, read workflow definitions or permission schemes, or delete stored data.
 
 Where to view reports / outputs
-- No admin UI is provided. All governance metrics are captured automatically via scheduled triggers. Reports are stored in tenant-scoped Forge Storage.
+- The gadget on a Jira dashboard shows the stored record. The export is available to Jira administrators from the gadget. There is no separate admin page.
 
 What runs automatically vs manual
-- Scheduled functions defined in `manifest.yml` run automatically at the declared intervals (daily, weekly, fiveMinute, 12hours for token-refresh). See `manifest.yml` scheduledTrigger section.
-- No manual actions are required.
+- `manifest.yml` declares two scheduled triggers: `drift-monitor-daily` (daily; records a failed run, code `FT_DRIFT_COLLECTION_NOT_IMPLEMENTED`, collects no Jira data) and `ft-v565-weekly-snapshot` (weekly; off unless an administrator enables it through a resolver call; stored output is not shown or exported). There is no 5-minute trigger.
+- Running an access review and exporting the result are manual administrator actions.
 
 Quickstart install steps (developer-facing)
 1. Deploy or install the Forge app to your Jira Cloud site using the Forge CLI or Marketplace install flow.
-2. Verify the app appears under Jira admin pages as "FirstTry Proof-of-Life Report".
+2. Add the gadget "FirstTry: Audit Evidence for Jira" to a Jira dashboard.
 
 Export steps (end-user)
-- From the admin UI, open the Proof-of-Life / Reports page and use the Export action to download JSON or PDF of the latest report. (See `EXPORT_FORMAT.md` for schema details.)
+- A Jira administrator uses the export control in the gadget to download the ZIP of report files for the stored scan record. See `EXPORT_FORMAT.md`.
 
 Uninstall steps (summary)
-- Uninstall the app from Jira admin. Forge Storage is not removed automatically; see `UNINSTALL.md` and `DATA_RETENTION.md` for deletion procedures.
+- Uninstall the app from Jira admin. The app contains no deletion code. What the Forge platform does with the app's storage after uninstall is a platform behaviour that this repository has not verified; see `UNINSTALL.md` and `DATA_RETENTION.md`.
 
 Links
 - Full documentation index: start from this file and follow links above.
@@ -82,7 +87,7 @@ Links
 
 ## Contact
 
-- **General inquiries**: contact@firsttry.run
-- **Technical support**: support@firsttry.run
-- **Security**: security.contact@firsttry.run
-- **Privacy/Data requests**: privacy@firsttry.run
+- **General inquiries**: *general contact channel being set up*
+- **Technical support**: *support contact channel being set up*
+- **Security**: *security contact channel being set up*
+- **Privacy/Data requests**: *privacy contact channel being set up*

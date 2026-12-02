@@ -1,5 +1,12 @@
 # Security Overview
 
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
+
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
 **Last updated: 2026-03-02**
 
 > This document provides a security overview for FirstTry. For comprehensive technical details, see **[SECURITY_OVERVIEW.md](SECURITY_OVERVIEW.md)** and **[THREAT_MODEL.md](THREAT_MODEL.md)**.
@@ -60,7 +67,7 @@ We follow coordinated vulnerability disclosure:
 
 **Runtime external URL literals in src/:** 20
 
-**Offline source scan (as of 2026-03-02):** Detected 20 external URL literal(s) in src/ (see evidence: /tmp/ft_marketplace_trustfacts_20260302T104810Z_26392/verifiers/01_scan/runtime_urls.txt).
+**Offline source scan (as of 2026-11-30):** Detected 20 external URL literal(s) in src/ (see evidence: /tmp/ft_marketplace_trustfacts_20261130T071625Z_19422/verifiers/01_scan/runtime_urls.txt).
 
 **Classification:** URL literals found in src/resolvers/phase2_config.ts are input validation patterns (ALLOWED_WEBHOOK_ORIGINS), not actual egress endpoints. Actual external service URLs, if configured, are provided via environment/Forge storage, not hardcoded.
 
@@ -68,7 +75,7 @@ We follow coordinated vulnerability disclosure:
 
 ### Security Contact (Generated)
 
-**Security inquiries/reports:** security@firsttry.solutions
+**Security inquiries/reports:** *security contact channel being set up*
 
 For vulnerability reports, see [Vulnerability Disclosure Policy](vulnerability-disclosure.md).
 <!-- END: GENERATED_FACTS -->

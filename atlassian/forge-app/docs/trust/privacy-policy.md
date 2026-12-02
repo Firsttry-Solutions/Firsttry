@@ -1,5 +1,10 @@
 # Privacy Policy
 
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
+
 **Last updated: 2026-03-02**
 
 > This is the canonical privacy policy for FirstTry. For the detailed technical specification, see **[PRIVACY_POLICY.md](PRIVACY_POLICY.md)**.
@@ -51,8 +56,8 @@ For privacy inquiries:
 <!-- BEGIN: GENERATED_FACTS -->
 ### Contacts (Generated)
 
-**Privacy inquiries:** privacy@firsttry.solutions
-**General support:** support@firsttry.solutions
+**Privacy inquiries:** *privacy contact channel being set up*
+**General support:** *support contact channel being set up*
 
-For data access, correction, or deletion requests, contact privacy@firsttry.solutions.
+For data access, correction, or deletion requests, contact *privacy contact channel being set up*.
 <!-- END: GENERATED_FACTS -->
