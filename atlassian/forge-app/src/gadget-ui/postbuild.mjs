@@ -89,7 +89,7 @@ function main() {
       const gitSha = uiBuildSha.substring(0, 7);
       
       // Bundle hash: SHA-256 of ORIGINAL Vite output (unchanged, with placeholder function)
-      // strip_and_hash.js will strip the block comment and re-compute this exact value
+      // strip_and_hash.mjs will strip the block comment and re-compute this exact value
       const bundleHashFull = crypto.createHash('sha256').update(bundleContent).digest('hex');
       const bundleShort = bundleHashFull.substring(0, 7);
       
@@ -111,7 +111,7 @@ function main() {
       console.log(`[POSTBUILD]   Anchor: ${actualAnchor}`);
       
       // Append block comment for provenance verification (do NOT modify the code)
-      // strip_and_hash.js will strip this exact comment and re-compute the hash
+      // strip_and_hash.mjs will strip this exact comment and re-compute the hash
       // NOTE: Do NOT add newline before comment - strip_and_hash removes exactly this string
       const anchorComment = `/*\n * FT_IDENTITY_ANCHOR_V1|git=${gitSha}|bundle=${bundleShort}|time=${buildTimeUtc}\n */`;
       const finalContent = bundleContent + anchorComment;

@@ -94,21 +94,23 @@
 <span class="badge">Forge Sandboxed</span>
 
 <div class="notice">
-    <strong>Source of truth</strong>: This site mirrors the content used for Atlassian Marketplace review.
-    Any functional claims are constrained by the app manifest, scopes, and runtime behavior.
+    <strong>Status (2026-11-29)</strong>: This page states what the code does. Earlier text claimed that the app reads issue counts and workflow states from Jira; it does not. No live-Jira run or customer validation is recorded. Privacy, terms and support texts are under owner review and have not all been reconciled with the code.
 </div>
 
 <h2>What This App Does</h2>
 <p>
-    A <strong>read-only dashboard gadget</strong> for Jira Cloud that displays a governance snapshot summary.
-    The snapshot contains audit evidence metadata derived from your Jira work data, stored entirely within
-    Atlassian Forge Platform Storage. No data leaves Atlassian infrastructure.
+    A <strong>read-only dashboard gadget</strong> for Jira Cloud. A Jira administrator can run an access review that
+    counts users and projects and lists members of the group <code>jira-administrators</code> (up to 10) and projects flagged "public" by a heuristic (up to 10).
+    The result is partial, is assigned no risk tier, and is stored in the app's Atlassian Forge storage; the administrator can export it.
+    The app has no Jira write scope and declares no external network access. It does not determine whether a site is compliant with any standard,
+    and it deletes no stored data. See the
+    <a href="https://github.com/Firsttry-Solutions/Firsttry/blob/main/atlassian/forge-app/README.md">forge-app README</a> for detail.
 </p>
 <ul>
-    <li>Displays governance dashboard gadget in Jira Dashboards</li>
-    <li>Reads Jira work metadata (project info, issue counts, workflow states)</li>
-    <li>Stores governance snapshots in Forge platform storage</li>
-    <li>No write operations, no external network requests, no analytics</li>
+    <li>Displays a dashboard gadget in Jira Dashboards</li>
+    <li>Access review reads the user list, membership of <code>jira-administrators</code> and the project list (administrators only)</li>
+    <li>No issue content, workflow definitions or permission schemes are read</li>
+    <li>No write operations, no external network requests declared, no analytics</li>
 </ul>
 
 <h2>Documentation</h2>
@@ -116,7 +118,7 @@
 <div class="doc-grid">
     <div class="doc-card">
         <a href="privacy.html">Privacy Policy</a>
-        <p>How we handle your data, what is stored, and retention policy.</p>
+        <p>Privacy policy text (owner review pending).</p>
     </div>
     <div class="doc-card">
         <a href="terms.html">Terms of Use</a>
@@ -124,7 +126,7 @@
     </div>
     <div class="doc-card">
         <a href="support.md">Support Policy</a>
-        <p>How to get help, response times, and supported Jira versions.</p>
+        <p>How to get help.</p>
     </div>
     <div class="doc-card">
         <a href="security.md">Security</a>

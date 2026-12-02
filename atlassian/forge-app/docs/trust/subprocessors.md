@@ -1,5 +1,10 @@
 # Subprocessors
 
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
+
 **Last updated: 2026-03-02**
 
 > This document lists third-party service providers (subprocessors). For complete list, see **[SUBPROCESSORS.md](SUBPROCESSORS.md)**.

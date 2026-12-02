@@ -288,7 +288,7 @@ bash ../../workspaces/Firsttry/atlassian/forge-app/scripts/proof/selftest_phase4
 ## Contact & Support
 
 For questions about this proof pack:
-- **Email:** audit@firsttry.run
+- **Email:** *contact channel being set up*
 - **Docs:** Project README + inline comments
 - **CI/CD logs:** GitHub Actions artifacts (30-day retention)
 

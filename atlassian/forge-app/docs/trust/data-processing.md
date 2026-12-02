@@ -1,5 +1,10 @@
 # Data Processing
 
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
+
 **Last updated: 2026-03-02**
 
 > This document describes data processing architecture. For detailed technical specifications, see **[DATA_FLOW.md](DATA_FLOW.md)** and **[ARCHITECTURE.md](ARCHITECTURE.md)**.
@@ -176,9 +181,9 @@ See [Privacy Policy](privacy-policy.md) for more on data subject rights.
 <!-- BEGIN: GENERATED_FACTS -->
 ### Outbound Egress (Generated)
 
-**Runtime external URL literals in src/:** 20
+**Runtime external URL literals in src/:** 6
 
-**Offline source scan (as of 2026-03-02):** Detected 20 external URL literal(s) in src/ (see evidence: /tmp/ft_marketplace_trustfacts_20260302T104810Z_26392/verifiers/01_scan/runtime_urls.txt).
+**Offline source scan:** Detected 6 external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
 **Classification:** URL literals found in src/resolvers/phase2_config.ts are input validation patterns (ALLOWED_WEBHOOK_ORIGINS), not actual egress endpoints. Actual external service URLs, if configured, are provided via environment/Forge storage, not hardcoded.
 

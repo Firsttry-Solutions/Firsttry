@@ -1,8 +1,7 @@
 # Manifest Scopes Reference
 
 **Auto-generated from:** `manifest.yml`
-**Generated at:** 2026-03-02T10:48:16Z
-**Git SHA:** 273236282e09f08b5c91e691340dc080c11119f7
+**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte.
 
 <!-- BEGIN: GENERATED -->
 

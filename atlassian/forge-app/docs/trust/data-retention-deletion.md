@@ -1,5 +1,10 @@
 # Data Retention & Deletion
 
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
+
 **Last updated: 2026-03-02**
 
 > This document describes data lifecycle management. For uninstall behavior, see **[UNINSTALL_DELETION.md](UNINSTALL_DELETION.md)**.
@@ -60,10 +65,10 @@ To request data deletion:
 
 Data is retained until the app is uninstalled OR customer explicitly requests deletion via support channel.
 
-**Deletion SLA:** We do not publish a fixed deletion SLA in calendar days. Upon receiving a deletion request via support@firsttry.solutions, we will confirm completion per request (typically within a few business days).
+**Deletion SLA:** We do not publish a fixed deletion SLA in calendar days. Upon receiving a deletion request via *support contact channel being set up*, we will confirm completion per request (typically within a few business days).
 
 **How to request deletion:**
-1. Email support@firsttry.solutions with subject "Data Deletion Request"
+1. Email *support contact channel being set up* with subject "Data Deletion Request"
 2. Include your Atlassian site URL and app installation details
 3. We will confirm deletion and provide evidence upon completion
 <!-- END: GENERATED_FACTS -->

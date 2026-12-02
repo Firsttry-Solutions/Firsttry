@@ -1,5 +1,10 @@
 # Offline Proof Pack Verification
 
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
+
 A security reviewer or procurement auditor can independently verify the production readiness evidence without network access and without trusting the CI system.
 
 ## Proof Pack identity: PRESEAL vs FINAL

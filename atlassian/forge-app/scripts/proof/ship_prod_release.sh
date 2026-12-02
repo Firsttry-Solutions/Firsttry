@@ -120,7 +120,7 @@ echo "[FT_SHIP] ═════════════════════�
 echo "[FT_SHIP] STEP 1: Git Baseline"
 echo "[FT_SHIP] ══════════════════════════════════════════════════════"
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # Must be clean
 if ! git diff --quiet --exit-code; then

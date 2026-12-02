@@ -1,5 +1,8 @@
 # Audit Attestation Template
 
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
+
 ## Attestation Metadata
 
 **Date:** YYYY-MM-DD  
@@ -15,7 +18,7 @@
 **Name:** [Your Full Name]  
 **Role:** [Security Auditor / Technical Reviewer / Compliance Officer]  
 **Organization:** [Your Organization]  
-**Email:** [your.email@example.com]  
+**Email:** [reviewer e-mail address]  
 **Date of Review:** YYYY-MM-DD
 
 ## Environment Details

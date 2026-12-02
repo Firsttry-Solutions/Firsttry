@@ -1,4 +1,6 @@
 Version: v1.0.0
+
+**Setup requirements:** The app is installed on a Jira Cloud site by a Jira/site administrator who approves the scopes declared in `manifest.yml`. Running an access review, exporting its result, reading or changing configuration and changing the schedule require Jira administrator permission, checked on the server (`atlassian/forge-app/src/security/requireJiraAdmin.ts`). The weekly snapshot schedule is off until an administrator enables it. No external service, API key or credential is required. Administrator action is part of installing and operating it.
 Effective Date: 2026-01-14
 Changelog: docs/CHANGELOG_PRIVACY.md
 
@@ -17,9 +19,9 @@ Changelog: docs/CHANGELOG_PRIVACY.md
 
 ## Overview
 
-FirstTry is an **automatic, zero-touch** Atlassian Forge app that analyzes Jira data to detect and report configuration drift. This document describes what data is collected, how it is used, and how it is protected.
+FirstTry is an Atlassian Forge app that analyzes Jira data to detect and report configuration drift. This document describes what data is collected, how it is used, and how it is protected.
 
-**Key Principle**: FirstTry operates automatically with no setup steps. No user behavior tracking, analytics, or profiling.
+**Key Principle**: No user behavior tracking, analytics, or profiling.
 
 **Data Control Model**: Customers remain the data controllers of their Jira data. FirstTry processes data solely within Atlassian Forge under the customer's Atlassian agreement.
 

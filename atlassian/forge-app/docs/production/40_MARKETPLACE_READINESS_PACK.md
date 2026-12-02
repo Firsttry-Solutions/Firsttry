@@ -1,5 +1,7 @@
 # Marketplace Readiness Pack
 
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
 **Audit Date**: 2026-02-25 UTC  
 **Repository**: atlassian/forge-app  
 **Version**: 2.14.0  
@@ -102,7 +104,7 @@ This pack contains all evidence required for marketplace submission, including:
 ## Section 4: Operational Readiness
 
 
-**Support Contact**: support@firsttry.run  
+**Support Contact**: *support contact channel being set up*  
 - Verified in scope allowlist tests
 
 **Incident Handling**:
@@ -171,7 +173,7 @@ This pack contains all evidence required for marketplace submission, including:
 - ✅ docs/SECURITY.md (security guidelines)
 - ✅ docs/PRIVACY.md (data handling)
 - ✅ docs/PRIVACY_POLICY.md (privacy policy)
-- ✅ Support contact (contact@firsttry.run)
+- ✅ Support contact (*general contact channel being set up*)
 
 **Absent**:
 - ❌ docs/ ARCHITECTURE.md (acceptable - not critical for Phase-4)

@@ -1,5 +1,8 @@
 # Evidence & Audit Documentation
 
+**Owner**: FirstTry (named owner pending)  
+**Review Cycle**: Not yet established  
+
 ## Overview
 
 This directory contains evidence artifacts and human-readable documentation for FirstTry's enterprise audit system (v3.1). All evidence is generated deterministically without network dependencies.

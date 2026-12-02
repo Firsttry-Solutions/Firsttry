@@ -31,25 +31,17 @@ jobs:
           
           # Pattern 1: Exact JWT header
           echo "Pattern 1: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
-          if rg -n "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" . \
+          bash tools/ci/forbid_pattern.sh "JWT header pattern" "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" . \
             --glob '!tools/security/**' \
             --glob '!**/tests/security/**' \
-            --glob '!.github/workflows/jwt-pattern-gate.yml' \
-            2>/dev/null; then
-            echo "❌ FAIL: JWT header pattern found in working tree"
-            exit 1
-          fi
+            --glob '!.github/workflows/jwt-pattern-gate.yml'
           
           # Pattern 2: Bearer JWT
           echo "Pattern 2: Bearer JWT (Bearer + base64.base64.base64)"
-          if rg -n "\bBearer\s+[A-Za-z0-9\-_=]{20,}\.[A-Za-z0-9\-_=]{20,}\.[A-Za-z0-9\-_=]{20,}" . \
+          bash tools/ci/forbid_pattern.sh "Bearer JWT pattern" "\bBearer\s+[A-Za-z0-9\-_=]{20,}\.[A-Za-z0-9\-_=]{20,}\.[A-Za-z0-9\-_=]{20,}" . \
             --glob '!tools/security/**' \
             --glob '!**/tests/security/**' \
-            --glob '!.github/workflows/jwt-pattern-gate.yml' \
-            2>/dev/null; then
-            echo "❌ FAIL: Bearer JWT pattern found in working tree"
-            exit 1
-          fi
+            --glob '!.github/workflows/jwt-pattern-gate.yml'
           
           # Pattern 3: Standalone JWT-like tokens
           echo "Pattern 3: Standalone JWT tokens (base64.base64.base64, 20+ chars each)"

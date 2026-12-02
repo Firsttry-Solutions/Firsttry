@@ -33,9 +33,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Install ripgrep (required by repository gates)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ripgrep
+          rg --version
+
       - uses: actions/setup-node@v4
         with:
-          node-version: "18"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: "atlassian/forge-app/package-lock.json"
 
@@ -92,6 +98,14 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+
+      - name: Install official Forge CLI (required by the enterprise audit; pinned)
+        run: |
+          set -euo pipefail
+          npm install -g @forge/cli@16.0.0
+          forge --version
+          # Non-interactive CLI use requires the analytics preference to be saved (local setting, no credentials involved).
+          forge settings set usage-analytics false
 
       - name: Run enterprise audit v3.1 (F100 offline - 5x stability)
         working-directory: atlassian/forge-app

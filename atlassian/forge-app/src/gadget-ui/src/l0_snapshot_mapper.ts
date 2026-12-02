@@ -36,7 +36,7 @@ import { computeExecutiveMetrics } from "../../executive/governanceScore";
 
 // Support link configuration (mailto: for user accessibility)
 // Must match docs/CONTACTS.md canonical value
-const SUPPORT_EMAIL = "contact@firsttry.run";
+const SUPPORT_EMAIL = "contact.us@opsiq.solutions";
 const SUPPORT_URL = `mailto:${SUPPORT_EMAIL}`;
 
 export interface L0SnapshotResponse {

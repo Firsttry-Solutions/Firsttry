@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "description": "Allowlist of contact addresses that the owner has verified and that may appear in PUBLIC output. An address is added only in the same reviewed change as its evidence. Every entry requires: address, verified_by, verified_at (YYYY-MM-DD), inbound_test, outbound_test, evidence_ref. Initially EMPTY: no contact address is verified, so public pages state 'Contact channel being set up'.",
+  "verified_contacts": []
+}
