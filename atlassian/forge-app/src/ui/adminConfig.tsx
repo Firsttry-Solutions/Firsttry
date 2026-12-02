@@ -70,7 +70,7 @@ export class AdminConfigPanel {
               <label for="domains">Allowed Email Domains</label>
               <textarea
                 id="domains"
-                placeholder="example.com&#10;company.org"
+                placeholder="one domain per line"
                 rows="5"
               >${allowedDomainsText}</textarea>
               <small>One domain per line (lowercase, no wildcards)</small>
@@ -81,7 +81,7 @@ export class AdminConfigPanel {
               <input
                 type="password"
                 id="slackWebhook"
-                placeholder="https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXX"
+                placeholder="Slack incoming-webhook URL"
                 value="${slackUrl}"
               />
               <small>Must be https://hooks.slack.com</small>
@@ -92,7 +92,7 @@ export class AdminConfigPanel {
               <input
                 type="password"
                 id="genericWebhook"
-                placeholder="https://your-domain.com/alerts"
+                placeholder="https URL on an approved origin"
                 value="${genericUrl}"
               />
               <small>Must be allowlisted in manifest (for relay services)</small>

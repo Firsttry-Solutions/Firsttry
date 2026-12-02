@@ -3151,7 +3151,7 @@ function wireExportButtons() {
     for (const script of document.scripts) {
       if (script.src && script.src.includes('/app.')) {
         // Extract the part after /app. and before .js
-        // Examples: /app.f1c06fb.js, http://cdn.../app.f1c06fb.js
+        // Examples: /app.f1c06fb.js, <origin>/app.f1c06fb.js
         const match = script.src.match(/\/app\.([0-9a-f]+)\.js/);
         if (match && match[1]) {
           loadedEntry = script.src;

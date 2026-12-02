@@ -1130,7 +1130,7 @@ h1 {
 
 /* ========================================================================
    CSP COMPLIANCE: HELPER CLASSES FOR DOM MUTATIONS & INLINE STYLES
-   Fix for: https://jira.atlassian.com/browse/CSP-INLINE-STYLES
+   Fix for: CSP-INLINE-STYLES (Atlassian Jira issue key)
    ======================================================================== */
 
 /* Display control (replaces .style.display mutations) */

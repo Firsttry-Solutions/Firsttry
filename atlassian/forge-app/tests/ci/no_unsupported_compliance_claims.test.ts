@@ -1,0 +1,38 @@
+/**
+ * FirstTry has no ISO 27001 / SOC 2 / FedRAMP / GDPR certification or attestation of its own.
+ * Runtime source must not assert one. Statements about the Atlassian platform belong in reviewed documentation, with the
+ * attribution "Atlassian platform", never as application data.
+ */
+import { describe, it, expect } from 'vitest';
+import fs from 'fs';
+import path from 'path';
+
+const SRC = path.resolve(__dirname, '..', '..', 'src');
+// Claim phrasing only. Framework labels used to map findings to controls (e.g. 'ISO27001', 'ISO 27001' in controlMapping) are not claims.
+const CLAIM = /ISO ?27001:20\d\d|(ISO ?27001|SOC ?2( Type (I|II))?)[ -](certified|audited|compliant|attested)|SOC ?2 Type (I|II)\b|FedRAMP|GDPR[ -](compliant|certified)|\bC5:2020|binding and enforced by contract/i;
+
+function walk(d: string, out: string[] = []): string[] {
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    if (e.name === 'node_modules' || e.name === 'dist') continue;
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p, out);
+    else if (/\.(ts|tsx|js|mjs|json|html)$/.test(e.name) && !/\.(test|spec)\./.test(e.name) && !p.includes('__tests__')) out.push(p);
+  }
+  return out;
+}
+
+describe('no unsupported compliance claims in runtime source', () => {
+  it('finds none in src/', () => {
+    const hits = walk(SRC).filter((f) => CLAIM.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(SRC, f));
+    expect(hits).toEqual([]);
+  });
+  it('the detector itself matches the claims it exists to block (negative control)', () => {
+    for (const s of ['ISO 27001:2022 certified', 'ISO 27001 certified', 'SOC 2 Type II audited', 'FedRAMP Moderate', 'GDPR Compliant', 'This statement is binding and enforced by contract']) {
+      expect(CLAIM.test(s)).toBe(true);
+    }
+  });
+  it('does not flag a plain control-framework label (negative control for false positives)', () => {
+    expect(CLAIM.test("framework: 'ISO 27001'")).toBe(false);
+    expect(CLAIM.test("REVIEWFAIL_TO_ISO27001")).toBe(false);
+  });
+});
