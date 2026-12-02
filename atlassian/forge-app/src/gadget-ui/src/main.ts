@@ -3412,7 +3412,11 @@ async function proceedWithBoot() {
         // ================================================================
         console.log('[FT_PROOF] UI_ECL_PANEL_RENDER_INTENT=1');
         const _ftEclMount = document.getElementById('ft-ecl-enterprise-mount');
-        if (!_ftEclMount) {
+        if (!_ftEclMount && dashState.status !== 'AVAILABLE') {
+            // The governance mount exists only in the AVAILABLE layout. NO_SNAPSHOT / INVALID_SNAPSHOT / HARD_ERROR (including a new
+            // installation's first run) render without it by design, so there is nothing to mount. Not an error.
+            console.info('[FT_PROOF] UI_ECL_MOUNT_NOT_APPLICABLE_FOR_STATUS=' + String(dashState.status));
+        } else if (!_ftEclMount) {
             // Phase4.1.1: screen-aware mount guard — scope screen has no ECL mount
             const isScopeScreen = !!(document.body && document.body.innerText &&
                 document.body.innerText.includes('Scope Boundaries & Explicit Non-Goals'));
