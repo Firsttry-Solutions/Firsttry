@@ -564,6 +564,8 @@ This checklist provides external auditors + penetration testers with clear entry
 
 3. Rebuild from source and compare hashes:
    ```bash
+   # NOTE (R18): the root Dockerfile is outside the release path and its pinned base-image digest is malformed (registry answers 400);
+   # this command is expected to fail until the digest is replaced with a real registry digest. Do not treat it as a release check.
    docker build -t firsttry:check -f Dockerfile .
    docker run firsttry:check npm run build
    # Compare build hash to known good value

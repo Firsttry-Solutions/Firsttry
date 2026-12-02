@@ -117,7 +117,41 @@ describe('forbidden-string gate (fail closed)', () => {
       `const a = { riskTier: 'LOW', status: 'UNKNOWN' };`,
       `const a = { status: x || 'INITIALIZING' };`,
       `return { status: 'NOT_AVAILABLE' };`,
+      // audit-found bypass forms (final delta audit)
+      `const p = ["UNK", "NOWN"]; const a = { status: p.join("") };`,
+      `const p = ["UNK", "NOWN"]; const a = { status: [...p].join("") };`,
+      `const [p, q] = ["UNK", "NOWN"]; const a = { status: p + q };`,
+      `let p = "UNK"; p += "NOWN"; const a = { status: p };`,
+      `const o = { a: "UNK" }; const a = { status: o.a + "NOWN" };`,
+      `const a = { status: "xUNKNOWN".slice(1) };`,
+      `const a = { status: "UNKNOWNx".substring(0, 7) };`,
+      `const a = { status: "UNKNOWNZ".split("Z")[0] };`,
+      `const a = { status: "NWONKNU".split("").reverse().join("") };`,
+      `const a = { status: "INITIALIZING".replace("X", "") };`,
+      `const a = { status: "OWN".padStart(7, "UNKN") };`,
+      `const a = { status: String.fromCharCode(85, 78, 75, 78, 79, 87, 78) };`,
+      `const a = { status: atob("VU5LTk9XTg==") };`,
+      `const { s } = { s: "UNKNOWN" }; const a = { status: s };`,
+      `const a = { status: cond ? "OK" : "NOT_AVAILABLE" };`,
     ];
+    it('scope-aware: a benign same-named variable elsewhere cannot mask a forbidden one, and cannot create a false finding', () => {
+      const masked = emit('function f1() { const x = "UNKNOWN"; return { status: x }; }\nfunction f2() { const x = "OK"; return { status: x }; }');
+      expect(masked.status).toBe(1);
+      const benign = emit('function g1() { const riskTier = "UNKNOWN"; return { riskTier }; }\nfunction g2() { const riskTier = "OK"; const y = "OK"; return { status: y, riskTier }; }');
+      expect(benign.status).toBe(0);
+    });
+    it('catches an imported constant (one-hop relative import) and a namespace-imported constant', () => {
+      const r1 = forbid(fixture((root) => {
+        fs.writeFileSync(path.join(root, 'src/consts.ts'), 'export const K = "UNKNOWN";\n');
+        edit(root, 'src/gadget-resolver.ts', (s) => s + '\nimport { K } from "./consts";\nconst a = { status: K };\n');
+      }));
+      expect(r1.status).toBe(1);
+      const r2 = forbid(fixture((root) => {
+        fs.writeFileSync(path.join(root, 'src/consts.ts'), 'export const K = "INITIALIZING";\n');
+        edit(root, 'src/gadget-resolver.ts', (s) => s + '\nimport * as C from "./consts";\nconst a = { status: C.K };\n');
+      }));
+      expect(r2.status).toBe(1);
+    });
     for (const line of BAD) it(`catches: ${line}`, () => { expect(emit(line).status).toBe(1); });
     const OK = [
       `if (raw.status === 'UNKNOWN') {}`,
@@ -132,6 +166,8 @@ describe('forbidden-string gate (fail closed)', () => {
       `const a = { backendGitShaShort: SHA || 'unknown' };`,
       `const m = payload.marker || 'UNKNOWN_MARKER';`,
       `const a = { status: 'AVAILABLE' };`,
+      `const p = ["OK", "FINE"]; const a = { status: p.join("") };`,
+      `const a = { snapshotKind: ["UNK", "NOWN"].join("") };`,
     ];
     for (const line of OK) it(`allows: ${line}`, () => { expect(emit(line).status).toBe(0); });
   });

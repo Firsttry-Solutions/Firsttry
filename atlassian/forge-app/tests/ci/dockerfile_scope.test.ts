@@ -18,6 +18,17 @@ describe('root Dockerfile is not part of any release or supported CI path', () =
       expect(/docker\s+(build|run|compose|buildx)|docker\/build-push-action|Dockerfile|devcontainer|^\s*container:\s*$/im.test(t), f).toBe(false);
     }
   });
+  it('no repository script, tool, composite action or Makefile builds or runs the root Dockerfile', () => {
+    const roots = ['scripts', 'tools', 'atlassian/forge-app/tools', '.github/actions'].map((d) => path.join(REPO, d)).filter((d) => fs.existsSync(d));
+    const files: string[] = [];
+    const walk = (d: string) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.name === 'node_modules') continue; const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else files.push(p); } };
+    roots.forEach(walk); if (fs.existsSync(path.join(REPO, 'Makefile'))) files.push(path.join(REPO, 'Makefile'));
+    const offenders = files.filter((f) => /\.(sh|mjs|js|ts|yml|yaml|json)$|Makefile$/.test(f))
+      .filter((f) => /docker\s+(build|run|compose|buildx)\b[^\n]*(-f\s*(\.\/)?Dockerfile\b|\s\.\s*$)/m.test(fs.readFileSync(f, 'utf8')))
+      .map((f) => path.relative(REPO, f))
+      .filter((f) => !/\.firsttry\//.test(f));
+    expect(offenders).toEqual([]);
+  });
   it('no npm script in the forge app builds or runs a Dockerfile', () => {
     const scripts = JSON.stringify(JSON.parse(fs.readFileSync(path.join(APP, 'package.json'), 'utf8')).scripts);
     expect(/docker|Dockerfile/i.test(scripts)).toBe(false);

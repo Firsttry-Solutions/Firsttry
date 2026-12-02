@@ -324,4 +324,24 @@ describe('R18 audit regressions (fail-closed reconciliation)', () => {
     }
     await expect(ps.setPolicy({ ...policy(90), tenant_id: 'someone-else' })).rejects.toThrow(/Tenant mismatch/);
   });
+
+  it('a storage listing failure aborts the run: no marker persisted, nothing deleted (audit: list failure was read as "no evidence")', async () => {
+    snap('hist', 150); snap('recent', 5);
+    const api = await import('@forge/api');
+    const spy = vi.spyOn(api.storage as any, 'list').mockImplementationOnce(() => { throw new Error('boom'); });
+    await expect(enforce()).rejects.toThrow(/RETENTION_LIST_FAILED/);
+    spy.mockRestore();
+    expect(kv.has(getRetentionOriginKey(T))).toBe(false);
+    expect(ids()).toBe(2);
+    await enforce(); // recovered run classifies correctly
+    expect(JSON.parse(kv.get(getRetentionOriginKey(T))!).state).toBe('historical_unknown');
+    expect(ids()).toBe(2);
+  });
+  it('an unreadable or unparseable snapshot record aborts the run instead of being skipped', async () => {
+    snap('a', 150);
+    kv.set(getSnapshotKey(T, 'bad'), '{not json');
+    await expect(enforce()).rejects.toThrow(/RETENTION_PARSE_FAILED/);
+    expect(kv.has(getRetentionOriginKey(T))).toBe(false);
+    expect(ids()).toBe(2);
+  });
 });

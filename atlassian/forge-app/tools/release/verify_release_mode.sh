@@ -12,7 +12,9 @@
 #                    * --release-sha must equal the checked-out HEAD;
 #                    * --approval-comment-id names a GitHub issue/PR comment, authored by a human account (type User) that holds
 #                      ADMIN permission on the repository, whose body contains the exact line "RELEASE-APPROVE <release-sha>"
-#                      and the attestation lines "CONTACT-MONITORING-VERIFIED" and (release only) "FORGE-COLD-INSTALL-VERIFIED";
+#                      and the attestation lines "CONTACT-MONITORING-VERIFIED" and (release only) "FORGE-COLD-INSTALL-VERIFIED" and
+#                      "AUDIT-DECISION-SHA256 <sha256 of the --audit-decision file>" (prose lines only: code fences and HTML comments ignored);
+#                    * --repo must be Firsttry-Solutions/Firsttry;
 #                    * (release only) each required workflow must have a successful run for that exact SHA, queried live.
 #                  A self-attested JSON/text file alone can never authorise release. The gate fails closed when gh is unavailable.
 #   publication  : public trust-centre / Pages publication: the contact checks and the approval record (contact attestation only).
@@ -90,6 +92,8 @@ evidence_ok=1
 if ! printf '%s' "$RSHA" | grep -Eq '^[0-9a-f]{40}$'; then note "--release-sha (40 hex) is required"; evidence_ok=0; fi
 if ! printf '%s' "$ACID" | grep -Eq '^[0-9]{1,15}$'; then note "--approval-comment-id (numeric GitHub comment id) is required"; evidence_ok=0; fi
 if ! printf '%s' "$REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then note "--repo owner/name (or GITHUB_REPOSITORY) is required"; evidence_ok=0; fi
+ALLOWED_REPO="Firsttry-Solutions/Firsttry"
+if [ "$evidence_ok" = 1 ] && [ "${FT_RELEASE_SELFTEST:-}" != "1" ] && [ "$REPO" != "$ALLOWED_REPO" ]; then note "--repo must be $ALLOWED_REPO (got $REPO)"; evidence_ok=0; fi
 if [ "$evidence_ok" = 1 ]; then
   if [ "${FT_RELEASE_SELFTEST:-}" = "1" ]; then HEAD_SHA="${FT_RELEASE_HEAD_SHA:-}"; else HEAD_SHA=$(git -C "$APP_ROOT" rev-parse HEAD 2>/dev/null || echo ""); fi
   [ "$HEAD_SHA" = "$RSHA" ] || note "release sha $RSHA is not the checked-out HEAD (${HEAD_SHA:-unknown})"
@@ -102,9 +106,14 @@ if [ "$evidence_ok" = 1 ]; then
       printf '%s' "$comment" | jq -e '.user.type == "User"' >/dev/null 2>&1 || note "approval comment author $login is not a human User account"
       perm=$(gh api "repos/$REPO/collaborators/$login/permission" --jq .permission 2>/dev/null || echo "")
       [ "$perm" = "admin" ] || note "approval comment author $login does not hold admin permission on $REPO (got '${perm:-none}')"
-      body=$(printf '%s' "$comment" | jq -r '.body // ""' | tr -d '\r')
+      # Only prose lines count: fenced code blocks and HTML comments are removed first, so a quoted template cannot approve.
+      body=$(printf '%s' "$comment" | jq -r '.body // ""' | tr -d '\r' | awk 'BEGIN{f=0;c=0} /^[ \t]*```/{f=!f; next} f{next} { line=$0; while (1) { if (c) { i=index(line,"-->"); if (i==0) { line=""; break } line=substr(line,i+3); c=0 } else { i=index(line,"<!--"); if (i==0) break; j=index(substr(line,i+4),"-->"); if (j==0) { line=substr(line,1,i-1); c=1; break } line=substr(line,1,i-1) substr(line,i+4+j+2) } } print line }' )
       printf '%s\n' "$body" | grep -Fxq "RELEASE-APPROVE $RSHA" || note "approval comment lacks the exact line 'RELEASE-APPROVE $RSHA'"
       printf '%s\n' "$body" | grep -Fxq "CONTACT-MONITORING-VERIFIED" || note "approval comment lacks 'CONTACT-MONITORING-VERIFIED'"
+      if [ "$MODE" = "release" ] && [ -n "$AUDIT" ] && [ -f "$AUDIT" ]; then
+        dh=$(sha256sum "$AUDIT" | cut -d' ' -f1)
+        printf '%s\n' "$body" | grep -Fxq "AUDIT-DECISION-SHA256 $dh" || note "approval comment lacks the exact line 'AUDIT-DECISION-SHA256 $dh' (binds the decision file)"
+      fi
       if [ "$MODE" = "release" ]; then
         printf '%s\n' "$body" | grep -Fxq "FORGE-COLD-INSTALL-VERIFIED" || note "approval comment lacks 'FORGE-COLD-INSTALL-VERIFIED'"
       fi
@@ -112,11 +121,12 @@ if [ "$evidence_ok" = 1 ]; then
     if [ "$MODE" = "release" ]; then
       runs=$(gh api "repos/$REPO/actions/runs?head_sha=$RSHA&per_page=100" 2>/dev/null || echo "")
       if ! printf '%s' "$runs" | jq -e '.workflow_runs | type == "array"' >/dev/null 2>&1; then note "CI runs for $RSHA could not be read"; else
+        printf '%s' "$runs" | jq -e '(.total_count // 0) <= 100' >/dev/null 2>&1 || note "more than 100 workflow runs exist for $RSHA: cannot be evaluated completely"
         for wf in "${REQUIRED_WORKFLOWS[@]}"; do
-          printf '%s' "$runs" | jq -e --arg n "$wf" --arg s "$RSHA" '[.workflow_runs[] | select(.name == $n and .head_sha == $s and .conclusion == "success")] | length > 0' >/dev/null 2>&1 \
+          printf '%s' "$runs" | jq -e --arg n "$wf" --arg s "$RSHA" '[.workflow_runs[] | select(.name == $n and .head_sha == $s and .status == "completed" and .conclusion == "success")] | length > 0' >/dev/null 2>&1 \
             || note "no successful run of '$wf' for $RSHA"
-          printf '%s' "$runs" | jq -e --arg n "$wf" --arg s "$RSHA" '[.workflow_runs[] | select(.name == $n and .head_sha == $s and (.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out"))] | length == 0' >/dev/null 2>&1 \
-            || note "a run of '$wf' for $RSHA failed or was cancelled"
+          printf '%s' "$runs" | jq -e --arg n "$wf" --arg s "$RSHA" '[.workflow_runs[] | select(.name == $n and .head_sha == $s and (.status != "completed" or (.conclusion | IN("success","skipped","neutral") | not)))] | length == 0' >/dev/null 2>&1 \
+            || note "a run of '$wf' for $RSHA is unfinished or did not succeed"
         done
       fi
     fi

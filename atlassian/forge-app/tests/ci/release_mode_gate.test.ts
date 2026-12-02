@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'child_process';
 import fs from 'fs';
+import crypto from 'crypto';
 import os from 'os';
 import path from 'path';
 
@@ -25,20 +26,25 @@ function tree(o: { contacts?: object | null; allow?: object | null; decision?: s
 }
 const SHA = 'a'.repeat(40);
 const WORKFLOWS = ['CI Core - Forge App Tests', 'Marketplace Readiness Audit', 'CI Marketplace Pack (Privacy & Security)', 'Reviewer Demo Guard', 'Validate Pages Publication'];
-interface Ev { login?: string; type?: string; perm?: string | null; body?: string | null; runs?: { name: string; head_sha: string; conclusion: string }[] | null; head?: string; sha?: string }
+interface Ev { decisionHash?: string; login?: string; type?: string; perm?: string | null; body?: string | null; runs?: { name: string; head_sha: string; conclusion: string }[] | null; head?: string; sha?: string }
 function evidence(o: Ev = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-gh-'));
   const sha = o.sha ?? SHA;
-  const body = o.body === undefined ? `RELEASE-APPROVE ${sha}\r\nCONTACT-MONITORING-VERIFIED\r\nFORGE-COLD-INSTALL-VERIFIED\r\n` : o.body;
+  const body = o.body === undefined ? `RELEASE-APPROVE ${sha}\r\nCONTACT-MONITORING-VERIFIED\r\nFORGE-COLD-INSTALL-VERIFIED\r\nAUDIT-DECISION-SHA256 ${o.decisionHash ?? 'ACCEPT_HASH'}\r\n` : o.body;
   if (body !== null) fs.writeFileSync(path.join(dir, 'comment.json'), JSON.stringify({ user: { login: o.login ?? 'owner', type: o.type ?? 'User' }, body }));
   if (o.perm !== null) fs.writeFileSync(path.join(dir, 'perm.txt'), o.perm ?? 'admin');
-  if (o.runs !== null) fs.writeFileSync(path.join(dir, 'runs.json'), JSON.stringify({ workflow_runs: o.runs ?? WORKFLOWS.map((name) => ({ name, head_sha: sha, conclusion: 'success' })) }));
+  if (o.runs !== null) fs.writeFileSync(path.join(dir, 'runs.json'), JSON.stringify({ total_count: (o.runs ?? WORKFLOWS).length, workflow_runs: (o.runs ?? WORKFLOWS.map((name) => ({ name, head_sha: sha, conclusion: 'success', status: 'completed' }))).map((r: any) => ({ status: 'completed', ...r })) }));
   const bin = path.join(dir, 'bin'); fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env bash\nD="${dir}"\ncase "$2" in\n repos/*/issues/comments/*) cat "$D/comment.json" || exit 1;;\n repos/*/collaborators/*/permission) cat "$D/perm.txt" || exit 1;;\n repos/*/actions/runs*) cat "$D/runs.json" || exit 1;;\n *) exit 1;;\nesac\n`, { mode: 0o755 });
-  return { bin, head: o.head ?? SHA, sha };
+  return { bin, dir, head: o.head ?? SHA, sha };
 }
 const run = (args: string[], app?: string, ev: ReturnType<typeof evidence> | null = app ? evidence() : null) => {
   const full = [...args];
+  const di = args.indexOf('--audit-decision');
+  if (ev && di >= 0 && fs.existsSync(args[di + 1]) && fs.existsSync(path.join(ev.dir, 'comment.json'))) {
+    const h = crypto.createHash('sha256').update(fs.readFileSync(args[di + 1])).digest('hex');
+    const cp = path.join(ev.dir, 'comment.json'); fs.writeFileSync(cp, fs.readFileSync(cp, 'utf8').replace('ACCEPT_HASH', h));
+  }
   if (app && ev && !args.includes('--release-sha')) full.push('--release-sha', ev.sha, '--approval-comment-id', '4242', '--repo', 'o/r');
   return spawnSync('bash', [GATE, ...full], { encoding: 'utf8', env: { ...process.env, ...(app && ev ? { FT_RELEASE_APP_ROOT: app, FT_RELEASE_SELFTEST: '1', FT_RELEASE_HEAD_SHA: ev.head, PATH: `${ev.bin}:${process.env.PATH}` } : {}) } });
 };
@@ -177,6 +183,31 @@ describe('release-mode gate', () => {
       const t = tree(); const ev = evidence();
       const r = spawnSync('bash', [GATE, '--mode', 'release', '--audit-decision', t.dec, '--release-sha', 'abc', '--approval-comment-id', 'x; rm -rf /', '--repo', 'o/r'], { encoding: 'utf8', env: { ...process.env, FT_RELEASE_APP_ROOT: t.app, FT_RELEASE_SELFTEST: '1', FT_RELEASE_HEAD_SHA: ev.head, PATH: `${ev.bin}:${process.env.PATH}` } });
       expect(r.status).toBe(1);
+    });
+    it('blocks when the approval does not bind the audit-decision file by hash (wrong hash)', () => {
+      const t = tree(); const r = run(['--mode', 'release', '--audit-decision', t.dec], t.app, evidence({ body: `RELEASE-APPROVE ${SHA}\nCONTACT-MONITORING-VERIFIED\nFORGE-COLD-INSTALL-VERIFIED\nAUDIT-DECISION-SHA256 ${'0'.repeat(64)}\n` }));
+      expect(r.status).toBe(1); expect(r.stderr).toContain('AUDIT-DECISION-SHA256');
+    });
+    it('ignores approval lines inside fenced code blocks, HTML comments and quoted prose', () => {
+      const lines = `RELEASE-APPROVE ${SHA}\nCONTACT-MONITORING-VERIFIED\nFORGE-COLD-INSTALL-VERIFIED\nAUDIT-DECISION-SHA256 ACCEPT_HASH`;
+      expect(rel(evidence({ body: '```\n' + lines + '\n```' })).status).toBe(1);
+      expect(rel(evidence({ body: '<!--\n' + lines + '\n-->' })).status).toBe(1);
+      expect(rel(evidence({ body: lines.split('\n').map((l) => '> ' + l).join('\n') })).status).toBe(1);
+    });
+    it('blocks when a required workflow also has an unfinished, action_required or startup_failure run for the SHA', () => {
+      const ok = WORKFLOWS.map((name) => ({ name, head_sha: SHA, conclusion: 'success', status: 'completed' }));
+      for (const extra of [{ conclusion: null, status: 'in_progress' }, { conclusion: 'action_required', status: 'completed' }, { conclusion: 'startup_failure', status: 'completed' }]) {
+        expect(rel(evidence({ runs: [...ok, { name: WORKFLOWS[1], head_sha: SHA, ...extra }] })).status, JSON.stringify(extra)).toBe(1);
+      }
+    });
+    it('a skipped duplicate next to a success does not block (only unfinished or unsuccessful runs do)', () => {
+      const ok = WORKFLOWS.map((name) => ({ name, head_sha: SHA, conclusion: 'success', status: 'completed' }));
+      expect(rel(evidence({ runs: [...ok, { name: WORKFLOWS[0], head_sha: SHA, conclusion: 'skipped', status: 'completed' }] })).status).toBe(0);
+    });
+    it('blocks when more than 100 runs exist (cannot be evaluated completely)', () => {
+      const dir = evidence(); const rp = path.join(dir.dir, 'runs.json');
+      const j = JSON.parse(fs.readFileSync(rp, 'utf8')); j.total_count = 101; fs.writeFileSync(rp, JSON.stringify(j));
+      expect(rel(dir).status).toBe(1);
     });
   });
 });

@@ -65,6 +65,20 @@ async function storageListByPrefix(
 }
 
 /**
+ * Strict variant for DELETION decisions: any listing, read or parse failure throws. An empty list that is really an error must
+ * never be mistaken for "no evidence" (that would classify a historical tenant as "default" and later delete its evidence).
+ */
+async function storageListByPrefixStrict(prefix: string): Promise<Array<{ key: string; value: unknown }>> {
+  const results: Array<{ key: string; value: unknown }> = [];
+  try {
+    for await (const item of storage.list({ prefix })) results.push(item);
+  } catch (error: any) {
+    throw new Error(`RETENTION_LIST_FAILED: ${error?.message || String(error)}; nothing deleted`);
+  }
+  return results;
+}
+
+/**
  * Snapshot Run Storage
  */
 export class SnapshotRunStorage {
@@ -258,6 +272,22 @@ export class SnapshotStorage {
     const key = getSnapshotKey(this.tenantId, snapshotId);
     const data = await storage.get(key);
     return data ? JSON.parse(data as string) : null;
+  }
+
+  /**
+   * Every snapshot of the tenant (all types), for retention decisions. Throws on ANY listing, read or parse failure.
+   */
+  async listAllSnapshotsStrict(): Promise<Snapshot[]> {
+    const kv = await storageListByPrefixStrict(getSnapshotKeyPrefix(this.tenantId));
+    const out: Snapshot[] = [];
+    for (const item of kv) {
+      let data: unknown;
+      try { data = await storage.get(item.key); } catch (e: any) { throw new Error(`RETENTION_READ_FAILED: ${item.key}: ${e?.message || String(e)}; nothing deleted`); }
+      if (data === undefined || data === null) continue; // expired or removed between list and read
+      try { out.push(JSON.parse(data as string) as Snapshot); } catch { throw new Error(`RETENTION_PARSE_FAILED: ${item.key}; nothing deleted`); }
+    }
+    out.sort((a, b) => compareISOStrings(b.captured_at, a.captured_at));
+    return out;
   }
 
   /**
@@ -495,16 +525,9 @@ export class RetentionEnforcer {
     
     const policy = await policyStorage.getPolicy();
     
-    // Read EVERY snapshot of the tenant (all pages, all types): classification must see the tenant's whole history, otherwise
-    // a young daily series would classify the tenant "default" while old weekly evidence exists (cross-type race), and a
-    // 1000-record window would hide older records from both age and FIFO decisions.
-    const allSnapshots: Snapshot[] = [];
-    const pageSize = 1000;
-    for (let page = 0; ; page++) {
-      const result = await snapshotStorage.listSnapshots(undefined, page, pageSize);
-      allSnapshots.push(...result.items);
-      if (result.items.length < pageSize) break;
-    }
+    // Read EVERY snapshot of the tenant (all types) with a STRICT read: a storage error aborts the run instead of looking like
+    // "no evidence" (cross-type race, pagination window and list-failure fail-open all closed here).
+    const allSnapshots: Snapshot[] = await snapshotStorage.listAllSnapshotsStrict();
     const snapshots = allSnapshots.filter((sn) => sn.snapshot_type === snapshotType);
 
     const nowMs = strictIsoMs(nowISO);
