@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// FirstTry Evidence Pack offline verifier (format firsttry-evidence-pack/2). Node 18+, no dependencies.
+// FirstTry Evidence Pack offline verifier (format firsttry-evidence-pack/2 and /3). Node 18+, no dependencies.
 // Usage: node verify.mjs <evidence-pack.zip>      Exit 0 = INTEGRITY_VERIFIED, 1 = verification failed, 2 = usage error.
 // Verifies INTEGRITY only (files present, listed, unmodified, mutually consistent). It does not prove authenticity or origin.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 
-const EXPECTED = ['README.txt', 'evidence.json', 'manifest.json', 'report.pdf', 'verify.mjs'];
+const EXPECTED_V2 = ['README.txt', 'evidence.json', 'manifest.json', 'report.pdf', 'verify.mjs'];
+const EXPECTED_V3 = ['README.txt', 'evidence.json', 'findings.csv', 'group_project_access.csv', 'manifest.json', 'project_access.csv', 'report.pdf', 'verify.mjs'];
+const GRANT_STATUS = ['EVALUATED', 'PARTIAL', 'NOT_EVALUATED'];
+const csvRows = (b) => { const t = b.toString('utf8'); return t.length === 0 ? -1 : t.split('\r\n').filter((x, i, a) => !(i === a.length - 1 && x === '')).length - 1; };
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const canonicalJson = (v) => { const sort = (x) => Array.isArray(x) ? x.map(sort) : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => { o[k] = sort(x[k]); return o; }, {}) : x; return JSON.stringify(sort(v)); };
 const crcTable = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let j = 0; j < 8; j++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
@@ -42,18 +45,19 @@ export function readZip(buf) {
 export function verifyPack(buf) {
   const { entries, failures } = readZip(buf);
   const fail = (code, detail) => failures.push(detail ? `${code}: ${detail}` : code);
-  for (const name of EXPECTED) if (!entries.has(name)) fail('MISSING_FILE', name);
-  for (const name of entries.keys()) if (!EXPECTED.includes(name)) fail('UNEXPECTED_FILE', name);
-
   let manifest = null;
   if (entries.has('manifest.json')) {
     try { manifest = JSON.parse(entries.get('manifest.json').toString('utf8')); } catch { fail('MALFORMED_MANIFEST', 'manifest.json is not valid JSON'); }
   }
+  const version = manifest && typeof manifest === 'object' && manifest !== null ? manifest.formatVersion : undefined;
+  const EXPECTED = version === 2 ? EXPECTED_V2 : EXPECTED_V3;
+  for (const name of EXPECTED) if (!entries.has(name)) fail('MISSING_FILE', name);
+  for (const name of entries.keys()) if (!EXPECTED.includes(name)) fail('UNEXPECTED_FILE', name);
   if (manifest) {
     if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) { fail('MALFORMED_MANIFEST', 'manifest is not an object'); manifest = null; }
   }
   if (manifest) {
-    if (manifest.format !== 'firsttry-evidence-pack' || manifest.formatVersion !== 2) { fail('UNSUPPORTED_FORMAT', `${manifest.format} v${manifest.formatVersion}`); manifest = null; }
+    if (manifest.format !== 'firsttry-evidence-pack' || (manifest.formatVersion !== 2 && manifest.formatVersion !== 3)) { fail('UNSUPPORTED_FORMAT', `${manifest.format} v${manifest.formatVersion}`); manifest = null; }
   }
   if (manifest) {
     if (!Array.isArray(manifest.files) || typeof manifest.evidenceCanonicalSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(manifest.evidenceCanonicalSha256)) { fail('MALFORMED_MANIFEST', 'files/evidenceCanonicalSha256 invalid'); manifest = null; }
@@ -78,14 +82,24 @@ export function verifyPack(buf) {
       let ev = null;
       try { ev = JSON.parse(entries.get('evidence.json').toString('utf8')); } catch { fail('MALFORMED_EVIDENCE', 'evidence.json is not valid JSON'); }
       if (ev) {
-        const ok = ev && ev.schema === 'firsttry-evidence/2' && ev.collection && typeof ev.collection.collectedAtUtc === 'string' && ev.collection.pagination && ev.collection.pagination.usersComplete === true && ev.collection.pagination.projectsComplete === true
+        const ok = ev && ev.schema === (version === 2 ? 'firsttry-evidence/2' : 'firsttry-evidence/3') && ev.collection && typeof ev.collection.collectedAtUtc === 'string' && ev.collection.pagination && ev.collection.pagination.usersComplete === true && ev.collection.pagination.projectsComplete === true
           && ev.accounts && Number.isInteger(ev.accounts.total) && ev.projects && Array.isArray(ev.projects.inventory) && ev.evaluation && typeof ev.evaluation === 'object' && Array.isArray(ev.limitations) && Array.isArray(ev.observations);
-        if (!ok) fail(ev && ev.schema !== 'firsttry-evidence/2' ? 'UNSUPPORTED_SCHEMA' : 'INVALID_EVIDENCE', 'evidence.json fails the documented schema or is incomplete/partial');
+        if (!ok) fail(ev && ev.schema !== (version === 2 ? 'firsttry-evidence/2' : 'firsttry-evidence/3') ? 'UNSUPPORTED_SCHEMA' : 'INVALID_EVIDENCE', 'evidence.json fails the documented schema or is incomplete/partial');
         else {
           const h = sha256(canonicalJson(ev));
           if (h !== manifest.evidenceCanonicalSha256) fail('EVIDENCE_HASH_MISMATCH', 'canonical hash of evidence.json differs from the manifest');
           if (ev.accounts.total !== ev.accounts.byType.atlassian + ev.accounts.byType.customer + ev.accounts.byType.app + ev.accounts.byType.other) fail('INVALID_EVIDENCE', 'account totals are inconsistent');
           if (ev.projects.total !== ev.projects.inventory.length) fail('INVALID_EVIDENCE', 'project total does not match the inventory');
+          if (version === 3) {
+            const ag = ev.accessGrants;
+            if (!ag || typeof ag !== 'object' || !GRANT_STATUS.includes(ag.status) || !Array.isArray(ag.findings) || !Array.isArray(ag.projects) || !Array.isArray(ag.groupProjectAccess)) fail('INVALID_EVIDENCE', 'accessGrants section is missing or malformed');
+            else {
+              if (ag.status === 'NOT_EVALUATED' && (ag.findings.length || ag.projects.length || ag.groupProjectAccess.length)) fail('INVALID_EVIDENCE', 'NOT_EVALUATED access grants must not carry findings');
+              if (csvRows(entries.get('findings.csv') || Buffer.alloc(0)) !== ag.findings.length) fail('CSV_EVIDENCE_MISMATCH', 'findings.csv rows differ from evidence.json');
+              if (csvRows(entries.get('group_project_access.csv') || Buffer.alloc(0)) !== ag.groupProjectAccess.length) fail('CSV_EVIDENCE_MISMATCH', 'group_project_access.csv rows differ from evidence.json');
+              if (csvRows(entries.get('project_access.csv') || Buffer.alloc(0)) !== ag.projects.length * 2) fail('CSV_EVIDENCE_MISMATCH', 'project_access.csv rows differ from evidence.json');
+            }
+          }
           const pdf = entries.get('report.pdf');
           if (pdf) {
             const t = pdf.toString('latin1');

@@ -23,6 +23,14 @@ modules:
         function: get-status-snapshot-fn
       thumbnail: https://www.atlassian.com/favicon.ico
 
+  # Primary customer workspace: Jira settings > Apps. Same UI resource and resolver as the gadget (no second code path); the gadget stays for compact summaries.
+  jira:adminPage:
+    - key: firsttry-evidence-admin-page
+      title: "FirstTry Evidence"
+      resource: govGadget2141
+      resolver:
+        function: get-status-snapshot-fn
+
   # PHASE 2: Drift Monitor function
   function:
     - key: driftMonitorScheduled

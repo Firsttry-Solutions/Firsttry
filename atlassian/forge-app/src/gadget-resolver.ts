@@ -1742,7 +1742,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
           try {
             const { buildEvidenceDocument } = await import('./export/evidencePack') as any;
             const ev = buildEvidenceDocument({ ...payload, snapshotId: key }, { generatedAtUtc: new Date().toISOString(), appVersion: BACKEND_APP_VERSION, buildSha: BACKEND_GIT_SHA_SHORT });
-            evidenceSummary = { collectedAtUtc: ev.collection.collectedAtUtc, snapshotId: key, accounts: ev.accounts, projects: { total: ev.projects.total }, administrators: ev.administrators, evaluation: ev.evaluation, observations: ev.observations, limitations: ev.limitations, usersComplete: ev.collection.pagination.usersComplete, projectsComplete: ev.collection.pagination.projectsComplete };
+            evidenceSummary = { collectedAtUtc: ev.collection.collectedAtUtc, snapshotId: key, accounts: ev.accounts, projects: { total: ev.projects.total }, administrators: ev.administrators, evaluation: ev.evaluation, observations: ev.observations, accessGrants: { status: ev.accessGrants.status, reason: ev.accessGrants.reason, projectsEvaluated: ev.accessGrants.projectsEvaluated, projectsFailed: ev.accessGrants.projectsFailed, findings: ev.accessGrants.findings, groupProjectAccess: ev.accessGrants.groupProjectAccess.slice(0, 25), groupProjectAccessTotal: ev.accessGrants.groupProjectAccess.length }, limitations: ev.limitations, usersComplete: ev.collection.pagination.usersComplete, projectsComplete: ev.collection.pagination.projectsComplete };
           } catch (e: any) { evidenceSummary = { outdated: true, reason: String(e?.message || e).slice(0, 80) }; }
         }
         const idx: any = await storage.get('ft:snapshot:index:v1');

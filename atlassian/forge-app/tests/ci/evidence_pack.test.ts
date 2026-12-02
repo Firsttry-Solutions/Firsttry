@@ -19,7 +19,24 @@ const USERS = [
   { accountId: 'usr-1', accountType: 'atlassian', displayName: 'Plain User', emailAddress: 'plain.user@corp.example', active: true },
 ];
 const json = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
+let grantsMode: 'ok' | 'forbidden' = 'ok';
+const SCHEME = { id: 10, name: 'Test scheme', permissions: [
+  { permission: 'BROWSE_PROJECTS', holder: { type: 'anyone' } },
+  { permission: 'BROWSE_PROJECTS', holder: { type: 'applicationRole' } },
+  { permission: 'BROWSE_PROJECTS', holder: { type: 'group', parameter: 'devs' } },
+  { permission: 'BROWSE_PROJECTS', holder: { type: 'group', parameter: '=HYPERLINK("http://x")' } },
+  { permission: 'ADMINISTER_PROJECTS', holder: { type: 'projectRole', parameter: '10002' } },
+  { permission: 'ADMINISTER_PROJECTS', holder: { type: 'user', parameter: 'acc-secret-1' } },
+  { permission: 'CREATE_ISSUES', holder: { type: 'group', parameter: 'not-tracked' } },
+] };
 function jira(u: string) {
+  if (u.startsWith('/rest/api/3/permissionscheme') || u.includes('/permissionscheme') || (u.includes('/role') && u.startsWith('/rest/api/3/project/'))) {
+    if (grantsMode === 'forbidden') return json(403, {});
+    if (u.startsWith('/rest/api/3/permissionscheme')) return json(200, { permissionSchemes: [SCHEME] });
+    if (u.endsWith('/permissionscheme')) return json(200, { id: 10, name: 'Test scheme' });
+    if (/\/role$/.test(u)) return json(200, { Administrators: 'https://x/rest/api/3/project/AAA/role/10002' });
+    return json(200, { id: 10002, name: 'Administrators', actors: [{ type: 'atlassian-group-role-actor', actorGroup: { displayName: 'jira-admins-demo' } }, { type: 'atlassian-user-role-actor', actorUser: { accountId: 'acc-secret-2' } }] });
+  }
   if (u.startsWith('/rest/api/3/mypermissions')) return json(200, { permissions: { ADMINISTER: { havePermission: true } } });
   if (u.startsWith('/rest/api/3/users/search')) { const s = Number(new URL('http://x' + u).searchParams.get('startAt')); return json(200, USERS.slice(s, s + 3)); } // 3 per page: exercises pagination
   if (u.startsWith('/rest/api/3/project/search')) return json(200, { isLast: true, values: [{ id: '1', key: 'AAA', name: 'Alpha', projectTypeKey: 'software', style: 'classic', isPrivate: false }, { id: '2', key: 'BBB', name: 'Beta', projectTypeKey: 'business', style: 'next-gen', isPrivate: true }] });
@@ -57,14 +74,15 @@ beforeAll(async () => {
 describe('evidence content and privacy', () => {
   it('has no account identifiers, names or e-mail addresses anywhere in the pack', () => {
     const all = Object.values(pack.files).map(b => b.toString('latin1')).join('\n');
-    for (const needle of ['adm-1', 'usr-1', 'app-0', 'cust-0', 'Admin Person', 'Plain User', 'admin.person@corp.example', 'c0@example.org', '@corp.example']) expect(all, needle).not.toContain(needle);
+    for (const needle of ['acc-secret-1', 'acc-secret-2', 'adm-1', 'usr-1', 'app-0', 'cust-0', 'Admin Person', 'Plain User', 'admin.person@corp.example', 'c0@example.org', '@corp.example']) expect(all, needle).not.toContain(needle);
   });
   it('reports correct aggregates and the real limitations; public access and affiliation are NOT_EVALUATED', () => {
     const ev = JSON.parse(pack.files['evidence.json'].toString());
     expect(ev.accounts).toMatchObject({ total: 9, active: 8, inactive: 1, byType: { atlassian: 2, customer: 2, app: 5, other: 0 } });
     expect(ev.administrators).toMatchObject({ status: 'EVALUATED_BY_GROUP_NAME', memberCount: 1 });
     expect(ev.projects.total).toBe(2);
-    expect(ev.evaluation.publicProjectAccess).toBe('NOT_EVALUATED');
+    expect(ev.evaluation.publicProjectAccess).toBe('EVALUATED');
+    expect(ev.evaluation.permissionSchemes).toBe('EVALUATED');
     expect(ev.evaluation.customerAccountOrganisationalAffiliation).toBe('NOT_EVALUATED');
     expect(ev.collection.pagination).toMatchObject({ usersPages: 4, usersComplete: true, projectsComplete: true });
     expect(ev.collection.siteRef).not.toMatch(/aaaaaaaa/);
@@ -79,11 +97,59 @@ describe('evidence content and privacy', () => {
     expect(pdf).toContain('%%EOF');
   });
   it('manifest lists the exact inventory with per-file hashes and sizes', () => {
-    expect(pack.manifest.files.map((f: any) => f.path)).toEqual(['README.txt', 'evidence.json', 'report.pdf', 'verify.mjs']);
+    expect(pack.manifest.files.map((f: any) => f.path)).toEqual(['README.txt', 'evidence.json', 'findings.csv', 'group_project_access.csv', 'project_access.csv', 'report.pdf', 'verify.mjs']);
     for (const f of pack.manifest.files) { expect(f.sha256).toBe(sha256(pack.files[f.path])); expect(f.bytes).toBe(pack.files[f.path].length); }
     expect(pack.manifest.evidenceCanonicalSha256).toBe(sha256(canonicalJson(JSON.parse(pack.files['evidence.json'].toString()))));
   });
   it('the embedded verifier is exactly the audited tool', () => expect(VERIFIER_SOURCE).toBe(readFileSync(join(__dirname, '../../tools/verify_evidence_pack.mjs'), 'utf8')));
+});
+
+describe('access grants: findings, group-to-project table, CSV', () => {
+  const ev = () => JSON.parse(pack.files['evidence.json'].toString());
+  it('raises evidenced findings with where / why / evidence / limits / investigation', () => {
+    const f = ev().accessGrants.findings;
+    const pub = f.find((x: any) => x.id === 'PUBLIC_PROJECT_ACCESS');
+    expect(pub).toMatchObject({ severity: 'HIGH', appliesTo: ['AAA', 'BBB'] });
+    for (const k of ['detected', 'why', 'evidence', 'limitations', 'investigate']) expect(pub[k], k).toBeTruthy();
+    expect(f.find((x: any) => x.id === 'ANY_LOGGED_IN_BROWSE').appliesTo).toEqual(['AAA', 'BBB']);
+    expect(f.find((x: any) => x.id === 'DIRECT_USER_GRANTS').detected).toMatch(/individual users/);
+  });
+  it('maps groups to projects, including access through a project role, and ignores untracked permissions', () => {
+    const rows = ev().accessGrants.groupProjectAccess;
+    expect(rows).toContainEqual({ group: 'devs', projectKey: 'AAA', permission: 'BROWSE_PROJECTS', via: 'direct', schemeName: 'Test scheme' });
+    expect(rows).toContainEqual({ group: 'jira-admins-demo', projectKey: 'BBB', permission: 'ADMINISTER_PROJECTS', via: 'role:Administrators', schemeName: 'Test scheme' });
+    expect(JSON.stringify(rows)).not.toContain('not-tracked');
+  });
+  it('CSV files match the evidence and neutralise spreadsheet formulas', () => {
+    const g = pack.files['group_project_access.csv'].toString();
+    expect(g.split('\r\n')[0]).toBe('group,project_key,permission,granted_via,permission_scheme');
+    expect(g).toContain("'=HYPERLINK");
+    expect(g).not.toMatch(/(^|,)=HYPERLINK/m);
+    expect(pack.files['findings.csv'].toString().split('\r\n').filter(Boolean).length).toBe(ev().accessGrants.findings.length + 1);
+  });
+  it('a CSV that disagrees with the evidence is rejected even when the manifest is re-hashed', () => {
+    let f = entriesOf(pack.zip); f['group_project_access.csv'] = Buffer.from(f['group_project_access.csv'].toString().split('\r\n').slice(0, 3).join('\r\n') + '\r\n');
+    f = withManifest(f, m => { const e = m.files.find((x: any) => x.path === 'group_project_access.csv'); e.sha256 = sha256(f['group_project_access.csv']); e.bytes = f['group_project_access.csv'].length; });
+    expect(codes(rezip(f))).toContain('CSV_EVIDENCE_MISMATCH');
+  });
+  it('NOT_EVALUATED grants carry no findings, and a lie about it is rejected', async () => {
+    grantsMode = 'forbidden';
+    const { handler } = await import('../../src/gadget-resolver');
+    kv.clear();
+    await (handler as any)({ call: { functionKey: 'ft_getDashboardState_v1', payload: { action: 'RUN_ACCESS_REVIEW' } }, context: CTX, action: 'RUN_ACCESS_REVIEW' });
+    grantsMode = 'ok';
+    const key = [...kv.keys()].find(k => /^ft:snapshot:governance:\d+$/.test(k))!;
+    const p2 = buildPack({ ...(kv.get(key) as any), snapshotId: key }, { generatedAtUtc: '2026-12-03T10:00:00.000Z', appVersion: '2.14.0', buildSha: 'abcdef1' });
+    const e2 = JSON.parse(p2.files['evidence.json'].toString());
+    expect(e2.accessGrants).toMatchObject({ status: 'NOT_EVALUATED', findings: [] });
+    expect(e2.accessGrants.reason).toMatch(/HTTP_403/);
+    expect(e2.evaluation.publicProjectAccess).toBe('NOT_EVALUATED');
+    expect(verify(p2.zip).ok).toBe(true);
+    expect(p2.files['report.pdf'].toString('latin1')).toContain('NOT mean absence of risk');
+    let f = entriesOf(p2.zip); const ev3 = JSON.parse(f['evidence.json'].toString()); ev3.accessGrants.findings = [{ id: 'X' }]; f['evidence.json'] = Buffer.from(JSON.stringify(ev3));
+    f = withManifest(f, m => { const e = m.files.find((x: any) => x.path === 'evidence.json'); e.sha256 = sha256(f['evidence.json']); e.bytes = f['evidence.json'].length; m.evidenceCanonicalSha256 = sha256(canonicalJson(ev3)); });
+    expect(codes(rezip(f))).toContain('INVALID_EVIDENCE');
+  });
 });
 
 describe('offline verifier: positive', () => {
@@ -136,7 +202,7 @@ describe('offline verifier: negative', () => {
     expect(codes(rezip(withManifest(f, m => { m.files = 'nope'; })))).toContain('MALFORMED_MANIFEST');
   });
   it('unsupported format version or evidence schema', () => {
-    expect(codes(rezip(withManifest(entriesOf(pack.zip), m => { m.formatVersion = 3; })))).toContain('UNSUPPORTED_FORMAT');
+    expect(codes(rezip(withManifest(entriesOf(pack.zip), m => { m.formatVersion = 4; })))).toContain('UNSUPPORTED_FORMAT');
     let f = entriesOf(pack.zip); const ev = JSON.parse(f['evidence.json'].toString()); ev.schema = 'firsttry-evidence/99'; f['evidence.json'] = Buffer.from(JSON.stringify(ev));
     f = withManifest(f, m => { const e = m.files.find((x: any) => x.path === 'evidence.json'); e.sha256 = sha256(f['evidence.json']); e.bytes = f['evidence.json'].length; m.evidenceCanonicalSha256 = sha256(canonicalJson(ev)); });
     expect(codes(rezip(f))).toContain('UNSUPPORTED_SCHEMA');

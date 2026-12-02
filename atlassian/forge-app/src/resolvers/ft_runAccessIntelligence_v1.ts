@@ -23,6 +23,7 @@ import api, { storage } from '@forge/api';
 const { route } = require('@forge/api') as typeof import('@forge/api');
 import { appendToChain } from '../governance/hashChain';
 import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../governance/snapshotSchema';
+import { fetchAccessGrants } from './accessGrants';
 import * as crypto from 'crypto';
 import { failClosed } from '../shared/failClosed';
 import { canonicalizeToJSON } from '../canonicalize';
@@ -119,7 +120,10 @@ export const handler = async (request: any): Promise<any> => {
 
     // STEP 5: Detect public projects (read-only)
     console.log('[FT_ACCESS_DETECT_PUBLIC_PROJECTS] Scanning project visibility');
-    const publicProjects = detectPublicProjects(projects);
+    // Access grants (permission schemes, roles, groups) as the invoking administrator; NOT_EVALUATED (with the reason) when not readable.
+    const accessGrants = await fetchAccessGrants(projects.map((p: any) => ({ key: p.key, name: p.name, style: p.style })), collectStats);
+    console.log(`[FT_ACCESS_GRANTS] status=${accessGrants.status} projects=${accessGrants.projectsEvaluated}/${accessGrants.projectsEvaluated + accessGrants.projectsFailed} findings=${accessGrants.findings.length}`);
+    const publicProjects = accessGrants.status === 'NOT_EVALUATED' ? detectPublicProjects(projects) : accessGrants.projects.filter(p => p.browse.anyone).map(p => p.key);
     console.log(`[FT_ACCESS_DETECT_PUBLIC_PROJECTS] Found ${publicProjects.length} public projects`);
 
     // STEP 6: Apply toxic rules (deterministic)
@@ -154,6 +158,7 @@ export const handler = async (request: any): Promise<any> => {
       globalAdmins,
       externalUsers,
       publicProjects,
+      accessGrants,
       toxicFindings,
       riskModel,
     });
@@ -561,6 +566,7 @@ function buildAccessSnapshot(context: any): any {
     // Project inventory: project keys, names, types and the team-managed 'isPrivate' flag (not an access-control statement).
     projectInventory: projects.map((p: any) => ({ key: String(p.key ?? p.id ?? ''), name: String(p.name ?? ''), projectTypeKey: String(p.projectTypeKey ?? ''), style: String(p.style ?? ''), isPrivate: p.isPrivate === true })),
     adminGroupNames: Array.from(adminGroups).sort(),
+    accessGrants: context.accessGrants ?? null,
     collection: {
       collectedAtUtc: new Date().toISOString(),
       durationMs: Date.now() - collectStats.startedMs,
@@ -575,7 +581,8 @@ function buildAccessSnapshot(context: any): any {
     evaluation: {
       externalUsers: 'EVALUATED_BY_ACCOUNT_TYPE_CUSTOMER',
       globalAdmins: 'EVALUATED_BY_GROUP_NAME',
-      publicProjects: 'NOT_EVALUATED',
+      publicProjects: context.accessGrants?.status === 'EVALUATED' ? 'EVALUATED_BY_PERMISSION_SCHEME' : context.accessGrants?.status === 'PARTIAL' ? 'PARTIAL' : 'NOT_EVALUATED',
+      permissionGrants: context.accessGrants?.status ?? 'NOT_EVALUATED',
       appAccounts: users.filter((u: any) => u.accountType === 'app').length,
     },
     canonicalHash: '', // Computed below over the whole snapshot with this field set to the empty string

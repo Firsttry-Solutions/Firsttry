@@ -20,18 +20,19 @@ function el(tag: string, css: string, text?: string): HTMLElement {
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  EVALUATED: 'Evaluated', EVALUATED_BY_GROUP_NAME: 'Evaluated (by group name, approximate)', NOT_EVALUATED: 'Not evaluated', NOT_AVAILABLE: 'Not available in this release',
+  EVALUATED: 'Evaluated', PARTIAL: 'Partly evaluated', EVALUATED_BY_GROUP_NAME: 'Evaluated (by group name, approximate)', NOT_EVALUATED: 'Not evaluated', NOT_AVAILABLE: 'Not available in this release',
 };
 const STATUS_WHY: Record<string, string> = {
   accountTypeBreakdown: 'Accounts by type (Atlassian, customer, app).',
   administrators: 'Members of administrator groups, found by group name.',
-  publicProjectAccess: 'Needs permission-scheme access the app does not have.',
+  publicProjectAccess: 'Anonymous ("Anyone") Browse Projects grants in permission schemes.',
+  groupToProjectAccess: 'Which groups can browse or administer which projects, directly or through project roles.',
   customerAccountOrganisationalAffiliation: 'Customer accounts cannot be tied to an organisation from this data.',
-  permissionSchemes: 'Needs permission-scheme access the app does not have.',
+  permissionSchemes: 'Permission-scheme grants, read as the Jira administrator who collected the evidence.',
   driftAgainstBaseline: 'Baseline and drift analysis are not part of this release.',
 };
 const STATUS_NAME: Record<string, string> = {
-  accountTypeBreakdown: 'Account types', administrators: 'Administrator groups', publicProjectAccess: 'Public project access', customerAccountOrganisationalAffiliation: 'Customer account affiliation', permissionSchemes: 'Permission schemes', driftAgainstBaseline: 'Drift against a baseline',
+  accountTypeBreakdown: 'Account types', administrators: 'Administrator groups', publicProjectAccess: 'Public project access', groupToProjectAccess: 'Group-to-project access', customerAccountOrganisationalAffiliation: 'Customer account affiliation', permissionSchemes: 'Permission schemes', driftAgainstBaseline: 'Drift against a baseline',
 };
 
 export function renderEvidenceSummary(state: any): HTMLElement {
@@ -63,19 +64,48 @@ export function renderEvidenceSummary(state: any): HTMLElement {
     `Collected: yes. ${s.accounts.total} accounts and ${s.projects.total} projects, read completely (all pages).`,
     `Verified: the integrity chain links ${state.chainVerified === true ? 'were verified (links only)' : state.chainVerified === false ? 'FAILED verification' : 'could not be verified'}. A downloaded pack can be checked offline with the verifier it contains.`,
     `Not evaluated: ${notEvaluated} checks (listed below). They are unknown, not passed and not failed.`,
-    `Export: an evidence pack (PDF report, structured data, per-file hashes) can be downloaded by a Jira administrator.`,
+    `Export: an evidence pack (PDF report, CSV tables, structured data, per-file hashes) can be downloaded by a Jira administrator.`,
   ];
   items.forEach(t => list.appendChild(el('li', '', t)));
   ready.appendChild(list);
   root.appendChild(ready);
 
-  // 3. needs attention
+  // 3. needs attention: access findings (what, where, why, evidence, limits, what to investigate) then other observations
   const attn = el('div', 'margin-top:12px;');
   attn.appendChild(el('h2', 'font-size:14px;margin:0 0 6px 0;', 'Findings that need attention'));
-  const att = (s.observations || []).filter((o: any) => o.severity === 'ATTENTION');
-  if (att.length === 0) attn.appendChild(el('p', 'font-size:13px;color:#42526e;margin:0;', 'No findings were raised by the checks that were evaluated.'));
-  else { const ul = el('ul', 'margin:0;padding-left:18px;font-size:13px;line-height:1.6;'); att.forEach((o: any) => ul.appendChild(el('li', '', o.text))); attn.appendChild(ul); }
+  const ag = s.accessGrants;
+  const grantIds = new Set((ag?.findings || []).map((f: any) => f.id));
+  const att = (s.observations || []).filter((o: any) => o.severity === 'ATTENTION' && !grantIds.has(o.id));
+  if (ag && ag.status === 'NOT_EVALUATED') attn.appendChild(el('p', 'font-size:13px;color:#8a6d00;margin:0 0 8px 0;', `Access grants could not be evaluated (${ag.reason}). No access findings are shown: that is unknown, not clear. Ask a Jira administrator with permission to read permission schemes to select Refresh now.`));
+  if (ag && ag.status === 'PARTIAL') attn.appendChild(el('p', 'font-size:13px;color:#8a6d00;margin:0 0 8px 0;', `Partly evaluated: ${ag.reason}`));
+  const shown = (ag?.findings || []).filter((f: any) => f.severity !== 'INFO');
+  if (shown.length === 0 && att.length === 0 && (!ag || ag.status !== 'NOT_EVALUATED')) attn.appendChild(el('p', 'font-size:13px;color:#42526e;margin:0;', 'No findings were raised by the checks that were evaluated.'));
+  for (const f of shown) {
+    const card = el('details', 'border:1px solid #dfe1e6;border-radius:4px;margin:0 0 8px 0;padding:8px 10px;font-size:13px;');
+    (card as HTMLDetailsElement).open = f.severity === 'HIGH';
+    card.appendChild(el('summary', 'cursor:pointer;font-weight:600;color:' + (f.severity === 'HIGH' ? '#bf2600' : '#8a6d00') + ';', `${f.severity}: ${f.title} (${f.appliesTo.length} project${f.appliesTo.length === 1 ? '' : 's'})`));
+    const body = el('div', 'margin-top:6px;line-height:1.5;color:#172b4d;');
+    [['Detected', f.detected], ['Applies to', f.appliesTo.join(', ')], ['Why', f.why], ['Evidence', f.evidence.join('; ')], ['Limits', f.limitations.join(' ')], ['Investigate', f.investigate], ['Resolved?', 'Select Refresh now after changing the permission scheme: the next assessment shows whether this finding is gone.']]
+      .forEach(([k, v]) => { const p = el('p', 'margin:2px 0;'); p.appendChild(el('strong', '', k + ': ')); p.appendChild(document.createTextNode(String(v))); body.appendChild(p); });
+    card.appendChild(body); attn.appendChild(card);
+  }
+  if (att.length) { const ul = el('ul', 'margin:0;padding-left:18px;font-size:13px;line-height:1.6;'); att.forEach((o: any) => ul.appendChild(el('li', '', o.text))); attn.appendChild(ul); }
   root.appendChild(attn);
+
+  // 3b. which groups can reach which projects
+  if (ag && ag.groupProjectAccess && ag.groupProjectAccess.length) {
+    const gp = el('details', 'margin-top:12px;');
+    gp.appendChild(el('summary', 'cursor:pointer;font-weight:600;font-size:14px;', `Groups and the projects they can reach (${ag.groupProjectAccessTotal ?? ag.groupProjectAccess.length} grants)`));
+    const w = el('div', 'overflow-x:auto;');
+    const t = el('table', 'border-collapse:collapse;font-size:12px;width:100%;min-width:320px;');
+    const hr = document.createElement('tr');
+    ['Group', 'Project', 'Permission', 'Via'].forEach(x => hr.appendChild(el('th', 'text-align:left;padding:5px 8px;border-bottom:2px solid #dfe1e6;', x)));
+    t.appendChild(hr);
+    ag.groupProjectAccess.slice(0, 25).forEach((r: any) => { const tr = document.createElement('tr'); tr.style.borderBottom = '1px solid #ebecf0'; [r.group, r.projectKey, r.permission === 'ADMINISTER_PROJECTS' ? 'Administer' : 'Browse', r.via].forEach(x => tr.appendChild(el('td', 'padding:5px 8px;', String(x)))); t.appendChild(tr); });
+    w.appendChild(t); gp.appendChild(w);
+    gp.appendChild(el('p', 'font-size:12px;color:#5e6c84;margin:6px 0 0 0;', (ag.groupProjectAccessTotal ?? 0) > 25 ? `First 25 of ${ag.groupProjectAccessTotal} grants. The full table is group_project_access.csv in the evidence pack.` : 'The same table is group_project_access.csv in the evidence pack.'));
+    root.appendChild(gp);
+  }
 
   // 4. what was evaluated
   const ev = el('div', 'margin-top:12px;');
@@ -86,7 +116,7 @@ export function renderEvidenceSummary(state: any): HTMLElement {
     const tr = document.createElement('tr');
     tr.style.borderBottom = '1px solid #ebecf0';
     const status = String(v);
-    const ok = status === 'EVALUATED' || status === 'EVALUATED_BY_GROUP_NAME';
+    const ok = status === 'EVALUATED' || status === 'EVALUATED_BY_GROUP_NAME' || status === 'PARTIAL';
     tr.appendChild(el('td', 'padding:6px 8px;font-weight:600;vertical-align:top;', STATUS_NAME[k] || k));
     tr.appendChild(el('td', 'padding:6px 8px;white-space:nowrap;vertical-align:top;color:' + (ok ? '#2e7d32' : '#8a6d00') + ';', (ok ? '✓ ' : '○ ') + (STATUS_LABEL[status] || status)));
     tr.appendChild(el('td', 'padding:6px 8px;color:#5e6c84;vertical-align:top;', STATUS_WHY[k] || ''));

@@ -1,7 +1,8 @@
 /**
- * Evidence Pack (format firsttry-evidence-pack/2): a self-contained ZIP of
+ * Evidence Pack (format firsttry-evidence-pack/3): a self-contained ZIP of
  *   manifest.json  exact file inventory with per-file SHA-256 and byte length, plus the canonical hash of evidence.json
  *   evidence.json  structured, machine-readable evidence (aggregates and project inventory; no account identifiers)
+ *   findings.csv, project_access.csv, group_project_access.csv   the same access findings as spreadsheet-ready tables
  *   report.pdf     human-readable report of the same evidence (embeds the evidence hash)
  *   README.txt     format, how to verify, and what verification does NOT prove
  *   verify.mjs     offline verifier (Node 18+, no dependencies) identical to tools/verify_evidence_pack.mjs
@@ -16,8 +17,8 @@ import { buildPdf, PdfLine } from './simplePdf';
 import { VERIFIER_SOURCE } from './verifierSource.generated';
 
 export const PACK_FORMAT = 'firsttry-evidence-pack';
-export const PACK_FORMAT_VERSION = 2;
-export const PACK_FILES = ['README.txt', 'evidence.json', 'manifest.json', 'report.pdf', 'verify.mjs'] as const;
+export const PACK_FORMAT_VERSION = 3;
+export const PACK_FILES = ['README.txt', 'evidence.json', 'findings.csv', 'group_project_access.csv', 'manifest.json', 'project_access.csv', 'report.pdf', 'verify.mjs'] as const;
 
 /** Canonical JSON: object keys sorted at every depth, no whitespace. Identical to the function in verify.mjs. */
 export function canonicalJson(v: any): string {
@@ -38,39 +39,46 @@ export function buildEvidenceDocument(snapshot: any, ctx: PackContext) {
   const adminEvaluated = snapshot.evaluation.globalAdmins === 'EVALUATED_BY_GROUP_NAME';
   const adminCount = snapshot.exposure?.globalAdminCount ?? 0;
   const projects = snapshot.projectInventory as any[];
+  const g: any = snapshot.accessGrants && typeof snapshot.accessGrants === 'object' ? snapshot.accessGrants
+    : { status: 'NOT_EVALUATED', reason: 'SNAPSHOT_PREDATES_ACCESS_GRANTS', schemesRead: 0, projectsEvaluated: 0, projectsFailed: 0, jiraCalls: 0, projects: [], groupProjectAccess: [], findings: [], limitations: [] };
+  const grantsOk = g.status === 'EVALUATED' || g.status === 'PARTIAL';
   const observations: Array<{ id: string; severity: 'INFO' | 'ATTENTION'; text: string }> = [];
+  for (const f of g.findings as any[]) observations.push({ id: f.id, severity: f.severity === 'HIGH' || f.severity === 'MEDIUM' ? 'ATTENTION' : 'INFO', text: `${f.title}: ${f.detected}` });
   observations.push({ id: 'ACCOUNT_MIX', severity: 'INFO', text: `${ub.atlassian} Atlassian accounts, ${ub.customer} customer accounts, ${ub.app} app accounts, ${ub.other} other.` });
   if (ub.customer > 0) observations.push({ id: 'CUSTOMER_ACCOUNTS_PRESENT', severity: 'ATTENTION', text: `${ub.customer} customer (portal) accounts exist. Whether any are outside your organisation cannot be determined from this evidence.` });
   if (ub.inactive > 0) observations.push({ id: 'INACTIVE_ACCOUNTS', severity: 'INFO', text: `${ub.inactive} accounts are inactive.` });
   if (adminEvaluated && t.totalUsers > 0 && adminCount / t.totalUsers > 0.1) observations.push({ id: 'ADMIN_DENSITY', severity: 'ATTENTION', text: `${adminCount} users (${(100 * adminCount / t.totalUsers).toFixed(1)}%) are members of an administrator group.` });
   if (!adminEvaluated || adminCount === 0) observations.push({ id: 'ADMINS_NOT_ESTABLISHED', severity: 'ATTENTION', text: 'No administrator group membership could be established by group name. This does not mean there are no administrators.' });
   return {
-    schema: 'firsttry-evidence/2',
+    schema: 'firsttry-evidence/3',
     collection: {
       snapshotId: String(snapshot.snapshotId ?? ''),
       collectedAtUtc: c.collectedAtUtc,
       collectionDurationMs: c.durationMs,
       collector: { appVersion: String(c.appVersion ?? ctx.appVersion), buildSha: String(snapshot.buildShaShort ?? ctx.buildSha) },
       siteRef: String(snapshot.siteId ?? ''),
-      method: 'Jira Cloud REST API v3, read-only, called as the FirstTry app',
-      sources: ['GET /rest/api/3/users/search', 'GET /rest/api/3/project/search', 'GET /rest/api/3/user/groups?accountId='],
+      method: grantsOk ? 'Jira Cloud REST API v3, read-only; accounts and projects as the FirstTry app, permission grants as the invoking Jira administrator' : 'Jira Cloud REST API v3, read-only, called as the FirstTry app',
+      sources: ['GET /rest/api/3/users/search', 'GET /rest/api/3/project/search', 'GET /rest/api/3/user/groups?accountId=', ...(grantsOk ? ['GET /rest/api/3/permissionscheme?expand=all', 'GET /rest/api/3/project/{key}/permissionscheme', 'GET /rest/api/3/project/{key}/role', 'GET /rest/api/3/project/{key}/role/{id}'] : [])],
       pagination: { usersPages: c.usersPages, projectsPages: c.projectsPages, usersComplete: c.usersComplete, projectsComplete: c.projectsComplete },
       jiraCalls: c.jiraCalls,
     },
-    scope: 'Accounts visible to the app via user search, all projects visible to the app, and administrator-group membership by group name. Not covered: permission schemes, issue content, workflows, apps, audit log, anonymous access.',
+    scope: grantsOk ? 'Accounts visible to the app via user search, all projects visible to the app, administrator-group membership by group name, and Browse/Administer project grants held through permission schemes and project roles. Not covered: issue content, workflows, apps, audit log, issue-level security.' : 'Accounts visible to the app via user search, all projects visible to the app, and administrator-group membership by group name. Permission grants were not evaluated. Not covered: issue content, workflows, apps, audit log.',
     accounts: { total: t.totalUsers, active: t.activeUsers, inactive: ub.inactive, byType: { atlassian: ub.atlassian, customer: ub.customer, app: ub.app, other: ub.other } },
     administrators: { status: adminEvaluated ? 'EVALUATED_BY_GROUP_NAME' : 'NOT_EVALUATED', memberCount: adminCount, matchedGroupNames: snapshot.adminGroupNames ?? [], note: 'Detected by membership of groups named jira-administrators, site-admins or jira-admins-*. A differently named administrator group is not recognised.' },
     projects: { total: projects.length, inventory: projects },
+    accessGrants: { status: g.status, reason: g.reason ?? null, schemesRead: g.schemesRead, projectsEvaluated: g.projectsEvaluated, projectsFailed: g.projectsFailed, findings: g.findings, projects: g.projects, groupProjectAccess: g.groupProjectAccess },
     evaluation: {
       accountTypeBreakdown: 'EVALUATED',
       administrators: adminEvaluated ? 'EVALUATED_BY_GROUP_NAME' : 'NOT_EVALUATED',
-      publicProjectAccess: 'NOT_EVALUATED',
+      publicProjectAccess: g.status === 'EVALUATED' ? 'EVALUATED' : g.status === 'PARTIAL' ? 'PARTIAL' : 'NOT_EVALUATED',
       customerAccountOrganisationalAffiliation: 'NOT_EVALUATED',
-      permissionSchemes: 'NOT_EVALUATED',
+      permissionSchemes: g.status,
+      groupToProjectAccess: g.status,
       driftAgainstBaseline: 'NOT_AVAILABLE',
     },
     limitations: [
-      'Public (anonymous) access to projects is not evaluated: it requires permission-scheme data the app is not granted. The isPrivate flag in the inventory is a team-managed visibility setting, not an access-control statement.',
+      ...(grantsOk ? (g.limitations as string[]) : [`Permission grants were not evaluated (${g.reason ?? g.status}). Public (anonymous) access, group-to-project access and permission schemes are therefore unknown, not absent.`]),
+      'The isPrivate flag in the project inventory is a team-managed visibility setting, not an access-control statement.',
       'Customer accounts are portal accounts; this evidence does not establish whether they belong to external organisations.',
       'Administrators are identified by group name only.',
       'No account names, e-mail addresses or account identifiers are stored or exported.',
@@ -96,6 +104,25 @@ export function renderReport(evidence: any, evidenceHash: string): Buffer {
   p(`Administrator-group members: ${evidence.administrators.memberCount} (${evidence.administrators.status}).`);
   h('Findings and observations');
   for (const o of evidence.observations) p(`[${o.severity}] ${o.text}`);
+  const ag = evidence.accessGrants;
+  h('Access findings');
+  if (ag.status === 'NOT_EVALUATED') p(`Permission grants were not evaluated (${ag.reason ?? 'unknown reason'}). No access findings are available: absence of findings here does NOT mean absence of risk.`);
+  else {
+    if (ag.status === 'PARTIAL') p(`Partial: ${ag.reason}`);
+    p(`${ag.projectsEvaluated} project(s) evaluated against ${ag.schemesRead} permission scheme(s).`);
+    if (ag.findings.length === 0) p('No access findings were raised for the evaluated projects.');
+    for (const f of ag.findings) {
+      L.push({ text: `[${f.severity}] ${f.title}`, bold: true, gap: 6 });
+      p(`Detected: ${f.detected}`);
+      p(`Applies to: ${f.appliesTo.join(', ')}`);
+      p(`Why: ${f.why}`);
+      p(`Evidence: ${f.evidence.join('; ')}`);
+      p(`Limits: ${f.limitations.join(' ')}`);
+      p(`Investigate: ${f.investigate}`);
+    }
+    h('Groups with access to projects (first 40 rows; full table in group_project_access.csv)');
+    for (const r of ag.groupProjectAccess.slice(0, 40)) p(`${r.group}  ${r.projectKey}  ${r.permission}  via ${r.via}`);
+  }
   h('What was evaluated');
   for (const [k, v] of Object.entries(evidence.evaluation)) p(`${k}: ${v}`);
   h('Scope');
@@ -112,11 +139,35 @@ export function renderReport(evidence: any, evidenceHash: string): Buffer {
   return buildPdf(L, 'FirstTry evidence report');
 }
 
+/** RFC 4180 CSV. No cell contains a line break (so rows can be counted); cells that a spreadsheet would read as a formula are neutralised. */
+function csv(header: string[], rows: Array<Array<string | number | boolean>>): string {
+  const cell = (v: string | number | boolean) => {
+    let t = String(v).replace(/[\r\n]+/g, ' ');
+    if (/^[=+\-@\t]/.test(t)) t = "'" + t;
+    return /[",]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  return [header, ...rows].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+export function buildCsvFiles(evidence: any): Record<string, string> {
+  const ag = evidence.accessGrants;
+  const acc = (a: any) => [a.anyone, a.anyLoggedIn, Array.from(new Set((a.groups as any[]).map(x => x.name))).join('; '), (a.roles as string[]).join('; '), a.directUserGrants, a.roleUserActors, (a.dynamicHolders as string[]).join('; ')];
+  return {
+    'findings.csv': csv(['finding_id', 'severity', 'title', 'detected', 'applies_to_projects', 'why', 'evidence_sources', 'limitations', 'suggested_investigation'],
+      ag.findings.map((f: any) => [f.id, f.severity, f.title, f.detected, f.appliesTo.join('; '), f.why, f.evidence.join('; '), f.limitations.join(' '), f.investigate])),
+    'project_access.csv': csv(['project_key', 'project_name', 'project_style', 'permission_scheme', 'permission', 'anonymous', 'any_logged_in_user', 'groups', 'project_roles', 'direct_user_grants', 'users_in_roles', 'dynamic_holders'],
+      ag.projects.flatMap((p: any) => [['BROWSE_PROJECTS', p.browse], ['ADMINISTER_PROJECTS', p.administer]].map(([perm, a]: any) => [p.key, p.name, p.style, p.schemeName, perm, ...acc(a)]))),
+    'group_project_access.csv': csv(['group', 'project_key', 'permission', 'granted_via', 'permission_scheme'],
+      ag.groupProjectAccess.map((r: any) => [r.group, r.projectKey, r.permission, r.via, r.schemeName])),
+  };
+}
+
 export function readmeText(): string {
   return [
-    'FirstTry Evidence Pack (format firsttry-evidence-pack/2)',
+    'FirstTry Evidence Pack (format firsttry-evidence-pack/3)',
     '',
-    'Files: manifest.json, evidence.json, report.pdf, README.txt, verify.mjs',
+    'Files: manifest.json, evidence.json, report.pdf, findings.csv, project_access.csv, group_project_access.csv, README.txt, verify.mjs',
+    'The CSV files hold the same access findings as evidence.json in spreadsheet form (group names, role names and project keys; no account identifiers).',
     'To verify offline (Node 18 or newer, no installation): node verify.mjs <path-to-this-zip>',
     'Expected result: INTEGRITY_VERIFIED (exit code 0). Any other result means the pack is damaged, incomplete or modified.',
     '',
@@ -136,6 +187,7 @@ export function buildPack(snapshot: any, ctx: PackContext): { zip: Buffer; manif
     'README.txt': Buffer.from(readmeText(), 'utf8'),
     'evidence.json': evidenceJson,
     'report.pdf': renderReport(evidence, evidenceHash),
+    ...Object.fromEntries(Object.entries(buildCsvFiles(evidence)).map(([k, v]) => [k, Buffer.from(v, 'utf8')])),
     'verify.mjs': Buffer.from(VERIFIER_SOURCE, 'utf8'),
   };
   const manifest = {
