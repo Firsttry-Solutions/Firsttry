@@ -548,3 +548,5 @@
   flex: 1;
   min-width: 60px;
 }
+/* Pre-render: the static legacy container is never shown to customers; the L0 render replaces the body. Only the loading line is visible until then. */
+.container{display:none}

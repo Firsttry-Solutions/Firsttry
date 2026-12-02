@@ -286,6 +286,7 @@ async function fetchAllUsersReadOnly(): Promise<any[]> {
       const response = await api.asApp().requestJira(route`/rest/api/3/users/search?startAt=${startAt}&maxResults=${maxResults}`, {
         headers: { 'Content-Type': 'application/json' },
       });
+      if (!response.ok) throw failClosed('FT_ACCESS_USERS_HTTP_ERROR', `Jira users endpoint returned HTTP ${response.status}`);
       const data: any[] = await response.json();
 
       if (!data || data.length === 0) break;
@@ -312,9 +313,11 @@ async function fetchAllProjectsReadOnly(): Promise<any[]> {
 
   while (true) {
     try {
-      const response = await api.asApp().requestJira(route`/rest/api/3/projects/search?startAt=${startAt}&maxResults=${maxResults}`, {
+      const response = await api.asApp().requestJira(route`/rest/api/3/project/search?startAt=${startAt}&maxResults=${maxResults}`, {
         headers: { 'Content-Type': 'application/json' },
       });
+      // The Jira Cloud endpoint is /project/search (singular). A non-OK response must fail the scan, never read as "no projects".
+      if (!response.ok) throw failClosed('FT_ACCESS_PROJECTS_HTTP_ERROR', `Jira projects endpoint returned HTTP ${response.status}`);
       const data: any = await response.json();
 
       if (!data || !data.values || data.values.length === 0) break;
@@ -336,21 +339,28 @@ async function fetchAllProjectsReadOnly(): Promise<any[]> {
  */
 async function detectGlobalAdminsReadOnly(users: any[]): Promise<string[]> {
   const globalAdmins: string[] = [];
+  const BATCH = 10; // bounded concurrency; results keep the input order so the scan stays deterministic
 
-  for (const user of users) {
+  const isAdmin = async (user: any): Promise<boolean> => {
+    // GET /rest/api/3/user/groups requires accountId (the legacy username parameter is rejected with HTTP 400).
+    if (!user.accountId) throw failClosed('FT_ACCESS_GLOBAL_ADMIN_CHECK_FAILED', 'User record has no accountId');
+    const response = await api.asApp().requestJira(route`/rest/api/3/user/groups?accountId=${user.accountId}`, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    if (!response.ok) throw failClosed('FT_ACCESS_GLOBAL_ADMIN_CHECK_FAILED', `Jira user groups endpoint returned HTTP ${response.status}`);
+    const groups: any[] = await response.json();
+    return Array.isArray(groups) && groups.some((g: any) => g.name === 'jira-administrators');
+  };
+
+  for (let i = 0; i < users.length; i += BATCH) {
+    const slice = users.slice(i, i + BATCH);
+    let flags: boolean[];
     try {
-      // Check if user is in jira-administrators group
-      const response = await api.asApp().requestJira(route`/rest/api/3/user/groups?username=${encodeURIComponent(user.name || user.accountId)}`, {
-        headers: { 'Content-Type': 'application/json' },
-      });
-      const groups: any[] = await response.json();
-
-      if (groups && groups.some((g: any) => g.name === 'jira-administrators')) {
-        globalAdmins.push(user.accountId || user.name);
-      }
+      flags = await Promise.all(slice.map(isAdmin));
     } catch (error) {
-      throw failClosed('FT_ACCESS_GLOBAL_ADMIN_CHECK_FAILED', `Cannot check groups for user ${user.name}`, error);
+      throw failClosed('FT_ACCESS_GLOBAL_ADMIN_CHECK_FAILED', 'Cannot check group membership for users', error);
     }
+    slice.forEach((u, j) => { if (flags[j]) globalAdmins.push(u.accountId); });
   }
 
   return globalAdmins;

@@ -33,7 +33,7 @@ export function classifyFirstRun(
   }
   const hours = Math.max(0, (nowMs - seen) / 3_600_000);
   if (hours < FIRST_RUN_STALL_AFTER_HOURS) {
-    return { phase: 'INITIALIZING', hoursSinceFirstSeen: hours, reason: 'No evidence snapshot has been collected yet. Select "Refresh now" to collect the first one, or it will be collected by the next scheduled check.' };
+    return { phase: 'INITIALIZING', hoursSinceFirstSeen: hours, reason: 'No evidence snapshot has been collected yet. Select "Refresh now" to collect the first one.' };
   }
   return { phase: 'STALLED', hoursSinceFirstSeen: hours, reason: `No evidence has been collected ${Math.floor(hours)} hours after installation. Select "Refresh now"; if that fails, the error is shown here. Check that the app has its Jira read permissions.` };
 }

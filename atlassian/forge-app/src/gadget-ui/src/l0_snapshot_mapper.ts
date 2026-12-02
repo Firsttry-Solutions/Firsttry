@@ -1560,6 +1560,27 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     message.appendChild(errCode);
 
     content.appendChild(message);
+
+    // First evidence collection. This is FirstTry's own action (not the Jira gadget refresh icon). The click handler is attached by main.ts;
+    // this module only builds DOM. Without this control a new installation had no way to create its first snapshot.
+    const collect = document.createElement("div");
+    collect.className = "l0-first-collect";
+    collect.style.marginTop = "16px";
+    const collectBtn = document.createElement("button");
+    collectBtn.type = "button";
+    collectBtn.id = "ft-first-run-collect-btn";
+    collectBtn.setAttribute("data-testid", "ft-btn-refresh-now");
+    collectBtn.textContent = "Refresh now";
+    collectBtn.style.cssText = "padding:10px 16px;background:#0052CC;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:14px;font-weight:500;min-height:40px;";
+    collect.appendChild(collectBtn);
+    const collectStatus = document.createElement("p");
+    collectStatus.id = "ft-first-run-status";
+    collectStatus.setAttribute("role", "status");
+    collectStatus.setAttribute("aria-live", "polite");
+    collectStatus.style.cssText = "margin:8px 0 0 0;font-size:13px;";
+    collectStatus.textContent = "Collects the first read-only access evidence for this Jira site. This button is FirstTry's; the refresh icon in the gadget header only reloads this view.";
+    collect.appendChild(collectStatus);
+    content.appendChild(collect);
   } else {
     // Hard error state
     const title = document.createElement("h1");

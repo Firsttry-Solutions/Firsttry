@@ -1,3 +1,4 @@
+import { safeHref } from './safeHref';
 /**
  * L0.C: Runtime Entry Proof Detection
  * 
@@ -106,7 +107,7 @@ export function captureRuntimeEntryProof(
       ui_build_time,
       entry_script_src,
       script_srcs: scripts,
-      href: window.location.href,
+      href: safeHref(),
       iso: new Date().toISOString(),
     };
 

@@ -13,6 +13,7 @@
  * - UI_BUNDLE_HASH derived at runtime from app.<hash>.js filename
  */
 
+import { safeHref } from './safeHref';
 import { UI_GIT_SHA, UI_BUILD_TIME_UTC } from './ui_build_meta';
 
 export type UiIdentity = {
@@ -154,7 +155,7 @@ export function buildUiIdentity(): UiIdentity {
         reason: extraction.reason,
         pattern: 'app.<hex>.js|mjs',
         entryUrl: extraction.entryUrl,
-        href: typeof window !== 'undefined' ? window.location.href : 'unknown',
+        href: typeof window !== 'undefined' ? safeHref() : 'unknown',
       })
     );
     bundleHash = 'UNAVAILABLE';
@@ -166,7 +167,7 @@ export function buildUiIdentity(): UiIdentity {
         reason: 'INVALID_FORMAT',
         rawHash: bundleHash,
         pattern: 'app.<hex>.js|mjs',
-        href: typeof window !== 'undefined' ? window.location.href : 'unknown',
+        href: typeof window !== 'undefined' ? safeHref() : 'unknown',
       })
     );
     bundleHash = 'UNAVAILABLE';
