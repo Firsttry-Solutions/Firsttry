@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>FirstTry Evidence Pack Verifier (offline)</title>
+<style>
+:root{--fg:#172b4d;--muted:#5e6c84;--bg:#fff;--line:#dfe1e6;--ok:#1f7a3a;--bad:#bf2600;--accent:#0052cc}
+@media (prefers-color-scheme:dark){:root{--fg:#e6edf7;--muted:#9fb0c8;--bg:#10151d;--line:#2b3646;--ok:#57d28a;--bad:#ff8f73;--accent:#7ab2ff}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:.2em 0}h2{font-size:1.1rem;margin-top:1.6em}
+.card{border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:14px 0}
+#drop{border:2px dashed var(--line);border-radius:8px;padding:28px 16px;text-align:center;cursor:pointer}
+#drop:focus,#drop.over{outline:3px solid var(--accent)}
+button,label.btn{background:var(--accent);color:#fff;border:0;border-radius:4px;padding:10px 16px;font:inherit;cursor:pointer}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.muted{color:var(--muted);font-size:.9rem}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;word-break:break-all}
+ul{padding-left:1.2em}
+</style>
+</head>
+<body>
+<main>
+<h1>FirstTry Evidence Pack Verifier</h1>
+<p>Check that an Evidence Pack ZIP is complete and has not been modified since it was exported. Everything happens in this page, on your computer: the file is never uploaded, and this page is blocked from making any network request.</p>
+<div id="drop" tabindex="0" role="button" aria-label="Choose an evidence pack ZIP file">
+  <p><strong>Drop an evidence pack (.zip) here</strong><br><span class="muted">or press Enter / click to choose a file (maximum 25 MB)</span></p>
+  <input id="file" type="file" accept=".zip,application/zip" hidden>
+</div>
+<div id="result" class="card" role="status" aria-live="polite" hidden></div>
+<h2>What a pass means</h2>
+<p>Every listed file is present with the recorded size and SHA-256 hash, no unlisted file is present, the structured evidence matches its recorded hash and schema, the spreadsheet tables agree with the structured evidence, and the PDF report states the same hash.</p>
+<h2>What a pass does not mean</h2>
+<ul>
+<li>It does not prove who created the pack. Packs are unsigned: anyone who can rebuild every file and the manifest could produce a pack that also passes.</li>
+<li>It does not prove that the Jira configuration was unchanged after the evidence was collected, or that the collection itself was complete beyond what the pack states.</li>
+<li>It does not replace professional audit judgement.</li>
+</ul>
+<p class="muted">Supports evidence pack formats 2 and 3. Limits: ZIP up to 25 MB, at most 20 entries, each file up to 20 MB when unpacked. Files that exceed these limits are refused, not partially read.</p>
+</main>
+<script>
+(function(){
+'use strict';
+var MAX_ZIP=25*1024*1024,MAX_ENTRIES=20,MAX_FILE=20*1024*1024,MAX_TOTAL=40*1024*1024;
+var EXP2=['README.txt','evidence.json','manifest.json','report.pdf','verify.mjs'];
+var EXP3=['README.txt','evidence.json','findings.csv','group_project_access.csv','manifest.json','project_access.csv','report.pdf','verify.mjs'];
+var STATUS=['EVALUATED','PARTIAL','NOT_EVALUATED'];
+var EXPLAIN={NOT_A_ZIP:'The file is not a readable ZIP archive.',TOO_LARGE:'The file is larger than this verifier accepts.',TOO_MANY_ENTRIES:'The archive has more entries than a pack can contain.',ENTRY_TOO_LARGE:'A file inside would unpack to more than the allowed size.',UNSAFE_PATH:'A file name tries to leave the pack folder or is not a plain file name.',DUPLICATE_ENTRY:'The same file name appears twice.',UNSUPPORTED_COMPRESSION:'A file uses a compression method packs do not use.',CRC_MISMATCH:'A file is damaged (checksum mismatch).',MISSING_FILE:'A required file is missing.',UNEXPECTED_FILE:'The pack contains a file that should not be there.',MALFORMED_MANIFEST:'manifest.json is missing, unreadable or malformed.',UNSUPPORTED_FORMAT:'The pack format or version is not supported.',MANIFEST_OMITS_FILE:'The manifest does not list a required file.',MANIFEST_LISTS_UNEXPECTED_FILE:'The manifest lists a file that should not be listed.',SIZE_MISMATCH:'A file has a different size from the manifest.',HASH_MISMATCH:'A file was changed: its SHA-256 differs from the manifest.',MALFORMED_EVIDENCE:'evidence.json is not valid JSON.',UNSUPPORTED_SCHEMA:'The evidence schema is not supported.',INVALID_EVIDENCE:'The structured evidence is incomplete, partial or internally inconsistent.',EVIDENCE_HASH_MISMATCH:'The evidence differs from the hash the manifest records.',REPORT_NOT_PDF:'report.pdf is not a PDF.',REPORT_EVIDENCE_MISMATCH:'The PDF report does not match the structured evidence.',CSV_EVIDENCE_MISMATCH:'A spreadsheet table does not match the structured evidence.'};
+var crcT=(function(){var t=new Uint32Array(256);for(var i=0;i<256;i++){var c=i;for(var j=0;j<8;j++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[i]=c>>>0}return t})();
+function crc32(b){var c=0xFFFFFFFF;for(var i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function hex(buf){var a=new Uint8Array(buf),s='';for(var i=0;i<a.length;i++)s+=(a[i]<16?'0':'')+a[i].toString(16);return s}
+async function sha256(b){return hex(await crypto.subtle.digest('SHA-256',b))}
+function canon(v){function sort(x){if(Array.isArray(x))return x.map(sort);if(x&&typeof x==='object'){var o={};Object.keys(x).sort().forEach(function(k){o[k]=sort(x[k])});return o}return x}return JSON.stringify(sort(v))}
+function dec(b,enc){return new TextDecoder(enc||'utf-8').decode(b)}
+async function inflate(raw,limit){
+  if(typeof DecompressionStream==='undefined')throw new Error('UNSUPPORTED_COMPRESSION');
+  var ds=new DecompressionStream('deflate-raw'),w=ds.writable.getWriter();w.write(raw).catch(function(){});w.close().catch(function(){});
+  var r=ds.readable.getReader(),chunks=[],n=0;
+  for(;;){var x=await r.read();if(x.done)break;n+=x.value.length;if(n>limit){await r.cancel();throw new Error('ENTRY_TOO_LARGE')}chunks.push(x.value)}
+  var out=new Uint8Array(n),p=0;chunks.forEach(function(c){out.set(c,p);p+=c.length});return out}
+async function readZip(u8){
+  var f=[],entries={};var dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+  if(u8.length>MAX_ZIP){return{entries:entries,failures:['TOO_LARGE']}}
+  var e=-1;for(var i=u8.length-22;i>=Math.max(0,u8.length-65557);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+  if(e<0)return{entries:entries,failures:['NOT_A_ZIP: end-of-central-directory record not found']};
+  var count=dv.getUint16(e+10,true),off=dv.getUint32(e+16,true);
+  if(count>MAX_ENTRIES)return{entries:entries,failures:['TOO_MANY_ENTRIES: '+count]};
+  var p=off,total=0;
+  for(var n=0;n<count;n++){
+    if(p+46>u8.length||dv.getUint32(p,true)!==0x02014b50){f.push('NOT_A_ZIP: central directory is damaged');break}
+    var method=dv.getUint16(p+10,true),crc=dv.getUint32(p+16,true),csize=dv.getUint32(p+20,true),usize=dv.getUint32(p+24,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lho=dv.getUint32(p+42,true);
+    var name=dec(u8.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+    if(!/^[A-Za-z0-9._-]{1,64}$/.test(name)||name==='.'||name==='..'){f.push('UNSAFE_PATH: '+name.slice(0,40).replace(/[^\x20-\x7e]/g,'?'));continue}
+    if(Object.prototype.hasOwnProperty.call(entries,name)){f.push('DUPLICATE_ENTRY: '+name);continue}
+    if(usize>MAX_FILE){f.push('ENTRY_TOO_LARGE: '+name);continue}
+    total+=usize;if(total>MAX_TOTAL){f.push('ENTRY_TOO_LARGE: total size');break}
+    if(lho+30>u8.length||dv.getUint32(lho,true)!==0x04034b50){f.push('NOT_A_ZIP: local header damaged for '+name);continue}
+    var start=lho+30+dv.getUint16(lho+26,true)+dv.getUint16(lho+28,true);
+    if(start+csize>u8.length){f.push('NOT_A_ZIP: data truncated for '+name);continue}
+    var raw=u8.subarray(start,start+csize),data;
+    try{
+      if(method===0)data=raw;else if(method===8)data=await inflate(raw,MAX_FILE);else{f.push('UNSUPPORTED_COMPRESSION: '+name);continue}
+    }catch(x){f.push((String(x.message).indexOf('ENTRY_TOO_LARGE')===0?'ENTRY_TOO_LARGE: ':'UNSUPPORTED_COMPRESSION: ')+name);continue}
+    if(data.length!==usize||crc32(data)!==crc){f.push('CRC_MISMATCH: '+name);continue}
+    entries[name]=data}
+  return{entries:entries,failures:f}}
+function csvRows(b){var t=dec(b);if(!t.length)return -1;var l=t.split('\r\n');if(l[l.length-1]==='')l.pop();return l.length-1}
+async function verify(u8){
+  var z=await readZip(u8),entries=z.entries,F=z.failures.slice();
+  function fail(c,d){F.push(d?c+': '+d:c)}
+  var manifest=null;
+  if(entries['manifest.json']){try{manifest=JSON.parse(dec(entries['manifest.json']))}catch(e){fail('MALFORMED_MANIFEST','manifest.json is not valid JSON')}}
+  else fail('MISSING_FILE','manifest.json');
+  if(manifest&&(typeof manifest!=='object'||Array.isArray(manifest))){fail('MALFORMED_MANIFEST','manifest is not an object');manifest=null}
+  var version=manifest?manifest.formatVersion:undefined,EXP=version===2?EXP2:EXP3;
+  EXP.forEach(function(n){if(!(n in entries)&&n!=='manifest.json')fail('MISSING_FILE',n)});
+  Object.keys(entries).forEach(function(n){if(EXP.indexOf(n)<0)fail('UNEXPECTED_FILE',n)});
+  var evidenceSha=null;
+  if(manifest&&(manifest.format!=='firsttry-evidence-pack'||(version!==2&&version!==3))){fail('UNSUPPORTED_FORMAT',String(manifest.format).slice(0,40)+' v'+String(manifest.formatVersion).slice(0,10));manifest=null}
+  if(manifest&&(!Array.isArray(manifest.files)||typeof manifest.evidenceCanonicalSha256!=='string'||!/^[0-9a-f]{64}$/.test(manifest.evidenceCanonicalSha256))){fail('MALFORMED_MANIFEST','files or evidenceCanonicalSha256 invalid');manifest=null}
+  if(manifest){
+    evidenceSha=manifest.evidenceCanonicalSha256;
+    var listed={};
+    manifest.files.forEach(function(x){
+      if(!x||typeof x.path!=='string'||!Number.isInteger(x.bytes)||typeof x.sha256!=='string'||!/^[0-9a-f]{64}$/.test(x.sha256)){fail('MALFORMED_MANIFEST','file entry invalid');return}
+      if(Object.prototype.hasOwnProperty.call(listed,x.path))fail('MALFORMED_MANIFEST','duplicate manifest entry '+x.path.slice(0,40));listed[x.path]=x});
+    EXP.filter(function(n){return n!=='manifest.json'}).forEach(function(n){if(!listed[n])fail('MANIFEST_OMITS_FILE',n)});
+    Object.keys(listed).forEach(function(n){if(EXP.indexOf(n)<0||n==='manifest.json')fail('MANIFEST_LISTS_UNEXPECTED_FILE',n.slice(0,40))});
+    for(var n in listed){var d=entries[n];if(!d)continue;if(d.length!==listed[n].bytes)fail('SIZE_MISMATCH',n);if(await sha256(d)!==listed[n].sha256)fail('HASH_MISMATCH',n)}
+    if(entries['evidence.json']){
+      var ev=null;try{ev=JSON.parse(dec(entries['evidence.json']))}catch(e){fail('MALFORMED_EVIDENCE','evidence.json is not valid JSON')}
+      if(ev){
+        var want=version===2?'firsttry-evidence/2':'firsttry-evidence/3';
+        var ok=ev&&ev.schema===want&&ev.collection&&typeof ev.collection.collectedAtUtc==='string'&&ev.collection.pagination&&ev.collection.pagination.usersComplete===true&&ev.collection.pagination.projectsComplete===true&&ev.accounts&&Number.isInteger(ev.accounts.total)&&ev.accounts.byType&&ev.projects&&Array.isArray(ev.projects.inventory)&&ev.evaluation&&typeof ev.evaluation==='object'&&Array.isArray(ev.limitations)&&Array.isArray(ev.observations);
+        if(!ok)fail(ev&&ev.schema!==want?'UNSUPPORTED_SCHEMA':'INVALID_EVIDENCE','evidence.json fails the documented schema or is incomplete/partial');
+        else{
+          if(await sha256(new TextEncoder().encode(canon(ev)))!==evidenceSha)fail('EVIDENCE_HASH_MISMATCH','canonical hash of evidence.json differs from the manifest');
+          var bt=ev.accounts.byType;if(ev.accounts.total!==bt.atlassian+bt.customer+bt.app+bt.other)fail('INVALID_EVIDENCE','account totals are inconsistent');
+          if(ev.projects.total!==ev.projects.inventory.length)fail('INVALID_EVIDENCE','project total does not match the inventory');
+          if(version===3){var ag=ev.accessGrants;
+            if(!ag||typeof ag!=='object'||STATUS.indexOf(ag.status)<0||!Array.isArray(ag.findings)||!Array.isArray(ag.projects)||!Array.isArray(ag.groupProjectAccess))fail('INVALID_EVIDENCE','accessGrants section is missing or malformed');
+            else{
+              if(ag.status==='NOT_EVALUATED'&&(ag.findings.length||ag.projects.length||ag.groupProjectAccess.length))fail('INVALID_EVIDENCE','NOT_EVALUATED access grants must not carry findings');
+              var z0=new Uint8Array(0);
+              if(csvRows(entries['findings.csv']||z0)!==ag.findings.length)fail('CSV_EVIDENCE_MISMATCH','findings.csv rows differ from evidence.json');
+              if(csvRows(entries['group_project_access.csv']||z0)!==ag.groupProjectAccess.length)fail('CSV_EVIDENCE_MISMATCH','group_project_access.csv rows differ from evidence.json');
+              if(csvRows(entries['project_access.csv']||z0)!==ag.projects.length*2)fail('CSV_EVIDENCE_MISMATCH','project_access.csv rows differ from evidence.json')}}
+          var pdf=entries['report.pdf'];
+          if(pdf){var t=dec(pdf,'latin1');
+            if(t.indexOf('%PDF-')!==0)fail('REPORT_NOT_PDF','report.pdf is not a PDF');
+            else if(t.indexOf(evidenceSha.slice(0,32))<0||t.indexOf(evidenceSha.slice(32))<0)fail('REPORT_EVIDENCE_MISMATCH','report.pdf does not state the evidence hash');
+            else if(t.indexOf(ev.accounts.total+' accounts')<0||t.indexOf(ev.projects.total+' projects.')<0)fail('REPORT_EVIDENCE_MISMATCH','report.pdf figures differ from evidence.json')}}}}}
+  return{ok:F.length===0,failures:F,evidenceSha:evidenceSha}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function show(name,r){
+  var box=document.getElementById('result');box.hidden=false;
+  if(r.ok){box.innerHTML='<p class="ok">INTEGRITY VERIFIED</p><p>'+esc(name)+' is complete and unmodified relative to its own manifest.</p><p class="muted">Evidence SHA-256 (canonical): <code>'+esc(r.evidenceSha)+'</code></p><p class="muted">This is an integrity check only. It does not show who created the pack or that the Jira data is unchanged.</p>'}
+  else{var items=r.failures.map(function(x){var c=x.split(':')[0];return '<li><strong>'+esc(c)+'</strong>'+(EXPLAIN[c]?' - '+esc(EXPLAIN[c]):'')+(x.indexOf(':')>0?'<br><span class="muted">'+esc(x.slice(x.indexOf(':')+1).trim())+'</span>':'')+'</li>'}).join('');
+    box.innerHTML='<p class="bad">VERIFICATION FAILED</p><p>'+esc(name)+' should not be relied on as evidence.</p><ul>'+items+'</ul>'}
+  box.focus&&box.setAttribute('tabindex','-1');box.focus()}
+async function handle(file){
+  var box=document.getElementById('result');box.hidden=false;
+  if(!file)return;
+  if(file.size>MAX_ZIP){show(file.name,{ok:false,failures:['TOO_LARGE: '+file.size+' bytes']});return}
+  box.textContent='Checking...';
+  try{var buf=new Uint8Array(await file.arrayBuffer());show(file.name,await verify(buf))}
+  catch(e){show(file.name,{ok:false,failures:['NOT_A_ZIP: '+String(e&&e.message||e).slice(0,80)]})}}
+var drop=document.getElementById('drop'),input=document.getElementById('file');
+drop.addEventListener('click',function(){input.click()});
+drop.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}});
+['dragenter','dragover'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();drop.classList.add('over')})});
+['dragleave','drop'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();drop.classList.remove('over')})});
+drop.addEventListener('drop',function(e){handle(e.dataTransfer&&e.dataTransfer.files[0])});
+input.addEventListener('change',function(){handle(input.files[0])});
+window.__ftVerify=verify;
+})();
+</script>
+</body>
+</html>
