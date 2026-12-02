@@ -10,14 +10,14 @@ app:
   id: ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc
   description: FirstTry Governance - Atlassian Dual-Layer Integration
   runtime:
-    name: nodejs20.x
+    name: nodejs22.x
 
 modules:
   # Dashboard Gadget (Custom UI for Jira dashboards)
   jira:dashboardGadget:
     - key: governance-dashboard-gadget-v2
       title: "FirstTry: Audit Evidence for Jira"
-      description: FirstTry Governance - real-time status overview
+      description: FirstTry Governance - status overview of the latest evidence snapshot
       resource: govGadget2141
       resolver:
         function: get-status-snapshot-fn

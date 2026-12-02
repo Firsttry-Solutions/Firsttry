@@ -468,7 +468,7 @@ export class RetentionEnforcer {
   /**
    * Enforce retention limits for a snapshot type
    */
-  async enforceRetention(snapshotType: 'daily' | 'weekly', nowISO: string): Promise<{
+  async enforceRetention(snapshotType: 'daily' | 'weekly', nowISO: string = new Date().toISOString()): Promise<{
     deleted_count: number;
     reason: string;
   }> {
