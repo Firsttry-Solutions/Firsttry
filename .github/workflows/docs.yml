@@ -74,8 +74,19 @@ jobs:
         with:
           path: 'site'
 
+  # Public trust publication must not pass with unverified contacts. The mode is explicit: there is no default.
+  publication-gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publication gate (verified contacts required)
+        working-directory: atlassian/forge-app
+        run: bash tools/release/verify_release_mode.sh --mode publication
+
   deploy:
-    needs: build
+    needs: [build, publication-gate]
     # Only main may publish: a workflow_dispatch from any other ref must not deploy that ref's site/.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
