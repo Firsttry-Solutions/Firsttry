@@ -110,19 +110,18 @@ export function renderEvidenceSummary(state: any): HTMLElement {
   // 4. what was evaluated
   const ev = el('div', 'margin-top:12px;');
   ev.appendChild(el('h2', 'font-size:14px;margin:0 0 6px 0;', 'What was checked'));
-  const wrap = el('div', 'overflow-x:auto;');
-  const table = el('table', 'border-collapse:collapse;font-size:12px;width:100%;min-width:260px;');
+  const wrap = el('div', '');
   for (const [k, v] of Object.entries(s.evaluation)) {
-    const tr = document.createElement('tr');
-    tr.style.borderBottom = '1px solid #ebecf0';
     const status = String(v);
     const ok = status === 'EVALUATED' || status === 'EVALUATED_BY_GROUP_NAME' || status === 'PARTIAL';
-    tr.appendChild(el('td', 'padding:6px 8px;font-weight:600;vertical-align:top;', STATUS_NAME[k] || k));
-    tr.appendChild(el('td', 'padding:6px 8px;white-space:nowrap;vertical-align:top;color:' + (ok ? '#2e7d32' : '#8a6d00') + ';', (ok ? '✓ ' : '○ ') + (STATUS_LABEL[status] || status)));
-    tr.appendChild(el('td', 'padding:6px 8px;color:#5e6c84;vertical-align:top;', STATUS_WHY[k] || ''));
-    table.appendChild(tr);
+    const row = el('div', 'padding:6px 0;border-bottom:1px solid #ebecf0;');
+    const top = el('div', 'display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;');
+    top.appendChild(el('span', 'font-weight:600;font-size:13px;', STATUS_NAME[k] || k));
+    top.appendChild(el('span', 'font-size:12px;color:' + (ok ? '#2e7d32' : '#8a6d00') + ';', (ok ? '✓ ' : '○ ') + (STATUS_LABEL[status] || status)));
+    row.appendChild(top);
+    row.appendChild(el('div', 'font-size:12px;color:#5e6c84;', STATUS_WHY[k] || ''));
+    wrap.appendChild(row);
   }
-  wrap.appendChild(table);
   ev.appendChild(wrap);
   root.appendChild(ev);
 
@@ -148,25 +147,20 @@ export function renderEvidenceSummary(state: any): HTMLElement {
   if (hist.length > 0) {
     const h = el('div', 'margin-top:12px;');
     h.appendChild(el('h2', 'font-size:14px;margin:0 0 6px 0;', 'Snapshots'));
-    const w = el('div', 'overflow-x:auto;');
-    const t = el('table', 'border-collapse:collapse;font-size:12px;width:100%;min-width:300px;');
-    const hr = document.createElement('tr');
-    ['Collected', 'Accounts', 'Projects', 'Pack'].forEach(x => hr.appendChild(el('th', 'text-align:left;padding:6px 8px;border-bottom:2px solid #dfe1e6;', x)));
-    t.appendChild(hr);
+    const w = el('div', '');
     hist.forEach((e: any, i: number) => {
-      const tr = document.createElement('tr');
-      tr.style.borderBottom = '1px solid #ebecf0';
-      tr.appendChild(el('td', 'padding:6px 8px;white-space:nowrap;', formatUtc(e.createdAtUtc) + (i === 0 ? ' (latest)' : '')));
-      tr.appendChild(el('td', 'padding:6px 8px;', String(e.totalUsers)));
-      tr.appendChild(el('td', 'padding:6px 8px;', String(e.projects)));
-      const td = document.createElement('td'); td.style.padding = '6px 8px';
+      const row = el('div', 'display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #ebecf0;font-size:13px;');
+      const info = el('div', '');
+      info.appendChild(el('div', 'font-weight:600;', formatUtc(e.createdAtUtc) + (i === 0 ? ' (latest)' : '')));
+      info.appendChild(el('div', 'font-size:12px;color:#5e6c84;', `${e.totalUsers} accounts, ${e.projects} projects`));
+      row.appendChild(info);
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'ft-history-export-btn'; b.setAttribute('data-snapshot-id', String(e.snapshotId)); b.textContent = 'Download pack';
-      b.style.cssText = 'padding:4px 10px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:12px;min-height:28px;';
-      td.appendChild(b); tr.appendChild(td);
-      t.appendChild(tr);
+      b.style.cssText = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:12px;min-height:32px;';
+      row.appendChild(b);
+      w.appendChild(row);
     });
-    w.appendChild(t); h.appendChild(w);
+    h.appendChild(w);
     h.appendChild(el('p', 'font-size:12px;color:#5e6c84;margin:6px 0 0 0;', 'Only snapshots collected by this version can be exported as a pack.'));
     const st = el('p', 'font-size:12px;margin:6px 0 0 0;', ''); st.id = 'ft-history-export-status'; st.setAttribute('role', 'status'); st.setAttribute('aria-live', 'polite');
     h.appendChild(st);
