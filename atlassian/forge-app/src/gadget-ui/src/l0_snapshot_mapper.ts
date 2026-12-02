@@ -81,6 +81,8 @@ export interface L0DashboardState {
     compliance?: any;
     disclaimer?: any;
   };
+  /** Result of verifying the stored integrity chain links (null = not verifiable / no chain). */
+  chainVerified?: boolean | null;
   // Enterprise Contract fields for rendering contract items A-M
   enterpriseContract?: {
     readOnlyGuarantee?: string;
@@ -226,6 +228,7 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
       backendBuildTimeUtc: backendTime,
       backendAppVersion: payload.backend_app_version,
       metadata: response.metadata || {},
+      chainVerified: typeof payload.chainVerified === "boolean" ? payload.chainVerified : null,
       enterpriseContract
     };
   }
@@ -498,16 +501,26 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         scoreRow.appendChild(scoreLabelEl);
 
         const scoreValEl = document.createElement("span");
-        scoreValEl.textContent = `${metrics.governanceScore}/100`;
+        scoreValEl.textContent = `${metrics.governanceScore}/100 points earned`;
         scoreValEl.style.fontSize = "20px";
         scoreValEl.style.fontWeight = "700";
         scoreValEl.style.fontFamily = "monospace";
-        scoreValEl.style.color = metrics.governanceScore >= 75
-          ? "#2e7d32"
-          : metrics.governanceScore >= 50
-            ? "#f57c00"
-            : "#c62828";
+        scoreValEl.style.color = !metrics.assessmentComplete
+          ? "#8a6d00"
+          : metrics.governanceScore >= 75
+            ? "#2e7d32"
+            : metrics.governanceScore >= 50
+              ? "#f57c00"
+              : "#c62828";
         scoreRow.appendChild(scoreValEl);
+        // The score is points earned by checks that passed. Checks that could not be evaluated earn nothing and are not failures.
+        const scoreBasis = document.createElement("p");
+        scoreBasis.id = "ft-score-basis";
+        scoreBasis.style.cssText = "margin:4px 0 0 0;font-size:12px;color:#555;";
+        scoreBasis.textContent = metrics.assessmentComplete
+          ? "All four checks were evaluated."
+          : `Assessment incomplete: only ${metrics.evaluatedPoints} of 100 points could be evaluated. Checks marked NOT EVALUATED earn no points and are not counted as failures.`;
+        scoreRow.appendChild(scoreBasis);
         execSection.appendChild(scoreRow);
 
         // ── Score Components ─────────────────────────────────────────────
@@ -524,13 +537,13 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         compTable.style.borderCollapse = "collapse";
         compTable.style.fontSize = "12px";
         compTable.style.marginBottom = "16px";
-        const compRows: [string, boolean][] = [
-          ["Snapshot fresh (≤7d)",   metrics.scoreComponents.snapshotFresh],
-          ["No unacknowledged drift", metrics.scoreComponents.driftClear],
-          ["Review cycle completed",  metrics.scoreComponents.reviewsClosed],
-          ["Proof present",           metrics.scoreComponents.proofPresent],
+        const compRows: [string, "PASS" | "FAIL" | "NOT_EVALUATED", string][] = [
+          ["Evidence fresh (≤7d)",        metrics.componentStates.snapshotFresh, metrics.componentNotes.snapshotFresh],
+          ["No unacknowledged drift",     metrics.componentStates.driftClear,    metrics.componentNotes.driftClear],
+          ["Review cycle completed",      metrics.componentStates.reviewsClosed, metrics.componentNotes.reviewsClosed],
+          ["Integrity chain verified",    metrics.componentStates.proofPresent,  metrics.componentNotes.proofPresent],
         ];
-        compRows.forEach(([label, passed], idx) => {
+        compRows.forEach(([label, st, note], idx) => {
           const tr = document.createElement("tr");
           tr.style.borderBottom = "1px solid #f0f0f0";
           if (idx % 2 === 0) tr.style.backgroundColor = "#fafafa";
@@ -540,11 +553,17 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           tdL.style.color = "#333";
           tr.appendChild(tdL);
           const tdR = document.createElement("td");
-          tdR.textContent = passed ? "\u2713 PASS" : "\u2717 FAIL";
+          tdR.textContent = st === "PASS" ? "\u2713 PASS" : st === "FAIL" ? "\u2717 FAIL" : "\u25CB NOT EVALUATED";
           tdR.style.padding = "6px 12px";
           tdR.style.fontFamily = "monospace";
-          tdR.style.color = passed ? "#2e7d32" : "#c62828";
+          tdR.style.whiteSpace = "nowrap";
+          tdR.style.color = st === "PASS" ? "#2e7d32" : st === "FAIL" ? "#c62828" : "#8a6d00";
           tr.appendChild(tdR);
+          const tdN = document.createElement("td");
+          tdN.textContent = note;
+          tdN.style.padding = "6px 12px";
+          tdN.style.color = "#555";
+          tr.appendChild(tdN);
           compTable.appendChild(tr);
         });
         execSection.appendChild(compTable);
@@ -567,23 +586,28 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         arRow.appendChild(arValEl);
         execSection.appendChild(arRow);
 
-        // ── Last Export Hash ─────────────────────────────────────────────
-        const hashRow = document.createElement("div");
-        hashRow.style.marginBottom = "16px";
-        const hashLabelEl = document.createElement("span");
-        hashLabelEl.textContent = "Last Export Hash: ";
-        hashLabelEl.style.fontWeight = "600";
-        hashLabelEl.style.fontSize = "13px";
-        hashLabelEl.style.color = "#333";
-        hashRow.appendChild(hashLabelEl);
-        const hashValEl = document.createElement("span");
-        hashValEl.textContent = metrics.lastExportHash ?? "\u2014";
-        hashValEl.style.fontFamily = "monospace";
-        hashValEl.style.fontSize = "12px";
-        hashValEl.style.color = "#555";
-        hashValEl.style.wordBreak = "break-all";
-        hashRow.appendChild(hashValEl);
-        execSection.appendChild(hashRow);
+        // ── Hashes: an export record hash and a snapshot integrity hash are different things and are labelled separately ──
+        const addHashRow = (label: string, value: string | null, emptyText: string) => {
+          const row = document.createElement("div");
+          row.style.marginBottom = "10px";
+          const l = document.createElement("span");
+          l.textContent = label + " ";
+          l.style.fontWeight = "600";
+          l.style.fontSize = "13px";
+          l.style.color = "#333";
+          row.appendChild(l);
+          const v = document.createElement("span");
+          v.textContent = value ?? emptyText;
+          if (value) v.title = value;
+          v.style.fontFamily = "monospace";
+          v.style.fontSize = "12px";
+          v.style.color = "#555";
+          v.style.wordBreak = "break-all";
+          row.appendChild(v);
+          execSection.appendChild(row);
+        };
+        addHashRow("Last export record hash:", metrics.lastExportHash, "No export has been recorded");
+        addHashRow("Snapshot integrity hash:", metrics.snapshotIntegrityHash ? metrics.snapshotIntegrityHash.substring(0, 16) + "…" : null, "\u2014");
 
         // ── Top Risk Events ──────────────────────────────────────────────
         const riskTitle = document.createElement("p");
@@ -1180,7 +1204,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
     } else {
       // Add placeholder text (EXACT) for all other tabs
       const placeholder = document.createElement("p");
-      placeholder.textContent = "No data available.";
+      placeholder.textContent = "This view is not available in this release.";
       placeholder.style.color = "#626F86";
       placeholder.style.fontSize = "14px";
       placeholder.style.margin = "10px 0 0 0";
@@ -1298,6 +1322,11 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     phase1Actions.appendChild(exportAccessBtn);
     
     content.appendChild(phase1Actions);
+    const packNote = document.createElement("small");
+    packNote.id = "ft-evidence-pack-note";
+    packNote.style.cssText = "display:block;margin-top:8px;color:#666;font-size:12px;";
+    packNote.textContent = "Run Access Review (Jira administrators) collects a new snapshot. The Evidence Pack is an unattested export of the latest snapshot: it is not sealed, its PDF is a placeholder summary, and it cannot yet be independently verified offline in this release.";
+    content.appendChild(packNote);
 
     // === ECL-4: REVIEW SEAL STATUS & LOCK DISPLAY ===
     // FT_ECL_PHASE: ECL-4 REVIEW_SEAL_UI_STATUS_DISPLAY
@@ -1324,20 +1353,22 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     sealStatus.style.fontSize = "14px";
     sealStatus.style.cursor = "pointer";
     sealStatus.style.marginBottom = "12px";
-    sealStatus.textContent = "Not sealed (review is mutable)";
+    sealStatus.textContent = "Not sealed. Review sealing is not available in this release.";
     sealSection.appendChild(sealStatus);
 
     // FT_ECL_PHASE: ECL-4 REVIEW_SEAL_UI_BUTTON_ADD
     const sealButton = document.createElement("button");
     sealButton.id = "ft-seal-review-btn";
     sealButton.setAttribute("data-testid", "ft-btn-seal-review");
-    sealButton.textContent = "Seal Review (Immutable)";
+    sealButton.textContent = "Seal Review (not available in this release)";
+    sealButton.disabled = true;
+    sealButton.setAttribute("aria-disabled", "true");
     sealButton.style.padding = "10px 15px";
-    sealButton.style.backgroundColor = "#0052CC";
+    sealButton.style.backgroundColor = "#a5adba";
     sealButton.style.color = "white";
     sealButton.style.border = "none";
     sealButton.style.borderRadius = "4px";
-    sealButton.style.cursor = "pointer";
+    sealButton.style.cursor = "not-allowed";
     sealButton.style.fontSize = "14px";
     sealButton.style.fontWeight = "500";
     sealButton.style.marginRight = "10px";
@@ -1348,7 +1379,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     sealHelpText.style.marginTop = "10px";
     sealHelpText.style.color = "#666";
     sealHelpText.style.fontSize = "12px";
-    sealHelpText.textContent = "Once sealed, review state becomes immutable (locked). This action cannot be undone.";
+    sealHelpText.textContent = "Sealing is not available in this release. No review or evidence is locked or made immutable, and a baseline cannot be set until sealing exists.";
     sealSection.appendChild(sealHelpText);
 
     content.appendChild(sealSection);

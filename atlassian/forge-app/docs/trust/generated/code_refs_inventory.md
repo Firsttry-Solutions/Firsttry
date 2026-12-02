@@ -666,6 +666,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/gadget-ui/src/runtime/ui_build_meta.ts`
 
+### src/gadget-ui/src/safeHref.ts {#safehref-ts}
+
+**Path**: `src/gadget-ui/src/safeHref.ts`
+
+### src/gadget-ui/src/serve_identity.ts {#serve_identity-ts}
+
+**Path**: `src/gadget-ui/src/serve_identity.ts`
+
 ### src/gadget-ui/src/snapshotActionModel.ts {#snapshotactionmodel-ts}
 
 **Path**: `src/gadget-ui/src/snapshotActionModel.ts`
@@ -801,14 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/jira_ingest.ts {#jira_ingest-ts}
 
 **Path**: `src/jira_ingest.ts`
-
-### src/jobs/v565/jobStatus.ts {#jobstatus-ts}
-
-**Path**: `src/jobs/v565/jobStatus.ts`
-
-### src/jobs/v565/snapshotMasterEnqueueAdapter.ts {#snapshotmasterenqueueadapter-ts}
-
-**Path**: `src/jobs/v565/snapshotMasterEnqueueAdapter.ts`
 
 
 ## Test Files

@@ -416,10 +416,10 @@ export function renderEnterpriseContractSection(data: any, currentSnapshot: any)
   exportBadge.className = 'ft-badge';
   exportBadge.setAttribute('data-testid', 'ft-badge-export');
   if (currentSnapshot.exportEligible) {
-    exportBadge.textContent = 'Export: Enabled';
+    exportBadge.textContent = 'Evidence pack: available';
     exportBadge.setAttribute('data-status', 'enabled');
   } else {
-    exportBadge.textContent = 'Export: Disabled';
+    exportBadge.textContent = 'Evidence pack: unavailable';
     exportBadge.setAttribute('data-status', 'disabled');
   }
   badges.appendChild(exportBadge);

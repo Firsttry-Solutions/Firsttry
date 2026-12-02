@@ -26,6 +26,7 @@
 import { runMigrationGuard } from '../governance/migrationGuard';
 import { readChain, getLastChainEntry } from '../governance/hashChain';
 import { readBaseline } from '../governance/baselineVersion';
+import { verifyChainLinks } from '../governance/hashChain';
 import { readLedger } from '../review/attestationLedger';
 import { evaluateControls, ControlMappingResult } from '../compliance/controlMapping';
 import { computeRiskPosture, RiskPostureResult } from '../governance/riskPosture';
@@ -120,14 +121,14 @@ export async function aggregateGovernanceState(clock: Clock = SystemClock): Prom
       available: false,
       migrationRequired: false,
       ecl: {
-        ECL1: { pass: false, reason: 'NOT_READY:no chain entries' },
-        ECL2: { pass: false, reason: 'NOT_READY:no baseline' },
-        ECL3: { pass: false, reason: 'NOT_READY:requires baseline and chain' },
-        ECL4: { pass: false, reason: 'NOT_READY:requires drift evaluation' },
-        ECL5: { pass: false, reason: 'NOT_READY:requires drift evaluation' },
-        ECL6: { pass: false, reason: 'NOT_READY:ledger empty' },
-        ECL7: { pass: false, reason: 'NOT_READY:requires baseline and chain' },
-        ECL8: { pass: false, reason: 'NOT_READY:no chain or baseline' },
+        ECL1: { pass: false, status: 'NOT_READY', reason: 'NOT_READY:no chain entries' },
+        ECL2: { pass: false, status: 'NOT_READY', reason: 'NOT_READY:no baseline' },
+        ECL3: { pass: false, status: 'NOT_READY', reason: 'NOT_READY:requires baseline and chain' },
+        ECL4: { pass: false, status: 'NOT_READY', reason: 'NOT_READY:requires drift evaluation' },
+        ECL5: { pass: false, status: 'NOT_READY', reason: 'NOT_READY:requires drift evaluation' },
+        ECL6: { pass: false, status: 'NOT_READY', reason: 'NOT_READY:ledger empty' },
+        ECL7: { pass: false, status: 'NOT_READY', reason: 'NOT_READY:requires baseline and chain' },
+        ECL8: { pass: false, status: 'NOT_READY', reason: 'NOT_READY:no chain or baseline' },
       },
       proofs: {
         snapshotKind: 'SEED',
@@ -174,81 +175,41 @@ export async function aggregateGovernanceState(clock: Clock = SystemClock): Prom
   let riskPosture: RiskPostureResult | null = null;
   let exportPayload: ExportPayload | null = null;
 
-  if (baseline && lastEntry) {
-    // Synthesize a minimal drift result based on chain presence
-    // Full drift analysis runs when snapshot payloads are available
-    const driftResult = {
-      severity: 'NONE' as const,
-      findings: [] as any[],
-      baselineVersion: baseline.baselineVersion,
-      baselineSnapshotHash: baseline.snapshotHash,
-      currentSnapshotHash: lastEntry.snapshotHash,
-      analysedUtc: resolvedUtc,
-      hasCritical: false,
-      hasHigh: false,
-      hasMedium: false,
-    };
+  // No drift analysis, control mapping, risk posture or export payload is derived here. Baseline comparison of snapshot payloads is not
+  // implemented in this build, so building them from a placeholder 'no drift' result would present an unperformed check as a clean result.
+  // They stay null; the controls that depend on them are reported NOT_EVALUATED / NOT_READY.
 
-    // Evaluate controls
-    controlMapping = evaluateControls({
-      driftResult,
-      reviewSealed: ledger.sealed,
-      snapshotGeneratedUtc: resolvedUtc, // No snapshot generatedUtc available structurally
-      evaluatedUtc: resolvedUtc,
-    });
-
-    // Compute risk posture
-    riskPosture = computeRiskPosture(driftResult, ledger.sealed, resolvedUtc);
-
-    // Build export payload
-    exportPayload = buildExportPayload({
-      snapshotHash: lastEntry.snapshotHash,
-      previousHash: lastEntry.previousHash,
-      chainIndex: lastEntry.chainIndex,
-      attestationSealHash: ledger.sealHash ?? 'NO_SEAL',
-      baselineVersion: baseline.baselineVersion,
-      buildShaShort: BACKEND_GIT_SHA_SHORT,
-      buildUtc: BACKEND_BUILD_TIME_UTC,
-      schemaVersion: SNAPSHOT_SCHEMA_VERSION,
-      ruleSetVersion: RULESET_VERSION,
-      exportedUtc: resolvedUtc,
-      driftResult,
-      riskPostureResult: riskPosture,
-    });
-  }
-
-  const hasDrift = !!(baseline && lastEntry);
+  const hasDrift = false; // drift evaluation is not performed in this build
 
   // ================================================================
   // ECL 1→8 Scoreboard — deterministic from available stored data
   // ================================================================
   const chainLength = chainState ? chainState.chain.length : 0;
 
+  const link = verifyChainLinks(chainState as any);
+  type EclStatus = 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR';
+  const mk = (status: EclStatus, reason: string) => ({ pass: status === 'PASS', status, reason });
   const ecl = {
     ECL1: chainLength > 0
-      ? { pass: true,  reason: `Chain has ${chainLength} entr${chainLength === 1 ? 'y' : 'ies'}` }
-      : { pass: false, reason: 'NOT_READY:no chain entries — snapshot not yet persisted' },
+      ? mk('PASS', `Chain has ${chainLength} entr${chainLength === 1 ? 'y' : 'ies'}`)
+      : mk('NOT_READY', 'NOT_READY:no chain entries — run an access review to persist the first snapshot'),
     ECL2: baseline !== null
-      ? { pass: true,  reason: `Baseline v${baseline.baselineVersion} established` }
-      : { pass: false, reason: 'NOT_READY:baseline not set' },
-    ECL3: hasDrift
-      ? { pass: true,  reason: 'Drift evaluated (chain + baseline present)' }
-      : { pass: false, reason: 'NOT_READY:requires baseline + chain entry' },
-    ECL4: riskPosture !== null
-      ? { pass: true,  reason: `Risk posture ${riskPosture.posture}` }
-      : { pass: false, reason: 'NOT_READY:risk posture requires drift evaluation' },
-    ECL5: controlMapping !== null
-      ? { pass: true,  reason: `Controls evaluated: ${controlMapping.passCount}P / ${controlMapping.partialCount}X / ${controlMapping.failCount}F` }
-      : { pass: false, reason: 'NOT_READY:control mapping requires drift evaluation' },
+      ? mk('PASS', `Baseline v${baseline.baselineVersion} established`)
+      : mk('NOT_READY', 'NOT_READY:baseline not set — a baseline can only be set from a sealed review, and review sealing is not available in this release'),
+    ECL3: baseline === null
+      ? mk('NOT_READY', 'NOT_READY:drift evaluation needs a baseline, which is not set')
+      : mk('NOT_EVALUATED', 'NOT_EVALUATED:baseline comparison of snapshot payloads is not performed in this release'),
+    ECL4: mk('NOT_READY', 'NOT_READY:risk posture requires drift evaluation, which has not been performed'),
+    ECL5: mk('NOT_READY', 'NOT_READY:control mapping requires drift evaluation, which has not been performed'),
     ECL6: ledger.sealed
-      ? { pass: true,  reason: 'Attestation ledger sealed' }
-      : { pass: false, reason: 'NOT_READY:ledger not yet sealed' },
-    ECL7: exportPayload !== null
-      ? { pass: true,  reason: 'Export payload built' }
-      : { pass: false, reason: 'NOT_READY:export requires baseline + chain entry' },
-    ECL8: (chainLength > 0 && baseline !== null)
-      ? { pass: true,  reason: 'Chain + baseline consistent (integrity verified)' }
-      : { pass: false, reason: `NOT_READY:chain=${chainLength > 0 ? 'present' : 'empty'} baseline=${baseline !== null ? 'present' : 'missing'}` },
+      ? mk('PASS', 'Attestation ledger sealed')
+      : mk('NOT_READY', 'NOT_READY:ledger not sealed — attestation and sealing are not available in this release'),
+    ECL7: mk('NOT_READY', 'NOT_READY:attested export requires drift evaluation and a sealed ledger'),
+    ECL8: chainLength === 0
+      ? mk('NOT_READY', 'NOT_READY:no chain to verify')
+      : link.verified === true
+        ? mk('PASS', `Chain links verified (${link.length} entr${link.length === 1 ? 'y' : 'ies'}); payload hashes are not re-derived`)
+        : mk('FAIL', `Chain link verification FAILED: ${link.failure}`),
   } as const;
 
   // ================================================================
@@ -278,7 +239,7 @@ export async function aggregateGovernanceState(clock: Clock = SystemClock): Prom
     exportReasonCode,
     chainHeadSha256: lastEntry ? lastEntry.snapshotHash : null,
     chainLength,
-    chainVerified: chainLength > 0 ? (baseline !== null) : null,
+    chainVerified: chainLength > 0 ? link.verified : null,
     baselineVersion: baseline ? String(baseline.baselineVersion) : null,
     driftLastScanUtc: hasDrift ? resolvedUtc : null,
     driftRiskBand: mapDriftRiskBand(riskPosture?.posture),

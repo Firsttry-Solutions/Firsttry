@@ -4788,6 +4788,12 @@ async function collectFirstEvidence(btn: HTMLButtonElement, statusEl: HTMLElemen
       setTimeout(() => { location.reload(); }, 800);
       return;
     }
+    if (result?.error?.code === 'FORBIDDEN') {
+      say('Only Jira administrators can collect evidence. Ask a Jira administrator to select Refresh now.');
+      btn.disabled = false;
+      btn.textContent = 'Refresh now';
+      return;
+    }
     const ref = String(result?.traceId || result?.error?.traceId || '').slice(0, 40);
     console.log('[FT_FIRST_RUN_COLLECT_FAILED]', JSON.stringify({ code: result?.error?.code || null, ui_req_id: FT_UI_REQ_ID }));
     say('Evidence collection did not complete. Select Refresh now to try again.' + (ref ? ` (reference ${ref})` : ''));

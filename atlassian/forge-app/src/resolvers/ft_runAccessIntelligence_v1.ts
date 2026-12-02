@@ -25,6 +25,8 @@ import { appendToChain } from '../governance/hashChain';
 import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../governance/snapshotSchema';
 import * as crypto from 'crypto';
 import { failClosed } from '../shared/failClosed';
+import { canonicalizeToJSON } from '../canonicalize';
+import { BACKEND_GIT_SHA_SHORT } from '../build/buildIdentityBackend.gen';
 
 /**
  * Validate that a value is a full 64-character lowercase hex SHA-256.
@@ -143,6 +145,7 @@ export const handler = async (request: any): Promise<any> => {
 
     // STEP 8: Build snapshot with canonical hash
     const snapshot = buildAccessSnapshot({
+      siteId: ((): string => { try { const id = String(request?.context?.cloudId || request?.context?.installContext || ''); return id ? crypto.createHash('sha256').update(id).digest('hex').slice(0, 12) : 'UNAVAILABLE'; } catch { return 'UNAVAILABLE'; } })(),
       users,
       projects,
       globalAdmins,
@@ -337,6 +340,10 @@ async function fetchAllProjectsReadOnly(): Promise<any[]> {
 /**
  * Detect global admins by checking group membership (read-only)
  */
+// Group names that carry the Jira administrator role on current sites (legacy 'jira-administrators', 'site-admins', 'jira-admins-<site>').
+// Detection is by group NAME: a differently named custom admin group is not recognised, which the snapshot records as evaluation.globalAdmins.
+const GLOBAL_ADMIN_GROUP = /^(jira-administrators|site-admins|jira-admins(-.+)?)$/i;
+
 async function detectGlobalAdminsReadOnly(users: any[]): Promise<string[]> {
   const globalAdmins: string[] = [];
   const BATCH = 10; // bounded concurrency; results keep the input order so the scan stays deterministic
@@ -349,7 +356,7 @@ async function detectGlobalAdminsReadOnly(users: any[]): Promise<string[]> {
     });
     if (!response.ok) throw failClosed('FT_ACCESS_GLOBAL_ADMIN_CHECK_FAILED', `Jira user groups endpoint returned HTTP ${response.status}`);
     const groups: any[] = await response.json();
-    return Array.isArray(groups) && groups.some((g: any) => g.name === 'jira-administrators');
+    return Array.isArray(groups) && groups.some((g: any) => GLOBAL_ADMIN_GROUP.test(String(g?.name ?? '')));
   };
 
   for (let i = 0; i < users.length; i += BATCH) {
@@ -370,27 +377,20 @@ async function detectGlobalAdminsReadOnly(users: any[]): Promise<string[]> {
  * Detect external users (deterministic pattern matching)
  */
 function detectExternalUsers(users: any[]): string[] {
-  return users.filter((u: any) => {
-    const email = u.emailAddress || '';
-    const name = u.displayName || '';
-    // External users typically have @company emails or "external" in name
-    return (
-      email.includes('@') && email.endsWith('.com') ||
-      name.toLowerCase().includes('external') ||
-      u.accountType === 'app'
-    );
-  }).map((u: any) => u.accountId || u.name);
+  // Jira Cloud marks external (portal/JSM customer) accounts with accountType 'customer'. App/bot accounts are not external people and
+  // are not counted; email-domain and display-name guesses were removed because they produced false positives (emails are hidden by
+  // privacy settings, and an internal '.com' address is not an external user).
+  return users.filter((u: any) => u.accountType === 'customer').map((u: any) => u.accountId);
 }
 
 /**
  * Detect public projects (deterministic visibility check)
  */
-function detectPublicProjects(projects: any[]): string[] {
-  return projects.filter((p: any) => {
-    // Project is public if permission scheme allows all users
-    const access = p.projectCategory?.name || '';
-    return access.toLowerCase().includes('public') || p.isPrivate === false;
-  }).map((p: any) => p.key || p.id);
+function detectPublicProjects(_projects: any[]): string[] {
+  // NOT EVALUATED. Whether a project is publicly accessible is decided by its permission scheme (a BROWSE_PROJECTS grant to 'anyone'),
+  // which needs scopes this app does not hold. 'isPrivate' is a team-managed visibility flag and says nothing about anonymous access,
+  // so it is not used. The snapshot records this as evaluation.publicProjects = NOT_EVALUATED.
+  return [];
 }
 
 /**
@@ -408,7 +408,8 @@ function applyToxicRules(context: any): any[] {
       ruleId: 'R_EXTERNAL_ADMIN',
       severity: 'CRITICAL',
       finding: `${externalAdmins.length} external users have global admin access`,
-      affected: externalAdmins,
+      affected: externalAdmins.slice(0, 10),
+      affectedCount: externalAdmins.length,
     });
   }
 
@@ -419,7 +420,8 @@ function applyToxicRules(context: any): any[] {
       ruleId: 'R_ADMIN_DENSITY',
       severity: 'HIGH',
       finding: `${globalAdmins.length} global admins (${(adminRatio * 100).toFixed(1)}% of users)`,
-      affected: globalAdmins,
+      affected: globalAdmins.slice(0, 10),
+      affectedCount: globalAdmins.length,
     });
   }
 
@@ -429,7 +431,8 @@ function applyToxicRules(context: any): any[] {
       ruleId: 'R_EXTERNAL_ELEVATED',
       severity: 'HIGH',
       finding: `${externalUsers.length} external users detected alongside ${publicProjects.length} public projects`,
-      affected: externalUsers,
+      affected: externalUsers.slice(0, 10),
+      affectedCount: externalUsers.length,
     });
   }
 
@@ -497,9 +500,9 @@ function buildAccessSnapshot(context: any): any {
 
   const snapshot = {
     schemaVersion: '1.0',
-    buildShaShort: 'abc1234',
+    buildShaShort: BACKEND_GIT_SHA_SHORT,
     buildUtc: new Date().toISOString(),
-    siteId: 'jira-site-001',
+    siteId: context.siteId,
     privilegeContext: 'read-only',
     ruleSetVersion: '1.0',
     snapshotKind: 'GOVERNANCE',        // Mark as governance snapshot (not SEED)
@@ -517,11 +520,19 @@ function buildAccessSnapshot(context: any): any {
     },
     toxicFindings: toxicFindings,
     riskModel: riskModel,
-    canonicalHash: '', // Will be computed below
+    // What was and was not evaluated. A zero count in a field listed here as NOT_EVALUATED means 'not assessed', not 'none found'.
+    evaluation: {
+      externalUsers: 'EVALUATED_BY_ACCOUNT_TYPE_CUSTOMER',
+      globalAdmins: 'EVALUATED_BY_GROUP_NAME',
+      publicProjects: 'NOT_EVALUATED',
+      appAccounts: users.filter((u: any) => u.accountType === 'app').length,
+    },
+    canonicalHash: '', // Computed below over the whole snapshot with this field set to the empty string
   };
 
   // Compute deterministic hash — FULL 64-char SHA-256 (never truncated)
-  const canonicalString = JSON.stringify(snapshot, Object.keys(snapshot).sort());
+  // Recursively canonical JSON (sorted keys at every depth). The previous array-replacer form dropped all nested keys from the hash input.
+  const canonicalString = canonicalizeToJSON(snapshot);
   const fullHash = crypto.createHash('sha256').update(canonicalString).digest('hex');
   snapshot.canonicalHash = assertHex64('canonicalHash', fullHash);
 

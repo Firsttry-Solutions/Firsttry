@@ -8,10 +8,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const kv = new Map<string, unknown>();
 const urls: string[] = [];
+let ADMIN = true;
 const USERS = Array.from({ length: 23 }, (_, i) => ({ accountId: `acc-${i}`, displayName: `User ${i}`, accountType: 'atlassian', emailAddress: '' }));
 function jira(url: string) {
   urls.push(url);
   const json = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
+  if (url.startsWith('/rest/api/3/mypermissions')) return json(200, { permissions: { ADMINISTER: { havePermission: ADMIN } } });
   if (url.startsWith('/rest/api/3/users/search')) { const q = new URL('http://x' + url); const s = Number(q.searchParams.get('startAt')); return json(200, USERS.slice(s, s + 50)); }
   if (url.startsWith('/rest/api/3/project/search')) return json(200, { values: [{ id: '1', key: 'AAA', name: 'A', style: 'classic' }, { id: '2', key: 'BBB', name: 'B', style: 'next-gen' }], total: 2 });
   if (url.startsWith('/rest/api/3/user/groups')) {

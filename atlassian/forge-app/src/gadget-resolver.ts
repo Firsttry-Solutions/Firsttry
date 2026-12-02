@@ -79,6 +79,8 @@ import * as v565Crypto from 'crypto';
 import { SCHEDULE_ENABLED_KEY, SCHEDULE_STATUS_KEY, V565_SCHEMA_VERSION } from './v565/constants';
 import { enqueueSnapshotMaster } from './jobs/v565/snapshotMasterEnqueueAdapter';
 
+import { isJiraAdmin, forbiddenResult, ADMIN_REQUIRED_MESSAGE } from './security/requireJiraAdmin';
+
 // Create single canonical resolver instance
 const resolver = new Resolver();
 
@@ -97,6 +99,17 @@ function safeResolver(name: string, handler: (req: any) => Promise<any>): (req: 
       return { ok: false, status: 'ERROR', reason: 'Service temporarily unavailable. Please try again.', debugCode: `${name}_ERR` };
     }
   };
+}
+
+// Privileged resolvers (collect evidence, export, schedule): the invoking user must hold the Jira ADMINISTER permission. Enforced here, server-side.
+function adminOnly(name: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
+  return safeResolver(name, async (req: any) => {
+    if (!(await isJiraAdmin())) {
+      console.log(`[FT_AUTHZ_DENIED] resolver=${name}`);
+      return forbiddenResult();
+    }
+    return handler(req);
+  });
 }
 
 // ============================================================================
@@ -161,13 +174,13 @@ function dedupeSnapshotsById(arr: any[]): any[] {
 resolver.define('getStatusSnapshot', safeResolver('getStatusSnapshot', getStatusSnapshot_resolver));
 resolver.define('getBuildInfo', safeResolver('getBuildInfo', getBuildInfo_resolver));
 resolver.define('getBackendBuildIdentity', safeResolver('getBackendBuildIdentity', getBackendBuildIdentity_resolver));
-resolver.define('refreshNow', safeResolver('refreshNow', refreshNow_resolver));
-resolver.define('exportTrustSnapshot', safeResolver('exportTrustSnapshot', exportTrustSnapshot));
+resolver.define('refreshNow', adminOnly('refreshNow', refreshNow_resolver));
+resolver.define('exportTrustSnapshot', adminOnly('exportTrustSnapshot', exportTrustSnapshot));
 resolver.define('debugSnapshotState', safeResolver('debugSnapshotState', debugSnapshotState_resolver));
 resolver.define('getSnapshotDebug', safeResolver('getSnapshotDebug', getSnapshotDebug_resolver));
 resolver.define('getSnapshotVariant', safeResolver('getSnapshotVariant', getSnapshotVariant_resolver));
 resolver.define('ping', safeResolver('ping', ping));
-resolver.define('ensureFirstSnapshot', safeResolver('ensureFirstSnapshot', ensureFirstSnapshot));
+resolver.define('ensureFirstSnapshot', adminOnly('ensureFirstSnapshot', ensureFirstSnapshot));
 resolver.define('probe', safeResolver('probe', probe));
 
 // Enterprise dashboard resolver
@@ -307,14 +320,14 @@ resolver.define('ft_v565_schedule_get', safeResolver('ft_v565_schedule_get', asy
   return { schemaVersion: V565_SCHEMA_VERSION, enabled, status: status || null };
 }));
 
-resolver.define('ft_v565_schedule_set', safeResolver('ft_v565_schedule_set', async (req: any) => {
+resolver.define('ft_v565_schedule_set', adminOnly('ft_v565_schedule_set', async (req: any) => {
   const enabled = !!(req as any)?.payload?.enabled;
   await storage.set(SCHEDULE_ENABLED_KEY, enabled);
   console.log("FT_PROOF_SCHEDULE_TOGGLE_v1 enabled=" + String(enabled));
   return { ok: true };
 }));
 
-resolver.define('ft_v565_schedule_catchup', safeResolver('ft_v565_schedule_catchup', async (req: any) => {
+resolver.define('ft_v565_schedule_catchup', adminOnly('ft_v565_schedule_catchup', async (req: any) => {
   const jobId = v565Crypto.randomUUID();
   try {
     // Tenant identity from the Forge invocation context only (fails closed inside the adapter when absent).
@@ -1145,6 +1158,20 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
         ts: new Date().toISOString(),
       }));
 
+      if ((action === 'RUN_ACCESS_REVIEW' || action === 'EXPORT_PHASE1_PACK') && !(await isJiraAdmin())) {
+        const traceId = getOrCreateTraceId(request);
+        console.log(JSON.stringify({ marker: '[FT_AUTHZ_DENIED]', action, ts: new Date().toISOString() }));
+        return {
+          envelopeKind: 'FT_ACTION_RESULT_V1',
+          ok: false,
+          action: action as any,
+          traceId,
+          build: buildMeta(),
+          reason: ADMIN_REQUIRED_MESSAGE,
+          error: { code: 'FORBIDDEN', message: ADMIN_REQUIRED_MESSAGE, traceId },
+        } as any;
+      }
+
       if (action === 'RUN_ACCESS_REVIEW') {
         console.log('[FT_PROOF_PHASE1_ACTION_START]', 'RUN_ACCESS_REVIEW action triggered');
         const actionResult = await handlePhase1AccessReview(request);
@@ -1695,6 +1722,13 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       ];
       
       // ENTERPRISE CONTRACT: Structure response
+      // Integrity-chain link verification (links only; payloads are not re-hashed). null when there is no chain or it cannot be read.
+      let chainVerified: boolean | null = null;
+      try {
+        const { readChain, verifyChainLinks } = await import('./governance/hashChain') as any;
+        chainVerified = verifyChainLinks(await readChain()).verified;
+      } catch { chainVerified = null; }
+
       const enterpriseContractData = {
         // Global dashboard fields
         readOnlyGuarantee: READ_ONLY_STATEMENT_EXACT,
@@ -1911,6 +1945,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       return {
         status: "AVAILABLE",
         ...enterpriseContractData,
+        chainVerified,
         // NORMALIZED EXPORT ELIGIBILITY: Single source of truth for UI (v7.50: shared gate)
         snapshotIdNormalized: selectedSnapshot?.snapshotId || null,
         snapshotKindNormalized: selectedSnapshot?.snapshotKind || 'UNKNOWN',
@@ -2189,17 +2224,7 @@ export async function ft_getRuntimeProof_v1(request: any): Promise<any> {
   try {
     // Fail-closed: check admin permission
     // Use Jira REST API to verify global ADMINISTER permission
-    let isAdmin = false;
-    try {
-      const resp = await api.asUser().requestJira(async (client: any) => {
-        return await client.get('/rest/api/3/mypermissions?permissions=ADMINISTER');
-      });
-      const permissions = (resp as any)?.permissions || [];
-      isAdmin = permissions.some((p: any) => p.key === 'ADMINISTER' && p.havePermission === true);
-    } catch (e) {
-      // If permission check fails, fail closed: deny access
-      isAdmin = false;
-    }
+    const isAdmin = await isJiraAdmin();
     
     if (!isAdmin) {
       return {

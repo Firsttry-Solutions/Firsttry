@@ -86,7 +86,8 @@ describe('ensureFirstSnapshot and getSnapshotVariant fail closed without a Forge
       (api.storage.get as any).mockClear(); (api.storage.set as any).mockClear();
       const r: any = await (handler as any)({ call: { functionKey: fn, payload: { variant: 'latest' } }, context: {}, cloudId: 'victim' });
       const s = JSON.stringify(r);
-      expect(s, fn).toMatch(/TENANT_CONTEXT_MISSING/);
+      // ensureFirstSnapshot is now administrator-only (denied before any tenant work); getSnapshotVariant still fails closed on the tenant context.
+      expect(s, fn).toMatch(fn === 'ensureFirstSnapshot' ? /administrator permission is required|TENANT_CONTEXT_MISSING/ : /TENANT_CONTEXT_MISSING/);
       expect((api.storage.set as any).mock.calls.length, fn).toBe(0);
       expect((api.storage.get as any).mock.calls.filter((c: any[]) => /ft:snapshot|last_known_cloudId/.test(String(c[0]))).length, fn).toBe(0);
     }
