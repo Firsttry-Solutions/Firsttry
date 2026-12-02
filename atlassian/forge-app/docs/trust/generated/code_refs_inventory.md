@@ -498,6 +498,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/export/diagnosticBundle.ts`
 
+### src/export/evidencePack.ts {#evidencepack-ts}
+
+**Path**: `src/export/evidencePack.ts`
+
 ### src/export/executiveSummary.ts {#executivesummary-ts}
 
 **Path**: `src/export/executiveSummary.ts`
@@ -513,6 +517,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/export/reviewPackCanonical.ts {#reviewpackcanonical-ts}
 
 **Path**: `src/export/reviewPackCanonical.ts`
+
+### src/export/simplePdf.ts {#simplepdf-ts}
+
+**Path**: `src/export/simplePdf.ts`
+
+### src/export/verifierSource.generated.ts {#verifiersource-generated-ts}
+
+**Path**: `src/export/verifierSource.generated.ts`
 
 ### src/exports/drift_export.ts {#drift_export-ts}
 
@@ -797,18 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/infra/list_by_prefix.ts {#list_by_prefix-ts}
 
 **Path**: `src/infra/list_by_prefix.ts`
-
-### src/ingest.ts {#ingest-ts}
-
-**Path**: `src/ingest.ts`
-
-### src/ingest_timeline.ts {#ingest_timeline-ts}
-
-**Path**: `src/ingest_timeline.ts`
-
-### src/jira_ingest.ts {#jira_ingest-ts}
-
-**Path**: `src/jira_ingest.ts`
 
 
 ## Test Files

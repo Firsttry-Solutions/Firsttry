@@ -81,6 +81,22 @@ import { enqueueSnapshotMaster } from './jobs/v565/snapshotMasterEnqueueAdapter'
 
 import { isJiraAdmin, forbiddenResult, ADMIN_REQUIRED_MESSAGE } from './security/requireJiraAdmin';
 
+/** What the evidence actually covers, stated plainly. Single source for every customer-visible scope statement. */
+const EVIDENCE_SCOPE_INCLUDED: string[] = [
+  "Account counts by type (Atlassian, customer, app)",
+  "Members of administrator groups, found by group name (counts only)",
+  "Project inventory (key, name, type, style, team-managed visibility flag)",
+  "Collection details (time, duration, pages read, completeness)"
+];
+const EVIDENCE_SCOPE_EXCLUDED: string[] = [
+  "Issue contents (summaries, descriptions, comments, attachments)",
+  "Account names, e-mail addresses and account identifiers are not stored or exported",
+  "Permission schemes and public (anonymous) project access: not evaluated",
+  "Authentication tokens or credentials",
+  "Real-time activity or audit logs"
+];
+
+
 // Create single canonical resolver instance
 const resolver = new Resolver();
 
@@ -176,24 +192,24 @@ resolver.define('getBuildInfo', safeResolver('getBuildInfo', getBuildInfo_resolv
 resolver.define('getBackendBuildIdentity', safeResolver('getBackendBuildIdentity', getBackendBuildIdentity_resolver));
 resolver.define('refreshNow', adminOnly('refreshNow', refreshNow_resolver));
 resolver.define('exportTrustSnapshot', adminOnly('exportTrustSnapshot', exportTrustSnapshot));
-resolver.define('debugSnapshotState', safeResolver('debugSnapshotState', debugSnapshotState_resolver));
-resolver.define('getSnapshotDebug', safeResolver('getSnapshotDebug', getSnapshotDebug_resolver));
+resolver.define('debugSnapshotState', adminOnly('debugSnapshotState', debugSnapshotState_resolver));
+resolver.define('getSnapshotDebug', adminOnly('getSnapshotDebug', getSnapshotDebug_resolver));
 resolver.define('getSnapshotVariant', safeResolver('getSnapshotVariant', getSnapshotVariant_resolver));
 resolver.define('ping', safeResolver('ping', ping));
 resolver.define('ensureFirstSnapshot', adminOnly('ensureFirstSnapshot', ensureFirstSnapshot));
-resolver.define('probe', safeResolver('probe', probe));
+resolver.define('probe', adminOnly('probe', probe));
 
 // Enterprise dashboard resolver
 resolver.define('getDashboardSnapshotV1', safeResolver('getDashboardSnapshotV1', getDashboardSnapshotV1_resolver));
 
 // Layer-0 Backbone resolvers
 resolver.define('ft_getDashboardState_v1', safeResolver('ft_getDashboardState_v1', ft_getDashboardState_v1));
-resolver.define('ft_setUiBuildSha_v1', safeResolver('ft_setUiBuildSha_v1', ft_setUiBuildSha_v1));
-resolver.define('ft_contractProof_dashEnvelope_v1', safeResolver('ft_contractProof_dashEnvelope_v1', ft_contractProof_dashEnvelope_v1));
+resolver.define('ft_setUiBuildSha_v1', adminOnly('ft_setUiBuildSha_v1', ft_setUiBuildSha_v1));
+resolver.define('ft_contractProof_dashEnvelope_v1', adminOnly('ft_contractProof_dashEnvelope_v1', ft_contractProof_dashEnvelope_v1));
 
 // Storage read resolvers (production proof)
-resolver.define('ft_getInstallMarker_v1', safeResolver('ft_getInstallMarker_v1', ft_getInstallMarker_v1));
-resolver.define('ft_getSnapshotAnchor_v1', safeResolver('ft_getSnapshotAnchor_v1', ft_getSnapshotAnchor_v1));
+resolver.define('ft_getInstallMarker_v1', adminOnly('ft_getInstallMarker_v1', ft_getInstallMarker_v1));
+resolver.define('ft_getSnapshotAnchor_v1', adminOnly('ft_getSnapshotAnchor_v1', ft_getSnapshotAnchor_v1));
 
 // Runtime proof resolver (admin-only)
 resolver.define('ft_getRuntimeProof_v1', safeResolver('ft_getRuntimeProof_v1', ft_getRuntimeProof_v1));
@@ -254,7 +270,7 @@ resolver.define('getMonitoringConfig', safeResolver('getMonitoringConfig', async
     return { ok: false, status: 'ERROR', reason: 'Unable to load monitoring configuration. Please try again.', debugCode };
   }
 }));
-resolver.define('saveMonitoringConfig', safeResolver('saveMonitoringConfig', async (req: any) => {
+resolver.define('saveMonitoringConfig', adminOnly('saveMonitoringConfig', async (req: any) => {
   try {
     await saveMonitoringConfig(req);
     return { ok: true };
@@ -302,7 +318,7 @@ resolver.define('ft_getEnterpriseSellabilityPanels_v1', safeResolver('ft_getEnte
 
 // Smoke identity resolver — returns backend build identity for UI coherence checks
 // Emits [FT_PROOF_BACKEND_BUILD] on every call
-resolver.define('ft_smokeIdentity_v1', safeResolver('ft_smokeIdentity_v1', async () => {
+resolver.define('ft_smokeIdentity_v1', adminOnly('ft_smokeIdentity_v1', async () => {
   console.log(`[FT_PROOF_BACKEND_BUILD] backend_git_sha_short=${BACKEND_GIT_SHA_SHORT || 'unknown'} app_version=${BACKEND_APP_VERSION || 'unknown'} build_time=${BACKEND_BUILD_TIME_UTC || 'unknown'}`);
   return {
     ok: true,
@@ -878,8 +894,16 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
     let snapshot = null;
     try {
       // Try to load from Phase 1 governance snapshot storage
-      snapshot = await storage.get('ft:snapshot:last:v1');
-      if (snapshot?.canonicalHash === requestSnapshotId) {
+      if (typeof requestSnapshotId === 'string' && /^ft:snapshot:governance:\d+$/.test(requestSnapshotId)) {
+        // A specific governance snapshot chosen from the history list (earlier collections stay retrievable).
+        snapshot = await storage.get(requestSnapshotId);
+        if (snapshot && typeof snapshot === 'object' && !snapshot.snapshotId) snapshot = { ...snapshot, snapshotId: requestSnapshotId };
+      } else {
+        snapshot = await storage.get('ft:snapshot:last:v1');
+      }
+      if (snapshot?.snapshotId === requestSnapshotId && snapshot?.canonicalHash) {
+        // Explicitly requested governance snapshot (or the latest one when its id matches)
+      } else if (snapshot?.canonicalHash === requestSnapshotId) {
         // This is the Phase 1 governance snapshot
       } else if (snapshot?.snapshotId === requestSnapshotId) {
         // This is the "last" snapshot
@@ -1451,20 +1475,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                       value: integrityHash,
                     },
                     scope: {
-                      included: [
-                        "Jira projects configuration metadata",
-                        "Workflow schemes and statuses",
-                        "Permission schemes and roles",
-                        "Automation rules metadata",
-                        "App/plugin installation list"
-                      ],
-                      excluded: [
-                        "Issue contents (summaries, descriptions, comments, attachments)",
-                        "User profile data (names, emails, avatars)",
-                        "Personally Identifiable Information (PII)",
-                        "Authentication tokens or credentials",
-                        "Real-time activity or audit logs"
-                      ],
+                      included: EVIDENCE_SCOPE_INCLUDED,
+                      excluded: EVIDENCE_SCOPE_EXCLUDED,
                     },
                     controls: [
                       "Change management (workflow configuration)",
@@ -1497,19 +1509,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                         value: lastGovernanceSnapshot.canonicalHash,
                       },
                       scope: {
-                        included: [
-                          "User enumeration (active, external)",
-                          "Project access visibility",
-                          "Global admin detection",
-                          "Toxic rule evaluation",
-                          "Risk model computation"
-                        ],
-                        excluded: [
-                          "Issue contents",
-                          "User profile data (names, emails)",
-                          "Audit logs",
-                          "Authentication tokens"
-                        ],
+                        included: EVIDENCE_SCOPE_INCLUDED,
+                        excluded: EVIDENCE_SCOPE_EXCLUDED,
                       },
                       controls: [
                         "External user proliferation detection",
@@ -1729,6 +1730,30 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
         chainVerified = verifyChainLinks(await readChain()).verified;
       } catch { chainVerified = null; }
 
+      // Customer-facing evidence summary (aggregates only), history of previous snapshots and a simple comparison with the previous one.
+      let evidenceSummary: any = null;
+      let snapshotHistory: any[] = [];
+      let comparison: any = null;
+      try {
+        const lastMeta: any = await storage.get('ft:snapshot:last:v1');
+        const key = typeof lastMeta?.snapshotId === 'string' && /^ft:snapshot:governance:\d+$/.test(lastMeta.snapshotId) ? lastMeta.snapshotId : null;
+        const payload: any = key ? await storage.get(key) : null;
+        if (payload) {
+          try {
+            const { buildEvidenceDocument } = await import('./export/evidencePack') as any;
+            const ev = buildEvidenceDocument({ ...payload, snapshotId: key }, { generatedAtUtc: new Date().toISOString(), appVersion: BACKEND_APP_VERSION, buildSha: BACKEND_GIT_SHA_SHORT });
+            evidenceSummary = { collectedAtUtc: ev.collection.collectedAtUtc, snapshotId: key, accounts: ev.accounts, projects: { total: ev.projects.total }, administrators: ev.administrators, evaluation: ev.evaluation, observations: ev.observations, limitations: ev.limitations, usersComplete: ev.collection.pagination.usersComplete, projectsComplete: ev.collection.pagination.projectsComplete };
+          } catch (e: any) { evidenceSummary = { outdated: true, reason: String(e?.message || e).slice(0, 80) }; }
+        }
+        const idx: any = await storage.get('ft:snapshot:index:v1');
+        snapshotHistory = Array.isArray(idx?.entries) ? idx.entries.slice(0, 20) : [];
+        if (snapshotHistory.length >= 2) {
+          const [n, o] = snapshotHistory;
+          const d = (k: string) => (typeof n[k] === 'number' && typeof o[k] === 'number') ? n[k] - o[k] : null;
+          comparison = { newer: n.createdAtUtc, older: o.createdAtUtc, deltas: { totalUsers: d('totalUsers'), customerAccounts: d('customerAccounts'), appAccounts: d('appAccounts'), projects: d('projects'), globalAdminCount: d('globalAdminCount') } };
+        }
+      } catch { /* summary is optional: the dashboard still renders without it */ }
+
       const enterpriseContractData = {
         // Global dashboard fields
         readOnlyGuarantee: READ_ONLY_STATEMENT_EXACT,
@@ -1753,20 +1778,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 value: integrityHash,
               },
               scope: {
-                included: [
-                  "Jira projects configuration metadata",
-                  "Workflow schemes and statuses",
-                  "Permission schemes and roles",
-                  "Automation rules metadata",
-                  "App/plugin installation list"
-                ],
-                excluded: [
-                  "Issue contents (summaries, descriptions, comments, attachments)",
-                  "User profile data (names, emails, avatars)",
-                  "Personally Identifiable Information (PII)",
-                  "Authentication tokens or credentials",
-                  "Real-time activity or audit logs"
-                ],
+                included: EVIDENCE_SCOPE_INCLUDED,
+                excluded: EVIDENCE_SCOPE_EXCLUDED,
               },
               controls: [
                 "Change management (workflow configuration)",
@@ -1798,20 +1811,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 value: govIntegrityHash,
               },
               scope: {
-                included: [
-                  "Global admin assignments",
-                  "Project admin assignments",
-                  "External user detection",
-                  "Public project visibility",
-                  "Permission scheme analysis"
-                ],
-                excluded: [
-                  "Issue contents",
-                  "User profile data",
-                  "Personally Identifiable Information (PII)",
-                  "Authentication tokens",
-                  "Real-time activity"
-                ],
+                included: EVIDENCE_SCOPE_INCLUDED,
+                excluded: EVIDENCE_SCOPE_EXCLUDED,
               },
               controls: [
                 "Admin assignment governance",
@@ -1946,6 +1947,9 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
         status: "AVAILABLE",
         ...enterpriseContractData,
         chainVerified,
+        evidenceSummary,
+        snapshotHistory,
+        comparison,
         // NORMALIZED EXPORT ELIGIBILITY: Single source of truth for UI (v7.50: shared gate)
         snapshotIdNormalized: selectedSnapshot?.snapshotId || null,
         snapshotKindNormalized: selectedSnapshot?.snapshotKind || 'UNKNOWN',

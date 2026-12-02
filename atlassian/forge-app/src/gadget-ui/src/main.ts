@@ -3367,6 +3367,7 @@ async function proceedWithBoot() {
         // soon as it is visible. Implementation: collectFirstEvidence() at the end of this module.
         const firstRunBtn = document.getElementById('ft-first-run-collect-btn') as HTMLButtonElement | null;
         if (firstRunBtn) firstRunBtn.addEventListener('click', () => { void collectFirstEvidence(firstRunBtn, document.getElementById('ft-first-run-status')); });
+        document.querySelectorAll<HTMLButtonElement>('.ft-history-export-btn').forEach(b => b.addEventListener('click', () => { void downloadEvidencePack(b.getAttribute('data-snapshot-id') || '', b, document.getElementById('ft-history-export-status')); }));
 
 
         // ================================================================
@@ -3855,10 +3856,10 @@ async function proceedWithBoot() {
             if (!reviewData) {
               // [FT_PROOF_UI_SEAL_STATE_RESOLVED] — resolve to NOT_SEALED, never hang in loading
               sealStatusDiv.textContent = "Not sealed (review is mutable)";
-              sealReviewButton.disabled = false;
+              sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
               sealReviewButton.style.display = "inline-block";
-              sealReviewButton.style.cursor = 'pointer';
-              sealReviewButton.style.opacity = '1';
+              sealReviewButton.style.cursor = 'not-allowed';
+              sealReviewButton.style.opacity = '0.6';
               console.log('[FT_PROOF_UI_SEAL_STATE_RESOLVED]', JSON.stringify({ state: 'NOT_SEALED', reviewData: null, ts: new Date().toISOString() }));
               return;
             }
@@ -3924,7 +3925,7 @@ async function proceedWithBoot() {
                 sealStatusDiv.textContent = "❌ Error: No review ID available for sealing.";
                 sealStatusDiv.style.color = "#f44336";
                 sealReviewButton.textContent = originalText;
-                sealReviewButton.disabled = false;
+                sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
                 return;
               }
 
@@ -3961,14 +3962,14 @@ async function proceedWithBoot() {
                 sealStatusDiv.textContent = 'Seal unavailable. Review state could not be updated.';
                 sealStatusDiv.style.color = "#f44336";
                 sealReviewButton.textContent = originalText;
-                sealReviewButton.disabled = false;
+                sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
               }
             } catch (error: any) {
               console.error('[REVIEW_SEAL_EXCEPTION]', error);
               sealStatusDiv.textContent = 'Seal unavailable. Service error during seal operation.';
               sealStatusDiv.style.color = "#f44336";
               sealReviewButton.textContent = originalText;
-              sealReviewButton.disabled = false;
+              sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
             }
           });
         }
@@ -4803,4 +4804,39 @@ async function collectFirstEvidence(btn: HTMLButtonElement, statusEl: HTMLElemen
   }
   btn.disabled = false;
   btn.textContent = 'Refresh now';
+}
+
+
+/** Download an Evidence Pack for a specific stored snapshot (administrators only; enforced by the backend). */
+async function downloadEvidencePack(snapshotId: string, btn: HTMLButtonElement, statusEl: HTMLElement | null): Promise<void> {
+  if (btn.disabled) return;
+  const say = (t: string) => { if (statusEl) statusEl.textContent = t; };
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Preparing…';
+  say('Preparing the evidence pack…');
+  try {
+    ensureCorrelationId();
+    const result = await safeInvoke('ft_getDashboardState_v1', { action: 'EXPORT_PHASE1_PACK', snapshotId }, FT_UI_REQ_ID) as any;
+    const data = result?.data || result;
+    if (result?.envelopeKind === 'FT_ACTION_RESULT_V1' && result.ok === true && data?.zipBase64) {
+      const bin = atob(data.zipBase64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = data.filename || 'firsttry-evidence-pack.zip';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      say(`Evidence pack downloaded (${data.filename || 'zip'}). SHA-256 ${String(data.zipSha256 || '').slice(0, 16)}…`);
+    } else if (result?.error?.code === 'FORBIDDEN') {
+      say('Only Jira administrators can download evidence packs.');
+    } else {
+      say(String(result?.reason || 'The evidence pack could not be prepared.').slice(0, 200));
+    }
+  } catch (e) {
+    console.log('[FT_PACK_DOWNLOAD_EXCEPTION]', String((e as any)?.message || e).slice(0, 120));
+    say('The evidence pack could not be prepared.');
+  }
+  btn.disabled = false;
+  btn.textContent = label;
 }

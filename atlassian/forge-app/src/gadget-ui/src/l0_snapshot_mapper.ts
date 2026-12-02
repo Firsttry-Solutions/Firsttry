@@ -23,6 +23,7 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
 import { UI_APP_VERSION, UI_GIT_SHA_SHORT } from './build/buildIdentity.gen';
 
 // Import enterprise contract renderers
+import { renderEvidenceSummary } from './evidence_summary';
 import { renderEnterpriseContractSection, renderSnapshotHistoryList, renderDefinitionsGuidance } from './components/EnterpriseContractRenderer';
 
 // Import governance action types for dashboard state
@@ -83,6 +84,9 @@ export interface L0DashboardState {
   };
   /** Result of verifying the stored integrity chain links (null = not verifiable / no chain). */
   chainVerified?: boolean | null;
+  evidenceSummary?: any;
+  snapshotHistory?: any[];
+  comparison?: any;
   // Enterprise Contract fields for rendering contract items A-M
   enterpriseContract?: {
     readOnlyGuarantee?: string;
@@ -229,6 +233,9 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
       backendAppVersion: payload.backend_app_version,
       metadata: response.metadata || {},
       chainVerified: typeof payload.chainVerified === "boolean" ? payload.chainVerified : null,
+      evidenceSummary: payload.evidenceSummary ?? null,
+      snapshotHistory: Array.isArray(payload.snapshotHistory) ? payload.snapshotHistory : [],
+      comparison: payload.comparison ?? null,
       enterpriseContract
     };
   }
@@ -687,7 +694,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       rolesSection.style.marginBottom = "30px";
 
       const rolesTitle = document.createElement("h3");
-      rolesTitle.textContent = "Roles & Permissions";
+      rolesTitle.textContent = "Who can do what (enforced on the server)";
       rolesTitle.style.fontSize = "14px";
       rolesTitle.style.fontWeight = "600";
       rolesTitle.style.color = "#333";
@@ -726,11 +733,8 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       // Table body with hardcoded role data (deterministic, no API calls)
       const tbody = document.createElement("tbody");
       const roles = [
-        { role: "Viewer", actions: ["view_dashboard"] },
-        { role: "Operator", actions: ["view_dashboard", "accept_drift", "close_review"] },
-        { role: "Approver", actions: ["view_dashboard", "accept_drift", "close_review", "approve_exemption"] },
-        { role: "Auditor", actions: ["view_dashboard", "generate_export"] },
-        { role: "Owner", actions: ["view_dashboard", "accept_drift", "close_review", "approve_exemption", "generate_export", "modify_policy"] }
+        { role: "Jira administrator", actions: ["view the dashboard", "collect evidence (Refresh now)", "download evidence packs", "change monitoring settings"] },
+        { role: "Any other user", actions: ["view the dashboard"] }
       ];
 
       roles.forEach((roleData, rowIdx) => {
@@ -1092,8 +1096,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       notice.style.fontSize = "12px";
       notice.style.color = "#7d5700";
       notice.textContent =
-        "Download unavailable in Forge sandbox. This table is a read-only viewer. " +
-        "Bundle files reside in the server-side /tmp directory and cannot be transferred to your browser.";
+        "Evidence bundles are not stored by this release. Use \"Download Evidence Pack\" to generate a pack from a stored snapshot.";
       vaultSection.appendChild(notice);
 
       // Evidence bundle list (static empty list — fail-closed honest default)
@@ -1246,12 +1249,22 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
         const title = document.createElement("h1");
         const titleText = isSeedSnapshot
           ? "✓ Seed Snapshot (Baseline Only)"
-          : "✓ Governance Snapshot Available";
+          : "Access and configuration evidence";
         
         title.textContent = titleText;
         title.className = "l0-dashboard-title-available";
         title.classList.add("ft-snapshot-title");
         content.appendChild(title);
+        if (!isSeedSnapshot) content.appendChild(renderEvidenceSummary(state));
+
+        // Technical details (collapsed): everything below the summary and actions is secondary engineering/verification material.
+        const tech = document.createElement("details");
+        tech.id = "ft-technical-details";
+        tech.style.marginTop = "16px";
+        const techPanelSummary = document.createElement("summary");
+        techPanelSummary.textContent = "Technical details and proofs";
+        techPanelSummary.style.cssText = "cursor:pointer;font-weight:600;font-size:14px;";
+        tech.appendChild(techPanelSummary);
 
         // A5: Snapshot Variant Selector Control
         const variantControls = document.createElement("div");
@@ -1281,7 +1294,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     
     variantLabel.appendChild(variantSelect);
     variantControls.appendChild(variantLabel);
-    content.appendChild(variantControls);
+    tech.appendChild(variantControls);
 
     // === PHASE 1: Action Buttons for Access Review ===
     const phase1Actions = document.createElement("div");
@@ -1294,7 +1307,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     const runAccessBtn = document.createElement("button");
     runAccessBtn.id = "ft-run-access-review-btn";
     runAccessBtn.setAttribute("data-testid", "ft-btn-run-access-review");
-    runAccessBtn.textContent = "Run Access Review";
+    runAccessBtn.textContent = "Refresh now (collect new evidence)";
     runAccessBtn.style.padding = "10px 15px";
     runAccessBtn.style.backgroundColor = "#0052CC";
     runAccessBtn.style.color = "white";
@@ -1309,7 +1322,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     const exportAccessBtn = document.createElement("button");
     exportAccessBtn.id = "ft-export-access-pack-btn";
     exportAccessBtn.setAttribute("data-testid", "ft-btn-export-evidence");
-    exportAccessBtn.textContent = "Export Evidence Pack";
+    exportAccessBtn.textContent = "Download Evidence Pack";
     exportAccessBtn.style.padding = "10px 15px";
     exportAccessBtn.style.backgroundColor = "#36B37E";
     exportAccessBtn.style.color = "white";
@@ -1325,8 +1338,9 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     const packNote = document.createElement("small");
     packNote.id = "ft-evidence-pack-note";
     packNote.style.cssText = "display:block;margin-top:8px;color:#666;font-size:12px;";
-    packNote.textContent = "Run Access Review (Jira administrators) collects a new snapshot. The Evidence Pack is an unattested export of the latest snapshot: it is not sealed, its PDF is a placeholder summary, and it cannot yet be independently verified offline in this release.";
+    packNote.textContent = "Refresh now (Jira administrators only) collects a new snapshot. The Evidence Pack contains a PDF report, structured evidence and a manifest with per-file hashes; verify it offline with the verifier inside it. Verification shows integrity, not who produced the pack.";
     content.appendChild(packNote);
+    content.appendChild(tech);
 
     // === ECL-4: REVIEW SEAL STATUS & LOCK DISPLAY ===
     // FT_ECL_PHASE: ECL-4 REVIEW_SEAL_UI_STATUS_DISPLAY
@@ -1382,7 +1396,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     sealHelpText.textContent = "Sealing is not available in this release. No review or evidence is locked or made immutable, and a baseline cannot be set until sealing exists.";
     sealSection.appendChild(sealHelpText);
 
-    content.appendChild(sealSection);
+    tech.appendChild(sealSection);
 
     // ================================================================
     // ECL Enterprise Governance Placeholder — FT_PROOF_DOM_ECL_MOUNT_V1
@@ -1409,7 +1423,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     eclProof.textContent = 'FT_PROOF_DOM_ECL_MOUNT_V1';
     eclSection.appendChild(eclProof);
 
-    content.appendChild(eclSection);
+    tech.appendChild(eclSection);
     console.log('[FT_PROOF] UI_ECL_MOUNT_PRESENT=1');
     console.log('[FT_PROOF] UI_EXPORT_PROVENANCE_MOUNT_READY=1');
 
@@ -1421,11 +1435,11 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
       
       // Enterprise Contract Section (includes Evidence Summary card + all other cards)
       const contractSection = renderEnterpriseContractSection(state.enterpriseContract, currentSnapshot);
-      content.appendChild(contractSection);
+      tech.appendChild(contractSection);
       
       // Snapshot History (rendered separately after the main enterprise section)
       const historySection = renderSnapshotHistoryList(state.enterpriseContract.snapshots);
-      content.appendChild(historySection);
+      tech.appendChild(historySection);
     }
 
     // === DIAGNOSTICS / METADATA (Below enterprise sections) ===
@@ -1541,19 +1555,19 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     techDetails.appendChild(metadataSection);
 
     // Append the collapsed technical details disclosure
-    content.appendChild(techDetails);
+    tech.appendChild(techDetails);
     
     // === DEFINITIONS & GUIDANCE (Read-only context) ===
     // Fill remaining space with useful audit guidance
     const guidanceSection = renderDefinitionsGuidance();
-    content.appendChild(guidanceSection);
+    tech.appendChild(guidanceSection);
 
     // FT_ECL_WIRE: TAB_NAVIGATION_RENDER_PATH
     // Wire ECL-1..8 tab navigation into the live render path so it is
     // included in the bundle (not tree-shaken) and displayed to the user.
     try {
       const tabNav = createECL1TabNavigation(state);
-      content.appendChild(tabNav);
+      tech.appendChild(tabNav);
     } catch (_tabErr) {
       // [FT_PROOF_UI_SECTION_NOT_AVAILABLE] — fail-closed, buyer-safe
       console.error('[FT_UI_TAB_RENDER_ERROR]', _tabErr);
@@ -1566,7 +1580,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
       tabErrEl.style.color = "#626f86";
       tabErrEl.style.fontSize = "13px";
       tabErrEl.textContent = "Section not available. Governance data is only visible after a completed access review.";
-      content.appendChild(tabErrEl);
+      tech.appendChild(tabErrEl);
     }
   } else if (state.status === "NO_SNAPSHOT" || state.status === "INVALID_SNAPSHOT") {
     // Non-fatal states - show dashboard with no data message

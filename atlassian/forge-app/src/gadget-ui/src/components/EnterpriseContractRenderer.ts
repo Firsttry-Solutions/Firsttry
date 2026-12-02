@@ -636,7 +636,7 @@ export function renderEnterpriseContractSection(data: any, currentSnapshot: any)
     controlsCard.appendChild(controlsList);
   } else {
     const p = document.createElement('p');
-    p.textContent = 'Configuration governance, access control review, change tracking.';
+    p.textContent = 'Access and configuration evidence: account types, administrator groups and project inventory.';
     controlsCard.appendChild(p);
   }
   
@@ -719,9 +719,9 @@ export function renderDefinitionsGuidance(): HTMLElement {
   list.className = 'ft-legend-list';
   
   const listItems = [
-    'Governance snapshots appear after evidence is collected by the scheduled backend process. Seed snapshots are provided at installation for testing.',
+    'Evidence snapshots are created when a Jira administrator selects Refresh now, and by scheduled collection where it is enabled.',
     'Export eligibility indicates whether a snapshot meets the quality and completeness requirements for external audit or compliance reporting.',
-    'Evidence scope excludes individual issues and personally identifiable information (PII) to ensure privacy and focus on configuration governance.'
+    'Evidence covers account counts by type, administrator-group membership counts and the project inventory. Issue contents are not read. Account names, e-mail addresses and account identifiers are not stored or exported.'
   ];
   
   listItems.forEach(text => {
