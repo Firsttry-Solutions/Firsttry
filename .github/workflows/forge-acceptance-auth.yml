@@ -1,6 +1,6 @@
 # Forge authentication check (stage 1: `forge whoami` only).
 #
-# Secret-bearing. Read docs/release/FORGE_ACCEPTANCE_AUTH.md before changing.
+# Secret-bearing. Read .github/forge-cli/README.md before changing.
 # - Manual trigger only (workflow_dispatch); never pull_request, push, schedule or fork-triggered.
 # - Runs only from refs/heads/main in the upstream repository.
 # - Secrets live in the protected environment `forge-acceptance` (required reviewer
@@ -32,7 +32,7 @@ jobs:
       contents: read
     steps:
       - name: Check out CLI lockfile only
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ github.sha }}
           sparse-checkout: .github/forge-cli
@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22.23.5"
 
@@ -54,12 +54,18 @@ jobs:
           test "$actual" = "$expected"
           test "$(./node_modules/.bin/forge --version)" = "16.0.0"
 
+      - name: Disable Forge usage analytics (no secrets present)
+        working-directory: .github/forge-cli
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/forge settings set usage-analytics false --non-interactive
+          ./node_modules/.bin/forge settings list --non-interactive | grep -E "usage-analytics" | grep -qiE "false"
+
       - name: Verify Forge authentication (forge whoami)
         working-directory: .github/forge-cli
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
-          FORGE_DISABLE_TELEMETRY: "1"
         run: |
           set -euo pipefail
           set +x
