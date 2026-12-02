@@ -23,7 +23,7 @@ vi.mock('@forge/api', () => ({
       return b;
     },
   },
-  WhereConditions: { beginsWith: (p: string) => ({ prefix: p }) },
+  startsWith: (p: string) => ({ prefix: p }),
 }));
 import { listByPrefix } from '../../src/infra/list_by_prefix';
 
