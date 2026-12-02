@@ -38,7 +38,9 @@ describe('collected evidence matches the source data', () => {
     expect(snap.totals.totalUsers).toBe(USERS.length);
     expect(snap.totals.externalUsers).toBe(3);                       // 3 customers, not 3 + 6 apps, not the '.com' addresses
     expect(snap.evaluation.appAccounts).toBe(6);
-    expect(snap.exposure.globalAdmins).toEqual(['adm-1']);          // 'jira-admins-demo-site', not the legacy 'jira-administrators'
+    expect(snap.exposure.globalAdminCount).toBe(1);                 // 'jira-admins-demo-site', not the legacy 'jira-administrators'
+    expect(snap.exposure.globalAdmins).toEqual([]);                 // identifiers are never persisted (counts only)
+    expect(JSON.stringify(snap)).not.toContain('adm-1');
     expect(snap.exposure.publicProjects).toEqual([]);               // isPrivate=false must not be reported as public
     expect(snap.evaluation.publicProjects).toBe('NOT_EVALUATED');
     expect(snap.toxicFindings.some((f: any) => f.ruleId === 'R_PUBLIC_PROJECTS')).toBe(false);

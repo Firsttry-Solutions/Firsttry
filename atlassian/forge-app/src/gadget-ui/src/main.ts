@@ -11,7 +11,7 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
 // ============================================================================
 // CSP VIOLATION LISTENER (INIT FIRST - must run before any other code)
 // ============================================================================
-import { safeHref } from './safeHref';
+import { safeHref, safeAssetName } from './safeHref';
 import { initCSPViolationListener } from "./cspViolationListener";
 initCSPViolationListener();
 
@@ -268,9 +268,9 @@ declare const __FT_BUILD_TIME__: string | undefined;
     marker: 'UI_ENTRY_RUNTIME_PROOF',
     ui_git_sha,
     ui_git_time,
-    ui_entry_bundle_url,
+    ui_entry_bundle_url: ui_entry_bundle_url ? safeAssetName(ui_entry_bundle_url) : null,
     ui_entry_bundle_hash,
-    script_srcs: scripts,
+    script_srcs: scripts.map(x => safeAssetName(x)),
     href: safeHref(),
     iso: new Date().toISOString(),
   };
@@ -3181,7 +3181,7 @@ function logUiBuildIdentityProof() {
     
     // Collect all script srcs
     const allScriptSrcs = Array.from(document.querySelectorAll('script[src]'))
-      .map((s: any) => (s.src ? safeHref(s.src) : ''))
+      .map((s: any) => (s.src ? safeAssetName(s.src) : ''))
       .filter((s: string) => s.length > 0);
     
     // Verify consistency: if we have both bundle hash and URL, ensure URL contains hash
@@ -3193,7 +3193,7 @@ function logUiBuildIdentityProof() {
     console.log('[UI_BUILD_IDENTITY_PROOF]', {
       repo_git_sha_short,
       ui_bundle_hash,
-      executing_script_url: executing_script_url ? safeHref(executing_script_url) : null,
+      executing_script_url: executing_script_url ? safeAssetName(executing_script_url) : null,
       windowHref,
       allScriptSrcs: allScriptSrcs.slice(0, 5), // Limit to first 5 for readability
       identity_consistent,

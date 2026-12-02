@@ -287,6 +287,9 @@ export const handler = async (request: any): Promise<any> => {
   }
 };
 
+/** Upper bound on pages per listing: a runaway or non-terminating pagination fails the scan instead of looping or reporting a partial result as complete. */
+const MAX_PAGES = 400;
+
 /**
  * Fetch all users from Jira (read-only, paginated)
  */
@@ -311,6 +314,7 @@ async function fetchAllUsersReadOnly(stats: { usersPages: number; jiraCalls: num
       // Jira's user search may return fewer than maxResults on a page that is not the last (it filters after paging), so a short page is NOT
       // the end. Continue until an empty page; advance by the number actually returned.
       startAt += data.length;
+      if (stats.usersPages >= MAX_PAGES) throw failClosed('FT_ACCESS_USERS_PAGE_LIMIT', `User listing exceeded ${MAX_PAGES} pages; refusing to report a partial account list as complete`);
     } catch (error) {
       console.error(`[FT_ACCESS_ERROR] User fetch failed at offset ${startAt}: ${error}`);
       throw error;
@@ -343,7 +347,9 @@ async function fetchAllProjectsReadOnly(stats: { projectsPages: number; jiraCall
 
       // project/search reports its own last page; otherwise continue until an empty page.
       if (data.isLast === true) break;
+      if (typeof data.total === 'number' && projects.length >= data.total) break;
       startAt += data.values.length;
+      if (stats.projectsPages >= MAX_PAGES) throw failClosed('FT_ACCESS_PROJECTS_PAGE_LIMIT', `Project listing exceeded ${MAX_PAGES} pages; refusing to report a partial inventory as complete`);
     } catch (error) {
       console.error(`[FT_ACCESS_ERROR] Project fetch failed at offset ${startAt}: ${error}`);
       throw error;
@@ -358,7 +364,7 @@ async function fetchAllProjectsReadOnly(stats: { projectsPages: number; jiraCall
  */
 // Group names that carry the Jira administrator role on current sites (legacy 'jira-administrators', 'site-admins', 'jira-admins-<site>').
 // Detection is by group NAME: a differently named custom admin group is not recognised, which the snapshot records as evaluation.globalAdmins.
-const GLOBAL_ADMIN_GROUP = /^(jira-administrators|site-admins|jira-admins(-.+)?)$/i;
+const GLOBAL_ADMIN_GROUP = /^(administrators|system-administrators|jira-administrators|site-admins|jira-admins(-.+)?)$/i;
 
 async function detectGlobalAdminsReadOnly(users: any[], stats: { groupLookups: number; jiraCalls: number; adminGroups: Set<string> }): Promise<string[]> {
   const globalAdmins: string[] = [];

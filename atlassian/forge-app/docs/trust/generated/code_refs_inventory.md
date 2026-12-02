@@ -638,6 +638,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/gadget-ui/src/entryProof.ts`
 
+### src/gadget-ui/src/evidence_summary.ts {#evidence_summary-ts}
+
+**Path**: `src/gadget-ui/src/evidence_summary.ts`
+
 ### src/gadget-ui/src/exportPayload.ts {#exportpayload-ts}
 
 **Path**: `src/gadget-ui/src/exportPayload.ts`
@@ -805,10 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/index.ts {#index-ts}
 
 **Path**: `src/index.ts`
-
-### src/infra/list_by_prefix.ts {#list_by_prefix-ts}
-
-**Path**: `src/infra/list_by_prefix.ts`
 
 
 ## Test Files

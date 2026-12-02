@@ -1,4 +1,4 @@
-import { safeHref } from './safeHref';
+import { safeHref, safeAssetName } from './safeHref';
 /**
  * L0.C: Runtime Entry Proof Detection
  * 
@@ -105,8 +105,8 @@ export function captureRuntimeEntryProof(
       marker: 'UI_ENTRY_RUNTIME_PROOF' as const,
       ui_build_sha,
       ui_build_time,
-      entry_script_src,
-      script_srcs: scripts,
+      entry_script_src: entry_script_src ? safeAssetName(entry_script_src) : entry_script_src,
+      script_srcs: scripts.map(x => safeAssetName(x)),
       href: safeHref(),
       iso: new Date().toISOString(),
     };
