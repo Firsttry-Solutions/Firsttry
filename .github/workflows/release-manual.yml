@@ -7,6 +7,10 @@ on:
         description: "Release version (e.g., 1.2.3)"
         required: true
         type: string
+      audit_decision_file:
+        description: "Repo-relative path to the enterprise audit decision file (must contain exactly ACCEPT)"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -43,10 +47,12 @@ jobs:
 
       - name: Release-mode gate (mandatory; verified contacts + ACCEPT audit decision)
         working-directory: atlassian/forge-app
+        env:
+          AUDIT_DECISION_FILE: ${{ inputs.audit_decision_file }}
         run: |
           set -euo pipefail
           # The decision file must come from the enterprise audit; a missing file blocks. CONDITIONAL_ACCEPT does not authorise release.
-          bash tools/release/verify_release_mode.sh --mode release --audit-decision "${AUDIT_DECISION_FILE:-/nonexistent/99_FINAL_DECISION.txt}"
+          bash tools/release/verify_release_mode.sh --mode release --audit-decision "$GITHUB_WORKSPACE/$AUDIT_DECISION_FILE"
 
       - name: Release note (no deploy)
         run: |

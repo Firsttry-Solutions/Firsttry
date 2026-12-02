@@ -226,3 +226,66 @@ describe('existing evidence is preserved and is not mutated', () => {
     expect(kv.get(getSnapshotKey(T, 'keep'))).toBe(before);
   });
 });
+
+describe('R18 audit regressions (fail-closed reconciliation)', () => {
+  const weekly = () => new RetentionEnforcer(T, C).enforceRetention('weekly', NOW);
+
+  it('cross-type: a young daily series does not hide old weekly evidence from classification', async () => {
+    snap('d1', 10, 'daily'); snap('w1', 150, 'weekly'); snap('w2', 120, 'weekly');
+    await enforce();                       // daily runs first
+    expect(JSON.parse(kv.get(getRetentionOriginKey(T))!).state).toBe('historical_unknown');
+    const r = await weekly();              // weekly runs second: still inside grace
+    expect(r.deleted_count).toBe(0);
+    expect(kv.has(getSnapshotKey(T, 'w1'))).toBe(true);
+    expect(kv.has(getSnapshotKey(T, 'w2'))).toBe(true);
+  });
+
+  it('a legacy marker without review_by is repaired with a fresh grace period, never treated as expired', async () => {
+    snap('b', 120); snap('c', 200);
+    kv.set(getRetentionOriginKey(T), JSON.stringify({ state: 'historical_unknown', decided_at: NOW }));
+    const r = await enforce();
+    expect(r.deleted_count).toBe(0);
+    expect(ids()).toBe(2);
+    expect(JSON.parse(kv.get(getRetentionOriginKey(T))!).review_by).toBeTruthy();
+  });
+
+  it('a corrupt review_by is repaired, not treated as expired', async () => {
+    snap('b', 120); snap('c', 400);
+    kv.set(getRetentionOriginKey(T), JSON.stringify({ state: 'historical_unknown', decided_at: NOW, review_by: 'garbage' }));
+    const r = await enforce();
+    expect(r.deleted_count).toBe(0);
+    expect(ids()).toBe(2);
+    expect(Number.isFinite(Date.parse(JSON.parse(kv.get(getRetentionOriginKey(T))!).review_by))).toBe(true);
+  });
+
+  it('an invalid clock is rejected before anything is read or deleted', async () => {
+    snap('b', 400);
+    await expect(enforce('not-a-date')).rejects.toThrow();
+    expect(ids()).toBe(1);
+  });
+
+  it('a historical tenant may store an explicit policy up to the legacy ceiling (not worse than doing nothing)', async () => {
+    snap('b', 120); snap('c', 200);
+    await enforce();                       // classified historical_unknown
+    const ps = new RetentionPolicyStorage(T);
+    await expect(ps.setPolicy(policy(LEGACY_RETENTION_CEILING_DAYS))).resolves.toBeTruthy();
+    await expect(ps.setPolicy(policy(LEGACY_RETENTION_CEILING_DAYS + 1))).rejects.toThrow(/RETENTION_EXCEEDS_PLAN/);
+  });
+
+  it('a tenant that was never historical still cannot exceed its plan maximum', async () => {
+    snap('a', 5);
+    await enforce();
+    await expect(new RetentionPolicyStorage(T).setPolicy(policy(180))).rejects.toThrow(/RETENTION_EXCEEDS_PLAN/);
+  });
+
+  it('more than 1000 snapshots: age and FIFO decisions see every record, including those past the first page', async () => {
+    for (let i = 0; i < 1005; i++) snap(`n${i}`, 1 + (i % 80)); // all inside 90 days
+    snap('old-hidden', 85);
+    kv.set(getRetentionOriginKey(T), JSON.stringify({ state: 'default', decided_at: NOW }));
+    kv.set(`policy-placeholder`, '');
+    await new RetentionPolicyStorage(T).setPolicy({ ...policy(90), max_records_daily: 1000 });
+    const r = await enforce();
+    expect(r.deleted_count).toBe(1006 - 1000);
+    expect(ids()).toBe(1000);
+  });
+});

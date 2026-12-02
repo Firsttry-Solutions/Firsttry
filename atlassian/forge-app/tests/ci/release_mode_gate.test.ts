@@ -23,7 +23,7 @@ function tree(o: { contacts?: object | null; allow?: object | null; decision?: s
   if (o.decision !== null) fs.writeFileSync(dec, o.decision ?? 'ACCEPT');
   return { app, dec: o.decision === null ? path.join(root, 'missing.txt') : dec };
 }
-const run = (args: string[], app?: string) => spawnSync('bash', [GATE, ...args], { encoding: 'utf8', env: { ...process.env, ...(app ? { FT_RELEASE_APP_ROOT: app } : {}) } });
+const run = (args: string[], app?: string) => spawnSync('bash', [GATE, ...args], { encoding: 'utf8', env: { ...process.env, ...(app ? { FT_RELEASE_APP_ROOT: app, FT_RELEASE_SELFTEST: '1' } : {}) } });
 
 describe('release-mode gate', () => {
   it('passes only with verified contacts, a verification artifact and an ACCEPT decision', () => {
@@ -84,5 +84,41 @@ describe('release-mode gate', () => {
     const pending = tree({ contacts: { status: 'contact channel being set up', support_email: null, security_email: null, disclosure_email: null }, allow: { verified_contacts: [] } });
     expect(run(['--mode', 'publication'], pending.app).status).toBe(1);
     expect(run(['--mode', 'publication']).status).toBe(1); // repository as committed
+  });
+
+  describe('audit-found bypass attempts (R18 final audit)', () => {
+    const e = 'contact.us@opsiq.solutions';
+    const ok = { status: 'verified', support_email: e, security_email: e, disclosure_email: e };
+    const rel = (t: ReturnType<typeof tree>) => run(['--mode', 'release', '--audit-decision', t.dec], t.app);
+    it('an unverified privacy_email blocks release', () => {
+      const t = tree({ contacts: { ...ok, privacy_email: 'attacker@evil.com' } });
+      const r = rel(t); expect(r.status).toBe(1); expect(r.stderr).toContain('privacy_email');
+    });
+    it('a non-address contact value blocks release even if the allowlist lists it', () => {
+      const t = tree({ contacts: { ...ok, support_email: 'n/a' }, allow: { verified_contacts: [GOOD_ENTRY, { ...GOOD_ENTRY, address: 'n/a' }] } });
+      expect(rel(t).status).toBe(1);
+    });
+    it('a malformed verified_at blocks release', () => {
+      const t = tree({ allow: { verified_contacts: [{ ...GOOD_ENTRY, verified_at: 'x' }] } });
+      expect(rel(t).status).toBe(1);
+    });
+    it('pending wording is matched case-insensitively', () => {
+      const t = tree({ contacts: { ...ok, status: 'Contact Channel Being Set Up' } });
+      expect(rel(t).status).toBe(1);
+    });
+    it('the audit decision must be exactly ACCEPT (no inner whitespace, no case change)', () => {
+      for (const d of ['AC CEPT', 'accept', 'ACCEPT \t x', 'CONDITIONAL_ACCEPT']) {
+        expect(rel(tree({ decision: d })).status).toBe(1);
+      }
+      expect(rel(tree({ decision: 'ACCEPT\n' })).status).toBe(0);
+    });
+    it('a repeated --mode cannot downgrade to engineering', () => {
+      const t = tree({ decision: null });
+      expect(run(['--mode', 'release', '--mode', 'engineering'], t.app).status).toBe(2);
+    });
+    it('FT_RELEASE_APP_ROOT is refused without the self-test flag', () => {
+      const r = spawnSync('bash', [GATE, '--mode', 'engineering'], { encoding: 'utf8', env: { ...process.env, FT_RELEASE_APP_ROOT: '/tmp' } });
+      expect(r.status).toBe(2);
+    });
   });
 });

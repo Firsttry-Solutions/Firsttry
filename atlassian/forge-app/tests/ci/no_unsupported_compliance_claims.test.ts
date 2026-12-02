@@ -35,4 +35,14 @@ describe('no unsupported compliance claims in runtime source', () => {
     expect(CLAIM.test("framework: 'ISO 27001'")).toBe(false);
     expect(CLAIM.test("REVIEWFAIL_TO_ISO27001")).toBe(false);
   });
+  it('the reviewer FAQ does not answer "GDPR compliant?" with Yes, and no src contact impersonates an Atlassian address', () => {
+    const repo = path.resolve(__dirname, '..', '..', '..', '..');
+    for (const f of ['docs/marketplace/MARKETPLACE_REVIEWER_FAQ.md', 'FirstTry---Audit-Evidence-for-Jira/docs/marketplace/MARKETPLACE_REVIEWER_FAQ.md']) {
+      const t = fs.readFileSync(path.join(repo, f), 'utf8');
+      expect(/GDPR compliant\?\s*\*\*A:\*\*\s*Yes/i.test(t), f).toBe(false);
+      expect(/Consent:\*\*\s*Implicit/i.test(t), f).toBe(false);
+    }
+    const hits = walk(SRC).filter((f) => /@atlassian\.com/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(SRC, f));
+    expect(hits).toEqual([]);
+  });
 });

@@ -376,8 +376,14 @@ export class RetentionPolicyStorage {
     }
     // Plan limits: a policy may not exceed the tenant's plan maximum. (Defaults are not maxima: the default is 90 for everyone.)
     const ent = getEntitlements({ tenantKey: this.tenantId });
-    if (policy.max_days > ent.retentionDaysMax) {
-      throw new Error(`RETENTION_EXCEEDS_PLAN: ${policy.max_days} days > ${ent.retentionDaysMax} (${ent.planId})`);
+    // A tenant classified historical_unknown holds evidence older than the default window. Its explicit choice must not be
+    // worse than doing nothing (which ends at the legacy ceiling), so it may choose up to max(plan maximum, ceiling).
+    const origin = await getRetentionReconciliation(this.tenantId);
+    const allowedMax = origin?.state === 'historical_unknown'
+      ? Math.max(ent.retentionDaysMax, LEGACY_RETENTION_CEILING_DAYS)
+      : ent.retentionDaysMax;
+    if (policy.max_days > allowedMax) {
+      throw new Error(`RETENTION_EXCEEDS_PLAN: ${policy.max_days} days > ${allowedMax} (${ent.planId})`);
     }
 
     const key = getRetentionPolicyKey(this.tenantId);
@@ -423,7 +429,7 @@ export class RetentionPolicyStorage {
  * predates that default (or ran under a longer historical window whose deployment state is unknown). Silently applying 90
  * days would delete evidence nobody decided to delete, so such a tenant is classified ONCE as "historical_unknown":
  *   - it is not deleted at the default window;
- *   - it is bounded by LEGACY_RETENTION_CEILING_DAYS, the largest plan maximum (Pro, 180 days) - never indefinite;
+ *   - it is bounded by LEGACY_RETENTION_CEILING_DAYS, a fixed ceiling of 180 days (the Pro plan maximum; Enterprise allows 365 by explicit policy only) - never indefinite;
  *   - [FT_RETENTION_RECONCILE_REQUIRED] is logged so an explicit policy can be stored, which then governs exclusively.
  * A tenant whose evidence is all inside the default window is classified "default" and gets exactly the default.
  * The classification is persisted, so retries and overlapping jobs reach the same decision.
@@ -436,6 +442,12 @@ export const LEGACY_RETENTION_CEILING_DAYS = 180;
  * applies. The marker is the audit record and is readable through getRetentionReconciliation().
  */
 export const RETENTION_RECONCILIATION_GRACE_DAYS = 30;
+
+/** Strict UTC ISO-8601 parse; NaN for anything else (the repo's lenient parser accepts malformed text). */
+function strictIsoMs(value: unknown): number {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/.test(value)) return NaN;
+  return Date.parse(value);
+}
 
 export interface RetentionOriginMarker {
   state: RetentionOriginState;
@@ -477,15 +489,22 @@ export class RetentionEnforcer {
     
     const policy = await policyStorage.getPolicy();
     
-    // Get all snapshots of this type
-    const result = await snapshotStorage.listSnapshots(
-      { snapshot_type: snapshotType },
-      0,
-      1000 // Get up to 1000 for deletion
-    );
+    // Read EVERY snapshot of the tenant (all pages, all types): classification must see the tenant's whole history, otherwise
+    // a young daily series would classify the tenant "default" while old weekly evidence exists (cross-type race), and a
+    // 1000-record window would hide older records from both age and FIFO decisions.
+    const allSnapshots: Snapshot[] = [];
+    const pageSize = 1000;
+    for (let page = 0; ; page++) {
+      const result = await snapshotStorage.listSnapshots(undefined, page, pageSize);
+      allSnapshots.push(...result.items);
+      if (result.items.length < pageSize) break;
+    }
+    const snapshots = allSnapshots.filter((sn) => sn.snapshot_type === snapshotType);
 
-    const snapshots = result.items;
-    const nowMs = isoDateDiffMs(nowISO, '1970-01-01T00:00:00Z');
+    const nowMs = strictIsoMs(nowISO);
+    if (!Number.isFinite(nowMs)) {
+      throw new Error('INVALID_RETENTION_CLOCK: nowISO is not a valid ISO timestamp');
+    }
     const dayMs = 24 * 60 * 60 * 1000;
 
     // Effective age limit: an explicitly stored policy always governs. Otherwise reconcile (see header comment).
@@ -496,7 +515,7 @@ export class RetentionEnforcer {
       const rawOrigin = await storage.get(originKey);
       let marker: RetentionOriginMarker | undefined = rawOrigin ? (JSON.parse(rawOrigin as string) as RetentionOriginMarker) : undefined;
       if (!marker) {
-        const spansDefault = snapshots.some(
+        const spansDefault = allSnapshots.some(
           (sn) => nowMs - isoDateDiffMs(sn.captured_at, '1970-01-01T00:00:00Z') > policy.max_days * dayMs,
         );
         marker = spansDefault
@@ -507,7 +526,15 @@ export class RetentionEnforcer {
         await storage.set(originKey, JSON.stringify(marker));
       }
       if (marker.state === 'historical_unknown') {
-        const reviewByMs = marker.review_by ? isoDateDiffMs(marker.review_by, '1970-01-01T00:00:00Z') : 0;
+        let reviewByMs = strictIsoMs(marker.review_by);
+        if (!Number.isFinite(reviewByMs)) {
+          // Legacy or corrupt marker: never treat it as an expired grace period. Repair it with a fresh, bounded grace period
+          // (non-destructive) and delete nothing in this run.
+          marker = { ...marker, review_by: new Date(nowMs + RETENTION_RECONCILIATION_GRACE_DAYS * dayMs).toISOString() };
+          await storage.set(originKey, JSON.stringify(marker));
+          reviewByMs = strictIsoMs(marker.review_by);
+          console.warn('[FT_RETENTION_MARKER_REPAIRED]', { tenantId: this.tenantId, review_by: marker.review_by });
+        }
         if (nowMs <= reviewByMs) {
           // Grace period: delete nothing (neither by age nor by record count).
           console.warn('[FT_RETENTION_RECONCILE_REQUIRED]', { tenantId: this.tenantId, state: marker.state, review_by: marker.review_by, action: 'no deletion during grace' });

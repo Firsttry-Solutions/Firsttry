@@ -69,6 +69,15 @@ describe('forbidden-string gate (fail closed)', () => {
   it('does not count a pure !== comparison against the string', () => {
     expect(forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nif (raw.status !== "NOT_AVAILABLE") {}\nif ("UNKNOWN" === raw.x) {}\n'))).status).toBe(0);
   });
+  it('FAILS (1) for the template-literal, whitespace-padded and unquoted-key forms (audit-found loopholes)', () => {
+    for (const line of ['const a = `UNKNOWN`;', 'const b = " INITIALIZING ";', 'const c = { UNKNOWN: 1 };', 'const d = `${p}`+`NOT_AVAILABLE`;']) {
+      const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\n' + line + '\n')));
+      expect(r.status, line).toBe(1);
+    }
+  });
+  it('does not count a template-literal comparison that merely reads a status', () => {
+    expect(forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nif (raw.status === `UNKNOWN`) {}\n'))).status).toBe(0);
+  });
   it('FAILS (3) when a required source file is missing', () => {
     const r = forbid(fixture((root) => fs.rmSync(path.join(root, 'src/backbone/scheduler.ts'))));
     expect(r.status).toBe(3);
