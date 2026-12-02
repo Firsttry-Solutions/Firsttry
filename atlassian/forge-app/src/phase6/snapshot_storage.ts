@@ -472,18 +472,24 @@ export async function getRetentionReconciliation(tenantId: string): Promise<Rete
  * Deletes old snapshots based on max_days and max_records
  */
 export class RetentionEnforcer {
+  /**
+   * @param clock Injected time source (dependency injection for deterministic tests). It is a constructor dependency, never a
+   *   per-call or request-derived value: no resolver, route or manifest handler can supply one. Defaults to the real clock.
+   */
   constructor(
     private tenantId: string,
     private cloudId: string,
+    private clock: () => string = () => new Date().toISOString(),
   ) {}
 
   /**
    * Enforce retention limits for a snapshot type
    */
-  async enforceRetention(snapshotType: 'daily' | 'weekly', nowISO: string = new Date().toISOString()): Promise<{
+  async enforceRetention(snapshotType: 'daily' | 'weekly'): Promise<{
     deleted_count: number;
     reason: string;
   }> {
+    const nowISO = this.clock();
     const policyStorage = new RetentionPolicyStorage(this.tenantId);
     const snapshotStorage = new SnapshotStorage(this.tenantId, this.cloudId);
     
@@ -513,7 +519,18 @@ export class RetentionEnforcer {
     if (!stored) {
       const originKey = getRetentionOriginKey(this.tenantId);
       const rawOrigin = await storage.get(originKey);
-      let marker: RetentionOriginMarker | undefined = rawOrigin ? (JSON.parse(rawOrigin as string) as RetentionOriginMarker) : undefined;
+      let marker: RetentionOriginMarker | undefined;
+      if (rawOrigin) {
+        try {
+          marker = JSON.parse(rawOrigin as string) as RetentionOriginMarker;
+        } catch {
+          throw new Error('RETENTION_MARKER_INVALID: reconciliation marker is not valid JSON; nothing deleted');
+        }
+        if (!marker || (marker.state !== 'default' && marker.state !== 'historical_unknown')) {
+          // Unknown state: never fall through to the 90-day default (that would delete unreviewed historical evidence).
+          throw new Error('RETENTION_MARKER_INVALID: unrecognised reconciliation state; nothing deleted');
+        }
+      }
       if (!marker) {
         const spansDefault = allSnapshots.some(
           (sn) => nowMs - isoDateDiffMs(sn.captured_at, '1970-01-01T00:00:00Z') > policy.max_days * dayMs,

@@ -7,6 +7,10 @@ on:
         description: "Release version (e.g., 1.2.3)"
         required: true
         type: string
+      approval_comment_id:
+        description: "GitHub comment id of the admin approval (lines RELEASE-APPROVE <sha>, CONTACT-MONITORING-VERIFIED, FORGE-COLD-INSTALL-VERIFIED)"
+        required: true
+        type: string
       audit_decision_file:
         description: "Repo-relative path to the enterprise audit decision file (must contain exactly ACCEPT)"
         required: true
@@ -14,6 +18,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   release:
@@ -49,10 +54,12 @@ jobs:
         working-directory: atlassian/forge-app
         env:
           AUDIT_DECISION_FILE: ${{ inputs.audit_decision_file }}
+          APPROVAL_COMMENT_ID: ${{ inputs.approval_comment_id }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           # The decision file must come from the enterprise audit; a missing file blocks. CONDITIONAL_ACCEPT does not authorise release.
-          bash tools/release/verify_release_mode.sh --mode release --audit-decision "$GITHUB_WORKSPACE/$AUDIT_DECISION_FILE"
+          bash tools/release/verify_release_mode.sh --mode release --audit-decision "$GITHUB_WORKSPACE/$AUDIT_DECISION_FILE" --release-sha "$GITHUB_SHA" --approval-comment-id "$APPROVAL_COMMENT_ID" --repo "$GITHUB_REPOSITORY"
 
       - name: Release note (no deploy)
         run: |

@@ -55,7 +55,7 @@ describe('forbidden-string gate (fail closed)', () => {
   it('FAILS (1) when a response value is a forbidden string', () => {
     const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nconst x = { capturedBy: "UNKNOWN" };\n')));
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('FORBIDDEN_STRING_FOUND in src/gadget-resolver.ts');
+    expect(r.stderr).toContain('FORBIDDEN_STRING_FOUND'); expect(r.stderr).toContain('src/gadget-resolver.ts');
   });
   it('does not count a comparison that merely reads a status', () => {
     const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nif (raw.status === "INITIALIZING") {}\n')));
@@ -64,7 +64,7 @@ describe('forbidden-string gate (fail closed)', () => {
   it('FAILS (1) when a forbidden value is emitted on a line that also contains === (ternary)', () => {
     const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nconst y = a === b ? "UNKNOWN" : "OK";\n')));
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('FORBIDDEN_STRING_FOUND in src/gadget-resolver.ts');
+    expect(r.stderr).toContain('FORBIDDEN_STRING_FOUND'); expect(r.stderr).toContain('src/gadget-resolver.ts');
   });
   it('does not count a pure !== comparison against the string', () => {
     expect(forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nif (raw.status !== "NOT_AVAILABLE") {}\nif ("UNKNOWN" === raw.x) {}\n'))).status).toBe(0);
@@ -83,17 +83,57 @@ describe('forbidden-string gate (fail closed)', () => {
     expect(r.status).toBe(3);
     expect(r.stderr).toContain('required source file missing');
   });
-  it('FAILS (127) when ripgrep is unavailable instead of passing silently', () => {
+  it('FAILS (127) when node is unavailable instead of passing silently', () => {
     const r = spawnSync('/bin/bash', [FORBID], { encoding: 'utf8', env: { PATH: '/nonexistent', FT_L0_ROOT: APP } });
     expect(r.status).toBe(127);
-    expect(r.stderr).toContain('MISSING_REQUIRED_TOOL: rg');
+    expect(r.stderr).toContain('MISSING_REQUIRED_TOOL: node');
   });
-  it('FAILS (2) when the search itself errors', () => {
-    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-fakerg-'));
-    fs.writeFileSync(path.join(bin, 'rg'), '#!/bin/sh\nexit 2\n', { mode: 0o755 });
-    const r = spawnSync('/bin/bash', [FORBID], { encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, FT_L0_ROOT: APP } });
+  it('FAILS (2) when a scanned path cannot be read as a file (gate error, never a silent pass)', () => {
+    const r = forbid(fixture((root) => { fs.rmSync(path.join(root, 'src/backbone/scheduler.ts')); fs.mkdirSync(path.join(root, 'src/backbone/scheduler.ts')); }));
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('GATE_ERROR');
+  });
+  describe('syntax-tree controls: every quoting and construction form is caught (exit 1)', () => {
+    const emit = (line: string) => forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\n' + line + '\n')));
+    const BAD = [
+      `const a = { status: 'UNKNOWN' };`,
+      `const a = { status: "UNKNOWN" };`,
+      'const a = { status: `UNKNOWN` };',
+      `const a = { status: ' INITIALIZING ' };`,
+      `const a = { status: "UNK" + "NOWN" };`,
+      `const a = { status: 'NOT_' + 'AVAILABLE' };`,
+      `const a = { status: ["UNK", "NOWN"].join("") };`,
+      `const a = { status: "UNKNOWN".concat("") };`,
+      `const a = { status: "unknown".toUpperCase() };`,
+      'const a = { status: `${p}INITIALIZING` };',
+      `const K = "UNKNOWN"; const a = { status: K };`,
+      `const K1 = "NOT_"; const K2 = "AVAILABLE"; const a = { status: K1 + K2 };`,
+      `const a = { UNKNOWN: 1 };`,
+      `const a = { "INITIALIZING": 1 };`,
+      `const a = { ['NOT_AVAILABLE']: 1 };`,
+      `const a = x ? 'UNKNOWN' : y;`,
+      `const a = (x === y) ? "UNKNOWN" : "OK";`,
+      `function f(s: string) { switch (s) { case 'UNKNOWN': return 1; } }`,
+      `const a = { riskTier: 'LOW', status: 'UNKNOWN' };`,
+      `const a = { status: x || 'INITIALIZING' };`,
+      `return { status: 'NOT_AVAILABLE' };`,
+    ];
+    for (const line of BAD) it(`catches: ${line}`, () => { expect(emit(line).status).toBe(1); });
+    const OK = [
+      `if (raw.status === 'UNKNOWN') {}`,
+      `if (raw.status !== "INITIALIZING") {}`,
+      'if (raw.status === `NOT_AVAILABLE`) {}',
+      `if ('UNKNOWN' === raw.status) {}`,
+      `const a = { riskTier: 'UNKNOWN' };`,
+      `const a = { riskTier: x || 'UNKNOWN' };`,
+      `const snapshotKind = s?.snapshotKind || 'UNKNOWN';`,
+      `const a = { snapshotKindNormalized: s?.k || 'UNKNOWN' };`,
+      `type T = { riskTier: 'LOW' | 'UNKNOWN' };`,
+      `const a = { backendGitShaShort: SHA || 'unknown' };`,
+      `const m = payload.marker || 'UNKNOWN_MARKER';`,
+      `const a = { status: 'AVAILABLE' };`,
+    ];
+    for (const line of OK) it(`allows: ${line}`, () => { expect(emit(line).status).toBe(0); });
   });
 });
 

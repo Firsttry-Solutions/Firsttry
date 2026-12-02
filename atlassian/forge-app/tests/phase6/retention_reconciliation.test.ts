@@ -53,7 +53,7 @@ const policy = (days: number) => ({
   tenant_id: T, max_days: days, max_records_daily: 1000, max_records_weekly: 1000, deletion_strategy: 'FIFO' as const,
   uninstall_behavior: 'retain_for_days' as const, uninstall_retain_days: 90, created_at: NOW, updated_at: NOW,
 });
-const enforce = (nowIso: string = NOW) => new RetentionEnforcer(T, C).enforceRetention('daily', nowIso);
+const enforce = (nowIso: string = NOW) => new RetentionEnforcer(T, C, () => nowIso).enforceRetention('daily');
 const LATER = new Date(nowMs + 31 * DAY).toISOString(); // after the 30-day reconciliation grace
 
 beforeEach(() => { kv.clear(); clearAllTenantPlans(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
@@ -228,7 +228,7 @@ describe('existing evidence is preserved and is not mutated', () => {
 });
 
 describe('R18 audit regressions (fail-closed reconciliation)', () => {
-  const weekly = () => new RetentionEnforcer(T, C).enforceRetention('weekly', NOW);
+  const weekly = () => new RetentionEnforcer(T, C, () => NOW).enforceRetention('weekly');
 
   it('cross-type: a young daily series does not hide old weekly evidence from classification', async () => {
     snap('d1', 10, 'daily'); snap('w1', 150, 'weekly'); snap('w2', 120, 'weekly');
@@ -287,5 +287,41 @@ describe('R18 audit regressions (fail-closed reconciliation)', () => {
     const r = await enforce();
     expect(r.deleted_count).toBe(1006 - 1000);
     expect(ids()).toBe(1000);
+  });
+
+  it('an unparseable marker aborts the run with nothing deleted (fail closed)', async () => {
+    snap('old', 400);
+    kv.set(getRetentionOriginKey(T), '{not json');
+    await expect(enforce()).rejects.toThrow(/RETENTION_MARKER_INVALID/);
+    expect(ids()).toBe(1);
+  });
+  it('an unrecognised marker state aborts the run instead of falling back to the 90-day default', async () => {
+    snap('old', 400);
+    kv.set(getRetentionOriginKey(T), JSON.stringify({ state: 'weird', decided_at: NOW }));
+    await expect(enforce()).rejects.toThrow(/RETENTION_MARKER_INVALID/);
+    expect(ids()).toBe(1);
+  });
+  it('an expired grace applies the bounded ceiling (180) to every tenant snapshot, never the 90-day default', async () => {
+    snap('a', 100); snap('b', 140); snap('c', 160); // ages at LATER: 131, 171, 191
+    await enforce();
+    await enforce(LATER);
+    expect(kv.has(getSnapshotKey(T, 'a'))).toBe(true);
+    expect(kv.has(getSnapshotKey(T, 'b'))).toBe(true);
+    expect(kv.has(getSnapshotKey(T, 'c'))).toBe(false);
+  });
+  it('tenant isolation: another tenant\'s marker, policy and snapshots are never read or deleted', async () => {
+    snap('mine', 400);
+    const other = { ...JSON.parse('{}') };
+    kv.set(getSnapshotKey('tenant-other', 'theirs'), JSON.stringify({ tenant_id: 'tenant-other', snapshot_id: 'theirs', snapshot_type: 'daily', captured_at: new Date(nowMs - 400 * DAY).toISOString() }));
+    await enforce(); await enforce(LATER);
+    expect(kv.has(getSnapshotKey('tenant-other', 'theirs'))).toBe(true);
+    expect(other).toBeTruthy();
+  });
+  it('policy inputs are validated: zero, negative, fractional, NaN and string values are rejected', async () => {
+    const ps = new RetentionPolicyStorage(T);
+    for (const bad of [0, -1, 1.5, NaN, '90' as unknown as number]) {
+      await expect(ps.setPolicy({ ...policy(90), max_days: bad })).rejects.toThrow(/INVALID_RETENTION_POLICY/);
+    }
+    await expect(ps.setPolicy({ ...policy(90), tenant_id: 'someone-else' })).rejects.toThrow(/Tenant mismatch/);
   });
 });

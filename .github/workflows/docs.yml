@@ -81,9 +81,15 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - name: Publication gate (verified contacts required)
+      - name: Publication gate (verified contacts + admin approval record for this exact SHA)
         working-directory: atlassian/forge-app
-        run: bash tools/release/verify_release_mode.sh --mode publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVAL_COMMENT_ID: ${{ vars.FT_PUBLICATION_APPROVAL_COMMENT_ID }}
+        run: |
+          set -euo pipefail
+          # The approval comment id is a repository variable the owner sets AFTER posting the approval; unset = blocked.
+          bash tools/release/verify_release_mode.sh --mode publication --release-sha "$GITHUB_SHA" --approval-comment-id "${APPROVAL_COMMENT_ID:-}" --repo "$GITHUB_REPOSITORY"
 
   deploy:
     needs: [build, publication-gate]

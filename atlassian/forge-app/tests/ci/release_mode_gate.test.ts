@@ -23,7 +23,25 @@ function tree(o: { contacts?: object | null; allow?: object | null; decision?: s
   if (o.decision !== null) fs.writeFileSync(dec, o.decision ?? 'ACCEPT');
   return { app, dec: o.decision === null ? path.join(root, 'missing.txt') : dec };
 }
-const run = (args: string[], app?: string) => spawnSync('bash', [GATE, ...args], { encoding: 'utf8', env: { ...process.env, ...(app ? { FT_RELEASE_APP_ROOT: app, FT_RELEASE_SELFTEST: '1' } : {}) } });
+const SHA = 'a'.repeat(40);
+const WORKFLOWS = ['CI Core - Forge App Tests', 'Marketplace Readiness Audit', 'CI Marketplace Pack (Privacy & Security)', 'Reviewer Demo Guard', 'Validate Pages Publication'];
+interface Ev { login?: string; type?: string; perm?: string | null; body?: string | null; runs?: { name: string; head_sha: string; conclusion: string }[] | null; head?: string; sha?: string }
+function evidence(o: Ev = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-gh-'));
+  const sha = o.sha ?? SHA;
+  const body = o.body === undefined ? `RELEASE-APPROVE ${sha}\r\nCONTACT-MONITORING-VERIFIED\r\nFORGE-COLD-INSTALL-VERIFIED\r\n` : o.body;
+  if (body !== null) fs.writeFileSync(path.join(dir, 'comment.json'), JSON.stringify({ user: { login: o.login ?? 'owner', type: o.type ?? 'User' }, body }));
+  if (o.perm !== null) fs.writeFileSync(path.join(dir, 'perm.txt'), o.perm ?? 'admin');
+  if (o.runs !== null) fs.writeFileSync(path.join(dir, 'runs.json'), JSON.stringify({ workflow_runs: o.runs ?? WORKFLOWS.map((name) => ({ name, head_sha: sha, conclusion: 'success' })) }));
+  const bin = path.join(dir, 'bin'); fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env bash\nD="${dir}"\ncase "$2" in\n repos/*/issues/comments/*) cat "$D/comment.json" || exit 1;;\n repos/*/collaborators/*/permission) cat "$D/perm.txt" || exit 1;;\n repos/*/actions/runs*) cat "$D/runs.json" || exit 1;;\n *) exit 1;;\nesac\n`, { mode: 0o755 });
+  return { bin, head: o.head ?? SHA, sha };
+}
+const run = (args: string[], app?: string, ev: ReturnType<typeof evidence> | null = app ? evidence() : null) => {
+  const full = [...args];
+  if (app && ev && !args.includes('--release-sha')) full.push('--release-sha', ev.sha, '--approval-comment-id', '4242', '--repo', 'o/r');
+  return spawnSync('bash', [GATE, ...full], { encoding: 'utf8', env: { ...process.env, ...(app && ev ? { FT_RELEASE_APP_ROOT: app, FT_RELEASE_SELFTEST: '1', FT_RELEASE_HEAD_SHA: ev.head, PATH: `${ev.bin}:${process.env.PATH}` } : {}) } });
+};
 
 describe('release-mode gate', () => {
   it('passes only with verified contacts, a verification artifact and an ACCEPT decision', () => {
@@ -119,6 +137,46 @@ describe('release-mode gate', () => {
     it('FT_RELEASE_APP_ROOT is refused without the self-test flag', () => {
       const r = spawnSync('bash', [GATE, '--mode', 'engineering'], { encoding: 'utf8', env: { ...process.env, FT_RELEASE_APP_ROOT: '/tmp' } });
       expect(r.status).toBe(2);
+    });
+  });
+
+  describe('evidence is bound to GitHub records and the exact SHA (R18 closure)', () => {
+    const rel = (ev: ReturnType<typeof evidence>, mode = 'release') => { const t = tree(); return run(['--mode', mode, '--audit-decision', t.dec], t.app, ev); };
+    it('passes only with a matching HEAD, an admin human approval comment with the exact lines, and green runs for that SHA', () => {
+      const r = rel(evidence()); expect(r.status, r.stderr).toBe(0);
+    });
+    it('self-attested repository files without any GitHub evidence arguments cannot authorise release', () => {
+      const t = tree(); const r = spawnSync('bash', [GATE, '--mode', 'release', '--audit-decision', t.dec], { encoding: 'utf8', env: { ...process.env, FT_RELEASE_APP_ROOT: t.app, FT_RELEASE_SELFTEST: '1' } });
+      expect(r.status).toBe(1); expect(r.stderr).toContain('--release-sha');
+    });
+    it('blocks when HEAD is not the approved SHA', () => { const r = rel(evidence({ head: 'b'.repeat(40) })); expect(r.status).toBe(1); expect(r.stderr).toContain('not the checked-out HEAD'); });
+    it('blocks when the approval comment cannot be read', () => { expect(rel(evidence({ body: null })).status).toBe(1); });
+    it('blocks when the author is not an admin', () => { const r = rel(evidence({ perm: 'write' })); expect(r.status).toBe(1); expect(r.stderr).toContain('admin permission'); });
+    it('blocks when the author is a bot account', () => { expect(rel(evidence({ type: 'Bot' })).status).toBe(1); });
+    it('blocks an approval for a different SHA', () => { const r = rel(evidence({ body: `RELEASE-APPROVE ${'c'.repeat(40)}\nCONTACT-MONITORING-VERIFIED\nFORGE-COLD-INSTALL-VERIFIED\n` })); expect(r.status).toBe(1); expect(r.stderr).toContain('RELEASE-APPROVE'); });
+    it('blocks an approval that embeds the line inside other text', () => { expect(rel(evidence({ body: `please RELEASE-APPROVE ${SHA} later\nCONTACT-MONITORING-VERIFIED\nFORGE-COLD-INSTALL-VERIFIED` })).status).toBe(1); });
+    it('blocks without the contact-monitoring attestation', () => { expect(rel(evidence({ body: `RELEASE-APPROVE ${SHA}\nFORGE-COLD-INSTALL-VERIFIED` })).status).toBe(1); });
+    it('release blocks without the Forge cold-install attestation; publication does not need it', () => {
+      const body = `RELEASE-APPROVE ${SHA}\nCONTACT-MONITORING-VERIFIED`;
+      expect(rel(evidence({ body })).status).toBe(1);
+      const t = tree({ decision: null }); expect(run(['--mode', 'publication'], t.app, evidence({ body, runs: null })).status).toBe(0);
+    });
+    it('blocks when a required workflow has no successful run for the exact SHA', () => {
+      for (const missing of WORKFLOWS) {
+        const runs = WORKFLOWS.filter((w) => w !== missing).map((name) => ({ name, head_sha: SHA, conclusion: 'success' }));
+        const r = rel(evidence({ runs })); expect(r.status, missing).toBe(1); expect(r.stderr).toContain(missing);
+      }
+    });
+    it('blocks a green run for a DIFFERENT SHA, and a failed run for the right SHA even if another succeeded', () => {
+      expect(rel(evidence({ runs: WORKFLOWS.map((name) => ({ name, head_sha: 'd'.repeat(40), conclusion: 'success' })) })).status).toBe(1);
+      const runs = [...WORKFLOWS.map((name) => ({ name, head_sha: SHA, conclusion: 'success' })), { name: WORKFLOWS[0], head_sha: SHA, conclusion: 'failure' }];
+      expect(rel(evidence({ runs })).status).toBe(1);
+    });
+    it('blocks when the CI runs cannot be read', () => { expect(rel(evidence({ runs: null })).status).toBe(1); });
+    it('a malformed --release-sha or comment id is rejected', () => {
+      const t = tree(); const ev = evidence();
+      const r = spawnSync('bash', [GATE, '--mode', 'release', '--audit-decision', t.dec, '--release-sha', 'abc', '--approval-comment-id', 'x; rm -rf /', '--repo', 'o/r'], { encoding: 'utf8', env: { ...process.env, FT_RELEASE_APP_ROOT: t.app, FT_RELEASE_SELFTEST: '1', FT_RELEASE_HEAD_SHA: ev.head, PATH: `${ev.bin}:${process.env.PATH}` } });
+      expect(r.status).toBe(1);
     });
   });
 });

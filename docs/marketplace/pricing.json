@@ -21,9 +21,8 @@
       "max_users": 100,
       "features": [
         "All Free features",
-        "Priority support",
-        "Advanced configuration",
-        "Email support"
+        "Email support",
+        "Advanced configuration"
       ]
     },
     {
@@ -35,16 +34,15 @@
       "features": [
         "All Standard features",
         "Unlimited users",
-        "Dedicated support",
-        "Custom configuration",
-        "SLA guarantees"
+        "Email support",
+        "Custom configuration"
       ]
     }
   ],
   "notes": [
     "Prices are in USD",
-    "Billing is monthly or annual (annual saves 20%)",
-    "Free tier for small teams (up to 10 users)",
-    "Contact sales@example.com for enterprise pricing"
+    "Pricing in this file is illustrative submission metadata and is not an offer; no plan is enforced by the app and no licensing source is configured in the manifest",
+    "No response-time, availability or service-level commitment is made for any tier",
+    "Support contact: contact.us@opsiq.solutions (provisional shared mailbox; see docs/CONTACTS.md)"
   ]
 }

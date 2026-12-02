@@ -2,21 +2,32 @@
 # verify_release_mode.sh - fail-closed gate for RELEASE, Marketplace submission and public trust publication.
 #
 # Usage: verify_release_mode.sh --mode release|publication|engineering [--audit-decision <file>]
+#          [--release-sha <40-hex>] [--approval-comment-id <id>] [--repo <owner/name>]
 #   The mode is MANDATORY. A missing or unknown mode exits 2: it can never silently select the permissive mode.
 #   release      : every contact (support, security, disclosure) must be a real address with a complete owner verification
 #                  entry in docs/CONTACTS_VERIFIED.json (a missing or empty artifact blocks); the "contact channel being set up"
 #                  state is REJECTED; an audit decision file is required and must be exactly ACCEPT (CONDITIONAL_ACCEPT does not
 #                  authorise release).
-#   publication  : public trust-centre / Pages publication: the contact checks of release mode, without the audit decision.
+#                  Release (and publication) evidence is ALSO bound to GitHub records that a repository file cannot forge:
+#                    * --release-sha must equal the checked-out HEAD;
+#                    * --approval-comment-id names a GitHub issue/PR comment, authored by a human account (type User) that holds
+#                      ADMIN permission on the repository, whose body contains the exact line "RELEASE-APPROVE <release-sha>"
+#                      and the attestation lines "CONTACT-MONITORING-VERIFIED" and (release only) "FORGE-COLD-INSTALL-VERIFIED";
+#                    * (release only) each required workflow must have a successful run for that exact SHA, queried live.
+#                  A self-attested JSON/text file alone can never authorise release. The gate fails closed when gh is unavailable.
+#   publication  : public trust-centre / Pages publication: the contact checks and the approval record (contact attestation only).
 #   engineering  : legitimate unpublished development. Always prints ENGINEERING_MODE_ONLY and is never release acceptance.
 # FT_RELEASE_APP_ROOT overrides the app root; it is honoured ONLY together with FT_RELEASE_SELFTEST=1 (self-test hook).
 set -euo pipefail
 
-MODE=""; AUDIT=""
+MODE=""; AUDIT=""; RSHA=""; ACID=""; REPO="${GITHUB_REPOSITORY:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --mode) [ -z "$MODE" ] || { echo "RELEASE_MODE_ERROR: --mode given more than once" >&2; exit 2; }; MODE="${2:-}"; shift 2 ;;
     --audit-decision) [ -z "$AUDIT" ] || { echo "RELEASE_MODE_ERROR: --audit-decision given more than once" >&2; exit 2; }; AUDIT="${2:-}"; shift 2 ;;
+    --release-sha) RSHA="${2:-}"; shift 2 ;;
+    --approval-comment-id) ACID="${2:-}"; shift 2 ;;
+    --repo) REPO="${2:-}"; shift 2 ;;
     *) echo "RELEASE_MODE_ERROR: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -71,6 +82,45 @@ if [ -f "$CONTACTS" ]; then
       note "$k ($v) has no complete verification entry"
     fi
   done
+fi
+
+# ---- Evidence bound to GitHub records and the exact SHA (not to repository text) ----
+REQUIRED_WORKFLOWS=("CI Core - Forge App Tests" "Marketplace Readiness Audit" "CI Marketplace Pack (Privacy & Security)" "Reviewer Demo Guard" "Validate Pages Publication")
+evidence_ok=1
+if ! printf '%s' "$RSHA" | grep -Eq '^[0-9a-f]{40}$'; then note "--release-sha (40 hex) is required"; evidence_ok=0; fi
+if ! printf '%s' "$ACID" | grep -Eq '^[0-9]{1,15}$'; then note "--approval-comment-id (numeric GitHub comment id) is required"; evidence_ok=0; fi
+if ! printf '%s' "$REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then note "--repo owner/name (or GITHUB_REPOSITORY) is required"; evidence_ok=0; fi
+if [ "$evidence_ok" = 1 ]; then
+  if [ "${FT_RELEASE_SELFTEST:-}" = "1" ]; then HEAD_SHA="${FT_RELEASE_HEAD_SHA:-}"; else HEAD_SHA=$(git -C "$APP_ROOT" rev-parse HEAD 2>/dev/null || echo ""); fi
+  [ "$HEAD_SHA" = "$RSHA" ] || note "release sha $RSHA is not the checked-out HEAD (${HEAD_SHA:-unknown})"
+  if ! command -v gh >/dev/null 2>&1; then note "gh is required to verify the approval record and CI results"; else
+    comment=$(gh api "repos/$REPO/issues/comments/$ACID" 2>/dev/null || echo "")
+    if ! printf '%s' "$comment" | jq -e 'type == "object" and (.user.login | type == "string")' >/dev/null 2>&1; then
+      note "approval comment $ACID could not be read from $REPO"
+    else
+      login=$(printf '%s' "$comment" | jq -r '.user.login')
+      printf '%s' "$comment" | jq -e '.user.type == "User"' >/dev/null 2>&1 || note "approval comment author $login is not a human User account"
+      perm=$(gh api "repos/$REPO/collaborators/$login/permission" --jq .permission 2>/dev/null || echo "")
+      [ "$perm" = "admin" ] || note "approval comment author $login does not hold admin permission on $REPO (got '${perm:-none}')"
+      body=$(printf '%s' "$comment" | jq -r '.body // ""' | tr -d '\r')
+      printf '%s\n' "$body" | grep -Fxq "RELEASE-APPROVE $RSHA" || note "approval comment lacks the exact line 'RELEASE-APPROVE $RSHA'"
+      printf '%s\n' "$body" | grep -Fxq "CONTACT-MONITORING-VERIFIED" || note "approval comment lacks 'CONTACT-MONITORING-VERIFIED'"
+      if [ "$MODE" = "release" ]; then
+        printf '%s\n' "$body" | grep -Fxq "FORGE-COLD-INSTALL-VERIFIED" || note "approval comment lacks 'FORGE-COLD-INSTALL-VERIFIED'"
+      fi
+    fi
+    if [ "$MODE" = "release" ]; then
+      runs=$(gh api "repos/$REPO/actions/runs?head_sha=$RSHA&per_page=100" 2>/dev/null || echo "")
+      if ! printf '%s' "$runs" | jq -e '.workflow_runs | type == "array"' >/dev/null 2>&1; then note "CI runs for $RSHA could not be read"; else
+        for wf in "${REQUIRED_WORKFLOWS[@]}"; do
+          printf '%s' "$runs" | jq -e --arg n "$wf" --arg s "$RSHA" '[.workflow_runs[] | select(.name == $n and .head_sha == $s and .conclusion == "success")] | length > 0' >/dev/null 2>&1 \
+            || note "no successful run of '$wf' for $RSHA"
+          printf '%s' "$runs" | jq -e --arg n "$wf" --arg s "$RSHA" '[.workflow_runs[] | select(.name == $n and .head_sha == $s and (.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out"))] | length == 0' >/dev/null 2>&1 \
+            || note "a run of '$wf' for $RSHA failed or was cancelled"
+        done
+      fi
+    fi
+  fi
 fi
 
 if [ "$MODE" = "publication" ]; then :

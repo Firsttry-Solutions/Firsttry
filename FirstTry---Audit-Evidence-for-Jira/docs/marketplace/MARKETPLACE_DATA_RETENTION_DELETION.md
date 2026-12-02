@@ -225,11 +225,11 @@ Data Creation
     ↓
 Active Use (Storage)
     ↓
-Retention Period (7-365 days)
+Retention (until the user deletes it or the app is uninstalled;
+          no automatic age-based deletion is scheduled in this release)
     ↓
-    ├─→ User Deletes → Immediate Removal
-    ├─→ TTL Expires → Auto Removal
-    └─→ Uninstall → Complete Removal
+    ├─→ User Deletes → Removal
+    └─→ Uninstall → Removal under Atlassian Forge platform policy
 ```
 
 ## 9. Backup and Recovery

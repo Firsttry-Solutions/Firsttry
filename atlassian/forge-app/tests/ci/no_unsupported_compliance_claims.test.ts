@@ -45,4 +45,17 @@ describe('no unsupported compliance claims in runtime source', () => {
     const hits = walk(SRC).filter((f) => /@atlassian\.com/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(SRC, f));
     expect(hits).toEqual([]);
   });
+  it('SOC 2 / ISO 27001 control mappings stay clearly labelled as mappings, never as certification or compliance determinations', async () => {
+    const { ComplianceEvidenceGenerator } = await import('../../src/compliance/controlMapping');
+    const ev = ComplianceEvidenceGenerator.generateEvidence({ reviewId: 'r1', sealed: true }, '2026-12-02T00:00:00.000Z');
+    expect(ev.disclaimers.join(' ')).toMatch(/NOT a certification or attestation/);
+    const report = ComplianceEvidenceGenerator.generateEvidenceReport(ev);
+    expect(report).toMatch(/NOT a certification/);
+    expect(CLAIM.test(report)).toBe(false);
+    expect(CLAIM.test(JSON.stringify(ev))).toBe(false);
+    // The in-product mapping table labels each row "Mapped"/"Unmapped" (a mapping), never "Compliant" or "Certified".
+    const ui = fs.readFileSync(path.join(SRC, 'gadget-ui/src/l0_snapshot_mapper.ts'), 'utf8');
+    expect(/status: mapped \? 'Mapped' : 'Unmapped'/.test(ui)).toBe(true);
+    expect(/status: [^\n]*'(Compliant|Certified|Attested)'/.test(ui)).toBe(false);
+  });
 });

@@ -183,3 +183,13 @@ Actual runtime compatibility of the out-of-range overrides is NOT verified on a 
 
 - @forge/bridge@3.5.0
 - @types/history@4.7.11
+
+## Override compatibility evidence (added in the final closure)
+Executed in `tests/ci/override_compat.test.ts` (12 tests with `dockerfile_scope.test.ts`):
+- glob 14.0.7 (parent `@forge/manifest` declares ^13): the parent's only use is the async `glob(pattern)` named export in `validators/package-validator.js`. Tests run that exact API on a temp tree and run the parent's real `PackageValidator` for present and missing `extraFiles` globs. PASS.
+- prosemirror-view 1.44.0 (parent `@atlaskit/editor-prosemirror` declares exactly 1.41.5): a real `EditorView` is mounted under jsdom through the atlaskit wrapper, a transaction is applied, DOM updated, view destroyed. PASS.
+- Shipping scope: backend handlers import only `@forge/api`, `@forge/resolver` and `pdfkit` (plus Node built-ins); `@forge/api` mentions `@forge/manifest` only in `.d.ts` files, so glob is not loaded by the deployed functions; the packaged gadget UI lockfile contains neither package; prosemirror-view is reached only through `@forge/bridge` 7.4.0 in the root install, which the backend does not import.
+Limits: only the used API surface is exercised; no Forge deploy; atlaskit editor features beyond mount/transaction are untested; the root lockfile still carries the out-of-range versions, so a future parent upgrade should drop the overrides.
+
+## Dockerfile classification
+The root `Dockerfile` is referenced by no workflow, no npm script and not by the Forge deploy path (`tests/ci/dockerfile_scope.test.ts` pins this). Its only mentions are its own usage comment, two static audit greps and a manual checklist command. Its pinned digest is not 64 hex characters (the registry answers 400). Classification: separate technical debt outside the release path; not an owner blocker. No digest is invented; if it is ever wired into CI, the digest must first be taken from a real registry lookup.
