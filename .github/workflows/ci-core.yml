@@ -99,6 +99,12 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Install official Forge CLI (required by the enterprise audit; pinned)
+        run: |
+          set -euo pipefail
+          npm install -g @forge/cli@16.0.0
+          forge --version
+
       - name: Run enterprise audit v3.1 (F100 offline - 5x stability)
         working-directory: atlassian/forge-app
         run: |
