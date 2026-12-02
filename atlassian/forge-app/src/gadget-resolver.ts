@@ -1751,6 +1751,9 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
           const [n, o] = snapshotHistory;
           const d = (k: string) => (typeof n[k] === 'number' && typeof o[k] === 'number') ? n[k] - o[k] : null;
           comparison = { newer: n.createdAtUtc, older: o.createdAtUtc, deltas: { totalUsers: d('totalUsers'), customerAccounts: d('customerAccounts'), appAccounts: d('appAccounts'), projects: d('projects'), globalAdminCount: d('globalAdminCount') } };
+          // Recheck after remediation: which findings (finding id + project key) are resolved, new or still present. Only when both assessments evaluated grants.
+          const a: string[] | null = Array.isArray(o.findingKeys) && o.grantsStatus === 'EVALUATED' ? o.findingKeys : null, b: string[] | null = Array.isArray(n.findingKeys) && n.grantsStatus === 'EVALUATED' ? n.findingKeys : null;
+          if (a && b) comparison.findings = { resolved: a.filter(k => !b.includes(k)).slice(0, 100), new: b.filter(k => !a.includes(k)).slice(0, 100), stillPresent: b.filter(k => a.includes(k)).length };
         }
       } catch { /* summary is optional: the dashboard still renders without it */ }
 

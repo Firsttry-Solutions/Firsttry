@@ -133,6 +133,13 @@ export function renderEvidenceSummary(state: any): HTMLElement {
     const d = state.comparison.deltas;
     const fmt = (n: number | null) => n === null ? 'n/a' : (n > 0 ? '+' + n : String(n));
     cmp.appendChild(el('p', 'font-size:13px;margin:0;color:#172b4d;', `Compared with ${formatUtc(state.comparison.older)}: accounts ${fmt(d.totalUsers)}, customer accounts ${fmt(d.customerAccounts)}, app accounts ${fmt(d.appAccounts)}, projects ${fmt(d.projects)}, administrator-group members ${fmt(d.globalAdminCount)}. This compares counts only; it is not a baseline drift analysis.`));
+    const cf = state.comparison.findings;
+    if (cf) {
+      const nice = (k: string) => k.replace(':', ' on ');
+      cmp.appendChild(el('p', 'font-size:13px;margin:6px 0 0 0;color:#172b4d;', `Recheck of access findings: ${cf.resolved.length} resolved, ${cf.new.length} new, ${cf.stillPresent} still present.`));
+      if (cf.resolved.length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#2e7d32;', 'Resolved: ' + cf.resolved.map(nice).join(', ')));
+      if (cf.new.length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#bf2600;', 'New: ' + cf.new.map(nice).join(', ')));
+    } else cmp.appendChild(el('p', 'font-size:12px;margin:6px 0 0 0;color:#5e6c84;', 'Finding-by-finding recheck needs two assessments that both evaluated access grants.'));
     root.appendChild(cmp);
   }
 

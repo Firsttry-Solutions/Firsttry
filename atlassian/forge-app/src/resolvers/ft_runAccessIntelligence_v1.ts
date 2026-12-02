@@ -208,7 +208,7 @@ export const handler = async (request: any): Promise<any> => {
     try {
       const prev = (await storage.get('ft:snapshot:index:v1')) as any;
       const entries: any[] = Array.isArray(prev?.entries) ? prev.entries : [];
-      entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0 });
+      entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0, findingKeys: ((snapshot.accessGrants?.findings ?? []) as any[]).filter((f: any) => f.severity !== 'INFO').flatMap((f: any) => (f.appliesTo as string[]).map(k => `${f.id}:${k}`)).slice(0, 300), grantsStatus: snapshot.accessGrants?.status ?? 'NOT_EVALUATED' });
       await storage.set('ft:snapshot:index:v1', { schemaVersion: 1, entries: entries.slice(0, 100) });
     } catch (idxErr: any) {
       // The snapshot itself is already stored and authoritative; the history index is a derived list. The failure is reported, not hidden.

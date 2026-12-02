@@ -152,6 +152,23 @@ describe('access grants: findings, group-to-project table, CSV', () => {
   });
 });
 
+describe('recheck after remediation', () => {
+  it('the next assessment reports which findings were resolved', async () => {
+    const { handler } = await import('../../src/gadget-resolver');
+    kv.clear();
+    const run = () => (handler as any)({ call: { functionKey: 'ft_getDashboardState_v1', payload: { action: 'RUN_ACCESS_REVIEW' } }, context: CTX, action: 'RUN_ACCESS_REVIEW' });
+    await run();
+    await new Promise(r => setTimeout(r, 15));
+    const removed = SCHEME.permissions.shift()!;            // the administrator removes the anonymous Browse grant
+    try { await run(); } finally { SCHEME.permissions.unshift(removed); }
+    const state: any = await (handler as any)({ call: { functionKey: 'ft_getDashboardState_v1', payload: {} }, context: CTX });
+    const cmp = (state.data ?? state).comparison;
+    expect(cmp.findings.resolved.sort()).toEqual(['PUBLIC_PROJECT_ACCESS:AAA', 'PUBLIC_PROJECT_ACCESS:BBB']);
+    expect(cmp.findings.new).toEqual([]);
+    expect(cmp.findings.stillPresent).toBeGreaterThan(0);
+  });
+});
+
 describe('offline verifier: positive', () => {
   it('verifies the unmodified pack', () => expect(verify(pack.zip)).toEqual({ ok: true, failures: [], evidenceSha256: pack.evidenceHash }));
   it('the command line tool exits 0 and states the integrity-only limit; exits 1 on a damaged pack', () => {
