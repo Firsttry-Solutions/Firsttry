@@ -133,3 +133,23 @@ describe('backbone contract verifier', () => {
     expect(r.stderr).toContain('unsupported interval');
   });
 });
+
+describe('proof_backbone_l0.mjs (step 2 of verify:backbone:l0)', () => {
+  const PROOF = path.join(APP, 'tools/proof_backbone_l0.mjs');
+  it('passes on the real tree without requiring removed manifest functions', () => {
+    const r = spawnSync('node', [PROOF], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('contract_checks_clean": true');
+  });
+  it('still FAILS when a backbone source file is missing', () => {
+    const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-proof-'));
+    fs.mkdirSync(path.join(copy, 'tools'));
+    fs.copyFileSync(PROOF, path.join(copy, 'tools/proof_backbone_l0.mjs'));
+    fs.cpSync(path.join(APP, 'src/backbone'), path.join(copy, 'src/backbone'), { recursive: true });
+    fs.copyFileSync(path.join(APP, 'manifest.yml'), path.join(copy, 'manifest.yml'));
+    fs.rmSync(path.join(copy, 'src/backbone/lock.ts'));
+    const r = spawnSync('node', [path.join(copy, 'tools/proof_backbone_l0.mjs')], { encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('Missing backbone file: lock.ts');
+  });
+});
