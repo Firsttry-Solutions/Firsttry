@@ -179,7 +179,7 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
     if (!firstRun) {
       // Evidence exists: never leave the legacy default INITIALIZING in place. Map the stored computed health.
       const h = String((snapshot as any).computed?.health ?? "");
-      normalized.systemStatus = h === "OK" ? "RUNNING" : h === "DEGRADED" ? "DEGRADED" : "ERROR";
+      normalized.systemStatus = h === "OK" ? "RUNNING" : (h === "DEGRADED" || h === "WARNING") ? "DEGRADED" : "ERROR"; // WARNING (recent failures, currently fresh) is degraded, not an error
       if (normalized.completenessStatus === "INITIALIZING") normalized.completenessStatus = normalized.systemStatus === "ERROR" ? "ERROR" : "UNASSESSED"; // completeness is never inferred here
     }
     if (firstRun) {
