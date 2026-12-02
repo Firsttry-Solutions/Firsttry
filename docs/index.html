@@ -103,7 +103,7 @@
     counts users and projects and lists members of the group <code>jira-administrators</code> (up to 10) and projects flagged "public" by a heuristic (up to 10).
     The result is partial, is assigned no risk tier, and is stored in the app's Atlassian Forge storage; the administrator can export it.
     The app has no Jira write scope and declares no external network access. It does not determine whether a site is compliant with any standard,
-    and the app's own code runs no deletion (stored records carry a requested 90-day storage TTL that has not been verified on Forge). See the
+    and the app's own code runs no deletion (a 90-day TTL argument is passed when storing records but the storage API in use ignores it, so records do not currently expire). See the
     <a href="https://github.com/Firsttry-Solutions/Firsttry/blob/main/atlassian/forge-app/README.md">forge-app README</a> for detail.
 </p>
 <ul>

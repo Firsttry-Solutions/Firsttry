@@ -108,7 +108,7 @@
   },
   "_comment": "Forge CLI packages available on npmjs. See docs/ATLASSIAN_DUAL_LAYER_SPEC.md for setup instructions.",
   "dependencies": {
-    "@forge/api": "8.5.1",
+    "@forge/api": "7.0.0",
     "@forge/bridge": "7.4.0",
     "@forge/resolver": "2.0.2",
     "pdfkit": "0.17.2"

@@ -6,7 +6,7 @@ Changelog: docs/CHANGELOG_PRIVACY.md
 
 # FirstTry Privacy Policy
 
-> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; stored snapshot and run records are written with a requested 90-day storage TTL whose enforcement has not been verified on Forge. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
 
 ---
 **COMPLIANCE DISCLAIMER**: Any references to SOC 2, ISO 27001, HIPAA, GDPR, or Cloud Fortified in this document refer to Atlassian's platform-level certifications, NOT independent app-level certifications. FirstTry - Audit Evidence Snapshot for Jira inherits security posture from the Atlassian Forge platform. See [SECURITY.md](SECURITY.md) for explicit disclaimers.

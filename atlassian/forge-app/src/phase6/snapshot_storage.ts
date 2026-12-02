@@ -11,7 +11,8 @@
  * - TTL-based auto-purge on max_days exceeded
  */
 
-import { storage, api } from '@forge/api';
+import { storage } from '@forge/api';
+import { listByPrefix } from '../infra/list_by_prefix';
 import { makeStorageKey } from '../shared/storageKey';
 import { getEntitlements } from '../entitlements/entitlement_engine';
 import {
@@ -48,12 +49,7 @@ async function storageListByPrefix(
   prefix: string,
 ): Promise<Array<{ key: string; value: unknown }>> {
   try {
-    // Use storage.list() with prefix parameter (Forge Storage API v2)
-    const results: Array<{ key: string; value: unknown }> = [];
-    for await (const item of storage.list({ prefix })) {
-      results.push(item);
-    }
-    return results;
+    return await listByPrefix(prefix);
   } catch (error: any) {
     console.error('[FT_STORAGE_LIST_FAILED]', {
       prefix,
@@ -69,13 +65,11 @@ async function storageListByPrefix(
  * never be mistaken for "no evidence" (that would classify a historical tenant as "default" and later delete its evidence).
  */
 async function storageListByPrefixStrict(prefix: string): Promise<Array<{ key: string; value: unknown }>> {
-  const results: Array<{ key: string; value: unknown }> = [];
   try {
-    for await (const item of storage.list({ prefix })) results.push(item);
+    return await listByPrefix(prefix);
   } catch (error: any) {
     throw new Error(`RETENTION_LIST_FAILED: ${error?.message || String(error)}; nothing deleted`);
   }
-  return results;
 }
 
 /**

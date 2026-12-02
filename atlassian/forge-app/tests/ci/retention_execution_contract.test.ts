@@ -75,15 +75,15 @@ describe('retention execution contract (current state: not scheduled, not reacha
 });
 
 describe('platform TTL contract (found by the final audit)', () => {
-  it('snapshot and run records are written with a requested 90-day ttl, and the docs say so', () => {
+  it('snapshot and run records pass a 90-day ttl argument that the legacy storage API ignores, and the docs say so', () => {
     const t = fs.readFileSync(path.join(SRC, 'phase6/snapshot_storage.ts'), 'utf8');
     expect((t.match(/const ttl = 90 \* 24 \* 60 \* 60;/g) || []).length).toBe(2);
     expect((t.match(/\{ ttl \}/g) || []).length).toBe(2);
     const doc = fs.readFileSync(path.join(APP, '../../docs/release/R18_RETENTION_AND_ENTITLEMENT.md'), 'utf8');
-    expect(doc).toMatch(/requested 90-day `ttl`/);
-    expect(doc).toMatch(/NOT verified/);
+    expect(doc).toMatch(/silently IGNORED/);
+    expect(doc).toMatch(/records currently do not expire/);
     const retention = fs.readFileSync(path.join(APP, '../../docs/marketplace/MARKETPLACE_DATA_RETENTION_DELETION.md'), 'utf8');
-    expect(retention).toMatch(/requested 90-day storage TTL/);
+    expect(retention).toMatch(/TTL argument that the storage API in use ignores/);
   });
 });
 
