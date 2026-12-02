@@ -12,6 +12,7 @@
  */
 
 import { storage, api } from '@forge/api';
+import { makeStorageKey } from '../shared/storageKey';
 import {
   Snapshot,
   SnapshotRun,
@@ -376,6 +377,15 @@ export class RetentionPolicyStorage {
   }
 
   /**
+   * The explicitly stored policy, or null when the tenant never stored one.
+   * (getPolicy() hides that difference by returning the default.)
+   */
+  async getStoredPolicy(): Promise<RetentionPolicy | null> {
+    const data = await storage.get(getRetentionPolicyKey(this.tenantId));
+    return data ? (JSON.parse(data as string) as RetentionPolicy) : null;
+  }
+
+  /**
    * Get current retention policy (or default)
    */
   async getPolicy(): Promise<RetentionPolicy> {
@@ -395,6 +405,26 @@ export class RetentionPolicyStorage {
       updated_at: nowIso,
     };
   }
+}
+
+/**
+ * Retention reconciliation for tenants that never stored a policy.
+ *
+ * The default window is 90 days (P1.2). A tenant with no stored policy whose evidence ALREADY spans more than the default
+ * predates that default (or ran under a longer historical window whose deployment state is unknown). Silently applying 90
+ * days would delete evidence nobody decided to delete, so such a tenant is classified ONCE as "historical_unknown":
+ *   - it is not deleted at the default window;
+ *   - it is bounded by LEGACY_RETENTION_CEILING_DAYS, the largest plan maximum (Pro, 180 days) - never indefinite;
+ *   - [FT_RETENTION_RECONCILE_REQUIRED] is logged so an explicit policy can be stored, which then governs exclusively.
+ * A tenant whose evidence is all inside the default window is classified "default" and gets exactly the default.
+ * The classification is persisted, so retries and overlapping jobs reach the same decision.
+ */
+export const LEGACY_RETENTION_CEILING_DAYS = 180;
+
+export type RetentionOriginState = 'default' | 'historical_unknown';
+
+export function getRetentionOriginKey(tenantId: string): string {
+  return makeStorageKey(tenantId, 'phase6_retention_origin');
 }
 
 /**
@@ -428,7 +458,35 @@ export class RetentionEnforcer {
 
     const snapshots = result.items;
     const nowMs = isoDateDiffMs(nowISO, '1970-01-01T00:00:00Z');
-    const maxAgeMs = policy.max_days * 24 * 60 * 60 * 1000;
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    // Effective age limit: an explicitly stored policy always governs. Otherwise reconcile (see header comment).
+    let effectiveMaxDays = policy.max_days;
+    const stored = await policyStorage.getStoredPolicy();
+    if (!stored) {
+      const originKey = getRetentionOriginKey(this.tenantId);
+      const rawOrigin = await storage.get(originKey);
+      let origin: RetentionOriginState | undefined = rawOrigin
+        ? (JSON.parse(rawOrigin as string) as { state: RetentionOriginState }).state
+        : undefined;
+      if (!origin) {
+        const spansDefault = snapshots.some(
+          (sn) => nowMs - isoDateDiffMs(sn.captured_at, '1970-01-01T00:00:00Z') > policy.max_days * dayMs,
+        );
+        origin = spansDefault ? 'historical_unknown' : 'default';
+        await storage.set(originKey, JSON.stringify({ state: origin, decided_at: nowISO }));
+      }
+      if (origin === 'historical_unknown') {
+        effectiveMaxDays = Math.max(policy.max_days, LEGACY_RETENTION_CEILING_DAYS);
+        console.warn('[FT_RETENTION_RECONCILE_REQUIRED]', {
+          tenantId: this.tenantId,
+          state: origin,
+          default_days: policy.max_days,
+          effective_days: effectiveMaxDays,
+        });
+      }
+    }
+    const maxAgeMs = effectiveMaxDays * dayMs;
     
     let deletedCount = 0;
     let reason = '';
@@ -444,7 +502,7 @@ export class RetentionEnforcer {
     }
 
     if (deletedCount > 0) {
-      reason = `Deleted ${deletedCount} snapshots older than ${policy.max_days} days`;
+      reason = `Deleted ${deletedCount} snapshots older than ${effectiveMaxDays} days`;
       return { deleted_count: deletedCount, reason };
     }
 

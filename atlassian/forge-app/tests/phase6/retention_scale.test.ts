@@ -248,7 +248,16 @@ describe('Retention Enforcement at Scale', () => {
       mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
+      // This test exercises age-based deletion at max_days, so the tenant carries an EXPLICIT 90-day policy.
+      // (A tenant with no stored policy and evidence older than the default is reconciled instead of deleted at 90 days:
+      //  see tests/phase6/retention_reconciliation.test.ts.)
+      const explicitPolicy = {
+        tenant_id: tenantId, max_days: maxDays, max_records_daily: 1000, max_records_weekly: 1000,
+        deletion_strategy: 'FIFO', uninstall_behavior: 'retain_for_days', uninstall_retain_days: 90,
+        created_at: new Date(now).toISOString(), updated_at: new Date(now).toISOString(),
+      };
       mockStorage.get.mockImplementation((key) => {
+        if (String(key).includes('phase6_retention_policy')) return Promise.resolve(JSON.stringify(explicitPolicy));
         const index = parseInt(key.split('-').pop() || '0');
         return Promise.resolve(JSON.stringify(snapshots[index]));
       });
