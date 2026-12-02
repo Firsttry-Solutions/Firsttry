@@ -37,7 +37,7 @@ RUNS=20
 echo "[FT_PROOF] Starting repeatability loop (${RUNS} runs, fixed UTC=$FIXED_UTC)"
 echo "[FT_PROOF] ═══════════════════════════════════════════════════════"
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # Run repeatability test via vitest
 # If vitest test suite passes, all hashes are deterministic
