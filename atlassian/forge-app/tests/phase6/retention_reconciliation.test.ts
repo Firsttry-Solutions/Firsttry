@@ -354,4 +354,24 @@ describe('R18 audit regressions (fail-closed reconciliation)', () => {
       expect(ids()).toBe(2);
     }
   });
+
+  it('fractional-second shapes the lenient parser mis-reads (.12Z, .1234Z, .000000Z) are aged by their true time, not as 1970', async () => {
+    await new RetentionPolicyStorage(T).setPolicy(policy(90));
+    const iso = (ageDays: number, frac: string) => new Date(nowMs - ageDays * DAY).toISOString().replace(/\.\d{3}Z$/, frac);
+    for (const frac of ['.12Z', '.1234Z', '.000000Z', 'Z']) {
+      kv.clear(); await new RetentionPolicyStorage(T).setPolicy(policy(90));
+      kv.set(getSnapshotKey(T, 'young'), JSON.stringify({ tenant_id: T, snapshot_id: 'young', snapshot_type: 'daily', captured_at: iso(1, frac) }));
+      kv.set(getSnapshotKey(T, 'old'), JSON.stringify({ tenant_id: T, snapshot_id: 'old', snapshot_type: 'daily', captured_at: iso(200, frac) }));
+      await enforce();
+      expect(kv.has(getSnapshotKey(T, 'young')), frac).toBe(true);
+      expect(kv.has(getSnapshotKey(T, 'old')), frac).toBe(false);
+    }
+  });
+  it('non-string captured_at values abort the run', async () => {
+    await new RetentionPolicyStorage(T).setPolicy(policy(90));
+    for (const bad of [12345, { a: 1 }, null, true]) {
+      kv.set(getSnapshotKey(T, 'b'), JSON.stringify({ tenant_id: T, snapshot_id: 'b', snapshot_type: 'daily', captured_at: bad }));
+      await expect(enforce()).rejects.toThrow(/RETENTION_TIMESTAMP_INVALID/);
+    }
+  });
 });

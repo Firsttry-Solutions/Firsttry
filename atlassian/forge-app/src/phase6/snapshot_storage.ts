@@ -562,7 +562,7 @@ export class RetentionEnforcer {
       }
       if (!marker) {
         const spansDefault = allSnapshots.some(
-          (sn) => nowMs - isoDateDiffMs(sn.captured_at, '1970-01-01T00:00:00Z') > policy.max_days * dayMs,
+          (sn) => nowMs - strictIsoMs(sn.captured_at) > policy.max_days * dayMs,
         );
         marker = spansDefault
           ? { state: 'historical_unknown', decided_at: nowISO, review_by: new Date(nowMs + RETENTION_RECONCILIATION_GRACE_DAYS * dayMs).toISOString() }
@@ -606,7 +606,7 @@ export class RetentionEnforcer {
 
     // Phase 1: Delete by age (older than max_days)
     for (const snap of snapshots) {
-      const snapMs = isoDateDiffMs(snap.captured_at, '1970-01-01T00:00:00Z');
+      const snapMs = strictIsoMs(snap.captured_at);
       const ageMs = nowMs - snapMs;
       if (ageMs > maxAgeMs) {
         await snapshotStorage.deleteSnapshot(snap.snapshot_id);

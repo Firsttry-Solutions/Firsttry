@@ -198,6 +198,9 @@ describe('release-mode gate', () => {
       expect(rel(evidence({ body: '<pre>\n' + lines + '\n</pre>' })).status).toBe(1);
       expect(rel(evidence({ body: '<details>\n' + lines + '\n</details>' })).status).toBe(1);
       expect(rel(evidence({ body: '```\n' + lines })).status).toBe(1); // unclosed fence swallows the rest
+      for (const tag of ['PRE', 'Pre', 'DETAILS', 'CODE', 'blockquote', 'samp', 'textarea']) expect(rel(evidence({ body: `<${tag}>\n${lines}\n</${tag}>` })).status, tag).toBe(1);
+      expect(rel(evidence({ body: '<details>\n<pre>\nx\n</pre>\n' + lines + '\n</details>' })).status).toBe(1); // nested
+      expect(rel(evidence({ body: '<pre\nclass=x>\n' + lines + '\n</pre>' })).status).toBe(1);
       // a genuine approval after a closed fence still counts
       expect(rel(evidence({ body: '```\nexample\n```\n' + lines })).status).toBe(0);
     });

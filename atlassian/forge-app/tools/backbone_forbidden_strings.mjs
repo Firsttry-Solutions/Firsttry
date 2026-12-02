@@ -8,7 +8,9 @@
 //   - inside a type position (union members etc.);
 //   - the value of a field in ALLOWED_FIELDS (riskTier, snapshotKind, snapshotKindNormalized), which are separate enums
 //     whose UNKNOWN is legitimate.
-// SCOPE (by design): the four Layer-0 files that build the getStatusSnapshot / refreshNow response. src/shared/DashboardSnapshotV1.ts and
+// SCOPE (by design): FOUR files only (gadget-resolver.ts, backbone/scheduler.ts, backbone/forge-entry.ts, resolvers/refreshNow.ts).
+// The values actually returned by getStatusSnapshot are built in other modules (resolvers/getStatusSnapshot.ts, shared/statusSchema.ts)
+// that this scan does NOT cover; tests/ci/l0_runtime_response_values.test.ts checks real responses and pins the known deviations. src/shared/DashboardSnapshotV1.ts and
 // statusSchema.ts define SEPARATE legacy contracts with their own legitimate INITIALIZING/UNKNOWN enums; scanning them would need an
 // allowlist, so they are out of this gate's scope and are not claimed to be covered.
 // KNOWN LIMITS (recorded; not claimed covered): string building through loops or higher-order callbacks (for/while accumulation,

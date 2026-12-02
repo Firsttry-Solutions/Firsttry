@@ -26,6 +26,9 @@ vi.mock('@forge/resolver', () => {
 // values for getStatusSnapshot: any NEW forbidden value anywhere, or the same values from refreshNow, fails the test.
 const KNOWN_DEVIATION: Record<string, string[]> = { getStatusSnapshot: ['$.completenessStatus=INITIALIZING', '$.systemStatus=INITIALIZING'], refreshNow: [] };
 
+// Second known deviation (found by the final delta audit): with NO context, getStatusSnapshot returns tenantAri "UNKNOWN"
+// (src/resolvers/getStatusSnapshot.ts ~108-112). Pinned separately below. COVERAGE LIMIT: with these mocks both calls end in the
+// resolver's error/initial envelopes; the refreshNow success response and the getStatusSnapshot happy path are not exercised.
 const FORBIDDEN = new Set(['UNKNOWN', 'INITIALIZING', 'NOT_AVAILABLE']);
 const ALLOWED_KEYS = new Set(['riskTier', 'snapshotKind', 'snapshotKindNormalized']);
 function offenders(v: unknown, trail = '$', out: string[] = []): string[] {
@@ -48,5 +51,13 @@ describe('Layer-0 resolver responses never carry forbidden status values at runt
         expect(offenders(res).sort()).toEqual([...KNOWN_DEVIATION[fn]].sort());
       });
     }
-  }
+  }  it('getStatusSnapshot with NO context: pins the second known deviation (tenantAri UNKNOWN) and nothing else new', async () => {
+    failStorage = false;
+    const { handler } = await import('../../src/gadget-resolver');
+    let res: unknown;
+    try { res = await (handler as any)({ call: { functionKey: 'getStatusSnapshot', payload: {} }, context: {} }); } catch (e: any) { res = { thrown: String(e?.message || e) }; }
+    const found = offenders(res).sort();
+    const allowed = ['$.completenessStatus=INITIALIZING', '$.systemStatus=INITIALIZING', '$.tenantAri=UNKNOWN'];
+    for (const f of found) expect(allowed, f).toContain(f);
+  });
 });

@@ -154,8 +154,7 @@ describe('forbidden-string gate (fail closed)', () => {
     it('a pathological self-referential expression fails closed (exit 2) instead of hanging', () => {
       const body = 'let a0 = "x";\n' + Array.from({ length: 40 }, (_, i) => `const a${i + 1} = a${i} + a${i};`).join('\n') + '\nconst z = { status: a40 };';
       const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\n' + body + '\n')));
-      expect([1, 2, 0]).toContain(r.status); // must terminate; budget exhaustion is exit 2
-      expect(r.status).not.toBeNull();
+      expect(r.status).toBe(2); // terminates and fails closed (budget exhausted)
     });
     it('catches an imported constant (one-hop relative import) and a namespace-imported constant', () => {
       const r1 = forbid(fixture((root) => {
