@@ -64,3 +64,12 @@ Still required from a developer browser session (NOT replaced by the manual chec
 An audit decision file is optional and is NOT evidence: a self-attested `ACCEPT` proves nothing independent, so it cannot authorise anything (if supplied it must still read exactly `ACCEPT`, otherwise it blocks). `release-manual.yml` runs from `main` only. For Pages set repository variables `FT_PUBLICATION_APPROVAL_COMMENT_ID` and `FT_PUBLICATION_PR_NUMBER`; unset means blocked.
 Post the approval comment only AFTER the facts are true; a different SHA needs a new comment.
 Limits: the attestation lines are the admin's statement (the gate proves who made them, for which PR and SHA, with which CI results; it cannot prove the Forge install happened); workflows are matched by name and head SHA.
+
+## 7. Historical production policy: how to establish it (needs Forge access; nothing destructive)
+Do not guess which revision was deployed. Established so far from the repository only: commit `d1232b9d` changed the export schema constant 1.0 to 2.0 and phase6 `max_days` 90 to 180, and it is contained in `main` and tag `v8.20.0-marketplace-submission` (package 2.14.0). Whether that was ever LIVE is UNKNOWN until provider records are read.
+With a legitimate authenticated Forge session (never paste a token in chat; store `FORGE_EMAIL` / `FORGE_API_TOKEN` as environment secrets), on the PRODUCTION environment, read-only:
+1. List deployments and installations for the app (`forge deploy list --environment production`, `forge install list`; confirm exact subcommands with `forge --help`): record each deployed version number and date.
+2. In the Marketplace partner view of the listing, record the published app versions and dates.
+3. Map each production version to a git commit through the release tag or `package.json` version (2.14.0 / tag v8.20.0 contain `d1232b9d`; earlier versions do not). If a version at or after the commit was deployed to production, schema 2.0 / 180-day retention WAS live for that period.
+4. Do not run any data-modifying command. Record the answer (with dates) in the ledger. Until then: UNKNOWN.
+Note (found in the product reality check): with the storage API in use, TTL arguments are ignored, so records written by any version do not expire; the practical question is which `max_days`/schema a stored policy or export carries, not automatic deletion.

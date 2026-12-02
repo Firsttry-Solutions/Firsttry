@@ -23,6 +23,8 @@
  */
 
 import { classifyFirstRun } from "../status/firstRunPhase";
+import { FT_SNAPSHOT_LAST_KEY } from "../backbone/keys";
+import { storage } from "@forge/api";
 import { resolveTenantKey, resolveTenantKeyOrNull } from "../security/resolveTenantKey";
 import { 
   getStatusSnapshot as readSnapshot, 
@@ -167,11 +169,19 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
     normalized.schemaVersion = "v1"; // STRICT: enforce new contract version
 
     // First-run contract: report "no evidence yet" truthfully, and never let it stay INITIALIZING forever.
+    // Evidence also exists when the canonical snapshot pointer is set (what "Refresh now" and the scheduled jobs write).
+    const pointer = await storage.get(FT_SNAPSHOT_LAST_KEY);
     const firstRun = classifyFirstRun(
-      { lastSuccessIso: snapshot.scheduler?.lastSuccessIso, lastSnapshotIso: snapshot.storage?.lastSnapshotIso },
+      { lastSuccessIso: snapshot.scheduler?.lastSuccessIso, lastSnapshotIso: snapshot.storage?.lastSnapshotIso || (pointer ? 'pointer' : null) },
       snapshot.generatedAtIso,
       Date.now(),
     );
+    if (!firstRun) {
+      // Evidence exists: never leave the legacy default INITIALIZING in place. Map the stored computed health.
+      const h = String((snapshot as any).computed?.health ?? "");
+      normalized.systemStatus = h === "OK" ? "RUNNING" : h === "DEGRADED" ? "DEGRADED" : "ERROR";
+      if (normalized.completenessStatus === "INITIALIZING") normalized.completenessStatus = normalized.systemStatus === "ERROR" ? "ERROR" : "UNASSESSED"; // completeness is never inferred here
+    }
     if (firstRun) {
       normalized.systemStatus = firstRun.phase;
       normalized.completenessStatus = firstRun.phase;

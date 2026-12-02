@@ -28,6 +28,9 @@
  */
 
 import { resolveTenantIdentity } from './core/tenant_identity';
+import { classifyFirstRun } from './status/firstRunPhase';
+
+const FIRST_RUN_SEEN_KEY = 'ft:firstrun:seen:v1';
 import Resolver from '@forge/resolver';
 import api from '@forge/api';
 import { storage } from '@forge/api';
@@ -1100,6 +1103,10 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
 }
 
 export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvelopeV1> {
+  // FAIL CLOSED: tenant identity comes only from the Forge invocation context. Without it, no tenant storage is read or written.
+  if (!resolveTenantIdentity(request?.context)) {
+    return hardErrorEnvelope('TENANT_CONTEXT_MISSING', 'Installation context is missing; no data was read.', undefined, undefined) as FtDashEnvelopeV1;
+  }
   try {
     // ALWAYS-ON build fingerprint - logs on every resolver call (critical for proof window)
     const action = request?.action || request?.payload?.action;
@@ -1584,11 +1591,26 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
           correlationId: requestId,
           snapshotIdCandidate: snapshot?.snapshotId,
         }));
+        // First run: no snapshot pointer at all is NOT an invalid snapshot, it is a new installation with no evidence yet.
+        // Report it truthfully and time-limit it (INITIALIZING for 24h, then STALLED) so it cannot conceal a stalled first run.
+        let firstRun: { phase: string; reason: string } | undefined;
+        if (!snapshot) {
+          try {
+            let seen = await storage.get(FIRST_RUN_SEEN_KEY);
+            if (typeof seen !== 'string') { seen = new Date().toISOString(); await storage.set(FIRST_RUN_SEEN_KEY, seen); }
+            const info = classifyFirstRun({}, seen as string, Date.now());
+            if (info) firstRun = { phase: info.phase, reason: info.reason };
+          } catch {
+            const info = classifyFirstRun({}, null, Date.now()); // unreadable first-seen time: reported as STALLED, never as normal
+            if (info) firstRun = { phase: info.phase, reason: info.reason };
+          }
+        }
         return {
           status: "NO_SNAPSHOT",
           error: "FT_SNAPSHOT_INVALID",
           schemaVersion: "L0",
           subcode,
+          firstRun,
         };
       }
       
@@ -1927,7 +1949,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       result = notAvailableEnvelope(
         raw.error ?? "NO_SNAPSHOT_POINTER",
         raw.error ? `Dashboard state: ${raw.error}` : "Snapshot is not available",
-        undefined,
+        raw.firstRun ? { subcode: raw.subcode, firstRun: raw.firstRun } : undefined,
         dashboardContext
       );
     } else if (raw.status === "INVALID_SNAPSHOT") {

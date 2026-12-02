@@ -263,6 +263,19 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
   // This is NOT a hard error, just indicates no valid snapshot exists
   if (payload.status === "NOT_AVAILABLE" && payload.error?.code === "FT_SNAPSHOT_INVALID") {
     console.log('[UI_STATE_MAPPED]', { snapshotId: null, createdAtUtc: null, status: 'NO_SNAPSHOT', reason: 'NOT_AVAILABLE with FT_SNAPSHOT_INVALID' });
+    // First run (no snapshot yet): explain it and say what to do; a stalled first run is labelled as such.
+    const firstRun = payload.error?.details?.firstRun;
+    if (firstRun && typeof firstRun.reason === "string") {
+      return {
+        status: "NO_SNAPSHOT",
+        reasonCode: "STATE_NO_SNAPSHOT",
+        snapshotId: null,
+        createdAtUtc: null,
+        schemaVersion: payload.schemaVersion || "L0",
+        error: firstRun.phase === "STALLED" ? "FIRST_RUN_STALLED" : "FIRST_RUN_INITIALIZING",
+        note: firstRun.reason,
+      };
+    }
     return {
       status: "NO_SNAPSHOT",
       reasonCode: "STATE_NO_SNAPSHOT",

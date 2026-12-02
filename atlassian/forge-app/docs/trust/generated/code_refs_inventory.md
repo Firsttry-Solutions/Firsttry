@@ -786,6 +786,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/index.ts`
 
+### src/infra/list_by_prefix.ts {#list_by_prefix-ts}
+
+**Path**: `src/infra/list_by_prefix.ts`
+
 ### src/ingest.ts {#ingest-ts}
 
 **Path**: `src/ingest.ts`
@@ -805,10 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/jobs/v565/snapshotMasterEnqueueAdapter.ts {#snapshotmasterenqueueadapter-ts}
 
 **Path**: `src/jobs/v565/snapshotMasterEnqueueAdapter.ts`
-
-### src/jobs/v565/snapshotScheduleKickoff.ts {#snapshotschedulekickoff-ts}
-
-**Path**: `src/jobs/v565/snapshotScheduleKickoff.ts`
 
 
 ## Test Files
