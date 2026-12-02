@@ -1792,7 +1792,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
         metadata: snapshot.metadata || {
           coverage: { declaration: "NOT_DECLARED_IN_SNAPSHOT" },
           integrity: { declaration: "NOT_DECLARED_IN_SNAPSHOT" },
-          provenance: { capturedBy: "UNKNOWN" },
+          provenance: { capturedBy: "NOT_RECORDED" },
           export: { formats: ["JSON"], readiness: "AVAILABLE" },
           compliance: { declaration: "NOT_DECLARED_IN_SNAPSHOT" },
           disclaimer: {
