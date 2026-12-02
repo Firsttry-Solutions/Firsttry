@@ -4300,7 +4300,7 @@ async function proceedWithBoot() {
                   const url = URL.createObjectURL(blob);
                   const link = document.createElement('a');
                   link.href = url;
-                  link.download = `ft-access-pack-${_exportSnapshotId}.zip`;
+                  link.download = exportData.filename || 'firsttry-evidence-pack.zip';
                   document.body.appendChild(link);
                   link.click();
                   document.body.removeChild(link);

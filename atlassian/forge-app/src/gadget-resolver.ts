@@ -1523,7 +1523,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                       counts: {
                         totalUsers: lastGovernanceSnapshot.totals?.totalUsers,
                         externalUsers: lastGovernanceSnapshot.totals?.externalUsers,
-                        globalAdmins: lastGovernanceSnapshot.exposure?.globalAdmins?.length,
+                        globalAdmins: lastGovernanceSnapshot.exposure?.globalAdminCount ?? lastGovernanceSnapshot.exposure?.globalAdmins?.length,
                         publicProjects: lastGovernanceSnapshot.exposure?.publicProjects?.length,
                         toxicFindings: lastGovernanceSnapshot.toxicFindings?.length,
                       },

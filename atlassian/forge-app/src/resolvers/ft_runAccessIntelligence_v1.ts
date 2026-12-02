@@ -26,7 +26,7 @@ import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../governance/snapshot
 import * as crypto from 'crypto';
 import { failClosed } from '../shared/failClosed';
 import { canonicalizeToJSON } from '../canonicalize';
-import { BACKEND_GIT_SHA_SHORT } from '../build/buildIdentityBackend.gen';
+import { BACKEND_GIT_SHA_SHORT, BACKEND_APP_VERSION } from '../build/buildIdentityBackend.gen';
 
 /**
  * Validate that a value is a full 64-character lowercase hex SHA-256.
@@ -60,6 +60,7 @@ function assertHex64(name: string, v: unknown): string {
  * }
  */
 export const handler = async (request: any): Promise<any> => {
+  const collectStats = { usersPages: 0, projectsPages: 0, groupLookups: 0, jiraCalls: 0, startedMs: Date.now(), adminGroups: new Set<string>() };
   console.log('[FT_PROOF_PHASE1_HANDLER_ENTRY] ft_runAccessIntelligence_v1 handler entered');
   const startTimestamp = new Date().toISOString();
   const correlationId = request?.correlationId || request?.correlation_id || 'unknown';
@@ -73,7 +74,7 @@ export const handler = async (request: any): Promise<any> => {
   try {
     // STEP 1: Fetch all users with pagination (read-only)
     console.log('[FT_ACCESS_FETCH_USERS] Starting user enumeration');
-    const users = await fetchAllUsersReadOnly();
+    const users = await fetchAllUsersReadOnly(collectStats);
     if (!users || users.length === 0) {
       const failureMsg = 'User fetch returned empty or null result';
       console.error(`[FT_ACCESS_SCAN_ERROR] ${failureMsg}`);
@@ -87,7 +88,7 @@ export const handler = async (request: any): Promise<any> => {
 
     // STEP 2: Fetch all projects with pagination (read-only)
     console.log('[FT_ACCESS_FETCH_PROJECTS] Starting project enumeration');
-    const projects = await fetchAllProjectsReadOnly();
+    const projects = await fetchAllProjectsReadOnly(collectStats);
     if (!projects) {
       // Null/undefined is an error - but empty array is OK
       const failureMsg = 'Project fetch returned null (API error)';
@@ -108,7 +109,7 @@ export const handler = async (request: any): Promise<any> => {
 
     // STEP 3: Detect global admins (read-only)
     console.log('[FT_ACCESS_DETECT_ADMIN_GROUP] Checking for global admins');
-    const globalAdmins = await detectGlobalAdminsReadOnly(users);
+    const globalAdmins = await detectGlobalAdminsReadOnly(users, collectStats);
     console.log(`[FT_ACCESS_DETECT_ADMIN_GROUP] Found ${globalAdmins.length} global admins`);
 
     // STEP 4: Detect external users (read-only)
@@ -145,6 +146,8 @@ export const handler = async (request: any): Promise<any> => {
 
     // STEP 8: Build snapshot with canonical hash
     const snapshot = buildAccessSnapshot({
+      collectStats,
+      adminGroups: collectStats.adminGroups,
       siteId: ((): string => { try { const id = String(request?.context?.cloudId || request?.context?.installContext || ''); return id ? crypto.createHash('sha256').update(id).digest('hex').slice(0, 12) : 'UNAVAILABLE'; } catch { return 'UNAVAILABLE'; } })(),
       users,
       projects,
@@ -195,6 +198,15 @@ export const handler = async (request: any): Promise<any> => {
     };
 
     await storage.set("ft:snapshot:last:v1", dashboardMeta);
+    // Snapshot history index (aggregates only, newest first, capped): lets the customer list and re-export previous snapshots.
+    try {
+      const prev = (await storage.get('ft:snapshot:index:v1')) as any;
+      const entries: any[] = Array.isArray(prev?.entries) ? prev.entries : [];
+      entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0 });
+      await storage.set('ft:snapshot:index:v1', { schemaVersion: 1, entries: entries.slice(0, 100) });
+    } catch (idxErr: any) {
+      console.log('[FT_SNAPSHOT_INDEX_WRITE_FAILED]', String(idxErr?.message || idxErr).slice(0, 120));
+    }
     await storage.set("ft:snapshot:latest:governance", dashboardMeta);
 
     // v7.50: Proof marker — snapshot totals persistence
@@ -226,7 +238,7 @@ export const handler = async (request: any): Promise<any> => {
       totalUsers: snapshot.totals?.totalUsers ?? 0,
       activeUsers: snapshot.totals?.activeUsers ?? 0,
       externalUsers: snapshot.totals?.externalUsers ?? 0,
-      globalAdminCount: snapshot.exposure?.globalAdmins?.length ?? 0,
+      globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0,
       publicProjectCount: snapshot.exposure?.publicProjects?.length ?? 0,
       toxicFindingCount: snapshot.toxicFindings?.length ?? 0,
       riskScore: snapshot.riskModel?.finalRiskScore ?? 0,
@@ -278,7 +290,7 @@ export const handler = async (request: any): Promise<any> => {
 /**
  * Fetch all users from Jira (read-only, paginated)
  */
-async function fetchAllUsersReadOnly(): Promise<any[]> {
+async function fetchAllUsersReadOnly(stats: { usersPages: number; jiraCalls: number }): Promise<any[]> {
   const users: any[] = [];
   let startAt = 0;
   const maxResults = 50;
@@ -290,13 +302,15 @@ async function fetchAllUsersReadOnly(): Promise<any[]> {
         headers: { 'Content-Type': 'application/json' },
       });
       if (!response.ok) throw failClosed('FT_ACCESS_USERS_HTTP_ERROR', `Jira users endpoint returned HTTP ${response.status}`);
+      stats.jiraCalls++; stats.usersPages++;
       const data: any[] = await response.json();
 
       if (!data || data.length === 0) break;
       users.push(...data);
 
-      if (data.length < maxResults) break;
-      startAt += maxResults;
+      // Jira's user search may return fewer than maxResults on a page that is not the last (it filters after paging), so a short page is NOT
+      // the end. Continue until an empty page; advance by the number actually returned.
+      startAt += data.length;
     } catch (error) {
       console.error(`[FT_ACCESS_ERROR] User fetch failed at offset ${startAt}: ${error}`);
       throw error;
@@ -309,7 +323,7 @@ async function fetchAllUsersReadOnly(): Promise<any[]> {
 /**
  * Fetch all projects from Jira (read-only, paginated)
  */
-async function fetchAllProjectsReadOnly(): Promise<any[]> {
+async function fetchAllProjectsReadOnly(stats: { projectsPages: number; jiraCalls: number }): Promise<any[]> {
   const projects: any[] = [];
   let startAt = 0;
   const maxResults = 50;
@@ -321,13 +335,15 @@ async function fetchAllProjectsReadOnly(): Promise<any[]> {
       });
       // The Jira Cloud endpoint is /project/search (singular). A non-OK response must fail the scan, never read as "no projects".
       if (!response.ok) throw failClosed('FT_ACCESS_PROJECTS_HTTP_ERROR', `Jira projects endpoint returned HTTP ${response.status}`);
+      stats.jiraCalls++; stats.projectsPages++;
       const data: any = await response.json();
 
       if (!data || !data.values || data.values.length === 0) break;
       projects.push(...data.values);
 
-      if (data.values.length < maxResults) break;
-      startAt += maxResults;
+      // project/search reports its own last page; otherwise continue until an empty page.
+      if (data.isLast === true) break;
+      startAt += data.values.length;
     } catch (error) {
       console.error(`[FT_ACCESS_ERROR] Project fetch failed at offset ${startAt}: ${error}`);
       throw error;
@@ -344,7 +360,7 @@ async function fetchAllProjectsReadOnly(): Promise<any[]> {
 // Detection is by group NAME: a differently named custom admin group is not recognised, which the snapshot records as evaluation.globalAdmins.
 const GLOBAL_ADMIN_GROUP = /^(jira-administrators|site-admins|jira-admins(-.+)?)$/i;
 
-async function detectGlobalAdminsReadOnly(users: any[]): Promise<string[]> {
+async function detectGlobalAdminsReadOnly(users: any[], stats: { groupLookups: number; jiraCalls: number; adminGroups: Set<string> }): Promise<string[]> {
   const globalAdmins: string[] = [];
   const BATCH = 10; // bounded concurrency; results keep the input order so the scan stays deterministic
 
@@ -354,9 +370,12 @@ async function detectGlobalAdminsReadOnly(users: any[]): Promise<string[]> {
     const response = await api.asApp().requestJira(route`/rest/api/3/user/groups?accountId=${user.accountId}`, {
       headers: { 'Content-Type': 'application/json' },
     });
+    stats.jiraCalls++; stats.groupLookups++;
     if (!response.ok) throw failClosed('FT_ACCESS_GLOBAL_ADMIN_CHECK_FAILED', `Jira user groups endpoint returned HTTP ${response.status}`);
     const groups: any[] = await response.json();
-    return Array.isArray(groups) && groups.some((g: any) => GLOBAL_ADMIN_GROUP.test(String(g?.name ?? '')));
+    const matched = Array.isArray(groups) ? groups.filter((g: any) => GLOBAL_ADMIN_GROUP.test(String(g?.name ?? ''))) : [];
+    matched.forEach((g: any) => stats.adminGroups.add(String(g.name)));
+    return matched.length > 0;
   };
 
   for (let i = 0; i < users.length; i += BATCH) {
@@ -408,7 +427,6 @@ function applyToxicRules(context: any): any[] {
       ruleId: 'R_EXTERNAL_ADMIN',
       severity: 'CRITICAL',
       finding: `${externalAdmins.length} external users have global admin access`,
-      affected: externalAdmins.slice(0, 10),
       affectedCount: externalAdmins.length,
     });
   }
@@ -420,7 +438,6 @@ function applyToxicRules(context: any): any[] {
       ruleId: 'R_ADMIN_DENSITY',
       severity: 'HIGH',
       finding: `${globalAdmins.length} global admins (${(adminRatio * 100).toFixed(1)}% of users)`,
-      affected: globalAdmins.slice(0, 10),
       affectedCount: globalAdmins.length,
     });
   }
@@ -431,7 +448,6 @@ function applyToxicRules(context: any): any[] {
       ruleId: 'R_EXTERNAL_ELEVATED',
       severity: 'HIGH',
       finding: `${externalUsers.length} external users detected alongside ${publicProjects.length} public projects`,
-      affected: externalUsers.slice(0, 10),
       affectedCount: externalUsers.length,
     });
   }
@@ -496,6 +512,8 @@ function buildAccessSnapshot(context: any): any {
     publicProjects,
     toxicFindings,
     riskModel,
+    adminGroups,
+    collectStats,
   } = context;
 
   const snapshot = {
@@ -513,14 +531,37 @@ function buildAccessSnapshot(context: any): any {
       externalUsers: externalUsers.length,
     },
     exposure: {
-      globalAdmins: globalAdmins.slice(0, 10), // Cap at 10 for display
+      // Counts only: individual account identifiers are not stored (personal data minimisation). Array fields kept empty for compatibility.
+      globalAdmins: [] as string[],
+      globalAdminCount: globalAdmins.length,
       projectAdmins: {},
-      publicProjects: publicProjects.slice(0, 10),
-      externalElevatedUsers: externalUsers.filter((eu: string) => globalAdmins.includes(eu)),
+      publicProjects: publicProjects.slice(0, 50),
+      externalElevatedUserCount: externalUsers.filter((eu: string) => globalAdmins.includes(eu)).length,
     },
     toxicFindings: toxicFindings,
     riskModel: riskModel,
     // What was and was not evaluated. A zero count in a field listed here as NOT_EVALUATED means 'not assessed', not 'none found'.
+    userBreakdown: {
+      atlassian: users.filter((u: any) => u.accountType === 'atlassian').length,
+      customer: users.filter((u: any) => u.accountType === 'customer').length,
+      app: users.filter((u: any) => u.accountType === 'app').length,
+      other: users.filter((u: any) => !['atlassian', 'customer', 'app'].includes(u.accountType)).length,
+      inactive: users.filter((u: any) => u.active === false).length,
+    },
+    // Project inventory: project keys, names, types and the team-managed 'isPrivate' flag (not an access-control statement).
+    projectInventory: projects.map((p: any) => ({ key: String(p.key ?? p.id ?? ''), name: String(p.name ?? ''), projectTypeKey: String(p.projectTypeKey ?? ''), style: String(p.style ?? ''), isPrivate: p.isPrivate === true })),
+    adminGroupNames: Array.from(adminGroups).sort(),
+    collection: {
+      collectedAtUtc: new Date().toISOString(),
+      durationMs: Date.now() - collectStats.startedMs,
+      usersPages: collectStats.usersPages,
+      projectsPages: collectStats.projectsPages,
+      groupLookups: collectStats.groupLookups,
+      jiraCalls: collectStats.jiraCalls,
+      usersComplete: true,      // pagination ran to the last page; any error aborts the scan, so a stored snapshot is never partial
+      projectsComplete: true,
+      appVersion: BACKEND_APP_VERSION,
+    },
     evaluation: {
       externalUsers: 'EVALUATED_BY_ACCOUNT_TYPE_CUSTOMER',
       globalAdmins: 'EVALUATED_BY_GROUP_NAME',
