@@ -9,7 +9,7 @@ Not merged, not wired into the app, not verified on Forge (no Forge access). `sr
 - The legacy `@forge/api` `storage.set(key, value)` takes no options (verified in the installed types), so every `{ ttl }` the app passes today is IGNORED: records do not expire at all.
 
 ## What the current code does vs the supported API
-Writers pass `{ ttl: <seconds> }` (about ten sites: snapshots, runs, audit events, metrics, scheduler state, tokens, admin reports) to the legacy API: ignored. Enumeration used `storage.list` (does not exist) and `storage.query({prefix})` (wrong shape); reachable code now lists through `infra/list_by_prefix` (legacy query builder). The adapter here is the proposed replacement for both TTL and listing.
+Writers pass `{ ttl: <seconds> }` (about ten sites: snapshots, runs, audit events, metrics, scheduler state, tokens, admin reports) to the legacy API: ignored. Enumeration used `storage.list` (does not exist) and `storage.query({prefix})` (wrong shape); reachable code now lists through `infra/list_by_prefix` (legacy query builder with `startsWith`/STARTS_WITH; the kvs clause `beginsWith` is only valid for `@forge/kvs`). The adapter here is the proposed replacement for both TTL and listing.
 
 ## Interactions analysed (what must hold before enabling)
 | Topic | Consequence / rule |
@@ -23,6 +23,8 @@ Writers pass `{ ttl: <seconds> }` (about ten sites: snapshots, runs, audit event
 | Pagination | Cursor-based; default/maximum `limit` not stated on the page; the adapter uses 100 and follows cursors; errors propagate. |
 | Concurrent operations | `keyPolicy: 'FAIL_IF_EXISTS'` behaviour for an expired-but-unswept key is undocumented (an open community question): do not rely on it for the snapshot immutability check until verified. |
 | Custom retention scheduling | Native TTL can replace custom age-based deletion for NEW records as a backstop; reconciliation for unknown historical policy stays custom, non-destructive and audited. |
+
+Format assumption (unverified): `expireTime` is an ISO-8601 UTC string ending in `Z` (documented example `2026-01-15T16:12:19.000Z`); `isExpired` treats any other format as EXPIRED (fail closed).
 
 ## Verification checklist on a real non-production install (not done)
 1. Write with `ttl: {unit:'SECONDS', value: 60}`; confirm `expireTime`, the stale-read window, and eventual deletion.
