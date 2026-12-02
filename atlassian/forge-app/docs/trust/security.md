@@ -65,9 +65,9 @@ We follow coordinated vulnerability disclosure:
 <!-- BEGIN: GENERATED_FACTS -->
 ### Outbound Egress (Generated)
 
-**Runtime external URL literals in src/:** 20
+**Runtime external URL literals in src/:** 6
 
-**Offline source scan:** Detected 20 external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
+**Offline source scan:** Detected 6 external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
 **Classification:** URL literals found in src/resolvers/phase2_config.ts are input validation patterns (ALLOWED_WEBHOOK_ORIGINS), not actual egress endpoints. Actual external service URLs, if configured, are provided via environment/Forge storage, not hardcoded.
 

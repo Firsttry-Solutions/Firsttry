@@ -4,7 +4,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+REPO_ROOT="$(cd "${FT_URL_ROOT:-${SCRIPT_DIR}/../..}" && pwd)"   # FT_URL_ROOT: test override
 
 # Evidence directory
 E="${1:-/tmp/ft_marketplace_phase3_5_latest}"
@@ -185,21 +185,52 @@ jq -n \
     non_runtime_count: ($nonruntime | length)
   }' > "$OUTPUT_JSON"
 
-# Fail-closed policy: any runtime URLs => FAIL
-if [[ ${#RUNTIME_URLS[@]} -gt 0 ]]; then
+# Fail-closed policy: every runtime URL literal must match an exact entry in the reviewed allowlist, and every allowlist entry
+# must still be present (stale entries fail so the list cannot silently widen or rot).
+ALLOWLIST="${FT_URL_ALLOWLIST:-$SCRIPT_DIR/runtime_url_allowlist.json}"
+PROBLEMS=()
+if [[ ! -f "$ALLOWLIST" ]]; then
+  PROBLEMS+=("allowlist missing: $ALLOWLIST")
+elif ! jq -e '.entries | type == "array"' "$ALLOWLIST" >/dev/null 2>&1; then
+  PROBLEMS+=("allowlist is not valid JSON with an entries array: $ALLOWLIST")
+else
+  # Structural validation: allowed class, non-empty reason, no wildcard, no firsttry.* host.
+  BAD_ENTRIES=$(jq -r '. as $r | .entries[] | select(
+      ((.class // "") as $c | ($r.allowed_classes | index($c)) == null)
+      or ((.reason // "") | length) < 20
+      or ((.url // "") | test("[*]"))
+      or ((.url // "") | test("firsttry\\.(run|io|solutions)"; "i"))
+      or ((.file // "") | length) == 0
+    ) | "\(.file) \(.url)"' "$ALLOWLIST")
+  [[ -n "$BAD_ENTRIES" ]] && while IFS= read -r l; do PROBLEMS+=("invalid allowlist entry: $l"); done <<<"$BAD_ENTRIES"
+  for entry in "${RUNTIME_URLS[@]+"${RUNTIME_URLS[@]}"}"; do
+    f="${entry%%:*}"; rest="${entry#*:}"; u="${rest#*:}"
+    n=$(jq --arg f "$f" --arg u "$u" '[.entries[] | select(.file == $f and .url == $u)] | length' "$ALLOWLIST")
+    [[ "$n" -eq 0 ]] && PROBLEMS+=("UNLISTED runtime URL: $entry")
+  done
+  while IFS=$'\t' read -r af au; do
+    [[ -z "$af" ]] && continue
+    found=0
+    for entry in "${RUNTIME_URLS[@]+"${RUNTIME_URLS[@]}"}"; do
+      f="${entry%%:*}"; rest="${entry#*:}"; u="${rest#*:}"
+      [[ "$f" == "$af" && "$u" == "$au" ]] && found=1
+    done
+    [[ $found -eq 0 ]] && PROBLEMS+=("STALE allowlist entry (no longer in source): $af $au")
+  done < <(jq -r '.entries[] | [.file, .url] | @tsv' "$ALLOWLIST")
+fi
+
+if [[ ${#PROBLEMS[@]} -gt 0 ]]; then
   echo "FAIL" > "$VERDICT"
   echo ""
-  echo "❌ FAIL: Runtime external URL literals detected in src/"
+  echo "❌ FAIL: Runtime external URL literals are not covered by the reviewed allowlist"
   echo ""
-  echo "Found ${#RUNTIME_URLS[@]} runtime URL(s):"
-  for entry in "${RUNTIME_URLS[@]}"; do
-    echo "  - $entry"
+  for p in "${PROBLEMS[@]}"; do
+    echo "  - $p"
   done
   echo ""
   echo "Remediation:"
-  echo "  1. Remove hardcoded external URL literals from src/"
-  echo "  2. If external calls are required, use environment/config"
-  echo "  3. If URLs are test fixtures, move to tests/"
+  echo "  1. Remove the literal from src/ (preferred), or"
+  echo "  2. Add an exact, reviewed entry to tools/marketplace/runtime_url_allowlist.json (non-network identifier only)"
   echo ""
   echo "Evidence: $RUNTIME_TXT"
   exit 1
@@ -207,7 +238,7 @@ fi
 
 echo "PASS" > "$VERDICT"
 echo ""
-echo "✅ PASS: No runtime external URL literals in src/"
+echo "✅ PASS: All runtime URL literals in src/ are reviewed non-network identifiers (${#RUNTIME_URLS[@]} allowlisted)"
 echo "  Evidence: $RUNTIME_TXT"
 echo "  Non-runtime refs: $NONRUNTIME_TXT"
 exit 0
