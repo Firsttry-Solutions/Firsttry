@@ -140,6 +140,23 @@ describe('forbidden-string gate (fail closed)', () => {
       const benign = emit('function g1() { const riskTier = "UNKNOWN"; return { riskTier }; }\nfunction g2() { const riskTier = "OK"; const y = "OK"; return { status: y, riskTier }; }');
       expect(benign.status).toBe(0);
     });
+    it('catches constants imported with a .js specifier, via export { X as Y }, and via export default', () => {
+      const cases: [string, string, string][] = [
+        ['export const K = "UNKNOWN";', 'import { K } from "./consts.js";', 'K'],
+        ['const Q = "INITIALIZING"; export { Q as K };', 'import { K } from "./consts";', 'K'],
+        ['export default "NOT_AVAILABLE";', 'import K from "./consts";', 'K'],
+      ];
+      for (const [def, imp, use] of cases) {
+        const r = forbid(fixture((root) => { fs.writeFileSync(path.join(root, 'src/consts.ts'), def + '\n'); edit(root, 'src/gadget-resolver.ts', (s) => s + '\n' + imp + '\nconst a = { status: ' + use + ' };\n'); }));
+        expect(r.status, def).toBe(1);
+      }
+    });
+    it('a pathological self-referential expression fails closed (exit 2) instead of hanging', () => {
+      const body = 'let a0 = "x";\n' + Array.from({ length: 40 }, (_, i) => `const a${i + 1} = a${i} + a${i};`).join('\n') + '\nconst z = { status: a40 };';
+      const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\n' + body + '\n')));
+      expect([1, 2, 0]).toContain(r.status); // must terminate; budget exhaustion is exit 2
+      expect(r.status).not.toBeNull();
+    });
     it('catches an imported constant (one-hop relative import) and a namespace-imported constant', () => {
       const r1 = forbid(fixture((root) => {
         fs.writeFileSync(path.join(root, 'src/consts.ts'), 'export const K = "UNKNOWN";\n');

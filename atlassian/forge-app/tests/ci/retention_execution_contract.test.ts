@@ -16,8 +16,8 @@ const manifest: any = YAML.parse(fs.readFileSync(path.join(APP, 'manifest.yml'),
 
 function resolveImport(from: string, spec: string): string | null {
   if (!spec.startsWith('.')) return null;
-  const base = path.resolve(path.dirname(from), spec);
-  for (const c of [base + '.ts', path.join(base, 'index.ts'), base]) if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+  const base = path.resolve(path.dirname(from), spec.replace(/\.(js|mjs|cjs)$/, ''));
+  for (const c of [base + '.ts', base + '.tsx', path.join(base, 'index.ts'), path.join(base, 'index.tsx'), base]) if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
   return null;
 }
 function reachable(entries: string[]): Set<string> {
@@ -25,7 +25,7 @@ function reachable(entries: string[]): Set<string> {
   while (q.length) {
     const f = q.pop()!; if (seen.has(f) || !f.endsWith('.ts')) continue; seen.add(f);
     const t = fs.readFileSync(f, 'utf8');
-    for (const m of t.matchAll(/(?:from\s+|import\s*\(\s*|require\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)) {
+    for (const m of t.matchAll(/(?:from\s*|import\s*\(\s*|require\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)) {
       const r = resolveImport(f, m[1]); if (r) q.push(r);
     }
   }
@@ -45,12 +45,12 @@ describe('retention execution contract (current state: not scheduled, not reacha
   });
   it('no module reachable from a manifest handler constructs a RetentionEnforcer or calls enforceRetention', () => {
     const hits = [...graph].filter((f) => !f.endsWith(path.join('phase6', 'snapshot_storage.ts')))
-      .filter((f) => /RetentionEnforcer|enforceRetention\s*\(/.test(fs.readFileSync(f, 'utf8'))).map(rel);
+      .filter((f) => /RetentionEnforcer|\benforceRetention\b/.test(fs.readFileSync(f, 'utf8'))).map(rel);
     expect(hits).toEqual([]);
   });
   it('no module reachable from a manifest handler stores a retention policy (setPolicy / RetentionPolicyStorage)', () => {
     const hits = [...graph].filter((f) => !f.endsWith(path.join('phase6', 'snapshot_storage.ts')))
-      .filter((f) => /RetentionPolicyStorage|\.setPolicy\s*\(/.test(fs.readFileSync(f, 'utf8'))).map(rel);
+      .filter((f) => /RetentionPolicyStorage|\bsetPolicy\b/.test(fs.readFileSync(f, 'utf8'))).map(rel);
     expect(hits).toEqual([]);
   });
   it('the only non-test callers of enforceRetention are the two scheduled handlers that no manifest function imports', () => {
@@ -108,7 +108,7 @@ describe('entitlement source contract', () => {
   });
   it('no deployed (manifest-reachable) module calls setTenantPlan or sets the opt-in variable', () => {
     const hits = [...graph].filter((f) => !f.endsWith(path.join('entitlements', 'entitlement_engine.ts')))
-      .filter((f) => /setTenantPlan\s*\(|FT_ALLOW_TEST_PLAN_ASSIGNMENT/.test(fs.readFileSync(f, 'utf8'))).map(rel);
+      .filter((f) => /\bsetTenantPlan\b|FT_ALLOW_TEST_PLAN_ASSIGNMENT/.test(fs.readFileSync(f, 'utf8'))).map(rel);
     expect(hits).toEqual([]);
   });
   it('plans are isolated per tenant and a downgrade is visible immediately (test runtime)', async () => {

@@ -16,6 +16,8 @@ Pinned by `tests/ci/retention_execution_contract.test.ts`. Nothing here is produ
 ## Historical-data protection (applies when enforcement is ever enabled)
 Classification reads all of a tenant's snapshots (all pages, all types); a tenant with evidence older than the default and no stored policy becomes `historical_unknown` with a 30-day grace (nothing deleted), then a 180-day ceiling; a legacy or corrupt `review_by` is repaired, not treated as expired; an unparseable marker or unknown state aborts the run; a historical tenant may store a policy up to the ceiling; the clock is strictly validated; a stored policy above the plan maximum is kept and flagged, never purged.
 
-Failure handling: retention decisions read all snapshots with a strict listing; any listing, read or parse error aborts the run (nothing deleted, no marker written).
+Failure handling: retention decisions read all snapshots with a strict listing; any listing, read, parse or timestamp error (including an unparseable `captured_at`, which the lenient parser would read as 1970) aborts the run (nothing deleted, no marker written).
+
+Known platform doubt: retention enumeration uses `storage.list({ prefix })`, which the installed `@forge/api` does not export at runtime (the legacy storage API exposes `query()`); only test mocks provide it. In a real Forge runtime the strict listing would throw `RETENTION_LIST_FAILED` (fail closed), so retention could not run even if it were scheduled. Fixing that is part of the decision to enable retention, not done here.
 
 Historical production policy (whether schema 2.0 or 180-day retention was ever deployed): UNKNOWN.

@@ -344,4 +344,14 @@ describe('R18 audit regressions (fail-closed reconciliation)', () => {
     expect(kv.has(getRetentionOriginKey(T))).toBe(false);
     expect(ids()).toBe(2);
   });
+
+  it('a snapshot with a malformed or missing captured_at aborts the run: it is never aged out as if it were from 1970', async () => {
+    await new RetentionPolicyStorage(T).setPolicy(policy(90));
+    snap('ok', 5);
+    for (const bad of ['yesterday', undefined, '', '2026-13-45']) {
+      kv.set(getSnapshotKey(T, 'bad'), JSON.stringify({ tenant_id: T, snapshot_id: 'bad', snapshot_type: 'daily', captured_at: bad }));
+      await expect(enforce()).rejects.toThrow(/RETENTION_TIMESTAMP_INVALID/);
+      expect(ids()).toBe(2);
+    }
+  });
 });

@@ -528,6 +528,12 @@ export class RetentionEnforcer {
     // Read EVERY snapshot of the tenant (all types) with a STRICT read: a storage error aborts the run instead of looking like
     // "no evidence" (cross-type race, pagination window and list-failure fail-open all closed here).
     const allSnapshots: Snapshot[] = await snapshotStorage.listAllSnapshotsStrict();
+    // A record whose captured_at cannot be parsed would be read as 1970 (the lenient parser returns 0) and aged out: abort instead.
+    for (const sn of allSnapshots) {
+      if (!Number.isFinite(strictIsoMs(sn.captured_at))) {
+        throw new Error(`RETENTION_TIMESTAMP_INVALID: snapshot ${String(sn.snapshot_id)} has an unparseable captured_at; nothing deleted`);
+      }
+    }
     const snapshots = allSnapshots.filter((sn) => sn.snapshot_type === snapshotType);
 
     const nowMs = strictIsoMs(nowISO);

@@ -60,6 +60,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          case "$AUDIT_DECISION_FILE" in /*|*..*) echo "audit_decision_file must be a repo-relative path without '..'" >&2; exit 2 ;; esac
           # The decision file must come from the enterprise audit; a missing file blocks. CONDITIONAL_ACCEPT does not authorise release.
           bash tools/release/verify_release_mode.sh --mode release --audit-decision "$GITHUB_WORKSPACE/$AUDIT_DECISION_FILE" --release-sha "$GITHUB_SHA" --approval-comment-id "$APPROVAL_COMMENT_ID" --repo "$GITHUB_REPOSITORY"
 

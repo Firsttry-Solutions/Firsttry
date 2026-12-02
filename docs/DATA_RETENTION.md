@@ -1,5 +1,8 @@
 # FirstTry Data Retention Policy
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact, `contact.us@opsiq.solutions` (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; stored snapshot and run records are written with a requested 90-day storage TTL whose enforcement has not been verified on Forge. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
+
 **Version**: 1.0  
 **Last Updated**: 2025-12-22
 
@@ -9,7 +12,7 @@
 
 ## Executive Summary
 
-**Data is retained indefinitely within Atlassian Forge storage until tenant uninstall or Atlassian-controlled lifecycle deletion. FirstTry does not currently enforce time-based TTL deletion.**
+**Data is retained indefinitely within Atlassian Forge storage until tenant uninstall or Atlassian-controlled lifecycle deletion. FirstTry's own code does not currently enforce time-based deletion; however snapshot and run records are written with a requested 90-day storage TTL whose enforcement has not been verified on Forge, so records may expire after 90 days.**
 
 | Data Type | Retention Model | Control | Notes |
 |-----------|-----------------|---------|-------|

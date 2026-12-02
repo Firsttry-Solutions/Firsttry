@@ -107,7 +107,13 @@ if [ "$evidence_ok" = 1 ]; then
       perm=$(gh api "repos/$REPO/collaborators/$login/permission" --jq .permission 2>/dev/null || echo "")
       [ "$perm" = "admin" ] || note "approval comment author $login does not hold admin permission on $REPO (got '${perm:-none}')"
       # Only prose lines count: fenced code blocks and HTML comments are removed first, so a quoted template cannot approve.
-      body=$(printf '%s' "$comment" | jq -r '.body // ""' | tr -d '\r' | awk 'BEGIN{f=0;c=0} /^[ \t]*```/{f=!f; next} f{next} { line=$0; while (1) { if (c) { i=index(line,"-->"); if (i==0) { line=""; break } line=substr(line,i+3); c=0 } else { i=index(line,"<!--"); if (i==0) break; j=index(substr(line,i+4),"-->"); if (j==0) { line=substr(line,1,i-1); c=1; break } line=substr(line,1,i-1) substr(line,i+4+j+2) } } print line }' )
+      body=$(printf '%s' "$comment" | jq -r '.body // ""' | tr -d '\r' | awk 'BEGIN{c=0;fm="";fl=0;blk=0}
+  { line=$0 }
+  fl { t=line; sub(/^[ \t]*/,"",t); m=substr(t,1,1); n=0; while (substr(t,n+1,1)==m) n++; if (m==fm && n>=fl && t ~ /^(```+|~~~+)[ \t]*$/) { fl=0; fm="" } ; next }
+  { t=line; sub(/^[ \t]*/,"",t); m=substr(t,1,1); if ((m=="`" || m=="~")) { n=0; while (substr(t,n+1,1)==m) n++; if (n>=3) { fm=m; fl=n; next } } }
+  blk { if (line ~ /<\/(pre|details|code)>/) blk=0; next }
+  { if (line ~ /<(pre|details|code)[ >]/ && line !~ /<\/(pre|details|code)>/) { blk=1; next } }
+  { while (1) { if (c) { i=index(line,"-->"); if (i==0) { line=""; break } line=substr(line,i+3); c=0 } else { i=index(line,"<!--"); if (i==0) break; j=index(substr(line,i+4),"-->"); if (j==0) { line=substr(line,1,i-1); c=1; break } line=substr(line,1,i-1) substr(line,i+4+j+2) } } gsub(/<(pre|details|code)[^>]*>.*<\/(pre|details|code)>/,"",line); print line }' )
       printf '%s\n' "$body" | grep -Fxq "RELEASE-APPROVE $RSHA" || note "approval comment lacks the exact line 'RELEASE-APPROVE $RSHA'"
       printf '%s\n' "$body" | grep -Fxq "CONTACT-MONITORING-VERIFIED" || note "approval comment lacks 'CONTACT-MONITORING-VERIFIED'"
       if [ "$MODE" = "release" ] && [ -n "$AUDIT" ] && [ -f "$AUDIT" ]; then

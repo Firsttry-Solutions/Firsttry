@@ -193,6 +193,13 @@ describe('release-mode gate', () => {
       expect(rel(evidence({ body: '```\n' + lines + '\n```' })).status).toBe(1);
       expect(rel(evidence({ body: '<!--\n' + lines + '\n-->' })).status).toBe(1);
       expect(rel(evidence({ body: lines.split('\n').map((l) => '> ' + l).join('\n') })).status).toBe(1);
+      expect(rel(evidence({ body: '~~~\n' + lines + '\n~~~' })).status).toBe(1);
+      expect(rel(evidence({ body: '````\n```\n' + lines + '\n```\n````' })).status).toBe(1);
+      expect(rel(evidence({ body: '<pre>\n' + lines + '\n</pre>' })).status).toBe(1);
+      expect(rel(evidence({ body: '<details>\n' + lines + '\n</details>' })).status).toBe(1);
+      expect(rel(evidence({ body: '```\n' + lines })).status).toBe(1); // unclosed fence swallows the rest
+      // a genuine approval after a closed fence still counts
+      expect(rel(evidence({ body: '```\nexample\n```\n' + lines })).status).toBe(0);
     });
     it('blocks when a required workflow also has an unfinished, action_required or startup_failure run for the SHA', () => {
       const ok = WORKFLOWS.map((name) => ({ name, head_sha: SHA, conclusion: 'success', status: 'completed' }));

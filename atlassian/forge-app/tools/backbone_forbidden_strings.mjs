@@ -11,8 +11,11 @@
 // SCOPE (by design): the four Layer-0 files that build the getStatusSnapshot / refreshNow response. src/shared/DashboardSnapshotV1.ts and
 // statusSchema.ts define SEPARATE legacy contracts with their own legitimate INITIALIZING/UNKNOWN enums; scanning them would need an
 // allowlist, so they are out of this gate's scope and are not claimed to be covered.
-// Out of reach of any static check: values computed at runtime (JSON.parse, runtime flow from another field), dynamic import(),
-// constants imported from further than one hop.
+// KNOWN LIMITS (recorded; not claimed covered): string building through loops or higher-order callbacks (for/while accumulation,
+// map/filter/reduce), values flowing through function parameters, spread-argument fromCharCode, regex replace, runtime-computed
+// values (JSON.parse, base64, decodeURIComponent), dynamic import()/require, re-exports (`export ... from`), path aliases, and
+// constants imported from further than one hop. The runtime complement tests/ci/l0_runtime_response_values.test.ts calls the real
+// resolver entry and inspects actual response values, which is what catches the runtime-computed forms.
 // Exit: 0 clean, 1 forbidden value found, 2 gate error (parse/IO), 3 source file missing. (127 is returned by the .sh wrapper.)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,8 +41,10 @@ const vals = (arr, env, d) => arr.map((a) => evalV(a, env, d + 1));
 const known = (v) => v !== U;
 const fill = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '?');
 
+let BUDGET = 0;
 function evalV(node, env, depth = 0) {
   if (!node || depth > 40) return U;
+  if (++BUDGET > 400000) throw new Error('evaluation budget exceeded (pathological expression); failing closed');
   const k = node.kind;
   switch (k) {
     case ts.SyntaxKind.StringLiteral: case ts.SyntaxKind.NoSubstitutionTemplateLiteral: return node.text;
@@ -167,16 +172,24 @@ function buildEnv(sf, abs) {
   };
   const loadImports = (node) => {
     const spec = node.moduleSpecifier.text; if (!spec.startsWith('.') || !node.importClause) return;
-    const base = path.resolve(path.dirname(abs), spec);
-    const target = [base + '.ts', path.join(base, 'index.ts')].find((c) => fs.existsSync(c)); if (!target) return;
+    const base = path.resolve(path.dirname(abs), spec.replace(/\.(js|mjs|cjs)$/, ''));
+    const target = [base + '.ts', base + '.tsx', path.join(base, 'index.ts')].find((c) => fs.existsSync(c)); if (!target) return;
     const tsf = ts.createSourceFile(target, fs.readFileSync(target, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
     const tenv = buildEnv(tsf, target, true);
     const top = tenv.scopes.get(tsf) || new Map();
     const exported = new Set();
-    for (const st of tsf.statements) if (ts.isVariableStatement(st) && st.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) for (const dcl of st.declarationList.declarations) if (ts.isIdentifier(dcl.name)) exported.add(dcl.name.text);
-    const val = (n) => (top.has(n) ? foldDefs(top.get(n), tenv, 0) : U);
+    const exportAs = new Map(); // exported name -> local name (for `export { a as b }`)
+    let defaultNode = null;
+    for (const st of tsf.statements) {
+      if (ts.isVariableStatement(st) && st.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) for (const dcl of st.declarationList.declarations) if (ts.isIdentifier(dcl.name)) { exported.add(dcl.name.text); exportAs.set(dcl.name.text, dcl.name.text); }
+      if (ts.isExportDeclaration(st) && !st.moduleSpecifier && st.exportClause && ts.isNamedExports(st.exportClause)) for (const el of st.exportClause.elements) { exportAs.set(el.name.text, (el.propertyName || el.name).text); exported.add(el.name.text); }
+      if (ts.isExportAssignment(st) && !st.isExportEquals) defaultNode = st.expression;
+    }
+    if (defaultNode) exportAs.set('default', null);
+    const val = (n) => { if (n === 'default') return defaultNode ? evalV(defaultNode, tenv, 0) : U; const loc = exportAs.get(n) ?? n; return top.has(loc) ? foldDefs(top.get(loc), tenv, 0) : U; };
     const nb = node.importClause.namedBindings;
-    if (nb && ts.isNamedImports(nb)) for (const el of nb.elements) { const orig = (el.propertyName || el.name).text; if (exported.has(orig)) add(el.name.text, { kind: 'value', value: val(orig) }, el); }
+    if (node.importClause.name && defaultNode) add(node.importClause.name.text, { kind: 'value', value: val('default') }, node.importClause);
+    if (nb && ts.isNamedImports(nb)) for (const el of nb.elements) { const orig = (el.propertyName || el.name).text; if (exported.has(orig) || orig === 'default') add(el.name.text, { kind: 'value', value: val(orig) }, el); }
     if (nb && ts.isNamespaceImport(nb)) { const o = {}; for (const e of exported) o[e] = val(e); add(nb.name.text, { kind: 'value', value: o }, nb); }
   };
   (function collect(n) {
