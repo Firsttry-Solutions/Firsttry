@@ -75,6 +75,13 @@ jobs:
           fi
           echo "OK: repo clean after proof"
 
+      - name: Audit the packaged UI toolchain (src/gadget-ui lockfile; production and dev, moderate and above fail)
+        working-directory: atlassian/forge-app/src/gadget-ui
+        run: |
+          set -euo pipefail
+          npm ci
+          npm audit --audit-level=moderate
+
       - name: Verify UI naming contract (enforce non-bypassable)
         working-directory: atlassian/forge-app
         run: |
