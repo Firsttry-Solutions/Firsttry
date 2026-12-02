@@ -45,14 +45,14 @@ export interface EnterpriseGovernanceState {
   readonly available: boolean;
   readonly migrationRequired: boolean;
   readonly ecl: {
-    readonly ECL1: { readonly pass: boolean; readonly reason: string };
-    readonly ECL2: { readonly pass: boolean; readonly reason: string };
-    readonly ECL3: { readonly pass: boolean; readonly reason: string };
-    readonly ECL4: { readonly pass: boolean; readonly reason: string };
-    readonly ECL5: { readonly pass: boolean; readonly reason: string };
-    readonly ECL6: { readonly pass: boolean; readonly reason: string };
-    readonly ECL7: { readonly pass: boolean; readonly reason: string };
-    readonly ECL8: { readonly pass: boolean; readonly reason: string };
+    readonly ECL1: { readonly pass: boolean; readonly reason: string; readonly status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    readonly ECL2: { readonly pass: boolean; readonly reason: string; readonly status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    readonly ECL3: { readonly pass: boolean; readonly reason: string; readonly status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    readonly ECL4: { readonly pass: boolean; readonly reason: string; readonly status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    readonly ECL5: { readonly pass: boolean; readonly reason: string; readonly status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    readonly ECL6: { readonly pass: boolean; readonly reason: string; readonly status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    readonly ECL7: { readonly pass: boolean; readonly reason: string; readonly status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    readonly ECL8: { readonly pass: boolean; readonly reason: string; readonly status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
   };
   readonly proofs: {
     readonly snapshotKind: 'SEED' | 'GOVERNANCE' | 'UNKNOWN';
