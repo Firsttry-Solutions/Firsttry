@@ -1,0 +1,123 @@
+{
+ "product_365d": {
+  "summary": {
+   "addonName": "FirstTry - Audit Evidence for Jira",
+   "addonKey": "com.firsttry.audit-evidence-jira",
+   "leadingSearchKeyword": "com.firsttry.audit-evidence-jira",
+   "allSearchAppearances": 8,
+   "productId": "<APP_UUID>"
+  },
+  "details": [
+   {
+    "searchKeyword": "com.firsttry.audit-evidence-jira",
+    "keywordCount": 2,
+    "elements": [
+     {
+      "date": "2026-03-15",
+      "count": 2
+     }
+    ]
+   },
+   {
+    "searchKeyword": "firsttry - audit evidence for jira",
+    "keywordCount": 2,
+    "elements": [
+     {
+      "date": "2026-05-10",
+      "count": 1
+     },
+     {
+      "date": "2026-07-19",
+      "count": 1
+     }
+    ]
+   },
+   {
+    "searchKeyword": "firsttry",
+    "keywordCount": 1,
+    "elements": [
+     {
+      "date": "2026-03-22",
+      "count": 1
+     }
+    ]
+   },
+   {
+    "searchKeyword": "average time to first response",
+    "keywordCount": 1,
+    "elements": [
+     {
+      "date": "2026-05-31",
+      "count": 1
+     }
+    ]
+   },
+   {
+    "searchKeyword": "iso audit",
+    "hostingFilter": "cloud",
+    "keywordCount": 1,
+    "elements": [
+     {
+      "date": "2026-06-07",
+      "count": 1
+     }
+    ]
+   },
+   {
+    "searchKeyword": "first citizens",
+    "keywordCount": 1,
+    "elements": [
+     {
+      "date": "2026-08-16",
+      "count": 1
+     }
+    ]
+   }
+  ]
+ },
+ "partner_week": {
+  "total": {
+   "searchAppearances": 8,
+   "topSearchKeyword": "com.firsttry.audit-evidence-jira"
+  },
+  "addons": [
+   {
+    "addonName": "FirstTry - Audit Evidence for Jira",
+    "addonKey": "com.firsttry.audit-evidence-jira",
+    "leadingSearchKeyword": "com.firsttry.audit-evidence-jira",
+    "searchAppearances": 8,
+    "elements": [
+     {
+      "date": "2026-03-15",
+      "count": 2
+     },
+     {
+      "date": "2026-03-22",
+      "count": 1
+     },
+     {
+      "date": "2026-05-10",
+      "count": 1
+     },
+     {
+      "date": "2026-05-31",
+      "count": 1
+     },
+     {
+      "date": "2026-06-07",
+      "count": 1
+     },
+     {
+      "date": "2026-07-19",
+      "count": 1
+     },
+     {
+      "date": "2026-08-16",
+      "count": 1
+     }
+    ],
+    "productId": "<APP_UUID>"
+   }
+  ]
+ }
+}

@@ -1,4 +1,6 @@
-# Market evidence (retrieved 2026-12-02)
+# Market evidence (retrieved 2026-12-02; section 1 CORRECTED 2026-12-03)
+
+> **CORRECTION 2026-12-03:** the original statement that FirstTry had **0** search appearances was a query error. The reporting endpoint `products/{productId}/search-keywords` takes the app's UUID; I had passed the app key, which returned a valid but empty summary for a different identity mapping. With the UUID, the app shows **8 search appearances in 365 days (0 in the last 90 days)**. See MARKETPLACE_RECONCILIATION.md.
 
 Separation: **VERIFIED** = read from an official source during this work; **INFERENCE** = reasoning from verified facts; **UNVERIFIED** = not obtained. No search volume, revenue, customer identity or willingness-to-pay figure is estimated.
 
@@ -8,14 +10,14 @@ The Marketplace reporting API (`api.atlassian.com/marketplace/rest/3/reporting/d
 
 | Report | Result |
 |---|---|
-| FirstTry search appearances (`products/{addonKey}/search-keywords`), windows 90 days and 365 days | **0** (summary `allSearchAppearances: 0`; no keywords) |
+| FirstTry search appearances (`products/{productId=app UUID}/search-keywords`), 365 days | **8** (6 keyword rows: exact app key x2, exact app name x2, "firsttry" x1, and three other queries: "average time to first response", "iso audit" (cloud), "first citizens"); **0 in the last 90 days**. The earlier "0" came from passing the key instead of the UUID. |
 | Licences (`/licenses`) | 4 active Cloud licences, all FREE (tiers 1, 1, 4, 7 users). Started 2026-04 (3) and 2026-07 (1). |
 | Licences matched to FirstTry-owned or OpsIQ-owned site names | 2 of 4 (by hostname heuristic). **At most 2 may be independent organisations; independence is not verified.** |
 | Conversion series (`sales/metrics/conversion`, monthly, 2026-01-01 to 2026-12-02) | empty |
 | Evaluations by hosting | empty |
 | Customer contact e-mail | present in the licence record but not read or stored; not needed here. Atlassian states it is not available for free apps in the standard reports. |
 
-**Reading:** FirstTry has never appeared in a Marketplace keyword search result in the last 365 days. The failure mode with evidence is **discovery**, not (yet) product usefulness, trust or pricing: nobody has been shown the listing by search, so no conversion can be judged.
+**Reading:** FirstTry appeared in Marketplace search 8 times in 365 days, mostly for its own name or key (likely the owners and a few direct searches), once for "iso audit" and not at all in the last 90 days. Discovery by category intent is effectively absent; the revised listing targets that. Conversion cannot be judged.
 
 ## 2. Marketplace-wide search demand for this category (VERIFIED, same API)
 

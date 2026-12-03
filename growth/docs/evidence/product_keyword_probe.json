@@ -1,0 +1,78 @@
+{
+ "byKey|30d": {
+  "http": 200,
+  "summary": {
+   "addonKey": "<APP_UUID>",
+   "allSearchAppearances": 0,
+   "productId": "com.firsttry.audit-evidence-jira"
+  },
+  "details_len": 0
+ },
+ "byKey|90d": {
+  "http": 200,
+  "summary": {
+   "addonKey": "<APP_UUID>",
+   "allSearchAppearances": 0,
+   "productId": "com.firsttry.audit-evidence-jira"
+  },
+  "details_len": 0
+ },
+ "byKey|365d": {
+  "http": 200,
+  "summary": {
+   "addonKey": "<APP_UUID>",
+   "allSearchAppearances": 0,
+   "productId": "com.firsttry.audit-evidence-jira"
+  },
+  "details_len": 0
+ },
+ "byKey|since2026-03": {
+  "http": 200,
+  "summary": {
+   "addonKey": "<APP_UUID>",
+   "allSearchAppearances": 0,
+   "productId": "com.firsttry.audit-evidence-jira"
+  },
+  "details_len": 0
+ },
+ "byUUID|30d": {
+  "http": 200,
+  "summary": {
+   "addonKey": "com.firsttry.audit-evidence-jira",
+   "allSearchAppearances": 0,
+   "productId": "<APP_UUID>"
+  },
+  "details_len": 0
+ },
+ "byUUID|90d": {
+  "http": 200,
+  "summary": {
+   "addonKey": "com.firsttry.audit-evidence-jira",
+   "allSearchAppearances": 0,
+   "productId": "<APP_UUID>"
+  },
+  "details_len": 0
+ },
+ "byUUID|365d": {
+  "http": 200,
+  "summary": {
+   "addonName": "FirstTry - Audit Evidence for Jira",
+   "addonKey": "com.firsttry.audit-evidence-jira",
+   "leadingSearchKeyword": "com.firsttry.audit-evidence-jira",
+   "allSearchAppearances": 8,
+   "productId": "<APP_UUID>"
+  },
+  "details_len": 6
+ },
+ "byUUID|since2026-03": {
+  "http": 200,
+  "summary": {
+   "addonName": "FirstTry - Audit Evidence for Jira",
+   "addonKey": "com.firsttry.audit-evidence-jira",
+   "leadingSearchKeyword": "com.firsttry.audit-evidence-jira",
+   "allSearchAppearances": 8,
+   "productId": "<APP_UUID>"
+  },
+  "details_len": 6
+ }
+}

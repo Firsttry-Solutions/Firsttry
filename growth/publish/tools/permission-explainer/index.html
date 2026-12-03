@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Jira permission grants explained: who gets access and where to check</title>
+<meta name="description" content="An educational explainer for Jira Cloud permission-scheme grants: pick a holder type and a permission to see who is affected, where to check it in Jira and what the REST API returns.">
+<style>
+:root{--fg:#172b4d;--muted:#5e6c84;--bg:#fff;--line:#dfe1e6;--accent:#0052cc;--warn:#8a6d00}
+@media (prefers-color-scheme:dark){:root{--fg:#e6edf7;--muted:#9fb0c8;--bg:#10151d;--line:#2b3646;--accent:#7ab2ff;--warn:#e6c35c}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:.2em 0}h2{font-size:1.1rem;margin-top:1.6em}
+label{display:block;font-weight:600;margin:12px 0 4px}
+select{width:100%;padding:10px;font:inherit;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.card{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0}
+.muted{color:var(--muted);font-size:.9rem}.warn{color:var(--warn)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;word-break:break-all}
+dt{font-weight:600;margin-top:10px}dd{margin:2px 0 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Jira permission grants, explained</h1>
+<p>Jira decides who can see or administer a project through <strong>grants</strong> in a permission scheme: a <em>holder</em> (who) receives a <em>permission</em> (what). Choose a holder and a permission to see what it means, where to check it in Jira Cloud, and how it appears in the REST API.</p>
+<p class="muted warn"><strong>Educational only.</strong> This page does not connect to Jira, asks for no credentials and assesses nothing about your site. It explains how grants work in general; check your own configuration in Jira.</p>
+<form onsubmit="return false">
+<label for="holder">Who holds the permission? (grant holder)</label>
+<select id="holder"></select>
+<label for="perm">Which permission?</label>
+<select id="perm"></select>
+</form>
+<section class="card" id="out" aria-live="polite"></section>
+<h2>How to check this yourself</h2>
+<ol>
+<li>Jira settings &gt; Issues &gt; <strong>Permission schemes</strong>: open the scheme and read the grant list. The scheme page also lists the projects that use it.</li>
+<li>Project settings &gt; <strong>People</strong> (or Access): see which users and groups hold each project role.</li>
+<li>Jira settings &gt; User management &gt; <strong>Groups</strong>: see who is in a group. Nested groups are not expanded by the scheme page.</li>
+<li>Jira settings &gt; System &gt; <strong>Global permissions</strong>: global permissions such as Administer Jira are separate from project permissions.</li>
+</ol>
+<h2>Limits to keep in mind</h2>
+<ul>
+<li>Dynamic holders (reporter, assignee, project lead, custom-field holders) depend on each issue; they cannot be turned into a list of people.</li>
+<li>Anonymous access also depends on the site-level setting that allows it.</li>
+<li>Team-managed projects use their own access settings and roles; the scheme view does not fully describe them.</li>
+<li>Issue-level security levels can hide individual issues even from people who can browse the project.</li>
+</ul>
+<p class="muted">Sources: Atlassian Jira Cloud platform REST API (permission schemes, project roles) and Atlassian Support documentation on permission schemes. Names of holder types match the REST API.</p>
+</main>
+<script>
+(function(){
+var H={
+anyone:{n:'Anyone (anonymous)',who:'Everybody on the internet who can reach the site, without signing in.',rest:'holder.type = "anyone"',see:'Permission scheme grant shown as "Anyone". Also requires anonymous access to be allowed for the site.',risk:'Granting Browse Projects to Anyone makes the project and its issues publicly readable. This is the grant to look for when checking for public projects.'},
+applicationRole:{n:'Any logged-in user (application access)',who:'Every user who has access to the product (for example every Jira Software user). Shown in Jira as "Any logged in user" when no specific application role is named.',rest:'holder.type = "applicationRole" with no parameter',see:'Permission scheme grant shown as "Any logged in user".',risk:'Broad: new users automatically gain the permission. Often intended for browsing, rarely intended for administration.'},
+group:{n:'A group',who:'Every current member of the named group, including members added later. Nested groups are not resolved by the scheme page.',rest:'holder.type = "group", parameter = group name',see:'Permission scheme grant shown with the group name. Membership: User management > Groups.',risk:'Access changes silently when group membership changes, so group grants need a membership review as well as a scheme review.'},
+projectRole:{n:'A project role',who:'Whoever is assigned to that role in each project that uses the scheme: individual users and groups, which can differ per project.',rest:'holder.type = "projectRole", parameter = role id',see:'Scheme grant shows the role name. Who is in the role: each project\'s Project settings > People.',risk:'The scheme alone does not tell you who has access: the same role can have different members in every project.'},
+user:{n:'A single user',who:'One named account.',rest:'holder.type = "user", parameter = account id',see:'Scheme grant shown with the person\'s name.',risk:'Individual grants are easy to forget when people change role or leave. Prefer groups or roles.'},
+projectLead:{n:'Project lead',who:'The lead of each project (a different person per project).',rest:'holder.type = "projectLead"',see:'Scheme grant shown as "Project lead".',risk:'Resolved per project; changing a lead changes access.'},
+assignee:{n:'Current assignee',who:'Whoever is assigned to a specific issue.',rest:'holder.type = "assignee"',see:'Scheme grant shown as "Current assignee".',risk:'Depends on each issue, so it cannot be listed as a fixed set of people.'},
+reporter:{n:'Reporter',who:'The person who created a specific issue.',rest:'holder.type = "reporter"',see:'Scheme grant shown as "Reporter".',risk:'Depends on each issue; relevant for customers or external reporters.'},
+sd:{n:'Customer portal only (Jira Service Management)',who:'Customers who raise requests through the service portal.',rest:'holder.type = "sd.customer.portal.only"',see:'Scheme grant shown for portal customers.',risk:'Customers see only what portal rules expose, but the grant means external people are inside the permission model.'}
+};
+var P={
+BROWSE_PROJECTS:{n:'Browse Projects',what:'See the project and its issues. Without it, nothing else in the project is usable.'},
+ADMINISTER_PROJECTS:{n:'Administer Projects',what:'Change project settings, components, versions and roles for the project. Does not include Administer Jira.'},
+CREATE_ISSUES:{n:'Create Issues',what:'Create issues in the project.'},
+EDIT_ISSUES:{n:'Edit Issues',what:'Edit issues in the project.'},
+ADMINISTER:{n:'Administer Jira (global permission)',what:'Site-level administration. This is a global permission, not a project permission, so it never appears in a project permission scheme.'}
+};
+var h=document.getElementById('holder'),p=document.getElementById('perm'),o=document.getElementById('out');
+Object.keys(H).forEach(function(k){var e=document.createElement('option');e.value=k;e.textContent=H[k].n;h.appendChild(e)});
+Object.keys(P).forEach(function(k){var e=document.createElement('option');e.value=k;e.textContent=P[k].n;p.appendChild(e)});
+function row(dt,dd){var a=document.createElement('dt');a.textContent=dt;var b=document.createElement('dd');b.textContent=dd;return[a,b]}
+function render(){
+  var hk=H[h.value],pk=P[p.value],dl=document.createElement('dl');o.textContent='';
+  var t=document.createElement('strong');t.textContent=hk.n+' + '+pk.n;o.appendChild(t);
+  var rows=[];
+  if(p.value==='ADMINISTER')rows.push(row('Note','Administer Jira is granted through global permissions and product access, not through a project permission scheme grant. The holder choice above does not apply here: check Settings > System > Global permissions.'));
+  else rows.push(row('Who is affected',hk.who));
+  rows.push(row('What the permission allows',pk.what));
+  if(p.value!=='ADMINISTER'){rows.push(row('Where to check in Jira',hk.see));rows.push(row('In the REST API',hk.rest+', permission = "'+p.value+'"'));rows.push(row('Why it matters',hk.risk));}
+  rows.forEach(function(r){dl.appendChild(r[0]);dl.appendChild(r[1])});o.appendChild(dl);
+}
+h.addEventListener('change',render);p.addEventListener('change',render);render();
+})();
+</script>
+</body>
+</html>
