@@ -17,6 +17,7 @@ import { storage } from "@forge/api";
 import { FT_SNAPSHOT_LAST_KEY, FT_INSTALL_MARKER_KEY } from "../backbone/keys";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { FT_RELEASE_VERSION } from "../release/release_version";
+import { readLive } from '../infra/retention';
 
 /**
  * Generate deterministic snapshot ID using build metadata
@@ -145,7 +146,7 @@ export async function seedFirstSnapshotIfMissingOrRepair(): Promise<{
 
   try {
     // Step 1: Check if snapshot already exists
-    const existing = await storage.get(FT_SNAPSHOT_LAST_KEY);
+    const existing = await readLive(FT_SNAPSHOT_LAST_KEY);
 
     // Case 1: Valid snapshot exists - IDEMPOTENT SUCCESS
     if (existing && isValidSnapshot(existing)) {

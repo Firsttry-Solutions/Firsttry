@@ -3367,6 +3367,7 @@ async function proceedWithBoot() {
         // soon as it is visible. Implementation: collectFirstEvidence() at the end of this module.
         const firstRunBtn = document.getElementById('ft-first-run-collect-btn') as HTMLButtonElement | null;
         if (firstRunBtn) firstRunBtn.addEventListener('click', () => { void collectFirstEvidence(firstRunBtn, document.getElementById('ft-first-run-status')); });
+        wireDeleteStoredEvidence();
         document.querySelectorAll<HTMLButtonElement>('.ft-history-export-btn').forEach(b => b.addEventListener('click', () => { void downloadEvidencePack(b.getAttribute('data-snapshot-id') || '', b, document.getElementById('ft-history-export-status')); }));
 
 
@@ -4839,4 +4840,41 @@ async function downloadEvidencePack(snapshotId: string, btn: HTMLButtonElement, 
   }
   btn.disabled = false;
   btn.textContent = label;
+}
+
+
+/** Stored-evidence deletion UI. Presentation only: the resolver decides who may delete, validates the confirmation and performs the deletion. */
+function wireDeleteStoredEvidence(): void {
+  const previewBtn = document.getElementById('ft-delete-preview-btn') as HTMLButtonElement | null;
+  const input = document.getElementById('ft-delete-confirm-input') as HTMLInputElement | null;
+  const confirmBtn = document.getElementById('ft-delete-confirm-btn') as HTMLButtonElement | null;
+  const statusEl = document.getElementById('ft-delete-status');
+  if (!previewBtn || !input || !confirmBtn || !statusEl) return;
+  let token = '';
+  previewBtn.addEventListener('click', async () => {
+    if (previewBtn.disabled) return;
+    previewBtn.disabled = true;
+    try {
+      const r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'PREVIEW' }, FT_UI_REQ_ID) as any;
+      if (r?.ok && typeof r.confirmationToken === 'string') {
+        token = r.confirmationToken;
+        statusEl.textContent = `${r.snapshotCount} stored snapshot(s) will be deleted. Type DELETE and confirm within ${r.expiresInMinutes} minutes.`;
+        input.hidden = false;
+        confirmBtn.hidden = false;
+      } else {
+        statusEl.textContent = String(r?.reason || 'Only Jira administrators can delete stored evidence.').slice(0, 200);
+      }
+    } catch { statusEl.textContent = 'The request could not be completed. Try again.'; }
+    finally { previewBtn.disabled = false; }
+  });
+  confirmBtn.addEventListener('click', async () => {
+    if (confirmBtn.disabled) return;
+    confirmBtn.disabled = true;
+    try {
+      const r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: token, typedConfirmation: input.value.trim() }, FT_UI_REQ_ID) as any;
+      statusEl.textContent = String(r?.note || r?.reason || 'The request could not be completed.').slice(0, 300);
+      if (r?.ok) { token = ''; input.value = ''; input.hidden = true; confirmBtn.hidden = true; }
+    } catch { statusEl.textContent = 'The request could not be completed. Try again.'; }
+    finally { confirmBtn.disabled = false; }
+  });
 }

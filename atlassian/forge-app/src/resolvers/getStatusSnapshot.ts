@@ -44,6 +44,7 @@ import {
   emitResolverErrorLog,
   extractUiReqId,
 } from "./backbone_error_handling";
+import { readLive } from '../infra/retention';
 
 export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceStatusV1> {
   // BACKBONE NO-THROW CONTRACT: This resolver NEVER throws.
@@ -170,7 +171,7 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
 
     // First-run contract: report "no evidence yet" truthfully, and never let it stay INITIALIZING forever.
     // Evidence also exists when the canonical snapshot pointer is set (what "Refresh now" and the scheduled jobs write).
-    const pointer = await storage.get(FT_SNAPSHOT_LAST_KEY);
+    const pointer = await readLive(FT_SNAPSHOT_LAST_KEY);
     const firstRun = classifyFirstRun(
       { lastSuccessIso: snapshot.scheduler?.lastSuccessIso, lastSnapshotIso: snapshot.storage?.lastSnapshotIso || (pointer ? 'pointer' : null) },
       snapshot.generatedAtIso,

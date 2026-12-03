@@ -24,7 +24,7 @@ const call = async (functionKey: string, payload: any = {}) => { const { handler
 beforeEach(() => { kv.clear(); writes.length = 0; perm = 'viewer'; });
 
 const PRIVILEGED: Array<[string, any]> = [
-  ['refreshNow', {}], ['exportTrustSnapshot', {}], ['ensureFirstSnapshot', {}],
+  ['refreshNow', {}], ['exportTrustSnapshot', {}], ['ensureFirstSnapshot', {}], ['ft_deleteSnapshots_v1', { action: 'PREVIEW' }], ['ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: '0'.repeat(32), typedConfirmation: 'DELETE' }],
   ['ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' }], ['ft_getDashboardState_v1', { action: 'EXPORT_PHASE1_PACK', snapshotId: 'x' }],
 ];
 

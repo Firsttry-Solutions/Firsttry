@@ -26,6 +26,7 @@ import { storage } from '@forge/api';
 import * as crypto from 'crypto';
 import { canonicalStringify } from '../utils/canonicalJson';
 import { SnapshotPayload, validateSnapshotPayload } from './snapshotSchema';
+import { RETENTION_MS } from '../infra/retention';
 
 /** Forge storage key for the hash chain */
 // AUDIT-ALLOWLIST FT-ALW-05-018
@@ -61,6 +62,11 @@ export type SnapshotChainBlockMaterial = {
 interface ChainState {
   readonly chain: SnapshotHashChain[];
   readonly lastHash: string;
+  /**
+   * Present once entries older than the retention period have been legitimately pruned: the first remaining entry starts at
+   * anchor.index with anchor.previousHash instead of index 0 and the genesis hash. Verification starts from the anchor.
+   */
+  readonly anchor?: { readonly index: number; readonly previousHash: string };
 }
 
 /**
@@ -132,7 +138,7 @@ export async function appendToChain(
   const existing = await loadChainState();
 
   const previousHash = existing ? existing.lastHash : GENESIS_HASH;
-  const newChainIndex = existing ? existing.chain.length : 0;
+  const newChainIndex = existing && existing.chain.length > 0 ? existing.chain[existing.chain.length - 1].chainIndex + 1 : 0;
 
   // Compute hashes — all via canonicalStringify
   const snapshotHash = sha256Hex(snapshotPayload);
@@ -147,7 +153,7 @@ export async function appendToChain(
   }
 
   // Integrity assertion: chainIndex must be exactly previous + 1
-  const expectedIndex = existing ? existing.chain.length : 0;
+  const expectedIndex = newChainIndex;
   if (newChainIndex !== expectedIndex) {
     throw new Error(
       `[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: chainIndex mismatch. ` +
@@ -169,15 +175,30 @@ export async function appendToChain(
     ? [...existing.chain, newEntry]
     : [newEntry];
 
+  // Retention: entries older than the retention period are pruned; the first kept entry becomes the verification anchor.
+  const cutoff = Date.parse(appendedUtc) - RETENTION_MS;
+  let firstKept = 0;
+  while (firstKept < updatedChain.length - 1 && Date.parse(updatedChain[firstKept].appendedUtc) <= cutoff) firstKept++;
+  const keptChain = firstKept > 0 ? updatedChain.slice(firstKept) : updatedChain;
+  const newAnchor = firstKept > 0
+    ? { index: keptChain[0].chainIndex, previousHash: keptChain[0].previousHash }
+    : existing?.anchor;
+
   const newState: ChainState = {
-    chain: updatedChain,
+    chain: keptChain,
     lastHash: chainHash,
+    ...(newAnchor ? { anchor: newAnchor } : {}),
   };
 
   // Persist — append-only (no in-place mutation)
   await saveChainState(newState);
 
   return newEntry;
+}
+
+/** Remove the whole chain (administrator-confirmed deletion of stored snapshots). Idempotent. */
+export async function deleteChain(): Promise<void> {
+  await storage.delete(HASH_CHAIN_STORAGE_KEY);
 }
 
 /**
@@ -229,13 +250,14 @@ export function toSnapshotChainBlockMaterial(blocks: ReadonlyArray<SnapshotHashC
  * preceding entry's chainHash, well-formed hashes, and the stored head equal to the last entry. This verifies LINKAGE only: the chain
  * stores hashes, not the snapshot payloads, so a payload cannot be re-hashed from the chain alone.
  */
-export function verifyChainLinks(state: { chain: ReadonlyArray<SnapshotHashChain>; lastHash?: string } | null | undefined): { verified: boolean | null; length: number; failure: string | null } {
+export function verifyChainLinks(state: { chain: ReadonlyArray<SnapshotHashChain>; lastHash?: string; anchor?: { index: number; previousHash: string } } | null | undefined): { verified: boolean | null; length: number; failure: string | null } {
   if (!state || !Array.isArray(state.chain) || state.chain.length === 0) return { verified: null, length: 0, failure: null };
   const hex64 = /^[0-9a-f]{64}$/;
-  let prev = GENESIS_HASH as string;
+  const base = state.anchor && Number.isInteger(state.anchor.index) && state.anchor.index >= 0 ? state.anchor.index : 0;
+  let prev = (state.anchor ? state.anchor.previousHash : GENESIS_HASH) as string;
   for (let i = 0; i < state.chain.length; i++) {
     const e = state.chain[i];
-    if (!e || e.chainIndex !== i) return { verified: false, length: state.chain.length, failure: `index mismatch at ${i}` };
+    if (!e || e.chainIndex !== base + i) return { verified: false, length: state.chain.length, failure: `index mismatch at ${i}` };
     if (e.previousHash !== prev) return { verified: false, length: state.chain.length, failure: `previousHash mismatch at ${i}` };
     if (!hex64.test(String(e.chainHash)) || !hex64.test(String(e.snapshotHash))) return { verified: false, length: state.chain.length, failure: `malformed hash at ${i}` };
     prev = e.chainHash;

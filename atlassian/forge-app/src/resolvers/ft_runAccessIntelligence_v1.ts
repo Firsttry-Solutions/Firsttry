@@ -19,6 +19,7 @@
  */
 
 import api, { storage } from '@forge/api';
+import { setWithRetention, readLive, liveHistory, purgeExpiredSnapshots } from '../infra/retention';
 // @ts-ignore route() is exported from @forge/api but TS definitions may lag
 const { route } = require('@forge/api') as typeof import('@forge/api');
 import { appendToChain } from '../governance/hashChain';
@@ -186,7 +187,7 @@ export const handler = async (request: any): Promise<any> => {
     const createdAtUtc = new Date().toISOString();
 
     // 9A) Payload store (full Phase 1 data for export handler)
-    await storage.set(snapshotId, snapshot);
+    await setWithRetention(snapshotId, snapshot);
 
     // 9B) Dashboard meta store (contract pointer — L0-compatible so isValid passes)
     // NOTE: schemaVersion MUST be "L0" for dashboard validator (gadget-resolver isValid check).
@@ -220,20 +221,20 @@ export const handler = async (request: any): Promise<any> => {
       },
     };
 
-    await storage.set("ft:snapshot:last:v1", dashboardMeta);
+    await setWithRetention("ft:snapshot:last:v1", dashboardMeta);
     // Snapshot history index (aggregates only, newest first, capped): lets the customer list and re-export previous snapshots.
     let historyIndexWritten = true;
     try {
-      const prev = (await storage.get('ft:snapshot:index:v1')) as any;
-      const entries: any[] = Array.isArray(prev?.entries) ? prev.entries : [];
+      const prev = (await readLive('ft:snapshot:index:v1')) as any;
+      const entries: any[] = liveHistory(prev?.entries);
       entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0, findingKeys: ((snapshot.accessGrants?.findings ?? []) as any[]).filter((f: any) => f.severity !== 'INFO').flatMap((f: any) => (f.appliesTo as string[]).map(k => `${f.id}:${k}`)).slice(0, 300), grantsStatus: snapshot.accessGrants?.status ?? 'NOT_EVALUATED' });
-      await storage.set('ft:snapshot:index:v1', { schemaVersion: 1, entries: entries.slice(0, 100) });
+      await setWithRetention('ft:snapshot:index:v1', { schemaVersion: 1, entries: liveHistory(entries) });
     } catch (idxErr: any) {
       // The snapshot itself is already stored and authoritative; the history index is a derived list. The failure is reported, not hidden.
       historyIndexWritten = false;
       console.error('[FT_SNAPSHOT_INDEX_WRITE_FAILED]', JSON.stringify({ errorCode: 'FT_HISTORY_INDEX_WRITE_FAILED', reason: String(idxErr?.message || idxErr).slice(0, 120) }));
     }
-    await storage.set("ft:snapshot:latest:governance", dashboardMeta);
+    await setWithRetention("ft:snapshot:latest:governance", dashboardMeta);
 
     // v7.50: Proof marker — snapshot totals persistence
     console.log("[FT_PROOF_BACKEND_SNAPSHOT_PERSIST_TOTALS]", JSON.stringify({
@@ -280,6 +281,9 @@ export const handler = async (request: any): Promise<any> => {
     } catch (chainErr: any) {
       throw failClosed('FT_PROOF_PHASE1_CHAIN_APPEND_FAILED', 'Cannot append snapshot to hash chain', chainErr);
     }
+
+    // Opportunistic retention housekeeping (no scheduled job): remove snapshot payloads written before TTLs existed that are now past retention.
+    await purgeExpiredSnapshots();
 
     // Determine risk tier
     const riskTier = snapshot.riskModel.finalRiskScore > 0.7 ? 'HIGH' : snapshot.riskModel.finalRiskScore > 0.4 ? 'MEDIUM' : 'LOW';

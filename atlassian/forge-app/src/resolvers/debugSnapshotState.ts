@@ -17,6 +17,7 @@ import { FT_SNAPSHOT_LAST_KEY } from "../backbone/keys";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { FT_RELEASE_VERSION } from "../release/release_version";
 import { isValidSnapshot } from "../lifecycle/seedSnapshot";
+import { readLive } from '../infra/retention';
 
 /**
  * Debug endpoint: Returns snapshot state for testing/verification
@@ -40,7 +41,7 @@ export async function debugSnapshotState_resolver(): Promise<{
   appVersion: string;
 }> {
   try {
-    const snapshot = await storage.get(FT_SNAPSHOT_LAST_KEY);
+    const snapshot = await readLive(FT_SNAPSHOT_LAST_KEY);
     
     const result = {
       hasLastKey: !!snapshot,

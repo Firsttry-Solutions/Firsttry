@@ -1651,6 +1651,42 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
 
   container.appendChild(content);
 
+  // Stored-evidence deletion (administrators only; the server enforces this). The click handlers are attached by main.ts; this module only builds DOM.
+  const del = document.createElement("details");
+  del.className = "l0-delete-evidence";
+  del.style.cssText = "margin-top:16px;font-size:13px;";
+  const delSummary = document.createElement("summary");
+  delSummary.textContent = "Delete stored evidence";
+  del.appendChild(delSummary);
+  const delText = document.createElement("p");
+  delText.textContent = "Snapshots are kept for 90 days, with at most 100 in the history. A Jira administrator can delete all stored snapshots for this site now. Evidence packs you already downloaded are not affected. Atlassian processes storage deletion asynchronously, which can take up to 48 hours.";
+  del.appendChild(delText);
+  const delPreview = document.createElement("button");
+  delPreview.type = "button";
+  delPreview.id = "ft-delete-preview-btn";
+  delPreview.textContent = "Review what will be deleted";
+  del.appendChild(delPreview);
+  const delInput = document.createElement("input");
+  delInput.type = "text";
+  delInput.id = "ft-delete-confirm-input";
+  delInput.setAttribute("aria-label", "Type DELETE to confirm");
+  delInput.placeholder = "Type DELETE";
+  delInput.autocomplete = "off";
+  delInput.hidden = true;
+  del.appendChild(delInput);
+  const delConfirm = document.createElement("button");
+  delConfirm.type = "button";
+  delConfirm.id = "ft-delete-confirm-btn";
+  delConfirm.textContent = "Delete stored evidence";
+  delConfirm.hidden = true;
+  del.appendChild(delConfirm);
+  const delStatus = document.createElement("p");
+  delStatus.id = "ft-delete-status";
+  delStatus.setAttribute("role", "status");
+  delStatus.setAttribute("aria-live", "polite");
+  del.appendChild(delStatus);
+  container.appendChild(del);
+
   // Support footer - always visible in all states
   const footer = document.createElement("div");
   footer.className = "l0-dashboard-footer";

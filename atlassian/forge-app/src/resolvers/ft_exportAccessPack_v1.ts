@@ -24,6 +24,7 @@ import { computeExportEligibilityGate } from '../utils/exportEligibilityGate'; /
 import { makeDeterministicZip, ZipInputFile } from '../zip/deterministicZip'; // v7.55: real PK-header ZIP
 import { failClosed } from '../shared/failClosed';
 import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../build/buildIdentityBackend.gen';
+import { readLive } from '../infra/retention';
 
 // ============================================================================
 // v7.49: Phase1 stats validation — pure, exported for testing
@@ -108,10 +109,10 @@ export const handler = async (request: any): Promise<any> => {
   try {
     // Which snapshot: an explicit id from the history list (must be a governance snapshot key), otherwise the latest.
     const requested = request?.payload?.snapshotId ?? request?.snapshotId;
-    const meta: any = await storage.get('ft:snapshot:last:v1');
+    const meta: any = await readLive('ft:snapshot:last:v1');
     let key: string | null = typeof requested === 'string' && /^ft:snapshot:governance:\d+$/.test(requested) ? requested : (typeof meta?.snapshotId === 'string' && /^ft:snapshot:governance:\d+$/.test(meta.snapshotId) ? meta.snapshotId : null);
     if (!key) return { ok: false, status: 'FAILED', reasonCode: 'NO_SNAPSHOT', reason: 'No evidence snapshot exists yet. Select Refresh now to collect evidence first.' };
-    const snapshot: any = await storage.get(key);
+    const snapshot: any = await readLive(key);
     if (!snapshot) return { ok: false, status: 'FAILED', reasonCode: 'SNAPSHOT_NOT_FOUND', reason: 'The requested snapshot is no longer available.' };
     snapshot.snapshotId = key;
     const { buildPack } = await import('../export/evidencePack');

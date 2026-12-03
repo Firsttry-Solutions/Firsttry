@@ -49,6 +49,7 @@ import { probe } from './resolvers/probe'; // FORENSIC_PROBE
 import { getDashboardSnapshotV1_resolver } from './resolvers/getDashboardSnapshotV1';
 import { handler as ft_runAccessIntelligence_v1_handler } from './resolvers/ft_runAccessIntelligence_v1'; // PHASE 1
 import { handler as ft_exportAccessPack_v1_handler } from './resolvers/ft_exportAccessPack_v1'; // PHASE 1
+import { handler as ft_deleteSnapshots_v1_handler } from './resolvers/ft_deleteSnapshots_v1';
 import { getMonitoringConfig, saveMonitoringConfig } from './resolvers/phase2_config'; // PHASE 2
 import { buildEnterpriseSellabilityPanels } from './enterprise/sellabilityPanels'; // PHASE 5.1.8
 import { listGovernanceActions } from './governance/actionLog'; // ECL-2.1: Audit log reader
@@ -80,6 +81,7 @@ import { SCHEDULE_ENABLED_KEY, SCHEDULE_STATUS_KEY, V565_SCHEMA_VERSION } from '
 import { enqueueSnapshotMaster } from './jobs/v565/snapshotMasterEnqueueAdapter';
 
 import { isJiraAdmin, forbiddenResult, ADMIN_REQUIRED_MESSAGE } from './security/requireJiraAdmin';
+import { readLive, liveHistory } from './infra/retention';
 
 /** What the evidence actually covers, stated plainly. Single source for every customer-visible scope statement. */
 const EVIDENCE_SCOPE_INCLUDED: string[] = [
@@ -198,6 +200,7 @@ resolver.define('getSnapshotVariant', safeResolver('getSnapshotVariant', getSnap
 resolver.define('ping', safeResolver('ping', ping));
 resolver.define('ensureFirstSnapshot', adminOnly('ensureFirstSnapshot', ensureFirstSnapshot));
 resolver.define('probe', adminOnly('probe', probe));
+resolver.define('ft_deleteSnapshots_v1', adminOnly('ft_deleteSnapshots_v1', ft_deleteSnapshots_v1_handler));
 
 // Enterprise dashboard resolver
 resolver.define('getDashboardSnapshotV1', safeResolver('getDashboardSnapshotV1', getDashboardSnapshotV1_resolver));
@@ -873,10 +876,10 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
       // Try to load from Phase 1 governance snapshot storage
       if (typeof requestSnapshotId === 'string' && /^ft:snapshot:governance:\d+$/.test(requestSnapshotId)) {
         // A specific governance snapshot chosen from the history list (earlier collections stay retrievable).
-        snapshot = await storage.get(requestSnapshotId);
+        snapshot = await readLive(requestSnapshotId);
         if (snapshot && typeof snapshot === 'object' && !snapshot.snapshotId) snapshot = { ...snapshot, snapshotId: requestSnapshotId };
       } else {
-        snapshot = await storage.get('ft:snapshot:last:v1');
+        snapshot = await readLive('ft:snapshot:last:v1');
       }
       if (snapshot?.snapshotId === requestSnapshotId && snapshot?.canonicalHash) {
         // Explicitly requested governance snapshot (or the latest one when its id matches)
@@ -1310,7 +1313,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       const snapshot = await (async () => {
         try {
           // Use correct Forge storage API: storage.get()
-          const storedSnapshot = await storage.get("ft:snapshot:last:v1");
+          const storedSnapshot = await readLive("ft:snapshot:last:v1");
           return storedSnapshot;
         } catch (e) {
           console.error("[FT_STORAGE_FAIL] Storage read failed for ft:snapshot:last:v1", {
@@ -1364,7 +1367,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
             
             // If repair succeeded, re-fetch snapshot
             if (repairResult.action === "REPAIRED_INVALID" || repairResult.action === "CREATED") {
-              const repairedSnapshot = await storage.get("ft:snapshot:last:v1");
+              const repairedSnapshot = await readLive("ft:snapshot:last:v1");
               if (repairedSnapshot && 
                   typeof repairedSnapshot.snapshotId === 'string' && 
                   repairedSnapshot.snapshotId.trim() &&
@@ -1468,7 +1471,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 
                 // PHASE 1: Add governance snapshots scanned by ft_runAccessIntelligence_v1
                 try {
-                  const lastGovernanceSnapshot = await storage.get('ft:snapshot:last:v1');
+                  const lastGovernanceSnapshot = await readLive('ft:snapshot:last:v1');
                   if (lastGovernanceSnapshot && lastGovernanceSnapshot.canonicalHash && lastGovernanceSnapshot.riskModel) {
                     // This is a Phase 1 access intelligence snapshot
                     const phase1SnapshotMeta = {
@@ -1653,7 +1656,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       // PHASE 1: Check for governance snapshots (newer than seed)
       let governanceSnapshot = null;
       try {
-        governanceSnapshot = await storage.get('ft:snapshot:latest:governance');
+        governanceSnapshot = await readLive('ft:snapshot:latest:governance');
       } catch (e) {
         console.warn('[FT_GOVERNANCE_SNAPSHOT_NOT_FOUND]', 'No Phase 1 governance snapshot yet');
       }
@@ -1712,9 +1715,9 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       let snapshotHistory: any[] = [];
       let comparison: any = null;
       try {
-        const lastMeta: any = await storage.get('ft:snapshot:last:v1');
+        const lastMeta: any = await readLive('ft:snapshot:last:v1');
         const key = typeof lastMeta?.snapshotId === 'string' && /^ft:snapshot:governance:\d+$/.test(lastMeta.snapshotId) ? lastMeta.snapshotId : null;
-        const payload: any = key ? await storage.get(key) : null;
+        const payload: any = key ? await readLive(key) : null;
         if (payload) {
           try {
             const { buildEvidenceDocument } = await import('./export/evidencePack') as any;
@@ -1722,8 +1725,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
             evidenceSummary = { collectedAtUtc: ev.collection.collectedAtUtc, snapshotId: key, accounts: ev.accounts, projects: { total: ev.projects.total }, administrators: ev.administrators, evaluation: ev.evaluation, observations: ev.observations, accessGrants: { status: ev.accessGrants.status, reason: ev.accessGrants.reason, projectsEvaluated: ev.accessGrants.projectsEvaluated, projectsFailed: ev.accessGrants.projectsFailed, findings: ev.accessGrants.findings, groupProjectAccess: ev.accessGrants.groupProjectAccess.slice(0, 25), groupProjectAccessTotal: ev.accessGrants.groupProjectAccess.length }, limitations: ev.limitations, usersComplete: ev.collection.pagination.usersComplete, projectsComplete: ev.collection.pagination.projectsComplete };
           } catch (e: any) { evidenceSummary = { outdated: true, reason: String(e?.message || e).slice(0, 80) }; }
         }
-        const idx: any = await storage.get('ft:snapshot:index:v1');
-        snapshotHistory = Array.isArray(idx?.entries) ? idx.entries.slice(0, 20) : [];
+        const idx: any = await readLive('ft:snapshot:index:v1');
+        snapshotHistory = liveHistory(idx?.entries).slice(0, 20);
         if (snapshotHistory.length >= 2) {
           const [n, o] = snapshotHistory;
           const d = (k: string) => (typeof n[k] === 'number' && typeof o[k] === 'number') ? n[k] - o[k] : null;
@@ -2188,7 +2191,7 @@ export async function ft_getInstallMarker_v1(request: any): Promise<{ key: strin
  */
 export async function ft_getSnapshotAnchor_v1(request: any): Promise<{ key: string; value: any; ok?: boolean; status?: string; reason?: string; debugCode?: string }> {
   try {
-    const value = await storage.get("ft:snapshot:last:v1");
+    const value = await readLive("ft:snapshot:last:v1");
     return { key: "ft:snapshot:last:v1", value };
   } catch (e) {
     const debugCode = 'FT_SNAPSHOT_ANCHOR_READ_ERR';
