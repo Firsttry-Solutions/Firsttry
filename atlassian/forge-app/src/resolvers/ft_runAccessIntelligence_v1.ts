@@ -19,6 +19,8 @@
  */
 
 import api, { storage } from '@forge/api';
+import { acquireLock, releaseLock } from '../infra/kvlock';
+import { deletionInProgress } from './ft_deleteSnapshots_v1';
 import { setWithRetention, readLive, liveHistory, purgeExpiredSnapshots } from '../infra/retention';
 // @ts-ignore route() is exported from @forge/api but TS definitions may lag
 const { route } = require('@forge/api') as typeof import('@forge/api');
@@ -61,8 +63,6 @@ function assertHex64(name: string, v: unknown): string {
  *   counts?: { totalUsers, activeUsers, externalUsers, globalAdmins, projectAdmins }
  * }
  */
-const SCAN_LOCK_KEY = 'ft:scan:lock:v1';
-const SCAN_LOCK_MS = 90_000;
 const GRANTS_DEADLINE_MS = 18_000;   // permission analysis stops starting new batches 18 s after the scan began (Forge UI limit is 25 s)
 
 export const handler = async (request: any): Promise<any> => {
@@ -77,18 +77,19 @@ export const handler = async (request: any): Promise<any> => {
     timestamp: startTimestamp,
   }));
 
-  // Duplicate/concurrent scan guard (best effort: Forge key-value storage has no atomic compare-and-set). A second request while a scan started
-  // less than SCAN_LOCK_MS ago is refused instead of repeating ~hundreds of Jira calls; the lock expires so a crashed scan never blocks for long.
-  let lockHeld = false;
-  try {
-    const lock: any = await storage.get(SCAN_LOCK_KEY);
-    if (lock && typeof lock.startedMs === 'number' && Date.now() - lock.startedMs < SCAN_LOCK_MS) {
-      return { ok: false, status: 'FAILED', reasonCode: 'SCAN_IN_PROGRESS', reason: 'An evidence collection is already running. Wait a minute and reload.' };
-    }
-    await storage.set(SCAN_LOCK_KEY, { startedMs: Date.now() });
-    lockHeld = true;
-  } catch (lockErr: any) {
-    console.error('[FT_SCAN_LOCK_ERROR]', JSON.stringify({ errorCode: 'FT_SCAN_LOCK_UNAVAILABLE', reason: String(lockErr?.message || lockErr).slice(0, 100) }));
+  // Duplicate/concurrent scan guard. The lock is shared with administrator deletion and is acquired with an atomic KVS create-if-absent
+  // (see infra/kvlock.ts). A scan that cannot establish the lock is refused rather than run unprotected, and collection is refused while a
+  // stored-evidence deletion is open so deleted evidence cannot be re-created halfway through a deletion.
+  const lock = await acquireLock('collect');
+  if (lock.acquired === false) {
+    return lock.reason === 'HELD'
+      ? { ok: false, status: 'FAILED', reasonCode: 'SCAN_IN_PROGRESS', reason: 'An evidence collection or deletion is already running. Wait a minute and reload.' }
+      : { ok: false, status: 'FAILED', reasonCode: 'SCAN_LOCK_UNAVAILABLE', reason: 'The collection could not be protected against a concurrent operation. Try again shortly.' };
+  }
+  const lockOwner = lock.owner;
+  if (await deletionInProgress()) {
+    await releaseLock(lockOwner);
+    return { ok: false, status: 'FAILED', reasonCode: 'DELETION_IN_PROGRESS', reason: 'A stored-evidence deletion is in progress. Finish it before collecting new evidence.' };
   }
 
   try {
@@ -316,7 +317,7 @@ export const handler = async (request: any): Promise<any> => {
   } catch (error: any) {
     throw failClosed('FT_ACCESS_SCAN_ERROR', 'Access intelligence scan failed', error);
   } finally {
-    if (lockHeld) { try { await storage.delete(SCAN_LOCK_KEY); } catch (e: any) { console.error('[FT_SCAN_LOCK_RELEASE_FAILED]', JSON.stringify({ errorCode: 'FT_SCAN_LOCK_RELEASE_FAILED' })); } }
+    await releaseLock(lockOwner);
   }
 };
 

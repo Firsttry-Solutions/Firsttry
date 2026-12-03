@@ -24,10 +24,11 @@ vi.mock('@forge/api', () => ({
     set: async (key: string, value: any) => {
       mockStore[key] = value;
     },
+    delete: async (key: string) => { delete mockStore[key]; },
   },
 }));
 
-import { appendToChain, readChain, GENESIS_HASH, HASH_CHAIN_STORAGE_KEY } from '../../src/governance/hashChain';
+import { appendToChain, readChain, GENESIS_HASH, CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY } from '../../src/governance/hashChain';
 import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../../src/governance/snapshotSchema';
 
 /**
@@ -50,6 +51,9 @@ function buildTestPayload(siteId = 'test-site-001', generatedUtc = '2026-02-22T0
 describe('Hashchain append functional (mocked storage)', () => {
   beforeEach(() => {
     mockStore = {};
+    // The chain keeps only entries inside the 90-day retention period; pin 'now' next to the fixed test timestamps.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-02-22T08:00:00.000Z'));
   });
 
   it('appendToChain creates a valid first entry with genesis previousHash', async () => {
@@ -134,14 +138,15 @@ describe('Hashchain append functional (mocked storage)', () => {
     console.log('[FT_TEST_PASS_HASHCHAIN_APPEND_FUNCTIONAL] empty-utc PASS');
   });
 
-  it('chain stored under correct storage key', async () => {
+  it('chain is stored as one record per entry plus a head record', async () => {
     const payload = buildTestPayload();
     await appendToChain(payload, '2026-02-22T06:00:01.000Z');
 
-    const raw = mockStore[HASH_CHAIN_STORAGE_KEY];
-    expect(raw).toBeDefined();
-    expect(raw.chain).toHaveLength(1);
-    expect(raw.lastHash).toMatch(/^[0-9a-f]{64}$/);
+    const entry = mockStore[`${CHAIN_ENTRY_PREFIX}0000000000`];
+    expect(entry).toBeDefined();
+    expect(entry.chainIndex).toBe(0);
+    expect(mockStore[CHAIN_HEAD_KEY].lastHash).toMatch(/^[0-9a-f]{64}$/);
+    expect((await readChain())!.chain).toHaveLength(1);
 
     console.log('[FT_TEST_PASS_HASHCHAIN_APPEND_FUNCTIONAL] storage-key PASS');
   });

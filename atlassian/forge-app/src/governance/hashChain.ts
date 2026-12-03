@@ -23,10 +23,11 @@
 // FT_ECL_ENGINE: HASH_CHAIN_V1
 
 import { storage } from '@forge/api';
+import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
 import * as crypto from 'crypto';
 import { canonicalStringify } from '../utils/canonicalJson';
 import { SnapshotPayload, validateSnapshotPayload } from './snapshotSchema';
-import { RETENTION_MS } from '../infra/retention';
+import { RETENTION_MS, RETENTION_DAYS } from '../infra/retention';
 
 /** Forge storage key for the hash chain */
 // AUDIT-ALLOWLIST FT-ALW-05-018
@@ -82,25 +83,74 @@ function sha256Text(input: string): string {
   return crypto.createHash('sha256').update(input, 'utf8').digest('hex');
 }
 
-/**
- * Load the current chain state from Forge storage.
- * Returns null if no chain exists yet (genesis state).
- *
- * @throws {Error} if storage read fails.
- */
-async function loadChainState(): Promise<ChainState | null> {
-  const raw = await storage.get(HASH_CHAIN_STORAGE_KEY);
-  if (raw === undefined || raw === null) return null;
-  return raw as ChainState;
+/** Per-entry KVS layout: every chain entry is its own record so each one carries its own 90-day TTL. */
+export const CHAIN_ENTRY_PREFIX = 'ft:chain:v2:e:' as const;
+export const CHAIN_HEAD_KEY = 'ft:chain:v2:head' as const;
+const chainEntryKey = (index: number): string => `${CHAIN_ENTRY_PREFIX}${String(index).padStart(10, '0')}`;
+const CHAIN_TTL = { unit: 'DAYS' as const, value: RETENTION_DAYS };
+const CHAIN_MAX_PAGES = 40;
+const APPEND_ATTEMPTS = 5;
+
+interface ChainHead { readonly lastIndex: number; readonly lastHash: string }
+
+function isLiveEntry(e: any, expireTime: string | undefined, nowMs: number): boolean {
+  if (!e || typeof e.chainIndex !== 'number' || typeof e.chainHash !== 'string') return false;
+  if (typeof expireTime === 'string') { const t = Date.parse(expireTime); if (Number.isFinite(t) && t <= nowMs) return false; }
+  const at = Date.parse(e.appendedUtc);
+  return !(Number.isFinite(at) && nowMs - at >= RETENTION_MS);
+}
+
+/** Live (unexpired) chain entries in index order. Expired entries are excluded even before Atlassian physically deletes them. */
+async function loadLiveEntries(nowMs: number): Promise<SnapshotHashChain[]> {
+  const out: SnapshotHashChain[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < CHAIN_MAX_PAGES; page++) {
+    let q = kvs.query({ metadataFields: [MetadataField.EXPIRE_TIME] }).where('key', WhereConditions.beginsWith(CHAIN_ENTRY_PREFIX)).limit(50);
+    if (cursor) q = q.cursor(cursor);
+    const res: any = await q.getMany<SnapshotHashChain>();
+    for (const r of res.results) if (isLiveEntry(r.value, r.expireTime, nowMs)) out.push(r.value);
+    cursor = res.nextCursor;
+    if (!cursor) break;
+  }
+  return out.sort((x, y) => x.chainIndex - y.chainIndex);
+}
+
+async function loadHead(nowMs: number): Promise<ChainHead | null> {
+  const r: any = await kvs.get<ChainHead>(CHAIN_HEAD_KEY, { metadataFields: [MetadataField.EXPIRE_TIME] });
+  if (!r || !r.value) return null;
+  if (typeof r.expireTime === 'string') { const t = Date.parse(r.expireTime); if (Number.isFinite(t) && t <= nowMs) return null; }
+  const v = r.value;
+  return typeof v.lastIndex === 'number' && typeof v.lastHash === 'string' ? v : null;
 }
 
 /**
- * Persist the updated chain state to Forge storage.
- *
- * @throws {Error} if storage write fails.
+ * One-time import of a chain written by earlier versions as a single legacy record. Entries past retention are dropped, the rest are
+ * re-written with the TTL they have left, then the legacy record is deleted. Safe to repeat: existing entries are left as they are.
  */
-async function saveChainState(state: ChainState): Promise<void> {
-  await storage.set(HASH_CHAIN_STORAGE_KEY, state);
+async function migrateLegacyChain(nowMs: number): Promise<void> {
+  const legacy: any = await storage.get(HASH_CHAIN_STORAGE_KEY);
+  if (!legacy || !Array.isArray(legacy.chain)) return;
+  for (const e of legacy.chain as SnapshotHashChain[]) {
+    const ageMs = nowMs - Date.parse(e.appendedUtc);
+    if (!Number.isFinite(ageMs) || ageMs >= RETENTION_MS) continue;
+    const remainingSeconds = Math.max(60, Math.floor((RETENTION_MS - ageMs) / 1000));
+    try { await kvs.set(chainEntryKey(e.chainIndex), e, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'SECONDS', value: remainingSeconds } }); } catch { /* already imported */ }
+  }
+  const last = legacy.chain[legacy.chain.length - 1];
+  if (last && typeof last.chainHash === 'string') await kvs.set(CHAIN_HEAD_KEY, { lastIndex: last.chainIndex, lastHash: last.chainHash }, { ttl: CHAIN_TTL });
+  await storage.delete(HASH_CHAIN_STORAGE_KEY);
+}
+
+/** Current live chain view: entries inside the retention period, with an anchor when older entries have expired. */
+async function loadChainState(nowMs: number = Date.now()): Promise<ChainState | null> {
+  if (!(await loadHead(nowMs))) await migrateLegacyChain(nowMs);
+  const chain = await loadLiveEntries(nowMs);
+  if (chain.length === 0) return null;
+  const first = chain[0];
+  // Only a chain that no longer starts at index 0 is anchored (its earlier entries expired). A first entry at index 0 must start from the
+  // genesis hash, so tampering with it is still detected.
+  const anchored = first.chainIndex > 0;
+  return { chain, lastHash: chain[chain.length - 1].chainHash, ...(anchored ? { anchor: { index: first.chainIndex, previousHash: first.previousHash } } : {}) };
 }
 
 /**
@@ -134,71 +184,46 @@ export async function appendToChain(
     );
   }
 
-  // Load current chain state
-  const existing = await loadChainState();
-
-  const previousHash = existing ? existing.lastHash : GENESIS_HASH;
-  const newChainIndex = existing && existing.chain.length > 0 ? existing.chain[existing.chain.length - 1].chainIndex + 1 : 0;
-
-  // Compute hashes — all via canonicalStringify
+  const nowMs = Date.now();
+  if (!(await loadHead(nowMs))) await migrateLegacyChain(nowMs);
   const snapshotHash = sha256Hex(snapshotPayload);
-  const chainHash = sha256Hex({ previousHash, snapshotPayload });
-
-  // Integrity assertion: previousHash must match stored lastHash
-  if (existing && existing.lastHash !== previousHash) {
-    throw new Error(
-      `[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: previousHash mismatch. ` +
-      `Expected "${existing.lastHash}", got "${previousHash}"`
-    );
+  for (let attempt = 0; attempt < APPEND_ATTEMPTS; attempt++) {
+    const live = await loadLiveEntries(nowMs);
+    const head = await loadHead(nowMs);
+    const lastLive = live.length > 0 ? live[live.length - 1] : null;
+    const lastIndex = Math.max(lastLive ? lastLive.chainIndex : -1, head ? head.lastIndex : -1);
+    const previousHash = lastLive && (!head || lastLive.chainIndex >= head.lastIndex) ? lastLive.chainHash : head ? head.lastHash : GENESIS_HASH;
+    const newChainIndex = lastIndex + 1;
+    const chainHash = sha256Hex({ previousHash, snapshotPayload });
+    const newEntry: SnapshotHashChain = {
+      chainIndex: newChainIndex,
+      snapshotHash,
+      previousHash,
+      chainHash,
+      appendedUtc,
+      schemaVersion: snapshotPayload.schemaVersion,
+      ruleSetVersion: snapshotPayload.ruleSetVersion,
+    };
+    try {
+      // Atomic claim of the next index: exactly one concurrent appender can create this record.
+      await kvs.set(chainEntryKey(newChainIndex), newEntry, { keyPolicy: 'FAIL_IF_EXISTS', ttl: CHAIN_TTL });
+    } catch {
+      // Lost a race, or a previous append wrote its entry but not the head. A record past its expiry that has not been physically deleted
+      // yet is replaced; otherwise the loop re-reads and tries the next index.
+      const r: any = await kvs.get<SnapshotHashChain>(chainEntryKey(newChainIndex), { metadataFields: [MetadataField.EXPIRE_TIME] });
+      if (r && !isLiveEntry(r.value, r.expireTime, nowMs)) {
+        await kvs.set(chainEntryKey(newChainIndex), newEntry, { keyPolicy: 'OVERRIDE', ttl: CHAIN_TTL });
+      } else {
+        if (r && r.value && typeof r.value.chainHash === 'string' && r.value.previousHash === previousHash && !head) {
+          await kvs.set(CHAIN_HEAD_KEY, { lastIndex: r.value.chainIndex, lastHash: r.value.chainHash }, { ttl: CHAIN_TTL });
+        }
+        continue;
+      }
+    }
+    await kvs.set(CHAIN_HEAD_KEY, { lastIndex: newChainIndex, lastHash: chainHash }, { ttl: CHAIN_TTL });
+    return newEntry;
   }
-
-  // Integrity assertion: chainIndex must be exactly previous + 1
-  const expectedIndex = newChainIndex;
-  if (newChainIndex !== expectedIndex) {
-    throw new Error(
-      `[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: chainIndex mismatch. ` +
-      `Expected ${expectedIndex}, computed ${newChainIndex}`
-    );
-  }
-
-  const newEntry: SnapshotHashChain = {
-    chainIndex: newChainIndex,
-    snapshotHash,
-    previousHash,
-    chainHash,
-    appendedUtc,
-    schemaVersion: snapshotPayload.schemaVersion,
-    ruleSetVersion: snapshotPayload.ruleSetVersion,
-  };
-
-  const updatedChain: SnapshotHashChain[] = existing
-    ? [...existing.chain, newEntry]
-    : [newEntry];
-
-  // Retention: entries older than the retention period are pruned; the first kept entry becomes the verification anchor.
-  const cutoff = Date.parse(appendedUtc) - RETENTION_MS;
-  let firstKept = 0;
-  while (firstKept < updatedChain.length - 1 && Date.parse(updatedChain[firstKept].appendedUtc) <= cutoff) firstKept++;
-  const keptChain = firstKept > 0 ? updatedChain.slice(firstKept) : updatedChain;
-  const newAnchor = firstKept > 0
-    ? { index: keptChain[0].chainIndex, previousHash: keptChain[0].previousHash }
-    : existing?.anchor;
-
-  const newState: ChainState = {
-    chain: keptChain,
-    lastHash: chainHash,
-    ...(newAnchor ? { anchor: newAnchor } : {}),
-  };
-
-  // Persist — append-only (no in-place mutation)
-  await saveChainState(newState);
-
-  return newEntry;
-}
-
-/** Remove the whole chain (administrator-confirmed deletion of stored snapshots). Idempotent. */
-export async function deleteChain(): Promise<void> {
-  await storage.delete(HASH_CHAIN_STORAGE_KEY);
+  throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: could not claim the next chain index after repeated conflicts');
 }
 
 /**

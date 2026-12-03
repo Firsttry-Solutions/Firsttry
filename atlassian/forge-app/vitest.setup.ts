@@ -79,20 +79,11 @@ export function resetAllMocks() {
   vi.clearAllMocks();
 }
 
-// Default @forge/kvs mock for suites that predate the KVS retention work: it delegates to whatever @forge/api storage mock the suite
-// installed, so snapshot reads and writes stay visible to the suite's own in-memory store. TTL and expiry metadata are not simulated here;
-// tests/retention/retention.test.ts installs its own mock that does.
+// Default @forge/kvs mock for suites that predate the KVS work: a faithful fake (tests/__mocks__/kvs-fake.ts) whose records live in whatever
+// @forge/api storage mock the suite installed, so snapshot reads and writes stay visible to the suite's own in-memory store.
 vi.mock('@forge/kvs', async () => {
   const mod: any = await import('@forge/api');
-  const st = () => (mod.storage ?? mod.default?.storage);
-  const kvs = {
-    get: async (k: string, o?: unknown) => { const v = await st().get(k); if (v === undefined || v === null) return undefined; return o ? { value: v } : v; },
-    set: async (k: string, v: unknown) => { await st().set(k, v); },
-    delete: async (k: string) => { await st().delete(k); },
-    query: () => {
-      const q: any = { where: () => q, limit: () => q, cursor: () => q, getMany: async () => ({ results: [], nextCursor: undefined }) };
-      return q;
-    },
-  };
-  return { kvs, default: kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, WhereConditions: { beginsWith: (x: string) => x } };
+  const { createFakeKvs } = await import('./tests/__mocks__/kvs-fake');
+  const fake = createFakeKvs(() => (mod.storage ?? mod.default?.storage));
+  return { kvs: fake.kvs, default: fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME', CREATED_AT: 'CREATED_AT', UPDATED_AT: 'UPDATED_AT' }, WhereConditions: { beginsWith: (x: string) => x } };
 });

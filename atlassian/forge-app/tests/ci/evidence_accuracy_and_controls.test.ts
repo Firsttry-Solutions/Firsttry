@@ -80,9 +80,9 @@ describe('control states after one access review (the state the owner saw)', () 
   });
   it('a tampered chain is a real FAIL, not NOT READY', async () => {
     await call('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' });
-    const chain: any = kv.get('FT_SNAPSHOT_CHAIN_V1');
-    chain.chain[0].previousHash = 'f'.repeat(64);
-    kv.set('FT_SNAPSHOT_CHAIN_V1', chain);
+    const first: any = kv.get('ft:chain:v2:e:0000000000');
+    expect(first).toBeDefined();
+    kv.set('ft:chain:v2:e:0000000000', { ...first, previousHash: 'f'.repeat(64) });
     const gov: any = await call('ft_getEnterpriseGovernanceState_v1');
     expect(gov.ecl.ECL8.status).toBe('FAIL');
     expect(gov.proofs.chainVerified).toBe(false);
