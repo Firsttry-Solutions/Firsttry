@@ -10,7 +10,9 @@ echo "== 1. offline verification of the downloaded file"; node "$VERIFY" "$ZIP" 
 SHA=$(sha256sum "$ZIP" | cut -d' ' -f1); echo "zip sha256: $SHA"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT; unzip -q -o "$ZIP" -d "$TMP"
 echo "== 2. Forge runtime log match"
-LOGS=$(forge logs -e development --since "$SINCE" --non-interactive 2>/dev/null || true)
+# forge logs must run inside the app directory (manifest.yml) and needs an explicit line limit
+APPDIR="$HERE/../../atlassian/forge-app"
+LOGS=$(cd "$APPDIR" && forge logs -e development -n 1000 --since "$SINCE" --non-interactive 2>/dev/null || true)
 echo "$LOGS" | grep -F "FT_EVIDENCE_PACK_GENERATED" | grep -F "$SHA" >/dev/null && echo "MATCH: zip sha256 was logged by the Forge runtime" || echo "NO MATCH for the whole-zip hash in the Forge logs (file not produced by this runtime, or logs older than $SINCE)"
 for f in evidence.json report.pdf findings.csv project_access.csv group_project_access.csv README.txt; do
   [ -f "$TMP/$f" ] || continue; h=$(sha256sum "$TMP/$f" | cut -d' ' -f1)

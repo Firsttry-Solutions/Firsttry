@@ -85,6 +85,15 @@ async function readZip(u8){
     if(data.length!==usize||crc32(data)!==crc){f.push('CRC_MISMATCH: '+name);continue}
     entries[name]=data}
   return{entries:entries,failures:f}}
+function csvCell(v){var t=String(v).replace(/[\r\n]+/g,' ');if(/^[=+\-@\t]/.test(t))t="'"+t;return /[",]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}
+function csvText(h,rows){return [h].concat(rows).map(function(r){return r.map(csvCell).join(',')}).join('\r\n')+'\r\n'}
+function expectedCsv(ag){
+  function acc(a){var g=[];a.groups.forEach(function(x){if(g.indexOf(x.name)<0)g.push(x.name)});return [a.anyone,a.anyLoggedIn,g.join('; '),a.roles.join('; '),a.directUserGrants,a.roleUserActors,a.dynamicHolders.join('; ')]}
+  var pr=[];ag.projects.forEach(function(p){[['BROWSE_PROJECTS',p.browse],['ADMINISTER_PROJECTS',p.administer]].forEach(function(x){pr.push([p.key,p.name,p.style,p.schemeName,x[0]].concat(acc(x[1])))})});
+  return {
+    'findings.csv':csvText(['finding_id','severity','title','detected','applies_to_projects','why','evidence_sources','limitations','suggested_investigation'],ag.findings.map(function(f){return [f.id,f.severity,f.title,f.detected,f.appliesTo.join('; '),f.why,f.evidence.join('; '),f.limitations.join(' '),f.investigate]})),
+    'project_access.csv':csvText(['project_key','project_name','project_style','permission_scheme','permission','anonymous','any_logged_in_user','groups','project_roles','direct_user_grants','users_in_roles','dynamic_holders'],pr),
+    'group_project_access.csv':csvText(['group','project_key','permission','granted_via','permission_scheme'],ag.groupProjectAccess.map(function(r){return [r.group,r.projectKey,r.permission,r.via,r.schemeName]}))}}
 function csvRows(b){var t=dec(b);if(!t.length)return -1;var l=t.split('\r\n');if(l[l.length-1]==='')l.pop();return l.length-1}
 async function verify(u8){
   var z=await readZip(u8),entries=z.entries,F=z.failures.slice();
@@ -125,7 +134,8 @@ async function verify(u8){
               var z0=new Uint8Array(0);
               if(csvRows(entries['findings.csv']||z0)!==ag.findings.length)fail('CSV_EVIDENCE_MISMATCH','findings.csv rows differ from evidence.json');
               if(csvRows(entries['group_project_access.csv']||z0)!==ag.groupProjectAccess.length)fail('CSV_EVIDENCE_MISMATCH','group_project_access.csv rows differ from evidence.json');
-              if(csvRows(entries['project_access.csv']||z0)!==ag.projects.length*2)fail('CSV_EVIDENCE_MISMATCH','project_access.csv rows differ from evidence.json')}}
+              if(csvRows(entries['project_access.csv']||z0)!==ag.projects.length*2)fail('CSV_EVIDENCE_MISMATCH','project_access.csv rows differ from evidence.json');
+              try{var exp=expectedCsv(ag);Object.keys(exp).forEach(function(n){if(entries[n]&&dec(entries[n])!==exp[n])fail('CSV_EVIDENCE_MISMATCH',n+' values differ from evidence.json')})}catch(e){fail('INVALID_EVIDENCE','accessGrants records are malformed')}}}
           var pdf=entries['report.pdf'];
           if(pdf){var t=dec(pdf,'latin1');
             if(t.indexOf('%PDF-')!==0)fail('REPORT_NOT_PDF','report.pdf is not a PDF');
