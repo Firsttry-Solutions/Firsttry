@@ -4871,9 +4871,15 @@ function wireDeleteStoredEvidence(): void {
     if (confirmBtn.disabled) return;
     confirmBtn.disabled = true;
     try {
-      const r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: token, typedConfirmation: input.value.trim() }, FT_UI_REQ_ID) as any;
-      statusEl.textContent = String(r?.note || r?.reason || 'The request could not be completed.').slice(0, 300);
-      if (r?.ok) { token = ''; input.value = ''; input.hidden = true; confirmBtn.hidden = true; }
+      let r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: token, typedConfirmation: input.value.trim() }, FT_UI_REQ_ID) as any;
+      token = '';
+      // The server deletes in bounded steps; keep asking it to continue until it reports the final result.
+      for (let i = 0; r?.status === 'IN_PROGRESS' && i < 60; i++) {
+        statusEl.textContent = `Deleting… ${Number(r.deleted) || 0} removed so far.`;
+        r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONTINUE' }, FT_UI_REQ_ID) as any;
+      }
+      statusEl.textContent = String(r?.status === 'DELETED' ? r.note : r?.reason || 'The request could not be completed.').slice(0, 300);
+      if (r?.status === 'DELETED' || r?.status === 'IN_PROGRESS' || r?.status === 'PARTIAL') { input.value = ''; input.hidden = true; confirmBtn.hidden = true; }
     } catch { statusEl.textContent = 'The request could not be completed. Try again.'; }
     finally { confirmBtn.disabled = false; }
   });
