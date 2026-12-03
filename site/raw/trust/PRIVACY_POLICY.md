@@ -1,129 +1,41 @@
-# Privacy Policy
+# Privacy
 
-**Version**: 4.4.2  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
-**Review Cycle**: Annual
-**Doc ID**: FT-TRUST-004  
+This page describes what the FirstTry Evidence app for Jira does with personal data. It is a factual description of the software, not a legal privacy notice, and it is not a data processing agreement.
 
----
+## Currently released version (2.2.0)
 
-## 1. Overview
+- The released app adds one Jira administration page.
+- It declares no Jira permissions (scopes), so it cannot read Jira projects, issues or users through the Jira API.
+- It declares no app storage, so it keeps no records of its own.
+- It declares no external network access and no remote services, so it sends nothing to FirstTry or to any third party.
+- As a result, version 2.2.0 does not collect, store or transmit personal data to FirstTry.
 
-FirstTry is an Atlassian Forge application that reads Jira governance data and stores compliance snapshots in Atlassian's Forge Storage. This policy describes how FirstTry handles user data.
+These statements are taken from the app's declared Forge manifest for version 2.2.0 and were checked against Atlassian's record of the released version.
 
----
+## Proposed upgrade (not yet released)
 
-## 2. Data Collection
+A later version is being prepared. It is not available to customers until it is released and approved by a Jira site administrator. If released as proposed, it would:
 
-**Data collected**:
-- User names, email addresses, Jira user IDs (via GET /rest/api/3/myself and GET /rest/api/3/permissions)
-- Project metadata (names, leads, keys)
-- Permission and role assignments
+- Read Jira configuration and activity metadata (projects, permission schemes, roles, groups and user accounts) using the permissions read:jira-work and read:jira-user, as the administrator who runs a check.
+- Keep run snapshots in the app's own Atlassian-hosted Forge storage on your Jira site (permission storage:app).
+- Produce evidence exports for the administrator who requests them.
 
-**Data NOT collected**:
-- Jira issue content, comments, attachments
-- Jira user profile details beyond role/permission context
-- External collaboration data
-- API rate limit metrics (platform telemetry only)
+Further proposals for that version:
 
----
+- The collector is designed to record counts, group names, role names and project keys. It is designed not to store display names, email addresses or account IDs. This has been tested against test data only.
+- The app declares no external network access, so exports and snapshots are not sent to FirstTry.
+- Records written by earlier development builds of the app (not the released 2.2.0 app) may contain Jira account IDs. We have not confirmed whether any customer installation holds such records.
 
-## 3. Data Storage
+## Retention and deletion
 
-**Where**: Atlassian Forge Storage (encrypted at rest by Atlassian)
+- The app does not currently provide a customer-facing function to delete its stored data, and FirstTry does not state a retention period for it.
+- Data in Atlassian-hosted Forge storage belongs to your site's installation. Atlassian documents that hosted storage is retained for 28 days after an app is uninstalled; Atlassian's documentation, not this page, governs that period.
+- Version 2.2.0 stores no data, so there is nothing for it to retain or delete.
 
-**Duration**: 
-- Default: 90 days per snapshot retention policy
-- Configurable by Jira admin via uninstall or manual deletion
+## What this page does not claim
 
-**Deletion**: See [UNINSTALL_DELETION.md](UNINSTALL_DELETION.md)
+This page makes no statement about GDPR, UK GDPR, CCPA or other legal compliance, about data residency, or about security certifications, and FirstTry does not currently publish a data processing agreement. The Atlassian Cloud terms and Atlassian's own privacy documentation govern the platform the app runs on.
 
----
+## Contact
 
-## 4. Data Usage
-
-**Primary use**: Generating compliance evidence and governance reports visible to Jira administrators.
-
-**Secondary uses**: 
-- Audit trail (ledger) for forensic review
-- Export archive creation
-- Dashboard metrics display
-
-**No secondary uses**:
-- No AI training or model development
-- No third-party analytics integration
-- No behavior-based profiling or targeting
-- No selling or licensing of data
-
----
-
-## 5. Data Sharing
-
-**FirstTry shares data with**:
-- **Jira admin**: Via dashboard gadget and export downloads
-- **Atlassian platform**: KV store encryption and backups (platform-managed)
-
-**FirstTry does NOT share data with**:
-- External services or APIs (zero egress)
-- Third-party analytics providers
-- FirstTry SaaS backend (no FirstTry-owned services)
-- Competitors or partners
-
----
-
-## 6. User Rights (GDPR/CPRA Context)
-
-### Right to Access
-Users can request access to their personal data by asking the Jira admin to export compliance evidence (ZIP archive contains user IDs, names, emails).
-
-### Right to Deletion
-Users can request deletion via Jira admin:
-1. Admin uninstalls FirstTry app
-2. Request submitted to Jira admin or Atlassian support
-3. Deletion processed within 30 days (see UNINSTALL_DELETION.md)
-
-### Right to Portability
-Jira admin can export all data as ZIP archive (portable, machine-readable format).
-
-### Right to Object
-Users can request non-processing of their data (opt-out):
-- Not feasible: FirstTry requires user permission data for governance function
-- Alternative: Jira admin can uninstall app (full data deletion)
-
----
-
-## 7. International Transfers
-
-**Data residency**: Determined by customer's Jira Cloud region selection.
-- No independent regional processing by FirstTry
-- See [FORGE_PLATFORM_DEPENDENCY.md](FORGE_PLATFORM_DEPENDENCY.md) for residency guarantees
-
----
-
-## 8. Security
-
-See [SECURITY_OVERVIEW.md](SECURITY_OVERVIEW.md) for encryption, access control, and authentication details.
-
----
-
-## 9. Contact
-
-Privacy inquiries: [privacy@firsttry.run](mailto:privacy@firsttry.run) or see [SECURITY_CONTACT.md](SECURITY_CONTACT.md)
-
----
-
-## 10. Changes to This Policy
-
-We will:
-1. Update this document for material changes
-2. Commit updates to git with notice
-3. Notify customers via release notes (CHANGELOG.md)
-
----
-
-## References
-
-- [DATA_CLASSIFICATION_AND_PII.md](DATA_CLASSIFICATION_AND_PII.md): PII inventory
-- [UNINSTALL_DELETION.md](UNINSTALL_DELETION.md): Deletion workflow SLA
-- [FORGE_PLATFORM_DEPENDENCY.md](FORGE_PLATFORM_DEPENDENCY.md): Data residency
+Privacy questions: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions). Please do not include credentials or personal data in your first message. We do not guarantee a response time.

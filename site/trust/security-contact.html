@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Security Contact | FirstTry Trust Center</title>
-  <meta name="description" content="Enterprise security and compliance documentation for Atlassian Marketplace diligence and procurement reviews." />
+  <meta name="description" content="FirstTry Evidence app for Jira: factual trust documentation. Released version 2.2.0 and proposed upgrade are described separately." />
   <link rel="stylesheet" href="../assets/portal.css" />
 </head>
 <body class="doc-page">
@@ -39,7 +39,13 @@
         <li class="sidebar-item" data-search-title="subprocessors">
           <a href="./subprocessors.html">Subprocessors</a>
         </li>
-        <li class="sidebar-item" data-search-title="terms of service">
+                <li class="sidebar-item" data-search-title="support">
+          <a href="./support.html">Support</a>
+        </li>
+        <li class="sidebar-item" data-search-title="upgrading to the next version">
+          <a href="./customer-upgrade.html">Upgrading to the next version</a>
+        </li>
+<li class="sidebar-item" data-search-title="terms of service">
           <a href="./terms-of-service.html">Terms of Service</a>
         </li>
         <li class="sidebar-item" data-search-title="threat model (stride)">
@@ -158,113 +164,25 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Security Contact</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-02-26</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-002</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-03</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">On change</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-002</code></span></span></div>
           <h1>Security Contact</h1>
-<hr>
-<h2 id="primary-contact">Primary Contact<a href="#primary-contact" class="anchor-link" aria-label="Link to section: Primary Contact">&#182;</a></h2>
-<p><strong>Email</strong>: <a href="mailto:security.contact@firsttry.run">security.contact@firsttry.run</a></p>
-<p><strong>Emergency (Critical/P0 incidents only)</strong>: <a href="mailto:emergency@firsttry.run">emergency@firsttry.run</a></p>
-<p><strong>Supported channels</strong>:</p>
-<ul>
-<li>Email (preferred)</li>
-<li>Security contact in Jira marketplace (if published)</li>
-</ul>
-<hr>
-<h2 id="response-sla">Response SLA<a href="#response-sla" class="anchor-link" aria-label="Link to section: Response SLA">&#182;</a></h2>
-<ul>
-<li><strong>Initial acknowledgement</strong>: Within 24 business hours</li>
-<li><strong>Severity assessment</strong>: Within 48 business hours</li>
-<li><strong>Updates</strong>: At least every 5 business days during investigation</li>
-<li><strong>Resolution target</strong>: Based on severity (see <a href="../operations/INCIDENT_RESPONSE_PLAN.md">INCIDENT_RESPONSE_PLAN.md</a>)</li>
-</ul>
-<hr>
-<h2 id="incident-severity-classification">Incident Severity Classification<a href="#incident-severity-classification" class="anchor-link" aria-label="Link to section: Incident Severity Classification">&#182;</a></h2>
-<table>
-<thead>
-<tr>
-<th>Severity</th>
-<th>CVSS</th>
-<th>Example</th>
-<th>Response Time</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><strong>Critical</strong></td>
-<td>≥9.0</td>
-<td>Active exploit; data breach</td>
-<td>4 hours</td>
-</tr>
-<tr>
-<td><strong>High</strong></td>
-<td>7.0–8.9</td>
-<td>Privilege escalation; major vulnerability</td>
-<td>8 hours</td>
-</tr>
-<tr>
-<td><strong>Medium</strong></td>
-<td>4.0–6.9</td>
-<td>Minor vulnerability; limited impact</td>
-<td>24 hours</td>
-</tr>
-<tr>
-<td><strong>Low</strong></td>
-<td>&lt;4.0</td>
-<td>Informational findings</td>
-<td>5 days</td>
-</tr>
-</tbody></table>
-<hr>
-<h2 id="responsible-disclosure">Responsible Disclosure<a href="#responsible-disclosure" class="anchor-link" aria-label="Link to section: Responsible Disclosure">&#182;</a></h2>
-<p>We practice responsible disclosure. Please:</p>
-<ol>
-<li><strong>Report privately</strong>: Send vulnerability details to <a href="mailto:security.contact@firsttry.run">security.contact@firsttry.run</a> (not public channels)</li>
-<li><strong>Provide details</strong>: Include:<ul>
-<li>Description of the vulnerability</li>
-<li>Steps to reproduce</li>
-<li>Impact assessment</li>
-<li>Your contact information</li>
-</ul>
-</li>
-<li><strong>Allow time</strong>: Wait 90 days before public disclosure (or sooner if we patch)</li>
-<li><strong>Avoid harm</strong>: Do not exploit vulnerabilities; do not access other tenants&#39; data</li>
-</ol>
-<hr>
-<h2 id="what-qualifies-as-a-security-issue">What Qualifies as a Security Issue<a href="#what-qualifies-as-a-security-issue" class="anchor-link" aria-label="Link to section: What Qualifies as a Security Issue">&#182;</a></h2>
-<p><strong>Report to us</strong>:</p>
-<ul>
-<li>Authentication/authorization bypass</li>
-<li>Scope escalation (app requesting unauthorized Jira scopes)</li>
-<li>Data leakage to external services</li>
-<li>Cryptographic weaknesses in export signing</li>
-<li>Tenant isolation bypass</li>
-<li>Unpatched dependency vulnerabilities</li>
-</ul>
-<p><strong>Report to Atlassian</strong> (not FirstTry):</p>
-<ul>
-<li>Forge platform vulnerabilities</li>
-<li>Jira Cloud API vulnerabilities</li>
-<li>Atlassian infrastructure issues</li>
-<li>Forge Storage encryption weaknesses</li>
-</ul>
-<hr>
-<h2 id="security-contact-verification">Security Contact Verification<a href="#security-contact-verification" class="anchor-link" aria-label="Link to section: Security Contact Verification">&#182;</a></h2>
-<p>To verify this security contact email is legitimate:</p>
-<ol>
-<li>Check Atlassian Marketplace listing (FirstTry app page)</li>
-<li>Check docs/trust/SECURITY_TXT.md for DNSSEC-signed contact (if using .well-known/security.txt)</li>
-</ol>
-<hr>
-<h2 id="references">References<a href="#references" class="anchor-link" aria-label="Link to section: References">&#182;</a></h2>
-<ul>
-<li><a href="VULNERABILITY_DISCLOSURE_POLICY.md">VULNERABILITY_DISCLOSURE_POLICY.md</a>: Detailed disclosure process</li>
-<li><a href="../operations/INCIDENT_RESPONSE_PLAN.md">INCIDENT_RESPONSE_PLAN.md</a>: Incident handling</li>
-<li><a href="SECURITY_OVERVIEW.md">SECURITY_OVERVIEW.md</a>: Security model</li>
-</ul>
-
+          <hr>
+          <p>Send security reports and security questions to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a> with the word "Security" in the subject.</p>
+          <h2 id="what-to-include">What to include<a href="#what-to-include" class="anchor-link" aria-label="Link to section: What to include">&#182;</a></h2>
+          <ul>
+          <li>The app version and the Jira site type (do not send credentials or customer data).</li>
+          <li>A description of the issue and how to reproduce it.</li>
+          </ul>
+          <h2 id="what-this-page-does-not-promise">What this page does not promise<a href="#what-this-page-does-not-promise" class="anchor-link" aria-label="Link to section: What this page does not promise">&#182;</a></h2>
+          <ul>
+          <li>No response or fix time is guaranteed. We will acknowledge reports and respond as soon as reasonably practicable.</li>
+          <li>No bug bounty is offered.</li>
+          </ul>
+          <p>Vulnerabilities in Atlassian Forge, Jira Cloud or other Atlassian services should be reported to Atlassian.</p>
         </article>
       </main>
       <footer id="page-footer">
-        <p>Portal Pack Version: 4.4.2 | FirstTry Trust Center | Contact: <a href="mailto:security.contact@firsttry.run">security.contact@firsttry.run</a></p>
+        <p>Portal Pack Version: 4.4.2 | FirstTry Trust Center | Contact: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
       </footer>
     </div>
     <aside id="meta-panel">
@@ -274,8 +192,8 @@
     <dt>Doc ID</dt><dd><code>FT-TRUST-002</code></dd>
     <dt>Version</dt><dd>4.4.2</dd>
     <dt>Owner</dt><dd>FirstTry Solutions</dd>
-    <dt>Last Updated</dt><dd>2026-02-26</dd>
-    <dt>Review Cycle</dt><dd>Annual</dd>
+    <dt>Last Updated</dt><dd>2026-12-03</dd>
+    <dt>Review Cycle</dt><dd>On change</dd>
   </dl>
   <div class="meta-actions">
     <a href="../raw/trust/SECURITY_CONTACT.md" class="btn-raw" target="_blank">&#128196; View raw markdown</a>

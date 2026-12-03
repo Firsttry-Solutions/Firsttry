@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Privacy Policy | FirstTry Trust Center</title>
-  <meta name="description" content="Enterprise security and compliance documentation for Atlassian Marketplace diligence and procurement reviews." />
+  <title>Privacy | FirstTry Trust Center</title>
+  <meta name="description" content="FirstTry Evidence app for Jira: factual trust documentation. Released version 2.2.0 and proposed upgrade are described separately." />
   <link rel="stylesheet" href="../assets/portal.css" />
 </head>
 <body class="doc-page">
@@ -39,7 +39,13 @@
         <li class="sidebar-item" data-search-title="subprocessors">
           <a href="./subprocessors.html">Subprocessors</a>
         </li>
-        <li class="sidebar-item" data-search-title="terms of service">
+                <li class="sidebar-item" data-search-title="support">
+          <a href="./support.html">Support</a>
+        </li>
+        <li class="sidebar-item" data-search-title="upgrading to the next version">
+          <a href="./customer-upgrade.html">Upgrading to the next version</a>
+        </li>
+<li class="sidebar-item" data-search-title="terms of service">
           <a href="./terms-of-service.html">Terms of Service</a>
         </li>
         <li class="sidebar-item" data-search-title="threat model (stride)">
@@ -155,120 +161,49 @@
         <span class="portal-title-bar">FirstTry Trust Center</span>
         <span class="version-badge">v4.4.2</span>
       </header>
-      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Privacy Policy</span></nav>
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Security Contact</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-02-26</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-004</code></span></span></div>
-          <h1>Privacy Policy</h1>
-<hr>
-<h2 id="1-overview">1. Overview<a href="#1-overview" class="anchor-link" aria-label="Link to section: 1. Overview">&#182;</a></h2>
-<p>FirstTry is an Atlassian Forge application that reads Jira governance data and stores compliance snapshots in Atlassian&#39;s Forge Storage. This policy describes how FirstTry handles user data.</p>
-<hr>
-<h2 id="2-data-collection">2. Data Collection<a href="#2-data-collection" class="anchor-link" aria-label="Link to section: 2. Data Collection">&#182;</a></h2>
-<p><strong>Data collected</strong>:</p>
-<ul>
-<li>User names, email addresses, Jira user IDs (via GET /rest/api/3/myself and GET /rest/api/3/permissions)</li>
-<li>Project metadata (names, leads, keys)</li>
-<li>Permission and role assignments</li>
-</ul>
-<p><strong>Data NOT collected</strong>:</p>
-<ul>
-<li>Jira issue content, comments, attachments</li>
-<li>Jira user profile details beyond role/permission context</li>
-<li>External collaboration data</li>
-<li>API rate limit metrics (platform telemetry only)</li>
-</ul>
-<hr>
-<h2 id="3-data-storage">3. Data Storage<a href="#3-data-storage" class="anchor-link" aria-label="Link to section: 3. Data Storage">&#182;</a></h2>
-<p><strong>Where</strong>: Atlassian Forge Storage (encrypted at rest by Atlassian)</p>
-<p><strong>Duration</strong>: </p>
-<ul>
-<li>Default: 90 days per snapshot retention policy</li>
-<li>Configurable by Jira admin via uninstall or manual deletion</li>
-</ul>
-<p><strong>Deletion</strong>: See <a href="UNINSTALL_DELETION.md">UNINSTALL_DELETION.md</a></p>
-<hr>
-<h2 id="4-data-usage">4. Data Usage<a href="#4-data-usage" class="anchor-link" aria-label="Link to section: 4. Data Usage">&#182;</a></h2>
-<p><strong>Primary use</strong>: Generating compliance evidence and governance reports visible to Jira administrators.</p>
-<p><strong>Secondary uses</strong>: </p>
-<ul>
-<li>Audit trail (ledger) for forensic review</li>
-<li>Export archive creation</li>
-<li>Dashboard metrics display</li>
-</ul>
-<p><strong>No secondary uses</strong>:</p>
-<ul>
-<li>No AI training or model development</li>
-<li>No third-party analytics integration</li>
-<li>No behavior-based profiling or targeting</li>
-<li>No selling or licensing of data</li>
-</ul>
-<hr>
-<h2 id="5-data-sharing">5. Data Sharing<a href="#5-data-sharing" class="anchor-link" aria-label="Link to section: 5. Data Sharing">&#182;</a></h2>
-<p><strong>FirstTry shares data with</strong>:</p>
-<ul>
-<li><strong>Jira admin</strong>: Via dashboard gadget and export downloads</li>
-<li><strong>Atlassian platform</strong>: KV store encryption and backups (platform-managed)</li>
-</ul>
-<p><strong>FirstTry does NOT share data with</strong>:</p>
-<ul>
-<li>External services or APIs (zero egress)</li>
-<li>Third-party analytics providers</li>
-<li>FirstTry SaaS backend (no FirstTry-owned services)</li>
-<li>Competitors or partners</li>
-</ul>
-<hr>
-<h2 id="6-user-rights-gdpr-cpra-context">6. User Rights (GDPR/CPRA Context)<a href="#6-user-rights-gdpr-cpra-context" class="anchor-link" aria-label="Link to section: 6. User Rights (GDPR/CPRA Context)">&#182;</a></h2>
-<h3 id="right-to-access">Right to Access<a href="#right-to-access" class="anchor-link" aria-label="Link to section: Right to Access">&#182;</a></h3>
-<p>Users can request access to their personal data by asking the Jira admin to export compliance evidence (ZIP archive contains user IDs, names, emails).</p>
-<h3 id="right-to-deletion">Right to Deletion<a href="#right-to-deletion" class="anchor-link" aria-label="Link to section: Right to Deletion">&#182;</a></h3>
-<p>Users can request deletion via Jira admin:</p>
-<ol>
-<li>Admin uninstalls FirstTry app</li>
-<li>Request submitted to Jira admin or Atlassian support</li>
-<li>Deletion processed within 30 days (see UNINSTALL_DELETION.md)</li>
-</ol>
-<h3 id="right-to-portability">Right to Portability<a href="#right-to-portability" class="anchor-link" aria-label="Link to section: Right to Portability">&#182;</a></h3>
-<p>Jira admin can export all data as ZIP archive (portable, machine-readable format).</p>
-<h3 id="right-to-object">Right to Object<a href="#right-to-object" class="anchor-link" aria-label="Link to section: Right to Object">&#182;</a></h3>
-<p>Users can request non-processing of their data (opt-out):</p>
-<ul>
-<li>Not feasible: FirstTry requires user permission data for governance function</li>
-<li>Alternative: Jira admin can uninstall app (full data deletion)</li>
-</ul>
-<hr>
-<h2 id="7-international-transfers">7. International Transfers<a href="#7-international-transfers" class="anchor-link" aria-label="Link to section: 7. International Transfers">&#182;</a></h2>
-<p><strong>Data residency</strong>: Determined by customer&#39;s Jira Cloud region selection.</p>
-<ul>
-<li>No independent regional processing by FirstTry</li>
-<li>See <a href="FORGE_PLATFORM_DEPENDENCY.md">FORGE_PLATFORM_DEPENDENCY.md</a> for residency guarantees</li>
-</ul>
-<hr>
-<h2 id="8-security">8. Security<a href="#8-security" class="anchor-link" aria-label="Link to section: 8. Security">&#182;</a></h2>
-<p>See <a href="SECURITY_OVERVIEW.md">SECURITY_OVERVIEW.md</a> for encryption, access control, and authentication details.</p>
-<hr>
-<h2 id="9-contact">9. Contact<a href="#9-contact" class="anchor-link" aria-label="Link to section: 9. Contact">&#182;</a></h2>
-<p>Privacy inquiries: <a href="mailto:privacy@firsttry.run">privacy@firsttry.run</a> or see <a href="SECURITY_CONTACT.md">SECURITY_CONTACT.md</a></p>
-<hr>
-<h2 id="10-changes-to-this-policy">10. Changes to This Policy<a href="#10-changes-to-this-policy" class="anchor-link" aria-label="Link to section: 10. Changes to This Policy">&#182;</a></h2>
-<p>We will:</p>
-<ol>
-<li>Update this document for material changes</li>
-<li>Commit updates to git with notice</li>
-<li>Notify customers via release notes (CHANGELOG.md)</li>
-</ol>
-<hr>
-<h2 id="references">References<a href="#references" class="anchor-link" aria-label="Link to section: References">&#182;</a></h2>
-<ul>
-<li><a href="DATA_CLASSIFICATION_AND_PII.md">DATA_CLASSIFICATION_AND_PII.md</a>: PII inventory</li>
-<li><a href="UNINSTALL_DELETION.md">UNINSTALL_DELETION.md</a>: Deletion workflow SLA</li>
-<li><a href="FORGE_PLATFORM_DEPENDENCY.md">FORGE_PLATFORM_DEPENDENCY.md</a>: Data residency</li>
-</ul>
-
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-03</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">On change</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-004</code></span></span></div>
+          <h1>Privacy</h1>
+          <hr>
+          <p>This page describes what the FirstTry Evidence app for Jira does with personal data. It is a factual description of the software, not a legal privacy notice, and it is not a data processing agreement.</p>
+          <h2 id="currently-released-version-2-2-0">Currently released version (2.2.0)<a href="#currently-released-version-2-2-0" class="anchor-link" aria-label="Link to section: Currently released version (2.2.0)">&#182;</a></h2>
+          <ul>
+          <li>The released app adds one Jira administration page.</li>
+          <li>It declares no Jira permissions (scopes), so it cannot read Jira projects, issues or users through the Jira API.</li>
+          <li>It declares no app storage, so it keeps no records of its own.</li>
+          <li>It declares no external network access and no remote services, so it sends nothing to FirstTry or to any third party.</li>
+          <li>As a result, version 2.2.0 does not collect, store or transmit personal data to FirstTry.</li>
+          </ul>
+          <p>These statements are taken from the app's declared Forge manifest for version 2.2.0 and were checked against Atlassian's record of the released version.</p>
+          <h2 id="proposed-upgrade-not-yet-released">Proposed upgrade (not yet released)<a href="#proposed-upgrade-not-yet-released" class="anchor-link" aria-label="Link to section: Proposed upgrade (not yet released)">&#182;</a></h2>
+          <p>A later version is being prepared. It is not available to customers until it is released and approved by a Jira site administrator. If released as proposed, it would:</p>
+          <ul>
+          <li>Read Jira configuration and activity metadata (projects, permission schemes, roles, groups and user accounts) using the permissions read:jira-work and read:jira-user, as the administrator who runs a check.</li>
+          <li>Keep run snapshots in the app's own Atlassian-hosted Forge storage on your Jira site (permission storage:app).</li>
+          <li>Produce evidence exports for the administrator who requests them.</li>
+          </ul>
+          <p>Further proposals for that version:</p>
+          <ul>
+          <li>The collector is designed to record counts, group names, role names and project keys. It is designed not to store display names, email addresses or account IDs. This has been tested against test data only.</li>
+          <li>The app declares no external network access, so exports and snapshots are not sent to FirstTry.</li>
+          <li>Records written by earlier development builds of the app (not the released 2.2.0 app) may contain Jira account IDs. We have not confirmed whether any customer installation holds such records.</li>
+          </ul>
+          <h2 id="retention-and-deletion">Retention and deletion<a href="#retention-and-deletion" class="anchor-link" aria-label="Link to section: Retention and deletion">&#182;</a></h2>
+          <ul>
+          <li>The app does not currently provide a customer-facing function to delete its stored data, and FirstTry does not state a retention period for it.</li>
+          <li>Data in Atlassian-hosted Forge storage belongs to your site's installation. Atlassian documents that hosted storage is retained for 28 days after an app is uninstalled; Atlassian's documentation, not this page, governs that period.</li>
+          <li>Version 2.2.0 stores no data, so there is nothing for it to retain or delete.</li>
+          </ul>
+          <h2 id="what-this-page-does-not-claim">What this page does not claim<a href="#what-this-page-does-not-claim" class="anchor-link" aria-label="Link to section: What this page does not claim">&#182;</a></h2>
+          <p>This page makes no statement about GDPR, UK GDPR, CCPA or other legal compliance, about data residency, or about security certifications, and FirstTry does not currently publish a data processing agreement. The Atlassian Cloud terms and Atlassian's own privacy documentation govern the platform the app runs on.</p>
+          <h2 id="contact">Contact<a href="#contact" class="anchor-link" aria-label="Link to section: Contact">&#182;</a></h2>
+          <p>Privacy questions: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>. Please do not include credentials or personal data in your first message. We do not guarantee a response time.</p>
         </article>
       </main>
       <footer id="page-footer">
-        <p>Portal Pack Version: 4.4.2 | FirstTry Trust Center | Contact: <a href="mailto:security.contact@firsttry.run">security.contact@firsttry.run</a></p>
+        <p>Portal Pack Version: 4.4.2 | FirstTry Trust Center | Contact: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
       </footer>
     </div>
     <aside id="meta-panel">
@@ -278,8 +213,8 @@
     <dt>Doc ID</dt><dd><code>FT-TRUST-004</code></dd>
     <dt>Version</dt><dd>4.4.2</dd>
     <dt>Owner</dt><dd>FirstTry Solutions</dd>
-    <dt>Last Updated</dt><dd>2026-02-26</dd>
-    <dt>Review Cycle</dt><dd>Annual</dd>
+    <dt>Last Updated</dt><dd>2026-12-03</dd>
+    <dt>Review Cycle</dt><dd>On change</dd>
   </dl>
   <div class="meta-actions">
     <a href="../raw/trust/PRIVACY_POLICY.md" class="btn-raw" target="_blank">&#128196; View raw markdown</a>
