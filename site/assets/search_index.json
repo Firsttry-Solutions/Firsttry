@@ -32,7 +32,7 @@
     "doc_id": "FT-TRUST-002",
     "group": "Trust Center",
     "headings": [],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-002 --- Contact channel being set up. No contact address is published. No monitored security mailbox, web form or othe"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-03 Review Cycle : On change Doc ID : FT-TRUST-002 --- Send security reports and security questions to contact.us@opsiq.solutions, with \"Security\" in the subject. Pl"
   },
   {
     "title": "Vulnerability Reporting",
@@ -44,7 +44,7 @@
       "Problems in the Atlassian platform",
       "What this page does not promise"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-003 --- Contact channel being set up. No contact address is published. The channel for security reports will be publis"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-03 Review Cycle : On change Doc ID : FT-TRUST-003 --- Email contact.us@opsiq.solutions with \"Security\" in the subject. Describe the issue, the app version and the s"
   },
   {
     "title": "Privacy",
@@ -52,12 +52,15 @@
     "doc_id": "FT-TRUST-004",
     "group": "Trust Center",
     "headings": [
-      "What the app does with personal data",
-      "Jira user data",
+      "Released version 2.2.0 (currently distributed on the Atlassian Marketplace)",
+      "Vendor-accessible Forge diagnostics (applies to any app version)",
+      "Proposed upgrade (not yet released; needs administrator approval of new permissions)",
+      "Support correspondence (separate from the app)",
       "Retention and deletion",
+      "What this page does not claim",
       "Contact"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-004 --- This page states what personal data the app handles. It is a factual description, not a contract and not a leg"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-03 Review Cycle : On change Doc ID : FT-TRUST-004 --- This page describes what the FirstTry Evidence app for Jira and FirstTry's support correspondence do with pers"
   },
   {
     "title": "Subprocessors",
@@ -65,18 +68,50 @@
     "doc_id": "FT-TRUST-005",
     "group": "Trust Center",
     "headings": [
-      "Summary",
+      "Released version 2.2.0",
+      "Proposed upgrade (not yet released)",
+      "Vendor operations",
       "Documentation website"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-005 --- The app runs on Atlassian Forge and declares no external network access, so the app does not send app data to "
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-03 Review Cycle : On change Doc ID : FT-TRUST-005 --- The app runs on Atlassian Forge and declares no external network access, no storage and no Jira permissions. W"
   },
   {
     "title": "Terms",
     "route": "trust/terms-of-service.html",
     "doc_id": "FT-TRUST-006",
     "group": "Trust Center",
-    "headings": [],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-006 --- No terms of service are published on this site. This documentation site does not add to or replace any terms t"
+    "headings": [
+      "Which agreement applies"
+    ],
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-03 Review Cycle : On change Doc ID : FT-TRUST-006 --- FirstTry does not publish separate customer terms on this documentation site. The FirstTry Evidence app for Ji"
+  },
+  {
+    "title": "Support",
+    "route": "trust/support.html",
+    "doc_id": "FT-TRUST-020",
+    "group": "Trust Center",
+    "headings": [
+      "Please include",
+      "What this page does not promise",
+      "Current version",
+      "Free educational resources"
+    ],
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-03 Review Cycle : On change Doc ID : FT-TRUST-020 --- Email contact.us@opsiq.solutions for help with the FirstTry Evidence app for Jira. - The app version shown on"
+  },
+  {
+    "title": "Upgrading to the next version",
+    "route": "trust/customer-upgrade.html",
+    "doc_id": "FT-TRUST-021",
+    "group": "Trust Center",
+    "headings": [
+      "Why an upgrade is proposed",
+      "What stays the same",
+      "The three new permissions",
+      "If you do not approve",
+      "If you change your mind",
+      "What is not yet settled"
+    ],
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-03 Review Cycle : On change Doc ID : FT-TRUST-021 --- This page is for Jira site administrators. It describes a proposed upgrade that has not been released. The ver"
   },
   {
     "title": "Threat Model (withdrawn)",
@@ -156,12 +191,13 @@
     "doc_id": "FT-TRUST-015",
     "group": "Trust Center",
     "headings": [
+      "Released version 2.2.0",
+      "Proposed upgrade: what it would store and for how long",
       "Where data is stored",
-      "What the app does about deletion",
       "Uninstall",
       "Exports"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-015 --- Last reviewed 2026-11-30. The app stores its records in its own Forge hosted storage on your Jira site. Atlass"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-03 Review Cycle : On change Doc ID : FT-TRUST-015 --- Last reviewed 2026-12-03. 2.2.0 declares no app storage, so it declares nothing that would be retained in your"
   },
   {
     "title": "Export",
@@ -193,7 +229,7 @@
     "doc_id": "FT-TRUST-019",
     "group": "Trust Center",
     "headings": [],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-019 --- > Withdrawn on 2026-11-30. No machine-readable security policy file is published for this site. The earlier te"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-03 Review Cycle : On change Doc ID : FT-TRUST-019 --- No machine-readable security policy file is published for this site, and no file exists at a .well-known/secur"
   },
   {
     "title": "Service Commitments (withdrawn)",
@@ -225,7 +261,7 @@
       "Scope",
       "Security reports"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-OPS-003 --- Contact channel being set up. No contact address is published. - No support channel is currently published. Noth"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-OPS-003 --- Contact channel being set up. Until it is verified as monitored, correspondence goes to"
   },
   {
     "title": "Business Continuity (withdrawn)",
@@ -317,7 +353,7 @@
     "doc_id": "FT-PROC-003",
     "group": "Procurement",
     "headings": [],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-PROC-003 --- > Withdrawn on 2026-11-30. No mapping to any control framework is published. The earlier text has been removed "
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-PROC-003 --- > Withdrawn on 2026-11-30. No mapping to any control framework is published. The earlier text has been removed"
   },
   {
     "title": "Retention",
@@ -325,7 +361,7 @@
     "doc_id": "FT-EVID-001",
     "group": "Evidence",
     "headings": [],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-EVID-001 --- The app does not provide a customer-facing function to delete stored data. Atlassian's Forge storage reference "
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-EVID-001 --- The app does not provide a customer-facing function to delete stored data. Atlassian's Forge storage reference"
   },
   {
     "title": "Evidence Index",

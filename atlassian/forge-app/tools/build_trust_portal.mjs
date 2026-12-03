@@ -256,7 +256,7 @@ function buildPageHtml(item, mdContent) {
         </article>
       </main>
       <footer id="page-footer">
-        <p>Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} | ${escHtml(PORTAL_TITLE)} | Contact: security contact channel being set up</p>
+        <p>Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} | ${escHtml(PORTAL_TITLE)} | Contact: contact.us@opsiq.solutions</p>
       </footer>
     </div>
     ${metaPanel}
@@ -293,7 +293,7 @@ for (const group of NAV) {
       doc_id:  item.doc_id,
       group:   group.group,
       headings,
-      excerpt: bodyText.slice(0, 220),
+      excerpt: bodyText.slice(0, 220).replace(/[A-Za-z0-9._%+-]*@[A-Za-z0-9.-]*$/, '').trimEnd(),  // never cut an address in half
     });
   }
 }
@@ -370,7 +370,7 @@ a:hover{text-decoration:underline;color:var(--brand-dark)}
 
 /* Content */
 #content{flex:1;padding:28px 32px 40px;background:var(--white);max-width:900px}
-.doc-content{line-height:1.72}
+.doc-content{line-height:1.72;overflow-wrap:anywhere}
 .doc-content h1{font-size:1.6rem;margin-bottom:8px;color:var(--brand-dark)}
 .doc-content h2{font-size:1.22rem;margin:28px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border);color:var(--text)}
 .doc-content h3{font-size:1.04rem;margin:22px 0 8px;color:var(--text)}
@@ -713,12 +713,9 @@ const INDEX_HTML = `<!DOCTYPE html>
 
     <div class="contact-block">
       <h3>Contact</h3>
-      <p>Contact channel being set up. No contact address is published; none has been verified by the owner.</p>
+      <p>Contact channel being set up. Until it is verified as monitored, correspondence goes to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>. No response time is promised.</p>
       <ul>
-        <li>General enquiries: contact channel being set up</li>
-        <li>Support: support contact channel being set up</li>
-        <li>Security disclosures: security contact channel being set up</li>
-        <li>Privacy requests: privacy contact channel being set up</li>
+        <li>General enquiries, support, privacy requests and security reports: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></li>
       </ul>
     </div>
 

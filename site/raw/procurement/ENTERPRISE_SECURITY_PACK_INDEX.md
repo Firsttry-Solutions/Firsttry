@@ -36,4 +36,4 @@ Pages marked withdrawn say so on the page.
 
 ## Contact
 
-Contact channel being set up. No contact address is published.
+Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No response time is promised.

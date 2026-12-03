@@ -2,28 +2,47 @@
 
 **Version**: 4.4.2  
 **Owner**: FirstTry  
-**Last Updated**: 2026-11-30  
+**Last Updated**: 2026-12-03  
 **Review Cycle**: On change  
 **Doc ID**: FT-TRUST-004  
 
 ---
 
-This page states what personal data the app handles. It is a factual description, not a contract and not a legal privacy notice.
+This page describes what the FirstTry Evidence app for Jira and FirstTry's support correspondence do with personal data. It is a factual description, not a contract and not a legal privacy notice. It has not been reviewed by a lawyer and makes no claim of legal compliance.
 
-## What the app does with personal data
+## Released version 2.2.0 (currently distributed on the Atlassian Marketplace)
 
-- The app runs inside your Jira Cloud site on Atlassian Forge. It declares no external network access.
-- It reads data from Jira with the scopes shown at install.
-- It stores its records in its own Forge app storage on your site.
+What is declared. The app's published Forge manifest for 2.2.0 declares one Jira administration page, no Jira permissions (scopes), no app storage, no external network access and no remote services. We confirmed these declarations with Atlassian's record of the released version.
 
-## Jira user data
+What was observed. On 3 December 2026 the administration page on one Jira site (an installation controlled by FirstTry) showed only the app title and the text "Hello, world!". It showed no evidence collection, permission analysis, snapshot history or export interface. We have not observed what the page does on other installations.
 
-Jira user data can include account IDs, display names and email addresses. In versions that include the access review feature, the access review reads user display names and email addresses from Jira in memory while it runs. The records the app stores do not hold display names or email addresses; where the access review is included, they hold account IDs. Which version you have installed determines which Jira data the app can read; the install consent screen shows the scopes.
+What is not verified. We do not have the source code of the released backend function, so we have not reviewed what it does with the request it receives or what it writes to logs. Declared capabilities limit what the app can do through Forge's APIs, but we do not infer from them that no personal data is ever handled. Statements about 2.2.0 should be read as declarations and limited observations, not as a verified guarantee.
+
+## Vendor-accessible Forge diagnostics (applies to any app version)
+
+Atlassian provides app developers with access to the logs of the app's installations through the Forge developer console. Atlassian documents that logs are enabled by default when an app is installed, that a site administrator can disable log access, and that logs are available for the past 30 days (Atlassian, "View app logs", developer.atlassian.com/platform/forge/view-app-logs/). Atlassian also documents that logs may contain customer or personal data depending on what an app writes (Atlassian, "Logging guidelines for app developers", developer.atlassian.com/platform/forge/logging-guidelines/). Logs of every installation of the app that has not disabled access are therefore visible to the people who hold developer access to the app. We have not audited what the released version writes to logs.
+
+## Proposed upgrade (not yet released; needs administrator approval of new permissions)
+
+The proposed upgrade would add an evidence dashboard and administration page. If released as proposed:
+
+- It would use read:jira-work to read project, permission-scheme and role configuration, and read:jira-user to enumerate user accounts, and storage:app to keep its records in Atlassian-hosted Forge storage on your site. See Upgrading to the next version for what each is used for.
+- Stored snapshots are designed to hold counts, group names, role names and project keys, not display names, email addresses or account IDs. The access review reads display names and email addresses from Jira in memory while it runs. This has been tested on test data and one staging session; we do not guarantee that every installation or every earlier build behaves identically, and earlier builds of the app may have stored account IDs.
+- It declares no external network access, so exports and snapshots are not sent to FirstTry. Exports are files the requesting administrator downloads.
+- Logs written by the upgrade are intended to hold markers, counts and snapshot identifiers. One staging session was checked and contained no email address or account ID; that is not a guarantee.
+
+## Support correspondence (separate from the app)
+
+If you email contact.us@opsiq.solutions, FirstTry receives the content of your message and your email address, and any attachments you send. This is handled by FirstTry's email service, separately from anything the app does inside your Jira site. Please do not send credentials, Jira exports or personal data. We state no retention period for correspondence on this page.
 
 ## Retention and deletion
 
-The app does not provide a customer-facing function to delete stored data. Data in Forge hosted storage persists until it is deleted by the app or removed under Atlassian's documented lifecycle; see the Uninstall and Data Handling page. No retention period is stated here.
+The app does not delete snapshots, and the proposed upgrade sets no expiry on them. See Uninstall and Data Handling for the storage lifecycle. Atlassian-hosted storage is removed under Atlassian's documented lifecycle after uninstall. We state no retention period and do not offer a customer-facing deletion function.
+
+## What this page does not claim
+
+This page makes no statement about GDPR, UK GDPR, CCPA or other legal compliance, data residency, certifications or a data processing agreement.
 
 ## Contact
 
-Contact channel being set up. No contact address is published. Until a channel is published we cannot offer a monitored address for privacy requests.
+Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No response time is promised.

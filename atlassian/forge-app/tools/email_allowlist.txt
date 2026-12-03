@@ -1,2 +1,4 @@
-# No contact address is verified for FirstTry Evidence: this allowlist is intentionally empty.
-# Add an address only after the owner verifies the mailbox, in the same reviewed change as the gate self-test.
+# Provisional correspondence address published at the owner's written direction on 2026-12-03.
+# Mailbox monitoring is NOT verified: documents must keep the 'contact channel being set up' statement beside it.
+# No other address is approved. Add an address only in a reviewed change with the gate self-test.
+contact.us@opsiq.solutions

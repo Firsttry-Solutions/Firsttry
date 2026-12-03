@@ -64,7 +64,7 @@ a:hover{text-decoration:underline;color:var(--brand-dark)}
 
 /* Content */
 #content{flex:1;padding:28px 32px 40px;background:var(--white);max-width:900px}
-.doc-content{line-height:1.72}
+.doc-content{line-height:1.72;overflow-wrap:anywhere}
 .doc-content h1{font-size:1.6rem;margin-bottom:8px;color:var(--brand-dark)}
 .doc-content h2{font-size:1.22rem;margin:28px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border);color:var(--text)}
 .doc-content h3{font-size:1.04rem;margin:22px 0 8px;color:var(--text)}

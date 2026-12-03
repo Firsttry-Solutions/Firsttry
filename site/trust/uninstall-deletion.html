@@ -42,6 +42,12 @@
         <li class="sidebar-item" data-search-title="terms">
           <a href="./terms-of-service.html">Terms</a>
         </li>
+        <li class="sidebar-item" data-search-title="support">
+          <a href="./support.html">Support</a>
+        </li>
+        <li class="sidebar-item" data-search-title="upgrading to the next version">
+          <a href="./customer-upgrade.html">Upgrading to the next version</a>
+        </li>
         <li class="sidebar-item" data-search-title="threat model (withdrawn)">
           <a href="./threat-model.html">Threat Model (withdrawn)</a>
         </li>
@@ -158,28 +164,33 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Uninstall and Data Handling</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-11-30</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">On change</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-015</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-03</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">On change</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-015</code></span></span></div>
           <h1>Uninstall and Data Handling</h1>
 <hr>
-<p>Last reviewed 2026-11-30.</p>
-<h2 id="where-data-is-stored">Where data is stored<a href="#where-data-is-stored" class="anchor-link" aria-label="Link to section: Where data is stored">&#182;</a></h2>
-<p>The app stores its records in its own Forge hosted storage on your Jira site. Atlassian documents that data in Forge hosted storage is encrypted and stored on disk under Atlassian&#39;s cloud data encryption policies, and that Atlassian backs up persistent storage (Atlassian, Forge storage reference, &quot;Storage API for custom entities&quot;, developer.atlassian.com/platform/forge/storage-reference/storage-api-custom-entities/, page last updated Nov 25, 2026). The app does not encrypt data itself and does not manage keys.</p>
-<h2 id="what-the-app-does-about-deletion">What the app does about deletion<a href="#what-the-app-does-about-deletion" class="anchor-link" aria-label="Link to section: What the app does about deletion">&#182;</a></h2>
+<p>Last reviewed 2026-12-03.</p>
+<h2 id="released-version-2-2-0">Released version 2.2.0<a href="#released-version-2-2-0" class="anchor-link" aria-label="Link to section: Released version 2.2.0">&#182;</a></h2>
+<p>2.2.0 declares no app storage, so it declares nothing that would be retained in your site&#39;s Forge storage. We have not reviewed the released backend source.</p>
+<h2 id="proposed-upgrade-what-it-would-store-and-for-how-long">Proposed upgrade: what it would store and for how long<a href="#proposed-upgrade-what-it-would-store-and-for-how-long" class="anchor-link" aria-label="Link to section: Proposed upgrade: what it would store and for how long">&#182;</a></h2>
+<p>If released as proposed, each administrator-run collection writes records to the app&#39;s Forge hosted storage on your site:</p>
 <ul>
-<li>The app does not provide a customer-facing function to delete stored data.</li>
-<li>Data in Forge hosted storage persists until it is deleted by the app or removed under Atlassian&#39;s documented lifecycle, described below.</li>
+<li>one full snapshot record per collection (counts, group and role names, project keys and findings);</li>
+<li>pointer records for the latest snapshot, replaced on each collection;</li>
+<li>a history index of the most recent 100 snapshots (when more exist, older snapshots drop out of the index but their records are not removed);</li>
+<li>an integrity hash-chain entry per collection.</li>
 </ul>
+<p>The app contains no code that deletes snapshot records, and it sets no expiry on them. It therefore keeps them until the installation&#39;s storage is removed. The app provides no customer-facing function to delete them, and there is no documented request procedure yet; one is required before the upgrade is released.</p>
+<h2 id="where-data-is-stored">Where data is stored<a href="#where-data-is-stored" class="anchor-link" aria-label="Link to section: Where data is stored">&#182;</a></h2>
+<p>Atlassian documents that data in Forge hosted storage is encrypted and stored on disk under Atlassian&#39;s cloud data encryption policies, and that Atlassian backs up persistent storage (Atlassian, Forge storage reference, developer.atlassian.com/platform/forge/storage-reference/storage-api-custom-entities/). The app does not encrypt data itself and does not manage keys.</p>
 <h2 id="uninstall">Uninstall<a href="#uninstall" class="anchor-link" aria-label="Link to section: Uninstall">&#182;</a></h2>
-<p>Data in Forge hosted storage therefore persists until the app deletes it or it is removed under Atlassian&#39;s lifecycle for hosted storage. When an app is uninstalled, Atlassian documents that the data is first &#39;soft deleted&#39; and then retained for the rest of a retention period that Atlassian describes in its own documentation (Atlassian, &quot;Data lifecycle for Forge-hosted storage&quot;, developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/, page last updated Sep 28, 2026). We rely on no number of days from that page and publish none. Some versions of the app pass an expiry hint when they write records; this documentation does not rely on it and states no retention period. Atlassian can change its documentation at any time.</p>
-<p>We cannot verify deletion inside Atlassian systems and do not offer to.</p>
+<p>Atlassian documents that when an app is uninstalled its hosted-storage data is first soft deleted and then retained for the rest of a retention period set out in Atlassian&#39;s own documentation and SOC 2 report, and that a reinstall within 21 days can be relinked to the old data (Atlassian, &quot;Data lifecycle for Forge-hosted storage&quot;, developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/, page last updated Sep 28, 2026). We state no retention period of our own, cannot verify deletion inside Atlassian systems and do not offer to. Atlassian can change its documentation at any time.</p>
 <h2 id="exports">Exports<a href="#exports" class="anchor-link" aria-label="Link to section: Exports">&#182;</a></h2>
 <p>Files you export are under your control once downloaded. The app does not send them anywhere and cannot delete or recall them.</p>
-<p>Contact channel being set up. No contact address is published.</p>
+<p>Contact channel being set up. Until it is verified as monitored, correspondence goes to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>. No response time is promised.</p>
 
         </article>
       </main>
       <footer id="page-footer">
-        <p>Portal Pack Version: 4.4.2 | FirstTry Evidence Documentation | Contact: security contact channel being set up</p>
+        <p>Portal Pack Version: 4.4.2 | FirstTry Evidence Documentation | Contact: contact.us@opsiq.solutions</p>
       </footer>
     </div>
     <aside id="meta-panel">
@@ -189,7 +200,7 @@
     <dt>Doc ID</dt><dd><code>FT-TRUST-015</code></dd>
     <dt>Version</dt><dd>4.4.2</dd>
     <dt>Owner</dt><dd>FirstTry</dd>
-    <dt>Last Updated</dt><dd>2026-11-30</dd>
+    <dt>Last Updated</dt><dd>2026-12-03</dd>
     <dt>Review Cycle</dt><dd>On change</dd>
   </dl>
   <div class="meta-actions">
