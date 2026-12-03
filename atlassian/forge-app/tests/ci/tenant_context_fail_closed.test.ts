@@ -112,7 +112,7 @@ describe('scheduled-trigger and catch-up call sites pass the Forge context (not 
     const k = fs.readFileSync(path.resolve(__dirname, '../../src/jobs/v565/snapshotScheduleKickoff.ts'), 'utf8');
     const g = fs.readFileSync(path.resolve(__dirname, '../../src/gadget-resolver.ts'), 'utf8');
     expect(/context:\s*event\?\.context/.test(k)).toBe(true);
-    expect(/context:\s*req\?\.context/.test(g)).toBe(true);
+    expect(/ft_v565_schedule_catchup/.test(g)).toBe(false);          // the catch-up resolver was removed with the scheduled triggers
     expect(/context:\s*event\s*[,}\n]/.test(k)).toBe(false);
   });
 });

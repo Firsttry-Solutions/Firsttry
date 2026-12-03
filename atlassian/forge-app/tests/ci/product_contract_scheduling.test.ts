@@ -16,17 +16,16 @@ describe('manifest product contract', () => {
   it('has no public webtrigger module', () => {
     expect(Object.keys(manifest.modules)).not.toContain('webtrigger');
   });
-  it('only day or week scheduled triggers (no sub-daily polling without a reviewed decision)', () => {
-    const intervals = (manifest.modules.scheduledTrigger ?? []).map((t: any) => t.interval).sort();
-    expect(intervals).toEqual(['day', 'week']);
+  it('registers no scheduled trigger: the daily drift monitor (mock baseline) and the opt-in weekly job delivered no customer outcome and were removed', () => {
+    expect(manifest.modules.scheduledTrigger ?? []).toEqual([]);
+    expect((manifest.modules.function ?? []).map((f: any) => f.key)).toEqual(['get-status-snapshot-fn']);
   });
   it('does not advertise real-time behaviour', () => {
     const text = JSON.stringify(manifest.modules['jira:dashboardGadget']);
     expect(text).not.toMatch(/real[- ]?time|live monitoring|continuous/i);
   });
-  it('the weekly snapshot is opt-in: its handler gates on a stored enable flag defaulting to OFF', () => {
-    const src = fs.readFileSync(path.join(APP, 'src/jobs/v565/snapshotScheduleKickoff.ts'), 'utf8');
-    expect(src).toContain('default OFF');
-    expect(src).toContain('SCHEDULE_ENABLED_KEY');
+  it('no resolver key can enable a schedule that no longer exists', () => {
+    const src = fs.readFileSync(path.join(APP, 'src/gadget-resolver.ts'), 'utf8');
+    expect(src).not.toMatch(/resolver\.define\('ft_v565_schedule/);
   });
 });

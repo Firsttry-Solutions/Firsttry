@@ -12,14 +12,14 @@ type Perm = 'ADMIN' | 'VIEWER_READ';
 const INVENTORY: Record<string, Perm> = {
   // privileged: collect / export / configure / schedule / diagnostics that expose internals or write
   refreshNow: 'ADMIN', exportTrustSnapshot: 'ADMIN', ensureFirstSnapshot: 'ADMIN', saveMonitoringConfig: 'ADMIN',
-  ft_v565_schedule_set: 'ADMIN', ft_v565_schedule_catchup: 'ADMIN', ft_getRuntimeProof_v1: 'ADMIN',
+  ft_getRuntimeProof_v1: 'ADMIN',
   debugSnapshotState: 'ADMIN', getSnapshotDebug: 'ADMIN', probe: 'ADMIN', ft_smokeIdentity_v1: 'ADMIN',
   ft_contractProof_dashEnvelope_v1: 'ADMIN', ft_getInstallMarker_v1: 'ADMIN', ft_getSnapshotAnchor_v1: 'ADMIN', ft_setUiBuildSha_v1: 'ADMIN',
   // read-only views for any user who can open the gadget (actions inside ft_getDashboardState_v1 are admin-gated separately)
   getStatusSnapshot: 'VIEWER_READ', getBuildInfo: 'VIEWER_READ', getBackendBuildIdentity: 'VIEWER_READ', getSnapshotVariant: 'VIEWER_READ',
   ping: 'VIEWER_READ', getDashboardSnapshotV1: 'VIEWER_READ', ft_getDashboardState_v1: 'VIEWER_READ', ft_getTrustPanelProof_v1: 'VIEWER_READ',
   ft_getEnterpriseGovernanceState_v1: 'VIEWER_READ', ft_getEnterpriseSellabilityPanels_v1: 'VIEWER_READ', ft_uiLogRelay_v1: 'VIEWER_READ',
-  getMonitoringConfig: 'VIEWER_READ', ft_v565_schedule_get: 'VIEWER_READ',
+  getMonitoringConfig: 'VIEWER_READ',
 };
 
 let perm: 'admin' | 'viewer' = 'viewer';
@@ -43,7 +43,7 @@ describe('resolver authorisation inventory', () => {
   });
   for (const [key, p] of Object.entries(INVENTORY).filter(([, v]) => v === 'ADMIN')) {
     it(`${key} denies a non-administrator and writes nothing`, async () => {
-      const r: any = await call(key, CTX, key === 'ft_v565_schedule_set' ? { enabled: true } : key === 'saveMonitoringConfig' ? { config: {} } : {});
+      const r: any = await call(key, CTX, key === 'saveMonitoringConfig' ? { config: {} } : {});
       expect(JSON.stringify(r), key).toMatch(/administrator permission is required|"error":"forbidden"/i);
       expect(writes.filter(w => !w.startsWith('ft:firstrun'))).toEqual([]);
     });

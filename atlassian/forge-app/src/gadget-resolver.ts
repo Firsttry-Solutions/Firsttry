@@ -329,30 +329,7 @@ resolver.define('ft_smokeIdentity_v1', adminOnly('ft_smokeIdentity_v1', async ()
 }));
 
 // CRITICAL: Export as 'handler' - this is what Forge expects from manifest
-// v5.6.5: Schedule management resolvers (merged into canonical resolver)
-resolver.define('ft_v565_schedule_get', safeResolver('ft_v565_schedule_get', async () => {
-  const enabled = (await storage.get(SCHEDULE_ENABLED_KEY)) === true;
-  const status = (await storage.get(SCHEDULE_STATUS_KEY)) as any;
-  return { schemaVersion: V565_SCHEMA_VERSION, enabled, status: status || null };
-}));
-
-resolver.define('ft_v565_schedule_set', adminOnly('ft_v565_schedule_set', async (req: any) => {
-  const enabled = !!(req as any)?.payload?.enabled;
-  await storage.set(SCHEDULE_ENABLED_KEY, enabled);
-  console.log("FT_PROOF_SCHEDULE_TOGGLE_v1 enabled=" + String(enabled));
-  return { ok: true };
-}));
-
-resolver.define('ft_v565_schedule_catchup', adminOnly('ft_v565_schedule_catchup', async (req: any) => {
-  const jobId = v565Crypto.randomUUID();
-  try {
-    // Tenant identity from the Forge invocation context only (fails closed inside the adapter when absent).
-    await enqueueSnapshotMaster({ jobId, executionContext: "APP", trigger: "CATCH_UP_APP", dryRun: false, context: req?.context });
-    return { ok: true, jobId };
-  } catch (e: any) {
-    return { ok: false, jobId, error: String(e?.message || e).slice(0, 220) };
-  }
-}));
+// Schedule management resolvers (ft_v565_schedule_*) were removed together with the scheduled triggers: nothing in the product used them.
 
 export const handler = resolver.getDefinitions();
 

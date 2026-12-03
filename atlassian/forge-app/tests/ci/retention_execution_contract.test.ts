@@ -39,9 +39,8 @@ describe('retention execution contract (current state: not scheduled, not reacha
   it('every manifest handler resolves to a source file', () => {
     for (const e of entries) expect(fs.existsSync(e), e).toBe(true);
   });
-  it('the manifest schedules only the daily drift monitor and the opt-in weekly snapshot kickoff (no retention trigger)', () => {
-    const keys = (manifest.modules.scheduledTrigger as { key: string; function: string }[]).map((t) => t.function).sort();
-    expect(keys).toEqual(['driftMonitorScheduled', 'ft-v565-sched-kickoff']);
+  it('the manifest registers no scheduled trigger (and therefore no retention trigger)', () => {
+    expect((manifest.modules.scheduledTrigger ?? []) as { key: string; function: string }[]).toEqual([]);
   });
   it('no module reachable from a manifest handler constructs a RetentionEnforcer or calls enforceRetention', () => {
     const hits = [...graph].filter((f) => !f.endsWith(path.join('phase6', 'snapshot_storage.ts')))

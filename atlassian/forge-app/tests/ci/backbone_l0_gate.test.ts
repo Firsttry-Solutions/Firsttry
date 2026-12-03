@@ -231,7 +231,7 @@ describe('backbone contract verifier', () => {
   it('reports WIRED when a scheduledTrigger targets the backbone scheduled handler', () => {
     const r = contract(fixture((root) => editManifest(root, (m) => {
       m.modules.function.push({ key: 'ftBackboneScheduled', handler: 'backbone/forge-entry.scheduled' });
-      m.modules.scheduledTrigger.push({ key: 'ft-backbone-scheduler', function: 'ftBackboneScheduled', interval: 'hour' });
+      (m.modules.scheduledTrigger ??= []).push({ key: 'ft-backbone-scheduler', function: 'ftBackboneScheduled', interval: 'hour' });
     })));
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('WIRED(ft-backbone-scheduler:hour)');
@@ -239,7 +239,7 @@ describe('backbone contract verifier', () => {
   it('FAILS when a backbone trigger uses an unsupported interval', () => {
     const r = contract(fixture((root) => editManifest(root, (m) => {
       m.modules.function.push({ key: 'ftBackboneScheduled', handler: 'backbone/forge-entry.scheduled' });
-      m.modules.scheduledTrigger.push({ key: 'ft-backbone-scheduler', function: 'ftBackboneScheduled', interval: 'second' });
+      (m.modules.scheduledTrigger ??= []).push({ key: 'ft-backbone-scheduler', function: 'ftBackboneScheduled', interval: 'second' });
     })));
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('unsupported interval');

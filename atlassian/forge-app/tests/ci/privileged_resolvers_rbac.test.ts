@@ -25,7 +25,6 @@ beforeEach(() => { kv.clear(); writes.length = 0; perm = 'viewer'; });
 
 const PRIVILEGED: Array<[string, any]> = [
   ['refreshNow', {}], ['exportTrustSnapshot', {}], ['ensureFirstSnapshot', {}],
-  ['ft_v565_schedule_set', { enabled: true }], ['ft_v565_schedule_catchup', {}],
   ['ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' }], ['ft_getDashboardState_v1', { action: 'EXPORT_PHASE1_PACK', snapshotId: 'x' }],
 ];
 
@@ -41,11 +40,10 @@ describe('privileged resolvers deny a non-administrator and do not write', () =>
       });
     }
   }
-  it('an administrator is allowed (schedule toggle persists)', async () => {
+  it('an administrator is allowed to collect', async () => {
     perm = 'admin';
-    const r: any = await call('ft_v565_schedule_set', { enabled: true });
-    expect(r.ok).toBe(true);
-    expect(writes.length).toBeGreaterThan(0);
+    const r: any = await call('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' });
+    expect(JSON.stringify(r)).not.toMatch(/administrator permission is required/i);
   });
   it('read-only dashboard state remains available to a viewer', async () => {
     perm = 'viewer';
