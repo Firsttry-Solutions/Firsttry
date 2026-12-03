@@ -204,9 +204,13 @@ export function deriveFindings(projects: ProjectAccess[]): { findings: AccessFin
   return { findings, groupProjectAccess: gpa };
 }
 
-async function inBatches<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+async function inBatches<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>, expired: () => boolean, onExpired: (x: T) => R): Promise<R[]> {
   const out: R[] = [];
-  for (let i = 0; i < items.length; i += size) out.push(...await Promise.all(items.slice(i, i + size).map(fn)));
+  for (let i = 0; i < items.length; i += size) {
+    const batch = items.slice(i, i + size);
+    // Time budget: Forge UI invocations are limited to 25 s. Stop starting new batches and report the rest as not read instead of timing out with nothing stored.
+    out.push(...(expired() ? batch.map(onExpired) : await Promise.all(batch.map(fn))));
+  }
   return out;
 }
 
@@ -214,7 +218,7 @@ const notEvaluated = (reason: string, stats: { jiraCalls: number }, schemesRead 
   status: 'NOT_EVALUATED', reason, schemesRead, projectsEvaluated: 0, projectsFailed: 0, jiraCalls: stats.jiraCalls, projects: [], groupProjectAccess: [], findings: [], limitations: GRANT_LIMITATIONS,
 });
 
-export async function fetchAccessGrants(projects: Array<{ key?: string; name?: string; style?: string }>, stats: { jiraCalls: number }): Promise<AccessGrantsResult> {
+export async function fetchAccessGrants(projects: Array<{ key?: string; name?: string; style?: string }>, stats: { jiraCalls: number }, deadlineMs: number = Number.POSITIVE_INFINITY): Promise<AccessGrantsResult> {
   const callsBefore = stats.jiraCalls;
   const local = { jiraCalls: 0 };
   try {
@@ -250,7 +254,7 @@ export async function fetchAccessGrants(projects: Array<{ key?: string; name?: s
         }
       }
       return buildProjectAccess({ key, name: String(p.name ?? ''), style: String(p.style ?? '') }, { id: String(scheme.id), name: String(scheme.name), permissions: scheme.permissions || [] }, rolesById);
-    });
+    }, () => Date.now() > deadlineMs, (p) => ({ key: String(p.key), error: 'TIME_BUDGET_EXCEEDED' } as any));
 
     const ok = rows.filter(r => !(r as any).error) as ProjectAccess[];
     const failed = rows.filter(r => (r as any).error) as any[];

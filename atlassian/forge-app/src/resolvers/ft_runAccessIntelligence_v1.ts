@@ -62,6 +62,7 @@ function assertHex64(name: string, v: unknown): string {
  */
 const SCAN_LOCK_KEY = 'ft:scan:lock:v1';
 const SCAN_LOCK_MS = 90_000;
+const GRANTS_DEADLINE_MS = 18_000;   // permission analysis stops starting new batches 18 s after the scan began (Forge UI limit is 25 s)
 
 export const handler = async (request: any): Promise<any> => {
   const collectStats = { usersPages: 0, projectsPages: 0, groupLookups: 0, jiraCalls: 0, startedMs: Date.now(), adminGroups: new Set<string>() };
@@ -138,7 +139,7 @@ export const handler = async (request: any): Promise<any> => {
     // STEP 5: Detect public projects (read-only)
     console.log('[FT_ACCESS_DETECT_PUBLIC_PROJECTS] Scanning project visibility');
     // Access grants (permission schemes, roles, groups) as the invoking administrator; NOT_EVALUATED (with the reason) when not readable.
-    const accessGrants = await fetchAccessGrants(projects.map((p: any) => ({ key: p.key, name: p.name, style: p.style })), collectStats);
+    const accessGrants = await fetchAccessGrants(projects.map((p: any) => ({ key: p.key, name: p.name, style: p.style })), collectStats, collectStats.startedMs + GRANTS_DEADLINE_MS);
     console.log(`[FT_ACCESS_GRANTS] status=${accessGrants.status} projects=${accessGrants.projectsEvaluated}/${accessGrants.projectsEvaluated + accessGrants.projectsFailed} findings=${accessGrants.findings.length}`);
     const publicProjects = accessGrants.status === 'NOT_EVALUATED' ? detectPublicProjects(projects) : accessGrants.projects.filter(p => p.browse.anyone).map(p => p.key);
     console.log(`[FT_ACCESS_DETECT_PUBLIC_PROJECTS] Found ${publicProjects.length} public projects`);

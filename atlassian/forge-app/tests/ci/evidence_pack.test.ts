@@ -152,6 +152,16 @@ describe('access grants: findings, group-to-project table, CSV', () => {
   });
 });
 
+describe('time budget for permission analysis', () => {
+  it('reports projects not read within the budget as PARTIAL (never complete) instead of running past the Forge limit', async () => {
+    const { fetchAccessGrants } = await import('../../src/resolvers/accessGrants');
+    const r = await fetchAccessGrants([{ key: 'AAA', name: 'Alpha', style: 'classic' }, { key: 'BBB', name: 'Beta', style: 'classic' }], { jiraCalls: 0 }, Date.now() - 1);
+    expect(r.status).toBe('NOT_EVALUATED');                       // nothing could be read: unknown, not clear
+    expect(r.reason).toMatch(/TIME_BUDGET_EXCEEDED/);
+    expect(r.findings).toEqual([]);
+  });
+});
+
 describe('duplicate scan guard', () => {
   it('refuses a second collection while one is running and releases the lock afterwards', async () => {
     const { handler } = await import('../../src/gadget-resolver');
