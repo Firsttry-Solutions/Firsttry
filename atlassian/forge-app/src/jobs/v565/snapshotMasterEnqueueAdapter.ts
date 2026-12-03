@@ -66,9 +66,13 @@ export async function enqueueSnapshotMaster(args: EnqueueArgs): Promise<void> {
     await setJobStatus(jobId, "RUNNING");
 
     // Resolve tenant identity from provided context (scheduled triggers provide installContext)
+    // FAIL CLOSED: a scheduled job without a valid installation context must not write evidence under a fabricated tenant.
     const tenantIdentity = args.context ? resolveTenantIdentity(args.context) : null;
-    const tenantId = tenantIdentity?.tenantKey || "app-context";
-    const cloudId = tenantIdentity?.cloudId || "app-context";
+    if (!tenantIdentity || !tenantIdentity.tenantKey) {
+      throw new Error("FT_TENANT_CONTEXT_MISSING: scheduled snapshot requires a valid installation context");
+    }
+    const tenantId = tenantIdentity.tenantKey;
+    const cloudId = tenantIdentity.cloudId ?? tenantIdentity.tenantKey; // derived from the same context, never fabricated
 
     // Delegate to the existing Phase 6 SnapshotCapturer — the canonical snapshot mechanism
     const now = nowUtcIso();

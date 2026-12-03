@@ -1,5 +1,7 @@
 # Marketplace Reviewer FAQ
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact, `contact.us@opsiq.solutions` (see `docs/CONTACTS.md`). Any other address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
 **Version:** 1.0  
 **Last Updated:** 2024-01-01
 
@@ -122,12 +124,11 @@ See [MARKETPLACE_SUBPROCESSORS.md](./MARKETPLACE_SUBPROCESSORS.md)
 
 ### Q12: Is this app GDPR compliant?
 
-**A:** Yes, the app supports GDPR requirements:
-- **Right to erasure:** Via uninstall or deletion request
-- **Data minimization:** Only necessary data stored
-- **Transparency:** Data flow documentation
-- **Data portability:** Export available on request
-- **Consent:** Implicit via app installation
+**A:** FirstTry makes no GDPR compliance or certification claim. Customers remain responsible for their own legal basis and consent. Design properties relevant to a customer's own assessment:
+- **Data minimization:** only evidence-snapshot data needed for the status overview is stored in Forge storage
+- **Transparency:** data-flow documentation is provided
+- **Export:** snapshot export is available to the signed-in user
+- **Deletion:** stored evidence is retained until uninstall or a customer deletion request (see the retention documentation)
 
 ---
 
@@ -288,7 +289,7 @@ See [MARKETPLACE_SUPPORT_SLA.md](./MARKETPLACE_SUPPORT_SLA.md)
 - **Transparency:** Full documentation, open policies
 - **Security:** Zero-egress, minimal scopes, no vulnerabilities
 - **Validation:** 17-phase marketplace readiness audit (all pass)
-- **Compliance:** GDPR, CCPA, Atlassian policies
+- **Policies:** follows the Atlassian Marketplace and Forge platform requirements; no third-party compliance certification is claimed
 - **Support:** Responsive support, security contact
 
 ### Q30: What if I have concerns not addressed here?

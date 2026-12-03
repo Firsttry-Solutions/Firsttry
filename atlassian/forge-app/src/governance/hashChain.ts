@@ -222,3 +222,24 @@ export function toSnapshotChainBlockMaterial(blocks: ReadonlyArray<SnapshotHashC
 }
 
 // FT_ECL_ENGINE: HASH_CHAIN_V1 END
+
+
+/**
+ * Verify the structural integrity of the stored chain: sequential indexes from 0, genesis start, each entry's previousHash equal to the
+ * preceding entry's chainHash, well-formed hashes, and the stored head equal to the last entry. This verifies LINKAGE only: the chain
+ * stores hashes, not the snapshot payloads, so a payload cannot be re-hashed from the chain alone.
+ */
+export function verifyChainLinks(state: { chain: ReadonlyArray<SnapshotHashChain>; lastHash?: string } | null | undefined): { verified: boolean | null; length: number; failure: string | null } {
+  if (!state || !Array.isArray(state.chain) || state.chain.length === 0) return { verified: null, length: 0, failure: null };
+  const hex64 = /^[0-9a-f]{64}$/;
+  let prev = GENESIS_HASH as string;
+  for (let i = 0; i < state.chain.length; i++) {
+    const e = state.chain[i];
+    if (!e || e.chainIndex !== i) return { verified: false, length: state.chain.length, failure: `index mismatch at ${i}` };
+    if (e.previousHash !== prev) return { verified: false, length: state.chain.length, failure: `previousHash mismatch at ${i}` };
+    if (!hex64.test(String(e.chainHash)) || !hex64.test(String(e.snapshotHash))) return { verified: false, length: state.chain.length, failure: `malformed hash at ${i}` };
+    prev = e.chainHash;
+  }
+  if (state.lastHash !== undefined && state.lastHash !== prev) return { verified: false, length: state.chain.length, failure: 'stored head does not match last entry' };
+  return { verified: true, length: state.chain.length, failure: null };
+}

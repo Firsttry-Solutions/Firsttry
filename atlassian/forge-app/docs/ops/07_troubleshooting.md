@@ -2,7 +2,7 @@
 
 **Doc ID:** FT-OPS-007  
 **Version:** 1.0.0  
-**Owner:** operations@firsttry.run  
+**Owner:** *contact channel being set up*  
 **Last Updated:** 2026-03-01  
 **Review Cycle:** Quarterly  
 
@@ -360,7 +360,7 @@ ls -lh dist/  # Check bundle size
 
 **Fix:** This should not happen (Forge provides automatic isolation). If observed:
 1. DO NOT deploy to production
-2. Escalate immediately to security.contact@firsttry.run
+2. Escalate immediately to *security contact channel being set up*
 3. Provide reproduction steps
 
 **Verification:** Cannot be verified locally (requires multiple installations).
@@ -373,10 +373,10 @@ ls -lh dist/  # Check bundle size
 |----------------|----------------|-----------------|
 | Installation/setup | This document | GitHub issue |
 | Forge auth | Atlassian support | Forge community |
-| Audit false positive | GitHub issue | security.contact@firsttry.run |
+| Audit false positive | GitHub issue | *security contact channel being set up* |
 | CI infrastructure | GitHub status | GitHub support |
-| Security concern | security.contact@firsttry.run | Immediate |
-| Data integrity | security.contact@firsttry.run | Immediate |
+| Security concern | *security contact channel being set up* | Immediate |
+| Data integrity | *security contact channel being set up* | Immediate |
 | Production incident | [09_incident_response.md](09_incident_response.md) | Operations team |
 
 ## Diagnostic Commands

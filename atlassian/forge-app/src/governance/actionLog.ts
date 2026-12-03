@@ -11,6 +11,7 @@
  * FT_ECL_PHASE: ECL-2 ACTION_LOG
  */
 
+import { listByPrefix } from '../infra/list_by_prefix';
 import { storage } from "@forge/api";
 import { sha256Hex, canonicalJsonString } from "../milestone1/canonicalize";
 import { EclAction, EclRole } from "./rbac";
@@ -282,17 +283,9 @@ export async function listGovernanceActions(limit: number = 20): Promise<Governa
  * This is a helper that encapsulates the actual storage API call pattern
  */
 async function attemptStorageList(prefix: string): Promise<Array<{ key: string; value: any }>> {
-  try {
-    // Attempt to use Forge storage API to list entries
-    // The exact method depends on @forge/api version and capabilities
-    // Current fallback: return empty array (successful read, zero entries)
-    // In production, this would be enhanced with actual prefix query
-    
-    // For now, simulate an empty result (successful, no entries yet)
-    return [];
-  } catch (err) {
-    throw new Error(`Storage list failed: ${err}`);
-  }
+  // Supported prefix enumeration (query builder with cursor pagination). Errors propagate: the caller fails closed.
+  const items = await listByPrefix(prefix);
+  return items as Array<{ key: string; value: any }>;
 }
 
 /**

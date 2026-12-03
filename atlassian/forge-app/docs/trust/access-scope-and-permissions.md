@@ -1,5 +1,12 @@
 # Access Scope & Permissions
 
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
+
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
 **Last updated: 2026-03-02**
 
 This document details the specific Jira permissions and Forge scopes used by FirstTry.
@@ -130,7 +137,7 @@ Every API call made by FirstTry is:
   "author": "firsttry-app",
   "remoteAddress": "forge-runtime",
   "created": "2026-03-02T10:30:00Z",
-  "summary": "User retrieved: admin@customer-domain.com",
+  "summary": "User retrieved: <accountId>",
   "category": "user management",
   "eventSource": "Forge App",
   "objectItem": {
@@ -237,7 +244,7 @@ Questions about permissions or scope usage?
 <!-- BEGIN: GENERATED_FACTS -->
 ### Scopes (Generated)
 
-**Manifest scopes (as of 2026-03-02):**
+**Manifest scopes:**
 - `read:jira-user, read:jira-work, storage:app`
 
 **Purpose:**
@@ -247,7 +254,7 @@ Questions about permissions or scope usage?
 
 ### Write Capabilities (Generated)
 
-**Webtrigger:** Yes
+**Webtrigger:** No
 **Storage API calls detected:** 100
 
 This app uses Forge storage API for audit trail and configuration. While scopes are read-only for Jira data, the app can write to its own isolated storage partition.

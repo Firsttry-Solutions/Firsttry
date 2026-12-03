@@ -74,10 +74,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/access-review/rbac.ts`
 
-### src/access-review/residency.ts {#residency-ts}
-
-**Path**: `src/access-review/residency.ts`
-
 ### src/access-review/reviewPack.ts {#reviewpack-ts}
 
 **Path**: `src/access-review/reviewPack.ts`
@@ -225,14 +221,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/backfill_selector.ts {#backfill_selector-ts}
 
 **Path**: `src/backfill_selector.ts`
-
-### src/build/backend_build.ts {#backend_build-ts}
-
-**Path**: `src/build/backend_build.ts`
-
-### src/build/buildIdentityBackend.gen.ts {#buildidentitybackend-gen-ts}
-
-**Path**: `src/build/buildIdentityBackend.gen.ts`
 
 ### src/canonicalize.ts {#canonicalize-ts}
 
@@ -510,6 +498,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/export/diagnosticBundle.ts`
 
+### src/export/evidencePack.ts {#evidencepack-ts}
+
+**Path**: `src/export/evidencePack.ts`
+
 ### src/export/executiveSummary.ts {#executivesummary-ts}
 
 **Path**: `src/export/executiveSummary.ts`
@@ -525,6 +517,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/export/reviewPackCanonical.ts {#reviewpackcanonical-ts}
 
 **Path**: `src/export/reviewPackCanonical.ts`
+
+### src/export/simplePdf.ts {#simplepdf-ts}
+
+**Path**: `src/export/simplePdf.ts`
+
+### src/export/verifierSource.generated.ts {#verifiersource-generated-ts}
+
+**Path**: `src/export/verifierSource.generated.ts`
 
 ### src/exports/drift_export.ts {#drift_export-ts}
 
@@ -554,259 +554,429 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/gadget-resolver.ts`
 
-### src/gadget-ui/dist/app.js {#app-js}
+### src/gadget-ui/src/ErrorBoundary.tsx {#errorboundary-tsx}
 
-**Path**: `src/gadget-ui/dist/app.js`
+**Path**: `src/gadget-ui/src/ErrorBoundary.tsx`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/bridge.d.ts {#bridge-d-ts}
+### src/gadget-ui/src/_FATAL_MISSING_FORGE_BRIDGE.ts {#_fatal_missing_forge_bridge-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/bridge.d.ts`
+**Path**: `src/gadget-ui/src/_FATAL_MISSING_FORGE_BRIDGE.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/bridge.js {#bridge-js}
+### src/gadget-ui/src/__tests__/correlation-buffer.test.ts {#correlation-buffer-test-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/bridge.js`
+**Path**: `src/gadget-ui/src/__tests__/correlation-buffer.test.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/errors.d.ts {#errors-d-ts}
+### src/gadget-ui/src/__tests__/fatal_bridge_guard_contract.test.ts {#fatal_bridge_guard_contract-test-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/errors.d.ts`
+**Path**: `src/gadget-ui/src/__tests__/fatal_bridge_guard_contract.test.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/errors.js {#errors-js}
+### src/gadget-ui/src/__tests__/l0_snapshot_mapper.test.ts {#l0_snapshot_mapper-test-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/errors.js`
+**Path**: `src/gadget-ui/src/__tests__/l0_snapshot_mapper.test.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/events/events.d.ts {#events-d-ts}
+### src/gadget-ui/src/__tests__/l0_state_merge.test.ts {#l0_state_merge-test-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/events/events.d.ts`
+**Path**: `src/gadget-ui/src/__tests__/l0_state_merge.test.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/events/events.js {#events-js}
+### src/gadget-ui/src/__tests__/ui_build_meta.test.ts {#ui_build_meta-test-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/events/events.js`
+**Path**: `src/gadget-ui/src/__tests__/ui_build_meta.test.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/events/index.d.ts {#index-d-ts}
+### src/gadget-ui/src/build/buildIdentityFooter.ts {#buildidentityfooter-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/events/index.d.ts`
+**Path**: `src/gadget-ui/src/build/buildIdentityFooter.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/events/index.js {#index-js}
+### src/gadget-ui/src/buildInfo.ts {#buildinfo-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/events/index.js`
+**Path**: `src/gadget-ui/src/buildInfo.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/fetch/fetch.d.ts {#fetch-d-ts}
+### src/gadget-ui/src/capabilities/currentCapabilities.ts {#currentcapabilities-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/fetch/fetch.d.ts`
+**Path**: `src/gadget-ui/src/capabilities/currentCapabilities.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/fetch/fetch.js {#fetch-js}
+### src/gadget-ui/src/components/EnterpriseContractRenderer.ts {#enterprisecontractrenderer-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/fetch/fetch.js`
+**Path**: `src/gadget-ui/src/components/EnterpriseContractRenderer.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/fetch/index.d.ts {#index-d-ts}
+### src/gadget-ui/src/components/EnterpriseDashboard.ts {#enterprisedashboard-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/fetch/index.d.ts`
+**Path**: `src/gadget-ui/src/components/EnterpriseDashboard.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/fetch/index.js {#index-js}
+### src/gadget-ui/src/components/EnterpriseGovernancePanel.ts {#enterprisegovernancepanel-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/fetch/index.js`
+**Path**: `src/gadget-ui/src/components/EnterpriseGovernancePanel.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/flag/flag.d.ts {#flag-d-ts}
+### src/gadget-ui/src/components/ProcurementAssurance.ts {#procurementassurance-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/flag/flag.d.ts`
+**Path**: `src/gadget-ui/src/components/ProcurementAssurance.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/flag/flag.js {#flag-js}
+### src/gadget-ui/src/cspViolationListener.ts {#cspviolationlistener-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/flag/flag.js`
+**Path**: `src/gadget-ui/src/cspViolationListener.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/flag/index.d.ts {#index-d-ts}
+### src/gadget-ui/src/customerCopy.ts {#customercopy-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/flag/index.d.ts`
+**Path**: `src/gadget-ui/src/customerCopy.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/flag/index.js {#index-js}
+### src/gadget-ui/src/dashEnvelope.ts {#dashenvelope-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/flag/index.js`
+**Path**: `src/gadget-ui/src/dashEnvelope.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/index.d.ts {#index-d-ts}
+### src/gadget-ui/src/dashboardSnapshotV1Renderer.ts {#dashboardsnapshotv1renderer-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/index.d.ts`
+**Path**: `src/gadget-ui/src/dashboardSnapshotV1Renderer.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/index.js {#index-js}
+### src/gadget-ui/src/entryBundleProof.ts {#entrybundleproof-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/index.js`
+**Path**: `src/gadget-ui/src/entryBundleProof.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/internal/index.d.ts {#index-d-ts}
+### src/gadget-ui/src/entryProof.test.ts {#entryproof-test-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/internal/index.d.ts`
+**Path**: `src/gadget-ui/src/entryProof.test.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/internal/index.js {#index-js}
+### src/gadget-ui/src/entryProof.ts {#entryproof-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/internal/index.js`
+**Path**: `src/gadget-ui/src/entryProof.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/invoke-remote/index.d.ts {#index-d-ts}
+### src/gadget-ui/src/evidence_summary.ts {#evidence_summary-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/invoke-remote/index.d.ts`
+**Path**: `src/gadget-ui/src/evidence_summary.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/invoke-remote/index.js {#index-js}
+### src/gadget-ui/src/exportPayload.ts {#exportpayload-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/invoke-remote/index.js`
+**Path**: `src/gadget-ui/src/exportPayload.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/invoke-remote/invoke-remote.d.ts {#invoke-remote-d-ts}
+### src/gadget-ui/src/forgeInvoke.ts {#forgeinvoke-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/invoke-remote/invoke-remote.d.ts`
+**Path**: `src/gadget-ui/src/forgeInvoke.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/invoke-remote/invoke-remote.js {#invoke-remote-js}
+### src/gadget-ui/src/freshness_invariants.ts {#freshness_invariants-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/invoke-remote/invoke-remote.js`
+**Path**: `src/gadget-ui/src/freshness_invariants.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/invoke/index.d.ts {#index-d-ts}
+### src/gadget-ui/src/l0_snapshot_mapper.ts {#l0_snapshot_mapper-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/invoke/index.d.ts`
+**Path**: `src/gadget-ui/src/l0_snapshot_mapper.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/invoke/index.js {#index-js}
+### src/gadget-ui/src/l0_state_merge.ts {#l0_state_merge-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/invoke/index.js`
+**Path**: `src/gadget-ui/src/l0_state_merge.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/invoke/invoke.d.ts {#invoke-d-ts}
+### src/gadget-ui/src/legacy_flow_detector.ts {#legacy_flow_detector-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/invoke/invoke.d.ts`
+**Path**: `src/gadget-ui/src/legacy_flow_detector.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/invoke/invoke.js {#invoke-js}
+### src/gadget-ui/src/main.ts {#main-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/invoke/invoke.js`
+**Path**: `src/gadget-ui/src/main.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/modal/index.d.ts {#index-d-ts}
+### src/gadget-ui/src/pingResponseParser.ts {#pingresponseparser-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/modal/index.d.ts`
+**Path**: `src/gadget-ui/src/pingResponseParser.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/modal/index.js {#index-js}
+### src/gadget-ui/src/resizeHandler.ts {#resizehandler-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/modal/index.js`
+**Path**: `src/gadget-ui/src/resizeHandler.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/modal/modal.d.ts {#modal-d-ts}
+### src/gadget-ui/src/runtime/ui_build_meta.ts {#ui_build_meta-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/modal/modal.d.ts`
+**Path**: `src/gadget-ui/src/runtime/ui_build_meta.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/modal/modal.js {#modal-js}
+### src/gadget-ui/src/safeHref.ts {#safehref-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/modal/modal.js`
+**Path**: `src/gadget-ui/src/safeHref.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/router/index.d.ts {#index-d-ts}
+### src/gadget-ui/src/serve_identity.ts {#serve_identity-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/router/index.d.ts`
+**Path**: `src/gadget-ui/src/serve_identity.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/router/index.js {#index-js}
+### src/gadget-ui/src/snapshotActionModel.ts {#snapshotactionmodel-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/router/index.js`
+**Path**: `src/gadget-ui/src/snapshotActionModel.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/router/router.d.ts {#router-d-ts}
+### src/gadget-ui/src/snapshot_ui/applyExportPolicy.ts {#applyexportpolicy-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/router/router.d.ts`
+**Path**: `src/gadget-ui/src/snapshot_ui/applyExportPolicy.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/router/router.js {#router-js}
+### src/gadget-ui/src/snapshot_ui/designTokens.ts {#designtokens-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/router/router.js`
+**Path**: `src/gadget-ui/src/snapshot_ui/designTokens.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/types.d.ts {#types-d-ts}
+### src/gadget-ui/src/snapshot_ui/renderKpiTiles.ts {#renderkpitiles-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/types.d.ts`
+**Path**: `src/gadget-ui/src/snapshot_ui/renderKpiTiles.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/types.js {#types-js}
+### src/gadget-ui/src/snapshot_ui/renderStatusBanner.ts {#renderstatusbanner-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/types.js`
+**Path**: `src/gadget-ui/src/snapshot_ui/renderStatusBanner.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/utils/blobParser.d.ts {#blobparser-d-ts}
+### src/gadget-ui/src/snapshot_ui/renderTrustSection.ts {#rendertrustsection-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/utils/blobParser.d.ts`
+**Path**: `src/gadget-ui/src/snapshot_ui/renderTrustSection.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/utils/blobParser.js {#blobparser-js}
+### src/gadget-ui/src/snapshot_ui/status.ts {#status-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/utils/blobParser.js`
+**Path**: `src/gadget-ui/src/snapshot_ui/status.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/utils/index.d.ts {#index-d-ts}
+### src/gadget-ui/src/snapshot_ui/statusModel.ts {#statusmodel-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/utils/index.d.ts`
+**Path**: `src/gadget-ui/src/snapshot_ui/statusModel.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/utils/index.js {#index-js}
+### src/gadget-ui/src/statusFormatter.test.ts {#statusformatter-test-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/utils/index.js`
+**Path**: `src/gadget-ui/src/statusFormatter.test.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/close.d.ts {#close-d-ts}
+### src/gadget-ui/src/statusFormatter.ts {#statusformatter-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/close.d.ts`
+**Path**: `src/gadget-ui/src/statusFormatter.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/close.js {#close-js}
+### src/gadget-ui/src/summaryText.ts {#summarytext-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/close.js`
+**Path**: `src/gadget-ui/src/summaryText.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/createHistory.d.ts {#createhistory-d-ts}
+### src/gadget-ui/src/traceDiagnostics.ts {#tracediagnostics-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/createHistory.d.ts`
+**Path**: `src/gadget-ui/src/traceDiagnostics.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/createHistory.js {#createhistory-js}
+### src/gadget-ui/src/truthModel.test.ts {#truthmodel-test-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/createHistory.js`
+**Path**: `src/gadget-ui/src/truthModel.test.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/frame.d.ts {#frame-d-ts}
+### src/gadget-ui/src/truthModel.ts {#truthmodel-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/frame.d.ts`
+**Path**: `src/gadget-ui/src/truthModel.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/frame.js {#frame-js}
+### src/gadget-ui/src/uiErrorCapture.ts {#uierrorcapture-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/frame.js`
+**Path**: `src/gadget-ui/src/uiErrorCapture.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/getContext.d.ts {#getcontext-d-ts}
+### src/gadget-ui/src/ui_identity.ts {#ui_identity-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/getContext.d.ts`
+**Path**: `src/gadget-ui/src/ui_identity.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/getContext.js {#getcontext-js}
+### src/gadget-ui/src/utils/evidenceMetrics.ts {#evidencemetrics-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/getContext.js`
+**Path**: `src/gadget-ui/src/utils/evidenceMetrics.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/index.d.ts {#index-d-ts}
+### src/gadget-ui/vite.config.ts {#vite-config-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/index.d.ts`
+**Path**: `src/gadget-ui/vite.config.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/index.js {#index-js}
+### src/governance/actionLog.ts {#actionlog-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/index.js`
+**Path**: `src/governance/actionLog.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/refresh.d.ts {#refresh-d-ts}
+### src/governance/baselineVersion.ts {#baselineversion-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/refresh.d.ts`
+**Path**: `src/governance/baselineVersion.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/refresh.js {#refresh-js}
+### src/governance/driftAck.ts {#driftack-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/refresh.js`
+**Path**: `src/governance/driftAck.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/submit.d.ts {#submit-d-ts}
+### src/governance/exportPipeline.ts {#exportpipeline-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/submit.d.ts`
+**Path**: `src/governance/exportPipeline.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/submit.js {#submit-js}
+### src/governance/governanceAggregator.ts {#governanceaggregator-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/submit.js`
+**Path**: `src/governance/governanceAggregator.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/theme.d.ts {#theme-d-ts}
+### src/governance/hashChain.ts {#hashchain-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/theme.d.ts`
+**Path**: `src/governance/hashChain.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/theme.js {#theme-js}
+### src/governance/migrationGuard.ts {#migrationguard-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/theme.js`
+**Path**: `src/governance/migrationGuard.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/view.d.ts {#view-d-ts}
+### src/governance/rbac.ts {#rbac-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/view.d.ts`
+**Path**: `src/governance/rbac.ts`
 
-### src/gadget-ui/node_modules/@forge/bridge/out/view/view.js {#view-js}
+### src/governance/reviewSeal.ts {#reviewseal-ts}
 
-**Path**: `src/gadget-ui/node_modules/@forge/bridge/out/view/view.js`
+**Path**: `src/governance/reviewSeal.ts`
 
-### src/gadget-ui/node_modules/@types/estree/flow.d.ts {#flow-d-ts}
+### src/governance/riskPosture.ts {#riskposture-ts}
 
-**Path**: `src/gadget-ui/node_modules/@types/estree/flow.d.ts`
+**Path**: `src/governance/riskPosture.ts`
 
-### src/gadget-ui/node_modules/@types/estree/index.d.ts {#index-d-ts}
+### src/governance/snapshotSchema.ts {#snapshotschema-ts}
 
-**Path**: `src/gadget-ui/node_modules/@types/estree/index.d.ts`
+**Path**: `src/governance/snapshotSchema.ts`
 
-### src/gadget-ui/node_modules/@types/history/DOMUtils.d.ts {#domutils-d-ts}
+### src/index.ts {#index-ts}
 
-**Path**: `src/gadget-ui/node_modules/@types/history/DOMUtils.d.ts`
+**Path**: `src/index.ts`
 
+
+## Test Files
+
+### tests/CSP_NoInlineStyleAttributes.test.ts {#csp_noinlinestyleattributes-test-ts}
+
+**Path**: `tests/CSP_NoInlineStyleAttributes.test.ts`
+
+### tests/a3_immutability_guarantee.test.ts {#a3_immutability_guarantee-test-ts}
+
+**Path**: `tests/a3_immutability_guarantee.test.ts`
+
+### tests/access-review.test.ts {#access-review-test-ts}
+
+**Path**: `tests/access-review.test.ts`
+
+### tests/admin/phase5_admin_page.test.ts {#phase5_admin_page-test-ts}
+
+**Path**: `tests/admin/phase5_admin_page.test.ts`
+
+### tests/analysis/impactScope.spec.ts {#impactscope-spec-ts}
+
+**Path**: `tests/analysis/impactScope.spec.ts`
+
+### tests/audit_snapshot/canonical_json_stability.test.ts {#canonical_json_stability-test-ts}
+
+**Path**: `tests/audit_snapshot/canonical_json_stability.test.ts`
+
+### tests/audit_snapshot/export_contract.test.ts {#export_contract-test-ts}
+
+**Path**: `tests/audit_snapshot/export_contract.test.ts`
+
+### tests/audit_snapshot/forbidden_language_contract.test.ts {#forbidden_language_contract-test-ts}
+
+**Path**: `tests/audit_snapshot/forbidden_language_contract.test.ts`
+
+### tests/audit_snapshot/hash_correctness.test.ts {#hash_correctness-test-ts}
+
+**Path**: `tests/audit_snapshot/hash_correctness.test.ts`
+
+### tests/audit_snapshot/immutability_and_retention.test.ts {#immutability_and_retention-test-ts}
+
+**Path**: `tests/audit_snapshot/immutability_and_retention.test.ts`
+
+### tests/audit_snapshot/no_jira_calls_contract.test.ts {#no_jira_calls_contract-test-ts}
+
+**Path**: `tests/audit_snapshot/no_jira_calls_contract.test.ts`
+
+### tests/audit_snapshot/snapshot_shape_and_completeness.test.ts {#snapshot_shape_and_completeness-test-ts}
+
+**Path**: `tests/audit_snapshot/snapshot_shape_and_completeness.test.ts`
+
+### tests/auth/oauth_handler.test.ts {#oauth_handler-test-ts}
+
+**Path**: `tests/auth/oauth_handler.test.ts`
+
+### tests/backbone/backbone_l0.test.ts {#backbone_l0-test-ts}
+
+**Path**: `tests/backbone/backbone_l0.test.ts`
+
+### tests/backbone/ledger_write_wiring.spec.ts {#ledger_write_wiring-spec-ts}
+
+**Path**: `tests/backbone/ledger_write_wiring.spec.ts`
+
+### tests/backbone_build_sha.test.ts {#backbone_build_sha-test-ts}
+
+**Path**: `tests/backbone_build_sha.test.ts`
+
+### tests/backbone_fix_a_correlation_echoing.test.ts {#backbone_fix_a_correlation_echoing-test-ts}
+
+**Path**: `tests/backbone_fix_a_correlation_echoing.test.ts`
+
+### tests/backbone_fix_b_proof_panel.test.ts {#backbone_fix_b_proof_panel-test-ts}
+
+**Path**: `tests/backbone_fix_b_proof_panel.test.ts`
+
+### tests/backbone_fixes_verification.test.ts {#backbone_fixes_verification-test-ts}
+
+**Path**: `tests/backbone_fixes_verification.test.ts`
+
+### tests/backbone_layer0_handler_correlation.test.ts {#backbone_layer0_handler_correlation-test-ts}
+
+**Path**: `tests/backbone_layer0_handler_correlation.test.ts`
+
+
+## Tools
+
+### tools/audit/v3_1/lib/common.sh {#common-sh}
+
+**Path**: `tools/audit/v3_1/lib/common.sh`
+
+### tools/audit/v3_1/lib/determinism.sh {#determinism-sh}
+
+**Path**: `tools/audit/v3_1/lib/determinism.sh`
+
+### tools/audit/v3_1/lib/exfiltration.sh {#exfiltration-sh}
+
+**Path**: `tools/audit/v3_1/lib/exfiltration.sh`
+
+### tools/audit/v3_1/lib/forge_specific.sh {#forge_specific-sh}
+
+**Path**: `tools/audit/v3_1/lib/forge_specific.sh`
+
+### tools/audit/v3_1/lib/legal.sh {#legal-sh}
+
+**Path**: `tools/audit/v3_1/lib/legal.sh`
+
+### tools/audit/v3_1/lib/manifest.sh {#manifest-sh}
+
+**Path**: `tools/audit/v3_1/lib/manifest.sh`
+
+### tools/audit/v3_1/lib/preflight_contract.sh {#preflight_contract-sh}
+
+**Path**: `tools/audit/v3_1/lib/preflight_contract.sh`
+
+### tools/audit/v3_1/lib/quota.sh {#quota-sh}
+
+**Path**: `tools/audit/v3_1/lib/quota.sh`
+
+### tools/audit/v3_1/lib/review_phase05_allowlist_entry.sh {#review_phase05_allowlist_entry-sh}
+
+**Path**: `tools/audit/v3_1/lib/review_phase05_allowlist_entry.sh`
+
+### tools/audit/v3_1/lib/runtime.sh {#runtime-sh}
+
+**Path**: `tools/audit/v3_1/lib/runtime.sh`
+
+### tools/audit/v3_1/lib/sast.sh {#sast-sh}
+
+**Path**: `tools/audit/v3_1/lib/sast.sh`
+
+### tools/audit/v3_1/lib/scoring.sh {#scoring-sh}
+
+**Path**: `tools/audit/v3_1/lib/scoring.sh`
+
+### tools/audit/v3_1/lib/secrets.sh {#secrets-sh}
+
+**Path**: `tools/audit/v3_1/lib/secrets.sh`
+
+### tools/audit/v3_1/lib/silent_failures.sh {#silent_failures-sh}
+
+**Path**: `tools/audit/v3_1/lib/silent_failures.sh`
+
+### tools/audit/v3_1/lib/supply_chain.sh {#supply_chain-sh}
+
+**Path**: `tools/audit/v3_1/lib/supply_chain.sh`
+
+### tools/audit/v3_1/lib/validate_phase05_allowlist.sh {#validate_phase05_allowlist-sh}
+
+**Path**: `tools/audit/v3_1/lib/validate_phase05_allowlist.sh`
+
+### tools/audit/v3_1/run_deterministic.sh {#run_deterministic-sh}
+
+**Path**: `tools/audit/v3_1/run_deterministic.sh`
+
+### tools/audit/v3_1/run_f100_hostile_audit_v3_1.sh {#run_f100_hostile_audit_v3_1-sh}
+
+**Path**: `tools/audit/v3_1/run_f100_hostile_audit_v3_1.sh`
+
+### tools/audit/v3_1/run_stability_5x.sh {#run_stability_5x-sh}
+
+**Path**: `tools/audit/v3_1/run_stability_5x.sh`
+
+### tools/audit/v3_1/selfcheck_pack.sh {#selfcheck_pack-sh}
+
+**Path**: `tools/audit/v3_1/selfcheck_pack.sh`
+
+
+**Note**: This is an inventory for anchor purposes only. For full source code, see the repository.
+
+<!-- END: GENERATED -->

@@ -51,8 +51,9 @@ echo "  [1C] Verify contacts..."
 if ! "$SCRIPT_DIR/verify_contacts.sh" "$E/verifiers"; then
   echo "FAIL" > "$FINAL_VERDICT"
   echo ""
-  echo "❌ FAIL: CONTACTS.json not filled"
-  echo "  Fill docs/trust/CONTACTS.json with real emails and re-run."
+  echo "❌ FAIL: CONTACTS.json is neither verified nor in the approved \"contact channel being set up\" state"
+  echo "  docs/trust/CONTACTS.json must either carry owner-verified addresses (listed in docs/CONTACTS_VERIFIED.json)"
+  echo "  or be in the approved \"contact channel being set up\" state with null addresses."
   exit 1
 fi
 
@@ -98,6 +99,18 @@ jq -n \
 
 echo "  Trust facts written: $TRUST_FACTS"
 
+# Execution-specific provenance is preserved HERE (evidence artifacts), not in the committed documents, which must be a
+# pure function of the repository contents so that regenerating an unchanged tree reproduces them exactly.
+jq -n \
+  --arg generated_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --arg git_sha "$(git rev-parse HEAD)" \
+  --arg evidence_dir "$E" \
+  --arg generator "tools/marketplace/regenerate_trust_facts.sh" \
+  --arg trust_facts_sha256 "$(sha256sum "$TRUST_FACTS" | cut -d' ' -f1)" \
+  '{generated_at_utc: $generated_at, git_sha: $git_sha, evidence_dir: $evidence_dir, generator: $generator, trust_facts_sha256: $trust_facts_sha256}' \
+  > "$E/artifacts/PROVENANCE.json"
+echo "  Provenance written: $E/artifacts/PROVENANCE.json"
+
 # ============================================================
 # PHASE 3: Generate markdown sections
 # ============================================================
@@ -108,10 +121,20 @@ SCOPES=$(jq -r '.manifest_scopes | join(", ")' "$TRUST_FACTS")
 HAS_WEBTRIGGER=$(jq -r '.has_webtrigger' "$TRUST_FACTS")
 STORAGE_CALLS=$(jq -r '.storage_calls_count' "$TRUST_FACTS")
 RUNTIME_URL_COUNT=$(jq -r '.runtime_external_url_literals_count' "$TRUST_FACTS")
-SUPPORT_EMAIL=$(jq -r '.contacts.support_email' "$TRUST_FACTS")
-SECURITY_EMAIL=$(jq -r '.contacts.security_email' "$TRUST_FACTS")
-PRIVACY_EMAIL=$(jq -r '.contacts.privacy_email' "$TRUST_FACTS")
-DISCLOSURE_EMAIL=$(jq -r '.contacts.disclosure_email' "$TRUST_FACTS")
+# A null contact (approved state: "contact channel being set up", see verify_contacts.sh) is rendered as that statement, never as
+# the literal "null" and never as an address. A verified address is rendered unchanged.
+contact_or_pending() {
+  local value="$1" kind="$2"
+  if [[ "$value" == "null" || -z "$value" ]]; then
+    echo "*${kind} contact channel being set up*"
+  else
+    echo "$value"
+  fi
+}
+SUPPORT_EMAIL=$(contact_or_pending "$(jq -r '.contacts.support_email' "$TRUST_FACTS")" support)
+SECURITY_EMAIL=$(contact_or_pending "$(jq -r '.contacts.security_email' "$TRUST_FACTS")" security)
+PRIVACY_EMAIL=$(contact_or_pending "$(jq -r '.contacts.privacy_email' "$TRUST_FACTS")" privacy)
+DISCLOSURE_EMAIL=$(contact_or_pending "$(jq -r '.contacts.disclosure_email' "$TRUST_FACTS")" security)
 RETENTION_POLICY=$(jq -r '.retention_policy.default_retention' "$TRUST_FACTS")
 DELETION_SLA=$(jq -r '.retention_policy.deletion_sla_days' "$TRUST_FACTS")
 RETENTION_NOTES=$(jq -r '.retention_policy.notes' "$TRUST_FACTS")
@@ -153,7 +176,7 @@ insert_generated_block() {
 # 3A: access-scope-and-permissions.md
 SCOPES_BLOCK="### Scopes (Generated)
 
-**Manifest scopes (as of $(date -u +%Y-%m-%d)):**
+**Manifest scopes:**
 - \`$SCOPES\`
 
 **Purpose:**
@@ -176,7 +199,7 @@ if [[ "$RUNTIME_URL_COUNT" -eq 0 ]]; then
 
 **Runtime external URL literals in src/:** $RUNTIME_URL_COUNT
 
-**Offline source scan (as of $(date -u +%Y-%m-%d)):** No outbound runtime egress URL literals detected in src/** (see evidence: tools/marketplace/inventory_external_urls.sh).
+**Offline source scan:** No outbound runtime egress URL literals detected in src/** (see evidence: tools/marketplace/inventory_external_urls.sh).
 
 **Note:** This scan does not detect dynamic URL construction or environment variables. External service integrations, if any, are configured per-deployment and not hardcoded."
 else
@@ -184,7 +207,7 @@ else
 
 **Runtime external URL literals in src/:** $RUNTIME_URL_COUNT
 
-**Offline source scan (as of $(date -u +%Y-%m-%d)):** Detected $RUNTIME_URL_COUNT external URL literal(s) in src/ (see evidence: $E/verifiers/01_scan/runtime_urls.txt).
+**Offline source scan:** Detected $RUNTIME_URL_COUNT external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
 **Classification:** URL literals found in src/resolvers/phase2_config.ts are input validation patterns (ALLOWED_WEBHOOK_ORIGINS), not actual egress endpoints. Actual external service URLs, if configured, are provided via environment/Forge storage, not hardcoded.
 
@@ -310,8 +333,7 @@ fi
   echo "# Manifest Scopes Reference"
   echo ""
   echo "**Auto-generated from:** \`manifest.yml\`"
-  echo "**Generated at:** $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "**Git SHA:** $(git rev-parse HEAD 2>/dev/null || echo 'unknown')"
+  echo "**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte."
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""
@@ -351,8 +373,7 @@ fi
   echo "# External URLs Inventory"
   echo ""
   echo "**Auto-generated from:** Source code scan via \`tools/marketplace/inventory_external_urls.sh\`"
-  echo "**Generated at:** $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "**Git SHA:** $(git rev-parse HEAD 2>/dev/null || echo 'unknown')"
+  echo "**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte."
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""
@@ -395,8 +416,7 @@ STORAGE_USAGE_MD="$GENERATED_DIR/storage_usage_inventory.md"
   echo "# Storage Usage Inventory"
   echo ""
   echo "**Auto-generated from:** Product facts extraction"
-  echo "**Generated at:** $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "**Git SHA:** $(git rev-parse HEAD 2>/dev/null || echo 'unknown')"
+  echo "**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte."
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""
@@ -520,6 +540,12 @@ LEGAL_MIRROR="$MIRROR_DIR/legal_mirror.md"
 } > "$LEGAL_MIRROR"
 echo "  Generated: $LEGAL_MIRROR"
 
+# Deterministic file listing: TRACKED files only, C-locale sort. Untracked build output and generated files
+# (e.g. gadget-ui/node_modules, *.gen.ts) must never change a committed inventory.
+tracked_files() {
+  git -C "$REPO_ROOT" ls-files -- "$1" | grep -E "$2" | LC_ALL=C sort | sed "s#^#$REPO_ROOT/#"
+}
+
 # [3H-4] code_refs_inventory.md
 CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
 {
@@ -537,7 +563,7 @@ CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
   echo ""
   # List src/ files (limit to first 200 for performance)
   if [[ -d "$REPO_ROOT/src" ]]; then
-    find "$REPO_ROOT/src" -type f \( -name "*.ts" -o -name "*.tsx" -o -name "*.js" \) 2>/dev/null | sort | head -200 | while read -r file; do
+    tracked_files src '\.(ts|tsx|js)$' | awk 'NR<=200' | while read -r file; do
       REL_PATH="${file#$REPO_ROOT/}"
       BASENAME=$(basename "$file")
       SLUG=$(echo "$BASENAME" | tr '[:upper:]' '[:lower:]' | tr '.' '-')
@@ -552,7 +578,7 @@ CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
   echo ""
   # List tests/ files
   if [[ -d "$REPO_ROOT/tests" ]]; then
-    find "$REPO_ROOT/tests" -type f \( -name "*.test.ts" -o -name "*.spec.ts" \) 2>/dev/null | sort | head -20 | while read -r file; do
+    tracked_files tests '\.(test|spec)\.ts$' | awk 'NR<=20' | while read -r file; do
       REL_PATH="${file#$REPO_ROOT/}"
       BASENAME=$(basename "$file")
       SLUG=$(echo "$BASENAME" | tr '[:upper:]' '[:lower:]' | tr '.' '-')
@@ -567,7 +593,7 @@ CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
   echo ""
   # List tools/ files
   if [[ -d "$REPO_ROOT/tools" ]]; then
-    find "$REPO_ROOT/tools" -type f \( -name "*.sh" -o -name "*.py" \) 2>/dev/null | sort | head -20 | while read -r file; do
+    tracked_files tools '\.(sh|py)$' | awk 'NR<=20' | while read -r file; do
       REL_PATH="${file#$REPO_ROOT/}"
       BASENAME=$(basename "$file")
       SLUG=$(echo "$BASENAME" | tr '[:upper:]' '[:lower:]' | tr '.' '-')

@@ -27,8 +27,9 @@ run_quota() {
 PKG
 
   # Add .gitignore to exclude from commits
-  echo "node_modules/" > "${mock_dir}/.gitignore"
-  echo "tmp_harness.js" >> "${mock_dir}/.gitignore"
+  # The whole directory is generated scratch (rm -rf'd and rebuilt each run, nock/sinon resolve at install time), so none of
+  # its generated files may be tracked: a tracked package(-lock).json made the tree dirty and failed run 2+ of the 5x stability run.
+  printf '%s\n' "node_modules/" "tmp_harness.js" "package.json" "package-lock.json" > "${mock_dir}/.gitignore"
 
   # Install mocks
   echo "[09] Installing nock and sinon into isolated prefix..." \

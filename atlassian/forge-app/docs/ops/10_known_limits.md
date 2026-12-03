@@ -1,8 +1,10 @@
 # Known Limits — Explicit Non-Goals, Constraints, Boundaries
 
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
 **Doc ID:** FT-OPS-010  
 **Version:** 1.0.0  
-**Owner:** operations@firsttry.run  
+**Owner:** *contact channel being set up*  
 **Last Updated:** 2026-03-01  
 **Review Cycle:** Quarterly  
 
@@ -180,7 +182,7 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 **Implication:** GDPR compliance depends on customer's own data processing policies and FirstTry's standard DPA.
 
-**Workaround:** Review FirstTry terms of service and privacy policy. For custom DPA, contact legal@firsttry.run (enterprise customers only).
+**Workaround:** Review FirstTry terms of service and privacy policy. For custom DPA, contact *legal contact channel being set up* (enterprise customers only).
 
 ---
 
@@ -266,7 +268,7 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 **Implication:** No hotline for emergencies.
 
-**Workaround:** Use email (security.contact@firsttry.run for P0/P1), GitHub issues for P2/P3. Response SLA documented in support policy.
+**Workaround:** Use email (*security contact channel being set up* for P0/P1), GitHub issues for P2/P3. Response SLA documented in support policy.
 
 ---
 

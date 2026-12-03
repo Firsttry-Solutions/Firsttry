@@ -116,7 +116,7 @@ function isValidSlackWebhook(url: string): boolean {
 }
 
 /**
- * Extract origin from URL (e.g., https://example.com/path -> https://example.com)
+ * Extract origin from URL (e.g., a URL with a path -> its scheme and host)
  */
 function getOriginFromUrl(urlStr: string): string | null {
   try {

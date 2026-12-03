@@ -31,6 +31,7 @@ let storageGetManyMockResults: Array<{ key: string; value: any }> = [];
 // Mock @forge/api storage with cursor pagination support
 vi.mock('@forge/api', () => ({
   storage: {
+    list: vi.fn(async function* () { for (const r of storageGetManyMockResults) yield r; }),
     set: vi.fn(),
     get: vi.fn(),
     delete: vi.fn(),
@@ -295,7 +296,7 @@ describe('RetentionEnforcer', () => {
     mockStorage.query().where().getKeys.mockResolvedValue([]);
     storageGetManyMockResults = [];
 
-    const result = await enforcer.enforceRetention('daily', new Date().toISOString());
+    const result = await enforcer.enforceRetention('daily');
 
     expect(result).toHaveProperty('deleted_count');
     expect(result).toHaveProperty('reason');

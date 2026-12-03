@@ -24,10 +24,10 @@ This Forge app **delegates all infrastructure, security, and operational respons
 
 ## Critical Platform Dependencies
 
-### 1. Forge Runtime (nodejs20.x)
+### 1. Forge Runtime (nodejs22.x candidate; not yet validated on a Forge environment)
 
 **Dependency**: Forge execution environment  
-**Version**: nodejs20.x (declared in manifest.yml)  
+**Version**: nodejs22.x (declared in manifest.yml on this branch; production runtime unchanged until deployed and validated)  
 **Control**: Atlassian-managed  
 
 **What Atlassian Provides**:

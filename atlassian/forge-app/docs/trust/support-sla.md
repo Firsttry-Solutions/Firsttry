@@ -1,5 +1,13 @@
 # Support SLA
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
+
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
+
 **Last updated: 2026-03-02**
 
 This document defines support channels and service level agreements for FirstTry.
@@ -115,7 +123,7 @@ FirstTry inherits Atlassian Forge platform SLA:
 <!-- BEGIN: GENERATED_FACTS -->
 ### Support Contact (Generated)
 
-**Email:** support@firsttry.solutions
+**Email:** *support contact channel being set up*
 
-For technical support, feature requests, or general inquiries, contact support@firsttry.solutions.
+For technical support, feature requests, or general inquiries, contact *support contact channel being set up*.
 <!-- END: GENERATED_FACTS -->

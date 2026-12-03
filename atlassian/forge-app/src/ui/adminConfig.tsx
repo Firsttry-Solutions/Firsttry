@@ -4,6 +4,7 @@
  */
 
 import { invoke } from "@forge/bridge";
+import { invokeBody } from "./invokeBody";
 
 type CurrentUserResponse = {
   isAdmin: boolean;
@@ -28,7 +29,7 @@ export class AdminConfigPanel {
   async render(): Promise<void> {
     try {
       // Check if user is admin
-      const currentUser = await invoke<CurrentUserResponse>("getCurrentUser");
+      const currentUser = invokeBody(await invoke<CurrentUserResponse>("getCurrentUser"));
       this.isAdmin = currentUser.isAdmin || false;
 
       if (!this.isAdmin) {
@@ -54,7 +55,7 @@ export class AdminConfigPanel {
 
   private async renderEditView(): Promise<void> {
     try {
-      const config = await invoke<MonitoringConfigResponse>("getMonitoringConfig");
+      const config = invokeBody(await invoke<MonitoringConfigResponse>("getMonitoringConfig"));
 
       const allowedDomainsText = config.allowedDomains.join("\n");
       const slackUrl = config.webhooks?.slackWebhookUrl || "";
@@ -69,7 +70,7 @@ export class AdminConfigPanel {
               <label for="domains">Allowed Email Domains</label>
               <textarea
                 id="domains"
-                placeholder="example.com&#10;company.org"
+                placeholder="one domain per line"
                 rows="5"
               >${allowedDomainsText}</textarea>
               <small>One domain per line (lowercase, no wildcards)</small>
@@ -80,7 +81,7 @@ export class AdminConfigPanel {
               <input
                 type="password"
                 id="slackWebhook"
-                placeholder="https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXX"
+                placeholder="Slack incoming-webhook URL"
                 value="${slackUrl}"
               />
               <small>Must be https://hooks.slack.com</small>
@@ -91,7 +92,7 @@ export class AdminConfigPanel {
               <input
                 type="password"
                 id="genericWebhook"
-                placeholder="https://your-domain.com/alerts"
+                placeholder="https URL on an approved origin"
                 value="${genericUrl}"
               />
               <small>Must be allowlisted in manifest (for relay services)</small>

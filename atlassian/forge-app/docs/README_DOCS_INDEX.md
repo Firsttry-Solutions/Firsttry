@@ -3,6 +3,8 @@
 **Last Updated**: 2026-01-10  
 **Purpose**: Master index of all FirstTry documentation
 
+> **Reading guide (2026-11-29).** Current behaviour of the app in this tree is stated in `../README.md`, `README.md` (this directory) and `../manifest.yml`. The phase, delivery, completion, verification and summary reports listed or linked from here and from the repository root are historical engineering records; they may not describe current behaviour. Documents marked "owner review" below are legal texts that have not been reconciled with the code: statements in them about automatic retention, deletion, scheduled collection, response times or data not accessed must not be relied on until the owner has reviewed them.
+
 ---
 
 ## For Jira Admins
@@ -11,9 +13,9 @@ Start here if you're installing or using FirstTry:
 
 | Document | Purpose |
 |----------|---------|
-| [USER_GUIDE.md](USER_GUIDE.md) | Installation, dashboard features, troubleshooting |
+| [USER_GUIDE.md](USER_GUIDE.md) | What the gadget does and how an administrator runs and exports an access review |
 | [SECURITY_AND_PRIVACY.md](SECURITY_AND_PRIVACY.md) | What data FirstTry accesses and how it's protected |
-| [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md) | How long data is kept and when it's deleted |
+| [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md) | Retention policy text (owner review: describes a deletion job that the app does not have; see `DATA_RETENTION.md`) |
 | [PRODUCT_BOUNDARIES.md](PRODUCT_BOUNDARIES.md) | What FirstTry can and cannot do |
 
 ---
@@ -26,7 +28,7 @@ Use these documents to evaluate FirstTry for Marketplace listing:
 |----------|---------|
 | [REVIEWER_FAQ.md](REVIEWER_FAQ.md) | Common reviewer questions answered |
 | [SECURITY_AND_PRIVACY.md](SECURITY_AND_PRIVACY.md) | Scope justification, data handling, API calls |
-| [EVIDENCE_INTEGRITY.md](EVIDENCE_INTEGRITY.md) | Determinism testing, hash verification |
+| [EVIDENCE_INTEGRITY.md](EVIDENCE_INTEGRITY.md) | Test-harness determinism and what the stored digests do and do not show |
 | [../audit/CLAIMS_LEDGER.md](trust/generated/repo_refs.md) | Every factual claim with proof pointer |
 
 ---
@@ -57,10 +59,10 @@ If you're contributing or extending FirstTry:
 
 | Document | Purpose |
 |----------|---------|
-| [../legal/PRIVACY_POLICY.md](trust/generated/legal_mirror.md) | Privacy practices and data handling |
+| [../legal/PRIVACY_POLICY.md](trust/generated/legal_mirror.md) | Privacy policy (owner review) |
 | [../legal/TERMS_OF_USE.md](trust/generated/legal_mirror.md) | Terms and conditions |
 | [../legal/VULNERABILITY_DISCLOSURE.md](trust/generated/legal_mirror.md) | Security issue reporting |
-| [../legal/SUPPORT_POLICY.md](trust/generated/legal_mirror.md) | Support SLAs and responsiveness |
+| [../legal/SUPPORT_POLICY.md](trust/generated/legal_mirror.md) | Support policy (owner review) |
 | [../legal/INCIDENT_RESPONSE_OVERVIEW.md](trust/generated/legal_mirror.md) | Incident response procedures |
 | [../legal/SUBPROCESSORS.md](trust/generated/legal_mirror.md) | Third-party data processors |
 
@@ -82,7 +84,7 @@ If you're contributing or extending FirstTry:
 |----------|---------|
 | [../marketplace/LISTING_COPY.md](trust/generated/repo_refs.md) | App description and marketing copy |
 | [../marketplace/SCREENSHOT_PLAN.md](trust/generated/repo_refs.md) | Screenshots and UX walkthrough |
-| [../marketplace/badges/read_only_no_writes.svg](trust/generated/repo_refs.md) | Visual badge proving read-only guarantee |
+| [../marketplace/badges/read_only_no_writes.svg](trust/generated/repo_refs.md) | Badge image: no Jira write scope is requested |
 
 ---
 
@@ -98,8 +100,8 @@ If you're contributing or extending FirstTry:
 | `jira_api_call_sites.txt` | All Jira API callsites (grepped) |
 | `code_write_surface_scan.txt` | Search for write operations (POST/PUT/DELETE/PATCH) |
 | `npm_ci.log` | npm clean install output |
-| `npm_test_normal.log` | npm test results (normal mode, 1243 tests) |
-| `npm_test_deterministic.log` | npm test results (deterministic mode, 1243 tests) |
+| `npm_test_normal.log` | npm test results (normal mode; historical run of 2026-01-10) |
+| `npm_test_deterministic.log` | npm test results (deterministic mode; historical run of 2026-01-10) |
 | `npm_audit.json` | npm audit report (zero vulnerabilities) |
 | `npm_audit_summary.md` | Parsed npm audit summary |
 | `NPM_AUDIT_SUMMARY.md` | Vulnerability analysis |
@@ -112,11 +114,11 @@ If you're contributing or extending FirstTry:
 
 **Is FirstTry read-only?** → Yes, see [PRODUCT_BOUNDARIES.md](PRODUCT_BOUNDARIES.md)  
 **What data does it access?** → See [SECURITY_AND_PRIVACY.md](SECURITY_AND_PRIVACY.md)  
-**How long is data kept?** → See [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md)  
+**How long is data kept?** → The app does not delete stored records; see [DATA_RETENTION.md](DATA_RETENTION.md)  
 **Is there a security issue?** → Report via [../legal/VULNERABILITY_DISCLOSURE.md](trust/generated/legal_mirror.md)  
 **Installation help?** → See [USER_GUIDE.md](USER_GUIDE.md)
 
 ---
 
-**Need help?** Contact: `contact@firsttry.run`
+**Need help?** Contact: *general contact channel being set up*
 

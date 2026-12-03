@@ -13,6 +13,7 @@
  * - UI_BUNDLE_HASH derived at runtime from app.<hash>.js filename
  */
 
+import { safeHref, safeAssetName } from './safeHref';
 import { UI_GIT_SHA, UI_BUILD_TIME_UTC } from './ui_build_meta';
 
 export type UiIdentity = {
@@ -153,8 +154,8 @@ export function buildUiIdentity(): UiIdentity {
       JSON.stringify({
         reason: extraction.reason,
         pattern: 'app.<hex>.js|mjs',
-        entryUrl: extraction.entryUrl,
-        href: typeof window !== 'undefined' ? window.location.href : 'unknown',
+        entryUrl: extraction.entryUrl ? safeAssetName(extraction.entryUrl) : null,
+        href: typeof window !== 'undefined' ? safeHref() : 'unknown',
       })
     );
     bundleHash = 'UNAVAILABLE';
@@ -166,7 +167,7 @@ export function buildUiIdentity(): UiIdentity {
         reason: 'INVALID_FORMAT',
         rawHash: bundleHash,
         pattern: 'app.<hex>.js|mjs',
-        href: typeof window !== 'undefined' ? window.location.href : 'unknown',
+        href: typeof window !== 'undefined' ? safeHref() : 'unknown',
       })
     );
     bundleHash = 'UNAVAILABLE';
@@ -186,7 +187,7 @@ export function buildUiIdentity(): UiIdentity {
     ui_git_sha: UI_GIT_SHA,
     ui_git_time_iso: UI_BUILD_TIME_UTC,
     ui_bundle_hash: bundleHash,
-    ui_entry_url: extraction.entryUrl,
+    ui_entry_url: extraction.entryUrl ? safeAssetName(extraction.entryUrl) : null,
   };
 
   // Log for verification

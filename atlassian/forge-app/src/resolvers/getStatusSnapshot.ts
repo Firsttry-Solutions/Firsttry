@@ -22,6 +22,9 @@
  * resolvers from the same handler function.
  */
 
+import { classifyFirstRun } from "../status/firstRunPhase";
+import { FT_SNAPSHOT_LAST_KEY } from "../backbone/keys";
+import { storage } from "@forge/api";
 import { resolveTenantKey, resolveTenantKeyOrNull } from "../security/resolveTenantKey";
 import { 
   getStatusSnapshot as readSnapshot, 
@@ -47,7 +50,8 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
   // It always returns GovernanceStatusV1 shape, even on failure.
   
   const uiReqId = extractUiReqId(req);
-  const context = req.context || req;
+  // Tenant identity comes only from the Forge invocation context (never from the request body or the request object itself).
+  const context = req?.context;
   let tenantKey: string;
   let tenantKeyHash: string;
   let tenantStatus: "OK" | "MISSING" | "UNKNOWN" = "UNKNOWN";
@@ -105,11 +109,14 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
     );
 
     tenantStatus = "MISSING";
-    const errorStatus = EMPTY_STATUS_V1("UNKNOWN", FT_BUILD_SHA, "UI_v2.14.0");
+    const errorStatus = EMPTY_STATUS_V1("TENANT_CONTEXT_MISSING", FT_BUILD_SHA, "UI_v2.14.0");
     errorStatus.health = "ERROR";
     errorStatus.degradedReason = "Could not resolve tenant context";
+    // A failure is never reported as normal initialisation.
+    errorStatus.systemStatus = "ERROR";
+    errorStatus.completenessStatus = "ERROR";
     // CRITICAL: Populate identity/proof fields in error response
-    return normalizeStatusV1(errorStatus, "UNKNOWN", FT_BUILD_SHA, "UI_v2.14.0");
+    return normalizeStatusV1(errorStatus, "TENANT_CONTEXT_MISSING", FT_BUILD_SHA, "UI_v2.14.0");
   }
 
   const backendBuild = FT_BUILD_SHA || "ERROR_MISSING";
@@ -160,7 +167,28 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
     normalized.backend_build_sha = FT_BUILD_SHA;
     normalized.backend_build_time_utc = FT_BUILD_TIME_UTC;
     normalized.schemaVersion = "v1"; // STRICT: enforce new contract version
-    
+
+    // First-run contract: report "no evidence yet" truthfully, and never let it stay INITIALIZING forever.
+    // Evidence also exists when the canonical snapshot pointer is set (what "Refresh now" and the scheduled jobs write).
+    const pointer = await storage.get(FT_SNAPSHOT_LAST_KEY);
+    const firstRun = classifyFirstRun(
+      { lastSuccessIso: snapshot.scheduler?.lastSuccessIso, lastSnapshotIso: snapshot.storage?.lastSnapshotIso || (pointer ? 'pointer' : null) },
+      snapshot.generatedAtIso,
+      Date.now(),
+    );
+    if (!firstRun) {
+      // Evidence exists: never leave the legacy default INITIALIZING in place. Map the stored computed health.
+      const h = String((snapshot as any).computed?.health ?? "");
+      normalized.systemStatus = h === "OK" ? "RUNNING" : (h === "DEGRADED" || h === "WARNING") ? "DEGRADED" : "ERROR"; // WARNING (recent failures, currently fresh) is degraded, not an error
+      if (normalized.completenessStatus === "INITIALIZING") normalized.completenessStatus = normalized.systemStatus === "ERROR" ? "ERROR" : "UNASSESSED"; // completeness is never inferred here
+    }
+    if (firstRun) {
+      normalized.systemStatus = firstRun.phase;
+      normalized.completenessStatus = firstRun.phase;
+      normalized.freshnessStatus = "STALE"; // no evidence exists, so nothing is fresh or aging
+      normalized.degradedReason = firstRun.reason;
+    }
+
     return normalized;
   } catch (err) {
     // Error reading or storing snapshot - return error status instead of throwing
@@ -195,6 +223,9 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
     const errorStatus = EMPTY_STATUS_V1(tenantAri, backendBuild, uiBuild);
     errorStatus.health = "ERROR";
     errorStatus.degradedReason = err instanceof Error ? err.message : String(err);
+    // A failure is never reported as normal initialisation.
+    errorStatus.systemStatus = "ERROR";
+    errorStatus.completenessStatus = "ERROR";
     // CRITICAL: Populate identity/proof fields in error response
     const normalized = normalizeStatusV1(errorStatus, tenantAri, backendBuild, uiBuild);
     normalized.backend_build_sha = FT_BUILD_SHA;

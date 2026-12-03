@@ -1,4 +1,4 @@
-/* portal.js — FirstTry Trust Center | F100 v4.4.2 */
+/* portal.js — FirstTry Evidence Documentation | F100 v4.4.2 */
 (function(){
 'use strict';
 

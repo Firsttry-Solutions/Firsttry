@@ -2,7 +2,7 @@
 
 **Doc ID:** FT-OPS-001  
 **Version:** 1.0.0  
-**Owner:** operations@firsttry.run  
+**Owner:** *contact channel being set up*  
 **Last Updated:** 2026-03-01  
 **Review Cycle:** Quarterly  
 

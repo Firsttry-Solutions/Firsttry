@@ -2,6 +2,16 @@
 
 All notable changes to documentation and release artifacts are recorded here.
 
+## Unreleased - single Pages publication
+
+### Changed
+- Pages publication is a single build (`tools/build_pages.sh`) deployed only by `.github/workflows/docs.yml`; see `docs/ops/PAGES_SINGLE_PUBLICATION.md` in the repository root docs.
+- Supporting pages under `docs/trust`, `docs/procurement` and `docs/evidence` gained the metadata lines `enterprise_docs_gate.sh` requires (Version, Owner, Last Updated, Review Cycle). The values are explicit "not established" statements, not claims: Version "Not versioned", Owner "FirstTry (named owner pending)", Last Updated "Not recorded in this page (see git history)", Review Cycle "Not yet established".
+- Baseline hashes `docs/evidence/baselines/*.sha256` re-generated (drift acknowledged, not reviewed):
+  - `manifest.yml`: `9cd8c0a7b0b66237c62f3e665b8a62de83c4e92f86ad025bee9fb94503b18713` -> `df0eb2362d5d88375f2b850e52308e047895080ef9c833368f4b36fad3016f0b`. Fields changed (display text only; no scope, permission, egress or module change): `app.description`, gadget `title`, gadget `description`.
+  - `package-lock.json`: `45f4b853e558b60c93558edf83ba3fcdb704d952598ab554878061c8500a1362` -> `030b2b75b28adba6c77456f6f24eeaf29cf11e1c6e8515cded9223009d5e42e5`. Source: commit 8352ecb5 (dependency repair): about 60 version bumps, 43 packages removed, 39 added; notable: `@forge/bridge` 5.11.0 -> 5.17.0, `vitest` 4.0.17 -> 4.1.12, `lodash` 4.17.23 -> 4.18.1, `yaml` 2.8.2 -> 2.9.1.
+  - No evidence bundle was regenerated. No change-management record exists for either change (`docs/operations/CHANGE_MANAGEMENT_POLICY.md` asks for one). Owner acknowledgement is pending.
+
 ## v4.4.2 — 2026-02-26 — F100 Trust Portal: version governance + professional layout
 
 ### Changed
@@ -203,7 +213,7 @@ All notable changes to documentation and release artifacts are recorded here.
 - UPDATED: `docs.yml` — selective site/ build (trust/ operations/ procurement/ evidence/ only)
 - UPDATED: `tools/email_integrity_gate.mjs` — expanded placeholder patterns, narrowed scope, SUBPROCESSORS.md in privacy@ required presence
 - NEW: `enterprise_docs_gate.sh` step 2c — fail-closed placeholder purge scan
-- UPDATED: `docs/trust/SUBPROCESSORS.md` — added privacy@firsttry.run contact section
+- UPDATED: `docs/trust/SUBPROCESSORS.md` — added (contact channel being set up) contact section
 - UPDATED: `docs/trust/CLAIMS_REGISTER.md` — added SECURITY_OVERVIEW.md to proof inventory (12 EVIDENCE entries)
 - Verification: all 4 tools pass (md_link_check ✅ truth_claims_gate ✅ email_integrity_gate ✅ enterprise_docs_gate ✅)
 

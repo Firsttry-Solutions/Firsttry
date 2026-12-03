@@ -1,8 +1,11 @@
 # Incident Response — Operator Steps, Evidence Capture, Communications
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
+
 **Doc ID:** FT-OPS-009  
 **Version:** 1.0.0  
-**Owner:** operations@firsttry.run  
+**Owner:** *contact channel being set up*  
 **Last Updated:** 2026-03-01  
 **Review Cycle:** Quarterly  
 
@@ -36,7 +39,7 @@ On-call operators responding to production incidents.
 - Customer data visible across tenants (isolation breach)
 - Active security exploit
 
-**Escalation:** Immediate to security.contact@firsttry.run
+**Escalation:** Immediate to *security contact channel being set up*
 
 ### P1 — High
 
@@ -189,7 +192,7 @@ Impact: [brief, non-technical description]
 Status: Investigating
 Expected resolution: [time estimate or "unknown, will update hourly"]
 
-For questions: support@firsttry.run
+For questions: *support contact channel being set up*
 Incident ID: INC-20260301-001
 ```
 
@@ -325,9 +328,9 @@ git push origin main
 
 | Severity | Contact | Response SLA |
 |----------|---------|--------------|
-| P0 (data integrity, security) | security.contact@firsttry.run | Immediate |
-| P1 (production outage) | operations@firsttry.run | < 15 min |
-| P2 (degraded) | GitHub issue + operations@firsttry.run | < 4 hours |
+| P0 (data integrity, security) | *security contact channel being set up* | Immediate |
+| P1 (production outage) | *contact channel being set up* | < 15 min |
+| P2 (degraded) | GitHub issue + *contact channel being set up* | < 4 hours |
 | P3 (cosmetic) | GitHub issue | Next sprint |
 
 ## Runbooks for Common Incidents
@@ -394,7 +397,7 @@ forge install --upgrade
 
 **Fix:**
 1. DO NOT attempt fix
-2. Immediately escalate to security.contact@firsttry.run
+2. Immediately escalate to *security contact channel being set up*
 3. Disable app installations (if confirmed)
 4. Await maintainer guidance
 

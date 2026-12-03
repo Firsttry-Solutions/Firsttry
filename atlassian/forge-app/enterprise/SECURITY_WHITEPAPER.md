@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-FirstTry - Audit Evidence Snapshot for Jira is a **read-only** Jira Cloud app designed for collecting governance evidence while maintaining strict data privacy and platform integrity guarantees. This whitepaper documents the security architecture, threat models, and verification practices.
+FirstTry Evidence – Audit Evidence for Jira is a **read-only** Jira Cloud app designed for collecting governance evidence while maintaining strict data privacy and platform integrity guarantees. This whitepaper documents the security architecture, threat models, and verification practices.
 
 **Key Claim**: FirstTry cannot write to Jira, access PII, or send data externally.  
 **Verification Method**: Automated code scans, deterministic tests, manifest validation.
@@ -29,7 +29,7 @@ FirstTry - Audit Evidence Snapshot for Jira is a **read-only** Jira Cloud app de
        │ GET /rest/api/3/workflow
        ▼
 ┌──────────────────────────────────┐
-│  FirstTry - Audit Evidence Snapshot for Jira App          │
+│  FirstTry Evidence – Audit Evidence for Jira App          │
 │  (Forge Runtime Sandbox)          │
 │                                  │
 │ ┌────────────────────────────┐  │
@@ -252,7 +252,7 @@ FirstTry is **NOT independently certified** for HIPAA, SOC 2, or ISO 27001. Howe
 - Follows secure coding practices
 - Maintains detailed audit trail
 
-For compliance questions: `contact@firsttry.run`
+For compliance questions: *general contact channel being set up*
 
 ---
 
@@ -260,7 +260,7 @@ For compliance questions: `contact@firsttry.run`
 
 See `legal/INCIDENT_RESPONSE_OVERVIEW.md` for full incident response procedures.
 
-**Contact**: `contact@firsttry.run` (response target: 24 hours)
+**Contact**: *general contact channel being set up* (response target: 24 hours)
 
 ---
 

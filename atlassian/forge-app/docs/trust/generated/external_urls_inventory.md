@@ -1,8 +1,7 @@
 # External URLs Inventory
 
 **Auto-generated from:** Source code scan via `tools/marketplace/inventory_external_urls.sh`
-**Generated at:** 2026-03-02T10:48:16Z
-**Git SHA:** 273236282e09f08b5c91e691340dc080c11119f7
+**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte.
 
 <!-- BEGIN: GENERATED -->
 
@@ -10,7 +9,7 @@ This file documents external URLs detected in the codebase.
 
 ## Runtime External URLs
 
-**Count:** 20
+**Count:** 6
 
 URLs detected in `src/**`:
 
@@ -25,7 +24,7 @@ Actual runtime egress, if any, is configured per-deployment and not hardcoded.
 
 ## Non-Runtime External URLs
 
-**Count:** 361
+**Count:** 375
 
 URLs in documentation, tests, or build scripts (not runtime-loaded).
 

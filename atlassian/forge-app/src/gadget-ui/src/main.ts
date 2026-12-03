@@ -11,6 +11,7 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
 // ============================================================================
 // CSP VIOLATION LISTENER (INIT FIRST - must run before any other code)
 // ============================================================================
+import { safeHref, safeAssetName } from './safeHref';
 import { initCSPViolationListener } from "./cspViolationListener";
 initCSPViolationListener();
 
@@ -80,6 +81,7 @@ import { validateNonLegacyFlow, validateResponseNoLegacyMode, validateNoUnknownS
 // LAYER-0 SNAPSHOT MAPPER (NEW: Dumb reader pattern for marketplace)
 // ============================================================================
 import { mapL0SnapshotResponse, renderL0Dashboard, type L0DashboardState } from "./l0_snapshot_mapper";
+import { evaluateServeIdentity } from "./serve_identity";
 
 // ============================================================================
 // ENTERPRISE DASHBOARD UI V1 (Task 2: Read-only snapshot display)
@@ -266,10 +268,10 @@ declare const __FT_BUILD_TIME__: string | undefined;
     marker: 'UI_ENTRY_RUNTIME_PROOF',
     ui_git_sha,
     ui_git_time,
-    ui_entry_bundle_url,
+    ui_entry_bundle_url: ui_entry_bundle_url ? safeAssetName(ui_entry_bundle_url) : null,
     ui_entry_bundle_hash,
-    script_srcs: scripts,
-    href: window.location.href,
+    script_srcs: scripts.map(x => safeAssetName(x)),
+    href: safeHref(),
     iso: new Date().toISOString(),
   };
 
@@ -413,7 +415,7 @@ try {
   console.log(`[UI_IDENTITY_RESOLVED] ${formatUiIdentity(UI_IDENTITY)}`);
   
   // NOTE: Identity anchor is now embedded via block comment appended by postbuild.mjs
-  // This ensures all anchor verification happens via provenance gates (strip_and_hash.js)
+  // This ensures all anchor verification happens via provenance gates (strip_and_hash.mjs)
   // No inline anchor needed
   
 } catch (err) {
@@ -1366,6 +1368,7 @@ async function loadStatus() {
             'INITIALIZING': 'initializing',
             'RUNNING': 'running',
             'DEGRADED': 'degraded',
+            'STALLED': 'error',
             'ERROR': 'error'
         }[statusValue] || 'initializing';
         setHTML('kpi-status', `<span class="status-pill ${pillClass}">${statusValue}</span>`);
@@ -1403,7 +1406,7 @@ async function loadStatus() {
         
         // Degraded reason (only show if degraded)
         const degradedReasonEl = document.getElementById('kpi-degraded-reason');
-        if (data.systemStatus === 'DEGRADED' && data.degradedReason) {
+        if ((data.systemStatus === 'DEGRADED' || data.systemStatus === 'INITIALIZING' || data.systemStatus === 'STALLED') && data.degradedReason) {
             setText('kpi-degraded-reason', data.degradedReason);
             if (degradedReasonEl) degradedReasonEl.classList.add('visible');
         } else {
@@ -2301,7 +2304,7 @@ window.copySummary = async function() {
     try {
         const payload = buildExportPayload();
         if (!payload) {
-            showExportToast('err', 'Export unavailable: no data loaded yet. Refresh after the next scheduled check.');
+            showExportToast('err', 'Export unavailable: no evidence has been collected yet. Select Refresh now to collect it.');
             return;
         }
 
@@ -2326,7 +2329,7 @@ window.downloadJSON = async function() {
     try {
         const payload = buildExportPayload();
         if (!payload) {
-            showExportToast('err', 'Export unavailable: no data loaded yet. Refresh after the next scheduled check.');
+            showExportToast('err', 'Export unavailable: no evidence has been collected yet. Select Refresh now to collect it.');
             return;
         }
 
@@ -2373,7 +2376,7 @@ window.downloadCSV = async function() {
     try {
         const payload = buildExportPayload();
         if (!payload) {
-            showExportToast('err', 'Export unavailable: no data loaded yet. Refresh after the next scheduled check.');
+            showExportToast('err', 'Export unavailable: no evidence has been collected yet. Select Refresh now to collect it.');
             return;
         }
 
@@ -3140,61 +3143,17 @@ function wireExportButtons() {
  * This makes CDN staleness VISIBLE without DevTools.
  */
 (function initializeServeMismatchDetector() {
+  // Console-only. Never rendered into the customer interface: the result is not customer information and the raw script URLs contain
+  // encoded installation context. Only a sanitised status (no URLs) is relayed to backend logs.
   try {
-    // 1. Get runtime SHA from bundled code
-    const runtimeSha = UI_GIT_SHA || 'UNKNOWN';
-    
-    // 2. Find the loaded app.<SHA>.js script
-    let loadedEntry = null;
-    let filenameShaPart = null;
-    
-    for (const script of document.scripts) {
-      if (script.src && script.src.includes('/app.')) {
-        // Extract the part after /app. and before .js
-        // Examples: /app.f1c06fb.js, http://cdn.../app.f1c06fb.js
-        const match = script.src.match(/\/app\.([0-9a-f]+)\.js/);
-        if (match && match[1]) {
-          loadedEntry = script.src;
-          filenameShaPart = match[1];
-          break;
-        }
-      }
-    }
-    
-    // 3. Compare runtime SHA with filename SHA
-    const isMatch = runtimeSha === filenameShaPart;
-    
-    // 4. Create proof object for console logging
-    const proofObj = {
-      runtime_sha: runtimeSha,
-      loaded_entry: loadedEntry,
-      filename_sha: filenameShaPart,
-      match: isMatch,
-      ui_req_id: FT_UI_REQ_ID
-    };
-    
-    // 5. Render appropriate banner
-    // CSS styles are already loaded from static ft_styles.css file
-    let banner = document.createElement('div');
-    banner.id = 'ft-serve-mismatch-banner';
-    
-    if (isMatch) {
-      // GREEN/BLUE: All good
-      banner.className = 'ft-serve-mismatch-banner ok';
-      banner.textContent = `[UI_SERVE_OK] runtime=${runtimeSha} loaded=${filenameShaPart} url=${loadedEntry} uiReqId=${FT_UI_REQ_ID}`;
-      console.log('[UI_SERVE_OK]', proofObj);
+    const result = evaluateServeIdentity({
+      runtimeSha: UI_GIT_SHA || 'UNKNOWN',
+      scriptSrcs: Array.from(document.scripts).map(sc => sc.src || '').filter(Boolean),
+    });
+    if (result.status === 'MISMATCH') {
+      console.error('[UI_SERVE_MISMATCH]', { status: result.status, filenameCheck: result.filenameCheck, reason: result.reason, ui_req_id: FT_UI_REQ_ID });
     } else {
-      // RED: Mismatch detected (CDN is serving stale code)
-      banner.className = 'ft-serve-mismatch-banner mismatch';
-      banner.textContent = `[UI_SERVE_MISMATCH] runtime=${runtimeSha} loaded=${filenameShaPart} url=${loadedEntry} uiReqId=${FT_UI_REQ_ID}`;
-      console.error('[UI_SERVE_MISMATCH]', proofObj);
-    }
-    
-    // Inject banner at top of document
-    if (document.body) {
-      document.body.insertBefore(banner, document.body.firstChild);
-    } else {
-      document.documentElement.insertBefore(banner, document.documentElement.firstChild);
+      console.log('[UI_SERVE_IDENTITY]', { status: result.status, filenameCheck: result.filenameCheck, ui_req_id: FT_UI_REQ_ID });
     }
   } catch (err) {
     console.error('[SERVE_MISMATCH_DETECTOR]', err);
@@ -3218,11 +3177,11 @@ function logUiBuildIdentityProof() {
     const ui_bundle_hash = proof?.ui_entry_bundle_hash ?? null;
     const repo_git_sha_short = proof?.ui_git_sha ?? null;
     const executing_script_url = proof?.ui_entry_bundle_url ?? null;
-    const windowHref = window.location.href;
+    const windowHref = safeHref();
     
     // Collect all script srcs
     const allScriptSrcs = Array.from(document.querySelectorAll('script[src]'))
-      .map((s: any) => s.src || '')
+      .map((s: any) => (s.src ? safeAssetName(s.src) : ''))
       .filter((s: string) => s.length > 0);
     
     // Verify consistency: if we have both bundle hash and URL, ensure URL contains hash
@@ -3234,7 +3193,7 @@ function logUiBuildIdentityProof() {
     console.log('[UI_BUILD_IDENTITY_PROOF]', {
       repo_git_sha_short,
       ui_bundle_hash,
-      executing_script_url,
+      executing_script_url: executing_script_url ? safeAssetName(executing_script_url) : null,
       windowHref,
       allScriptSrcs: allScriptSrcs.slice(0, 5), // Limit to first 5 for readability
       identity_consistent,
@@ -3404,6 +3363,13 @@ async function proceedWithBoot() {
         document.body.innerHTML = '';
         document.body.appendChild(dashboard);
 
+        // First evidence collection ("Refresh now") for NO_SNAPSHOT / INVALID_SNAPSHOT: wired immediately after render so the button works as
+        // soon as it is visible. Implementation: collectFirstEvidence() at the end of this module.
+        const firstRunBtn = document.getElementById('ft-first-run-collect-btn') as HTMLButtonElement | null;
+        if (firstRunBtn) firstRunBtn.addEventListener('click', () => { void collectFirstEvidence(firstRunBtn, document.getElementById('ft-first-run-status')); });
+        document.querySelectorAll<HTMLButtonElement>('.ft-history-export-btn').forEach(b => b.addEventListener('click', () => { void downloadEvidencePack(b.getAttribute('data-snapshot-id') || '', b, document.getElementById('ft-history-export-status')); }));
+
+
         // ================================================================
         // ECL-ENTERPRISE-HARDENING: Mount panel into dedicated visible placeholder
         // FT_ECL_UI_RENDER_GUARD_V1 — ACTIVE boot path (proceedWithBoot)
@@ -3411,7 +3377,11 @@ async function proceedWithBoot() {
         // ================================================================
         console.log('[FT_PROOF] UI_ECL_PANEL_RENDER_INTENT=1');
         const _ftEclMount = document.getElementById('ft-ecl-enterprise-mount');
-        if (!_ftEclMount) {
+        if (!_ftEclMount && dashState.status !== 'AVAILABLE') {
+            // The governance mount exists only in the AVAILABLE layout. NO_SNAPSHOT / INVALID_SNAPSHOT / HARD_ERROR (including a new
+            // installation's first run) render without it by design, so there is nothing to mount. Not an error.
+            console.info('[FT_PROOF] UI_ECL_MOUNT_NOT_APPLICABLE_FOR_STATUS=' + String(dashState.status));
+        } else if (!_ftEclMount) {
             // Phase4.1.1: screen-aware mount guard — scope screen has no ECL mount
             const isScopeScreen = !!(document.body && document.body.innerText &&
                 document.body.innerText.includes('Scope Boundaries & Explicit Non-Goals'));
@@ -3886,10 +3856,10 @@ async function proceedWithBoot() {
             if (!reviewData) {
               // [FT_PROOF_UI_SEAL_STATE_RESOLVED] — resolve to NOT_SEALED, never hang in loading
               sealStatusDiv.textContent = "Not sealed (review is mutable)";
-              sealReviewButton.disabled = false;
+              sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
               sealReviewButton.style.display = "inline-block";
-              sealReviewButton.style.cursor = 'pointer';
-              sealReviewButton.style.opacity = '1';
+              sealReviewButton.style.cursor = 'not-allowed';
+              sealReviewButton.style.opacity = '0.6';
               console.log('[FT_PROOF_UI_SEAL_STATE_RESOLVED]', JSON.stringify({ state: 'NOT_SEALED', reviewData: null, ts: new Date().toISOString() }));
               return;
             }
@@ -3955,7 +3925,7 @@ async function proceedWithBoot() {
                 sealStatusDiv.textContent = "❌ Error: No review ID available for sealing.";
                 sealStatusDiv.style.color = "#f44336";
                 sealReviewButton.textContent = originalText;
-                sealReviewButton.disabled = false;
+                sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
                 return;
               }
 
@@ -3992,14 +3962,14 @@ async function proceedWithBoot() {
                 sealStatusDiv.textContent = 'Seal unavailable. Review state could not be updated.';
                 sealStatusDiv.style.color = "#f44336";
                 sealReviewButton.textContent = originalText;
-                sealReviewButton.disabled = false;
+                sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
               }
             } catch (error: any) {
               console.error('[REVIEW_SEAL_EXCEPTION]', error);
               sealStatusDiv.textContent = 'Seal unavailable. Service error during seal operation.';
               sealStatusDiv.style.color = "#f44336";
               sealReviewButton.textContent = originalText;
-              sealReviewButton.disabled = false;
+              sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
             }
           });
         }
@@ -4331,7 +4301,7 @@ async function proceedWithBoot() {
                   const url = URL.createObjectURL(blob);
                   const link = document.createElement('a');
                   link.href = url;
-                  link.download = `ft-access-pack-${_exportSnapshotId}.zip`;
+                  link.download = exportData.filename || 'firsttry-evidence-pack.zip';
                   document.body.appendChild(link);
                   link.click();
                   document.body.removeChild(link);
@@ -4413,6 +4383,7 @@ async function proceedWithBoot() {
           }
         }
         
+
         // RELAY: Send dashboard rendered marker with status and reason code
         // ========================================================================
         relayMarkerToBackend('L0_DASHBOARD_RENDERED', {
@@ -4445,36 +4416,13 @@ async function proceedWithBoot() {
       }
     })();
     
-    // ========================================================================
-    // L0.C: RENDER ENTRY RUNTIME PROOF BANNER (top of page)
-    // ========================================================================
+    // L0.C: Entry runtime proof is console-only. It is not rendered into the customer interface: the script URLs it lists contain encoded
+    // installation context and the bundle/identity details are support information, not customer content.
     try {
-        // CSS styles are already loaded from static ft_styles.css file
         const proof = (window as any).__FT_RUNTIME_ENTRY_PROOF__;
-        const entryProofText = formatEntryProofForBanner();
-        const bundleHash = proof?.ui_entry_bundle_hash || 'UNKNOWN';
-        const gitSha = proof?.ui_git_sha || 'UNSET';
-        const scripts = proof?.script_srcs || [];
-        
-        const mainSection = document.querySelector('main') || document.body;
-        const bannerDiv = document.createElement('div');
-        bannerDiv.id = 'ui-entry-proof-banner';
-        bannerDiv.className = 'ft-ui-entry-runtime-proof-banner';
-        
-        const strong = document.createElement('strong');
-        strong.textContent = '[UI_ENTRY_RUNTIME_PROOF]';
-        bannerDiv.appendChild(strong);
-        
-        bannerDiv.appendChild(document.createTextNode(` UI_ENTRY_BUNDLE_HASH=${bundleHash} | UI_GIT_SHA=${gitSha} | ${entryProofText}`));
-        
-        const br = document.createElement('br');
-        bannerDiv.appendChild(br);
-        
-        bannerDiv.appendChild(document.createTextNode(`Scripts: ${scripts.join(' | ') || '(none)'}`));
-        
-        mainSection.insertBefore(bannerDiv, mainSection.firstChild);
+        console.log('[UI_ENTRY_RUNTIME_PROOF]', JSON.stringify({ ui_entry_bundle_hash: proof?.ui_entry_bundle_hash || 'UNKNOWN', ui_git_sha: proof?.ui_git_sha || 'UNSET' }));
     } catch (err) {
-        console.error('[UI_ENTRY_PROOF_BANNER_ERROR]', err);
+        console.error('[UI_ENTRY_PROOF_ERROR]', err);
     }
     
     // Add build info footer (UI + Backend version proof)
@@ -4482,24 +4430,10 @@ async function proceedWithBoot() {
     if (buildFooter) {
         const uiBuild = getBuildIdentifier();
         
-        // Collect loaded script URLs for cache-bust verification in footer
-        const scriptUrls: string[] = [];
-        for (const script of document.scripts) {
-            if (script.src) {
-                scriptUrls.push(script.src);
-            }
-        }
-        
-        // BACKBONE LAYER 0: Always show UI_BUILD_MARKER first for cache-busting visibility
-        // Include SHA, time, and loaded script URL(s) for immediate cache-bust verification
+        // Build info footer: short build identifier only. No script URLs (they embed encoded installation context) and no request ids.
         const initialMarker = document.createElement('div');
         initialMarker.className = 'proof-marker';
-        initialMarker.innerHTML = `
-            <strong>UI Build Info:</strong><br/>
-            GIT_SHA: <code>${UI_GIT_SHA}</code> | Time: <code>${UI_BUILD_TIME_UTC}</code><br/>
-            Loaded Scripts: <code>${scriptUrls.join('; ')}</code><br/>
-            UI Request ID: <code>${FT_UI_REQ_ID}</code>
-        `;
+        initialMarker.textContent = `Build ${String(UI_GIT_SHA || '').slice(0, 7)}`;
         buildFooter.appendChild(initialMarker);
         
         // Clear and rebuild footer with fresh marker
@@ -4833,4 +4767,76 @@ if (document.readyState === 'loading') {
 } else {
     // DOM already loaded
     onDOMReady();
+}
+
+
+/**
+ * First evidence collection for a new installation (state NO_SNAPSHOT / INVALID_SNAPSHOT). Runs the same authenticated resolver action as the
+ * access review in the AVAILABLE layout; that action writes the snapshot the dashboard reads. Reloads on success; on failure reports it and re-enables retry.
+ */
+async function collectFirstEvidence(btn: HTMLButtonElement, statusEl: HTMLElement | null): Promise<void> {
+  if (btn.disabled) return;
+  const say = (t: string) => { if (statusEl) statusEl.textContent = t; };
+  btn.disabled = true;
+  btn.textContent = 'Collecting evidence…';
+  say('Collecting read-only access evidence. This can take a minute on a large site.');
+  try {
+    ensureCorrelationId();
+    const result = await safeInvoke('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' }, FT_UI_REQ_ID) as any;
+    if (result && result.envelopeKind === 'FT_ACTION_RESULT_V1' && result.ok === true && result.phase1Proof) {
+      say('Evidence collected. Loading the dashboard…');
+      btn.textContent = 'Done';
+      setTimeout(() => { location.reload(); }, 800);
+      return;
+    }
+    if (result?.error?.code === 'FORBIDDEN') {
+      say('Only Jira administrators can collect evidence. Ask a Jira administrator to select Refresh now.');
+      btn.disabled = false;
+      btn.textContent = 'Refresh now';
+      return;
+    }
+    const ref = String(result?.traceId || result?.error?.traceId || '').slice(0, 40);
+    console.log('[FT_FIRST_RUN_COLLECT_FAILED]', JSON.stringify({ code: result?.error?.code || null, ui_req_id: FT_UI_REQ_ID }));
+    say('Evidence collection did not complete. Select Refresh now to try again.' + (ref ? ` (reference ${ref})` : ''));
+  } catch (e) {
+    console.log('[FT_FIRST_RUN_COLLECT_EXCEPTION]', String((e as any)?.message || e).slice(0, 120));
+    say('Evidence collection did not complete. Select Refresh now to try again.');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Refresh now';
+}
+
+
+/** Download an Evidence Pack for a specific stored snapshot (administrators only; enforced by the backend). */
+async function downloadEvidencePack(snapshotId: string, btn: HTMLButtonElement, statusEl: HTMLElement | null): Promise<void> {
+  if (btn.disabled) return;
+  const say = (t: string) => { if (statusEl) statusEl.textContent = t; };
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Preparing…';
+  say('Preparing the evidence pack…');
+  try {
+    ensureCorrelationId();
+    const result = await safeInvoke('ft_getDashboardState_v1', { action: 'EXPORT_PHASE1_PACK', snapshotId }, FT_UI_REQ_ID) as any;
+    const data = result?.data || result;
+    if (result?.envelopeKind === 'FT_ACTION_RESULT_V1' && result.ok === true && data?.zipBase64) {
+      const bin = atob(data.zipBase64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = data.filename || 'firsttry-evidence-pack.zip';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      say(`Evidence pack downloaded (${data.filename || 'zip'}). SHA-256 ${String(data.zipSha256 || '').slice(0, 16)}…`);
+    } else if (result?.error?.code === 'FORBIDDEN') {
+      say('Only Jira administrators can download evidence packs.');
+    } else {
+      say(String(result?.reason || 'The evidence pack could not be prepared.').slice(0, 200));
+    }
+  } catch (e) {
+    console.log('[FT_PACK_DOWNLOAD_EXCEPTION]', String((e as any)?.message || e).slice(0, 120));
+    say('The evidence pack could not be prepared.');
+  }
+  btn.disabled = false;
+  btn.textContent = label;
 }

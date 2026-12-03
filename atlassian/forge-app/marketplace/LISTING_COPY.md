@@ -1,18 +1,23 @@
 # Marketplace Listing Copy
 
 **For**: Atlassian Marketplace
+**Status**: Text below describes the behaviour of the `atlassian/forge-app/` build as verified in the code on 2026-11-29 (mock-integration level; no live-Jira run of this build is recorded). It replaces earlier copy that described automatic daily collection, compliance tracking, workflow coverage and 90-day clean-up, none of which this build does. Do not publish copy that goes beyond this text without checking it against the code.
 
 ---
 
 ## App Name
 
-**FirstTry - Audit Evidence Snapshot for Jira** - Evidence Collection for Jira Cloud Compliance
+**FirstTry Evidence – Audit Evidence for Jira**
+
+Tagline: Audit evidence made simple.
+
+FirstTry Evidence is a standalone Jira application (not a module of any other product; no other account or subscription is implied). "FirstTry" is a brand / trading name; the legal entity is pending owner verification.
 
 ---
 
 ## One-Line Description
 
-Read-only governance evidence collection for Jira Cloud - helping teams understand and demonstrate compliance.
+A Jira Cloud dashboard gadget that lets a Jira administrator run a point-in-time access review and export the stored result.
 
 ---
 
@@ -20,65 +25,57 @@ Read-only governance evidence collection for Jira Cloud - helping teams understa
 
 ### What It Does
 
-FirstTry - Audit Evidence Snapshot for Jira is a lightweight, read-only Jira Cloud app that automatically collects governance evidence about your Jira instance. It creates a daily snapshot of governance metrics to help you:
+A Jira administrator opens the gadget on a Jira dashboard and chooses Run Access Review. The app then reads, with its own app identity:
 
-- ✅ **Understand Governance**: See what metadata is being used (projects, issue types, workflows)
-- ✅ **Track Compliance**: Monitor policy adherence over time
-- ✅ **Generate Reports**: Export evidence as JSON or CSV for audits
-- ✅ **Demonstrate Readiness**: Provide marketplace reviewers with evidence of compliance
+- the Jira user list, and for each user whether the user is a member of the group named `jira-administrators`;
+- the Jira project list.
+
+The result is stored in the app's Forge storage as a point-in-time record: the number of users and active users, the members of `jira-administrators`, the number of projects, and the keys of projects flagged "public" (lists are limited to 10 entries). Some heuristic indications are shown and are labelled as heuristics. The record states that it is partial and that no risk tier is assigned. The administrator can export the stored record as a ZIP of report files.
 
 ### Key Features
 
-- **Read-Only**: Never writes to Jira (no `write:jira` scope)
-- **Automatic Snapshots**: Daily + weekly evidence collection (configurable)
-- **Evidence Exports**: JSON and CSV formats for reporting
-- **No External Egress**: Data stays in Jira Cloud
-- **Easy Installation**: One-click install, no configuration required
+- **Read-only towards Jira**: no Jira write scope is requested.
+- **Administrator-only actions**: running a review and exporting the result require Jira administrator permission, checked on the server.
+- **Labelled results**: completeness is PARTIAL and the risk tier is UNKNOWN; heuristic indications are marked as such.
+- **No external network egress**: the app declares no external permissions and uses no external service.
 
-### Governance Coverage
+### What It Does Not Do
 
-FirstTry tracks:
-- Project structure and metadata
-- Issue types and field definitions
-- Workflow definitions and status transitions
-- Compliance metric trends
+- It does not collect evidence on a schedule that a customer can rely on. The app declares two scheduled triggers; the daily one records a failed run (drift collection is not implemented) and the weekly one is off unless an administrator enables it, and what it stores is not shown or exported.
+- It does not track compliance or compute a compliance score, and it does not state that a site is compliant with any standard.
+- It does not read workflow definitions, permission schemes, issue content, comments or attachments.
+- It does not provide tamper-evident or signed exports; the integrity values in an export are content digests computed by the app.
+- It does not delete stored records; no retention or clean-up job is active.
 
-### What It Does NOT Access
+### Data the App Reads
 
-- ❌ Issue descriptions or comments
-- ❌ User email addresses or personal data
-- ❌ Attachment content
-- ❌ Confidential custom fields
+User accounts (including display name and email address, read in memory while the scan runs; the stored record keeps account IDs), group membership of `jira-administrators`, and project metadata (key, category, privacy flag).
 
 ### Security & Privacy
 
-- **Scopes**: Only `read:jira-work` + `storage:app` (minimal)
-- **Storage**: Encrypted Forge Storage (Atlassian-managed)
-- **Retention**: Automatic cleanup after 90 days
-- **Tests**: 1333 tests pass, zero npm vulnerabilities
-- **External**: Zero external API calls
+- **Scopes**: `read:jira-user`, `read:jira-work`, `storage:app`.
+- **Storage**: the app's tenant-scoped Forge storage. What the Forge platform does with that storage (encryption, deletion on uninstall) is a platform behaviour and is not verified by this repository.
+- **Retention**: the app does not delete stored records.
+- **External services**: none used by the app.
 
 ### For Who?
 
-- Jira Cloud administrators
-- Compliance officers
-- Audit teams
-- Organizations needing governance evidence
+- Jira Cloud administrators who want a stored count of users, administrators-group members and projects at a point in time.
 
 ### Installation
 
-1. Find "FirstTry - Audit Evidence Snapshot for Jira" in Atlassian Marketplace
-2. Click "Get it free"
-3. Authorize requested scopes
-4. Governance dashboard appears in Jira admin panel
+1. Find the app in Atlassian Marketplace.
+2. Review the requested scopes and approve them.
+3. Add the gadget to a Jira dashboard.
+4. A Jira administrator uses Run Access Review in the gadget.
 
 ---
 
 ## Support
 
-**Email**: contact@firsttry.run  
-**Response Time**: 24 hours  
-**GitHub**: https://github.com/Firsttry-Solutions/Firsttry
+**Support**: Documentation and support channels are being set up and are not yet available (contact channel being set up; no address is published).
+
+(Support response times are stated only in the support policy, which is a legal text under owner review.)
 
 ---
 
@@ -91,4 +88,3 @@ FirstTry tracks:
 ## Category
 
 Governance & Compliance
-
