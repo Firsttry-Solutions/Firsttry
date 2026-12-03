@@ -6,7 +6,11 @@
  *  - There is NO takeover. A lock that is still present is HELD, whatever its age. Forge KVS has no compare-and-set on plain keys, so any
  *    overwrite-based takeover could not be made atomic (conditional transactions exist only for Custom Entity Store records, which would
  *    need new manifest storage definitions; that is not used here).
- *  - The record carries a physical TTL (LOCK_TTL_SECONDS). Atlassian deletes expired records asynchronously, so a lock left behind by an
+ *  - Availability limit (accepted for controlled staging only; not an unconditional production acceptance): the lock TTL is 120 seconds, but a TTL does
+ *    NOT guarantee physical removal after 120 seconds. Atlassian documents that an expired KVS record can remain present, and can keep blocking
+ *    create-if-absent, until it is physically removed, with an asynchronous deletion window of up to 48 hours after expiry. While the record
+ *    exists, collection and deletion are refused. See docs/operations/LOCK_RECOVERY.md for the support and recovery procedure.
+ *  - The record carries a TTL (LOCK_TTL_SECONDS). Atlassian deletes expired records asynchronously, so a lock left behind by an
  *    invocation that was killed is cleared by the platform some time after that TTL, not exactly at it. Until then collection and deletion
  *    are refused (safe), never run unprotected.
  *  - The TTL is far longer than any invocation, so a holder always releases before its own record can expire. Release therefore cannot
