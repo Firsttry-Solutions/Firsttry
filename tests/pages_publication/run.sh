@@ -133,19 +133,22 @@ F=$(fresh); append "$F/atlassian/forge-app/docs/trust/SECURITY_CONTACT.md" "[mai
 expect_fail "unverified mailto: link -> rejected" "UNVERIFIED_(MAILTO|CONTACT)" bash "$F/tools/build_pages.sh" --out "$WORK/o"
 python3 - "$F/docs/CONTACTS_VERIFIED.json" <<'PY'
 import json,sys; p=sys.argv[1]; d=json.load(open(p))
-d['verified_contacts']=[{"address":"contactus@opsiq.solutions","verified_by":"owner","verified_at":"2026-01-01","inbound_test":"","outbound_test":"msg-123","evidence_ref":"PRIVATE/ev-1"}]
+d['verified_contacts'].append({"address":"contactus@opsiq.solutions","verified_by":"owner","verified_at":"2026-01-01","inbound_test":"","outbound_test":"msg-123","evidence_ref":"PRIVATE/ev-1"})
 json.dump(d,open(p,'w'))
 PY
 expect_fail "allowlist entry with an empty inbound_test is itself invalid -> rejected" "ALLOWLIST_ENTRY" bash "$F/tools/build_pages.sh" --out "$WORK/o"
 python3 - "$F/docs/CONTACTS_VERIFIED.json" <<'PY'
-import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['verified_contacts'][0]['inbound_test']='msg-122'; json.dump(d,open(p,'w'))
+import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['verified_contacts'][-1]['inbound_test']='msg-122'; json.dump(d,open(p,'w'))
 PY
 expect_pass "same contact WITH a complete verified allowlist entry -> accepted" bash "$F/tools/build_pages.sh" --out "$WORK/o"
 python3 - "$F/docs/CONTACTS_VERIFIED.json" <<'PY'
-import json,sys; p=sys.argv[1]; d=json.load(open(p)); del d['verified_contacts'][0]['evidence_ref']; json.dump(d,open(p,'w'))
+import json,sys; p=sys.argv[1]; d=json.load(open(p)); del d['verified_contacts'][-1]['evidence_ref']; json.dump(d,open(p,'w'))
 PY
 expect_fail "allowlist entry missing evidence_ref -> rejected" "ALLOWLIST_ENTRY.*evidence_ref" bash "$F/tools/build_pages.sh" --out "$WORK/o"
 F=$(fresh); sed -i 's/Contact channel being set up/Contact us/' "$F/atlassian/forge-app/tools/build_trust_portal.mjs"
+python3 - "$F/docs/CONTACTS_VERIFIED.json" <<'PY'
+import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['verified_contacts']=[]; json.dump(d,open(p,'w'))
+PY
 expect_fail "empty allowlist and index lacks 'Contact channel being set up' -> rejected" "STATE_TEXT_MISSING" bash "$F/tools/build_pages.sh" --out "$WORK/o"
 
 echo "== 6. internal owner placeholders cannot enter public output"

@@ -1,5 +1,14 @@
 {
   "schema_version": 1,
   "description": "Allowlist of contact addresses that the owner has verified and that may appear in PUBLIC output. An address is added only in the same reviewed change as its evidence. Every entry requires: address, verified_by, verified_at (YYYY-MM-DD), inbound_test, outbound_test, evidence_ref. Initially EMPTY: no contact address is verified, so public pages state 'Contact channel being set up'.",
-  "verified_contacts": []
+  "verified_contacts": [
+    {
+      "address": "contact.us@opsiq.solutions",
+      "verified_by": "Evidence compiled by Claude from the owner-connected Gmail account (authenticated as this address); owner confirms by approving the merge of this entry",
+      "verified_at": "2026-12-03",
+      "inbound_test": "Inbound: external sender info@growthfolks.io delivered a message to contact.us@opsiq.solutions on 2026-12-03T12:25:45Z; it is in the INBOX (Gmail message id 1a23bde358af9b99; metadata read only, body not read).",
+      "outbound_test": "Outbound: message sent from contact.us@opsiq.solutions on 2026-11-19T03:38:18Z is in SENT (Gmail message id 1a1f1e23ecb213ca; metadata read only). Both messages were read through the Gmail connector, whose viewUrl shows authuser=contact.us@opsiq.solutions.",
+      "evidence_ref": "Gmail message ids 1a23bde358af9b99 (inbound) and 1a1f1e23ecb213ca (outbound); read 2026-12-03 in the Claude session; no message content copied. Monitoring of this mailbox is not itself verified by these tests."
+    }
+  ]
 }
