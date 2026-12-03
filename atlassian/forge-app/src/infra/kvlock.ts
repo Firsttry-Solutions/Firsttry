@@ -12,14 +12,13 @@
  *  - The TTL is far longer than any invocation, so a holder always releases before its own record can expire. Release therefore cannot
  *    delete another holder's lock; it still checks the owner token and does nothing if it does not match.
  *  - If the lock cannot be established for any reason other than "already exists", the operation is refused.
- *  - A record in the format written by 2.0.0 ({ startedMs }, no TTL, never expires) is an orphan once it is older than ORPHAN_MS (90 s), because no
- *    code that writes that format is running any more; only that case is removed.
  */
 import { kvs } from '@forge/kvs';
 
-export const SCAN_LOCK_KEY = 'ft:scan:lock:v1';
+// v2: a key that no earlier version ever wrote. Earlier versions used ft:scan:lock:v1 with a read-then-write guard and no TTL; that record is
+// simply ignored, which removes the need for any orphan recovery (a separate read and delete cannot be made safe against a second caller).
+export const SCAN_LOCK_KEY = 'ft:scan:lock:v2';
 export const LOCK_TTL_SECONDS = 120;
-const ORPHAN_MS = 90_000;                 // the window the 2.0.0 code itself used; its invocations last well under this
 const LOCK_TTL = { unit: 'SECONDS' as const, value: LOCK_TTL_SECONDS };
 
 export interface LockRecord { owner: string; acquiredMs: number; purpose: string }
@@ -49,17 +48,6 @@ async function tryCreate(purpose: string, nowMs: number): Promise<AcquireResult>
 }
 
 export async function acquireLock(purpose: string, nowMs: number = Date.now()): Promise<AcquireResult> {
-  const first = await tryCreate(purpose, nowMs);
-  if (first.acquired) return first;
-  if ((first as { reason?: string }).reason !== 'HELD') return first;
-  try {
-    const cur: any = await kvs.get(SCAN_LOCK_KEY);
-    const orphan = cur && typeof cur === 'object' && typeof cur.startedMs === 'number' && cur.owner === undefined && nowMs - cur.startedMs > ORPHAN_MS;
-    if (!orphan) return first;
-    await kvs.delete(SCAN_LOCK_KEY);
-  } catch {
-    return { acquired: false, reason: 'UNAVAILABLE' };
-  }
   return tryCreate(purpose, nowMs);
 }
 

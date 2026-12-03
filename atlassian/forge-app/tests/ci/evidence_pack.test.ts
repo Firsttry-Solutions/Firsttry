@@ -186,14 +186,14 @@ describe('duplicate scan guard', () => {
   it('refuses a second collection while one is running and releases the lock afterwards', async () => {
     const { handler } = await import('../../src/gadget-resolver');
     kv.clear();
-    kv.set('ft:scan:lock:v1', { startedMs: Date.now() });
+    kv.set('ft:scan:lock:v2', { owner: 'someone', acquiredMs: Date.now(), purpose: 'collect' });
     const r: any = await (handler as any)({ call: { functionKey: 'ft_getDashboardState_v1', payload: { action: 'RUN_ACCESS_REVIEW' } }, context: CTX, action: 'RUN_ACCESS_REVIEW' });
     expect(JSON.stringify(r)).toMatch(/SCAN_IN_PROGRESS|already running/);
     expect([...kv.keys()].some(k => /^ft:snapshot:governance:/.test(k))).toBe(false);
-    kv.set('ft:scan:lock:v1', { startedMs: Date.now() - 120_000 });          // an expired lock (crashed scan) must not block
+    kv.delete('ft:scan:lock:v2');                                              // released (or cleared by the platform): collection runs
     const ok: any = await (handler as any)({ call: { functionKey: 'ft_getDashboardState_v1', payload: { action: 'RUN_ACCESS_REVIEW' } }, context: CTX, action: 'RUN_ACCESS_REVIEW' });
     expect(JSON.stringify(ok)).toMatch(/SUCCESS/);
-    expect(kv.has('ft:scan:lock:v1')).toBe(false);
+    expect(kv.has('ft:scan:lock:v2')).toBe(false);
   });
 });
 

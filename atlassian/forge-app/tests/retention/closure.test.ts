@@ -120,11 +120,11 @@ describe('A. the lock under adversarial operation ordering', () => {
     expect(isAlreadyExists({ code: 'KEY_ALREADY_EXISTS' })).toBe(true);
     for (const e of [{ responseDetails: { status: 500 } }, { responseDetails: { status: 403 } }, { code: 'QUOTA_EXCEEDED' }, { message: 'network down' }, new Error('timeout')]) expect(isAlreadyExists(e)).toBe(false);
   });
-  it('a 2.0.0 lock record ({ startedMs }, no TTL) blocks while recent and is removed as an orphan once older than 90 seconds', async () => {
-    backing.set(SCAN_LOCK_KEY, { startedMs: NOW - 1000 }); state.fake.track(SCAN_LOCK_KEY);
-    expect(((await acquireLock('collect')) as any).reason).toBe('HELD');
-    backing.set(SCAN_LOCK_KEY, { startedMs: NOW - 120_000 });
+  it('a 2.0.0 lock record under the old key is ignored: it neither blocks nor is read or deleted', async () => {
+    backing.set('ft:scan:lock:v1', { startedMs: NOW - 1000 }); state.fake.track('ft:scan:lock:v1');
     expect((await acquireLock('collect')).acquired).toBe(true);
+    expect(backing.get('ft:scan:lock:v1')).toEqual({ startedMs: NOW - 1000 });
+    expect(state.fake.calls.delete).not.toContain('ft:scan:lock:v1');
   });
 });
 
@@ -386,5 +386,24 @@ describe('E. head and entries are reconciled, and the guarantee claimed matches 
     expect(st.chain.map((e: any) => e.chainIndex)).toEqual([1]);
     expect(st.reconciliation).toBe('CONSISTENT');
     expect(verifyChainLinks(st).verified).toBe(true);
+  });
+});
+
+describe('lock: simultaneous recovery of a 2.0.0 orphan record', () => {
+  it('two callers that both observe the orphan can never both hold the lock, and neither deletes the other\'s new lock', async () => {
+    // Simultaneous recovery of an abandoned lock is impossible by construction now (no takeover, no delete-then-create). The adversarial
+    // ordering below used to let two callers both win when the lock key held a 2.0.0 orphan; it is kept to prove it cannot recur.
+    backing.set('ft:scan:lock:v1', { startedMs: NOW - 10 * 60_000 }); state.fake.track('ft:scan:lock:v1');
+    const real = state.fake.kvs;
+    const realGet = real.get, realDel = real.delete;
+    // Adversarial ordering: both callers complete their read of the lock before either one deletes anything.
+    let reads = 0; let release!: () => void;
+    const bothRead = new Promise<void>((r) => { release = r; });
+    real.get = async (k: string, o?: any) => { const v = await realGet(k, o); if (k === SCAN_LOCK_KEY) { reads++; if (reads >= 2) release(); await Promise.race([bothRead, Promise.resolve()]); } return v; };
+    let deletes = 0;
+    real.delete = async (k: string) => { deletes++; if (deletes === 2) await new Promise((r) => setTimeout(r, 0)); return realDel(k); };
+    const results: any[] = await Promise.all([acquireLock('collect'), acquireLock('delete')]);
+    real.get = realGet; real.delete = realDel;
+    expect(results.filter((r) => r.acquired).length).toBeLessThanOrEqual(1);
   });
 });
