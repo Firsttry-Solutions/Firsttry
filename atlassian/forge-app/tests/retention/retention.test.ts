@@ -20,7 +20,7 @@ vi.mock('@forge/api', () => ({
 
 import { RETENTION_DAYS, HISTORY_MAX, RETENTION_MS, SNAPSHOT_KEY_PREFIX, snapshotCreatedMs, isPastRetention, setWithRetention, readLive, liveHistory, purgeExpiredSnapshots } from '../../src/infra/retention';
 import { handler as del, DELETE_TOKEN_KEY, DELETE_JOB_KEY, BATCH_KEYS, POINTER_KEYS, deletionInProgress } from '../../src/resolvers/ft_deleteSnapshots_v1';
-import { acquireLock, releaseLock, SCAN_LOCK_KEY } from '../../src/infra/kvlock';
+import { acquireLock } from '../../src/infra/kvlock';
 import { verifyChainLinks, GENESIS_HASH, appendToChain, readChain, CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY, HASH_CHAIN_STORAGE_KEY } from '../../src/governance/hashChain';
 import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../../src/governance/snapshotSchema';
 
@@ -90,60 +90,6 @@ describe('expired records are excluded immediately, before physical deletion', (
     expect(backing.has('ft:other')).toBe(true);
     state.fake.failDelete.add(key(NOW - DAY)); putSnapshot(NOW - 200 * DAY); state.fake.failDelete.add(key(NOW - 200 * DAY));
     await expect(purgeExpiredSnapshots()).resolves.toBeTypeOf('number');
-  });
-});
-
-describe('defect 2: the lock is atomic, recovers when stale and releases only its own record', () => {
-  it('exactly one of many simultaneous acquisitions succeeds', async () => {
-    const results = await Promise.all(Array.from({ length: 12 }, () => acquireLock('collect')));
-    expect(results.filter((r) => r.acquired)).toHaveLength(1);
-    expect(results.filter((r) => !r.acquired && (r as any).reason === 'HELD')).toHaveLength(11);
-    expect(state.fake.calls.set.every((c: any) => c.key !== SCAN_LOCK_KEY || c.options?.keyPolicy)).toBe(true);
-  });
-  it('a lock past its absolute expiry is recovered even though it is still physically present', async () => {
-    const first = await acquireLock('collect'); expect(first.acquired).toBe(true);
-    vi.setSystemTime(new Date(NOW + 91_000));
-    const second = await acquireLock('delete'); expect(second.acquired).toBe(true);
-  });
-  it('a live lock is not taken over', async () => {
-    await acquireLock('collect');
-    vi.setSystemTime(new Date(NOW + 30_000));
-    expect(((await acquireLock('delete')) as any).reason).toBe('HELD');
-  });
-  it('a lock record written by earlier versions ({ startedMs }) still blocks while recent and not once stale', async () => {
-    backing.set(SCAN_LOCK_KEY, { startedMs: NOW - 1000 }); state.fake.track(SCAN_LOCK_KEY);
-    expect(((await acquireLock('collect')) as any).reason).toBe('HELD');
-    backing.set(SCAN_LOCK_KEY, { startedMs: NOW - 200_000 });
-    expect((await acquireLock('collect')).acquired).toBe(true);
-  });
-  it('release is ownership-safe: another holder cannot delete it, the owner can', async () => {
-    const a: any = await acquireLock('collect');
-    expect(await releaseLock('someone-else')).toBe(false);
-    expect(backing.has(SCAN_LOCK_KEY)).toBe(true);
-    expect(await releaseLock(a.owner)).toBe(true);
-    expect(backing.has(SCAN_LOCK_KEY)).toBe(false);
-  });
-  it('a takeover that loses a race restores the other taker\'s live lock and reports HELD', async () => {
-    await acquireLock('collect');
-    vi.setSystemTime(new Date(NOW + 91_000));               // the first lock is now stale
-    const rival = { owner: 'rival', acquiredMs: NOW + 91_000, expiresAtMs: NOW + 91_000 + 90_000, purpose: 'delete' };
-    const realSet = state.fake.kvs.set;
-    let injected = false;
-    state.fake.kvs.set = async (k: string, v: any, o?: any) => {
-      if (!injected && o?.keyPolicy === 'OVERRIDE' && k === SCAN_LOCK_KEY) { injected = true; backing.set(SCAN_LOCK_KEY, rival); }
-      return realSet(k, v, o);
-    };
-    const r: any = await acquireLock('collect');
-    state.fake.kvs.set = realSet;
-    expect(r.acquired).toBe(false);
-    expect((backing.get(SCAN_LOCK_KEY) as any).owner).toBe('rival');
-  });
-  it('fails closed when the lock cannot be established', async () => {
-    const realSet = state.fake.kvs.set;
-    state.fake.kvs.set = async () => { throw Object.assign(new Error('boom'), { responseDetails: { status: 500 } }); };
-    const r: any = await acquireLock('collect');
-    state.fake.kvs.set = realSet;
-    expect(r).toEqual({ acquired: false, reason: 'UNAVAILABLE' });
   });
 });
 

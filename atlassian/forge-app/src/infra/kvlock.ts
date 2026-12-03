@@ -1,22 +1,28 @@
 /**
- * Mutual exclusion between evidence collection and stored-evidence deletion, built only on documented KVS primitives.
+ * Mutual exclusion between evidence collection and stored-evidence deletion, built on ONE documented atomic KVS primitive:
+ * kvs.set(..., { keyPolicy: 'FAIL_IF_EXISTS' }) succeeds for exactly one of any number of callers.
  *
- * Forge KVS has no compare-and-set on plain keys, so the lock uses the two atomic operations it does have:
- *  1. create-if-absent: kvs.set(..., { keyPolicy: 'FAIL_IF_EXISTS' }) succeeds for exactly one of any number of simultaneous callers;
- *  2. override-and-return-previous: kvs.set(..., { keyPolicy: 'OVERRIDE', returnValue: 'PREVIOUS' }) atomically replaces a record and
- *     tells the caller what it replaced. It is used only to take over a lock whose absolute expiry (stored in the record) has passed,
- *     because the physical TTL deletion is asynchronous and cannot be relied on to clear a stale lock. A taker that finds it replaced a
- *     lock that was still live restores that record and reports the lock as held.
- * Release is ownership-safe: a holder deletes the record only while it still carries that holder's owner token.
- * The lock fails closed: if the lock cannot be established the operation is refused rather than run unprotected.
+ * Deliberately simple and fail-closed:
+ *  - There is NO takeover. A lock that is still present is HELD, whatever its age. Forge KVS has no compare-and-set on plain keys, so any
+ *    overwrite-based takeover could not be made atomic (conditional transactions exist only for Custom Entity Store records, which would
+ *    need new manifest storage definitions; that is not used here).
+ *  - The record carries a physical TTL (LOCK_TTL_SECONDS). Atlassian deletes expired records asynchronously, so a lock left behind by an
+ *    invocation that was killed is cleared by the platform some time after that TTL, not exactly at it. Until then collection and deletion
+ *    are refused (safe), never run unprotected.
+ *  - The TTL is far longer than any invocation, so a holder always releases before its own record can expire. Release therefore cannot
+ *    delete another holder's lock; it still checks the owner token and does nothing if it does not match.
+ *  - If the lock cannot be established for any reason other than "already exists", the operation is refused.
+ *  - A record in the format written by 2.0.0 ({ startedMs }, no TTL, never expires) is an orphan once it is older than ORPHAN_MS (90 s), because no
+ *    code that writes that format is running any more; only that case is removed.
  */
 import { kvs } from '@forge/kvs';
 
 export const SCAN_LOCK_KEY = 'ft:scan:lock:v1';
-export const LOCK_MS = 90_000;
-const LOCK_TTL = { unit: 'SECONDS' as const, value: 180 };
+export const LOCK_TTL_SECONDS = 120;
+const ORPHAN_MS = 90_000;                 // the window the 2.0.0 code itself used; its invocations last well under this
+const LOCK_TTL = { unit: 'SECONDS' as const, value: LOCK_TTL_SECONDS };
 
-export interface LockRecord { owner: string; acquiredMs: number; expiresAtMs: number; purpose: string }
+export interface LockRecord { owner: string; acquiredMs: number; purpose: string }
 export type AcquireResult = { acquired: true; owner: string } | { acquired: false; reason: 'HELD' | 'UNAVAILABLE' };
 
 function newOwner(): string {
@@ -25,56 +31,43 @@ function newOwner(): string {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-/** Understands both this record format and the earlier { startedMs } format written by previous versions. */
-export function readRecord(v: unknown): LockRecord | null {
-  const r = v as any;
-  if (!r || typeof r !== 'object') return null;
-  if (typeof r.owner === 'string' && typeof r.expiresAtMs === 'number') return r as LockRecord;
-  if (typeof r.startedMs === 'number') return { owner: 'legacy', acquiredMs: r.startedMs, expiresAtMs: r.startedMs + LOCK_MS, purpose: 'legacy' };
-  return null;
-}
-
-function isAlreadyExists(e: any): boolean {
+/** True only for a confirmed "key already exists" conflict; network, quota, permission and other failures are not conflicts. */
+export function isAlreadyExists(e: any): boolean {
   const status = e?.responseDetails?.status;
   const text = `${e?.code ?? ''} ${e?.message ?? ''}`;
-  return /exist|conflict|already/i.test(text) || status === 409 || status === 412;
+  return /already.?exist|key.?exist|conflict/i.test(text) || status === 409 || status === 412;
+}
+
+async function tryCreate(purpose: string, nowMs: number): Promise<AcquireResult> {
+  const owner = newOwner();
+  try {
+    await kvs.set(SCAN_LOCK_KEY, { owner, acquiredMs: nowMs, purpose } satisfies LockRecord, { keyPolicy: 'FAIL_IF_EXISTS', ttl: LOCK_TTL });
+    return { acquired: true, owner };
+  } catch (e: any) {
+    return { acquired: false, reason: isAlreadyExists(e) ? 'HELD' : 'UNAVAILABLE' };
+  }
 }
 
 export async function acquireLock(purpose: string, nowMs: number = Date.now()): Promise<AcquireResult> {
-  const owner = newOwner();
-  const mine: LockRecord = { owner, acquiredMs: nowMs, expiresAtMs: nowMs + LOCK_MS, purpose };
+  const first = await tryCreate(purpose, nowMs);
+  if (first.acquired) return first;
+  if ((first as { reason?: string }).reason !== 'HELD') return first;
   try {
-    await kvs.set(SCAN_LOCK_KEY, mine, { keyPolicy: 'FAIL_IF_EXISTS', ttl: LOCK_TTL });
-    return { acquired: true, owner };
-  } catch (e: any) {
-    if (!isAlreadyExists(e)) return { acquired: false, reason: 'UNAVAILABLE' };
-  }
-  try {
-    const current = readRecord(await kvs.get(SCAN_LOCK_KEY));
-    if (current && current.expiresAtMs > nowMs) return { acquired: false, reason: 'HELD' };
-    // Absent (physically expired meanwhile) or past its absolute expiry: take over atomically and inspect what was replaced.
-    const prev: any = await kvs.set(SCAN_LOCK_KEY, mine, { keyPolicy: 'OVERRIDE', returnValue: 'PREVIOUS', ttl: LOCK_TTL });
-    const replaced = readRecord(prev?.value ?? prev);
-    if (replaced && replaced.expiresAtMs > nowMs && replaced.owner !== (current?.owner ?? replaced.owner)) {
-      // Lost a takeover race: put the other taker's live record back and report the lock as held.
-      await kvs.set(SCAN_LOCK_KEY, replaced, { keyPolicy: 'OVERRIDE', ttl: LOCK_TTL });
-      return { acquired: false, reason: 'HELD' };
-    }
-    if (replaced && replaced.expiresAtMs > nowMs && !current) {
-      await kvs.set(SCAN_LOCK_KEY, replaced, { keyPolicy: 'OVERRIDE', ttl: LOCK_TTL });
-      return { acquired: false, reason: 'HELD' };
-    }
-    return { acquired: true, owner };
+    const cur: any = await kvs.get(SCAN_LOCK_KEY);
+    const orphan = cur && typeof cur === 'object' && typeof cur.startedMs === 'number' && cur.owner === undefined && nowMs - cur.startedMs > ORPHAN_MS;
+    if (!orphan) return first;
+    await kvs.delete(SCAN_LOCK_KEY);
   } catch {
     return { acquired: false, reason: 'UNAVAILABLE' };
   }
+  return tryCreate(purpose, nowMs);
 }
 
-/** Deletes the lock only while it still belongs to `owner`. Never throws; an unreleased lock expires on its own. */
+/** Deletes the lock only while it still carries `owner`. Never throws; an unreleased lock is cleared by its TTL. */
 export async function releaseLock(owner: string): Promise<boolean> {
   try {
-    const current = readRecord(await kvs.get(SCAN_LOCK_KEY));
-    if (!current || current.owner !== owner) return false;
+    const cur: any = await kvs.get(SCAN_LOCK_KEY);
+    if (!cur || cur.owner !== owner) return false;
     await kvs.delete(SCAN_LOCK_KEY);
     return true;
   } catch {

@@ -68,6 +68,8 @@ export function createFakeKvs(backing: () => Backing) {
     kvs, calls, failDelete,
     track: (k: string, ttl?: { unit: string; value: number }) => { keys.add(k); if (ttl) expire.set(k, new Date(Date.now() + ttl.value * UNIT[ttl.unit]).toISOString()); },
     setExpireTime: (k: string, iso: string) => { expire.set(k, iso); },
+    expireOf: (k: string) => expire.get(k),
+    forget: (k: string) => { keys.delete(k); expire.delete(k); },
     reset: () => { keys.clear(); expire.clear(); failDelete.clear(); calls.set.length = 0; calls.delete.length = 0; calls.batchDelete = 0; },
   };
 }
