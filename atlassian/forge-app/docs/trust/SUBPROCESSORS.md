@@ -2,24 +2,27 @@
 
 **Version**: 4.4.2  
 **Owner**: FirstTry  
-**Last Updated**: 2026-11-30  
+**Last Updated**: 2026-12-03  
 **Review Cycle**: On change  
 **Doc ID**: FT-TRUST-005  
 
 ---
 
-## Summary
+## Released version 2.2.0
 
-The app runs on Atlassian Forge and declares no external network access, so the app does not send app data to a service operated by us or by a third party other than Atlassian's platform.
+The app runs on Atlassian Forge and declares no external network access, no storage and no Jira permissions. We have not reviewed the released backend source, so this page does not state that no data reaches any other party; it states what the app declares.
 
-| Provider | Role | Data |
-|---|---|---|
-| Atlassian (Forge and Jira Cloud) | Hosts the app runtime and the app's storage; supplies the Jira data the app reads | Everything the app reads or stores |
+## Proposed upgrade (not yet released)
 
-We do not control or audit Atlassian's own service providers. Questions about them go to Atlassian.
+The proposed upgrade declares no external network access. Atlassian (Forge and Jira Cloud) would host its runtime and storage and supply the Jira data it reads. We do not control or audit Atlassian's own service providers; questions about them go to Atlassian.
+
+## Vendor operations
+
+- Atlassian makes app logs available to app developers (see Privacy).
+- Support correspondence sent to contact.us@opsiq.solutions is handled by FirstTry's email service. FirstTry has not published a list of the providers it uses for correspondence.
 
 ## Documentation website
 
-This documentation is published as a static website on GitHub Pages. It receives no data from the app.
+This documentation is a static website on GitHub Pages. It receives no data from the app.
 
-Contact channel being set up. No contact address is published.
+Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No reply time is promised.

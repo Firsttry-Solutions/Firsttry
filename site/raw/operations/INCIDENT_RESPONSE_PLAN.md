@@ -24,4 +24,4 @@ We do not publish a timing commitment for security incidents. This page says wha
 
 Export anything you need to keep and plan for Atlassian outages. The app holds no backup of its own outside Forge storage.
 
-Contact channel being set up. No contact address is published.
+Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No reply time is promised.

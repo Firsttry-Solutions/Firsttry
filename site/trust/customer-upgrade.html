@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upgrading to the next version | FirstTry Evidence Documentation</title>
+  <meta name="description" content="What the FirstTry Evidence Jira app does today, and what it does not do." />
+  <link rel="stylesheet" href="../assets/portal.css" />
+</head>
+<body class="doc-page">
+  <div id="layout">
+    <nav id="sidebar-nav">
+  <div class="sidebar-header"><a href="../index.html" class="portal-home-link">FirstTry Evidence Documentation</a></div>
+  <div class="sidebar-search"><input type="text" id="sidebar-search-input" placeholder="Search docs…" aria-label="Search documentation" autocomplete="off" /></div>
+  <ul class="sidebar-groups">
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Overview</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="documentation index">
+          <a href="../procurement/enterprise-pack-index.html">Documentation Index</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Trust Center</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="security overview">
+          <a href="./security-overview.html">Security Overview</a>
+        </li>
+        <li class="sidebar-item" data-search-title="security contact">
+          <a href="./security-contact.html">Security Contact</a>
+        </li>
+        <li class="sidebar-item" data-search-title="vulnerability reporting">
+          <a href="./vulnerability-disclosure-policy.html">Vulnerability Reporting</a>
+        </li>
+        <li class="sidebar-item" data-search-title="privacy">
+          <a href="./privacy-policy.html">Privacy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="subprocessors">
+          <a href="./subprocessors.html">Subprocessors</a>
+        </li>
+        <li class="sidebar-item" data-search-title="terms">
+          <a href="./terms-of-service.html">Terms</a>
+        </li>
+        <li class="sidebar-item" data-search-title="support">
+          <a href="./support.html">Support</a>
+        </li>
+        <li class="sidebar-item active" data-search-title="upgrading to the next version">
+          <a href="./customer-upgrade.html">Upgrading to the next version</a>
+        </li>
+        <li class="sidebar-item" data-search-title="threat model (withdrawn)">
+          <a href="./threat-model.html">Threat Model (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="resolver inventory (withdrawn)">
+          <a href="./resolver-inventory.html">Resolver Inventory (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="data flow">
+          <a href="./data-flow.html">Data Flow</a>
+        </li>
+        <li class="sidebar-item" data-search-title="data classification and pii">
+          <a href="./data-classification-pii.html">Data Classification and PII</a>
+        </li>
+        <li class="sidebar-item" data-search-title="architecture">
+          <a href="./architecture.html">Architecture</a>
+        </li>
+        <li class="sidebar-item" data-search-title="forge platform dependency">
+          <a href="./forge-platform-dependency.html">Forge Platform Dependency</a>
+        </li>
+        <li class="sidebar-item" data-search-title="limitations and customer responsibilities">
+          <a href="./customer-responsibilities.html">Limitations and Customer Responsibilities</a>
+        </li>
+        <li class="sidebar-item" data-search-title="claims register">
+          <a href="./claims-register.html">Claims Register</a>
+        </li>
+        <li class="sidebar-item" data-search-title="uninstall and data handling">
+          <a href="./uninstall-deletion.html">Uninstall and Data Handling</a>
+        </li>
+        <li class="sidebar-item" data-search-title="export">
+          <a href="./export-spec.html">Export</a>
+        </li>
+        <li class="sidebar-item" data-search-title="ledger and integrity specification (withdrawn)">
+          <a href="./ledger-crypto-spec.html">Ledger and Integrity Specification (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="serialization schema (withdrawn)">
+          <a href="./serialization-schema.html">Serialization Schema (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="security policy file (withdrawn)">
+          <a href="./security-txt.html">Security Policy File (withdrawn)</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Operations</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="service commitments (withdrawn)">
+          <a href="../operations/sla.html">Service Commitments (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="incident handling">
+          <a href="../operations/incident-response-plan.html">Incident Handling</a>
+        </li>
+        <li class="sidebar-item" data-search-title="support policy">
+          <a href="../operations/support-policy.html">Support Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="business continuity (withdrawn)">
+          <a href="../operations/bcp-drp.html">Business Continuity (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="secure development policy (withdrawn)">
+          <a href="../operations/secure-sdlc-policy.html">Secure Development Policy (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="ci/cd evidence (withdrawn)">
+          <a href="../operations/ci-cd-evidence.html">CI/CD Evidence (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="access control policy (withdrawn)">
+          <a href="../operations/access-control-policy.html">Access Control Policy (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="change management policy (withdrawn)">
+          <a href="../operations/change-management-policy.html">Change Management Policy (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="role matrix (withdrawn)">
+          <a href="../operations/rbac-matrix.html">Role Matrix (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="logging and monitoring (withdrawn)">
+          <a href="../operations/logging-monitoring.html">Logging and Monitoring (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="secrets management (withdrawn)">
+          <a href="../operations/secrets-management.html">Secrets Management (withdrawn)</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Procurement</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="documentation index">
+          <a href="../procurement/enterprise-pack-index.html">Documentation Index</a>
+        </li>
+        <li class="sidebar-item" data-search-title="security questionnaire (withdrawn)">
+          <a href="../procurement/security-questionnaire.html">Security Questionnaire (withdrawn)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="control mapping (withdrawn)">
+          <a href="../procurement/control-mapping-matrix.html">Control Mapping (withdrawn)</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Evidence</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="retention">
+          <a href="../evidence/retention-policy.html">Retention</a>
+        </li>
+        <li class="sidebar-item" data-search-title="evidence index">
+          <a href="../evidence/evidence-index.html">Evidence Index</a>
+        </li>
+      </ul>
+    </li>
+  </ul>
+</nav>
+
+    <div id="main-wrapper">
+      <header id="top-bar">
+        <button id="sidebar-toggle" aria-label="Toggle sidebar">&#9776;</button>
+        <span class="portal-title-bar">FirstTry Evidence Documentation</span>
+        <span class="version-badge">v4.4.2</span>
+      </header>
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Upgrading to the next version</span></nav>
+      <main id="content">
+        <article class="doc-content">
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-03</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">On change</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-021</code></span></span></div>
+          <h1>Upgrading to the next version</h1>
+<hr>
+<p>This page is for Jira site administrators. It describes a proposed upgrade that has not been released. The version number is assigned when Atlassian publishes it and is not stated here.</p>
+<h2 id="why-an-upgrade-is-proposed">Why an upgrade is proposed<a href="#why-an-upgrade-is-proposed" class="anchor-link" aria-label="Link to section: Why an upgrade is proposed">&#182;</a></h2>
+<p>The currently released version (2.2.0) adds one administration page showing a title and a short text. Listing statements describing audit evidence collection, permission analysis, snapshot history or export did not match what that version provides. The proposed upgrade is intended to provide those functions. It remains unreleased until it passes review.</p>
+<h2 id="what-stays-the-same">What stays the same<a href="#what-stays-the-same" class="anchor-link" aria-label="Link to section: What stays the same">&#182;</a></h2>
+<ul>
+<li>Your installation keeps working on the version you have until an administrator approves an update.</li>
+<li>The update does not migrate or delete data and we do not uninstall or reinstall anything for you.</li>
+</ul>
+<h2 id="the-three-new-permissions">The three new permissions<a href="#the-three-new-permissions" class="anchor-link" aria-label="Link to section: The three new permissions">&#182;</a></h2>
+<p>Atlassian requires a Jira site administrator to approve any new app permission. Updates that add permissions are not applied automatically; each site decides for itself.</p>
+<ul>
+<li><strong>read:jira-work</strong>: the app reads project, permission-scheme and project-role configuration to report which groups, roles and public or signed-in categories hold Browse and similar grants on each project. It reports scheme-level findings. It does not calculate each person&#39;s effective access, and some checks (for example team-managed projects) are indicative or marked not evaluated.</li>
+<li><strong>read:jira-user</strong>: the app enumerates user accounts to count active and inactive accounts, customer and app accounts and members of administrator groups. Display names and email addresses are read in memory while a collection runs and are designed not to be stored.</li>
+<li><strong>storage:app</strong>: the app keeps its snapshots, history index and integrity records in Atlassian-hosted storage on your site. Nothing is sent to FirstTry.</li>
+</ul>
+<h2 id="if-you-do-not-approve">If you do not approve<a href="#if-you-do-not-approve" class="anchor-link" aria-label="Link to section: If you do not approve">&#182;</a></h2>
+<p>The app stays on the version you have. Nothing is removed.</p>
+<h2 id="if-you-change-your-mind">If you change your mind<a href="#if-you-change-your-mind" class="anchor-link" aria-label="Link to section: If you change your mind">&#182;</a></h2>
+<p>Atlassian does not document a way to downgrade an app. You can uninstall it; Atlassian&#39;s documented lifecycle then applies to stored data (see Uninstall and Data Handling). The app has no delete function; see that page before approving.</p>
+<h2 id="what-is-not-yet-settled">What is not yet settled<a href="#what-is-not-yet-settled" class="anchor-link" aria-label="Link to section: What is not yet settled">&#182;</a></h2>
+<p>The privacy and deletion procedure for the upgrade, and the customer agreement shown on the listing, must be completed before release. See Privacy and Terms.</p>
+<p>Contact channel being set up. Until it is verified as monitored, correspondence goes to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>. No reply time is promised.</p>
+
+        </article>
+      </main>
+      <footer id="page-footer">
+        <p>Portal Pack Version: 4.4.2 | FirstTry Evidence Documentation | Contact: contact.us@opsiq.solutions</p>
+      </footer>
+    </div>
+    <aside id="meta-panel">
+  <h4>Document Info</h4>
+  <p class="pack-version-label">Portal Pack Version: 4.4.2</p>
+  <dl class="meta-dl">
+    <dt>Doc ID</dt><dd><code>FT-TRUST-021</code></dd>
+    <dt>Version</dt><dd>4.4.2</dd>
+    <dt>Owner</dt><dd>FirstTry</dd>
+    <dt>Last Updated</dt><dd>2026-12-03</dd>
+    <dt>Review Cycle</dt><dd>On change</dd>
+  </dl>
+  <div class="meta-actions">
+    <a href="../raw/trust/CUSTOMER_UPGRADE.md" class="btn-raw" target="_blank">&#128196; View raw markdown</a>
+    <button onclick="window.print()" class="btn-print">&#128424; Print page</button>
+  </div>
+</aside>
+
+  </div>
+  <script src="../assets/portal.js"></script>
+</body>
+</html>

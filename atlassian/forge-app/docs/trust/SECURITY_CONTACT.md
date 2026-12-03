@@ -2,15 +2,17 @@
 
 **Version**: 4.4.2  
 **Owner**: FirstTry  
-**Last Updated**: 2026-11-30  
+**Last Updated**: 2026-12-03  
 **Review Cycle**: On change  
 **Doc ID**: FT-TRUST-002  
 
 ---
 
-Contact channel being set up. No contact address is published.
+Send security reports and security questions to contact.us@opsiq.solutions, with "Security" in the subject.
 
-No monitored security mailbox, web form or other private channel is published for this app yet. Until one is published here, we cannot offer a monitored channel for security reports. Please do not post security details in public places such as public issue trackers, discussions or forums.
+Please include the app version and Jira site type, a description of the issue and how to reproduce it. Do not send credentials or customer data, and do not post security details in public places such as public issue trackers, discussions or forums.
+
+Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No reply time is promised. The Atlassian Marketplace security contact category for this app has not been verified.
 
 Vulnerabilities in the Forge platform, Jira Cloud or other Atlassian services should be reported to Atlassian.
 

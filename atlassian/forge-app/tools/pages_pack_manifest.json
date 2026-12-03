@@ -48,6 +48,8 @@
     "site/trust/ledger-crypto-spec.html",
     "site/trust/serialization-schema.html",
     "site/trust/security-txt.html",
+    "site/trust/support.html",
+    "site/trust/customer-upgrade.html",
     "site/operations/sla.html",
     "site/operations/incident-response-plan.html",
     "site/operations/support-policy.html",
@@ -115,6 +117,18 @@
           "src": "atlassian/forge-app/docs/trust/TERMS_OF_SERVICE.md",
           "route": "trust/terms-of-service.html",
           "doc_id": "FT-TRUST-006"
+        },
+        {
+          "title": "Support",
+          "src": "atlassian/forge-app/docs/trust/SUPPORT.md",
+          "route": "trust/support.html",
+          "doc_id": "FT-TRUST-020"
+        },
+        {
+          "title": "Upgrading to the next version",
+          "src": "atlassian/forge-app/docs/trust/CUSTOMER_UPGRADE.md",
+          "route": "trust/customer-upgrade.html",
+          "doc_id": "FT-TRUST-021"
         },
         {
           "title": "Threat Model (withdrawn)",
