@@ -21,4 +21,4 @@ The statement that the app handles no personal data is not accurate and is not m
 
 No formal data classification scheme is published for this app.
 
-Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No response time is promised.
+Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No reply time is promised.

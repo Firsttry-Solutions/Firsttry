@@ -18,7 +18,7 @@ Email contact.us@opsiq.solutions for help with the FirstTry Evidence app for Jir
 
 ## What this page does not promise
 
-Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No response time is promised. Support is provided on a reasonable-effort basis. No availability, response time or fix time is committed.
+Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No reply time is promised. Support is provided on a reasonable-effort basis. No availability, reply time or fix time is committed.
 
 ## Current version
 

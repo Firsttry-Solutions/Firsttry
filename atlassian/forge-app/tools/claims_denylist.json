@@ -72,6 +72,7 @@
     }
   ],
   "allowedSentences": [
-    "This documentation does not state that the app is certified, compliant or cloud fortified, that data is automatically deleted, that the app handles no PII, that there are no subprocessors, or that anything is guaranteed."
+    "This documentation does not state that the app is certified, compliant or cloud fortified, that data is automatically deleted, that the app handles no PII, that there are no subprocessors, or that anything is guaranteed.",
+    "Atlassian documents that logs are available for the past 30 days (Atlassian, \"View app logs\", developer.atlassian.com/platform/forge/view-app-logs/)."
   ]
 }

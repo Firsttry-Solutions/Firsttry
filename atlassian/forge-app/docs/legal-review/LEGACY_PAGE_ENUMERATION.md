@@ -1,8 +1,8 @@
 # Legacy public page enumeration (live site, checked 2026-12-03)
 
-Source: every html page on origin/main site/ (36), fetched from https://firsttry-solutions.github.io/Firsttry. All 36 returned HTTP 200 and all 36 contain firsttry.run; 15 also contain response-time statements. The candidate publication removes firsttry.run from all 36 and contains no response-time commitments (verified by grep on the built site). Pages are kept at their URLs: the candidate marks superseded pages as withdrawn (as already done in the stacked change) rather than deleting them.
+Source: every html page on origin/main site/ (36), fetched from https://firsttry-solutions.github.io/Firsttry. All 36 returned HTTP 200 and all 36 contain the obsolete firsttry-domain address; 15 also contain response-time statements. The candidate publication removes the obsolete firsttry-domain address from all 36 and contains no response-time commitments (verified by grep on the built site). Pages are kept at their URLs: the candidate marks superseded pages as withdrawn (as already done in the stacked change) rather than deleting them.
 
-| URL path | Live HTTP | firsttry.run occurrences | response-time lines | In candidate |
+| URL path | Live HTTP | the obsolete firsttry-domain address occurrences | response-time lines | In candidate |
 |---|---|---|---|---|
 | /evidence/evidence-index.html | 200 | 2 | 0 | corrected or withdrawn |
 | /evidence/retention-policy.html | 200 | 1 | 0 | corrected or withdrawn |

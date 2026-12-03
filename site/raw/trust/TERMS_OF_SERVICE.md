@@ -18,4 +18,4 @@ Earlier agreement links stored for some listed versions pointed to a page that d
 
 This documentation does not add to or replace any agreement, and nothing here is a warranty or commitment.
 
-Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No response time is promised.
+Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No reply time is promised.

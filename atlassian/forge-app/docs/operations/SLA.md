@@ -12,4 +12,4 @@
 
 For what the app does today and does not do, see the Security Overview and the Limitations and Customer Responsibilities pages.
 
-Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No response time is promised.
+Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No reply time is promised.

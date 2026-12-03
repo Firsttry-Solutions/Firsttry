@@ -25,4 +25,4 @@ The proposed upgrade declares no external network access. Atlassian (Forge and J
 
 This documentation is a static website on GitHub Pages. It receives no data from the app.
 
-Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No response time is promised.
+Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No reply time is promised.

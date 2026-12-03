@@ -176,16 +176,16 @@
 <li>one full snapshot record per collection (counts, group and role names, project keys and findings);</li>
 <li>pointer records for the latest snapshot, replaced on each collection;</li>
 <li>a history index of the most recent 100 snapshots (when more exist, older snapshots drop out of the index but their records are not removed);</li>
-<li>an integrity hash-chain entry per collection.</li>
+<li>an integrity record per collection.</li>
 </ul>
 <p>The app contains no code that deletes snapshot records, and it sets no expiry on them. It therefore keeps them until the installation&#39;s storage is removed. The app provides no customer-facing function to delete them, and there is no documented request procedure yet; one is required before the upgrade is released.</p>
 <h2 id="where-data-is-stored">Where data is stored<a href="#where-data-is-stored" class="anchor-link" aria-label="Link to section: Where data is stored">&#182;</a></h2>
 <p>Atlassian documents that data in Forge hosted storage is encrypted and stored on disk under Atlassian&#39;s cloud data encryption policies, and that Atlassian backs up persistent storage (Atlassian, Forge storage reference, developer.atlassian.com/platform/forge/storage-reference/storage-api-custom-entities/). The app does not encrypt data itself and does not manage keys.</p>
 <h2 id="uninstall">Uninstall<a href="#uninstall" class="anchor-link" aria-label="Link to section: Uninstall">&#182;</a></h2>
-<p>Atlassian documents that when an app is uninstalled its hosted-storage data is first soft deleted and then retained for the rest of a retention period set out in Atlassian&#39;s own documentation and SOC 2 report, and that a reinstall within 21 days can be relinked to the old data (Atlassian, &quot;Data lifecycle for Forge-hosted storage&quot;, developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/, page last updated Sep 28, 2026). We state no retention period of our own, cannot verify deletion inside Atlassian systems and do not offer to. Atlassian can change its documentation at any time.</p>
+<p>Atlassian documents that when an app is uninstalled its hosted-storage data is first soft deleted and then retained for the rest of a retention period set out in Atlassian&#39;s own documentation, and that a reinstall shortly after an uninstall can be relinked to the old data under a process Atlassian describes (Atlassian, &quot;Data lifecycle for Forge-hosted storage&quot;, developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/, page last updated Sep 28, 2026). We state no retention period of our own, cannot verify deletion inside Atlassian systems and do not offer to. Atlassian can change its documentation at any time.</p>
 <h2 id="exports">Exports<a href="#exports" class="anchor-link" aria-label="Link to section: Exports">&#182;</a></h2>
 <p>Files you export are under your control once downloaded. The app does not send them anywhere and cannot delete or recall them.</p>
-<p>Contact channel being set up. Until it is verified as monitored, correspondence goes to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>. No response time is promised.</p>
+<p>Contact channel being set up. Until it is verified as monitored, correspondence goes to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>. No reply time is promised.</p>
 
         </article>
       </main>

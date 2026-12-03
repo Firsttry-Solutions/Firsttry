@@ -229,7 +229,7 @@
     "doc_id": "FT-TRUST-019",
     "group": "Trust Center",
     "headings": [],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-03 Review Cycle : On change Doc ID : FT-TRUST-019 --- No machine-readable security policy file is published for this site, and no file exists at a .well-known/secur"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-03 Review Cycle : On change Doc ID : FT-TRUST-019 --- No machine-readable security policy file is published for this site. Security reports:"
   },
   {
     "title": "Service Commitments (withdrawn)",

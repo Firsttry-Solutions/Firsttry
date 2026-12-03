@@ -39,4 +39,4 @@ Atlassian does not document a way to downgrade an app. You can uninstall it; Atl
 
 The privacy and deletion procedure for the upgrade, and the customer agreement shown on the listing, must be completed before release. See Privacy and Terms.
 
-Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No response time is promised.
+Contact channel being set up. Until it is verified as monitored, correspondence goes to contact.us@opsiq.solutions. No reply time is promised.

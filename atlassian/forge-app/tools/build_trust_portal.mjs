@@ -713,7 +713,7 @@ const INDEX_HTML = `<!DOCTYPE html>
 
     <div class="contact-block">
       <h3>Contact</h3>
-      <p>Contact channel being set up. Until it is verified as monitored, correspondence goes to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>. No response time is promised.</p>
+      <p>Contact channel being set up. Until it is verified as monitored, correspondence goes to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>. No reply time is promised.</p>
       <ul>
         <li>General enquiries, support, privacy requests and security reports: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></li>
       </ul>
