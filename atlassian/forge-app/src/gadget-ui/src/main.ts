@@ -4843,44 +4843,91 @@ async function downloadEvidencePack(snapshotId: string, btn: HTMLButtonElement, 
 }
 
 
-/** Stored-evidence deletion UI. Presentation only: the resolver decides who may delete, validates the confirmation and performs the deletion. */
+/**
+ * Stored-evidence deletion UI. Presentation only: the resolver decides who may delete, validates the confirmation and performs the
+ * deletion in bounded steps. The server keeps an open deletion job until it has verified that nothing is left, so a deletion that was
+ * interrupted (page closed or reloaded, connection lost, a partial failure) can always be finished with "Resume deletion". Resuming runs
+ * the server's existing CONTINUE operation for the job that was already confirmed; it asks for no second confirmation and cannot widen
+ * what was authorised, because the server only continues the open job. Collection stays refused until the job is finished.
+ */
 function wireDeleteStoredEvidence(): void {
   const previewBtn = document.getElementById('ft-delete-preview-btn') as HTMLButtonElement | null;
   const input = document.getElementById('ft-delete-confirm-input') as HTMLInputElement | null;
   const confirmBtn = document.getElementById('ft-delete-confirm-btn') as HTMLButtonElement | null;
+  const resumeBtn = document.getElementById('ft-delete-resume-btn') as HTMLButtonElement | null;
   const statusEl = document.getElementById('ft-delete-status');
-  if (!previewBtn || !input || !confirmBtn || !statusEl) return;
+  if (!previewBtn || !input || !confirmBtn || !resumeBtn || !statusEl) return;
   let token = '';
+  const say = (t: string) => { statusEl.textContent = t.slice(0, 320); };
+  const resetConfirm = () => { token = ''; input.value = ''; input.hidden = true; confirmBtn.hidden = true; };
+  const REVIEW_AGAIN = ' Select "Review what will be deleted" to start again.';
+
+  /** Keeps asking the server to continue while it reports bounded progress. */
+  const settle = async (first: any): Promise<any> => {
+    let r = first;
+    for (let i = 0; r?.status === 'IN_PROGRESS' && i < 60; i++) {
+      say(`Deleting… ${Number(r.deleted) || 0} removed so far.`);
+      r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONTINUE' }, FT_UI_REQ_ID) as any;
+    }
+    return r;
+  };
+  /** Reports the outcome accurately and shows "Resume deletion" whenever a job may still be open. */
+  const show = (r: any, startedHere: boolean) => {
+    resumeBtn.hidden = true;
+    if (r?.status === 'DELETED') { say(`${String(r.note || 'Stored evidence deleted.')} Reload this page to refresh the dashboard.`); return; }
+    if (r?.status === 'IN_PROGRESS') { say(`Deletion is still in progress (${Number(r.deleted) || 0} removed so far). Select "Resume deletion" to continue.`); resumeBtn.hidden = false; return; }
+    if (r?.status === 'PARTIAL') { say(`${String(r.reason || 'Some stored evidence could not be deleted.')} Select "Resume deletion" to try again.`); resumeBtn.hidden = false; return; }
+    if (r?.reasonCode === 'NO_DELETION_IN_PROGRESS') { say('There is no deletion in progress. If one just finished, reload this page to refresh the dashboard.'); return; }
+    if (r?.status === 'ERROR' && startedHere) { say('The connection was interrupted, so it is not known whether the deletion finished. Select "Resume deletion"; it only continues a deletion that was already confirmed.'); resumeBtn.hidden = false; return; }
+    say(String(r?.reason || 'The request could not be completed.'));
+  };
+
   previewBtn.addEventListener('click', async () => {
     if (previewBtn.disabled) return;
     previewBtn.disabled = true;
     try {
       const r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'PREVIEW' }, FT_UI_REQ_ID) as any;
-      if (r?.ok && typeof r.confirmationToken === 'string') {
+      if (r?.status === 'IN_PROGRESS') {
+        resetConfirm();
+        say(`A deletion is already in progress (${Number(r.deleted) || 0} removed so far). Select "Resume deletion" to finish it. New evidence cannot be collected until it is finished.`);
+        resumeBtn.hidden = false;
+      } else if (r?.ok && typeof r.confirmationToken === 'string') {
+        resumeBtn.hidden = true;
         token = r.confirmationToken;
-        statusEl.textContent = `${r.snapshotCount} stored snapshot(s) will be deleted. Type DELETE and confirm within ${r.expiresInMinutes} minutes.`;
+        say(`${r.snapshotCount} stored snapshot(s) will be deleted. Type DELETE and confirm within ${r.expiresInMinutes} minutes.`);
         input.hidden = false;
         confirmBtn.hidden = false;
       } else {
-        statusEl.textContent = String(r?.reason || 'Only Jira administrators can delete stored evidence.').slice(0, 200);
+        resetConfirm();
+        say(String(r?.reason || 'Only Jira administrators can delete stored evidence.'));
       }
-    } catch { statusEl.textContent = 'The request could not be completed. Try again.'; }
+    } catch { say('The request could not be completed. Try again.'); }
     finally { previewBtn.disabled = false; }
   });
+
   confirmBtn.addEventListener('click', async () => {
     if (confirmBtn.disabled) return;
+    if (token === '') { say(`There is no active confirmation.${REVIEW_AGAIN}`); return; }   // a spent or refused confirmation is never sent again
     confirmBtn.disabled = true;
     try {
-      let r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: token, typedConfirmation: input.value.trim() }, FT_UI_REQ_ID) as any;
-      token = '';
-      // The server deletes in bounded steps; keep asking it to continue until it reports the final result.
-      for (let i = 0; r?.status === 'IN_PROGRESS' && i < 60; i++) {
-        statusEl.textContent = `Deleting… ${Number(r.deleted) || 0} removed so far.`;
-        r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONTINUE' }, FT_UI_REQ_ID) as any;
-      }
-      statusEl.textContent = String(r?.status === 'DELETED' ? r.note : r?.reason || 'The request could not be completed.').slice(0, 300);
-      if (r?.status === 'DELETED' || r?.status === 'IN_PROGRESS' || r?.status === 'PARTIAL') { input.value = ''; input.hidden = true; confirmBtn.hidden = true; }
-    } catch { statusEl.textContent = 'The request could not be completed. Try again.'; }
+      const sent = token;
+      const first = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: sent, typedConfirmation: input.value.trim() }, FT_UI_REQ_ID) as any;
+      resetConfirm();     // the token is spent or refused; a new one needs a new review
+      const r = await settle(first);
+      if (r?.status === 'FAILED') { resumeBtn.hidden = true; say(`${String(r.reason || 'The request could not be completed.')}${REVIEW_AGAIN}`); }
+      else show(r, true);
+    } catch { say('The request could not be completed. If you confirmed a deletion, select "Resume deletion".'); resumeBtn.hidden = false; }
     finally { confirmBtn.disabled = false; }
+  });
+
+  resumeBtn.addEventListener('click', async () => {
+    if (resumeBtn.disabled) return;
+    resumeBtn.disabled = true;
+    try {
+      say('Resuming deletion…');
+      const r = await settle(await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONTINUE' }, FT_UI_REQ_ID) as any);
+      show(r, true);
+    } catch { say('The connection was interrupted. Select "Resume deletion" to try again.'); resumeBtn.hidden = false; }
+    finally { resumeBtn.disabled = false; }
   });
 }

@@ -1680,6 +1680,12 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   delConfirm.textContent = "Delete stored evidence";
   delConfirm.hidden = true;
   del.appendChild(delConfirm);
+  const delResume = document.createElement("button");
+  delResume.type = "button";
+  delResume.id = "ft-delete-resume-btn";
+  delResume.textContent = "Resume deletion";
+  delResume.hidden = true;
+  del.appendChild(delResume);
   const delStatus = document.createElement("p");
   delStatus.id = "ft-delete-status";
   delStatus.setAttribute("role", "status");
