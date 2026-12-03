@@ -25,3 +25,12 @@ Adds scopes read:jira-user, read:jira-work, storage:app and a dashboard gadget p
 
 ## Rollback and recovery
 No documented downgrade. Recovery is a corrected redeploy. No customer data is migrated or deleted.
+
+## Versioning mechanism (closed as documented; ECOHELP-118746)
+Atlassian Ecosystem Support confirmed (March 2026, as relayed by the owner; the original correspondence and HAR file were not reviewed or stored by this session) that Marketplace versions for a Forge app are created automatically after a production deployment and that manual creation is unnecessary. Do not create or increment a Marketplace version manually. Do not run a no-change test deployment. The duplicate-version investigation is reopened only if it recurs after a correctly targeted production release.
+
+## Post-deployment verification (after eventual explicit approval only)
+1. The deployment appears under https://developer.atlassian.com/console/myapps/21f0bae2-05f4-49ab-96a6-cc4f245bde86/build/deployments for the production environment 1cbac178-8cf3-49cc-aa81-74f7401b96c6, not the repository application.
+2. The Marketplace listing com.firsttry.audit-evidence-jira shows a new automatically generated version associated with app 21f0bae2 (record its number; never assume 3.0.0).
+3. The production version's declared permissions equal read:jira-user, read:jira-work, storage:app (Forge GraphQL and the Marketplace version record).
+4. Listing association and existing installations unchanged; no installation upgraded except the owner-controlled one, where the administrator approves the permissions and the page then shows the evidence interface.
