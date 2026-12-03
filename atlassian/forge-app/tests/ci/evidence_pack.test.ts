@@ -132,6 +132,26 @@ describe('access grants: findings, group-to-project table, CSV', () => {
     f = withManifest(f, m => { const e = m.files.find((x: any) => x.path === 'group_project_access.csv'); e.sha256 = sha256(f['group_project_access.csv']); e.bytes = f['group_project_access.csv'].length; });
     expect(codes(rezip(f))).toContain('CSV_EVIDENCE_MISMATCH');
   });
+  it('a CSV whose VALUES were edited and re-hashed (row counts unchanged) is rejected (hostile test on a real downloaded pack)', () => {
+    let f = entriesOf(pack.zip);
+    const edited = f['findings.csv'].toString().replace(/AAA; BBB/, '99');
+    expect(edited).not.toBe(f['findings.csv'].toString());
+    f['findings.csv'] = Buffer.from(edited);
+    f = withManifest(f, m => { const e = m.files.find((x: any) => x.path === 'findings.csv'); e.sha256 = sha256(f['findings.csv']); e.bytes = f['findings.csv'].length; });
+    expect(codes(rezip(f))).toContain('CSV_EVIDENCE_MISMATCH');
+    // same for the other two tables
+    for (const name of ['project_access.csv', 'group_project_access.csv']) {
+      let g = entriesOf(pack.zip); const lines = g[name].toString().split('\r\n'); lines[1] = lines[1].replace(/^[^,]+/, 'EDITED'); g[name] = Buffer.from(lines.join('\r\n'));
+      g = withManifest(g, m => { const e = m.files.find((x: any) => x.path === name); e.sha256 = sha256(g[name]); e.bytes = g[name].length; });
+      expect(codes(rezip(g)), name).toContain('CSV_EVIDENCE_MISMATCH');
+    }
+  });
+  it('the verifier regenerates exactly the CSV the producer wrote (parity, including formula-safe cells)', async () => {
+    const { expectedCsv } = await import('../../tools/verify_evidence_pack.mjs') as any;
+    const ev = JSON.parse(pack.files['evidence.json'].toString());
+    const exp = expectedCsv(ev.accessGrants);
+    for (const n of Object.keys(exp)) expect(pack.files[n].toString(), n).toBe(exp[n]);
+  });
   it('NOT_EVALUATED grants carry no findings, and a lie about it is rejected', async () => {
     grantsMode = 'forbidden';
     const { handler } = await import('../../src/gadget-resolver');
