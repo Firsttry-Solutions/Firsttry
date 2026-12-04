@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const state = vi.hoisted(() => ({ fake: null as any, backing: new Map<string, unknown>(), legacy: new Map<string, unknown>(), legacyFailDelete: false }));
 const backing = state.backing;
-const legacy = state.legacy;
+const legacy = { set: (k: string, v: unknown) => { state.backing.set(k, v); state.fake.track(k); }, has: (k: string) => state.backing.has(k), get: (k: string) => state.backing.get(k), delete: (k: string) => state.backing.delete(k), clear: () => undefined };   // the legacy chain record is read and deleted through KVS now
 
 vi.mock('@forge/kvs', async () => {
   const { createFakeKvs } = await import('../__mocks__/kvs-fake');
@@ -38,7 +38,7 @@ const putKey = (k: string, ttl?: any) => { backing.set(k, { v: 1 }); state.fake.
 const call = (p: any, ctx: any = ADMIN) => del({ payload: p, context: ctx });
 
 beforeEach(() => {
-  backing.clear(); legacy.clear(); state.fake.reset(); state.legacyFailDelete = false;
+  backing.clear(); legacy.clear(); state.fake.reset(); state.fake.failDelete.delete(HASH_CHAIN_STORAGE_KEY);
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(NOW));
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -145,11 +145,11 @@ describe('C. deletion recovers from a failure at every destructive boundary', ()
   });
   it('a failing legacy-chain delete is PARTIAL and CONTINUE retries it', async () => {
     seed();
-    state.legacyFailDelete = true;
+    state.fake.failDelete.add(HASH_CHAIN_STORAGE_KEY);
     let r = await finish(await start());
     expect(r.status).toBe('PARTIAL');
     expect(legacy.has(HASH_CHAIN_STORAGE_KEY)).toBe(true);
-    state.legacyFailDelete = false;
+    state.fake.failDelete.delete(HASH_CHAIN_STORAGE_KEY);
     r = await call({ action: 'CONTINUE' });
     expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/); expect(allGone()).toBe(true);
   });

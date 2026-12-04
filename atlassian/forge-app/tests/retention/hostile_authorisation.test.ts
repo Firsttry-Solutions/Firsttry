@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const state = vi.hoisted(() => ({ fake: null as any, backing: new Map<string, unknown>(), legacy: new Map<string, unknown>() }));
 const backing = state.backing;
-const legacy = state.legacy;
+const legacy = { set: (k: string, v: unknown) => { state.backing.set(k, v); state.fake.track(k); }, has: (k: string) => state.backing.has(k), get: (k: string) => state.backing.get(k), delete: (k: string) => state.backing.delete(k), clear: () => undefined };   // the legacy chain record is read and deleted through KVS now
 vi.mock('@forge/kvs', async () => {
   const { createFakeKvs } = await import('../__mocks__/kvs-fake');
   state.fake = createFakeKvs(() => ({ get: async (k: string) => state.backing.get(k), set: async (k: string, v: unknown) => { state.backing.set(k, v); }, delete: async (k: string) => { state.backing.delete(k); } }));

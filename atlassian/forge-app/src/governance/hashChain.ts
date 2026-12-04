@@ -22,7 +22,6 @@
 
 // FT_ECL_ENGINE: HASH_CHAIN_V1
 
-import { storage } from '@forge/api';
 import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
 import { isAlreadyExists, DELETE_JOB_KEY } from '../infra/kvlock';
 import * as crypto from 'crypto';
@@ -142,7 +141,7 @@ async function migrateLegacyChain(nowMs: number): Promise<void> {
   // records it would create were never authorised, and the deletion removes the legacy record itself.
   const openJob = await kvs.get(DELETE_JOB_KEY);
   if (openJob !== undefined && openJob !== null) return;
-  const legacy: any = await storage.get(HASH_CHAIN_STORAGE_KEY);
+  const legacy: any = await kvs.get(HASH_CHAIN_STORAGE_KEY);
   if (legacy === undefined || legacy === null) return;
   if (!Array.isArray(legacy.chain)) throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] legacy chain record is malformed; it was not migrated and was not deleted');
   const retained = (legacy.chain as SnapshotHashChain[]).filter((e) => {
@@ -169,7 +168,7 @@ async function migrateLegacyChain(nowMs: number): Promise<void> {
     for (const e of retained) if (!same(await kvs.get(chainEntryKey(e.chainIndex)), e)) throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] migration read-back failed; legacy record kept');
     if (!(await kvs.get(CHAIN_HEAD_KEY))) throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] migration head read-back failed; legacy record kept');
   }
-  await storage.delete(HASH_CHAIN_STORAGE_KEY);
+  await kvs.delete(HASH_CHAIN_STORAGE_KEY);
 }
 
 /**

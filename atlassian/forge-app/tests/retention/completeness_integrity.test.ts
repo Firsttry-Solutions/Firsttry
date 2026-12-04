@@ -176,7 +176,7 @@ describe('TASK 2: retention purge and chain migration cannot conflict with an op
     // legacy chain present with no KVS head: the read path would migrate it
     state.kv.delete(CHAIN_HEAD_KEY); for (const k of chainKeys()) state.kv.delete(k);
     const legacyEntries = [{ chainIndex: 0, snapshotHash: 'a', previousHash: '0'.repeat(64), chainHash: 'b'.repeat(64), appendedUtc: new Date().toISOString(), schemaVersion: 'L0', ruleSetVersion: 'x' }];
-    state.kv.set('legacy:FT_SNAPSHOT_CHAIN_V1', { chain: legacyEntries, lastHash: 'b'.repeat(64) });
+    state.kv.set('FT_SNAPSHOT_CHAIN_V1', { chain: legacyEntries, lastHash: 'b'.repeat(64) });
     const first = await confirm((await preview()).confirmationToken);
     await readChain().catch(() => undefined);
     const r = await drain(first);

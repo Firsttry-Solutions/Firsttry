@@ -24,7 +24,6 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
-import { storage } from '@forge/api';
 import { SNAPSHOT_KEY_PREFIX } from '../infra/retention';
 import { acquireLock, releaseLock, isAlreadyExists, DELETE_JOB_KEY } from '../infra/kvlock';
 import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY, HASH_CHAIN_STORAGE_KEY, chainEntryKey } from '../governance/hashChain';
@@ -162,7 +161,7 @@ async function buildDataset(): Promise<Dataset> {
   if (keys.length > MANIFEST_MAX_KEYS || Buffer.byteLength(JSON.stringify([keys, hashes]), 'utf8') > MANIFEST_MAX_BYTES) return buildTranche(deadline);
   const ptr: Record<string, string | null> = {};
   for (const k of [...POINTER_KEYS, CHAIN_HEAD_KEY]) { const v = await kvs.get(k); ptr[k] = v === undefined || v === null ? null : h16(v); }
-  const lg = await storage.get(HASH_CHAIN_STORAGE_KEY);
+  const lg = await kvs.get(HASH_CHAIN_STORAGE_KEY);
   const legacy = lg === undefined || lg === null ? null : h16(lg);
   const snapshotKeys = keys.filter((k) => k.startsWith(SNAPSHOT_KEY_PREFIX));
   const chainPresent = keys.some((k) => k.startsWith(CHAIN_ENTRY_PREFIX));
@@ -304,9 +303,9 @@ async function runBatch(job: any): Promise<any> {
   const chainSurvives = [...kept].some((k) => k.startsWith(CHAIN_ENTRY_PREFIX));
   if (!chainSurvives) {
     const hr = await deleteIfAuthorised(CHAIN_HEAD_KEY, ptr[CHAIN_HEAD_KEY]); if (hr === 'FAILED') failed++; if (hr === 'CHANGED') kept.add(CHAIN_HEAD_KEY);
-    const lg = await storage.get(HASH_CHAIN_STORAGE_KEY);
+    const lg = await kvs.get(HASH_CHAIN_STORAGE_KEY);
     if (lg !== undefined && lg !== null) {
-      if (job.legacy != null && h16(lg) === job.legacy) { try { await storage.delete(HASH_CHAIN_STORAGE_KEY); } catch { failed++; } } else kept.add(HASH_CHAIN_STORAGE_KEY);
+      if (job.legacy != null && h16(lg) === job.legacy) { try { await kvs.delete(HASH_CHAIN_STORAGE_KEY); } catch { failed++; } } else kept.add(HASH_CHAIN_STORAGE_KEY);
     }
   }
   if (failed > 0) {
