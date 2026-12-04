@@ -50,6 +50,7 @@ import { getDashboardSnapshotV1_resolver } from './resolvers/getDashboardSnapsho
 import { handler as ft_runAccessIntelligence_v1_handler } from './resolvers/ft_runAccessIntelligence_v1'; // PHASE 1
 import { handler as ft_exportAccessPack_v1_handler } from './resolvers/ft_exportAccessPack_v1'; // PHASE 1
 import { handler as ft_deleteSnapshots_v1_handler } from './resolvers/ft_deleteSnapshots_v1';
+import { handler as ft_seedFixture_v1_handler } from './resolvers/ft_seedFixture_v1';
 import { getMonitoringConfig, saveMonitoringConfig } from './resolvers/phase2_config'; // PHASE 2
 import { buildEnterpriseSellabilityPanels } from './enterprise/sellabilityPanels'; // PHASE 5.1.8
 import { listGovernanceActions } from './governance/actionLog'; // ECL-2.1: Audit log reader
@@ -201,6 +202,7 @@ resolver.define('ping', safeResolver('ping', ping));
 resolver.define('ensureFirstSnapshot', adminOnly('ensureFirstSnapshot', ensureFirstSnapshot));
 resolver.define('probe', adminOnly('probe', probe));
 resolver.define('ft_deleteSnapshots_v1', adminOnly('ft_deleteSnapshots_v1', ft_deleteSnapshots_v1_handler));
+resolver.define('ft_seedFixture_v1', adminOnly('ft_seedFixture_v1', ft_seedFixture_v1_handler));   // STAGING FIXTURE BUILD ONLY
 
 // Enterprise dashboard resolver
 resolver.define('getDashboardSnapshotV1', safeResolver('getDashboardSnapshotV1', getDashboardSnapshotV1_resolver));
