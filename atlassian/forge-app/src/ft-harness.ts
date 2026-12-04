@@ -20,7 +20,6 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import * as forgeApi from '@forge/api';
-import { storage } from '@forge/api';
 
 /** getAppContext exists at runtime in @forge/api 7 but is missing from this repository's type shim; absence fails closed in authorise(). */
 const getAppContext = (): any => (forgeApi as any).getAppContext();
@@ -29,14 +28,13 @@ import { BACKEND_BUILD_SHA } from './build/backend_build';
 import { handler as collectHandler, buildPhase1ChainPayload } from './resolvers/ft_runAccessIntelligence_v1';
 import { handler as deleteHandler } from './resolvers/ft_deleteSnapshots_v1';
 import { handler as seedHandler } from './resolvers/ft_seedFixture_v1';
-import { appendToChain as legacyAppendToChain, HASH_CHAIN_STORAGE_KEY } from './governance/legacy_hashChain_92c76b1c';
 import { SCAN_LOCK_ENTITY, SCAN_LOCK_ID, acquireLock, releaseLock } from './infra/kvlock';
 import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY } from './governance/hashChain';
 
 export const AUTHORISED_INSTALLATION = 'cf272e94-034b-4d95-87b1-8fcc8a5a5bf6';
 export const HARNESS_ACTOR = 'harness:app-context';
 const TOKEN_KEY = 'ft:harness:token';
-export const OPS = ['identity', 'legacy_write', 'collect', 'seed', 'delete_preview', 'delete_confirm', 'delete_continue', 'lease_plant_expired', 'lease_takeover_stale_release', 'lease_state', 'inspect'] as const;
+export const OPS = ['identity', 'collect', 'seed', 'delete_preview', 'delete_confirm', 'delete_continue', 'lease_plant_expired', 'lease_takeover_stale_release', 'lease_state', 'inspect'] as const;
 type Op = typeof OPS[number];
 
 const digest = (s: string) => createHash('sha256').update(s, 'utf8').digest();
@@ -75,7 +73,7 @@ export function authorise(request: any, env: Record<string, string | undefined>,
 }
 
 const TOP_KEYS = new Set(['op', 'args', 'tag']);
-const ARG_KEYS: Record<Op, string[]> = { identity: [], legacy_write: ['count'], collect: [], seed: ['count'], delete_preview: [], delete_confirm: [], delete_continue: [], lease_plant_expired: [], lease_takeover_stale_release: [], lease_state: [], inspect: [] };
+const ARG_KEYS: Record<Op, string[]> = { identity: [], collect: [], seed: ['count'], delete_preview: [], delete_confirm: [], delete_continue: [], lease_plant_expired: [], lease_takeover_stale_release: [], lease_state: [], inspect: [] };
 /** Strict request validation (after authentication): unknown operations, unexpected top-level or argument keys, and out-of-range counts are refused. */
 export function validateBody(body: any): { op: Op; args: any; tag: string } | string {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return 'BAD_BODY';
@@ -86,7 +84,6 @@ export function validateBody(body: any): { op: Op; args: any; tag: string } | st
   if (args === null || typeof args !== 'object' || Array.isArray(args)) return 'BAD_BODY';
   for (const k of Object.keys(args)) if (!ARG_KEYS[op].includes(k)) return 'UNEXPECTED_PARAMETER';
   if (op === 'seed' && !(Number.isInteger(args.count) && args.count >= 1 && args.count <= 40)) return 'BAD_ARGUMENT';
-  if (op === 'legacy_write' && args.count !== undefined && !(Number.isInteger(args.count) && args.count >= 1 && args.count <= 5)) return 'BAD_ARGUMENT';
   const tag = body.tag === undefined ? '' : body.tag;
   if (typeof tag !== 'string' || !/^[A-Za-z0-9_.-]{0,40}$/.test(tag)) return 'BAD_ARGUMENT';
   return { op, args, tag };
@@ -97,23 +94,6 @@ async function run(op: Op, a: any): Promise<unknown> {
     case 'identity': {
       const c: any = getAppContext();
       return { build: BACKEND_BUILD_SHA, environmentType: c.environmentType, installation: String(c.installationAri).split('/').pop(), appVersion: c.appVersion, moduleKey: c.moduleKey };
-    }
-    case 'legacy_write': {
-      // Genuine legacy storage API writes: the verbatim hash-chain module of commit 92c76b1c (storage.set of the single-record chain) plus one
-      // legacy snapshot record written the same way. The payloads are synthetic.
-      const n = Number.isInteger(a?.count) && a.count >= 1 && a.count <= 5 ? a.count : 1;
-      const written: string[] = [];
-      for (let i = 0; i < n; i++) {
-        const createdUtc = new Date().toISOString();
-        const canonicalHash = createHash('sha256').update('harness-legacy:' + createdUtc + ':' + i).digest('hex');
-        const payload = buildPhase1ChainPayload({ siteId: 'staging-harness-legacy', generatedUtc: createdUtc, totalUsers: 0, activeUsers: 0, externalUsers: 0, globalAdminCount: 0, publicProjectCount: 0, toxicFindingCount: 0, riskScore: 0, canonicalHash } as any);
-        const entry = await legacyAppendToChain(payload, createdUtc);
-        const key = 'ft:snapshot:governance:legacy-harness-' + Date.now() + '-' + i;
-        await storage.set(key, { snapshotId: key, synthetic: true, createdAtUtc: createdUtc, canonicalHash });
-        written.push(String((entry as any)?.chainIndex ?? i));
-      }
-      const chain: any = await storage.get(HASH_CHAIN_STORAGE_KEY);
-      return { wroteLegacy: n, legacyChainEntries: Array.isArray(chain?.entries) ? chain.entries.length : null, indexes: written };
     }
     case 'collect': return collectHandler({ correlationId: 'harness', context: { accountId: HARNESS_ACTOR } });
     case 'seed': return seedHandler({ payload: { count: a?.count }, context: { accountId: HARNESS_ACTOR } });
@@ -163,8 +143,8 @@ async function run(op: Op, a: any): Promise<unknown> {
         counts[prefix] = n;
       }
       const head: any = await kvs.get(CHAIN_HEAD_KEY);
-      const legacyChain: any = await storage.get(HASH_CHAIN_STORAGE_KEY);
-      return { counts, headLastIndex: head?.lastIndex ?? null, legacyChainPresent: legacyChain != null };
+      const legacyChain: any = await kvs.get('FT_SNAPSHOT_CHAIN_V1');
+      return { counts, headLastIndex: head?.lastIndex ?? null, legacyChainPresent: legacyChain != null, legacyChainEntries: Array.isArray(legacyChain?.entries) ? legacyChain.entries.length : null };
     }
   }
 }

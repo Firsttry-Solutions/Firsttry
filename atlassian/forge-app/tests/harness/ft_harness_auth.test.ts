@@ -51,7 +51,7 @@ describe('harness authentication', () => {
     spy.mockRestore();
   });
   it('the operation allow-list is closed and names nothing that takes keys, paths or code', () => {
-    expect([...OPS].sort()).toEqual(['collect', 'delete_confirm', 'delete_continue', 'delete_preview', 'identity', 'inspect', 'lease_plant_expired', 'lease_state', 'lease_takeover_stale_release', 'legacy_write', 'seed']);
+    expect([...OPS].sort()).toEqual(['collect', 'delete_confirm', 'delete_continue', 'delete_preview', 'identity', 'inspect', 'lease_plant_expired', 'lease_state', 'lease_takeover_stale_release', 'seed']);
   });
 });
 
@@ -63,7 +63,7 @@ describe('harness request validation', () => {
     [{ op: 'inspect', args: { environment: 'PRODUCTION', installation: 'x' } }, 'UNEXPECTED_PARAMETER'],
     [{ op: 'seed', args: { count: 41 } }, 'BAD_ARGUMENT'],
     [{ op: 'seed', args: {} }, 'BAD_ARGUMENT'],
-    [{ op: 'legacy_write', args: { count: 6 } }, 'BAD_ARGUMENT'],
+    [{ op: 'legacy_write' }, 'UNKNOWN_OP'],
     [{ op: 'identity', tag: 'bad tag!' }, 'BAD_ARGUMENT'],
     [[], 'BAD_BODY'], [null, 'BAD_BODY'],
   ])('refuses %j', (b, why) => { expect(validateBody(b)).toBe(why); });
