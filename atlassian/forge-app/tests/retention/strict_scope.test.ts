@@ -62,14 +62,16 @@ describe('exact authorised deletion set (multi-batch, > 100 records)', () => {
 });
 
 describe('scope cannot expand after authorisation', () => {
-  it('a record that appears while the job is open (any writer, even one that bypassed the lock) is never deleted', async () => {
+  it('a record that appears while the job is open (any writer, even one that bypassed the lock) is never deleted and is reported, not hidden', async () => {
     seed(130); const p = await preview(); const first = await confirm(p.confirmationToken); expect(first.status).toBe('IN_PROGRESS');
     const intruder = `${SNAPSHOT_KEY_PREFIX}${NOW + 99_000}`; const intruderChain = chainKey(500);
     put(intruder, { precious: 'new evidence' }); put(intruderChain, { precious: 'new chain' });
     const last = await drain(first);
-    expect(last.status).toBe('DELETED');
+    expect(last.status).toBe('PARTIAL'); expect(last.reasonCode).toBe('RECORDS_OUTSIDE_AUTHORISATION');   // never a claim that everything was deleted
     expect(backing.get(intruder)).toEqual({ precious: 'new evidence' }); expect(backing.get(intruderChain)).toEqual({ precious: 'new chain' });
-    expect(keysNow()).toEqual(new Set(['ft:unrelated:setting', intruder, intruderChain]));
+    // the chain head is kept because chain records survive: a survivor is never left without its head
+    expect(keysNow()).toEqual(new Set(['ft:unrelated:setting', intruder, intruderChain, CHAIN_HEAD_KEY]));
+    expect(backing.has(DELETE_JOB_KEY)).toBe(false);                   // the job is closed: the customer is not locked out
   });
   it('a record that appears between the preview and the confirmation invalidates the confirmation and nothing is deleted', async () => {
     seed(5); const p = await preview(); put(snapKey(77)); const before = JSON.stringify([...backing.entries()].filter(([k]) => !noise(k)));

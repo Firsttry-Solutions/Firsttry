@@ -176,4 +176,16 @@ describe('a confirmation never silently becomes a resume', () => {
     expect(srv.calls.map((c) => c.action)).toEqual(['PREVIEW', 'CONFIRM']);
     expect(el('ft-delete-resume-btn').hidden).toBe(false);                        // the administrator decides, explicitly
   });
+
+  it('RECORDS_OUTSIDE_AUTHORISATION is reported as incomplete, never as success, and does not offer a Resume that has nothing to resume', async () => {
+    server({ steps: 0 });
+    srv.handler = (p: any) => p.action === 'PREVIEW'
+      ? { ok: true, status: 'PREVIEW', snapshotCount: 3, countComplete: true, confirmationToken: 'a'.repeat(32), expiresInMinutes: 10 }
+      : { ok: false, status: 'PARTIAL', reasonCode: 'RECORDS_OUTSIDE_AUTHORISATION', deleted: 6, remaining: 2, reason: '2 stored record(s) were not part of what you authorised and were kept.', jobStarted: true };
+    await boot(); await click('ft-delete-preview-btn');
+    el('ft-delete-confirm-input').value = 'DELETE'; await click('ft-delete-confirm-btn'); await settle();
+    expect(status()).toMatch(/not part of what you authorised/i); expect(status()).toMatch(/Review what will be deleted/i);
+    expect(status()).not.toMatch(/Reload this page/i); expect(el('ft-delete-resume-btn').hidden).toBe(true);
+    expect(srv.calls.filter((c) => c.action === 'CONTINUE')).toHaveLength(0);
+  });
 });

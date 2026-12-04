@@ -24,7 +24,7 @@
 
 import { storage } from '@forge/api';
 import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
-import { isAlreadyExists } from '../infra/kvlock';
+import { isAlreadyExists, DELETE_JOB_KEY } from '../infra/kvlock';
 import * as crypto from 'crypto';
 import { canonicalStringify } from '../utils/canonicalJson';
 import { SnapshotPayload, validateSnapshotPayload } from './snapshotSchema';
@@ -89,7 +89,7 @@ function sha256Text(input: string): string {
 /** Per-entry KVS layout: every chain entry is its own record so each one carries its own 90-day TTL. */
 export const CHAIN_ENTRY_PREFIX = 'ft:chain:v2:e:' as const;
 export const CHAIN_HEAD_KEY = 'ft:chain:v2:head' as const;
-const chainEntryKey = (index: number): string => `${CHAIN_ENTRY_PREFIX}${String(index).padStart(10, '0')}`;
+export const chainEntryKey = (index: number): string => `${CHAIN_ENTRY_PREFIX}${String(index).padStart(10, '0')}`;
 const CHAIN_TTL = { unit: 'DAYS' as const, value: RETENTION_DAYS };
 const CHAIN_MAX_PAGES = 40;
 const APPEND_ATTEMPTS = 5;
@@ -136,6 +136,10 @@ export type ChainReconciliation = 'CONSISTENT' | 'INCOMPLETE_APPEND_RECOVERABLE'
  * place, so the next call retries. The failure is raised, never swallowed.
  */
 async function migrateLegacyChain(nowMs: number): Promise<void> {
+  // A migration re-creates evidence records from the legacy record. While a deletion is open (a strict read of its job record) it must not: the
+  // records it would create were never authorised, and the deletion removes the legacy record itself.
+  const openJob = await kvs.get(DELETE_JOB_KEY);
+  if (openJob !== undefined && openJob !== null) return;
   const legacy: any = await storage.get(HASH_CHAIN_STORAGE_KEY);
   if (legacy === undefined || legacy === null) return;
   if (!Array.isArray(legacy.chain)) throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] legacy chain record is malformed; it was not migrated and was not deleted');

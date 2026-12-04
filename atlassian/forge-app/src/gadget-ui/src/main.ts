@@ -4876,6 +4876,7 @@ function wireDeleteStoredEvidence(): void {
     resumeBtn.hidden = true;
     if (r?.status === 'DELETED') { say(`${String(r.note || 'Stored evidence deleted.')} Reload this page to refresh the dashboard.`); return; }
     if (r?.status === 'IN_PROGRESS') { say(`Deletion is still in progress (${Number(r.deleted) || 0} removed so far). Select "Resume deletion" to continue.`); resumeBtn.hidden = false; return; }
+    if (r?.reasonCode === 'RECORDS_OUTSIDE_AUTHORISATION') { resumeBtn.hidden = true; say(`${String(r.reason || 'Some stored records were not part of what you authorised and were kept.')}${REVIEW_AGAIN}`); return; }
     if (r?.status === 'PARTIAL') { say(`${String(r.reason || 'Some stored evidence could not be deleted.')} Select "Resume deletion" to try again.`); resumeBtn.hidden = false; return; }
     if (r?.reasonCode === 'NO_DELETION_IN_PROGRESS') { say('There is no deletion in progress. If one just finished, reload this page to refresh the dashboard.'); return; }
     if (r?.status === 'ERROR' && startedHere) { say('The connection was interrupted, so it is not known whether the deletion finished. Select "Resume deletion"; it only continues a deletion that was already confirmed.'); resumeBtn.hidden = false; return; }

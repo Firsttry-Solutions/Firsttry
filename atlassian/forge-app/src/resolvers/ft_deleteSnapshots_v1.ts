@@ -26,11 +26,12 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
 import { storage } from '@forge/api';
 import { SNAPSHOT_KEY_PREFIX } from '../infra/retention';
-import { acquireLock, releaseLock, isAlreadyExists } from '../infra/kvlock';
-import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY, HASH_CHAIN_STORAGE_KEY } from '../governance/hashChain';
+import { acquireLock, releaseLock, isAlreadyExists, DELETE_JOB_KEY } from '../infra/kvlock';
+import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY, HASH_CHAIN_STORAGE_KEY, chainEntryKey } from '../governance/hashChain';
 
 export const DELETE_TOKEN_KEY = 'ft:delete:token:v1';
-export const DELETE_JOB_KEY = 'ft:delete:job:v1';
+export const DELETE_PROGRESS_KEY = 'ft:delete:progress:v1';
+export { DELETE_JOB_KEY };
 const TOKEN_MS = 10 * 60_000;
 export const POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1'] as const;
 const PREFIXES = [SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX] as const;
@@ -61,44 +62,72 @@ async function listPrefix(prefix: string, pages: number): Promise<{ keys: string
   return { keys, complete: false };
 }
 
-/**
- * Hash over the COMPLETE dataset: every snapshot and chain-entry key, the values of the pointers and index, and the chain head. Returns
- * complete=false (and no fingerprint) when the dataset cannot be listed completely within the page and time limits, so a deletion is never
- * approved from a partial view.
- */
-async function datasetFingerprint(): Promise<{ complete: boolean; fingerprint: string; snapshotCount: number; manifest: string[] }> {
-  const none = { complete: false, fingerprint: '', snapshotCount: 0, manifest: [] as string[] };
-  const deadline = Date.now() + BUDGET_MS;
-  const h = createHash('sha256');
-  let snapshotCount = 0;
-  const manifest: string[] = [];
-  for (const prefix of PREFIXES) {
-    h.update(`[${prefix}]`);
-    const { keys, complete } = await listPrefix(prefix, FINGERPRINT_MAX_PAGES);
-    if (!complete || Date.now() > deadline) return none;
-    const sorted = [...new Set(keys)].sort();
-    for (const k of sorted) h.update(`${k}\n`);
-    if (prefix === SNAPSHOT_KEY_PREFIX) snapshotCount = sorted.length;
-    manifest.push(...sorted);
-  }
-  if (manifest.length > MANIFEST_MAX_KEYS || Buffer.byteLength(JSON.stringify(manifest), 'utf8') > MANIFEST_MAX_BYTES) return none;
-  for (const k of [...POINTER_KEYS, CHAIN_HEAD_KEY]) h.update(`{${k}=${JSON.stringify((await kvs.get(k)) ?? null)}}`);
-  return { complete: true, fingerprint: h.digest('hex'), snapshotCount, manifest };
-}
+const SNAPSHOT_ID_RE = /^ft:snapshot:governance:\d+$/;
+const h16 = (v: unknown) => sha(JSON.stringify(v ?? null)).slice(0, 16);
 
 /**
- * Strict point reads (kvs.get is strongly consistent; kvs.query is not) of an explicit key list. Returns the keys that are present. This is
- * the only evidence used to decide what to delete and whether the deletion is complete: it does not depend on a query.
+ * Keys that STRICTLY READ metadata says exist, independent of any query: the snapshot ids named by the history index and by the latest
+ * pointers, and every chain index from the chain head back (plus the two indices an interrupted append can leave beyond the head). A
+ * snapshot or chain record that kvs.query fails to enumerate is still found here, so an omission shared by the preview and the
+ * confirmation queries cannot shrink the authorised set. Only keys with the exact snapshot or chain-entry format are accepted.
  */
-async function presentKeys(keys: string[], deadline: number = Number.POSITIVE_INFINITY): Promise<{ present: string[]; complete: boolean }> {
-  const present: string[] = [];
+async function strictCandidates(): Promise<string[]> {
+  const keys = new Set<string>();
+  const idx: any = await kvs.get('ft:snapshot:index:v1');
+  for (const e of Array.isArray(idx?.entries) ? idx.entries : []) if (typeof e?.snapshotId === 'string' && SNAPSHOT_ID_RE.test(e.snapshotId)) keys.add(e.snapshotId);
+  for (const k of ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance']) {
+    const v: any = await kvs.get(k);
+    if (typeof v?.snapshotId === 'string' && SNAPSHOT_ID_RE.test(v.snapshotId)) keys.add(v.snapshotId);
+  }
+  const head: any = await kvs.get(CHAIN_HEAD_KEY);
+  if (Number.isInteger(head?.lastIndex) && head.lastIndex >= 0) {
+    for (let i = Math.max(0, head.lastIndex - MANIFEST_MAX_KEYS); i <= head.lastIndex + 2; i++) keys.add(chainEntryKey(i));
+  }
+  return [...keys];
+}
+
+/** Strict point reads of a key list, in parallel chunks: the present keys with a hash of the value each holds right now. */
+async function presentWithHash(keys: string[], deadline: number = Number.POSITIVE_INFINITY): Promise<{ present: Map<string, string>; complete: boolean }> {
+  const present = new Map<string, string>();
   for (let i = 0; i < keys.length; i += READ_CHUNK) {
     if (Date.now() > deadline) return { present, complete: false };
     const chunk = keys.slice(i, i + READ_CHUNK);
     const vals = await Promise.all(chunk.map((k) => kvs.get(k)));
-    chunk.forEach((k, j) => { if (vals[j] !== undefined && vals[j] !== null) present.push(k); });
+    chunk.forEach((k, j) => { if (vals[j] !== undefined && vals[j] !== null) present.set(k, h16(vals[j])); });
   }
   return { present, complete: true };
+}
+
+interface Dataset { complete: boolean; fingerprint: string; snapshotCount: number; keys: string[]; hashes: string[]; ptr: Record<string, string | null>; legacy: string | null }
+
+/**
+ * The COMPLETE authorisable dataset: the union of what the (eventually consistent) query lists and what strictly read metadata names, each
+ * confirmed present by a strict read, bound to the exact value it holds now. Single records (pointers, index, chain head, legacy chain) are
+ * bound by value hash too. complete=false (no token) when it cannot be enumerated within the limits.
+ */
+async function buildDataset(): Promise<Dataset> {
+  const none: Dataset = { complete: false, fingerprint: '', snapshotCount: 0, keys: [], hashes: [], ptr: {}, legacy: null };
+  const deadline = Date.now() + BUDGET_MS;
+  const candidates = new Set<string>();
+  for (const prefix of PREFIXES) {
+    const { keys, complete } = await listPrefix(prefix, FINGERPRINT_MAX_PAGES);
+    if (!complete || Date.now() > deadline) return none;
+    keys.forEach((k) => candidates.add(k));
+  }
+  (await strictCandidates()).forEach((k) => candidates.add(k));
+  const all = [...candidates].sort();
+  if (all.length > MANIFEST_MAX_KEYS * 2) return none;
+  const { present, complete } = await presentWithHash(all, deadline);
+  if (!complete) return none;
+  const keys = [...present.keys()].sort();
+  const hashes = keys.map((k) => present.get(k) as string);
+  if (keys.length > MANIFEST_MAX_KEYS || Buffer.byteLength(JSON.stringify([keys, hashes]), 'utf8') > MANIFEST_MAX_BYTES) return none;
+  const ptr: Record<string, string | null> = {};
+  for (const k of [...POINTER_KEYS, CHAIN_HEAD_KEY]) { const v = await kvs.get(k); ptr[k] = v === undefined || v === null ? null : h16(v); }
+  const lg = await storage.get(HASH_CHAIN_STORAGE_KEY);
+  const legacy = lg === undefined || lg === null ? null : h16(lg);
+  const fingerprint = sha(JSON.stringify([keys, hashes, ptr, legacy]));
+  return { complete: true, fingerprint, snapshotCount: keys.filter((k) => k.startsWith(SNAPSHOT_KEY_PREFIX)).length, keys, hashes, ptr, legacy };
 }
 
 function newToken(): string {
@@ -150,58 +179,108 @@ function logCall(action: string, r: any, extra: Record<string, unknown> = {}): a
   return r;
 }
 
-/** Completion proof: strict reads of every authorised key, the pointers, the chain head and the legacy chain. No query is involved. */
-async function remaining(manifest: string[]): Promise<{ records: number; pointers: number; legacyChain: boolean }> {
-  const { present } = await presentKeys(manifest);
-  let pointers = 0;
-  for (const k of [...POINTER_KEYS, CHAIN_HEAD_KEY]) { const v = await kvs.get(k); if (v !== undefined && v !== null) pointers++; }
-  const legacy = await storage.get(HASH_CHAIN_STORAGE_KEY);
-  return { records: present.length, pointers, legacyChain: legacy !== undefined && legacy !== null };
-}
-
-/** Pointers, history index, chain head and the legacy single-record chain. Retried on every invocation; returns how many deletes failed. */
-async function cleanupSingles(): Promise<number> {
-  let failed = 0;
-  for (const k of [...POINTER_KEYS, CHAIN_HEAD_KEY]) { try { await kvs.delete(k); } catch { failed++; } }
-  try { await storage.delete(HASH_CHAIN_STORAGE_KEY); } catch { failed++; }
-  return failed;
+/** Deletes `key` only if it still holds exactly the value that was authorised (or is already absent). Returns what happened. */
+async function deleteIfAuthorised(key: string, authorisedHash: string | null | undefined): Promise<'GONE' | 'DELETED' | 'CHANGED' | 'FAILED'> {
+  const v = await kvs.get(key);
+  if (v === undefined || v === null) return 'GONE';
+  if (authorisedHash == null || h16(v) !== authorisedHash) return 'CHANGED';
+  try { await kvs.delete(key); return 'DELETED'; } catch { return 'FAILED'; }
 }
 
 /**
- * One bounded unit of deletion work on the EXACT key list the administrator authorised (job.keys, copied from the confirmed preview).
- * Nothing outside that list is ever deleted, whatever a query returns. Which keys are still present, and the counts reported, come from strict
- * point reads of the storage state after the deletes, so they stay truthful if an earlier invocation was interrupted after deleting but before
- * recording anything. DELETED is reported only when every authorised key, pointer and chain record reads back as absent.
+ * One bounded unit of deletion work on the EXACT records the administrator authorised: each key AND the value it held at the preview.
+ *  - Every destructive step re-reads the target strictly and deletes it only if it still holds the authorised value. A record that was
+ *    recreated or changed since is outside the authorisation: it is kept and reported, never deleted.
+ *  - Derived single records (latest pointers, history index) are deleted only when they still hold the authorised value. The chain head and
+ *    the legacy chain are deleted LAST, only when every authorised record is gone and no chain record survives, so a survivor is never left
+ *    without its head (which would make the chain inconsistent).
+ *  - Counts and completion come from strict reads, so they stay truthful after an interrupted invocation. DELETED means every authorised
+ *    record, pointer, head and legacy record reads back as absent AND no record outside the authorisation remains; otherwise the result is
+ *    IN_PROGRESS, PARTIAL or RECORDS_OUTSIDE_AUTHORISATION, never a claim that everything was deleted.
  */
 async function runBatch(job: any): Promise<any> {
   const deadline = Date.now() + BUDGET_MS;
-  const manifest: string[] = Array.isArray(job.keys) ? job.keys : [];
-  let failed = await cleanupSingles();
-  const before = await presentKeys(manifest, deadline);
-  const take = before.present.slice(0, Math.max(0, BATCH_KEYS - failed));
-  for (let i = 0; i < take.length && Date.now() < deadline; i += PAGE) {
-    const res: any = await kvs.batchDelete(take.slice(i, i + PAGE).map((key) => ({ key })));
+  const keys: string[] = job.keys;
+  const hashes: string[] = job.hashes;
+  const ptr: Record<string, string | null> = job.ptr ?? {};
+  let failed = 0;
+  const kept = new Set<string>();                       // authorised-by-key but changed since: outside the authorisation
+  for (const k of POINTER_KEYS) { const r = await deleteIfAuthorised(k, ptr[k]); if (r === 'FAILED') failed++; if (r === 'CHANGED') kept.add(k); }
+
+  // Work through the authorised list from a persisted cursor, so each invocation reads only the next slice (the read quota is per minute);
+  // the whole list is verified once, at the end. The cursor lives in its own small record bound to this job id: losing it only repeats reads.
+  const prog: any = await kvs.get(DELETE_PROGRESS_KEY);
+  let next = prog && prog.jobId === job.jobId && Number.isInteger(prog.next) && prog.next >= 0 && prog.next <= keys.length ? prog.next : 0;
+  const todo: string[] = [];
+  let complete = true;
+  while (next < keys.length && todo.length < BATCH_KEYS - failed) {
+    if (Date.now() > deadline) { complete = false; break; }
+    const chunk = keys.slice(next, next + Math.min(READ_CHUNK, BATCH_KEYS - failed - todo.length));
+    const got = await presentWithHash(chunk, deadline);
+    if (!got.complete) { complete = false; break; }
+    chunk.forEach((k, j) => { const h = got.present.get(k); if (h === undefined) return; if (h === hashes[next + j]) todo.push(k); else kept.add(k); });
+    next += chunk.length;
+  }
+  for (let i = 0; i < todo.length; i += PAGE) {
+    const res: any = await kvs.batchDelete(todo.slice(i, i + PAGE).map((key) => ({ key })));
     failed += res?.failedKeys?.length ?? 0;
   }
-  const left = await remaining(manifest);
-  const total = manifest.length - left.records;
-  const leftCount = left.records + left.pointers + (left.legacyChain ? 1 : 0);
-  if (leftCount === 0 && failed === 0 && before.complete) {
-    try {
-      await kvs.delete(DELETE_JOB_KEY);
-    } catch {
-      console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total }));
-      return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total, remaining: 0, reason: 'The stored evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
-    }
-    console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'DONE', deleted: total }));
-    return { ok: true, status: 'DELETED', deleted: total, remaining: 0, note: 'Storage deletion is processed by Atlassian asynchronously and can take up to 48 hours to complete. Evidence packs you already downloaded are not affected.' };
+  const verifyTodo = await presentWithHash(todo);
+  const survived = todo.filter((k) => verifyTodo.present.has(k));
+  if (survived.length > 0 && failed === 0) failed += survived.length;
+  if (failed === 0 && complete) { try { await kvs.set(DELETE_PROGRESS_KEY, { jobId: job.jobId, next }, { ttl: { unit: 'DAYS', value: 90 } }); } catch { /* the cursor is an optimisation only */ } }
+  else next = Math.max(0, next - todo.length);          // a failed batch is rescanned next time (its keys are re-read)
+  const atEnd = next >= keys.length && failed === 0 && complete;
+  // The end of the list: verify the WHOLE authorised list once (strict reads), so nothing recreated or surviving behind the cursor is missed.
+  const after = atEnd ? await presentWithHash(keys) : { present: new Map<string, string>(), complete: true };
+  const stillAuthorised: string[] = []; let changed = 0;
+  if (atEnd) keys.forEach((k, i) => { const h = after.present.get(k); if (h === undefined) return; if (h === hashes[i]) stillAuthorised.push(k); else { changed++; kept.add(k); } });
+  const total = atEnd ? keys.length - stillAuthorised.length - changed : Math.max(0, next - kept.size);
+  const remainingKeys = atEnd ? stillAuthorised.length : keys.length - next;
+
+  const pointersLeft: string[] = [];
+  for (const k of POINTER_KEYS) { if ((await kvs.get(k)) !== undefined) pointersLeft.push(k); }
+  const progress = () => ({ deleted: total, remaining: remainingKeys + pointersLeft.length });
+
+  if (failed > 0) {
+    console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'PARTIAL', deleted: total, failed }));
+    return { ok: false, status: 'PARTIAL', reasonCode: 'DELETE_INCOMPLETE', ...progress(), reason: 'Some stored evidence could not be deleted. Run the deletion again to remove the remainder.' };
   }
-  if (failed === 0 && leftCount > 0) {
+  if (!atEnd || stillAuthorised.length > 0 || pointersLeft.some((k) => !kept.has(k))) {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'CONTINUE', deleted: total }));
-    return { ok: true, status: 'IN_PROGRESS', deleted: total, remaining: leftCount, reason: 'Deletion is in progress. Continue until it reports DELETED.' };
+    return { ok: true, status: 'IN_PROGRESS', ...progress(), reason: 'Deletion is in progress. Continue until it reports DELETED.' };
   }
-  console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'PARTIAL', deleted: total, failed }));
-  return { ok: false, status: 'PARTIAL', reasonCode: 'DELETE_INCOMPLETE', deleted: total, remaining: leftCount, reason: 'Some stored evidence could not be deleted. Run the deletion again to remove the remainder.' };
+
+  // Everything authorised by key is gone. Look for chain records that survive outside the authorisation (strict metadata plus a query sweep).
+  const known = new Set(keys);
+  const sweep = new Set<string>();
+  for (const k of await strictCandidates()) if (!known.has(k)) sweep.add(k);
+  for (const pf of PREFIXES) for (const k of (await listPrefix(pf, FINGERPRINT_MAX_PAGES)).keys) if (!known.has(k)) sweep.add(k);
+  const survivors = (await presentWithHash([...sweep])).present;
+  survivors.forEach((_h, k) => kept.add(k));
+  const chainSurvives = [...kept].some((k) => k.startsWith(CHAIN_ENTRY_PREFIX));
+  if (!chainSurvives) {
+    const hr = await deleteIfAuthorised(CHAIN_HEAD_KEY, ptr[CHAIN_HEAD_KEY]); if (hr === 'FAILED') failed++; if (hr === 'CHANGED') kept.add(CHAIN_HEAD_KEY);
+    const lg = await storage.get(HASH_CHAIN_STORAGE_KEY);
+    if (lg !== undefined && lg !== null) {
+      if (job.legacy != null && h16(lg) === job.legacy) { try { await storage.delete(HASH_CHAIN_STORAGE_KEY); } catch { failed++; } } else kept.add(HASH_CHAIN_STORAGE_KEY);
+    }
+  }
+  if (failed > 0) {
+    console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'PARTIAL', deleted: total, failed }));
+    return { ok: false, status: 'PARTIAL', reasonCode: 'DELETE_INCOMPLETE', deleted: total, remaining: 1, reason: 'Some stored evidence could not be deleted. Run the deletion again to remove the remainder.' };
+  }
+  try { await kvs.delete(DELETE_PROGRESS_KEY); } catch { /* bound to the job id; harmless if left */ }
+  try { await kvs.delete(DELETE_JOB_KEY); } catch {
+    console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total }));
+    return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total, remaining: kept.size, reason: 'The authorised evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
+  }
+  if (kept.size > 0) {
+    console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'OUTSIDE_AUTHORISATION', deleted: total, outside: kept.size }));
+    return { ok: false, status: 'PARTIAL', reasonCode: 'RECORDS_OUTSIDE_AUTHORISATION', deleted: total, remaining: kept.size, reason: `${kept.size} stored record(s) were not part of what you authorised, or changed after you reviewed it, and were kept. The authorised evidence is deleted. Review again to see and delete the rest.` };
+  }
+  console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'DONE', deleted: total }));
+  return { ok: true, status: 'DELETED', deleted: total, remaining: 0, note: 'Storage deletion is processed by Atlassian asynchronously and can take up to 48 hours to complete. Evidence packs you already downloaded are not affected.' };
 }
 
 export const handler = async (request: any): Promise<any> => {
@@ -228,16 +307,21 @@ export const handler = async (request: any): Promise<any> => {
 
     if (action === 'PREVIEW') {
       if (state.open) return logCall(action, { ok: true, status: 'IN_PROGRESS', reason: 'A deletion is already in progress. Continue it.' });
-      const d = await datasetFingerprint();
+      const d = await buildDataset();
       if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence is too large to be verified in one step, so deletion is not offered. Contact support.'));
       const token = newToken();
-      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: sha(token), adminId, issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.manifest }, { ttl: { unit: 'MINUTES', value: 10 } });
+      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: sha(token), adminId, issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.keys, hashes: d.hashes, ptr: d.ptr, legacy: d.legacy }, { ttl: { unit: 'MINUTES', value: 10 } });
       return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, confirmationToken: token, expiresInMinutes: 10 }, { snapshots: d.snapshotCount, tokenRef: sha(token).slice(0, 8), fingerprintRef: d.fingerprint.slice(0, 8) });
     }
 
     if (action === 'CONTINUE') {
       // Explicit resume of a job that a confirmed deletion already opened. It cannot start a deletion and takes no token.
       if (!state.open) return logCall(action, fail('NO_DELETION_IN_PROGRESS', 'There is no deletion in progress.'));
+      if (state.job && !Array.isArray(state.job.keys)) {
+        // A job record written before authorised key lists existed carries no authorisation to delete anything. It is closed without deleting.
+        await kvs.delete(DELETE_JOB_KEY);
+        return logCall(action, fail('DELETION_JOB_UNUSABLE', 'The earlier deletion record held no authorised list, so nothing was deleted and it was closed. Review again to start a new deletion.'));
+      }
       if (!state.job) return logCall(action, fail('DELETION_STATE_UNCERTAIN', 'The state of the deletion could not be confirmed, so nothing was deleted. Try again shortly.'));
       return logCall(action, await runBatch(state.job));
     }
@@ -265,13 +349,13 @@ export const handler = async (request: any): Promise<any> => {
     const want = Buffer.from(String(rec.tokenHash), 'hex');
     if (given.length !== want.length || !timingSafeEqual(given, want) || rec.adminId !== adminId) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: String(rec.tokenHash).slice(0, 8), ...diag });
 
-    const d = await datasetFingerprint();
+    const d = await buildDataset();
     if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be verified completely, so nothing was deleted.'));
     if (d.fingerprint !== rec.fingerprint) return logCall(action, fail('CONFIRMATION_STALE', 'The stored evidence changed after the preview. Review it again before deleting.'), { fingerprintRef: d.fingerprint.slice(0, 8), storedFingerprintRef: String(rec.fingerprint).slice(0, 8), ...diag });
 
-    if (!Array.isArray(rec.keys) || !rec.keys.every((k: unknown) => typeof k === 'string')) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation is not valid. Start again.'));
+    if (!Array.isArray(rec.keys) || !rec.keys.every((k: unknown) => typeof k === 'string') || !Array.isArray(rec.hashes) || rec.hashes.length !== rec.keys.length) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation is not valid. Start again.'));
     // The authorised key list is the one the administrator was shown, and it must equal what is stored now (the fingerprint covers both).
-    const job = { jobId: newToken(), startedAtMs: nowMs, adminId, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys };
+    const job = { jobId: newToken(), startedAtMs: nowMs, adminId, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys, hashes: rec.hashes, ptr: rec.ptr ?? {}, legacy: rec.legacy ?? null };
     try {
       await kvs.set(DELETE_JOB_KEY, job, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'DAYS', value: 90 } });
     } catch (e: any) {

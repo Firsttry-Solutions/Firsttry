@@ -23,6 +23,8 @@ import { kvs } from '@forge/kvs';
 // simply ignored, which removes the need for any orphan recovery (a separate read and delete cannot be made safe against a second caller).
 export const SCAN_LOCK_KEY = 'ft:scan:lock:v2';
 export const LOCK_TTL_SECONDS = 120;
+/** The deletion job record. Defined here so evidence code can refuse to create or migrate records while a deletion is open without importing the deletion resolver. */
+export const DELETE_JOB_KEY = 'ft:delete:job:v1';
 const LOCK_TTL = { unit: 'SECONDS' as const, value: LOCK_TTL_SECONDS };
 
 export interface LockRecord { owner: string; acquiredMs: number; purpose: string }
