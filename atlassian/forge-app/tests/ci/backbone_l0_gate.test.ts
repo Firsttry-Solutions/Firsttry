@@ -23,6 +23,7 @@ const FILES = [
   'src/shared/statusSchema.ts',
   'src/gadget-ui/src/main.ts',
   'src/continuous-drift/scheduled.ts',
+  'src/ft-harness.ts',   // HARNESS BRANCH: the manifest now names this handler file
   'src/jobs/v565/snapshotScheduleKickoff.ts',
 ];
 
