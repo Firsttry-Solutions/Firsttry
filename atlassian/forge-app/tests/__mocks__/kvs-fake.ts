@@ -11,6 +11,9 @@ export function createFakeKvs(backing: () => Backing) {
   const keys = new Set<string>();
   const expire = new Map<string, string>();
   const failDelete = new Set<string>();
+  // Query-only inconsistency models (kvs.get stays strict): keys a query omits, and keys a query reports that do not exist.
+  let queryHides: (k: string) => boolean = () => false;
+  const queryGhosts = new Set<string>();
   // Optional staleness model (NOT a claim about Forge): plain get/query return each key as it was `lag` ms ago. Atomic operations (FAIL_IF_EXISTS,
   // set with returnValue PREVIOUS) always see the authoritative state, as a server-side atomic operation must.
   let lag = 0;
@@ -69,11 +72,13 @@ export function createFakeKvs(backing: () => Backing) {
         limit: (n: number) => { lim = n; return q; }, cursor: (c: string) => { after = c; return q; },
         getMany: async () => {
           const live: string[] = [];
-          for (const k of [...keys].sort()) { const v = await visible(k); if (k.startsWith(prefix) && v !== undefined && v !== null) live.push(k); }
+          for (const k of [...keys].sort()) { const v = await visible(k); if (k.startsWith(prefix) && v !== undefined && v !== null && !queryHides(k)) live.push(k); }
+          for (const g of queryGhosts) if (g.startsWith(prefix) && !live.includes(g)) live.push(g);
+          live.sort();
           const start = after ? live.indexOf(after) + 1 : 0;
           const page = live.slice(start, start + lim);
           const results = [];
-          for (const key of page) results.push({ key, value: await visible(key), ...(qo?.metadataFields ? { expireTime: expire.get(key) } : {}) });
+          for (const key of page) results.push({ key, value: await visible(key).catch(() => undefined), ...(qo?.metadataFields ? { expireTime: expire.get(key) } : {}) });
           return { results, nextCursor: start + lim < live.length ? page[page.length - 1] : undefined };
         },
       };
@@ -81,11 +86,12 @@ export function createFakeKvs(backing: () => Backing) {
     },
   };
   return {
-    kvs, calls, failDelete, setLag: (ms: number, only?: (k: string) => boolean) => { lag = ms; lagFor = only ?? (() => true); },
+    kvs, calls, failDelete, hideFromQuery: (f: (k: string) => boolean) => { queryHides = f; }, addQueryGhost: (k: string) => { queryGhosts.add(k); },
+    setLag: (ms: number, only?: (k: string) => boolean) => { lag = ms; lagFor = only ?? (() => true); },
     track: (k: string, ttl?: { unit: string; value: number }) => { keys.add(k); if (ttl) expire.set(k, new Date(Date.now() + ttl.value * UNIT[ttl.unit]).toISOString()); },
     setExpireTime: (k: string, iso: string) => { expire.set(k, iso); },
     expireOf: (k: string) => expire.get(k),
     forget: (k: string) => { keys.delete(k); expire.delete(k); },
-    reset: () => { lag = 0; lagFor = () => true; hist.clear(); keys.clear(); expire.clear(); failDelete.clear(); calls.set.length = 0; calls.delete.length = 0; calls.batchDelete = 0; },
+    reset: () => { queryHides = () => false; queryGhosts.clear(); lag = 0; lagFor = () => true; hist.clear(); keys.clear(); expire.clear(); failDelete.clear(); calls.set.length = 0; calls.delete.length = 0; calls.batchDelete = 0; },
   };
 }

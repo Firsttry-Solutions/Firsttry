@@ -11,10 +11,14 @@
  *   CONTINUE  the ONLY way to resume an open job (explicit Resume deletion). A CONFIRM never resumes a job: while a job is open it is refused. CONTINUE resumes an open job after a bounded invocation. Every invocation first retries the pointer, history-index, chain-head and
  *             legacy-chain cleanup, then deletes the next batch. Collection is refused for as long as a job record exists; the record has the
  *             same 90-day lifetime as the data it covers, after which nothing it protects can still be served.
+ * SCOPE: the preview lists the keys it is about to cover (at most MANIFEST_MAX_KEYS); the confirmation record carries that exact list, the job copies it,
+ * and deletion touches ONLY those keys plus the fixed pointer, head and legacy-chain records. kvs.query is eventually consistent, so it is used
+ * to build the preview and to detect a changed dataset, never to decide what to delete or whether the deletion is complete: those use strictly
+ * consistent point reads (kvs.get) of the listed keys. A record that appears after the preview is outside the authorisation and is kept.
  * Each invocation does a bounded amount of work (key count and time). The result is DELETED only after a verification pass finds no
  * remaining snapshot, chain or pointer record; otherwise it is IN_PROGRESS or PARTIAL, never a false success.
  * Only snapshot-related keys are touched. Installation settings, monitoring configuration and first-run records are not.
- * Stored temporarily: the confirmation record and the deletion-job record contain the administrator's Jira account ID (for the binding
+ * Stored temporarily: the confirmation record and the deletion-job record contain the authorised key list and the administrator's Jira account ID (for the binding
  * and for audit of who started the deletion). The confirmation record expires after 10 minutes and is deleted when used; the job record is
  * deleted when the deletion completes. The consumed or revoked confirmation record is a tombstone with no account ID. The lock record contains no account ID. Nothing but counts is logged.
  */
@@ -33,7 +37,10 @@ const PREFIXES = [SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX] as const;
 export const BATCH_KEYS = 100;       // at most this many records are deleted per invocation
 const PAGE = 25;                      // records per delete batch
 const BUDGET_MS = 12_000;             // wall-clock budget per invocation
-export const FINGERPRINT_MAX_PAGES = 200;   // 10,000 keys per prefix; beyond this a deletion is not approved from a preview
+export const MANIFEST_MAX_KEYS = 1500;      // an authorised deletion names its keys explicitly; more than this is not approved from a preview
+export const FINGERPRINT_MAX_PAGES = Math.ceil(MANIFEST_MAX_KEYS / 50) + 1;   // listing pages per prefix; one more than needed proves the limit was exceeded
+const MANIFEST_MAX_BYTES = 150_000;   // far below the per-value storage limit
+const READ_CHUNK = 50;                // strict point reads issued in parallel
 const CONFIRM_WORD = 'DELETE';
 const TOKEN_RE = /^[0-9a-f]{32}$/;
 
@@ -59,19 +66,39 @@ async function listPrefix(prefix: string, pages: number): Promise<{ keys: string
  * complete=false (and no fingerprint) when the dataset cannot be listed completely within the page and time limits, so a deletion is never
  * approved from a partial view.
  */
-async function datasetFingerprint(): Promise<{ complete: boolean; fingerprint: string; snapshotCount: number }> {
+async function datasetFingerprint(): Promise<{ complete: boolean; fingerprint: string; snapshotCount: number; manifest: string[] }> {
+  const none = { complete: false, fingerprint: '', snapshotCount: 0, manifest: [] as string[] };
   const deadline = Date.now() + BUDGET_MS;
   const h = createHash('sha256');
   let snapshotCount = 0;
+  const manifest: string[] = [];
   for (const prefix of PREFIXES) {
     h.update(`[${prefix}]`);
     const { keys, complete } = await listPrefix(prefix, FINGERPRINT_MAX_PAGES);
-    if (!complete || Date.now() > deadline) return { complete: false, fingerprint: '', snapshotCount: 0 };
-    for (const k of keys.sort()) h.update(`${k}\n`);
-    if (prefix === SNAPSHOT_KEY_PREFIX) snapshotCount = keys.length;
+    if (!complete || Date.now() > deadline) return none;
+    const sorted = [...new Set(keys)].sort();
+    for (const k of sorted) h.update(`${k}\n`);
+    if (prefix === SNAPSHOT_KEY_PREFIX) snapshotCount = sorted.length;
+    manifest.push(...sorted);
   }
+  if (manifest.length > MANIFEST_MAX_KEYS || Buffer.byteLength(JSON.stringify(manifest), 'utf8') > MANIFEST_MAX_BYTES) return none;
   for (const k of [...POINTER_KEYS, CHAIN_HEAD_KEY]) h.update(`{${k}=${JSON.stringify((await kvs.get(k)) ?? null)}}`);
-  return { complete: true, fingerprint: h.digest('hex'), snapshotCount };
+  return { complete: true, fingerprint: h.digest('hex'), snapshotCount, manifest };
+}
+
+/**
+ * Strict point reads (kvs.get is strongly consistent; kvs.query is not) of an explicit key list. Returns the keys that are present. This is
+ * the only evidence used to decide what to delete and whether the deletion is complete: it does not depend on a query.
+ */
+async function presentKeys(keys: string[], deadline: number = Number.POSITIVE_INFINITY): Promise<{ present: string[]; complete: boolean }> {
+  const present: string[] = [];
+  for (let i = 0; i < keys.length; i += READ_CHUNK) {
+    if (Date.now() > deadline) return { present, complete: false };
+    const chunk = keys.slice(i, i + READ_CHUNK);
+    const vals = await Promise.all(chunk.map((k) => kvs.get(k)));
+    chunk.forEach((k, j) => { if (vals[j] !== undefined && vals[j] !== null) present.push(k); });
+  }
+  return { present, complete: true };
 }
 
 function newToken(): string {
@@ -123,13 +150,13 @@ function logCall(action: string, r: any, extra: Record<string, unknown> = {}): a
   return r;
 }
 
-async function remaining(): Promise<{ records: number; pointers: number; legacyChain: boolean }> {
-  let records = 0;
-  for (const p of PREFIXES) records += (await listPrefix(p, 1)).keys.length;
+/** Completion proof: strict reads of every authorised key, the pointers, the chain head and the legacy chain. No query is involved. */
+async function remaining(manifest: string[]): Promise<{ records: number; pointers: number; legacyChain: boolean }> {
+  const { present } = await presentKeys(manifest);
   let pointers = 0;
-  for (const k of [...POINTER_KEYS, CHAIN_HEAD_KEY]) if ((await kvs.get(k)) !== undefined) pointers++;
+  for (const k of [...POINTER_KEYS, CHAIN_HEAD_KEY]) { const v = await kvs.get(k); if (v !== undefined && v !== null) pointers++; }
   const legacy = await storage.get(HASH_CHAIN_STORAGE_KEY);
-  return { records, pointers, legacyChain: legacy !== undefined && legacy !== null };
+  return { records: present.length, pointers, legacyChain: legacy !== undefined && legacy !== null };
 }
 
 /** Pointers, history index, chain head and the legacy single-record chain. Retried on every invocation; returns how many deletes failed. */
@@ -140,31 +167,26 @@ async function cleanupSingles(): Promise<number> {
   return failed;
 }
 
-/** One bounded unit of deletion work. DELETED is reported only after reading storage back and finding nothing left. */
+/**
+ * One bounded unit of deletion work on the EXACT key list the administrator authorised (job.keys, copied from the confirmed preview).
+ * Nothing outside that list is ever deleted, whatever a query returns. Which keys are still present, and the counts reported, come from strict
+ * point reads of the storage state after the deletes, so they stay truthful if an earlier invocation was interrupted after deleting but before
+ * recording anything. DELETED is reported only when every authorised key, pointer and chain record reads back as absent.
+ */
 async function runBatch(job: any): Promise<any> {
   const deadline = Date.now() + BUDGET_MS;
-  let deleted = 0;
+  const manifest: string[] = Array.isArray(job.keys) ? job.keys : [];
   let failed = await cleanupSingles();
-  outer: for (const prefix of PREFIXES) {
-    while (deleted + failed < BATCH_KEYS && Date.now() < deadline) {
-      const { keys } = await listPrefix(prefix, 1);
-      if (keys.length === 0) continue outer;
-      const take = keys.slice(0, BATCH_KEYS - deleted - failed);
-      let progressed = false;
-      for (let i = 0; i < take.length; i += PAGE) {
-        const res: any = await kvs.batchDelete(take.slice(i, i + PAGE).map((key) => ({ key })));
-        const ok = res?.successfulKeys?.length ?? 0;
-        deleted += ok; failed += res?.failedKeys?.length ?? 0;
-        if (ok > 0) progressed = true;
-      }
-      if (!progressed) break outer;     // a pass that deletes nothing would loop forever: stop and report
-    }
-    if (deleted + failed >= BATCH_KEYS || Date.now() >= deadline) break;
+  const before = await presentKeys(manifest, deadline);
+  const take = before.present.slice(0, Math.max(0, BATCH_KEYS - failed));
+  for (let i = 0; i < take.length && Date.now() < deadline; i += PAGE) {
+    const res: any = await kvs.batchDelete(take.slice(i, i + PAGE).map((key) => ({ key })));
+    failed += res?.failedKeys?.length ?? 0;
   }
-  const total = (job.deleted ?? 0) + deleted;
-  const left = await remaining();
+  const left = await remaining(manifest);
+  const total = manifest.length - left.records;
   const leftCount = left.records + left.pointers + (left.legacyChain ? 1 : 0);
-  if (leftCount === 0 && failed === 0) {
+  if (leftCount === 0 && failed === 0 && before.complete) {
     try {
       await kvs.delete(DELETE_JOB_KEY);
     } catch {
@@ -174,8 +196,7 @@ async function runBatch(job: any): Promise<any> {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'DONE', deleted: total }));
     return { ok: true, status: 'DELETED', deleted: total, remaining: 0, note: 'Storage deletion is processed by Atlassian asynchronously and can take up to 48 hours to complete. Evidence packs you already downloaded are not affected.' };
   }
-  if (failed === 0 && deleted > 0) {
-    try { await kvs.set(DELETE_JOB_KEY, { ...job, deleted: total }, { ttl: { unit: 'DAYS', value: 90 } }); } catch { /* the job record already exists; its counter is informational */ }
+  if (failed === 0 && leftCount > 0) {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'CONTINUE', deleted: total }));
     return { ok: true, status: 'IN_PROGRESS', deleted: total, remaining: leftCount, reason: 'Deletion is in progress. Continue until it reports DELETED.' };
   }
@@ -206,11 +227,11 @@ export const handler = async (request: any): Promise<any> => {
     const state = await jobState();      // authoritative
 
     if (action === 'PREVIEW') {
-      if (state.open) return logCall(action, { ok: true, status: 'IN_PROGRESS', reason: 'A deletion is already in progress. Continue it.', deleted: state.job?.deleted ?? 0 });
+      if (state.open) return logCall(action, { ok: true, status: 'IN_PROGRESS', reason: 'A deletion is already in progress. Continue it.' });
       const d = await datasetFingerprint();
       if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence is too large to be verified in one step, so deletion is not offered. Contact support.'));
       const token = newToken();
-      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: sha(token), adminId, issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint }, { ttl: { unit: 'MINUTES', value: 10 } });
+      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: sha(token), adminId, issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.manifest }, { ttl: { unit: 'MINUTES', value: 10 } });
       return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, confirmationToken: token, expiresInMinutes: 10 }, { snapshots: d.snapshotCount, tokenRef: sha(token).slice(0, 8), fingerprintRef: d.fingerprint.slice(0, 8) });
     }
 
@@ -246,7 +267,9 @@ export const handler = async (request: any): Promise<any> => {
     if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be verified completely, so nothing was deleted.'));
     if (d.fingerprint !== rec.fingerprint) return logCall(action, fail('CONFIRMATION_STALE', 'The stored evidence changed after the preview. Review it again before deleting.'), { fingerprintRef: d.fingerprint.slice(0, 8), storedFingerprintRef: String(rec.fingerprint).slice(0, 8) });
 
-    const job = { jobId: newToken(), startedAtMs: nowMs, adminId, deleted: 0 };
+    if (!Array.isArray(rec.keys) || !rec.keys.every((k: unknown) => typeof k === 'string')) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation is not valid. Start again.'));
+    // The authorised key list is the one the administrator was shown, and it must equal what is stored now (the fingerprint covers both).
+    const job = { jobId: newToken(), startedAtMs: nowMs, adminId, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys };
     try {
       await kvs.set(DELETE_JOB_KEY, job, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'DAYS', value: 90 } });
     } catch (e: any) {
