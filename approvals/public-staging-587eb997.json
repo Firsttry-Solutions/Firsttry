@@ -1,0 +1,13 @@
+{
+  "applicationSha": "587eb9973851da53421af4c191695aa52eb73a89",
+  "target": "public",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "environment": "staging",
+  "environmentId": "b4f77793-245c-413b-805f-50a3576ecb79",
+  "assetsSha256": "8f60576d03aca7ebeb7fa6d43b2bcfc79aa751a744514eb17d7ff58195fb557e",
+  "guardCodeSha": "1f7281917e79bcbd28c828189a1a78cbc923a0ef",
+  "productionReleaseApproved": false,
+  "approvedBy": "Owner (written authorisation 'FIRSTTRY EVIDENCE - FINAL COMBINED CANDIDATE APPROVAL AND AUTONOMOUS HOSTED EXECUTION', 2026-12-04)",
+  "approvedAt": "2026-12-04T00:00:00Z",
+  "scope": "Staging only, installation cf272e94-034b-4d95-87b1-8fcc8a5a5bf6 on one-atlas-vbvm.atlassian.net. Combined release candidate (lease fix + @forge/api 8.5.1): deployments of exactly this SHA and digest, including restoration after the temporary acceptance harness. No production deployment."
+}
