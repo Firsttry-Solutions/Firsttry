@@ -196,12 +196,15 @@ describe('C. deletion recovers from a failure at every destructive boundary', ()
     expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/);
     expect(await deletionInProgress()).toBe(false);
   });
-  it('the confirmation and job records hold the administrator account ID; once used the confirmation is a tombstone without it, and the job is deleted when finished', async () => {
+  it('no account id is ever stored: the confirmation is bound to the administrator by a hash, the job record has no administrator field, and a different administrator cannot use the confirmation', async () => {
     seed();
     const t = ((await call({ action: 'PREVIEW' })) as any).confirmationToken;
-    expect(JSON.stringify(backing.get(DELETE_TOKEN_KEY))).toContain('admin-1');
-    await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' });
-    expect(JSON.stringify(backing.get(DELETE_TOKEN_KEY))).not.toContain('admin-1');
+    const rec = JSON.stringify(backing.get(DELETE_TOKEN_KEY));
+    expect(rec).not.toContain('admin-1'); expect(rec).not.toMatch(/adminId/);
+    expect(((await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' }, { accountId: 'admin-2' })) as any).reasonCode).toBe('CONFIRMATION_INVALID');   // bound to admin-1
+    const first: any = await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' });
+    expect(first.ok).toBe(true);
+    expect(JSON.stringify([...backing.entries()])).not.toContain('admin-1');
     expect(backing.has(DELETE_JOB_KEY)).toBe(false);
   });
 });

@@ -238,3 +238,25 @@ describe('B2: collection continues after a safe lease recovery (real resolvers)'
     const p = await preview(); expect(p.completeness).toBe('PROVEN'); expect((await drain(await confirm(p.confirmationToken))).status).toBe('DELETED');
   });
 });
+
+describe('historical uncertainty is never promoted to PROVEN by later collections', () => {
+  const legacyEntry = (i: number) => ({ chainIndex: i, snapshotHash: String(i).padStart(64, 'a'), previousHash: i === 0 ? '0'.repeat(64) : String(i - 1).padStart(64, 'a'), chainHash: String(i).padStart(64, 'a'), appendedUtc: new Date(Date.now() - 5 * 86_400_000).toISOString(), schemaVersion: 'x', ruleSetVersion: 'x' });   // no snapshotKey: written by an earlier version
+  it('legacy chain entries plus a legacy snapshot, then several real collections: every later review is IDENTIFIED_ONLY and ends DELETED_IDENTIFIED', async () => {
+    put(chainEntryKey(0), legacyEntry(0)); put(chainEntryKey(1), legacyEntry(1)); put(CHAIN_HEAD_KEY, { lastIndex: 1, lastHash: String(1).padStart(64, 'a') });
+    put(`${SNAPSHOT_KEY_PREFIX}${Date.now() - 5 * 86_400_000}`, { legacy: true });
+    for (let i = 0; i < 4; i++) { expect((await collect() as any).ok).toBe(true); const p = await preview(); expect(p.completeness, `after ${i + 1} collections`).toBe('IDENTIFIED_ONLY'); await new Promise((r) => setTimeout(r, 3)); }
+    const p = await preview(); const r = await drain(await confirm(p.confirmationToken));
+    expect(r.status).toBe('DELETED_IDENTIFIED'); expect(live()).toEqual([]);
+    expect((await collect() as any).ok).toBe(true); expect((await preview()).completeness).toBe('PROVEN');     // a clean start can be proven again
+  });
+  it('a legacy snapshot with NO chain entry at all (only a query reveals it) keeps the review IDENTIFIED_ONLY after new collections', async () => {
+    put(`${SNAPSHOT_KEY_PREFIX}${Date.now() - 3 * 86_400_000}`, { legacy: true });
+    await collect(); await collect();
+    expect((await preview()).completeness).toBe('IDENTIFIED_ONLY');
+  });
+  it('a legacy single-record chain (the pre-v2 format) is migrated into entries that carry no snapshot registration, so the review stays IDENTIFIED_ONLY', async () => {
+    state.kv.set('FT_SNAPSHOT_CHAIN_V1', { chain: [legacyEntry(0)], lastHash: String(0).padStart(64, 'a') });
+    await collect(); expect(state.kv.has('FT_SNAPSHOT_CHAIN_V1')).toBe(false);          // migrated and removed
+    expect((await preview()).completeness).toBe('IDENTIFIED_ONLY');
+  });
+});

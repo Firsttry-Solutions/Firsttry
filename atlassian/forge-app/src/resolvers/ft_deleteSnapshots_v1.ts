@@ -18,9 +18,10 @@
  * Each invocation does a bounded amount of work (key count and time). The result is DELETED only after a verification pass finds no
  * remaining snapshot, chain or pointer record; otherwise it is IN_PROGRESS or PARTIAL, never a false success.
  * Only snapshot-related keys are touched. Installation settings, monitoring configuration and first-run records are not.
- * Stored temporarily: the confirmation record and the deletion-job record contain the authorised key list and the administrator's Jira account ID (for the binding
- * and for audit of who started the deletion). The confirmation record expires after 10 minutes and is deleted when used; the job record is
- * deleted when the deletion completes. The consumed or revoked confirmation record is a tombstone with no account ID. The lock record contains no account ID. Nothing but counts is logged.
+ * Stored temporarily: the confirmation record and the deletion-job record contain the authorised key list (storage keys and content hashes, no evidence content). NEITHER
+ * stores an account id: the confirmation is bound to the administrator by a hash over the random confirmation secret and the account id (see bindHash), the job record
+ * has no administrator field. The confirmation record expires after 10 minutes and is overwritten by a tombstone when used; the job record is deleted when the deletion
+ * completes. The lock record contains no account id. Nothing but outcome codes, counts and short hash references is logged.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
@@ -47,6 +48,13 @@ const PLATFORM_NOTE = 'The evidence is deleted from this app and can no longer b
 const TOKEN_RE = /^[0-9a-f]{32}$/;
 
 const sha = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
+/**
+ * Binds a confirmation to the administrator who reviewed it WITHOUT storing the administrator's account id. What is stored is a hash over the
+ * random 128-bit confirmation secret AND the account id; it cannot be reversed or checked without that secret, which only the administrator's
+ * browser holds, and the record lives at most 10 minutes (then it is overwritten by a tombstone or expires). A different administrator, or the
+ * same token with another account, produces a different hash and is refused. No account id is written to storage or to logs.
+ */
+const bindHash = (token: string, adminId: string) => sha(`ft-confirm-binding:v1:${token}:${adminId}`);
 const fail = (reasonCode: string, reason: string) => ({ ok: false, status: 'FAILED', reasonCode, reason });
 
 async function listPrefix(prefix: string, pages: number): Promise<{ keys: string[]; complete: boolean }> {
@@ -356,8 +364,8 @@ export const handler = async (request: any): Promise<any> => {
       const d = await buildDataset();
       if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be enumerated completely enough to authorise a deletion, so none is offered. Try again shortly; nothing was changed.'));
       const token = newToken();
-      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: sha(token), adminId, issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.keys, hashes: d.hashes, ptr: d.ptr, legacy: d.legacy, mode: d.mode, completeness: d.completeness, range: d.range }, { ttl: { unit: 'MINUTES', value: 10 } });
-      return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, mode: d.mode, completeness: d.completeness, moreCollections: d.moreCollections, confirmationToken: token, expiresInMinutes: 10 }, { snapshots: d.snapshotCount, tokenRef: sha(token).slice(0, 8), fingerprintRef: d.fingerprint.slice(0, 8) });
+      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: bindHash(token, adminId), issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.keys, hashes: d.hashes, ptr: d.ptr, legacy: d.legacy, mode: d.mode, completeness: d.completeness, range: d.range }, { ttl: { unit: 'MINUTES', value: 10 } });
+      return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, mode: d.mode, completeness: d.completeness, moreCollections: d.moreCollections, confirmationToken: token, expiresInMinutes: 10 }, { snapshots: d.snapshotCount, tokenRef: bindHash(token, adminId).slice(0, 8), fingerprintRef: d.fingerprint.slice(0, 8) });
     }
 
     if (action === 'CONTINUE') {
@@ -378,7 +386,7 @@ export const handler = async (request: any): Promise<any> => {
     // Cheap pre-check on an ordinary read: an obviously wrong token is refused without touching the real one.
     const peek: any = await kvs.get(DELETE_TOKEN_KEY);
     const wantRef = typeof peek?.tokenHash === 'string' ? peek.tokenHash : '';
-    const givenHash = sha(p.confirmationToken);
+    const givenHash = bindHash(p.confirmationToken, adminId);
     if (!wantRef || peek?.spent || peek?.revoked || wantRef !== givenHash) {
       return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request, or it has expired or was already used. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: wantRef.slice(0, 8) });
     }
@@ -393,7 +401,7 @@ export const handler = async (request: any): Promise<any> => {
     if (!okRec) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation has expired, was replaced or was already used. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: String(rec?.tokenHash ?? '').slice(0, 8), ...diag });
     const given = Buffer.from(givenHash, 'hex');
     const want = Buffer.from(String(rec.tokenHash), 'hex');
-    if (given.length !== want.length || !timingSafeEqual(given, want) || rec.adminId !== adminId) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: String(rec.tokenHash).slice(0, 8), ...diag });
+    if (given.length !== want.length || !timingSafeEqual(given, want) ) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: String(rec.tokenHash).slice(0, 8), ...diag });
 
     const d = await buildDataset();
     if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be enumerated completely enough to confirm, so nothing was deleted.'));
@@ -401,7 +409,7 @@ export const handler = async (request: any): Promise<any> => {
 
     if (!Array.isArray(rec.keys) || !rec.keys.every((k: unknown) => typeof k === 'string') || !Array.isArray(rec.hashes) || rec.hashes.length !== rec.keys.length) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation is not valid. Start again.'));
     // The authorised key list is the one the administrator was shown, and it must equal what is stored now (the fingerprint covers both).
-    const job = { jobId: newToken(), startedAtMs: nowMs, adminId, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys, hashes: rec.hashes, ptr: rec.ptr ?? {}, legacy: rec.legacy ?? null, mode: rec.mode === 'TRANCHE' ? 'TRANCHE' : 'FULL', completeness: rec.completeness === 'PROVEN' ? 'PROVEN' : 'IDENTIFIED_ONLY', range: rec.range ?? null };
+    const job = { jobId: newToken(), startedAtMs: nowMs, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys, hashes: rec.hashes, ptr: rec.ptr ?? {}, legacy: rec.legacy ?? null, mode: rec.mode === 'TRANCHE' ? 'TRANCHE' : 'FULL', completeness: rec.completeness === 'PROVEN' ? 'PROVEN' : 'IDENTIFIED_ONLY', range: rec.range ?? null };
     try {
       await kvs.set(DELETE_JOB_KEY, job, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'DAYS', value: 90 } });
     } catch (e: any) {
