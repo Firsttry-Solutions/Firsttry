@@ -146,7 +146,7 @@ describe('TASK 2: collection and metadata cleanup ordering', () => {
       const b = storageState(); const c: any = await collect(); expect(c.ok).toBe(false); expect(storageState()).toBe(b);
       r = await del({ action: 'CONTINUE' });
     }
-    expect(r.status).toBe('DELETED'); expect((await collect() as any).ok).toBe(true);
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/); expect((await collect() as any).ok).toBe(true);
   });
   it('failure before pointer cleanup (a pointer cannot be deleted): PARTIAL with the job kept, collection still refused, retry completes', async () => {
     await seedMany(3, 0); const p = await preview(); state.fake.failDelete.add('ft:snapshot:last:v1');
@@ -160,7 +160,7 @@ describe('TASK 2: collection and metadata cleanup ordering', () => {
     state.fake.kvs.batchDelete = async (items: any[]) => { const x = await real(items); if (armed) { armed = false; throw new Error('killed'); } return x; };
     const killed: any = await confirm(p.confirmationToken); expect(killed.ok).toBe(false); expect(killed.status).toBe('ERROR'); state.fake.kvs.batchDelete = real;
     expect(POINTERS.every((k) => !state.kv.has(k))).toBe(true);        // pointers were already cleaned before the kill
-    expect((await drain(await del({ action: 'CONTINUE' }))).status).toBe('DELETED'); expect([...state.kv.keys()].filter((k) => !noise(k))).toEqual([]);
+    expect((await drain(await del({ action: 'CONTINUE' }))).status).toMatch(/^DELETED(_IDENTIFIED)?$/); expect([...state.kv.keys()].filter((k) => !noise(k))).toEqual([]);
   });
 });
 
@@ -169,7 +169,7 @@ describe('TASK 2: retention purge and chain migration cannot conflict with an op
     await seedMany(3, 130); const first = await confirm((await preview()).confirmationToken);
     const removed = await purgeExpiredSnapshots(Date.now() + 91 * 86_400_000);   // as if every record were past retention
     expect(removed).toBeGreaterThanOrEqual(0);
-    const r = await drain(first); expect(['DELETED']).toContain(r.status);
+    const r = await drain(first); expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/);
   });
   it('a legacy-chain migration triggered by a read during the job is refused: it cannot re-create evidence that is being deleted', async () => {
     await seedMany(1, 130);
@@ -180,7 +180,7 @@ describe('TASK 2: retention purge and chain migration cannot conflict with an op
     const first = await confirm((await preview()).confirmationToken);
     await readChain().catch(() => undefined);
     const r = await drain(first);
-    expect(r.status).toBe('DELETED');                                  // migration refused while the job was open: nothing re-created
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/);                                  // migration refused while the job was open: nothing re-created
     expect([...state.kv.keys()].filter((k) => !noise(k))).toEqual([]);   // including the legacy record
   });
 });

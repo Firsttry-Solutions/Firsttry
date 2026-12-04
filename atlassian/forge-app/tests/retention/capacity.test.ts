@@ -28,7 +28,7 @@ const A = { accountId: 'admin-1' };
 const call = (p: any) => del({ payload: p, context: A });
 const put = (k: string, v: unknown) => { backing.set(k, v); state.fake.track(k); };
 const SNAP_VALUE = (i: number) => ({ schemaVersion: 'L0', i, pad: 'x'.repeat(8_000) });   // ~8 KB, see the measured real size in the ledger
-const seedKeys = (n: number) => { for (let i = 0; i < n; i++) { if (i % 2 === 0) put(snapKey(i), SNAP_VALUE(i)); else put(chainKey(i), { chainIndex: i, chainHash: 'h'.repeat(64), previousHash: 'p'.repeat(64) }); } put(CHAIN_HEAD_KEY, { lastIndex: n, lastHash: 'h' }); };
+const seedKeys = (n: number) => { for (let i = 0; i < n; i++) { if (i % 2 === 0) put(snapKey(i), SNAP_VALUE(i)); else put(chainKey(i), { chainIndex: i, chainHash: 'h'.repeat(64), previousHash: 'p'.repeat(64), snapshotKey: snapKey(i - 1) }); } put(CHAIN_HEAD_KEY, { lastIndex: n, lastHash: 'h' }); };
 const preview = async () => (await call({ action: 'PREVIEW' })) as any;
 const confirm = (t: string) => call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' }) as Promise<any>;
 const bytes = (v: unknown) => Buffer.byteLength(JSON.stringify(v), 'utf8');
@@ -38,10 +38,10 @@ beforeEach(() => { backing.clear(); state.legacy.clear(); state.fake.reset(); vi
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('CAPACITY: key-list threshold below, at and above the limit', () => {
-  it.each([[MANIFEST_MAX_KEYS - 1, true], [MANIFEST_MAX_KEYS, true], [MANIFEST_MAX_KEYS + 1, false]])('%i authorised keys: token issued = %s', async (n, ok) => {
+  it.each([[MANIFEST_MAX_KEYS - 1, true], [MANIFEST_MAX_KEYS, true], [MANIFEST_MAX_KEYS + 1, false]])('%i keys: a whole-dataset token is issued = %s (above the limit a TRANCHE of the oldest collections is offered instead)', async (n, ok) => {
     seedKeys(n); const r = await preview();
-    if (ok) { expect(r.ok).toBe(true); expect(r.confirmationToken).toBeDefined(); }
-    else { expect(r.ok).toBe(false); expect(r.reasonCode).toBe('DATASET_TOO_LARGE_TO_VERIFY'); expect(r.confirmationToken).toBeUndefined(); expect(backing.has(DELETE_TOKEN_KEY)).toBe(false); }
+    expect(r.ok).toBe(true); expect(r.confirmationToken).toBeDefined();
+    expect(r.mode).toBe(ok ? 'FULL' : 'TRANCHE');
   });
   it('at the limit, the stored token record and the job record are far below the 240 KiB value limit', async () => {
     seedKeys(MANIFEST_MAX_KEYS); const p = await preview(); expect(p.ok).toBe(true);

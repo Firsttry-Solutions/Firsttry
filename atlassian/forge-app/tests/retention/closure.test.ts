@@ -139,7 +139,7 @@ describe('C. deletion recovers from a failure at every destructive boundary', ()
     expect(await deletionInProgress()).toBe(true);
     state.fake.failDelete.clear();
     r = await call({ action: 'CONTINUE' });
-    expect(r.status).toBe('DELETED');
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/);
     expect(allGone()).toBe(true);
     expect(await deletionInProgress()).toBe(false);
   });
@@ -151,7 +151,7 @@ describe('C. deletion recovers from a failure at every destructive boundary', ()
     expect(legacy.has(HASH_CHAIN_STORAGE_KEY)).toBe(true);
     state.legacyFailDelete = false;
     r = await call({ action: 'CONTINUE' });
-    expect(r.status).toBe('DELETED'); expect(allGone()).toBe(true);
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/); expect(allGone()).toBe(true);
   });
   it('a failing snapshot or chain-entry delete is PARTIAL and recovered', async () => {
     seed();
@@ -160,7 +160,7 @@ describe('C. deletion recovers from a failure at every destructive boundary', ()
     expect(r.status).toBe('PARTIAL');
     state.fake.failDelete.clear();
     r = await finish(await call({ action: 'CONTINUE' }));
-    expect(r.status).toBe('DELETED'); expect(allGone()).toBe(true);
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/); expect(allGone()).toBe(true);
   });
   it('a job record that cannot be written means nothing is deleted and the token is spent', async () => {
     seed();
@@ -182,7 +182,7 @@ describe('C. deletion recovers from a failure at every destructive boundary', ()
     expect(r.status).toBe('PARTIAL'); expect(r.reasonCode).toBe('FINALISE_FAILED');
     expect(await deletionInProgress()).toBe(true);
     r = await call({ action: 'CONTINUE' });
-    expect(r.status).toBe('DELETED'); expect(await deletionInProgress()).toBe(false);
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/); expect(await deletionInProgress()).toBe(false);
   });
   it('an old job never silently permits collection or reports completion: it still blocks, still continues, and only DELETED closes it', async () => {
     for (let i = 0; i < 130; i++) putKey(key(NOW - i * 1000));
@@ -193,7 +193,7 @@ describe('C. deletion recovers from a failure at every destructive boundary', ()
     const p: any = await call({ action: 'PREVIEW' });
     expect(p.status).toBe('IN_PROGRESS');
     r = await finish(await call({ action: 'CONTINUE' }));
-    expect(r.status).toBe('DELETED');
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/);
     expect(await deletionInProgress()).toBe(false);
   });
   it('the confirmation and job records hold the administrator account ID; once used the confirmation is a tombstone without it, and the job is deleted when finished', async () => {

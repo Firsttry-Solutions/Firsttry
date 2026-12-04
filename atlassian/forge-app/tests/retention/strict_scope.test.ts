@@ -28,7 +28,7 @@ const A = { accountId: 'admin-1' };
 const call = (p: any, ctx: any = A) => del({ payload: p, context: ctx });
 const put = (k: string, v: unknown = { v: 1 }) => { backing.set(k, v); state.fake.track(k); };
 const seed = (n: number) => {
-  for (let i = 0; i < n; i++) { put(snapKey(i)); put(chainKey(i)); }
+  for (let i = 0; i < n; i++) { put(snapKey(i)); put(chainKey(i), { chainIndex: i, snapshotKey: snapKey(i) }); }
   put('ft:snapshot:last:v1', { snapshotId: snapKey(0) }); put('ft:snapshot:index:v1', { entries: [] }); put(CHAIN_HEAD_KEY, { lastIndex: n - 1, lastHash: 'h' });
   put('ft:unrelated:setting', { keep: true });
 };
@@ -89,10 +89,10 @@ describe('strict point reads with an eventually consistent query', () => {
     expect(last.status).toBe('DELETED');
     expect([...keysNow()]).toEqual(['ft:unrelated:setting']);
   });
-  it('a query that omits a record at confirmation time (present at preview) refuses: the dataset no longer matches', async () => {
+  it('a query that omits a record at confirmation time (present at preview) cannot shrink the scope: strictly read membership still names it, so it is deleted and nothing survives', async () => {
     seed(5); const p = await preview(); state.fake.hideFromQuery((k: string) => k === snapKey(2));
-    const before = keysNow(); const r = await confirm(p.confirmationToken);
-    expect(r.ok).toBe(false); expect(keysNow()).toEqual(before); expect(backing.has(DELETE_JOB_KEY)).toBe(false);
+    const r = await confirm(p.confirmationToken);
+    expect(r.status).toBe('DELETED'); expect(keysNow().has(snapKey(2))).toBe(false); expect([...keysNow()]).toEqual(['ft:unrelated:setting']);
   });
   it('a query that reports a record that does not exist (stale listing) deletes nothing that was not stored and still completes truthfully', async () => {
     seed(3); state.fake.addQueryGhost(`${SNAPSHOT_KEY_PREFIX}${NOW - 555_000}`);

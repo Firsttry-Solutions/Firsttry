@@ -4858,7 +4858,7 @@ function wireDeleteStoredEvidence(): void {
   const statusEl = document.getElementById('ft-delete-status');
   if (!previewBtn || !input || !confirmBtn || !resumeBtn || !statusEl) return;
   let token = '';
-  const say = (t: string) => { statusEl.textContent = t.slice(0, 320); };
+  const say = (t: string) => { statusEl.textContent = t.slice(0, 600); };
   const resetConfirm = () => { token = ''; input.value = ''; input.hidden = true; confirmBtn.hidden = true; };
   const REVIEW_AGAIN = ' Select "Review what will be deleted" to start again.';
 
@@ -4875,6 +4875,8 @@ function wireDeleteStoredEvidence(): void {
   const show = (r: any, startedHere: boolean) => {
     resumeBtn.hidden = true;
     if (r?.status === 'DELETED') { say(`${String(r.note || 'Stored evidence deleted.')} Reload this page to refresh the dashboard.`); return; }
+    if (r?.status === 'DELETED_IDENTIFIED') { say(`${String(r.reason || 'The identified records were deleted. It cannot be proven that nothing older remains.')} Reload this page to refresh the dashboard.`); return; }
+    if (r?.status === 'TRANCHE_DELETED') { say(String(r.reason || 'The oldest part of the stored evidence was deleted. More remains.') + REVIEW_AGAIN); return; }
     if (r?.status === 'IN_PROGRESS') { say(`Deletion is still in progress (${Number(r.deleted) || 0} removed so far). Select "Resume deletion" to continue.`); resumeBtn.hidden = false; return; }
     if (r?.reasonCode === 'RECORDS_OUTSIDE_AUTHORISATION') { resumeBtn.hidden = true; say(`${String(r.reason || 'Some stored records were not part of what you authorised and were kept.')}${REVIEW_AGAIN}`); return; }
     if (r?.status === 'PARTIAL') { say(`${String(r.reason || 'Some stored evidence could not be deleted.')} Select "Resume deletion" to try again.`); resumeBtn.hidden = false; return; }
@@ -4895,7 +4897,9 @@ function wireDeleteStoredEvidence(): void {
       } else if (r?.ok && typeof r.confirmationToken === 'string') {
         resumeBtn.hidden = true;
         token = r.confirmationToken;
-        say(`${r.snapshotCount} stored snapshot(s) will be deleted. Type DELETE and confirm within ${r.expiresInMinutes} minutes.`);
+        const more = r.mode === 'TRANCHE' ? ` This is the oldest part of a large amount of stored evidence; ${Number(r.moreCollections) || 0} more collection(s) will remain and can be deleted by reviewing again.` : '';
+        const legacy = r.mode !== 'TRANCHE' && r.completeness === 'IDENTIFIED_ONLY' ? ' It includes records from an earlier version, so it cannot be proven that nothing older remains afterwards.' : '';
+        say(`${r.snapshotCount} stored snapshot(s) will be deleted.${more}${legacy} Type DELETE and confirm within ${r.expiresInMinutes} minutes.`);
         input.hidden = false;
         confirmBtn.hidden = false;
       } else {

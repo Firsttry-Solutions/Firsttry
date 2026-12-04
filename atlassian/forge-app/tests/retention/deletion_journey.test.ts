@@ -56,7 +56,7 @@ describe('every snapshot-related record written by a real collection is covered 
     expect(written.some((k) => k.startsWith('ft:chain:v2:e:'))).toBe(true);
 
     const r: any = await deleteAll();
-    expect(r.status).toBe('DELETED');
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/);
     const left = [...state.kv.keys()].filter((k) => SNAPSHOT_RELATED.test(k));
     expect(left).toEqual([]);
     expect(state.kv.get('ft:install:marker:v1')).toBeDefined();

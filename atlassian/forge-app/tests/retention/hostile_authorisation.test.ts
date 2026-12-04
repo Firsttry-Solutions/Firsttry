@@ -29,7 +29,7 @@ const OTHER = { accountId: 'admin-2' };
 const call = (p: any, ctx: any = A) => del({ payload: p, context: ctx });
 const put = (k: string, v: unknown = { v: 1 }) => { backing.set(k, v); state.fake.track(k); };
 const seed = (n = 4) => {
-  for (let i = 0; i < n; i++) { put(key(NOW - i * 1000)); put(`${CHAIN_ENTRY_PREFIX}${String(i).padStart(10, '0')}`); }
+  for (let i = 0; i < n; i++) { put(key(NOW - i * 1000)); put(`${CHAIN_ENTRY_PREFIX}${String(i).padStart(10, '0')}`, { chainIndex: i, snapshotKey: key(NOW - i * 1000) }); }
   put('ft:snapshot:last:v1', { snapshotId: key(NOW) }); put('ft:snapshot:index:v1', { entries: [] }); put(CHAIN_HEAD_KEY, { lastIndex: n - 1, lastHash: 'h' });
   put('ft:unrelated:setting', { keep: true });
 };
@@ -130,7 +130,7 @@ describe('9-12 failed authorisation never creates or silently resumes a job; exp
     await openJob();
     let r: any = await call({ action: 'CONTINUE' });
     for (let i = 0; i < 6 && r.status === 'IN_PROGRESS'; i++) r = await call({ action: 'CONTINUE' });
-    expect(r.status).toBe('DELETED');
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/);
     expect(backing.get('ft:unrelated:setting')).toBeDefined();
     noJob();
   });
@@ -173,7 +173,7 @@ describe('MODEL: reads that return an OLDER version of a record (hypothesis only
     let r: any = await confirm(await tokenOf());      // t = 0, job opened
     at(10_000);
     for (let i = 0; i < 6 && r.status === 'IN_PROGRESS'; i++) r = await call({ action: 'CONTINUE' });
-    expect(r.status).toBe('DELETED'); noJob();
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/); noJob();
     at(11_000); await kset(key(NOW + 11_000)); await kset('ft:snapshot:last:v1', { snapshotId: key(NOW + 11_000) });
     at(12_000); state.fake.setLag(5000, (k: string) => k === DELETE_JOB_KEY);      // a read at 12 s sees the job record as it was at 7 s: still open
     const before = snap();
@@ -181,10 +181,10 @@ describe('MODEL: reads that return an OLDER version of a record (hypothesis only
     expect(c.status).not.toBe('DELETED'); expect(c.status).not.toBe('IN_PROGRESS');
     expect(snap()).toBe(before);
   });
-  it('collection is refused during a job even when the job record has not become visible', async () => {
+  it('collection is refused during a job: the job record is read strictly (kvs.get is documented as strictly consistent), so a stale or empty query cannot hide it', async () => {
     for (let i = 0; i < 130; i++) await kset(key(8_000_000 + i));
     at(1000); const r: any = await confirm(await tokenOf()); expect(r.status).toBe('IN_PROGRESS');
-    at(2000); state.fake.setLag(60_000, (k: string) => k === DELETE_JOB_KEY);
+    at(2000); state.fake.hideFromQuery(() => true);
     const { deletionInProgress } = await import('../../src/resolvers/ft_deleteSnapshots_v1');
     expect(await deletionInProgress()).toBe(true);
   });

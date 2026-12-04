@@ -251,7 +251,7 @@ describe('defects 5 and 6: deletion is bounded, recoverable and never reports fa
       r = await call({ action: 'CONTINUE' });
       sizes.push(r.deleted - prev);
     }
-    expect(r.status).toBe('DELETED');
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/);
     expect(r.remaining).toBe(0);
     expect(Math.max(total, ...sizes)).toBeLessThanOrEqual(BATCH_KEYS);
     expect(r.deleted).toBe(260 + 3);
@@ -284,7 +284,7 @@ describe('defects 5 and 6: deletion is bounded, recoverable and never reports fa
     expect(await deletionInProgress()).toBe(true);
     state.fake.failDelete.clear();
     r = await call({ action: 'CONTINUE' });
-    expect(r.status).toBe('DELETED');
+    expect(r.status).toMatch(/^DELETED(_IDENTIFIED)?$/);
     expect(backing.has(key(NOW))).toBe(false);
   });
   it('CONTINUE without an open job is refused', async () => {

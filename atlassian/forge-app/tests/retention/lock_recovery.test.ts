@@ -31,7 +31,7 @@ const snapKey = (i: number) => `${SNAPSHOT_KEY_PREFIX}${NOW - i * 1000}`;
 const chainKey = (i: number) => `${CHAIN_ENTRY_PREFIX}${String(i).padStart(10, '0')}`;
 const call = (p: any) => del({ payload: p, context: { accountId: 'admin-1' } });
 const put = (k: string, v: unknown) => { backing.set(k, v); state.fake.track(k); };
-const seed = (n: number) => { for (let i = 0; i < n; i++) { put(snapKey(i), { i }); put(chainKey(i), { chainIndex: i }); } put(CHAIN_HEAD_KEY, { lastIndex: n - 1, lastHash: 'h' }); put('ft:unrelated', { keep: 1 }); };
+const seed = (n: number) => { for (let i = 0; i < n; i++) { put(snapKey(i), { i }); put(chainKey(i), { chainIndex: i, snapshotKey: snapKey(i) }); } put(CHAIN_HEAD_KEY, { lastIndex: n - 1, lastHash: 'h' }); put('ft:unrelated', { keep: 1 }); };
 const confirm = (t: string) => call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' }) as Promise<any>;
 const live = () => [...backing.keys()].filter((k) => !k.startsWith('ft:scan') && !k.startsWith('__entity__:ftlock') && k !== DELETE_TOKEN_KEY && k !== DELETE_JOB_KEY && !k.startsWith('ft:delete:progress'));
 beforeEach(() => { backing.clear(); state.legacy.clear(); state.fake.reset(); state.noLock = false; vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW)); vi.spyOn(console, 'log').mockImplementation(() => undefined); });
