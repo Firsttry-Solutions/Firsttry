@@ -1,0 +1,13 @@
+{
+  "applicationSha": "1cd78f5e6aecc43774491bfa775850f7ffb4f5f2",
+  "target": "public",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "environment": "staging",
+  "environmentId": "b4f77793-245c-413b-805f-50a3576ecb79",
+  "assetsSha256": "1ac8bd5f5a4c5f0f63b9c5c40248f767fee78e8975dec539aab3cf677ea1b570",
+  "guardCodeSha": "1f7281917e79bcbd28c828189a1a78cbc923a0ef",
+  "productionReleaseApproved": false,
+  "approvedBy": "Owner (written authorisation 'FIRSTTRY - FINAL STAGING AUTHORISATION', 2026-12-04)",
+  "approvedAt": "2026-12-04T00:00:00Z",
+  "scope": "ONE staging deployment of exactly this application SHA and asset digest. No production deployment."
+}
