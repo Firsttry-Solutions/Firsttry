@@ -12,7 +12,6 @@
  * - No snapshot creation here (uses seed function if inline repair needed)
  */
 
-import { storage } from "@forge/api";
 import { FT_SNAPSHOT_LAST_KEY } from "../backbone/keys";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { FT_RELEASE_VERSION } from "../release/release_version";

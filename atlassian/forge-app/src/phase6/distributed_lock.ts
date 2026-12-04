@@ -11,7 +11,7 @@
  * - Safe failure (lock release in finally blocks)
  */
 
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import type { SnapshotType } from './constants';
 
 /**
@@ -52,7 +52,7 @@ export class DistributedLock {
   async acquire(): Promise<boolean> {
     try {
       // Check if lock already exists
-      const existingLock = await storage.get(this.lockKey);
+      const existingLock = await kvs.get(this.lockKey);
       
       if (existingLock) {
         // Lock is held by another process
@@ -65,8 +65,8 @@ export class DistributedLock {
       // This check-then-set pattern has a small race window,
       // but works for snapshot jobs (low concurrency per tenant).
       
-      await storage.set(this.lockKey, this.lockValue, {
-        ttl: this.lockTTL,
+      await kvs.set(this.lockKey, this.lockValue, {
+        ttl: { unit: 'SECONDS', value: this.lockTTL },
       });
 
       return true;
@@ -83,10 +83,10 @@ export class DistributedLock {
   async release(): Promise<void> {
     try {
       // Only delete if the lock value matches (to avoid releasing others' locks)
-      const currentLock = await storage.get(this.lockKey);
+      const currentLock = await kvs.get(this.lockKey);
       
       if (currentLock === this.lockValue) {
-        await storage.delete(this.lockKey);
+        await kvs.delete(this.lockKey);
       }
     } catch (error) {
       console.error(`[DistributedLock] Failed to release lock: ${error}`);

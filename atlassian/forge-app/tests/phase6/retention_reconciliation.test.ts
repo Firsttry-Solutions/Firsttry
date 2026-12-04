@@ -1,5 +1,5 @@
 /**
- * SYNTHETIC retention / export compatibility tests (R18). In-memory fake of @forge/api storage; no network, no production data.
+ * SYNTHETIC retention / export compatibility tests (R18). In-memory fake of @forge/api storage (now an in-memory @forge/kvs); no network, no production data.
  *
  * Proves: approved defaults (export schema 1.0, 90-day retention); new tenants get the default; explicit settings are preserved;
  * historically unknown tenants are NOT deleted at the default window but are bounded by the plan ceiling and flagged;
@@ -8,17 +8,20 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const kv = new Map<string, string>();
-vi.mock('@forge/api', () => ({
-  storage: {
-    get: vi.fn(async (k: string) => (kv.has(k) ? kv.get(k) : undefined)),
-    set: vi.fn(async (k: string, v: string) => { kv.set(k, v); }),
-    delete: vi.fn(async (k: string) => { kv.delete(k); }),
-    list: vi.fn(async function* ({ prefix }: { prefix: string }) {
-      for (const k of [...kv.keys()]) if (k.startsWith(prefix)) yield { key: k, value: kv.get(k) };
+// The code under test now reads, writes, deletes and enumerates through @forge/kvs; this in-memory KVS holds the same synthetic records the
+// legacy storage double held (kvs.query enumerates them by BEGINS_WITH prefix with limit + cursor, as the platform does).
+vi.mock('@forge/kvs', async () => {
+  const { kvsModuleWithListing } = await import('../__mocks__/kvs-list-source');
+  return kvsModuleWithListing(
+    () => ({
+      get: async (k: string) => (kv.has(k) ? kv.get(k) : undefined),
+      set: async (k: string, v: unknown) => { kv.set(k, v as string); },
+      delete: async (k: string) => { kv.delete(k); },
     }),
-  },
-  api: { asUser: vi.fn(), asApp: vi.fn() },
-}));
+    () => [...kv.keys()].map((key) => ({ key, value: kv.get(key) })),
+  );
+});
+import { kvs } from '@forge/kvs';
 
 import {
   RetentionEnforcer,
@@ -117,10 +120,9 @@ describe('historically unknown tenants (no stored policy, evidence already older
   });
   it('interrupted reconciliation: if the marker cannot be written, nothing is deleted (fail closed) and a retry succeeds', async () => {
     snap('b', 120); snap('old', 500);
-    const forge = await import('@forge/api');
-    const realSet = forge.storage.set as unknown as ReturnType<typeof vi.fn>;
-    realSet.mockImplementationOnce(async () => { throw new Error('storage unavailable'); });
+    const realSet = vi.spyOn(kvs as any, 'set').mockImplementationOnce(async () => { throw new Error('storage unavailable'); });
     await expect(enforce()).rejects.toThrow('storage unavailable');
+    realSet.mockRestore();
     expect(ids()).toBe(2);
     const r = await enforce();
     expect(r.deleted_count).toBe(0); // grace
@@ -327,8 +329,7 @@ describe('R18 audit regressions (fail-closed reconciliation)', () => {
 
   it('a storage listing failure aborts the run: no marker persisted, nothing deleted (audit: list failure was read as "no evidence")', async () => {
     snap('hist', 150); snap('recent', 5);
-    const api = await import('@forge/api');
-    const spy = vi.spyOn(api.storage as any, 'list').mockImplementationOnce(() => { throw new Error('boom'); });
+    const spy = vi.spyOn(kvs as any, 'query').mockImplementationOnce(() => { throw new Error('boom'); });
     await expect(enforce()).rejects.toThrow(/RETENTION_LIST_FAILED/);
     spy.mockRestore();
     expect(kv.has(getRetentionOriginKey(T))).toBe(false);

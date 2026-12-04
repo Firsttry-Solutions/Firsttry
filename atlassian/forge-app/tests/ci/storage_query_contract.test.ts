@@ -1,47 +1,41 @@
 /**
- * UNMOCKED query contract: listByPrefix drives the REAL @forge/storage DefaultQueryBuilder with the REAL startsWith condition and a
- * stub adapter, so the options actually sent to the storage backend are inspected. (A previous version used WhereConditions.beginsWith,
- * which the legacy store would send as BEGINS_WITH, a condition its ListOptions type does not allow.) Not a Forge call.
+ * UNMOCKED query contract: listByPrefix drives the REAL @forge/kvs SDK (real KvsImpl, real StorageApi, real WhereConditions.beginsWith)
+ * against a wire-level stand-in for the KVS HTTP API, so the request actually sent to the platform is inspected. The legacy
+ * storage.query().where('key', startsWith(...)) sent STARTS_WITH; in KVS the same prefix match is BEGINS_WITH with a single value.
+ * (A previous version used the legacy startsWith condition against the legacy query builder.) Not a Forge call.
  */
-import { describe, it, expect, vi } from 'vitest';
-import { createRequire } from 'module';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { installKvsWire } from '../__mocks__/kvs-wire-emulator';
 
-// vitest.config.ts aliases '@forge/api' to a shared mock for every test. This file deliberately swaps the REAL SDK back in.
-vi.mock('@forge/api', async () => {
-  const { createRequire: cr } = await import('module');
-  const real = cr(import.meta.url)('@forge/api');
-  return { ...real, default: real.default };
-});
+// vitest.setup.ts replaces @forge/kvs with a fake for every test. This file deliberately swaps the REAL SDK back in.
+vi.mock('@forge/kvs', async () => await vi.importActual('@forge/kvs'));
 import { listByPrefix } from '../../src/infra/list_by_prefix';
+import { WhereConditions } from '@forge/kvs';
 
-const req = createRequire(import.meta.url);
-function require_path() { return req.resolve('@forge/storage').replace(/out[\\/]index\.js$/, 'out/query-api.js'); }
-const api: any = req('@forge/api');
-const { DefaultQueryBuilder } = req(require_path());
+let wire: ReturnType<typeof installKvsWire>;
+beforeEach(() => { wire = installKvsWire(); });
+afterEach(() => { wire.restore(); });
 
-describe('listByPrefix against the real legacy query builder', () => {
-  it('sends STARTS_WITH with a single value, limit 100, and follows nextCursor', async () => {
-    const sent: any[] = [];
-    const pages = [
-      { results: [{ key: 'p:1', value: 1 }], nextCursor: 'c1' },
-      { results: [{ key: 'p:2', value: 2 }] },
-    ];
-    const adapter = { list: async (opts: any) => { sent.push(JSON.parse(JSON.stringify(opts))); return pages[sent.length - 1]; } };
-    const spy = vi.spyOn(api.storage, 'query').mockImplementation(() => new DefaultQueryBuilder(adapter));
-    try {
-      const out = await listByPrefix('p:');
-      expect(out.map((r) => r.key)).toEqual(['p:1', 'p:2']);
-    } finally { spy.mockRestore(); }
-    expect(sent).toHaveLength(2);
-    for (const o of sent) {
-      expect(o.where).toEqual([{ field: 'key', condition: 'STARTS_WITH', value: 'p:' }]);
-      expect(o.limit).toBe(100);
+describe('listByPrefix against the real @forge/kvs query builder', () => {
+  it('sends BEGINS_WITH with a single value, limit 100, and follows the cursor (sent as "after")', async () => {
+    for (let i = 0; i < 250; i++) wire.seedLegacy(`p:${String(i).padStart(3, '0')}`, i);
+    wire.seedLegacy('q:other', 'x');
+    const out = await listByPrefix('p:');
+    expect(out).toHaveLength(250);
+    expect(out.every((r) => r.key.startsWith('p:'))).toBe(true);
+    expect(out[0]).toEqual({ key: 'p:000', value: 0 });
+    const queries = wire.requests.filter((r) => r.path === '/api/v1/query');
+    expect(queries).toHaveLength(3);
+    for (const q of queries) {
+      expect(q.body.where).toEqual([{ property: 'key', condition: 'BEGINS_WITH', values: ['p:'] }]);
+      expect(q.body.limit).toBe(100);
     }
-    expect(sent[0].cursor).toBeUndefined();
-    expect(sent[1].cursor).toBe('c1');
+    expect(queries[0].body.after).toBeUndefined();
+    expect(queries[1].body.after).toBe('p:099');
+    expect(queries[2].body.after).toBe('p:199');
   });
-  it('the condition helper used is the legacy startsWith, never the custom-entity BEGINS_WITH clause', () => {
-    expect(JSON.stringify(api.startsWith('x'))).toContain('STARTS_WITH');
-    expect(JSON.stringify(api.WhereConditions.beginsWith('x'))).toContain('BEGINS_WITH');
+  it('the condition helper used is the KVS beginsWith clause, never the legacy STARTS_WITH', () => {
+    expect(JSON.stringify(WhereConditions.beginsWith('x'))).toContain('BEGINS_WITH');
+    expect(JSON.stringify(WhereConditions.beginsWith('x'))).not.toContain('STARTS_WITH');
   });
 });

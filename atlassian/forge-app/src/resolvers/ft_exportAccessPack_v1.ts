@@ -19,7 +19,6 @@
  */
 
 import api from '@forge/api';
-import { storage } from '@forge/api';
 import { computeExportEligibilityGate } from '../utils/exportEligibilityGate'; // v7.50: shared gate
 import { makeDeterministicZip, ZipInputFile } from '../zip/deterministicZip'; // v7.55: real PK-header ZIP
 import { failClosed } from '../shared/failClosed';

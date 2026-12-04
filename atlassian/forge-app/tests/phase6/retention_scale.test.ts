@@ -18,41 +18,22 @@ import {
 } from '../../src/phase6/snapshot_storage';
 import { Snapshot, RetentionPolicy } from '../../src/phase6/snapshot_model';
 import { computeCanonicalHash } from '../../src/phase6/canonicalization';
-import * as forgeApi from '@forge/api';
 
 // Store for storage query mock data - will be set by tests
 let storageGetManyMockResults: Array<{ key: string; value: any }> = [];
 
-// Mock @forge/api storage with cursor pagination support
-vi.mock('@forge/api', () => ({
-  storage: {
-    set: vi.fn(),
-    get: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async function* ({ prefix }) {
-      // Return async iterable of storage items matching prefix
-      for (const item of storageGetManyMockResults) {
-        if (item.key.startsWith(prefix)) {
-          yield item;
-        }
-      }
-    }),
-    query: vi.fn().mockReturnValue({
-      where: vi.fn().mockReturnValue({
-        getMany: vi.fn(async () => ({
-          results: storageGetManyMockResults,
-        })),
-        getKeys: vi.fn(),
-      }),
-    }),
-  },
-  api: {
-    asUser: vi.fn(),
-    asApp: vi.fn(),
-  },
+// The code under test reads, writes, deletes and enumerates through @forge/kvs. These doubles replace the legacy @forge/api storage
+// doubles one-for-one: get/set/delete, and kvs.query() enumerating storageGetManyMockResults by BEGINS_WITH prefix with limit + cursor.
+const mockStorage = vi.hoisted(() => ({
+  set: vi.fn(), get: vi.fn(), delete: vi.fn(), query: vi.fn(),
 }));
-
-const mockStorage = forgeApi.storage;
+vi.mock('@forge/kvs', () => ({
+  kvs: mockStorage, default: mockStorage,
+  MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME', CREATED_AT: 'CREATED_AT', UPDATED_AT: 'UPDATED_AT' },
+  WhereConditions: { beginsWith: (value: string) => ({ condition: 'BEGINS_WITH', values: [value] }) },
+}));
+import { queryBuilderOver } from '../__mocks__/kvs-list-source';
+function installQuery() { mockStorage.query.mockImplementation(() => queryBuilderOver(() => storageGetManyMockResults)); }
 
 describe('Retention Enforcement at Scale', () => {
   let snapshotStorage: SnapshotStorage;
@@ -64,6 +45,7 @@ describe('Retention Enforcement at Scale', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    installQuery();
     storageGetManyMockResults = [];  // Reset kvs mock data for this test
     snapshotStorage = new SnapshotStorage(tenantId, cloudId);
     enforcer = new RetentionEnforcer(tenantId, cloudId);
@@ -98,7 +80,6 @@ describe('Retention Enforcement at Scale', () => {
       const keys = snapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-daily-${i}`);
 
       // Mock storage operations for bulk snapshots
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
 
       // Also set kvs mock data
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
@@ -144,7 +125,6 @@ describe('Retention Enforcement at Scale', () => {
       }));
 
       const keys = snapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-weekly-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
       mockStorage.get.mockImplementation((key) => {
@@ -183,7 +163,6 @@ describe('Retention Enforcement at Scale', () => {
       }));
 
       const keys = snapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
       mockStorage.get.mockImplementation((key) => {
@@ -245,7 +224,6 @@ describe('Retention Enforcement at Scale', () => {
       });
 
       const keys = snapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
       // This test exercises age-based deletion at max_days, so the tenant carries an EXPLICIT 90-day policy.
@@ -298,7 +276,6 @@ describe('Retention Enforcement at Scale', () => {
       }));
 
       const keys = largeSnapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
       mockStorage.get.mockImplementation((key) => {
@@ -344,7 +321,6 @@ describe('Retention Enforcement at Scale', () => {
       }));
 
       const keys = recentSnapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
       mockStorage.get.mockImplementation((key) => {
@@ -417,7 +393,6 @@ describe('Retention Enforcement at Scale', () => {
       const originalHashes = snapshots.map(s => s.canonical_hash);
 
       const keys = snapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
       mockStorage.get.mockImplementation((key) => {
@@ -483,9 +458,10 @@ describe('Retention Enforcement at Scale', () => {
         payload: {},
       }));
 
-      mockStorage.query().where().getKeys
-        .mockResolvedValueOnce(dailySnapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-daily-${i}`))
-        .mockResolvedValueOnce(weeklySnapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-weekly-${i}`));
+      storageGetManyMockResults = [
+        ...dailySnapshots.map((_, i) => ({ key: `${tenantId}:phase6_snapshot:snap-daily-${i}`, value: null })),
+        ...weeklySnapshots.map((_, i) => ({ key: `${tenantId}:phase6_snapshot:snap-weekly-${i}`, value: null })),
+      ];
 
       mockStorage.get.mockImplementation((key) => {
         if (key.includes('daily')) {

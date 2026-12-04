@@ -12,7 +12,7 @@
  */
 
 import { resolveTenantKeyOrNull } from "../security/resolveTenantKey";
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import { emitResolverErrorLog, classifyError } from "./backbone_error_handling";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { buildInvocationMeta } from "../security/invocationMeta";
@@ -55,7 +55,7 @@ async function readSnapshotStatus(tenantKey: string): Promise<{
 }> {
   try {
     // Try to read the latest snapshot metadata
-    const snapshotMeta = await storage.get(`snapshot:meta:${tenantKey}`);
+    const snapshotMeta = await kvs.get(`snapshot:meta:${tenantKey}`);
     
     if (snapshotMeta) {
       const meta = snapshotMeta as any;
@@ -98,7 +98,7 @@ async function writeFirstSnapshot(tenantKey: string): Promise<{
     };
     
     // Write to storage
-    await storage.set(`snapshot:meta:${tenantKey}`, snapshotMeta);
+    await kvs.set(`snapshot:meta:${tenantKey}`, snapshotMeta);
     
     // Emit success marker for proof gates
     console.log(JSON.stringify({

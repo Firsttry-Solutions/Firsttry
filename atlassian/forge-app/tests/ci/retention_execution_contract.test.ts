@@ -74,10 +74,14 @@ describe('retention execution contract (current state: not scheduled, not reacha
 });
 
 describe('platform TTL contract (found by the final audit)', () => {
-  it('snapshot and run records pass a 90-day ttl argument that the legacy storage API ignores, and the docs say so', () => {
+  it('snapshot and run records are written through @forge/kvs WITHOUT a ttl (the legacy API ignored the former 90-day ttl, so they never expired; retention is policy-driven), and the docs say they do not expire', () => {
     const t = fs.readFileSync(path.join(SRC, 'phase6/snapshot_storage.ts'), 'utf8');
-    expect((t.match(/const ttl = 90 \* 24 \* 60 \* 60;/g) || []).length).toBe(2);
-    expect((t.match(/\{ ttl \}/g) || []).length).toBe(2);
+    expect(t).toMatch(/from '@forge\/kvs'/);
+    expect(t).not.toMatch(/from '@forge\/api'/);
+    expect(t).not.toMatch(/const ttl = /);
+    expect(t).not.toMatch(/kvs\.set\([^;]*ttl/);
+    expect(t).toContain('await kvs.set(key, JSON.stringify(run));');
+    expect(t).toContain('await kvs.set(key, JSON.stringify(snapshot));');
     const doc = fs.readFileSync(path.join(APP, '../../docs/release/R18_RETENTION_AND_ENTITLEMENT.md'), 'utf8');
     expect(doc).toMatch(/silently IGNORED/);
     expect(doc).toMatch(/records currently do not expire/);

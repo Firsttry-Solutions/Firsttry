@@ -7,7 +7,6 @@
  * Response shape is sealed and exact.
  */
 
-import { storage } from '@forge/api';
 import { generateTrustSnapshot } from '../core/audit_snapshot/generateTrustSnapshot';
 import { toCanonicalJson } from '../core/audit_snapshot/canonicalJson';
 import { sha256Hex } from '../core/audit_snapshot/hash';
