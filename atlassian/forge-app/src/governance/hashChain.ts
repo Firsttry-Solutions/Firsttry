@@ -49,6 +49,8 @@ export interface SnapshotHashChain {
   readonly appendedUtc: string;      // ISO 8601 timestamp of append
   readonly schemaVersion: string;
   readonly ruleSetVersion: string;
+  /** Key of the snapshot this entry registers. Informational (not part of any hash); it makes the chain a strictly enumerable membership list of the stored snapshots. Absent on entries written by earlier versions. */
+  readonly snapshotKey?: string;
 }
 
 export type SnapshotChainBlockMaterial = {
@@ -232,7 +234,8 @@ async function loadChainState(nowMs: number = Date.now()): Promise<ChainState | 
  */
 export async function appendToChain(
   payload: unknown,
-  appendedUtc: string
+  appendedUtc: string,
+  extra?: { snapshotKey?: string }
 ): Promise<SnapshotHashChain> {
   // Validate snapshot payload — throws on incomplete input
   validateSnapshotPayload(payload);
@@ -267,6 +270,7 @@ export async function appendToChain(
       appendedUtc,
       schemaVersion: snapshotPayload.schemaVersion,
       ruleSetVersion: snapshotPayload.ruleSetVersion,
+      ...(typeof extra?.snapshotKey === 'string' ? { snapshotKey: extra.snapshotKey } : {}),
     };
     try {
       // Atomic claim of the next index: exactly one concurrent appender can create this record.

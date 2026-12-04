@@ -34,6 +34,17 @@ export async function setWithRetention<T>(key: string, value: T): Promise<void> 
   await kvs.set(key, value, { ttl: RETENTION_TTL });
 }
 
+/**
+ * Write several records as ONE atomic transaction (all committed or none), each expiring 90 days after this write. Used so a snapshot and
+ * the pointers and history index that make it reachable can never be persisted separately.
+ */
+export async function commitWithRetention(items: Array<[string, unknown]>): Promise<void> {
+  if (items.length === 0 || items.length > 25) throw new Error('commitWithRetention: 1 to 25 records per transaction');
+  let tx = kvs.transact();
+  for (const [key, value] of items) tx = tx.set(key, value, undefined, { ttl: RETENTION_TTL });
+  await tx.execute();
+}
+
 /** Read a value, returning undefined when it is expired (even if Atlassian has not physically deleted it yet). */
 export async function readLive<T = any>(key: string, nowMs: number = Date.now()): Promise<T | undefined> {
   const r = await kvs.get<T>(key, { metadataFields: [MetadataField.EXPIRE_TIME] });

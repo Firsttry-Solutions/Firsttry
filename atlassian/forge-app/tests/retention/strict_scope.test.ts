@@ -11,7 +11,7 @@ const backing = state.backing;
 vi.mock('@forge/kvs', async () => {
   const { createFakeKvs } = await import('../__mocks__/kvs-fake');
   state.fake = createFakeKvs(() => ({ get: async (k: string) => state.backing.get(k), set: async (k: string, v: unknown) => { state.backing.set(k, v); }, delete: async (k: string) => { state.backing.delete(k); } }));
-  return { kvs: state.fake.kvs, default: state.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, WhereConditions: { beginsWith: (x: string) => x } };
+  return { kvs: state.fake.kvs, default: state.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, WhereConditions: { beginsWith: (x: string) => x }, Filter: state.fake.Filter, FilterConditions: state.fake.FilterConditions };
 });
 vi.mock('@forge/api', () => ({
   storage: { get: vi.fn(async (k: string) => state.legacy.get(k)), set: vi.fn(async (k: string, v: unknown) => { state.legacy.set(k, v); }), delete: vi.fn(async (k: string) => { state.legacy.delete(k); }) },
@@ -33,7 +33,7 @@ const seed = (n: number) => {
   put('ft:unrelated:setting', { keep: true });
 };
 const authorised = (n: number) => new Set<string>([...Array.from({ length: n }, (_, i) => snapKey(i)), ...Array.from({ length: n }, (_, i) => chainKey(i)), 'ft:snapshot:last:v1', 'ft:snapshot:index:v1', CHAIN_HEAD_KEY]);
-const noise = (k: string) => k === DELETE_TOKEN_KEY || k.startsWith('ft:scan:lock');
+const noise = (k: string) => k === DELETE_TOKEN_KEY || k.startsWith('ft:scan:lock') || k.startsWith('__entity__:ftlock');
 const keysNow = () => new Set([...backing.keys()].filter((k) => !noise(k) && k !== DELETE_JOB_KEY));
 const preview = async () => (await call({ action: 'PREVIEW' })) as any;
 const confirm = (t: string) => call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' }) as Promise<any>;

@@ -11,7 +11,7 @@ const backing = state.backing;
 vi.mock('@forge/kvs', async () => {
   const { createFakeKvs } = await import('../__mocks__/kvs-fake');
   state.fake = createFakeKvs(() => ({ get: async (k: string) => state.backing.get(k), set: async (k: string, v: unknown) => { state.backing.set(k, v); }, delete: async (k: string) => { state.backing.delete(k); } }));
-  return { kvs: state.fake.kvs, default: state.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, WhereConditions: { beginsWith: (x: string) => x } };
+  return { kvs: state.fake.kvs, default: state.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, WhereConditions: { beginsWith: (x: string) => x }, Filter: state.fake.Filter, FilterConditions: state.fake.FilterConditions };
 });
 vi.mock('@forge/api', () => ({
   storage: { get: vi.fn(async (k: string) => state.legacy.get(k)), set: vi.fn(async (k: string, v: unknown) => { state.legacy.set(k, v); }), delete: vi.fn(async (k: string) => { state.legacy.delete(k); }) },
@@ -60,7 +60,7 @@ describe('CAPACITY: key-list threshold below, at and above the limit', () => {
     let r = await confirm(p.confirmationToken); const perCall: any[] = [{ ...ops }]; let calls = 1;
     for (; r.status === 'IN_PROGRESS' && calls < 60; calls++) { const before = { ...ops }; r = await call({ action: 'CONTINUE' }); perCall.push({ get: ops.get - before.get, query: ops.query - before.query, batchDelete: ops.batchDelete - before.batchDelete }); }
     process.stdout.write(`CAPACITY invocations=${calls} first=${JSON.stringify(perCall[0])} typical=${JSON.stringify(perCall[1])} last=${JSON.stringify(perCall[perCall.length - 1])}\n`);
-    expect(r.status).toBe('DELETED'); expect([...backing.keys()].filter((k) => !k.startsWith('ft:scan') && k !== DELETE_TOKEN_KEY)).toEqual([]);
+    expect(r.status).toBe('DELETED'); expect([...backing.keys()].filter((k) => !k.startsWith('ft:scan') && !k.startsWith('__entity__:ftlock') && k !== DELETE_TOKEN_KEY)).toEqual([]);
     expect(Math.max(...perCall.map((c) => c.get))).toBeLessThan(4 * MANIFEST_MAX_KEYS + 200);
   });
 });
@@ -69,7 +69,7 @@ describe('transient platform errors (throttling) during a continuation', () => {
   it('a throttled read fails that invocation without deleting anything outside the authorisation; the next continuation completes', async () => {
     seedKeys(300); const p = await preview(); const first = await confirm(p.confirmationToken); expect(first.status).toBe('IN_PROGRESS');
     const g = state.fake.kvs.get; let armed = true;
-    state.fake.kvs.get = async (...a: any[]) => { if (armed) { armed = false; throw Object.assign(new Error('Too Many Requests'), { code: 'TOO_MANY_REQUESTS', responseDetails: { status: 429 } }); } return g(...a); };
+    state.fake.kvs.get = async (...a: any[]) => { if (armed && String(a[0]).startsWith('ft:snapshot:governance:')) { armed = false; throw Object.assign(new Error('Too Many Requests'), { code: 'TOO_MANY_REQUESTS', responseDetails: { status: 429 } }); } return g(...a); };
     await expect(call({ action: 'CONTINUE' })).rejects.toThrow('Too Many Requests');
     state.fake.kvs.get = g; let r: any = { status: 'IN_PROGRESS' };
     for (let i = 0; i < 20 && r.status === 'IN_PROGRESS'; i++) r = await call({ action: 'CONTINUE' });

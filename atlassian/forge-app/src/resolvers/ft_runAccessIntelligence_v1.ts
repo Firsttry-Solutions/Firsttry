@@ -21,7 +21,8 @@
 import api, { storage } from '@forge/api';
 import { acquireLock, releaseLock } from '../infra/kvlock';
 import { deletionInProgress, revokeDeletionConfirmation } from './ft_deleteSnapshots_v1';
-import { setWithRetention, readLive, liveHistory, purgeExpiredSnapshots } from '../infra/retention';
+import { commitWithRetention, readLive, liveHistory, purgeExpiredSnapshots } from '../infra/retention';
+import { kvs } from '@forge/kvs';
 // @ts-ignore route() is exported from @forge/api but TS definitions may lag
 const { route } = require('@forge/api') as typeof import('@forge/api');
 import { appendToChain } from '../governance/hashChain';
@@ -185,11 +186,12 @@ export const handler = async (request: any): Promise<any> => {
     });
 
     // STEP 9: Persist snapshot to storage (FIX: separate payload vs dashboard-meta)
-    const snapshotId = `ft:snapshot:governance:${Date.now()}`;
+    // Unique id: a strict read proves no record already holds it (ids are millisecond timestamps; the lock serialises collections, this guards the rest).
+    let idMs = Date.now();
+    while ((await kvs.get(`ft:snapshot:governance:${idMs}`)) !== undefined) idMs++;
+    const snapshotId = `ft:snapshot:governance:${idMs}`;
     const createdAtUtc = new Date().toISOString();
 
-    // 9A) Payload store (full Phase 1 data for export handler)
-    await setWithRetention(snapshotId, snapshot);
 
     // 9B) Dashboard meta store (contract pointer — L0-compatible so isValid passes)
     // NOTE: schemaVersion MUST be "L0" for dashboard validator (gadget-resolver isValid check).
@@ -223,20 +225,45 @@ export const handler = async (request: any): Promise<any> => {
       },
     };
 
-    await setWithRetention("ft:snapshot:last:v1", dashboardMeta);
     // Snapshot history index (aggregates only, newest first, capped): lets the customer list and re-export previous snapshots.
-    let historyIndexWritten = true;
+    const prev = (await readLive('ft:snapshot:index:v1')) as any;
+    const entries: any[] = liveHistory(prev?.entries);
+    entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0, findingKeys: ((snapshot.accessGrants?.findings ?? []) as any[]).filter((f: any) => f.severity !== 'INFO').flatMap((f: any) => (f.appliesTo as string[]).map(k => `${f.id}:${k}`)).slice(0, 300), grantsStatus: snapshot.accessGrants?.status ?? 'NOT_EVALUATED' });
+    // STEP 10 (before persistence): REGISTER the snapshot in the hash chain. The chain entry names the snapshot key, so every snapshot that is
+    // ever persisted is already recorded in a strictly enumerable list; a failure here persists nothing.
+    // Build a minimal valid SnapshotPayload for the hash chain. No PII, only structural governance metadata.
+    const chainAppendedUtc = new Date().toISOString();
+    const chainPayload = buildPhase1ChainPayload({
+      siteId: snapshot.siteId || 'jira-site-001',
+      generatedUtc: createdAtUtc,
+      totalUsers: snapshot.totals?.totalUsers ?? 0,
+      activeUsers: snapshot.totals?.activeUsers ?? 0,
+      externalUsers: snapshot.totals?.externalUsers ?? 0,
+      globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0,
+      publicProjectCount: snapshot.exposure?.publicProjects?.length ?? 0,
+      toxicFindingCount: snapshot.toxicFindings?.length ?? 0,
+      riskScore: snapshot.riskModel?.finalRiskScore ?? 0,
+      canonicalHash: snapshot.canonicalHash,
+    });
     try {
-      const prev = (await readLive('ft:snapshot:index:v1')) as any;
-      const entries: any[] = liveHistory(prev?.entries);
-      entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0, findingKeys: ((snapshot.accessGrants?.findings ?? []) as any[]).filter((f: any) => f.severity !== 'INFO').flatMap((f: any) => (f.appliesTo as string[]).map(k => `${f.id}:${k}`)).slice(0, 300), grantsStatus: snapshot.accessGrants?.status ?? 'NOT_EVALUATED' });
-      await setWithRetention('ft:snapshot:index:v1', { schemaVersion: 1, entries: liveHistory(entries) });
-    } catch (idxErr: any) {
-      // The snapshot itself is already stored and authoritative; the history index is a derived list. The failure is reported, not hidden.
-      historyIndexWritten = false;
-      console.error('[FT_SNAPSHOT_INDEX_WRITE_FAILED]', JSON.stringify({ errorCode: 'FT_HISTORY_INDEX_WRITE_FAILED', reason: String(idxErr?.message || idxErr).slice(0, 120) }));
+      const chainEntry = await appendToChain(chainPayload, chainAppendedUtc, { snapshotKey: snapshotId });
+      console.log(JSON.stringify({
+        marker: '[FT_PROOF_PHASE1_CHAIN_APPEND_OK]',
+        chainIndex: chainEntry.chainIndex,
+        snapshotHash: chainEntry.snapshotHash.slice(0, 12),
+      }));
+    } catch (chainErr: any) {
+      throw failClosed('FT_PROOF_PHASE1_CHAIN_APPEND_FAILED', 'Cannot append snapshot to hash chain', chainErr);
     }
-    await setWithRetention("ft:snapshot:latest:governance", dashboardMeta);
+
+    // 9) ONE atomic commit: the snapshot payload, both latest pointers and the history index are persisted together or not at all, so no
+    //    snapshot can exist without the records that make it reachable.
+    await commitWithRetention([
+      [snapshotId, snapshot],
+      ['ft:snapshot:last:v1', dashboardMeta],
+      ['ft:snapshot:index:v1', { schemaVersion: 1, entries: liveHistory(entries) }],
+      ['ft:snapshot:latest:governance', dashboardMeta],
+    ]);
 
     // v7.50: Proof marker — snapshot totals persistence
     console.log("[FT_PROOF_BACKEND_SNAPSHOT_PERSIST_TOTALS]", JSON.stringify({
@@ -256,33 +283,6 @@ export const handler = async (request: any): Promise<any> => {
     }));
 
     console.log(`[FT_ACCESS_SCAN_COMPLETE] Snapshot saved: ${snapshotId}, hash: ${snapshot.canonicalHash}`);
-
-    // ── STEP 10: Append governance snapshot to enterprise hash chain ──
-    // Build a minimal valid SnapshotPayload for the hash chain.
-    // No PII — only structural governance metadata.
-    const chainAppendedUtc = new Date().toISOString();
-    const chainPayload = buildPhase1ChainPayload({
-      siteId: snapshot.siteId || 'jira-site-001',
-      generatedUtc: createdAtUtc,
-      totalUsers: snapshot.totals?.totalUsers ?? 0,
-      activeUsers: snapshot.totals?.activeUsers ?? 0,
-      externalUsers: snapshot.totals?.externalUsers ?? 0,
-      globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0,
-      publicProjectCount: snapshot.exposure?.publicProjects?.length ?? 0,
-      toxicFindingCount: snapshot.toxicFindings?.length ?? 0,
-      riskScore: snapshot.riskModel?.finalRiskScore ?? 0,
-      canonicalHash: snapshot.canonicalHash,
-    });
-    try {
-      const chainEntry = await appendToChain(chainPayload, chainAppendedUtc);
-      console.log(JSON.stringify({
-        marker: '[FT_PROOF_PHASE1_CHAIN_APPEND_OK]',
-        chainIndex: chainEntry.chainIndex,
-        snapshotHash: chainEntry.snapshotHash.slice(0, 12),
-      }));
-    } catch (chainErr: any) {
-      throw failClosed('FT_PROOF_PHASE1_CHAIN_APPEND_FAILED', 'Cannot append snapshot to hash chain', chainErr);
-    }
 
     // Opportunistic retention housekeeping (no scheduled job): remove snapshot payloads written before TTLs existed that are now past retention.
     await purgeExpiredSnapshots();
@@ -306,7 +306,7 @@ export const handler = async (request: any): Promise<any> => {
       snapshotId,
       canonicalHash: snapshot.canonicalHash,
       riskTier,
-      historyIndexWritten,
+      historyIndexWritten: true,          // the index is part of the atomic commit above
       counts: {
         totalUsers: users.length,
         activeUsers: users.filter((u: any) => u.active).length,

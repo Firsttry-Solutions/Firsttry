@@ -11,6 +11,22 @@ app:
   description: FirstTry Governance - Atlassian Dual-Layer Integration
   runtime:
     name: nodejs22.x
+  # Coordination lease for evidence collection and deletion (src/infra/kvlock.ts). A Custom Entity Store record, because conditional
+  # transactions (compare-and-swap takeover of an expired lease, owner-checked release) exist only for entities. It holds no evidence.
+  storage:
+    entities:
+      - name: ftlock
+        attributes:
+          owner:
+            type: string
+          generation:
+            type: integer
+          acquiredMs:
+            type: integer
+          expiresAtMs:
+            type: integer
+          purpose:
+            type: string
 
 modules:
   # Dashboard Gadget (Custom UI for Jira dashboards)

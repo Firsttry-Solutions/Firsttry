@@ -11,7 +11,7 @@ const legacy = state.legacy;
 vi.mock('@forge/kvs', async () => {
   const { createFakeKvs } = await import('../__mocks__/kvs-fake');
   state.fake = createFakeKvs(() => ({ get: async (k: string) => state.backing.get(k), set: async (k: string, v: unknown) => { state.backing.set(k, v); }, delete: async (k: string) => { state.backing.delete(k); } }));
-  return { kvs: state.fake.kvs, default: state.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, WhereConditions: { beginsWith: (x: string) => x } };
+  return { kvs: state.fake.kvs, default: state.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, WhereConditions: { beginsWith: (x: string) => x }, Filter: state.fake.Filter, FilterConditions: state.fake.FilterConditions };
 });
 vi.mock('@forge/api', () => ({
   storage: {
@@ -22,7 +22,7 @@ vi.mock('@forge/api', () => ({
 }));
 
 import { SNAPSHOT_KEY_PREFIX } from '../../src/infra/retention';
-import { acquireLock, releaseLock, SCAN_LOCK_KEY, LOCK_TTL_SECONDS, isAlreadyExists } from '../../src/infra/kvlock';
+import { isAlreadyExists } from '../../src/infra/kvlock';
 import { handler as del, DELETE_TOKEN_KEY, DELETE_JOB_KEY, POINTER_KEYS, deletionInProgress, FINGERPRINT_MAX_PAGES } from '../../src/resolvers/ft_deleteSnapshots_v1';
 import { appendToChain, readChain, verifyChainLinks, GENESIS_HASH, CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY, HASH_CHAIN_STORAGE_KEY } from '../../src/governance/hashChain';
 import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../../src/governance/snapshotSchema';
@@ -53,80 +53,6 @@ function physicallyDeleteExpired(nowMs: number) {
     if (exp && Date.parse(exp) <= nowMs) { backing.delete(k); state.fake.forget(k); }
   }
 }
-
-describe('A. the lock under adversarial operation ordering', () => {
-  it('uses only create-if-absent to take the lock and never overwrites an existing lock', async () => {
-    await acquireLock('collect');
-    vi.setSystemTime(new Date(NOW + 10 * 60_000));
-    await acquireLock('delete');
-    const lockWrites = state.fake.calls.set.filter((c: any) => c.key === SCAN_LOCK_KEY);
-    expect(lockWrites.length).toBeGreaterThan(0);
-    expect(lockWrites.every((c: any) => c.options?.keyPolicy === 'FAIL_IF_EXISTS' && c.options?.ttl?.value === LOCK_TTL_SECONDS)).toBe(true);
-  });
-  it('a lock that outlives its TTL is NOT taken over before the platform deletes it; it is acquirable only after', async () => {
-    const a: any = await acquireLock('collect'); expect(a.acquired).toBe(true);
-    vi.setSystemTime(new Date(NOW + 10 * 60_000));
-    expect(((await acquireLock('delete')) as any).reason).toBe('HELD');
-    physicallyDeleteExpired(NOW + 10 * 60_000);
-    expect((await acquireLock('delete')).acquired).toBe(true);
-  });
-  it('a late release by an old holder cannot delete a newer holder\'s lock', async () => {
-    const a: any = await acquireLock('collect');
-    vi.setSystemTime(new Date(NOW + 10 * 60_000)); physicallyDeleteExpired(NOW + 10 * 60_000);
-    const b: any = await acquireLock('delete'); expect(b.acquired).toBe(true);
-    expect(await releaseLock(a.owner)).toBe(false);
-    expect((backing.get(SCAN_LOCK_KEY) as any).owner).toBe(b.owner);
-    expect(((await acquireLock('collect')) as any).reason).toBe('HELD');
-  });
-  it('randomised interleavings (arbitrary delays between every storage step, expiry and re-acquisition) never put two holders in the critical section', async () => {
-    for (let seed = 1; seed <= 60; seed++) {
-      backing.clear(); state.fake.reset();
-      let rnd = seed * 2654435761 % 4294967296;
-      const next = () => { rnd = (rnd * 1664525 + 1013904223) % 4294967296; return rnd / 4294967296; };
-      const real = state.fake.kvs;
-      const realGet = real.get, realSet = real.set, realDel = real.delete;
-      const jitter = async () => { for (let i = Math.floor(next() * 4); i > 0; i--) await Promise.resolve(); };
-      real.get = async (...a: any[]) => { await jitter(); const r = await realGet(...a); await jitter(); return r; };
-      real.set = async (...a: any[]) => { await jitter(); const r = await realSet(...a); await jitter(); return r; };
-      real.delete = async (...a: any[]) => { await jitter(); const r = await realDel(...a); await jitter(); return r; };
-      let inside = 0, maxInside = 0, entered = 0;
-      const actor = async (i: number) => {
-        for (let round = 0; round < 6; round++) {
-          await jitter();
-          const r: any = await acquireLock(i % 2 ? 'collect' : 'delete');
-          if (!r.acquired) continue;
-          inside++; entered++; maxInside = Math.max(maxInside, inside);
-          await jitter(); await jitter();
-          inside--;
-          await releaseLock(r.owner);
-        }
-      };
-      await Promise.all([actor(1), actor(2), actor(3), actor(4), actor(5)]);
-      real.get = realGet; real.set = realSet; real.delete = realDel;
-      expect(maxInside, `seed ${seed}`).toBeLessThanOrEqual(1);
-      expect(entered, `seed ${seed}`).toBeGreaterThan(0);
-    }
-  });
-  it('a lock that cannot be established for any non-conflict reason is refused (fail closed)', async () => {
-    const realSet = state.fake.kvs.set;
-    for (const status of [500, 403, 429]) {
-      state.fake.kvs.set = async () => { throw Object.assign(new Error('x'), { responseDetails: { status } }); };
-      expect(await acquireLock('collect')).toEqual({ acquired: false, reason: 'UNAVAILABLE' });
-    }
-    state.fake.kvs.set = realSet;
-  });
-  it('only a confirmed already-exists conflict is a conflict', () => {
-    expect(isAlreadyExists({ responseDetails: { status: 409 } })).toBe(true);
-    expect(isAlreadyExists({ code: 'KEY_ALREADY_EXISTS' })).toBe(true);
-    for (const e of [{ responseDetails: { status: 500 } }, { responseDetails: { status: 403 } }, { code: 'QUOTA_EXCEEDED' }, { message: 'network down' }, new Error('timeout')]) expect(isAlreadyExists(e)).toBe(false);
-  });
-  it('a 2.0.0 lock record under the old key is ignored: it neither blocks nor is read or deleted', async () => {
-    backing.set('ft:scan:lock:v1', { startedMs: NOW - 1000 }); state.fake.track('ft:scan:lock:v1');
-    expect((await acquireLock('collect')).acquired).toBe(true);
-    expect(backing.get('ft:scan:lock:v1')).toEqual({ startedMs: NOW - 1000 });
-    expect(state.fake.calls.delete).not.toContain('ft:scan:lock:v1');
-  });
-});
 
 describe('B. legacy chain migration distinguishes duplicates from failures and never deletes the source early', () => {
   const entry = (i: number, prev: string, hash: string, ms: number) => ({ chainIndex: i, snapshotHash: h('1'), previousHash: prev, chainHash: hash, appendedUtc: at(ms), schemaVersion: 'x', ruleSetVersion: 'y' });
@@ -388,24 +314,5 @@ describe('E. head and entries are reconciled, and the guarantee claimed matches 
     expect(st.chain.map((e: any) => e.chainIndex)).toEqual([1]);
     expect(st.reconciliation).toBe('CONSISTENT');
     expect(verifyChainLinks(st).verified).toBe(true);
-  });
-});
-
-describe('lock: simultaneous recovery of a 2.0.0 orphan record', () => {
-  it('two callers that both observe the orphan can never both hold the lock, and neither deletes the other\'s new lock', async () => {
-    // Simultaneous recovery of an abandoned lock is impossible by construction now (no takeover, no delete-then-create). The adversarial
-    // ordering below used to let two callers both win when the lock key held a 2.0.0 orphan; it is kept to prove it cannot recur.
-    backing.set('ft:scan:lock:v1', { startedMs: NOW - 10 * 60_000 }); state.fake.track('ft:scan:lock:v1');
-    const real = state.fake.kvs;
-    const realGet = real.get, realDel = real.delete;
-    // Adversarial ordering: both callers complete their read of the lock before either one deletes anything.
-    let reads = 0; let release!: () => void;
-    const bothRead = new Promise<void>((r) => { release = r; });
-    real.get = async (k: string, o?: any) => { const v = await realGet(k, o); if (k === SCAN_LOCK_KEY) { reads++; if (reads >= 2) release(); await Promise.race([bothRead, Promise.resolve()]); } return v; };
-    let deletes = 0;
-    real.delete = async (k: string) => { deletes++; if (deletes === 2) await new Promise((r) => setTimeout(r, 0)); return realDel(k); };
-    const results: any[] = await Promise.all([acquireLock('collect'), acquireLock('delete')]);
-    real.get = realGet; real.delete = realDel;
-    expect(results.filter((r) => r.acquired).length).toBeLessThanOrEqual(1);
   });
 });

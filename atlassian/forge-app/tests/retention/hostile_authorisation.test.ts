@@ -11,7 +11,7 @@ const legacy = state.legacy;
 vi.mock('@forge/kvs', async () => {
   const { createFakeKvs } = await import('../__mocks__/kvs-fake');
   state.fake = createFakeKvs(() => ({ get: async (k: string) => state.backing.get(k), set: async (k: string, v: unknown) => { state.backing.set(k, v); }, delete: async (k: string) => { state.backing.delete(k); } }));
-  return { kvs: state.fake.kvs, default: state.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, WhereConditions: { beginsWith: (x: string) => x } };
+  return { kvs: state.fake.kvs, default: state.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, WhereConditions: { beginsWith: (x: string) => x }, Filter: state.fake.Filter, FilterConditions: state.fake.FilterConditions };
 });
 vi.mock('@forge/api', () => ({
   storage: { get: vi.fn(async (k: string) => state.legacy.get(k)), set: vi.fn(async (k: string, v: unknown) => { state.legacy.set(k, v); }), delete: vi.fn(async (k: string) => { state.legacy.delete(k); }) },
@@ -34,7 +34,7 @@ const seed = (n = 4) => {
   put('ft:unrelated:setting', { keep: true });
 };
 /** The complete observable storage state, for before/after comparison. */
-const snap = () => JSON.stringify([...backing.entries()].filter(([k]) => k !== DELETE_TOKEN_KEY && !k.startsWith('ft:scan:lock')).sort(([a], [b]) => a.localeCompare(b)));
+const snap = () => JSON.stringify([...backing.entries()].filter(([k]) => k !== DELETE_TOKEN_KEY && !k.startsWith('ft:scan:lock') && !k.startsWith('__entity__:ftlock')).sort(([a], [b]) => a.localeCompare(b)));
 const tokenOf = async (ctx: any = A) => ((await call({ action: 'PREVIEW' }, ctx)) as any).confirmationToken as string;
 const confirm = (t: string, word = 'DELETE', ctx: any = A) => call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: word }, ctx);
 const noJob = () => expect(backing.has(DELETE_JOB_KEY)).toBe(false);
@@ -111,7 +111,7 @@ describe('9-12 failed authorisation never creates or silently resumes a job; exp
   it.each([['a wrong token', () => confirm(BAD)], ['a malformed token', () => confirm('x')], ['an incorrect word', (t: string) => confirm(t, 'delete')], ['a token issued to another administrator', async () => confirm(await tokenOf(OTHER))]])('%s while a job is open does not continue it', async (_n, attempt) => {
     await openJob(); const t = await tokenOf().catch(() => '');   // PREVIEW while a job is open returns IN_PROGRESS without a token
     const before = snap();
-    const dataDeletes = () => state.fake.calls.batchDelete + state.fake.calls.delete.filter((k: string) => !k.startsWith('ft:scan:lock') && k !== DELETE_JOB_KEY).length;
+    const dataDeletes = () => state.fake.calls.batchDelete + state.fake.calls.delete.filter((k: string) => !k.startsWith('ft:scan:lock') && !k.startsWith('__entity__:ftlock') && k !== DELETE_JOB_KEY).length;
     const deletesBefore = dataDeletes();
     const r: any = await attempt(t);
     expect(r.ok).toBe(false);

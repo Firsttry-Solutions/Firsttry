@@ -26,7 +26,7 @@ vi.mock('@forge/api', () => {
 vi.mock('@forge/kvs', async () => {
   const { createFakeKvs } = await import('../__mocks__/kvs-fake');
   state.fake = createFakeKvs(() => ({ get: async (k: string) => state.kv.get(k), set: async (k: string, v: unknown) => { state.kv.set(k, v); }, delete: async (k: string) => { state.kv.delete(k); } }));
-  return { kvs: state.fake.kvs, default: state.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME', CREATED_AT: 'CREATED_AT', UPDATED_AT: 'UPDATED_AT' }, WhereConditions: { beginsWith: (x: string) => x } };
+  return { kvs: state.fake.kvs, default: state.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME', CREATED_AT: 'CREATED_AT', UPDATED_AT: 'UPDATED_AT' }, WhereConditions: { beginsWith: (x: string) => x }, Filter: state.fake.Filter, FilterConditions: state.fake.FilterConditions };
 });
 vi.mock('@forge/resolver', () => { class R { d: any = {}; define(k: string, f: any) { this.d[k] = f; return this; } getDefinitions() { return async (r: any) => this.d[r.call.functionKey](r); } } return { default: R }; });
 
@@ -41,7 +41,7 @@ const del = (p: any) => call('ft_deleteSnapshots_v1', p);
 const put = (k: string, v: unknown) => { state.kv.set(k, v); state.fake.track(k); };
 const snaps = () => [...state.kv.keys()].filter((k) => k.startsWith(SNAPSHOT_KEY_PREFIX)).sort();
 const chainKeys = () => [...state.kv.keys()].filter((k) => k.startsWith(CHAIN_ENTRY_PREFIX)).sort();
-const noise = (k: string) => k === DELETE_TOKEN_KEY || k.startsWith('ft:scan:lock');
+const noise = (k: string) => k === DELETE_TOKEN_KEY || k.startsWith('ft:scan:lock') || k.startsWith('__entity__:ftlock');
 const storageState = () => JSON.stringify([...state.kv.entries()].filter(([k]) => !noise(k)).sort(([a], [b]) => a.localeCompare(b)));
 const preview = async () => (await del({ action: 'PREVIEW' })) as any;
 const confirm = (t: string) => del({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' }) as Promise<any>;

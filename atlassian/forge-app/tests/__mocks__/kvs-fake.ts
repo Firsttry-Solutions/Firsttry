@@ -7,10 +7,39 @@
 export type Backing = { get(k: string): Promise<unknown>; set(k: string, v: unknown): Promise<void>; delete(k: string): Promise<void> };
 const UNIT: Record<string, number> = { SECONDS: 1000, MINUTES: 60_000, HOURS: 3_600_000, DAYS: 86_400_000 };
 
+/** Minimal stand-ins for the SDK's Filter builder and FilterConditions (same shape the SDK's transaction builder reads: operator() and filters()). */
+export class FakeFilter {
+  private op: 'and' | 'or' = 'and'; private list: Array<{ property: string; condition: string; values: unknown[] }> = [];
+  and(property: string, c: { condition: string; values: unknown[] }) { this.op = 'and'; this.list.push({ property, ...c }); return this; }
+  or(property: string, c: { condition: string; values: unknown[] }) { this.op = 'or'; this.list.push({ property, ...c }); return this; }
+  operator() { return this.op; }
+  filters() { return this.list; }
+}
+const cond = (condition: string) => (...values: unknown[]) => ({ condition, values });
+export const FakeFilterConditions = {
+  equalTo: cond('EQUAL_TO'), notEqualTo: cond('NOT_EQUAL_TO'), lessThan: cond('LESS_THAN'), lessThanEqualTo: cond('LESS_THAN_EQUAL_TO'),
+  greaterThan: cond('GREATER_THAN'), greaterThanEqualTo: cond('GREATER_THAN_EQUAL_TO'), exists: () => ({ condition: 'EXISTS', values: [true] }), notExists: () => ({ condition: 'NOT_EXISTS', values: [true] }),
+  beginsWith: cond('BEGINS_WITH'),
+};
+function holds(rec: any, f: any): boolean {
+  if (!f) return true;
+  const one = (c: { property: string; condition: string; values: unknown[] }) => {
+    const v = rec === undefined || rec === null ? undefined : rec[c.property]; const a = c.values[0] as any;
+    switch (c.condition) {
+      case 'EQUAL_TO': return v === a; case 'NOT_EQUAL_TO': return v !== a; case 'LESS_THAN': return typeof v === 'number' && v < a; case 'LESS_THAN_EQUAL_TO': return typeof v === 'number' && v <= a;
+      case 'GREATER_THAN': return typeof v === 'number' && v > a; case 'GREATER_THAN_EQUAL_TO': return typeof v === 'number' && v >= a;
+      case 'EXISTS': return v !== undefined; case 'NOT_EXISTS': return v === undefined; case 'BEGINS_WITH': return typeof v === 'string' && v.startsWith(a); default: return false;
+    }
+  };
+  const list = f.filters();
+  return f.operator() === 'or' ? list.some(one) : list.every(one);
+}
+
 export function createFakeKvs(backing: () => Backing) {
   const keys = new Set<string>();
   const expire = new Map<string, string>();
   const failDelete = new Set<string>();
+  let transactHook: ((req: { sets: any[]; deletes: any[]; checks: any[] }) => void) | null = null;
   // Query-only inconsistency models (kvs.get stays strict): keys a query omits, and keys a query reports that do not exist.
   let queryHides: (k: string) => boolean = () => false;
   const queryGhosts = new Set<string>();
@@ -65,6 +94,37 @@ export function createFakeKvs(backing: () => Backing) {
       }
       return { successfulKeys, failedKeys };
     },
+    entity: (name: string) => {
+      const k = (key: string) => `__entity__:${name}:${key}`;
+      return {
+        get: async (key: string) => { const v = await backing().get(k(key)); return v === undefined || v === null ? undefined : v; },
+        set: (key: string, value: unknown, o?: any) => atomic(async () => {
+          calls.set.push({ key: k(key), options: o });
+          if (o?.keyPolicy === 'FAIL_IF_EXISTS' && (await exists(k(key)))) throw existsError();
+          await backing().set(k(key), value); await record(k(key));
+        }),
+        delete: (key: string) => atomic(async () => { await backing().delete(k(key)); await record(k(key)); }),
+      };
+    },
+    transact: () => {
+      const sets: any[] = []; const deletes: any[] = []; const checks: any[] = [];
+      const b: any = {
+        set: (key: string, value: unknown, entity?: any, options?: any) => { sets.push({ key, value, entity, options }); return b; },
+        delete: (key: string, entity?: any) => { deletes.push({ key, entity }); return b; },
+        check: (key: string, entity: any) => { checks.push({ key, entity }); return b; },
+        execute: () => atomic(async () => {
+          if (transactHook) transactHook({ sets, deletes, checks });
+          const name = (e: any, key: string) => (e?.entityName ? `__entity__:${e.entityName}:${key}` : key);
+          const fail = () => Object.assign(new Error('Transaction failed: a condition was not met'), { code: 'TRANSACTION_CONDITION_FAILED', responseDetails: { status: 400 } });
+          for (const c of checks) { const cur = await backing().get(name(c.entity, c.key)); if (cur === undefined || cur === null || !holds(cur, c.entity.conditions)) throw fail(); }
+          for (const x of [...sets, ...deletes]) { if (x.entity?.conditions) { const cur = await backing().get(name(x.entity, x.key)); if (!holds(cur, x.entity.conditions)) throw fail(); } }
+          if (sets.length + deletes.length + checks.length > 25) throw Object.assign(new Error('Too many operations'), { code: 'TOO_MANY_OPERATIONS' });
+          for (const x of sets) { const n = name(x.entity, x.key); calls.set.push({ key: n, options: x.options }); await backing().set(n, x.value); await record(n); if (!x.entity) { keys.add(n); if (x.options?.ttl) expire.set(n, new Date(Date.now() + x.options.ttl.value * UNIT[x.options.ttl.unit]).toISOString()); else expire.delete(n); } }
+          for (const x of deletes) { const n = name(x.entity, x.key); calls.delete.push(n); await backing().delete(n); await record(n); keys.delete(n); expire.delete(n); }
+        }),
+      };
+      return b;
+    },
     query: (qo?: any) => {
       let prefix = ''; let after: string | undefined; let lim = 50;
       const q: any = {
@@ -86,12 +146,13 @@ export function createFakeKvs(backing: () => Backing) {
     },
   };
   return {
-    kvs, calls, failDelete, hideFromQuery: (f: (k: string) => boolean) => { queryHides = f; }, addQueryGhost: (k: string) => { queryGhosts.add(k); },
+    kvs, Filter: FakeFilter, FilterConditions: FakeFilterConditions, setTransactHook: (h: typeof transactHook) => { transactHook = h; },
+    calls, failDelete, hideFromQuery: (f: (k: string) => boolean) => { queryHides = f; }, addQueryGhost: (k: string) => { queryGhosts.add(k); },
     setLag: (ms: number, only?: (k: string) => boolean) => { lag = ms; lagFor = only ?? (() => true); },
     track: (k: string, ttl?: { unit: string; value: number }) => { keys.add(k); if (ttl) expire.set(k, new Date(Date.now() + ttl.value * UNIT[ttl.unit]).toISOString()); },
     setExpireTime: (k: string, iso: string) => { expire.set(k, iso); },
     expireOf: (k: string) => expire.get(k),
     forget: (k: string) => { keys.delete(k); expire.delete(k); },
-    reset: () => { queryHides = () => false; queryGhosts.clear(); lag = 0; lagFor = () => true; hist.clear(); keys.clear(); expire.clear(); failDelete.clear(); calls.set.length = 0; calls.delete.length = 0; calls.batchDelete = 0; },
+    reset: () => { transactHook = null; queryHides = () => false; queryGhosts.clear(); lag = 0; lagFor = () => true; hist.clear(); keys.clear(); expire.clear(); failDelete.clear(); calls.set.length = 0; calls.delete.length = 0; calls.batchDelete = 0; },
   };
 }

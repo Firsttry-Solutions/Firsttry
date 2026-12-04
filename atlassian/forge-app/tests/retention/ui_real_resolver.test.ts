@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({ fake: null as any, backing: new Map<string, unknow
 vi.mock('@forge/kvs', async () => {
   const { createFakeKvs } = await import('../__mocks__/kvs-fake');
   h.fake = createFakeKvs(() => ({ get: async (k: string) => h.backing.get(k), set: async (k: string, v: unknown) => { h.backing.set(k, v); }, delete: async (k: string) => { h.backing.delete(k); } }));
-  return { kvs: h.fake.kvs, default: h.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, WhereConditions: { beginsWith: (x: string) => x } };
+  return { kvs: h.fake.kvs, default: h.fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, WhereConditions: { beginsWith: (x: string) => x }, Filter: h.fake.Filter, FilterConditions: h.fake.FilterConditions };
 });
 vi.mock('@forge/api', () => ({ storage: { get: async (k: string) => h.legacy.get(k), set: async (k: string, v: unknown) => { h.legacy.set(k, v); }, delete: async (k: string) => { h.legacy.delete(k); } } }));
 vi.mock('@forge/bridge', () => ({
@@ -32,7 +32,7 @@ h.handler = handler;
 
 const key = (n: number) => `${SNAPSHOT_KEY_PREFIX}${1_800_000_000_000 + n}`;
 const put = (k: string, v: unknown = { v: 1 }) => { h.backing.set(k, v); h.fake.track(k); };
-const state = () => JSON.stringify([...h.backing.entries()].filter(([k]) => k !== DELETE_TOKEN_KEY && !k.startsWith('ft:scan:lock')).sort(([a], [b]) => a.localeCompare(b)));
+const state = () => JSON.stringify([...h.backing.entries()].filter(([k]) => k !== DELETE_TOKEN_KEY && !k.startsWith('ft:scan:lock') && !k.startsWith('__entity__:ftlock')).sort(([a], [b]) => a.localeCompare(b)));
 const el = (id: string) => document.getElementById(id) as any;
 const status = () => (el('ft-delete-status')?.textContent || '').replace(/\s+/g, ' ');
 const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms));

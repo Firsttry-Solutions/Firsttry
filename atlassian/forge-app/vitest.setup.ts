@@ -85,5 +85,5 @@ vi.mock('@forge/kvs', async () => {
   const mod: any = await import('@forge/api');
   const { createFakeKvs } = await import('./tests/__mocks__/kvs-fake');
   const fake = createFakeKvs(() => (mod.storage ?? mod.default?.storage));
-  return { kvs: fake.kvs, default: fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME', CREATED_AT: 'CREATED_AT', UPDATED_AT: 'UPDATED_AT' }, WhereConditions: { beginsWith: (x: string) => x } };
+  return { kvs: fake.kvs, default: fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME', CREATED_AT: 'CREATED_AT', UPDATED_AT: 'UPDATED_AT' }, WhereConditions: { beginsWith: (x: string) => x }, Filter: fake.Filter, FilterConditions: fake.FilterConditions };
 });
