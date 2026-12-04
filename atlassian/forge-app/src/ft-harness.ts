@@ -30,13 +30,13 @@ import { handler as collectHandler, buildPhase1ChainPayload } from './resolvers/
 import { handler as deleteHandler } from './resolvers/ft_deleteSnapshots_v1';
 import { handler as seedHandler } from './resolvers/ft_seedFixture_v1';
 import { appendToChain as legacyAppendToChain, HASH_CHAIN_STORAGE_KEY } from './governance/legacy_hashChain_92c76b1c';
-import { SCAN_LOCK_ENTITY, SCAN_LOCK_ID } from './infra/kvlock';
+import { SCAN_LOCK_ENTITY, SCAN_LOCK_ID, acquireLock, releaseLock } from './infra/kvlock';
 import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY } from './governance/hashChain';
 
 export const AUTHORISED_INSTALLATION = 'cf272e94-034b-4d95-87b1-8fcc8a5a5bf6';
 export const HARNESS_ACTOR = 'harness:app-context';
 const TOKEN_KEY = 'ft:harness:token';
-export const OPS = ['identity', 'legacy_write', 'collect', 'seed', 'delete_preview', 'delete_confirm', 'delete_continue', 'lease_plant_expired', 'lease_state', 'inspect'] as const;
+export const OPS = ['identity', 'legacy_write', 'collect', 'seed', 'delete_preview', 'delete_confirm', 'delete_continue', 'lease_plant_expired', 'lease_takeover_stale_release', 'lease_state', 'inspect'] as const;
 type Op = typeof OPS[number];
 
 const digest = (s: string) => createHash('sha256').update(s, 'utf8').digest();
@@ -75,7 +75,7 @@ export function authorise(request: any, env: Record<string, string | undefined>,
 }
 
 const TOP_KEYS = new Set(['op', 'args', 'tag']);
-const ARG_KEYS: Record<Op, string[]> = { identity: [], legacy_write: ['count'], collect: [], seed: ['count'], delete_preview: [], delete_confirm: [], delete_continue: [], lease_plant_expired: [], lease_state: [], inspect: [] };
+const ARG_KEYS: Record<Op, string[]> = { identity: [], legacy_write: ['count'], collect: [], seed: ['count'], delete_preview: [], delete_confirm: [], delete_continue: [], lease_plant_expired: [], lease_takeover_stale_release: [], lease_state: [], inspect: [] };
 /** Strict request validation (after authentication): unknown operations, unexpected top-level or argument keys, and out-of-range counts are refused. */
 export function validateBody(body: any): { op: Op; args: any; tag: string } | string {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return 'BAD_BODY';
@@ -131,8 +131,23 @@ async function run(op: Op, a: any): Promise<unknown> {
     case 'lease_plant_expired': {
       // Stand-in for a holder that died: an already-expired lease record. The next acquisition must take it over (compare-and-swap).
       const now = Date.now();
-      await (kvs as any).entity(SCAN_LOCK_ENTITY).set(SCAN_LOCK_ID, { owner: 'harness-dead-holder', generation: 41, acquiredMs: now - 600_000, expiresAtMs: now - 480_000, purpose: 'harness' });
+      await (kvs as any).entity(SCAN_LOCK_ENTITY).set(SCAN_LOCK_ID, { owner: 'harness-dead-holder', generation: 41, acquiredAt: now - 600_000, expiresAt: now - 480_000, purpose: 'harness' });
       return { planted: true };
+    }
+    case 'lease_takeover_stale_release': {
+      // Real lease code only: plant an expired lease held by a dead owner, take it over, prove the dead owner can no longer release it, then release as the real owner.
+      const ent = (kvs as any).entity(SCAN_LOCK_ENTITY);
+      const now = Date.now();
+      const before: any = await ent.get(SCAN_LOCK_ID);
+      if (before) return { skipped: true, reason: 'A lease record already exists', lease: before };
+      await ent.set(SCAN_LOCK_ID, { owner: 'harness-dead-holder', generation: 41, acquiredAt: now - 600_000, expiresAt: now - 480_000, purpose: 'harness' });
+      const taken: any = await acquireLock('harness-takeover');
+      const mid: any = await ent.get(SCAN_LOCK_ID);
+      const staleReleased = await releaseLock('harness-dead-holder');
+      const afterStale: any = await ent.get(SCAN_LOCK_ID);
+      const ownerReleased = taken?.acquired === true ? await releaseLock(taken.owner) : false;
+      const end: any = await ent.get(SCAN_LOCK_ID);
+      return { takeover: { acquired: taken?.acquired, generation: taken?.generation }, ownerAfterTakeover: mid?.owner === taken?.owner, generationAfterTakeover: mid?.generation, staleOwnerReleased: staleReleased, leaseKeptAfterStaleRelease: afterStale?.owner === taken?.owner, ownerReleased, leaseAfterOwnerRelease: end ?? null };
     }
     case 'lease_state': return { lease: await (kvs as any).entity(SCAN_LOCK_ENTITY).get(SCAN_LOCK_ID) ?? null };
     case 'inspect': {

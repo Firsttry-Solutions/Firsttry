@@ -51,7 +51,7 @@ describe('harness authentication', () => {
     spy.mockRestore();
   });
   it('the operation allow-list is closed and names nothing that takes keys, paths or code', () => {
-    expect([...OPS].sort()).toEqual(['collect', 'delete_confirm', 'delete_continue', 'delete_preview', 'identity', 'inspect', 'lease_plant_expired', 'lease_state', 'legacy_write', 'seed']);
+    expect([...OPS].sort()).toEqual(['collect', 'delete_confirm', 'delete_continue', 'delete_preview', 'identity', 'inspect', 'lease_plant_expired', 'lease_state', 'lease_takeover_stale_release', 'legacy_write', 'seed']);
   });
 });
 
