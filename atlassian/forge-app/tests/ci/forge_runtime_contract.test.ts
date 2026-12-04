@@ -1,7 +1,9 @@
 /**
  * UNMOCKED contract against the REAL installed Forge SDK packages. Unit tests mock @forge/api, so they cannot see a dependency
- * upgrade that removes an export the app relies on. This test exists because @forge/api 8.5.1 (no `storage` export) was once
+ * change that removes an export the app relies on. This test exists because @forge/api 8.5.1 (no `storage` export) was once
  * installed while ~70 modules imported { storage } from '@forge/api': every storage call would have failed on Forge.
+ * The shipped graph now stores through @forge/kvs and the direct @forge/api is 8.5.1, the version @forge/kvs itself requires
+ * (one copy in the tree). This test therefore asserts the removal is real and that the SDK surface the backend imports exists.
  * NOT a Forge deployment: it proves the SDK surface the backend imports exists in node_modules, nothing about the platform.
  */
 import { describe, it, expect } from 'vitest';
@@ -32,16 +34,17 @@ const reachable = (() => {
 })();
 
 describe('the installed @forge/api provides what the backend imports (real module, no mocks)', () => {
-  it('exports the legacy key-value storage with the methods the app uses', () => {
-    expect(typeof api.storage).toBe('object');
-    for (const m of ['get', 'set', 'delete', 'query']) expect(typeof api.storage[m], `storage.${m}`).toBe('function');
+  it('no longer exports the legacy key-value storage or its query helpers (removed in @forge/api 8.0.0); the app stores through @forge/kvs', () => {
+    expect(api.storage).toBeUndefined();
+    expect(api.WhereConditions).toBeUndefined();
+    const kvs: any = require_('@forge/kvs');
+    for (const m of ['get', 'set', 'delete', 'query']) expect(typeof kvs.kvs[m], `kvs.${m}`).toBe('function');
   });
-  it('exports the product request API (default asUser/asApp/requestJira), route and the query helpers', () => {
+  it('exports the product request API (default asUser/asApp/requestJira) and route', () => {
     expect(typeof api.default.asUser).toBe('function');
     expect(typeof api.default.asApp).toBe('function');
     expect(typeof api.default.requestJira).toBe('function');
     expect(typeof api.route).toBe('function');
-    expect(typeof api.WhereConditions?.beginsWith).toBe('function');
   });
   it('every NAMED import from @forge/api in manifest-reachable backend code exists in the real module', () => {
     const missing: string[] = [];
@@ -59,10 +62,13 @@ describe('the installed @forge/api provides what the backend imports (real modul
     expect(typeof r.define).toBe('function');
     expect(typeof r.getDefinitions).toBe('function');
   });
-  it('package.json pins an @forge/api that exports storage (guards against a silent upgrade past the storage removal)', () => {
+  it('package.json pins the installed @forge/api, and it is the same copy @forge/kvs resolves (no second version in the tree)', () => {
     const v = JSON.parse(fs.readFileSync(path.join(APP, 'package.json'), 'utf8')).dependencies['@forge/api'];
     expect(v).toBe(require_('@forge/api/package.json').version);
-    expect(typeof api.storage).toBe('object');
+    expect(fs.existsSync(path.join(APP, 'node_modules', '@forge', 'kvs', 'node_modules', '@forge', 'api'))).toBe(false);
+    const lock = JSON.parse(fs.readFileSync(path.join(APP, 'package-lock.json'), 'utf8')).packages as Record<string, { version?: string }>;
+    const copies = Object.keys(lock).filter((k) => k === 'node_modules/@forge/api' || k.endsWith('/node_modules/@forge/api'));
+    expect(copies).toEqual(['node_modules/@forge/api']);
   });
 });
 
@@ -75,9 +81,7 @@ describe('storage API usage reachable from the manifest only uses methods that e
     const hits = reachable.filter((f) => /\bstorage\.query\s*\(\s*\{/.test(fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''))).map((f) => path.relative(SRC, f));
     expect(hits).toEqual([]);
   });
-  it('the legacy storage.set signature takes NO options: a { ttl } argument is ignored, so records currently do not expire', () => {
-    const d = fs.readFileSync(path.join(APP, 'node_modules/@forge/storage/out/storage-adapter.d.ts'), 'utf8');
-    expect(/set\(key: string, value: [^)]*\): Promise<void>/.test(d)).toBe(true);
-    expect(/ttl/i.test(d)).toBe(false);
+  it('the legacy @forge/storage package is no longer installed at all (nothing can reach the unsupported legacy storage at runtime)', () => {
+    expect(fs.existsSync(path.join(APP, 'node_modules', '@forge', 'storage'))).toBe(false);
   });
 });
