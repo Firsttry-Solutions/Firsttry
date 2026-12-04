@@ -1,0 +1,13 @@
+{
+  "applicationSha": "53fb62a0ae7e8239f5bebba080dc0071319003c7",
+  "target": "public",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "environment": "staging",
+  "environmentId": "b4f77793-245c-413b-805f-50a3576ecb79",
+  "assetsSha256": "f7660654027ba2a2d73cb803535c8f550fb28d17fe61a0d89254f61860bedea3",
+  "guardCodeSha": "1f7281917e79bcbd28c828189a1a78cbc923a0ef",
+  "productionReleaseApproved": false,
+  "approvedBy": "Owner (written authorisation 'FIRSTTRY EVIDENCE - FINAL HARNESS V4 AUTHORISATION AND PRODUCTION CLOSURE', 2026-12-04)",
+  "approvedAt": "2026-12-04T00:00:00Z",
+  "scope": "Staging only, installation cf272e94-034b-4d95-87b1-8fcc8a5a5bf6 on one-atlas-vbvm.atlassian.net. TEMPORARY acceptance harness v4: deployment of exactly this SHA and digest for the authorised acceptance exercise, followed by mandatory teardown and restoration of combined candidate 587eb997. No production deployment."
+}
