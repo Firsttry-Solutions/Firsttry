@@ -57,14 +57,39 @@ export function authorise(request: any, env: Record<string, string | undefined>,
   if (env.FT_HARNESS_ENABLED !== 'true') return 'DISABLED';
   const expected = env.FT_HARNESS_TOKEN;
   if (!expected || expected.length < 32) return 'NOT_CONFIGURED';
+  if (String(request?.method).toUpperCase() !== 'POST') return 'BAD_METHOD';
   const h = request?.headers ?? {};
-  const raw = h.authorization ?? h.Authorization;
+  // Exactly one Authorization header carrying exactly one value: a duplicated header (any casing) or a comma-joined list is refused.
+  const names = Object.keys(h).filter((k) => k.toLowerCase() === 'authorization');
+  if (names.length === 0) return 'NO_BEARER';
+  if (names.length !== 1) return 'DUPLICATE_AUTH';
+  const raw = h[names[0]];
+  if (Array.isArray(raw) && raw.length !== 1) return 'DUPLICATE_AUTH';
   const given = Array.isArray(raw) ? raw[0] : raw;
   if (typeof given !== 'string' || !given.startsWith('Bearer ')) return 'NO_BEARER';
+  if (given.includes(',')) return 'DUPLICATE_AUTH';
   if (!timingSafeEqual(digest(given.slice(7)), digest(expected))) return 'BAD_TOKEN';
   if (String(ctx.environmentType).toUpperCase() !== 'STAGING') return 'NOT_STAGING';
   if (!String(ctx.installationAri ?? '').endsWith('/' + AUTHORISED_INSTALLATION)) return 'WRONG_INSTALLATION';
   return null;
+}
+
+const TOP_KEYS = new Set(['op', 'args', 'tag']);
+const ARG_KEYS: Record<Op, string[]> = { identity: [], legacy_write: ['count'], collect: [], seed: ['count'], delete_preview: [], delete_confirm: [], delete_continue: [], lease_plant_expired: [], lease_state: [], inspect: [] };
+/** Strict request validation (after authentication): unknown operations, unexpected top-level or argument keys, and out-of-range counts are refused. */
+export function validateBody(body: any): { op: Op; args: any; tag: string } | string {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return 'BAD_BODY';
+  for (const k of Object.keys(body)) if (!TOP_KEYS.has(k)) return 'UNEXPECTED_PARAMETER';
+  if (!OPS.includes(body.op)) return 'UNKNOWN_OP';
+  const op = body.op as Op;
+  const args = body.args === undefined ? {} : body.args;
+  if (args === null || typeof args !== 'object' || Array.isArray(args)) return 'BAD_BODY';
+  for (const k of Object.keys(args)) if (!ARG_KEYS[op].includes(k)) return 'UNEXPECTED_PARAMETER';
+  if (op === 'seed' && !(Number.isInteger(args.count) && args.count >= 1 && args.count <= 40)) return 'BAD_ARGUMENT';
+  if (op === 'legacy_write' && args.count !== undefined && !(Number.isInteger(args.count) && args.count >= 1 && args.count <= 5)) return 'BAD_ARGUMENT';
+  const tag = body.tag === undefined ? '' : body.tag;
+  if (typeof tag !== 'string' || !/^[A-Za-z0-9_.-]{0,40}$/.test(tag)) return 'BAD_ARGUMENT';
+  return { op, args, tag };
 }
 
 async function run(op: Op, a: any): Promise<unknown> {
@@ -136,14 +161,15 @@ export const handler = async (request: any): Promise<{ outputKey: 'accepted' | '
   if (why) return denied(why);
   let body: any;
   try { body = JSON.parse(request?.body ?? '{}'); } catch { return denied('BAD_BODY'); }
-  const op = body?.op;
-  if (!OPS.includes(op)) return denied('UNKNOWN_OP');
+  const v = validateBody(body);
+  if (typeof v === 'string') return denied(v);
+  const { op, args, tag } = v;
   const startedMs = Date.now();
   try {
-    const result = await run(op as Op, body.args ?? {});
-    log({ op, ok: true, tag: String(body.tag ?? '').slice(0, 40), ms: Date.now() - startedMs, result: safe(result) });
+    const result = await run(op, args);
+    log({ op, ok: true, tag, ms: Date.now() - startedMs, result: safe(result) });
   } catch (e: any) {
-    log({ op, ok: false, tag: String(body.tag ?? '').slice(0, 40), ms: Date.now() - startedMs, error: String(e?.message ?? e).slice(0, 300) });
+    log({ op, ok: false, tag, ms: Date.now() - startedMs, error: String(e?.message ?? e).slice(0, 300) });
   }
   return out('accepted');
 };
