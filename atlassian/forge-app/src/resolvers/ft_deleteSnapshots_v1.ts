@@ -8,7 +8,7 @@
  *             checked independently of Atlassian's asynchronous TTL deletion.
  *   CONFIRM   token + typed DELETE. Re-computes the fingerprint (a changed dataset invalidates the confirmation), consumes the token,
  *             opens a deletion job, removes the latest-snapshot pointers and the history index first, then deletes in bounded batches.
- *   CONTINUE  resumes an open job after a bounded invocation. Every invocation first retries the pointer, history-index, chain-head and
+ *   CONTINUE  the ONLY way to resume an open job (explicit Resume deletion). A CONFIRM never resumes a job: while a job is open it is refused. CONTINUE resumes an open job after a bounded invocation. Every invocation first retries the pointer, history-index, chain-head and
  *             legacy-chain cleanup, then deletes the next batch. Collection is refused for as long as a job record exists; the record has the
  *             same 90-day lifetime as the data it covers, after which nothing it protects can still be served.
  * Each invocation does a bounded amount of work (key count and time). The result is DELETED only after a verification pass finds no
@@ -16,13 +16,13 @@
  * Only snapshot-related keys are touched. Installation settings, monitoring configuration and first-run records are not.
  * Stored temporarily: the confirmation record and the deletion-job record contain the administrator's Jira account ID (for the binding
  * and for audit of who started the deletion). The confirmation record expires after 10 minutes and is deleted when used; the job record is
- * deleted when the deletion completes. The lock record contains no account ID. Nothing but counts is logged.
+ * deleted when the deletion completes. The consumed or revoked confirmation record is a tombstone with no account ID. The lock record contains no account ID. Nothing but counts is logged.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
 import { storage } from '@forge/api';
 import { SNAPSHOT_KEY_PREFIX } from '../infra/retention';
-import { acquireLock, releaseLock } from '../infra/kvlock';
+import { acquireLock, releaseLock, isAlreadyExists } from '../infra/kvlock';
 import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY, HASH_CHAIN_STORAGE_KEY } from '../governance/hashChain';
 
 export const DELETE_TOKEN_KEY = 'ft:delete:token:v1';
@@ -80,15 +80,47 @@ function newToken(): string {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-/** The open deletion job, whatever its age. An old job is still open: it keeps blocking collection and can still be continued. */
+/** Best-effort read of the open deletion job (informational: used by PREVIEW only; never authorises anything). */
 async function openJob(): Promise<any | null> {
   const v: any = await kvs.get(DELETE_JOB_KEY);
-  return v && typeof v === 'object' ? v : null;
+  return v && typeof v === 'object' && !v.probe ? v : null;
 }
 
-/** True while a deletion job exists; evidence collection must not start until it finishes. */
+/**
+ * AUTHORITATIVE job-existence check, to be called while holding the lock. A plain read cannot be trusted to be current, so the answer comes
+ * from the one operation the store guarantees to be atomic: creating the job key only if it does not exist. If that succeeds there was no job
+ * (the probe record is removed again); if it reports "already exists" a job (or a probe left by an interrupted check) exists. Anything else
+ * is an error and the caller must refuse.
+ */
+async function jobState(): Promise<{ open: boolean; job: any | null }> {
+  try {
+    await kvs.set(DELETE_JOB_KEY, { probe: true, at: Date.now() }, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'MINUTES', value: 5 } });
+  } catch (e: any) {
+    if (!isAlreadyExists(e)) throw e;
+    const v: any = await kvs.get(DELETE_JOB_KEY);
+    return { open: true, job: v && typeof v === 'object' && typeof v.jobId === 'string' ? v : null };
+  }
+  await kvs.delete(DELETE_JOB_KEY);
+  return { open: false, job: null };
+}
+
+/** True while a deletion job exists. Authoritative; call while holding the lock (evidence collection does). */
 export async function deletionInProgress(): Promise<boolean> {
-  return (await openJob()) !== null;
+  return (await jobState()).open;
+}
+
+/**
+ * Invalidates any outstanding confirmation. Evidence collection calls this (while holding the lock) so a confirmation issued for an earlier
+ * dataset can never be used after the dataset changed, however fresh or stale the reads of the dataset are.
+ */
+export async function revokeDeletionConfirmation(): Promise<void> {
+  await kvs.set(DELETE_TOKEN_KEY, { revoked: true, at: Date.now() }, { ttl: { unit: 'MINUTES', value: 10 } });
+}
+
+/** Operational log: action, outcome code and counts only. Never a token, account identifier, key name or evidence. */
+function logCall(action: string, r: any, extra: Record<string, unknown> = {}): any {
+  console.log('[FT_DELETE_CALL]', JSON.stringify({ action, ok: !!r?.ok, status: r?.status, reasonCode: r?.reasonCode, deleted: r?.deleted, remaining: r?.remaining, ...extra }));
+  return r;
 }
 
 async function remaining(): Promise<{ records: number; pointers: number; legacyChain: boolean }> {
@@ -156,58 +188,72 @@ export const handler = async (request: any): Promise<any> => {
   const action = p.action;
   if (action !== 'PREVIEW' && action !== 'CONFIRM' && action !== 'CONTINUE') return fail('INVALID_INPUT', 'Unsupported request.');
   const adminId = request?.context?.accountId;
-  if (typeof adminId !== 'string' || adminId.length === 0) return fail('NO_ADMIN_CONTEXT', 'The administrator could not be identified. Reload and try again.');
+  if (typeof adminId !== 'string' || adminId.length === 0) return logCall(action, fail('NO_ADMIN_CONTEXT', 'The administrator could not be identified. Reload and try again.'));
   const nowMs = Date.now();
 
-  if (action === 'PREVIEW') {
-    const job = await openJob();
-    if (job) return { ok: true, status: 'IN_PROGRESS', reason: 'A deletion is already in progress. Continue it.', deleted: job.deleted ?? 0 };
-    const d = await datasetFingerprint();
-    if (!d.complete) return fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence is too large to be verified in one step, so deletion is not offered. Contact support.');
-    const token = newToken();
-    await kvs.set(DELETE_TOKEN_KEY, { tokenHash: sha(token), adminId, issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint }, { ttl: { unit: 'MINUTES', value: 10 } });
-    return { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, confirmationToken: token, expiresInMinutes: 10 };
-  }
-
   if (action === 'CONFIRM' && (typeof p.confirmationToken !== 'string' || !TOKEN_RE.test(p.confirmationToken) || p.typedConfirmation !== CONFIRM_WORD)) {
-    return fail('CONFIRMATION_REQUIRED', 'Type DELETE and use the confirmation shown by the preview.');
+    return logCall(action, fail('CONFIRMATION_REQUIRED', 'Type DELETE and use the confirmation shown by the preview.'));
   }
 
-  const lock = await acquireLock('delete');
+  // Every action runs under the shared lock, so it cannot interleave with an evidence collection or another deletion step.
+  const lock = await acquireLock(action === 'PREVIEW' ? 'preview' : 'delete');
   if (lock.acquired === false) {
-    return lock.reason === 'HELD'
+    return logCall(action, lock.reason === 'HELD'
       ? fail('OPERATION_IN_PROGRESS', 'A collection or deletion is running. Wait a minute and try again.')
-      : fail('LOCK_UNAVAILABLE', 'The request could not be protected against a concurrent operation. Try again shortly.');
+      : fail('LOCK_UNAVAILABLE', 'The request could not be protected against a concurrent operation. Try again shortly.'));
   }
   try {
-    let job = await openJob();
-    if (action === 'CONTINUE') {
-      if (!job) return fail('NO_DELETION_IN_PROGRESS', 'There is no deletion in progress.');
-      return await runBatch(job);
-    }
-    // CONFIRM
-    if (job) return { ok: true, status: 'IN_PROGRESS', reason: 'A deletion is already in progress. Continue it.', deleted: job.deleted ?? 0 };
-    const t: any = await kvs.get(DELETE_TOKEN_KEY, { metadataFields: [MetadataField.EXPIRE_TIME] });
-    const rec = t?.value;
-    if (!rec || typeof rec.expiresAtMs !== 'number' || rec.expiresAtMs <= nowMs || (typeof t.expireTime === 'string' && Date.parse(t.expireTime) <= nowMs)) {
-      if (rec) await kvs.delete(DELETE_TOKEN_KEY);
-      return fail('CONFIRMATION_INVALID', 'The confirmation has expired or was already used. Start again.');
-    }
-    const given = Buffer.from(sha(p.confirmationToken), 'hex');
-    const want = Buffer.from(String(rec.tokenHash), 'hex');
-    if (given.length !== want.length || !timingSafeEqual(given, want) || rec.adminId !== adminId) return fail('CONFIRMATION_INVALID', 'The confirmation does not match this request. Start again.');
-    await kvs.delete(DELETE_TOKEN_KEY); // single use: consumed whatever happens next
-    const d = await datasetFingerprint();
-    if (!d.complete) return fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be verified completely, so nothing was deleted.');
-    if (d.fingerprint !== rec.fingerprint) return fail('CONFIRMATION_STALE', 'The stored evidence changed after the preview. Review it again before deleting.');
+    const state = await jobState();      // authoritative
 
-    job = { jobId: newToken(), startedAtMs: nowMs, adminId, deleted: 0 };
-    try {
-      await kvs.set(DELETE_JOB_KEY, job, { ttl: { unit: 'DAYS', value: 90 } });
-    } catch {
-      return fail('DELETE_NOT_STARTED', 'The deletion could not be started and nothing was deleted. Start again.');
+    if (action === 'PREVIEW') {
+      if (state.open) return logCall(action, { ok: true, status: 'IN_PROGRESS', reason: 'A deletion is already in progress. Continue it.', deleted: state.job?.deleted ?? 0 });
+      const d = await datasetFingerprint();
+      if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence is too large to be verified in one step, so deletion is not offered. Contact support.'));
+      const token = newToken();
+      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: sha(token), adminId, issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint }, { ttl: { unit: 'MINUTES', value: 10 } });
+      return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, confirmationToken: token, expiresInMinutes: 10 }, { snapshots: d.snapshotCount, tokenRef: sha(token).slice(0, 8), fingerprintRef: d.fingerprint.slice(0, 8) });
     }
-    return await runBatch(job);   // retries the pointer, index, head and legacy-chain cleanup as its first step
+
+    if (action === 'CONTINUE') {
+      // Explicit resume of a job that a confirmed deletion already opened. It cannot start a deletion and takes no token.
+      if (!state.open) return logCall(action, fail('NO_DELETION_IN_PROGRESS', 'There is no deletion in progress.'));
+      if (!state.job) return logCall(action, fail('DELETION_STATE_UNCERTAIN', 'The state of the deletion could not be confirmed, so nothing was deleted. Try again shortly.'));
+      return logCall(action, await runBatch(state.job));
+    }
+
+    // CONFIRM. A confirmation can never resume an open job: that is only ever CONTINUE.
+    if (state.open) return logCall(action, fail('DELETION_ALREADY_IN_PROGRESS', 'A deletion is already in progress. Select "Resume deletion" to finish it.'));
+
+    // Cheap pre-check on an ordinary read: an obviously wrong token is refused without touching the real one.
+    const peek: any = await kvs.get(DELETE_TOKEN_KEY);
+    const wantRef = typeof peek?.tokenHash === 'string' ? peek.tokenHash : '';
+    const givenHash = sha(p.confirmationToken);
+    if (!wantRef || peek?.spent || peek?.revoked || wantRef !== givenHash) {
+      return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request, or it has expired or was already used. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: wantRef.slice(0, 8) });
+    }
+    // Authoritative consumption: replace the record with a tombstone and receive what it replaced, atomically. Validation uses THAT value, not
+    // a read that might lag, so a replaced, revoked, expired or already used confirmation cannot pass.
+    const swapped: any = await kvs.set(DELETE_TOKEN_KEY, { spent: true, at: nowMs }, { keyPolicy: 'OVERRIDE', returnValue: 'PREVIOUS', returnMetadataFields: [MetadataField.EXPIRE_TIME], ttl: { unit: 'MINUTES', value: 10 } });
+    const physicallyExpired = typeof swapped?.expireTime === 'string' && Date.parse(swapped.expireTime) <= nowMs;
+    const rec = swapped && typeof swapped === 'object' && 'value' in swapped ? swapped.value : swapped;
+    const okRec = rec && typeof rec.tokenHash === 'string' && !rec.spent && !rec.revoked && typeof rec.expiresAtMs === 'number' && rec.expiresAtMs > nowMs && !physicallyExpired;
+    if (!okRec) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation has expired, was replaced or was already used. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: String(rec?.tokenHash ?? '').slice(0, 8) });
+    const given = Buffer.from(givenHash, 'hex');
+    const want = Buffer.from(String(rec.tokenHash), 'hex');
+    if (given.length !== want.length || !timingSafeEqual(given, want) || rec.adminId !== adminId) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: String(rec.tokenHash).slice(0, 8) });
+
+    const d = await datasetFingerprint();
+    if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be verified completely, so nothing was deleted.'));
+    if (d.fingerprint !== rec.fingerprint) return logCall(action, fail('CONFIRMATION_STALE', 'The stored evidence changed after the preview. Review it again before deleting.'), { fingerprintRef: d.fingerprint.slice(0, 8), storedFingerprintRef: String(rec.fingerprint).slice(0, 8) });
+
+    const job = { jobId: newToken(), startedAtMs: nowMs, adminId, deleted: 0 };
+    try {
+      await kvs.set(DELETE_JOB_KEY, job, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'DAYS', value: 90 } });
+    } catch (e: any) {
+      // The probe key was removed above, so a conflict means another job appeared: never continue it from here.
+      return logCall(action, fail(isAlreadyExists(e) ? 'DELETION_ALREADY_IN_PROGRESS' : 'DELETE_NOT_STARTED', isAlreadyExists(e) ? 'A deletion is already in progress. Select "Resume deletion" to finish it.' : 'The deletion could not be started and nothing was deleted. Start again.'));
+    }
+    return logCall(action, { ...(await runBatch(job)), jobStarted: true });   // retries the pointer, index, head and legacy-chain cleanup as its first step
   } finally {
     await releaseLock(lock.owner);
   }

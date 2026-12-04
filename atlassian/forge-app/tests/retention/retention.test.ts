@@ -102,7 +102,7 @@ describe('defect 1: the confirmation expiry is enforced independently of physica
     const r: any = await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' });
     expect(r.reasonCode).toBe('CONFIRMATION_INVALID');
     expect(backing.has(key(NOW - 1000))).toBe(true);
-    expect(backing.has(DELETE_TOKEN_KEY)).toBe(false);
+    expect((backing.get(DELETE_TOKEN_KEY) as any)?.spent).toBe(true);        // the expired record was consumed into a tombstone
   });
   it('a token one millisecond inside the window still works', async () => {
     putSnapshot(NOW - 1000);
@@ -255,7 +255,7 @@ describe('defects 5 and 6: deletion is bounded, recoverable and never reports fa
     expect(r.remaining).toBe(0);
     expect(Math.max(total, ...sizes)).toBeLessThanOrEqual(BATCH_KEYS);
     expect(r.deleted).toBe(260 + 3);
-    expect([...backing.keys()].filter((k) => k !== 'ft:unrelated:setting')).toEqual([]);
+    expect([...backing.keys()].filter((k) => k !== 'ft:unrelated:setting' && k !== DELETE_TOKEN_KEY)).toEqual([]);
     expect(backing.get('ft:unrelated:setting')).toBeDefined();
     expect(legacy.has(HASH_CHAIN_STORAGE_KEY)).toBe(false);
     expect(await deletionInProgress()).toBe(false);
@@ -290,14 +290,17 @@ describe('defects 5 and 6: deletion is bounded, recoverable and never reports fa
   it('CONTINUE without an open job is refused', async () => {
     expect(((await call({ action: 'CONTINUE' })) as any).reasonCode).toBe('NO_DELETION_IN_PROGRESS');
   });
-  it('a duplicate CONFIRM with the same token is refused, and a second preview during a job points to continuing', async () => {
+  it('a duplicate CONFIRM with the same token while its job is open is REFUSED (never resumed), a second preview points to Resume, and only CONTINUE continues', async () => {
     seed(300);
     const t = ((await call({ action: 'PREVIEW' })) as any).confirmationToken;
     const p = { action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' };
     expect(((await call(p)) as any).status).toBe('IN_PROGRESS');
-    expect(((await call(p)) as any).status).toBe('IN_PROGRESS');       // job open: told to continue, token not reusable
-    expect(backing.has(DELETE_TOKEN_KEY)).toBe(false);
+    const left = [...backing.keys()].length;
+    const dup: any = await call(p);
+    expect(dup.ok).toBe(false); expect(dup.reasonCode).toBe('DELETION_ALREADY_IN_PROGRESS');
+    expect([...backing.keys()].length).toBe(left);                         // the duplicate deleted nothing
     expect(((await call({ action: 'PREVIEW' })) as any).status).toBe('IN_PROGRESS');
+    expect(((await call({ action: 'CONTINUE' })) as any).status).toMatch(/IN_PROGRESS|DELETED/);
   });
   it('is refused while the lock is held by a collection and deletes nothing', async () => {
     seed(3);

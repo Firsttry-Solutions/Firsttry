@@ -128,3 +128,30 @@ describe('a previously downloaded pack remains verifiable after the stored snaps
     expect(createHash('sha256').update(zip).digest('hex')).toBe(data.zipSha256);   // the downloaded bytes are unaffected by deletion
   });
 });
+
+describe('a real collection invalidates an outstanding deletion confirmation (cross-tab, real resolvers, storage asserted)', () => {
+  it('tab A reviews, tab B collects, tab A confirms: refused and every stored snapshot is still there', async () => {
+    await collect();
+    const p: any = await call('ft_deleteSnapshots_v1', { action: 'PREVIEW' });
+    expect(p.status).toBe('PREVIEW');
+    expect(((await collect()) as any).ok).toBe(true);                       // tab B's collection, after tab A's review
+    const snapshotsBefore = [...state.kv.keys()].filter((k) => k.startsWith('ft:snapshot:governance:')).length;
+    const chainBefore = [...state.kv.keys()].filter((k) => k.startsWith('ft:chain:v2:e:')).length;
+    const r: any = await call('ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: p.confirmationToken, typedConfirmation: 'DELETE' });
+    expect(r.ok).toBe(false);
+    expect(r.status).not.toBe('DELETED'); expect(r.status).not.toBe('IN_PROGRESS');
+    expect([...state.kv.keys()].filter((k) => k.startsWith('ft:snapshot:governance:')).length).toBe(snapshotsBefore);
+    expect([...state.kv.keys()].filter((k) => k.startsWith('ft:chain:v2:e:')).length).toBe(chainBefore);
+    expect(state.kv.has('ft:delete:job:v1')).toBe(false);
+  });
+  it('a confirmation refused because a job is open never resumes it (real resolvers)', async () => {
+    await collect();
+    for (let i = 0; i < 130; i++) { const k = `ft:snapshot:governance:${2000 + i}`; state.kv.set(k, { i }); state.fake.track(k); }
+    const p: any = await call('ft_deleteSnapshots_v1', { action: 'PREVIEW' });
+    const first: any = await call('ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: p.confirmationToken, typedConfirmation: 'DELETE' });
+    expect(first.status).toBe('IN_PROGRESS'); expect(first.jobStarted).toBe(true);
+    const left = [...state.kv.keys()].length;
+    const bad: any = await call('ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: 'e'.repeat(32), typedConfirmation: 'DELETE' });
+    expect(bad.ok).toBe(false); expect(bad.status).not.toBe('IN_PROGRESS'); expect([...state.kv.keys()].length).toBe(left);
+  });
+});

@@ -202,7 +202,7 @@ describe('C. deletion recovers from a failure at every destructive boundary', ()
     return (await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' })) as any;
   };
   const finish = async (r: any) => { for (let i = 0; i < 10 && r.status === 'IN_PROGRESS'; i++) r = await call({ action: 'CONTINUE' }); return r; };
-  const allGone = () => [...backing.keys()].filter((k) => k !== 'ft:unrelated:setting').length === 0 && !legacy.has(HASH_CHAIN_STORAGE_KEY);
+  const allGone = () => [...backing.keys()].filter((k) => k !== 'ft:unrelated:setting' && k !== DELETE_TOKEN_KEY).length === 0 && !legacy.has(HASH_CHAIN_STORAGE_KEY);
 
   it.each([...POINTER_KEYS, CHAIN_HEAD_KEY].map((k) => [k]))('a failing delete of %s is PARTIAL, never DELETED, and CONTINUE retries it', async (k) => {
     seed();
@@ -240,20 +240,21 @@ describe('C. deletion recovers from a failure at every destructive boundary', ()
     seed();
     const t = ((await call({ action: 'PREVIEW' })) as any).confirmationToken;
     const realSet = state.fake.kvs.set;
-    state.fake.kvs.set = async (k: string, v: any, o?: any) => { if (k === DELETE_JOB_KEY) throw new Error('down'); return realSet(k, v, o); };
-    const r: any = await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' });
-    state.fake.kvs.set = realSet;
+    state.fake.kvs.set = async (k: string, v: any, o?: any) => { if (k === DELETE_JOB_KEY && v?.jobId) throw new Error('down'); return realSet(k, v, o); };
+    let r: any;
+    try { r = await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' }); } finally { state.fake.kvs.set = realSet; }
     expect(r.reasonCode).toBe('DELETE_NOT_STARTED');
     expect(backing.has(key(NOW))).toBe(true); expect(backing.has('ft:snapshot:last:v1')).toBe(true);
     expect(((await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' })) as any).reasonCode).toBe('CONFIRMATION_INVALID');
   });
   it('if closing the job fails after everything is deleted the result is PARTIAL (not DELETED) and a repeat closes it', async () => {
     seed();
-    state.fake.failDelete.add(DELETE_JOB_KEY);
-    let r: any = await finish(await start());
+    const realDel = state.fake.kvs.delete;
+    state.fake.kvs.delete = async (k: string) => { if (k === DELETE_JOB_KEY && (backing.get(k) as any)?.jobId) throw new Error('close failed'); return realDel(k); };
+    let r: any;
+    try { r = await finish(await start()); } finally { state.fake.kvs.delete = realDel; }
     expect(r.status).toBe('PARTIAL'); expect(r.reasonCode).toBe('FINALISE_FAILED');
     expect(await deletionInProgress()).toBe(true);
-    state.fake.failDelete.clear();
     r = await call({ action: 'CONTINUE' });
     expect(r.status).toBe('DELETED'); expect(await deletionInProgress()).toBe(false);
   });
@@ -269,12 +270,13 @@ describe('C. deletion recovers from a failure at every destructive boundary', ()
     expect(r.status).toBe('DELETED');
     expect(await deletionInProgress()).toBe(false);
   });
-  it('the job and confirmation records hold the administrator account ID, and the token record is deleted when used', async () => {
+  it('the confirmation and job records hold the administrator account ID; once used the confirmation is a tombstone without it, and the job is deleted when finished', async () => {
     seed();
     const t = ((await call({ action: 'PREVIEW' })) as any).confirmationToken;
     expect(JSON.stringify(backing.get(DELETE_TOKEN_KEY))).toContain('admin-1');
     await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' });
-    expect(backing.has(DELETE_TOKEN_KEY)).toBe(false);
+    expect(JSON.stringify(backing.get(DELETE_TOKEN_KEY))).not.toContain('admin-1');
+    expect(backing.has(DELETE_JOB_KEY)).toBe(false);
   });
 });
 
@@ -286,7 +288,7 @@ describe('D. the preview and confirmation cover the complete dataset', () => {
     putKey(key(1_000_000 + 699 + 1));                       // sorts after record 500
     const r: any = await call({ action: 'CONFIRM', confirmationToken: p.confirmationToken, typedConfirmation: 'DELETE' });
     expect(r.reasonCode).toBe('CONFIRMATION_STALE');
-    expect(backing.size).toBe(701);
+    expect(backing.size).toBe(702);                         // 701 snapshots plus the consumed-confirmation tombstone; nothing was deleted
   });
   it('a dataset that cannot be listed completely gets no token and nothing is deleted', async () => {
     for (let i = 0; i < FINGERPRINT_MAX_PAGES * 50 + 1; i++) { backing.set(key(2_000_000 + i), 1); state.fake.track(key(2_000_000 + i)); }

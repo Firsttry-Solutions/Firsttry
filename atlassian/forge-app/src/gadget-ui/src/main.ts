@@ -4913,7 +4913,14 @@ function wireDeleteStoredEvidence(): void {
       const sent = token;
       const first = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: sent, typedConfirmation: input.value.trim() }, FT_UI_REQ_ID) as any;
       resetConfirm();     // the token is spent or refused; a new one needs a new review
-      const r = await settle(first);
+      if (first?.reasonCode === 'DELETION_ALREADY_IN_PROGRESS') {
+        // A confirmation never resumes a deletion. The administrator is shown the explicit action instead.
+        say(String(first.reason || 'A deletion is already in progress. Select "Resume deletion" to finish it.'));
+        resumeBtn.hidden = false;
+        return;
+      }
+      // Only a confirmation the server accepted and turned into a deletion job (jobStarted) is followed by CONTINUE calls.
+      const r = first?.jobStarted === true ? await settle(first) : first;
       if (r?.status === 'FAILED') { resumeBtn.hidden = true; say(`${String(r.reason || 'The request could not be completed.')}${REVIEW_AGAIN}`); }
       else show(r, true);
     } catch { say('The request could not be completed. If you confirmed a deletion, select "Resume deletion".'); resumeBtn.hidden = false; }

@@ -41,7 +41,7 @@ function server(opts: { steps: number; partialOnce?: boolean; failNetworkAt?: nu
     if (p.action === 'PREVIEW') return job ? { ok: true, status: 'IN_PROGRESS', deleted: 100 } : { ok: true, status: 'PREVIEW', snapshotCount: 3, countComplete: true, confirmationToken: 'a'.repeat(32), expiresInMinutes: 10 };
     if (p.action === 'CONFIRM') {
       if (p.typedConfirmation !== 'DELETE') return { ok: false, status: 'FAILED', reasonCode: 'CONFIRMATION_REQUIRED', reason: 'Type DELETE and use the confirmation shown by the preview.' };
-      job = true; return { ok: true, status: 'IN_PROGRESS', deleted: 100, remaining };
+      job = true; return { ok: true, status: 'IN_PROGRESS', deleted: 100, remaining, jobStarted: true };
     }
     if (p.action === 'CONTINUE') {
       if (!job) return { ok: false, status: 'FAILED', reasonCode: 'NO_DELETION_IN_PROGRESS', reason: 'There is no deletion in progress.' };
@@ -147,5 +147,33 @@ describe('the confirmation token is never reused after a refusal', () => {
     expect(srv.calls.filter((c) => c.action === 'CONFIRM').length).toBe(confirmsBefore);
     await click('ft-delete-preview-btn');                           // a fresh preview issues a fresh token
     expect(el('ft-delete-confirm-btn').hidden).toBe(false);
+  });
+});
+
+describe('a confirmation never silently becomes a resume', () => {
+  it('a CONFIRM refused because a job is already open triggers NO automatic CONTINUE and offers Resume deletion', async () => {
+    srv.handler = (p: any) => {
+      if (p.action === 'PREVIEW') return { ok: true, status: 'PREVIEW', snapshotCount: 3, countComplete: true, confirmationToken: 'a'.repeat(32), expiresInMinutes: 10 };
+      if (p.action === 'CONFIRM') return { ok: false, status: 'FAILED', reasonCode: 'DELETION_ALREADY_IN_PROGRESS', reason: 'A deletion is already in progress. Select "Resume deletion" to finish it.' };
+      return { ok: false };
+    };
+    await boot(); await click('ft-delete-preview-btn');
+    el('ft-delete-confirm-input').value = 'DELETE';
+    await click('ft-delete-confirm-btn'); await settle();
+    expect(srv.calls.map((c) => c.action)).toEqual(['PREVIEW', 'CONFIRM']);          // no CONTINUE was sent
+    expect(status()).toMatch(/already in progress/i);
+    expect(el('ft-delete-resume-btn').hidden).toBe(false);
+  });
+  it('an IN_PROGRESS reply that does not say the confirmation started a job (jobStarted) is not followed by CONTINUE', async () => {
+    srv.handler = (p: any) => {
+      if (p.action === 'PREVIEW') return { ok: true, status: 'PREVIEW', snapshotCount: 3, countComplete: true, confirmationToken: 'a'.repeat(32), expiresInMinutes: 10 };
+      if (p.action === 'CONFIRM') return { ok: true, status: 'IN_PROGRESS', deleted: 100 };
+      return { ok: false };
+    };
+    await boot(); await click('ft-delete-preview-btn');
+    el('ft-delete-confirm-input').value = 'DELETE';
+    await click('ft-delete-confirm-btn'); await settle();
+    expect(srv.calls.map((c) => c.action)).toEqual(['PREVIEW', 'CONFIRM']);
+    expect(el('ft-delete-resume-btn').hidden).toBe(false);                        // the administrator decides, explicitly
   });
 });

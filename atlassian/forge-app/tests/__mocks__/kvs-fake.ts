@@ -11,6 +11,20 @@ export function createFakeKvs(backing: () => Backing) {
   const keys = new Set<string>();
   const expire = new Map<string, string>();
   const failDelete = new Set<string>();
+  // Optional staleness model (NOT a claim about Forge): plain get/query return each key as it was `lag` ms ago. Atomic operations (FAIL_IF_EXISTS,
+  // set with returnValue PREVIOUS) always see the authoritative state, as a server-side atomic operation must.
+  let lag = 0;
+  let lagFor: (k: string) => boolean = () => true;
+  const hist = new Map<string, Array<{ t: number; exists: boolean; value: unknown }>>();
+  const record = async (k: string) => { const v = await backing().get(k); const a = hist.get(k) ?? []; a.push({ t: Date.now(), exists: v !== undefined && v !== null, value: v }); hist.set(k, a); };
+  const visible = async (k: string) => {
+    const a = hist.get(k);
+    if (lag <= 0 || !a || !lagFor(k)) return backing().get(k);
+    const cutoff = Date.now() - lag;
+    let seen: { exists: boolean; value: unknown } | undefined;
+    for (const e of a) if (e.t <= cutoff) seen = e;
+    return seen ? (seen.exists ? seen.value : undefined) : undefined;
+  };
   const calls = { set: [] as Array<{ key: string; options?: any }>, delete: [] as string[], batchDelete: 0 };
   const exists = async (k: string) => { const v = await backing().get(k); return v !== undefined && v !== null; };
   const existsError = () => Object.assign(new Error('Key already exists'), { code: 'KEY_ALREADY_EXISTS', responseDetails: { status: 409 } });
@@ -21,7 +35,7 @@ export function createFakeKvs(backing: () => Backing) {
 
   const kvs: any = {
     get: async (k: string, o?: unknown) => {
-      const v = await backing().get(k);
+      const v = await visible(k);
       if (v === undefined || v === null) return undefined;
       return o ? { key: k, value: v, expireTime: expire.get(k) } : v;
     },
@@ -29,20 +43,22 @@ export function createFakeKvs(backing: () => Backing) {
       calls.set.push({ key: k, options: o });
       if (o?.keyPolicy === 'FAIL_IF_EXISTS' && (await exists(k))) throw existsError();
       const prev = await backing().get(k);
+      const prevExpire = expire.get(k);
       await backing().set(k, v);
+      await record(k);
       keys.add(k);
       if (o?.ttl) expire.set(k, new Date(Date.now() + o.ttl.value * UNIT[o.ttl.unit]).toISOString()); else expire.delete(k);
-      if (o?.returnValue === 'PREVIOUS') return prev === undefined || prev === null ? undefined : { key: k, value: prev };
+      if (o?.returnValue === 'PREVIOUS') return prev === undefined || prev === null ? undefined : { key: k, value: prev, ...(o.returnMetadataFields ? { expireTime: prevExpire } : {}) };
       if (o?.returnValue === 'LATEST') return { key: k, value: v };
       return undefined;
     }),
-    delete: async (k: string) => { calls.delete.push(k); if (failDelete.has(k)) throw new Error('delete failed'); await backing().delete(k); keys.delete(k); expire.delete(k); },
+    delete: async (k: string) => { calls.delete.push(k); if (failDelete.has(k)) throw new Error('delete failed'); await backing().delete(k); await record(k); keys.delete(k); expire.delete(k); },
     batchDelete: async (items: Array<{ key: string }>) => {
       calls.batchDelete++;
       const successfulKeys: any[] = []; const failedKeys: any[] = [];
       for (const { key } of items) {
         if (failDelete.has(key)) failedKeys.push({ key, error: { code: 'INTERNAL', message: 'x' } });
-        else { await backing().delete(key); keys.delete(key); expire.delete(key); successfulKeys.push({ key }); }
+        else { await backing().delete(key); await record(key); keys.delete(key); expire.delete(key); successfulKeys.push({ key }); }
       }
       return { successfulKeys, failedKeys };
     },
@@ -53,11 +69,11 @@ export function createFakeKvs(backing: () => Backing) {
         limit: (n: number) => { lim = n; return q; }, cursor: (c: string) => { after = c; return q; },
         getMany: async () => {
           const live: string[] = [];
-          for (const k of [...keys].sort()) if (k.startsWith(prefix) && (await exists(k))) live.push(k);
+          for (const k of [...keys].sort()) { const v = await visible(k); if (k.startsWith(prefix) && v !== undefined && v !== null) live.push(k); }
           const start = after ? live.indexOf(after) + 1 : 0;
           const page = live.slice(start, start + lim);
           const results = [];
-          for (const key of page) results.push({ key, value: await backing().get(key), ...(qo?.metadataFields ? { expireTime: expire.get(key) } : {}) });
+          for (const key of page) results.push({ key, value: await visible(key), ...(qo?.metadataFields ? { expireTime: expire.get(key) } : {}) });
           return { results, nextCursor: start + lim < live.length ? page[page.length - 1] : undefined };
         },
       };
@@ -65,11 +81,11 @@ export function createFakeKvs(backing: () => Backing) {
     },
   };
   return {
-    kvs, calls, failDelete,
+    kvs, calls, failDelete, setLag: (ms: number, only?: (k: string) => boolean) => { lag = ms; lagFor = only ?? (() => true); },
     track: (k: string, ttl?: { unit: string; value: number }) => { keys.add(k); if (ttl) expire.set(k, new Date(Date.now() + ttl.value * UNIT[ttl.unit]).toISOString()); },
     setExpireTime: (k: string, iso: string) => { expire.set(k, iso); },
     expireOf: (k: string) => expire.get(k),
     forget: (k: string) => { keys.delete(k); expire.delete(k); },
-    reset: () => { keys.clear(); expire.clear(); failDelete.clear(); calls.set.length = 0; calls.delete.length = 0; calls.batchDelete = 0; },
+    reset: () => { lag = 0; lagFor = () => true; hist.clear(); keys.clear(); expire.clear(); failDelete.clear(); calls.set.length = 0; calls.delete.length = 0; calls.batchDelete = 0; },
   };
 }

@@ -20,7 +20,7 @@
 
 import api, { storage } from '@forge/api';
 import { acquireLock, releaseLock } from '../infra/kvlock';
-import { deletionInProgress } from './ft_deleteSnapshots_v1';
+import { deletionInProgress, revokeDeletionConfirmation } from './ft_deleteSnapshots_v1';
 import { setWithRetention, readLive, liveHistory, purgeExpiredSnapshots } from '../infra/retention';
 // @ts-ignore route() is exported from @forge/api but TS definitions may lag
 const { route } = require('@forge/api') as typeof import('@forge/api');
@@ -88,6 +88,7 @@ export const handler = async (request: any): Promise<any> => {
   }
   const lockOwner = lock.owner;
   if (await deletionInProgress()) {
+    try { await revokeDeletionConfirmation(); } catch { /* the dataset changed under the lock; the fingerprint check still refuses a stale confirmation */ }
     await releaseLock(lockOwner);
     return { ok: false, status: 'FAILED', reasonCode: 'DELETION_IN_PROGRESS', reason: 'A stored-evidence deletion is in progress. Finish it before collecting new evidence.' };
   }
