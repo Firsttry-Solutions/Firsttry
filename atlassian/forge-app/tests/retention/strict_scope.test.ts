@@ -180,3 +180,15 @@ describe('request content cannot widen the scope', () => {
     expect(r.status).toBe('DELETED'); expect(backing.get('ft:other:installation:record')).toEqual({ keep: true });
   });
 });
+
+describe('structured hosted-observation logging is privacy-safe and shows the platform contract in use', () => {
+  it('a confirmation logs the swap shape and that expiry metadata was returned, and the logs never contain a token, an account id, a key name or evidence', async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => { lines.push(a.map((x) => String(x)).join(' ')); });
+    seed(3); const p = await preview(); const r = await confirm(p.confirmationToken); expect(r.status).toBe('DELETED');
+    const all = lines.join('\n');
+    const rec = JSON.parse(lines.find((l) => l.startsWith('[FT_DELETE_CALL]') && l.includes('"action":"CONFIRM"'))!.replace('[FT_DELETE_CALL] ', ''));
+    expect(rec).toMatchObject({ action: 'CONFIRM', ok: true, status: 'DELETED', swapShape: 'wrapped', expireMetaReturned: true, authorisedKeys: 6 });
+    expect(all).not.toContain(p.confirmationToken); expect(all).not.toContain('admin-1'); expect(all).not.toContain(SNAPSHOT_KEY_PREFIX); expect(all).not.toContain('ft:unrelated');
+  });
+});
