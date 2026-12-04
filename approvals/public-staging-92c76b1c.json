@@ -1,0 +1,13 @@
+{
+  "applicationSha": "92c76b1ccb174a9a9373cae7e1ea562e6661ac71",
+  "target": "public",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "environment": "staging",
+  "environmentId": "b4f77793-245c-413b-805f-50a3576ecb79",
+  "assetsSha256": "67b1c4fbc6f16f7b25e85190ba64de8df2997de473cba972a659d538978c0332",
+  "guardCodeSha": "1f7281917e79bcbd28c828189a1a78cbc923a0ef",
+  "productionReleaseApproved": false,
+  "approvedBy": "Owner (written authorisation 'FIRSTTRY EVIDENCE - CONSOLIDATED STAGING AUTHORISATION AND FINAL HOSTED ACCEPTANCE', 2026-12-04)",
+  "approvedAt": "2026-12-04T00:00:00Z",
+  "scope": "Staging only, installation cf272e94-034b-4d95-87b1-8fcc8a5a5bf6 on one-atlas-vbvm.atlassian.net. Legacy writer: deployments of exactly this SHA and digest for legacy-storage compatibility case H12. No production deployment."
+}
