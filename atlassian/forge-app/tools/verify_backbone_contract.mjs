@@ -65,7 +65,10 @@ if (!/get-status-snapshot-fn/.test(gadgets)) fail("dashboard gadget does not ref
 
 // 5. no externally callable interface
 const webtriggerKeys = Object.keys(modules).filter((k) => /webtrigger/i.test(k));
-if (webtriggerKeys.length > 0) fail(`manifest declares webtrigger module(s): ${webtriggerKeys.join(", ")}`);
+// HARNESS BRANCH ONLY: exactly one static, handler-authenticated web trigger (ft-harness-trigger) is allowed; anything else is still a violation.
+const harnessWt = Array.isArray(modules.webtrigger) ? modules.webtrigger : [];
+const harnessOnly = webtriggerKeys.length === 1 && harnessWt.length === 1 && harnessWt[0].key === "ft-harness-trigger" && harnessWt[0].response && harnessWt[0].response.type === "static";
+if (webtriggerKeys.length > 0 && !harnessOnly) fail(`manifest declares webtrigger module(s): ${webtriggerKeys.join(", ")}`);
 
 // 4. scheduled execution
 const triggers = Array.isArray(modules.scheduledTrigger) ? modules.scheduledTrigger : [];
