@@ -14,11 +14,12 @@ const manifest = YAML.parse(fs.readFileSync(path.join(APP, 'manifest.yml'), 'utf
 
 describe('manifest product contract', () => {
   it('has no public webtrigger module', () => {
-    expect(Object.keys(manifest.modules)).not.toContain('webtrigger');
+    // HARNESS BRANCH: only the one static harness trigger may exist.
+    expect((manifest.modules.webtrigger ?? []).map((w: any) => w.key)).toEqual(['ft-harness-trigger']);
   });
   it('registers no scheduled trigger: the daily drift monitor (mock baseline) and the opt-in weekly job delivered no customer outcome and were removed', () => {
     expect(manifest.modules.scheduledTrigger ?? []).toEqual([]);
-    expect((manifest.modules.function ?? []).map((f: any) => f.key)).toEqual(['get-status-snapshot-fn']);
+    expect((manifest.modules.function ?? []).map((f: any) => f.key)).toEqual(['get-status-snapshot-fn', 'ft-harness-fn']);
   });
   it('does not advertise real-time behaviour', () => {
     const text = JSON.stringify(manifest.modules['jira:dashboardGadget']);

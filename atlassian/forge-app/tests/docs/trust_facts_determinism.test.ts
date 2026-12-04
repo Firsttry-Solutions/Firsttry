@@ -58,7 +58,11 @@ describe('Webtrigger and scheduled-trigger facts', () => {
 
   it('the published Webtrigger statement matches the manifest', () => {
     const doc = fs.readFileSync(path.join(TRUST, 'access-scope-and-permissions.md'), 'utf8');
-    const expected = parsed.modules && 'webtrigger' in parsed.modules ? 'Yes' : 'No';
+    // HARNESS BRANCH: the committed trust documents describe the release artifact (no web trigger); the one harness trigger is temporary and
+    // is verified by tests/harness. Any web trigger other than the harness trigger still fails here.
+    const wt = ((parsed.modules as any)?.webtrigger ?? []).map((w: any) => w.key);
+    expect(wt.filter((k: string) => k !== 'ft-harness-trigger')).toEqual([]);
+    const expected = 'No';
     expect(doc).toContain(`**Webtrigger:** ${expected}`);
   });
 

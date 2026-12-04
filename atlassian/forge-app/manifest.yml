@@ -50,9 +50,28 @@ modules:
   # Scheduled triggers were removed from this release: the daily drift monitor built its baseline from a mock snapshot and the weekly
   # collection was opt-in with no way to enable it from the product, so neither delivered a customer outcome. Evidence is collected only
   # when a Jira administrator selects Refresh now. Stored keys from earlier versions are left in place (no deletion).
+  # TEMPORARY ACCEPTANCE HARNESS (branch harness/acceptance-v1 only). A static, no-egress web trigger authenticated inside the handler.
+  webtrigger:
+    - key: ft-harness-trigger
+      function: ft-harness-fn
+      urlFormat: v2
+      response:
+        type: static
+        outputs:
+          - key: accepted
+            statusCode: 200
+            contentType: application/json
+            body: '{"result":"accepted: see the Forge log"}'
+          - key: denied
+            statusCode: 403
+            contentType: application/json
+            body: '{"result":"denied"}'
+
   function:
     - key: get-status-snapshot-fn
       handler: gadget-resolver.handler
+    - key: ft-harness-fn
+      handler: ft-harness.handler
 
 permissions:
   scopes:
