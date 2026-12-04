@@ -220,3 +220,21 @@ describe('C2: what actually happens to evidence over time', () => {
     expect((await collect() as any).ok).toBe(true); const st2: any = await readChain(); expect(st2.chain[0].chainIndex).toBe(0); expect(st2.reconciliation).toBe('CONSISTENT');
   });
 });
+
+describe('B2: collection continues after a safe lease recovery (real resolvers)', () => {
+  it('a collection holder killed without releasing: collection and deletion refuse for at most the 120 s lease; then collection works at once and the chain stays valid', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(Date.UTC(2026, 11, 4, 12)));
+    await collect();
+    const { acquireLock } = await import('../../src/infra/kvlock');
+    await acquireLock('collect');                                             // the killed holder: never released, record physically present
+    const refused: any = await collect(); expect(refused.ok).toBe(false);
+    expect((await preview()).reasonCode).toBe('OPERATION_IN_PROGRESS');
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 4, 12) + 119_000)); expect((await collect() as any).ok).toBe(false);
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 4, 12) + 121_000));
+    expect(state.kv.has(E('scan'))).toBe(true);                               // still physically present: recovery does not wait for any platform sweep
+    expect((await collect() as any).ok).toBe(true);
+    const st: any = await readChain(); expect(st.reconciliation).toBe('CONSISTENT'); expect(st.chain.map((c: any) => c.chainIndex)).toEqual([0, 1]);
+    expect((state.kv.get(E('scan')) as any)).toBeUndefined();                  // released normally by the recovered holder
+    const p = await preview(); expect(p.completeness).toBe('PROVEN'); expect((await drain(await confirm(p.confirmationToken))).status).toBe('DELETED');
+  });
+});
