@@ -215,9 +215,9 @@ Users can revoke access by:
 ### 12.2 Automatic Cleanup
 
 Upon uninstall:
-- All storage cleared
+- The app's hosted storage is soft-deleted by the Forge platform and destroyed after Atlassian's documented retention period
 - No residual permissions
-- Complete removal from Jira
+- The app is removed from Jira
 
 ## 13. Security Considerations
 

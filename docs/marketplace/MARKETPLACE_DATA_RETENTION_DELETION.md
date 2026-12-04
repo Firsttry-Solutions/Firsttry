@@ -76,9 +76,9 @@ Data is retained only for:
 ### 5.1 App Uninstall
 
 When the app is uninstalled:
-1. Forge automatically deletes all storage entries
-2. No manual cleanup required
-3. Complete data removal within 24 hours
+1. The Forge platform soft-deletes the app's hosted storage for that installation
+2. Atlassian retains it for the period in its data retention policy and then destroys it (documented in Atlassian's Forge hosted storage data lifecycle); the app cannot shorten that period
+3. No manual cleanup is required by the customer for platform-side removal; evidence packs the customer downloaded are independent files and are unaffected
 
 **Code Reference:** Forge platform handles automatic cleanup
 

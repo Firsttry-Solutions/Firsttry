@@ -97,20 +97,16 @@ If future features require writes, we will:
 
 ### Q9: What happens to user data when the app is uninstalled?
 
-**A:** All data is automatically deleted:
-- Forge clears all storage entries
-- No residual data remains
-- No external copies exist (zero egress)
-- Complete within 24 hours of uninstall
+**A:** The Forge platform soft-deletes the app's hosted storage and destroys it after Atlassian's documented retention period:
+- The app has no copy outside Forge hosted storage (no egress)
+- Atlassian keeps soft-deleted copies and backups until its retention schedule destroys them; the app cannot shorten that
+- Evidence packs (ZIP files) already downloaded by the customer are independent files and remain
 
 See [MARKETPLACE_DATA_RETENTION_DELETION.md](./MARKETPLACE_DATA_RETENTION_DELETION.md)
 
 ### Q10: Can users delete their data without uninstalling?
 
-**A:** Yes:
-- "Clear My Preferences" button in settings
-- Calls `storage.delete()` for user-specific keys
-- Immediate removal from storage
+**A:** Yes, for evidence snapshots: a Jira administrator can use "Delete stored evidence" in the app. The evidence is removed from the app and can no longer be read by it; Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule. Very large amounts are deleted in several reviewed steps. Snapshots also expire 90 days after they are written.
 
 ### Q11: Does this app share data with third parties?
 
