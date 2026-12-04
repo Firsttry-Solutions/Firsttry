@@ -3368,6 +3368,7 @@ async function proceedWithBoot() {
         const firstRunBtn = document.getElementById('ft-first-run-collect-btn') as HTMLButtonElement | null;
         if (firstRunBtn) firstRunBtn.addEventListener('click', () => { void collectFirstEvidence(firstRunBtn, document.getElementById('ft-first-run-status')); });
         wireDeleteStoredEvidence();
+        wireSeedFixture();
         document.querySelectorAll<HTMLButtonElement>('.ft-history-export-btn').forEach(b => b.addEventListener('click', () => { void downloadEvidencePack(b.getAttribute('data-snapshot-id') || '', b, document.getElementById('ft-history-export-status')); }));
 
 
@@ -4850,6 +4851,28 @@ async function downloadEvidencePack(snapshotId: string, btn: HTMLButtonElement, 
  * the server's existing CONTINUE operation for the job that was already confirmed; it asks for no second confirmation and cannot widen
  * what was authorised, because the server only continues the open job. Collection stays refused until the job is finished.
  */
+/** STAGING FIXTURE BUILD ONLY: adds synthetic collections through the resolver, 25 per call, until the target is reached. */
+function wireSeedFixture(): void {
+  const btn = document.getElementById('ft-seed-fixture-btn') as HTMLButtonElement | null;
+  const statusEl = document.getElementById('ft-delete-status');
+  if (!btn || !statusEl) return;
+  btn.addEventListener('click', async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      let total = 0;
+      for (let i = 0; i < 5; i++) {
+        const r = await safeInvoke('ft_seedFixture_v1', { count: 25 }, FT_UI_REQ_ID) as any;
+        if (!r?.ok) { statusEl.textContent = `Fixture stopped after ${total}: ${String(r?.reason || r?.status || 'error')}`; return; }
+        total += Number(r.added) || 0;
+        statusEl.textContent = `Fixture: ${total} synthetic collections added.`;
+      }
+      statusEl.textContent = `Fixture: ${total} synthetic collections added. Reload the page.`;
+    } catch { statusEl.textContent = 'Fixture call failed.'; }
+    finally { btn.disabled = false; }
+  });
+}
+
 function wireDeleteStoredEvidence(): void {
   const previewBtn = document.getElementById('ft-delete-preview-btn') as HTMLButtonElement | null;
   const input = document.getElementById('ft-delete-confirm-input') as HTMLInputElement | null;
