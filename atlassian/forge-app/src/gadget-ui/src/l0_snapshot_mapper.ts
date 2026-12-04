@@ -1689,7 +1689,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   const delSeed = document.createElement("button");   // STAGING FIXTURE BUILD ONLY
   delSeed.type = "button";
   delSeed.id = "ft-seed-fixture-btn";
-  delSeed.textContent = "STAGING FIXTURE: add 120 synthetic collections";
+  delSeed.textContent = "STAGING FIXTURE: add 810 synthetic collections";
   del.appendChild(delSeed);
   const delStatus = document.createElement("p");
   delStatus.id = "ft-delete-status";

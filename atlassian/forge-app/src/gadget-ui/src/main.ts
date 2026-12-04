@@ -4860,12 +4860,20 @@ function wireSeedFixture(): void {
     if (btn.disabled) return;
     btn.disabled = true;
     try {
-      let total = 0;
-      for (let i = 0; i < 5; i++) {
-        const r = await safeInvoke('ft_seedFixture_v1', { count: 25 }, FT_UI_REQ_ID) as any;
-        if (!r?.ok) { statusEl.textContent = `Fixture stopped after ${total}: ${String(r?.reason || r?.status || 'error')}`; return; }
-        total += Number(r.added) || 0;
-        statusEl.textContent = `Fixture: ${total} synthetic collections added.`;
+      let total = 0; let failures = 0;
+      const TARGET = 810;                                   // 810 synthetic collections = 1,620 records: above the whole-dataset deletion limit, so a tranche is offered
+      while (total < TARGET) {
+        const n = Math.min(40, TARGET - total);
+        const r = await safeInvoke('ft_seedFixture_v1', { count: n }, FT_UI_REQ_ID) as any;
+        if (!r?.ok) {
+          // A throttled or refused call is retried after a pause; the chain continues from the stored head, so a repeated call never duplicates or skips.
+          if (++failures > 6) { statusEl.textContent = `Fixture stopped after ${total}: ${String(r?.reason || r?.status || 'error')}`; return; }
+          statusEl.textContent = `Fixture: ${total} added; waiting before retry (${failures}).`;
+          await new Promise((res) => setTimeout(res, 20_000));
+          continue;
+        }
+        failures = 0; total += n;
+        statusEl.textContent = `Fixture: ${total} of ${TARGET} synthetic collections added.`;
       }
       statusEl.textContent = `Fixture: ${total} synthetic collections added. Reload the page.`;
     } catch { statusEl.textContent = 'Fixture call failed.'; }
