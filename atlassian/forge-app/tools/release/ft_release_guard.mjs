@@ -6,7 +6,7 @@
 //   node ft_release_guard.mjs --target dev|public --env development|staging|production
 //        --expect-sha <application 40-hex> --expect-guard-sha <guard 40-hex> --repo <candidate checkout>
 //        --approval <approval JSON tracked in the guard repository> [--verify-remote] [--print-assets-digest]
-//        [--require-signed-approval] [--execute] [--keep-workspace]
+//        [--require-signed-approval] [--approve-rule MAJOR_VERSION_RULE] [--execute] [--keep-workspace]
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync, mkdtempSync, cpSync, writeFileSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -127,7 +127,14 @@ try {
   if (assetsDigest(join(tmp, 'src', 'gadget-ui', 'dist')) !== digest) throw new Error('copied assets differ from the approved digest');
   console.log(`workspace verified: ${tmp}`);
   if (!flag('execute')) console.log('DRY RUN: nothing deployed');
-  else execFileSync('forge', ['deploy', '--environment', env, '--non-interactive'], { cwd: tmp, stdio: 'inherit' });
+  else {
+    // A production deploy that Forge classifies as a major version needs an explicit approval of exactly that rule; nothing else is ever approved.
+    const approveRule = arg('approve-rule');
+    if (approveRule !== undefined && approveRule !== 'MAJOR_VERSION_RULE') throw new Error('--approve-rule may only be MAJOR_VERSION_RULE');
+    const args = ['deploy', '--environment', env, '--non-interactive'];
+    if (approveRule) args.push('--approve', approveRule);
+    execFileSync('forge', args, { cwd: tmp, stdio: 'inherit' });
+  }
 } catch (e) {
   console.error('REFUSED: ' + e.message); code = 2;
 } finally {
