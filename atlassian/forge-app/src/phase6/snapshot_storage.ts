@@ -1,7 +1,7 @@
 /**
  * PHASE 6 v2: SNAPSHOT STORAGE LAYER
  * 
- * CRUD operations for snapshots using @forge/api requestStorage.
+ * CRUD operations for snapshots using @forge/kvs.
  * 
  * Principles:
  * - Tenant isolation (all keys prefixed by tenant_id)
@@ -11,7 +11,7 @@
  * - TTL-based auto-purge on max_days exceeded
  */
 
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import { listByPrefix } from '../infra/list_by_prefix';
 import { makeStorageKey } from '../shared/storageKey';
 import { getEntitlements } from '../entitlements/entitlement_engine';
@@ -39,7 +39,7 @@ import { appendLedgerBlock_v1 } from '../backbone/ledger';
 import { compareISOStrings } from './iso_utils';
 
 /**
- * Helper: Fetch all keys matching a prefix using @forge/api storage.list()
+ * Helper: Fetch all keys matching a prefix (kvs.query with a BEGINS_WITH clause, see infra/list_by_prefix)
  * Returns all results for a given prefix.
  * 
  * @param prefix - Key prefix to list
@@ -90,9 +90,9 @@ export class SnapshotRunStorage {
     }
 
     const key = getSnapshotRunKey(this.tenantId, run.run_id);
-    const ttl = 90 * 24 * 60 * 60; // 90 days in seconds
-    
-    await storage.set(key, JSON.stringify(run), { ttl });
+    // The legacy storage API ignored the former { ttl } option, so these records have never expired. Written without a TTL on purpose:
+    // adding one now would start deleting customer evidence that the legacy store kept (retention here is governed by the retention policy).
+    await kvs.set(key, JSON.stringify(run));
     return run;
   }
 
@@ -101,7 +101,7 @@ export class SnapshotRunStorage {
    */
   async getRunById(runId: string): Promise<SnapshotRun | null> {
     const key = getSnapshotRunKey(this.tenantId, runId);
-    const data = await storage.get(key);
+    const data = await kvs.get(key);
     return data ? JSON.parse(data as string) : null;
   }
 
@@ -124,7 +124,7 @@ export class SnapshotRunStorage {
       let runs: SnapshotRun[] = [];
       for (const item of kvResults) {
         try {
-          const data = await storage.get(item.key);
+          const data = await kvs.get(item.key);
           if (data) {
             runs.push(JSON.parse(data as string));
           }
@@ -201,14 +201,13 @@ export class SnapshotStorage {
     const key = getSnapshotKey(this.tenantId, snapshot.snapshot_id);
     
     // Immutability enforcement: check if snapshot already exists
-    const existing = await storage.get(key);
+    const existing = await kvs.get(key);
     if (existing) {
       throw new ImmutabilityViolationError(snapshot.snapshot_id);
     }
     
-    const ttl = 90 * 24 * 60 * 60; // 90 days in seconds
-    
-    await storage.set(key, JSON.stringify(snapshot), { ttl });
+    // No TTL, as for run records above: the legacy store ignored the former { ttl } option and these snapshots have never expired.
+    await kvs.set(key, JSON.stringify(snapshot));
     
     // Also add to index for pagination
     await this.addToIndex(snapshot);
@@ -264,7 +263,7 @@ export class SnapshotStorage {
    */
   async getSnapshotById(snapshotId: string): Promise<Snapshot | null> {
     const key = getSnapshotKey(this.tenantId, snapshotId);
-    const data = await storage.get(key);
+    const data = await kvs.get(key);
     return data ? JSON.parse(data as string) : null;
   }
 
@@ -276,7 +275,7 @@ export class SnapshotStorage {
     const out: Snapshot[] = [];
     for (const item of kv) {
       let data: unknown;
-      try { data = await storage.get(item.key); } catch (e: any) { throw new Error(`RETENTION_READ_FAILED: ${item.key}: ${e?.message || String(e)}; nothing deleted`); }
+      try { data = await kvs.get(item.key); } catch (e: any) { throw new Error(`RETENTION_READ_FAILED: ${item.key}: ${e?.message || String(e)}; nothing deleted`); }
       if (data === undefined || data === null) continue; // expired or removed between list and read
       try { out.push(JSON.parse(data as string) as Snapshot); } catch { throw new Error(`RETENTION_PARSE_FAILED: ${item.key}; nothing deleted`); }
     }
@@ -300,7 +299,7 @@ export class SnapshotStorage {
       let snapshots: Snapshot[] = [];
       for (const item of kvResults) {
         try {
-          const data = await storage.get(item.key);
+          const data = await kvs.get(item.key);
           if (data) {
             snapshots.push(JSON.parse(data as string));
           }
@@ -355,9 +354,9 @@ export class SnapshotStorage {
    */
   async deleteSnapshot(snapshotId: string): Promise<boolean> {
     const key = getSnapshotKey(this.tenantId, snapshotId);
-    const exists = await storage.get(key);
+    const exists = await kvs.get(key);
     if (exists) {
-      await storage.delete(key);
+      await kvs.delete(key);
       return true;
     }
     return false;
@@ -372,11 +371,11 @@ export class SnapshotStorage {
     // For MVP, we just track the latest page
     const indexKey = getSnapshotIndexKey(this.tenantId, snapshot.snapshot_type, 0);
     
-    const existingData = await storage.get(indexKey);
+    const existingData = await kvs.get(indexKey);
     let ids: string[] = existingData ? JSON.parse(existingData as string) : [];
     
     ids.push(snapshot.snapshot_id);
-    await storage.set(indexKey, JSON.stringify(ids));
+    await kvs.set(indexKey, JSON.stringify(ids));
   }
 }
 
@@ -411,7 +410,7 @@ export class RetentionPolicyStorage {
     }
 
     const key = getRetentionPolicyKey(this.tenantId);
-    await storage.set(key, JSON.stringify(policy));
+    await kvs.set(key, JSON.stringify(policy));
     return policy;
   }
 
@@ -420,7 +419,7 @@ export class RetentionPolicyStorage {
    * (getPolicy() hides that difference by returning the default.)
    */
   async getStoredPolicy(): Promise<RetentionPolicy | null> {
-    const data = await storage.get(getRetentionPolicyKey(this.tenantId));
+    const data = await kvs.get(getRetentionPolicyKey(this.tenantId));
     return data ? (JSON.parse(data as string) as RetentionPolicy) : null;
   }
 
@@ -429,7 +428,7 @@ export class RetentionPolicyStorage {
    */
   async getPolicy(): Promise<RetentionPolicy> {
     const key = getRetentionPolicyKey(this.tenantId);
-    const data = await storage.get(key);
+    const data = await kvs.get(key);
     
     if (data) {
       return JSON.parse(data as string);
@@ -487,7 +486,7 @@ export function getRetentionOriginKey(tenantId: string): string {
 
 /** Tenant/administrator visibility into reconciliation state (null when never classified). */
 export async function getRetentionReconciliation(tenantId: string): Promise<RetentionOriginMarker | null> {
-  const raw = await storage.get(getRetentionOriginKey(tenantId));
+  const raw = await kvs.get(getRetentionOriginKey(tenantId));
   return raw ? (JSON.parse(raw as string) as RetentionOriginMarker) : null;
 }
 
@@ -541,7 +540,7 @@ export class RetentionEnforcer {
     const stored = await policyStorage.getStoredPolicy();
     if (!stored) {
       const originKey = getRetentionOriginKey(this.tenantId);
-      const rawOrigin = await storage.get(originKey);
+      const rawOrigin = await kvs.get(originKey);
       let marker: RetentionOriginMarker | undefined;
       if (rawOrigin) {
         try {
@@ -563,7 +562,7 @@ export class RetentionEnforcer {
           : { state: 'default', decided_at: nowISO };
         // Persist BEFORE any deletion: if this write fails the job aborts having deleted nothing (fail closed), and an
         // interrupted run re-reads the same marker on retry.
-        await storage.set(originKey, JSON.stringify(marker));
+        await kvs.set(originKey, JSON.stringify(marker));
       }
       if (marker.state === 'historical_unknown') {
         let reviewByMs = strictIsoMs(marker.review_by);
@@ -571,7 +570,7 @@ export class RetentionEnforcer {
           // Legacy or corrupt marker: never treat it as an expired grace period. Repair it with a fresh, bounded grace period
           // (non-destructive) and delete nothing in this run.
           marker = { ...marker, review_by: new Date(nowMs + RETENTION_RECONCILIATION_GRACE_DAYS * dayMs).toISOString() };
-          await storage.set(originKey, JSON.stringify(marker));
+          await kvs.set(originKey, JSON.stringify(marker));
           reviewByMs = strictIsoMs(marker.review_by);
           console.warn('[FT_RETENTION_MARKER_REPAIRED]', { tenantId: this.tenantId, review_by: marker.review_by });
         }
@@ -640,7 +639,7 @@ export class SnapshotLedger {
 
   async getSnapshot(snapshotId: string): Promise<Snapshot> {
     const key = getSnapshotKey(this.tenantId, snapshotId);
-    const data = await storage.get(key);
+    const data = await kvs.get(key);
     if (!data) {
       throw new Error(`Snapshot not found: ${snapshotId}`);
     }
@@ -651,7 +650,7 @@ export class SnapshotLedger {
     const kvResults = await storageListByPrefix(`snapshot:${this.tenantId}:`);
     const snapshots: Snapshot[] = [];
     for (const item of kvResults) {
-      const data = await storage.get(item.key);
+      const data = await kvs.get(item.key);
       if (data) {
         snapshots.push(JSON.parse(data as string));
       }

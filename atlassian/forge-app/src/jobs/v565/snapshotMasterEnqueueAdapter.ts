@@ -10,7 +10,7 @@
  * - Saves results via SnapshotStorage / SnapshotRunStorage (phase6/snapshot_storage)
  * - dryRun: verifies wiring is reachable without side-effects
  */
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { V565_SCHEMA_VERSION, capReason, nowUtcIso } from "../../v565/constants";
 import { setJobStatus, setJobMeta } from "./jobStatus";
 import { abortIfMasterFailed } from "./workerAbort";
@@ -31,10 +31,10 @@ const PROBE_KEY = "ft:v565:adapter:probe";
 
 async function probeStorageRoundTrip(): Promise<void> {
   const v = { schemaVersion: V565_SCHEMA_VERSION, t: nowUtcIso() };
-  await storage.set(PROBE_KEY, v);
-  const reread = (await storage.get(PROBE_KEY)) as any;
+  await kvs.set(PROBE_KEY, v);
+  const reread = (await kvs.get(PROBE_KEY)) as any;
   if (!reread || reread.schemaVersion !== V565_SCHEMA_VERSION) throw new Error("FT_FAIL_ADAPTER_STORAGE_PROBE");
-  await storage.delete(PROBE_KEY);
+  await kvs.delete(PROBE_KEY);
 }
 
 export async function enqueueSnapshotMaster(args: EnqueueArgs): Promise<void> {

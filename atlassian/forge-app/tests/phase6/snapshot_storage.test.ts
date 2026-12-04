@@ -23,34 +23,22 @@ import {
   RetentionPolicy,
 } from '../../src/phase6/snapshot_model';
 import { ErrorCode, DEFAULT_RETENTION_POLICY } from '../../src/phase6/constants';
-import * as forgeApi from '@forge/api';
 
 // Store for storage query mock data - will be set by tests
 let storageGetManyMockResults: Array<{ key: string; value: any }> = [];
 
-// Mock @forge/api storage with cursor pagination support
-vi.mock('@forge/api', () => ({
-  storage: {
-    list: vi.fn(async function* () { for (const r of storageGetManyMockResults) yield r; }),
-    set: vi.fn(),
-    get: vi.fn(),
-    delete: vi.fn(),
-    query: vi.fn().mockReturnValue({
-      where: vi.fn().mockReturnValue({
-        getMany: vi.fn(async () => ({
-          results: storageGetManyMockResults,
-        })),
-        getKeys: vi.fn(),
-      }),
-    }),
-  },
-  api: {
-    asUser: vi.fn(),
-    asApp: vi.fn(),
-  },
+// The code under test reads, writes, deletes and enumerates through @forge/kvs. These doubles replace the legacy @forge/api storage
+// doubles one-for-one: get/set/delete, and kvs.query() enumerating storageGetManyMockResults by BEGINS_WITH prefix with limit + cursor.
+const mockStorage = vi.hoisted(() => ({
+  set: vi.fn(), get: vi.fn(), delete: vi.fn(), query: vi.fn(),
 }));
-
-const mockStorage = forgeApi.storage;
+vi.mock('@forge/kvs', () => ({
+  kvs: mockStorage, default: mockStorage,
+  MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME', CREATED_AT: 'CREATED_AT', UPDATED_AT: 'UPDATED_AT' },
+  WhereConditions: { beginsWith: (value: string) => ({ condition: 'BEGINS_WITH', values: [value] }) },
+}));
+import { queryBuilderOver } from '../__mocks__/kvs-list-source';
+function installQuery() { mockStorage.query.mockImplementation(() => queryBuilderOver(() => storageGetManyMockResults)); }
 
 describe('SnapshotRunStorage', () => {
   let storage: SnapshotRunStorage;
@@ -59,6 +47,7 @@ describe('SnapshotRunStorage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    installQuery();
     storageGetManyMockResults = [];
     storage = new SnapshotRunStorage(tenantId, cloudId);
   });
@@ -88,10 +77,10 @@ describe('SnapshotRunStorage', () => {
       mockStorage.set.mockResolvedValueOnce(undefined);
       await storage.createRun(run);
 
+      // exactly (key, JSON string): no options argument. The legacy store ignored the former { ttl } option, so records have never expired.
       expect(mockStorage.set).toHaveBeenCalledWith(
         expect.stringContaining(tenantId),
-        expect.any(String),
-        expect.any(Object)
+        expect.any(String)
       );
     });
 
@@ -119,7 +108,7 @@ describe('SnapshotRunStorage', () => {
   });
 
   describe('TTL Settings', () => {
-    it('should set TTL to 90 days when creating run', async () => {
+    it('writes the run record without a TTL (the legacy store ignored the former 90-day ttl option; retention is policy-driven)', async () => {
       const run: SnapshotRun = {
         tenant_id: tenantId,
         cloud_id: cloudId,
@@ -142,10 +131,8 @@ describe('SnapshotRunStorage', () => {
       await storage.createRun(run);
 
       const setCall = mockStorage.set.mock.calls[0];
-      const ttlOptions = setCall[2];
-      const ttlSeconds = 90 * 24 * 60 * 60;
-      
-      expect(ttlOptions.ttl).toBe(ttlSeconds);
+      expect(setCall).toHaveLength(2);
+      expect(setCall[2]).toBeUndefined();
     });
   });
 });
@@ -293,7 +280,6 @@ describe('RetentionEnforcer', () => {
   it('should report deleted count and reason', async () => {
     // Mock the underlying storage operations
     mockStorage.get.mockResolvedValue(null);
-    mockStorage.query().where().getKeys.mockResolvedValue([]);
     storageGetManyMockResults = [];
 
     const result = await enforcer.enforceRetention('daily');
@@ -309,7 +295,6 @@ describe('Storage: No-Write Verification', () => {
   it('should only call read operations (get, query)', async () => {
     mockStorage.set.mockResolvedValue(undefined);
     mockStorage.get.mockResolvedValue(null);
-    mockStorage.query().where().getKeys.mockResolvedValue([]);
     storageGetManyMockResults = [];
 
     const storage = new SnapshotRunStorage('tenant1', 'cloud1');

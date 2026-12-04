@@ -12,7 +12,7 @@
  */
 
 import { listByPrefix } from '../infra/list_by_prefix';
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sha256Hex, canonicalJsonString } from "../milestone1/canonicalize";
 import { EclAction, EclRole } from "./rbac";
 import { BACKEND_GIT_SHA_SHORT, BACKEND_BUILD_TIME_UTC } from "../build/buildIdentityBackend.gen";
@@ -123,7 +123,7 @@ export async function logGovernanceAction(
   const storageKey = `ecl.audit.actions.${timestampUtc}.${recordSha256}`;
 
   try {
-    await storage.set(storageKey, JSON.stringify(completeRecord));
+    await kvs.set(storageKey, JSON.stringify(completeRecord));
   } catch (err) {
     throw new Error(`FAIL_CLOSED: Cannot persist action record: ${err}`);
   }

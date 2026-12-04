@@ -7,7 +7,7 @@
  * Deterministic. No Date. Read-only.
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
 
 export interface RestoreDetectionResult {
@@ -25,7 +25,7 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
   const headKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:head`;
 
   try {
-    const headData = await storage.get(headKey);
+    const headData = await kvs.get(headKey);
     if (!headData) {
       return { suspected: false, reason: null };
     }
@@ -50,7 +50,7 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
       // Try to read parent
       if (current.previousBlockKey) {
         try {
-          const parentData = await storage.get(current.previousBlockKey);
+          const parentData = await kvs.get(current.previousBlockKey);
           if (parentData) {
             current = typeof parentData === "string" ? JSON.parse(parentData) : parentData;
             depth++;

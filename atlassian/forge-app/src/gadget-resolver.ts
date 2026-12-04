@@ -33,7 +33,7 @@ import { classifyFirstRun } from './status/firstRunPhase';
 const FIRST_RUN_SEEN_KEY = 'ft:firstrun:seen:v1';
 import Resolver from '@forge/resolver';
 import api from '@forge/api';
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import { FT_RELEASE_VERSION } from './release/release_version';
 import { getStatusSnapshot_resolver } from './resolvers/getStatusSnapshot';
 import { getBuildInfo_resolver } from './resolvers/getBuildInfo';
@@ -1312,7 +1312,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       // Read snapshot from storage (single source of truth)
       const snapshot = await (async () => {
         try {
-          // Use correct Forge storage API: storage.get()
+          // Use correct Forge storage API: kvs.get()
           const storedSnapshot = await readLive("ft:snapshot:last:v1");
           return storedSnapshot;
         } catch (e) {
@@ -1604,8 +1604,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
         let firstRun: { phase: string; reason: string } | undefined;
         if (!snapshot) {
           try {
-            let seen = await storage.get(FIRST_RUN_SEEN_KEY);
-            if (typeof seen !== 'string') { seen = new Date().toISOString(); await storage.set(FIRST_RUN_SEEN_KEY, seen); }
+            let seen = await kvs.get(FIRST_RUN_SEEN_KEY);
+            if (typeof seen !== 'string') { seen = new Date().toISOString(); await kvs.set(FIRST_RUN_SEEN_KEY, seen); }
             const info = classifyFirstRun({}, seen as string, Date.now());
             if (info) firstRun = { phase: info.phase, reason: info.reason };
           } catch {
@@ -2175,7 +2175,7 @@ export async function ft_contractProof_dashEnvelope_v1(request: any): Promise<Da
  */
 export async function ft_getInstallMarker_v1(request: any): Promise<{ key: string; value: any; ok?: boolean; status?: string; reason?: string; debugCode?: string }> {
   try {
-    const value = await storage.get("ft:install:marker:v1");
+    const value = await kvs.get("ft:install:marker:v1");
     return { key: "ft:install:marker:v1", value };
   } catch (e) {
     const debugCode = 'FT_INSTALL_MARKER_READ_ERR';

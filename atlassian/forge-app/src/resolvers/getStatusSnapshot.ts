@@ -24,7 +24,6 @@
 
 import { classifyFirstRun } from "../status/firstRunPhase";
 import { FT_SNAPSHOT_LAST_KEY } from "../backbone/keys";
-import { storage } from "@forge/api";
 import { resolveTenantKey, resolveTenantKeyOrNull } from "../security/resolveTenantKey";
 import { 
   getStatusSnapshot as readSnapshot, 

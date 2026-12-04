@@ -18,7 +18,7 @@
  */
 
 import { resolveTenantKeyOrNull } from "../security/resolveTenantKey";
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import {
   classifyError,
   generateTraceIdStable,
@@ -108,7 +108,7 @@ export async function getSnapshotVariant_resolver(req: any): Promise<SnapshotVar
 
     let snapshotData: any = null;
     try {
-      snapshotData = await storage.get(storageKey);
+      snapshotData = await kvs.get(storageKey);
     } catch (storageErr) {
       // Storage access failed - return NO_DATA (not an error)
       console.log(`[getSnapshotVariant] Storage read failed for key '${storageKey}': ${storageErr instanceof Error ? storageErr.message : String(storageErr)}`);

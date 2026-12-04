@@ -16,7 +16,7 @@
  * - Records are immutable after write
  */
 
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import { SnapshotRecord } from './types';
 import { sha256Hex } from './hash';
 
@@ -32,24 +32,24 @@ export async function storeSnapshotRecord(
   const recordKey = `audit_snapshot:record:${cloudId}:${record.snapshotId}`;
 
   // Check if record already exists (idempotent)
-  const existing = await storage.get(recordKey);
+  const existing = await kvs.get(recordKey);
   if (existing) {
     // Record already exists, return snapshotId without rewriting
     return record.snapshotId;
   }
 
   // Append to index (most recent first)
-  const index = (await storage.get(indexKey)) || [];
+  const index = (await kvs.get(indexKey)) || [];
   const newIndex = [record.snapshotId, ...(Array.isArray(index) ? index : [])];
 
   // Prune to 20 most recent
   const prunedIndex = newIndex.slice(0, 20);
 
   // Store record
-  await storage.set(recordKey, record);
+  await kvs.set(recordKey, record);
 
   // Update index
-  await storage.set(indexKey, prunedIndex);
+  await kvs.set(indexKey, prunedIndex);
 
   return record.snapshotId;
 }
@@ -59,7 +59,7 @@ export async function storeSnapshotRecord(
  */
 export async function getSnapshotRecord(cloudId: string, snapshotId: string): Promise<SnapshotRecord | null> {
   const recordKey = `audit_snapshot:record:${cloudId}:${snapshotId}`;
-  return await storage.get(recordKey);
+  return await kvs.get(recordKey);
 }
 
 /**
@@ -67,7 +67,7 @@ export async function getSnapshotRecord(cloudId: string, snapshotId: string): Pr
  */
 export async function getSnapshotIndex(cloudId: string): Promise<string[]> {
   const indexKey = `audit_snapshot:index:${cloudId}`;
-  const index = await storage.get(indexKey);
+  const index = await kvs.get(indexKey);
   return Array.isArray(index) ? index : [];
 }
 
