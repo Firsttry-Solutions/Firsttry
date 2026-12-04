@@ -12,9 +12,9 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const ENTRY = path.join(ROOT, 'src', 'gadget-resolver.ts');
 
 /** Owned by another engineer; each still has the single legacy call on the FT_SNAPSHOT_CHAIN_V1 record. The ONLY allow-listed files. */
-const ALLOW_LISTED_LEGACY = ['src/governance/hashChain.ts', 'src/resolvers/ft_deleteSnapshots_v1.ts'];
+const ALLOW_LISTED_LEGACY: string[] = [];   // empty: no reachable file may use legacy storage
 /** Holds only an unused `storage` import (no call). Not edited here; tracked separately and asserted to be unused. */
-const UNUSED_IMPORT_PENDING_REMOVAL = ['src/resolvers/ft_runAccessIntelligence_v1.ts'];
+const UNUSED_IMPORT_PENDING_REMOVAL: string[] = [];
 
 const LEGACY_PACKAGES = new Set(['@forge/api', '@forge/storage']);
 const LEGACY_NAMES = new Set(['storage', 'startsWith', 'WhereConditions', 'FilterConditions', 'SortOrder', 'EntityStorageApi', 'QueryApi', 'GlobalStorage']);
@@ -174,7 +174,7 @@ describe('shipped import graph contains no legacy @forge/api storage', () => {
     expect(graph).toContain('src/backbone/ledger.ts');
     expect(graph.length).toBeGreaterThan(80);
     // every allow-listed path really is in the shipped graph (so the allow-list cannot silently go stale)
-    for (const f of [...ALLOW_LISTED_LEGACY, ...UNUSED_IMPORT_PENDING_REMOVAL]) expect(graph).toContain(f);
+    expect(graph).toContain('src/governance/hashChain.ts'); expect(graph).toContain('src/resolvers/ft_deleteSnapshots_v1.ts'); expect(graph).toContain('src/resolvers/ft_runAccessIntelligence_v1.ts');
   });
 
   it('no reachable file other than the allow-listed ones uses legacy storage', () => {
@@ -186,25 +186,8 @@ describe('shipped import graph contains no legacy @forge/api storage', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the allow-list is exactly the two files with the FT_SNAPSHOT_CHAIN_V1 legacy call, and they still use it only for that record', () => {
-    expect([...ALLOW_LISTED_LEGACY].sort()).toEqual(['src/governance/hashChain.ts', 'src/resolvers/ft_deleteSnapshots_v1.ts']);
-    for (const f of ALLOW_LISTED_LEGACY) {
-      const r = legacyFindings(f);
-      expect(r.importedBindings, f).toEqual(['storage']);
-      const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
-      // every legacy storage call in these files targets HASH_CHAIN_STORAGE_KEY (the FT_SNAPSHOT_CHAIN_V1 record)
-      const calls = src.match(/\bstorage\.(get|set|delete|query|getSecret|setSecret|deleteSecret)\(([^)]*)\)/g) ?? [];
-      expect(calls.length).toBeGreaterThan(0);
-      for (const c of calls) expect(c, `${f}: ${c}`).toContain('HASH_CHAIN_STORAGE_KEY');
-    }
-  });
-
-  it('the pending-removal file only carries an unused legacy import (no call)', () => {
-    for (const f of UNUSED_IMPORT_PENDING_REMOVAL) {
-      const r = legacyFindings(f);
-      expect(r.bindingUses, f).toBe(0);
-      expect(r.findings.every((x) => x.what.startsWith('import storage'))).toBe(true);
-    }
+  it('the allow-lists are empty: the shipped graph has no legacy storage import or call at all', () => {
+    expect(ALLOW_LISTED_LEGACY).toEqual([]); expect(UNUSED_IMPORT_PENDING_REMOVAL).toEqual([]);
   });
 
   it('migrated modules use @forge/kvs', () => {

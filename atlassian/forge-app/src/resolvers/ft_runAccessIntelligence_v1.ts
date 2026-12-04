@@ -18,7 +18,7 @@
  * - Deterministic: Same data = same snapshot hash
  */
 
-import api, { storage } from '@forge/api';
+import api from '@forge/api';
 import { acquireLock, releaseLock } from '../infra/kvlock';
 import { deletionInProgress, revokeDeletionConfirmation } from './ft_deleteSnapshots_v1';
 import { commitWithRetention, readLive, liveHistory, purgeExpiredSnapshots } from '../infra/retention';
