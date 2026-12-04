@@ -44,8 +44,8 @@ describe('lock lease: record, ownership, release and recovery (local model; the 
 
   it('the lease is one entity record with a logical expiry, an owner token and a generation, created create-if-absent, with no storage TTL and no account id', async () => {
     const l: any = await acquireLock('delete'); expect(l.acquired).toBe(true);
-    expect(Object.keys(lockRec()).sort()).toEqual(['acquiredMs', 'expiresAtMs', 'generation', 'owner', 'purpose']);
-    expect(lockRec().expiresAtMs - lockRec().acquiredMs).toBe(LOCK_LEASE_MS); expect(LOCK_LEASE_MS).toBe(120_000);
+    expect(Object.keys(lockRec()).sort()).toEqual(['acquiredAt', 'expiresAt', 'generation', 'owner', 'purpose']);
+    expect(lockRec().expiresAt - lockRec().acquiredAt).toBe(LOCK_LEASE_MS); expect(LOCK_LEASE_MS).toBe(120_000);
     const w = state.fake.calls.set.filter((c: any) => c.key === ENT('scan')); expect(w).toHaveLength(1);
     expect(w[0].options).toEqual({ keyPolicy: 'FAIL_IF_EXISTS' });          // no ttl: the platform's lazy TTL deletion is not part of the lock
   });
@@ -66,7 +66,7 @@ describe('lock lease: record, ownership, release and recovery (local model; the 
     state.fake.setTransactHook((req: any) => { seen = req; });
     const b: any = await acquireLock('b'); expect(b.acquired).toBe(true); expect(b.generation).toBe(a.generation + 1);
     expect(seen.sets).toHaveLength(1); expect(seen.sets[0].entity.entityName).toBe('ftlock');
-    expect(seen.sets[0].entity.conditions.filters().map((f: any) => [f.property, f.condition]).sort()).toEqual([['expiresAtMs', 'LESS_THAN'], ['generation', 'EQUAL_TO']]);
+    expect(seen.sets[0].entity.conditions.filters().map((f: any) => [f.property, f.condition]).sort()).toEqual([['expiresAt', 'LESS_THAN'], ['generation', 'EQUAL_TO']]);
     expect(state.fake.calls.set.filter((c: any) => c.key === ENT('scan') && !c.options?.keyPolicy && !seen.sets.length)).toHaveLength(0);
   });
   it('expired owner, replacement owner and a DELAYED release by the old owner: the successor\'s lease is untouched', async () => {

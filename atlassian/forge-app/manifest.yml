@@ -21,10 +21,17 @@ app:
             type: string
           generation:
             type: integer
+          # RETIRED, never written: a Custom Entity `integer` is a 32-bit signed integer (maximum 2,147,483,647) and cannot hold epoch milliseconds, so
+          # the platform refused every lease record. Attributes of a deployed entity cannot be deleted, so these two stay declared and unused.
           acquiredMs:
             type: integer
           expiresAtMs:
             type: integer
+          # Epoch milliseconds as `float` (exact up to 2^53).
+          acquiredAt:
+            type: float
+          expiresAt:
+            type: float
           purpose:
             type: string
 

@@ -3,7 +3,7 @@
  * conditional transactions (Atlassian: "for strict mutual exclusion, the current recommendation is the custom entity transaction approach";
  * Forge Storage team, 2026-08-17).
  *
- *  - The lease is LOGICAL: the record carries its own expiry time (expiresAtMs) and has no storage TTL. A storage TTL cannot be used: Atlassian
+ *  - The lease is LOGICAL: the record carries its own expiry time (expiresAt, a float: a 32-bit integer attribute cannot hold epoch milliseconds) and has no storage TTL. A storage TTL cannot be used: Atlassian
  *    confirms an expired but not yet swept key still counts as existing for FAIL_IF_EXISTS, so a TTL lock can refuse for up to the documented
  *    48 hours after expiry. A logical expiry is honoured immediately.
  *  - Acquire: create-if-absent; if a record exists and its lease is still live the lock is HELD; if the lease has expired it is taken over by
@@ -30,7 +30,7 @@ export const LOCK_LEASE_MS = 120_000;
 /** The deletion job record. Defined here so evidence code can refuse to create or migrate records while a deletion is open without importing the deletion resolver. */
 export const DELETE_JOB_KEY = 'ft:delete:job:v1';
 
-export interface LockRecord { owner: string; generation: number; acquiredMs: number; expiresAtMs: number; purpose: string }
+export interface LockRecord { owner: string; generation: number; acquiredAt: number; expiresAt: number; purpose: string }
 export type AcquireResult = { acquired: true; owner: string; generation: number } | { acquired: false; reason: 'HELD' | 'UNAVAILABLE' };
 
 function newOwner(): string {
@@ -60,7 +60,7 @@ export async function acquireLock(purpose: string, nowMs: number = Date.now()): 
   try {
     if (await legacyLockLive(nowMs)) return { acquired: false, reason: 'HELD' };
     const owner = newOwner();
-    const mine = (generation: number): LockRecord => ({ owner, generation, acquiredMs: nowMs, expiresAtMs: nowMs + LOCK_LEASE_MS, purpose });
+    const mine = (generation: number): LockRecord => ({ owner, generation, acquiredAt: nowMs, expiresAt: nowMs + LOCK_LEASE_MS, purpose });
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         await entity().set(SCAN_LOCK_ID, mine(1), { keyPolicy: 'FAIL_IF_EXISTS' });
@@ -70,12 +70,12 @@ export async function acquireLock(purpose: string, nowMs: number = Date.now()): 
       }
       const cur = await entity().get(SCAN_LOCK_ID);
       if (!cur) continue;                                         // released between the create and the read: try to create again
-      if (typeof cur.expiresAtMs !== 'number' || typeof cur.generation !== 'number' || cur.expiresAtMs > nowMs) return { acquired: false, reason: 'HELD' };
+      if (typeof cur.expiresAt !== 'number' || typeof cur.generation !== 'number' || cur.expiresAt > nowMs) return { acquired: false, reason: 'HELD' };
       // The lease has expired: take it over with one conditional transaction (same generation, still expired).
       const next = mine(cur.generation + 1);
       try {
         await kvs.transact()
-          .set(SCAN_LOCK_ID, next, { entityName: SCAN_LOCK_ENTITY, conditions: new Filter<LockRecord>().and('generation', FilterConditions.equalTo(cur.generation)).and('expiresAtMs', FilterConditions.lessThan(nowMs)) })
+          .set(SCAN_LOCK_ID, next, { entityName: SCAN_LOCK_ENTITY, conditions: new Filter<LockRecord>().and('generation', FilterConditions.equalTo(cur.generation)).and('expiresAt', FilterConditions.lessThan(nowMs)) })
           .execute();
         return { acquired: true, owner, generation: next.generation };
       } catch {

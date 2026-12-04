@@ -35,6 +35,37 @@ function holds(rec: any, f: any): boolean {
   return f.operator() === 'or' ? list.some(one) : list.every(one);
 }
 
+
+/**
+ * The Custom Entity Store strictly enforces attribute types declared in manifest.yml (documented, entities-manifest page): an `integer` must be a
+ * 32-bit signed integer, a `float` a finite number, and so on. The hosted platform refused the first lease record with
+ * 'Data type for property "acquiredMs" is defined as "integer"' because epoch milliseconds exceed 32 bits; the fake now enforces the same rules from
+ * the real manifest so that class of defect fails in unit tests.
+ */
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { parse as parseYaml } from 'yaml';
+let ENTITY_SCHEMA: Record<string, Record<string, string>> | null = null;
+export function validateEntityValue(entityName: string | undefined, value: any): void {
+  if (!entityName) return;
+  if (!ENTITY_SCHEMA) {
+    const m: any = parseYaml(fs.readFileSync(path.resolve(__dirname, '../../manifest.yml'), 'utf8'));
+    ENTITY_SCHEMA = {};
+    for (const e of m?.app?.storage?.entities ?? []) ENTITY_SCHEMA[e.name] = Object.fromEntries(Object.entries(e.attributes ?? {}).map(([k, v]: any) => [k, v.type]));
+  }
+  const attrs = ENTITY_SCHEMA[entityName];
+  if (!attrs) throw new Error(`Entity "${entityName}" is not declared in manifest.yml`);
+  for (const [k, v] of Object.entries(value ?? {})) {
+    const t = attrs[k];
+    if (!t) throw new Error(`Property "${k}" is not defined on entity "${entityName}"`);
+    const bad = (t === 'integer' && !(Number.isInteger(v) && (v as number) >= -2147483648 && (v as number) <= 2147483647))
+      || (t === 'float' && !(typeof v === 'number' && Number.isFinite(v)))
+      || (t === 'string' && (typeof v !== 'string' || v.length === 0))
+      || (t === 'boolean' && typeof v !== 'boolean');
+    if (bad) throw new Error(`Data type for property "${k}" is defined as "${t}"`);
+  }
+}
+
 export function createFakeKvs(backing: () => Backing) {
   const keys = new Set<string>();
   const expire = new Map<string, string>();
@@ -99,6 +130,7 @@ export function createFakeKvs(backing: () => Backing) {
       return {
         get: async (key: string) => { const v = await backing().get(k(key)); return v === undefined || v === null ? undefined : v; },
         set: (key: string, value: unknown, o?: any) => atomic(async () => {
+          validateEntityValue(name, value);
           calls.set.push({ key: k(key), options: o });
           if (o?.keyPolicy === 'FAIL_IF_EXISTS' && (await exists(k(key)))) throw existsError();
           await backing().set(k(key), value); await record(k(key));
@@ -119,7 +151,7 @@ export function createFakeKvs(backing: () => Backing) {
           for (const c of checks) { const cur = await backing().get(name(c.entity, c.key)); if (cur === undefined || cur === null || !holds(cur, c.entity.conditions)) throw fail(); }
           for (const x of [...sets, ...deletes]) { if (x.entity?.conditions) { const cur = await backing().get(name(x.entity, x.key)); if (!holds(cur, x.entity.conditions)) throw fail(); } }
           if (sets.length + deletes.length + checks.length > 25) throw Object.assign(new Error('Too many operations'), { code: 'TOO_MANY_OPERATIONS' });
-          for (const x of sets) { const n = name(x.entity, x.key); calls.set.push({ key: n, options: x.options }); await backing().set(n, x.value); await record(n); if (!x.entity) { keys.add(n); if (x.options?.ttl) expire.set(n, new Date(Date.now() + x.options.ttl.value * UNIT[x.options.ttl.unit]).toISOString()); else expire.delete(n); } }
+          for (const x of sets) { validateEntityValue(x.entity?.entityName, x.value); const n = name(x.entity, x.key); calls.set.push({ key: n, options: x.options }); await backing().set(n, x.value); await record(n); if (!x.entity) { keys.add(n); if (x.options?.ttl) expire.set(n, new Date(Date.now() + x.options.ttl.value * UNIT[x.options.ttl.unit]).toISOString()); else expire.delete(n); } }
           for (const x of deletes) { const n = name(x.entity, x.key); calls.delete.push(n); await backing().delete(n); await record(n); keys.delete(n); expire.delete(n); }
         }),
       };
