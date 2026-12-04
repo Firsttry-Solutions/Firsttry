@@ -69,8 +69,10 @@ const h16 = (v: unknown) => sha(JSON.stringify(v ?? null)).slice(0, 16);
 export const TRANCHE_CHAIN_ENTRIES = Math.floor(MANIFEST_MAX_KEYS / 2);   // a tranche covers at most this many collections (each is one chain entry plus one snapshot)
 
 /** Strict point reads of a key list in parallel chunks: the present keys with a hash of the value each holds now (and, for `keep`, the value). */
-async function readPresent(keys: string[], deadline: number = Number.POSITIVE_INFINITY, keep: (k: string) => boolean = () => false): Promise<{ present: Map<string, string>; values: Map<string, any>; complete: boolean }> {
+async function readPresent(keys: string[], deadline: number = Number.POSITIVE_INFINITY, keep: (k: string) => boolean = () => false, known?: Map<string, string>): Promise<{ present: Map<string, string>; values: Map<string, any>; complete: boolean }> {
   const present = new Map<string, string>(); const values = new Map<string, any>();
+  // `known` are keys this same invocation has JUST read strictly (their hashes): they are not read a second time, which keeps the per-minute read quota in reach.
+  if (known) { keys = keys.filter((k) => { const h = known.get(k); if (h !== undefined) present.set(k, h); return h === undefined; }); }
   for (let i = 0; i < keys.length; i += READ_CHUNK) {
     if (Date.now() > deadline) return { present, values, complete: false };
     const chunk = keys.slice(i, i + READ_CHUNK);
@@ -81,7 +83,7 @@ async function readPresent(keys: string[], deadline: number = Number.POSITIVE_IN
 }
 const presentWithHash = async (keys: string[], deadline?: number) => { const r = await readPresent(keys, deadline); return { present: r.present, complete: r.complete }; };
 
-interface Membership { head: any | null; chainKeys: string[]; registered: Set<string>; unregisteredChain: number; named: Set<string> }
+interface Membership { head: any | null; chainKeys: string[]; chainHashes: Map<string, string>; registered: Set<string>; unregisteredChain: number; named: Set<string> }
 /**
  * AUTHORITATIVE membership from strictly read records, independent of any query: every chain entry from the chain head back (plus the two
  * indices an interrupted append leaves beyond the head) is read, and the snapshot key each entry registers is collected. Snapshots named by
@@ -90,7 +92,7 @@ interface Membership { head: any | null; chainKeys: string[]; registered: Set<st
  */
 async function membership(fromIndex?: number, toIndex?: number): Promise<Membership> {
   const head: any = await kvs.get(CHAIN_HEAD_KEY);
-  const named = new Set<string>(); const registered = new Set<string>(); const chainKeys: string[] = []; let unregisteredChain = 0;
+  const named = new Set<string>(); const registered = new Set<string>(); const chainKeys: string[] = []; const chainHashes = new Map<string, string>(); let unregisteredChain = 0;
   const idx: any = await kvs.get('ft:snapshot:index:v1');
   for (const e of Array.isArray(idx?.entries) ? idx.entries : []) if (typeof e?.snapshotId === 'string' && SNAPSHOT_ID_RE.test(e.snapshotId)) named.add(e.snapshotId);
   for (const k of ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance']) { const v: any = await kvs.get(k); if (typeof v?.snapshotId === 'string' && SNAPSHOT_ID_RE.test(v.snapshotId)) named.add(v.snapshotId); }
@@ -98,9 +100,9 @@ async function membership(fromIndex?: number, toIndex?: number): Promise<Members
     const from = fromIndex ?? Math.max(0, head.lastIndex - MANIFEST_MAX_KEYS); const to = toIndex ?? head.lastIndex + 2;
     const probe: string[] = []; for (let i = from; i <= to; i++) probe.push(chainEntryKey(i));
     const r = await readPresent(probe, Number.POSITIVE_INFINITY, () => true);
-    for (const [k, v] of r.values) { chainKeys.push(k); if (typeof v?.snapshotKey === 'string' && SNAPSHOT_ID_RE.test(v.snapshotKey)) registered.add(v.snapshotKey); else unregisteredChain++; }
+    for (const [k, v] of r.values) { chainKeys.push(k); chainHashes.set(k, r.present.get(k) as string); if (typeof v?.snapshotKey === 'string' && SNAPSHOT_ID_RE.test(v.snapshotKey)) registered.add(v.snapshotKey); else unregisteredChain++; }
   }
-  return { head: head ?? null, chainKeys, registered, unregisteredChain, named };
+  return { head: head ?? null, chainKeys, chainHashes, registered, unregisteredChain, named };
 }
 
 interface Dataset {
@@ -125,7 +127,7 @@ async function buildTranche(deadline: number): Promise<Dataset> {
   const to = Math.min(head.lastIndex, lo + TRANCHE_CHAIN_ENTRIES - 1);
   const m = await membership(lo, to);
   const candidates = new Set<string>([...m.chainKeys, ...m.registered]);
-  const r = await readPresent([...candidates].sort(), deadline);
+  const r = await readPresent([...candidates].sort(), deadline, undefined, m.chainHashes);
   if (!r.complete) return NONE;
   const keys = [...r.present.keys()].sort(); const hashes = keys.map((k) => r.present.get(k) as string);
   if (keys.length === 0 || keys.length > MANIFEST_MAX_KEYS || Buffer.byteLength(JSON.stringify([keys, hashes]), 'utf8') > MANIFEST_MAX_BYTES) return NONE;
@@ -148,12 +150,12 @@ async function buildDataset(): Promise<Dataset> {
     if (!complete) listingComplete = false;
     keys.forEach((k) => candidates.add(k));
   }
-  if (!listingComplete) return buildTranche(deadline);
+  if (!listingComplete || candidates.size > MANIFEST_MAX_KEYS + 50) return buildTranche(deadline);
   const m = await membership();
   m.named.forEach((k) => candidates.add(k)); m.registered.forEach((k) => candidates.add(k)); m.chainKeys.forEach((k) => candidates.add(k));
   if (candidates.size > MANIFEST_MAX_KEYS + 50) return buildTranche(deadline);
   const all = [...candidates].sort();
-  const { present, complete } = await readPresent(all, deadline);
+  const { present, complete } = await readPresent(all, deadline, undefined, m.chainHashes);
   if (!complete) return NONE;
   const keys = [...present.keys()].sort();
   const hashes = keys.map((k) => present.get(k) as string);
