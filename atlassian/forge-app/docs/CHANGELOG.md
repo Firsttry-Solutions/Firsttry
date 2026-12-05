@@ -2,6 +2,20 @@
 
 All notable changes to documentation and release artifacts are recorded here.
 
+## Baseline correction — 2026-12-05 — package-lock.json baseline re-anchored
+
+### Changed
+- `docs/evidence/baselines/package-lock.json.sha256`: `45f4b853e558b60c...` (the value committed in 30537ea4, which matches no committed version of `package-lock.json`: the lock was first
+  committed in that same commit with SHA-256 `dd459f6c376bdc58...`) is replaced by the SHA-256 of the lock as committed on main (`dd459f6c376bdc58...`).
+
+### Evidence for this correction (change management, per baselines/README.md)
+- The mismatch predates this change: the baseline and the lock were both introduced in 30537ea4 and never agreed; `enterprise_docs_gate.sh` step 10 has failed on main since.
+- The previous baseline value cannot be traced to a file, so it could not be used to prove that nothing changed; this entry only re-anchors the lock that is on main.
+- The lock on main is consistent with `package.json` (no root dependency mismatches), resolves only from registry.npmjs.org, and has not been modified since 30537ea4.
+- Known limitations recorded, not fixed here: `npm audit` reports 31 vulnerabilities (3 critical, 19 high) for this lock, and 180 of 308 lock entries carry no `resolved` or `integrity` field.
+  A dependency update is a separate change. The `manifest.yml` baseline is unchanged and matches.
+- The enforcement mechanism in `enterprise_docs_gate.sh` is unchanged.
+
 ## v4.4.2 — 2026-02-26 — F100 Trust Portal: version governance + professional layout
 
 ### Changed
