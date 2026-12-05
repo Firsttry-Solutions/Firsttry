@@ -206,6 +206,15 @@
           <h1>Getting Started</h1>
 <p>This guide is for Jira site administrators using release 3.0.0 of &quot;FirstTry: Audit Evidence for Jira&quot;. Release 3.0.0 was published on the Atlassian Marketplace on 2026-12-05.</p>
 <hr>
+<h2 id="known-limitation-in-release-3-0-0-project-coverage-and-quot-resolved-quot-findings">Known limitation in release 3.0.0: project coverage and &quot;resolved&quot; findings<a href="#known-limitation-in-release-3-0-0-project-coverage-and-quot-resolved-quot-findings" class="anchor-link" aria-label="Link to section: Known limitation in release 3.0.0: project coverage and &quot;resolved&quot; findings">&#182;</a></h2>
+<p>In release 3.0.0 the app reads the projects that the app itself can see. It does not independently verify that every project on your site was read, even when the dashboard says the evidence was read completely, and even though a pack&#39;s report states &quot;Complete: users true, projects true&quot; for the projects the app could see.</p>
+<ul>
+<li><strong>Check coverage.</strong> Before you rely on an absence of findings, compare the number of projects in the evidence with the number of projects in Jira (Jira settings, Projects).</li>
+<li><strong>A finding that disappears is not proof of a fix.</strong> A later snapshot can drop a finding because a project is no longer visible to the app, not because the risk was removed. Confirm in Jira before you treat any finding as resolved.</li>
+<li><strong>Existing evidence is not rewritten.</strong> Snapshots and packs created by 3.0.0 keep this limitation. Hashes and verification are unaffected: verification proves integrity, not coverage.</li>
+<li><strong>A correction is being prepared.</strong> This page will say when it is released.</li>
+</ul>
+<hr>
 <h2 id="1-what-it-does">1. What it does<a href="#1-what-it-does" class="anchor-link" aria-label="Link to section: 1. What it does">&#182;</a></h2>
 <p>FirstTry reads who can access which projects on your Jira Cloud site (users, projects, project roles, groups and permission schemes), counts and classifies accounts, and lists findings. It keeps dated snapshots and lets an administrator export an evidence pack that anyone can verify offline. It is read-only: it never changes Jira permissions or data.</p>
 <hr>
@@ -245,7 +254,7 @@
 </ol>
 <hr>
 <h2 id="5-understanding-the-findings">5. Understanding the findings<a href="#5-understanding-the-findings" class="anchor-link" aria-label="Link to section: 5. Understanding the findings">&#182;</a></h2>
-<p>Each finding states what was detected, why it matters, the data source, its limits and what to check in Jira. Finding types in this release include projects that any signed-in user can browse (<code>ANY_LOGGED_IN_BROWSE</code>), permissions granted directly to individual users (<code>DIRECT_USER_GRANTS</code>), groups with project administration rights (<code>GROUP_PROJECT_ADMINISTRATION</code>), public or anonymous project access (<code>PUBLIC_PROJECT_ACCESS</code>) and team-managed projects, which are indicative only (<code>TEAM_MANAGED_INDICATIVE</code>). A finding is a prompt to check your configuration, not a verdict that something is wrong.</p>
+<p>Each finding states what was detected, why it matters, the data source, its limits and what to check in Jira. Finding types in this release include projects that any signed-in user can browse (<code>ANY_LOGGED_IN_BROWSE</code>), permissions granted directly to individual users (<code>DIRECT_USER_GRANTS</code>), groups with project administration rights (<code>GROUP_PROJECT_ADMINISTRATION</code>), public or anonymous project access (<code>PUBLIC_PROJECT_ACCESS</code>) and team-managed projects, which are indicative only (<code>TEAM_MANAGED_INDICATIVE</code>). A finding is a prompt to check your configuration, not a verdict that something is wrong. A finding that stops appearing is not proof that it was fixed (see the known limitation above).</p>
 <hr>
 <h2 id="6-export-and-verify-evidence">6. Export and verify evidence<a href="#6-export-and-verify-evidence" class="anchor-link" aria-label="Link to section: 6. Export and verify evidence">&#182;</a></h2>
 <ol>
@@ -271,6 +280,7 @@ verify.mjs            12609 bytes  0270fe84997157394c275e161500eab96be689c938ff7
 <h2 id="7-what-it-does-not-evaluate">7. What it does not evaluate<a href="#7-what-it-does-not-evaluate" class="anchor-link" aria-label="Link to section: 7. What it does not evaluate">&#182;</a></h2>
 <ul>
 <li>Issue content, comments or attachments, and anything outside Jira Cloud project access.</li>
+<li>Whether every project on your site was read. Release 3.0.0 reports the projects the app can see (see the known limitation above).</li>
 <li>Nested groups are not expanded. Individual users are counted, not listed.</li>
 <li>Customer and portal accounts are not necessarily covered by an any-signed-in-user grant.</li>
 <li>Team-managed projects are indicative only, because Atlassian does not document permission-scheme data for them.</li>
