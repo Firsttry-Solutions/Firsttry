@@ -47,6 +47,7 @@ The following is stored in Forge key-value storage (KVS) in the customer's own i
 | History index | An index of snapshots (at most 100 entries) |
 | Export history | A record of evidence-pack exports |
 | Deletion job progress | Progress of a deletion that an administrator started |
+| Coordination lease | A short-lived lock record (a random holder identifier, timestamps and the purpose) in the app's Custom Entity Store that prevents two collections or deletions from running at once. It holds no evidence and no personal data |
 | Deletion-confirmation record | See section 6 |
 
 Snapshots, integrity chain entries and the history index carry a 90-day time-to-live. The 90-day period is not configurable.

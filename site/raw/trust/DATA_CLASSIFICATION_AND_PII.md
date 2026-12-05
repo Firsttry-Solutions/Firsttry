@@ -32,6 +32,7 @@ Names of projects, groups and roles are stored in snapshots. These are business 
 | Governance evidence | Counts by account type, project keys and names, group and role names, findings | Forge KVS, 90-day time-to-live | Yes, 90 days | Medium |
 | Integrity data | SHA-256 hash chain entries, history index (maximum 100 entries), export history | Forge KVS, 90-day time-to-live | Yes, 90 days | Low |
 | Deletion job progress | Progress of an administrator-started deletion | Forge KVS | Yes | Low |
+| Coordination lease | Random holder identifier, timestamps, purpose (no evidence, no personal data) | Forge Custom Entity Store | Short-lived | Low |
 
 Evidence is stored in the customer's own installation of the app, in the data-residency location of the host Jira site. FirstTry Solutions has no copy.
 
