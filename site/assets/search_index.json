@@ -297,6 +297,26 @@
     "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-015 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Inst"
   },
   {
+    "title": "Getting Started",
+    "route": "trust/getting-started.html",
+    "doc_id": "FT-TRUST-030",
+    "group": "Trust Center",
+    "headings": [
+      "1. What it does",
+      "2. Install or upgrade",
+      "3. Why the three permissions are needed",
+      "4. First evidence collection",
+      "5. Understanding the findings",
+      "6. Export and verify evidence",
+      "Sample (not customer data)",
+      "7. What it does not evaluate",
+      "8. Delete your evidence",
+      "9. Support and feedback",
+      "Contact"
+    ],
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-030 This guide is for Jira site administrators using release 3.0.0 of \"FirstTry: Audit Evidence for Jira\". Rele"
+  },
+  {
     "title": "Export Spec",
     "route": "trust/export-spec.html",
     "doc_id": "FT-TRUST-016",

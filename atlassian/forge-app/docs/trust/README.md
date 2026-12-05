@@ -21,6 +21,7 @@ This section documents the security, privacy and data handling of release 3.0.0 
 
 - [Data Classification and PII](DATA_CLASSIFICATION_AND_PII.md)
 - [Data Flow](DATA_FLOW.md)
+- [Getting Started](GETTING_STARTED.md)
 - [Uninstall and Deletion](UNINSTALL_DELETION.md)
 - [Subprocessors](SUBPROCESSORS.md)
 
