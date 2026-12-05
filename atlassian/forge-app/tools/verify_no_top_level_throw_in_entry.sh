@@ -4,7 +4,7 @@ set -euo pipefail
 # Verify no top-level throw in entry bundle
 # The entry point app*.js must not start with a throw statement
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 echo "[verify_no_top_level_throw_in_entry] Checking entry bundle for top-level throw..."
 
