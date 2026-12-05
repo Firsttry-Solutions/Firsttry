@@ -1,0 +1,13 @@
+{
+  "target": "public",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "guardCodeSha": "d13e4019990eb933ae18fd55be7fab1ee337b9de",
+  "applicationSha": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
+  "assetsSha256": "63472b8b6a1ee09d0259c357561ef024ee068c5f9a39613a386276826cfc3548",
+  "environment": "production",
+  "environmentId": "1cbac178-8cf3-49cc-aa81-74f7401b96c6",
+  "productionReleaseApproved": true,
+  "approvedBy": "Owner (written authorisations 'FIRSTTRY EVIDENCE - FINAL CONDITIONAL PRODUCTION AUTHORISATION' and 'FIRSTTRY EVIDENCE - FINAL EXACT-CONTENT CONFIRMATION', 2026-12-05; conditions satisfied: public legal pages verified, Marketplace standard agreement presented, privacy disclosure b11fbc18 published)",
+  "approvedAt": "2026-12-05T00:00:00Z",
+  "scope": "Production deployment of exactly this SHA and digest to environment 1cbac178-8cf3-49cc-aa81-74f7401b96c6 with --approve MAJOR_VERSION_RULE. No other environment, no customer installation change."
+}
