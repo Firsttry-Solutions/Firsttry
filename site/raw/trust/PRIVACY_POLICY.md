@@ -14,7 +14,7 @@
 
 This policy describes how the Atlassian Forge app "FirstTry: Audit Evidence for Jira" (app key `com.firsttry.audit-evidence-jira`, Atlassian Marketplace listing 3096130889) handles personal data. The app is published by Arnab Poddar, an individual trading under the unregistered personal trading name FirstTry Solutions (Atlassian Marketplace vendor ID 971245818). FirstTry Solutions is not a separate legal entity.
 
-This policy describes **release 3.0.0**. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
+This policy describes **release 3.0.0**. Release 3.0.0 was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).
 
 When a customer installs the app, the customer controls the Jira site and the data in it. FirstTry Solutions acts as a processor (service provider) for the customer. The [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md) sets out the terms for that processing and applies to a customer when the End User Terms for the installed app version incorporate it; see "When this DPA applies" on that page.
 
