@@ -1,0 +1,13 @@
+{
+  "target": "public",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "guardCodeSha": "d13e4019990eb933ae18fd55be7fab1ee337b9de",
+  "applicationSha": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
+  "assetsSha256": "63472b8b6a1ee09d0259c357561ef024ee068c5f9a39613a386276826cfc3548",
+  "environment": "staging",
+  "environmentId": "b4f77793-245c-413b-805f-50a3576ecb79",
+  "productionReleaseApproved": false,
+  "approvedBy": "Owner (written authorisation 'FIRSTTRY EVIDENCE - FINAL ENGINEERING FREEZE AND PUBLICATION', 2026-12-05, item 1: guarded staging verification of final candidate 4628a279)",
+  "approvedAt": "2026-12-05T00:00:00Z",
+  "scope": "Staging only, installation f369d33f-2400-4148-87ad-55d59ff324c1 on one-atlas-vbvm.atlassian.net. Final narrow restrictions candidate. No production deployment."
+}
