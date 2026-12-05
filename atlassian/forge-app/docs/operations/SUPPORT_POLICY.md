@@ -61,7 +61,7 @@ We do not support:
 
 ## 4. Supported versions
 
-Support covers the most recently published release of the app on the Atlassian Marketplace. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence. The documentation in this Trust Center describes release 3.0.0.
+Support covers the most recently published release of the app on the Atlassian Marketplace. Release 3.0.0 was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app). The documentation in this Trust Center describes release 3.0.0.
 
 ---
 
