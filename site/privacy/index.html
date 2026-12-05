@@ -204,7 +204,7 @@
 <p><strong>Effective date</strong>: 2026-12-05</p>
 <hr>
 <h2 id="1-scope-and-release-covered">1. Scope and release covered<a href="#1-scope-and-release-covered" class="anchor-link" aria-label="Link to section: 1. Scope and release covered">&#182;</a></h2>
-<p>This policy describes how the Atlassian Forge app &quot;FirstTry: Audit Evidence for Jira&quot; (app key <code>com.firsttry.audit-evidence-jira</code>, Atlassian Marketplace listing 3096130889) handles personal data. The app is published by FirstTry Solutions (Atlassian Marketplace vendor ID 971245818).</p>
+<p>This policy describes how the Atlassian Forge app &quot;FirstTry: Audit Evidence for Jira&quot; (app key <code>com.firsttry.audit-evidence-jira</code>, Atlassian Marketplace listing 3096130889) handles personal data. The app is published by Arnab Poddar, an individual trading under the unregistered personal trading name FirstTry Solutions (Atlassian Marketplace vendor ID 971245818). FirstTry Solutions is not a separate legal entity.</p>
 <p>This policy describes <strong>release 3.0.0</strong>. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.</p>
 <p>When a customer installs the app, the customer controls the Jira site and the data in it. FirstTry Solutions acts as a processor (service provider) for the customer. The <a href="../dpa/index.html">Data Processing Agreement</a> sets out the terms for that processing and applies to a customer when the End User Terms for the installed app version incorporate it; see &quot;When this DPA applies&quot; on that page.</p>
 <hr>
@@ -214,7 +214,7 @@
 <h2 id="3-personal-data-accessed-in-memory">3. Personal data accessed in memory<a href="#3-personal-data-accessed-in-memory" class="anchor-link" aria-label="Link to section: 3. Personal data accessed in memory">&#182;</a></h2>
 <p>During an evidence collection that a Jira administrator starts, the app reads the Jira user list through the Jira API. For each account it reads the account ID, display name, e-mail address and account type. It uses this only to count and classify accounts (for example by account type) while the collection runs.</p>
 <p>These values are held in memory for the duration of the collection. They are <strong>not stored, not logged and not exported</strong>. The evidence pack contains no account IDs, names or e-mail addresses, and the hosted logs contain none.</p>
-<p>The app also reads projects, project roles, groups and permission schemes. Project keys and names and group and role names are business configuration data, but they can include personal names if a customer has named a project, group or role after a person.</p>
+<p>The app also reads projects, project roles, groups and permission schemes. Unlike Jira user names, e-mail addresses and account IDs, project keys and names and group and role names are stored in snapshots for 90 days and can appear in the evidence pack. They are names that the customer defines, not read from user profiles, but they can contain personal information if the customer has named a project, group or role after a person or included a person&#39;s name. The app cannot detect this.</p>
 <hr>
 <h2 id="4-what-is-stored">4. What is stored<a href="#4-what-is-stored" class="anchor-link" aria-label="Link to section: 4. What is stored">&#182;</a></h2>
 <p>The following is stored in Forge key-value storage (KVS) in the customer&#39;s own installation of the app:</p>
@@ -257,16 +257,16 @@
 <p>Snapshots, integrity chain entries and the history index carry a 90-day time-to-live. The 90-day period is not configurable.</p>
 <h3 id="what-is-not-stored">What is not stored<a href="#what-is-not-stored" class="anchor-link" aria-label="Link to section: What is not stored">&#182;</a></h3>
 <ul>
-<li>Account IDs, display names and e-mail addresses of Jira users</li>
+<li>Account IDs, display names and e-mail addresses of Jira users. The deletion-confirmation record in section 6 is derived from an administrator&#39;s account ID but does not contain it.</li>
 <li>Jira issue content, comments or attachments</li>
-<li>Credentials, tokens or secrets of any kind</li>
+<li>Passwords, API tokens or other credentials or secrets. The only token-related value stored is the one-way hash in the deletion-confirmation record (section 6); the random token itself is held only by the administrator&#39;s browser session and is not stored.</li>
 </ul>
 <hr>
 <h2 id="5-retention">5. Retention<a href="#5-retention" class="anchor-link" aria-label="Link to section: 5. Retention">&#182;</a></h2>
 <p>Stored evidence expires 90 days after it is written. The app refuses to read an expired record even before the platform has physically removed it. Atlassian removes expired time-to-live data asynchronously; Atlassian documents this as taking up to 48 hours.</p>
 <hr>
 <h2 id="6-deletion-confirmation-record">6. Deletion-confirmation record<a href="#6-deletion-confirmation-record" class="anchor-link" aria-label="Link to section: 6. Deletion-confirmation record">&#182;</a></h2>
-<p>Before stored evidence is deleted, the app asks the administrator to confirm. To bind the confirmation to the administrator who asked for it, the app stores for 10 minutes a record that holds a SHA-256 hash of a random token combined with the administrator&#39;s account ID. This is a one-way, pseudonymous binding. The raw account ID is never stored. The record is replaced when it is used, and it expires after 10 minutes.</p>
+<p>Before stored evidence is deleted, the app asks the administrator to confirm. To bind the confirmation to the administrator who asked for it, the app stores for 10 minutes a record that holds a SHA-256 hash of a random token combined with the administrator&#39;s account ID. This is a one-way, pseudonymous binding. The raw account ID and the token itself are never stored. The record is replaced when it is used. It expires 10 minutes after it is issued: the app checks the expiry time itself and refuses an expired or used record. Atlassian removes expired records asynchronously, documented as taking up to 48 hours, so a record can remain physically present after it has expired. In our staging test, a record was still present 10 minutes and 18 seconds after it was issued.</p>
 <p>This record is pseudonymous personal data. It is <strong>not claimed to be anonymous</strong>. The logs contain only an 8-character hexadecimal prefix of it as a reference.</p>
 <hr>
 <h2 id="7-deleting-data">7. Deleting data<a href="#7-deleting-data" class="anchor-link" aria-label="Link to section: 7. Deleting data">&#182;</a></h2>
@@ -284,7 +284,8 @@
 <p>Data stays in the customer&#39;s Atlassian-hosted Forge storage, in the data-residency location of the host Jira site. FirstTry Solutions has no copy of the data and no access path to it outside the customer&#39;s own installation.</p>
 <hr>
 <h2 id="10-sub-processors-and-sharing">10. Sub-processors and sharing<a href="#10-sub-processors-and-sharing" class="anchor-link" aria-label="Link to section: 10. Sub-processors and sharing">&#182;</a></h2>
-<p>FirstTry Solutions does not use any sub-processor. Atlassian is the hosting platform and is engaged by the customer under the customer&#39;s own agreements with Atlassian. See <a href="../trust/subprocessors.html">Subprocessors</a>.</p>
+<p>FirstTry Solutions engages Atlassian as its sub-processor for the Atlassian Forge platform (Forge runtime and Forge storage) on which the app runs. Where Atlassian processes personal data on FirstTry Solutions&#39; behalf in doing so, Atlassian acts as a processor or sub-processor under section 1.2(a) of the Atlassian Forge Data Processing Addendum, and Atlassian&#39;s own sub-processors are listed by Atlassian at <a href="https://www.atlassian.com/legal/sub-processors">https://www.atlassian.com/legal/sub-processors</a>. FirstTry Solutions does not engage any other sub-processor and has not selected any other external service to process this data. The Forge Data Processing Addendum is between FirstTry Solutions and Atlassian; your own agreements with Atlassian for Jira Cloud are separate. See <a href="../trust/subprocessors.html">Subprocessors</a> and the <a href="../dpa/index.html">Data Processing Agreement</a>, which also sets out how customers are told of changes and can object.</p>
+<p>The app has no egress, but that does not mean that no international transfer takes place: Atlassian and its sub-processors may process personal data in other countries under Atlassian&#39;s transfer safeguards, which are described in section 14 of the Data Processing Agreement.</p>
 <p>The app does not send data to any service outside Atlassian&#39;s platform. Because FirstTry Solutions does not receive the data, it is not used for advertising, profiling, analytics or model training, and it is not sold.</p>
 <hr>
 <h2 id="11-who-can-see-evidence">11. Who can see evidence<a href="#11-who-can-see-evidence" class="anchor-link" aria-label="Link to section: 11. Who can see evidence">&#182;</a></h2>

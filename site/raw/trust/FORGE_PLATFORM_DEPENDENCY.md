@@ -45,7 +45,7 @@ FirstTry Solutions makes no availability commitment for the app. Availability de
 
 ## Hosting and sub-processors
 
-Atlassian is the hosting platform and is engaged by the customer. Atlassian's subprocessors are listed at [https://www.atlassian.com/legal/subprocessors](https://www.atlassian.com/legal/subprocessors). See [Subprocessors](SUBPROCESSORS.md).
+Atlassian is the hosting platform and is FirstTry Solutions' sub-processor for the Forge platform under the Atlassian Forge Data Processing Addendum. Atlassian's own sub-processors are listed at [https://www.atlassian.com/legal/sub-processors](https://www.atlassian.com/legal/sub-processors). See [Subprocessors](SUBPROCESSORS.md).
 
 ---
 

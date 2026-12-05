@@ -95,15 +95,13 @@ Jira workspace admins can:
 
 ## 5. Subprocessors
 
-### Direct Subprocessors
-**None**. This app does not engage third-party subprocessors.
+### Sub-processors
+FirstTry Solutions engages Atlassian as its sub-processor for the Forge platform (Atlassian Forge Data Processing Addendum, section 1.2(a)). Atlassian's own sub-processors are listed by Atlassian at https://www.atlassian.com/legal/sub-processors (section 1.9). The app does not engage any other third-party sub-processor and has no egress. Absence of egress does not mean that Atlassian's processing, its sub-processors or international transfers are absent.
 
-### Indirect Subprocessors (Platform Dependencies)
+### Atlassian services used
 - **Atlassian Forge Runtime**: Processes and stores app data
 - **Jira Cloud**: Provides data access and audit trails
 - **Atlassian Infrastructure**: Encrypts and backs up data
-
-These are Atlassian-owned services, not external third parties.
 
 ---
 

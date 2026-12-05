@@ -51,7 +51,7 @@ You are the controller of the personal data in your Jira site (or a processor fo
 
 ## 9. Sub-processor awareness
 
-Review Atlassian's published list of subprocessors at atlassian.com/legal/subprocessors and raise concerns with Atlassian.
+Review Atlassian's published list of sub-processors at atlassian.com/legal/sub-processors and the [Subprocessors](SUBPROCESSORS.md) page. Where the Data Processing Agreement applies to you, you authorise Atlassian as FirstTry Solutions' sub-processor on the terms in section 9 of that agreement, and you can object to a change in writing as set out there. Concerns about Atlassian's handling of your Jira Cloud data go to Atlassian.
 
 ## 10. Compliance decisions
 

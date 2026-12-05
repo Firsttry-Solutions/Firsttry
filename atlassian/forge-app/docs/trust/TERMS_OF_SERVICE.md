@@ -14,7 +14,7 @@
 
 ## 1. Contracting party and applicable terms
 
-The provider of the app "FirstTry: Audit Evidence for Jira" is FirstTry Solutions, the Atlassian Marketplace partner shown on the app's Marketplace listing (vendor ID 971245818). The address shown in the Marketplace partner profile is the business address of the publisher. The legal name and legal form of the contracting party and the governing law and jurisdiction are stated in the Provider-Specific Terms published with the Marketplace listing version; until they are, they are not stated here. In these terms, "FirstTry" means the provider and "you" means the customer that orders, installs or enables the app.
+The provider of the app "FirstTry: Audit Evidence for Jira" is Arnab Poddar, an individual trading under the unregistered personal trading name FirstTry Solutions. FirstTry Solutions is not a company, partnership or other separate legal entity. It is the Atlassian Marketplace partner shown on the app's Marketplace listing (vendor ID 971245818). The address shown in the Marketplace partner profile is the business address of the publisher. In these terms, "FirstTry" means the provider and "you" means the customer that orders, installs or enables the app.
 
 ### Which terms apply
 
@@ -75,7 +75,7 @@ You may stop using the app at any time by uninstalling it from your Jira Cloud a
 
 ## 7. Governing law
 
-Governing law and jurisdiction are stated in the Provider-Specific Terms published with the Marketplace listing version; until they are, they are not stated here.
+Governing law and jurisdiction are those of the Atlassian standard End User Agreement that applies to the installed version of the app (its default provisions). These pages add no other governing law or jurisdiction.
 
 ---
 

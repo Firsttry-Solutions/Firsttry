@@ -50,7 +50,7 @@ Snapshots, chain entries and the history index have a 90-day time-to-live that i
 
 - Account IDs, display names and e-mail addresses of Jira users
 - Jira issue content, comments and attachments
-- Credentials, tokens and secrets
+- Passwords, API tokens or other credentials or secrets (the only token-related value stored is the one-way hash in the deletion-confirmation record, which expires after 10 minutes and is removed physically and asynchronously by Atlassian)
 
 ---
 

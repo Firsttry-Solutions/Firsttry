@@ -17,7 +17,7 @@ This Data Processing Agreement ("DPA") is the data processing agreement for rele
 ## 1. Parties and terms
 
 - **Customer**: the Atlassian customer that orders, installs or enables the app on its Jira site.
-- **Provider**: FirstTry Solutions, the Atlassian Marketplace partner shown on the app's Marketplace listing (vendor ID 971245818). The address shown in the Marketplace partner profile is the business address of the publisher. The legal name and legal form of the contracting party and the governing law and jurisdiction are stated in the Provider-Specific Terms published with the Marketplace listing version; until they are, they are not stated here.
+- **Provider**: Arnab Poddar, an individual trading under the unregistered personal trading name FirstTry Solutions. FirstTry Solutions is not a company, partnership or other separate legal entity. It is the Atlassian Marketplace partner shown on the app's Marketplace listing (vendor ID 971245818). The address shown in the Marketplace partner profile is the business address of the publisher. Governing law and jurisdiction are those of the Atlassian standard End User Agreement that applies to the installed version of the app (its default provisions).
 - **End User Terms**: the end user terms that apply to the installed version of the app. Customers are bound to the End User Terms when they order, install or enable the app (Atlassian Marketplace Terms of Use, section 3.1). These are either Atlassian's standard End User Agreement for Marketplace apps, customised by the Provider-Specific Terms selected for that app version on the Marketplace listing, or end user terms that the Provider links itself.
 - **End User Data**: personal data that the app accesses in the Customer's Jira site on the Customer's behalf.
 - **Data Protection Law**: Regulation (EU) 2016/679 (GDPR), the UK GDPR and the Data Protection Act 2018, the California Consumer Privacy Act as amended by the California Privacy Rights Act (CCPA), and other data protection law that applies to the processing.
@@ -33,7 +33,7 @@ Publishing this page does not by itself create an agreement. This DPA forms part
 - If the version shown to you does not reference this DPA, contact contact.us@opsiq.solutions to have this DPA concluded with you.
 - This page does not claim that this DPA applies to a Customer earlier than that.
 
-Atlassian's own data processing addendum does not cover Marketplace apps. It governs the Customer's relationship with Atlassian, not with the Provider.
+Atlassian's own data processing addendum for Jira Cloud does not cover Marketplace apps. It governs the Customer's relationship with Atlassian, not with the Provider. The Provider's relationship with Atlassian for the Forge platform is described in section 9.
 
 ---
 
@@ -55,8 +55,8 @@ Atlassian's own data processing addendum does not cover Marketplace apps. It gov
 | Category | Data | Handling |
 |----------|------|----------|
 | Jira user account data | Account ID, display name, e-mail address, account type | Read in memory only during an administrator-initiated evidence collection. Not stored, not logged, not exported |
-| Deletion-confirmation binding | SHA-256 hash of a random token combined with the administrator's account ID (pseudonymous; never the raw account ID) | Stored for up to 10 minutes, replaced when used |
-| Governance evidence | Counts by account type, project keys and names, group names, role names, findings | Stored in the Customer's Forge storage for 90 days. These are not personal data unless the Customer has named a project, group or role after a person |
+| Deletion-confirmation binding | SHA-256 hash of a random token combined with the administrator's account ID (pseudonymous personal data; never the raw account ID) | Stored with a 10-minute expiry that the app enforces itself (an expired or used record is refused). It is replaced when used. Atlassian removes expired records asynchronously, documented up to 48 hours, so a record can remain physically present after it has expired |
+| Governance evidence | Counts by account type, project keys and names, group names, role names, findings | Stored in the Customer's Forge storage for 90 days. These names are defined by the Customer, not read from Jira user profiles. They can contain personal information if the Customer has named a project, group or role after a person or included a person's name, and the app cannot detect that. Raw Jira user names, e-mail addresses and account IDs are not stored |
 
 No special categories of personal data are intended to be processed.
 
@@ -90,21 +90,31 @@ The Provider implements the technical and organisational measures in Annex II.
 
 ## 9. Sub-processors
 
-The Provider does not engage any sub-processor. Atlassian is the hosting platform (Forge runtime and Forge storage) and is engaged by the Customer under the Customer's own agreement with Atlassian, including Atlassian's data processing addendum and the Forge data processing terms.
+**Atlassian as the Provider's sub-processor.** The Provider engages Atlassian Pty Ltd (ABN 53 102 443 916) to host and run the app on the Atlassian Forge platform (Forge runtime and Forge storage). Where Atlassian processes End User Data on the Provider's behalf in doing so, Atlassian acts as a processor or sub-processor of the Provider under section 1.2(a) of the [Atlassian Forge Data Processing Addendum](https://developer.atlassian.com/platform/forge/resources/Forge-Data-Processing-Addendum.pdf) (the "Forge DPA"). As the Customer's processor, the Provider therefore treats Atlassian as its sub-processor for that processing. The Forge DPA is an agreement between the Provider, as a Forge developer, and Atlassian; the Customer is not a party to it. The Customer's own agreements with Atlassian for Jira Cloud are separate and are not affected.
 
-If the Provider proposes to engage a sub-processor in future, it will give the Customer notice by updating the [Subprocessors](SUBPROCESSORS.md) page and through the Atlassian Marketplace listing before the engagement begins. The Customer may object by uninstalling the app. The Provider will bind any sub-processor to data protection obligations no less protective than this DPA.
+**Atlassian's own sub-processors.** Under section 1.9 of the Forge DPA, the Provider consents to Atlassian engaging sub-processors, provided that Atlassian keeps an up-to-date list at [https://www.atlassian.com/legal/sub-processors](https://www.atlassian.com/legal/sub-processors) with a mechanism to subscribe to notice of new sub-processors, enters into a written agreement with each sub-processor that requires it to protect End User Personal Data to the standard of the Forge DPA, and remains liable to the Provider if a sub-processor fails to meet its data protection obligations. The Provider does not control that list and does not keep a copy of it.
+
+**Authorisation.** The Customer gives the Provider general written authorisation to use Atlassian as a sub-processor on these terms, including Atlassian's engagement of its own sub-processors under section 1.9 of the Forge DPA. Nothing in this section limits the Provider's responsibility to the Customer under Article 28(4) GDPR.
+
+**No other sub-processor.** The Provider does not engage any other sub-processor and has not selected any other external service to process End User Data. The app has no egress and calls no third-party service. The absence of egress does not mean that no sub-processor or international transfer is involved: processing by Atlassian and its sub-processors takes place on Atlassian's platform and is described in Atlassian's documents.
+
+**Changes and objection.** The Provider will subscribe to Atlassian's notifications of new sub-processors and will inform the Customer of a change that it learns of by updating the [Subprocessors](SUBPROCESSORS.md) page and through the Atlassian Marketplace listing as soon as reasonably practicable after it receives Atlassian's notice. Atlassian's notice to the Provider is given at least 14 days before a new sub-processor may process End User Personal Data. The Customer may object in writing to contact.us@opsiq.solutions on reasonable grounds relating to data protection. The Provider will consider the objection in good faith and, where the grounds are reasonable, will raise it with Atlassian within Atlassian's notice period. The Provider cannot promise the outcome: under section 1.9 of the Forge DPA the objection right belongs to the Provider and, if the matter is not resolved, Atlassian's contractual remedy is termination of the Forge terms. If the Customer does not accept a change, it may stop the processing by uninstalling the app.
 
 ---
 
-## 10. Assistance with data subject requests
+## 10.---
+
+## 10. Assistance with data subject requests, security, impact assessments and consultations
 
 The Provider has no copy of End User Data, so it cannot respond to a data subject request directly. If the Provider receives a request from a data subject, it will direct the data subject to the Customer and will not respond on the Customer's behalf unless the Customer instructs it to. The Provider will give the Customer reasonable assistance, by providing information about how the app processes data, to help the Customer respond. A Jira administrator can delete stored evidence in the app. Requests can be sent to contact.us@opsiq.solutions.
+
+Taking into account the nature of the processing and the information available to the Provider, the Provider will assist the Customer in ensuring compliance with its obligations under Articles 32 to 36 GDPR (and the equivalent provisions of the other Data Protection Law). In particular, the Provider will (a) describe the security measures in Annex II and keep that description accurate (Article 32); (b) assist with personal data breaches as set out in section 11 (Articles 33 and 34); and (c) provide, on written request, the information about the app's processing that the Customer reasonably needs for a data protection impact assessment and for any prior consultation with a supervisory authority (Articles 35 and 36). The Provider has no access to the Customer's installation data, so its assistance consists of information about how the app processes data; the Customer remains responsible for carrying out the assessment and any consultation.
 
 ---
 
 ## 11. Personal data breach
 
-The Provider will notify the Customer of a personal data breach affecting End User Data without undue delay and within 48 hours of becoming aware of it. Notice will be sent to the Customer's Atlassian-visible contact for the site, or through Atlassian where no other contact is available. The notice will describe the nature of the breach, the data affected where known, and the measures taken or proposed. The Provider will give the Customer reasonable assistance with the Customer's own notification duties.
+The Provider will notify the Customer of a personal data breach affecting End User Data without undue delay and within 48 hours of becoming aware of it. Notice will be sent to the Customer's Atlassian-visible contact for the site, or through Atlassian where no other contact is available. The notice will describe the nature of the breach, the data affected where known, and the measures taken or proposed. The Provider will give the Customer assistance with the Customer's own notification duties to the supervisory authority and to data subjects (Articles 33 and 34 GDPR), within the information available to the Provider.
 
 ---
 
@@ -114,19 +124,22 @@ The Provider will notify the Customer of a personal data breach affecting End Us
 - Stored evidence expires 90 days after it is written. The app refuses to read expired records, and Atlassian removes them asynchronously (documented up to 48 hours).
 - Evidence packs that were already downloaded are held by the Customer and are not affected by deletion in the app. The Customer can use an evidence pack to retain a copy of its evidence. A pack contains no account IDs, names or e-mail addresses.
 - On uninstall, Atlassian removes the app's storage. Soft-deleted copies and backups are kept under Atlassian's own retention policy, documented as 28 days after uninstall in Atlassian's Forge storage documentation. This is controlled by Atlassian, and the Provider cannot shorten it.
-- The Provider holds no copy of End User Data to delete or return.
+- **Customer's choice at termination.** When the provision of the app ends, the Customer chooses whether stored evidence is deleted or returned, and the Provider will act on that choice within the limits of what the app can do. To have it returned, the Customer's Jira administrator exports an evidence pack before uninstalling; the pack contains the derived evidence only, because the app does not store raw Jira user data. To have it deleted, the administrator deletes the stored evidence in the app and, or, uninstalls the app. On request, the Provider will confirm in writing that it holds no copy of End User Data. The Provider does not retain End User Data after termination unless applicable law requires it to; the platform retention described above is controlled by Atlassian.
+- The Provider holds no copy of End User Data to delete or return, and has no means of exporting or deleting data in the Customer's installation itself.
 
 ---
 
 ## 13. Audits and information
 
-The Provider makes the information needed to demonstrate compliance with this DPA available in writing through this Trust Center. The Provider will answer reasonable written questions from the Customer sent to contact.us@opsiq.solutions. Because no Provider-operated system holds End User Data, an on-site audit would not give access to End User Data; the Provider and the Customer will agree on a suitable method if the Customer's regulator requires more.
+The Provider makes available to the Customer all information necessary to demonstrate compliance with this DPA and with Article 28 GDPR, and allows for and contributes to audits, including inspections, conducted by the Customer or by an auditor mandated by the Customer. Audits are subject to reasonable written notice, confidentiality obligations and the protection of other customers' information. The Provider makes this information available in writing through this Trust Center and will answer written questions sent to contact.us@opsiq.solutions. Because no Provider-operated system holds End User Data, an inspection of the Provider's premises would not give access to End User Data; the Provider and the Customer will agree on a suitable method of audit and inspection, and this paragraph does not limit any audit or inspection right of the Customer, its auditor or a supervisory authority under Data Protection Law. The Provider will inform the Customer if it considers that an audit instruction infringes Data Protection Law.
 
 ---
 
 ## 14. International transfers
 
-The Provider does not transfer End User Data out of Atlassian's platform: the app has no egress. End User Data stays in the Customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site. Any transfer carried out by Atlassian is governed by the Customer's agreement with Atlassian.
+The Provider does not itself transfer End User Data and does not receive a copy of it, and the app has no egress. This does not mean that no international transfer takes place. End User Data is stored in the Customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site, and is processed on Atlassian's platform. Atlassian and its sub-processors may process personal data in other countries; the locations are described in [Atlassian's Data Transfer Impact Assessment](https://www.atlassian.com/legal/data-transfer-impact-assessment) and in Atlassian's sub-processor list (https://www.atlassian.com/legal/sub-processors).
+
+For transfers between the Provider and Atlassian that are Restricted Transfers, section 1.6 of the Forge DPA applies the standard contractual clauses (including the UK Addendum and the Swiss modifications) where the applicable data protection law requires appropriate safeguards. Atlassian also states that it participates in and certifies compliance with the EU-U.S. Data Privacy Framework. These are Atlassian's arrangements, and the Provider does not control them. Any transfer in connection with the Customer's own Jira Cloud agreements with Atlassian is governed by those agreements.
 
 ---
 
@@ -138,8 +151,9 @@ For End User Data that is personal information under the CCPA, the Provider acts
 
 ## 16. Liability, precedence and changes
 
-- Liability under this DPA is subject to the limits in the End User Terms.
+- Liability under this DPA is subject to the limits in the End User Terms, except to the extent that Data Protection Law does not allow liability to be limited or a data subject's rights to be restricted.
 - If this DPA conflicts with the End User Terms about the processing of End User Data, this DPA prevails. If it conflicts with Atlassian's terms that bind the Customer and Atlassian, those terms prevail as between the Customer and Atlassian.
+- Nothing in this DPA or in the End User Terms reduces an obligation that Data Protection Law imposes on the Provider as a processor, or the rights of data subjects. Where Data Protection Law requires a stricter obligation than this DPA states, the stricter obligation applies.
 - When this DPA changes, this page is updated with a new version number and effective date.
 
 ---
@@ -150,8 +164,8 @@ For End User Data that is personal information under the CCPA, the Provider acts
 |------|--------|
 | Frequency | Only when a Jira administrator starts a collection, an export or a deletion |
 | Data location | Customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site |
-| Retention | 90 days (not configurable) for snapshots, integrity chain entries and the history index; 10 minutes for the deletion-confirmation record |
-| Sub-processors | None engaged by the Provider; Atlassian is the hosting platform (Annex III) |
+| Retention | 90 days (not configurable) for snapshots, integrity chain entries and the history index; 10 minutes (logical expiry, enforced by the app) for the deletion-confirmation record, which Atlassian removes physically and asynchronously, documented up to 48 hours |
+| Sub-processors | Atlassian (Forge platform) under the Forge DPA, and Atlassian's own sub-processors under section 1.9 of the Forge DPA; no other sub-processor (Annex III) |
 | Contact | contact.us@opsiq.solutions |
 
 ---
@@ -161,10 +175,10 @@ For End User Data that is personal information under the CCPA, the Provider acts
 1. **Administrator authorisation.** Collection, export and deletion require the Jira global ADMINISTER permission, checked on the server with the invoking user's identity (`GET /rest/api/3/mypermissions`) on every call. Any error denies the action.
 2. **Read-only Jira access.** Three scopes only: `read:jira-user`, `read:jira-work`, `storage:app`. No write access to Jira.
 3. **No egress.** No remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
-4. **Data minimisation.** Account IDs, names and e-mail addresses are read in memory only and are not stored, logged or exported.
+4. **Data minimisation.** Account IDs, names and e-mail addresses of Jira users are read in memory only and are not stored, logged or exported. The one stored value derived from an account ID is the pseudonymous deletion-confirmation binding (item 7).
 5. **Storage.** Forge key-value storage in the Customer's installation, in the data-residency location of the host site. 90-day time-to-live that is not configurable; expired records are refused on read.
 6. **Integrity.** Tamper-evident SHA-256 hash chain of snapshots. Evidence pack with manifest.json (SHA-256 of every file) and the verify.mjs offline verifier (Node 18 or later, no network). Verification proves integrity, not authorship; the pack is unsigned.
-7. **Deletion safeguards.** Typed DELETE confirmation; staged, oldest-first deletion of large histories; the deletion-confirmation record is a one-way hash binding that is stored for 10 minutes, replaced when used, and never holds the raw account ID.
+7. **Deletion safeguards.** Typed DELETE confirmation; staged, oldest-first deletion of large histories; the deletion-confirmation record is a one-way hash binding of a random token and the administrator's account ID. It expires after 10 minutes (the app enforces this itself), is replaced when used, and never holds the raw account ID or the token. Atlassian removes expired records asynchronously (documented up to 48 hours).
 8. **Logging.** Hosted logs contain no account IDs, names or e-mail addresses. A deletion-confirmation record appears only as an 8-character hexadecimal prefix.
 9. **Platform controls.** Runtime isolation, tenant isolation, encryption and infrastructure security are provided by Atlassian's Forge platform.
 
@@ -174,9 +188,12 @@ No certification is claimed. The app is NOT certified, NOT SOC 2 compliant and N
 
 ## Annex III. Sub-processors
 
-| Sub-processor | Engaged by Provider | Note |
-|---------------|---------------------|------|
-| None | Not applicable | Atlassian is the hosting platform engaged by the Customer under the Customer's own agreement with Atlassian |
+| Sub-processor | Engaged by | Processing | Terms |
+|---------------|------------|------------|-------|
+| Atlassian Pty Ltd (ABN 53 102 443 916) | The Provider | Hosting and running the app: Forge runtime and Forge storage in the Customer's installation, in the data-residency location of the host Jira site | Forge DPA, section 1.2(a) (Atlassian as processor or sub-processor of the Provider) |
+| Atlassian's own sub-processors | Atlassian | As described in Atlassian's list (https://www.atlassian.com/legal/sub-processors) | Forge DPA, section 1.9; the Provider does not control the list |
+
+No other sub-processor is engaged by the Provider.
 
 ---
 

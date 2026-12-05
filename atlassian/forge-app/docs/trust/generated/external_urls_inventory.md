@@ -18,7 +18,7 @@ URLs detected in `src/**`:
 
 ## Non-Runtime External URLs
 
-**Count:** 359
+**Count:** 370
 
 URLs in documentation, tests, or build scripts (not runtime-loaded).
 
