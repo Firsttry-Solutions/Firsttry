@@ -67,11 +67,10 @@ export function projectPageVerdict(collected: number, pageCount: number, isLast:
 }
 
 export function retryAfterSeconds(resp: any): number | null {
-  try {
-    const raw = resp?.headers?.get?.('retry-after');
-    const n = raw === null || raw === undefined ? NaN : Number(raw);
-    return Number.isFinite(n) && n >= 0 ? Math.min(Math.floor(n), 86400) : null;
-  } catch { return null; }
+  // No error is swallowed here: an absent or malformed header is a value (null), not an exception.
+  const raw = typeof resp?.headers?.get === 'function' ? resp.headers.get('retry-after') : null;
+  const n = raw === null || raw === undefined ? NaN : Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.min(Math.floor(n), 86400) : null;
 }
 
 /** Failure code for a non-OK response: HTTP status, with rate limiting named explicitly. */

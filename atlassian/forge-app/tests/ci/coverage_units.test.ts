@@ -121,3 +121,15 @@ describe('grant data shape: missing or malformed data is never an empty grant', 
     expect(buildProjectAccess({ key: 'A', name: 'A', style: 'classic' }, scheme, new Map([['10002', { name: 'Admins', groups: ['g'], userCount: 0 }]])).administer.roles).toEqual(['Admins']);
   });
 });
+
+describe('CI audit gate (hostile audit phase 10): no silent catch-and-return-null in the new server modules', () => {
+  it.each(['src/resolvers/coverage.ts', 'src/resolvers/findingLifecycle.ts'])('%s has no catch block that swallows the error and returns null', async (f) => {
+    const { readFileSync } = await import('fs'); const { join } = await import('path');
+    expect(readFileSync(join(__dirname, '../..', f), 'utf8')).not.toMatch(/catch\s*(\([^)]*\))?\s*\{\s*return\s+null/);
+  });
+  it('retryAfterSeconds still reads a valid header and ignores an absent or malformed one', () => {
+    expect(retryAfterSeconds({ headers: { get: () => '7' } })).toBe(7);
+    expect(retryAfterSeconds({ headers: { get: () => '-1' } })).toBeNull();
+    expect(retryAfterSeconds(undefined)).toBeNull();
+  });
+});
