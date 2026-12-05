@@ -13,19 +13,23 @@ Sources read: Forge "User privacy guidelines" (last updated 2024-10-30) and "Vie
 
 ## Decision
 
-The collector in this version (evidence schema `firsttry-evidence/4`, pack format 4) does not persist, display or export any account identifier, name or e-mail address. It stores aggregates, the project inventory (Jira project ID, key, name, type and style; no personal data) and per-dataset coverage (counts, reason codes and the keys of projects the app could not read). Therefore no new personal-data processing needs reporting, and **no manifest scope is added** (`report:personal-data` is deliberately not requested). Adding it would be a separate owner decision.
+The collector in this version (evidence schema `firsttry-evidence/4`, pack format 4) is designed not to persist, display or export any Atlassian account ID, display name or e-mail address, and the checks listed below found none. It stores aggregates, the project inventory (Jira project ID, key, name, type and style) and per-dataset coverage (counts, reason codes and the keys of projects the app could not read).
+
+**This is a design statement about account identifiers, not a conclusion that the stored data is free of personal data.** Project keys and names, group names and role names are customer-defined free text. A customer can name a project, group or role after a person or include a person's name, and the app cannot detect or filter that. Whether such customer-defined text, stored for 90 days without an associated account ID, triggers Atlassian's personal-data reporting obligations is **not established**. It has been put to Atlassian as an open question and is outstanding (status: DEFERRED_OWNER_CONNECTIVITY; related ticket ECOHELP-193625 is pending review). The same open question covers the short-lived deletion-confirmation binding derived from an account ID (never the raw ID) and the Marketplace `storesPersonalData` setting (currently false, not reconciled).
+
+Therefore no conclusion is recorded that no personal-data processing needs reporting. The manifest scope `report:personal-data` is not requested in this version; whether it is required is **undecided** and depends on Atlassian's answer. This is neither a waiver nor a resolution of any reporting obligation.
 
 ## Inventory by stage (collector from this version)
 
 | Stage | Account IDs | Names / e-mail | Other |
 |---|---|---|---|
 | Read from Jira (in function memory only) | Yes: user search returns them; they are used once for the group lookup `GET /rest/api/3/user/groups?accountId=` | Returned by Jira, never read | account type, active flag |
-| Written to Forge storage | No | No | counts by type, active/inactive counts, administrator-group member COUNT, administrator group NAMES, project key/name/type/style/team-managed visibility flag, collection timing and page counts, canonical hash |
+| Written to Forge storage | No (the deletion-confirmation binding is a one-way derivation of an account ID, short-lived; see the open question above) | No | counts by type, active/inactive counts, administrator-group member COUNT, administrator group NAMES, project ID/key/name/type/style/team-managed visibility flag, collection timing and page counts, canonical hash |
 | Logged | No (calls are logged without identifiers; the evidence-pack log carries hashes only) | No | - |
 | Displayed in the dashboard | No | No | counts, findings, project inventory |
 | Exported in the Evidence Pack | No | No | same as stored |
 
-Group names and project names are organisational configuration, not personal data about a person. A project or group could in principle be named after a person; the pack does not filter free text.
+Group, role, project key and project name values are customer-defined text. They are normally organisational configuration, but a customer can name a project, group or role after a person, and the app cannot detect or filter that. They are therefore not asserted to be free of personal data (see Decision).
 
 ## Verified on the demo site (2026-12-02)
 
