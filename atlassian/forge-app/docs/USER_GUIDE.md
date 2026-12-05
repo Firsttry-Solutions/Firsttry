@@ -65,7 +65,7 @@ Admins can define what "compliant" means:
 ### "Storage quota exceeded"
 
 **Cause**: Jira Forge storage limit reached.  
-**Solution**: Contact `contact@firsttry.run`. FirstTry completes 90-day cleanup daily, so this is rare.
+**Solution**: Contact `contact.us@opsiq.solutions`. FirstTry completes 90-day cleanup daily, so this is rare.
 
 ### "Rate limit reached"
 
@@ -103,11 +103,11 @@ FirstTry has **minimal performance impact**:
 ## Support
 
 **Issues or Questions?**  
-Email: `contact@firsttry.run`  
+Email: `contact.us@opsiq.solutions`  
 Response Target: 24 hours
 
 **Support & Contact**:  
-Email: contact@firsttry.run for feature feedback
+Email: contact.us@opsiq.solutions for feature feedback
 
 ---
 

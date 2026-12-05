@@ -100,7 +100,7 @@ All data stays within the Jira workspace where the app is installed.
 
 ### Contact
 For privacy questions or requests:
-- **Email**: contact@firsttry.run (replace with your support email)
+- **Email**: contact.us@opsiq.solutions (replace with your support email)
 - **Response time**: Best effort within 5 business days
 
 ---

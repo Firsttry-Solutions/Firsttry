@@ -141,7 +141,7 @@ Current verdicts:
 - Section 3 (Data Retention): ✅ PASS - Storage redaction enforced
 - Section 4 (Fail-Closed): ✅ PASS - GAPS A-F all sealed
 - Section 5 (Tenant Isolation): ✅ PASS - Tests passing
-- Section 6 (Support SLA): ✅ PASS - contact@firsttry.run verified
+- Section 6 (Support SLA): ✅ PASS - contact.us@opsiq.solutions verified
 - Section 7 (Threat Model): 🟡 NOT PROVEN - Implicit in GAP tests
 - Section 8 (API Auth): 🟡 NOT PROVEN - Scopes unknown
 - Section 9 (Rollback): ✅ PASS - Versioning deterministic

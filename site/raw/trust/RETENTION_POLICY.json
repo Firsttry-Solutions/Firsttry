@@ -1,0 +1,6 @@
+{
+  "default_retention": "fixed_days",
+  "retention_days": 90,
+  "deletion_sla_days": null,
+  "notes": "Release 3.0.0. Stored evidence has a 90-day time-to-live that is not configurable. Expired records are refused on read before Atlassian physically deletes them (documented up to 48 hours). A Jira administrator can delete all stored evidence in the app at any time. After uninstall Atlassian keeps soft-deleted copies under its own retention policy, documented as 28 days. The deletion-confirmation record is stored for 10 minutes."
+}

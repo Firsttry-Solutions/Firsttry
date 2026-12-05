@@ -8,14 +8,14 @@ if [ ! -f docs/CONTACTS.md ]; then
   exit 1
 fi
 
-# Rule 2: contact@firsttry.run must be in CONTACTS.md
-if ! rg -q "contact@firsttry\.run" docs/CONTACTS.md; then
-  echo "FAIL: contact@firsttry.run not found in docs/CONTACTS.md"
+# Rule 2: contact.us@opsiq.solutions must be in CONTACTS.md
+if ! rg -q "contact\.us@opsiq\.solutions" docs/CONTACTS.md; then
+  echo "FAIL: contact.us@opsiq.solutions not found in docs/CONTACTS.md"
   exit 1
 fi
 
 # Rule 3: Extract canonical email from CONTACTS.md
-CANONICAL=$(rg -m 1 -o "[a-z]+@[a-z.]+\.[a-z]+" docs/CONTACTS.md)
+CANONICAL=$(rg -m 1 -o "[a-z.]+@[a-z.]+\.[a-z]+" docs/CONTACTS.md)
 
 # Rule 4: Scan src/ and docs/ for any emails NOT matching canonical
 # Fail if any non-canonical email found

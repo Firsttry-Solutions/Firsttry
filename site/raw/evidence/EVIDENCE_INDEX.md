@@ -1,8 +1,8 @@
 # Evidence Index
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-EVID-002  
 
@@ -10,7 +10,7 @@
 
 ## 1. Purpose
 
-This index provides a structured map of all compliance and audit evidence maintained by FirstTry Solutions for the Firsttry Atlassian Forge application. It is the authoritative entry point for procurement, security review, and certification activities.
+This index provides a structured map of all compliance and audit evidence maintained by FirstTry Solutions for the Firsttry Atlassian Forge application. It is the entry point for procurement and security review. No certification is claimed.
 
 ---
 
@@ -21,17 +21,20 @@ This index provides a structured map of all compliance and audit evidence mainta
 | Category | Document | Doc ID |
 |---|---|---|
 | Retention Policy | evidence/retention-policy.html | FT-EVID-001 |
-| Security Overview | trust/security-overview.html | FT-TRUST-001 |
+| Security | security/ | FT-TRUST-001 |
 | Threat Model (STRIDE) | trust/threat-model.html | FT-TRUST-007 |
 | Resolver Inventory (0 mutations) | trust/resolver-inventory.html | FT-TRUST-008 |
 | Architecture | trust/architecture.html | FT-TRUST-011 |
 | Ledger Crypto Spec | trust/ledger-crypto-spec.html | FT-TRUST-017 |
+| Export Spec | trust/export-spec.html | FT-TRUST-016 |
 
 ### 2.2 Privacy Evidence
 
 | Category | Document | Doc ID |
 |---|---|---|
-| Privacy Policy | trust/privacy-policy.html | FT-TRUST-004 |
+| Privacy Policy | privacy/ | FT-TRUST-004 |
+| Data Processing Agreement | dpa/ | FT-TRUST-020 |
+| Terms of Service | terms/ | FT-TRUST-006 |
 | Data Flow | trust/data-flow.html | FT-TRUST-009 |
 | Data Classification and PII | trust/data-classification-pii.html | FT-TRUST-010 |
 | Subprocessors | trust/subprocessors.html | FT-TRUST-005 |
@@ -43,6 +46,7 @@ This index provides a structured map of all compliance and audit evidence mainta
 |---|---|---|
 | SLA | operations/sla.html | FT-OPS-001 |
 | Incident Response Plan | operations/incident-response-plan.html | FT-OPS-002 |
+| Support | support/ | FT-OPS-003 |
 | Business Continuity & DR | operations/bcp-drp.html | FT-OPS-004 |
 | CI/CD Evidence | operations/ci-cd-evidence.html | FT-OPS-006 |
 | Logging and Monitoring | operations/logging-monitoring.html | FT-OPS-010 |
@@ -81,5 +85,5 @@ To verify currency:
 
 For evidence requests related to procurement or security review:
 
-- **Email**: security.contact@firsttry.run
+- **Email**: contact.us@opsiq.solutions
 - **Enterprise Security Pack**: procurement/enterprise-pack-index.html

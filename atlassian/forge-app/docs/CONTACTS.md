@@ -1,2 +1,2 @@
 # Contacts (Canonical)
-contact@firsttry.run
+contact.us@opsiq.solutions

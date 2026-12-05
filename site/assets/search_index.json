@@ -19,30 +19,29 @@
       "Contacts",
       "Document Storage and Updates"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-PROC-001 --- This is the canonical index for FirstTry's enterprise security documentation and evidence. Use this to n"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-PROC-001 --- This is the canonical index for FirstTry's enterprise security documentation and evidence. Use this to n"
   },
   {
-    "title": "Security Overview",
-    "route": "trust/security-overview.html",
+    "title": "Security",
+    "route": "security/index.html",
     "doc_id": "FT-TRUST-001",
     "group": "Trust Center",
     "headings": [
-      "Product Overview",
-      "Shared Responsibility Model",
-      "Atlassian Responsibility (Forge Platform)",
-      "Customer Responsibility (Jira Admin)",
-      "FirstTry Responsibility (This App)",
-      "Mutation/Method Claims",
-      "Networking Claims",
-      "Encryption",
-      "In Transit",
-      "At Rest",
-      "Logging and Monitoring Boundary",
-      "Evidence Pack Pointer",
-      "Security Contact",
-      "Next Steps"
+      "What the app is",
+      "Security properties",
+      "Server-side administrator authorisation",
+      "Read-only Jira access and three scopes",
+      "No egress",
+      "Minimal personal data",
+      "Storage and retention",
+      "Integrity chain and evidence pack",
+      "Logging",
+      "Shared responsibility",
+      "What is not claimed",
+      "Reporting a vulnerability",
+      "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual (Interim updates triggered by material security events or platform changes) Doc ID : FT-TRUST-001 --- FirstTry is an Atlassian Fo"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual (Interim updates after material security events or platform changes) Doc ID : FT-TRUST-001 This page describes release 3.0.0 of t"
   },
   {
     "title": "Security Contact",
@@ -50,15 +49,14 @@
     "doc_id": "FT-TRUST-002",
     "group": "Trust Center",
     "headings": [
-      "Primary Contact",
-      "Response SLA",
-      "Incident Severity Classification",
-      "Responsible Disclosure",
-      "What Qualifies as a Security Issue",
-      "Security Contact Verification",
+      "Contact",
+      "Response",
+      "How to report",
+      "What to report to us",
+      "What to report to Atlassian",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-002 --- Email : security.contact@firsttry.run (mailto:security.contact@firsttry.run) Emergency (Critical/P0 inc"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-002 --- E-mail : contact.us@opsiq.solutions (mailto:contact.us@opsiq.solutions) This is the single monitored ma"
   },
   {
     "title": "Vulnerability Disclosure Policy",
@@ -68,47 +66,40 @@
     "headings": [
       "1. Purpose",
       "2. Scope",
-      "3. Process",
-      "Step 1: Initial Report",
-      "Step 2: Acknowledgement",
-      "Step 3: Investigation and Development",
-      "Step 4: Coordinated Release",
-      "Step 5: Public Disclosure",
-      "4. Embargo Period",
-      "5. Important Guidelines",
-      "Do's",
-      "Don'ts",
-      "6. Safe Harbor",
-      "7. Non-Eligible Vulnerabilities",
-      "8. Credits and Attribution",
-      "9. Contact and Escalation",
-      "10. References"
+      "3. How to report",
+      "4. What to expect",
+      "5. Guidelines",
+      "6. Safe harbour",
+      "7. Credit",
+      "8. Contact",
+      "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-003 --- This policy establishes the framework for responsible disclosure of security vulnerabilities in FirstTr"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-003 --- This policy describes how to report a security vulnerability in the app \"FirstTry: Audit Evidence for J"
   },
   {
     "title": "Privacy Policy",
-    "route": "trust/privacy-policy.html",
+    "route": "privacy/index.html",
     "doc_id": "FT-TRUST-004",
     "group": "Trust Center",
     "headings": [
-      "1. Overview",
-      "2. Data Collection",
-      "3. Data Storage",
-      "4. Data Usage",
-      "5. Data Sharing",
-      "6. User Rights (GDPR/CPRA Context)",
-      "Right to Access",
-      "Right to Deletion",
-      "Right to Portability",
-      "Right to Object",
-      "7. International Transfers",
-      "8. Security",
-      "9. Contact",
-      "10. Changes to This Policy",
+      "1. Scope and release covered",
+      "2. What the app does",
+      "3. Personal data accessed in memory",
+      "4. What is stored",
+      "What is not stored",
+      "5. Retention",
+      "6. Deletion-confirmation record",
+      "7. Deleting data",
+      "8. Logging",
+      "9. Where data is located",
+      "10. Sub-processors and sharing",
+      "11. Who can see evidence",
+      "12. Data subject requests",
+      "13. Changes to this policy",
+      "14. Contact",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-004 --- FirstTry is an Atlassian Forge application that reads Jira governance data and stores compliance snapsh"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-004 Effective date : 2026-12-05 --- This policy describes how the Atlassian Forge app \"FirstTry: Audit Evidence"
   },
   {
     "title": "Subprocessors",
@@ -116,35 +107,33 @@
     "doc_id": "FT-TRUST-005",
     "group": "Trust Center",
     "headings": [
-      "FirstTry Direct Subprocessors",
-      "Atlassian's Subprocessors",
-      "Updates and Change Notification",
-      "How Subprocessor Data Flows",
-      "Privacy Inquiries",
+      "FirstTry Solutions sub-processors",
+      "Atlassian's own subprocessors",
+      "Changes",
+      "Contact",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual (Interim updates within 30 days of Atlassian publishing subprocessor changes) Doc ID : FT-TRUST-005 --- FirstTry does not directl"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual (Interim updates when Atlassian publishes a material subprocessor change that affects Forge) Doc ID : FT-TRUST-005 This document "
   },
   {
     "title": "Terms of Service",
-    "route": "trust/terms-of-service.html",
+    "route": "terms/index.html",
     "doc_id": "FT-TRUST-006",
     "group": "Trust Center",
     "headings": [
-      "1. Agreement",
-      "2. License Grant",
-      "3. Limitations of Liability",
-      "4. Acceptable Use Policy",
-      "5. Termination",
-      "6. Indemnification",
-      "7. Governing Law",
+      "1. Contracting party and applicable terms",
+      "2. Release covered",
+      "3. License",
+      "4. Provided as is",
+      "5. Acceptable use",
+      "6. Termination",
+      "7. Governing law",
       "8. Severability",
-      "9. Entire Agreement",
-      "10. Changes",
-      "11. Contact",
+      "9. Changes",
+      "10. Contact",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-006 --- By installing FirstTry, you (the customer) agree to these terms. If you do not agree, do not install th"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-006 Effective date : 2026-12-05 > These terms should be reviewed by qualified legal counsel before reliance. --"
   },
   {
     "title": "Threat Model (STRIDE)",
@@ -154,17 +143,15 @@
     "headings": [
       "Overview",
       "STRIDE Analysis",
-      "Threat Severity Rating",
-      "Threat Elimination Rationale",
-      "Why these threats are acceptable",
-      "Mitigations by Category",
-      "Platform-Enforced (FirstTry cannot influence)",
-      "Code-Verified (evidence artifacts)",
-      "Customer-Controlled",
-      "Threat Monitoring",
+      "Threat severity rating",
+      "What the app does not evaluate",
+      "Mitigations by category",
+      "Platform-enforced",
+      "Provided by the app",
+      "Customer-controlled",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-007 --- FirstTry threat model uses STRIDE framework to identify, categorize, and assess threats to the applicat"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-007 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
   },
   {
     "title": "Resolver Inventory (0 mutations)",
@@ -173,14 +160,13 @@
     "group": "Trust Center",
     "headings": [
       "Overview",
-      "Resolver Files",
-      "Jira Endpoints Accessed",
-      "HTTP Methods Detected",
-      "Evidence of Non-Mutation",
-      "Dynamic Endpoint Review",
+      "Forge function",
+      "Authorisation of resolver calls",
+      "Jira data read",
+      "HTTP methods",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual (Updated when resolver list changes) Doc ID : FT-TRUST-008 --- This inventory lists all FirstTry resolver files that call externa"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual (Updated when the resolver list changes) Doc ID : FT-TRUST-008 This document applies to release 3.0.0 of the app (submitted to th"
   },
   {
     "title": "Data Flow",
@@ -188,21 +174,17 @@
     "doc_id": "FT-TRUST-009",
     "group": "Trust Center",
     "headings": [
-      "What Jira Data is Read",
-      "What is Stored",
-      "Snapshots",
-      "Audit Ledger",
-      "Export Archives",
-      "What is NOT Stored",
-      "Cross-Tenant Data Isolation",
-      "Export Data Handling",
-      "Data Deletion",
-      "On Uninstall",
-      "Manual Deletion",
-      "Data Minimization",
+      "Summary",
+      "What is read",
+      "What is stored",
+      "What is not stored",
+      "Export",
+      "Tenant isolation",
+      "Deletion",
+      "What is not evaluated",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-009 --- The application reads the following data from Jira Cloud API: | Data Category | Source | API Endpoint |"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-009 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
   },
   {
     "title": "Data Classification and PII",
@@ -210,18 +192,17 @@
     "doc_id": "FT-TRUST-010",
     "group": "Trust Center",
     "headings": [
-      "Personally Identifiable Information (PII) Acknowledgement",
-      "Data Classification",
-      "No AI Training Usage",
-      "Data Deletion and Uninstall",
-      "Export Privacy Considerations",
-      "Redaction and Privacy Modes",
-      "Data Minimization Posture",
-      "Compliance Frameworks",
-      "References",
-      "Privacy Contact"
+      "Personal data statement",
+      "Data classification",
+      "Evidence pack content",
+      "No redaction mode needed",
+      "Use of data",
+      "Deletion",
+      "Roles",
+      "Contact",
+      "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-010 --- EXPLICIT ACKNOWLEDGEMENT : This application collects, reads, and stores personally identifiable informa"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-010 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
   },
   {
     "title": "Architecture",
@@ -229,20 +210,14 @@
     "doc_id": "FT-TRUST-011",
     "group": "Trust Center",
     "headings": [
-      "High-Level System Architecture",
-      "Component Description",
-      "1. Jira Cloud REST API",
-      "2. Forge requestJira() API Wrapper",
-      "3. FirstTry Engines",
-      "4. Forge Storage KV Store",
-      "5. Trust Boundary (Isolation)",
-      "Data Flow at Component Level",
-      "Trust Boundaries and Crossing Points",
-      "No External Network Paths",
-      "Scalability and Resilience Notes",
-      "Change Log"
+      "Overview",
+      "Components",
+      "What the app does not have",
+      "Trust boundaries",
+      "Platform dependency",
+      "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-011 --- ┌─────────────────────────────────────────────────────────────┐ │ Customer Environment │ │ │ │ ┌───────"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-011 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
   },
   {
     "title": "Forge Platform Dependency",
@@ -250,21 +225,16 @@
     "doc_id": "FT-TRUST-012",
     "group": "Trust Center",
     "headings": [
-      "Forge Dependency Statement",
-      "Forge CLI Version and Runtime Record",
-      "Encryption In Transit and At Rest",
-      "In Transit",
-      "At Rest",
-      "Data Residency",
-      "Availability and SLA Dependency",
-      "Subprocessors and Third Parties",
-      "Update Triggers",
-      "Standard Review (Annual)",
-      "Material Change Interim Trigger",
-      "Last Reviewed Date",
+      "Dependency statement",
+      "Data location and residency",
+      "Retention by the platform",
+      "Encryption",
+      "Availability",
+      "Hosting and sub-processors",
+      "Update triggers",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual (Interim updates within 30 days of Atlassian publishing material change notices relevant to Forge hosting, security, or subproces"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual (Interim updates when Atlassian publishes a material change that affects Forge hosting, security, data residency or subprocessors"
   },
   {
     "title": "Customer Responsibilities",
@@ -273,22 +243,22 @@
     "group": "Trust Center",
     "headings": [
       "Overview",
-      "1. Atlassian Site Configuration",
-      "2. Jira Permission Hygiene",
-      "3. Export and Backup Management",
-      "4. Uninstall and Data Deletion",
-      "5. Security Contact Management",
-      "6. Incident Response and Reporting",
-      "7. Compliance and Regulatory Obligations",
-      "8. Regional and Data Residency Responsibility",
-      "9. Dependency and Supply Chain Management",
-      "10. Residency and Subprocessor Awareness",
-      "11. Support and Escalation",
-      "12. Documentation Review",
-      "Summary: Shared Responsibility Matrix",
+      "1. Jira site configuration and data residency",
+      "2. Who is a Jira administrator",
+      "3. Jira permission configuration",
+      "4. Understanding what is evaluated",
+      "5. Evidence packs you download",
+      "6. Retention",
+      "7. Deleting data and uninstalling",
+      "8. Your role as controller",
+      "9. Sub-processor awareness",
+      "10. Compliance decisions",
+      "11. Support and reporting",
+      "12. Documentation review",
+      "Summary: shared responsibility",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-013 --- This document defines responsibilities of Jira Cloud customers for secure and compliant use of FirstTry"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-013 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
   },
   {
     "title": "Claims Register (Truth Audit)",
@@ -301,13 +271,13 @@
       "Banned Absolute Phrases",
       "Truth Audit Procedure",
       "Proof Inventory",
-      "EVIDENCE Proofs (Must Exist in Repo)",
-      "ATLASSIAN Proofs (External References)",
+      "EVIDENCE Proofs (must exist in the repository)",
+      "ATLASSIAN Proofs (external references)",
       "Claim Review Schedule",
       "Version History",
       "Amendment Procedure"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Security Team Last Updated : 2026-02-26 Review Cycle : Quarterly (Q2 2026) Doc ID : FT-TRUST-014 --- The Claims Register is a strict audit trail mapping every material security, privacy, "
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Security Team Last Updated : 2026-12-05 Review Cycle : Quarterly Doc ID : FT-TRUST-014 This register applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending r"
   },
   {
     "title": "Uninstall and Deletion",
@@ -315,21 +285,14 @@
     "doc_id": "FT-TRUST-015",
     "group": "Trust Center",
     "headings": [
-      "Customer Reproducible Deletion Workflow",
-      "Step 1: Navigate to App Management",
-      "Step 2: Uninstall the App",
-      "Step 3: Verify Deletion",
-      "Data Deletion SLA and Platform Dependency",
-      "What Proof Exists",
-      "Evidence of Immediate Deletion",
-      "Evidence of Backup Deletion",
-      "Audit Trail",
-      "Manual Deletion Without Uninstall",
-      "Disaster Recovery and Uninstall Consequences",
-      "Privacy Contact",
+      "Deleting stored evidence in the app",
+      "Automatic expiry",
+      "Uninstalling the app",
+      "What FirstTry Solutions can and cannot verify",
+      "Requests",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-015 --- To trigger deletion of FirstTry data from your Jira Cloud site: 1. Log in to Jira Cloud as a Jira admin"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-015 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
   },
   {
     "title": "Export Spec",
@@ -337,23 +300,14 @@
     "doc_id": "FT-TRUST-016",
     "group": "Trust Center",
     "headings": [
-      "Export Archive Format",
-      "Archive Structure",
-      "Manifest Structure (manifest.json)",
-      "Snapshots (snapshot_N.json)",
-      "Ledger (ledger.jsonl)",
-      "Hash Manifest (hashes.txt)",
-      "Deterministic ZIP Ordering Rules",
-      "Verification Steps",
-      "Step 1: Download and Extract",
-      "Step 2: Verify Hashes (Offline)",
-      "Step 3: Extract Root Hash",
-      "Step 4: Verify Ledger Chain",
-      "Step 5: Manual Spot-Check (Readable)",
-      "Build Identity and Reproducibility",
+      "Who can export",
+      "Evidence pack (ZIP)",
+      "Verifying a pack offline",
+      "What verification does not prove",
+      "Export history and downloaded packs",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-016 --- FirstTry compliance exports are distributed as ZIP archives containing governance snapshots, audit ledg"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-016 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
   },
   {
     "title": "Ledger Crypto Spec",
@@ -361,17 +315,14 @@
     "doc_id": "FT-TRUST-017",
     "group": "Trust Center",
     "headings": [
-      "Ledger Hash Chain Formula",
-      "Canonical JSON Rules",
-      "Nonce Definition",
-      "Timestamp Definition",
-      "Replay Resistance",
-      "Tamper Detection Pseudocode",
-      "Root Anchor Definition",
-      "Implementation Notes",
+      "Purpose",
+      "Chain entries",
+      "Canonical JSON",
+      "Retention and the chain",
+      "What the chain does and does not show",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-017 --- The immutable audit ledger uses a cryptographic hash chain to detect tampering. Exact formula : H_n = S"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-017 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
   },
   {
     "title": "Serialization Schema",
@@ -380,28 +331,12 @@
     "group": "Trust Center",
     "headings": [
       "Overview",
-      "Canonical JSON Encoding",
-      "1. Encoding",
-      "2. Ordering",
-      "3. Number Representation",
-      "4. Null Handling",
-      "5. Boolean Representation",
-      "First-Class Schemas",
-      "Snapshot Schema",
-      "Project Schema",
-      "Permission Schema",
-      "Ledger Entry Schema",
-      "Manifest Schema (in Export)",
-      "Type Primitives",
-      "Timestamp Specifics",
-      "UTC Mandate",
-      "Monotonicity in Ledger",
-      "Hash Representation",
-      "SHA256 Hash",
-      "Determinism Verification",
+      "Canonical JSON rules",
+      "Where the canonical form is used",
+      "CSV files in the evidence pack",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-018 --- This document specifies how FirstTry serializes objects to JSON for deterministic hashing and reproduci"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-018 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
   },
   {
     "title": "Security TXT",
@@ -410,13 +345,41 @@
     "group": "Trust Center",
     "headings": [
       "Overview",
-      "Security Information Contacts",
-      "Vulnerability Disclosure",
-      "Security Policies",
-      "Acknowledgments",
+      "Security contact",
+      "Related pages",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-TRUST-019 --- This document provides pointers to FirstTry security information in standard format (adapted for docume"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-019 --- This document gives security contact information in the style of the RFC 9116 security.txt format. The "
+  },
+  {
+    "title": "Data Processing Agreement",
+    "route": "dpa/index.html",
+    "doc_id": "FT-TRUST-020",
+    "group": "Trust Center",
+    "headings": [
+      "1. Parties and terms",
+      "2. How this DPA becomes binding",
+      "3. Subject matter, duration, nature and purpose",
+      "4. Categories of data and data subjects",
+      "5. Roles",
+      "6. Documented instructions",
+      "7. Confidentiality",
+      "8. Security measures",
+      "9. Sub-processors",
+      "10. Assistance with data subject requests",
+      "11. Personal data breach",
+      "12. Deletion and return",
+      "13. Audits and information",
+      "14. International transfers",
+      "15. CCPA service provider terms",
+      "16. Liability, precedence and changes",
+      "Annex I. Details of processing",
+      "Annex II. Security measures",
+      "Annex III. Sub-processors",
+      "Contact",
+      "References"
+    ],
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-020 Effective date : 2026-12-05 > This DPA text should be reviewed by qualified legal counsel before reliance. "
   },
   {
     "title": "SLA (support response times only)",
@@ -426,16 +389,14 @@
     "headings": [
       "1. Overview",
       "2. What We DONT Guarantee",
-      "3. What We DO Guarantee",
-      "4. Dependency on Atlassian Forge SLA",
-      "5. Exclusions from SLA",
-      "6. Customer Responsibilities",
-      "7. SLA Credits",
-      "8. Changes to SLA",
-      "9. IMPORTANT DISCLAIMER",
-      "10. References"
+      "3. What we do",
+      "4. Dependency on Atlassian",
+      "5. Exclusions",
+      "6. NO SLA CREDITS",
+      "7. Changes",
+      "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-OPS-001 --- FirstTry provides an SLA for support response times only . We do NOT guarantee uptime, data availability,"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-OPS-001 --- FirstTry Solutions offers no service level agreement for the app. Support is provided on a best-effort ba"
   },
   {
     "title": "Incident Response Plan",
@@ -445,43 +406,35 @@
     "headings": [
       "1. Overview",
       "2. Incident Severity Classification",
-      "3. Incident Response Workflow",
-      "Phase 1: Detection & Initial Response",
-      "Phase 2: Investigation & Development",
-      "Phase 3: Patch Release & Communication",
-      "Phase 4: Post-Incident Review",
-      "4. Incident Response Roles",
-      "5. Escalation Paths",
-      "Level 1: FirstTry Team",
-      "Level 2: Atlassian Escalation (if applicable)",
-      "Level 3: Customer Escalation",
-      "6. Communication Templates",
-      "Critical/High Severity Notification",
-      "Patch Release Notification",
-      "7. Incident Tracking",
-      "8. Third-Party Incident Dependencies",
-      "9. Testing and Exercises",
+      "3. Response workflow",
+      "Phase 1: Detection and initial response",
+      "Phase 2: Investigation and fix",
+      "Phase 3: Release and communication",
+      "Phase 4: Review",
+      "4. Roles",
+      "5. Escalation",
+      "6. Customer notice template",
+      "7. Third-party incidents",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-OPS-002 --- This plan defines how FirstTry responds to security incidents, vulnerabilities, and operational events. -"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-OPS-002 --- This plan describes how FirstTry Solutions handles security vulnerabilities, incidents and operational ev"
   },
   {
-    "title": "Support Policy",
-    "route": "operations/support-policy.html",
+    "title": "Support",
+    "route": "support/index.html",
     "doc_id": "FT-OPS-003",
     "group": "Operations",
     "headings": [
-      "1. Support Channels",
-      "2. Support Scope",
-      "3. Severity Levels",
-      "4. Response and Resolution SLA",
-      "5. How to Report an Issue",
-      "6. Security Support",
-      "7. Support Availability",
-      "8. End of Support",
+      "1. How to get support",
+      "2. What to include",
+      "What not to send",
+      "3. What we support",
+      "4. Supported versions",
+      "5. Security reports and privacy requests",
+      "6. End of support",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-OPS-003 --- | Channel | Use Case | Response Time | |---------|----------|----------------| | Email : support@firsttry"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-OPS-003 This page describes support for the Atlassian Forge app \"FirstTry: Audit Evidence for Jira\", published by Fir"
   },
   {
     "title": "Business Continuity and Disaster Recovery",
@@ -490,19 +443,13 @@
     "group": "Operations",
     "headings": [
       "1. Overview",
-      "2. Failure Scenarios and Recovery",
-      "Scenario 1: FirstTry App Crashes",
-      "Scenario 2: Forge Storage Unavailable",
-      "Scenario 3: Jira Cloud API Degraded",
-      "Scenario 4: FirstTry Code Vulnerability Found",
-      "3. Customer Responsibilities for BCP",
-      "4. No Disaster Recovery SLA",
-      "5. Platform Dependency Statement",
-      "6. Testing and Drills",
-      "7. Emergency Contact",
+      "2. Failure scenarios",
+      "3. Customer measures",
+      "4. What is not provided",
+      "5. Contact",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-OPS-004 --- FirstTry's disaster recovery posture is dependent on Atlassian Forge platform availability. There is no i"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-OPS-004 --- The continuity of the app depends on the Atlassian Forge platform. FirstTry Solutions operates no infrast"
   },
   {
     "title": "Secure SDLC Policy",
@@ -528,7 +475,7 @@
       "9. Deployment Security",
       "10. References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-OPS-005 --- - ✅ All PRs require at least one review - ✅ Security-critical changes require security lead review - ✅ Re"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-OPS-005 --- - ✅ All PRs require at least one review - ✅ Security-critical changes require security lead review - ✅ Re"
   },
   {
     "title": "CI/CD Evidence",
@@ -553,7 +500,7 @@
       "9. Evidence Transparency",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual (updated when CI/CD pipeline changes) Doc ID : FT-OPS-006 --- FirstTry uses GitHub Actions to automate: - Linting and type checki"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual (updated when CI/CD pipeline changes) Doc ID : FT-OPS-006 --- FirstTry uses GitHub Actions to automate: - Linting and type checki"
   },
   {
     "title": "Access Control Policy",
@@ -574,7 +521,7 @@
       "7. Incident and Breach Response",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual (Quarterly access review recommended) Doc ID : FT-OPS-007 --- FirstTry follows the principle of least privilege : Users have mini"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual (Quarterly access review recommended) Doc ID : FT-OPS-007 --- FirstTry follows the principle of least privilege : Users have mini"
   },
   {
     "title": "Change Management Policy",
@@ -596,7 +543,7 @@
       "9. Approval Process",
       "10. References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-OPS-008 --- This policy establishes a framework for managing changes to FirstTry, including: - Application code updat"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-OPS-008 --- This policy establishes a framework for managing changes to FirstTry, including: - Application code updat"
   },
   {
     "title": "RBAC Matrix",
@@ -615,7 +562,7 @@
       "Access Termination",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Quarterly (access review every 90 days) Doc ID : FT-OPS-009 --- | User/Team | GitHub Repo | Code Review | Merge | Deploy | Vulnerability"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly (access review every 90 days) Doc ID : FT-OPS-009 --- | User/Team | GitHub Repo | Code Review | Merge | Deploy | Vulnerability"
   },
   {
     "title": "Logging and Monitoring",
@@ -623,16 +570,15 @@
     "doc_id": "FT-OPS-010",
     "group": "Operations",
     "headings": [
-      "1. Application Logging",
-      "2. Audit Trail (Ledger)",
-      "3. Metrics and Observability",
-      "4. Error Handling and Alerting",
-      "5. Logging for Forensics",
-      "6. Retention and Deletion",
-      "7. Monitoring Plan",
+      "1. Application logging",
+      "2. Evidence integrity record",
+      "3. Visibility for customers",
+      "4. Errors",
+      "5. Retention of logs",
+      "6. Monitoring by FirstTry Solutions",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-OPS-010 --- Logger : Winston (Node.js logging library) Log levels : - ERROR: App failures, unhandled exceptions - WAR"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-OPS-010 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review). -"
   },
   {
     "title": "Secrets Management",
@@ -650,7 +596,464 @@
       "8. Audit and Compliance",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-OPS-011 --- FirstTry minimizes secrets and rotates them regularly. Secrets are never committed to git. --- | Secret T"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-OPS-011 --- FirstTry minimizes secrets and rotates them regularly. Secrets are never committed to git. --- | Secret T"
+  },
+  {
+    "title": "Start Here (Entry Page)",
+    "route": "ops/README.html",
+    "doc_id": "FT-OPS-000",
+    "group": "Operator Runbooks",
+    "headings": [
+      "Audience",
+      "What You Need Before You Start",
+      "What Success Looks Like",
+      "Start Here — 10-Step Operator Path",
+      "Zero-Guess Quickstart",
+      "Most Common Mistakes (12 Items)",
+      "Do Not Do This (10 Forbidden Actions)",
+      "When to Escalate",
+      "Glossary",
+      "Terms",
+      "Document Structure",
+      "File Index",
+      "Additional Resources",
+      "Revision History"
+    ],
+    "excerpt": "Doc ID : FT-OPS-000 Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly This documentation is for: - Operators installing, deploying, and maintaining FirstTry in Atlassian/Forge "
+  },
+  {
+    "title": "Prerequisites",
+    "route": "ops/01_prereqs.html",
+    "doc_id": "FT-OPS-001",
+    "group": "Operator Runbooks",
+    "headings": [
+      "Audience",
+      "What You Need Before You Start",
+      "What Success Looks Like",
+      "Required Tools",
+      "1. Git (>= 2.0)",
+      "2. Node.js (>= 18.0, recommended: 18.x LTS)",
+      "3. Forge CLI (>= 13.0)",
+      "4. jq (>= 1.6)",
+      "5. ripgrep (rg) (>= 13.0)",
+      "6. Python 3 (>= 3.11, for audit scripts)",
+      "7. semgrep (>= 1.0, optional but recommended)",
+      "Required Accounts",
+      "1. GitHub Account",
+      "2. Atlassian Account",
+      "3. Forge Developer Account",
+      "Optional Tools (For Reviewers)",
+      "1. trufflehog (>= 3.0)",
+      "2. curl (>= 7.0)",
+      "Access Levels Matrix",
+      "Environment Variables (Optional)",
+      "For Audit Determinism",
+      "Checklist",
+      "Troubleshooting",
+      "Issue: \"forge: command not found\"",
+      "Issue: \"jq: command not found\"",
+      "Issue: \"Permission denied\" when installing global npm packages",
+      "Issue: \"forge login\" opens browser but fails",
+      "Next Steps"
+    ],
+    "excerpt": "Doc ID : FT-OPS-001 Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly Operators preparing to install, deploy, or audit FirstTry. Nothing. This is the first document to read. Af"
+  },
+  {
+    "title": "Local Setup",
+    "route": "ops/02_local_setup.html",
+    "doc_id": "FT-OPS-002",
+    "group": "Operator Runbooks",
+    "headings": [
+      "Audience",
+      "Prerequisites",
+      "What Success Looks Like",
+      "Procedure",
+      "Step 1: Clone Repository",
+      "Step 2: Navigate to Forge App Directory",
+      "Step 3: Install Dependencies (Deterministic)",
+      "Step 4: Run Clean Install Proof",
+      "Step 5: Verify Worktree Clean",
+      "Directory Structure",
+      "Key Files",
+      "Verification Checklist",
+      "Troubleshooting",
+      "Issue: \"npm ci\" fails with \"Cannot read property 'something' of null\"",
+      "Issue: \"prove_clean_install.sh\" fails with \"Lockfile changed\"",
+      "Issue: \"EACCES: permission denied\" during npm ci",
+      "Issue: \"git status\" shows modified files after npm ci",
+      "Issue: Clone fails with \"Permission denied (publickey)\"",
+      "Common Workflows",
+      "Update Local Repository",
+      "Switch Branches",
+      "Clean Slate (Reset Everything)",
+      "Next Steps",
+      "Notes"
+    ],
+    "excerpt": "Doc ID : FT-OPS-002 Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly Operators setting up FirstTry development/audit environment for the first time. - Completed 01_prereqs.md "
+  },
+  {
+    "title": "Forge Setup",
+    "route": "ops/03_forge_setup.html",
+    "doc_id": "FT-OPS-003",
+    "group": "Operator Runbooks",
+    "headings": [
+      "Audience",
+      "Prerequisites",
+      "What Success Looks Like",
+      "Procedure",
+      "Step 1: Forge CLI Login",
+      "Step 2: Review Manifest",
+      "Step 3: Check Forge App Exists (First-Time Only)",
+      "Step 4: Set Environment Variables (Optional)",
+      "Forge Concepts",
+      "App vs Installation",
+      "Environments",
+      "Scopes and Permissions",
+      "Manifest Review Checklist",
+      "Security Notes",
+      "Forge Secrets",
+      "Tenant Isolation",
+      "Troubleshooting",
+      "Issue: \"forge login\" opens browser but fails",
+      "Issue: \"forge whoami\" shows \"Not logged in\"",
+      "Issue: \"Insufficient permissions\" when deploying",
+      "Issue: Manifest validation errors",
+      "Common Commands",
+      "Environment Comparison",
+      "Next Steps",
+      "Notes"
+    ],
+    "excerpt": "Doc ID : FT-OPS-003 Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly Operators preparing to deploy FirstTry to Atlassian Forge platform. - Completed 02_local_setup.md (02_loca"
+  },
+  {
+    "title": "Deploy and Run",
+    "route": "ops/04_deploy_run.html",
+    "doc_id": "FT-OPS-004",
+    "group": "Operator Runbooks",
+    "headings": [
+      "Audience",
+      "Prerequisites",
+      "What Success Looks Like",
+      "Procedure",
+      "Step 1: Deploy App to Forge Platform",
+      "Step 2: Install App on Jira Site",
+      "Step 3: Verify App in Jira UI",
+      "Step 4: Smoke Test",
+      "Deployment Modes",
+      "Development Mode (Tunnel)",
+      "Production Mode (Deploy)",
+      "Upgrade Procedure",
+      "Rollback Procedure",
+      "Post-Deployment Checklist",
+      "Troubleshooting",
+      "Issue: \"forge deploy\" fails with \"Build error\"",
+      "Issue: App not visible in Jira Apps menu",
+      "Issue: \"Insufficient permissions\" error in UI",
+      "Issue: Blank screen or infinite loader",
+      "Issue: \"forge install\" fails with \"App already installed\"",
+      "Common Deployment Workflows",
+      "Full Redeploy",
+      "Deployment with Audit Proof",
+      "Notes"
+    ],
+    "excerpt": "Doc ID : FT-OPS-004 Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly Operators deploying FirstTry to a Jira site for the first time or upgrading existing installation. - Compl"
+  },
+  {
+    "title": "Audit Runbook",
+    "route": "ops/05_audit_runbook.html",
+    "doc_id": "FT-OPS-005",
+    "group": "Operator Runbooks",
+    "headings": [
+      "Audience",
+      "Prerequisites",
+      "What Success Looks Like",
+      "Quick Reference",
+      "FORBIDDEN: Do NOT Do These",
+      "Procedure",
+      "Step 1: Run Deterministic Audit (Recommended)",
+      "Step 2: Inspect Results (If Audit Fails)",
+      "If It Fails, What Now?",
+      "Preflight Failure Fixes",
+      "Step 3: Parse Results.json Fields",
+      "Step 4: Run 5x Stability Harness (For CI/Release Gates)",
+      "Step 3: Examine Evidence Directory",
+      "Step 4: Run 5x Stability Harness",
+      "Step 5: Interpret Results",
+      "Step 6: Parse Results Programmatically",
+      "Determinism Requirements",
+      "Optional: Real-World Capability Gates v2 (50k Scale + Storage I/O + Multi-Tenant Isolation)",
+      "Overview",
+      "Running Real-World Gates",
+      "Understanding Results",
+      "Evidence Artifacts",
+      "Troubleshooting",
+      "Design Principles",
+      "Determinism Requirements",
+      "Environment Standardization",
+      "Network Independence",
+      "Test Redundancy Elimination",
+      "Evidence Integrity",
+      "Troubleshooting",
+      "Issue: Audit exits 1 with 0 blocking HIGHs",
+      "Issue: Stability harness fails on run 2+",
+      "Issue: Evidence directory missing results.json",
+      "Issue: \"jq parse error\" on results.json",
+      "Issue: Audit takes >10 minutes",
+      "Optional: Marketplace Pack Verification (Privacy & Security)",
+      "Overview",
+      "Running Marketplace Pack Verification",
+      "Evidence Directory Structure",
+      "Required Documentation Files",
+      "Understanding Results",
+      "Interpreting Artifacts",
+      "Troubleshooting",
+      "Support channels",
+      "Response times",
+      "Escalation",
+      "Data retention",
+      "What This Does NOT Verify",
+      "Integration with CI",
+      "Checklist",
+      "Next Steps",
+      "Notes"
+    ],
+    "excerpt": "Doc ID : FT-OPS-005 Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly Operators, reviewers, and auditors running and interpreting the FirstTry enterprise audit v3.1. - Complete"
+  },
+  {
+    "title": "CI and Artifacts",
+    "route": "ops/06_ci_and_artifacts.html",
+    "doc_id": "FT-OPS-006",
+    "group": "Operator Runbooks",
+    "headings": [
+      "Audience",
+      "Prerequisites",
+      "What Success Looks Like",
+      "CI Workflow: ci-core.yml",
+      "Workflow Steps",
+      "Interpreting CI Results",
+      "Green Check (Pass)",
+      "Red X (Fail)",
+      "Yellow Circle (In Progress)",
+      "Downloading Evidence Artifacts",
+      "Via GitHub UI",
+      "Via GitHub CLI",
+      "Artifact Contents",
+      "Validating Downloaded Artifacts",
+      "Common CI Failures",
+      "Failure: \"Clean install proof failed\"",
+      "Failure: \"Repo dirty after proof\"",
+      "Failure: \"UI naming contract violation\"",
+      "Failure: \"Layer-0 Backbone verification failed\"",
+      "Failure: \"npm test failed\"",
+      "Failure: \"Run enterprise audit v3.1 (5x stability)\"",
+      "CI Artifacts Retention",
+      "Required Checks Policy",
+      "Workflow Dispatch (Manual Trigger)",
+      "Troubleshooting",
+      "Issue: Artifact download fails with 404",
+      "Issue: Cannot download artifact (permission denied)",
+      "Issue: CI stuck \"In Progress\" for >60 minutes",
+      "Next Steps",
+      "Notes"
+    ],
+    "excerpt": "Doc ID : FT-OPS-006 Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly Developers and reviewers interpreting CI results and downloading evidence artifacts. - GitHub account with"
+  },
+  {
+    "title": "Troubleshooting",
+    "route": "ops/07_troubleshooting.html",
+    "doc_id": "FT-OPS-007",
+    "group": "Operator Runbooks",
+    "headings": [
+      "Audience",
+      "Format",
+      "Installation and Setup",
+      "Symptom: \"npm ci\" fails with EACCES permission error",
+      "Symptom: \"forge: command not found\"",
+      "Symptom: Package-lock.json changes after \"npm ci\"",
+      "Forge Authentication",
+      "Symptom: \"forge login\" opens browser but fails",
+      "Symptom: \"Not authorized\" when running forge commands",
+      "Deployment",
+      "Symptom: \"forge deploy\" fails with \"Build error\"",
+      "Symptom: App not visible in Jira after installation",
+      "Symptom: \"Insufficient permissions\" error in app UI",
+      "Audit",
+      "Symptom: Audit exits 1 with \"score < 85\" but no blocking HIGHs",
+      "Symptom: Stability harness fails on run 2+ with different results",
+      "Symptom: Evidence directory missing results.json",
+      "Symptom: \"trufflehog unavailable\" HIGH flag",
+      "Symptom: Audit hangs for >5 minutes",
+      "CI",
+      "Symptom: CI \"Clean install proof\" fails despite passing locally",
+      "Symptom: CI passes but local audit fails",
+      "Runtime",
+      "Symptom: App loads blank screen in Jira",
+      "Symptom: \"Storage quota exceeded\" error",
+      "Symptom: Backend function times out",
+      "Performance",
+      "Symptom: App loads slowly (<5 seconds)",
+      "Data Issues",
+      "Symptom: Tenant data visible across installations",
+      "Escalation Matrix",
+      "Diagnostic Commands",
+      "Check System Health",
+      "Check Repository State",
+      "Check Dependencies",
+      "Check Audit State",
+      "Next Steps",
+      "Notes"
+    ],
+    "excerpt": "Doc ID : FT-OPS-007 Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly Operators diagnosing and resolving common FirstTry issues. Each section follows: Symptom → Cause → Fix → V"
+  },
+  {
+    "title": "Release Procedure",
+    "route": "ops/08_release_procedure.html",
+    "doc_id": "FT-OPS-008",
+    "group": "Operator Runbooks",
+    "headings": [
+      "Audience",
+      "Prerequisites",
+      "What Success Looks Like",
+      "Versioning Scheme",
+      "Release Types",
+      "Patch Release (1.0.0 → 1.0.1)",
+      "Minor Release (1.0.0 → 1.1.0)",
+      "Major Release (1.0.0 → 2.0.0)",
+      "Pre-Release Checklist",
+      "Release Procedure",
+      "Step 1: Update Version in package.json",
+      "Step 2: Update CHANGELOG.md",
+      "[1.0.1] - 2026-03-01",
+      "Fixed",
+      "Changed",
+      "Step 3: Create Git Tag",
+      "Step 4: Push to Repository",
+      "Step 5: Run Final Audit (Production Proof)",
+      "Step 6: Deploy to Forge",
+      "Step 7: Upgrade Production Installation",
+      "Step 8: Create GitHub Release",
+      "Step 9: Notify Stakeholders",
+      "Post-Release Checklist",
+      "Rollback Procedure",
+      "Step 1: Identify Previous Deployment ID",
+      "Step 2: Rollback Forge Deployment",
+      "Step 3: Verify Rollback",
+      "Step 4: Upgrade Production (Apply Rollback)",
+      "Step 5: Document Rollback",
+      "Emergency Hotfix Procedure",
+      "Release Cadence",
+      "Troubleshooting",
+      "Issue: \"npm version\" fails with \"Git working directory not clean\"",
+      "Issue: \"forge deploy\" fails after version bump",
+      "Issue: Tag already exists",
+      "Next Steps",
+      "Notes"
+    ],
+    "excerpt": "Doc ID : FT-OPS-008 Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly Release managers and maintainers creating new FirstTry releases. - Write access to repository - Completed "
+  },
+  {
+    "title": "Incident Response",
+    "route": "ops/09_incident_response.html",
+    "doc_id": "FT-OPS-009",
+    "group": "Operator Runbooks",
+    "headings": [
+      "Audience",
+      "Prerequisites",
+      "What Success Looks Like",
+      "Incident Severity Levels",
+      "P0 — Critical",
+      "P1 — High",
+      "P2 — Medium",
+      "P3 — Low",
+      "Incident Response Procedure",
+      "Step 1: Detect and Confirm",
+      "Step 2: Capture Evidence (BEFORE fixing)",
+      "Step 3: Assess Impact",
+      "Step 4: Communication",
+      "Step 5: Remediation",
+      "Step 6: Verification",
+      "Step 7: Post-Incident Review",
+      "Summary",
+      "Timeline",
+      "Root Cause",
+      "Impact",
+      "Resolution",
+      "Prevention",
+      "Action Items",
+      "Evidence",
+      "Escalation Contacts",
+      "Runbooks for Common Incidents",
+      "Incident: App UI blank screen",
+      "Incident: \"Storage quota exceeded\"",
+      "Incident: Backend function timeout",
+      "Incident: Cross-tenant data visibility",
+      "Troubleshooting",
+      "Issue: Cannot capture Forge logs",
+      "Issue: Rollback fails",
+      "Issue: Evidence directory deleted accidentally",
+      "Next Steps",
+      "Notes"
+    ],
+    "excerpt": "Doc ID : FT-OPS-009 Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly On-call operators responding to production incidents. - Access to production Jira site (firsttry.atlassian"
+  },
+  {
+    "title": "Known Limits",
+    "route": "ops/10_known_limits.html",
+    "doc_id": "FT-OPS-010",
+    "group": "Operator Runbooks",
+    "headings": [
+      "Audience",
+      "Purpose",
+      "Platform Constraints (Forge)",
+      "FirstTry CANNOT run outside Atlassian Forge",
+      "FirstTry CANNOT access localhost or internal networks",
+      "FirstTry storage limit is 5 MB per installation (default)",
+      "Backend functions have 10-second execution limit",
+      "FirstTry CANNOT modify Jira data by default",
+      "Operational Constraints",
+      "FirstTry does NOT include managed hosting or SLA for Enterprise Forge Apps",
+      "FirstTry does NOT provide 24/7 on-call support",
+      "FirstTry does NOT support custom branding or white-labeling",
+      "FirstTry does NOT support offline or air-gapped deployments",
+      "Security Constraints",
+      "FirstTry does NOT encrypt data at rest beyond Forge platform encryption",
+      "FirstTry does NOT support bring-your-own-key (BYOK) encryption",
+      "FirstTry does NOT store account IDs, names or e-mail addresses of Jira users",
+      "FirstTry does NOT implement role-based access control (RBAC) beyond Jira permissions",
+      "Compliance Constraints",
+      "FirstTry does NOT claim SOC 2, ISO 27001, or other compliance certifications",
+      "FirstTry does NOT provide HIPAA Business Associate Agreement (BAA)",
+      "FirstTry does NOT offer negotiated or custom data processing agreements",
+      "Functional Constraints",
+      "FirstTry does NOT support custom workflows or scripting",
+      "FirstTry does NOT support real-time synchronization with external systems",
+      "FirstTry does NOT support multi-tenancy across multiple Jira sites without separate installations",
+      "FirstTry does NOT support versioned API for external integrations",
+      "Audit Constraints",
+      "Audit does NOT detect all security vulnerabilities",
+      "Audit does NOT run continuously or in background",
+      "Audit does NOT analyze runtime behavior in production",
+      "Support Constraints",
+      "FirstTry does NOT provide phone support",
+      "FirstTry does NOT provide on-site consulting or implementation services",
+      "FirstTry does NOT provide training or certification programs",
+      "Deployment Constraints",
+      "FirstTry does NOT support preview or canary deployments",
+      "FirstTry does NOT support automated rollback on failure",
+      "Data Retention Constraints",
+      "FirstTry does NOT retain data after app uninstall",
+      "FirstTry does NOT back up data externally",
+      "Performance Constraints",
+      "FirstTry UI may load slowly on large Jira sites (>10,000 issues)",
+      "Audit evidence export may timeout for large datasets",
+      "Expectation Setting",
+      "What FirstTry IS:",
+      "What FirstTry IS NOT:",
+      "When to Escalate",
+      "Revision History",
+      "Notes"
+    ],
+    "excerpt": "Doc ID : FT-OPS-010 Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Quarterly Operators, buyers, and evaluators understanding FirstTry's explicit boundaries. This document states what "
   },
   {
     "title": "Enterprise Security Pack Index",
@@ -672,7 +1075,7 @@
       "Contacts",
       "Document Storage and Updates"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-PROC-001 --- This is the canonical index for FirstTry's enterprise security documentation and evidence. Use this to n"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-PROC-001 --- This is the canonical index for FirstTry's enterprise security documentation and evidence. Use this to n"
   },
   {
     "title": "Security Questionnaire",
@@ -690,10 +1093,9 @@
       "Availability and Support",
       "Legal and Contractual",
       "Threat and Risk",
-      "End of Questionnaire",
       "Contact"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-PROC-002 --- This document contains pre-answered security questionnaire items for vendor diligence. Copy relevant Q&A"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-PROC-002 --- This document contains pre-answered security questionnaire items for vendor diligence. Copy relevant Q&A"
   },
   {
     "title": "Control Mapping Matrix",
@@ -713,7 +1115,7 @@
       "References",
       "Version History"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-PROC-003 --- NO CERTIFICATIONS CLAIMED : FirstTry is NOT certified for SOC2, ISO27k, CAIQ, or any other framework. Th"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-PROC-003 --- NO CERTIFICATIONS CLAIMED : FirstTry is NOT certified for SOC2, ISO27k, CAIQ, or any other framework. Th"
   },
   {
     "title": "Retention Policy",
@@ -730,7 +1132,7 @@
       "7. Exceptions",
       "References"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-EVID-001 --- Minimum retention : 12 months All evidence bundles generated via tools/generate_enterprise_evidence.sh m"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-EVID-001 --- Minimum retention : 12 months All evidence bundles generated via tools/generate_enterprise_evidence.sh m"
   },
   {
     "title": "Evidence Index",
@@ -748,6 +1150,6 @@
       "4. Evidence Currency",
       "5. Contact"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-02-26 Review Cycle : Annual Doc ID : FT-EVID-002 --- This index provides a structured map of all compliance and audit evidence maintained by FirstTry Solutio"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-EVID-002 --- This index provides a structured map of all compliance and audit evidence maintained by FirstTry Solutio"
   }
 ]

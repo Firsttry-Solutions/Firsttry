@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audit Runbook | FirstTry Trust Center</title>
+  <meta name="description" content="Enterprise security and compliance documentation for Atlassian Marketplace diligence and procurement reviews." />
+  <link rel="stylesheet" href="../assets/portal.css" />
+</head>
+<body class="doc-page">
+  <div id="layout">
+    <nav id="sidebar-nav">
+  <div class="sidebar-header"><a href="../index.html" class="portal-home-link">FirstTry Trust Center</a></div>
+  <div class="sidebar-search"><input type="text" id="sidebar-search-input" placeholder="Search docs…" aria-label="Search documentation" autocomplete="off" /></div>
+  <ul class="sidebar-groups">
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Overview</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="enterprise security pack index">
+          <a href="../procurement/enterprise-pack-index.html">Enterprise Security Pack Index</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Trust Center</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="security">
+          <a href="../security/index.html">Security</a>
+        </li>
+        <li class="sidebar-item" data-search-title="security contact">
+          <a href="../trust/security-contact.html">Security Contact</a>
+        </li>
+        <li class="sidebar-item" data-search-title="vulnerability disclosure policy">
+          <a href="../trust/vulnerability-disclosure-policy.html">Vulnerability Disclosure Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="privacy policy">
+          <a href="../privacy/index.html">Privacy Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="subprocessors">
+          <a href="../trust/subprocessors.html">Subprocessors</a>
+        </li>
+        <li class="sidebar-item" data-search-title="terms of service">
+          <a href="../terms/index.html">Terms of Service</a>
+        </li>
+        <li class="sidebar-item" data-search-title="threat model (stride)">
+          <a href="../trust/threat-model.html">Threat Model (STRIDE)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="resolver inventory (0 mutations)">
+          <a href="../trust/resolver-inventory.html">Resolver Inventory (0 mutations)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="data flow">
+          <a href="../trust/data-flow.html">Data Flow</a>
+        </li>
+        <li class="sidebar-item" data-search-title="data classification and pii">
+          <a href="../trust/data-classification-pii.html">Data Classification and PII</a>
+        </li>
+        <li class="sidebar-item" data-search-title="architecture">
+          <a href="../trust/architecture.html">Architecture</a>
+        </li>
+        <li class="sidebar-item" data-search-title="forge platform dependency">
+          <a href="../trust/forge-platform-dependency.html">Forge Platform Dependency</a>
+        </li>
+        <li class="sidebar-item" data-search-title="customer responsibilities">
+          <a href="../trust/customer-responsibilities.html">Customer Responsibilities</a>
+        </li>
+        <li class="sidebar-item" data-search-title="claims register (truth audit)">
+          <a href="../trust/claims-register.html">Claims Register (Truth Audit)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="uninstall and deletion">
+          <a href="../trust/uninstall-deletion.html">Uninstall and Deletion</a>
+        </li>
+        <li class="sidebar-item" data-search-title="export spec">
+          <a href="../trust/export-spec.html">Export Spec</a>
+        </li>
+        <li class="sidebar-item" data-search-title="ledger crypto spec">
+          <a href="../trust/ledger-crypto-spec.html">Ledger Crypto Spec</a>
+        </li>
+        <li class="sidebar-item" data-search-title="serialization schema">
+          <a href="../trust/serialization-schema.html">Serialization Schema</a>
+        </li>
+        <li class="sidebar-item" data-search-title="security txt">
+          <a href="../trust/security-txt.html">Security TXT</a>
+        </li>
+        <li class="sidebar-item" data-search-title="data processing agreement">
+          <a href="../dpa/index.html">Data Processing Agreement</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Operations</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="sla (support response times only)">
+          <a href="../operations/sla.html">SLA (support response times only)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="incident response plan">
+          <a href="../operations/incident-response-plan.html">Incident Response Plan</a>
+        </li>
+        <li class="sidebar-item" data-search-title="support">
+          <a href="../support/index.html">Support</a>
+        </li>
+        <li class="sidebar-item" data-search-title="business continuity and disaster recovery">
+          <a href="../operations/bcp-drp.html">Business Continuity and Disaster Recovery</a>
+        </li>
+        <li class="sidebar-item" data-search-title="secure sdlc policy">
+          <a href="../operations/secure-sdlc-policy.html">Secure SDLC Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="ci/cd evidence">
+          <a href="../operations/ci-cd-evidence.html">CI/CD Evidence</a>
+        </li>
+        <li class="sidebar-item" data-search-title="access control policy">
+          <a href="../operations/access-control-policy.html">Access Control Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="change management policy">
+          <a href="../operations/change-management-policy.html">Change Management Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="rbac matrix">
+          <a href="../operations/rbac-matrix.html">RBAC Matrix</a>
+        </li>
+        <li class="sidebar-item" data-search-title="logging and monitoring">
+          <a href="../operations/logging-monitoring.html">Logging and Monitoring</a>
+        </li>
+        <li class="sidebar-item" data-search-title="secrets management">
+          <a href="../operations/secrets-management.html">Secrets Management</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Operator Runbooks</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="start here (entry page)">
+          <a href="./README.html">Start Here (Entry Page)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="prerequisites">
+          <a href="./01_prereqs.html">Prerequisites</a>
+        </li>
+        <li class="sidebar-item" data-search-title="local setup">
+          <a href="./02_local_setup.html">Local Setup</a>
+        </li>
+        <li class="sidebar-item" data-search-title="forge setup">
+          <a href="./03_forge_setup.html">Forge Setup</a>
+        </li>
+        <li class="sidebar-item" data-search-title="deploy and run">
+          <a href="./04_deploy_run.html">Deploy and Run</a>
+        </li>
+        <li class="sidebar-item active" data-search-title="audit runbook">
+          <a href="./05_audit_runbook.html">Audit Runbook</a>
+        </li>
+        <li class="sidebar-item" data-search-title="ci and artifacts">
+          <a href="./06_ci_and_artifacts.html">CI and Artifacts</a>
+        </li>
+        <li class="sidebar-item" data-search-title="troubleshooting">
+          <a href="./07_troubleshooting.html">Troubleshooting</a>
+        </li>
+        <li class="sidebar-item" data-search-title="release procedure">
+          <a href="./08_release_procedure.html">Release Procedure</a>
+        </li>
+        <li class="sidebar-item" data-search-title="incident response">
+          <a href="./09_incident_response.html">Incident Response</a>
+        </li>
+        <li class="sidebar-item" data-search-title="known limits">
+          <a href="./10_known_limits.html">Known Limits</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Procurement</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="enterprise security pack index">
+          <a href="../procurement/enterprise-pack-index.html">Enterprise Security Pack Index</a>
+        </li>
+        <li class="sidebar-item" data-search-title="security questionnaire">
+          <a href="../procurement/security-questionnaire.html">Security Questionnaire</a>
+        </li>
+        <li class="sidebar-item" data-search-title="control mapping matrix">
+          <a href="../procurement/control-mapping-matrix.html">Control Mapping Matrix</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Evidence</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="retention policy">
+          <a href="../evidence/retention-policy.html">Retention Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="evidence index">
+          <a href="../evidence/evidence-index.html">Evidence Index</a>
+        </li>
+      </ul>
+    </li>
+  </ul>
+</nav>
+
+    <div id="main-wrapper">
+      <header id="top-bar">
+        <button id="sidebar-toggle" aria-label="Toggle sidebar">&#9776;</button>
+        <span class="portal-title-bar">FirstTry Trust Center</span>
+        <span class="version-badge">v5.0.0</span>
+      </header>
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Operator Runbooks</span> <span>/</span> <span class="bc-current">Audit Runbook</span></nav>
+      <main id="content">
+        <article class="doc-content">
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-05</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Quarterly</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-OPS-005</code></span></span></div>
+          <h1>Audit Runbook — Deterministic Audit, 5x Stability, Artifacts</h1>
+<h2 id="audience">Audience<a href="#audience" class="anchor-link" aria-label="Link to section: Audience">&#182;</a></h2>
+<p>Operators, reviewers, and auditors running and interpreting the FirstTry enterprise audit v3.1.</p>
+<h2 id="prerequisites">Prerequisites<a href="#prerequisites" class="anchor-link" aria-label="Link to section: Prerequisites">&#182;</a></h2>
+<ul>
+<li>Completed <a href="./02_local_setup.html">02_local_setup.md</a></li>
+<li>Clean worktree (<code>git status</code> shows no uncommitted changes)</li>
+<li>Dependencies installed (<code>npm ci</code> completed)</li>
+<li>Python 3.11+ installed</li>
+<li>jq, ripgrep installed</li>
+</ul>
+<h2 id="what-success-looks-like">What Success Looks Like<a href="#what-success-looks-like" class="anchor-link" aria-label="Link to section: What Success Looks Like">&#182;</a></h2>
+<ul>
+<li>Audit exits 0 (CONDITIONAL_ACCEPT)</li>
+<li>All 5 runs in stability harness exit 0</li>
+<li>Evidence directories created with canonical artifacts</li>
+<li>Results parseable and interpretable</li>
+</ul>
+<h2 id="quick-reference">Quick Reference<a href="#quick-reference" class="anchor-link" aria-label="Link to section: Quick Reference">&#182;</a></h2>
+<pre><code class="language-bash"># Working directory: /path/to/Firsttry/atlassian/forge-app
+
+# ★ RECOMMENDED: Deterministic audit runner (single canonical command)
+bash tools/audit/v3_1/run_deterministic.sh
+
+# Check exit code
+echo $?  # 0 = CONDITIONAL_ACCEPT, 1 = REJECT or preflight failure
+
+# Find latest evidence directory (deterministic runner)
+ls -ld /tmp/ft_audit_deterministic_latest  # Stable symlink
+readlink /tmp/ft_audit_deterministic_latest  # Actual path
+
+# Alternative: 5x stability harness (for CI/release gates)
+bash tools/audit/v3_1/run_stability_5x.sh
+</code></pre>
+<h3 id="forbidden-do-not-do-these">FORBIDDEN: Do NOT Do These<a href="#forbidden-do-not-do-these" class="anchor-link" aria-label="Link to section: FORBIDDEN: Do NOT Do These">&#182;</a></h3>
+<ol>
+<li><p><strong>Do NOT wrap audit with timeout command</strong><br>❌ <code>timeout 300 bash tools/audit/v3_1/run_deterministic.sh</code><br>✅ <code>bash tools/audit/v3_1/run_deterministic.sh</code> (internal time budget)</p>
+</li>
+<li><p><strong>Do NOT run from wrong directory</strong><br>❌ <code>cd /tmp &amp;&amp; bash ~/Firsttry/atlassian/forge-app/tools/audit/v3_1/run_deterministic.sh</code><br>✅ <code>cd atlassian/forge-app &amp;&amp; bash tools/audit/v3_1/run_deterministic.sh</code></p>
+</li>
+<li><p><strong>Do NOT run with dirty git tree</strong><br>❌ <code># uncommitted changes in working tree</code><br>✅ <code>git status --porcelain</code> (should be empty)</p>
+</li>
+<li><p><strong>Do NOT modify evidence directories during audit</strong><br>❌ <code>rm -rf /tmp/ft_audit_*</code><br>✅ Archive evidence after audit completes</p>
+</li>
+</ol>
+<h2 id="procedure">Procedure<a href="#procedure" class="anchor-link" aria-label="Link to section: Procedure">&#182;</a></h2>
+<h3 id="step-1-run-deterministic-audit-recommended">Step 1: Run Deterministic Audit (Recommended)<a href="#step-1-run-deterministic-audit-recommended" class="anchor-link" aria-label="Link to section: Step 1: Run Deterministic Audit (Recommended)">&#182;</a></h3>
+<p><strong>This is the ONLY recommended command for operator use.</strong></p>
+<pre><code class="language-bash"># Working directory: /path/to/Firsttry/atlassian/forge-app
+cd atlassian/forge-app
+
+# Run deterministic audit with automatic preflight checks
+bash tools/audit/v3_1/run_deterministic.sh
+</code></pre>
+<p><strong>What happens:</strong></p>
+<ol>
+<li><p><strong>Preflight checks (automatic):</strong></p>
+<ul>
+<li>Working directory validation (must be <code>atlassian/forge-app</code>)</li>
+<li>Git clean tree check (fails if dirty)</li>
+<li>Node version check (enforces major version match)</li>
+<li>Dependency state (requires <code>package-lock.json</code>, runs <code>npm ci</code> if needed)</li>
+<li>Semgrep version check (fails if version mismatch)</li>
+<li>Network mode configuration</li>
+<li>Locale/timezone standardization (LC_ALL=C, TZ=UTC)</li>
+<li>Timeout discipline check (fails if wrapped with external <code>timeout</code>)</li>
+</ul>
+</li>
+<li><p><strong>Environment snapshot capture:</strong></p>
+<ul>
+<li>Tool versions (node, npm, semgrep, jq, git)</li>
+<li>Environment variables (FT_* flags)</li>
+<li>Git state (commit hash, status, last commit)</li>
+<li>Command invocation record</li>
+</ul>
+</li>
+<li><p><strong>Audit execution:</strong></p>
+<ul>
+<li>Runs underlying F100 Hostile Audit v3.1 (12 phases)</li>
+<li>Captures stdout/stderr to <code>EROOT/full.log</code></li>
+</ul>
+</li>
+<li><p><strong>Evidence directory tracking:</strong></p>
+<ul>
+<li>Identifies created audit directory deterministically</li>
+<li>Fails if 0 or &gt;1 directories created (non-determinism)</li>
+<li>Creates stable symlinks:<ul>
+<li><code>/tmp/ft_audit_deterministic_latest</code> → EROOT</li>
+<li><code>/tmp/ft_f100_hostile_audit_v3_1_latest</code> → underlying audit dir</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><p><strong>Artifact validation:</strong></p>
+<ul>
+<li>Validates <code>results.json</code> exists and is valid JSON</li>
+<li>Creates synthetic results.json on failure with ERROR decision</li>
+<li>Copies key artifacts to <code>EROOT/artifacts/</code></li>
+</ul>
+</li>
+<li><p><strong>Final summary:</strong></p>
+<ul>
+<li>Prints decision, score, exit code</li>
+<li>Prints phase result counts (FAIL/FLAG/PASS)</li>
+<li>Prints HIGH flag breakdown (blocking vs allowlisted)</li>
+<li>Prints reject reason if applicable</li>
+<li>Prints evidence paths</li>
+</ul>
+</li>
+</ol>
+<p><strong>Runtime:</strong> 2-3 minutes (including preflight checks).</p>
+<p><strong>Expected output (PASS):</strong></p>
+<pre><code>═══════════════════════════════════════════════════════
+  PREFLIGHT CONTRACT — F100 Audit v3.1
+═══════════════════════════════════════════════════════
+
+[PREFLIGHT OK] Working directory: /workspaces/Firsttry/atlassian/forge-app
+[PREFLIGHT OK] Git: Clean working tree
+[PREFLIGHT OK] Node: v18.20.0 (major: 18)
+[PREFLIGHT OK] Lockfile: package-lock.json present
+[PREFLIGHT OK] Dependencies: node_modules present
+[PREFLIGHT OK] Semgrep: 1.45.0
+[PREFLIGHT OK] Network: Standard mode (external links allowed)
+[PREFLIGHT OK] Locale: LC_ALL=C, LANG=C, TZ=UTC
+[PREFLIGHT OK] Timeout: No external timeout wrapper detected
+
+[PREFLIGHT] All checks passed. Proceeding with audit...
+
+============================================================
+  DETERMINISTIC AUDIT RUNNER — F100 v3.1
+  Evidence: /tmp/ft_audit_deterministic_20260301T120000Z_12345
+  Symlink:  /tmp/ft_audit_deterministic_latest
+  Started:  2026-03-01T12:00:00Z
+============================================================
+
+[... audit phases 00-12 ...]
+
+============================================================
+  DETERMINISTIC AUDIT — FINAL SUMMARY
+============================================================
+
+Decision:           CONDITIONAL_ACCEPT
+Score:              72/100
+Exit code:          0
+
+Phase Results:
+  FAIL:             0
+  FLAG:             425
+  PASS:             12
+
+HIGH Flags:
+  Blocking:         0
+  Allowlisted:      382
+
+Evidence:
+  EROOT:            /tmp/ft_audit_deterministic_20260301T120000Z_12345
+  Audit dir:        /tmp/ft_f100_hostile_audit_v3_1_20260301T120000Z_12345
+  Symlink:          /tmp/ft_audit_deterministic_latest
+  Symlink (audit):  /tmp/ft_f100_hostile_audit_v3_1_latest
+
+Key Artifacts:
+  results.json:     /tmp/ft_audit_deterministic_20260301T120000Z_12345/artifacts/results.json
+  FINAL_REPORT.md:  /tmp/ft_audit_deterministic_20260301T120000Z_12345/artifacts/FINAL_REPORT.md
+  Decision file:    /tmp/ft_audit_deterministic_20260301T120000Z_12345/artifacts/99_FINAL_DECISION.txt
+
+Full log:           /tmp/ft_audit_deterministic_20260301T120000Z_12345/full.log
+
+[DETERMINISTIC] EXIT 0 — PASS (CONDITIONAL_ACCEPT)
+</code></pre>
+<p><strong>Exit codes:</strong></p>
+<ul>
+<li><code>0</code> = CONDITIONAL_ACCEPT (passes scoring policy)</li>
+<li><code>1</code> = REJECT, preflight failure, or non-deterministic execution</li>
+</ul>
+<h3 id="step-2-inspect-results-if-audit-fails">Step 2: Inspect Results (If Audit Fails)<a href="#step-2-inspect-results-if-audit-fails" class="anchor-link" aria-label="Link to section: Step 2: Inspect Results (If Audit Fails)">&#182;</a></h3>
+<p><strong>If audit exits 1, determine the root cause:</strong></p>
+<pre><code class="language-bash"># Read evidence directory path
+EROOT=$(readlink /tmp/ft_audit_deterministic_latest)
+echo &quot;Evidence: $EROOT&quot;
+
+# Read final decision
+jq -r &#39;.final_decision&#39; &quot;$EROOT/artifacts/results.json&quot;
+
+# Read reject reason
+jq -r &#39;.reject_reason&#39; &quot;$EROOT/artifacts/results.json&quot;
+
+# List FAIL phases
+jq -r &#39;.results[] | select(.status==&quot;FAIL&quot;) | &quot;[\(.phase)] \(.message)&quot;&#39; \
+  &quot;$EROOT/artifacts/results.json&quot;
+
+# Count blocking HIGHs
+jq -r &#39;.blocking_high_count&#39; &quot;$EROOT/artifacts/results.json&quot;
+
+# Full log
+less &quot;$EROOT/full.log&quot;
+</code></pre>
+<h3 id="if-it-fails-what-now">If It Fails, What Now?<a href="#if-it-fails-what-now" class="anchor-link" aria-label="Link to section: If It Fails, What Now?">&#182;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Failure Type</th>
+<th>Symptoms</th>
+<th>Root Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Preflight failure</strong></td>
+<td><code>[PREFLIGHT FAIL]</code> message, exits before audit runs</td>
+<td>Environment not deterministic</td>
+<td>See preflight fix table below</td>
+</tr>
+<tr>
+<td><strong>No evidence directory created</strong></td>
+<td><code>[ERROR] No new evidence directory created</code></td>
+<td>Audit terminated before creating temp dir</td>
+<td>Check full.log for early failure (missing tool, permission denied)</td>
+</tr>
+<tr>
+<td><strong>Multiple evidence directories</strong></td>
+<td><code>[ERROR] Multiple evidence directories created</code></td>
+<td>Non-deterministic audit execution (race condition or parallel run)</td>
+<td>Do NOT run multiple audits in parallel. Run sequentially.</td>
+</tr>
+<tr>
+<td><strong>results.json missing</strong></td>
+<td><code>[ERROR] results.json missing from audit output</code></td>
+<td>Audit failed before phase 13 (Evidence Packaging)</td>
+<td>Check full.log for FAIL phase. Fix underlying issue and rerun.</td>
+</tr>
+<tr>
+<td><strong>results.json corrupted</strong></td>
+<td><code>[ERROR] results.json is not valid JSON</code></td>
+<td>Truncated write or process killed mid-write</td>
+<td>Do NOT kill audit mid-run. Let it complete or fail naturally.</td>
+</tr>
+<tr>
+<td><strong>REJECT decision</strong></td>
+<td><code>Decision: REJECT</code>, exit 1</td>
+<td>One or more phases returned FAIL status, or score &lt; 50, or blocking HIGHs &gt;= 3</td>
+<td>See reject_reason field. Fix FAIL phases or allowlist known issues.</td>
+</tr>
+<tr>
+<td><strong>HIGH_RISK decision</strong></td>
+<td><code>Decision: HIGH_RISK</code>, exit 1</td>
+<td>Score 50-64, some blocking issues</td>
+<td>Review FAIL phases and HIGH flags. Remediate or request policy exception.</td>
+</tr>
+<tr>
+<td><strong>CONDITIONAL_REMEDIATION_REQUIRED</strong></td>
+<td><code>Decision: CONDITIONAL_REMEDIATION_REQUIRED</code>, exit 1</td>
+<td>Score 65-84, manageable risk</td>
+<td>Review MEDIUM/HIGH flags. Document mitigations. May proceed with sign-off.</td>
+</tr>
+</tbody></table>
+<h3 id="preflight-failure-fixes">Preflight Failure Fixes<a href="#preflight-failure-fixes" class="anchor-link" aria-label="Link to section: Preflight Failure Fixes">&#182;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Preflight Check</th>
+<th>Failure Symptom</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Working directory</td>
+<td><code>package.json not found</code></td>
+<td><code>cd atlassian/forge-app</code> before running audit</td>
+</tr>
+<tr>
+<td>Git clean tree</td>
+<td><code>Git working tree is dirty</code></td>
+<td><code>git status --porcelain</code>, commit or stash changes</td>
+</tr>
+<tr>
+<td>Node version</td>
+<td><code>Node version mismatch: found v20.x, expected v18.x</code></td>
+<td>Install Node 18: <code>nvm install 18</code> or <code>fnm use 18</code></td>
+</tr>
+<tr>
+<td>Lockfile missing</td>
+<td><code>package-lock.json missing</code></td>
+<td><code>npm install</code> (generates lockfile)</td>
+</tr>
+<tr>
+<td>node_modules missing</td>
+<td><code>node_modules missing and FT_AUDIT_NO_INSTALL=1</code></td>
+<td><code>npm ci</code> then retry audit</td>
+</tr>
+<tr>
+<td>Semgrep missing</td>
+<td><code>semgrep not found and FT_AUDIT_NO_INSTALL=1</code></td>
+<td><code>pip3 install semgrep==1.45.0</code></td>
+</tr>
+<tr>
+<td>Semgrep version mismatch</td>
+<td><code>semgrep version mismatch: found 1.50.0, expected 1.45.0</code></td>
+<td><code>pip3 install semgrep==1.45.0 --force-reinstall</code></td>
+</tr>
+<tr>
+<td>Timeout wrapper</td>
+<td><code>Audit wrapped with timeout command</code></td>
+<td>Do NOT use <code>timeout</code>. Run directly: <code>bash tools/audit/v3_1/run_deterministic.sh</code></td>
+</tr>
+</tbody></table>
+<h3 id="step-3-parse-results-json-fields">Step 3: Parse Results.json Fields<a href="#step-3-parse-results-json-fields" class="anchor-link" aria-label="Link to section: Step 3: Parse Results.json Fields">&#182;</a></h3>
+<p><strong>Deterministic runner ensures results.json always has these fields:</strong></p>
+<pre><code class="language-bash">EROOT=$(readlink /tmp/ft_audit_deterministic_latest)
+RJ=&quot;$EROOT/artifacts/results.json&quot;
+
+# Final decision (CONDITIONAL_ACCEPT, REJECT, etc.)
+jq -r &#39;.final_decision&#39; &quot;$RJ&quot;
+
+# Score (0-100)
+jq -r &#39;.score&#39; &quot;$RJ&quot;
+
+# Phase result counts
+jq -r &#39;.fail_count&#39; &quot;$RJ&quot;  # Number of FAIL phases
+jq -r &#39;[.results[] | select(.status==&quot;FLAG&quot;)] | length&#39; &quot;$RJ&quot;  # Total FLAGS
+jq -r &#39;[.results[] | select(.status==&quot;PASS&quot;)] | length&#39; &quot;$RJ&quot;  # Total PASS
+
+# HIGH flag breakdown
+jq -r &#39;.blocking_high_count&#39; &quot;$RJ&quot;      # HIGHs that trigger reject
+jq -r &#39;.allowlisted_high_count&#39; &quot;$RJ&quot;   # HIGHs that are reviewed/accepted
+
+# Reject reason (if decision != CONDITIONAL_ACCEPT)
+jq -r &#39;.reject_reason&#39; &quot;$RJ&quot;
+
+# Metadata
+jq -r &#39;.meta.version&#39; &quot;$RJ&quot;      # Audit version (3.1)
+jq -r &#39;.meta.timestamp&#39; &quot;$RJ&quot;    # Completion timestamp
+jq -r &#39;.meta.runner&#39; &quot;$RJ&quot;       # Runner script name
+</code></pre>
+<h3 id="step-4-run-5x-stability-harness-for-ci-release-gates">Step 4: Run 5x Stability Harness (For CI/Release Gates)<a href="#step-4-run-5x-stability-harness-for-ci-release-gates" class="anchor-link" aria-label="Link to section: Step 4: Run 5x Stability Harness (For CI/Release Gates)">&#182;</a></h3>
+<ol start="8">
+<li><strong>Phase 07:</strong> Runtime checks (lint, test, build)</li>
+<li><strong>Phase 08:</strong> Data flow (PII, tenant isolation)</li>
+<li><strong>Phase 09:</strong> Observability (logging, secrets exposure)</li>
+<li><strong>Phase 10:</strong> Silent failures (error handling)</li>
+<li><strong>Phase 11:</strong> Legal (licenses, external links)</li>
+</ol>
+<p><strong>Runtime:</strong> 2-3 minutes.</p>
+<p><strong>Expected output (summary):</strong></p>
+<pre><code>=== AUDIT COMPLETE ===
+Decision: CONDITIONAL_ACCEPT
+Score: 72/100
+FAIL phases: 0
+HIGH flags (blocking): 0
+HIGH flags (allowlisted): 382
+MEDIUM flags: 40
+LOW flags: 3
+
+Evidence: /tmp/ft_f100_hostile_audit_v3_1_20260301T055945Z_12345
+
+EXIT 0 — CONDITIONAL ACCEPT
+</code></pre>
+<p><strong>Verification:</strong></p>
+<pre><code class="language-bash">echo $?  # Must be 0
+</code></pre>
+<h3 id="step-3-examine-evidence-directory">Step 3: Examine Evidence Directory<a href="#step-3-examine-evidence-directory" class="anchor-link" aria-label="Link to section: Step 3: Examine Evidence Directory">&#182;</a></h3>
+<pre><code class="language-bash"># Working directory: any
+evdir=$(ls -td /tmp/ft_f100_hostile_audit_v3_1_* | head -1)
+cd &quot;$evdir&quot;
+ls -la
+</code></pre>
+<p><strong>Required files (canonical artifacts):</strong></p>
+<ul>
+<li><code>results.json</code> — Machine-readable phase results (427+ entries)</li>
+<li><code>FINAL_REPORT.md</code> — Human-readable audit report</li>
+<li><code>99_FINAL_DECISION.txt</code> — Single-line decision</li>
+<li><code>SCORING_SUMMARY.json</code> — Score breakdown</li>
+</ul>
+<p><strong>Phase-specific evidence:</strong></p>
+<ul>
+<li><code>PHASE_00_*.txt</code> — Dependency snapshots</li>
+<li><code>PHASE_01_*.txt</code> — Supply chain findings</li>
+<li><code>PHASE_02_*.txt</code> — Secret scan results</li>
+<li>...</li>
+<li><code>PHASE_11_*.txt</code> — Legal compliance</li>
+</ul>
+<p><strong>Verification:</strong></p>
+<pre><code class="language-bash"># Validate results.json parseability
+jq empty results.json &amp;&amp; echo &quot;Valid JSON&quot;
+
+# Count results
+jq &#39;.results | length&#39; results.json
+
+# View decision
+cat 99_FINAL_DECISION.txt
+</code></pre>
+<h3 id="step-4-run-5x-stability-harness">Step 4: Run 5x Stability Harness<a href="#step-4-run-5x-stability-harness" class="anchor-link" aria-label="Link to section: Step 4: Run 5x Stability Harness">&#182;</a></h3>
+<p><strong>Required for production deployments.</strong></p>
+<pre><code class="language-bash"># Working directory: /path/to/Firsttry/atlassian/forge-app
+bash tools/audit/v3_1/run_stability_5x.sh
+</code></pre>
+<p><strong>What happens:</strong></p>
+<ul>
+<li>Runs audit 5 times sequentially</li>
+<li>Each run must exit 0</li>
+<li>Fail-fast on first non-PASS</li>
+<li>Records 5 separate evidence directories</li>
+</ul>
+<p><strong>Runtime:</strong> 10-12 minutes (5 × 2min).</p>
+<h1><strong>Expected output:</strong>
+```</h1>
+<h1>  F100 AUDIT STABILITY HARNESS — 5x Deterministic Run</h1>
+<p>RUN 1/5
+  Evidence: /tmp/ft_f100_hostile_audit_v3_1_..._1
+  Exit code: 0
+  Decision: CONDITIONAL_ACCEPT</p>
+<p>RUN 2/5
+  Evidence: /tmp/ft_f100_hostile_audit_v3_1_..._2
+  Exit code: 0
+  Decision: CONDITIONAL_ACCEPT</p>
+<p>RUN 3/5
+  Evidence: /tmp/ft_f100_hostile_audit_v3_1_..._3
+  Exit code: 0
+  Decision: CONDITIONAL_ACCEPT</p>
+<p>RUN 4/5
+  Evidence: /tmp/ft_f100_hostile_audit_v3_1_..._4
+  Exit code: 0
+  Decision: CONDITIONAL_ACCEPT</p>
+<p>RUN 5/5
+  Evidence: /tmp/ft_f100_hostile_audit_v3_1_..._5
+  Exit code: 0
+  Decision: CONDITIONAL_ACCEPT</p>
+<h1>========================================================================
+  STABILITY TEST: SUCCESS</h1>
+<p>Stability evidence: /tmp/ft_audit_stability_5x_20260301T055945Z
+Summary: /tmp/ft_audit_stability_5x_20260301T055945Z/SUCCESS.txt</p>
+<pre><code>
+**Verification:**
+```bash
+# Check exit code
+echo $?  # Must be 0
+
+# View summary
+stabdir=$(ls -td /tmp/ft_audit_stability_5x_* | head -1)
+cat &quot;$stabdir/SUCCESS.txt&quot;
+</code></pre>
+<h3 id="step-5-interpret-results">Step 5: Interpret Results<a href="#step-5-interpret-results" class="anchor-link" aria-label="Link to section: Step 5: Interpret Results">&#182;</a></h3>
+<h4>Exit Codes</h4>
+<table>
+<thead>
+<tr>
+<th>Exit Code</th>
+<th>Meaning</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>CONDITIONAL_ACCEPT</td>
+<td>Deploy allowed</td>
+</tr>
+<tr>
+<td>1</td>
+<td>REJECT / CONDITIONAL_REMEDIATION_REQUIRED / HIGH_RISK</td>
+<td>Fix issues, rerun</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Audit script error</td>
+<td>Check logs, report bug</td>
+</tr>
+</tbody></table>
+<h4>Decision States</h4>
+<p><strong>CONDITIONAL_ACCEPT (exit 0):</strong></p>
+<ul>
+<li>Score &gt;= 70 AND blocking_highs == 0</li>
+<li>OR score &gt;= 85 AND blocking_highs &lt; 3</li>
+<li><strong>Action:</strong> Deployment allowed</li>
+</ul>
+<p><strong>CONDITIONAL_REMEDIATION_REQUIRED (exit 1):</strong></p>
+<ul>
+<li>Score 65-69 with operational concerns</li>
+<li><strong>Action:</strong> Review MEDIUM/LOW flags, address if critical</li>
+</ul>
+<p><strong>HIGH_RISK (exit 1):</strong></p>
+<ul>
+<li>Score 50-64 with multiple MEDIUM flags</li>
+<li><strong>Action:</strong> Address MEDIUM flags before deployment</li>
+</ul>
+<p><strong>REJECT (exit 1):</strong></p>
+<ul>
+<li>Score &lt; 50 OR blocking_highs &gt;= 3 OR has_fail == 1</li>
+<li><strong>Action:</strong> Address blocking HIGHs and FAIL phases</li>
+</ul>
+<h4>Blocking vs Allowlisted HIGHs</h4>
+<p><strong>Blocking HIGH:</strong></p>
+<ul>
+<li>Security issue requiring remediation</li>
+<li><code>allowlisted == false</code> or <code>allowlisted == null</code></li>
+<li>Counted toward reject threshold (3+ = REJECT)</li>
+</ul>
+<p><strong>Allowlisted HIGH:</strong></p>
+<ul>
+<li>Reviewed operational concern or platform guarantee</li>
+<li><code>allowlisted == true</code></li>
+<li>NOT counted toward reject threshold</li>
+</ul>
+<p><strong>Examples of allowlisted HIGHs:</strong></p>
+<ul>
+<li>Phase 05 storage operations (Forge tenant isolation)</li>
+<li>Phase 01 duplicate packages (non-critical, npm ecosystem normal)</li>
+<li>Phase 01 outdated packages (managed by Dependabot)</li>
+<li>Phase 02 trufflehog unavailable (regex/entropy fallback sufficient)</li>
+</ul>
+<h4>Phase Statuses</h4>
+<p><strong>PASS:</strong></p>
+<ul>
+<li>Phase completed with no issues</li>
+<li>All checks executed and passed</li>
+<li>No flags or failures</li>
+</ul>
+<p><strong>PASS_WITH_SKIPS:</strong></p>
+<ul>
+<li>Phase completed successfully, but some checks were skipped</li>
+<li>Skipped checks are flagged (LOW/MEDIUM severity)</li>
+<li>Common in <strong>Phase 07 (Runtime Execution Gates)</strong> when:<ul>
+<li><code>npm test</code> skipped (FT_SKIP_TESTS_IN_AUDIT=1 — tests run separately in CI)</li>
+<li><code>forge lint</code> skipped (requires Forge authentication, not available in cleanroom)</li>
+<li><code>forge deploy --dry-run</code> skipped (requires auth or CLI doesn&#39;t support --dry-run)</li>
+</ul>
+</li>
+<li><strong>Action:</strong> Review <code>artifacts/PHASE_07_ran.txt</code> and <code>artifacts/PHASE_07_skipped.txt</code> to verify skip reasons acceptable for your environment. Skipped checks do NOT trigger REJECT but should be manually verified if critical.</li>
+</ul>
+<p><strong>FLAG:</strong></p>
+<ul>
+<li>Phase detected an issue but did not fail</li>
+<li>Severity: LOW, MEDIUM, or HIGH</li>
+<li>High-severity flags may trigger REJECT if 3+ are blocking</li>
+</ul>
+<p><strong>FAIL:</strong></p>
+<ul>
+<li>Phase detected a critical issue</li>
+<li>Audit immediately REJECTs</li>
+<li>Must be remediated before deployment</li>
+</ul>
+<p><strong>Query phase statuses:</strong></p>
+<pre><code class="language-bash">evdir=$(ls -td /tmp/ft_f100_hostile_audit_v3_1_* | head -1)
+
+# List all PASS phases
+jq -r &#39;.results[] | select(.status==&quot;PASS&quot;) | &quot;[\(.phase)] \(.message)&quot;&#39; \
+  &quot;$evdir/artifacts/results.json&quot;
+
+# List PASS_WITH_SKIPS phases
+jq -r &#39;.results[] | select(.status==&quot;PASS_WITH_SKIPS&quot;) | &quot;[\(.phase)] \(.message)&quot;&#39; \
+  &quot;$evdir/artifacts/results.json&quot;
+
+# View skipped checks in Phase 07
+cat &quot;$evdir/artifacts/PHASE_07_skipped.txt&quot; 2&gt;/dev/null || echo &quot;No skips&quot;
+
+# View which checks ran in Phase 07  
+cat &quot;$evdir/artifacts/PHASE_07_ran.txt&quot; 2&gt;/dev/null || echo &quot;No checks ran&quot;
+</code></pre>
+<h3 id="step-6-parse-results-programmatically">Step 6: Parse Results Programmatically<a href="#step-6-parse-results-programmatically" class="anchor-link" aria-label="Link to section: Step 6: Parse Results Programmatically">&#182;</a></h3>
+<p><strong>Count blocking HIGHs:</strong></p>
+<pre><code class="language-bash">evdir=$(ls -td /tmp/ft_f100_hostile_audit_v3_1_* | head -1)
+cd &quot;$evdir&quot;
+jq &#39;[.results[] | select(.severity==&quot;HIGH&quot; and (.allowlisted != true))] | length&#39; results.json
+</code></pre>
+<p><strong>List all blocking HIGHs:</strong></p>
+<pre><code class="language-bash">jq -c &#39;.results[] | select(.severity==&quot;HIGH&quot; and (.allowlisted != true))&#39; results.json
+</code></pre>
+<p><strong>Get scoring breakdown:</strong></p>
+<pre><code class="language-bash">cat SCORING_SUMMARY.json
+</code></pre>
+<p><strong>Expected format:</strong></p>
+<pre><code class="language-json">{
+  &quot;score&quot;: 72,
+  &quot;decision&quot;: &quot;CONDITIONAL_ACCEPT&quot;,
+  &quot;has_fail&quot;: 0,
+  &quot;high_flags&quot;: 382,
+  &quot;high_flags_blocking&quot;: 0,
+  &quot;high_flags_allowlisted&quot;: 382,
+  &quot;medium_flags&quot;: 40,
+  &quot;low_flags&quot;: 3
+}
+</code></pre>
+<h2 id="determinism-requirements">Determinism Requirements<a href="#determinism-requirements" class="anchor-link" aria-label="Link to section: Determinism Requirements">&#182;</a></h2>
+<p>The audit is designed for deterministic, repeatable results:</p>
+<h2 id="optional-real-world-capability-gates-v2-50k-scale-storage-i-o-multi-tenant-isolation">Optional: Real-World Capability Gates v2 (50k Scale + Storage I/O + Multi-Tenant Isolation)<a href="#optional-real-world-capability-gates-v2-50k-scale-storage-i-o-multi-tenant-isolation" class="anchor-link" aria-label="Link to section: Optional: Real-World Capability Gates v2 (50k Scale + Storage I/O + Multi-Tenant Isolation)">&#182;</a></h2>
+<h3 id="overview">Overview<a href="#overview" class="anchor-link" aria-label="Link to section: Overview">&#182;</a></h3>
+<p>Real-world capability gates v2 validate that FirstTry can handle production-scale workloads, maintain multi-tenant isolation, and enforce paid feature gating. These tests are <strong>optional</strong> and add ~60-120 seconds to audit runtime.</p>
+<p><strong>CRITICAL CLARIFICATION: &quot;Entities&quot; vs. &quot;Tenants&quot;</strong></p>
+<p>These tests generate <strong>synthetic data entities</strong> (user accounts, projects, diff records), NOT real tenants or real Jira instances. We CANNOT simulate 5000 tenants offline without Forge auth. Instead:</p>
+<ul>
+<li><strong>50,000 entities</strong>: 10k admins + 10k shadow admins + 10k projects + 20k diff items</li>
+<li><strong>5 simulated tenants</strong>: Used for multi-tenant isolation testing (t1..t5 with deterministic keys)</li>
+</ul>
+<p>This validates performance at realistic enterprise scale within a single test environment.</p>
+<p><strong>What is tested:</strong></p>
+<ol>
+<li><strong>Multi-Tenant Isolation (100k keys)</strong>: Verify key builder prevents collisions across 5 tenants</li>
+<li><strong>Storage I/O Stress (50k keys)</strong>: Test storage layer with 5 tenants × 10k keys, realistic JSON blobs</li>
+<li><strong>Scale Test 5k entities</strong>: Original baseline test (HTML generation for 5000 entities)</li>
+<li><strong>Scale Test 50k entities</strong>: Extended scale test (HTML generation for 50,000 entities)</li>
+<li><strong>Concurrency Stress (1000 parallel ops)</strong>: Verify thread safety under concurrent load</li>
+<li><strong>License State Tests</strong>: Verify paid feature gating (baseline/pro/enterprise plans)</li>
+</ol>
+<p><strong>When to run:</strong></p>
+<ul>
+<li>Before marketplace submissions</li>
+<li>Before major releases</li>
+<li>When validating multi-tenant isolation fixes</li>
+<li>When validating performance regression fixes</li>
+<li>When testing on new infrastructure</li>
+</ul>
+<h3 id="running-real-world-gates">Running Real-World Gates<a href="#running-real-world-gates" class="anchor-link" aria-label="Link to section: Running Real-World Gates">&#182;</a></h3>
+<p><strong>Standalone execution:</strong></p>
+<pre><code class="language-bash"># Working directory: /path/to/Firsttry/atlassian/forge-app
+bash tools/realworld/run_realworld_gates.sh
+</code></pre>
+<p><strong>Integrated with audit:</strong></p>
+<pre><code class="language-bash"># Set environment variable (no value assignment, just presence check)
+FT_REALWORLD_GATES=1 bash tools/audit/v3_1/run_deterministic.sh
+</code></pre>
+<p><strong>Verification:</strong></p>
+<pre><code class="language-bash"># Check exit code
+echo $?  # 0 = PASS, 1 = FAIL
+
+# Find latest evidence
+ls -ld /tmp/ft_realworld_latest  # Stable symlink
+readlink /tmp/ft_realworld_latest  # Actual path
+
+# View summary
+cat /tmp/ft_realworld_latest/artifacts/REALWORLD_SUMMARY.json | jq .
+</code></pre>
+<h3 id="understanding-results">Understanding Results<a href="#understanding-results" class="anchor-link" aria-label="Link to section: Understanding Results">&#182;</a></h3>
+<p><strong>REALWORLD_SUMMARY.json structure (v2.0):</strong></p>
+<pre><code class="language-json">{
+  &quot;version&quot;: &quot;2.0&quot;,
+  &quot;timestamp_utc&quot;: &quot;2026-03-01T12:34:56Z&quot;,
+  &quot;git_sha&quot;: &quot;abc123...&quot;,
+  &quot;multitenant_isolation&quot;: {
+    &quot;status&quot;: &quot;PASS|FAIL&quot;,
+    &quot;key_count&quot;: 100000,
+    &quot;tenant_count&quot;: 5,
+    &quot;notes&quot;: [&quot;Verifies key builder prevents collisions&quot;, ...]
+  },
+  &quot;storage_io&quot;: {
+    &quot;status&quot;: &quot;PASS|FAIL&quot;,
+    &quot;duration_ms&quot;: 5000,
+    &quot;tenant_count&quot;: 5,
+    &quot;keys_per_tenant&quot;: 10000,
+    &quot;total_keys&quot;: 50000
+  },
+  &quot;scale_5k&quot;: {
+    &quot;status&quot;: &quot;PASS|FAIL&quot;,
+    &quot;entity_count&quot;: 5000,
+    &quot;duration_ms&quot;: 150,
+    &quot;output_bytes&quot;: 1673380,
+    &quot;determinism&quot;: &quot;PASS|FAIL&quot;
+  },
+  &quot;scale_50k&quot;: {
+    &quot;status&quot;: &quot;PASS|FAIL&quot;,
+    &quot;entity_count&quot;: 50000,
+    &quot;duration_ms&quot;: 3000,
+    &quot;output_bytes&quot;: 15000000,
+    &quot;heap_used_bytes&quot;: 250000000,
+    &quot;determinism&quot;: &quot;PASS|FAIL&quot;
+  },
+  &quot;concurrency&quot;: {
+    &quot;status&quot;: &quot;PASS|FAIL&quot;,
+    &quot;levels&quot;: [100, 500, 1000],
+    &quot;failures&quot;: { &quot;100&quot;: 0, &quot;500&quot;: 0, &quot;1000&quot;: 0 }
+  },
+  &quot;license&quot;: {
+    &quot;status&quot;: &quot;PASS|FAIL&quot;,
+    &quot;cases&quot;: 5,
+    &quot;total&quot;: 5
+  },
+  &quot;final&quot;: {
+    &quot;status&quot;: &quot;PASS|FAIL&quot;,
+    &quot;exit_code&quot;: 0,
+    &quot;fail_reasons&quot;: []
+  }
+}
+</code></pre>
+<p><strong>Interpreting statuses:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>PASS Criteria</th>
+<th>FAIL Causes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>multitenant_isolation.status</strong></td>
+<td>100k keys, no collisions, all keys tenant-prefixed</td>
+<td>Collisions detected, invalid key format, static keys</td>
+</tr>
+<tr>
+<td><strong>storage_io.status</strong></td>
+<td>50k keys written/read/deleted, no cross-tenant reads</td>
+<td>Cross-tenant contamination, count mismatch, storage limits exceeded</td>
+</tr>
+<tr>
+<td><strong>scale_5k.status</strong></td>
+<td>5000 entities processed, output generated, deterministic</td>
+<td>Crash, out-of-memory, non-deterministic hashes</td>
+</tr>
+<tr>
+<td><strong>scale_50k.status</strong></td>
+<td>50k entities processed, output generated, deterministic</td>
+<td>Crash, out-of-memory, non-deterministic hashes, excessive heap</td>
+</tr>
+<tr>
+<td><strong>concurrency.status</strong></td>
+<td>All levels complete with 0 failures</td>
+<td>Any level has failures or crashes</td>
+</tr>
+<tr>
+<td><strong>license.status</strong></td>
+<td>All test cases pass</td>
+<td>Feature gating not working, blocking mechanism missing</td>
+</tr>
+<tr>
+<td><strong>final.status</strong></td>
+<td>All phases PASS</td>
+<td>Any phase FAIL</td>
+</tr>
+</tbody></table>
+<p><strong>Performance baselines (reference only):</strong></p>
+<ul>
+<li>Multi-tenant isolation: &lt; 10 seconds</li>
+<li>Storage I/O: &lt; 20 seconds</li>
+<li>Scale 5k: &lt; 5 seconds</li>
+<li>Scale 50k: &lt; 60 seconds</li>
+<li>Concurrency 1000: &lt; 5 seconds</li>
+<li>License tests: &lt; 1 second</li>
+<li><strong>Total runtime: &lt; 120 seconds</strong></li>
+</ul>
+<h3 id="evidence-artifacts">Evidence Artifacts<a href="#evidence-artifacts" class="anchor-link" aria-label="Link to section: Evidence Artifacts">&#182;</a></h3>
+<p><strong>Directory structure (v2):</strong></p>
+<pre><code>/tmp/ft_realworld_TIMESTAMP_PID/
+├── 00_env/
+│   └── (environment capture files)
+├── 00_multitenant/
+│   ├── run.log
+│   ├── key_collision_report.json
+│   ├── key_format_samples.json (first 50 keys)
+│   └── static_key_report.json
+├── 01_scale/
+│   ├── run.log          # 5k scale test log
+│   ├── metrics.json
+│   ├── output_hashes.json
+│   └── html_snippet.txt
+├── 01b_scale_50k/
+│   ├── run.log          # 50k scale test log
+│   ├── metrics.json
+│   ├── output_hashes.json
+│   └── html_snippet.txt (first 2KB)
+├── 02_concurrency/
+│   ├── run.log
+│   └── results.json
+├── 02b_storage_io/
+│   ├── run.log
+│   ├── storage_metrics.json
+│   └── storage_invariants.json
+├── 03_license/
+│   ├── run.log
+│   └── results.json
+└── artifacts/
+    └── REALWORLD_SUMMARY.json  # Final summary (v2.0)
+</code></pre>
+<p><strong>Query examples:</strong></p>
+<pre><code class="language-bash">RWORLD=$(readlink /tmp/ft_realworld_latest)
+
+# Overall status
+jq -r &#39;.final.status&#39; &quot;$RWORLD/artifacts/REALWORLD_SUMMARY.json&quot;
+
+# Multi-tenant isolation
+jq -r &#39;.multitenant_isolation.status&#39; &quot;$RWORLD/artifacts/REALWORLD_SUMMARY.json&quot;
+
+# Storage I/O status
+jq -r &#39;.storage_io.status&#39; &quot;$RWORLD/artifacts/REALWORLD_SUMMARY.json&quot;
+
+# Scale tests (both)
+jq -r &#39;{scale_5k: .scale_5k.status, scale_50k: .scale_50k.status}&#39; &quot;$RWORLD/artifacts/REALWORLD_SUMMARY.json&quot;
+
+# All gate statuses
+jq -r &#39;{multitenant: .multitenant_isolation.status, storage_io: .storage_io.status, scale_5k: .scale_5k.status, scale_50k: .scale_50k.status, concurrency: .concurrency.status, license: .license.status, final: .final.status}&#39; &quot;$RWORLD/artifacts/REALWORLD_SUMMARY.json&quot;
+
+# Fail reasons (if any)
+jq -r &#39;.final.fail_reasons[]&#39; &quot;$RWORLD/artifacts/REALWORLD_SUMMARY.json&quot;
+</code></pre>
+<h3 id="troubleshooting">Troubleshooting<a href="#troubleshooting" class="anchor-link" aria-label="Link to section: Troubleshooting">&#182;</a></h3>
+<p><strong>Issue: Multi-tenant isolation failure (collision detected)</strong></p>
+<p><strong>Cause:</strong> Key builder not properly prefixing tenant keys, or collision in key generation logic.</p>
+<p><strong>Fix:</strong> Review <code>00_multitenant/key_collision_report.json</code> for collision details. Check key format in <code>key_format_samples.json</code>. Escalate with evidence.</p>
+<p><strong>Issue: Storage I/O failure (cross-tenant reads)</strong></p>
+<p><strong>Cause:</strong> Tenant isolation broken in storage layer, keys not properly scoped.</p>
+<p><strong>Fix:</strong> Review <code>02b_storage_io/storage_invariants.json</code> for failed checks. If <code>no_cross_tenant_reads: FAIL</code>, escalate immediately (security issue).</p>
+<p><strong>Issue: Storage limit exceeded (FT_REALWORLD_STORAGE_LIMIT)</strong></p>
+<p><strong>Cause:</strong> Test attempted to write value &gt; 240KB, or key &gt; 200 chars, or &gt; 50k keys per tenant.</p>
+<p><strong>Fix:</strong> This is a LIMIT ENFORCEMENT test. If legitimate app code triggers this, app may need refactoring to respect storage limits. Review <code>02b_storage_io/run.log</code> for error details.</p>
+<p><strong>Issue: Scale 50k test non-deterministic</strong></p>
+<p><strong>Cause:</strong> Same as Scale 5k - randomness in serialization.</p>
+<p><strong>Fix:</strong> Review <code>01b_scale_50k/output_hashes.json</code>. Compare with <code>01_scale/output_hashes.json</code> to see if determinism issue is scale-dependent or universal. Escalate with both evidence directories.</p>
+<p><strong>Issue: Scale 50k excessive heap usage</strong></p>
+<p><strong>Cause:</strong> Memory leak or inefficient data structures at scale.</p>
+<p><strong>Fix:</strong> Review <code>01b_scale_50k/metrics.json</code> heap_used_bytes. Compare with scale_5k. If heap grows non-linearly (e.g., 50MB for 5k but 500MB for 50k), investigate memory leak.</p>
+<p><strong>Issue: Concurrency test failures at level 1000</strong></p>
+<p><strong>Cause:</strong> Race conditions, shared mutable state, insufficient memory.</p>
+<p><strong>Fix:</strong> Review <code>02_concurrency/results.json</code> for <code>first_error</code> field. If race condition, escalate. If memory, increase Node heap: <code>NODE_OPTIONS=&quot;--max-old-space-size=4096&quot;</code>.</p>
+<p><strong>Issue: Real-world gates fail but audit passes</strong></p>
+<p><strong>Explanation:</strong> This is expected. Real-world gates are <strong>optional</strong> and test performance/scale/isolation, not correctness. Audit tests correctness (security, compliance). You can deploy if audit passes, but investigate gate failures before production load.</p>
+<h3 id="design-principles">Design Principles<a href="#design-principles" class="anchor-link" aria-label="Link to section: Design Principles">&#182;</a></h3>
+<p><strong>No network dependencies:</strong></p>
+<ul>
+<li>All tests run locally</li>
+<li>No Forge auth required</li>
+<li>No external API calls</li>
+</ul>
+<p><strong>Synthetic data only:</strong></p>
+<ul>
+<li>Scale tests use deterministic synthetic entities (admins/projects/etc) with fixed timestamps</li>
+<li>Storage tests use simulated tenants (t1..t5) with deterministic key patterns</li>
+<li>NO claim of &quot;5000 real tenants&quot; or &quot;50k real users&quot; - these are synthetic data entities</li>
+</ul>
+<p><strong>Bounded resources:</strong></p>
+<ul>
+<li>Storage uses in-memory fake_storage.ts with hard limits (240KB values, 50k keys/tenant, 200 char keys)</li>
+<li>Any limit violation =&gt; fail-closed with FT_REALWORLD_STORAGE_LIMIT error</li>
+</ul>
+<p><strong>Deterministic outputs:</strong></p>
+<ul>
+<li>Same inputs → identical hashes (excluding timing/memory fields)</li>
+<li>All PRNGs use fixed seeds</li>
+<li>All timestamps are fixed (2026-03-01T00:00:00Z)</li>
+</ul>
+<p><strong>Fail-closed:</strong></p>
+<ul>
+<li>Any unhandled exception → exit 1</li>
+<li>Any invariant violation → FAIL status + clear remediation guidance</li>
+</ul>
+<p><strong>Synthetic data only:</strong></p>
+<ul>
+<li>Scale test uses deterministic synthetic evidence (5000 user accounts with stable IDs)</li>
+<li>No real PII or production data</li>
+</ul>
+<p><strong>Deterministic outputs:</strong></p>
+<ul>
+<li>Same inputs → identical hashes (excluding timestamp_utc field only)</li>
+<li>Run twice and compare: hashes must match</li>
+</ul>
+<p><strong>Fail-closed:</strong></p>
+<ul>
+<li>Any unhandled exception → exit 1</li>
+<li>Missing required fields → fail (not silently default)</li>
+</ul>
+<h2 id="determinism-requirements">Determinism Requirements<a href="#determinism-requirements" class="anchor-link" aria-label="Link to section: Determinism Requirements">&#182;</a></h2>
+<h3 id="environment-standardization">Environment Standardization<a href="#environment-standardization" class="anchor-link" aria-label="Link to section: Environment Standardization">&#182;</a></h3>
+<p>Set automatically by audit scripts:</p>
+<pre><code class="language-bash">export LC_ALL=C
+export LANG=C
+export TZ=UTC
+export SEMGREP_ENABLE_VERSION_CHECK=0
+export SEMGREP_SEND_METRICS=off
+export FT_SKIP_EXTERNAL_LINKS=1
+export FT_SKIP_TESTS_IN_AUDIT=1
+umask 022
+</code></pre>
+<h3 id="network-independence">Network Independence<a href="#network-independence" class="anchor-link" aria-label="Link to section: Network Independence">&#182;</a></h3>
+<ul>
+<li>External link validation skipped (FT_SKIP_EXTERNAL_LINKS=1)</li>
+<li>No internet access required</li>
+<li>Runs in air-gapped environments</li>
+</ul>
+<h3 id="test-redundancy-elimination">Test Redundancy Elimination<a href="#test-redundancy-elimination" class="anchor-link" aria-label="Link to section: Test Redundancy Elimination">&#182;</a></h3>
+<ul>
+<li>npm test skipped during audit (tests run separately in CI)</li>
+<li>No redundant executions</li>
+</ul>
+<h3 id="evidence-integrity">Evidence Integrity<a href="#evidence-integrity" class="anchor-link" aria-label="Link to section: Evidence Integrity">&#182;</a></h3>
+<ul>
+<li>Evidence directories immutable after creation</li>
+<li>Trap handler ensures canonical artifacts exist even on crash</li>
+<li>PID suffix prevents collisions</li>
+</ul>
+<h2 id="troubleshooting">Troubleshooting<a href="#troubleshooting" class="anchor-link" aria-label="Link to section: Troubleshooting">&#182;</a></h2>
+<h3 id="issue-audit-exits-1-with-0-blocking-highs">Issue: Audit exits 1 with 0 blocking HIGHs<a href="#issue-audit-exits-1-with-0-blocking-highs" class="anchor-link" aria-label="Link to section: Issue: Audit exits 1 with 0 blocking HIGHs">&#182;</a></h3>
+<p><strong>Cause:</strong> Score below threshold due to MEDIUM/LOW flags.</p>
+<p><strong>Fix:</strong> Review SCORING_SUMMARY.json. If score is 65-72, review MEDIUM flags. If operational noise, escalate for allowlist consideration.</p>
+<h3 id="issue-stability-harness-fails-on-run-2">Issue: Stability harness fails on run 2+<a href="#issue-stability-harness-fails-on-run-2" class="anchor-link" aria-label="Link to section: Issue: Stability harness fails on run 2+">&#182;</a></h3>
+<p><strong>Cause:</strong> Non-deterministic behavior (race condition, network dependency, flaky test).</p>
+<p><strong>Fix:</strong> This should not happen. Escalate to maintainers with evidence directories.</p>
+<h3 id="issue-evidence-directory-missing-results-json">Issue: Evidence directory missing results.json<a href="#issue-evidence-directory-missing-results-json" class="anchor-link" aria-label="Link to section: Issue: Evidence directory missing results.json">&#182;</a></h3>
+<p><strong>Cause:</strong> Audit crashed before trap handler execution.</p>
+<p><strong>Fix:</strong> Check system logs for OOM, disk space. Retry after freeing resources.</p>
+<h3 id="issue-quot-jq-parse-error-quot-on-results-json">Issue: &quot;jq parse error&quot; on results.json<a href="#issue-quot-jq-parse-error-quot-on-results-json" class="anchor-link" aria-label="Link to section: Issue: &quot;jq parse error&quot; on results.json">&#182;</a></h3>
+<p><strong>Cause:</strong> Truncated JSON (disk full, premature termination).</p>
+<p><strong>Fix:</strong> Trap handler should prevent this. If occurs, escalate with corrupted file.</p>
+<h3 id="issue-audit-takes-gt-10-minutes">Issue: Audit takes &gt;10 minutes<a href="#issue-audit-takes-gt-10-minutes" class="anchor-link" aria-label="Link to section: Issue: Audit takes &gt;10 minutes">&#182;</a></h3>
+<p><strong>Cause:</strong> Network timeout (external links not skipped), or slow npm operations.</p>
+<p><strong>Fix:</strong> Verify FT_SKIP_EXTERNAL_LINKS=1 is set. Check npm cache.</p>
+<h2 id="optional-marketplace-pack-verification-privacy-amp-security">Optional: Marketplace Pack Verification (Privacy &amp; Security)<a href="#optional-marketplace-pack-verification-privacy-amp-security" class="anchor-link" aria-label="Link to section: Optional: Marketplace Pack Verification (Privacy &amp; Security)">&#182;</a></h2>
+<h3 id="overview">Overview<a href="#overview" class="anchor-link" aria-label="Link to section: Overview">&#182;</a></h3>
+<p>The Marketplace Pack Verifier ensures all required privacy and security documentation is in place for Atlassian Marketplace submission. This is an <strong>offline, deterministic verification</strong> that checks:</p>
+<ul>
+<li><strong>Presence</strong>: All required docs exist in <code>docs/trust/</code></li>
+<li><strong>Content</strong>: Docs have proper structure (H1, dates, required headings)</li>
+<li><strong>Linkability</strong>: Docs are referenced in navigation (mkdocs.yml, README.md)</li>
+<li><strong>Integrity</strong>: Internal links work, no broken references</li>
+<li><strong>Completeness</strong>: No unfinished-work or filler markers in required sections</li>
+</ul>
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Real-world capability gates must be PASS (see previous section)</li>
+<li>All trust documentation must exist</li>
+<li>Navigation files must link to trust docs</li>
+</ul>
+<h3 id="running-marketplace-pack-verification">Running Marketplace Pack Verification<a href="#running-marketplace-pack-verification" class="anchor-link" aria-label="Link to section: Running Marketplace Pack Verification">&#182;</a></h3>
+<pre><code class="language-bash">cd atlassian/forge-app
+bash tools/marketplace/verify_privacy_security_pack.sh
+</code></pre>
+<p><strong>Expected runtime:</strong> 5-10 seconds</p>
+<p><strong>Exit codes:</strong></p>
+<ul>
+<li><code>0</code> = PASS (all checks green, ready for Marketplace submission)</li>
+<li><code>1</code> = REJECT (see verdict for remediation steps)</li>
+</ul>
+<h3 id="evidence-directory-structure">Evidence Directory Structure<a href="#evidence-directory-structure" class="anchor-link" aria-label="Link to section: Evidence Directory Structure">&#182;</a></h3>
+<pre><code>/tmp/ft_marketplace_pack_TIMESTAMP_PID/
+├── 00_inputs/
+│   └── REALWORLD_SUMMARY.json          # Prerequisite check (must be PASS)
+├── 01_presence/
+│   └── presence_report.txt             # Per-doc existence check
+├── 02_pages/
+│   └── pages_linkability_report.txt    # Navigation link verification
+├── 03_links/
+│   └── link_report.txt                 # Internal link integrity
+├── 04_content/
+│   └── content_report.txt              # Content completeness check
+├── 05_verdict/
+│   └── VERDICT.txt                     # PASS or REJECT with remediation
+└── artifacts/
+    ├── PACK_PRESENCE.json              # Machine-readable presence check
+    ├── PACK_PAGES.json                 # Machine-readable linkability check
+    ├── PACK_LINKS.json                 # Machine-readable link integrity
+    └── PACK_CONTENT.json               # Machine-readable content check
+</code></pre>
+<p><strong>Stable symlink:</strong> <code>/tmp/ft_marketplace_pack_latest</code> → mostrecent run</p>
+<h3 id="required-documentation-files">Required Documentation Files<a href="#required-documentation-files" class="anchor-link" aria-label="Link to section: Required Documentation Files">&#182;</a></h3>
+<p>The verifier checks for these exact paths in <code>docs/trust/</code>:</p>
+<ul>
+<li><code>README.md</code> - Trust center landing page</li>
+<li><code>privacy-policy.md</code> - Privacy commitments and data practices</li>
+<li><code>security.md</code> - Security controls and architecture</li>
+<li><code>data-retention-deletion.md</code> - Data lifecycle management</li>
+<li><code>subprocessors.md</code> - Third-party service providers</li>
+<li><code>vulnerability-disclosure.md</code> - Security reporting process</li>
+<li><code>support-sla.md</code> - Support channels and response times</li>
+<li><code>incident-response.md</code> - Security incident handling</li>
+<li><code>data-processing.md</code> - Data flow and processing architecture</li>
+<li><code>access-scope-and-permissions.md</code> - Forge scopes and API access</li>
+</ul>
+<h3 id="understanding-results">Understanding Results<a href="#understanding-results" class="anchor-link" aria-label="Link to section: Understanding Results">&#182;</a></h3>
+<h4>PASS Verdict</h4>
+<pre><code>PASS
+
+✓ All required docs present (12)
+✓ Navigation linkability verified
+✓ Internal links integrity verified
+✓ Content completeness verified
+
+MARKETPLACE URLS (pasteable):
+  - privacy-policy.md: https://firsttry-solutions.github.io/Firsttry/privacy/
+  - security.md: https://firsttry-solutions.github.io/Firsttry/security/
+  ...
+</code></pre>
+<p><strong>Next steps:</strong></p>
+<ol>
+<li>Copy URLs from verdict for Marketplace submission</li>
+<li>Verify URLs are publicly accessible (GitHub Pages deployed)</li>
+<li>Submit to Atlassian Marketplace with pasteable links</li>
+</ol>
+<h4>REJECT Verdict</h4>
+<pre><code>REJECT
+
+Marketplace Pack Verification: REJECT
+Total failure categories: 2
+
+MISSING DOCS (3):
+  - docs/trust/support-sla.md
+  - docs/trust/incident-response.md
+  - docs/trust/access-scope-and-permissions.md
+
+CONTENT ISSUES (5):
+  - docs/trust/privacy-policy.md: missing &#39;Last updated: YYYY-MM-DD&#39;
+  - docs/trust/security.md: contains an unfinished-work marker
+  - docs/trust/subprocessors.md: missing heading &#39;Updates&#39;
+  ...
+
+REMEDIATION:
+1. Create missing docs in docs/trust/ with required structure
+2. Add links to navigation files (mkdocs.yml or docs/README.md)
+3. Fix broken internal links (see link_report.txt)
+4. Remove unfinished-work and filler markers from docs
+5. Add missing required headings (see content_report.txt)
+</code></pre>
+<p><strong>Action required:</strong> Follow remediation steps in order, then re-run verification.</p>
+<h3 id="interpreting-artifacts">Interpreting Artifacts<a href="#interpreting-artifacts" class="anchor-link" aria-label="Link to section: Interpreting Artifacts">&#182;</a></h3>
+<h4>PACK_PRESENCE.json</h4>
+<pre><code class="language-json">{
+  &quot;present&quot;: [&quot;docs/trust/README.md&quot;, &quot;docs/trust/privacy-policy.md&quot;, ...],
+  &quot;missing&quot;: [&quot;docs/trust/support-sla.md&quot;],
+  &quot;total&quot;: 11,
+  &quot;missing_count&quot;: 1
+}
+</code></pre>
+<ul>
+<li><code>present</code>: List of docs found in repo</li>
+<li><code>missing</code>: List of docs that must be created</li>
+<li><code>missing_count</code>: Number of missing docs (must be 0 for PASS)</li>
+</ul>
+<h4>PACK_CONTENT.json</h4>
+<pre><code class="language-json">{
+  &quot;issues&quot;: [
+    &quot;docs/trust/privacy-policy.md: missing &#39;Last updated: YYYY-MM-DD&#39;&quot;,
+    &quot;docs/trust/security.md: contains an unfinished-work marker&quot;
+  ],
+  &quot;content_completeness_pass&quot;: false
+}
+</code></pre>
+<ul>
+<li><code>issues</code>: List of content problems (empty for PASS)</li>
+<li><code>content_completeness_pass</code>: Boolean (must be true)</li>
+</ul>
+<h4>PACK_LINKS.json</h4>
+<pre><code class="language-json">{
+  &quot;broken_links&quot;: [&quot;docs/trust/security.md: ../nonexistent.md&quot;],
+  &quot;insecure_external_links&quot;: [&quot;docs/trust/privacy.md: http://insecure-link.invalid&quot;],
+  &quot;link_integrity_pass&quot;: false
+}
+</code></pre>
+<ul>
+<li><code>broken_links</code>: Internal links that don&#39;t resolve</li>
+<li><code>insecure_external_links</code>: HTTP (not HTTPS) or localhost links</li>
+<li><code>link_integrity_pass</code>: Boolean (must be true)</li>
+</ul>
+<h3 id="troubleshooting">Troubleshooting<a href="#troubleshooting" class="anchor-link" aria-label="Link to section: Troubleshooting">&#182;</a></h3>
+<h4>Issue: &quot;REALWORLD gates not found&quot;</h4>
+<p><strong>Symptom:</strong></p>
+<pre><code>FAIL: /tmp/ft_realworld_latest symlink not found
+Must run realworld gates first
+</code></pre>
+<p><strong>Fix:</strong></p>
+<pre><code class="language-bash">cd atlassian/forge-app
+bash tools/realworld/run_realworld_gates.sh
+# Then retry marketplace verification
+bash tools/marketplace/verify_privacy_security_pack.sh
+</code></pre>
+<h4>Issue: &quot;REALWORLD gates status = FAIL&quot;</h4>
+<p><strong>Symptom:</strong></p>
+<pre><code>FAIL: REALWORLD gates status = FAIL (expected PASS)
+Fix REALWORLD gates first before running marketplace pack verification
+</code></pre>
+<p><strong>Fix:</strong> Marketplace verification is gated on realworld being green. Fix realworld issues first (see previous section).</p>
+<h4>Issue: Missing required doc</h4>
+<p><strong>Symptom:</strong></p>
+<pre><code>MISSING DOCS (1):
+  - docs/trust/support-sla.md
+</code></pre>
+<p><strong>Fix:</strong> Create the missing doc with required structure:</p>
+<pre><code class="language-markdown"># Support SLA
+
+**Last updated: YYYY-MM-DD**
+
+## Support channels
+
+[Content here]
+
+## Response times
+
+[Content here]
+
+## Escalation
+
+[Content here]
+</code></pre>
+<p>Ensure all required headings are present (see content_report.txt for list).</p>
+<h4>Issue: Doc not linked in navigation</h4>
+<p><strong>Symptom:</strong></p>
+<pre><code>PAGES ISSUES (2):
+  - docs/trust/support-sla.md not linked - add to docs/README.md
+</code></pre>
+<p><strong>Fix:</strong> Add link to navigation file:</p>
+<p>Edit <code>docs/README.md</code> and add:</p>
+<pre><code>→ [Support SLA] pointing to trust/support-sla.md
+</code></pre>
+<p>Or edit <code>mkdocs.yml</code> nav section:</p>
+<pre><code class="language-yaml">nav:
+  - Trust:
+    - &quot;Support SLA&quot;: &quot;trust/support-sla.md&quot;
+</code></pre>
+<h4>Issue: Broken internal link</h4>
+<p><strong>Symptom:</strong></p>
+<pre><code>LINK ISSUES (3):
+  See: /tmp/ft_marketplace_pack_latest/03_links/link_report.txt
+</code></pre>
+<p><strong>Fix:</strong> Open link_report.txt and find broken links:</p>
+<pre><code>FAIL docs/trust/security.md: broken link: ../architecture.md
+</code></pre>
+<p>Either:</p>
+<ol>
+<li>Fix the link target: <code>../architecture.md</code> → <code>ARCHITECTURE.md</code></li>
+<li>Or create the missing target file</li>
+</ol>
+<h4>Issue: Content contains unfinished-work or filler markers</h4>
+<p><strong>Symptom:</strong></p>
+<pre><code>CONTENT ISSUES (2):
+  - docs/trust/privacy-policy.md: contains an unfinished-work marker
+  - docs/trust/security.md: contains a filler marker
+</code></pre>
+<p><strong>Fix:</strong> Search and replace forbidden tokens:</p>
+<pre><code class="language-bash">cd docs/trust
+grep -rn &quot;&lt;marker&gt;&quot; *.md        # Find occurrences of a marker the audit reports
+# Then edit files to replace with actual content
+</code></pre>
+<p>Forbidden tokens: the unfinished-work and filler markers listed in <code>tools/audit_trust_portal_source_full.mjs</code></p>
+<h4>Issue: Missing required heading</h4>
+<p><strong>Symptom:</strong></p>
+<pre><code>CONTENT ISSUES (1):
+  - docs/trust/privacy-policy.md: missing heading &#39;Data retention&#39;
+</code></pre>
+<p><strong>Fix:</strong> Add the required heading to the doc:</p>
+<pre><code class="language-markdown">## Data retention
+
+[Content describing retention policies]
+</code></pre>
+<p>See <code>04_content/content_report.txt</code> for full list of required headings per doc type.</p>
+<h3 id="what-this-does-not-verify">What This Does NOT Verify<a href="#what-this-does-not-verify" class="anchor-link" aria-label="Link to section: What This Does NOT Verify">&#182;</a></h3>
+<p>The marketplace pack verifier is <strong>offline-only</strong> and cannot verify:</p>
+<ul>
+<li>❌ <strong>Actual Marketplace submission</strong>: You still need to submit via Atlassian portal</li>
+<li>❌ <strong>GitHub Pages deployment</strong>: Assumes docs are published, but doesn&#39;t check live URLs</li>
+<li>❌ <strong>Visual rendering</strong>: Does not check HTML/CSS rendering of docs</li>
+<li>❌ <strong>External link validity</strong>: Does not fetch external URLs (offline constraint)</li>
+<li>❌ <strong>Marketplace review approval</strong>: Atlassian reviewers may have additional requirements</li>
+</ul>
+<p><strong>This tool proves:</strong></p>
+<ul>
+<li>✅ All required docs exist in repo</li>
+<li>✅ Content structure meets basic requirements</li>
+<li>✅ Docs are linked in navigation</li>
+<li>✅ Internal links are not broken</li>
+<li>✅ No obvious incomplete sections (unfinished-work marks)</li>
+</ul>
+<h3 id="integration-with-ci">Integration with CI<a href="#integration-with-ci" class="anchor-link" aria-label="Link to section: Integration with CI">&#182;</a></h3>
+<p>The marketplace pack verifier can run in CI to prevent doc regressions:</p>
+<pre><code class="language-yaml">- name: Verify Marketplace Pack
+  working-directory: atlassian/forge-app
+  run: bash tools/marketplace/verify_privacy_security_pack.sh
+</code></pre>
+<p>See <code>.github/workflows/ci-marketplace-pack.yml</code> for full CI integration.</p>
+<p><strong>CI requirements:</strong></p>
+<ul>
+<li>Real-world gates must run first (produces required input)</li>
+<li>No network access needed (fully offline)</li>
+<li>Takes ~5-10 seconds</li>
+<li>Exit 0 = pass, exit 1 = fail (CI will fail build)</li>
+</ul>
+<h2 id="checklist">Checklist<a href="#checklist" class="anchor-link" aria-label="Link to section: Checklist">&#182;</a></h2>
+<p>Before proceeding to deployment:</p>
+<ul>
+<li><input disabled="" type="checkbox"> Single audit run exits 0</li>
+<li><input disabled="" type="checkbox"> Stability 5x harness exits 0</li>
+<li><input disabled="" type="checkbox"> All 5 evidence directories exist</li>
+<li><input disabled="" type="checkbox"> results.json parseable with jq</li>
+<li><input disabled="" type="checkbox"> 99_FINAL_DECISION.txt shows CONDITIONAL_ACCEPT</li>
+<li><input disabled="" type="checkbox"> SCORING_SUMMARY.json shows blocking_highs == 0</li>
+<li><input disabled="" type="checkbox"> Worktree still clean (<code>git status</code>)</li>
+<li><input disabled="" type="checkbox"> Evidence directories preserved (not deleted)</li>
+</ul>
+<h2 id="next-steps">Next Steps<a href="#next-steps" class="anchor-link" aria-label="Link to section: Next Steps">&#182;</a></h2>
+<p>After audit pass:</p>
+<ul>
+<li><strong>For deployemnt:</strong> <a href="./04_deploy_run.html">04_deploy_run.md</a></li>
+<li><strong>For CI understanding:</strong> <a href="./06_ci_and_artifacts.html">06_ci_and_artifacts.md</a></li>
+<li><strong>For releases:</strong> <a href="./08_release_procedure.html">08_release_procedure.md</a></li>
+</ul>
+<h2 id="notes">Notes<a href="#notes" class="anchor-link" aria-label="Link to section: Notes">&#182;</a></h2>
+<ul>
+<li><strong>Audit is required before production deploy.</strong> No exceptions.</li>
+<li><strong>Evidence directories are audit trail.</strong> Preserve for compliance.</li>
+<li><strong>Do not modify evidence dirs.</strong> Content is immutable.</li>
+<li><strong>Stability 5x proves determinism.</strong> Single run not sufficient for production proof.</li>
+</ul>
+
+        </article>
+      </main>
+      <footer id="page-footer">
+        <p>Portal Pack Version: 5.0.0 | FirstTry Trust Center | Contact: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
+      </footer>
+    </div>
+    <aside id="meta-panel">
+  <h4>Document Info</h4>
+  <p class="pack-version-label">Portal Pack Version: 5.0.0</p>
+  <dl class="meta-dl">
+    <dt>Doc ID</dt><dd><code>FT-OPS-005</code></dd>
+    <dt>Version</dt><dd>5.0.0</dd>
+    <dt>Owner</dt><dd>FirstTry Solutions</dd>
+    <dt>Last Updated</dt><dd>2026-12-05</dd>
+    <dt>Review Cycle</dt><dd>Quarterly</dd>
+  </dl>
+  <div class="meta-actions">
+    <a href="../raw/ops/05_audit_runbook.md" class="btn-raw" target="_blank">&#128196; View raw markdown</a>
+    <button onclick="window.print()" class="btn-print">&#128424; Print page</button>
+  </div>
+</aside>
+
+  </div>
+  <script src="../assets/portal.js"></script>
+</body>
+</html>

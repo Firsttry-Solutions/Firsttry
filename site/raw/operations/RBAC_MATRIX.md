@@ -1,8 +1,8 @@
 # RBAC Matrix
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Quarterly (access review every 90 days)
 **Doc ID**: FT-OPS-009  
 

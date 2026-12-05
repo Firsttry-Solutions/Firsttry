@@ -102,7 +102,7 @@ This pack contains all evidence required for marketplace submission, including:
 ## Section 4: Operational Readiness
 
 
-**Support Contact**: support@firsttry.run  
+**Support Contact**: contact.us@opsiq.solutions  
 - Verified in scope allowlist tests
 
 **Incident Handling**:
@@ -171,7 +171,7 @@ This pack contains all evidence required for marketplace submission, including:
 - ✅ docs/SECURITY.md (security guidelines)
 - ✅ docs/PRIVACY.md (data handling)
 - ✅ docs/PRIVACY_POLICY.md (privacy policy)
-- ✅ Support contact (contact@firsttry.run)
+- ✅ Support contact (contact.us@opsiq.solutions)
 
 **Absent**:
 - ❌ docs/ ARCHITECTURE.md (acceptable - not critical for Phase-4)

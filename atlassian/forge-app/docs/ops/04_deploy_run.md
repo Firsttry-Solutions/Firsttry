@@ -1,11 +1,10 @@
 # Deploy and Run — Install App, Verify, Smoke Test
 
-**Doc ID:** FT-OPS-004  
-**Version:** 1.0.0  
-**Owner:** operations@firsttry.run  
-**Last Updated:** 2026-03-01  
-**Review Cycle:** Quarterly  
-
+**Doc ID**: FT-OPS-004  
+**Version**: 5.0.0  
+**Owner**: FirstTry Solutions  
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Quarterly  
 ## Audience
 
 Operators deploying FirstTry to a Jira site for the first time or upgrading existing installation.

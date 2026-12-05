@@ -1,5 +1,10 @@
 # Evidence & Audit Documentation
 
+**Version**: 5.0.0  
+**Owner**: FirstTry Solutions  
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Annual
+
 ## Overview
 
 This directory contains evidence artifacts and human-readable documentation for FirstTry's enterprise audit system (v3.1). All evidence is generated deterministically without network dependencies.
@@ -8,7 +13,7 @@ This directory contains evidence artifacts and human-readable documentation for 
 
 ### Purpose
 
-Fortune-50 enterprise buyer simulation audit designed to prove security, compliance, and operational reliability before procurement.
+Enterprise buyer simulation audit designed to produce security and operational evidence for review before procurement. It does not constitute a certification.
 
 ### Execution
 

@@ -1,11 +1,10 @@
 # Operator Runbooks — FirstTry Audit Evidence for Jira
 
-**Doc ID:** FT-OPS-000  
-**Version:** 1.0.0  
-**Owner:** operations@firsttry.run  
-**Last Updated:** 2026-03-01  
-**Review Cycle:** Quarterly  
-
+**Doc ID**: FT-OPS-000  
+**Version**: 5.0.0  
+**Owner**: FirstTry Solutions  
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Quarterly  
 ## Audience
 
 This documentation is for:
@@ -116,7 +115,7 @@ bash tools/audit/v3_1/run_stability_5x.sh
 
 ## When to Escalate
 
-Escalate to maintainers (security.contact@firsttry.run) if:
+Escalate to maintainers (contact.us@opsiq.solutions) if:
 
 - **Audit exits 1 with 0 blocking HIGHs** — Scoring logic issue
 - **CI passes but local audit fails** — Environment drift detected
@@ -221,9 +220,9 @@ Each runbook follows this structure:
 ## Additional Resources
 
 - **Trust Center:** https://firsttry-solutions.github.io/Firsttry/
-- **Security Contact:** security.contact@firsttry.run
+- **Security Contact:** contact.us@opsiq.solutions
 - **Vulnerability Disclosure:** See trust/vulnerability-disclosure-policy.html
-- **Support Policy:** See operations/support-policy.html
+- **Support:** See support/
 - **GitHub Repository:** https://github.com/Firsttry-Solutions/Firsttry
 
 ## Revision History

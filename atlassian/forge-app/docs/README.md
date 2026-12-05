@@ -82,7 +82,7 @@ Links
 
 ## Contact
 
-- **General inquiries**: contact@firsttry.run
-- **Technical support**: support@firsttry.run
-- **Security**: security.contact@firsttry.run
-- **Privacy/Data requests**: privacy@firsttry.run
+- **General inquiries**: contact.us@opsiq.solutions
+- **Technical support**: contact.us@opsiq.solutions
+- **Security**: contact.us@opsiq.solutions
+- **Privacy/Data requests**: contact.us@opsiq.solutions

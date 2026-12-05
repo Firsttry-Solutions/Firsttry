@@ -1,8 +1,8 @@
 # Change Management Policy
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-OPS-008  
 
@@ -124,7 +124,7 @@ git commit -m "Evidence regeneration for v0.4.2"
 5. **Create git tag**: `git tag v0.4.2`
 6. **Push**: `git push origin main --tags`
 7. **Deploy**: `forge deploy` (if not automatic)
-8. **Notify**: Email release notes to customers (if not public)
+8. **Notify**: Publish release notes with the Marketplace release
 
 ---
 
@@ -170,4 +170,4 @@ If deployed version has critical issue:
 
 - [docs/evidence/baselines/README.md](../evidence/baselines/README.md): Baseline file policy
 - [CHANGELOG.md](../CHANGELOG.md): Release history
-- [tools/generate_enterprise_evidence.sh](../../tools/generate_enterprise_evidence.sh): Evidence generation
+- [tools/generate_enterprise_evidence.sh](../trust/generated/repo_refs.md): Evidence generation

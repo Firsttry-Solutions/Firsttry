@@ -174,7 +174,7 @@ FirstTry tests include explicit **determinism verification**:
 ### Incident Response
 
 FirstTry has a documented incident response process in `docs/INCIDENT_RESPONSE.md`:
-- Security issues: Contact `contact@firsttry.run`
+- Security issues: Contact `contact.us@opsiq.solutions`
 - Non-security bugs: GitHub issue
 - SLA: 24-hour response target
 

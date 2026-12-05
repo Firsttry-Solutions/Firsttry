@@ -102,7 +102,7 @@ Template support request (copy-paste):
 ```
 Subject: Request to delete Forge Storage for FirstTry app
 
-Please delete Forge Storage for app id ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc for tenant the site identifier (cloudId). The customer has uninstalled the app and requests permanent deletion of app storage. Contact: contact@firsttry.run
+Please delete Forge Storage for app id ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc for tenant the site identifier (cloudId). The customer has uninstalled the app and requests permanent deletion of app storage. Contact: contact.us@opsiq.solutions
 ```
 
 **Notes**: The platform (Atlassian) controls storage deletion timelines; the timeline is UNKNOWN and depends on Atlassian support processes.

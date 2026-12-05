@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Known Limits | FirstTry Trust Center</title>
+  <meta name="description" content="Enterprise security and compliance documentation for Atlassian Marketplace diligence and procurement reviews." />
+  <link rel="stylesheet" href="../assets/portal.css" />
+</head>
+<body class="doc-page">
+  <div id="layout">
+    <nav id="sidebar-nav">
+  <div class="sidebar-header"><a href="../index.html" class="portal-home-link">FirstTry Trust Center</a></div>
+  <div class="sidebar-search"><input type="text" id="sidebar-search-input" placeholder="Search docs…" aria-label="Search documentation" autocomplete="off" /></div>
+  <ul class="sidebar-groups">
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Overview</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="enterprise security pack index">
+          <a href="../procurement/enterprise-pack-index.html">Enterprise Security Pack Index</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Trust Center</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="security">
+          <a href="../security/index.html">Security</a>
+        </li>
+        <li class="sidebar-item" data-search-title="security contact">
+          <a href="../trust/security-contact.html">Security Contact</a>
+        </li>
+        <li class="sidebar-item" data-search-title="vulnerability disclosure policy">
+          <a href="../trust/vulnerability-disclosure-policy.html">Vulnerability Disclosure Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="privacy policy">
+          <a href="../privacy/index.html">Privacy Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="subprocessors">
+          <a href="../trust/subprocessors.html">Subprocessors</a>
+        </li>
+        <li class="sidebar-item" data-search-title="terms of service">
+          <a href="../terms/index.html">Terms of Service</a>
+        </li>
+        <li class="sidebar-item" data-search-title="threat model (stride)">
+          <a href="../trust/threat-model.html">Threat Model (STRIDE)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="resolver inventory (0 mutations)">
+          <a href="../trust/resolver-inventory.html">Resolver Inventory (0 mutations)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="data flow">
+          <a href="../trust/data-flow.html">Data Flow</a>
+        </li>
+        <li class="sidebar-item" data-search-title="data classification and pii">
+          <a href="../trust/data-classification-pii.html">Data Classification and PII</a>
+        </li>
+        <li class="sidebar-item" data-search-title="architecture">
+          <a href="../trust/architecture.html">Architecture</a>
+        </li>
+        <li class="sidebar-item" data-search-title="forge platform dependency">
+          <a href="../trust/forge-platform-dependency.html">Forge Platform Dependency</a>
+        </li>
+        <li class="sidebar-item" data-search-title="customer responsibilities">
+          <a href="../trust/customer-responsibilities.html">Customer Responsibilities</a>
+        </li>
+        <li class="sidebar-item" data-search-title="claims register (truth audit)">
+          <a href="../trust/claims-register.html">Claims Register (Truth Audit)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="uninstall and deletion">
+          <a href="../trust/uninstall-deletion.html">Uninstall and Deletion</a>
+        </li>
+        <li class="sidebar-item" data-search-title="export spec">
+          <a href="../trust/export-spec.html">Export Spec</a>
+        </li>
+        <li class="sidebar-item" data-search-title="ledger crypto spec">
+          <a href="../trust/ledger-crypto-spec.html">Ledger Crypto Spec</a>
+        </li>
+        <li class="sidebar-item" data-search-title="serialization schema">
+          <a href="../trust/serialization-schema.html">Serialization Schema</a>
+        </li>
+        <li class="sidebar-item" data-search-title="security txt">
+          <a href="../trust/security-txt.html">Security TXT</a>
+        </li>
+        <li class="sidebar-item" data-search-title="data processing agreement">
+          <a href="../dpa/index.html">Data Processing Agreement</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Operations</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="sla (support response times only)">
+          <a href="../operations/sla.html">SLA (support response times only)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="incident response plan">
+          <a href="../operations/incident-response-plan.html">Incident Response Plan</a>
+        </li>
+        <li class="sidebar-item" data-search-title="support">
+          <a href="../support/index.html">Support</a>
+        </li>
+        <li class="sidebar-item" data-search-title="business continuity and disaster recovery">
+          <a href="../operations/bcp-drp.html">Business Continuity and Disaster Recovery</a>
+        </li>
+        <li class="sidebar-item" data-search-title="secure sdlc policy">
+          <a href="../operations/secure-sdlc-policy.html">Secure SDLC Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="ci/cd evidence">
+          <a href="../operations/ci-cd-evidence.html">CI/CD Evidence</a>
+        </li>
+        <li class="sidebar-item" data-search-title="access control policy">
+          <a href="../operations/access-control-policy.html">Access Control Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="change management policy">
+          <a href="../operations/change-management-policy.html">Change Management Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="rbac matrix">
+          <a href="../operations/rbac-matrix.html">RBAC Matrix</a>
+        </li>
+        <li class="sidebar-item" data-search-title="logging and monitoring">
+          <a href="../operations/logging-monitoring.html">Logging and Monitoring</a>
+        </li>
+        <li class="sidebar-item" data-search-title="secrets management">
+          <a href="../operations/secrets-management.html">Secrets Management</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Operator Runbooks</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="start here (entry page)">
+          <a href="./README.html">Start Here (Entry Page)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="prerequisites">
+          <a href="./01_prereqs.html">Prerequisites</a>
+        </li>
+        <li class="sidebar-item" data-search-title="local setup">
+          <a href="./02_local_setup.html">Local Setup</a>
+        </li>
+        <li class="sidebar-item" data-search-title="forge setup">
+          <a href="./03_forge_setup.html">Forge Setup</a>
+        </li>
+        <li class="sidebar-item" data-search-title="deploy and run">
+          <a href="./04_deploy_run.html">Deploy and Run</a>
+        </li>
+        <li class="sidebar-item" data-search-title="audit runbook">
+          <a href="./05_audit_runbook.html">Audit Runbook</a>
+        </li>
+        <li class="sidebar-item" data-search-title="ci and artifacts">
+          <a href="./06_ci_and_artifacts.html">CI and Artifacts</a>
+        </li>
+        <li class="sidebar-item" data-search-title="troubleshooting">
+          <a href="./07_troubleshooting.html">Troubleshooting</a>
+        </li>
+        <li class="sidebar-item" data-search-title="release procedure">
+          <a href="./08_release_procedure.html">Release Procedure</a>
+        </li>
+        <li class="sidebar-item" data-search-title="incident response">
+          <a href="./09_incident_response.html">Incident Response</a>
+        </li>
+        <li class="sidebar-item active" data-search-title="known limits">
+          <a href="./10_known_limits.html">Known Limits</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Procurement</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="enterprise security pack index">
+          <a href="../procurement/enterprise-pack-index.html">Enterprise Security Pack Index</a>
+        </li>
+        <li class="sidebar-item" data-search-title="security questionnaire">
+          <a href="../procurement/security-questionnaire.html">Security Questionnaire</a>
+        </li>
+        <li class="sidebar-item" data-search-title="control mapping matrix">
+          <a href="../procurement/control-mapping-matrix.html">Control Mapping Matrix</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Evidence</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="retention policy">
+          <a href="../evidence/retention-policy.html">Retention Policy</a>
+        </li>
+        <li class="sidebar-item" data-search-title="evidence index">
+          <a href="../evidence/evidence-index.html">Evidence Index</a>
+        </li>
+      </ul>
+    </li>
+  </ul>
+</nav>
+
+    <div id="main-wrapper">
+      <header id="top-bar">
+        <button id="sidebar-toggle" aria-label="Toggle sidebar">&#9776;</button>
+        <span class="portal-title-bar">FirstTry Trust Center</span>
+        <span class="version-badge">v5.0.0</span>
+      </header>
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Operator Runbooks</span> <span>/</span> <span class="bc-current">Known Limits</span></nav>
+      <main id="content">
+        <article class="doc-content">
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-05</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Quarterly</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-OPS-010</code></span></span></div>
+          <h1>Known Limits — Explicit Non-Goals, Constraints, Boundaries</h1>
+<h2 id="audience">Audience<a href="#audience" class="anchor-link" aria-label="Link to section: Audience">&#182;</a></h2>
+<p>Operators, buyers, and evaluators understanding FirstTry&#39;s explicit boundaries.</p>
+<h2 id="purpose">Purpose<a href="#purpose" class="anchor-link" aria-label="Link to section: Purpose">&#182;</a></h2>
+<p>This document states what FirstTry does NOT do, cannot do, or will not do. It sets realistic expectations and prevents misallocation of effort.</p>
+<hr>
+<h2 id="platform-constraints-forge">Platform Constraints (Forge)<a href="#platform-constraints-forge" class="anchor-link" aria-label="Link to section: Platform Constraints (Forge)">&#182;</a></h2>
+<h3 id="firsttry-cannot-run-outside-atlassian-forge">FirstTry CANNOT run outside Atlassian Forge<a href="#firsttry-cannot-run-outside-atlassian-forge" class="anchor-link" aria-label="Link to section: FirstTry CANNOT run outside Atlassian Forge">&#182;</a></h3>
+<p><strong>Reason:</strong> Built on Forge platform APIs. No standalone deployment model.</p>
+<p><strong>Implication:</strong> Requires Jira Cloud. Does not support Jira Server, Jira Data Center, or other Atlassian products (Confluence, Bitbucket) unless explicitly stated.</p>
+<p><strong>Workaround:</strong> None. Use Forge-compatible Jira Cloud sites only.</p>
+<hr>
+<h3 id="firsttry-cannot-access-localhost-or-internal-networks">FirstTry CANNOT access localhost or internal networks<a href="#firsttry-cannot-access-localhost-or-internal-networks" class="anchor-link" aria-label="Link to section: FirstTry CANNOT access localhost or internal networks">&#182;</a></h3>
+<p><strong>Reason:</strong> Forge security model prohibits backend functions from accessing localhost, private IPs, or VPN-connected resources.</p>
+<p><strong>Implication:</strong> Cannot integrate with on-premise systems, cannot fetch data from internal APIs.</p>
+<p><strong>Workaround:</strong> Use cloud-accessible APIs with proper authentication, or use Jira as intermediary (if Jira can access the resource).</p>
+<hr>
+<h3 id="firsttry-storage-limit-is-5-mb-per-installation-default">FirstTry storage limit is 5 MB per installation (default)<a href="#firsttry-storage-limit-is-5-mb-per-installation-default" class="anchor-link" aria-label="Link to section: FirstTry storage limit is 5 MB per installation (default)">&#182;</a></h3>
+<p><strong>Reason:</strong> Forge platform enforces storage quota.</p>
+<p><strong>Implication:</strong> Cannot store large datasets (e.g., full audit trails with attachments, large exports).</p>
+<p><strong>Workaround:</strong> Implement data retention policy (delete old evidence), or request quota increase from Atlassian (requires justification).</p>
+<hr>
+<h3 id="backend-functions-have-10-second-execution-limit">Backend functions have 10-second execution limit<a href="#backend-functions-have-10-second-execution-limit" class="anchor-link" aria-label="Link to section: Backend functions have 10-second execution limit">&#182;</a></h3>
+<p><strong>Reason:</strong> Forge enforces timeout to prevent resource exhaustion.</p>
+<p><strong>Implication:</strong> Long-running operations (full audits, bulk data processing) cannot run in backend functions.</p>
+<p><strong>Workaround:</strong> Implement pagination, async processing, or export data for external processing.</p>
+<hr>
+<h3 id="firsttry-cannot-modify-jira-data-by-default">FirstTry CANNOT modify Jira data by default<a href="#firsttry-cannot-modify-jira-data-by-default" class="anchor-link" aria-label="Link to section: FirstTry CANNOT modify Jira data by default">&#182;</a></h3>
+<p><strong>Reason:</strong> Read-only scopes enforced for security. Write scopes are optional and disabled in default manifest.</p>
+<p><strong>Implication:</strong> Cannot create issues, update fields, or modify workflows without explicit scope grant.</p>
+<p><strong>Workaround:</strong> Request write scopes explicitly in manifest (requires user re-consent), or use Jira&#39;s native features for data modification.</p>
+<hr>
+<h2 id="operational-constraints">Operational Constraints<a href="#operational-constraints" class="anchor-link" aria-label="Link to section: Operational Constraints">&#182;</a></h2>
+<h3 id="firsttry-does-not-include-managed-hosting-or-sla-for-enterprise-forge-apps">FirstTry does NOT include managed hosting or SLA for Enterprise Forge Apps<a href="#firsttry-does-not-include-managed-hosting-or-sla-for-enterprise-forge-apps" class="anchor-link" aria-label="Link to section: FirstTry does NOT include managed hosting or SLA for Enterprise Forge Apps">&#182;</a></h3>
+<p><strong>Reason:</strong> Forge Apps are deployed via Atlassian&#39;s platform. FirstTry does not control infrastructure, uptime, or performance beyond code quality.</p>
+<p><strong>Implication:</strong> Uptime depends on Atlassian Forge platform SLA. FirstTry cannot guarantee independent SLA.</p>
+<p><strong>Workaround:</strong> Review Atlassian Forge SLA for enterprise apps. FirstTry provides best-effort response per support policy.</p>
+<hr>
+<h3 id="firsttry-does-not-provide-24-7-on-call-support">FirstTry does NOT provide 24/7 on-call support<a href="#firsttry-does-not-provide-24-7-on-call-support" class="anchor-link" aria-label="Link to section: FirstTry does NOT provide 24/7 on-call support">&#182;</a></h3>
+<p><strong>Reason:</strong> Small team, limited operational resources.</p>
+<p><strong>Implication:</strong> P2/P3 incidents may not receive immediate response outside business hours.</p>
+<p><strong>Workaround:</strong> Use Atlassian support for platform issues. File GitHub issues for non-urgent FirstTry bugs.</p>
+<hr>
+<h3 id="firsttry-does-not-support-custom-branding-or-white-labeling">FirstTry does NOT support custom branding or white-labeling<a href="#firsttry-does-not-support-custom-branding-or-white-labeling" class="anchor-link" aria-label="Link to section: FirstTry does NOT support custom branding or white-labeling">&#182;</a></h3>
+<p><strong>Reason:</strong> Single codebase for all installations. Custom UI per tenant increases maintenance burden.</p>
+<p><strong>Implication:</strong> UI shows FirstTry branding. Cannot replace with customer logo or theme.</p>
+<p><strong>Workaround:</strong> None. FirstTry branding is non-negotiable.</p>
+<hr>
+<h3 id="firsttry-does-not-support-offline-or-air-gapped-deployments">FirstTry does NOT support offline or air-gapped deployments<a href="#firsttry-does-not-support-offline-or-air-gapped-deployments" class="anchor-link" aria-label="Link to section: FirstTry does NOT support offline or air-gapped deployments">&#182;</a></h3>
+<p><strong>Reason:</strong> Forge requires internet connectivity for API calls, storage, and function execution.</p>
+<p><strong>Implication:</strong> Cannot run in fully offline Jira instances (if such exist).</p>
+<p><strong>Workaround:</strong> Ensure Jira Cloud site has internet access. FirstTry uses Forge APIs, which are cloud-only.</p>
+<hr>
+<h2 id="security-constraints">Security Constraints<a href="#security-constraints" class="anchor-link" aria-label="Link to section: Security Constraints">&#182;</a></h2>
+<h3 id="firsttry-does-not-encrypt-data-at-rest-beyond-forge-platform-encryption">FirstTry does NOT encrypt data at rest beyond Forge platform encryption<a href="#firsttry-does-not-encrypt-data-at-rest-beyond-forge-platform-encryption" class="anchor-link" aria-label="Link to section: FirstTry does NOT encrypt data at rest beyond Forge platform encryption">&#182;</a></h3>
+<p><strong>Reason:</strong> Forge Storage API provides encryption at rest. FirstTry uses this, does not implement additional encryption layers.</p>
+<p><strong>Implication:</strong> Data security relies on Forge platform guarantees. FirstTry cannot guarantee stronger encryption without platform support.</p>
+<p><strong>Workaround:</strong> Review Atlassian Forge security documentation for encryption details.</p>
+<hr>
+<h3 id="firsttry-does-not-support-bring-your-own-key-byok-encryption">FirstTry does NOT support bring-your-own-key (BYOK) encryption<a href="#firsttry-does-not-support-bring-your-own-key-byok-encryption" class="anchor-link" aria-label="Link to section: FirstTry does NOT support bring-your-own-key (BYOK) encryption">&#182;</a></h3>
+<p><strong>Reason:</strong> Forge platform does not provide BYOK for storage. Encryption keys managed by Atlassian.</p>
+<p><strong>Implication:</strong> Customer-managed encryption keys are not supported.</p>
+<p><strong>Workaround:</strong> None. Accept Atlassian-managed keys, or do not use app if BYOK is hard requirement.</p>
+<hr>
+<h3 id="firsttry-does-not-store-account-ids-names-or-e-mail-addresses-of-jira-users">FirstTry does NOT store account IDs, names or e-mail addresses of Jira users<a href="#firsttry-does-not-store-account-ids-names-or-e-mail-addresses-of-jira-users" class="anchor-link" aria-label="Link to section: FirstTry does NOT store account IDs, names or e-mail addresses of Jira users">&#182;</a></h3>
+<p><strong>Reason:</strong> Design principle: Minimal data collection. Account IDs, display names and e-mail addresses are read in memory during an administrator-initiated collection and are not stored, logged or exported. Stored evidence holds counts by account type, project keys and names, group and role names, and findings. Jira itself may contain personal data.</p>
+<p><strong>Implication:</strong> FirstTry is not a data warehouse. It does not archive full Jira datasets.</p>
+<p><strong>Workaround:</strong> Use Jira&#39;s native export features for full data backups.</p>
+<hr>
+<h3 id="firsttry-does-not-implement-role-based-access-control-rbac-beyond-jira-permissions">FirstTry does NOT implement role-based access control (RBAC) beyond Jira permissions<a href="#firsttry-does-not-implement-role-based-access-control-rbac-beyond-jira-permissions" class="anchor-link" aria-label="Link to section: FirstTry does NOT implement role-based access control (RBAC) beyond Jira permissions">&#182;</a></h3>
+<p><strong>Reason:</strong> Collection, export and deletion require the Jira global ADMINISTER permission, which the app checks on the server on every call. FirstTry does not add separate permission layers.</p>
+<p><strong>Implication:</strong> Any Jira Admin can access FirstTry admin features. Cannot restrict FirstTry access to subset of admins.</p>
+<p><strong>Workaround:</strong> Manage Jira Admin permissions carefully. Do not grant Jira Admin role to users who should not access FirstTry.</p>
+<hr>
+<h2 id="compliance-constraints">Compliance Constraints<a href="#compliance-constraints" class="anchor-link" aria-label="Link to section: Compliance Constraints">&#182;</a></h2>
+<h3 id="firsttry-does-not-claim-soc-2-iso-27001-or-other-compliance-certifications">FirstTry does NOT claim SOC 2, ISO 27001, or other compliance certifications<a href="#firsttry-does-not-claim-soc-2-iso-27001-or-other-compliance-certifications" class="anchor-link" aria-label="Link to section: FirstTry does NOT claim SOC 2, ISO 27001, or other compliance certifications">&#182;</a></h3>
+<p><strong>Reason:</strong> Small organization, no formal audit process for certifications.</p>
+<p><strong>Implication:</strong> FirstTry cannot provide compliance attestation reports (SOC 2 Type II, ISO 27001 certificate, etc.).</p>
+<p><strong>Workaround:</strong> FirstTry provides transparency documentation (trust center, threat model, claims register). Evaluate based on documentation, not certifications.</p>
+<hr>
+<h3 id="firsttry-does-not-provide-hipaa-business-associate-agreement-baa">FirstTry does NOT provide HIPAA Business Associate Agreement (BAA)<a href="#firsttry-does-not-provide-hipaa-business-associate-agreement-baa" class="anchor-link" aria-label="Link to section: FirstTry does NOT provide HIPAA Business Associate Agreement (BAA)">&#182;</a></h3>
+<p><strong>Reason:</strong> Not designed for healthcare PHI processing.</p>
+<p><strong>Implication:</strong> Do not use FirstTry for HIPAA-covered PHI storage or processing.</p>
+<p><strong>Workaround:</strong> None. FirstTry is not HIPAA-compliant by design.</p>
+<hr>
+<h3 id="firsttry-does-not-offer-negotiated-or-custom-data-processing-agreements">FirstTry does NOT offer negotiated or custom data processing agreements<a href="#firsttry-does-not-offer-negotiated-or-custom-data-processing-agreements" class="anchor-link" aria-label="Link to section: FirstTry does NOT offer negotiated or custom data processing agreements">&#182;</a></h3>
+<p><strong>Reason:</strong> A standard Data Processing Agreement is published in the Trust Center. Its text should be reviewed by qualified legal counsel before reliance.</p>
+<p><strong>Implication:</strong> GDPR obligations depend on the customer&#39;s own data processing policies and the published Data Processing Agreement.</p>
+<p><strong>Workaround:</strong> Review the Terms of Service, Privacy Policy and Data Processing Agreement in the Trust Center. Questions can be sent to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>.</p>
+<hr>
+<h2 id="functional-constraints">Functional Constraints<a href="#functional-constraints" class="anchor-link" aria-label="Link to section: Functional Constraints">&#182;</a></h2>
+<h3 id="firsttry-does-not-support-custom-workflows-or-scripting">FirstTry does NOT support custom workflows or scripting<a href="#firsttry-does-not-support-custom-workflows-or-scripting" class="anchor-link" aria-label="Link to section: FirstTry does NOT support custom workflows or scripting">&#182;</a></h3>
+<p><strong>Reason:</strong> Predefined functionality only. No scripting engine or workflow designer.</p>
+<p><strong>Implication:</strong> Cannot customize audit logic, cannot add custom validation rules beyond manifest configuration.</p>
+<p><strong>Workaround:</strong> Request feature via GitHub issue. Custom logic requires code contribution or maintainer implementation.</p>
+<hr>
+<h3 id="firsttry-does-not-support-real-time-synchronization-with-external-systems">FirstTry does NOT support real-time synchronization with external systems<a href="#firsttry-does-not-support-real-time-synchronization-with-external-systems" class="anchor-link" aria-label="Link to section: FirstTry does NOT support real-time synchronization with external systems">&#182;</a></h3>
+<p><strong>Reason:</strong> Forge function execution model is request-response, not event-driven streaming.</p>
+<p><strong>Implication:</strong> The app has no egress, no remote endpoints, no web triggers and no scheduled triggers. It cannot push updates to external systems, and it collects evidence only when a Jira administrator selects &quot;Refresh now&quot;.</p>
+<p><strong>Workaround:</strong> Download an evidence pack and process it with your own tools.</p>
+<hr>
+<h3 id="firsttry-does-not-support-multi-tenancy-across-multiple-jira-sites-without-separate-installations">FirstTry does NOT support multi-tenancy across multiple Jira sites without separate installations<a href="#firsttry-does-not-support-multi-tenancy-across-multiple-jira-sites-without-separate-installations" class="anchor-link" aria-label="Link to section: FirstTry does NOT support multi-tenancy across multiple Jira sites without separate installations">&#182;</a></h3>
+<p><strong>Reason:</strong> Each Jira site requires separate app installation. No cross-site data sharing.</p>
+<p><strong>Implication:</strong> Cannot aggregate data from multiple Jira sites into single FirstTry instance.</p>
+<p><strong>Workaround:</strong> Install FirstTry on each Jira site separately. Export data from each, aggregate externally.</p>
+<hr>
+<h3 id="firsttry-does-not-support-versioned-api-for-external-integrations">FirstTry does NOT support versioned API for external integrations<a href="#firsttry-does-not-support-versioned-api-for-external-integrations" class="anchor-link" aria-label="Link to section: FirstTry does NOT support versioned API for external integrations">&#182;</a></h3>
+<p><strong>Reason:</strong> No public API exposed beyond Forge&#39;s standard mechanisms. FirstTry is UI-focused.</p>
+<p><strong>Implication:</strong> Cannot integrate programmatically via REST API. No API versioning guarantees.</p>
+<p><strong>Workaround:</strong> Use Jira APIs to access underlying data. FirstTry provides UI layer only.</p>
+<hr>
+<h2 id="audit-constraints">Audit Constraints<a href="#audit-constraints" class="anchor-link" aria-label="Link to section: Audit Constraints">&#182;</a></h2>
+<h3 id="audit-does-not-detect-all-security-vulnerabilities">Audit does NOT detect all security vulnerabilities<a href="#audit-does-not-detect-all-security-vulnerabilities" class="anchor-link" aria-label="Link to section: Audit does NOT detect all security vulnerabilities">&#182;</a></h3>
+<p><strong>Reason:</strong> Audit covers 12 phases of common risks (supply chain, secrets, data flow, etc.). It is NOT a full penetration test or formal security audit.</p>
+<p><strong>Implication:</strong> Passing audit does not guarantee zero vulnerabilities. Audit reduces risk, does not eliminate.</p>
+<p><strong>Workaround:</strong> Complement with external security assessments (penetration testing, code review) for high-security requirements.</p>
+<hr>
+<h3 id="audit-does-not-run-continuously-or-in-background">Audit does NOT run continuously or in background<a href="#audit-does-not-run-continuously-or-in-background" class="anchor-link" aria-label="Link to section: Audit does NOT run continuously or in background">&#182;</a></h3>
+<p><strong>Reason:</strong> Audit is on-demand, manual execution (or CI-triggered). Not a continuous monitoring system.</p>
+<p><strong>Implication:</strong> Audit results are point-in-time. Code changes between audits are not automatically re-audited.</p>
+<p><strong>Workaround:</strong> Run audit before each production deployment. Integrate into CI/CD pipeline (already done via ci-core.yml).</p>
+<hr>
+<h3 id="audit-does-not-analyze-runtime-behavior-in-production">Audit does NOT analyze runtime behavior in production<a href="#audit-does-not-analyze-runtime-behavior-in-production" class="anchor-link" aria-label="Link to section: Audit does NOT analyze runtime behavior in production">&#182;</a></h3>
+<p><strong>Reason:</strong> Audit is static analysis + manifest validation. Does not monitor production logs, traffic, or behavior.</p>
+<p><strong>Implication:</strong> Runtime exploits, performance issues, or data breaches are not detected by audit.</p>
+<p><strong>Workaround:</strong> Implement runtime monitoring separately (Forge logs, observability tools).</p>
+<hr>
+<h2 id="support-constraints">Support Constraints<a href="#support-constraints" class="anchor-link" aria-label="Link to section: Support Constraints">&#182;</a></h2>
+<h3 id="firsttry-does-not-provide-phone-support">FirstTry does NOT provide phone support<a href="#firsttry-does-not-provide-phone-support" class="anchor-link" aria-label="Link to section: FirstTry does NOT provide phone support">&#182;</a></h3>
+<p><strong>Reason:</strong> Small team, email/GitHub issue-based support only.</p>
+<p><strong>Implication:</strong> No hotline for emergencies.</p>
+<p><strong>Workaround:</strong> Use e-mail (<a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>). Response is best effort, normally within 2 business days, as documented in the support policy.</p>
+<hr>
+<h3 id="firsttry-does-not-provide-on-site-consulting-or-implementation-services">FirstTry does NOT provide on-site consulting or implementation services<a href="#firsttry-does-not-provide-on-site-consulting-or-implementation-services" class="anchor-link" aria-label="Link to section: FirstTry does NOT provide on-site consulting or implementation services">&#182;</a></h3>
+<p><strong>Reason:</strong> Product is self-service. No professional services team.</p>
+<p><strong>Implication:</strong> Operators must follow documentation independently. No custom setup assistance.</p>
+<p><strong>Workaround:</strong> Follow operator runbooks (this documentation). File GitHub issues for missing guidance.</p>
+<hr>
+<h3 id="firsttry-does-not-provide-training-or-certification-programs">FirstTry does NOT provide training or certification programs<a href="#firsttry-does-not-provide-training-or-certification-programs" class="anchor-link" aria-label="Link to section: FirstTry does NOT provide training or certification programs">&#182;</a></h3>
+<p><strong>Reason:</strong> Documentation-driven model. No formal training courses.</p>
+<p><strong>Implication:</strong> Operators learn via docs, no instructor-led training available.</p>
+<p><strong>Workaround:</strong> Read operator runbooks thoroughly. Ask questions via GitHub issues.</p>
+<hr>
+<h2 id="deployment-constraints">Deployment Constraints<a href="#deployment-constraints" class="anchor-link" aria-label="Link to section: Deployment Constraints">&#182;</a></h2>
+<h3 id="firsttry-does-not-support-preview-or-canary-deployments">FirstTry does NOT support preview or canary deployments<a href="#firsttry-does-not-support-preview-or-canary-deployments" class="anchor-link" aria-label="Link to section: FirstTry does NOT support preview or canary deployments">&#182;</a></h3>
+<p><strong>Reason:</strong> Forge deployment model: Single deployment applies to all installations immediately after <code>forge install --upgrade</code>.</p>
+<p><strong>Implication:</strong> Cannot test new version on subset of installations before full rollout.</p>
+<p><strong>Workaround:</strong> Test in non-production Jira site first. Use Forge tunnel mode for development testing. Rollback if production issues occur.</p>
+<hr>
+<h3 id="firsttry-does-not-support-automated-rollback-on-failure">FirstTry does NOT support automated rollback on failure<a href="#firsttry-does-not-support-automated-rollback-on-failure" class="anchor-link" aria-label="Link to section: FirstTry does NOT support automated rollback on failure">&#182;</a></h3>
+<p><strong>Reason:</strong> Rollback is manual via <code>forge deploy rollback</code>. No automated health checks or rollback triggers.</p>
+<p><strong>Implication:</strong> Operator must detect issues and initiate rollback manually.</p>
+<p><strong>Workaround:</strong> Monitor logs after deployment. Follow incident response procedure for rollbacks.</p>
+<hr>
+<h2 id="data-retention-constraints">Data Retention Constraints<a href="#data-retention-constraints" class="anchor-link" aria-label="Link to section: Data Retention Constraints">&#182;</a></h2>
+<h3 id="firsttry-does-not-retain-data-after-app-uninstall">FirstTry does NOT retain data after app uninstall<a href="#firsttry-does-not-retain-data-after-app-uninstall" class="anchor-link" aria-label="Link to section: FirstTry does NOT retain data after app uninstall">&#182;</a></h3>
+<p><strong>Reason:</strong> Forge deletes app storage on uninstall (per platform policy).</p>
+<p><strong>Implication:</strong> All audit evidence, tenant configuration, and stored data is permanently deleted on uninstall.</p>
+<p><strong>Workaround:</strong> Export data before uninstalling. Use FirstTry&#39;s export feature to download audit evidence.</p>
+<hr>
+<h3 id="firsttry-does-not-back-up-data-externally">FirstTry does NOT back up data externally<a href="#firsttry-does-not-back-up-data-externally" class="anchor-link" aria-label="Link to section: FirstTry does NOT back up data externally">&#182;</a></h3>
+<p><strong>Reason:</strong> No automatic backup to external systems. Data resides in Forge storage only.</p>
+<p><strong>Implication:</strong> Data loss due to bugs, corruption, or accidental deletion is not recoverable by FirstTry.</p>
+<p><strong>Workaround:</strong> Export critical evidence regularly. Store exports in external backup system.</p>
+<hr>
+<h2 id="performance-constraints">Performance Constraints<a href="#performance-constraints" class="anchor-link" aria-label="Link to section: Performance Constraints">&#182;</a></h2>
+<h3 id="firsttry-ui-may-load-slowly-on-large-jira-sites-gt-10-000-issues">FirstTry UI may load slowly on large Jira sites (&gt;10,000 issues)<a href="#firsttry-ui-may-load-slowly-on-large-jira-sites-gt-10-000-issues" class="anchor-link" aria-label="Link to section: FirstTry UI may load slowly on large Jira sites (&gt;10,000 issues)">&#182;</a></h3>
+<p><strong>Reason:</strong> Forge function limits (10s timeout), pagination overhead.</p>
+<p><strong>Implication:</strong> Initial load time may be 5-10 seconds on large sites.</p>
+<p><strong>Workaround:</strong> Implement pagination, caching. Avoid loading full datasets in single request.</p>
+<hr>
+<h3 id="audit-evidence-export-may-timeout-for-large-datasets">Audit evidence export may timeout for large datasets<a href="#audit-evidence-export-may-timeout-for-large-datasets" class="anchor-link" aria-label="Link to section: Audit evidence export may timeout for large datasets">&#182;</a></h3>
+<p><strong>Reason:</strong> Export operation must complete within Forge function timeout (10s).</p>
+<p><strong>Implication:</strong> Cannot export multi-MB evidence files in single operation.</p>
+<p><strong>Workaround:</strong> Implement chunked export (multiple requests, paginated).</p>
+<hr>
+<h2 id="expectation-setting">Expectation Setting<a href="#expectation-setting" class="anchor-link" aria-label="Link to section: Expectation Setting">&#182;</a></h2>
+<h3 id="what-firsttry-is">What FirstTry IS:<a href="#what-firsttry-is" class="anchor-link" aria-label="Link to section: What FirstTry IS:">&#182;</a></h3>
+<ul>
+<li>Audit evidence collection tool for Jira</li>
+<li>Forge app for Jira Cloud</li>
+<li>Deterministic audit framework (exit 0 on clean worktree)</li>
+<li>Transparency-first documentation approach</li>
+<li>Self-service operator model</li>
+</ul>
+<h3 id="what-firsttry-is-not">What FirstTry IS NOT:<a href="#what-firsttry-is-not" class="anchor-link" aria-label="Link to section: What FirstTry IS NOT:">&#182;</a></h3>
+<ul>
+<li>Complete security solution or replacement for penetration testing</li>
+<li>Managed service with guaranteed SLA</li>
+<li>Customizable or white-label product</li>
+<li>Real-time monitoring system</li>
+<li>Compliance certification holder (SOC 2, ISO, HIPAA)</li>
+</ul>
+<hr>
+<h2 id="when-to-escalate">When to Escalate<a href="#when-to-escalate" class="anchor-link" aria-label="Link to section: When to Escalate">&#182;</a></h2>
+<p>If you need functionality listed in this document as NOT supported:</p>
+<ol>
+<li><strong>File GitHub issue</strong> with &quot;enhancement&quot; label</li>
+<li><strong>Describe use case</strong> (not just feature request)</li>
+<li><strong>Accept feedback</strong> if maintainers decline (some limits are architectural, cannot change)</li>
+<li><strong>Consider alternative solutions</strong> if FirstTry cannot meet requirement</li>
+</ol>
+<p><strong>Do NOT assume FirstTry will add unsupported features.</strong> This document is explicit boundary-setting.</p>
+<hr>
+<h2 id="revision-history">Revision History<a href="#revision-history" class="anchor-link" aria-label="Link to section: Revision History">&#182;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Changes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1.0.0</td>
+<td>2026-03-01</td>
+<td>Initial known limits document</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="notes">Notes<a href="#notes" class="anchor-link" aria-label="Link to section: Notes">&#182;</a></h2>
+<ul>
+<li><strong>These are explicit design choices, not bugs.</strong> Do not file feature requests for items listed here without understanding why they are limits.</li>
+<li><strong>Limits may change in future versions.</strong> This document reflects FirstTry v1.0.0 capabilities.</li>
+<li><strong>Forge platform constraints are beyond FirstTry&#39;s control.</strong> Escalate platform limits to Atlassian, not FirstTry.</li>
+</ul>
+
+        </article>
+      </main>
+      <footer id="page-footer">
+        <p>Portal Pack Version: 5.0.0 | FirstTry Trust Center | Contact: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
+      </footer>
+    </div>
+    <aside id="meta-panel">
+  <h4>Document Info</h4>
+  <p class="pack-version-label">Portal Pack Version: 5.0.0</p>
+  <dl class="meta-dl">
+    <dt>Doc ID</dt><dd><code>FT-OPS-010</code></dd>
+    <dt>Version</dt><dd>5.0.0</dd>
+    <dt>Owner</dt><dd>FirstTry Solutions</dd>
+    <dt>Last Updated</dt><dd>2026-12-05</dd>
+    <dt>Review Cycle</dt><dd>Quarterly</dd>
+  </dl>
+  <div class="meta-actions">
+    <a href="../raw/ops/10_known_limits.md" class="btn-raw" target="_blank">&#128196; View raw markdown</a>
+    <button onclick="window.print()" class="btn-print">&#128424; Print page</button>
+  </div>
+</aside>
+
+  </div>
+  <script src="../assets/portal.js"></script>
+</body>
+</html>

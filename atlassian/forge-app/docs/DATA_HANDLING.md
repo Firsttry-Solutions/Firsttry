@@ -245,9 +245,9 @@ If a data breach occurs:
 
 For data handling questions:
 
-- **Email**: contact@firsttry.run
-- **Privacy inquiries**: contact@firsttry.run
-- **Security inquiries**: contact@firsttry.run
+- **Email**: contact.us@opsiq.solutions
+- **Privacy inquiries**: contact.us@opsiq.solutions
+- **Security inquiries**: contact.us@opsiq.solutions
 
 ---
 
@@ -266,4 +266,4 @@ When we make changes:
 ---
 
 **Last Updated**: January 2026  
-**For questions**: contact@firsttry.run
+**For questions**: contact.us@opsiq.solutions

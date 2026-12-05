@@ -1,130 +1,86 @@
 # Data Flow
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-009  
 
----
-
-## What Jira Data is Read
-
-The application reads the following data from Jira Cloud API:
-
-| Data Category | Source | API Endpoint | Frequency | Retention |
-|---------------|--------|--------------|-----------|-----------|
-| Current user context | Jira API | GET /rest/api/3/myself | On-demand (gadget load) | Session (in memory) |
-| Project metadata | Jira API | GET /rest/api/3/projects | On-demand or scheduled snapshot | Forge Storage (90 days by default) |
-| Permission matrix | Jira API | GET /rest/api/3/permissions | On-demand or scheduled snapshot | Forge Storage (90 days by default) |
-| Field configuration | Jira API | GET /rest/api/3/fieldconfiguration | On-demand or scheduled snapshot | Forge Storage (90 days by default) |
+This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review).
 
 ---
 
-## What is Stored
+## Summary
 
-**Forge Storage persistence layer**:
-
-### Snapshots
-- JSON structure containing project list, permission matrix, timestamp
-- One file per snapshot
-- Stored in key: `snapshot:${timestamp}`
-- Encrypted at rest by Atlassian
-
-### Audit Ledger
-- Append-only JSON lines log
-- Each record: event type, timestamp, user ID, operation, hash
-- Stored in key: `ledger`
-- Immutability enforced by application (read, verify hash, append, write)
-- Encrypted at rest by Atlassian
-
-### Export Archives
-- ZIP format containing snapshots + ledger + manifest + signature
-- One ZIP per export request
-- Stored in key: `export:${timestamp}`
-- Deterministic content and ordering
+All processing takes place inside Atlassian's Forge platform, in the customer's own installation of the app. There is no egress, no remote endpoint, no third-party service, no analytics, no web trigger and no scheduled trigger. Evidence is collected only when a Jira administrator selects "Refresh now".
 
 ---
 
-## What is NOT Stored
+## What is read
 
-**The following data is NOT persisted by the application**:
-- Raw API response bodies (parsed and filtered before storage)
-- User credentials or authentication tokens
-- Jira Cloud JWT or OAuth2 secrets (Forge manages these)
-- API rate limit headers or metadata
-- Intermediate computation state (unless explicitly saved to snapshot)
-- External service credentials (application does not have any)
-- Unencrypted PII (see DATA_CLASSIFICATION_AND_PII.md)
+| Data read | Purpose | Kept |
+|-----------|---------|------|
+| Jira user list (account ID, display name, e-mail address, account type) | Count and classify accounts | In memory during the collection only. Not stored, not logged, not exported |
+| Projects | Project inventory and access findings | Project keys and names are stored in the snapshot |
+| Project roles | Access findings | Role names are stored in the snapshot |
+| Groups | Access findings | Group names are stored in the snapshot |
+| Permission schemes | Access findings | Findings are stored in the snapshot |
+| Invoking user's permissions (GET /rest/api/3/mypermissions) | Authorise collection, export and deletion | Not stored |
 
----
-
-## Cross-Tenant Data Isolation
-
-**Guarantee**: FirstTry respects Atlassian Forge per-tenant isolation.
-
-**Detail**:
-- Each Forge app instance is tenant-isolated by Atlassian
-- Jira site A cannot access Jira site B's Forge Storage
-- When app is uninstalled from Site A, Forge Storage for Site A is deleted
-- No shared storage between tenants exists at application level
-
-**Caveat**: This isolation is **guaranteed by Atlassian Forge platform**, not independently implemented by FirstTry. See FORGE_PLATFORM_DEPENDENCY.md.
+The app declares three scopes: `read:jira-user`, `read:jira-work` and `storage:app`. It has no write access to Jira.
 
 ---
 
-## Export Data Handling
+## What is stored
 
-When admin exports compliance evidence:
+Stored in Forge KVS in the customer's installation, in the data-residency location of the host Jira site:
 
-1. **Export initiation**: Admin clicks "Export" in gadget UI
-2. **Data collection**: App reads current snapshots from Forge Storage
-3. **ZIP creation**: App packages snapshots + ledger + manifest
-4. **Hash computation**: SHA256 hash computed over deterministic ZIP content
-5. **Build identity**: Git commit SHA + UI bundle hash embedded in manifest
-6. **Download**: ZIP provided to admin via Jira download mechanism
-7. **Out of scope**: Admin downloads and stores ZIP on their own infrastructure
+- Snapshot: counts by account type, project keys and names, group and role names, findings
+- Tamper-evident SHA-256 hash chain entries
+- History index (at most 100 entries)
+- Export history
+- Deletion job progress
+- Deletion-confirmation record (10 minutes, pseudonymous)
 
-**No external transmission**: App does not send ZIP to external services or FirstTry servers.
-
----
-
-## Data Deletion
-
-### On Uninstall
-- Customer (Jira admin) uninstalls app via Jira administration console
-- Forge platform triggers delete event
-- App cleanup handler executes (clears Forge Storage for tenant)
-- Within 30 days: Atlassian deletes underlying data from backups
-
-**Verification**: Customer cannot verify deletion independently; must trust Atlassian SLA.
-
-### Manual Deletion
-- No in-app delete mechanism for stored snapshots
-- Workaround: Uninstall app (triggers full delete) or use Forge CLI (app-specific, requires CLI access to tenant)
+Snapshots, chain entries and the history index have a 90-day time-to-live that is not configurable.
 
 ---
 
-## Data Minimization
+## What is not stored
 
-**Data minimization principle**: FirstTry reads only data necessary for compliance reporting.
+- Account IDs, display names and e-mail addresses of Jira users
+- Jira issue content, comments and attachments
+- Credentials, tokens and secrets
 
-**Applied**:
-- Only GET endpoints called (no WRITE operations)
-- Only permission and project metadata requested (no user personal data beyond role context)
-- No call to user profile endpoint (only /myself for current user context)
-- No integration with Jira issues, comments, or attachments
+---
 
-**Not applied**:
-- App does not filter out personally identifiable information (PII) at collection time
-- Names, emails, and user IDs are present in snapshots (necessary for compliance reporting)
-- See DATA_CLASSIFICATION_AND_PII.md for PII handling details
+## Export
+
+A Jira administrator exports an evidence pack (ZIP) from the app. The pack is produced in the platform and downloaded to the administrator's browser. It contains report.pdf, evidence.json, findings.csv, project_access.csv, group_project_access.csv, manifest.json (SHA-256 of every file), README.txt and verify.mjs. The app does not transmit the pack to FirstTry Solutions or to any other party.
+
+---
+
+## Tenant isolation
+
+Each installation of the app has its own Forge storage. Isolation between sites is provided by the Atlassian Forge platform. See [Forge Platform Dependency](FORGE_PLATFORM_DEPENDENCY.md).
+
+---
+
+## Deletion
+
+A Jira administrator can delete all stored evidence in the app (typed DELETE confirmation, oldest-first stages for large histories). Expired records are refused on read and removed by Atlassian asynchronously. After uninstall, Atlassian keeps soft-deleted copies under its own retention policy, documented as 28 days. See [Uninstall and Deletion](UNINSTALL_DELETION.md).
+
+---
+
+## What is not evaluated
+
+Nested groups, issue-level security, per-user effective access and customer-account affiliation are not evaluated. Findings for team-managed projects are indicative only. Drift and baseline analysis are not part of this release.
 
 ---
 
 ## References
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): System component diagram
-- [DATA_CLASSIFICATION_AND_PII.md](DATA_CLASSIFICATION_AND_PII.md): PII inventory and handling
-- [UNINSTALL_DELETION.md](UNINSTALL_DELETION.md): Deletion workflow and SLA
-- [FORGE_PLATFORM_DEPENDENCY.md](FORGE_PLATFORM_DEPENDENCY.md): Platform isolation guarantees
+- [Architecture](ARCHITECTURE.md)
+- [Data Classification and PII](DATA_CLASSIFICATION_AND_PII.md)
+- [Uninstall and Deletion](UNINSTALL_DELETION.md)
+- [Forge Platform Dependency](FORGE_PLATFORM_DEPENDENCY.md)

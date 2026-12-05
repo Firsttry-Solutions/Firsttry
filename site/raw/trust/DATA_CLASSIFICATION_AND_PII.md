@@ -1,141 +1,85 @@
 # Data Classification and PII
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-010  
 
----
-
-## Personally Identifiable Information (PII) Acknowledgement
-
-**EXPLICIT ACKNOWLEDGEMENT**: 
-This application collects, reads, and stores personally identifiable information (PII) including:
-- **User names** (full names from Jira user profiles)
-- **Email addresses** (from Jira user objects)
-- **User IDs** (Atlassian account IDs)
-- **Organization roles** (groups, permissions assigned to users)
-
-This PII is **necessary** for the app's core function (compliance and governance reporting) and is **intentionally collected and stored**.
+This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review).
 
 ---
 
-## Data Classification
+## Personal data statement
 
-| Data Class | Type | Examples | Source | Storage | Sensitivity |
-|------------|------|----------|--------|---------|-------------|
-| **PII** | User identity | Names, emails, IDs | Jira /myself, /permissions | Forge Storage snapshot | High |
-| **Role/Permission** | Access control | Group membership, role assignments | Jira /permissions | Forge Storage snapshot | High |
-| **Project Metadata** | Configuration | Project names, types, leads | Jira /projects | Forge Storage snapshot | Medium |
-| **System Data** | Operational | Timestamps, request IDs, hash values | FirstTry application | Forge Storage ledger | Low |
-| **Build Identity** | Integrity marker | Git SHA, UI bundle hash | Build system | Export archive manifest | Low |
+We minimize personal data; Jira may contain personal data; we avoid issue content storage; what is stored is schema-defined.
 
----
+The statement "the app handles no personal data" would be inaccurate, so we do not make it. Personal data is handled in two ways:
 
-## No AI Training Usage
+1. **Read in memory only.** During an evidence collection that a Jira administrator starts ("Refresh now"), the app reads the Jira user list: account ID, display name, e-mail address and account type. These values are used to count and classify accounts. They are not stored, not logged and not exported.
+2. **Pseudonymous deletion-confirmation record.** A record holding a SHA-256 hash of a random token combined with the administrator's account ID is stored for 10 minutes. It never contains the raw account ID. It is pseudonymous personal data and is not claimed to be anonymous.
 
-**Policy**: User data stored by FirstTry is **NOT used** for training machine learning models, large language models, or any other AI systems.
-
-**Scope**: This policy applies to:
-- Snapshots stored in Forge Storage
-- Audit ledger entries
-- Export archives provided to customers
-
-**Exclusions**: 
-- Atlassian platform may use anonymized telemetry from Forge platform layer (outside FirstTry control)
-- See FORGE_PLATFORM_DEPENDENCY.md for Atlassian data handling
+Names of projects, groups and roles are stored in snapshots. These are business configuration values, but a customer can name them after a person.
 
 ---
 
-## Data Deletion and Uninstall
+## Data classification
 
-**Customer-initiated deletion**:
-1. Jira admin uninstalls FirstTry app from Jira Cloud console
-2. Forge platform invokes app uninstall handler
-3. Application clears Forge Storage (snapshots, ledger, exports)
-4. Within 30 days: Atlassian removes data from backups
+| Data class | Examples | Where it exists | Stored | Sensitivity |
+|------------|----------|-----------------|--------|-------------|
+| Jira user attributes | Account ID, display name, e-mail address, account type | Memory during a collection | No | High |
+| Pseudonymous binding | SHA-256 of random token plus administrator account ID | Forge KVS, 10-minute time-to-live | Yes, 10 minutes | Medium |
+| Governance evidence | Counts by account type, project keys and names, group and role names, findings | Forge KVS, 90-day time-to-live | Yes, 90 days | Medium |
+| Integrity data | SHA-256 hash chain entries, history index (maximum 100 entries), export history | Forge KVS, 90-day time-to-live | Yes, 90 days | Low |
+| Deletion job progress | Progress of an administrator-started deletion | Forge KVS | Yes | Low |
 
-**Reference**: See [UNINSTALL_DELETION.md](UNINSTALL_DELETION.md) for detailed workflow and SLA.
-
-**Limitation**: No independent verification available. Customer must trust Atlassian SLA for final deletion from backup systems.
-
----
-
-## Export Privacy Considerations
-
-When admin exports compliance evidence:
-
-**What is included**:
-- All PII collected (names, emails, roles)
-- Audit trail with user IDs for each recorded action
-- Build markers (git SHA, timestamps)
-
-**What is NOT included**:
-- Encryption keys, secrets, credentials
-- Raw API responses beyond metadata
-- Intermediate computation state
-- External service credentials
-
-**Admin responsibility**:
-- Downloaded export ZIP remains under customer control
-- FirstTry does not access the export file after download
-- Customer must handle export file storage, transmission, and deletion per their own data handling policies
+Evidence is stored in the customer's own installation of the app, in the data-residency location of the host Jira site. FirstTry Solutions has no copy.
 
 ---
 
-## Redaction and Privacy Modes
+## Evidence pack content
 
-**No redaction mode exists**: FirstTry does not offer a "redaction mode" that strips PII from storage or exports.
-
-**Rationale**: For governance and compliance use cases (e.g., security audit, access control review), PII context is essential for proof and traceability.
-
-**Alternative**: Customer can:
-1. Manually redact export ZIPs before sharing with external auditors
-2. Store exports in secure location with restricted access (own infrastructure)
-3. Request deletion of old snapshots by uninstalling and reinstalling app
+The evidence pack (ZIP) contains report.pdf, evidence.json, findings.csv, project_access.csv, group_project_access.csv, manifest.json, README.txt and verify.mjs. It contains no account IDs, names or e-mail addresses. Packs that a customer has already downloaded are files under the customer's control and are not changed when stored evidence is deleted.
 
 ---
 
-## Data Minimization Posture
+## No redaction mode needed
 
-**What FirstTry minimizes**:
-- Only reads permission/project metadata, not issue data or comments
-- Does not call user profile endpoints beyond /myself
-- Does not integrate with Jira agile, work management, or custom fields
-- Does not collect unrelated data for analytics or telemetry
-
-**What FirstTry does NOT minimize**:
-- User names and emails (necessary for compliance context)
-- Role/permission details (necessary for access control auditing)
-- Timestamps (necessary for audit trailing)
+Because account IDs, names and e-mail addresses are never stored or exported, the app has no redaction mode and needs none.
 
 ---
 
-## Compliance Frameworks
+## Use of data
 
-**GDPR**:
-- FirstTry processes personal data on behalf of the customer (Jira admin)
-- Data subject rights (access, deletion, portability) are honor via Jira uninstall workflow
-- See UNINSTALL_DELETION.md and PRIVACY_POLICY.md for details
+Data is used only to produce evidence for the Jira administrators of the customer that installed the app. FirstTry Solutions does not receive the data, so it is not used for advertising, profiling, analytics or model training.
 
-**CCPA/CPRA**:
-- User names, emails, and roles qualify as "personal information"
-- Users can request deletion; submit request to Jira admin who can uninstall app
+---
 
-**No special policy**: FirstTry does not implement independent GDPR/CCPA handling beyond deletion workflow. Responsibility delegated to Jira admin and Atlassian platform.
+## Deletion
+
+- A Jira administrator can review and delete all stored evidence in the app by typing DELETE. Large histories are deleted in stages, oldest first.
+- Stored evidence expires 90 days after it is written. Expired records are refused on read before the platform physically removes them. Atlassian documents that it removes expired time-to-live data asynchronously, up to 48 hours.
+- After uninstall, Atlassian keeps soft-deleted copies and backups under its own retention policy, documented as 28 days. The app cannot shorten this.
+
+See [Uninstall and Deletion](UNINSTALL_DELETION.md).
+
+---
+
+## Roles
+
+The customer is the controller of the personal data in its Jira site. FirstTry Solutions acts as a processor (service provider) for the customer. See the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md).
+
+---
+
+## Contact
+
+For questions about personal data or to make a data request: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)
 
 ---
 
 ## References
 
-- [DATA_FLOW.md](DATA_FLOW.md): What data is read, stored, exported
-- [UNINSTALL_DELETION.md](UNINSTALL_DELETION.md): Deletion workflow
-- [PRIVACY_POLICY.md](PRIVACY_POLICY.md): Privacy practices
-- [FORGE_PLATFORM_DEPENDENCY.md](FORGE_PLATFORM_DEPENDENCY.md): Platform responsibilities
-
----
-
-## Privacy Contact
-
-For PII-related queries or to request data deletion, contact: [privacy@firsttry.run](mailto:privacy@firsttry.run)
+- [Privacy Policy](PRIVACY_POLICY.md)
+- [Data Flow](DATA_FLOW.md)
+- [Uninstall and Deletion](UNINSTALL_DELETION.md)
+- [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md)

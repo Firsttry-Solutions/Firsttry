@@ -1,8 +1,8 @@
 # Secure SDLC Policy
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-OPS-005  
 
@@ -86,17 +86,14 @@
 ## 5. Vulnerability Management
 
 ### Disclosure
-- Report to security.contact@firsttry.run (never public channels)
+- Report to contact.us@opsiq.solutions (never public channels)
 - See [VULNERABILITY_DISCLOSURE_POLICY.md](../trust/VULNERABILITY_DISCLOSURE_POLICY.md)
 
 ### Patch Timeline
-- Critical: 7 days
-- High: 14 days
-- Medium: 30 days
-- Low: Next regular release
+Fixes are prioritised by severity (Critical first). Timing is best effort and no fixed fix time is promised.
 
 ### Communication
-- Notify customers via email
+- Notify customers through the Atlassian Marketplace listing and, where a contact is known, directly
 - Update CHANGELOG.md with CVE references (if applicable)
 - Publish advisory (for public projects)
 
@@ -106,8 +103,8 @@
 
 **Build integrity**:
 - ✅ Deterministic build (same code → same hash)
-- ✅ Build ID markers (git SHA + UI bundle hash) embedded in exports
-- ✅ Evidence bundle signed (hash chain via LEDGER_CRYPTO_SPEC.md)
+- ✅ Evidence pack manifest records the SHA-256 of every file in the pack (see EXPORT_SPEC.md)
+- ✅ Snapshots registered in a SHA-256 hash chain (see LEDGER_CRYPTO_SPEC.md); the evidence pack is unsigned
 
 **Release verification**:
 - ✅ enforce evidence gate before tag (tools/enterprise_docs_gate.sh)
@@ -140,7 +137,7 @@
 
 **Deprecated dependencies**:
 - Annual review (npm outdated)
-- Remove or upgrade within 30 days of security patch
+- Remove or upgrade after a security patch is available
 - Policy: No unpatched high-severity CVEs in production
 
 ---

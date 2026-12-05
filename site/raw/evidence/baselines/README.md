@@ -39,7 +39,7 @@ Baselines are retained indefinitely as part of the repository history. Historica
 
 ---
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual (changes trigger interim updates via change management policy)

@@ -1,85 +1,48 @@
 # Subprocessors
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
-**Review Cycle**: Annual (Interim updates within 30 days of Atlassian publishing subprocessor changes)
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Annual (Interim updates when Atlassian publishes a material subprocessor change that affects Forge)
 **Doc ID**: FT-TRUST-005  
 
----
-
-## FirstTry Direct Subprocessors
-
-FirstTry does not directly employ subprocessors. All third-party services are provided through Atlassian.
-
-| Subprocessor | Purpose | Data Access | Agreement |
-|--------------|---------|-------------|-----------|
-| Atlassian Forge | App hosting and runtime | All data | Forge Terms of Service |
-| Atlassian Jira Cloud | API and data source | Jira metadata queried by app | Jira Cloud Terms of Service |
+This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review).
 
 ---
 
-## Atlassian's Subprocessors
+## FirstTry Solutions sub-processors
 
-Atlassian may use third-party subprocessors for Forge and Jira Cloud services. FirstTry does **NOT** control or verify Atlassian's subprocessor list.
+FirstTry Solutions has no independent subprocessors; processing occurs on the Atlassian Forge platform. FirstTry Solutions does not engage any sub-processor to process customer data, and the app calls no third-party service.
 
-**Authority**: Atlassian publishes the official list at:  
-🔗 [https://www.atlassian.com/legal/subprocessors](https://www.atlassian.com/legal/subprocessors) (pinned URL)
+| Party | Role | Engaged by | Access to customer data |
+|-------|------|------------|-------------------------|
+| Atlassian | Hosting platform (Forge runtime and Forge storage) and Jira Cloud | The customer, under the customer's own agreements with Atlassian | The platform hosts the data in the customer's installation |
 
-**Content**: The subprocessor list includes (but is not limited to):
-- CDN providers (CloudFlare, Akamai, etc.)
-- Logging and monitoring services
-- DDoS mitigation providers
-- Database and encryption key management services
-- Cloud infrastructure providers
-
-**FirstTry caveat**: We do not maintain an independent copy of Atlassian's subprocessor list. Customers should:
-1. Review Atlassian's published list directly
-2. Note that FirstTry has no visibility into Atlassian subprocessor contracts
-3. Contact Atlassian directly with subprocessor questions (not FirstTry)
+Atlassian is not a sub-processor engaged by FirstTry Solutions. The customer chose Atlassian Jira Cloud and installs the app on it. Atlassian's data processing terms (including the Forge data processing terms) apply under the customer's own agreement with Atlassian.
 
 ---
 
-## Updates and Change Notification
+## Atlassian's own subprocessors
 
-**Atlassian's policy**: Atlassian notifies customers of material subprocessor changes per their terms of service.
-
-**FirstTry refresh**: Within 30 days of Atlassian publishing a material subprocessor change, we will:
-1. Update this document to reference the change
-2. Regenerate evidence artifacts (docs/evidence/)
-3. Commit changes to git with justification
-
-**No independent verification**: FirstTry does not independently audit Atlassian's subprocessor agreements or practices.
+Atlassian publishes its list of subprocessors at [https://www.atlassian.com/legal/subprocessors](https://www.atlassian.com/legal/subprocessors). FirstTry Solutions does not control that list and does not keep a separate copy. Questions about Atlassian's subprocessors should be sent to Atlassian.
 
 ---
 
-## How Subprocessor Data Flows
+## Changes
 
-```
-FirstTry App
-  ↓ uses requestJira() API
-Atlassian Forge
-  ↓ forwards requests
-Atlassian Jira Cloud
-  ↓ processes and stores
-Atlassian Subprocessors (CDN, logging, etc.)
-  ↓ per Atlassian's terms
-```
-
-FirstTry has **no control** over data handling by Atlassian subprocessors. Responsible party: Atlassian.
+If FirstTry Solutions ever proposes to engage a sub-processor, it will update this page and the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md) before the engagement begins and will give notice through the Atlassian Marketplace listing.
 
 ---
 
-## Privacy Inquiries
+## Contact
 
-For questions about how your data is processed by Atlassian's subprocessors or about
-FirstTry's data handling practices, contact: **privacy@firsttry.run**
+Questions about sub-processors: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)
 
 ---
 
 ## References
 
-- [SECURITY_OVERVIEW.md](SECURITY_OVERVIEW.md): Shared responsibility model
-- [FORGE_PLATFORM_DEPENDENCY.md](FORGE_PLATFORM_DEPENDENCY.md): Platform dependency
-- [Atlassian Subprocessor List](https://www.atlassian.com/legal/subprocessors) (external link)
-- [PRIVACY_POLICY.md](PRIVACY_POLICY.md): FirstTry privacy policy
+- [Forge Platform Dependency](FORGE_PLATFORM_DEPENDENCY.md)
+- [Privacy Policy](PRIVACY_POLICY.md)
+- [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md)
+- [Atlassian subprocessor list](https://www.atlassian.com/legal/subprocessors) (external link)

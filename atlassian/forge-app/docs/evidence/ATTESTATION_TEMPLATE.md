@@ -1,5 +1,10 @@
 # Audit Attestation Template
 
+**Version**: 5.0.0  
+**Owner**: FirstTry Solutions  
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Annual
+
 ## Attestation Metadata
 
 **Date:** YYYY-MM-DD  
@@ -15,7 +20,7 @@
 **Name:** [Your Full Name]  
 **Role:** [Security Auditor / Technical Reviewer / Compliance Officer]  
 **Organization:** [Your Organization]  
-**Email:** [your.email@example.com]  
+**Email:** [reviewer e-mail address]  
 **Date of Review:** YYYY-MM-DD
 
 ## Environment Details
