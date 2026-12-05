@@ -128,7 +128,7 @@ A: Without undue delay and within 48 hours of becoming aware, as set out in the 
 ## Legal and Contractual
 
 **Q: Which terms apply?**  
-A: The End User Terms published with the Marketplace listing bind the customer when it orders, installs or enables the app; the Terms of Service and the other pages in this Trust Center are incorporated by reference. See [TERMS_OF_SERVICE.md](../trust/TERMS_OF_SERVICE.md).
+A: Customers are bound to the End User Terms for the installed app version when they order, install or enable the app. The Links tab of the Marketplace listing version shows which terms apply. The Terms of Service, the Data Processing Agreement and the other pages in this Trust Center form part of the agreement only where those End User Terms incorporate them. The legal name, legal form, governing law and jurisdiction of the contracting party are stated in the Provider-Specific Terms published with the listing version; until they are, they are not stated in the Trust Center. See [TERMS_OF_SERVICE.md](../trust/TERMS_OF_SERVICE.md).
 
 ---
 

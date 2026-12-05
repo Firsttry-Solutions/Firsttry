@@ -47,7 +47,7 @@ A Jira administrator can delete all stored evidence in the app. Delete before un
 
 ## 8. Your role as controller
 
-You are the controller of the personal data in your Jira site (or a processor for your own customers). Provide information to your users as the law requires and respond to data subject requests. The terms between you and FirstTry Solutions are in the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md).
+You are the controller of the personal data in your Jira site (or a processor for your own customers). Provide information to your users as the law requires and respond to data subject requests. The [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md) forms part of the terms between you and FirstTry Solutions when the End User Terms for your installed app version incorporate it; see "When this DPA applies" on that page.
 
 ## 9. Sub-processor awareness
 

@@ -14,11 +14,13 @@
 
 ## 1. Contracting party and applicable terms
 
-The provider of the app "FirstTry: Audit Evidence for Jira" is FirstTry Solutions, the Atlassian Marketplace partner shown on the app's Marketplace listing (vendor ID 971245818). In these terms, "FirstTry" means that provider and "you" means the customer that orders, installs or enables the app.
+The provider of the app "FirstTry: Audit Evidence for Jira" is FirstTry Solutions, the Atlassian Marketplace partner shown on the app's Marketplace listing (vendor ID 971245818). The address shown in the Marketplace partner profile is the business address of the publisher. The legal name and legal form of the contracting party and the governing law and jurisdiction are stated in the Provider-Specific Terms published with the Marketplace listing version; until they are, they are not stated here. In these terms, "FirstTry" means the provider and "you" means the customer that orders, installs or enables the app.
 
-When you order, install or enable the app, you are bound by the End User Terms published with the Marketplace listing (Atlassian Marketplace Terms of Use, section 3.1). Governing law is as stated in those terms.
+### Which terms apply
 
-These pages are incorporated by reference into that agreement: the [Privacy Policy](PRIVACY_POLICY.md), the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md), [Security](SECURITY_OVERVIEW.md) and the [Support policy](../operations/SUPPORT_POLICY.md). If these terms conflict with the End User Terms, the End User Terms prevail.
+Customers are bound to the End User Terms when they order, install or enable the app (Atlassian Marketplace Terms of Use, section 3.1). Atlassian offers a standard, customisable End User Agreement for Marketplace apps. A partner selects it for each app version on the Links tab of the Marketplace listing, and Provider-Specific Terms entered there can customise the agreement and attach documents such as a data processing agreement. A partner may instead link its own end user licence agreement. The Links tab of the listing version you install shows which terms apply to that version, and links to them are shown at installation.
+
+These pages are not a separate agreement and do not bind you on their own. They are part of the agreement between you and FirstTry only where the End User Terms that apply to your installed version incorporate them: the [Privacy Policy](PRIVACY_POLICY.md), the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md), [Security](SECURITY_OVERVIEW.md) and the [Support policy](../operations/SUPPORT_POLICY.md). See "When this DPA applies" in the Data Processing Agreement. If the version shown to you does not reference them, contact contact.us@opsiq.solutions. If these terms conflict with the End User Terms, the End User Terms prevail.
 
 ---
 
@@ -73,7 +75,7 @@ You may stop using the app at any time by uninstalling it from your Jira Cloud a
 
 ## 7. Governing law
 
-Governing law and jurisdiction are as stated in the End User Terms.
+Governing law and jurisdiction are stated in the Provider-Specific Terms published with the Marketplace listing version; until they are, they are not stated here.
 
 ---
 

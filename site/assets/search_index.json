@@ -122,6 +122,7 @@
     "group": "Trust Center",
     "headings": [
       "1. Contracting party and applicable terms",
+      "Which terms apply",
       "2. Release covered",
       "3. License",
       "4. Provided as is",
@@ -358,7 +359,7 @@
     "group": "Trust Center",
     "headings": [
       "1. Parties and terms",
-      "2. How this DPA becomes binding",
+      "2. When this DPA applies",
       "3. Subject matter, duration, nature and purpose",
       "4. Categories of data and data subjects",
       "5. Roles",

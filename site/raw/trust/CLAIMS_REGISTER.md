@@ -51,6 +51,7 @@ Claims not in this register that use absolute language fail automated Truth Audi
 | C022 | Support is best-effort, normally within 2 business days, via contact.us@opsiq.solutions | Support | EVIDENCE | docs/operations/SUPPORT_POLICY.md | Support page states the best-effort wording and does not promise other response targets | Operations | 2026-12-05 |
 | C023 | Data stays in the customer's Atlassian-hosted Forge storage in the data-residency location of the host Jira site; FirstTry Solutions has no copy and no access path outside the installation | Data Location | EVIDENCE | docs/trust/FORGE_PLATFORM_DEPENDENCY.md | Platform dependency page states the data location | Privacy | 2026-12-05 |
 | C024 | The Data Processing Agreement text should be reviewed by qualified legal counsel before reliance | Legal | EVIDENCE | docs/trust/DATA_PROCESSING_ADDENDUM.md | DPA page carries a visible counsel review notice | Compliance | 2026-12-05 |
+| C025 | The Data Processing Agreement and the Terms of Service bind a customer only where the End User Terms for the installed app version incorporate them; the legal name, legal form, governing law and jurisdiction of the contracting party are not stated in the Trust Center until the Provider-Specific Terms state them | Legal | EVIDENCE | docs/trust/TERMS_OF_SERVICE.md | Both pages state how customers become bound and carry no legal name, legal form, governing law or jurisdiction | Compliance | 2026-12-05 |
 
 ---
 
@@ -127,6 +128,7 @@ Claims are reviewed each quarter and whenever a release changes what the app rea
 |---------|------|---------|-------------|
 | 1.0 | 2026-02-26 | Initial Claims Register with 15 claims and banned phrases | Security Team |
 | 5.0.0 | 2026-12-05 | Rewritten for release 3.0.0: personal data, retention, deletion, authorisation, support wording, data location and DPA claims | Security Team |
+| 5.0.1 | 2026-12-05 | Added C025 on how the Terms and DPA bind customers | Security Team |
 
 ---
 
