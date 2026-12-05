@@ -32,6 +32,9 @@ jobs:
           cache: 'npm'
           cache-dependency-path: 'atlassian/forge-app/package-lock.json'
 
+      - name: Install ripgrep (required by the contact-consistency check in the build)
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+
       - name: Install dependencies
         working-directory: atlassian/forge-app
         run: npm ci
