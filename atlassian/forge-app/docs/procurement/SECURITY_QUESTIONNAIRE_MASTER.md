@@ -12,7 +12,7 @@
 
 This document contains pre-answered security questionnaire items for vendor diligence. Copy relevant Q&A into your vendor assessment tool or procurement system. Each answer references supporting documentation.
 
-The answers describe release 3.0.0 of the app. Release 3.0.0 has been submitted to the Atlassian Marketplace and is pending review; it is not available from the Marketplace until it is approved and published.
+The answers describe release 3.0.0 of the app. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 

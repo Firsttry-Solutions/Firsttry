@@ -61,7 +61,7 @@ We do not support:
 
 ## 4. Supported versions
 
-Support covers the most recently published release of the app on the Atlassian Marketplace. Release 3.0.0 has been submitted to the Atlassian Marketplace and is pending review; it is not available from the Marketplace until it is approved and published. The documentation in this Trust Center describes release 3.0.0.
+Support covers the most recently published release of the app on the Atlassian Marketplace. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence. The documentation in this Trust Center describes release 3.0.0.
 
 ---
 

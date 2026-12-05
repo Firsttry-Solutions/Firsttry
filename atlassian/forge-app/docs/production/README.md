@@ -108,9 +108,6 @@ The verifier:
   - Current status: 5 PASS, 2 PARTIAL, 1 NOT PROVEN, 1 BLOCKER
   - Overall verdict: Not production ready (2 blockers need resolution)
 
-### Audit Summary
-- [AUDIT_SUMMARY.md](AUDIT_SUMMARY.md)
-  - Executive summary of findings
   - Critical path to production readiness
   - Timeline: 2-3 hours to PASS all criteria
 
@@ -271,7 +268,7 @@ PROD_READY_VERDICT.txt   Final one-line verdict (FAIL for this audit)
 ## 📝 How to Use These Deliverables
 
 ### For Repository Managers
-1. Review [AUDIT_SUMMARY.md](AUDIT_SUMMARY.md) - 5 min executive briefing
+1. Review [00_PRODUCTION_READY_INDEX.md](00_PRODUCTION_READY_INDEX.md) - executive index
 2. Check [00_PRODUCTION_READY_INDEX.md](00_PRODUCTION_READY_INDEX.md) - Track CR status
 3. Run [run_prod_ready_audit.sh](../trust/generated/repo_refs.md) - To re-verify
 

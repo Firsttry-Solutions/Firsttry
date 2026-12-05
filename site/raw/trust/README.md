@@ -5,7 +5,9 @@
 **Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 
-This section documents the security, privacy and data handling of release 3.0.0 of the app "FirstTry: Audit Evidence for Jira". Release 3.0.0 has been submitted to the Atlassian Marketplace and is pending review.
+Last updated: 2026-12-05
+
+This section documents the security, privacy and data handling of release 3.0.0 of the app "FirstTry: Audit Evidence for Jira". Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ## Policies
 

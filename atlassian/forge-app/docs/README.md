@@ -14,7 +14,13 @@
 → **[trust/README.md](trust/README.md)** — Trust & Transparency Center (privacy, security, support)  
 → **[trust/privacy-policy.md](trust/privacy-policy.md)** — Privacy policy and data practices  
 → **[trust/security.md](trust/security.md)** — Security overview and controls  
-→ **[trust/vulnerability-disclosure.md](trust/vulnerability-disclosure.md)** — How to report security issues
+→ **[trust/vulnerability-disclosure.md](trust/vulnerability-disclosure.md)** — How to report security issues  
+→ **[trust/data-retention-deletion.md](trust/data-retention-deletion.md)** — Retention periods and deletion  
+→ **[trust/data-processing.md](trust/data-processing.md)** — Data flow, storage locations and purposes  
+→ **[trust/access-scope-and-permissions.md](trust/access-scope-and-permissions.md)** — Forge scopes and read-only guarantees  
+→ **[trust/subprocessors.md](trust/subprocessors.md)** — Sub-processors  
+→ **[trust/support-sla.md](trust/support-sla.md)** — Support channels and response  
+→ **[trust/incident-response.md](trust/incident-response.md)** — Incident handling
 
 ### For Enterprise Procurement/CISO
 → **[procurement/ENTERPRISE_SECURITY_PACK_INDEX.md](procurement/ENTERPRISE_SECURITY_PACK_INDEX.md)** — Master index for all security documentation  
@@ -42,7 +48,7 @@
 
 **Core Docs**: [PRIVACY.md](PRIVACY.md), [TERMS.md](TERMS.md), [SECURITY.md](SECURITY.md), [SUPPORT.md](SUPPORT.md), [DATA_RETENTION.md](DATA_RETENTION.md)  
 **Technical Docs**: [EXTERNAL_APIS.md](EXTERNAL_APIS.md), [SCOPES_JUSTIFICATION.md](SCOPES_JUSTIFICATION.md), [ARCHITECTURE_DIAGRAM.md](trust/stubs/ARCHITECTURE_DIAGRAM.md), [EVIDENCE_INTEGRITY.md](EVIDENCE_INTEGRITY.md), [EXPORT_FORMAT.md](EXPORT_FORMAT.md)  
-**Operational Docs**: [UNINSTALL.md](UNINSTALL.md), [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md), [AUDIT_USAGE_GUIDE.md](trust/stubs/AUDIT_USAGE_GUIDE.md)
+**Operational Docs**: [UNINSTALL.md](UNINSTALL.md), [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md)
 
 ---
 

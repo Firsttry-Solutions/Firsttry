@@ -6,7 +6,7 @@
 **Review Cycle**: Annual (Interim updates after material security events or platform changes)
 **Doc ID**: FT-TRUST-001  
 
-This page describes release 3.0.0 of the Atlassian Forge app "FirstTry: Audit Evidence for Jira", published by FirstTry Solutions (Atlassian Marketplace vendor ID 971245818). Release 3.0.0 has been submitted to the Atlassian Marketplace and is pending review; it is not available from the Marketplace until it is approved and published.
+This page describes release 3.0.0 of the Atlassian Forge app "FirstTry: Audit Evidence for Jira", published by FirstTry Solutions (Atlassian Marketplace vendor ID 971245818). Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 

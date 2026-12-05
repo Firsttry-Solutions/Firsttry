@@ -25,7 +25,7 @@ SCOPES=()
 if [[ -f "$MANIFEST_PATH" ]]; then
   # Extract scopes using yq or grep
   if command -v yq &>/dev/null; then
-    SCOPES_RAW=$(yq '.permissions.scopes[]' "$MANIFEST_PATH" 2>/dev/null || echo "")
+    SCOPES_RAW=$(yq '.permissions.scopes[]' "$MANIFEST_PATH" 2>/dev/null | tr -d '"' || echo "")
   else
     # Fallback: grep-based extraction (stop at next top-level key)
     SCOPES_RAW=$(grep -A 20 'permissions:' "$MANIFEST_PATH" | grep -A 10 'scopes:' | grep '^\s*-' | grep -v 'key:' | sed 's/^\s*-\s*//' || echo "")
@@ -41,7 +41,7 @@ echo "  Scopes found: ${#SCOPES[@]}"
 HAS_WEBTRIGGER=false
 HAS_SCHEDULED=false
 if [[ -f "$MANIFEST_PATH" ]]; then
-  if grep -q 'function:' "$MANIFEST_PATH" || grep -q 'webtrigger:' "$MANIFEST_PATH"; then
+  if grep -q 'webtrigger:' "$MANIFEST_PATH"; then
     HAS_WEBTRIGGER=true
   fi
   if grep -q 'scheduled:' "$MANIFEST_PATH" || grep -q 'trigger:' "$MANIFEST_PATH"; then

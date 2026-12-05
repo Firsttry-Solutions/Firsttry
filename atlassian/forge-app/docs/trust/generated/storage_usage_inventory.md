@@ -1,8 +1,6 @@
 # Storage Usage Inventory
 
 **Auto-generated from:** Product facts extraction
-**Generated at:** 2026-03-02T10:48:16Z
-**Git SHA:** 273236282e09f08b5c91e691340dc080c11119f7
 
 <!-- BEGIN: GENERATED -->
 
@@ -12,11 +10,10 @@ This file documents Forge storage API usage detected in the codebase.
 
 **Detected storage API calls in `src/**`:** 100
 
-The app uses Forge's built-in storage API (`storage.set()`, `storage.get()`) for:
+The app uses Forge storage in the customer's installation for:
 
-- App configuration persistence
-- Audit trail / activity log
-- User preferences (if applicable)
+- Snapshots, integrity chain entries, history index and export history
+- Deletion job progress and the short-lived deletion-confirmation record
 
 **Isolation:** Forge storage is app-scoped and isolated per installation.
 **Encryption:** Managed by Atlassian Forge platform (encryption at rest).

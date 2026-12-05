@@ -151,7 +151,7 @@
       "Customer-controlled",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-007 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-007 This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet"
   },
   {
     "title": "Resolver Inventory (0 mutations)",
@@ -166,7 +166,7 @@
       "HTTP methods",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual (Updated when the resolver list changes) Doc ID : FT-TRUST-008 This document applies to release 3.0.0 of the app (submitted to th"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual (Updated when the resolver list changes) Doc ID : FT-TRUST-008 This document describes release 3.0.0, which is being prepared for"
   },
   {
     "title": "Data Flow",
@@ -184,7 +184,7 @@
       "What is not evaluated",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-009 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-009 This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet"
   },
   {
     "title": "Data Classification and PII",
@@ -202,7 +202,7 @@
       "Contact",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-010 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-010 This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet"
   },
   {
     "title": "Architecture",
@@ -217,7 +217,7 @@
       "Platform dependency",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-011 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-011 This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet"
   },
   {
     "title": "Forge Platform Dependency",
@@ -258,7 +258,7 @@
       "Summary: shared responsibility",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-013 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-013 This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet"
   },
   {
     "title": "Claims Register (Truth Audit)",
@@ -277,7 +277,7 @@
       "Version History",
       "Amendment Procedure"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Security Team Last Updated : 2026-12-05 Review Cycle : Quarterly Doc ID : FT-TRUST-014 This register applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending r"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Security Team Last Updated : 2026-12-05 Review Cycle : Quarterly Doc ID : FT-TRUST-014 This register describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is "
   },
   {
     "title": "Uninstall and Deletion",
@@ -292,7 +292,7 @@
       "Requests",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-015 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-015 This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet"
   },
   {
     "title": "Export Spec",
@@ -307,7 +307,7 @@
       "Export history and downloaded packs",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-016 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-016 This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet"
   },
   {
     "title": "Ledger Crypto Spec",
@@ -322,7 +322,7 @@
       "What the chain does and does not show",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-017 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-017 This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet"
   },
   {
     "title": "Serialization Schema",
@@ -336,7 +336,7 @@
       "CSV files in the evidence pack",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-018 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review)."
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-018 This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet"
   },
   {
     "title": "Security TXT",
@@ -578,7 +578,7 @@
       "6. Monitoring by FirstTry Solutions",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-OPS-010 This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review). -"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-OPS-010 This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet a"
   },
   {
     "title": "Secrets Management",

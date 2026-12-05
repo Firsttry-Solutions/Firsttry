@@ -6,7 +6,7 @@
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-009  
 
-This document applies to release 3.0.0 of the app (submitted to the Atlassian Marketplace, pending review).
+This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 

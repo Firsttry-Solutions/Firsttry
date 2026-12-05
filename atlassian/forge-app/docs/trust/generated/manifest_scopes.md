@@ -1,8 +1,6 @@
 # Manifest Scopes Reference
 
 **Auto-generated from:** `manifest.yml`
-**Generated at:** 2026-03-02T10:48:16Z
-**Git SHA:** 273236282e09f08b5c91e691340dc080c11119f7
 
 <!-- BEGIN: GENERATED -->
 
@@ -12,9 +10,9 @@ This file documents the Forge permission scopes declared in the app manifest.
 
 | Scope | Purpose |
 |-------|---------|
-| `read:jira-user` | Read user profile information from Jira |
-| `read:jira-work` | Read issue, project, and work data from Jira |
-| `storage:app` | Store app configuration and audit trail in Forge storage |
+| `read:jira-user` | Read the Jira user list during an administrator-started collection |
+| `read:jira-work` | Read project, project role, group and permission scheme configuration |
+| `storage:app` | Store evidence and integrity records in the app's own storage |
 
 
 ## Notes

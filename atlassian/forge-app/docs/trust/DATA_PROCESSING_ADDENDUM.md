@@ -10,7 +10,7 @@
 
 > **This DPA text should be reviewed by qualified legal counsel before reliance.**
 
-This Data Processing Agreement ("DPA") applies to release 3.0.0 of the Atlassian Forge app "FirstTry: Audit Evidence for Jira" (app key `com.firsttry.audit-evidence-jira`, Atlassian Marketplace listing 3096130889). Release 3.0.0 has been submitted to the Atlassian Marketplace and is pending review; it is not available from the Marketplace until it is approved and published.
+This Data Processing Agreement ("DPA") applies to release 3.0.0 of the Atlassian Forge app "FirstTry: Audit Evidence for Jira" (app key `com.firsttry.audit-evidence-jira`, Atlassian Marketplace listing 3096130889). Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 

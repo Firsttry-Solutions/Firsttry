@@ -1,18 +1,34 @@
-# Data Retention and Deletion (superseded)
+# Data Retention and Deletion
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
 **Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 
+Last updated: 2026-12-05
+
+This short page summarises the topic for release 3.0.0 of the app and points to the authoritative page. The authoritative pages are the [Privacy Policy](PRIVACY_POLICY.md) and [Uninstall and Deletion](UNINSTALL_DELETION.md).
+
 ---
 
-This page is superseded. An earlier version of this page described behaviour that does not match release 3.0.0 of the app, so its content has been withdrawn.
+## Retention periods
 
-The current information is in [Uninstall and Deletion](UNINSTALL_DELETION.md).
+Snapshots, integrity chain entries and the history index: 90 days (not configurable). Deletion-confirmation record: 10 minutes.
 
-The customer data processing terms are in the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md).
+## Deletion process
 
-Retention is described in [Privacy Policy](PRIVACY_POLICY.md).
+A Jira administrator can delete all stored evidence in the app (typed DELETE confirmation; large histories are deleted in stages, oldest first). After uninstall, Atlassian keeps soft-deleted copies under its own retention policy, documented as 28 days; the app cannot shorten this.
 
-Questions: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)
+## Customer request
+
+Questions or requests can be sent to [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions). Because FirstTry Solutions has no copy of customer evidence, deletion is performed by the customer's Jira administrator in the app.
+
+<!-- BEGIN: GENERATED_FACTS -->
+### Retention & Deletion (Generated)
+
+**Retention policy:** fixed_days (90 days)
+
+Release 3.0.0. Stored evidence has a 90-day time-to-live that is not configurable. Expired records are refused on read before Atlassian physically deletes them (documented up to 48 hours). A Jira administrator can delete all stored evidence in the app at any time. After uninstall Atlassian keeps soft-deleted copies under its own retention policy, documented as 28 days. The deletion-confirmation record is stored for 10 minutes.
+
+**How to delete:** A Jira administrator can delete all stored evidence in the app. See the Uninstall and Deletion page. Questions: contact.us@opsiq.solutions
+<!-- END: GENERATED_FACTS -->
