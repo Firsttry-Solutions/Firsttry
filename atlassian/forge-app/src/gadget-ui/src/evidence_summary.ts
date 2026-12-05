@@ -163,6 +163,7 @@ export function renderEvidenceSummary(state: any): HTMLElement {
     if (cf) {
       const nice = (k: string) => k.replace(':', ' on ');
       const reasonText: Record<string, string> = {
+        HISTORY_TRIMMED: 'the stored assessment history was trimmed to fit storage, so earlier assessments are no longer all available',
         EARLIER_HISTORY_TRUNCATED: 'the stored list of earlier findings was truncated at 300 entries',
         MISSING_PROJECT_IDENTITY: 'some earlier findings have no recorded project identity',
         NEWER_EVIDENCE_UNAVAILABLE: 'the later snapshot could not be read for this comparison',

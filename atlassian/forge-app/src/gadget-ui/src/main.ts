@@ -4796,6 +4796,12 @@ async function collectFirstEvidence(btn: HTMLButtonElement, statusEl: HTMLElemen
       btn.textContent = 'Refresh now';
       return;
     }
+    if (result?.error?.code === 'SNAPSHOT_TOO_LARGE') {
+      say(String(result.error.message || 'The evidence snapshot is too large to store. Nothing was stored and no data was lost.'));
+      btn.disabled = false;
+      btn.textContent = 'Refresh now';
+      return;
+    }
     const ref = String(result?.traceId || result?.error?.traceId || '').slice(0, 40);
     console.log('[FT_FIRST_RUN_COLLECT_FAILED]', JSON.stringify({ code: result?.error?.code || null, ui_req_id: FT_UI_REQ_ID }));
     say('Evidence collection did not complete. Select Refresh now to try again.' + (ref ? ` (reference ${ref})` : ''));

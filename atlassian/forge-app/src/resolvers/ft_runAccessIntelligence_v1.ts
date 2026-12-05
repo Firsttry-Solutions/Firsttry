@@ -30,6 +30,7 @@ import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../governance/snapshot
 import { fetchAccessGrants } from './accessGrants';
 import { isJiraAdmin } from '../security/requireJiraAdmin';
 import { findingKeyIndex } from './findingLifecycle';
+import { boundHistoryIndex, firstOversize, KVS_VALUE_LIMIT_BYTES } from '../infra/valueLimits';
 import { buildCoverage, evaluateAccountCoverage, evaluateProjectCoverage, projectIdentity, projectIdOf, projectPageVerdict, retryAfterSeconds, httpFailureCode, type AdminListing, type Listing } from './coverage';
 import * as crypto from 'crypto';
 import { failClosed } from '../shared/failClosed';
@@ -255,6 +256,18 @@ export const handler = async (request: any): Promise<any> => {
     const idByKey = new Map<string, string | null>(projects.map((p: any) => [String(p.key ?? p.id ?? ''), projectIdOf(p)]));
     const keyIndex = findingKeyIndex(snapshot.accessGrants, idByKey);
     entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, projectSetHash, coverage: coverage.overall, projectsCoverage: coverage.projects.state, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0, ...keyIndex, grantsStatus: snapshot.accessGrants?.status ?? 'NOT_EVALUATED' });
+    // PRE-FLIGHT (before ANY write, including the hash chain): serialise exactly what the atomic commit will write and refuse what the key-value store would reject.
+    // The chain entry is registered before the commit, so a value rejected at commit time would leave a chain entry for a snapshot that was never stored.
+    // The history index is only a summary: its oldest entries are dropped to keep it within budget (snapshots are never touched).
+    const indexValue = boundHistoryIndex(liveHistory(entries), Number(prev?.entriesDropped) > 0 ? Number(prev.entriesDropped) : 0);
+    const oversize = firstOversize([['snapshot', snapshot], ['latest-snapshot pointer', dashboardMeta], ['history index', indexValue]]);
+    if (oversize) {
+      const kib = (b: number) => (b / 1024).toFixed(1);
+      const reason = `The evidence snapshot is too large to store: the ${oversize.value} would be ${kib(oversize.bytes)} KiB, above the ${kib(oversize.limitBytes)} KiB allowed for one stored record (the platform limit is ${kib(KVS_VALUE_LIMIT_BYTES)} KiB). Nothing was stored, earlier evidence is unchanged and no data was lost. This site has ${projects.length} projects visible to the app; a collection with fewer projects can be stored.`;
+      console.error(JSON.stringify({ marker: '[FT_ACCESS_SNAPSHOT_TOO_LARGE]', value: oversize.value, bytes: oversize.bytes, limitBytes: oversize.limitBytes, projects: projects.length }));
+      return { ok: false, status: 'FAILED', reasonCode: 'SNAPSHOT_TOO_LARGE', reason, error: { code: 'SNAPSHOT_TOO_LARGE', message: reason }, details: { value: oversize.value, bytes: oversize.bytes, limitBytes: oversize.limitBytes, projects: projects.length } };
+    }
+
     // STEP 10 (before persistence): REGISTER the snapshot in the hash chain. The chain entry names the snapshot key, so every snapshot that is
     // ever persisted is already recorded in a strictly enumerable list; a failure here persists nothing.
     // Build a minimal valid SnapshotPayload for the hash chain. No PII, only structural governance metadata.
@@ -287,7 +300,7 @@ export const handler = async (request: any): Promise<any> => {
     await commitWithRetention([
       [snapshotId, snapshot],
       ['ft:snapshot:last:v1', dashboardMeta],
-      ['ft:snapshot:index:v1', { schemaVersion: 1, entries: liveHistory(entries) }],
+      ['ft:snapshot:index:v1', indexValue],
       ['ft:snapshot:latest:governance', dashboardMeta],
     ]);
 

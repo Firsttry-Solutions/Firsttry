@@ -61,7 +61,7 @@ export function classifyFindings(olderKeys: string[], olderIds: Record<string, s
 }
 
 /** Why a comparison cannot establish sufficient evidence. Disclosed to the administrator with the counts. */
-export type IncompleteReason = 'EARLIER_HISTORY_TRUNCATED' | 'MISSING_PROJECT_IDENTITY' | 'NEWER_EVIDENCE_UNAVAILABLE' | 'NEWER_EVIDENCE_INSUFFICIENT';
+export type IncompleteReason = 'HISTORY_TRIMMED' | 'EARLIER_HISTORY_TRUNCATED' | 'MISSING_PROJECT_IDENTITY' | 'NEWER_EVIDENCE_UNAVAILABLE' | 'NEWER_EVIDENCE_INSUFFICIENT';
 
 /**
  * Policy (no presentation-only exception): when `incompleteComparison` is true, `resolved` and `new` are EMPTY (findings that could individually have been
@@ -99,6 +99,8 @@ export function compareFindings(older: any, newer: any, newerPayload: any | null
   const olderMissingIdentity = older.findingKeys.some((k: string) => !olderIds?.[projectOfKey(k)]);
   const incompleteReasons: IncompleteReason[] = [];
   if (olderTruncated) incompleteReasons.push('EARLIER_HISTORY_TRUNCATED');
+  // The history index was trimmed to fit storage and this entry is the oldest that survived: its predecessors are no longer available to compare against.
+  if (older.predecessorTrimmed === true || newer.predecessorTrimmed === true) incompleteReasons.push('HISTORY_TRIMMED');
   if (olderMissingIdentity) incompleteReasons.push('MISSING_PROJECT_IDENTITY');
   if (!evidence) incompleteReasons.push('NEWER_EVIDENCE_UNAVAILABLE');
   else if (!evidence.hasCoverage || !evidence.identityComplete || evidence.permissionSchemesState !== 'COMPLETE') incompleteReasons.push('NEWER_EVIDENCE_INSUFFICIENT');
