@@ -20,6 +20,9 @@ export type FindingState = 'RISK_REMAINS' | 'RESOLVED_VERIFIED' | 'NOT_VISIBLE' 
 
 export const MAX_FINDING_KEYS = 300;
 
+/** The single definition of a finding's identity across assessments: "<finding id>:<Jira project ID>" (never the project key). */
+export const findingIdentityOf = (findingId: string, projectId: string): string => `${findingId}:${projectId}`;
+
 export const projectOfKey = (k: string): string => k.slice(k.indexOf(':') + 1);
 export const findingOfKey = (k: string): string => k.slice(0, k.indexOf(':'));
 
@@ -50,7 +53,7 @@ export function classifyFindings(olderKeys: string[], olderIds: Record<string, s
   for (const k of olderKeys) {
     const id = olderIds?.[projectOfKey(k)];
     if (!id || !newer) { out.coverageIncomplete.push(k); continue; }
-    if (newer.findingIdentities.has(`${findingOfKey(k)}:${id}`)) { out.riskRemains.push(k); continue; }
+    if (newer.findingIdentities.has(findingIdentityOf(findingOfKey(k), id))) { out.riskRemains.push(k); continue; }
     if (!newer.hasCoverage || !newer.identityComplete) out.coverageIncomplete.push(k);
     else if (!newer.inventoryIds.has(id)) out.notVisible.push(k);
     else if (newer.grantsStatus === 'NOT_EVALUATED' || !newer.evaluatedIds.has(id)) out.verificationFailed.push(k);
@@ -90,7 +93,7 @@ export function compareFindings(older: any, newer: any, newerPayload: any | null
       identityComplete: inv.length === 0 || [...idByKey.values()].every(v => v !== null),
       inventoryIds: new Set<string>([...idByKey.values()].filter((v): v is string => v !== null)),
       evaluatedIds: new Set<string>(((newerPayload.accessGrants?.projects ?? []) as any[]).map(p => idByKey.get(String(p.key))).filter((v): v is string => !!v)),
-      findingIdentities: new Set<string>(newerPairs.filter(p => p.id).map(p => `${p.finding}:${p.id}`)),
+      findingIdentities: new Set<string>(newerPairs.filter(p => p.id).map(p => findingIdentityOf(p.finding, p.id as string))),
     };
   }
   const c = classifyFindings(older.findingKeys, olderIds, evidence);
@@ -105,8 +108,8 @@ export function compareFindings(older: any, newer: any, newerPayload: any | null
   const incompleteComparison = incompleteReasons.length > 0;
   // Withhold: entries that would individually verify as resolved are not claimed while the comparison is incomplete.
   const withheld = incompleteComparison ? c.resolved : [];
-  const olderIdentities = new Set<string>(older.findingKeys.map((k: string) => `${findingOfKey(k)}:${olderIds?.[projectOfKey(k)] ?? ''}`));
-  const fresh = incompleteComparison ? [] : newerPairs.filter(p => !p.id || !olderIdentities.has(`${p.finding}:${p.id}`)).map(p => `${p.finding}:${p.key}`);
+  const olderIdentities = new Set<string>(older.findingKeys.map((k: string) => findingIdentityOf(findingOfKey(k), olderIds?.[projectOfKey(k)] ?? '')));
+  const fresh = incompleteComparison ? [] : newerPairs.filter(p => !p.id || !olderIdentities.has(findingIdentityOf(p.finding, p.id))).map(p => `${p.finding}:${p.key}`);
   return {
     resolved: incompleteComparison ? [] : c.resolved.slice(0, 100),
     new: fresh.slice(0, 100),

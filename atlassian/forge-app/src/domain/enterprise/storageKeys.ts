@@ -1,0 +1,145 @@
+/**
+ * Storage key registry for future governance records: constants and pure builders only. Nothing here reads or writes storage.
+ *
+ *  - Every family lives under `ft:gov:v1:` (no tenant or installation id: storage is per installation already, X11). A prefix is never a prefix of another.
+ *  - TTL class per family: RAW_90D (transient working data, same 90 days as raw evidence) or AUDIT_PERIOD_MAX_365D (durable governance records). Forge KVS TTL
+ *    cannot exceed one year, so 400-day audit periods are NOT achievable by TTL (r64 traceability K10); the audit class here is the ceiling of 365 days and the
+ *    configured period is a later policy decision that must stay <= this ceiling.
+ *  - Value budget: 240 KiB per KVS value (valueBudget.ts). `planShards` is the sharding spec: deterministic, order-preserving, refuses an item that cannot fit.
+ *  - DELETION_COVERAGE declares every prefix the "delete all stored evidence" tool MUST cover (P06/K25). The tool is not changed by this slice: the table says
+ *    which rows are not wired yet, and a test keeps the table honest against the tool's source.
+ *  - Idempotency needs no index family: the record id is derived from (kind, idempotency key), so the record key itself is the dedupe key and a create-only
+ *    write collides on a duplicate.
+ */
+import { RECORD_ID_PREFIX, RECORD_KINDS, type RecordKind } from './governanceRecord';
+export { KVS_VALUE_BUDGET_BYTES } from './valueBudget';
+import { KVS_VALUE_BUDGET_BYTES } from './valueBudget';
+
+export const KEY_NAMESPACE = 'ft:gov:v1:';
+export const KVS_KEY_MAX_LENGTH = 500;
+export const MAX_KVS_TTL_DAYS = 365;
+export const TTL_CLASSES = Object.freeze({
+  RAW_90D: Object.freeze({ unit: 'DAYS' as const, value: 90 }),
+  AUDIT_PERIOD_MAX_365D: Object.freeze({ unit: 'DAYS' as const, value: MAX_KVS_TTL_DAYS }),
+});
+export type TtlClass = keyof typeof TTL_CLASSES;
+
+export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'JOB_STATE' | 'HISTORY_PAGE' | 'HISTORY_INDEX';
+export interface KeyFamily { prefix: string; ttlClass: TtlClass; recordKind: RecordKind | null; description: string }
+
+const rec = (seg: string, kind: RecordKind, description: string): KeyFamily => ({ prefix: `${KEY_NAMESPACE}${seg}:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: kind, description });
+export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.freeze({
+  SCHEDULE_RUN: rec('run', 'SCHEDULE_RUN', 'Run ledger entries: one record per collection slot (started, finished, skipped, interrupted).'),
+  POLICY_EVAL: rec('pev', 'POLICY_EVAL', 'Policy evaluations: result of one policy version against one assessment.'),
+  CAMPAIGN: rec('cmp', 'CAMPAIGN', 'Access review campaigns: scope by project ID, period, cadence.'),
+  REVIEW_ITEM: rec('rvw', 'REVIEW_ITEM', 'Review items inside a campaign, bound to a finding identity and an evidence reference.'),
+  DECISION: rec('dec', 'DECISION', 'Review decisions (accept risk, plan remediation, false positive, defer), append-only.'),
+  APPROVAL: rec('apr', 'APPROVAL', 'Approvals and sign-offs of a review item by a different actor, append-only.'),
+  EXCEPTION: rec('exc', 'EXCEPTION', 'Accepted-risk exceptions with an expiry; renewal is a new record that supersedes.'),
+  REMEDIATION: rec('rem', 'REMEDIATION', 'Remediation plan records (read-only against Jira): expected date, status, evidence link.'),
+  VERIFICATION: rec('ver', 'VERIFICATION', 'Remediation verification outcomes bound to a sufficient evidence reference.'),
+  POLICY_VERSION: { prefix: `${KEY_NAMESPACE}policy:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Immutable policy versions keyed by policy id and zero-padded version number.' },
+  EVIDENCE_REF: { prefix: `${KEY_NAMESPACE}evref:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Evidence references (hash and coverage summary) that outlive the raw snapshot they cite.' },
+  LINEAGE_HEAD: { prefix: `${KEY_NAMESPACE}head:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Head pointer of a supersession lineage (latest record id and hash) per kind and root record.' },
+  DATASET_CHUNK: { prefix: `${KEY_NAMESPACE}chunk:`, ttlClass: 'RAW_90D', recordKind: null, description: 'Immutable evidence chunks of a sharded dataset (raw evidence class: expires with raw snapshots).' },
+  DATASET_MANIFEST: { prefix: `${KEY_NAMESPACE}manifest:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Chunk manifests: complete ordered chunk inventory and dataset hash; the manifest write is the commit of a dataset and is always the last write.' },
+  JOB_STATE: { prefix: `${KEY_NAMESPACE}job:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Collection job draft record naming the datasets a snapshot job must complete before it can be presented as evidence.' },
+  HISTORY_PAGE: { prefix: `${KEY_NAMESPACE}hpage:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Immutable history page holding a bounded number of entries under the page byte budget.' },
+  HISTORY_INDEX: { prefix: `${KEY_NAMESPACE}hindex:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Bounded index of history pages (page refs with hashes); full indexes roll over to a new history segment.' },
+  RUN_CHECKPOINT: { prefix: `${KEY_NAMESPACE}ckpt:`, ttlClass: 'RAW_90D', recordKind: null, description: 'Transient collection checkpoints for a chunked run; discarded with raw evidence retention.' },
+});
+
+export const ttlFor = (id: KeyFamilyId): { unit: 'DAYS'; value: number } => {
+  const f = KEY_FAMILIES[id];
+  if (!f) throw new Error('KEY_FAMILY_UNKNOWN');
+  return TTL_CLASSES[f.ttlClass];
+};
+
+const PART_RE = /^[A-Za-z0-9._-]{1,128}$/;
+const part = (v: unknown): string => { if (typeof v !== 'string' || !PART_RE.test(v)) throw new Error('KEY_PART_INVALID'); return v; };
+const finish = (key: string): string => { if (key.length > KVS_KEY_MAX_LENGTH || !/^[A-Za-z0-9:._-]+$/.test(key)) throw new Error('KEY_INVALID'); return key; };
+const pad = (n: unknown): string => { if (!Number.isInteger(n) || (n as number) < 1 || (n as number) > 9_999_999_999) throw new Error('KEY_PART_INVALID'); return String(n).padStart(10, '0'); };
+const idx = (n: unknown): number => { if (!Number.isInteger(n) || (n as number) < 0 || (n as number) > 9_999_999_999) throw new Error('KEY_PART_INVALID'); return n as number; };
+const familyOfKind = (kind: RecordKind): KeyFamilyId => { if (!RECORD_KINDS.includes(kind)) throw new Error('KEY_KIND_UNKNOWN'); return kind; };
+
+/** Key of a governance record. The record id must carry the prefix of the kind (a decision id cannot be stored under the approval family). */
+export function recordKey(kind: RecordKind, recordId: string): string {
+  const id = part(recordId);
+  if (!id.startsWith(`${RECORD_ID_PREFIX[familyOfKind(kind)]}_`)) throw new Error('KEY_RECORD_ID_KIND_MISMATCH');
+  return finish(`${KEY_FAMILIES[kind].prefix}${id}`);
+}
+export const policyVersionKey = (policyId: string, version: number): string => finish(`${KEY_FAMILIES.POLICY_VERSION.prefix}${part(policyId)}:${pad(version)}`);
+export const evidenceRefKey = (snapshotId: string): string => finish(`${KEY_FAMILIES.EVIDENCE_REF.prefix}${part(snapshotId)}`);
+export const lineageHeadKey = (kind: RecordKind, rootRecordId: string): string => finish(`${KEY_FAMILIES.LINEAGE_HEAD.prefix}${familyOfKind(kind).toLowerCase()}:${part(rootRecordId)}`);
+export const chunkKey = (datasetId: string, index: number): string => finish(`${KEY_FAMILIES.DATASET_CHUNK.prefix}${part(datasetId)}:${String(idx(index)).padStart(10, '0')}`);
+export const manifestKey = (datasetId: string): string => finish(`${KEY_FAMILIES.DATASET_MANIFEST.prefix}${part(datasetId)}`);
+export const jobKey = (jobId: string): string => finish(`${KEY_FAMILIES.JOB_STATE.prefix}${part(jobId)}`);
+export const historyPageKey = (historyId: string, pageIndex: number): string => finish(`${KEY_FAMILIES.HISTORY_PAGE.prefix}${part(historyId)}:${String(idx(pageIndex)).padStart(10, '0')}`);
+export const historyIndexKey = (historyId: string): string => finish(`${KEY_FAMILIES.HISTORY_INDEX.prefix}${part(historyId)}`);
+export const runCheckpointKey = (runId: string): string => finish(`${KEY_FAMILIES.RUN_CHECKPOINT.prefix}${part(runId)}`);
+
+/** The family a key belongs to, or null (foreign key, or the bare prefix). */
+export function familyForKey(key: string): KeyFamilyId | null {
+  if (typeof key !== 'string') return null;
+  for (const id of Object.keys(KEY_FAMILIES) as KeyFamilyId[]) {
+    const p = KEY_FAMILIES[id].prefix;
+    if (key.startsWith(p) && key.length > p.length) return id;
+  }
+  return null;
+}
+
+// ---- sharding spec -------------------------------------------------------------------------------------------------------------------------------
+
+/** Shard `index` (0-based) of a record that does not fit one value: `<base>:s:<10-digit index>`; stays inside the base key's family. */
+export function shardKey(baseKey: string, index: number): string {
+  if (familyForKey(baseKey) === null) throw new Error('SHARD_BASE_NOT_A_GOVERNANCE_KEY');
+  if (!Number.isInteger(index) || index < 0 || index > 9_999_999_999) throw new Error('SHARD_INDEX_INVALID');
+  return finish(`${baseKey}:s:${String(index).padStart(10, '0')}`);
+}
+
+export type ShardPlan = { ok: true; shards: Array<{ index: number; ids: string[]; bytes: number }> } | { ok: false; error: string };
+
+/**
+ * Deterministic, order-preserving first-fit packing of items (id + serialized byte size) into shards no larger than the budget. An item larger than the
+ * budget is refused (never truncated or split silently): the caller must break the item itself. Ids must be unique and non-empty.
+ */
+export function planShards(items: ReadonlyArray<{ id: string; bytes: number }>, budget: number = KVS_VALUE_BUDGET_BYTES): ShardPlan {
+  if (!Array.isArray(items)) return { ok: false, error: 'ITEMS_NOT_AN_ARRAY' };
+  if (!Number.isInteger(budget) || budget <= 0 || budget > KVS_VALUE_BUDGET_BYTES) return { ok: false, error: 'BUDGET_INVALID' };
+  const seen = new Set<string>(); const shards: Array<{ index: number; ids: string[]; bytes: number }> = [];
+  for (const it of items) {
+    if (!it || typeof it.id !== 'string' || it.id === '') return { ok: false, error: 'ITEM_ID_INVALID' };
+    if (!Number.isInteger(it.bytes) || it.bytes < 0) return { ok: false, error: `ITEM_BYTES_INVALID:${it.id}` };
+    if (seen.has(it.id)) return { ok: false, error: `DUPLICATE_ITEM_ID:${it.id}` };
+    seen.add(it.id);
+    if (it.bytes > budget) return { ok: false, error: `ITEM_EXCEEDS_BUDGET:${it.id}` };
+    const last = shards[shards.length - 1];
+    if (last && last.bytes + it.bytes <= budget) { last.ids.push(it.id); last.bytes += it.bytes; } else shards.push({ index: shards.length, ids: [it.id], bytes: it.bytes });
+  }
+  return { ok: true, shards };
+}
+
+// ---- deletion coverage ---------------------------------------------------------------------------------------------------------------------------
+
+export interface DeletionCoverageRow {
+  pattern: string;
+  match: 'PREFIX' | 'EXACT';
+  source: 'EXISTING_EVIDENCE' | 'LANE1_GOVERNANCE';
+  familyId: KeyFamilyId | null;
+  requirement: 'MUST_BE_DELETED_BY_DELETE_ALL';
+  /** Whether src/resolvers/ft_deleteSnapshots_v1.ts covers this pattern today. Verified against that file's source by a test. */
+  wiredInDeletionTool: boolean;
+}
+const existing = (pattern: string, match: 'PREFIX' | 'EXACT'): DeletionCoverageRow => ({ pattern, match, source: 'EXISTING_EVIDENCE', familyId: null, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: true });
+export const DELETION_COVERAGE: readonly DeletionCoverageRow[] = Object.freeze([
+  existing('ft:snapshot:governance:', 'PREFIX'),
+  existing('ft:chain:v2:e:', 'PREFIX'),
+  existing('ft:snapshot:last:v1', 'EXACT'),
+  existing('ft:snapshot:latest:governance', 'EXACT'),
+  existing('ft:snapshot:index:v1', 'EXACT'),
+  existing('ft:snapshot:seed:v1', 'EXACT'),
+  existing('ft:chain:v2:head', 'EXACT'),
+  ...(Object.keys(KEY_FAMILIES) as KeyFamilyId[]).map((id): DeletionCoverageRow => ({
+    pattern: KEY_FAMILIES[id].prefix, match: 'PREFIX', source: 'LANE1_GOVERNANCE', familyId: id, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: false,
+  })),
+]);
