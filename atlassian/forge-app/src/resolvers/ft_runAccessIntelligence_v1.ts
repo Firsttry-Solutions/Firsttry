@@ -29,7 +29,8 @@ import { appendToChain } from '../governance/hashChain';
 import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../governance/snapshotSchema';
 import { fetchAccessGrants } from './accessGrants';
 import { isJiraAdmin } from '../security/requireJiraAdmin';
-import { buildCoverage, evaluateAccountCoverage, evaluateProjectCoverage, projectIdentity, projectPageVerdict, retryAfterSeconds, httpFailureCode, type AdminListing, type Listing } from './coverage';
+import { findingKeyIndex } from './findingLifecycle';
+import { buildCoverage, evaluateAccountCoverage, evaluateProjectCoverage, projectIdentity, projectIdOf, projectPageVerdict, retryAfterSeconds, httpFailureCode, type AdminListing, type Listing } from './coverage';
 import * as crypto from 'crypto';
 import { failClosed } from '../shared/failClosed';
 import { canonicalizeToJSON } from '../canonicalize';
@@ -249,7 +250,11 @@ export const handler = async (request: any): Promise<any> => {
     const entries: any[] = liveHistory(prev?.entries);
     // Identity of the project set (sorted project IDs): two snapshots with the same project COUNT can still cover different projects; the hash makes that visible without storing more.
     const projectSetHash = crypto.createHash('sha256').update(projects.map(projectIdentity).sort().join('|')).digest('hex');
-    entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, projectSetHash, coverage: coverage.overall, projectsCoverage: coverage.projects.state, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0, findingKeys: ((snapshot.accessGrants?.findings ?? []) as any[]).filter((f: any) => f.severity !== 'INFO').flatMap((f: any) => (f.appliesTo as string[]).map(k => `${f.id}:${k}`)).slice(0, 300), grantsStatus: snapshot.accessGrants?.status ?? 'NOT_EVALUATED' });
+    // Finding keys are capped in the index (a summary, not evidence); the cut is flagged and each project named carries its Jira project ID, so a later recheck
+    // matches by identity and never concludes from keys that were cut off. The complete findings stay in the snapshot itself.
+    const idByKey = new Map<string, string | null>(projects.map((p: any) => [String(p.key ?? p.id ?? ''), projectIdOf(p)]));
+    const keyIndex = findingKeyIndex(snapshot.accessGrants, idByKey);
+    entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, projectSetHash, coverage: coverage.overall, projectsCoverage: coverage.projects.state, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0, ...keyIndex, grantsStatus: snapshot.accessGrants?.status ?? 'NOT_EVALUATED' });
     // STEP 10 (before persistence): REGISTER the snapshot in the hash chain. The chain entry names the snapshot key, so every snapshot that is
     // ever persisted is already recorded in a strictly enumerable list; a failure here persists nothing.
     // Build a minimal valid SnapshotPayload for the hash chain. No PII, only structural governance metadata.
@@ -369,11 +374,23 @@ async function fetchAllUsersReadOnly(stats: { usersPages: number; jiraCalls: num
       stats.jiraCalls++; stats.usersPages++;
       const data: any[] = await response.json();
 
-      if (!data || data.length === 0) break;
-      const fresh = data.filter((u: any) => !u?.accountId || !seen.has(String(u.accountId)));
-      for (const u of fresh) if (u?.accountId) seen.add(String(u.accountId));
+      if (!data || (Array.isArray(data) && data.length === 0)) break;
+      if (!Array.isArray(data)) { anomaly = 'MALFORMED_PAGE'; break; }
+      // Records are checked one by one, in order: a record repeated inside one page, repeated from an earlier page, or without an account identity is
+      // an anomaly that stops the listing; it is never counted as an account and never supports COMPLETE.
+      const pageSeen = new Set<string>();
+      const fresh: any[] = [];
+      let repeatedFromEarlier = false, duplicateInPage = false, missingIdentity = false;
+      for (const u of data) {
+        const id = u && typeof u === 'object' && u.accountId ? String(u.accountId) : null;
+        if (id === null) { missingIdentity = true; continue; }
+        if (seen.has(id)) { repeatedFromEarlier = true; continue; }
+        if (pageSeen.has(id)) { duplicateInPage = true; continue; }
+        pageSeen.add(id); fresh.push(u);
+      }
+      for (const id of pageSeen) seen.add(id);
       users.push(...fresh);
-      if (fresh.length < data.length) { anomaly = 'REPEATED_RECORDS'; break; }
+      if (repeatedFromEarlier || duplicateInPage || missingIdentity) { anomaly = repeatedFromEarlier ? 'REPEATED_RECORDS' : duplicateInPage ? 'DUPLICATE_RECORDS' : 'MISSING_IDENTITY'; break; }
 
       // Jira's user search may return fewer than maxResults on a page that is not the last (it filters after paging), so a short page is NOT
       // the end. Continue until an empty page; advance by the number actually returned.
@@ -424,10 +441,21 @@ async function fetchProjectListing(identity: 'app' | 'user', stats: { jiraCalls:
 
       if (!data || !Array.isArray(data.values)) { anomaly = 'MALFORMED_PAGE'; break; }
       if (typeof data.total === 'number') reportedTotal = data.total;
-      const fresh = data.values.filter((v: any) => !seen.has(projectIdentity(v)));
-      for (const v of fresh) seen.add(projectIdentity(v));
+      // Project identity is the Jira project ID. A record without one, repeated from an earlier page, or repeated inside the page is an anomaly that
+      // stops the listing; such records are never counted and never support COMPLETE.
+      const pageSeen = new Set<string>();
+      const fresh: any[] = [];
+      let repeated = false, duplicate = false, missing = false;
+      for (const v of data.values) {
+        const id = projectIdOf(v);
+        if (id === null) { missing = true; continue; }
+        if (seen.has(id)) { repeated = true; continue; }
+        if (pageSeen.has(id)) { duplicate = true; continue; }
+        pageSeen.add(id); fresh.push(v);
+      }
+      for (const id of pageSeen) seen.add(id);
       items.push(...fresh);
-      if (fresh.length < data.values.length) { anomaly = 'REPEATED_PAGE'; break; }
+      if (repeated || duplicate || missing) { anomaly = repeated ? 'REPEATED_PAGE' : duplicate ? 'DUPLICATE_IDENTITY' : 'MISSING_IDENTITY'; break; }
 
       // project/search reports its own last page; any disagreement between isLast, total and what was collected is an anomaly, not completeness.
       const verdict = projectPageVerdict(items.length, data.values.length, data.isLast, data.total);
@@ -644,7 +672,7 @@ function buildAccessSnapshot(context: any): any {
       inactive: users.filter((u: any) => u.active === false).length,
     },
     // Project inventory: project keys, names, types and the team-managed 'isPrivate' flag (not an access-control statement).
-    projectInventory: projects.map((p: any) => ({ key: String(p.key ?? p.id ?? ''), name: String(p.name ?? ''), projectTypeKey: String(p.projectTypeKey ?? ''), style: String(p.style ?? ''), isPrivate: p.isPrivate === true })),
+    projectInventory: projects.map((p: any) => ({ id: String(p.id ?? ''), key: String(p.key ?? p.id ?? ''), name: String(p.name ?? ''), projectTypeKey: String(p.projectTypeKey ?? ''), style: String(p.style ?? ''), isPrivate: p.isPrivate === true })),
     adminGroupNames: Array.from(adminGroups).sort(),
     accessGrants: context.accessGrants ?? null,
     collection: {

@@ -115,11 +115,11 @@ export function buildProjectAccess(
     else if (DYNAMIC.has(type)) { if (!target.dynamicHolders.includes(type)) target.dynamicHolders.push(type); }
     else if (type === 'projectRole') {
       const role = rolesById.get(String(param));
-      if (role) {
-        target.roles.push(role.name);
-        for (const g of role.groups) target.groups.push({ name: g, via: `role:${role.name}` });
-        target.roleUserActors += role.userCount;
-      }
+      // A role the scheme references but the caller did not retrieve is missing DATA, never an empty grant: fail instead of dropping it.
+      if (!role) throw new Error('PROJECT_ROLE_MISSING');
+      target.roles.push(role.name);
+      for (const g of role.groups) target.groups.push({ name: g, via: `role:${role.name}` });
+      target.roleUserActors += role.userCount;
     }
   }
   for (const t of [out.browse, out.administer]) {
@@ -205,6 +205,19 @@ export function deriveFindings(projects: ProjectAccess[]): { findings: AccessFin
   return { findings, groupProjectAccess: gpa };
 }
 
+/**
+ * A scheme can only be analysed when every grant has the shape the analysis reads: a list of grants, each with a permission key and a holder that has a type;
+ * a project-role holder must name its role. Anything else is a malformed (but HTTP-successful) response and must not be read as "no grants".
+ */
+export function schemeProblem(scheme: any): string | null {
+  if (!scheme || typeof scheme !== 'object' || !Array.isArray(scheme.permissions)) return 'PROJECT_SCHEME_MALFORMED';
+  for (const g of scheme.permissions) {
+    if (!g || typeof g !== 'object' || typeof g.permission !== 'string' || !g.holder || typeof g.holder !== 'object' || typeof g.holder.type !== 'string') return 'PROJECT_SCHEME_MALFORMED';
+    if (TRACKED.includes(g.permission) && g.holder.type === 'projectRole' && String(g.holder.parameter ?? g.holder.value ?? '') === '') return 'PROJECT_SCHEME_MALFORMED';
+  }
+  return null;
+}
+
 async function inBatches<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>, expired: () => boolean, onExpired: (x: T) => R): Promise<R[]> {
   const out: R[] = [];
   for (let i = 0; i < items.length; i += size) {
@@ -229,7 +242,8 @@ export async function fetchAccessGrants(projects: Array<{ key?: string; name?: s
     const all = await getJson(route`/rest/api/3/permissionscheme?expand=all`, local);
     if (!all.ok) return notEvaluated(`PERMISSION_SCHEMES_HTTP_${all.status}`, local);
     const schemes = new Map<string, any>();
-    for (const s of all.body?.permissionSchemes ?? []) schemes.set(String(s.id), s);
+    if (!Array.isArray(all.body?.permissionSchemes)) return notEvaluated('PERMISSION_SCHEMES_MALFORMED', local);
+    for (const s of all.body.permissionSchemes) if (s && typeof s === 'object' && s.id !== undefined && s.id !== null) schemes.set(String(s.id), s);
 
     const rows = await inBatches(projects.filter(p => p.key), 10, async (p) => {
       const key = String(p.key);
@@ -237,18 +251,23 @@ export async function fetchAccessGrants(projects: Array<{ key?: string; name?: s
       if (!ps.ok) return { key, error: `PROJECT_SCHEME_HTTP_${ps.status}` } as any;
       const scheme = schemes.get(String(ps.body?.id));
       if (!scheme) return { key, error: 'SCHEME_NOT_IN_LIST' } as any;
+      const problem = schemeProblem(scheme);
+      if (problem) return { key, error: problem } as any;
       const needed = new Set<string>();
       for (const g of scheme.permissions || []) if (TRACKED.includes(g.permission) && g.holder?.type === 'projectRole') needed.add(String(g.holder.parameter ?? g.holder.value));
       const rolesById = new Map<string, { name: string; groups: string[]; userCount: number }>();
       if (needed.size) {
         const rl = await getJson(route`/rest/api/3/project/${key}/role`, local);
         if (!rl.ok) return { key, error: `PROJECT_ROLES_HTTP_${rl.status}` } as any;
-        for (const [, url] of Object.entries(rl.body || {}) as Array<[string, string]>) {
+        if (!rl.body || typeof rl.body !== 'object' || Array.isArray(rl.body)) return { key, error: 'PROJECT_ROLES_MALFORMED' } as any;
+        for (const [, url] of Object.entries(rl.body) as Array<[string, string]>) {
           const id = String(url).split('/').pop() as string;
           if (!needed.has(id)) continue;
           const rd = await getJson(route`/rest/api/3/project/${key}/role/${id}`, local);
           if (!rd.ok) return { key, error: `PROJECT_ROLE_HTTP_${rd.status}` } as any;
-          const actors: any[] = rd.body?.actors ?? [];
+          // A successful response without a usable actors list is malformed data, not an empty role.
+          const actors: any[] = rd.body?.actors;
+          if (!Array.isArray(actors) || actors.some(a => !a || typeof a !== 'object' || typeof a.type !== 'string')) return { key, error: 'PROJECT_ROLE_MALFORMED' } as any;
           rolesById.set(id, {
             name: String(rd.body?.name ?? id),
             groups: actors.filter(a => a.type === 'atlassian-group-role-actor').map(a => String(a.actorGroup?.displayName ?? a.actorGroup?.name ?? a.displayName)),
@@ -256,6 +275,8 @@ export async function fetchAccessGrants(projects: Array<{ key?: string; name?: s
           });
         }
       }
+      // Every role the scheme grants through must have been retrieved: an id absent from the role list is missing data, not a role without actors.
+      for (const id of needed) if (!rolesById.has(id)) return { key, error: 'PROJECT_ROLE_MISSING' } as any;
       return buildProjectAccess({ key, name: String(p.name ?? ''), style: String(p.style ?? '') }, { id: String(scheme.id), name: String(scheme.name), permissions: scheme.permissions || [] }, rolesById);
     }, () => Date.now() > deadlineMs, (p) => ({ key: String(p.key), error: 'TIME_BUDGET_EXCEEDED' } as any));
 

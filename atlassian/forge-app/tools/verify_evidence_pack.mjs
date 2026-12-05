@@ -26,11 +26,16 @@ const crc32 = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c 
 // cells starting with = + - @ or tab prefixed by an apostrophe) and compared byte for byte. A CSV that was edited and re-hashed in the manifest is rejected.
 const csvCell = (v) => { let t = String(v).replace(/[\r\n]+/g, ' '); if (/^[=+\-@\t]/.test(t)) t = "'" + t; return /[",]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 const csvText = (header, rows) => [header, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
-export function expectedCsv(ag) {
+// Row appended to findings.csv (format 4) whenever coverage is not COMPLETE. Identical to coverageNoticeRow() in the producer.
+export function coverageNoticeRow(cov) {
+  if (cov.overall === 'COMPLETE') return null;
+  return [cov.legacy ? 'COVERAGE_LEGACY_ASSERTED' : 'COVERAGE_NOT_COMPLETE', 'NOTICE', 'Coverage is not complete', `Coverage state: ${cov.overall}. ${cov.legacy ? cov.statement : 'See coverage.csv for the datasets that were not read.'}`, '', 'An empty or short findings list is not an all-clear for datasets that were not read.', 'coverage.csv', '', 'Read coverage.csv and the coverage section of report.pdf together with these findings.'];
+}
+export function expectedCsv(ag, cov) {
   const acc = (a) => [a.anyone, a.anyLoggedIn, Array.from(new Set(a.groups.map(x => x.name))).join('; '), a.roles.join('; '), a.directUserGrants, a.roleUserActors, a.dynamicHolders.join('; ')];
   return {
     'findings.csv': csvText(['finding_id', 'severity', 'title', 'detected', 'applies_to_projects', 'why', 'evidence_sources', 'limitations', 'suggested_investigation'],
-      ag.findings.map((f) => [f.id, f.severity, f.title, f.detected, f.appliesTo.join('; '), f.why, f.evidence.join('; '), f.limitations.join(' '), f.investigate])),
+      [...ag.findings.map((f) => [f.id, f.severity, f.title, f.detected, f.appliesTo.join('; '), f.why, f.evidence.join('; '), f.limitations.join(' '), f.investigate]), ...((cov && coverageNoticeRow(cov)) ? [coverageNoticeRow(cov)] : [])]),
     'project_access.csv': csvText(['project_key', 'project_name', 'project_style', 'permission_scheme', 'permission', 'anonymous', 'any_logged_in_user', 'groups', 'project_roles', 'direct_user_grants', 'users_in_roles', 'dynamic_holders'],
       ag.projects.flatMap((p) => [['BROWSE_PROJECTS', p.browse], ['ADMINISTER_PROJECTS', p.administer]].map(([perm, a]) => [p.key, p.name, p.style, p.schemeName, perm, ...acc(a)]))),
     'group_project_access.csv': csvText(['group', 'project_key', 'permission', 'granted_via', 'permission_scheme'],
@@ -149,11 +154,11 @@ export function verifyPack(buf) {
             if (!ag || typeof ag !== 'object' || !GRANT_STATUS.includes(ag.status) || !Array.isArray(ag.findings) || !Array.isArray(ag.projects) || !Array.isArray(ag.groupProjectAccess)) fail('INVALID_EVIDENCE', 'accessGrants section is missing or malformed');
             else {
               if (ag.status === 'NOT_EVALUATED' && (ag.findings.length || ag.projects.length || ag.groupProjectAccess.length)) fail('INVALID_EVIDENCE', 'NOT_EVALUATED access grants must not carry findings');
-              if (csvRows(entries.get('findings.csv') || Buffer.alloc(0)) !== ag.findings.length) fail('CSV_EVIDENCE_MISMATCH', 'findings.csv rows differ from evidence.json');
+              if (csvRows(entries.get('findings.csv') || Buffer.alloc(0)) !== ag.findings.length + (version === 4 && ev.collection.coverage && ev.collection.coverage.overall !== 'COMPLETE' ? 1 : 0)) fail('CSV_EVIDENCE_MISMATCH', 'findings.csv rows differ from evidence.json');
               if (csvRows(entries.get('group_project_access.csv') || Buffer.alloc(0)) !== ag.groupProjectAccess.length) fail('CSV_EVIDENCE_MISMATCH', 'group_project_access.csv rows differ from evidence.json');
               if (csvRows(entries.get('project_access.csv') || Buffer.alloc(0)) !== ag.projects.length * 2) fail('CSV_EVIDENCE_MISMATCH', 'project_access.csv rows differ from evidence.json');
               try {
-                const exp = expectedCsv(ag);
+                const exp = expectedCsv(ag, version === 4 ? ev.collection.coverage : undefined);
                 for (const name of Object.keys(exp)) { const got = entries.get(name); if (got && got.toString('utf8') !== exp[name]) fail('CSV_EVIDENCE_MISMATCH', name + ' values differ from evidence.json'); }
               } catch { fail('INVALID_EVIDENCE', 'accessGrants records are malformed'); }
             }

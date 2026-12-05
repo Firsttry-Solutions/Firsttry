@@ -17,7 +17,7 @@ import * as crypto from 'crypto';
 import { makeDeterministicZip } from '../zip/deterministicZip';
 import { buildPdf, PdfLine } from './simplePdf';
 import { VERIFIER_SOURCE } from './verifierSource.generated';
-import { COVERAGE_DATASETS, COVERAGE_LIMITATIONS, LEGACY_STATEMENT, describeIncomplete, hasCoverage, legacyCoverage } from '../resolvers/coverage';
+import { COVERAGE_DATASETS, LEGACY_STATEMENT, describeIncomplete, hasCoverage, legacyCoverage } from '../resolvers/coverage';
 
 export const PACK_FORMAT = 'firsttry-evidence-pack';
 export const PACK_FORMAT_VERSION = 4;
@@ -69,13 +69,18 @@ export function buildEvidenceDocument(snapshot: any, ctx: PackContext) {
       collectionDurationMs: c.durationMs,
       collector: { appVersion: String(c.appVersion ?? ctx.appVersion), buildSha: String(snapshot.buildShaShort ?? ctx.buildSha) },
       siteRef: String(snapshot.siteId ?? ''),
-      method: grantsOk ? 'Jira Cloud REST API v3, read-only; accounts and projects as the FirstTry app, a second project listing and the permission grants as the invoking Jira administrator' : 'Jira Cloud REST API v3, read-only; accounts and projects as the FirstTry app' + (legacy ? '' : ', a second project listing as the invoking Jira administrator'),
+      // Statements about HOW the data was collected must be true for the snapshot they describe. A legacy snapshot never had a second (administrator) project listing.
+      method: legacy
+        ? (grantsOk ? 'Jira Cloud REST API v3, read-only; accounts and projects as the FirstTry app, permission grants as the invoking Jira administrator' : 'Jira Cloud REST API v3, read-only, called as the FirstTry app')
+        : (grantsOk ? 'Jira Cloud REST API v3, read-only; accounts and projects as the FirstTry app, a second project listing and the permission grants as the invoking Jira administrator' : 'Jira Cloud REST API v3, read-only; accounts and projects as the FirstTry app, a second project listing as the invoking Jira administrator'),
       sources: ['GET /rest/api/3/users/search', 'GET /rest/api/3/project/search', ...(legacy ? [] : ['GET /rest/api/3/project/search (as the invoking administrator)']), 'GET /rest/api/3/user/groups?accountId=', ...(grantsOk ? ['GET /rest/api/3/permissionscheme?expand=all', 'GET /rest/api/3/project/{key}/permissionscheme', 'GET /rest/api/3/project/{key}/role', 'GET /rest/api/3/project/{key}/role/{id}'] : [])],
-      pagination: { usersPages: c.usersPages, projectsPages: c.projectsPages, adminProjectsPages: c.adminProjectsPages ?? 0 },
+      pagination: { usersPages: c.usersPages, projectsPages: c.projectsPages, adminProjectsPages: legacy ? null : (c.adminProjectsPages ?? 0) },
       coverage: cov,
       jiraCalls: c.jiraCalls,
     },
-    scope: grantsOk ? 'Accounts the app can list via user search, the projects the app can read (compared with the project listing of the collecting administrator: see collection.coverage for what was and was not covered), administrator-group membership by group name, and Browse/Administer project grants held through permission schemes and project roles. Not covered: issue content, workflows, apps, audit log, issue-level security, archived and deleted projects.' : 'Accounts the app can list via user search, the projects the app can read (see collection.coverage), and administrator-group membership by group name. Permission grants were not evaluated. Not covered: issue content, workflows, apps, audit log, archived and deleted projects.',
+    scope: legacy
+      ? (grantsOk ? 'Accounts the app could list via user search, the projects the app could read (the collecting version made no administrator comparison of the project list), administrator-group membership by group name, and Browse/Administer project grants held through permission schemes and project roles. Not covered: issue content, workflows, apps, audit log, issue-level security.' : 'Accounts the app could list via user search, the projects the app could read (the collecting version made no administrator comparison of the project list), and administrator-group membership by group name. Permission grants were not evaluated. Not covered: issue content, workflows, apps, audit log.')
+      : grantsOk ? 'Accounts the app can list via user search, the projects the app can read (compared with the project listing of the collecting administrator: see collection.coverage for what was and was not covered), administrator-group membership by group name, and Browse/Administer project grants held through permission schemes and project roles. Not covered: issue content, workflows, apps, audit log, issue-level security, archived and deleted projects.' : 'Accounts the app can list via user search, the projects the app can read (see collection.coverage), and administrator-group membership by group name. Permission grants were not evaluated. Not covered: issue content, workflows, apps, audit log, archived and deleted projects.',
     accounts: { total: t.totalUsers, active: t.activeUsers, inactive: ub.inactive, byType: { atlassian: ub.atlassian, customer: ub.customer, app: ub.app, other: ub.other } },
     administrators: { status: adminEvaluated ? 'EVALUATED_BY_GROUP_NAME' : 'NOT_EVALUATED', memberCount: adminCount, matchedGroupNames: snapshot.adminGroupNames ?? [], note: 'Detected by membership of groups named jira-administrators, site-admins or jira-admins-*. A differently named administrator group is not recognised.' },
     projects: { total: projects.length, inventory: projects },
@@ -92,7 +97,7 @@ export function buildEvidenceDocument(snapshot: any, ctx: PackContext) {
     },
     limitations: [
       ...(legacy ? [LEGACY_STATEMENT + '.'] : []),
-      ...COVERAGE_LIMITATIONS,
+      ...(cov.limitations as string[]),
       ...(grantsOk ? (g.limitations as string[]) : [`Permission grants were not evaluated (${g.reason ?? g.status}). Public (anonymous) access, group-to-project access and permission schemes are therefore unknown, not absent.`]),
       'The isPrivate flag in the project inventory is a team-managed visibility setting, not an access-control statement.',
       'Customer accounts are portal accounts; this evidence does not establish whether they belong to external organisations.',
@@ -152,7 +157,9 @@ export function renderReport(evidence: any, evidenceHash: string): Buffer {
   p(evidence.scope);
   h('Method and completeness');
   p(`${evidence.collection.method}. Sources: ${evidence.collection.sources.join('; ')}.`);
-  p(`Pages read: users ${evidence.collection.pagination.usersPages}, projects (app) ${evidence.collection.pagination.projectsPages}, projects (administrator) ${evidence.collection.pagination.adminProjectsPages}. Jira calls: ${evidence.collection.jiraCalls}.`);
+  const ap = evidence.collection.pagination.adminProjectsPages;
+  p(`Pages read: users ${evidence.collection.pagination.usersPages}, projects (app) ${evidence.collection.pagination.projectsPages}${ap === null ? '' : `, projects (administrator) ${ap}`}. Jira calls: ${evidence.collection.jiraCalls}.`);
+  if (ap === null) p('Administrator project listing: not recorded by the collecting version.');
   h('Coverage by dataset');
   for (const k of COVERAGE_DATASETS) p(`${k}: ${cov[k].state}${cov[k].reason ? ' (' + cov[k].reason + ')' : ''} - ${cov[k].summary}`);
   h('Limitations');
@@ -179,13 +186,19 @@ export function coverageCsv(cov: any): string {
   return csv(['dataset', 'state', 'reason', 'summary'], [...COVERAGE_DATASETS.map(k => [k, cov[k].state, cov[k].reason ?? '', cov[k].summary]), ['overall', cov.overall, '', cov.legacy ? cov.statement : '']]);
 }
 
+/** Row appended to findings.csv whenever coverage is not COMPLETE, so that a findings file without findings is never read as an all-clear. Identical to the function in verify.mjs. */
+export function coverageNoticeRow(cov: any): string[] | null {
+  if (cov.overall === 'COMPLETE') return null;
+  return [cov.legacy ? 'COVERAGE_LEGACY_ASSERTED' : 'COVERAGE_NOT_COMPLETE', 'NOTICE', 'Coverage is not complete', `Coverage state: ${cov.overall}. ${cov.legacy ? cov.statement : 'See coverage.csv for the datasets that were not read.'}`, '', 'An empty or short findings list is not an all-clear for datasets that were not read.', 'coverage.csv', '', 'Read coverage.csv and the coverage section of report.pdf together with these findings.'];
+}
+
 export function buildCsvFiles(evidence: any): Record<string, string> {
   const ag = evidence.accessGrants;
   const acc = (a: any) => [a.anyone, a.anyLoggedIn, Array.from(new Set((a.groups as any[]).map(x => x.name))).join('; '), (a.roles as string[]).join('; '), a.directUserGrants, a.roleUserActors, (a.dynamicHolders as string[]).join('; ')];
   return {
     'coverage.csv': coverageCsv(evidence.collection.coverage),
     'findings.csv': csv(['finding_id', 'severity', 'title', 'detected', 'applies_to_projects', 'why', 'evidence_sources', 'limitations', 'suggested_investigation'],
-      ag.findings.map((f: any) => [f.id, f.severity, f.title, f.detected, f.appliesTo.join('; '), f.why, f.evidence.join('; '), f.limitations.join(' '), f.investigate])),
+      [...ag.findings.map((f: any) => [f.id, f.severity, f.title, f.detected, f.appliesTo.join('; '), f.why, f.evidence.join('; '), f.limitations.join(' '), f.investigate]), ...(coverageNoticeRow(evidence.collection.coverage) ? [coverageNoticeRow(evidence.collection.coverage) as string[]] : [])]),
     'project_access.csv': csv(['project_key', 'project_name', 'project_style', 'permission_scheme', 'permission', 'anonymous', 'any_logged_in_user', 'groups', 'project_roles', 'direct_user_grants', 'users_in_roles', 'dynamic_holders'],
       ag.projects.flatMap((p: any) => [['BROWSE_PROJECTS', p.browse], ['ADMINISTER_PROJECTS', p.administer]].map(([perm, a]: any) => [p.key, p.name, p.style, p.schemeName, perm, ...acc(a)]))),
     'group_project_access.csv': csv(['group', 'project_key', 'permission', 'granted_via', 'permission_scheme'],
@@ -200,7 +213,7 @@ export function readmeText(): string {
     'Files: manifest.json, evidence.json, report.pdf, coverage.csv, findings.csv, project_access.csv, group_project_access.csv, README.txt, verify.mjs',
     'Read coverage.csv (or the coverage section of report.pdf) together with the findings: an empty findings.csv is an all-clear only for datasets whose coverage is COMPLETE. PARTIAL, UNKNOWN and FAILED mean part of the site was not read.',
     'Packs from an earlier release (format 2 or 3) assert completeness that was never verified; verify.mjs still verifies them, and a snapshot re-exported by this release is marked legacy.',
-    'The CSV files hold the same access findings as evidence.json in spreadsheet form (group names, role names and project keys; no account identifiers).',
+    'The CSV files hold the same access findings as evidence.json in spreadsheet form (group names, role names and project keys; no account identifiers). When coverage is not COMPLETE, findings.csv ends with a COVERAGE_NOT_COMPLETE (or COVERAGE_LEGACY_ASSERTED) notice row.',
     'To verify offline (Node 18 or newer, no installation): node verify.mjs <path-to-this-zip>',
     'Expected result: INTEGRITY_VERIFIED (exit code 0). Any other result means the pack is damaged, incomplete or modified.',
     '',

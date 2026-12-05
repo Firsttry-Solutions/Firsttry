@@ -86,7 +86,7 @@ export function renderEvidenceSummary(state: any): HTMLElement {
   const items: string[] = [
     !cov ? `Collected: yes. ${s.accounts.total} accounts and ${s.projects.total} projects. Coverage could not be determined for this snapshot.`
       : cov.legacy ? `Collected: yes. ${s.accounts.total} accounts and ${s.projects.total} projects. ${cov.statement}.`
-      : covComplete ? `Collected: yes. ${s.accounts.total} accounts and ${s.projects.total} projects. Coverage: complete (every dataset was read and checked, see below). Archived and deleted projects are not covered.`
+      : covComplete ? `Collected: yes. ${s.accounts.total} accounts and ${s.projects.total} projects. Coverage: complete for the datasets listed under What was checked. Accounts are those Jira's user search returns to the app; archived and deleted projects are not covered.`
       : `Collected: yes, with incomplete coverage. ${s.accounts.total} accounts and ${s.projects.total} projects were read; see the coverage notice below.`,
     `Verified: the integrity chain links ${state.chainVerified === true ? 'were verified (links only)' : state.chainVerified === false ? 'FAILED verification' : 'could not be verified'}. A downloaded pack can be checked offline with the verifier it contains.`,
     `Not evaluated: ${notEvaluated} checks (listed below). They are unknown, not passed and not failed.`,
@@ -168,6 +168,7 @@ export function renderEvidenceSummary(state: any): HTMLElement {
         (cf.coverageIncomplete || []).length ? `${cf.coverageIncomplete.length} cannot be verified (coverage of the newer assessment is not established)` : '',
       ].filter(Boolean).join(', ');
       cmp.appendChild(el('p', 'font-size:13px;margin:6px 0 0 0;color:#172b4d;', `Recheck of access findings: ${cf.resolved.length} verified as resolved, ${cf.new.length} new, ${cf.stillPresent} still present${extra ? ', ' + extra : ''}.`));
+      if (cf.incompleteComparison === true) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#8a6d00;', 'This comparison is incomplete: some earlier findings could not be matched by project identity or the stored finding list was truncated. New findings are not reported from it, and nothing is counted as resolved unless it was verified.'));
       if (cf.resolved.length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#2e7d32;', 'Verified as resolved: ' + cf.resolved.map(nice).join(', ')));
       if ((cf.notVisible || []).length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#8a6d00;', 'Not visible (not resolved): ' + cf.notVisible.map(nice).join(', ')));
       if ((cf.verificationFailed || []).length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#8a6d00;', 'Could not be verified: ' + cf.verificationFailed.map(nice).join(', ')));

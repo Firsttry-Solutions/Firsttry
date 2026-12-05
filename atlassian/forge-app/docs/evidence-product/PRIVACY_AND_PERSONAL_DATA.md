@@ -13,7 +13,7 @@ Sources read: Forge "User privacy guidelines" (last updated 2024-10-30) and "Vie
 
 ## Decision
 
-The collector in this version (schema `firsttry-evidence/2`) does not persist, display or export any account identifier, name or e-mail address. It stores aggregates and the project inventory only. Therefore no new personal-data processing needs reporting, and **no manifest scope is added** (`report:personal-data` is deliberately not requested). Adding it would be a separate owner decision.
+The collector in this version (evidence schema `firsttry-evidence/4`, pack format 4) does not persist, display or export any account identifier, name or e-mail address. It stores aggregates, the project inventory (Jira project ID, key, name, type and style; no personal data) and per-dataset coverage (counts, reason codes and the keys of projects the app could not read). Therefore no new personal-data processing needs reporting, and **no manifest scope is added** (`report:personal-data` is deliberately not requested). Adding it would be a separate owner decision.
 
 ## Inventory by stage (collector from this version)
 

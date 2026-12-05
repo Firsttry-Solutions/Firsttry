@@ -1,7 +1,8 @@
 /** Unit tests for the pure coverage and finding-lifecycle rules (no Jira, no storage). */
 import { describe, it, expect } from 'vitest';
 import { projectPageVerdict, evaluateProjectCoverage, evaluateAccountCoverage, evaluateGrantDatasets, buildCoverage, overallState, legacyCoverage, projectIdentity, retryAfterSeconds, httpFailureCode, MAX_NOT_VISIBLE_KEYS, type Listing } from '../../src/resolvers/coverage';
-import { classifyFindings, compareFindings } from '../../src/resolvers/findingLifecycle';
+import { schemeProblem, buildProjectAccess } from '../../src/resolvers/accessGrants';
+import { classifyFindings, compareFindings, findingKeyIndex } from '../../src/resolvers/findingLifecycle';
 
 const L = (ids: number[], extra: Partial<Listing> = {}): Listing => ({ items: ids.map(i => ({ id: String(i), key: `K${i}` })), pages: 1, anomaly: null, reportedTotal: ids.length, failure: null, ...extra });
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -81,20 +82,42 @@ describe('accounts, grants datasets and overall', () => {
   });
 });
 
-describe('classifyFindings: the five lifecycle states', () => {
-  const newer = (over: any = {}) => ({ grantsStatus: 'EVALUATED', hasCoverage: true, permissionSchemesState: 'COMPLETE', inventoryKeys: new Set(['A', 'B', 'C']), evaluatedKeys: new Set(['A', 'B']), ...over });
+describe('classifyFindings: the five lifecycle states (identity = project ID)', () => {
+  const newer = (over: any = {}) => ({ grantsStatus: 'EVALUATED', hasCoverage: true, permissionSchemesState: 'COMPLETE', identityComplete: true, inventoryIds: new Set(['1', '2', '3']), evaluatedIds: new Set(['1', '2']), findingIdentities: new Set(['PUBLIC_PROJECT_ACCESS:1']), ...over });
+  const ids = { A: '1', B: '2', C: '3', Z: '26' };
   const older = ['PUBLIC_PROJECT_ACCESS:A', 'PUBLIC_PROJECT_ACCESS:B', 'PUBLIC_PROJECT_ACCESS:C', 'PUBLIC_PROJECT_ACCESS:Z'];
   it('RISK_REMAINS, RESOLVED_VERIFIED, VERIFICATION_FAILED, NOT_VISIBLE', () => {
-    const c = classifyFindings(older, ['PUBLIC_PROJECT_ACCESS:A'], newer());
-    expect(c).toEqual({ riskRemains: ['PUBLIC_PROJECT_ACCESS:A'], resolved: ['PUBLIC_PROJECT_ACCESS:B'], verificationFailed: ['PUBLIC_PROJECT_ACCESS:C'], notVisible: ['PUBLIC_PROJECT_ACCESS:Z'], coverageIncomplete: [] });
+    expect(classifyFindings(older, ids, newer())).toEqual({ riskRemains: ['PUBLIC_PROJECT_ACCESS:A'], resolved: ['PUBLIC_PROJECT_ACCESS:B'], verificationFailed: ['PUBLIC_PROJECT_ACCESS:C'], notVisible: ['PUBLIC_PROJECT_ACCESS:Z'], coverageIncomplete: [] });
   });
-  it('COVERAGE_INCOMPLETE: newer snapshot is legacy, unavailable, or did not read the schemes; nothing is ever resolved from it', () => {
-    for (const n of [newer({ hasCoverage: false }), null, newer({ permissionSchemesState: 'FAILED' })]) { const c = classifyFindings(['PUBLIC_PROJECT_ACCESS:B'], [], n as any); expect(c.resolved).toEqual([]); expect(c.coverageIncomplete.length).toBe(1); }
+  it('COVERAGE_INCOMPLETE: no identity recorded for the earlier finding, legacy/unavailable newer evidence, ambiguous newer identity, or schemes not read', () => {
+    for (const [i, n] of [[ids, newer({ hasCoverage: false })], [ids, null], [ids, newer({ permissionSchemesState: 'FAILED' })], [ids, newer({ identityComplete: false })], [undefined, newer()], [{}, newer()]] as any[]) {
+      const c = classifyFindings(['PUBLIC_PROJECT_ACCESS:B'], i, n); expect(c.resolved).toEqual([]); expect(c.notVisible).toEqual([]); expect(c.coverageIncomplete.length).toBe(1);
+    }
   });
-  it('NOT_EVALUATED newer grants never resolve anything', () => expect(classifyFindings(['PUBLIC_PROJECT_ACCESS:B'], [], newer({ grantsStatus: 'NOT_EVALUATED', evaluatedKeys: new Set() })).verificationFailed.length).toBe(1));
-  it('compareFindings refuses to verify against a payload that is not the newer snapshot', () => {
-    const r = compareFindings({ findingKeys: ['X:A'], grantsStatus: 'EVALUATED' }, { snapshotId: 's2', findingKeys: [] }, { snapshotId: 's1', collection: { coverage: { version: 1 } } });
-    expect(r).toMatchObject({ resolved: [], coverageIncomplete: ['X:A'] });
+  it('NOT_EVALUATED newer grants never resolve anything', () => expect(classifyFindings(['PUBLIC_PROJECT_ACCESS:B'], ids, newer({ grantsStatus: 'NOT_EVALUATED', evaluatedIds: new Set() })).verificationFailed.length).toBe(1));
+  it('compareFindings refuses to verify against a payload that is not the newer snapshot, and refuses an earlier list that may be truncated', () => {
+    const r = compareFindings({ findingKeys: ['X:A'], findingProjectIds: { A: '1' }, grantsStatus: 'EVALUATED' }, { snapshotId: 's2', findingKeys: [] }, { snapshotId: 's1', collection: { coverage: { version: 1 } } });
+    expect(r).toMatchObject({ resolved: [], coverageIncomplete: ['X:A'], incompleteComparison: true });
     expect(compareFindings({ findingKeys: ['X:A'], grantsStatus: 'NOT_EVALUATED' }, { findingKeys: [] }, null)).toBeNull();
+    const many = Array.from({ length: 300 }, (_, i) => `X:K${i}`);
+    expect(compareFindings({ findingKeys: many, grantsStatus: 'EVALUATED' }, { snapshotId: 's', findingKeys: [] }, null)?.incompleteComparison).toBe(true);
+  });
+  it('findingKeyIndex flags the cut and records project IDs', () => {
+    const f = { id: 'P', severity: 'HIGH', appliesTo: Array.from({ length: 301 }, (_, i) => `K${String(i).padStart(3, '0')}`) };
+    const r = findingKeyIndex({ findings: [f, { id: 'I', severity: 'INFO', appliesTo: ['ZZ'] }] }, new Map([['K000', '7']]));
+    expect(r.findingKeys.length).toBe(300); expect(r.findingKeysTruncated).toBe(true); expect(r.findingProjectIds).toEqual({ K000: '7' });
+  });
+});
+
+describe('grant data shape: missing or malformed data is never an empty grant', () => {
+  it('schemeProblem rejects a missing permissions list, a grant without holder/permission, and a role holder without a role id', () => {
+    expect(schemeProblem({ permissions: [] })).toBeNull();
+    expect(schemeProblem({ permissions: [{ permission: 'BROWSE_PROJECTS', holder: { type: 'anyone' } }] })).toBeNull();
+    for (const bad of [undefined, {}, { permissions: 'x' }, { permissions: [null] }, { permissions: [{ permission: 'BROWSE_PROJECTS' }] }, { permissions: [{ permission: 'ADMINISTER_PROJECTS', holder: { type: 'projectRole' } }] }]) expect(schemeProblem(bad as any), JSON.stringify(bad)).toBe('PROJECT_SCHEME_MALFORMED');
+  });
+  it('buildProjectAccess throws when a referenced role was not retrieved instead of dropping the grant', () => {
+    const scheme = { id: '1', name: 's', permissions: [{ permission: 'ADMINISTER_PROJECTS', holder: { type: 'projectRole', parameter: '10002' } }] };
+    expect(() => buildProjectAccess({ key: 'A', name: 'A', style: 'classic' }, scheme, new Map())).toThrow('PROJECT_ROLE_MISSING');
+    expect(buildProjectAccess({ key: 'A', name: 'A', style: 'classic' }, scheme, new Map([['10002', { name: 'Admins', groups: ['g'], userCount: 0 }]])).administer.roles).toEqual(['Admins']);
   });
 });

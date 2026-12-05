@@ -29,8 +29,15 @@ export const isCoverageState = (v: unknown): v is CoverageState => v === 'COMPLE
 export const COVERAGE_LIMITATIONS: string[] = [
   'Project coverage compares two listings of GET /rest/api/3/project/search by project ID: the one the FirstTry app can read and the one returned to the Jira administrator who ran the collection (Administer Jira returns every project Jira lists to that administrator). COMPLETE means both returned the same project IDs. It is a point-in-time view by that administrator.',
   'Archived and deleted projects are not covered: the listing is requested without a status filter, and Atlassian does not document the default of the (experimental) status parameter. Team-managed projects are covered only as far as these endpoints return them.',
-  'Account coverage reflects the user search as the FirstTry app can read it (Jira privacy controls apply). It is COMPLETE when the listing ended on an empty page without errors or repeated records; Jira offers no site-wide account total to compare against.',
+  'Account coverage is bounded to the dataset Jira\'s user search returns to the FirstTry app (Jira privacy controls and permissions apply). It is COMPLETE when the listing ended on an empty page with no errors and no repeated, duplicated or malformed records; Jira offers no site-wide account total to compare against, so it is not a count of every account on the site.',
   'Projects the app cannot read are not evaluated for access grants: absence of findings says nothing about them.',
+];
+
+/** Limitations of a snapshot collected before coverage existed. It must not describe collection steps that earlier versions never performed. */
+export const LEGACY_LIMITATIONS: string[] = [
+  'Collected by an earlier version: completeness of accounts and projects was asserted by that version and was not verified.',
+  'The earlier version read projects as the FirstTry app only, which Jira limits to the projects the app may browse; it took no administrator project listing and made no comparison, so projects the app could not read cannot be detected from this record.',
+  'Whether archived or deleted projects were included is not recorded for this snapshot.',
 ];
 
 // ---- pagination ------------------------------------------------------------------------------------------------------------------------------
@@ -38,6 +45,8 @@ export const COVERAGE_LIMITATIONS: string[] = [
 export interface Listing { items: any[]; pages: number; anomaly: string | null; reportedTotal: number | null; failure: { code: string; retryAfterSeconds: number | null } | null }
 
 /** Identity of a project for set comparison: the Jira project ID (stable across key renames); falls back to the key only when no ID is returned. */
+/** The Jira project ID as a string, or null when the record carries none (an ambiguous identity is never matched by key). */
+export const projectIdOf = (p: any): string | null => (p && p.id !== undefined && p.id !== null && String(p.id) !== '' ? String(p.id) : null);
 export const projectIdentity = (p: any): string => (p && p.id !== undefined && p.id !== null && String(p.id) !== '' ? `id:${p.id}` : `key:${String(p?.key ?? '')}`);
 
 /**
@@ -74,8 +83,8 @@ export interface DatasetCoverage { state: CoverageState; reason: string | null; 
 
 export function evaluateAccountCoverage(l: { pages: number; collected: number; anomaly: string | null }): DatasetCoverage {
   const base = { basis: 'USER_SEARCH_PAGINATION_ENDED_ON_EMPTY_PAGE', pages: l.pages, collected: l.collected, reportedTotal: null as number | null };
-  if (l.anomaly) return { ...base, state: 'UNKNOWN', reason: `ACCOUNT_LISTING_${l.anomaly}`, summary: `${l.collected} accounts read; the listing repeated records (${l.anomaly}), so completeness is not established.` };
-  return { ...base, state: 'COMPLETE', reason: null, summary: `${l.collected} accounts read in ${l.pages} page(s); the listing ended on an empty page with no repeated records.` };
+  if (l.anomaly) return { ...base, state: 'UNKNOWN', reason: `ACCOUNT_LISTING_${l.anomaly}`, summary: `${l.collected} accounts returned to the app by Jira's user search; the listing was inconsistent (${l.anomaly}), so completeness of that dataset is not established.` };
+  return { ...base, state: 'COMPLETE', reason: null, summary: `${l.collected} accounts returned to the app by Jira's user search in ${l.pages} page(s); the listing ended on an empty page with no repeated, duplicated or malformed records. This is the dataset visible to the app, not a count of every account on the site.` };
 }
 
 export interface AdminListing { attempted: boolean; listing: Listing | null }
@@ -123,20 +132,20 @@ export function evaluateGrantDatasets(g: GrantsLike | null | undefined): { proje
   const permissionSchemes = schemesRead > 0
     ? mk('GET /permissionscheme?expand=all', 'COMPLETE', null, `${schemesRead} permission scheme(s) read.`, { schemesRead })
     : mk('GET /permissionscheme?expand=all', 'FAILED', reason ?? 'PERMISSION_SCHEMES_NOT_READ', `Permission schemes could not be read (${reason ?? 'unknown'}).`, { schemesRead });
-  const mapFailed = sumCodes(f, c => /^PROJECT_SCHEME_HTTP_/.test(c) || c === 'SCHEME_NOT_IN_LIST' || c === 'TIME_BUDGET_EXCEEDED');
-  const roleFailed = sumCodes(f, c => /^PROJECT_ROLES?_HTTP_/.test(c));
+  const mapFailed = sumCodes(f, c => /^PROJECT_SCHEME_/.test(c) || c === 'SCHEME_NOT_IN_LIST' || c === 'TIME_BUDGET_EXCEEDED');
+  const roleFailed = sumCodes(f, c => /^PROJECT_ROLES?_/.test(c));
   const codes = (re: (c: string) => boolean) => Object.keys(f).filter(re).sort().join(',');
   const notReached = permissionSchemes.state !== 'COMPLETE' || (attempted === 0 && g.status === 'NOT_EVALUATED');
   const projectSchemeMapping = notReached
     ? mk('GET /project/{key}/permissionscheme', 'FAILED', reason ?? 'NOT_READ', `Project-to-scheme mapping was not read (${reason ?? 'unknown'}).`, { evaluated, failed })
     : mapFailed === 0
       ? mk('GET /project/{key}/permissionscheme', 'COMPLETE', null, `The permission scheme of ${attempted} project(s) was read.`, { evaluated, failed })
-      : mk('GET /project/{key}/permissionscheme', evaluated > 0 ? 'PARTIAL' : 'FAILED', `PROJECT_SCHEME_FAILURES:${codes(c => /^PROJECT_SCHEME_HTTP_/.test(c) || c === 'SCHEME_NOT_IN_LIST' || c === 'TIME_BUDGET_EXCEEDED')}`, `The permission scheme of ${mapFailed} of ${attempted} project(s) could not be read.`, { evaluated, failed: mapFailed });
+      : mk('GET /project/{key}/permissionscheme', evaluated > 0 ? 'PARTIAL' : 'FAILED', `PROJECT_SCHEME_FAILURES:${codes(c => /^PROJECT_SCHEME_/.test(c) || c === 'SCHEME_NOT_IN_LIST' || c === 'TIME_BUDGET_EXCEEDED')}`, `The permission scheme of ${mapFailed} of ${attempted} project(s) could not be read.`, { evaluated, failed: mapFailed });
   const projectRoles = notReached
     ? mk('GET /project/{key}/role and /role/{id}', 'FAILED', reason ?? 'NOT_READ', `Project roles were not read (${reason ?? 'unknown'}).`, { evaluated, failed })
     : roleFailed === 0 && mapFailed === 0
       ? mk('GET /project/{key}/role and /role/{id}', 'COMPLETE', null, `Project roles were read wherever a permission scheme grants through a role (${attempted} project(s)).`, { evaluated, failed: 0 })
-      : mk('GET /project/{key}/role and /role/{id}', evaluated > 0 ? 'PARTIAL' : 'FAILED', roleFailed > 0 ? `PROJECT_ROLE_FAILURES:${codes(c => /^PROJECT_ROLES?_HTTP_/.test(c))}` : 'PROJECTS_NOT_REACHED', `Project roles are incomplete: ${roleFailed} role read(s) failed and ${mapFailed} project(s) were not reached.`, { evaluated, failed: roleFailed + mapFailed });
+      : mk('GET /project/{key}/role and /role/{id}', evaluated > 0 ? 'PARTIAL' : 'FAILED', roleFailed > 0 ? `PROJECT_ROLE_FAILURES:${codes(c => /^PROJECT_ROLES?_/.test(c))}` : 'PROJECTS_NOT_REACHED', `Project roles are incomplete: ${roleFailed} role read(s) failed and ${mapFailed} project(s) were not reached.`, { evaluated, failed: roleFailed + mapFailed });
   return { projectSchemeMapping, projectRoles, permissionSchemes };
 }
 
@@ -158,7 +167,7 @@ export const hasCoverage = (collection: any): boolean => !!collection && typeof 
 export function legacyCoverage(): Coverage & { legacy: true; statement: string } {
   const u = (basis: string): DatasetCoverage => ({ state: 'UNKNOWN', reason: 'LEGACY_ASSERTED_NOT_VERIFIED', basis, summary: LEGACY_STATEMENT });
   const parts = { accounts: u('LEGACY_FLAG'), projects: u('LEGACY_FLAG'), projectSchemeMapping: u('LEGACY_FLAG'), projectRoles: u('LEGACY_FLAG'), permissionSchemes: u('LEGACY_FLAG') };
-  return { version: COVERAGE_VERSION, basis: 'LEGACY_ASSERTED_NOT_VERIFIED', legacy: true as any, statement: LEGACY_STATEMENT, overall: 'UNKNOWN', ...parts, limitations: COVERAGE_LIMITATIONS } as any;
+  return { version: COVERAGE_VERSION, basis: 'LEGACY_ASSERTED_NOT_VERIFIED', legacy: true as any, statement: LEGACY_STATEMENT, overall: 'UNKNOWN', ...parts, limitations: LEGACY_LIMITATIONS } as any;
 }
 
 /** One sentence per dataset that is not COMPLETE, for observations, the banner and the report. */
