@@ -162,13 +162,25 @@ export function renderEvidenceSummary(state: any): HTMLElement {
     const cf = state.comparison.findings;
     if (cf) {
       const nice = (k: string) => k.replace(':', ' on ');
+      const reasonText: Record<string, string> = {
+        EARLIER_HISTORY_TRUNCATED: 'the stored list of earlier findings was truncated at 300 entries',
+        MISSING_PROJECT_IDENTITY: 'some earlier findings have no recorded project identity',
+        NEWER_EVIDENCE_UNAVAILABLE: 'the later snapshot could not be read for this comparison',
+        NEWER_EVIDENCE_INSUFFICIENT: 'the later snapshot does not have verified coverage and project identity for every project',
+      };
+      const n = (x: any) => (Array.isArray(x) ? x.length : 0);
       const extra = [
-        (cf.notVisible || []).length ? `${cf.notVisible.length} not visible to the app in the newer assessment (not counted as resolved)` : '',
-        (cf.verificationFailed || []).length ? `${cf.verificationFailed.length} could not be verified (the project could not be read)` : '',
-        (cf.coverageIncomplete || []).length ? `${cf.coverageIncomplete.length} cannot be verified (coverage of the newer assessment is not established)` : '',
+        n(cf.notVisible) ? `${n(cf.notVisible)} not visible to the app in the newer assessment (not counted as resolved)` : '',
+        n(cf.verificationFailed) ? `${n(cf.verificationFailed)} could not be verified (the project could not be read)` : '',
+        n(cf.coverageIncomplete) ? `${n(cf.coverageIncomplete)} earlier finding(s) could not be verified${cf.incompleteComparison === true ? ' and are withheld' : ' (coverage of the newer assessment is not established)'}` : '',
       ].filter(Boolean).join(', ');
-      cmp.appendChild(el('p', 'font-size:13px;margin:6px 0 0 0;color:#172b4d;', `Recheck of access findings: ${cf.resolved.length} verified as resolved, ${cf.new.length} new, ${cf.stillPresent} still present${extra ? ', ' + extra : ''}.`));
-      if (cf.incompleteComparison === true) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#8a6d00;', 'This comparison is incomplete: some earlier findings could not be matched by project identity or the stored finding list was truncated. New findings are not reported from it, and nothing is counted as resolved unless it was verified.'));
+      if (cf.incompleteComparison === true) {
+        // Incomplete comparison: no resolved or new claim; the persistence count is a lower bound; the reason is disclosed.
+        const why = (cf.incompleteReasons || []).map((r: string) => reasonText[r] || r).join('; ');
+        cmp.appendChild(el('p', 'font-size:13px;margin:6px 0 0 0;color:#8a6d00;', `Recheck of access findings is incomplete: ${why || 'the comparison could not be completed'}. At least ${cf.stillPresent} still present${extra ? ', ' + extra : ''}. No resolved or new findings are reported from this comparison.`));
+      } else {
+        cmp.appendChild(el('p', 'font-size:13px;margin:6px 0 0 0;color:#172b4d;', `Recheck of access findings: ${cf.resolved.length} verified as resolved, ${cf.new.length} new, ${cf.stillPresent} still present${extra ? ', ' + extra : ''}.`));
+      }
       if (cf.resolved.length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#2e7d32;', 'Verified as resolved: ' + cf.resolved.map(nice).join(', ')));
       if ((cf.notVisible || []).length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#8a6d00;', 'Not visible (not resolved): ' + cf.notVisible.map(nice).join(', ')));
       if ((cf.verificationFailed || []).length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#8a6d00;', 'Could not be verified: ' + cf.verificationFailed.map(nice).join(', ')));

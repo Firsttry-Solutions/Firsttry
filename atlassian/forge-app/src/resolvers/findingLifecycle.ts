@@ -60,7 +60,15 @@ export function classifyFindings(olderKeys: string[], olderIds: Record<string, s
   return out;
 }
 
-export interface FindingComparison { resolved: string[]; new: string[]; stillPresent: number; notVisible: string[]; verificationFailed: string[]; coverageIncomplete: string[]; incompleteComparison: boolean }
+/** Why a comparison cannot establish sufficient evidence. Disclosed to the administrator with the counts. */
+export type IncompleteReason = 'EARLIER_HISTORY_TRUNCATED' | 'MISSING_PROJECT_IDENTITY' | 'NEWER_EVIDENCE_UNAVAILABLE' | 'NEWER_EVIDENCE_INSUFFICIENT';
+
+/**
+ * Policy (no presentation-only exception): when `incompleteComparison` is true, `resolved` and `new` are EMPTY (findings that could individually have been
+ * verified are withheld in `coverageIncomplete`), and `stillPresent` is only a lower bound (`stillPresentIsLowerBound`): the findings that were positively
+ * identified as present for the same project ID, not necessarily all that persist.
+ */
+export interface FindingComparison { resolved: string[]; new: string[]; stillPresent: number; stillPresentIsLowerBound: boolean; incompleteComparison: boolean; incompleteReasons: IncompleteReason[]; notVisible: string[]; verificationFailed: string[]; coverageIncomplete: string[] }
 
 /** Builds comparison.findings from two history entries and the newer snapshot payload (null when it is not the snapshot being compared). */
 export function compareFindings(older: any, newer: any, newerPayload: any | null): FindingComparison | null {
@@ -86,18 +94,28 @@ export function compareFindings(older: any, newer: any, newerPayload: any | null
     };
   }
   const c = classifyFindings(older.findingKeys, olderIds, evidence);
-  // "New" is only claimable when the earlier list is complete and every earlier finding has an identity to match against.
+  // A comparison is complete only when the earlier list is complete, every earlier finding has a project identity, and the newer evidence is available and
+  // sufficient (computed coverage, every project identified, permission schemes read). Otherwise nothing is concluded from it beyond positively identified persistence.
   const olderMissingIdentity = older.findingKeys.some((k: string) => !olderIds?.[projectOfKey(k)]);
-  const incompleteComparison = !evidence || olderTruncated || olderMissingIdentity;
+  const incompleteReasons: IncompleteReason[] = [];
+  if (olderTruncated) incompleteReasons.push('EARLIER_HISTORY_TRUNCATED');
+  if (olderMissingIdentity) incompleteReasons.push('MISSING_PROJECT_IDENTITY');
+  if (!evidence) incompleteReasons.push('NEWER_EVIDENCE_UNAVAILABLE');
+  else if (!evidence.hasCoverage || !evidence.identityComplete || evidence.permissionSchemesState !== 'COMPLETE') incompleteReasons.push('NEWER_EVIDENCE_INSUFFICIENT');
+  const incompleteComparison = incompleteReasons.length > 0;
+  // Withhold: entries that would individually verify as resolved are not claimed while the comparison is incomplete.
+  const withheld = incompleteComparison ? c.resolved : [];
   const olderIdentities = new Set<string>(older.findingKeys.map((k: string) => `${findingOfKey(k)}:${olderIds?.[projectOfKey(k)] ?? ''}`));
   const fresh = incompleteComparison ? [] : newerPairs.filter(p => !p.id || !olderIdentities.has(`${p.finding}:${p.id}`)).map(p => `${p.finding}:${p.key}`);
   return {
-    resolved: c.resolved.slice(0, 100),
+    resolved: incompleteComparison ? [] : c.resolved.slice(0, 100),
     new: fresh.slice(0, 100),
     stillPresent: c.riskRemains.length,
+    stillPresentIsLowerBound: incompleteComparison,
+    incompleteComparison,
+    incompleteReasons,
     notVisible: c.notVisible.slice(0, 100),
     verificationFailed: c.verificationFailed.slice(0, 100),
-    coverageIncomplete: c.coverageIncomplete.slice(0, 100),
-    incompleteComparison,
+    coverageIncomplete: [...c.coverageIncomplete, ...withheld].slice(0, 100),
   };
 }
