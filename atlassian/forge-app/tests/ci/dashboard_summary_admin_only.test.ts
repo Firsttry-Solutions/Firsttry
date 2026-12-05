@@ -63,3 +63,20 @@ describe('dashboard read path: administrator detail is withheld from non-adminis
     expect(r.error?.code).not.toBe('FORBIDDEN');
   });
 });
+
+describe('every other resolver that is not administrator-gated returns none of that detail to a viewer', () => {
+  const READ_KEYS = ['getStatusSnapshot', 'getBuildInfo', 'getBackendBuildIdentity', 'getSnapshotVariant', 'ping', 'getDashboardSnapshotV1', 'ft_getRuntimeProof_v1',
+    'ft_getTrustPanelProof_v1', 'ft_getEnterpriseGovernanceState_v1', 'getMonitoringConfig', 'ft_getEnterpriseSellabilityPanels_v1', 'ft_getInstallMarker_v1', 'ft_getSnapshotAnchor_v1'];
+  it('after a collection, as a viewer and as a failed permission check, no response contains group, admin-group, finding or project-key detail', async () => {
+    await call('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' });
+    for (const mode of ['viewer', 'error'] as const) {
+      perm = mode;
+      for (const key of READ_KEYS) {
+        let out: unknown; try { out = await call(key, {}); } catch (e: any) { out = { thrown: String(e?.message || e) }; }
+        const j = JSON.stringify(out) || '';
+        expect(j, `${key} (${mode})`).not.toMatch(SENSITIVE);
+        expect(j, `${key} (${mode})`).not.toMatch(/jira-software-users-demo-site|"key":"A"|"key":"B"|adm-1|usr-1|internal-company\.com/);
+      }
+    }
+  });
+});
