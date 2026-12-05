@@ -14,7 +14,7 @@ This guide is for Jira site administrators using release 3.0.0 of "FirstTry: Aud
 
 In release 3.0.0 the app reads the projects that the app itself can see. It does not independently verify that every project on your site was read, even when the dashboard says the evidence was read completely, and even though a pack's report states "Complete: users true, projects true" for the projects the app could see.
 
-- **Check coverage.** Before you rely on an absence of findings, compare the number of projects in the evidence with the number of projects in Jira (Jira settings, Projects).
+- **Check coverage.** Before you rely on an absence of findings, compare the projects in the evidence with the projects in Jira (Jira settings, Projects). A matching count is not proof that the same projects were read, because two different sets of projects can have the same size. Compare project keys, not only the number, and treat any project you cannot match as not covered.
 - **A finding that disappears is not proof of a fix.** A later snapshot can drop a finding because a project is no longer visible to the app, not because the risk was removed. Confirm in Jira before you treat any finding as resolved.
 - **Existing evidence is not rewritten.** Snapshots and packs created by 3.0.0 keep this limitation. Hashes and verification are unaffected: verification proves integrity, not coverage.
 - **A correction is being prepared.** This page will say when it is released.
