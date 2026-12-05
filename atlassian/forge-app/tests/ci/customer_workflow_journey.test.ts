@@ -115,13 +115,13 @@ describe('minimum release workflow, end to end through the real UI and resolvers
     const ev = JSON.parse(readZip(bytes).entries.get('evidence.json').toString());
     expect(ev.accounts.total).toBe(7);          // the older snapshot, not the latest (10)
   });
-  it('6. a non-administrator cannot download a pack', async () => {
+  it('6. a non-administrator sees no evidence detail and no pack download', async () => {
     admin = false;
     await boot();
     const before = downloads.length;
-    document.querySelectorAll<HTMLButtonElement>('.ft-history-export-btn')[0].click();
-    await waitFor(() => /Only Jira administrators/.test(document.body.textContent || ''));
-    expect(document.body.textContent).toMatch(/Only Jira administrators can download evidence packs/);
+    expect(document.querySelectorAll('.ft-history-export-btn').length).toBe(0);
+    expect(document.body.textContent).toMatch(/The evidence summary is available to Jira administrators/);
+    expect(document.body.textContent).not.toMatch(/Findings that need attention/);
     expect(downloads.length).toBe(before);
     admin = true;
   });

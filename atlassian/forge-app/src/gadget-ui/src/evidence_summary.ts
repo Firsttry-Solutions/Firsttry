@@ -50,6 +50,10 @@ export function renderEvidenceSummary(state: any): HTMLElement {
   head.appendChild(el('div', 'font-size:13px;color:#42526e;margin-top:4px;', days === null ? 'Collection time unknown.' : current ? (days === 0 ? 'Current: collected today.' : `Current: collected ${days} day${days === 1 ? '' : 's'} ago.`) : `Out of date: collected ${days} days ago. Select Refresh now to collect again.`));
   root.appendChild(head);
 
+  if (s?.restricted) {
+    root.appendChild(el('p', 'font-size:13px;color:#42526e;margin:10px 0;', 'The evidence summary is available to Jira administrators. Ask a Jira administrator to review it.'));
+    return root;
+  }
   if (!s || s.outdated) {
     root.appendChild(el('p', 'font-size:13px;color:#8a6d00;margin:10px 0;', 'This snapshot was collected by an earlier version and has no summary or exportable pack. Select Refresh now to collect a current snapshot.'));
     return root;

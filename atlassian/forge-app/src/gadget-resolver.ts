@@ -1714,7 +1714,14 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       let evidenceSummary: any = null;
       let snapshotHistory: any[] = [];
       let comparison: any = null;
-      try {
+      // The summary, history and comparison carry permission-scheme derived detail (group-to-project access, administrator group names,
+      // findings with project keys). Jira shows that only to administrators, so only an administrator receives it. Fail closed: any error denies.
+      const summaryAllowed = await isJiraAdmin();
+      if (!summaryAllowed) {
+        evidenceSummary = { restricted: true, reason: ADMIN_REQUIRED_MESSAGE };
+        console.log(JSON.stringify({ marker: '[FT_SUMMARY_WITHHELD]', reason: 'NOT_JIRA_ADMINISTRATOR', ts: new Date().toISOString() }));
+      }
+      if (summaryAllowed) try {
         const lastMeta: any = await readLive('ft:snapshot:last:v1');
         const key = typeof lastMeta?.snapshotId === 'string' && /^ft:snapshot:governance:\d+$/.test(lastMeta.snapshotId) ? lastMeta.snapshotId : null;
         const payload: any = key ? await readLive(key) : null;
