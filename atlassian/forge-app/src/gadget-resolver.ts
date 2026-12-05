@@ -1733,7 +1733,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
           try {
             const { buildEvidenceDocument } = await import('./export/evidencePack') as any;
             const ev = buildEvidenceDocument({ ...payload, snapshotId: key }, { generatedAtUtc: new Date().toISOString(), appVersion: BACKEND_APP_VERSION, buildSha: BACKEND_GIT_SHA_SHORT });
-            evidenceSummary = { collectedAtUtc: ev.collection.collectedAtUtc, snapshotId: key, accounts: ev.accounts, projects: { total: ev.projects.total }, administrators: ev.administrators, evaluation: ev.evaluation, observations: ev.observations, accessGrants: { status: ev.accessGrants.status, reason: ev.accessGrants.reason, projectsEvaluated: ev.accessGrants.projectsEvaluated, projectsFailed: ev.accessGrants.projectsFailed, findings: ev.accessGrants.findings, groupProjectAccess: ev.accessGrants.groupProjectAccess.slice(0, 25), groupProjectAccessTotal: ev.accessGrants.groupProjectAccess.length }, limitations: ev.limitations, usersComplete: ev.collection.pagination.usersComplete, projectsComplete: ev.collection.pagination.projectsComplete };
+            evidenceSummary = { collectedAtUtc: ev.collection.collectedAtUtc, snapshotId: key, accounts: ev.accounts, projects: { total: ev.projects.total }, administrators: ev.administrators, evaluation: ev.evaluation, observations: ev.observations, accessGrants: { status: ev.accessGrants.status, reason: ev.accessGrants.reason, projectsEvaluated: ev.accessGrants.projectsEvaluated, projectsFailed: ev.accessGrants.projectsFailed, findings: ev.accessGrants.findings, groupProjectAccess: ev.accessGrants.groupProjectAccess.slice(0, 25), groupProjectAccessTotal: ev.accessGrants.groupProjectAccess.length }, limitations: ev.limitations, coverage: ev.collection.coverage };
           } catch (e: any) { evidenceSummary = { outdated: true, reason: String(e?.message || e).slice(0, 80) }; }
         }
         const idx: any = await readLive('ft:snapshot:index:v1');
@@ -1742,9 +1742,14 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
           const [n, o] = snapshotHistory;
           const d = (k: string) => (typeof n[k] === 'number' && typeof o[k] === 'number') ? n[k] - o[k] : null;
           comparison = { newer: n.createdAtUtc, older: o.createdAtUtc, deltas: { totalUsers: d('totalUsers'), customerAccounts: d('customerAccounts'), appAccounts: d('appAccounts'), projects: d('projects'), globalAdminCount: d('globalAdminCount') } };
-          // Recheck after remediation: which findings (finding id + project key) are resolved, new or still present. Only when both assessments evaluated grants.
-          const a: string[] | null = Array.isArray(o.findingKeys) && o.grantsStatus === 'EVALUATED' ? o.findingKeys : null, b: string[] | null = Array.isArray(n.findingKeys) && n.grantsStatus === 'EVALUATED' ? n.findingKeys : null;
-          if (a && b) comparison.findings = { resolved: a.filter(k => !b.includes(k)).slice(0, 100), new: b.filter(k => !a.includes(k)).slice(0, 100), stillPresent: b.filter(k => a.includes(k)).length };
+          // The project set can change while the count does not: a hash of the sorted project IDs (stored per snapshot) makes that visible. null = not recorded (earlier version).
+          comparison.projectSetChanged = typeof n.projectSetHash === 'string' && typeof o.projectSetHash === 'string' ? n.projectSetHash !== o.projectSetHash : null;
+          comparison.coverage = { newer: typeof n.coverage === 'string' ? n.coverage : 'LEGACY', older: typeof o.coverage === 'string' ? o.coverage : 'LEGACY' };
+          // Recheck after remediation (finding id + project key). A finding is "resolved" only when the newer assessment read that project and the risk is gone;
+          // projects that are no longer visible, or could not be read, are reported separately and never as resolved (see resolvers/findingLifecycle.ts).
+          const { compareFindings } = await import('./resolvers/findingLifecycle') as any;
+          const found = compareFindings(o, n, key && n.snapshotId === key ? { ...payload, snapshotId: key } : null);
+          if (found) comparison.findings = found;
         }
       } catch { /* summary is optional: the dashboard still renders without it */ }
 

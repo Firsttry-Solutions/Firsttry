@@ -28,6 +28,8 @@ const { route } = require('@forge/api') as typeof import('@forge/api');
 import { appendToChain } from '../governance/hashChain';
 import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../governance/snapshotSchema';
 import { fetchAccessGrants } from './accessGrants';
+import { isJiraAdmin } from '../security/requireJiraAdmin';
+import { buildCoverage, evaluateAccountCoverage, evaluateProjectCoverage, projectIdentity, projectPageVerdict, retryAfterSeconds, httpFailureCode, type AdminListing, type Listing } from './coverage';
 import * as crypto from 'crypto';
 import { failClosed } from '../shared/failClosed';
 import { canonicalizeToJSON } from '../canonicalize';
@@ -67,7 +69,7 @@ function assertHex64(name: string, v: unknown): string {
 const GRANTS_DEADLINE_MS = 18_000;   // permission analysis stops starting new batches 18 s after the scan began (Forge UI limit is 25 s)
 
 export const handler = async (request: any): Promise<any> => {
-  const collectStats = { usersPages: 0, projectsPages: 0, groupLookups: 0, jiraCalls: 0, startedMs: Date.now(), adminGroups: new Set<string>() };
+  const collectStats = { usersPages: 0, projectsPages: 0, adminProjectsPages: 0, groupLookups: 0, jiraCalls: 0, startedMs: Date.now(), adminGroups: new Set<string>() };
   console.log('[FT_PROOF_PHASE1_HANDLER_ENTRY] ft_runAccessIntelligence_v1 handler entered');
   const startTimestamp = new Date().toISOString();
   const correlationId = request?.correlationId || request?.correlation_id || 'unknown';
@@ -97,7 +99,7 @@ export const handler = async (request: any): Promise<any> => {
   try {
     // STEP 1: Fetch all users with pagination (read-only)
     console.log('[FT_ACCESS_FETCH_USERS] Starting user enumeration');
-    const users = await fetchAllUsersReadOnly(collectStats);
+    const { users, anomaly: usersAnomaly } = await fetchAllUsersReadOnly(collectStats);
     if (!users || users.length === 0) {
       const failureMsg = 'User fetch returned empty or null result';
       console.error(`[FT_ACCESS_SCAN_ERROR] ${failureMsg}`);
@@ -111,7 +113,8 @@ export const handler = async (request: any): Promise<any> => {
 
     // STEP 2: Fetch all projects with pagination (read-only)
     console.log('[FT_ACCESS_FETCH_PROJECTS] Starting project enumeration');
-    const projects = await fetchAllProjectsReadOnly(collectStats);
+    const appListing = await fetchProjectListing('app', collectStats, 'projectsPages', 'throw');
+    const projects = appListing.items;
     if (!projects) {
       // Null/undefined is an error - but empty array is OK
       const failureMsg = 'Project fetch returned null (API error)';
@@ -130,6 +133,18 @@ export const handler = async (request: any): Promise<any> => {
       console.log('[FT_ACCESS_FETCH_PROJECTS] Project count is 0 (empty tenant) - this is OK, continuing scan');
     }
 
+    // STEP 2B: administrator-identity listing of the same endpoint, to establish what the app identity could NOT see. The app user is listed only the
+    // projects Jira lets it browse (no error, no count of the omitted ones), so the inventory above is not evidence of completeness by itself. The
+    // invoking user is re-confirmed to hold Administer Jira (defence in depth: the action is already administrator-gated) before the listing is taken.
+    // A failure here never fails the scan: it is recorded as coverage FAILED/UNKNOWN for projects.
+    let adminListing: AdminListing = { attempted: false, listing: null };
+    collectStats.jiraCalls++;
+    if (await isJiraAdmin()) {
+      adminListing = { attempted: true, listing: await fetchProjectListing('user', collectStats, 'adminProjectsPages', 'report') };
+      console.log(`[FT_ACCESS_FETCH_PROJECTS_ADMIN] listed=${adminListing.listing?.items.length ?? 0} anomaly=${adminListing.listing?.anomaly ?? 'none'} failure=${adminListing.listing?.failure?.code ?? 'none'}`);
+    }
+    const projectsCoverage = evaluateProjectCoverage(appListing, adminListing);
+
     // STEP 3: Detect global admins (read-only)
     console.log('[FT_ACCESS_DETECT_ADMIN_GROUP] Checking for global admins');
     const globalAdmins = await detectGlobalAdminsReadOnly(users, collectStats);
@@ -147,6 +162,9 @@ export const handler = async (request: any): Promise<any> => {
     console.log(`[FT_ACCESS_GRANTS] status=${accessGrants.status} projects=${accessGrants.projectsEvaluated}/${accessGrants.projectsEvaluated + accessGrants.projectsFailed} findings=${accessGrants.findings.length}`);
     const publicProjects = accessGrants.status === 'NOT_EVALUATED' ? detectPublicProjects(projects) : accessGrants.projects.filter(p => p.browse.anyone).map(p => p.key);
     console.log(`[FT_ACCESS_DETECT_PUBLIC_PROJECTS] Found ${publicProjects.length} public projects`);
+
+    const coverage = buildCoverage({ accounts: evaluateAccountCoverage({ pages: collectStats.usersPages, collected: users.length, anomaly: usersAnomaly }), projects: projectsCoverage, grants: accessGrants });
+    console.log(`[FT_ACCESS_COVERAGE] overall=${coverage.overall} accounts=${coverage.accounts.state} projects=${coverage.projects.state} mapping=${coverage.projectSchemeMapping.state} roles=${coverage.projectRoles.state} schemes=${coverage.permissionSchemes.state}`);
 
     // STEP 6: Apply toxic rules (deterministic)
     console.log('[FT_ACCESS_RULES_APPLIED] Computing toxic findings');
@@ -181,6 +199,7 @@ export const handler = async (request: any): Promise<any> => {
       externalUsers,
       publicProjects,
       accessGrants,
+      coverage,
       toxicFindings,
       riskModel,
     });
@@ -228,7 +247,9 @@ export const handler = async (request: any): Promise<any> => {
     // Snapshot history index (aggregates only, newest first, capped): lets the customer list and re-export previous snapshots.
     const prev = (await readLive('ft:snapshot:index:v1')) as any;
     const entries: any[] = liveHistory(prev?.entries);
-    entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0, findingKeys: ((snapshot.accessGrants?.findings ?? []) as any[]).filter((f: any) => f.severity !== 'INFO').flatMap((f: any) => (f.appliesTo as string[]).map(k => `${f.id}:${k}`)).slice(0, 300), grantsStatus: snapshot.accessGrants?.status ?? 'NOT_EVALUATED' });
+    // Identity of the project set (sorted project IDs): two snapshots with the same project COUNT can still cover different projects; the hash makes that visible without storing more.
+    const projectSetHash = crypto.createHash('sha256').update(projects.map(projectIdentity).sort().join('|')).digest('hex');
+    entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, projectSetHash, coverage: coverage.overall, projectsCoverage: coverage.projects.state, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0, findingKeys: ((snapshot.accessGrants?.findings ?? []) as any[]).filter((f: any) => f.severity !== 'INFO').flatMap((f: any) => (f.appliesTo as string[]).map(k => `${f.id}:${k}`)).slice(0, 300), grantsStatus: snapshot.accessGrants?.status ?? 'NOT_EVALUATED' });
     // STEP 10 (before persistence): REGISTER the snapshot in the hash chain. The chain entry names the snapshot key, so every snapshot that is
     // ever persisted is already recorded in a strictly enumerable list; a failure here persists nothing.
     // Build a minimal valid SnapshotPayload for the hash chain. No PII, only structural governance metadata.
@@ -306,6 +327,7 @@ export const handler = async (request: any): Promise<any> => {
       snapshotId,
       canonicalHash: snapshot.canonicalHash,
       riskTier,
+      coverage: coverage.overall,          // COMPLETE only when every dataset is established; a LOW riskTier with a non-COMPLETE coverage is not an all-clear
       historyIndexWritten: true,          // the index is part of the atomic commit above
       counts: {
         totalUsers: users.length,
@@ -326,10 +348,14 @@ export const handler = async (request: any): Promise<any> => {
 const MAX_PAGES = 400;
 
 /**
- * Fetch all users from Jira (read-only, paginated)
+ * Fetch all users from Jira (read-only, paginated). Pagination ends only on an empty page (Jira's user search reports no total and may return short
+ * pages that are not the last). A page that repeats records already read is reported as an anomaly and stops the listing, so duplicates are never counted
+ * as accounts and a non-advancing endpoint cannot run to the page limit.
  */
-async function fetchAllUsersReadOnly(stats: { usersPages: number; jiraCalls: number }): Promise<any[]> {
+async function fetchAllUsersReadOnly(stats: { usersPages: number; jiraCalls: number }): Promise<{ users: any[]; anomaly: string | null }> {
   const users: any[] = [];
+  const seen = new Set<string>();
+  let anomaly: string | null = null;
   let startAt = 0;
   const maxResults = 50;
 
@@ -339,12 +365,15 @@ async function fetchAllUsersReadOnly(stats: { usersPages: number; jiraCalls: num
       const response = await api.asApp().requestJira(route`/rest/api/3/users/search?startAt=${startAt}&maxResults=${maxResults}`, {
         headers: { 'Content-Type': 'application/json' },
       });
-      if (!response.ok) throw failClosed('FT_ACCESS_USERS_HTTP_ERROR', `Jira users endpoint returned HTTP ${response.status}`);
+      if (!response.ok) throw failClosed('FT_ACCESS_USERS_HTTP_ERROR', `Jira users endpoint returned HTTP ${response.status}${response.status === 429 ? ` (rate limited, retry after ${retryAfterSeconds(response) ?? 'unspecified'} s)` : ''}`);
       stats.jiraCalls++; stats.usersPages++;
       const data: any[] = await response.json();
 
       if (!data || data.length === 0) break;
-      users.push(...data);
+      const fresh = data.filter((u: any) => !u?.accountId || !seen.has(String(u.accountId)));
+      for (const u of fresh) if (u?.accountId) seen.add(String(u.accountId));
+      users.push(...fresh);
+      if (fresh.length < data.length) { anomaly = 'REPEATED_RECORDS'; break; }
 
       // Jira's user search may return fewer than maxResults on a page that is not the last (it filters after paging), so a short page is NOT
       // the end. Continue until an empty page; advance by the number actually returned.
@@ -356,42 +385,67 @@ async function fetchAllUsersReadOnly(stats: { usersPages: number; jiraCalls: num
     }
   }
 
-  return users;
+  return { users, anomaly };
 }
 
 /**
- * Fetch all projects from Jira (read-only, paginated)
+ * List projects (GET /rest/api/3/project/search, read-only, paginated) as the app ('app') or as the invoking administrator ('user').
+ *
+ * What a listing does and does not establish: Jira returns only the projects the calling identity may see (Browse Projects or Administer Projects on
+ * the project, or Administer Jira) and omits the rest without error, so reaching the last page proves nothing about projects the identity cannot see.
+ * Completeness is decided by comparing the two listings (see coverage.ts), not here. This function only reports what was read and whether the
+ * pagination itself was consistent (repeated page, empty page that is not the last, isLast disagreeing with total).
+ *
+ * 'throw' mode (the app listing, which is the evaluated inventory): any HTTP error aborts the scan, as before. 'report' mode (the administrator
+ * listing): the failure is returned and recorded as coverage, because failing the whole scan for it would withdraw a result the app could still give.
  */
-async function fetchAllProjectsReadOnly(stats: { projectsPages: number; jiraCalls: number }): Promise<any[]> {
-  const projects: any[] = [];
-  let startAt = 0;
+async function fetchProjectListing(identity: 'app' | 'user', stats: { jiraCalls: number; projectsPages: number; adminProjectsPages: number }, pageKey: 'projectsPages' | 'adminProjectsPages', mode: 'throw' | 'report'): Promise<Listing> {
+  const items: any[] = [];
+  const seen = new Set<string>();
+  let startAt = 0, pages = 0;
+  let anomaly: string | null = null;
+  let reportedTotal: number | null = null;
   const maxResults = 50;
+  const failed = (code: string, resp?: any): Listing => ({ items, pages, anomaly, reportedTotal, failure: { code, retryAfterSeconds: resp ? retryAfterSeconds(resp) : null } });
 
   while (true) {
     try {
-      const response = await api.asApp().requestJira(route`/rest/api/3/project/search?startAt=${startAt}&maxResults=${maxResults}`, {
+      const caller: any = identity === 'app' ? api.asApp() : (api as any).asUser();
+      const response = await caller.requestJira(route`/rest/api/3/project/search?startAt=${startAt}&maxResults=${maxResults}`, {
         headers: { 'Content-Type': 'application/json' },
       });
       // The Jira Cloud endpoint is /project/search (singular). A non-OK response must fail the scan, never read as "no projects".
-      if (!response.ok) throw failClosed('FT_ACCESS_PROJECTS_HTTP_ERROR', `Jira projects endpoint returned HTTP ${response.status}`);
-      stats.jiraCalls++; stats.projectsPages++;
+      if (!response.ok) {
+        if (mode === 'report') return failed(httpFailureCode(response.status), response);
+        throw failClosed('FT_ACCESS_PROJECTS_HTTP_ERROR', `Jira projects endpoint returned HTTP ${response.status}${response.status === 429 ? ` (rate limited, retry after ${retryAfterSeconds(response) ?? 'unspecified'} s)` : ''}`);
+      }
+      stats.jiraCalls++; stats[pageKey]++; pages++;
       const data: any = await response.json();
 
-      if (!data || !data.values || data.values.length === 0) break;
-      projects.push(...data.values);
+      if (!data || !Array.isArray(data.values)) { anomaly = 'MALFORMED_PAGE'; break; }
+      if (typeof data.total === 'number') reportedTotal = data.total;
+      const fresh = data.values.filter((v: any) => !seen.has(projectIdentity(v)));
+      for (const v of fresh) seen.add(projectIdentity(v));
+      items.push(...fresh);
+      if (fresh.length < data.values.length) { anomaly = 'REPEATED_PAGE'; break; }
 
-      // project/search reports its own last page; otherwise continue until an empty page.
-      if (data.isLast === true) break;
-      if (typeof data.total === 'number' && projects.length >= data.total) break;
+      // project/search reports its own last page; any disagreement between isLast, total and what was collected is an anomaly, not completeness.
+      const verdict = projectPageVerdict(items.length, data.values.length, data.isLast, data.total);
+      if (verdict.anomaly) anomaly = verdict.anomaly;
+      if (verdict.next === 'END') break;
       startAt += data.values.length;
-      if (stats.projectsPages >= MAX_PAGES) throw failClosed('FT_ACCESS_PROJECTS_PAGE_LIMIT', `Project listing exceeded ${MAX_PAGES} pages; refusing to report a partial inventory as complete`);
+      if (pages >= MAX_PAGES) {
+        if (mode === 'report') return failed('PAGE_LIMIT');
+        throw failClosed('FT_ACCESS_PROJECTS_PAGE_LIMIT', `Project listing exceeded ${MAX_PAGES} pages; refusing to report a partial inventory as complete`);
+      }
     } catch (error) {
-      console.error(`[FT_ACCESS_ERROR] Project fetch failed at offset ${startAt}: ${error}`);
+      console.error(`[FT_ACCESS_ERROR] Project listing (${identity}) failed at offset ${startAt}: ${error}`);
+      if (mode === 'report') return failed('REQUEST_ERROR');
       throw error;
     }
   }
 
-  return projects;
+  return { items, pages, anomaly, reportedTotal, failure: null };
 }
 
 /**
@@ -600,14 +654,18 @@ function buildAccessSnapshot(context: any): any {
       projectsPages: collectStats.projectsPages,
       groupLookups: collectStats.groupLookups,
       jiraCalls: collectStats.jiraCalls,
-      usersComplete: true,      // pagination ran to the last page; any error aborts the scan, so a stored snapshot is never partial
-      projectsComplete: true,
+      // Derived from the coverage states below, never asserted. Kept (as booleans) only so a rollback to the previous release still reads this snapshot;
+      // coverage is the record. Snapshots collected before coverage existed carry the earlier literals and are reported as legacy, not verified.
+      usersComplete: context.coverage.accounts.state === 'COMPLETE',
+      projectsComplete: context.coverage.projects.state === 'COMPLETE',
+      adminProjectsPages: collectStats.adminProjectsPages,
+      coverage: context.coverage,
       appVersion: BACKEND_APP_VERSION,
     },
     evaluation: {
       externalUsers: 'EVALUATED_BY_ACCOUNT_TYPE_CUSTOMER',
       globalAdmins: 'EVALUATED_BY_GROUP_NAME',
-      publicProjects: context.accessGrants?.status === 'EVALUATED' ? 'EVALUATED_BY_PERMISSION_SCHEME' : context.accessGrants?.status === 'PARTIAL' ? 'PARTIAL' : 'NOT_EVALUATED',
+      publicProjects: context.accessGrants?.status === 'EVALUATED' && context.coverage.projects.state === 'COMPLETE' ? 'EVALUATED_BY_PERMISSION_SCHEME' : context.accessGrants?.status === 'EVALUATED' ? 'PARTIAL' : context.accessGrants?.status === 'PARTIAL' ? 'PARTIAL' : 'NOT_EVALUATED',
       permissionGrants: context.accessGrants?.status ?? 'NOT_EVALUATED',
       appAccounts: users.filter((u: any) => u.accountType === 'app').length,
     },

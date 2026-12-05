@@ -35,6 +35,9 @@ const STATUS_NAME: Record<string, string> = {
   accountTypeBreakdown: 'Account types', administrators: 'Administrator groups', publicProjectAccess: 'Public project access', groupToProjectAccess: 'Group-to-project access', customerAccountOrganisationalAffiliation: 'Customer account affiliation', permissionSchemes: 'Permission schemes', driftAgainstBaseline: 'Drift against a baseline',
 };
 
+const COVERAGE_NAME: Record<string, string> = { accounts: 'Accounts', projects: 'Projects', projectSchemeMapping: 'Project-to-scheme mapping', projectRoles: 'Project roles', permissionSchemes: 'Permission schemes' };
+const COVERAGE_DATASETS = ['accounts', 'projects', 'projectSchemeMapping', 'projectRoles', 'permissionSchemes'];
+
 export function renderEvidenceSummary(state: any): HTMLElement {
   const root = el('section', 'margin:12px 0 18px 0;');
   root.id = 'ft-evidence-summary';
@@ -43,6 +46,8 @@ export function renderEvidenceSummary(state: any): HTMLElement {
   const ageMs = collectedIso ? Date.now() - new Date(collectedIso).getTime() : NaN;
   const days = isNaN(ageMs) ? null : Math.floor(ageMs / 86400000);
   const current = days !== null && days <= 7;
+  const cov = s?.coverage;                               // computed by the collector; absent only on summaries from a build without coverage
+  const covComplete = !!cov && !cov.legacy && cov.overall === 'COMPLETE';
 
   // 1. headline
   const head = el('div', 'padding:12px 14px;border-radius:6px;border:1px solid ' + (current ? '#b7ddb0' : '#f0d58a') + ';background:' + (current ? '#f1faef' : '#fff8e1') + ';');
@@ -59,13 +64,30 @@ export function renderEvidenceSummary(state: any): HTMLElement {
     return root;
   }
 
+  // 1b. coverage notice: shown whenever any dataset is not COMPLETE (or the snapshot predates coverage). An empty findings list is never an all-clear then.
+  if (cov && !covComplete) {
+    const note = el('div', 'margin-top:10px;padding:10px 14px;border-radius:6px;border:1px solid #f0d58a;background:#fff8e1;font-size:13px;color:#172b4d;');
+    note.setAttribute('role', 'status');
+    note.appendChild(el('div', 'font-weight:700;', cov.legacy ? 'Coverage is not complete: legacy snapshot' : 'Coverage is not complete'));
+    note.appendChild(el('div', 'margin-top:4px;', cov.legacy ? `${cov.statement}. Select Refresh now to collect a snapshot whose coverage is checked.` : 'Some of the site was not read or could not be confirmed as read. This is not an all-clear: an empty findings list says nothing about the parts that were not read.'));
+    if (!cov.legacy) {
+      const ul = el('ul', 'margin:6px 0 0 0;padding-left:18px;line-height:1.5;');
+      COVERAGE_DATASETS.filter(k => cov[k] && cov[k].state !== 'COMPLETE').forEach(k => ul.appendChild(el('li', '', `${COVERAGE_NAME[k]}: ${cov[k].state} - ${cov[k].summary}`)));
+      note.appendChild(ul);
+    }
+    root.appendChild(note);
+  }
+
   // 2. readiness (replaces a numeric score: a number would imply an assurance measure that is not supported)
   const ready = el('div', 'margin-top:12px;');
   ready.appendChild(el('h2', 'font-size:14px;margin:0 0 6px 0;', 'Evidence readiness'));
   const list = el('ul', 'margin:0;padding-left:18px;font-size:13px;color:#172b4d;line-height:1.6;');
   const notEvaluated = Object.values(s.evaluation).filter(v => v === 'NOT_EVALUATED' || v === 'NOT_AVAILABLE').length;
   const items: string[] = [
-    `Collected: yes. ${s.accounts.total} accounts and ${s.projects.total} projects, read completely (all pages).`,
+    !cov ? `Collected: yes. ${s.accounts.total} accounts and ${s.projects.total} projects. Coverage could not be determined for this snapshot.`
+      : cov.legacy ? `Collected: yes. ${s.accounts.total} accounts and ${s.projects.total} projects. ${cov.statement}.`
+      : covComplete ? `Collected: yes. ${s.accounts.total} accounts and ${s.projects.total} projects. Coverage: complete (every dataset was read and checked, see below). Archived and deleted projects are not covered.`
+      : `Collected: yes, with incomplete coverage. ${s.accounts.total} accounts and ${s.projects.total} projects were read; see the coverage notice below.`,
     `Verified: the integrity chain links ${state.chainVerified === true ? 'were verified (links only)' : state.chainVerified === false ? 'FAILED verification' : 'could not be verified'}. A downloaded pack can be checked offline with the verifier it contains.`,
     `Not evaluated: ${notEvaluated} checks (listed below). They are unknown, not passed and not failed.`,
     `Export: an evidence pack (PDF report, CSV tables, structured data, per-file hashes) can be downloaded by a Jira administrator.`,
@@ -83,13 +105,13 @@ export function renderEvidenceSummary(state: any): HTMLElement {
   if (ag && ag.status === 'NOT_EVALUATED') attn.appendChild(el('p', 'font-size:13px;color:#8a6d00;margin:0 0 8px 0;', `Access grants could not be evaluated (${ag.reason}). No access findings are shown: that is unknown, not clear. Ask a Jira administrator with permission to read permission schemes to select Refresh now.`));
   if (ag && ag.status === 'PARTIAL') attn.appendChild(el('p', 'font-size:13px;color:#8a6d00;margin:0 0 8px 0;', `Partly evaluated: ${ag.reason}`));
   const shown = (ag?.findings || []).filter((f: any) => f.severity !== 'INFO');
-  if (shown.length === 0 && att.length === 0 && (!ag || ag.status !== 'NOT_EVALUATED')) attn.appendChild(el('p', 'font-size:13px;color:#42526e;margin:0;', 'No findings were raised by the checks that were evaluated.'));
+  if (shown.length === 0 && att.length === 0 && covComplete && (!ag || ag.status !== 'NOT_EVALUATED')) attn.appendChild(el('p', 'font-size:13px;color:#42526e;margin:0;', 'No findings were raised by the checks that were evaluated.'));
   for (const f of shown) {
     const card = el('details', 'border:1px solid #dfe1e6;border-radius:4px;margin:0 0 8px 0;padding:8px 10px;font-size:13px;');
     (card as HTMLDetailsElement).open = f.severity === 'HIGH';
     card.appendChild(el('summary', 'cursor:pointer;font-weight:600;color:' + (f.severity === 'HIGH' ? '#bf2600' : '#8a6d00') + ';', `${f.severity}: ${f.title} (${f.appliesTo.length} project${f.appliesTo.length === 1 ? '' : 's'})`));
     const body = el('div', 'margin-top:6px;line-height:1.5;color:#172b4d;');
-    [['Detected', f.detected], ['Applies to', f.appliesTo.join(', ')], ['Why', f.why], ['Evidence', f.evidence.join('; ')], ['Limits', f.limitations.join(' ')], ['Investigate', f.investigate], ['Resolved?', 'Select Refresh now after changing the permission scheme: the next assessment shows whether this finding is gone.']]
+    [['Detected', f.detected], ['Applies to', f.appliesTo.join(', ')], ['Why', f.why], ['Evidence', f.evidence.join('; ')], ['Limits', f.limitations.join(' ')], ['Investigate', f.investigate], ['Resolved?', 'Select Refresh now after changing the permission scheme: the next assessment reports this finding as resolved only if the project was read again and the risky grant is gone. A project that is no longer visible is not counted as resolved.']]
       .forEach(([k, v]) => { const p = el('p', 'margin:2px 0;'); p.appendChild(el('strong', '', k + ': ')); p.appendChild(document.createTextNode(String(v))); body.appendChild(p); });
     card.appendChild(body); attn.appendChild(card);
   }
@@ -136,13 +158,21 @@ export function renderEvidenceSummary(state: any): HTMLElement {
     const d = state.comparison.deltas;
     const fmt = (n: number | null) => n === null ? 'n/a' : (n > 0 ? '+' + n : String(n));
     cmp.appendChild(el('p', 'font-size:13px;margin:0;color:#172b4d;', `Compared with ${formatUtc(state.comparison.older)}: accounts ${fmt(d.totalUsers)}, customer accounts ${fmt(d.customerAccounts)}, app accounts ${fmt(d.appAccounts)}, projects ${fmt(d.projects)}, administrator-group members ${fmt(d.globalAdminCount)}. This compares counts only; it is not a baseline drift analysis.`));
+    if (state.comparison.projectSetChanged === true) cmp.appendChild(el('p', 'font-size:12px;margin:6px 0 0 0;color:#8a6d00;', 'The set of projects the app could read changed between the two assessments, so the project count is not comparable one-to-one.'));
     const cf = state.comparison.findings;
     if (cf) {
       const nice = (k: string) => k.replace(':', ' on ');
-      cmp.appendChild(el('p', 'font-size:13px;margin:6px 0 0 0;color:#172b4d;', `Recheck of access findings: ${cf.resolved.length} resolved, ${cf.new.length} new, ${cf.stillPresent} still present.`));
-      if (cf.resolved.length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#2e7d32;', 'Resolved: ' + cf.resolved.map(nice).join(', ')));
+      const extra = [
+        (cf.notVisible || []).length ? `${cf.notVisible.length} not visible to the app in the newer assessment (not counted as resolved)` : '',
+        (cf.verificationFailed || []).length ? `${cf.verificationFailed.length} could not be verified (the project could not be read)` : '',
+        (cf.coverageIncomplete || []).length ? `${cf.coverageIncomplete.length} cannot be verified (coverage of the newer assessment is not established)` : '',
+      ].filter(Boolean).join(', ');
+      cmp.appendChild(el('p', 'font-size:13px;margin:6px 0 0 0;color:#172b4d;', `Recheck of access findings: ${cf.resolved.length} verified as resolved, ${cf.new.length} new, ${cf.stillPresent} still present${extra ? ', ' + extra : ''}.`));
+      if (cf.resolved.length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#2e7d32;', 'Verified as resolved: ' + cf.resolved.map(nice).join(', ')));
+      if ((cf.notVisible || []).length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#8a6d00;', 'Not visible (not resolved): ' + cf.notVisible.map(nice).join(', ')));
+      if ((cf.verificationFailed || []).length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#8a6d00;', 'Could not be verified: ' + cf.verificationFailed.map(nice).join(', ')));
       if (cf.new.length) cmp.appendChild(el('p', 'font-size:12px;margin:2px 0 0 0;color:#bf2600;', 'New: ' + cf.new.map(nice).join(', ')));
-    } else cmp.appendChild(el('p', 'font-size:12px;margin:6px 0 0 0;color:#5e6c84;', 'Finding-by-finding recheck needs two assessments that both evaluated access grants.'));
+    } else cmp.appendChild(el('p', 'font-size:12px;margin:6px 0 0 0;color:#5e6c84;', 'Finding-by-finding recheck needs an earlier assessment that evaluated access grants.'));
     root.appendChild(cmp);
   }
 
@@ -156,7 +186,7 @@ export function renderEvidenceSummary(state: any): HTMLElement {
       const row = el('div', 'display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #ebecf0;font-size:13px;');
       const info = el('div', '');
       info.appendChild(el('div', 'font-weight:600;', formatUtc(e.createdAtUtc) + (i === 0 ? ' (latest)' : '')));
-      info.appendChild(el('div', 'font-size:12px;color:#5e6c84;', `${e.totalUsers} accounts, ${e.projects} projects`));
+      info.appendChild(el('div', 'font-size:12px;color:#5e6c84;', `${e.totalUsers} accounts, ${e.projects} projects, coverage: ${typeof e.coverage === 'string' ? e.coverage.toLowerCase() : 'legacy, not verified'}`));
       row.appendChild(info);
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'ft-history-export-btn'; b.setAttribute('data-snapshot-id', String(e.snapshotId)); b.textContent = 'Download pack';

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// FirstTry Evidence Pack offline verifier (format firsttry-evidence-pack/2 and /3). Node 18+, no dependencies.
+// FirstTry Evidence Pack offline verifier (format firsttry-evidence-pack/2, /3 and /4). Node 18+, no dependencies.
+// Formats 2 and 3 (earlier releases) are verified exactly as before. Format 4 replaces the asserted completeness flags with per-dataset coverage states.
 // Usage: node verify.mjs <evidence-pack.zip>      Exit 0 = INTEGRITY_VERIFIED, 1 = verification failed, 2 = usage error.
 // Verifies INTEGRITY only (files present, listed, unmodified, mutually consistent). It does not prove authenticity or origin.
 import { readFileSync } from 'node:fs';
@@ -8,6 +9,11 @@ import { inflateRawSync } from 'node:zlib';
 
 const EXPECTED_V2 = ['README.txt', 'evidence.json', 'manifest.json', 'report.pdf', 'verify.mjs'];
 const EXPECTED_V3 = ['README.txt', 'evidence.json', 'findings.csv', 'group_project_access.csv', 'manifest.json', 'project_access.csv', 'report.pdf', 'verify.mjs'];
+const EXPECTED_V4 = [...EXPECTED_V3, 'coverage.csv'].sort();
+const SCHEMA = { 2: 'firsttry-evidence/2', 3: 'firsttry-evidence/3', 4: 'firsttry-evidence/4' };
+const COVERAGE_STATES = ['COMPLETE', 'PARTIAL', 'UNKNOWN', 'FAILED'];
+const COVERAGE_RANK = { COMPLETE: 0, PARTIAL: 1, UNKNOWN: 2, FAILED: 3 };
+const COVERAGE_DATASETS = ['accounts', 'projects', 'projectSchemeMapping', 'projectRoles', 'permissionSchemes'];
 const GRANT_STATUS = ['EVALUATED', 'PARTIAL', 'NOT_EVALUATED'];
 const csvRows = (b) => { const t = b.toString('utf8'); return t.length === 0 ? -1 : t.split('\r\n').filter((x, i, a) => !(i === a.length - 1 && x === '')).length - 1; };
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
@@ -30,6 +36,31 @@ export function expectedCsv(ag) {
     'group_project_access.csv': csvText(['group', 'project_key', 'permission', 'granted_via', 'permission_scheme'],
       ag.groupProjectAccess.map((r) => [r.group, r.projectKey, r.permission, r.via, r.schemeName])),
   };
+}
+
+// coverage.csv (format 4): one row per dataset and the overall state, regenerated from evidence.json with the same encoding and compared byte for byte.
+export function expectedCoverageCsv(cov) {
+  return csvText(['dataset', 'state', 'reason', 'summary'], [...COVERAGE_DATASETS.map(k => [k, cov[k].state, cov[k].reason ?? '', cov[k].summary]), ['overall', cov.overall, '', cov.legacy ? cov.statement : '']]);
+}
+// Coverage consistency (format 4): the overall state is the least favourable dataset; a state other than COMPLETE must be disclosed as an observation and must not be
+// reported as an evaluated public-access check. A pack that hides incomplete coverage is rejected even when every hash is consistent.
+function coverageProblems(ev, manifest) {
+  const cov = ev.collection.coverage, bad = [];
+  if (!cov || typeof cov !== 'object' || cov.version !== 1 || !COVERAGE_STATES.includes(cov.overall)) return ['coverage object is missing or malformed'];
+  let worst = 'COMPLETE';
+  for (const k of COVERAGE_DATASETS) {
+    const d = cov[k];
+    if (!d || !COVERAGE_STATES.includes(d.state) || typeof d.summary !== 'string' || !(d.reason === null || typeof d.reason === 'string')) { bad.push(`coverage dataset ${k} is malformed`); continue; }
+    if (COVERAGE_RANK[d.state] > COVERAGE_RANK[worst]) worst = d.state;
+  }
+  if (bad.length) return bad;
+  if (cov.overall !== worst) bad.push('overall coverage is not the least favourable dataset state');
+  if (cov.legacy === true && (cov.overall !== 'UNKNOWN' || typeof cov.statement !== 'string')) bad.push('legacy coverage must be UNKNOWN and carry its statement');
+  if (manifest.coverageOverall !== cov.overall) bad.push('manifest coverageOverall differs from evidence.json');
+  const ids = Array.isArray(ev.observations) ? ev.observations.map(o => o && o.id) : [];
+  if (cov.overall !== 'COMPLETE' && !ids.includes('COVERAGE_NOT_COMPLETE') && !ids.includes('COVERAGE_LEGACY_ASSERTED')) bad.push('incomplete coverage is not disclosed in the observations');
+  if (cov.projects.state !== 'COMPLETE' && ev.evaluation && ev.evaluation.publicProjectAccess === 'EVALUATED') bad.push('public project access is reported as evaluated although project coverage is not COMPLETE');
+  return bad;
 }
 
 export function readZip(buf) {
@@ -67,14 +98,14 @@ export function verifyPack(buf) {
     try { manifest = JSON.parse(entries.get('manifest.json').toString('utf8')); } catch { fail('MALFORMED_MANIFEST', 'manifest.json is not valid JSON'); }
   }
   const version = manifest && typeof manifest === 'object' && manifest !== null ? manifest.formatVersion : undefined;
-  const EXPECTED = version === 2 ? EXPECTED_V2 : EXPECTED_V3;
+  const EXPECTED = version === 2 ? EXPECTED_V2 : version === 4 ? EXPECTED_V4 : EXPECTED_V3;
   for (const name of EXPECTED) if (!entries.has(name)) fail('MISSING_FILE', name);
   for (const name of entries.keys()) if (!EXPECTED.includes(name)) fail('UNEXPECTED_FILE', name);
   if (manifest) {
     if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) { fail('MALFORMED_MANIFEST', 'manifest is not an object'); manifest = null; }
   }
   if (manifest) {
-    if (manifest.format !== 'firsttry-evidence-pack' || (manifest.formatVersion !== 2 && manifest.formatVersion !== 3)) { fail('UNSUPPORTED_FORMAT', `${manifest.format} v${manifest.formatVersion}`); manifest = null; }
+    if (manifest.format !== 'firsttry-evidence-pack' || (manifest.formatVersion !== 2 && manifest.formatVersion !== 3 && manifest.formatVersion !== 4)) { fail('UNSUPPORTED_FORMAT', `${manifest.format} v${manifest.formatVersion}`); manifest = null; }
   }
   if (manifest) {
     if (!Array.isArray(manifest.files) || typeof manifest.evidenceCanonicalSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(manifest.evidenceCanonicalSha256)) { fail('MALFORMED_MANIFEST', 'files/evidenceCanonicalSha256 invalid'); manifest = null; }
@@ -99,15 +130,21 @@ export function verifyPack(buf) {
       let ev = null;
       try { ev = JSON.parse(entries.get('evidence.json').toString('utf8')); } catch { fail('MALFORMED_EVIDENCE', 'evidence.json is not valid JSON'); }
       if (ev) {
-        const ok = ev && ev.schema === (version === 2 ? 'firsttry-evidence/2' : 'firsttry-evidence/3') && ev.collection && typeof ev.collection.collectedAtUtc === 'string' && ev.collection.pagination && ev.collection.pagination.usersComplete === true && ev.collection.pagination.projectsComplete === true
+        const completenessOk = version === 4 ? !!(ev.collection && ev.collection.coverage && typeof ev.collection.coverage === 'object') : !!(ev.collection && ev.collection.pagination && ev.collection.pagination.usersComplete === true && ev.collection.pagination.projectsComplete === true);
+        const ok = ev && ev.schema === SCHEMA[version] && ev.collection && typeof ev.collection.collectedAtUtc === 'string' && ev.collection.pagination && completenessOk
           && ev.accounts && Number.isInteger(ev.accounts.total) && ev.projects && Array.isArray(ev.projects.inventory) && ev.evaluation && typeof ev.evaluation === 'object' && Array.isArray(ev.limitations) && Array.isArray(ev.observations);
-        if (!ok) fail(ev && ev.schema !== (version === 2 ? 'firsttry-evidence/2' : 'firsttry-evidence/3') ? 'UNSUPPORTED_SCHEMA' : 'INVALID_EVIDENCE', 'evidence.json fails the documented schema or is incomplete/partial');
+        if (!ok) fail(ev && ev.schema !== SCHEMA[version] ? 'UNSUPPORTED_SCHEMA' : 'INVALID_EVIDENCE', 'evidence.json fails the documented schema or is incomplete/partial');
         else {
           const h = sha256(canonicalJson(ev));
           if (h !== manifest.evidenceCanonicalSha256) fail('EVIDENCE_HASH_MISMATCH', 'canonical hash of evidence.json differs from the manifest');
           if (ev.accounts.total !== ev.accounts.byType.atlassian + ev.accounts.byType.customer + ev.accounts.byType.app + ev.accounts.byType.other) fail('INVALID_EVIDENCE', 'account totals are inconsistent');
           if (ev.projects.total !== ev.projects.inventory.length) fail('INVALID_EVIDENCE', 'project total does not match the inventory');
-          if (version === 3) {
+          if (version === 4) {
+            for (const problem of coverageProblems(ev, manifest)) fail('INVALID_EVIDENCE', problem);
+            if (csvRows(entries.get('coverage.csv') || Buffer.alloc(0)) !== 6) fail('CSV_EVIDENCE_MISMATCH', 'coverage.csv rows differ from evidence.json');
+            try { if (entries.has('coverage.csv') && entries.get('coverage.csv').toString('utf8') !== expectedCoverageCsv(ev.collection.coverage)) fail('CSV_EVIDENCE_MISMATCH', 'coverage.csv values differ from evidence.json'); } catch { fail('INVALID_EVIDENCE', 'coverage records are malformed'); }
+          }
+          if (version === 3 || version === 4) {
             const ag = ev.accessGrants;
             if (!ag || typeof ag !== 'object' || !GRANT_STATUS.includes(ag.status) || !Array.isArray(ag.findings) || !Array.isArray(ag.projects) || !Array.isArray(ag.groupProjectAccess)) fail('INVALID_EVIDENCE', 'accessGrants section is missing or malformed');
             else {
@@ -127,6 +164,7 @@ export function verifyPack(buf) {
             if (!t.startsWith('%PDF-')) fail('REPORT_NOT_PDF', 'report.pdf is not a PDF');
             else if (!t.includes(manifest.evidenceCanonicalSha256.slice(0, 32)) || !t.includes(manifest.evidenceCanonicalSha256.slice(32))) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf does not state the evidence hash');
             else if (!t.includes(`${ev.accounts.total} accounts`) || !t.includes(`${ev.projects.total} projects.`)) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf figures differ from evidence.json');
+            else if (version === 4 && !(ev.collection.coverage && t.includes(`Coverage state: ${ev.collection.coverage.overall}`))) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf does not state the coverage state of evidence.json');
           }
         }
       }

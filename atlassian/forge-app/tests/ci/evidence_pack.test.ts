@@ -84,7 +84,9 @@ describe('evidence content and privacy', () => {
     expect(ev.evaluation.publicProjectAccess).toBe('EVALUATED');
     expect(ev.evaluation.permissionSchemes).toBe('EVALUATED');
     expect(ev.evaluation.customerAccountOrganisationalAffiliation).toBe('NOT_EVALUATED');
-    expect(ev.collection.pagination).toMatchObject({ usersPages: 4, usersComplete: true, projectsComplete: true });
+    expect(ev.collection.pagination).toMatchObject({ usersPages: 4, projectsPages: 1, adminProjectsPages: 1 });
+    expect(ev.collection.pagination).not.toHaveProperty('projectsComplete');   // format 4 states coverage per dataset instead of an asserted flag
+    expect(ev.collection.coverage).toMatchObject({ overall: 'COMPLETE', projects: { state: 'COMPLETE', appCount: 2, adminCount: 2 }, accounts: { state: 'COMPLETE' } });
     expect(ev.collection.siteRef).not.toMatch(/aaaaaaaa/);
     expect(ev.limitations.join(' ')).toMatch(/unsigned/);
   });
@@ -97,7 +99,7 @@ describe('evidence content and privacy', () => {
     expect(pdf).toContain('%%EOF');
   });
   it('manifest lists the exact inventory with per-file hashes and sizes', () => {
-    expect(pack.manifest.files.map((f: any) => f.path)).toEqual(['README.txt', 'evidence.json', 'findings.csv', 'group_project_access.csv', 'project_access.csv', 'report.pdf', 'verify.mjs']);
+    expect(pack.manifest.files.map((f: any) => f.path)).toEqual(['README.txt', 'coverage.csv', 'evidence.json', 'findings.csv', 'group_project_access.csv', 'project_access.csv', 'report.pdf', 'verify.mjs']);
     for (const f of pack.manifest.files) { expect(f.sha256).toBe(sha256(pack.files[f.path])); expect(f.bytes).toBe(pack.files[f.path].length); }
     expect(pack.manifest.evidenceCanonicalSha256).toBe(sha256(canonicalJson(JSON.parse(pack.files['evidence.json'].toString()))));
   });
@@ -264,13 +266,13 @@ describe('offline verifier: negative', () => {
     expect(codes(rezip(withManifest(f, m => { m.files = 'nope'; })))).toContain('MALFORMED_MANIFEST');
   });
   it('unsupported format version or evidence schema', () => {
-    expect(codes(rezip(withManifest(entriesOf(pack.zip), m => { m.formatVersion = 4; })))).toContain('UNSUPPORTED_FORMAT');
+    expect(codes(rezip(withManifest(entriesOf(pack.zip), m => { m.formatVersion = 5; })))).toContain('UNSUPPORTED_FORMAT');
     let f = entriesOf(pack.zip); const ev = JSON.parse(f['evidence.json'].toString()); ev.schema = 'firsttry-evidence/99'; f['evidence.json'] = Buffer.from(JSON.stringify(ev));
     f = withManifest(f, m => { const e = m.files.find((x: any) => x.path === 'evidence.json'); e.sha256 = sha256(f['evidence.json']); e.bytes = f['evidence.json'].length; m.evidenceCanonicalSha256 = sha256(canonicalJson(ev)); });
     expect(codes(rezip(f))).toContain('UNSUPPORTED_SCHEMA');
   });
   it('invalid or incomplete evidence is rejected even when the manifest is consistent', () => {
-    let f = entriesOf(pack.zip); const ev = JSON.parse(f['evidence.json'].toString()); ev.collection.pagination.usersComplete = false; f['evidence.json'] = Buffer.from(JSON.stringify(ev));
+    let f = entriesOf(pack.zip); const ev = JSON.parse(f['evidence.json'].toString()); ev.collection.coverage.accounts.state = 'FAILED'; f['evidence.json'] = Buffer.from(JSON.stringify(ev));
     f = withManifest(f, m => { const e = m.files.find((x: any) => x.path === 'evidence.json'); e.sha256 = sha256(f['evidence.json']); e.bytes = f['evidence.json'].length; m.evidenceCanonicalSha256 = sha256(canonicalJson(ev)); });
     expect(codes(rezip(f))).toContain('INVALID_EVIDENCE');
   });

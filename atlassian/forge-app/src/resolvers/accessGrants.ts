@@ -65,6 +65,7 @@ export interface AccessGrantsResult {
   schemesRead: number;
   projectsEvaluated: number;
   projectsFailed: number;
+  failedByCode?: Record<string, number>;   // counts of per-project read failures by code (no project keys); absent on results stored before coverage existed
   jiraCalls: number;
   projects: ProjectAccess[];
   groupProjectAccess: GroupProjectAccess[];
@@ -78,7 +79,7 @@ export const GRANT_LIMITATIONS: string[] = [
   'Global permissions (such as Administer Jira) are not project permissions and are reported separately by administrator-group name.',
   'Issue-level security levels, customer-portal access and organisation-level sharing are not evaluated.',
   'Team-managed projects returned a permission scheme on the tested site, but Atlassian does not document this for team-managed projects: treat those rows as indicative.',
-  'The result reflects what the invoking Jira administrator is allowed to read.',
+  'Permission grants are read as the invoking Jira administrator, but only for the projects the FirstTry app can list: projects the app cannot read are reported in the coverage section and are not evaluated.',
 ];
 
 const TRACKED = ['BROWSE_PROJECTS', 'ADMINISTER_PROJECTS'] as const;
@@ -214,8 +215,10 @@ async function inBatches<T, R>(items: T[], size: number, fn: (x: T) => Promise<R
   return out;
 }
 
-const notEvaluated = (reason: string, stats: { jiraCalls: number }, schemesRead = 0): AccessGrantsResult => ({
-  status: 'NOT_EVALUATED', reason, schemesRead, projectsEvaluated: 0, projectsFailed: 0, jiraCalls: stats.jiraCalls, projects: [], groupProjectAccess: [], findings: [], limitations: GRANT_LIMITATIONS,
+const countByCode = (failed: any[]): Record<string, number> => failed.reduce((o: Record<string, number>, f: any) => { const c = String(f.error); o[c] = (o[c] ?? 0) + 1; return o; }, {});
+
+const notEvaluated = (reason: string, stats: { jiraCalls: number }, schemesRead = 0, failedByCode: Record<string, number> = {}): AccessGrantsResult => ({
+  status: 'NOT_EVALUATED', reason, schemesRead, projectsEvaluated: 0, projectsFailed: 0, failedByCode, jiraCalls: stats.jiraCalls, projects: [], groupProjectAccess: [], findings: [], limitations: GRANT_LIMITATIONS,
 });
 
 export async function fetchAccessGrants(projects: Array<{ key?: string; name?: string; style?: string }>, stats: { jiraCalls: number }, deadlineMs: number = Number.POSITIVE_INFINITY): Promise<AccessGrantsResult> {
@@ -259,12 +262,12 @@ export async function fetchAccessGrants(projects: Array<{ key?: string; name?: s
     const ok = rows.filter(r => !(r as any).error) as ProjectAccess[];
     const failed = rows.filter(r => (r as any).error) as any[];
     stats.jiraCalls = callsBefore + local.jiraCalls;
-    if (ok.length === 0 && failed.length > 0) return notEvaluated(String(failed[0].error), { jiraCalls: local.jiraCalls }, schemes.size);
+    if (ok.length === 0 && failed.length > 0) return notEvaluated(String(failed[0].error), { jiraCalls: local.jiraCalls }, schemes.size, countByCode(failed));
     const { findings, groupProjectAccess } = deriveFindings(ok);
     return {
       status: failed.length ? 'PARTIAL' : 'EVALUATED',
       reason: failed.length ? `${failed.length} project(s) could not be read (${Array.from(new Set(failed.map(f => f.error))).join(', ')})` : null,
-      schemesRead: schemes.size, projectsEvaluated: ok.length, projectsFailed: failed.length, jiraCalls: local.jiraCalls,
+      schemesRead: schemes.size, projectsEvaluated: ok.length, projectsFailed: failed.length, failedByCode: countByCode(failed), jiraCalls: local.jiraCalls,
       projects: ok.sort((a, b) => a.key.localeCompare(b.key)), groupProjectAccess, findings, limitations: GRANT_LIMITATIONS,
     };
   } catch (e: any) {
