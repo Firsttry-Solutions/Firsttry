@@ -10,25 +10,30 @@
 
 > **This DPA text should be reviewed by qualified legal counsel before reliance.**
 
-This Data Processing Agreement ("DPA") applies to release 3.0.0 of the Atlassian Forge app "FirstTry: Audit Evidence for Jira" (app key `com.firsttry.audit-evidence-jira`, Atlassian Marketplace listing 3096130889). Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
+This Data Processing Agreement ("DPA") is the data processing agreement for release 3.0.0 of the Atlassian Forge app "FirstTry: Audit Evidence for Jira" (app key `com.firsttry.audit-evidence-jira`, Atlassian Marketplace listing 3096130889). Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 
 ## 1. Parties and terms
 
 - **Customer**: the Atlassian customer that orders, installs or enables the app on its Jira site.
-- **Provider**: FirstTry Solutions, the Atlassian Marketplace partner shown on the app's Marketplace listing (vendor ID 971245818). The Provider's legal form and jurisdiction are as stated in the End User Terms.
-- **End User Terms**: the end user terms published with the Marketplace listing that bind the Customer when it orders, installs or enables the app (Atlassian Marketplace Terms of Use, section 3.1).
+- **Provider**: FirstTry Solutions, the Atlassian Marketplace partner shown on the app's Marketplace listing (vendor ID 971245818). The address shown in the Marketplace partner profile is the business address of the publisher. The legal name and legal form of the contracting party and the governing law and jurisdiction are stated in the Provider-Specific Terms published with the Marketplace listing version; until they are, they are not stated here.
+- **End User Terms**: the end user terms that apply to the installed version of the app. Customers are bound to the End User Terms when they order, install or enable the app (Atlassian Marketplace Terms of Use, section 3.1). These are either Atlassian's standard End User Agreement for Marketplace apps, customised by the Provider-Specific Terms selected for that app version on the Marketplace listing, or end user terms that the Provider links itself.
 - **End User Data**: personal data that the app accesses in the Customer's Jira site on the Customer's behalf.
 - **Data Protection Law**: Regulation (EU) 2016/679 (GDPR), the UK GDPR and the Data Protection Act 2018, the California Consumer Privacy Act as amended by the California Privacy Rights Act (CCPA), and other data protection law that applies to the processing.
 
 ---
 
-## 2. How this DPA becomes binding
+## 2. When this DPA applies
 
-This DPA applies automatically to a Customer that orders, installs or enables the app. It is incorporated into the agreement between the Customer and the Provider as a Provider-Specific Term attached to the Atlassian Marketplace End User Agreement, by a link from the app's Marketplace listing to this page.
+Publishing this page does not by itself create an agreement. This DPA forms part of the agreement between the Customer and the Provider only when it is referenced by the End User Terms that apply to the installed version of the app. That reference can be made through the Provider-Specific Terms attached to the Atlassian standard End User Agreement for the app version, or through the Provider's own End User Terms.
 
-The Provider adds that link in the Atlassian Marketplace Partner Portal. This page does not state that the link is already in place. Until the link is in place on the listing, the incorporation described in this section does not yet operate through the listing.
+- This DPA applies to a Customer once the End User Terms for the installed app version incorporate it.
+- The Links tab of the Marketplace listing version shows which terms apply to that version, and customers see links to those terms at installation.
+- If the version shown to you does not reference this DPA, contact contact.us@opsiq.solutions to have this DPA concluded with you.
+- This page does not claim that this DPA applies to a Customer earlier than that.
+
+Atlassian's own data processing addendum does not cover Marketplace apps. It governs the Customer's relationship with Atlassian, not with the Provider.
 
 ---
 

@@ -16,7 +16,7 @@ This policy describes how the Atlassian Forge app "FirstTry: Audit Evidence for 
 
 This policy describes **release 3.0.0**. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
-When a customer installs the app, the customer controls the Jira site and the data in it. FirstTry Solutions acts as a processor (service provider) for the customer. The terms that apply to that processing are in the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md).
+When a customer installs the app, the customer controls the Jira site and the data in it. FirstTry Solutions acts as a processor (service provider) for the customer. The [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md) sets out the terms for that processing and applies to a customer when the End User Terms for the installed app version incorporate it; see "When this DPA applies" on that page.
 
 ---
 
