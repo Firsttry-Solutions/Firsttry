@@ -80,3 +80,57 @@ describe('every other resolver that is not administrator-gated returns none of t
     }
   });
 });
+
+const FORBIDDEN = /administrator permission is required/i;
+const WEBHOOK = 'https://hooks.slack.com/services/T000/B000/SECRETSECRET';
+
+describe('account counts, monitoring configuration and the repair branch are administrator-only', () => {
+  it('account counts reach only an administrator; the export gate is still evaluated on the full snapshot; failed checks and forged hints get none; a cached snapshot never leaks', async () => {
+    await call('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' });
+    const adminState: any = await call('ft_getDashboardState_v1', {});
+    expect(typeof adminState.data.snapshots[0].totals.totalUsers).toBe('number');
+    const gate = adminState.data.exportGateReasonCodeNormalized;
+    expect(gate).toBeTruthy();
+    for (const mode of ['viewer', 'error', 'viewer'] as const) {
+      perm = mode;
+      const r: any = await call('ft_getDashboardState_v1', { isAdmin: true, role: 'admin', accountId: 'adm-1', permissions: { ADMINISTER: { havePermission: true } } });
+      for (const s of r.data.snapshots) expect(s.totals).toBeNull();
+      expect(JSON.stringify(r)).not.toMatch(/"(totalUsers|activeUsers|externalUsers)"\s*:\s*\d/);
+      expect(r.data.exportGateReasonCodeNormalized).toBe(gate);
+      perm = 'admin';
+      expect(typeof ((await call('ft_getDashboardState_v1', {})) as any).data.snapshots[0].totals.totalUsers).toBe('number');
+    }
+  });
+  it('getMonitoringConfig is refused for a viewer and for a failed permission check, also with forged hints, and never returns a stored webhook; an administrator is not refused', async () => {
+    kv.set('phase2.config.webhooks', JSON.stringify({ allowedDomains: ['example.com'], webhooks: { slackWebhookUrl: WEBHOOK, genericWebhookUrl: WEBHOOK } }));
+    for (const mode of ['viewer', 'error'] as const) {
+      perm = mode;
+      for (const payload of [{}, { isAdmin: true, role: 'admin', context: { accountId: 'adm-1' } }]) {
+        const r: any = await call('getMonitoringConfig', payload);
+        expect(r.ok).toBe(false);
+        expect(JSON.stringify(r)).toMatch(FORBIDDEN);
+        expect(JSON.stringify(r)).not.toContain('SECRETSECRET');
+      }
+    }
+    perm = 'admin';
+    expect(JSON.stringify(await call('getMonitoringConfig', {}))).not.toMatch(FORBIDDEN);
+  });
+  it('the invalid-pointer repair branch withholds counts, risk tier, stored data, audit-log actions and drift acknowledgements from a viewer and from a failed check; an administrator still receives the branch', async () => {
+    await call('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' });
+    const last: any = kv.get('ft:snapshot:last:v1');
+    const bad = { ...last, schemaVersion: 'BAD', canonicalHash: 'a'.repeat(64), riskModel: { finalRiskScore: 5 }, totals: { totalUsers: 11, externalUsers: 3 }, exposure: { globalAdminCount: 2, publicProjects: [1] }, toxicFindings: [1, 2] };
+    kv.set('ft:snapshot:last:v1', bad);                                      // a call that finds this pointer invalid repairs it, so it is reset before every call
+    perm = 'admin';
+    const asAdmin: any = await call('ft_getDashboardState_v1', {});
+    expect(Array.isArray(asAdmin.data.governanceActions)).toBe(true);        // the repair branch is the one under test
+    expect(asAdmin.data.data).toBeTruthy();
+    for (const mode of ['viewer', 'error'] as const) {
+      perm = mode; kv.set('ft:snapshot:last:v1', bad);
+      const r: any = await call('ft_getDashboardState_v1', {});
+      expect(JSON.stringify(r)).not.toMatch(/"counts"|"riskTier"|"globalAdmins"|"toxicFindings"|"publicProjects"/);
+      expect(r.data.data).toBeNull();
+      expect(r.data.governanceActions).toEqual([]);
+      expect(r.data.driftAcknowledgements).toEqual({});
+    }
+  });
+});

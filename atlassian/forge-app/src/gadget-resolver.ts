@@ -264,7 +264,7 @@ resolver.define('ft_getEnterpriseGovernanceState_v1', safeResolver('ft_getEnterp
 resolver.define('ft_uiLogRelay_v1', safeResolver('ft_uiLogRelay_v1', ft_uiLogRelay_v1));
 
 // PHASE 2: Monitoring configuration resolvers
-resolver.define('getMonitoringConfig', safeResolver('getMonitoringConfig', async () => {
+resolver.define('getMonitoringConfig', adminOnly('getMonitoringConfig', async () => {
   try {
     return await getMonitoringConfig();
   } catch (err: any) {
@@ -1440,6 +1440,10 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                   "Only governance snapshots can be exported as evidence."
                 ];
                 
+                // Everything below that carries tenant governance detail (account and risk counts, audit-log actions, drift acknowledgements, the stored
+                // snapshot data) is returned only to a Jira administrator. Server side, invoking user's identity, fail closed.
+                const repairViewerIsAdmin = await isJiraAdmin();
+
                 // Build snapshots array with main snapshot + Phase 1 governance snapshots
                 const snapshotsArray = [
                   {
@@ -1472,7 +1476,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 // PHASE 1: Add governance snapshots scanned by ft_runAccessIntelligence_v1
                 try {
                   const lastGovernanceSnapshot = await readLive('ft:snapshot:last:v1');
-                  if (lastGovernanceSnapshot && lastGovernanceSnapshot.canonicalHash && lastGovernanceSnapshot.riskModel) {
+                  if (repairViewerIsAdmin && lastGovernanceSnapshot && lastGovernanceSnapshot.canonicalHash && lastGovernanceSnapshot.riskModel) {
                     // This is a Phase 1 access intelligence snapshot
                     const phase1SnapshotMeta = {
                       snapshotId: lastGovernanceSnapshot.canonicalHash,
@@ -1536,10 +1540,10 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                     integrity: { declaration: "NOT_DECLARED_IN_SNAPSHOT" },
                     provenance: { capturedBy: "RESOLVER_REPAIR" },
                   },
-                  data: repairedSnapshot.data,
+                  data: repairViewerIsAdmin ? repairedSnapshot.data : null,
                   dashboardContext,
                   // ECL-2.1: Fetch last 20 governance actions from audit log (fail-closed)
-                  governanceActions: await (async () => {
+                  governanceActions: !repairViewerIsAdmin ? [] : await (async () => {
                     try {
                       return await listGovernanceActions(20);
                     } catch (err) {
@@ -1549,7 +1553,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                   })(),
                   // ECL-3.1: Drift acknowledgements indexed by driftId (deterministic, fail-closed)
                   // FT_ECL_PHASE: ECL-3.1 DRIFT_ENUM_AND_POPULATION
-                  driftAcknowledgements: await (async () => {
+                  driftAcknowledgements: !repairViewerIsAdmin ? {} : await (async () => {
                     try {
                       // Extract drift IDs from dashboard state deterministically
                       const driftIds = extractDriftIdsFromDashboardState(repairedSnapshot.data);
@@ -1888,6 +1892,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       const selectedSnapshot = enterpriseContractData.snapshots?.[0];
       const dashboardGateResult: ExportEligibilityResult = computeExportEligibilityGate(selectedSnapshot);
       const exportGateReasonCode: string = dashboardGateResult.reasonCode;
+      // Account counts are tenant-wide governance data: the gate above was evaluated on the full snapshot, a non-administrator receives no counts.
+      if (!summaryAllowed) { for (const s of enterpriseContractData.snapshots as any[]) s.totals = null; }
 
       // v7.53: Proof marker — dashboard gate evaluation (extended with totals trace)
       console.log('[FT_PROOF_BACKEND_EXPORT_GATE]', JSON.stringify({

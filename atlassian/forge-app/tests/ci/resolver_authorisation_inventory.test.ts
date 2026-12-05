@@ -11,7 +11,7 @@ import { join } from 'path';
 type Perm = 'ADMIN' | 'VIEWER_READ';
 const INVENTORY: Record<string, Perm> = {
   // privileged: collect / export / configure / schedule / diagnostics that expose internals or write
-  refreshNow: 'ADMIN', exportTrustSnapshot: 'ADMIN', ensureFirstSnapshot: 'ADMIN', saveMonitoringConfig: 'ADMIN',
+  refreshNow: 'ADMIN', exportTrustSnapshot: 'ADMIN', ensureFirstSnapshot: 'ADMIN', saveMonitoringConfig: 'ADMIN', getMonitoringConfig: 'ADMIN',
   ft_getRuntimeProof_v1: 'ADMIN',
   debugSnapshotState: 'ADMIN', getSnapshotDebug: 'ADMIN', probe: 'ADMIN', ft_smokeIdentity_v1: 'ADMIN',
   ft_contractProof_dashEnvelope_v1: 'ADMIN', ft_getInstallMarker_v1: 'ADMIN', ft_getSnapshotAnchor_v1: 'ADMIN', ft_deleteSnapshots_v1: 'ADMIN', ft_setUiBuildSha_v1: 'ADMIN',
@@ -19,7 +19,6 @@ const INVENTORY: Record<string, Perm> = {
   getStatusSnapshot: 'VIEWER_READ', getBuildInfo: 'VIEWER_READ', getBackendBuildIdentity: 'VIEWER_READ', getSnapshotVariant: 'VIEWER_READ',
   ping: 'VIEWER_READ', getDashboardSnapshotV1: 'VIEWER_READ', ft_getDashboardState_v1: 'VIEWER_READ', ft_getTrustPanelProof_v1: 'VIEWER_READ',
   ft_getEnterpriseGovernanceState_v1: 'VIEWER_READ', ft_getEnterpriseSellabilityPanels_v1: 'VIEWER_READ', ft_uiLogRelay_v1: 'VIEWER_READ',
-  getMonitoringConfig: 'VIEWER_READ',
 };
 
 let perm: 'admin' | 'viewer' = 'viewer';
