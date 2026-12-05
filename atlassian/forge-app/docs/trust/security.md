@@ -1,74 +1,50 @@
 # Security Overview
 
-**Last updated: 2026-03-02**
+**Version**: 5.0.0  
+**Owner**: FirstTry Solutions  
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Annual
 
-> This document provides a security overview for FirstTry. For comprehensive technical details, see **[SECURITY_OVERVIEW.md](SECURITY_OVERVIEW.md)** and **[THREAT_MODEL.md](THREAT_MODEL.md)**.
+Last updated: 2026-12-05
 
-## Security controls
-
-FirstTry implements defense-in-depth security:
-
-- **Forge platform isolation**: Runs in Atlassian's sandboxed Forge environment
-- **Read-only by default**: All Jira API access uses read-only scopes
-- **Deterministic processing**: Reproducible outputs for audit trail integrity
-- **Fail-closed architecture**: Any security violation terminates immediately
-
-**Note:** External URL patterns detected in source code are used for input validation (see Outbound Egress section below for details).
-
-## Data isolation
-
-- **Per-tenant storage**: All data isolated using Forge tenant keys
-- **No cross-tenant access**: Tenant context enforced at platform level
-- **No shared state**: Each scan execution is isolated
-- **Memory isolation**: Stateless functions prevent data leakage
-
-See **[Access Scope & Permissions](access-scope-and-permissions.md)** for scope details.
-
-## Encryption
-
-Data in transit and at rest is protected by Atlassian Cloud / Forge platform controls (e.g., TLS in transit; platform-managed encryption at rest). This app does not implement custom cryptography.
-
-- **In-transit**: All communication over TLS 1.2+ (enforced by Atlassian)
-- **At-rest**: Forge storage encrypted by Atlassian platform
-- **No encryption keys managed**: Fully delegated to Forge platform
-
-## Logging
-
-- **Audit trail**: All scan executions logged with timestamps
-- **No PII in logs**: Logs contain only metadata (timestamps, entity counts)
-- **Forge platform logs**: Managed by Atlassian, not accessible to FirstTry team
-- **Customer-side logging**: Jira audit logs capture all API access
-
-## Responsible disclosure
-
-We follow coordinated vulnerability disclosure:
-
-1. **Report security issues**: See [Vulnerability Disclosure](vulnerability-disclosure.md)
-2. **90-day disclosure timeline**: Work with us to fix issues before public disclosure
-3. **Safe harbor**: Good-faith testing will not result in legal action
-4. **Recognition**: Hall of fame for security researchers (optional)
+This short page summarises the topic for release 3.0.0 of the app and points to the authoritative page. The authoritative page is [Security](SECURITY_OVERVIEW.md).
 
 ---
 
-**For comprehensive technical details, see:**
-- [SECURITY_OVERVIEW.md](SECURITY_OVERVIEW.md) - Full security architecture
-- [THREAT_MODEL.md](THREAT_MODEL.md) - Threat analysis and mitigations
-- [ARCHITECTURE.md](ARCHITECTURE.md) - System architecture
+## Security controls
+
+Collection, export and deletion require the Jira global ADMINISTER permission, checked on the server with the invoking user's identity on every call; any error denies. The app has three scopes (`read:jira-user`, `read:jira-work`, `storage:app`), no write access to Jira, no egress, no web triggers and no scheduled triggers.
+
+## Data isolation
+
+Evidence is stored in Forge storage in the customer's own installation, isolated by the Atlassian platform. FirstTry Solutions has no copy of it.
+
+## Encryption
+
+Encryption in transit and at rest is provided by the Atlassian platform. The app does not manage keys.
+
+## Logging
+
+The hosted logs contain no account IDs, names or e-mail addresses.
+
+## Responsible disclosure
+
+Report vulnerabilities privately; see the [Vulnerability Disclosure Policy](VULNERABILITY_DISCLOSURE_POLICY.md).
+
+Questions: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)
 
 <!-- BEGIN: GENERATED_FACTS -->
 ### Outbound Egress (Generated)
 
 **Runtime external URL literals in src/:** 20
 
-**Offline source scan (as of 2026-03-02):** Detected 20 external URL literal(s) in src/ (see evidence: /tmp/ft_marketplace_trustfacts_20260302T104810Z_26392/verifiers/01_scan/runtime_urls.txt).
+**Offline source scan:** Detected 20 external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
-**Classification:** URL literals found in src/resolvers/phase2_config.ts are input validation patterns (ALLOWED_WEBHOOK_ORIGINS), not actual egress endpoints. Actual external service URLs, if configured, are provided via environment/Forge storage, not hardcoded.
-
-**Note:** This scan detects literal strings only. Dynamic URL construction or environment-based configuration is not detected.
+**Classification:** These are literal strings in the repository source and are not evidence of outbound calls. The app has no egress; see the Security page.
 
 ### Security Contact (Generated)
 
-**Security inquiries/reports:** security@firsttry.solutions
+**Security inquiries/reports:** contact.us@opsiq.solutions
 
 For vulnerability reports, see [Vulnerability Disclosure Policy](vulnerability-disclosure.md).
 <!-- END: GENERATED_FACTS -->

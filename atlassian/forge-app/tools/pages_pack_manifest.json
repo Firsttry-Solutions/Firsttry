@@ -1,10 +1,11 @@
 {
-  "version": "4.4.2",
-  "portal_version": "4.4.2",
-  "portal_pack_version": "4.4.2",
+  "version": "5.0.0",
+  "portal_version": "5.0.0",
+  "portal_pack_version": "5.0.0",
   "portal_base_url": "https://firsttry-solutions.github.io/Firsttry",
   "portal_title": "FirstTry Trust Center",
   "portal_tagline": "Enterprise security and compliance documentation for Atlassian Marketplace diligence and procurement reviews.",
+  "release_notice": "This Trust Center describes release 3.0.0 of the app. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.",
   "metadata_contract": {
     "required_keys": [
       "Doc ID",
@@ -15,7 +16,7 @@
     ],
     "doc_id_pattern": "^FT-[A-Z]+-[0-9]{3}$",
     "last_updated_pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-    "contact": "security.contact@firsttry.run"
+    "contact": "contact.us@opsiq.solutions"
   },
   "publish_root": "site",
   "publish_dirs": [
@@ -25,17 +26,45 @@
     "atlassian/forge-app/docs/procurement",
     "atlassian/forge-app/docs/evidence"
   ],
+  "publish_exclude": [
+    "atlassian/forge-app/docs/trust/generated",
+    "atlassian/forge-app/docs/trust/stubs"
+  ],
+  "policy_routes": [
+    {
+      "title": "Privacy Policy",
+      "route": "privacy/index.html",
+      "href": "privacy/"
+    },
+    {
+      "title": "Security",
+      "route": "security/index.html",
+      "href": "security/"
+    },
+    {
+      "title": "Support",
+      "route": "support/index.html",
+      "href": "support/"
+    },
+    {
+      "title": "Terms of Service",
+      "route": "terms/index.html",
+      "href": "terms/"
+    },
+    {
+      "title": "Data Processing Agreement",
+      "route": "dpa/index.html",
+      "href": "dpa/"
+    }
+  ],
   "required_files": [
     "site/index.html",
     "site/assets/portal.css",
     "site/assets/portal.js",
     "site/assets/search_index.json",
-    "site/trust/security-overview.html",
     "site/trust/security-contact.html",
     "site/trust/vulnerability-disclosure-policy.html",
-    "site/trust/privacy-policy.html",
     "site/trust/subprocessors.html",
-    "site/trust/terms-of-service.html",
     "site/trust/threat-model.html",
     "site/trust/resolver-inventory.html",
     "site/trust/data-flow.html",
@@ -51,7 +80,6 @@
     "site/trust/security-txt.html",
     "site/operations/sla.html",
     "site/operations/incident-response-plan.html",
-    "site/operations/support-policy.html",
     "site/operations/bcp-drp.html",
     "site/operations/secure-sdlc-policy.html",
     "site/operations/ci-cd-evidence.html",
@@ -64,7 +92,12 @@
     "site/procurement/security-questionnaire.html",
     "site/procurement/control-mapping-matrix.html",
     "site/evidence/retention-policy.html",
-    "site/evidence/evidence-index.html"
+    "site/evidence/evidence-index.html",
+    "site/privacy/index.html",
+    "site/security/index.html",
+    "site/support/index.html",
+    "site/terms/index.html",
+    "site/dpa/index.html"
   ],
   "portal_nav": [
     {
@@ -82,9 +115,9 @@
       "group": "Trust Center",
       "items": [
         {
-          "title": "Security Overview",
+          "title": "Security",
           "src": "atlassian/forge-app/docs/trust/SECURITY_OVERVIEW.md",
-          "route": "trust/security-overview.html",
+          "route": "security/index.html",
           "doc_id": "FT-TRUST-001"
         },
         {
@@ -102,7 +135,7 @@
         {
           "title": "Privacy Policy",
           "src": "atlassian/forge-app/docs/trust/PRIVACY_POLICY.md",
-          "route": "trust/privacy-policy.html",
+          "route": "privacy/index.html",
           "doc_id": "FT-TRUST-004"
         },
         {
@@ -114,7 +147,7 @@
         {
           "title": "Terms of Service",
           "src": "atlassian/forge-app/docs/trust/TERMS_OF_SERVICE.md",
-          "route": "trust/terms-of-service.html",
+          "route": "terms/index.html",
           "doc_id": "FT-TRUST-006"
         },
         {
@@ -194,6 +227,12 @@
           "src": "atlassian/forge-app/docs/trust/SECURITY_TXT.md",
           "route": "trust/security-txt.html",
           "doc_id": "FT-TRUST-019"
+        },
+        {
+          "title": "Data Processing Agreement",
+          "src": "atlassian/forge-app/docs/trust/DATA_PROCESSING_ADDENDUM.md",
+          "route": "dpa/index.html",
+          "doc_id": "FT-TRUST-020"
         }
       ]
     },
@@ -213,9 +252,9 @@
           "doc_id": "FT-OPS-002"
         },
         {
-          "title": "Support Policy",
+          "title": "Support",
           "src": "atlassian/forge-app/docs/operations/SUPPORT_POLICY.md",
-          "route": "operations/support-policy.html",
+          "route": "support/index.html",
           "doc_id": "FT-OPS-003"
         },
         {

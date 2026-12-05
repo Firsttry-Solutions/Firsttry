@@ -108,9 +108,6 @@ The verifier:
   - Current status: 5 PASS, 2 PARTIAL, 1 NOT PROVEN, 1 BLOCKER
   - Overall verdict: Not production ready (2 blockers need resolution)
 
-### Audit Summary
-- [AUDIT_SUMMARY.md](AUDIT_SUMMARY.md)
-  - Executive summary of findings
   - Critical path to production readiness
   - Timeline: 2-3 hours to PASS all criteria
 
@@ -141,7 +138,7 @@ Current verdicts:
 - Section 3 (Data Retention): ✅ PASS - Storage redaction enforced
 - Section 4 (Fail-Closed): ✅ PASS - GAPS A-F all sealed
 - Section 5 (Tenant Isolation): ✅ PASS - Tests passing
-- Section 6 (Support SLA): ✅ PASS - contact@firsttry.run verified
+- Section 6 (Support SLA): ✅ PASS - contact.us@opsiq.solutions verified
 - Section 7 (Threat Model): 🟡 NOT PROVEN - Implicit in GAP tests
 - Section 8 (API Auth): 🟡 NOT PROVEN - Scopes unknown
 - Section 9 (Rollback): ✅ PASS - Versioning deterministic
@@ -271,7 +268,7 @@ PROD_READY_VERDICT.txt   Final one-line verdict (FAIL for this audit)
 ## 📝 How to Use These Deliverables
 
 ### For Repository Managers
-1. Review [AUDIT_SUMMARY.md](AUDIT_SUMMARY.md) - 5 min executive briefing
+1. Review [00_PRODUCTION_READY_INDEX.md](00_PRODUCTION_READY_INDEX.md) - executive index
 2. Check [00_PRODUCTION_READY_INDEX.md](00_PRODUCTION_READY_INDEX.md) - Track CR status
 3. Run [run_prod_ready_audit.sh](../trust/generated/repo_refs.md) - To re-verify
 

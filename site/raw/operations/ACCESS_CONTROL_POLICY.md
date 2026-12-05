@@ -1,8 +1,8 @@
 # Access Control Policy
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual (Quarterly access review recommended)
 **Doc ID**: FT-OPS-007  
 
@@ -99,7 +99,7 @@ FirstTry follows the principle of **least privilege**: Users have minimum access
 ## 7. Incident and Breach Response
 
 **If unauthorized access suspected**:
-1. Notify security.contact@firsttry.run immediately
+1. Notify contact.us@opsiq.solutions immediately
 2. Revoke suspect credentials
 3. Conduct audit log review (GitHub Actions logs, Forge logs)
 4. Reset MFA on affected accounts

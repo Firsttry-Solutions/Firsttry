@@ -1,11 +1,10 @@
 # Known Limits — Explicit Non-Goals, Constraints, Boundaries
 
-**Doc ID:** FT-OPS-010  
-**Version:** 1.0.0  
-**Owner:** operations@firsttry.run  
-**Last Updated:** 2026-03-01  
-**Review Cycle:** Quarterly  
-
+**Doc ID**: FT-OPS-010  
+**Version**: 5.0.0  
+**Owner**: FirstTry Solutions  
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Quarterly  
 ## Audience
 
 Operators, buyers, and evaluators understanding FirstTry's explicit boundaries.
@@ -132,9 +131,9 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 ---
 
-### FirstTry does NOT store PII or sensitive customer data intentionally
+### FirstTry does NOT store account IDs, names or e-mail addresses of Jira users
 
-**Reason:** Design principle: Minimal data collection. Audit evidence contains metadata (issue IDs, user IDs), not full issue content or PII unless explicitly logged for audit.
+**Reason:** Design principle: Minimal data collection. Account IDs, display names and e-mail addresses are read in memory during an administrator-initiated collection and are not stored, logged or exported. Stored evidence holds counts by account type, project keys and names, group and role names, and findings. Jira itself may contain personal data.
 
 **Implication:** FirstTry is not a data warehouse. It does not archive full Jira datasets.
 
@@ -144,7 +143,7 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 ### FirstTry does NOT implement role-based access control (RBAC) beyond Jira permissions
 
-**Reason:** Forge apps inherit Jira permissions. Users with Jira Admin can access app admin features. FirstTry does not add separate permission layers.
+**Reason:** Collection, export and deletion require the Jira global ADMINISTER permission, which the app checks on the server on every call. FirstTry does not add separate permission layers.
 
 **Implication:** Any Jira Admin can access FirstTry admin features. Cannot restrict FirstTry access to subset of admins.
 
@@ -174,13 +173,13 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 ---
 
-### FirstTry does NOT guarantee GDPR Data Processing Agreement (DPA) beyond standard terms
+### FirstTry does NOT offer negotiated or custom data processing agreements
 
-**Reason:** Standard DPA provided in terms of service. Custom DPAs require legal review (not available for free tier).
+**Reason:** A standard Data Processing Agreement is published in the Trust Center. Its text should be reviewed by qualified legal counsel before reliance.
 
-**Implication:** GDPR compliance depends on customer's own data processing policies and FirstTry's standard DPA.
+**Implication:** GDPR obligations depend on the customer's own data processing policies and the published Data Processing Agreement.
 
-**Workaround:** Review FirstTry terms of service and privacy policy. For custom DPA, contact legal@firsttry.run (enterprise customers only).
+**Workaround:** Review the Terms of Service, Privacy Policy and Data Processing Agreement in the Trust Center. Questions can be sent to contact.us@opsiq.solutions.
 
 ---
 
@@ -200,9 +199,9 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 **Reason:** Forge function execution model is request-response, not event-driven streaming.
 
-**Implication:** Cannot push updates to external systems in real-time. No webhook support for continuous sync.
+**Implication:** The app has no egress, no remote endpoints, no web triggers and no scheduled triggers. It cannot push updates to external systems, and it collects evidence only when a Jira administrator selects "Refresh now".
 
-**Workaround:** Implement polling from external systems (call FirstTry API on schedule), or use Jira webhooks to trigger external processing.
+**Workaround:** Download an evidence pack and process it with your own tools.
 
 ---
 
@@ -266,7 +265,7 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 **Implication:** No hotline for emergencies.
 
-**Workaround:** Use email (security.contact@firsttry.run for P0/P1), GitHub issues for P2/P3. Response SLA documented in support policy.
+**Workaround:** Use e-mail (contact.us@opsiq.solutions). Response is best effort, normally within 2 business days, as documented in the support policy.
 
 ---
 

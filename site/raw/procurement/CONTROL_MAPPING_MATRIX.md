@@ -1,8 +1,8 @@
 # Control Mapping Matrix
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-PROC-003  
 
@@ -26,8 +26,8 @@ Do NOT use this mapping as proof of compliance with any standard. This is a **se
 | CC9.2 | Removal/deprovisioning of access | Offboarding via GitHub team removal | ACCESS_CONTROL_POLICY.md |
 | A1.1 | Prevents, detects, corrects unauthorized internal access | AppScan via npm audit, trivy | CI_CD_EVIDENCE.md |
 | A1.2 | Monitoring for software vulnerabilities | npm audit + trivy in CI/CD | CI_CD_EVIDENCE.md |
-| C1.1 | Encryption of data in transit | TLS 1.3 (Forge-provided) | FORGE_PLATFORM_DEPENDENCY.md |
-| C1.2 | Encryption of data at rest | Forge Storage AES-256 (Atlassian-managed) | FORGE_PLATFORM_DEPENDENCY.md |
+| C1.1 | Encryption of data in transit | Encryption in transit (Atlassian-provided) | FORGE_PLATFORM_DEPENDENCY.md |
+| C1.2 | Encryption of data at rest | Encryption at rest (Atlassian-managed) | FORGE_PLATFORM_DEPENDENCY.md |
 
 ---
 
@@ -37,12 +37,12 @@ Do NOT use this mapping as proof of compliance with any standard. This is a **se
 |---------|---------|-------------------|----------|
 | **Access Control** | A.6 | Least privilege, MFA, quarterly review | ACCESS_CONTROL_POLICY.md, RBAC_MATRIX.md |
 | **Supplier Relationships** | A.8 | Single Forge platform vendor managed by Atlassian | SUBPROCESSORS.md, FORGE_PLATFORM_DEPENDENCY.md |
-| **Cryptography** | A.10 | TLS 1.3, SHA256 ledger hashing, platform encryption | LEDGER_CRYPTO_SPEC.md, FORGE_PLATFORM_DEPENDENCY.md |
-| **Data Security** | A.10.7 | Immutable ledger, deterministic exports | LEDGER_CRYPTO_SPEC.md, EXPORT_SPEC.md |
-| **Incident Management** | A.16 | Severity classification, response SLA, escalation | INCIDENT_RESPONSE_PLAN.md |
+| **Cryptography** | A.10 | SHA-256 hash chain and evidence pack manifest, platform encryption | LEDGER_CRYPTO_SPEC.md, FORGE_PLATFORM_DEPENDENCY.md |
+| **Data Security** | A.10.7 | Tamper-evident hash chain, deterministic evidence pack | LEDGER_CRYPTO_SPEC.md, EXPORT_SPEC.md |
+| **Incident Management** | A.16 | Severity classification, best-effort response, escalation | INCIDENT_RESPONSE_PLAN.md |
 | **Information Transfer** | A.13.1 | OAuth2 API only (no external egress) | SECURITY_OVERVIEW.md, RESOLVER_INVENTORY.md |
-| **Monitoring** | A.12.4 | Winston logs, audit trail, Forge logs | LOGGING_MONITORING.md |
-| **Discontinuation** | A.15 | Data deletion on uninstall (30 days) | UNINSTALL_DELETION.md |
+| **Monitoring** | A.12.4 | Hosted logs without account identifiers, hash chain, Forge logs | LOGGING_MONITORING.md |
+| **Discontinuation** | A.15 | In-app deletion, 90-day expiry, Atlassian removal on uninstall (soft-delete retention documented as 28 days) | UNINSTALL_DELETION.md |
 
 ---
 
@@ -51,15 +51,15 @@ Do NOT use this mapping as proof of compliance with any standard. This is a **se
 | CAIQ Section | Topic | FirstTry Control | Evidence |
 |------------|-------|-------------------|----------|
 | **APP** Application & Interface Security | API usage | GET only; no POST/PUT/DELETE | RESOLVER_INVENTORY.md |
-| **APP-01** Encryption | Data protection | TLS 1.3 in transit, AES-256 at rest | FORGE_PLATFORM_DEPENDENCY.md |
-| **APP-02** Logging & Monitoring | Audit trail | Winston + immutable ledger | LOGGING_MONITORING.md |
+| **APP-01** Encryption | Data protection | Encryption in transit and at rest provided by Atlassian | FORGE_PLATFORM_DEPENDENCY.md |
+| **APP-02** Logging & Monitoring | Audit trail | Hosted logs and tamper-evident hash chain | LOGGING_MONITORING.md |
 | **APP-03** Authentication | Identity verification | Jira OAuth2 (Forge-managed) | FORGE_PLATFORM_DEPENDENCY.md |
 | **APP-04** Access Control | Authorization | Scope allowlist + read-only scopes | RESOLVER_INVENTORY.md |
 | **AUD** Auditing | Compliance | Evidence bundle regeneration, change mgt | CI_CD_EVIDENCE.md, CHANGE_MANAGEMENT_POLICY.md |
-| **IVS** Infrastructure | Availability | Forge SLA dependent (99.5% typical) | FORGE_PLATFORM_DEPENDENCY.md, SLA.md |
+| **IVS** Infrastructure | Availability | Atlassian service levels apply; no availability commitment | FORGE_PLATFORM_DEPENDENCY.md, SLA.md |
 | **GRM** Governance & Risk | Risk mgmt | Threat model, STRIDE analysis | THREAT_MODEL.md |
 | **BCR** Business Continuity & DR | Disaster recovery | Forge-dependent; customer export strategy | BCP_DRP.md |
-| **OPS** Operations | Incident response | Severity tiers, SLA, communication | INCIDENT_RESPONSE_PLAN.md |
+| **OPS** Operations | Incident response | Severity tiers, best-effort response, communication | INCIDENT_RESPONSE_PLAN.md |
 | **SEC** Security | Vulnerability management | Disclosure policy, patching | VULNERABILITY_DISCLOSURE_POLICY.md |
 
 ---
@@ -68,12 +68,13 @@ Do NOT use this mapping as proof of compliance with any standard. This is a **se
 
 | GDPR Article | Obligation | FirstTry Approach |
 |------------|-----------|-------------------|
-| **5** Data minimization | Read-only access; no unnecessary data collection | DATA_FLOW.md |
+| **5** Data minimization | Account identifiers read in memory only; not stored, logged or exported | DATA_FLOW.md |
 | **13** Transparency | Privacy policy, data handling documented | PRIVACY_POLICY.md |
 | **32** Security measures | Encryption, access control, incident response | SECURITY_OVERVIEW.md + all security policies |
-| **33** Breach notification | 24-hour notification for critical incidents | INCIDENT_RESPONSE_PLAN.md |
-| **17** Right to erasure | Data deletion via uninstall workflow | UNINSTALL_DELETION.md |
-| **20** Data portability | Export ZIP archives (machine-readable format) | EXPORT_SPEC.md |
+| **33** Breach notification | Notice to customers without undue delay and within 48 hours of becoming aware (Data Processing Agreement) | DATA_PROCESSING_ADDENDUM.md |
+| **17** Right to erasure | In-app deletion by a Jira administrator, 90-day expiry, uninstall | UNINSTALL_DELETION.md |
+| **20** Data portability | Evidence pack (machine-readable; no account identifiers) | EXPORT_SPEC.md |
+| **28** Processor terms | Data Processing Agreement (text to be reviewed by qualified legal counsel before reliance) | DATA_PROCESSING_ADDENDUM.md |
 
 ---
 
@@ -82,9 +83,9 @@ Do NOT use this mapping as proof of compliance with any standard. This is a **se
 | NIST Function | Processes | FirstTry Implementation | Evidence |
 |-----------|-----------|----------------------|----------|
 | **Identify** | Asset management, risk assessment | Threat model, dependency inventory | THREAT_MODEL.md, CI_CD_EVIDENCE.md |
-| **Protect** | Access control, encryption | Scope allowlist, TLS, at-rest encryption | RESOLVER_INVENTORY.md, FORGE_PLATFORM_DEPENDENCY.md |
-| **Detect** | Monitoring, anomaly detection | Logs, audit trail, scanner alerts | LOGGING_MONITORING.md |
-| **Respond** | Incident response | Severity tiers, SLA, escalation | INCIDENT_RESPONSE_PLAN.md |
+| **Protect** | Access control, encryption | Scope allowlist, platform encryption in transit and at rest | RESOLVER_INVENTORY.md, FORGE_PLATFORM_DEPENDENCY.md |
+| **Detect** | Monitoring, anomaly detection | Hosted logs, hash chain, scanner alerts | LOGGING_MONITORING.md |
+| **Respond** | Incident response | Severity tiers, best-effort response, escalation | INCIDENT_RESPONSE_PLAN.md |
 | **Recover** | Restoration, backups | Forge platform recovery; customer exports | BCP_DRP.md |
 
 ---
@@ -92,7 +93,7 @@ Do NOT use this mapping as proof of compliance with any standard. This is a **se
 ## Attestation of Mapping Accuracy
 
 **Prepared by**: FirstTry Security Team  
-**Date**: 2026-02-26  
+**Date**: 2026-12-05  
 **Status**: Self-assessment (not third-party audited)
 
 **Confirmation**: Mapping reflects current FirstTry implementation and documented controls. No claims of certification or compliance are made. This mapping is provided as-is without warranty.
@@ -131,3 +132,4 @@ For detailed control documentation, see [ENTERPRISE_SECURITY_PACK_INDEX.md](ENTE
 | Date | Version | Changes |
 |------|---------|---------|
 | 2026-02-26 | 1.0 | Initial release |
+| 2026-12-05 | 5.0.0 | Updated for release 3.0.0 (personal data, retention, breach notice, processor terms, support wording) |

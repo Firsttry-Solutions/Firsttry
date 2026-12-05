@@ -1,201 +1,77 @@
 # Architecture
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-011  
 
+This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
+
 ---
 
-## High-Level System Architecture
+## Overview
+
+The app is an Atlassian Forge app. All of its code runs on Atlassian's Forge platform, inside the customer's installation. FirstTry Solutions operates no servers, databases or network services for the app.
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    Customer Environment                      │
-│                                                               │
-│  ┌──────────────────────────────────────────────────────┐   │
-│  │          Atlassian Jira Cloud Instance               │   │
-│  │  (Customer's site; region-specific)                  │   │
-│  │  ┌────────────────────────────────────┐              │   │
-│  │  │  Jira REST API                     │              │   │
-│  │  │  /permission, /project, /myself    │              │   │
-│  │  │  (OAuth2 protected)                │              │   │
-│  │  └────────────────────────────────────┘              │   │
-│  └───────────────────────┬──────────────────────────────┘   │
-│                          │ TLS 1.3                           │
-│                          │                                    │
-│  ┌───────────────────────▼──────────────────────────────┐   │
-│  │     Atlassian Forge Platform (Managed)               │   │
-│  │                                                       │   │
-│  │  ┌───────────────────────────────────────────────┐   │   │
-│  │  │  FirstTry Forge App                           │   │   │
-│  │  │                                               │   │   │
-│  │  │  ┌─────────────────────────────────────────┐ │   │   │
-│  │  │  │  Gadget UI (React)                      │ │   │   │
-│  │  │  │  - Dashboard                            │ │   │   │
-│  │  │  │  - Export controls                      │ │   │   │
-│  │  │  │  - Compliance evidence view             │ │   │   │
-│  │  │  └─────────────────────────────────────────┘ │   │   │
-│  │  │                                               │   │   │
-│  │  │  ┌─────────────────────────────────────────┐ │   │   │
-│  │  │  │  Backend Services                       │ │   │   │
-│  │  │  │  - Inventory Engine (read Jira)         │ │   │   │
-│  │  │  │  - Access Engine (permission snap)      │ │   │   │
-│  │  │  │  - Export Service (deterministic zip)   │ │   │   │
-│  │  │  │  - Ledger Service (append-only)         │ │   │   │
-│  │  │  └─────────────────────────────────────────┘ │   │   │
-│  │  │                                               │   │   │
-│  │  │  ┌─────────────────────────────────────────┐ │   │   │
-│  │  │  │  requestJira() API Wrapper              │ │   │   │
-│  │  │  │  (Forge-provided; OAuth2 enforcement)   │ │   │   │
-│  │  │  └─────────────────────────────────────────┘ │   │   │
-│  │  │                                               │   │   │
-│  │  │  ┌─────────────────────────────────────────┐ │   │   │
-│  │  │  │  Forge Storage Client                   │ │   │   │
-│  │  │  │  (KV store for snapshots & ledger)      │ │   │   │
-│  │  │  └─────────────────────────────────────────┘ │   │   │
-│  │  └───────────────────────────────────────────────┘   │   │
-│  │                                                       │   │
-│  │  ┌─────────────────────┬──────────────────────────┐  │   │
-│  │  │   Forge Storage     │    Isolating Boundary    │  │   │
-│  │  │                     │  (Per-tenant data silo)  │  │   │
-│  │  │ - Snapshots         │                          │  │   │
-│  │  │ - Audit ledger      │  (encrypted at rest)     │  │   │
-│  │  │ - Exports           │                          │  │   │
-│  │  └─────────────────────┴──────────────────────────┘  │   │
-│  └───────────────────────────────────────────────────────┘   │
-│                                                               │
-│  Note: No egress to external networks                        │
-│        All data stays within Atlassian infrastructure        │
-└─────────────────────────────────────────────────────────────┘
+Jira administrator (browser)
+        |
+        v
+Forge UI (dashboard gadget and administration page; same resolver)
+        |
+        v
+Forge function (resolver)  --- checks Jira ADMINISTER permission on every call
+        |                       (GET /rest/api/3/mypermissions, invoking user's identity)
+        +--> Jira REST API (read-only; scopes read:jira-user, read:jira-work)
+        |
+        +--> Forge key-value storage (scope storage:app; customer's installation)
 ```
 
 ---
 
-## Component Description
+## Components
 
-### 1. Jira Cloud REST API
-- **Owner**: Atlassian
-- **Security**: OAuth2 token validation (Forge provides bearer token)
-- **Endpoints accessed**: 
-  - GET /rest/api/3/myself (current user context)
-  - GET /rest/api/3/permissions (project permissions)
-  - GET /rest/api/3/projects (project catalog)
-  - GET /rest/api/3/fieldconfiguration (field definitions)
-
-### 2. Forge requestJira() API Wrapper
-- **Role**: Gateway for all Jira API calls
-- **Enforces**: OAuth2 scope validation (app cannot exceed declared scopes)
-- **Prevents**: Unauthorized API calls, scope escalation
-- **Owner**: Atlassian (not modifiable by FirstTry)
-
-### 3. FirstTry Engines
-- **Inventory Engine**: Reads Jira project/user metadata, caches in memory
-- **Access Engine**: Analyzes role-based access control against permission matrix
-- **Export Service**: Packages snapshots into deterministic ZIP archives with integrity markers
-- **Ledger Service**: Maintains append-only audit trail in Forge Storage
-
-### 4. Forge Storage KV Store
-- **Type**: Atlassian-managed encrypted key-value store
-- **Purpose**: Persistence for snapshots, ledgers, and export archives
-- **Scope**: Per-tenant isolation guaranteed by Forge platform
-- **Encryption**: AES-256 at rest (Atlassian-managed keys)
-
-### 5. Trust Boundary (Isolation)
-- **Network isolation**: Forge network policies prevent external egress
-- **API gating**: requestJira() enforces scopes and authentication
-- **Data isolation**: Per-tenant storage quarantine in Forge Storage
-- **Runtime isolation**: Process sandbox for CPU and memory limits
+| Component | Role |
+|-----------|------|
+| Dashboard gadget and administration page | Show the evidence summary and the "Refresh now", export and delete controls to Jira administrators |
+| Resolver function | Server-side entry point; authorises each call; performs collection, export and deletion |
+| Collection | Reads the Jira user list in memory (to count and classify accounts), projects, project roles, groups and permission schemes through the Jira API; produces a snapshot |
+| Integrity chain | Registers each snapshot in a SHA-256 hash chain |
+| Evidence pack builder | Builds the ZIP with report, JSON, CSV files, manifest, README and the offline verifier |
+| Forge key-value storage | Stores snapshots, chain entries, the history index (at most 100 entries), export history, deletion job progress and the deletion-confirmation record |
 
 ---
 
-## Data Flow at Component Level
+## What the app does not have
 
-```
-[Jira Admin] ──┐
-               │ (OAuth2 context: Jira account)
-               ▼
-        [Gadget UI]
-               │
-          [API Gateway]
-               │
-     ┌─────────┼─────────┐
-     │         │         │
-     ▼         ▼         ▼
-[Inventory] [Access] [Export]
-   Engine    Engine   Service
-     │         │         │
-     └─────────┴─────┬───┘
-                     │
-             [requestJira()
-              API Gate]
-                     │
-                     ▼
-              [Jira API]
-                     │
-          ┌──────────┴──────────┐
-          │                     │
-          ▼                     ▼
-      [Metadata]           [Permissions]
-      (projects,           (roles,
-       users)              scopes)
-                     │
-          ┌──────────┴──────────┐
-          │                     │
-          ▼                     ▼
-     [Ledger]            [Snapshot]
-     (audit trail)       (governance
-      immutable)         state)
-          │                     │
-          └──────────┬──────────┘
-                     │
-                [Forge Storage]
-                     │
-          (encrypted, persistent)
-                     │
-     ┌───────────────┴───────────────┐
-     │                               │
-     ▼                               ▼
- [Export ZIP]                  [Ledger Hash
-  (compliance                   (for offline
-   artifact)                    verification)
-```
+- No egress, no remote endpoints, no third-party services and no analytics
+- No web triggers and no scheduled triggers
+- No write access to Jira
+
+Evidence is collected only when a Jira administrator selects "Refresh now".
 
 ---
 
-## Trust Boundaries and Crossing Points
+## Trust boundaries
 
-| Boundary | Type | Control |
-|----------|------|---------|
-| Jira API | Network (OAuth2) | Forge requestJira() enforces scopes and authentication |
-| Forge Storage | Data isolation | Atlassian tenant isolation; per-tenant KV store |
-| Runtime | Process | Atlassian Forge sandbox; CPU, memory, execution time limits |
-| Export | Integrity | SHA256 hashing; deterministic ordering; build identity markers |
-
----
-
-## No External Network Paths
-
-FirstTry does NOT:
-- Call external HTTP/HTTPS endpoints
-- Use external DNS lookups (except indirectly via Jira Cloud endpoint)
-- Send data to non-Atlassian services
-- Use third-party analytics, telemetry, or monitoring services
-
-All data exchange occurs exclusively within Atlassian's network infrastructure.
+| Boundary | Control |
+|----------|---------|
+| Browser to resolver | Server-side Jira ADMINISTER check on every call; any error denies |
+| Resolver to Jira | Forge-managed authentication; the app's scopes limit what can be read; GET only |
+| Resolver to storage | Per-installation Forge storage, isolated by the platform |
+| App to the outside world | None |
 
 ---
 
-## Scalability and Resilience Notes
+## Platform dependency
 
-- **Scalability**: Delegated to Forge platform; FirstTry is stateless within single app instance
-- **High availability**: Dependent on Forge SLA; no independent HA mechanism
-- **Failover**: Forge platform handles automatic failover of app instances
-- **Blast radius**: If app crashes, Forge restarts; if Forge is unavailable, app is unavailable
+Runtime isolation, tenant isolation, encryption, storage and availability are provided by Atlassian. See [Forge Platform Dependency](FORGE_PLATFORM_DEPENDENCY.md).
 
 ---
 
-## Change Log
+## References
 
-- **2026-02-26**: Initial architecture documentation
+- [Data Flow](DATA_FLOW.md)
+- [Security](SECURITY_OVERVIEW.md)
+- [Resolver Inventory](RESOLVER_INVENTORY.md)

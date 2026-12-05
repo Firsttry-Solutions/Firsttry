@@ -118,5 +118,5 @@ If you're contributing or extending FirstTry:
 
 ---
 
-**Need help?** Contact: `contact@firsttry.run`
+**Need help?** Contact: `contact.us@opsiq.solutions`
 

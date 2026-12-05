@@ -1,8 +1,8 @@
 # Enterprise Security Pack Index
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-PROC-001  
 
@@ -22,15 +22,16 @@ This is the canonical index for FirstTry's enterprise security documentation and
 | [Forge Platform Dependency](../trust/FORGE_PLATFORM_DEPENDENCY.md) | Platform guarantees, encryption, availability | Procurement, Compliance |
 | [Architecture](../trust/ARCHITECTURE.md) | System design, components, trust boundaries, no external egress | Technical diligence |
 | [Data Flow](../trust/DATA_FLOW.md) | Data read, storage, export, lifecycle | Compliance, Privacy |
-| [Data Classification & PII](../trust/DATA_CLASSIFICATION_AND_PII.md) | User data sensitivity, AI training, deletion | Privacy, Legal |
-| [Uninstall & Deletion](../trust/UNINSTALL_DELETION.md) | Deletion workflow, SLA, proof | Legal, Compliance |
-| [Ledger Crypto Spec](../trust/LEDGER_CRYPTO_SPEC.md) | Audit trail immutability, hash chain, verification | Technical audit |
-| [Export Spec](../trust/EXPORT_SPEC.md) | Archive format, deterministic build, verification | Technical audit |
+| [Data Classification & PII](../trust/DATA_CLASSIFICATION_AND_PII.md) | Personal data read, stored and not stored; deletion | Privacy, Legal |
+| [Uninstall & Deletion](../trust/UNINSTALL_DELETION.md) | In-app deletion, 90-day expiry, uninstall | Legal, Compliance |
+| [Ledger Crypto Spec](../trust/LEDGER_CRYPTO_SPEC.md) | Tamper-evident hash chain | Technical audit |
+| [Export Spec](../trust/EXPORT_SPEC.md) | Evidence pack contents, manifest, offline verification (integrity, not authorship) | Technical audit |
 | [Serialization Schema](../trust/SERIALIZATION_SCHEMA.md) | Canonical JSON, encoding rules, reproducibility | Engineering |
 | [Subprocessors](../trust/SUBPROCESSORS.md) | Atlassian subprocessor list, policy | Procurement, Compliance |
-| [Privacy Policy](../trust/PRIVACY_POLICY.md) | Data usage, user rights, AI policy | Legal, Privacy |
-| [Terms of Service](../trust/TERMS_OF_SERVICE.md) | License, liability, acceptable use | Legal |
-| [Security Contact](../trust/SECURITY_CONTACT.md) | Incident reporting, response SLA | CISO |
+| [Privacy Policy](../trust/PRIVACY_POLICY.md) | What is accessed, stored and retained; deletion; data subject requests | Legal, Privacy |
+| [Data Processing Agreement](../trust/DATA_PROCESSING_ADDENDUM.md) | Processor terms for GDPR Art. 28, UK GDPR and CCPA (to be reviewed by qualified legal counsel before reliance) | Legal, Privacy |
+| [Terms of Service](../trust/TERMS_OF_SERVICE.md) | License, acceptable use; End User Terms apply | Legal |
+| [Security Contact](../trust/SECURITY_CONTACT.md) | Incident reporting, best-effort response | CISO |
 | [Vulnerability Disclosure Policy](../trust/VULNERABILITY_DISCLOSURE_POLICY.md) | Responsible disclosure, embargo, credit | Security team |
 | [security.txt](../trust/SECURITY_TXT.md) | RFC 9116 security contact pointers | System admins |
 | [Threat Model](../trust/THREAT_MODEL.md) | STRIDE analysis, mitigations, residual risks | Risk assessment, CISO |
@@ -43,17 +44,17 @@ This is the canonical index for FirstTry's enterprise security documentation and
 
 | Document | Purpose | Audience |
 |----------|---------|----------|
-| [Incident Response Plan](../operations/INCIDENT_RESPONSE_PLAN.md) | Severity classification, response workflow, timelines | CISO, Ops |
+| [Incident Response Plan](../operations/INCIDENT_RESPONSE_PLAN.md) | Severity classification, response workflow, best-effort timing | CISO, Ops |
 | [Change Management Policy](../operations/CHANGE_MANAGEMENT_POLICY.md) | Release process, evidence regeneration, baseline drift | Engineering, Ops |
 | [Access Control Policy](../operations/ACCESS_CONTROL_POLICY.md) | Least privilege, MFA, onboarding, offboarding | InfoSec, CISO |
 | [RBAC Matrix](../operations/RBAC_MATRIX.md) | Current roles and access, quarterly review | InfoSec |
 | [Secure SDLC Policy](../operations/SECURE_SDLC_POLICY.md) | Code review, testing, threat modeling, dependency mgmt | Engineering, CISO |
 | [CI/CD Evidence](../operations/CI_CD_EVIDENCE.md) | Tools (forge lint, npm audit, trivy), commands, SBOM | Engineering, Compliance |
 | [Secrets Management](../operations/SECRETS_MANAGEMENT.md) | Token storage, rotation, incident response | Engineering, InfoSec |
-| [Logging & Monitoring](../operations/LOGGING_MONITORING.md) | Winston logger, audit trail, error handling | Ops, Engineering |
+| [Logging & Monitoring](../operations/LOGGING_MONITORING.md) | Hosted logs, hash chain, error handling | Ops, Engineering |
 | [BCP/DRP](../operations/BCP_DRP.md) | Forge dependency, no independent DRP, customer obligations | Business continuity, CISO |
-| [Support Policy](../operations/SUPPORT_POLICY.md) | Channels, scope, response times, severity levels | Customer success, CISO |
-| [SLA](../operations/SLA.md) | **NO uptime percentage**, support response times only | Customers, Procurement |
+| [Support Policy](../operations/SUPPORT_POLICY.md) | Channel, scope, best-effort response | Customer success, CISO |
+| [SLA](../operations/SLA.md) | **NO uptime percentage**; best-effort support only | Customers, Procurement |
 
 ---
 
@@ -112,6 +113,7 @@ Location: `docs/evidence/baselines/` and `docs/evidence/{DATE}_release/`
 2. Data Classification & PII
 3. Privacy Policy
 4. Uninstall & Deletion
+5. Data Processing Agreement
 
 **Customer Success**:
 1. Customer Responsibilities
@@ -131,19 +133,20 @@ Location: `docs/evidence/baselines/` and `docs/evidence/{DATE}_release/`
 
 **CAIQ v4** (Cloud Security Alliance):
 - See Control Mapping Matrix for CAIQ section ID alignment
-- Key: Data Classification & PII, Subprocessors, BCP/DRP
+- Key: Data Classification & PII, Subprocessors, BCP/DRP (mapping only; no CAIQ response is published)
 
 **GDPR**:
 - Data Classification & PII
 - Privacy Policy
 - Uninstall & Deletion (right to deletion)
+- Data Processing Agreement (processor terms; to be reviewed by qualified legal counsel before reliance)
 - Customer Responsibilities (data minimization)
 
 **Atlassian Marketplace**:
 - Security Overview (required)
 - Resolver Inventory (no mutations)
 - Threat Model (enterprise risks)
-- Evidence bundle (drift anchors, scanner output)
+- Evidence bundle (baseline hash anchors, scanner output)
 
 ---
 
@@ -205,10 +208,7 @@ This documentation and evidence demonstrates our security practices, governance,
 
 ## Contacts
 
-- **Security**: security.contact@firsttry.run
-- **General Inquiries**: contact@firsttry.run
-- **Support**: support@firsttry.run
-- **Privacy**: privacy@firsttry.run
+- **Support, privacy, data requests, security reports and general inquiries**: contact.us@opsiq.solutions
 
 ---
 

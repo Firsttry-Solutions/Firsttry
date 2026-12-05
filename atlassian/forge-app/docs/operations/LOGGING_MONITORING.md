@@ -1,137 +1,53 @@
 # Logging and Monitoring
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-OPS-010  
 
----
-
-## 1. Application Logging
-
-**Logger**: Winston (Node.js logging library)
-
-**Log levels**:
-- ERROR: App failures, unhandled exceptions
-- WARN: Recoverable issues, deprecated API usage
-- INFO: State changes, API calls, exports
-- DEBUG: Detailed execution flow (development only)
-
-**Log output**:
-- Console (development)
-- Forge Storage (production; audit trail)
-- Forge logs (accessible via `forge logs`)
-
-**PII handling**:
-- Redact user emails from logs (log user IDs only)
-- Never log request/response bodies containing sensitive data
-- Exclude API keys and credentials
+This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 
-## 2. Audit Trail (Ledger)
+## 1. Application logging
 
-**What is logged**:
-- API calls to Jira (method, endpoint, timestamp)
-- Snapshot creation (ID, record count, timestamp)
-- Export requests (timestamp, file hash)
-- Error events (action, error message, tenant ID)
-
-**Immutability**:
-- Stored in append-only ledger (Forge Storage)
-- Hash chain prevents tampering
-- Customer can verify offline via export archives
+The app writes logs on the Atlassian Forge platform. The hosted logs contain no account IDs, display names or e-mail addresses. A deletion-confirmation record is referenced in logs only by an 8-character hexadecimal prefix.
 
 ---
 
-## 3. Metrics and Observability
+## 2. Evidence integrity record
 
-**Metrics exported**:
-- Request count (per endpoint)
-- Latency percentiles (p50, p95, p99)
-- Error rate (failures / total requests)
-- Snapshot size (bytes stored)
-- Ledger record count
-
-**Access**:
-- Dashboard gadget (real-time Jira admin view)
-- Export manifest (historical snapshots)
-- Forge platform metrics (via forge logs)
+Each snapshot is registered in a tamper-evident SHA-256 hash chain in the customer's Forge storage. The chain is described in the [Ledger Crypto Spec](../trust/LEDGER_CRYPTO_SPEC.md). Chain entries, snapshots and the history index carry a 90-day time-to-live.
 
 ---
 
-## 4. Error Handling and Alerting
+## 3. Visibility for customers
 
-**Errors are fail-closed**:
-- If API call fails: Return error to user (no silent failures)
-- If export fails: Report reason code and stop (don't corrupt ZIP)
-- If ledger verification fails: Abort export
-
-**Example error messages**:
-```
-"ERROR: Jira API returned 429 (rate limit). Retry in 5 minutes."
-"ERROR: Export validation failed: ledger hash mismatch."
-"ERROR: Insufficient Forge Storage quota. Uninstall old snapshots."
-```
-
-**Alerting** (if connected to monitoring):
-- Slack notification on critical errors (optional)
-- Email alerts for repeated failures
-- Manual threshold: >5% error rate triggers review
+Jira administrators see the evidence summary in the app. The evidence pack and its offline verifier allow a customer to check the integrity of exported evidence.
 
 ---
 
-## 5. Logging for Forensics
+## 4. Errors
 
-**When investigating incidents**:
-
-1. **Access Forge logs**:
-   ```bash
-   forge logs [--tail | --follow]
-   ```
-
-2. **Retrieve ledger from Forge Storage**:
-   - Admin exports compliance evidence
-   - Ledger is included in ZIP archive
-
-3. **Search logs for**:
-   - Specific error messages
-   - API call patterns
-   - Timestamp bounds around incident
-   - Tenant/user context
+The app fails closed. If an authorisation check fails or returns an error, the action is denied. If a collection or export cannot complete, the app reports the failure.
 
 ---
 
-## 6. Retention and Deletion
+## 5. Retention of logs
 
-**Log retention**:
-- Forge logs: 14 days (Atlassian platform default)
-- Audit ledger: 90 days (configurable per snapshot policy)
-- After 90 days: Auto-cleanup via cron (scheduled job)
-
-**Customer export logs**:
-- Retained on customer's infrastructure
-- FirstTry does not retain downloads
+Platform logs are retained by Atlassian under Atlassian's policies. FirstTry Solutions does not export logs to any other system, because the app has no egress.
 
 ---
 
-## 7. Monitoring Plan
+## 6. Monitoring by FirstTry Solutions
 
-**What to monitor**:
-
-| Metric | Threshold | Action |
-|--------|-----------|--------|
-| Error rate | >5% | Investigate root cause |
-| API latency | p99 > 5s | Check Jira Cloud health |
-| Ledger size | >1GB | Warn customer; recommend export |
-| Export failure rate | >1% | Escalate to engineering |
-
-**Review frequency**: Weekly (automated), Manual monthly
+FirstTry Solutions does not receive customer data or telemetry from the app, because the app has no egress and no analytics. Issues are learned about through support e-mail and through Atlassian.
 
 ---
 
 ## References
 
-- [INCIDENT_RESPONSE_PLAN.md](INCIDENT_RESPONSE_PLAN.md): Error handling procedures
-- [docs/trust/LEDGER_CRYPTO_SPEC.md](../trust/LEDGER_CRYPTO_SPEC.md): Audit trail format
+- [Incident Response Plan](INCIDENT_RESPONSE_PLAN.md)
+- [Ledger Crypto Spec](../trust/LEDGER_CRYPTO_SPEC.md)
+- [Privacy Policy](../trust/PRIVACY_POLICY.md)

@@ -217,7 +217,7 @@ All notable changes to documentation and release artifacts are recorded here.
 - UPDATED: `docs.yml` — selective site/ build (trust/ operations/ procurement/ evidence/ only)
 - UPDATED: `tools/email_integrity_gate.mjs` — expanded placeholder patterns, narrowed scope, SUBPROCESSORS.md in privacy@ required presence
 - NEW: `enterprise_docs_gate.sh` step 2c — fail-closed placeholder purge scan
-- UPDATED: `docs/trust/SUBPROCESSORS.md` — added privacy@firsttry.run contact section
+- UPDATED: `docs/trust/SUBPROCESSORS.md` — added contact.us@opsiq.solutions contact section
 - UPDATED: `docs/trust/CLAIMS_REGISTER.md` — added SECURITY_OVERVIEW.md to proof inventory (12 EVIDENCE entries)
 - Verification: all 4 tools pass (md_link_check ✅ truth_claims_gate ✅ email_integrity_gate ✅ enterprise_docs_gate ✅)
 

@@ -153,20 +153,20 @@ insert_generated_block() {
 # 3A: access-scope-and-permissions.md
 SCOPES_BLOCK="### Scopes (Generated)
 
-**Manifest scopes (as of $(date -u +%Y-%m-%d)):**
+**Manifest scopes (from this repository's manifest.yml):**
 - \`$SCOPES\`
 
 **Purpose:**
-- \`read:jira-user\`: Read user profile information
-- \`read:jira-work\`: Read issue and project data
-- \`storage:app\`: Store app configuration and audit trail
+- \`read:jira-user\`: Read the Jira user list during an administrator-started collection
+- \`read:jira-work\`: Read project, project role, group and permission scheme configuration
+- \`storage:app\`: Store evidence and integrity records in the app's own storage
 
 ### Write Capabilities (Generated)
 
 **Webtrigger:** $(if [[ "$HAS_WEBTRIGGER" == "true" ]]; then echo "Yes"; else echo "No"; fi)
 **Storage API calls detected:** $STORAGE_CALLS
 
-This app uses Forge storage API for audit trail and configuration. While scopes are read-only for Jira data, the app can write to its own isolated storage partition."
+The app has no write access to Jira. It writes only to its own storage in the customer's installation."
 
 insert_generated_block "docs/trust/access-scope-and-permissions.md" "$SCOPES_BLOCK"
 
@@ -176,19 +176,17 @@ if [[ "$RUNTIME_URL_COUNT" -eq 0 ]]; then
 
 **Runtime external URL literals in src/:** $RUNTIME_URL_COUNT
 
-**Offline source scan (as of $(date -u +%Y-%m-%d)):** No outbound runtime egress URL literals detected in src/** (see evidence: tools/marketplace/inventory_external_urls.sh).
+**Offline source scan:** No outbound runtime egress URL literals detected in src/** (see evidence: tools/marketplace/inventory_external_urls.sh).
 
-**Note:** This scan does not detect dynamic URL construction or environment variables. External service integrations, if any, are configured per-deployment and not hardcoded."
+**Note:** This scan detects literal strings only. The app has no egress; see the Security page."
 else
   EGRESS_BLOCK="### Outbound Egress (Generated)
 
 **Runtime external URL literals in src/:** $RUNTIME_URL_COUNT
 
-**Offline source scan (as of $(date -u +%Y-%m-%d)):** Detected $RUNTIME_URL_COUNT external URL literal(s) in src/ (see evidence: $E/verifiers/01_scan/runtime_urls.txt).
+**Offline source scan:** Detected $RUNTIME_URL_COUNT external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
-**Classification:** URL literals found in src/resolvers/phase2_config.ts are input validation patterns (ALLOWED_WEBHOOK_ORIGINS), not actual egress endpoints. Actual external service URLs, if configured, are provided via environment/Forge storage, not hardcoded.
-
-**Note:** This scan detects literal strings only. Dynamic URL construction or environment-based configuration is not detected."
+**Classification:** These are literal strings in the repository source and are not evidence of outbound calls. The app has no egress; see the Security page."
 fi
 
 # security.md gets egress + security contact
@@ -233,24 +231,14 @@ For technical support, feature requests, or general inquiries, contact $SUPPORT_
 insert_generated_block "docs/trust/support-sla.md" "$SUPPORT_CONTACTS_BLOCK"
 
 # 3F: data-retention-deletion.md
-if [[ "$DELETION_SLA" == "null" ]]; then
-  DELETION_TEXT="We do not publish a fixed deletion SLA in calendar days. Upon receiving a deletion request via $SUPPORT_EMAIL, we will confirm completion per request (typically within a few business days)."
-else
-  DELETION_TEXT="Deletion requests are processed within $DELETION_SLA business days of receipt."
-fi
-
+RETENTION_DAYS=$(jq -r '.retention_policy.retention_days // "n/a"' "$TRUST_FACTS")
 RETENTION_BLOCK="### Retention & Deletion (Generated)
 
-**Retention policy:** $RETENTION_POLICY
+**Retention policy:** $RETENTION_POLICY ($RETENTION_DAYS days)
 
 $RETENTION_NOTES
 
-**Deletion SLA:** $DELETION_TEXT
-
-**How to request deletion:**
-1. Email $SUPPORT_EMAIL with subject \"Data Deletion Request\"
-2. Include your Atlassian site URL and app installation details
-3. We will confirm deletion and provide evidence upon completion"
+**How to delete:** A Jira administrator can delete all stored evidence in the app. See the Uninstall and Deletion page. Questions: $SUPPORT_EMAIL"
 
 insert_generated_block "docs/trust/data-retention-deletion.md" "$RETENTION_BLOCK"
 
@@ -276,13 +264,13 @@ if [[ -f "manifest.yml" ]]; then
         # Determine purpose based on scope name
         case "$scope" in
           *read:jira-user*)
-            SCOPES_TABLE+="| \`$scope\` | Read user profile information from Jira |"$'\n'
+            SCOPES_TABLE+="| \`$scope\` | Read the Jira user list during an administrator-started collection |"$'\n'
             ;;
           *read:jira-work*)
-            SCOPES_TABLE+="| \`$scope\` | Read issue, project, and work data from Jira |"$'\n'
+            SCOPES_TABLE+="| \`$scope\` | Read project, project role, group and permission scheme configuration |"$'\n'
             ;;
           *storage:app*)
-            SCOPES_TABLE+="| \`$scope\` | Store app configuration and audit trail in Forge storage |"$'\n'
+            SCOPES_TABLE+="| \`$scope\` | Store evidence and integrity records in the app's own storage |"$'\n'
             ;;
           *:write*)
             SCOPES_TABLE+="| \`$scope\` | Write access (review carefully for security implications) |"$'\n'
@@ -310,8 +298,6 @@ fi
   echo "# Manifest Scopes Reference"
   echo ""
   echo "**Auto-generated from:** \`manifest.yml\`"
-  echo "**Generated at:** $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "**Git SHA:** $(git rev-parse HEAD 2>/dev/null || echo 'unknown')"
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""
@@ -351,8 +337,6 @@ fi
   echo "# External URLs Inventory"
   echo ""
   echo "**Auto-generated from:** Source code scan via \`tools/marketplace/inventory_external_urls.sh\`"
-  echo "**Generated at:** $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "**Git SHA:** $(git rev-parse HEAD 2>/dev/null || echo 'unknown')"
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""
@@ -368,12 +352,7 @@ fi
     echo ""
     echo "$URLS_LIST"
     echo ""
-    echo "**Note:** These are literal strings in source code. They may be:"
-    echo "- Input validation patterns (e.g., allowed webhook origins)"
-    echo "- Documentation/comment references"
-    echo "- Configuration templates"
-    echo ""
-    echo "Actual runtime egress, if any, is configured per-deployment and not hardcoded."
+    echo "**Note:** These are literal strings in source code and are not evidence of outbound calls. The app has no egress; see the Security page."
   else
     echo "No runtime external URL literals detected in \`src/**\`."
   fi
@@ -395,8 +374,6 @@ STORAGE_USAGE_MD="$GENERATED_DIR/storage_usage_inventory.md"
   echo "# Storage Usage Inventory"
   echo ""
   echo "**Auto-generated from:** Product facts extraction"
-  echo "**Generated at:** $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "**Git SHA:** $(git rev-parse HEAD 2>/dev/null || echo 'unknown')"
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""
@@ -408,11 +385,10 @@ STORAGE_USAGE_MD="$GENERATED_DIR/storage_usage_inventory.md"
   echo ""
   
   if [[ "$STORAGE_CALLS" -gt 0 ]]; then
-    echo "The app uses Forge's built-in storage API (\`storage.set()\`, \`storage.get()\`) for:"
+    echo "The app uses Forge storage in the customer's installation for:"
     echo ""
-    echo "- App configuration persistence"
-    echo "- Audit trail / activity log"
-    echo "- User preferences (if applicable)"
+    echo "- Snapshots, integrity chain entries, history index and export history"
+    echo "- Deletion job progress and the short-lived deletion-confirmation record"
     echo ""
     echo "**Isolation:** Forge storage is app-scoped and isolated per installation."
     echo "**Encryption:** Managed by Atlassian Forge platform (encryption at rest)."
@@ -448,16 +424,7 @@ SECURITY_MIRROR="$MIRROR_DIR/security_overview_mirror.md"
   echo ""
   echo "---"
   echo ""
-  if [[ -f "$REPO_ROOT/SECURITY.md" ]]; then
-    echo "## Repository Security Policy"
-    echo ""
-    # Extract key sections (first 100 lines as sample)
-    head -100 "$REPO_ROOT/SECURITY.md" | sed 's/^/> /'
-    echo ""
-    echo "_(Excerpt from repository SECURITY.md)_"
-  else
-    echo "**Note**: No SECURITY.md found at repository root."
-  fi
+  echo "See the Security page of the Trust Center for the current security statement."
   echo ""
   echo "For detailed security architecture within the application, see:"
   echo "- [Security Overview](../SECURITY_OVERVIEW.md)"
@@ -630,6 +597,13 @@ echo "  Generated: $REPO_REFS"
 # PHASE 4: Fix encryption wording
 # ============================================================
 echo ""
+# Extract claims made by the regenerated docs so the claims-consistency step can compare them with the product facts
+bash "$SCRIPT_DIR/extract_trust_doc_claims.sh" "$E/verifiers" > "$E/verifiers/02_claims/extract_trust_doc_claims.log" 2>&1 || {
+  echo "FAIL" > "$FINAL_VERDICT"
+  echo "FAIL: trust doc claims extraction failed (see $E/verifiers/02_claims/extract_trust_doc_claims.log)"
+  exit 1
+}
+
 echo "[4/5] Checking encryption wording..."
 
 # This is a non-generated stable section, but we verify it exists

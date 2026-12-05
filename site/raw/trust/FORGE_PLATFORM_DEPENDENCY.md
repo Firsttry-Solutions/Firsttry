@@ -1,123 +1,62 @@
 # Forge Platform Dependency
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
-**Review Cycle**: Annual (Interim updates within 30 days of Atlassian publishing material change notices relevant to Forge hosting, security, or subprocessors)
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Annual (Interim updates when Atlassian publishes a material change that affects Forge hosting, security, data residency or subprocessors)
 **Doc ID**: FT-TRUST-012  
 
----
-
-## Forge Dependency Statement
-
-FirstTry is not an independently hosted application. It is entirely dependent on Atlassian Forge as its hosting platform.
-
-**No independent infrastructure exists**. The application:
-- Runs within Atlassian's Forge runtime (managed Node.js environment)
-- Accesses Jira Cloud exclusively via Atlassian's OAuth2-protected requestJira() API
-- Persists data using Atlassian's Forge Storage service (Atlassian-managed database)
-- Does not operate its own servers, databases, or network infrastructure
-
-**Consequence**: ALL infrastructure, compliance, availability, and security guarantees are contingent on Atlassian Forge SLA and terms of service.
+This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 
-## Forge CLI Version and Runtime Record
+## Dependency statement
 
-**Evidence generation context**:
-- Forge CLI version used for deployment and testing: *See evidence bundle git history*
-- Runtime: Atlassian Forge managed Node.js runtime
-- Deployment: Automated via forge deploy (Atlassian-hosted CI pipeline)
+The app is not independently hosted. It runs on the Atlassian Forge platform and uses Jira Cloud and Forge key-value storage. FirstTry Solutions operates no servers, databases or network services for the app. The platform provides runtime isolation, tenant isolation, encryption, storage and availability. Tenant isolation, encryption and the uptime service levels are provided by Atlassian Forge.
 
-**Note**: Runtime version is controlled by Atlassian; patch and minor version updates are deployed transparently by Atlassian without explicit end-user control.
+If Forge or Jira Cloud is unavailable, the app is unavailable.
 
 ---
 
-## Encryption In Transit and At Rest
+## Data location and residency
 
-### In Transit
-- **Protocol**: TLS 1.3 (Atlassian Forge default)
-- **Enforcement**: Forge platform enforces TLS for all API calls to Jira
-- **Certificate validation**: Delegated to Forge runtime
-- **Reference**: Atlassian security documentation (link to be pinned: `https://www.atlassian.com/trust/security`)
-
-### At Rest
-- **Forge Storage encryption**: AES-256 (Atlassian platform-provided)
-- **Encryption key management**: Atlassian-managed; keys not exposed to application
-- **Caveat**: Application assumes Atlassian encryption; no independent verification performed
-- **Reference**: Atlassian Forge Storage documentation (link to be pinned: `https://developer.atlassian.com/cloud/forge/manifest-reference/storage/`)
+Data stays in the customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site. The app does not override residency. FirstTry Solutions has no copy of the data and no access path outside the customer's own installation.
 
 ---
 
-## Data Residency
+## Retention by the platform
 
-**Residency statement (EXACT)**:
-> Processing follows the customer's Atlassian site region configuration; the app does not override residency.
-
-**Detail**:
-- Jira Cloud site is configured by the customer to a specific region (US, EU, APAC, etc.) during setup
-- FirstTry app inherits this residency from Jira Cloud
-- Forge Storage persistence is in the same region as the Jira Cloud site
-- Application code does NOT implement region-selection logic; all data handling is region-agnostic
-
-**Customer responsibility**: Selecting appropriate region during Atlassian Cloud account setup.
+- Stored evidence carries a 90-day time-to-live. Atlassian deletes expired time-to-live data asynchronously; Atlassian documents up to 48 hours. The app refuses to read expired records in the meantime.
+- After uninstall, Atlassian keeps soft-deleted copies and backups under its own retention policy, documented as 28 days in Atlassian's Forge storage documentation; Atlassian's SOC 2 report describes the policy. The app cannot shorten it.
 
 ---
 
-## Availability and SLA Dependency
+## Encryption
 
-**Guarantee by FirstTry**: None. 
-
-**Dependency on Atlassian Forge SLA**:
-- Forge API availability target: *See Atlassian Service Level Agreement (pinned URL: `https://www.atlassian.com/legal/service-level-agreement`)*
-- If Forge is unavailable, FirstTry is unavailable
-- If Jira Cloud is unavailable, FirstTry cannot access data
-
-**Application responsibility**: Fail-closed design (errors are explicit; no hidden failures).
+Encryption in transit and at rest is provided by Atlassian's platform. The app does not add its own encryption layer and does not manage keys. See Atlassian's Forge documentation at [https://developer.atlassian.com/platform/forge/security/](https://developer.atlassian.com/platform/forge/security/) and [https://developer.atlassian.com/platform/forge/storage/](https://developer.atlassian.com/platform/forge/storage/).
 
 ---
 
-## Subprocessors and Third Parties
+## Availability
 
-**FirstTry subprocessors**:
-- Atlassian Forge platform (primary)
-- Atlassian Jira Cloud (data source)
-
-**Atlassian's subprocessors** (relevant to Forge):
-- See public list at: *Pinned URL: `https://www.atlassian.com/legal/subprocessors`* (note: specific CDNs, logging aggregators, DDoS providers documented there)
-
-**FirstTry caveat**: We do not independently control or validate Atlassian's subprocessor list. Changes to Atlassian's subprocessors are outside our change management process.
+FirstTry Solutions makes no availability commitment for the app. Availability depends on the Atlassian service levels in the customer's agreement with Atlassian.
 
 ---
 
-## Update Triggers
+## Hosting and sub-processors
 
-FirstTry documentation and evidence are updated under the following triggers:
-
-### Standard Review (Annual)
-- Once per calendar year, review this document for accuracy against Atlassian's published terms.
-
-### Material Change Interim Trigger
-- Within 30 days of Atlassian publishing a material change notice relevant to:
-  - Forge hosting, runtime, or infrastructure security
-  - Forge Storage encryption or key management
-  - Regional availability or data residency
-  - Subprocessor additions/changes affecting Forge
-  - OAuth2 API security or scope definitions
-
-**Action**: Update this document and regenerate evidence bundle via `bash tools/generate_enterprise_evidence.sh`.
+Atlassian is the hosting platform and is engaged by the customer. Atlassian's subprocessors are listed at [https://www.atlassian.com/legal/subprocessors](https://www.atlassian.com/legal/subprocessors). See [Subprocessors](SUBPROCESSORS.md).
 
 ---
 
-## Last Reviewed Date
+## Update triggers
 
-**This document reviewed against Atlassian terms**: 2026-02-26
+This document is reviewed once a year and updated when Atlassian publishes a material change that affects Forge hosting, storage, data residency or subprocessors.
 
 ---
 
 ## References
 
-- [Atlassian Trust Center](https://www.atlassian.com/trust/) (to be pinned)
-- [Atlassian Forge Documentation](https://developer.atlassian.com/cloud/forge/) (to be pinned)
-- [Atlassian Subprocessor List](https://www.atlassian.com/legal/subprocessors) (pinned)
-- [Atlassian Service Level Agreement](https://www.atlassian.com/legal/service-level-agreement) (to be pinned)
+- [Atlassian Forge security](https://developer.atlassian.com/platform/forge/security/) (external link)
+- [Atlassian Forge storage](https://developer.atlassian.com/platform/forge/storage/) (external link)
+- [Atlassian subprocessor list](https://www.atlassian.com/legal/subprocessors) (external link)

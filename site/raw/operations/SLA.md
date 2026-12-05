@@ -1,8 +1,8 @@
 # Service Level Agreement (SLA)
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-OPS-001  
 
@@ -10,130 +10,59 @@
 
 ## 1. Overview
 
-FirstTry provides an SLA for **support response times only**. We do NOT guarantee uptime, data availability, or performance metrics.
-
-**Why?** FirstTry runs entirely on Atlassian Forge platform, which has its own SLA. We cannot guarantee availability independent of Atlassian.
+FirstTry Solutions offers no service level agreement for the app. Support is provided on a best-effort basis, normally within 2 business days (see [Support](SUPPORT_POLICY.md)). The app runs on the Atlassian Forge platform, and its availability depends on Atlassian.
 
 ---
 
 ## 2. What We DONT Guarantee
 
-❌ **No uptime percentage claims**  
-- FirstTry availability is **dependent on Atlassian Forge SLA**
-- No independent infrastructure to guarantee uptime
-- If Atlassian Forge is down, FirstTry is down
-
-❌ **No data availability guarantee**  
-- Relies on Atlassian Forge Storage (Atlassian-managed backups)
-- FirstTry does not control backup/restore procedures
-
-❌ **No performance SLA**  
-- Response times depend on Jira Cloud API performance
-- No guaranteed latency for exports or dashboard loads
-
-❌ **No disaster recovery SLA**  
-- See BCP_DRP.md for platform dependencies
-
-❌ **No uptime percentage threshold**  
-- No uptime percentage claims are made
-- No SLA credit or refund for outages
-- Support response times are "best-effort only"
+- **No uptime percentage.** No uptime percentage is stated. If Atlassian Forge or Jira Cloud is unavailable, the app is unavailable.
+- **No data availability commitment.** Data is held in Atlassian-managed Forge storage, with a 90-day time-to-live that is not configurable.
+- **No performance commitment.** Collection speed depends on the size of the Jira site and on Jira Cloud API performance.
+- **No disaster recovery objectives.** See [BCP and DR](BCP_DRP.md).
+- **No fixed response, fix or resolution times.** Response is best-effort, normally within 2 business days.
 
 ---
 
-## 3. What We DO Guarantee
+## 3. What we do
 
-✅ **Support Response Times** (best-effort):
-- Critical issue: Initial response within 4 business hours
-- High issue: Initial response within 8 business hours
-- Medium issue: Initial response within 1 business day
-- Low issue: Initial response within 5 business days
-
-**Caveat**: Response times are "best-effort" and subject to customer availability, information provided, and scope of issue.
-
-✅ **Security Incident Acknowledgement**:
-- All security reports acknowledged within 24 hours
-- Severity assessment within 48 hours
-- Updates provided every 5 business days minimum
-
-✅ **Documented Support Channels**:
-- Email support available (support@firsttry.run, security.contact@firsttry.run)
-- Response SLA as stated above
+- We answer support e-mail on a best-effort basis, normally within 2 business days, at [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions).
+- We publish documentation of what the app reads, stores and exposes in this Trust Center.
 
 ---
 
-## 4. Dependency on Atlassian Forge SLA
+## 4. Dependency on Atlassian
 
-**Atlassian Forge SLA** (reference only; see Atlassian docs for authoritative details):
-- Platform availability target: Refer to current Atlassian SLA documentation (varies by region)
-- Data replication and backup: Atlassian-managed
-- Incident response: Atlassian SLA applies
-
-**Where to find Atlassian SLA**:
-- Atlassian Service Level Agreement: https://www.atlassian.com/legal/service-level-agreement (pinned URL)
-
-**FirstTry responsibility in outage**:
-1. Monitor Atlassian status page (https://status.atlassian.com)
-2. Notify customers of related issues (if not already aware)
-3. Await Atlassian incident resolution
-4. Update INCIDENT_RESPONSE_PLAN.md after incident
+The availability of the Forge platform and Jira Cloud is governed by Atlassian's service level agreement in the customer's agreement with Atlassian: [https://www.atlassian.com/legal/service-level-agreement](https://www.atlassian.com/legal/service-level-agreement). Atlassian's status page is at [https://status.atlassian.com](https://status.atlassian.com).
 
 ---
 
-## 5. Exclusions from SLA
+## 5. Exclusions
 
-Support response times are NOT guaranteed for:
-- Jira Cloud configuration issues (contact Atlassian support)
-- Issues caused by customer's network or infrastructure
-- Issues related to third-party integrations not supported by FirstTry
-- Issues from unsupported app versions (upgrade required)
-- Issues from data corruption caused by customer actions
+Support is not available for:
 
----
-
-## 6. Customer Responsibilities
-
-To receive support:
-- Provide clear reproduction steps
-- Confirm app is up-to-date (latest version)
-- Confirm Jira Cloud site is healthy
-- Include relevant logs or error messages
+- Jira Cloud configuration issues (contact Atlassian)
+- Issues caused by the customer's network or infrastructure
+- Issues in versions other than the most recently published release
 
 ---
 
-## 7. SLA Credits
+## 6. NO SLA CREDITS
 
-**FirstTry does NOT offer SLA credits** for missed response times because:
-1. Response time is "best-effort," not guaranteed
-2. Availability is outside FirstTry's control (Forge platform)
-3. No subscription tier exists; app is provided as-is
+No service credits or refunds are offered for outages or slow responses, because response is best-effort and availability is outside FirstTry Solutions' control.
 
 ---
 
-## 8. Changes to SLA
+## 7. Changes
 
-This SLA may be updated at any time with notice in CHANGELOG.md. Material changes will be announced in advance.
-
----
-
-## 9. IMPORTANT DISCLAIMER
-
-> **FirstTry is provided "AS-IS" without warranty of any kind. FirstTry is NOT responsible for:**
-> 
-> - Data loss or corruption (reliance on Forge Storage)
-> - Service unavailability (reliance on Forge platform)
-> - Performance degradation (reliance on Jira Cloud API)
-> - Compliance violations (compliance is customer's responsibility)
-> - Business losses (see TERMS_OF_SERVICE.md liability limitations)
->
-> **Customer must obtain independent assurances** from Atlassian regarding Forge platform SLA if uptime guarantees are critical to your use case.
+This page is updated with a new version number when it changes.
 
 ---
 
-## 10. References
+## References
 
-- [Atlassian Service Level Agreement](https://www.atlassian.com/legal/service-level-agreement)
-- [FORGE_PLATFORM_DEPENDENCY.md](../trust/FORGE_PLATFORM_DEPENDENCY.md): Platform dependencies
-- [BCP_DRP.md](BCP_DRP.md): Business continuity and disaster recovery
-- [SUPPORT_POLICY.md](SUPPORT_POLICY.md): Support channels and scope
-- [TERMS_OF_SERVICE.md](../trust/TERMS_OF_SERVICE.md): Liability limitations
+- [Atlassian Service Level Agreement](https://www.atlassian.com/legal/service-level-agreement) (external link)
+- [Forge Platform Dependency](../trust/FORGE_PLATFORM_DEPENDENCY.md)
+- [BCP and DR](BCP_DRP.md)
+- [Support](SUPPORT_POLICY.md)
+- [Terms of Service](../trust/TERMS_OF_SERVICE.md)

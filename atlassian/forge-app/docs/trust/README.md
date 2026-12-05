@@ -1,37 +1,40 @@
 # Trust & Transparency Center
 
-**Last updated: 2026-03-02**
+**Version**: 5.0.0  
+**Owner**: FirstTry Solutions  
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Annual
 
-Welcome to FirstTry's Trust & Transparency Center. This section provides comprehensive documentation about our security, privacy, and data handling practices.
+Last updated: 2026-12-05
 
-## Privacy & Data Protection
+This section documents the security, privacy and data handling of release 3.0.0 of the app "FirstTry: Audit Evidence for Jira". Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
-- **[Privacy Policy](privacy-policy.md)** - Our privacy commitments and data practices
-- **[Data Retention & Deletion](data-retention-deletion.md)** - How we handle data lifecycle
-- **[Data Processing](data-processing.md)** - Data flows and processing locations
-- **[Access Scope & Permissions](access-scope-and-permissions.md)** - What data we access and why
+## Policies
+
+- [Privacy Policy](PRIVACY_POLICY.md)
+- [Security](SECURITY_OVERVIEW.md)
+- [Support](../operations/SUPPORT_POLICY.md)
+- [Terms of Service](TERMS_OF_SERVICE.md)
+- [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md)
+
+## Privacy and data
+
+- [Data Classification and PII](DATA_CLASSIFICATION_AND_PII.md)
+- [Data Flow](DATA_FLOW.md)
+- [Uninstall and Deletion](UNINSTALL_DELETION.md)
+- [Subprocessors](SUBPROCESSORS.md)
 
 ## Security
 
-- **[Security Overview](security.md)** - Our security architecture and controls
-- **[Vulnerability Disclosure](vulnerability-disclosure.md)** - How to report security issues
-- **[Incident Response](incident-response.md)** - Our incident handling process
-
-## Compliance & Operations
-
-- **[Subprocessors](subprocessors.md)** - Third-party service providers
-- **[Support SLA](support-sla.md)** - Support channels and response times
-
-## Additional Resources
-
-For more technical details, see:
-- [Architecture Overview](ARCHITECTURE.md)
+- [Security Contact](SECURITY_CONTACT.md)
+- [Vulnerability Disclosure Policy](VULNERABILITY_DISCLOSURE_POLICY.md)
 - [Threat Model](THREAT_MODEL.md)
-- [Data Classification](DATA_CLASSIFICATION_AND_PII.md)
+- [Architecture](ARCHITECTURE.md)
+- [Export Spec](EXPORT_SPEC.md)
+- [Ledger Crypto Spec](LEDGER_CRYPTO_SPEC.md)
 - [Forge Platform Dependency](FORGE_PLATFORM_DEPENDENCY.md)
+- [Customer Responsibilities](CUSTOMER_RESPONSIBILITIES.md)
 
 ## Contact
 
-For security concerns: [Security Contact](SECURITY_CONTACT.md)
-
-For general inquiries: See [Support SLA](support-sla.md)
+[contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)

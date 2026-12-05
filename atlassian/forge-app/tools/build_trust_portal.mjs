@@ -41,7 +41,15 @@ const {
   publish_root:        PUBLISH_ROOT,
   portal_nav:          NAV,
   publish_dirs,
+  publish_exclude = [],
+  policy_routes   = [],
+  release_notice  = '',
 } = manifest;
+const CONTACT_EMAIL = manifest.metadata_contract && manifest.metadata_contract.contact;
+if (!CONTACT_EMAIL) {
+  console.error('FAIL: manifest missing metadata_contract.contact');
+  process.exit(1);
+}
 
 if (!VERSION || !PORTAL_TITLE || !Array.isArray(NAV) || !NAV.length) {
   console.error('FAIL: manifest missing required portal fields (portal_version / portal_title / portal_nav)');
@@ -65,6 +73,10 @@ for (const srcDir of publish_dirs) {
   const rawDest = path.join(SITE, 'raw', path.basename(srcDir));
   fs.mkdirSync(rawDest, { recursive: true });
   execSync(`cp -r "${fullSrc}/." "${rawDest}/"`);
+  // Auto-generated, non-customer-facing mirrors are not published (publish_exclude in the manifest)
+  for (const ex of publish_exclude) {
+    if (ex.startsWith(srcDir + '/')) execSync(`rm -rf "${path.join(rawDest, ex.slice(srcDir.length + 1))}"`);
+  }
   console.log(`  raw: ${srcDir}/ → site/raw/${path.basename(srcDir)}/`);
 }
 
@@ -99,6 +111,27 @@ function relHome(fromRoute) {
 /** Relative prefix ending with '/' pointing at site root from a given route. */
 function relRoot(fromRoute) {
   return relHome(fromRoute).replace('index.html', '');
+}
+
+// ── 3b. Markdown link rewriting ───────────────────────────────────────────────
+// Relative links to .md sources are rewritten to the portal route of that source, else to the published raw copy,
+// else (unpublished source) to the file in the GitHub repository.
+const GITHUB_BLOB = 'https://github.com/Firsttry-Solutions/Firsttry/blob/main/';
+const SRC_TO_ROUTE = new Map();
+for (const g of NAV) for (const i of g.items) SRC_TO_ROUTE.set(path.posix.normalize(i.src), i.route);
+
+function rewriteMdLinks(html, item) {
+  const baseDir = path.posix.dirname(item.src);
+  return html.replace(/href="([^"#]+\.md)(#[^"]*)?"/g, (m, href, frag = '') => {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//')) return m;
+    const target = path.posix.normalize(path.posix.join(baseDir, href));
+    const route = SRC_TO_ROUTE.get(target);
+    if (route) return `href="${relPath(item.route, route)}${frag}"`;
+    const excluded = publish_exclude.some(ex => target.startsWith(ex + '/'));
+    const dir = publish_dirs.find(d => target.startsWith(d + '/'));
+    if (dir && !excluded) return `href="${relPath(item.route, 'raw/' + path.posix.basename(dir) + target.slice(dir.length))}${frag}"`;
+    return `href="${GITHUB_BLOB}${target}${frag}"`;
+  });
 }
 
 // ── 4. Extract front-matter metadata fields ────────────────────────────────────
@@ -211,7 +244,7 @@ function buildPageHtml(item, mdContent) {
   const activeRoute = item.route;
   const meta        = extractFrontMatter(mdContent);
   const cleanedMd   = stripMetaLines(mdContent);
-  const bodyHtml    = addHeadingAnchors(marked.parse(cleanedMd));
+  const bodyHtml    = addHeadingAnchors(rewriteMdLinks(marked.parse(cleanedMd), item));
   const metaCard    = buildDocMetaCard(item, meta);
   const sidebar     = buildSidebar(activeRoute);
   const breadcrumbs = buildBreadcrumbs(item, activeRoute);
@@ -245,7 +278,7 @@ function buildPageHtml(item, mdContent) {
         </article>
       </main>
       <footer id="page-footer">
-        <p>Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} | ${escHtml(PORTAL_TITLE)} | Contact: <a href="mailto:security.contact@firsttry.run">security.contact@firsttry.run</a></p>
+        <p>Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} | ${escHtml(PORTAL_TITLE)} | Contact: <a href="mailto:${escHtml(CONTACT_EMAIL)}">${escHtml(CONTACT_EMAIL)}</a></p>
       </footer>
     </div>
     ${metaPanel}
@@ -644,7 +677,7 @@ console.log('  wrote site/assets/portal.js');
 // Quick-link cards: 5 key docs
 const QUICK_LINKS = [
   { icon: '&#128196;', route: 'procurement/enterprise-pack-index.html',  id: 'FT-PROC-001', label: 'Enterprise Pack Index' },
-  { icon: '&#128274;', route: 'trust/security-overview.html',            id: 'FT-TRUST-001', label: 'Security Overview' },
+  { icon: '&#128274;', route: 'security/index.html',                     id: 'FT-TRUST-001', label: 'Security' },
   { icon: '&#128221;', route: 'procurement/security-questionnaire.html', id: 'FT-PROC-002', label: 'Security Questionnaire' },
   { icon: '&#9745;',   route: 'procurement/control-mapping-matrix.html', id: 'FT-PROC-003', label: 'Control Mapping' },
   { icon: '&#128202;', route: 'evidence/retention-policy.html',          id: 'FT-EVID-001', label: 'Evidence Index' },
@@ -653,6 +686,17 @@ const QUICK_LINKS = [
 const quickCardsHtml = QUICK_LINKS.map(l =>
   `<a href="${escHtml(l.route)}" class="quick-card"><span class="ci">${l.icon}</span><span class="ct">${escHtml(l.label)}</span><span class="cd">${escHtml(l.id)}</span></a>`
 ).join('\n        ');
+
+const policyCardsHtml = policy_routes.map(p =>
+  `<a href="${escHtml(p.href)}" class="quick-card"><span class="ci">&#128220;</span><span class="ct">${escHtml(p.title)}</span><span class="cd">/${escHtml(p.href)}</span></a>`
+).join('\n        ');
+const policiesSectionHtml = policy_routes.length ? `<div class="nav-section">
+      <h2>Policies</h2>
+      <div class="quick-links-grid">
+        ${policyCardsHtml}
+      </div>
+    </div>` : '';
+const releaseNoticeHtml = release_notice ? `<p style="margin:12px 0;font-size:.9rem">${escHtml(release_notice)}</p>` : '';
 
 // Nav section grids (skip Overview group — already shown in quick links)
 const navSectionsHtml = NAV.filter(g => g.group !== 'Overview').map(group => {
@@ -693,6 +737,10 @@ const INDEX_HTML = `<!DOCTYPE html>
       <a href="procurement/enterprise-pack-index.html" class="pack-cta pack-cta-outline">&#128274;&nbsp; Start Here: Enterprise Pack Index</a>
     </div>
 
+    ${releaseNoticeHtml}
+
+    ${policiesSectionHtml}
+
     <div class="nav-section">
       <h2>Start Here</h2>
       <div class="quick-links-grid">
@@ -705,11 +753,7 @@ const INDEX_HTML = `<!DOCTYPE html>
     <div class="contact-block">
       <h3>Contact</h3>
       <ul>
-        <li>General enquiries: <a href="mailto:contact@firsttry.run">contact@firsttry.run</a></li>
-        <li>Support: <a href="mailto:support@firsttry.run">support@firsttry.run</a></li>
-        <li>Security disclosures: <a href="mailto:security.contact@firsttry.run">security.contact@firsttry.run</a></li>
-        <li>Privacy requests: <a href="mailto:privacy@firsttry.run">privacy@firsttry.run</a></li>
-        <li>Emergency (P1 incident): <a href="mailto:emergency@firsttry.run">emergency@firsttry.run</a></li>
+        <li>Support, privacy and data requests, security reports and general enquiries: <a href="mailto:${escHtml(CONTACT_EMAIL)}">${escHtml(CONTACT_EMAIL)}</a></li>
       </ul>
     </div>
 
@@ -717,7 +761,7 @@ const INDEX_HTML = `<!DOCTYPE html>
       <h2>Disclaimers</h2>
       <ul class="disclaimer-list">
         <li>No certifications claimed &mdash; documentation and evidence artifacts only</li>
-        <li>Zero runtime changes &mdash; no app code, manifest scopes, or egress modifications</li>
+        <li>Documentation only &mdash; this site describes the app and does not change it</li>
         <li>Platform dependent &mdash; Atlassian Forge provides data residency, encryption, and uptime SLA</li>
         <li>Fail-closed design &mdash; all CI validation gates exit non-zero on any error</li>
       </ul>

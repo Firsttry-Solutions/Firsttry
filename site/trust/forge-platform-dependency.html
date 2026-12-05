@@ -24,8 +24,8 @@
     <li class="sidebar-group">
       <span class="sidebar-group-label">Trust Center</span>
       <ul class="sidebar-items">
-        <li class="sidebar-item" data-search-title="security overview">
-          <a href="./security-overview.html">Security Overview</a>
+        <li class="sidebar-item" data-search-title="security">
+          <a href="../security/index.html">Security</a>
         </li>
         <li class="sidebar-item" data-search-title="security contact">
           <a href="./security-contact.html">Security Contact</a>
@@ -34,13 +34,13 @@
           <a href="./vulnerability-disclosure-policy.html">Vulnerability Disclosure Policy</a>
         </li>
         <li class="sidebar-item" data-search-title="privacy policy">
-          <a href="./privacy-policy.html">Privacy Policy</a>
+          <a href="../privacy/index.html">Privacy Policy</a>
         </li>
         <li class="sidebar-item" data-search-title="subprocessors">
           <a href="./subprocessors.html">Subprocessors</a>
         </li>
         <li class="sidebar-item" data-search-title="terms of service">
-          <a href="./terms-of-service.html">Terms of Service</a>
+          <a href="../terms/index.html">Terms of Service</a>
         </li>
         <li class="sidebar-item" data-search-title="threat model (stride)">
           <a href="./threat-model.html">Threat Model (STRIDE)</a>
@@ -81,6 +81,9 @@
         <li class="sidebar-item" data-search-title="security txt">
           <a href="./security-txt.html">Security TXT</a>
         </li>
+        <li class="sidebar-item" data-search-title="data processing agreement">
+          <a href="../dpa/index.html">Data Processing Agreement</a>
+        </li>
       </ul>
     </li>
     <li class="sidebar-group">
@@ -92,8 +95,8 @@
         <li class="sidebar-item" data-search-title="incident response plan">
           <a href="../operations/incident-response-plan.html">Incident Response Plan</a>
         </li>
-        <li class="sidebar-item" data-search-title="support policy">
-          <a href="../operations/support-policy.html">Support Policy</a>
+        <li class="sidebar-item" data-search-title="support">
+          <a href="../support/index.html">Support</a>
         </li>
         <li class="sidebar-item" data-search-title="business continuity and disaster recovery">
           <a href="../operations/bcp-drp.html">Business Continuity and Disaster Recovery</a>
@@ -118,6 +121,44 @@
         </li>
         <li class="sidebar-item" data-search-title="secrets management">
           <a href="../operations/secrets-management.html">Secrets Management</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Operator Runbooks</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="start here (entry page)">
+          <a href="../ops/README.html">Start Here (Entry Page)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="prerequisites">
+          <a href="../ops/01_prereqs.html">Prerequisites</a>
+        </li>
+        <li class="sidebar-item" data-search-title="local setup">
+          <a href="../ops/02_local_setup.html">Local Setup</a>
+        </li>
+        <li class="sidebar-item" data-search-title="forge setup">
+          <a href="../ops/03_forge_setup.html">Forge Setup</a>
+        </li>
+        <li class="sidebar-item" data-search-title="deploy and run">
+          <a href="../ops/04_deploy_run.html">Deploy and Run</a>
+        </li>
+        <li class="sidebar-item" data-search-title="audit runbook">
+          <a href="../ops/05_audit_runbook.html">Audit Runbook</a>
+        </li>
+        <li class="sidebar-item" data-search-title="ci and artifacts">
+          <a href="../ops/06_ci_and_artifacts.html">CI and Artifacts</a>
+        </li>
+        <li class="sidebar-item" data-search-title="troubleshooting">
+          <a href="../ops/07_troubleshooting.html">Troubleshooting</a>
+        </li>
+        <li class="sidebar-item" data-search-title="release procedure">
+          <a href="../ops/08_release_procedure.html">Release Procedure</a>
+        </li>
+        <li class="sidebar-item" data-search-title="incident response">
+          <a href="../ops/09_incident_response.html">Incident Response</a>
+        </li>
+        <li class="sidebar-item" data-search-title="known limits">
+          <a href="../ops/10_known_limits.html">Known Limits</a>
         </li>
       </ul>
     </li>
@@ -153,131 +194,62 @@
       <header id="top-bar">
         <button id="sidebar-toggle" aria-label="Toggle sidebar">&#9776;</button>
         <span class="portal-title-bar">FirstTry Trust Center</span>
-        <span class="version-badge">v4.4.2</span>
+        <span class="version-badge">v5.0.0</span>
       </header>
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Forge Platform Dependency</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-02-26</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual (Interim updates within 30 days of Atlassian publishing material change notices relevant to Forge hosting, security, or subprocessors)</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-012</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-05</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual (Interim updates when Atlassian publishes a material change that affects Forge hosting, security, data residency or subprocessors)</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-012</code></span></span></div>
           <h1>Forge Platform Dependency</h1>
+<p>This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.</p>
 <hr>
-<h2 id="forge-dependency-statement">Forge Dependency Statement<a href="#forge-dependency-statement" class="anchor-link" aria-label="Link to section: Forge Dependency Statement">&#182;</a></h2>
-<p>FirstTry is not an independently hosted application. It is entirely dependent on Atlassian Forge as its hosting platform.</p>
-<p><strong>No independent infrastructure exists</strong>. The application:</p>
-<ul>
-<li>Runs within Atlassian&#39;s Forge runtime (managed Node.js environment)</li>
-<li>Accesses Jira Cloud exclusively via Atlassian&#39;s OAuth2-protected requestJira() API</li>
-<li>Persists data using Atlassian&#39;s Forge Storage service (Atlassian-managed database)</li>
-<li>Does not operate its own servers, databases, or network infrastructure</li>
-</ul>
-<p><strong>Consequence</strong>: ALL infrastructure, compliance, availability, and security guarantees are contingent on Atlassian Forge SLA and terms of service.</p>
+<h2 id="dependency-statement">Dependency statement<a href="#dependency-statement" class="anchor-link" aria-label="Link to section: Dependency statement">&#182;</a></h2>
+<p>The app is not independently hosted. It runs on the Atlassian Forge platform and uses Jira Cloud and Forge key-value storage. FirstTry Solutions operates no servers, databases or network services for the app. The platform provides runtime isolation, tenant isolation, encryption, storage and availability. Tenant isolation, encryption and the uptime service levels are provided by Atlassian Forge.</p>
+<p>If Forge or Jira Cloud is unavailable, the app is unavailable.</p>
 <hr>
-<h2 id="forge-cli-version-and-runtime-record">Forge CLI Version and Runtime Record<a href="#forge-cli-version-and-runtime-record" class="anchor-link" aria-label="Link to section: Forge CLI Version and Runtime Record">&#182;</a></h2>
-<p><strong>Evidence generation context</strong>:</p>
-<ul>
-<li>Forge CLI version used for deployment and testing: <em>See evidence bundle git history</em></li>
-<li>Runtime: Atlassian Forge managed Node.js runtime</li>
-<li>Deployment: Automated via forge deploy (Atlassian-hosted CI pipeline)</li>
-</ul>
-<p><strong>Note</strong>: Runtime version is controlled by Atlassian; patch and minor version updates are deployed transparently by Atlassian without explicit end-user control.</p>
+<h2 id="data-location-and-residency">Data location and residency<a href="#data-location-and-residency" class="anchor-link" aria-label="Link to section: Data location and residency">&#182;</a></h2>
+<p>Data stays in the customer&#39;s Atlassian-hosted Forge storage, in the data-residency location of the host Jira site. The app does not override residency. FirstTry Solutions has no copy of the data and no access path outside the customer&#39;s own installation.</p>
 <hr>
-<h2 id="encryption-in-transit-and-at-rest">Encryption In Transit and At Rest<a href="#encryption-in-transit-and-at-rest" class="anchor-link" aria-label="Link to section: Encryption In Transit and At Rest">&#182;</a></h2>
-<h3 id="in-transit">In Transit<a href="#in-transit" class="anchor-link" aria-label="Link to section: In Transit">&#182;</a></h3>
+<h2 id="retention-by-the-platform">Retention by the platform<a href="#retention-by-the-platform" class="anchor-link" aria-label="Link to section: Retention by the platform">&#182;</a></h2>
 <ul>
-<li><strong>Protocol</strong>: TLS 1.3 (Atlassian Forge default)</li>
-<li><strong>Enforcement</strong>: Forge platform enforces TLS for all API calls to Jira</li>
-<li><strong>Certificate validation</strong>: Delegated to Forge runtime</li>
-<li><strong>Reference</strong>: Atlassian security documentation (link to be pinned: <code>https://www.atlassian.com/trust/security</code>)</li>
-</ul>
-<h3 id="at-rest">At Rest<a href="#at-rest" class="anchor-link" aria-label="Link to section: At Rest">&#182;</a></h3>
-<ul>
-<li><strong>Forge Storage encryption</strong>: AES-256 (Atlassian platform-provided)</li>
-<li><strong>Encryption key management</strong>: Atlassian-managed; keys not exposed to application</li>
-<li><strong>Caveat</strong>: Application assumes Atlassian encryption; no independent verification performed</li>
-<li><strong>Reference</strong>: Atlassian Forge Storage documentation (link to be pinned: <code>https://developer.atlassian.com/cloud/forge/manifest-reference/storage/</code>)</li>
+<li>Stored evidence carries a 90-day time-to-live. Atlassian deletes expired time-to-live data asynchronously; Atlassian documents up to 48 hours. The app refuses to read expired records in the meantime.</li>
+<li>After uninstall, Atlassian keeps soft-deleted copies and backups under its own retention policy, documented as 28 days in Atlassian&#39;s Forge storage documentation; Atlassian&#39;s SOC 2 report describes the policy. The app cannot shorten it.</li>
 </ul>
 <hr>
-<h2 id="data-residency">Data Residency<a href="#data-residency" class="anchor-link" aria-label="Link to section: Data Residency">&#182;</a></h2>
-<p><strong>Residency statement (EXACT)</strong>:</p>
-<blockquote>
-<p>Processing follows the customer&#39;s Atlassian site region configuration; the app does not override residency.</p>
-</blockquote>
-<p><strong>Detail</strong>:</p>
-<ul>
-<li>Jira Cloud site is configured by the customer to a specific region (US, EU, APAC, etc.) during setup</li>
-<li>FirstTry app inherits this residency from Jira Cloud</li>
-<li>Forge Storage persistence is in the same region as the Jira Cloud site</li>
-<li>Application code does NOT implement region-selection logic; all data handling is region-agnostic</li>
-</ul>
-<p><strong>Customer responsibility</strong>: Selecting appropriate region during Atlassian Cloud account setup.</p>
+<h2 id="encryption">Encryption<a href="#encryption" class="anchor-link" aria-label="Link to section: Encryption">&#182;</a></h2>
+<p>Encryption in transit and at rest is provided by Atlassian&#39;s platform. The app does not add its own encryption layer and does not manage keys. See Atlassian&#39;s Forge documentation at <a href="https://developer.atlassian.com/platform/forge/security/">https://developer.atlassian.com/platform/forge/security/</a> and <a href="https://developer.atlassian.com/platform/forge/storage/">https://developer.atlassian.com/platform/forge/storage/</a>.</p>
 <hr>
-<h2 id="availability-and-sla-dependency">Availability and SLA Dependency<a href="#availability-and-sla-dependency" class="anchor-link" aria-label="Link to section: Availability and SLA Dependency">&#182;</a></h2>
-<p><strong>Guarantee by FirstTry</strong>: None. </p>
-<p><strong>Dependency on Atlassian Forge SLA</strong>:</p>
-<ul>
-<li>Forge API availability target: <em>See Atlassian Service Level Agreement (pinned URL: <code>https://www.atlassian.com/legal/service-level-agreement</code>)</em></li>
-<li>If Forge is unavailable, FirstTry is unavailable</li>
-<li>If Jira Cloud is unavailable, FirstTry cannot access data</li>
-</ul>
-<p><strong>Application responsibility</strong>: Fail-closed design (errors are explicit; no hidden failures).</p>
+<h2 id="availability">Availability<a href="#availability" class="anchor-link" aria-label="Link to section: Availability">&#182;</a></h2>
+<p>FirstTry Solutions makes no availability commitment for the app. Availability depends on the Atlassian service levels in the customer&#39;s agreement with Atlassian.</p>
 <hr>
-<h2 id="subprocessors-and-third-parties">Subprocessors and Third Parties<a href="#subprocessors-and-third-parties" class="anchor-link" aria-label="Link to section: Subprocessors and Third Parties">&#182;</a></h2>
-<p><strong>FirstTry subprocessors</strong>:</p>
-<ul>
-<li>Atlassian Forge platform (primary)</li>
-<li>Atlassian Jira Cloud (data source)</li>
-</ul>
-<p><strong>Atlassian&#39;s subprocessors</strong> (relevant to Forge):</p>
-<ul>
-<li>See public list at: <em>Pinned URL: <code>https://www.atlassian.com/legal/subprocessors</code></em> (note: specific CDNs, logging aggregators, DDoS providers documented there)</li>
-</ul>
-<p><strong>FirstTry caveat</strong>: We do not independently control or validate Atlassian&#39;s subprocessor list. Changes to Atlassian&#39;s subprocessors are outside our change management process.</p>
+<h2 id="hosting-and-sub-processors">Hosting and sub-processors<a href="#hosting-and-sub-processors" class="anchor-link" aria-label="Link to section: Hosting and sub-processors">&#182;</a></h2>
+<p>Atlassian is the hosting platform and is engaged by the customer. Atlassian&#39;s subprocessors are listed at <a href="https://www.atlassian.com/legal/subprocessors">https://www.atlassian.com/legal/subprocessors</a>. See <a href="./subprocessors.html">Subprocessors</a>.</p>
 <hr>
-<h2 id="update-triggers">Update Triggers<a href="#update-triggers" class="anchor-link" aria-label="Link to section: Update Triggers">&#182;</a></h2>
-<p>FirstTry documentation and evidence are updated under the following triggers:</p>
-<h3 id="standard-review-annual">Standard Review (Annual)<a href="#standard-review-annual" class="anchor-link" aria-label="Link to section: Standard Review (Annual)">&#182;</a></h3>
-<ul>
-<li>Once per calendar year, review this document for accuracy against Atlassian&#39;s published terms.</li>
-</ul>
-<h3 id="material-change-interim-trigger">Material Change Interim Trigger<a href="#material-change-interim-trigger" class="anchor-link" aria-label="Link to section: Material Change Interim Trigger">&#182;</a></h3>
-<ul>
-<li>Within 30 days of Atlassian publishing a material change notice relevant to:<ul>
-<li>Forge hosting, runtime, or infrastructure security</li>
-<li>Forge Storage encryption or key management</li>
-<li>Regional availability or data residency</li>
-<li>Subprocessor additions/changes affecting Forge</li>
-<li>OAuth2 API security or scope definitions</li>
-</ul>
-</li>
-</ul>
-<p><strong>Action</strong>: Update this document and regenerate evidence bundle via <code>bash tools/generate_enterprise_evidence.sh</code>.</p>
-<hr>
-<h2 id="last-reviewed-date">Last Reviewed Date<a href="#last-reviewed-date" class="anchor-link" aria-label="Link to section: Last Reviewed Date">&#182;</a></h2>
-<p><strong>This document reviewed against Atlassian terms</strong>: 2026-02-26</p>
+<h2 id="update-triggers">Update triggers<a href="#update-triggers" class="anchor-link" aria-label="Link to section: Update triggers">&#182;</a></h2>
+<p>This document is reviewed once a year and updated when Atlassian publishes a material change that affects Forge hosting, storage, data residency or subprocessors.</p>
 <hr>
 <h2 id="references">References<a href="#references" class="anchor-link" aria-label="Link to section: References">&#182;</a></h2>
 <ul>
-<li><a href="https://www.atlassian.com/trust/">Atlassian Trust Center</a> (to be pinned)</li>
-<li><a href="https://developer.atlassian.com/cloud/forge/">Atlassian Forge Documentation</a> (to be pinned)</li>
-<li><a href="https://www.atlassian.com/legal/subprocessors">Atlassian Subprocessor List</a> (pinned)</li>
-<li><a href="https://www.atlassian.com/legal/service-level-agreement">Atlassian Service Level Agreement</a> (to be pinned)</li>
+<li><a href="https://developer.atlassian.com/platform/forge/security/">Atlassian Forge security</a> (external link)</li>
+<li><a href="https://developer.atlassian.com/platform/forge/storage/">Atlassian Forge storage</a> (external link)</li>
+<li><a href="https://www.atlassian.com/legal/subprocessors">Atlassian subprocessor list</a> (external link)</li>
 </ul>
 
         </article>
       </main>
       <footer id="page-footer">
-        <p>Portal Pack Version: 4.4.2 | FirstTry Trust Center | Contact: <a href="mailto:security.contact@firsttry.run">security.contact@firsttry.run</a></p>
+        <p>Portal Pack Version: 5.0.0 | FirstTry Trust Center | Contact: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
       </footer>
     </div>
     <aside id="meta-panel">
   <h4>Document Info</h4>
-  <p class="pack-version-label">Portal Pack Version: 4.4.2</p>
+  <p class="pack-version-label">Portal Pack Version: 5.0.0</p>
   <dl class="meta-dl">
     <dt>Doc ID</dt><dd><code>FT-TRUST-012</code></dd>
-    <dt>Version</dt><dd>4.4.2</dd>
+    <dt>Version</dt><dd>5.0.0</dd>
     <dt>Owner</dt><dd>FirstTry Solutions</dd>
-    <dt>Last Updated</dt><dd>2026-02-26</dd>
-    <dt>Review Cycle</dt><dd>Annual (Interim updates within 30 days of Atlassian publishing material change notices relevant to Forge hosting, security, or subprocessors)</dd>
+    <dt>Last Updated</dt><dd>2026-12-05</dd>
+    <dt>Review Cycle</dt><dd>Annual (Interim updates when Atlassian publishes a material change that affects Forge hosting, security, data residency or subprocessors)</dd>
   </dl>
   <div class="meta-actions">
     <a href="../raw/trust/FORGE_PLATFORM_DEPENDENCY.md" class="btn-raw" target="_blank">&#128196; View raw markdown</a>

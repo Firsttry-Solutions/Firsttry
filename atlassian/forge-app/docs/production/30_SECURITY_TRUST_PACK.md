@@ -151,7 +151,7 @@ Storage Debug Redaction Tests:
 
 **Policy**: Support contact documented, incident response procedure defined
 
-**Contact**: support@firsttry.run (verified via tests/security/scopeAllowlist.spec.ts)
+**Contact**: contact.us@opsiq.solutions (verified via tests/security/scopeAllowlist.spec.ts)
 
 **Supporting Docs**:
 - SECURITY.md (exists at root level)
@@ -223,7 +223,7 @@ Storage Debug Redaction Tests:
 | 3 | No PII logging | ✅ PASS | tests/test_storage_debug_redaction.ts | Regression test in place |
 | 4 | Fail-closed gates | ✅ PASS | GAPS A-F all SEALED (46/46 tests) | Comprehensive enforcement |
 | 5 | Tenant isolation | ✅ PASS | tenantIsolation.spec.ts tests | Verified during test run |
-| 6 | Support SLA | ✅ PASS | contact@firsttry.run verified | Enforced by allowlist |
+| 6 | Support SLA | ✅ PASS | contact.us@opsiq.solutions verified | Enforced by allowlist |
 | 7 | Threat model | 🟡 NOT PROVEN | Implicit in GAP tests | Formal doc not required Phase-4 |
 | 8 | API auth | 🟡 NOT PROVEN | requestJira present | Verify scopes in manifest.yml |
 | 9 | Rollback capable | ✅ PASS | Deterministic build identity | SLA not required Phase-4 |

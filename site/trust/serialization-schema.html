@@ -24,8 +24,8 @@
     <li class="sidebar-group">
       <span class="sidebar-group-label">Trust Center</span>
       <ul class="sidebar-items">
-        <li class="sidebar-item" data-search-title="security overview">
-          <a href="./security-overview.html">Security Overview</a>
+        <li class="sidebar-item" data-search-title="security">
+          <a href="../security/index.html">Security</a>
         </li>
         <li class="sidebar-item" data-search-title="security contact">
           <a href="./security-contact.html">Security Contact</a>
@@ -34,13 +34,13 @@
           <a href="./vulnerability-disclosure-policy.html">Vulnerability Disclosure Policy</a>
         </li>
         <li class="sidebar-item" data-search-title="privacy policy">
-          <a href="./privacy-policy.html">Privacy Policy</a>
+          <a href="../privacy/index.html">Privacy Policy</a>
         </li>
         <li class="sidebar-item" data-search-title="subprocessors">
           <a href="./subprocessors.html">Subprocessors</a>
         </li>
         <li class="sidebar-item" data-search-title="terms of service">
-          <a href="./terms-of-service.html">Terms of Service</a>
+          <a href="../terms/index.html">Terms of Service</a>
         </li>
         <li class="sidebar-item" data-search-title="threat model (stride)">
           <a href="./threat-model.html">Threat Model (STRIDE)</a>
@@ -81,6 +81,9 @@
         <li class="sidebar-item" data-search-title="security txt">
           <a href="./security-txt.html">Security TXT</a>
         </li>
+        <li class="sidebar-item" data-search-title="data processing agreement">
+          <a href="../dpa/index.html">Data Processing Agreement</a>
+        </li>
       </ul>
     </li>
     <li class="sidebar-group">
@@ -92,8 +95,8 @@
         <li class="sidebar-item" data-search-title="incident response plan">
           <a href="../operations/incident-response-plan.html">Incident Response Plan</a>
         </li>
-        <li class="sidebar-item" data-search-title="support policy">
-          <a href="../operations/support-policy.html">Support Policy</a>
+        <li class="sidebar-item" data-search-title="support">
+          <a href="../support/index.html">Support</a>
         </li>
         <li class="sidebar-item" data-search-title="business continuity and disaster recovery">
           <a href="../operations/bcp-drp.html">Business Continuity and Disaster Recovery</a>
@@ -118,6 +121,44 @@
         </li>
         <li class="sidebar-item" data-search-title="secrets management">
           <a href="../operations/secrets-management.html">Secrets Management</a>
+        </li>
+      </ul>
+    </li>
+    <li class="sidebar-group">
+      <span class="sidebar-group-label">Operator Runbooks</span>
+      <ul class="sidebar-items">
+        <li class="sidebar-item" data-search-title="start here (entry page)">
+          <a href="../ops/README.html">Start Here (Entry Page)</a>
+        </li>
+        <li class="sidebar-item" data-search-title="prerequisites">
+          <a href="../ops/01_prereqs.html">Prerequisites</a>
+        </li>
+        <li class="sidebar-item" data-search-title="local setup">
+          <a href="../ops/02_local_setup.html">Local Setup</a>
+        </li>
+        <li class="sidebar-item" data-search-title="forge setup">
+          <a href="../ops/03_forge_setup.html">Forge Setup</a>
+        </li>
+        <li class="sidebar-item" data-search-title="deploy and run">
+          <a href="../ops/04_deploy_run.html">Deploy and Run</a>
+        </li>
+        <li class="sidebar-item" data-search-title="audit runbook">
+          <a href="../ops/05_audit_runbook.html">Audit Runbook</a>
+        </li>
+        <li class="sidebar-item" data-search-title="ci and artifacts">
+          <a href="../ops/06_ci_and_artifacts.html">CI and Artifacts</a>
+        </li>
+        <li class="sidebar-item" data-search-title="troubleshooting">
+          <a href="../ops/07_troubleshooting.html">Troubleshooting</a>
+        </li>
+        <li class="sidebar-item" data-search-title="release procedure">
+          <a href="../ops/08_release_procedure.html">Release Procedure</a>
+        </li>
+        <li class="sidebar-item" data-search-title="incident response">
+          <a href="../ops/09_incident_response.html">Incident Response</a>
+        </li>
+        <li class="sidebar-item" data-search-title="known limits">
+          <a href="../ops/10_known_limits.html">Known Limits</a>
         </li>
       </ul>
     </li>
@@ -153,245 +194,73 @@
       <header id="top-bar">
         <button id="sidebar-toggle" aria-label="Toggle sidebar">&#9776;</button>
         <span class="portal-title-bar">FirstTry Trust Center</span>
-        <span class="version-badge">v4.4.2</span>
+        <span class="version-badge">v5.0.0</span>
       </header>
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Serialization Schema</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-02-26</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-018</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-05</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-018</code></span></span></div>
           <h1>Serialization Schema</h1>
+<p>This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.</p>
 <hr>
 <h2 id="overview">Overview<a href="#overview" class="anchor-link" aria-label="Link to section: Overview">&#182;</a></h2>
-<p>This document specifies how FirstTry serializes objects to JSON for deterministic hashing and reproducible exports.</p>
+<p>This document specifies how the app serialises objects for deterministic hashing. The same rules are used by the integrity chain and by the evidence pack, and the offline verifier (<code>verify.mjs</code>) uses the same canonical form.</p>
 <hr>
-<h2 id="canonical-json-encoding">Canonical JSON Encoding<a href="#canonical-json-encoding" class="anchor-link" aria-label="Link to section: Canonical JSON Encoding">&#182;</a></h2>
-<p>All JSON serialization follows these strict rules to ensure determinism:</p>
-<h3 id="1-encoding">1. Encoding<a href="#1-encoding" class="anchor-link" aria-label="Link to section: 1. Encoding">&#182;</a></h3>
-<ul>
-<li><strong>Character set</strong>: UTF-8</li>
-<li><strong>Unicode escaping</strong>: Non-ASCII characters MUST be escaped as \uXXXX (uppercase hex)</li>
-<li><strong>String quoting</strong>: Double quotes only; no single quotes</li>
-<li><strong>Whitespace</strong>: None (except within quoted strings)</li>
-</ul>
-<p><strong>Example</strong>:</p>
-<pre><code class="language-json">{&quot;name&quot;:&quot;Jörg Müller&quot;}  ❌ Invalid (Unicode unescaped)
-{&quot;name&quot;:&quot;J\u00f6rg M\u00fcller&quot;}  ✅ Valid (Unicode escaped)
-</code></pre>
-<h3 id="2-ordering">2. Ordering<a href="#2-ordering" class="anchor-link" aria-label="Link to section: 2. Ordering">&#182;</a></h3>
-<ul>
-<li><strong>Fields</strong>: Sorted alphabetically by key name (ascending, case-sensitive)</li>
-<li><strong>Arrays</strong>: Preserve input order unless schema specifies sorting</li>
-<li><strong>Objects</strong>: Apply sorting recursively</li>
-</ul>
-<p><strong>Example</strong>:</p>
-<pre><code class="language-json">✅ {&quot;a&quot;:&quot;x&quot;,&quot;b&quot;:&quot;y&quot;,&quot;c&quot;:&quot;z&quot;}
-❌ {&quot;b&quot;:&quot;y&quot;,&quot;a&quot;:&quot;x&quot;,&quot;c&quot;:&quot;z&quot;}  (not sorted)
-</code></pre>
-<h3 id="3-number-representation">3. Number Representation<a href="#3-number-representation" class="anchor-link" aria-label="Link to section: 3. Number Representation">&#182;</a></h3>
-<ul>
-<li><strong>Integers</strong>: No decimal point (e.g., 42, not 42.0)</li>
-<li><strong>Floats</strong>: Decimal point with up to 14 significant digits</li>
-<li><strong>Precision</strong>: No exponential notation unless value &lt; 0.0001 or &gt; 10^14</li>
-<li><strong>NaN/Infinity</strong>: Not permitted; use explicit string or null</li>
-</ul>
-<p><strong>Example</strong>:</p>
-<pre><code class="language-json">{&quot;count&quot;:42,&quot;ratio&quot;:0.5,&quot;small&quot;:0.00001,&quot;large&quot;:123456789012345}
-</code></pre>
-<h3 id="4-null-handling">4. Null Handling<a href="#4-null-handling" class="anchor-link" aria-label="Link to section: 4. Null Handling">&#182;</a></h3>
-<ul>
-<li><strong>Explicit null</strong>: Include only if schema requires it</li>
-<li><strong>Omit or null</strong>: Prefer omission for brevity; null ONLY for explicit empty values</li>
-</ul>
-<p><strong>Example</strong>:</p>
-<pre><code class="language-json">✅ {&quot;name&quot;:&quot;Alice&quot;,&quot;email&quot;:null,&quot;phone&quot;:null}  (explicit nulls for fields present but empty)
-✅ {&quot;name&quot;:&quot;Alice&quot;}  (omit absent fields)
-❌ {&quot;name&quot;:&quot;Alice&quot;,&quot;email&quot;:null,&quot;phone&quot;:&quot;&quot;}  (inconsistent: null vs empty string)
-</code></pre>
-<h3 id="5-boolean-representation">5. Boolean Representation<a href="#5-boolean-representation" class="anchor-link" aria-label="Link to section: 5. Boolean Representation">&#182;</a></h3>
-<ul>
-<li>Lowercase: <code>true</code> or <code>false</code></li>
-<li>Never: <code>True</code>, <code>False</code>, <code>TRUE</code>, <code>FALSE</code>, <code>1</code>, <code>0</code></li>
-</ul>
+<h2 id="canonical-json-rules">Canonical JSON rules<a href="#canonical-json-rules" class="anchor-link" aria-label="Link to section: Canonical JSON rules">&#182;</a></h2>
+<ol>
+<li><strong>Key order.</strong> Object keys are sorted in ascending order, at every depth.</li>
+<li><strong>Array order.</strong> Array order is preserved. Arrays are ordered by definition.</li>
+<li><strong>Whitespace.</strong> No insignificant whitespace in the canonical form.</li>
+<li><strong>Encoding.</strong> The canonical string is hashed as UTF-8 with SHA-256, written as lowercase hexadecimal.</li>
+<li><strong>Rejected values.</strong> Undefined values, Date objects, functions, non-finite numbers and circular references are rejected with an error. Dates must be ISO 8601 strings before serialisation.</li>
+</ol>
 <hr>
-<h2 id="first-class-schemas">First-Class Schemas<a href="#first-class-schemas" class="anchor-link" aria-label="Link to section: First-Class Schemas">&#182;</a></h2>
-<h3 id="snapshot-schema">Snapshot Schema<a href="#snapshot-schema" class="anchor-link" aria-label="Link to section: Snapshot Schema">&#182;</a></h3>
-<pre><code>{
-  &quot;snapshot_id&quot;: integer,
-  &quot;timestamp&quot;: ISO8601_UTC_string,
-  &quot;projects&quot;: [Project],
-  &quot;permissions&quot;: [Permission]
-}
-</code></pre>
-<h3 id="project-schema">Project Schema<a href="#project-schema" class="anchor-link" aria-label="Link to section: Project Schema">&#182;</a></h3>
-<pre><code>{
-  &quot;id&quot;: string,
-  &quot;key&quot;: string,
-  &quot;name&quot;: string,
-  &quot;lead&quot;: string (user ID)
-}
-</code></pre>
-<h3 id="permission-schema">Permission Schema<a href="#permission-schema" class="anchor-link" aria-label="Link to section: Permission Schema">&#182;</a></h3>
-<pre><code>{
-  &quot;permission&quot;: string (permission name),
-  &quot;resource&quot;: string (project key or issue key),
-  &quot;subject&quot;: string (user ID or group name)
-}
-</code></pre>
-<h3 id="ledger-entry-schema">Ledger Entry Schema<a href="#ledger-entry-schema" class="anchor-link" aria-label="Link to section: Ledger Entry Schema">&#182;</a></h3>
-<pre><code>{
-  &quot;action&quot;: string,
-  &quot;hash&quot;: string (SHA256 hex, 64 chars),
-  &quot;nonce&quot;: string (base64),
-  &quot;timestamp&quot;: ISO8601_UTC_string
-}
-</code></pre>
-<h3 id="manifest-schema-in-export">Manifest Schema (in Export)<a href="#manifest-schema-in-export" class="anchor-link" aria-label="Link to section: Manifest Schema (in Export)">&#182;</a></h3>
-<pre><code>{
-  &quot;app_version&quot;: string,
-  &quot;audit_record_count&quot;: integer,
-  &quot;audit_root_hash&quot;: string,
-  &quot;build_git_sha&quot;: string,
-  &quot;build_ui_bundle_hash&quot;: string,
-  &quot;customer_jira_site&quot;: string,
-  &quot;deterministic_zip_hash&quot;: string,
-  &quot;export_scope&quot;: string,
-  &quot;export_timestamp&quot;: ISO8601_UTC_string,
-  &quot;export_version&quot;: string,
-  &quot;integrity_status&quot;: string,
-  &quot;snapshot_count&quot;: integer
-}
-</code></pre>
-<hr>
-<h2 id="type-primitives">Type Primitives<a href="#type-primitives" class="anchor-link" aria-label="Link to section: Type Primitives">&#182;</a></h2>
+<h2 id="where-the-canonical-form-is-used">Where the canonical form is used<a href="#where-the-canonical-form-is-used" class="anchor-link" aria-label="Link to section: Where the canonical form is used">&#182;</a></h2>
 <table>
 <thead>
 <tr>
-<th>Name</th>
-<th>Description</th>
-<th>Example</th>
+<th>Use</th>
+<th>Hashed value</th>
 </tr>
 </thead>
 <tbody><tr>
-<td><strong>ISO8601_UTC_string</strong></td>
-<td>Timestamp in UTC ISO format</td>
-<td>&quot;2026-02-26T11:00:00Z&quot; or &quot;2026-02-26T11:00:00.123Z&quot;</td>
+<td>Integrity chain <code>snapshotHash</code></td>
+<td>Canonical JSON of the snapshot payload</td>
 </tr>
 <tr>
-<td><strong>string</strong></td>
-<td>UTF-8 text, Unicode escaped, double-quoted</td>
-<td>&quot;hello&quot;</td>
+<td>Integrity chain <code>chainHash</code></td>
+<td>Canonical JSON of the object holding the snapshot payload and <code>previousHash</code></td>
 </tr>
 <tr>
-<td><strong>integer</strong></td>
-<td>Whole number, no decimal point</td>
-<td>42</td>
-</tr>
-<tr>
-<td><strong>float</strong></td>
-<td>Decimal number</td>
-<td>0.5</td>
-</tr>
-<tr>
-<td><strong>boolean</strong></td>
-<td>true or false (lowercase)</td>
-<td>true</td>
-</tr>
-<tr>
-<td><strong>hex_string</strong></td>
-<td>Hexadecimal string (lowercase)</td>
-<td>&quot;abc123def456&quot;</td>
-</tr>
-<tr>
-<td><strong>base64_string</strong></td>
-<td>Base64-encoded bytes (RFC 4648)</td>
-<td>&quot;mK3j2xzA+b4Z8y=&quot;</td>
-</tr>
-<tr>
-<td><strong>array</strong></td>
-<td>JSON array, preserve order</td>
-<td>[item1, item2]</td>
-</tr>
-<tr>
-<td><strong>object</strong></td>
-<td>JSON object, fields sorted</td>
-<td>{&quot;a&quot;:&quot;x&quot;,&quot;b&quot;:&quot;y&quot;}</td>
+<td>Evidence pack <code>evidenceCanonicalSha256</code></td>
+<td>Canonical JSON of <code>evidence.json</code></td>
 </tr>
 </tbody></table>
+<p>The files inside an evidence pack are hashed byte for byte in <code>manifest.json</code>.</p>
 <hr>
-<h2 id="timestamp-specifics">Timestamp Specifics<a href="#timestamp-specifics" class="anchor-link" aria-label="Link to section: Timestamp Specifics">&#182;</a></h2>
-<h3 id="utc-mandate">UTC Mandate<a href="#utc-mandate" class="anchor-link" aria-label="Link to section: UTC Mandate">&#182;</a></h3>
-<ul>
-<li><strong>Timezone</strong>: Always Z suffix (UTC)</li>
-<li><strong>Format</strong>: YYYY-MM-DDTHH:MM:SS[.mmm]Z</li>
-<li><strong>Milliseconds</strong>: Optional; include if available from runtime</li>
-<li><strong>Leap seconds</strong>: Not supported; use UTC time</li>
-</ul>
-<p><strong>Valid</strong>:</p>
-<ul>
-<li><code>&quot;2026-02-26T11:00:00Z&quot;</code></li>
-<li><code>&quot;2026-02-26T11:00:00.123Z&quot;</code></li>
-</ul>
-<p><strong>Invalid</strong>:</p>
-<ul>
-<li><code>&quot;2026-02-26T11:00:00+00:00&quot;</code> (use Z, not +00:00)</li>
-<li><code>&quot;2026-02-26 11:00:00&quot;</code> (use T separator and Z suffix)</li>
-</ul>
-<h3 id="monotonicity-in-ledger">Monotonicity in Ledger<a href="#monotonicity-in-ledger" class="anchor-link" aria-label="Link to section: Monotonicity in Ledger">&#182;</a></h3>
-<p>Each successive timestamp in an audit ledger MUST be &gt;= the previous timestamp.</p>
-<pre><code class="language-json">{&quot;timestamp&quot;:&quot;2026-02-26T11:00:00Z&quot;, ...}   Entry 1
-{&quot;timestamp&quot;:&quot;2026-02-26T11:00:01Z&quot;, ...}   Entry 2  ✅ Later
-{&quot;timestamp&quot;:&quot;2026-02-26T11:00:01Z&quot;, ...}   Entry 3  ✅ Same (OK)
-{&quot;timestamp&quot;:&quot;2026-02-26T11:00:00Z&quot;, ...}   Entry 4  ❌ Earlier (FAIL)
-</code></pre>
-<hr>
-<h2 id="hash-representation">Hash Representation<a href="#hash-representation" class="anchor-link" aria-label="Link to section: Hash Representation">&#182;</a></h2>
-<h3 id="sha256-hash">SHA256 Hash<a href="#sha256-hash" class="anchor-link" aria-label="Link to section: SHA256 Hash">&#182;</a></h3>
-<ul>
-<li><strong>Length</strong>: 64 hexadecimal characters</li>
-<li><strong>Case</strong>: Lowercase</li>
-<li><strong>Format</strong>: Unquoted in binary context; quoted in JSON</li>
-</ul>
-<p><strong>Valid</strong>:</p>
-<pre><code class="language-json">{&quot;hash&quot;: &quot;7a3b9c2d1e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9&quot;}
-</code></pre>
-<hr>
-<h2 id="determinism-verification">Determinism Verification<a href="#determinism-verification" class="anchor-link" aria-label="Link to section: Determinism Verification">&#182;</a></h2>
-<p>To verify JSON encoding is deterministic:</p>
-<pre><code class="language-bash"># Step 1: Create object twice in code
-obj = {&quot;z&quot;:&quot;last&quot;, &quot;a&quot;:&quot;first&quot;, &quot;m&quot;:&quot;middle&quot;}
-
-# Step 2: Serialize both canonically
-json1 = canonicalize(obj)   # {&quot;a&quot;:&quot;first&quot;,&quot;m&quot;:&quot;middle&quot;,&quot;z&quot;:&quot;last&quot;}
-json2 = canonicalize(obj)   # {&quot;a&quot;:&quot;first&quot;,&quot;m&quot;:&quot;middle&quot;,&quot;z&quot;:&quot;last&quot;}
-
-# Step 3: Hash both
-hash1 = sha256(json1)
-hash2 = sha256(json2)
-
-# Step 4: Verify hashes match
-assert hash1 == hash2  # Both are same
-</code></pre>
+<h2 id="csv-files-in-the-evidence-pack">CSV files in the evidence pack<a href="#csv-files-in-the-evidence-pack" class="anchor-link" aria-label="Link to section: CSV files in the evidence pack">&#182;</a></h2>
+<p>The three CSV files follow RFC 4180 with CRLF line endings. Line breaks inside a cell are replaced by a space. A cell that begins with <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code> or a tab is prefixed with an apostrophe so that a spreadsheet does not treat it as a formula. The offline verifier regenerates the CSV files from <code>evidence.json</code> and compares them byte for byte.</p>
 <hr>
 <h2 id="references">References<a href="#references" class="anchor-link" aria-label="Link to section: References">&#182;</a></h2>
 <ul>
-<li><a href="LEDGER_CRYPTO_SPEC.md">LEDGER_CRYPTO_SPEC.md</a>: Ledger hash chain (uses this schema)</li>
-<li><a href="EXPORT_SPEC.md">EXPORT_SPEC.md</a>: Export archive (uses this schema)</li>
+<li><a href="./ledger-crypto-spec.html">Ledger Crypto Spec</a></li>
+<li><a href="./export-spec.html">Export Spec</a></li>
 </ul>
 
         </article>
       </main>
       <footer id="page-footer">
-        <p>Portal Pack Version: 4.4.2 | FirstTry Trust Center | Contact: <a href="mailto:security.contact@firsttry.run">security.contact@firsttry.run</a></p>
+        <p>Portal Pack Version: 5.0.0 | FirstTry Trust Center | Contact: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
       </footer>
     </div>
     <aside id="meta-panel">
   <h4>Document Info</h4>
-  <p class="pack-version-label">Portal Pack Version: 4.4.2</p>
+  <p class="pack-version-label">Portal Pack Version: 5.0.0</p>
   <dl class="meta-dl">
     <dt>Doc ID</dt><dd><code>FT-TRUST-018</code></dd>
-    <dt>Version</dt><dd>4.4.2</dd>
+    <dt>Version</dt><dd>5.0.0</dd>
     <dt>Owner</dt><dd>FirstTry Solutions</dd>
-    <dt>Last Updated</dt><dd>2026-02-26</dd>
+    <dt>Last Updated</dt><dd>2026-12-05</dd>
     <dt>Review Cycle</dt><dd>Annual</dd>
   </dl>
   <div class="meta-actions">

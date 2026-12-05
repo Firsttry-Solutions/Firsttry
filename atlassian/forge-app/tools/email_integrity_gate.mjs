@@ -6,13 +6,15 @@
  * Enforces:
  * 1. Only approved emails appear (from tools/email_allowlist.txt)
  * 2. No placeholder patterns (example.com, @firsttry.app, [Your Jurisdiction], TBD, TODO)
- * 3. emergency@firsttry.run is RESTRICTED to specific documents only
- * 4. Required emails MUST appear in specific documents
+ * 3. Retired addresses (@firsttry.run, @firsttry.solutions) never appear
+ * 4. The single monitored mailbox MUST appear in specific documents
  *
  * Scans ONLY enterprise docs:
  *   atlassian/forge-app/docs/trust/**
  *   atlassian/forge-app/docs/operations/**
  *   atlassian/forge-app/docs/procurement/**
+ * Address-only scan (allowlist + retired domains) of the other published docs:
+ *   atlassian/forge-app/docs/ops/**, atlassian/forge-app/docs/evidence/**
  */
 
 import fs from 'fs';
@@ -40,40 +42,29 @@ const PLACEHOLDER_PATTERNS = [
 // Full-word forbidden tokens (case-insensitive, not inside URLs or code)
 const PLACEHOLDER_TOKENS = ['\\bTBD\\b', '\\bTODO\\b'];
 
-// RESTRICTION: emergency@firsttry.run ONLY allowed in these docs (repo-root relative)
-const EMERGENCY_ALLOWED_DOCS = new Set([
-  'atlassian/forge-app/docs/operations/INCIDENT_RESPONSE_PLAN.md',
-  'atlassian/forge-app/docs/trust/SECURITY_CONTACT.md',
-  'atlassian/forge-app/docs/operations/BCP_DRP.md'
-]);
-
-// REQUIRED PRESENCE: these emails MUST appear in these docs
+// REQUIRED PRESENCE: the single monitored mailbox MUST appear in these docs
 const REQUIRED_PRESENCE = {
-  'security.contact@firsttry.run': [
-    'atlassian/forge-app/docs/trust/SECURITY_CONTACT.md',
-    'atlassian/forge-app/docs/trust/VULNERABILITY_DISCLOSURE_POLICY.md',
-    'atlassian/forge-app/docs/trust/SECURITY_TXT.md',
-    'atlassian/forge-app/docs/procurement/ENTERPRISE_SECURITY_PACK_INDEX.md'
-  ],
-  'support@firsttry.run': [
-    'atlassian/forge-app/docs/operations/SUPPORT_POLICY.md',
-    'atlassian/forge-app/docs/operations/SLA.md'
-  ],
-  'privacy@firsttry.run': [
+  'contact.us@opsiq.solutions': [
     'atlassian/forge-app/docs/trust/PRIVACY_POLICY.md',
+    'atlassian/forge-app/docs/trust/DATA_PROCESSING_ADDENDUM.md',
     'atlassian/forge-app/docs/trust/DATA_CLASSIFICATION_AND_PII.md',
     'atlassian/forge-app/docs/trust/UNINSTALL_DELETION.md',
-    'atlassian/forge-app/docs/trust/SUBPROCESSORS.md'
-  ],
-  'contact@firsttry.run': [
+    'atlassian/forge-app/docs/trust/SUBPROCESSORS.md',
     'atlassian/forge-app/docs/trust/TERMS_OF_SERVICE.md',
-    'atlassian/forge-app/docs/procurement/ENTERPRISE_SECURITY_PACK_INDEX.md'
-  ],
-  'emergency@firsttry.run': [
+    'atlassian/forge-app/docs/trust/SECURITY_CONTACT.md',
+    'atlassian/forge-app/docs/trust/VULNERABILITY_DISCLOSURE_POLICY.md',
+    'atlassian/forge-app/docs/trust/SECURITY_OVERVIEW.md',
+    'atlassian/forge-app/docs/trust/SECURITY_TXT.md',
+    'atlassian/forge-app/docs/operations/SUPPORT_POLICY.md',
+    'atlassian/forge-app/docs/operations/SLA.md',
     'atlassian/forge-app/docs/operations/INCIDENT_RESPONSE_PLAN.md',
-    'atlassian/forge-app/docs/trust/SECURITY_CONTACT.md'
+    'atlassian/forge-app/docs/operations/BCP_DRP.md',
+    'atlassian/forge-app/docs/procurement/ENTERPRISE_SECURITY_PACK_INDEX.md'
   ]
 };
+
+// Retired addresses must never reappear anywhere in published docs
+const RETIRED_DOMAINS = ['@firsttry.run', '@firsttry.solutions'];
 
 const errors = [];
 const fileEmails = new Map(); // relPath -> Set<email>
@@ -118,9 +109,9 @@ function scanFile(abs, rel) {
     if (!allowlist.has(email)) errors.push(`DISALLOWED_EMAIL [${rel}]: "${email}" not in approved allowlist`);
   }
 
-  // emergency@ restriction
-  if (found.has('emergency@firsttry.run') && !EMERGENCY_ALLOWED_DOCS.has(rel)) {
-    errors.push(`ROUTING_RESTRICTION [${rel}]: emergency@firsttry.run not allowed here`);
+  // Retired domains
+  for (const email of found) {
+    if (RETIRED_DOMAINS.some(d => email.endsWith(d))) errors.push(`RETIRED_ADDRESS [${rel}]: "${email}" uses a retired domain`);
   }
 }
 
@@ -137,9 +128,25 @@ for (const dir of [
 console.log('🔍 Email Integrity Gate');
 console.log('═'.repeat(50));
 console.log(`\nAllowlist (${allowlist.size} approved): ${[...allowlist].sort().join(', ')}`);
-console.log(`\nScanning ${allFiles.length} enterprise docs...`);
+console.log(`\nScanning ${allFiles.length} enterprise docs (full) ...`);
 
 for (const { abs, rel } of allFiles) scanFile(abs, rel);
+
+// Address-only scan of the other published docs (runbooks and evidence)
+const addressOnly = [];
+for (const dir of [
+  path.join(repoRoot, 'atlassian/forge-app/docs/ops'),
+  path.join(repoRoot, 'atlassian/forge-app/docs/evidence')
+]) {
+  if (fs.existsSync(dir)) addressOnly.push(...findMd(dir).map(fp => ({ abs: fp, rel: path.relative(repoRoot, fp) })));
+}
+for (const { abs, rel } of addressOnly) {
+  const content = fs.readFileSync(abs, 'utf-8');
+  for (const email of new Set([...content.matchAll(emailRegex)].map(m => m[0]))) {
+    if (!allowlist.has(email)) errors.push(`DISALLOWED_EMAIL [${rel}]: "${email}" not in approved allowlist`);
+    if (RETIRED_DOMAINS.some(d => email.endsWith(d))) errors.push(`RETIRED_ADDRESS [${rel}]: "${email}" uses a retired domain`);
+  }
+}
 
 // Required presence checks
 for (const [email, required] of Object.entries(REQUIRED_PRESENCE)) {
@@ -164,7 +171,7 @@ if (errors.length === 0) {
   console.log(`  • Files scanned: ${allFiles.length}`);
   console.log(`  • No disallowed emails detected`);
   console.log(`  • No placeholder patterns found`);
-  console.log(`  • emergency@ routing restrictions: OK`);
+  console.log(`  • Retired addresses (@firsttry.run, @firsttry.solutions): none`);
   console.log(`  • Required email presences: all confirmed`);
   process.exit(0);
 } else {

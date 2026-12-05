@@ -1,111 +1,63 @@
 # Uninstall and Data Deletion
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-015  
 
----
-
-## Customer Reproducible Deletion Workflow
-
-To trigger deletion of FirstTry data from your Jira Cloud site:
-
-### Step 1: Navigate to App Management
-1. Log in to Jira Cloud as a Jira administrator
-2. Click **Settings** (gear icon) → **Apps**
-3. Select **Manage apps** (or **Apps management**)
-4. Search for "FirstTry"
-
-### Step 2: Uninstall the App
-1. Locate the FirstTry entry in the installed apps list
-2. Click **Uninstall**
-3. Confirm uninstall in the dialog
-
-### Step 3: Verify Deletion
-- Once uninstalled, no FirstTry data is visible in Jira
-- Uninstall triggers background data cleanup in Atlassian Forge Storage
-- **Note**: Verification of actual deletion in backup systems is not available to customers
+This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 
-## Data Deletion SLA and Platform Dependency
+## Deleting stored evidence in the app
 
-**FirstTry commitment**:
-- Immediate: Uninstall removes app access to Forge Storage
-- Immediate: Uninstall triggers app cleanup handler (clears Forge Storage KV store)
+A Jira administrator can delete all evidence that the app has stored:
 
-**Atlassian responsibility** (we depend on):
-- Within 30 days of uninstall: Customer data is removed from Forge Storage backups
-- Exact timeline and backup duration: Governed by Atlassian SLA (see pinned URL below)
+1. Open the app as a Jira administrator.
+2. Review the stored evidence that the deletion will cover.
+3. Type DELETE to confirm.
 
-**Caveat (IMPORTANT)**:
-> Data deletion timelines are dependent on Atlassian Forge platform SLA and backup policies. FirstTry cannot independently verify deletion from Atlassian backup systems. Customers must trust Atlassian's published SLA and terms.
+Large histories are deleted in stages, oldest first. The deletion is bound to the administrator who requested it by a confirmation record that is stored for 10 minutes and holds only a one-way hash (see [Data Classification and PII](DATA_CLASSIFICATION_AND_PII.md)).
 
-**Reference**: Atlassian Service Level Agreement (pinned URL: `https://www.atlassian.com/legal/service-level-agreement`)
+Evidence packs that were already downloaded are not affected. They are files held by the customer, who should delete them separately if needed.
 
 ---
 
-## What Proof Exists
+## Automatic expiry
 
-### Evidence of Immediate Deletion
-- ✅ App uninstall removes Forge Storage access permissions
-- ✅ Uninstall handler clears Forge Storage KV store (FirstTry code triggers this)
-- ✅ Git commit history shows uninstall handler implementation
-
-### Evidence of Backup Deletion
-- ❌ Not available. Backup deletion is managed by Atlassian; FirstTry has no independent verification mechanism.
-
-### Audit Trail
-- ✅ Forge Storage deletion can be confirmed by:
-  1. Uninstalling app
-  2. Reinstalling app
-  3. Confirming no prior snapshots are visible (empty Forge Storage)
+Stored snapshots, integrity chain entries and the history index carry a 90-day time-to-live that is not configurable. The app refuses to read an expired record even before the platform has physically removed it. Atlassian removes expired time-to-live data asynchronously; Atlassian documents up to 48 hours.
 
 ---
 
-## Manual Deletion Without Uninstall
+## Uninstalling the app
 
-**Option 1: Uninstall and Reinstall** (recommended)
-- Only reliable method to clear all FirstTry data
-- Triggers platform-managed deletion SLA
+1. Log in to Jira as a Jira administrator.
+2. Go to Apps and then Manage apps.
+3. Select the app and choose Uninstall.
 
-**Option 2: Forge CLI (Advanced)**
-- Requires access to Atlassian Forge CLI on local machine
-- Requires permission to manage the Jira Cloud site via OAuth2
-- Command: `forge settings delete` (app-specific, clears Forge Storage)
-- Requires developer/IT knowledge; not recommended for non-technical admins
+When the app is uninstalled, Atlassian removes the app's storage. Atlassian keeps soft-deleted copies and backups under its own retention policy. Atlassian documents 28 days after uninstall in its Forge storage documentation, and Atlassian's SOC 2 report describes the policy. The app cannot shorten this period, and FirstTry Solutions has no copy of the data to delete.
 
-**Option 3: Export and Manual deletion**
-- Download all exports from FirstTry gadget
-- Delete exports externally from your systems
-- **Note**: Does not delete data from Forge Storage; only removes exported copies from your systems
+A customer that wants evidence removed sooner than the uninstall retention period should delete it in the app first, then uninstall.
 
 ---
 
-## Disaster Recovery and Uninstall Consequences
+## What FirstTry Solutions can and cannot verify
 
-**Before uninstalling, consider**:
-- All snapshots stored in FirstTry will be deleted
-- Any compliance evidence not previously exported will be lost
-- Uninstall is permanent; reinstall creates new empty Forge Storage
-
-**Recommended practice**:
-1. Export all compliance evidence (download export ZIP from gadget)
-2. Store export ZIP on your infrastructure (outside Forge)
-3. Then uninstall app if desired
+- FirstTry Solutions has no copy of customer evidence and no access path to it outside the customer's own installation.
+- Deletion of soft-deleted copies and backups is performed by Atlassian. FirstTry Solutions cannot verify it independently.
 
 ---
 
-## Privacy Contact
+## Requests
 
-For privacy-related deletion requests or questions: [privacy@firsttry.run](mailto:privacy@firsttry.run)
+For privacy or deletion questions: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)
 
 ---
 
 ## References
 
-- [DATA_CLASSIFICATION_AND_PII.md](DATA_CLASSIFICATION_AND_PII.md): PII inventory and handling
-- [DATA_FLOW.md](DATA_FLOW.md): Data storage and deletion points
-- [FORGE_PLATFORM_DEPENDENCY.md](FORGE_PLATFORM_DEPENDENCY.md): Platform SLA and dependencies
+- [Privacy Policy](PRIVACY_POLICY.md)
+- [Data Flow](DATA_FLOW.md)
+- [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md)
+- [Forge Platform Dependency](FORGE_PLATFORM_DEPENDENCY.md)

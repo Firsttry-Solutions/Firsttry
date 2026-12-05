@@ -1,8 +1,8 @@
 # Security Questionnaire Master
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-PROC-002  
 
@@ -10,150 +10,138 @@
 
 ## How to Use
 
-This document contains pre-answered security questionnaire items for vendor diligence. Copy relevant Q&A into your vendor assessment tool or procurement system.
+This document contains pre-answered security questionnaire items for vendor diligence. Copy relevant Q&A into your vendor assessment tool or procurement system. Each answer references supporting documentation.
 
-Each answer references supporting documentation. For details, follow the links.
+The answers describe release 3.0.0 of the app. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 
 ## General Information
 
-**Q: What is FirstTry?**  
-A: FirstTry is an Atlassian Forge application providing Jira governance and compliance reporting. See [SECURITY_OVERVIEW.md](../trust/SECURITY_OVERVIEW.md).
+**Q: What is the app?**  
+A: "FirstTry: Audit Evidence for Jira" is an Atlassian Forge app that lets a Jira administrator collect access-governance evidence and export it as an evidence pack. See [SECURITY_OVERVIEW.md](../trust/SECURITY_OVERVIEW.md).
 
-**Q: Who develops FirstTry?**  
-A: FirstTry Solutions.
+**Q: Who publishes the app?**  
+A: FirstTry Solutions, Atlassian Marketplace vendor ID 971245818 (listing 3096130889, app key `com.firsttry.audit-evidence-jira`).
 
-**Q: What is the current version?**  
-A: 0.4.1 (specified in manifest.yml). See [CHANGELOG.md](../CHANGELOG.md) for release history.
-
-**Q: Is FirstTry certified (SOC2, ISO27k, etc.)?**  
-A: **No**. FirstTry is NOT certified. We provide documentation and evidence of security practices. See disclaimer in [ENTERPRISE_SECURITY_PACK_INDEX.md](ENTERPRISE_SECURITY_PACK_INDEX.md).
+**Q: Is the app certified (SOC2, ISO27k, etc.)?**  
+A: **No**. The app is NOT certified. No penetration test has been performed and no CAIQ response is published. We provide documentation of what the app does. See the disclaimer in [ENTERPRISE_SECURITY_PACK_INDEX.md](ENTERPRISE_SECURITY_PACK_INDEX.md).
 
 ---
 
 ## Scope and Data
 
-**Q: What data does FirstTry access?**  
-A: User names, emails, user IDs, project metadata, and permission assignments from Jira Cloud API (read-only). See [DATA_FLOW.md](../trust/DATA_FLOW.md).
+**Q: What data does the app access?**  
+A: During an evidence collection that a Jira administrator starts, it reads the Jira user list (account ID, display name, e-mail address, account type) in memory to count and classify accounts, and it reads projects, project roles, groups and permission schemes. Account IDs, names and e-mail addresses are not stored, not logged and not exported. See [DATA_FLOW.md](../trust/DATA_FLOW.md) and [DATA_CLASSIFICATION_AND_PII.md](../trust/DATA_CLASSIFICATION_AND_PII.md).
 
-**Q: What scopes does FirstTry request?**  
-A: `read:jira-user`, `read:jira-work`, and `storage:app` (read-only scopes). See [RESOLVER_INVENTORY.md](../trust/RESOLVER_INVENTORY.md).
+**Q: What scopes does the app request?**  
+A: `read:jira-user`, `read:jira-work` and `storage:app`. It has no write access to Jira. See [RESOLVER_INVENTORY.md](../trust/RESOLVER_INVENTORY.md).
 
-**Q: Does FirstTry perform any WRITE operations?**  
-A: **No**. All API calls are GET (read-only). Verified by mutation detection testing. See [RESOLVER_INVENTORY.md](../trust/RESOLVER_INVENTORY.md) and [CI_CD_EVIDENCE.md](../operations/CI_CD_EVIDENCE.md).
+**Q: Does the app perform any write operations against Jira?**  
+A: **No**. The app makes only GET requests to Jira. See [RESOLVER_INVENTORY.md](../trust/RESOLVER_INVENTORY.md).
 
-**Q: Does FirstTry make external network calls outside of Jira API?**  
-A: **No**. Zero external egress. All data transits authenticated Jira requestJira() API only. See [SECURITY_OVERVIEW.md](../trust/SECURITY_OVERVIEW.md).
+**Q: Does the app make external network calls?**  
+A: **No**. The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now". See [SECURITY_OVERVIEW.md](../trust/SECURITY_OVERVIEW.md).
+
+**Q: Who can collect, export and delete evidence?**  
+A: Jira administrators only. The Jira global ADMINISTER permission is checked on the server with the invoking user's identity on every call, and any error denies the action. See [SECURITY_OVERVIEW.md](../trust/SECURITY_OVERVIEW.md).
+
+**Q: What is not evaluated?**  
+A: Nested groups, issue-level security, per-user effective access and customer-account affiliation. Findings for team-managed projects are indicative only. Drift and baseline analysis are not part of this release.
 
 ---
 
 ## Data Protection
 
 **Q: How is data encrypted?**  
-A: Encryption in transit: TLS 1.3 (Forge platform). At rest: AES-256 by Forge Storage (Atlassian-managed). FirstTry does not manage keys. See [FORGE_PLATFORM_DEPENDENCY.md](../trust/FORGE_PLATFORM_DEPENDENCY.md).
+A: Encryption in transit and at rest is provided by the Atlassian platform. The app does not manage keys. See [FORGE_PLATFORM_DEPENDENCY.md](../trust/FORGE_PLATFORM_DEPENDENCY.md).
+
+**Q: Where is data stored?**  
+A: In the customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site. FirstTry Solutions has no copy and no access path outside the customer's installation.
 
 **Q: How long is data retained?**  
-A: Default 90 days per snapshot policy. Configurable via uninstall or manual cleanup. See [DATA_FLOW.md](../trust/DATA_FLOW.md).
+A: Snapshots, integrity chain entries and the history index have a 90-day time-to-live that is not configurable. Expired records are refused on read before Atlassian physically deletes them (documented up to 48 hours). The deletion-confirmation record is stored for 10 minutes. See [UNINSTALL_DELETION.md](../trust/UNINSTALL_DELETION.md).
 
-**Q: What happens when FirstTry is uninstalled?**  
-A: Forge Storage is cleared immediately. Atlassian deletes backups within 30 days. See [UNINSTALL_DELETION.md](../trust/UNINSTALL_DELETION.md).
+**Q: Can the customer delete the data?**  
+A: Yes. A Jira administrator can delete all stored evidence in the app (typed DELETE confirmation). Evidence packs already downloaded are not affected. See [UNINSTALL_DELETION.md](../trust/UNINSTALL_DELETION.md).
 
-**Q: Does FirstTry use data for AI training or analytics?**  
-A: **No**. User data is not trained on, analyzed, or sold. See [DATA_CLASSIFICATION_AND_PII.md](../trust/DATA_CLASSIFICATION_AND_PII.md).
+**Q: What happens when the app is uninstalled?**  
+A: Atlassian removes the app's storage and keeps soft-deleted copies under its own retention policy, documented as 28 days after uninstall. The app cannot shorten this. See [UNINSTALL_DELETION.md](../trust/UNINSTALL_DELETION.md).
+
+**Q: Does the app use data for AI training or analytics?**  
+A: **No**. FirstTry Solutions does not receive the data, and the app has no analytics. See [DATA_CLASSIFICATION_AND_PII.md](../trust/DATA_CLASSIFICATION_AND_PII.md).
 
 ---
 
 ## Compliance and Standards
 
-**Q: Which compliance frameworks does FirstTry address?**  
-A: GDPR, SOC2, ISO27k, CAIQ v4 (mapping only; no certifications). See [CONTROL_MAPPING_MATRIX.md](CONTROL_MAPPING_MATRIX.md).
+**Q: Which frameworks does the documentation map to?**  
+A: SOC2, ISO27k and CAIQ v4 (mapping only; no certifications or responses). See [CONTROL_MAPPING_MATRIX.md](CONTROL_MAPPING_MATRIX.md).
 
-**Q: How does FirstTry handle GDPR rights?**  
-A: Data subject access via export. Deletion via uninstall. See [PRIVACY_POLICY.md](../trust/PRIVACY_POLICY.md) and [DATA_CLASSIFICATION_AND_PII.md](../trust/DATA_CLASSIFICATION_AND_PII.md).
+**Q: Is there a data processing agreement?**  
+A: Yes. See [DATA_PROCESSING_ADDENDUM.md](../trust/DATA_PROCESSING_ADDENDUM.md). The text should be reviewed by qualified legal counsel before reliance.
+
+**Q: How are data subject requests handled?**  
+A: A Jira administrator controls the data and can delete it in the app. Requests can also be sent to contact.us@opsiq.solutions. See [PRIVACY_POLICY.md](../trust/PRIVACY_POLICY.md).
 
 **Q: What is the data residency policy?**  
-A: Follows Jira Cloud region selection (no override). Customer chooses region at Jira setup. See [FORGE_PLATFORM_DEPENDENCY.md](../trust/FORGE_PLATFORM_DEPENDENCY.md) and [CUSTOMER_RESPONSIBILITIES.md](../trust/CUSTOMER_RESPONSIBILITIES.md).
+A: Data stays in the data-residency location of the host Jira site; the app does not override it. See [FORGE_PLATFORM_DEPENDENCY.md](../trust/FORGE_PLATFORM_DEPENDENCY.md).
 
 ---
 
 ## Supply Chain and Dependencies
 
-**Q: What are FirstTry's dependencies?**  
-A: Node.js (runtime), npm (package manager), and Atlassian Forge (platform). See [CI_CD_EVIDENCE.md](../operations/CI_CD_EVIDENCE.md) for dependency tree.
+**Q: Who are the sub-processors?**  
+A: FirstTry Solutions does not engage any sub-processor. Atlassian is the hosting platform under the customer's own agreement with Atlassian. See [SUBPROCESSORS.md](../trust/SUBPROCESSORS.md).
 
-**Q: Does FirstTry have high-severity dependencies?**  
-A: **No**. npm audit enforces zero high-severity findings. See [CI_CD_EVIDENCE.md](../operations/CI_CD_EVIDENCE.md).
-
-**Q: Who are FirstTry's subprocessors?**  
-A: Atlassian Forge and Jira Cloud only. See [SUBPROCESSORS.md](../trust/SUBPROCESSORS.md).
-
-**Q: Which Atlassian subprocessors does FirstTry depend on?**  
-A: See Atlassian's public subprocessor list: https://www.atlassian.com/legal/subprocessors
+**Q: How are dependencies checked?**  
+A: Dependencies are audited as part of the build process. See [CI_CD_EVIDENCE.md](../operations/CI_CD_EVIDENCE.md).
 
 ---
 
 ## Security Practices
 
-**Q: How does FirstTry handle vulnerabilities?**  
-A: Responsible disclosure policy with 90-day embargo. See [VULNERABILITY_DISCLOSURE_POLICY.md](../trust/VULNERABILITY_DISCLOSURE_POLICY.md).
+**Q: How are vulnerabilities reported and handled?**  
+A: Privately to contact.us@opsiq.solutions. Response is best effort, normally within 2 business days. See [VULNERABILITY_DISCLOSURE_POLICY.md](../trust/VULNERABILITY_DISCLOSURE_POLICY.md).
 
 **Q: What is the incident response process?**  
-A: Severity classification, investigation, patch, and communication. See [INCIDENT_RESPONSE_PLAN.md](../operations/INCIDENT_RESPONSE_PLAN.md).
+A: Severity classification, investigation, fix and communication. See [INCIDENT_RESPONSE_PLAN.md](../operations/INCIDENT_RESPONSE_PLAN.md).
 
-**Q: Does FirstTry perform static code analysis?**  
-A: Yes. Forge lint, ESLint, TypeScript strict mode, and dependency scanning (npm audit, trivy). See [SECURE_SDLC_POLICY.md](../operations/SECURE_SDLC_POLICY.md).
-
-**Q: How is access to FirstTry's code controlled?**  
-A: MFA required for maintainers. Code review enforced on all PRs. See [ACCESS_CONTROL_POLICY.md](../operations/ACCESS_CONTROL_POLICY.md) and [RBAC_MATRIX.md](../operations/RBAC_MATRIX.md).
+**Q: Can an evidence pack be verified?**  
+A: Yes, offline, with `verify.mjs` (Node 18 or later, no network). Verification proves integrity, not authorship; the pack is unsigned. See [EXPORT_SPEC.md](../trust/EXPORT_SPEC.md).
 
 ---
 
 ## Availability and Support
 
-**Q: What is FirstTry's uptime SLA?**  
-A: **NO uptime SLA**. FirstTry depends on Atlassian Forge (typically 99.5%). See [SLA.md](../operations/SLA.md).
+**Q: What is the uptime SLA?**  
+A: **None**. The app depends on Atlassian Forge and Jira Cloud. See [SLA.md](../operations/SLA.md).
 
-**Q: What support channels are available?**  
-A: Email (support@firsttry.run, security.contact@firsttry.run). See [SUPPORT_POLICY.md](../operations/SUPPORT_POLICY.md).
+**Q: What support is available?**  
+A: E-mail to contact.us@opsiq.solutions, best effort, normally within 2 business days. See [SUPPORT_POLICY.md](../operations/SUPPORT_POLICY.md).
 
 **Q: What is the breach notification timeline?**  
-A: 24 hours for critical incidents (best-effort). See [INCIDENT_RESPONSE_PLAN.md](../operations/INCIDENT_RESPONSE_PLAN.md).
+A: Without undue delay and within 48 hours of becoming aware, as set out in the [Data Processing Agreement](../trust/DATA_PROCESSING_ADDENDUM.md).
 
 ---
 
 ## Legal and Contractual
 
-**Q: What is the license?**  
-A: See [TERMS_OF_SERVICE.md](../trust/TERMS_OF_SERVICE.md) (proprietary Forge app).
-
-**Q: Is there a liability limit?**  
-A: Yes. Liability is disclaimed as-is. See [TERMS_OF_SERVICE.md](../trust/TERMS_OF_SERVICE.md) and [SLA.md](../operations/SLA.md).
-
-**Q: What happens if FirstTry is discontinued?**  
-A: 6 months notice (if possible) in CHANGELOG.md. 3-month sunset support. See [SUPPORT_POLICY.md](../operations/SUPPORT_POLICY.md).
+**Q: Which terms apply?**  
+A: The End User Terms published with the Marketplace listing bind the customer when it orders, installs or enables the app; the Terms of Service and the other pages in this Trust Center are incorporated by reference. See [TERMS_OF_SERVICE.md](../trust/TERMS_OF_SERVICE.md).
 
 ---
 
 ## Threat and Risk
 
 **Q: What are the known threats?**  
-A: See [THREAT_MODEL.md](../trust/THREAT_MODEL.md) (STRIDE analysis with mitigations).
+A: See [THREAT_MODEL.md](../trust/THREAT_MODEL.md).
 
-**Q: What are the residual risks?**  
-A: Primary: Forge platform dependency. Secondary: Dependency vulnerabilities. See [THREAT_MODEL.md](../trust/THREAT_MODEL.md).
-
-**Q: Can FirstTry access other customers' data?**  
-A: **No**. Forge per-tenant isolation prevents cross-tenant access. See [ARCHITECTURE.md](../trust/ARCHITECTURE.md).
-
----
-
-## End of Questionnaire
-
-For more details, see [ENTERPRISE_SECURITY_PACK_INDEX.md](ENTERPRISE_SECURITY_PACK_INDEX.md) for full documentation navigation.
+**Q: Can the app access other customers' data?**  
+A: **No**. Each installation has its own Forge storage, isolated by the Atlassian platform. See [ARCHITECTURE.md](../trust/ARCHITECTURE.md).
 
 ---
 
 ## Contact
 
-Questions? Email contact@firsttry.run or security.contact@firsttry.run.
+Questions: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)

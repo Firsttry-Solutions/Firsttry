@@ -315,7 +315,7 @@ Ready for marketplace publication.
 
 **Monitoring**:
 - Monitor npm package download statistics
-- Track support tickets (contact@firsttry.run)
+- Track support tickets (contact.us@opsiq.solutions)
 - Schedule security review every 90 days
 
 **Critical Issue Response** (< 24h):

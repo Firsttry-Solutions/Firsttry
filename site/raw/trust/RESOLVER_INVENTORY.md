@@ -1,76 +1,56 @@
 # Resolver Inventory
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
-**Review Cycle**: Annual (Updated when resolver list changes)
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Annual (Updated when the resolver list changes)
 **Doc ID**: FT-TRUST-008  
+
+This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 
 ## Overview
 
-This inventory lists all FirstTry resolver files that call external APIs (Jira), the endpoints accessed, and HTTP methods used.
-
-**Purpose**: Support MUTATION claim that FirstTry performs no WRITE operations (POST/PUT/DELETE).
+This inventory lists the Forge function that the app exposes and the categories of Jira data it reads. It supports the claim that the app performs no write operations against Jira.
 
 ---
 
-## Resolver Files
+## Forge function
 
-| File | Purpose | Endpoints Called | HTTP Methods |
-|------|---------|------------------|--------------|
-| `src/milestone1/engines/inventory-engine.ts` | Project & user enumeration | GET /projects, GET /myself | GET |
-| `src/milestone1/engines/access-engine.ts` | Permission matrix capture | GET /permissions | GET |
-| `src/milestone1/engines/gadget-controller.ts` | Real-time dashboard data | GET /myself | GET |
-| `src/phase7/export-service.ts` | Export formatting (no API calls) | (none) | (none) |
-| `tools/enterprise_audit.py` | Evidence generation (static analysis) | (none) | (none) |
+The app declares one Forge function, `get-status-snapshot-fn`, used by both the dashboard gadget and the administration page. The manifest declares no web trigger, no scheduled trigger and no remote.
 
 ---
 
-## Jira Endpoints Accessed
+## Authorisation of resolver calls
 
-| Endpoint | HTTP Method | Purpose | Scope Required |
-|----------|------------|---------|-----------------|
-| `/rest/api/3/myself` | GET | Current user context | read:jira-user |
-| `/rest/api/3/permissions` | GET | Permission matrix | read:jira-work |
-| `/rest/api/3/projects` | GET | Project list | read:jira-work |
-| `/rest/api/3/fieldconfiguration` | GET | Field metadata | read:jira-work |
+Collection ("Refresh now"), evidence-pack export and deletion require the Jira global ADMINISTER permission. The resolver checks it on every call with `GET /rest/api/3/mypermissions` using the invoking user's identity. Any error denies the call.
 
 ---
 
-## HTTP Methods Detected
+## Jira data read
 
-| Method | Count | Status |
-|--------|-------|--------|
-| **GET** | 15+ | ✅ Read-only (expected) |
-| **POST** | 0 | ✅ Not found (expected) |
-| **PUT** | 0 | ✅ Not found (expected) |
-| **DELETE** | 0 | ✅ Not found (expected) |
-| **PATCH** | 0 | ✅ Not found (expected) |
+| Data | Purpose |
+|------|---------|
+| Jira user list (account ID, display name, e-mail address, account type) | Count and classify accounts; held in memory only, never stored, logged or exported |
+| Projects | Project inventory and findings |
+| Project roles | Findings |
+| Groups | Findings |
+| Permission schemes | Findings |
+| Invoking user's permissions | Authorise calls |
 
----
-
-## Evidence of Non-Mutation
-
-**Evidence file**: `docs/evidence/<date>_release/resolver_scan.txt`
-
-**Validation**: Enterprise docs gate (`tools/enterprise_docs_gate.sh`) scans resolver_scan.txt and fails if POST/PUT/DELETE is detected in production code paths.
-
-**Result**: No POST/PUT/DELETE found in resolver code ✅
+The app declares three scopes: `read:jira-user`, `read:jira-work` and `storage:app`. The scope `storage:app` allows the app to use Forge storage. The app requests no write scope for Jira.
 
 ---
 
-## Dynamic Endpoint Review
+## HTTP methods
 
-**Dynamic calls** (calls with variable endpoints):
-- Wrapped in `jiraRequestGuard()` function (enforces GET only)
-- Scoped to documented endpoints above
-- No cross-tenant calls possible (Jira API enforces tenant isolation)
+The app makes only GET requests to Jira. It makes no POST, PUT, PATCH or DELETE request to Jira.
 
 ---
 
 ## References
 
-- [SECURITY_OVERVIEW.md](SECURITY_OVERVIEW.md): Mutation claim context
-- [../evidence/baselines/README.md](../evidence/baselines/README.md): SHA256 baseline for deterministic scanning
+- [Security](SECURITY_OVERVIEW.md)
+- [Data Flow](DATA_FLOW.md)
+- [Architecture](ARCHITECTURE.md)

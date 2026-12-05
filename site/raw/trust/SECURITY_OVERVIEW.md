@@ -1,131 +1,88 @@
-# Security Overview
+# Security
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
-**Review Cycle**: Annual (Interim updates triggered by material security events or platform changes)
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Annual (Interim updates after material security events or platform changes)
 **Doc ID**: FT-TRUST-001  
 
----
-
-## Product Overview
-
-FirstTry is an Atlassian Forge application deployed on Atlassian's managed Cloud platform. The app provides governance and compliance telemetry by reading Jira permissions, project configurations, and user context data, persisting snapshots in Forge Storage, and exporting compliance evidence to customers.
-
-**Key characteristics**:
-- Deployed via Atlassian Forge CLI (forge deploy)
-- Runs within Atlassian's Forge runtime (Node.js/Deno variant)
-- Accesses Jira Cloud via authenticated Forge requestJira() API only
-- Stores artifacts in Forge Storage (Atlassian-managed persistence)
-- No external network egress beyond Atlassian platform
-- Read-only scopes declared in manifest.yml
-
-## Shared Responsibility Model
-
-The security posture is distributed across three parties:
-
-### Atlassian Responsibility (Forge Platform)
-- **Runtime isolation**: Process sandbox, input validation, API gating
-- **API authentication**: OAuth2 token management for Jira API calls
-- **Encryption**: TLS for data in transit; encryption at rest (platform-provided)
-- **Infrastructure**: Data centers, DDoS mitigation, capacity management
-- **Compliance**: SOC2, ISO27001, GDPR compliance at platform level
-- **Subprocessor management**: CDNs, logging aggregators (see SUBPROCESSORS.md)
-
-### Customer Responsibility (Jira Admin)
-- **Site configuration**: Choosing data residency region during Atlassian Cloud setup
-- **Jira permissions**: Defining user roles and project access controls (app respects these)
-- **Export cadence**: Scheduling regular compliance exports and storing securely
-- **Uninstall workflow**: Triggering app deletion to activate data cleanup period
-- **Contact management**: Maintaining accurate security contact email in Jira
-
-### FirstTry Responsibility (This App)
-- **Scope minimization**: Declaring only read-only scopes in manifest.yml
-- **API usage**: Calling only authenticated endpoints via Forge requestJira API
-- **Data handling**: Storing governance snapshots only in Forge Storage
-- **Export format**: Generating deterministic, signed compliance artifacts
-- **Documentation**: Maintaining threat model, security policies, evidence artifacts
-- **Mutation prevention**: Engineering fail-closed gates to detect scope escalation or POST/PUT/DELETE mutations
+This page describes release 3.0.0 of the Atlassian Forge app "FirstTry: Audit Evidence for Jira", published by FirstTry Solutions (Atlassian Marketplace vendor ID 971245818). Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 
-## Mutation/Method Claims
+## What the app is
 
-**Claim**: The application performs no WRITE mutations (POST, PUT, DELETE) to Jira data.
-
-**Evidence location**: 
-- Scan output: `docs/evidence/<date>_release/resolver_scan.txt`
-- Inventory: `docs/trust/RESOLVER_INVENTORY.md` (lists all Jira endpoints called)
-
-**Validation by enterprise docs gate**: Scan must not contain POST/PUT/DELETE in resolver_scan.txt, else gate fails.
-
-**Caveat**: This claim is backed by deterministic source code scanning. Future code changes require re-generation of evidence artifacts per change management policy (docs/operations/CHANGE_MANAGEMENT_POLICY.md).
+The app helps a Jira administrator collect access-governance evidence for their Jira site and export it as an evidence pack. It runs entirely on Atlassian's Forge platform.
 
 ---
 
-## Networking Claims
+## Security properties
 
-**Claim**: Zero external network egress in production code. All data transits authenticated Jira API (requestJira) only.
+### Server-side administrator authorisation
 
-**Evidence location**:
-- Scan output: `docs/evidence/<date>_release/resolver_scan.txt`
-- Baseline inventory: `docs/trust/RESOLVER_INVENTORY.md`
+Collection ("Refresh now"), evidence-pack export and deletion require the Jira global ADMINISTER permission. The app checks the permission on the server, with the identity of the invoking user, by calling `GET /rest/api/3/mypermissions` on every call. If the check fails or returns any error, the action is denied.
 
-**Validation by enterprise docs gate**: 
-1. Scans for external HTTP clients (fetch, axios, node-fetch) in source code.
-2. Scans for external HTTPS URLs.
-3. Fail if non-test code detected.
+Evidence collection, export and deletion are restricted to Jira administrators. The evidence summary shown on the dashboard is intended for Jira administrators.
 
-**Limitation note**: This claim is based on static source code analysis. Dynamic runtime introspection (e.g., behavioral network taps) is not performed; reliance is placed on Forge platform network isolation guarantees.
+### Read-only Jira access and three scopes
 
----
+The app declares three scopes: `read:jira-user`, `read:jira-work` and `storage:app`. It has no write access to Jira.
 
-## Encryption
+### No egress
 
-### In Transit
-- **TLS 1.3**: Atlassian platform mandates TLS for all Jira API connections
-- **Certificate validation**: Performed by Forge runtime; application assumes platform enforcement
-- **Attestation**: Implicit in requestJira() API contract
+The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
 
-### At Rest
-- **Forge Storage**: Atlassian-managed encrypted persistence layer
-- **SHA256 integrity hashing**: Application includes deterministic content hashing for export pack integrity (see LEDGER_CRYPTO_SPEC.md)
-- **No independent encryption**: Application does not encrypt data before storage (relies on platform encryption)
+### Minimal personal data
 
----
+Account IDs, display names and e-mail addresses are read in memory during a collection to count and classify accounts. They are not stored, not logged and not exported. See [Privacy Policy](PRIVACY_POLICY.md).
 
-## Logging and Monitoring Boundary
+### Storage and retention
 
-**Application observability**:
-- Error logging: Winston logger with tenant-ID context
-- Audit trail: Append-only immutable ledger in Forge Storage
-- Dashboard metrics: Real-time governance state exported to Jira UI gadget
+Evidence is stored in Forge key-value storage in the customer's installation, in the data-residency location of the host Jira site. Records carry a 90-day time-to-live that is not configurable, and expired records are refused on read. A Jira administrator can delete all stored evidence in the app.
 
-**Platform observability** (not app responsibility):
-- Forge runtime metrics (request count, latency, memory)
-- API rate limit tracking
-- Deployment logs (available via forge logs)
+### Integrity chain and evidence pack
 
-**Customer visibility**: Jira admin can inspect app health via dashboard panel and download export packs with embedded compliance markers.
+Each snapshot is registered in a tamper-evident SHA-256 hash chain. The evidence pack (ZIP) contains report.pdf, evidence.json, findings.csv, project_access.csv, group_project_access.csv, manifest.json (SHA-256 of every file), README.txt and verify.mjs. The verify.mjs offline verifier runs on Node 18 or later and needs no network.
+
+Verification proves integrity, not authorship. The pack is unsigned, so verification shows that the files are consistent with each other and were not modified; it does not show who produced the pack. See [Export Spec](EXPORT_SPEC.md) and [Ledger Crypto Spec](LEDGER_CRYPTO_SPEC.md).
+
+### Logging
+
+The hosted logs contain no account IDs, names or e-mail addresses.
 
 ---
 
-## Evidence Pack Pointer
+## Shared responsibility
 
-For detailed procurement documentation and control mapping, refer to:
-- **[docs/procurement/ENTERPRISE_SECURITY_PACK_INDEX.md](../procurement/ENTERPRISE_SECURITY_PACK_INDEX.md)**: Master index linking all trust, operations, and procurement docs.
-
----
-
-## Security Contact
-
-For security inquiries, refer to [docs/trust/SECURITY_CONTACT.md](SECURITY_CONTACT.md).
+- **Atlassian** operates the Forge runtime, the storage, encryption, tenant isolation and the Jira Cloud platform. See [Forge Platform Dependency](FORGE_PLATFORM_DEPENDENCY.md).
+- **The customer** decides who is a Jira administrator, chooses the Jira site's data-residency location, and protects evidence packs that it downloads. See [Customer Responsibilities](CUSTOMER_RESPONSIBILITIES.md).
+- **FirstTry Solutions** builds and maintains the app within the properties above.
 
 ---
 
-## Next Steps
+## What is not claimed
 
-1. **Risk assessment**: Review THREAT_MODEL.md for documented threats and mitigations.
-2. **Procurement**: Use `ENTERPRISE_SECURITY_PACK_INDEX.md` for diligence questionnaire responses.
-3. **Ongoing compliance**: Monitor evidence bundles in docs/evidence/ for drift and changes.
-4. **Incident response**: Refer to docs/operations/INCIDENT_RESPONSE_PLAN.md if security issues arise.
+- No security or privacy certification is claimed. The app is NOT certified, NOT SOC 2 compliant and NOT cloud fortified, and no ISO certification is claimed.
+- No CAIQ (Consensus Assessments Initiative Questionnaire) response is published.
+- No penetration test has been performed or is claimed.
+- The evidence pack is not signed and does not prove who produced it.
+- Nested groups, issue-level security, per-user effective access and customer-account affiliation are not evaluated. Findings for team-managed projects are indicative only. Drift and baseline analysis are not part of this release.
+
+---
+
+## Reporting a vulnerability
+
+Send a private report to [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions) with "Security" in the subject line. Describe the issue and how to reproduce it. Do not include evidence packs, account data or secrets. Please do not disclose the issue publicly before we have had a chance to fix it. See the [Vulnerability Disclosure Policy](VULNERABILITY_DISCLOSURE_POLICY.md).
+
+Vulnerabilities in the Atlassian Forge platform or in Jira Cloud itself should be reported to Atlassian.
+
+---
+
+## References
+
+- [Security Contact](SECURITY_CONTACT.md)
+- [Threat Model](THREAT_MODEL.md)
+- [Architecture](ARCHITECTURE.md)
+- [Data Flow](DATA_FLOW.md)
+- [Resolver Inventory](RESOLVER_INVENTORY.md)
+- [Procurement index](../procurement/ENTERPRISE_SECURITY_PACK_INDEX.md)

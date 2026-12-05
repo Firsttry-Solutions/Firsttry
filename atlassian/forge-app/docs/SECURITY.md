@@ -9,7 +9,7 @@
 
 For reporting security vulnerabilities or concerns:
 
-- **Email**: contact@firsttry.run
+- **Email**: contact.us@opsiq.solutions
 - **Response time**: Best effort within 48 hours
 - **Do NOT** post security issues publicly or file GitHub issues for vulnerabilities
 
@@ -123,10 +123,10 @@ This app complies with:
 ## 8. Questions?
 
 For security questions (non-vulnerability):
-- Email: contact@firsttry.run
+- Email: contact.us@opsiq.solutions
 - See also: Privacy Policy (docs/PRIVACY_POLICY.md)
 
 ---
 
 **Last Updated**: January 2026  
-**Report vulnerabilities to**: contact@firsttry.run
+**Report vulnerabilities to**: contact.us@opsiq.solutions

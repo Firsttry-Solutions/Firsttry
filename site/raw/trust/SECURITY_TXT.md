@@ -1,8 +1,8 @@
 # security.txt
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-019  
 
@@ -10,51 +10,28 @@
 
 ## Overview
 
-This document provides pointers to FirstTry security information in standard format (adapted for documentation from RFC 9116 `.well-known/security.txt` specification).
-
-**Standard location**: `.well-known/security.txt` on FirstTry's website (if hosted independently)
-
-**For Forge app**: Refer to this document for security information locations.
+This document gives security contact information in the style of the RFC 9116 `security.txt` format. The app is hosted on Atlassian's Forge platform and FirstTry Solutions does not operate a website that serves `/.well-known/security.txt`, so this page is the reference.
 
 ---
 
-## Security Information Contacts
+## Security contact
 
 ```
-Contact: security.contact@firsttry.run
-Contact: contact@firsttry.run
+Contact: mailto:contact.us@opsiq.solutions
+Preferred-Languages: en
+Policy: https://firsttry-solutions.github.io/Firsttry/security/
 ```
 
 ---
 
-## Vulnerability Disclosure
+## Related pages
 
-```
-Disclosure: https://github.com/Firsttry-Solutions/firsttry/docs/trust/VULNERABILITY_DISCLOSURE_POLICY.md
-```
-
----
-
-## Security Policies
-
-```
-Policy: docs/trust/SECURITY_OVERVIEW.md
-Policy: docs/trust/THREAT_MODEL.md
-Policy: docs/trust/VULNERABILITY_DISCLOSURE_POLICY.md
-```
-
----
-
-## Acknowledgments
-
-```
-Acknowledgments: https://github.com/Firsttry-Solutions/firsttry/blob/main/SECURITY_ACKNOWLEDGMENTS.md
-```
+- Security: [SECURITY_OVERVIEW.md](SECURITY_OVERVIEW.md)
+- Reporting process: [VULNERABILITY_DISCLOSURE_POLICY.md](VULNERABILITY_DISCLOSURE_POLICY.md)
+- Contact details: [SECURITY_CONTACT.md](SECURITY_CONTACT.md)
 
 ---
 
 ## References
 
-- [RFC 9116](https://www.rfc-editor.org/rfc/rfc9116.html): Web Security Policies via Well-Known URLs
-- [SECURITY_CONTACT.md](SECURITY_CONTACT.md): Detailed contact information
-- [VULNERABILITY_DISCLOSURE_POLICY.md](VULNERABILITY_DISCLOSURE_POLICY.md): Reporting process
+- [RFC 9116](https://www.rfc-editor.org/rfc/rfc9116.html): A File Format to Aid in Security Vulnerability Disclosure

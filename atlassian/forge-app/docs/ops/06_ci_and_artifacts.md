@@ -1,11 +1,10 @@
 # CI and Artifacts — Required Checks, Evidence, Interpretation
 
-**Doc ID:** FT-OPS-006  
-**Version:** 1.0.0  
-**Owner:** operations@firsttry.run  
-**Last Updated:** 2026-03-01  
-**Review Cycle:** Quarterly  
-
+**Doc ID**: FT-OPS-006  
+**Version**: 5.0.0  
+**Owner**: FirstTry Solutions  
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Quarterly  
 ## Audience
 
 Developers and reviewers interpreting CI results and downloading evidence artifacts.

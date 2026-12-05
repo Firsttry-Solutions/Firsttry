@@ -1,113 +1,103 @@
 # Terms of Service
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-006  
 
----
+**Effective date**: 2026-12-05
 
-## 1. Agreement
-
-By installing FirstTry, you (the customer) agree to these terms. If you do not agree, do not install the application.
+> These terms should be reviewed by qualified legal counsel before reliance.
 
 ---
 
-## 2. License Grant
+## 1. Contracting party and applicable terms
 
-FirstTry is licensed as-is for use by your organization within the scope of your Jira Cloud subscription. You may:
-- Install FirstTry on your Jira Cloud site
-- Use FirstTry to generate compliance reports
-- Export compliance evidence
+The provider of the app "FirstTry: Audit Evidence for Jira" is FirstTry Solutions, the Atlassian Marketplace partner shown on the app's Marketplace listing (vendor ID 971245818). In these terms, "FirstTry" means that provider and "you" means the customer that orders, installs or enables the app.
 
-You may NOT:
-- Reverse engineer, decompile, or disassemble FirstTry
-- Redistribute FirstTry or create derivative works
+When you order, install or enable the app, you are bound by the End User Terms published with the Marketplace listing (Atlassian Marketplace Terms of Use, section 3.1). Governing law is as stated in those terms.
+
+These pages are incorporated by reference into that agreement: the [Privacy Policy](PRIVACY_POLICY.md), the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md), [Security](SECURITY_OVERVIEW.md) and the [Support policy](../operations/SUPPORT_POLICY.md). If these terms conflict with the End User Terms, the End User Terms prevail.
+
+---
+
+## 2. Release covered
+
+These terms describe release 3.0.0 of the app. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
+
+---
+
+## 3. License
+
+The app is licensed for use by your organisation within the scope of your Jira Cloud subscription and the End User Terms. You may:
+
+- Install the app on your Jira Cloud site
+- Use the app to collect access-governance evidence
+- Export evidence packs and keep them
+
+You may not:
+
+- Reverse engineer, decompile or disassemble the app, except as the law allows
+- Redistribute the app or create derivative works of it
 - Remove copyright or license notices
-- Use FirstTry for any illegal purpose
+- Use the app for any unlawful purpose
 
 ---
 
-## 3. Limitations of Liability
+## 4. Provided as is
 
-**AS-IS**: FirstTry is provided on an "as-is" basis without warranties, express or implied.
+To the extent permitted by applicable law and the End User Terms, the app is provided as is. FirstTry does not warrant that the app will be error-free or uninterrupted, that it will meet your specific requirements, or that your use of it will satisfy any legal or regulatory obligation. The evidence the app produces describes what the app collected at the time of collection and what it evaluates; see [Customer Responsibilities](CUSTOMER_RESPONSIBILITIES.md) and the list of what is not evaluated in [Security](SECURITY_OVERVIEW.md).
 
-**NO WARRANTY**: We do not warrant that FirstTry will:
-- Be error-free or uninterrupted
-- Meet your specific requirements
-- Comply with all applicable laws (your responsibility)
-
-**LIMITATION OF DAMAGES**: FirstTry is not liable for:
-- Data loss or corruption
-- Lost profits or business opportunity
-- Indirect, incidental, or consequential damages
-- Damages arising from platform (Atlassian Forge) unavailability
-
-**DISCLAIMER**: FirstTry is not responsible for Atlassian Forge or Jira Cloud availability, security, or performance. See [FORGE_PLATFORM_DEPENDENCY.md](../trust/FORGE_PLATFORM_DEPENDENCY.md).
+Availability of Atlassian Forge and Jira Cloud is outside FirstTry's control. See [Forge Platform Dependency](FORGE_PLATFORM_DEPENDENCY.md). Limits on liability are as set out in the End User Terms.
 
 ---
 
-## 4. Acceptable Use Policy
+## 5. Acceptable use
 
-You agree NOT to use FirstTry to:
-- Access unauthorized data outside your Jira site
-- Breach other users' privacy or security
-- Conduct illegal activities or violate laws
-- Reverse engineer or attack FirstTry or Atlassian services
-- Bypass security controls or API rate limits
+You agree not to use the app to:
 
----
-
-## 5. Termination
-
-**You may terminate**: Uninstall FirstTry from your Jira Cloud administration console at any time.
-
-**We may terminate**: FirstTry may be discontinued or discontinued features may be removed without notice.
+- Access data outside your own Jira site
+- Breach the privacy or security of other users
+- Violate applicable law
+- Attack the app or Atlassian services
+- Bypass security controls or API limits
 
 ---
 
-## 6. Indemnification
+## 6. Termination
 
-You agree to defend and indemnify FirstTry against claims arising from:
-- Your use of FirstTry in violation of these terms
-- Your violation of applicable law using FirstTry
-- Your breach of Jira Cloud terms of service
+You may stop using the app at any time by uninstalling it from your Jira Cloud administration console. What happens to stored evidence is described in [Uninstall and Deletion](UNINSTALL_DELETION.md).
 
 ---
 
-## 7. Governing Law
+## 7. Governing law
 
-These terms are governed by applicable law where FirstTry Solutions is incorporated. Any disputes shall be resolved in courts of competent jurisdiction.
+Governing law and jurisdiction are as stated in the End User Terms.
 
 ---
 
 ## 8. Severability
 
-If any provision is unenforceable, the remaining provisions remain in effect.
+If a provision of these terms is unenforceable, the remaining provisions remain in effect.
 
 ---
 
-## 9. Entire Agreement
+## 9. Changes
 
-These terms, along with [PRIVACY_POLICY.md](PRIVACY_POLICY.md) and [SECURITY_OVERVIEW.md](../trust/SECURITY_OVERVIEW.md), constitute the entire agreement between you and FirstTry regarding the application.
-
----
-
-## 10. Changes
-
-We may update these terms at any time. Material changes will be noted in release notes. Your continued use constitutes acceptance.
+When these terms change, this page is updated with a new version number and effective date. Material changes apply as the End User Terms allow.
 
 ---
 
-## 11. Contact
+## 10. Contact
 
-Questions about these terms: [contact@firsttry.run](mailto:contact@firsttry.run)
+Questions about these terms: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)
 
 ---
 
 ## References
 
-- [PRIVACY_POLICY.md](PRIVACY_POLICY.md): Privacy practices
-- [SECURITY_OVERVIEW.md](../trust/SECURITY_OVERVIEW.md): Security and responsibilities
-- [FORGE_PLATFORM_DEPENDENCY.md](../trust/FORGE_PLATFORM_DEPENDENCY.md): Platform dependencies
+- [Privacy Policy](PRIVACY_POLICY.md)
+- [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md)
+- [Security](SECURITY_OVERVIEW.md)
+- [Forge Platform Dependency](FORGE_PLATFORM_DEPENDENCY.md)

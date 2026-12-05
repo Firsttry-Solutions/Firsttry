@@ -124,7 +124,7 @@ All criteria must show **PASS** for production-ready verdict. Initial status: al
 - **Data retention** (storage redaction enforced) ✅  
 - **Fail-closed gate codes** (all GAPS A-F sealed) ✅  
 - **Tenant isolation** (verified) ✅  
-- **Support SLA** (contact@firsttry.run enforced) ✅
+- **Support SLA** (contact.us@opsiq.solutions enforced) ✅
 
 **Description**: Security pack created with 9 sections mapping claims to evidence. Network egress **now verified deterministically** with automated gate that detects ALL HTTP client patterns.
 

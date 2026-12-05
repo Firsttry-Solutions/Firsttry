@@ -86,14 +86,14 @@ Evidence: `docs/EXTERNAL_APIS.md` (documents the zero external APIs)
 
 **A**: See `legal/VULNERABILITY_DISCLOSURE.md` for responsible disclosure process.
 
-- Email: `contact@firsttry.run`
+- Email: `contact.us@opsiq.solutions`
 - Response target: 24 hours
 
 ---
 
 ## Q9: Who owns FirstTry?
 
-**A**: FirstTry - Audit Evidence Snapshot for Jira is developed by Arnab Poddar (contact@firsttry.run).
+**A**: FirstTry - Audit Evidence Snapshot for Jira is developed by Arnab Poddar (contact.us@opsiq.solutions).
 
 ---
 
@@ -123,7 +123,7 @@ However:
 - Stores data in Jira's encrypted storage
 - Does not store PII or sensitive data
 
-If your organization requires third-party certification, contact `contact@firsttry.run` for a custom compliance review.
+If your organization requires third-party certification, contact `contact.us@opsiq.solutions` for a custom compliance review.
 
 ---
 
@@ -159,5 +159,5 @@ All tests pass in both modes.
 
 ---
 
-**More Questions?** Contact: `contact@firsttry.run`
+**More Questions?** Contact: `contact.us@opsiq.solutions`
 

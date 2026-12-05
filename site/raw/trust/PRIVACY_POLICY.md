@@ -1,129 +1,142 @@
 # Privacy Policy
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-004  
 
----
-
-## 1. Overview
-
-FirstTry is an Atlassian Forge application that reads Jira governance data and stores compliance snapshots in Atlassian's Forge Storage. This policy describes how FirstTry handles user data.
+**Effective date**: 2026-12-05
 
 ---
 
-## 2. Data Collection
+## 1. Scope and release covered
 
-**Data collected**:
-- User names, email addresses, Jira user IDs (via GET /rest/api/3/myself and GET /rest/api/3/permissions)
-- Project metadata (names, leads, keys)
-- Permission and role assignments
+This policy describes how the Atlassian Forge app "FirstTry: Audit Evidence for Jira" (app key `com.firsttry.audit-evidence-jira`, Atlassian Marketplace listing 3096130889) handles personal data. The app is published by FirstTry Solutions (Atlassian Marketplace vendor ID 971245818).
 
-**Data NOT collected**:
-- Jira issue content, comments, attachments
-- Jira user profile details beyond role/permission context
-- External collaboration data
-- API rate limit metrics (platform telemetry only)
+This policy describes **release 3.0.0**. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
+
+When a customer installs the app, the customer controls the Jira site and the data in it. FirstTry Solutions acts as a processor (service provider) for the customer. The terms that apply to that processing are in the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md).
 
 ---
 
-## 3. Data Storage
+## 2. What the app does
 
-**Where**: Atlassian Forge Storage (encrypted at rest by Atlassian)
-
-**Duration**: 
-- Default: 90 days per snapshot retention policy
-- Configurable by Jira admin via uninstall or manual deletion
-
-**Deletion**: See [UNINSTALL_DELETION.md](UNINSTALL_DELETION.md)
+The app lets a Jira administrator collect an access-governance evidence snapshot of their Jira site. Evidence is collected only when a Jira administrator selects "Refresh now". The app runs entirely on Atlassian's Forge platform. It has no remote endpoints, calls no third-party services, uses no analytics, and has no web triggers and no scheduled triggers.
 
 ---
 
-## 4. Data Usage
+## 3. Personal data accessed in memory
 
-**Primary use**: Generating compliance evidence and governance reports visible to Jira administrators.
+During an evidence collection that a Jira administrator starts, the app reads the Jira user list through the Jira API. For each account it reads the account ID, display name, e-mail address and account type. It uses this only to count and classify accounts (for example by account type) while the collection runs.
 
-**Secondary uses**: 
-- Audit trail (ledger) for forensic review
-- Export archive creation
-- Dashboard metrics display
+These values are held in memory for the duration of the collection. They are **not stored, not logged and not exported**. The evidence pack contains no account IDs, names or e-mail addresses, and the hosted logs contain none.
 
-**No secondary uses**:
-- No AI training or model development
-- No third-party analytics integration
-- No behavior-based profiling or targeting
-- No selling or licensing of data
+The app also reads projects, project roles, groups and permission schemes. Project keys and names and group and role names are business configuration data, but they can include personal names if a customer has named a project, group or role after a person.
 
 ---
 
-## 5. Data Sharing
+## 4. What is stored
 
-**FirstTry shares data with**:
-- **Jira admin**: Via dashboard gadget and export downloads
-- **Atlassian platform**: KV store encryption and backups (platform-managed)
+The following is stored in Forge key-value storage (KVS) in the customer's own installation of the app:
 
-**FirstTry does NOT share data with**:
-- External services or APIs (zero egress)
-- Third-party analytics providers
-- FirstTry SaaS backend (no FirstTry-owned services)
-- Competitors or partners
+| Stored item | Content |
+|-------------|---------|
+| Snapshot | Counts of accounts by account type, project keys and names, group and role names, and findings |
+| Integrity chain entries | Tamper-evident SHA-256 hash chain entries that register each snapshot |
+| History index | An index of snapshots (at most 100 entries) |
+| Export history | A record of evidence-pack exports |
+| Deletion job progress | Progress of a deletion that an administrator started |
+| Coordination lease | A short-lived lock record (a random holder identifier, timestamps and the purpose) in the app's Custom Entity Store that prevents two collections or deletions from running at once. It holds no evidence and no personal data |
+| Deletion-confirmation record | See section 6 |
 
----
+Snapshots, integrity chain entries and the history index carry a 90-day time-to-live. The 90-day period is not configurable.
 
-## 6. User Rights (GDPR/CPRA Context)
+### What is not stored
 
-### Right to Access
-Users can request access to their personal data by asking the Jira admin to export compliance evidence (ZIP archive contains user IDs, names, emails).
-
-### Right to Deletion
-Users can request deletion via Jira admin:
-1. Admin uninstalls FirstTry app
-2. Request submitted to Jira admin or Atlassian support
-3. Deletion processed within 30 days (see UNINSTALL_DELETION.md)
-
-### Right to Portability
-Jira admin can export all data as ZIP archive (portable, machine-readable format).
-
-### Right to Object
-Users can request non-processing of their data (opt-out):
-- Not feasible: FirstTry requires user permission data for governance function
-- Alternative: Jira admin can uninstall app (full data deletion)
+- Account IDs, display names and e-mail addresses of Jira users
+- Jira issue content, comments or attachments
+- Credentials, tokens or secrets of any kind
 
 ---
 
-## 7. International Transfers
+## 5. Retention
 
-**Data residency**: Determined by customer's Jira Cloud region selection.
-- No independent regional processing by FirstTry
-- See [FORGE_PLATFORM_DEPENDENCY.md](FORGE_PLATFORM_DEPENDENCY.md) for residency guarantees
+Stored evidence expires 90 days after it is written. The app refuses to read an expired record even before the platform has physically removed it. Atlassian removes expired time-to-live data asynchronously; Atlassian documents this as taking up to 48 hours.
 
 ---
 
-## 8. Security
+## 6. Deletion-confirmation record
 
-See [SECURITY_OVERVIEW.md](SECURITY_OVERVIEW.md) for encryption, access control, and authentication details.
+Before stored evidence is deleted, the app asks the administrator to confirm. To bind the confirmation to the administrator who asked for it, the app stores for 10 minutes a record that holds a SHA-256 hash of a random token combined with the administrator's account ID. This is a one-way, pseudonymous binding. The raw account ID is never stored. The record is replaced when it is used, and it expires after 10 minutes.
 
----
-
-## 9. Contact
-
-Privacy inquiries: [privacy@firsttry.run](mailto:privacy@firsttry.run) or see [SECURITY_CONTACT.md](SECURITY_CONTACT.md)
+This record is pseudonymous personal data. It is **not claimed to be anonymous**. The logs contain only an 8-character hexadecimal prefix of it as a reference.
 
 ---
 
-## 10. Changes to This Policy
+## 7. Deleting data
 
-We will:
-1. Update this document for material changes
-2. Commit updates to git with notice
-3. Notify customers via release notes (CHANGELOG.md)
+- **By a Jira administrator.** A Jira administrator can review and delete all stored evidence in the app by typing DELETE to confirm. Large histories are deleted in stages, oldest first.
+- **Evidence packs already downloaded** are not affected by deletion in the app. They are files held by the customer.
+- **On uninstall.** When the app is uninstalled, Atlassian removes the app's storage. Atlassian keeps soft-deleted copies and backups under its own retention policy, documented as 28 days after uninstall (Atlassian's SOC 2 report describes the policy). The app cannot shorten this period. A customer that wants evidence removed sooner should delete it in the app before uninstalling.
+
+See [Uninstall and Deletion](UNINSTALL_DELETION.md).
+
+---
+
+## 8. Logging
+
+The hosted logs of the app do not contain account IDs, names or e-mail addresses. A deletion-confirmation record appears in logs only as an 8-character hexadecimal prefix reference.
+
+---
+
+## 9. Where data is located
+
+Data stays in the customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site. FirstTry Solutions has no copy of the data and no access path to it outside the customer's own installation.
+
+---
+
+## 10. Sub-processors and sharing
+
+FirstTry Solutions does not use any sub-processor. Atlassian is the hosting platform and is engaged by the customer under the customer's own agreements with Atlassian. See [Subprocessors](SUBPROCESSORS.md).
+
+The app does not send data to any service outside Atlassian's platform. Because FirstTry Solutions does not receive the data, it is not used for advertising, profiling, analytics or model training, and it is not sold.
+
+---
+
+## 11. Who can see evidence
+
+Evidence collection, export and deletion are restricted to Jira administrators. The evidence summary shown on the dashboard is intended for Jira administrators.
+
+Collection, export and deletion are checked on the server with the Jira global ADMINISTER permission of the invoking user on every call. If the check fails or returns an error, the action is denied.
+
+---
+
+## 12. Data subject requests
+
+Most data is held in the customer's Atlassian-hosted storage under the customer's control, and a Jira administrator can delete it in the app. A person who wants to exercise a right of access, correction, deletion or objection should contact the Jira administrator of the organisation that uses the app, because that organisation is the controller.
+
+A person may also send a request to contact.us@opsiq.solutions. FirstTry Solutions will respond and, where the request concerns data in a customer's installation, will direct it to the customer and assist the customer as described in the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md).
+
+---
+
+## 13. Changes to this policy
+
+When this policy changes, this page is updated with a new version number and effective date.
+
+---
+
+## 14. Contact
+
+Privacy questions and data subject requests: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)
 
 ---
 
 ## References
 
-- [DATA_CLASSIFICATION_AND_PII.md](DATA_CLASSIFICATION_AND_PII.md): PII inventory
-- [UNINSTALL_DELETION.md](UNINSTALL_DELETION.md): Deletion workflow SLA
-- [FORGE_PLATFORM_DEPENDENCY.md](FORGE_PLATFORM_DEPENDENCY.md): Data residency
+- [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md)
+- [Data Classification and PII](DATA_CLASSIFICATION_AND_PII.md)
+- [Data Flow](DATA_FLOW.md)
+- [Uninstall and Deletion](UNINSTALL_DELETION.md)
+- [Subprocessors](SUBPROCESSORS.md)
+- [Security Overview](SECURITY_OVERVIEW.md)

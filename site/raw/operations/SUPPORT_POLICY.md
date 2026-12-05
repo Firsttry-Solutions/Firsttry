@@ -1,117 +1,85 @@
-# Support Policy
+# Support
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-OPS-003  
 
----
-
-## 1. Support Channels
-
-| Channel | Use Case | Response Time |
-|---------|----------|----------------|
-| **Email**: support@firsttry.run | Feature requests, bugs, general questions | 2 business days |
-| **Email**: security.contact@firsttry.run | Security vulnerabilities, data concerns | 4 hours (Critical) |
-| **GitHub Issues** (if repo public) | Feature requests, bug reports | 3 business days |
-| **Atlassian Marketplace** (if available) | Community support, ratings | 5 business days |
+This page describes support for the Atlassian Forge app "FirstTry: Audit Evidence for Jira", published by FirstTry Solutions (Atlassian Marketplace vendor ID 971245818, listing 3096130889).
 
 ---
 
-## 2. Support Scope
+## 1. How to get support
 
-**We support**:
-- ✅ FirstTry app functionality (dashboard, exports, gadget UI)
-- ✅ Integration questions (how to use with Jira)
-- ✅ Troubleshooting (resetting app, reexporting data)
-- ✅ Documentation questions
-- ✅ Feature requests (considered but not guaranteed)
+Send an e-mail to [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions). This is the single monitored mailbox for support, privacy requests, data requests and security reports.
 
-**We do NOT support**:
-- ❌ Jira Cloud configuration (contact Atlassian)
-- ❌ Jira admin training (contact Atlassian or your IT)
-- ❌ Compliance framework design (consult with your legal/compliance team)
-- ❌ FirstTry app customization or forking (app is not extensible)
-- ❌ Atlassian Forge platform issues (contact Atlassian)
+We respond on a best-effort basis, normally within 2 business days. We do not promise any other response, resolution or update time, and we offer no uptime commitment and no service credits. See [SLA](SLA.md).
 
 ---
 
-## 3. Severity Levels
+## 2. What to include
 
-| Severity | Description | Example | Response |
-|----------|-------------|---------|----------|
-| **Critical** | App is broken; data is lost or inaccessible | Export fails; dashboard shows infinite error | 4 hours |
-| **High** | Major feature is unavailable; workaround exists | Permissions endpoint times out (can retry) | 8 hours |
-| **Medium** | Feature partially works; minor issue | Export is slow but completes | 1 business day |
-| **Low** | UI cosmetic issue; documentation gap | Typo in help text | 5 business days |
+Please include:
 
----
+- What happened and what you expected to happen
+- The steps to reproduce it
+- The date and time, with time zone
+- The app version, if you know it
+- The browser and operating system, if the problem is in the user interface
+- Any error message that the app displayed
 
-## 4. Response and Resolution SLA
+### What not to send
 
-| Severity | Initial Response | Resolution Target | Status Updates |
-|----------|-----------------|------------------|-----------------|
-| Critical | 4 hours | 24 hours | Every 4 hours |
-| High | 8 hours | 5 business days | Daily |
-| Medium | 1 day | 14 days | Weekly |
-| Low | 5 days | 30 days | On resolution |
+Do **not** send:
 
-**Note**: SLA targets are best-effort. Actual resolution time depends on issue complexity and availability of information from customer.
+- Evidence packs
+- Account data such as Jira user lists, account IDs or e-mail addresses
+- Passwords, API tokens or other secrets
 
----
-
-## 5. How to Report an Issue
-
-**Essential information**:
-- What happened (describe the issue)
-- When it happened (date, time, timezone)
-- How to reproduce (step-by-step)
-- What you expected (intended behavior)
-- What you got (actual behavior)
-- Jira Cloud site name (if applicable)
-- App version (if known)
-- Browser and OS (if gadget/UI related)
-- Error messages or logs (if available)
-
-**Helpful but optional**:
-- Screenshots
-- Video recording of issue
-- Recent changes made (if user suspects trigger)
+We do not need them to help you, and the app does not collect them.
 
 ---
 
-## 6. Security Support
+## 3. What we support
 
-**For security issues**:
-- Email security.contact@firsttry.run (not general support)
-- Follow VULNERABILITY_DISCLOSURE_POLICY.md
-- Do NOT post security details publicly
+We support:
+
+- Using the app to collect, review, export and delete evidence as a Jira administrator
+- Verifying an evidence pack with the offline verifier
+- Questions about the documentation in this Trust Center
+- Reports of defects in the app
+
+We do not support:
+
+- Jira Cloud configuration or administration (contact Atlassian)
+- Atlassian Forge platform issues (contact Atlassian)
+- Designing your compliance programme (consult your own advisers)
+- Customising or modifying the app
 
 ---
 
-## 7. Support Availability
+## 4. Supported versions
 
-**Support hours**: Business hours, US/UK timezones (typically 09:00–17:00 EST/GMT)
-
-**Supported languages**: English (primary), other languages on best-effort basis
-
-**Out of office**: Support may be delayed during company holidays. Critical issues may be escalated to on-call team.
+Support covers the most recently published release of the app on the Atlassian Marketplace. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence. The documentation in this Trust Center describes release 3.0.0.
 
 ---
 
-## 8. End of Support
+## 5. Security reports and privacy requests
 
-When FirstTry reaches end-of-life:
-1. Announcement in CHANGELOG.md (6 months advance notice, if possible)
-2. Deprecation message in app (last version)
-3. Final support period: 3 months after announcement
-4. After final date: App may be removed from Atlassian Marketplace
+- To report a vulnerability, follow [Security](../trust/SECURITY_OVERVIEW.md) and the [Vulnerability Disclosure Policy](../trust/VULNERABILITY_DISCLOSURE_POLICY.md). Do not post security details in public channels.
+- For a privacy or data request, see the [Privacy Policy](../trust/PRIVACY_POLICY.md).
+
+---
+
+## 6. End of support
+
+If the app is withdrawn, notice will be given through the Atlassian Marketplace listing.
 
 ---
 
 ## References
 
-- [SLA.md](SLA.md): Service level agreement (response times + targets)
-- [INCIDENT_RESPONSE_PLAN.md](INCIDENT_RESPONSE_PLAN.md): Severity classification
-- [docs/trust/SECURITY_CONTACT.md](../trust/SECURITY_CONTACT.md): Security contact
+- [SLA](SLA.md): what is and is not committed
+- [Incident Response Plan](INCIDENT_RESPONSE_PLAN.md)
+- [Security Contact](../trust/SECURITY_CONTACT.md)

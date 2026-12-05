@@ -1,166 +1,69 @@
 # Export Specification
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-016  
 
----
-
-## Export Archive Format
-
-FirstTry compliance exports are distributed as ZIP archives containing governance snapshots, audit ledger, and proof markers.
-
-### Archive Structure
-```
-export_firsttry_2026-02-26.zip
-├── manifest.json              # Export metadata + proof markers
-├── ledger.jsonl               # Audit trail (JSON lines)
-├── snapshots/
-│   ├── snapshot_1_2026-02-21.json   # Governance state snapshot
-│   ├── snapshot_2_2026-02-23.json
-│   └── snapshot_3_2026-02-26.json
-├── hashes.txt                 # SHA256 manifest (for offline verification)
-└── README.txt                 # Human-readable export guide
-```
-
-### Manifest Structure (manifest.json)
-```json
-{
-  "export_timestamp": "2026-02-26T11:00:00Z",
-  "export_version": "1.0",
-  "app_version": "0.4.1",
-  "audit_root_hash": "7a3b9c2d1e4f...",
-  "audit_record_count": 147,
-  "snapshot_count": 3,
-  "build_git_sha": "abc123def456...",
-  "build_ui_bundle_hash": "xyz789",
-  "deterministic_zip_hash": "sha256_of_entire_zip",
-  "customer_jira_site": "https://customer.atlassian.net",
-  "export_scope": "complete",
-  "integrity_status": "verified"
-}
-```
-
-### Snapshots (snapshot_N.json)
-Each snapshot contains a point-in-time governance state:
-```json
-{
-  "snapshot_id": 1,
-  "timestamp": "2026-02-21T14:30:00Z",
-  "projects": [
-    {
-      "id": "PROJ1",
-      "name": "Project One",
-      "lead": "user123"
-    }
-  ],
-  "permissions": [
-    {
-      "subject": "user456",
-      "permission": "ADMINISTER_PROJECTS",
-      "resource": "PROJ1"
-    }
-  ]
-}
-```
-
-### Ledger (ledger.jsonl)
-Append-only audit trail, one JSON object per line:
-```json
-{"action":"snapshot","snapshot_id":1,"hash":"abc123","nonce":"xyz","timestamp":"2026-02-21T14:30:00Z"}
-{"action":"export","export_id":"exp_1","hash":"def456","nonce":"uvw","timestamp":"2026-02-26T11:00:00Z"}
-```
-
-### Hash Manifest (hashes.txt)
-SHA256 checksums for offline verification:
-```
-7a3b9c2d1e4f5a6b7c8d9e0f1a2b3c4d  manifest.json
-8b4d0a2e1f6c7a9b3d1e5f2c0a7b4d8e  ledger.jsonl
-a1c3e5f0b8d2a7c5e9f1b3d7a2c6e0f4  snapshots/snapshot_1_2026-02-21.json
-...
-```
+This document describes release 3.0.0, which is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.
 
 ---
 
-## Deterministic ZIP Ordering Rules
+## Who can export
 
-ZIP archives must be created with deterministic ordering to ensure reproducible hashes. Rules:
-
-1. **File order**: Files listed in alphabetical order within the ZIP
-2. **Compression**: All files compressed with DEFLATE (if used); no compression variation
-3. **Timestamps**: All file timestamps set to fixed reference (e.g., 1980-01-01T00:00:00Z)
-4. **Permissions**: All file permissions set to 0644 (standard read)
-5. **No extra headers**: No ZIP comment, no metadata beyond standard ZIP format
-6. **No hidden files**: No dot-files or temporary files
-
-**Determinism check**:
-```bash
-# Create export twice; hashes must match
-sha256sum export_firsttry_2026-02-26_attempt1.zip
-sha256sum export_firsttry_2026-02-26_attempt2.zip
-# Both SHA256 values must be identical
-```
+Exporting an evidence pack requires the Jira global ADMINISTER permission. The permission is checked on the server with the invoking user's identity on every call, and any error denies the export.
 
 ---
 
-## Verification Steps
+## Evidence pack (ZIP)
 
-### Step 1: Download and Extract
-```bash
-unzip export_firsttry_2026-02-26.zip
-cd export_firsttry_2026-02-26
-```
+An evidence pack (format `firsttry-evidence-pack`, format version 3) is a ZIP archive that contains exactly these files:
 
-### Step 2: Verify Hashes (Offline)
-```bash
-sha256sum -c hashes.txt
-# Output: manifest.json: OK
-#         ledger.jsonl: OK
-#         ...
-```
+| File | Content |
+|------|---------|
+| `report.pdf` | Human-readable report of the same evidence; embeds the evidence hash |
+| `evidence.json` | Structured, machine-readable evidence (aggregates and project inventory) |
+| `findings.csv` | The access findings as a table |
+| `project_access.csv` | Access by project, as a table |
+| `group_project_access.csv` | Group access by project, as a table |
+| `manifest.json` | Exact file inventory with the byte length and SHA-256 of every file, the canonical SHA-256 of `evidence.json`, and the generation time |
+| `README.txt` | Format description, how to verify, and what verification does not prove |
+| `verify.mjs` | Offline verifier (Node 18 or later, no dependencies, no network) |
 
-### Step 3: Extract Root Hash
-```bash
-grep "audit_root_hash" manifest.json
-# Output: "audit_root_hash": "7a3b9c2d1e4f..."
-```
+The pack contains no account IDs, names or e-mail addresses.
 
-### Step 4: Verify Ledger Chain
-Use FirstTry offline verification tool (if available):
-```bash
-node tools/verify_ecl_state.mjs --export-dir ./export_firsttry_2026-02-26 \
-  --expected-root-hash 7a3b9c2d1e4f...
-# Output: LEDGER_INTEGRITY_VERIFIED
-```
-
-### Step 5: Manual Spot-Check (Readable)
-```bash
-head -5 ledger.jsonl  # Verify first 5 ledger entries are readable JSON
-tail -5 ledger.jsonl  # Verify last 5 entries are present
-cat snapshots/snapshot_1*.json | jq .timestamp  # Verify snapshot timestamps
-```
+The ZIP is built deterministically, so the same evidence produces the same archive.
 
 ---
 
-## Build Identity and Reproducibility
+## Verifying a pack offline
 
-**Build markers enable reproducibility checks**:
+```
+node verify.mjs <path-to-evidence-pack.zip>
+```
 
-| Marker | Source | Field | Purpose |
-|--------|--------|-------|---------|
-| **Git SHA** | build system | build_git_sha | Reproducible source version |
-| **UI Bundle Hash** | build system | build_ui_bundle_hash | Reproducible gadget build |
-| **App Version** | manifest.yml | app_version | Release version lock |
-| **ZIP Hash** | deterministic build | deterministic_zip_hash | Export artifact fingerprint |
+The expected result is `INTEGRITY_VERIFIED` with exit code 0. Any other result means the pack is damaged, incomplete or modified.
 
-**Reproducibility**: Given the same git SHA + app version, running `forge deploy` and exporting should produce an identical ZIP hash.
+Verification shows that every listed file is present with the recorded size and SHA-256, that no unlisted file is present, that `evidence.json` matches its recorded canonical hash and schema, and that the CSV files match `evidence.json`.
+
+---
+
+## What verification does not prove
+
+Verification proves integrity, not authorship. The pack is unsigned. It does not prove who created the pack, that FirstTry Solutions produced it, or that the Jira data has not changed since collection. Anyone able to rebuild a consistent pack can produce one that verifies.
+
+---
+
+## Export history and downloaded packs
+
+The app keeps an export history in Forge storage with a 90-day time-to-live. A downloaded pack is a file held by the customer. Deleting stored evidence in the app does not change packs that were already downloaded.
 
 ---
 
 ## References
 
-- [LEDGER_CRYPTO_SPEC.md](LEDGER_CRYPTO_SPEC.md): Ledger hash chain formula
-- [SERIALIZATION_SCHEMA.md](SERIALIZATION_SCHEMA.md): JSON serialization rules
-- [ARCHITECTURE.md](ARCHITECTURE.md): Export component details
+- [Ledger Crypto Spec](LEDGER_CRYPTO_SPEC.md)
+- [Serialization Schema](SERIALIZATION_SCHEMA.md)
+- [Offline verification of evidence packs](../procurement/offline-proof-pack-verification.md)
+- [Data Flow](DATA_FLOW.md)
