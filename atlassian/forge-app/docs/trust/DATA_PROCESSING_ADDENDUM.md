@@ -55,8 +55,8 @@ Atlassian's own data processing addendum does not cover Marketplace apps. It gov
 | Category | Data | Handling |
 |----------|------|----------|
 | Jira user account data | Account ID, display name, e-mail address, account type | Read in memory only during an administrator-initiated evidence collection. Not stored, not logged, not exported |
-| Deletion-confirmation binding | SHA-256 hash of a random token combined with the administrator's account ID (pseudonymous; never the raw account ID) | Stored for up to 10 minutes, replaced when used |
-| Governance evidence | Counts by account type, project keys and names, group names, role names, findings | Stored in the Customer's Forge storage for 90 days. These are not personal data unless the Customer has named a project, group or role after a person |
+| Deletion-confirmation binding | SHA-256 hash of a random token combined with the administrator's account ID (pseudonymous personal data; never the raw account ID) | Stored with a 10-minute expiry that the app enforces itself (an expired or used record is refused). It is replaced when used. Atlassian removes expired records asynchronously, documented up to 48 hours, so a record can remain physically present after it has expired |
+| Governance evidence | Counts by account type, project keys and names, group names, role names, findings | Stored in the Customer's Forge storage for 90 days. These names are defined by the Customer, not read from Jira user profiles. They can contain personal information if the Customer has named a project, group or role after a person or included a person's name, and the app cannot detect that. Raw Jira user names, e-mail addresses and account IDs are not stored |
 
 No special categories of personal data are intended to be processed.
 
@@ -96,15 +96,17 @@ If the Provider proposes to engage a sub-processor in future, it will give the C
 
 ---
 
-## 10. Assistance with data subject requests
+## 10. Assistance with data subject requests, security, impact assessments and consultations
 
 The Provider has no copy of End User Data, so it cannot respond to a data subject request directly. If the Provider receives a request from a data subject, it will direct the data subject to the Customer and will not respond on the Customer's behalf unless the Customer instructs it to. The Provider will give the Customer reasonable assistance, by providing information about how the app processes data, to help the Customer respond. A Jira administrator can delete stored evidence in the app. Requests can be sent to contact.us@opsiq.solutions.
+
+Taking into account the nature of the processing and the information available to the Provider, the Provider will assist the Customer in ensuring compliance with its obligations under Articles 32 to 36 GDPR (and the equivalent provisions of the other Data Protection Law). In particular, the Provider will (a) describe the security measures in Annex II and keep that description accurate (Article 32); (b) assist with personal data breaches as set out in section 11 (Articles 33 and 34); and (c) provide, on written request, the information about the app's processing that the Customer reasonably needs for a data protection impact assessment and for any prior consultation with a supervisory authority (Articles 35 and 36). The Provider has no access to the Customer's installation data, so its assistance consists of information about how the app processes data; the Customer remains responsible for carrying out the assessment and any consultation.
 
 ---
 
 ## 11. Personal data breach
 
-The Provider will notify the Customer of a personal data breach affecting End User Data without undue delay and within 48 hours of becoming aware of it. Notice will be sent to the Customer's Atlassian-visible contact for the site, or through Atlassian where no other contact is available. The notice will describe the nature of the breach, the data affected where known, and the measures taken or proposed. The Provider will give the Customer reasonable assistance with the Customer's own notification duties.
+The Provider will notify the Customer of a personal data breach affecting End User Data without undue delay and within 48 hours of becoming aware of it. Notice will be sent to the Customer's Atlassian-visible contact for the site, or through Atlassian where no other contact is available. The notice will describe the nature of the breach, the data affected where known, and the measures taken or proposed. The Provider will give the Customer assistance with the Customer's own notification duties to the supervisory authority and to data subjects (Articles 33 and 34 GDPR), within the information available to the Provider.
 
 ---
 
@@ -114,13 +116,14 @@ The Provider will notify the Customer of a personal data breach affecting End Us
 - Stored evidence expires 90 days after it is written. The app refuses to read expired records, and Atlassian removes them asynchronously (documented up to 48 hours).
 - Evidence packs that were already downloaded are held by the Customer and are not affected by deletion in the app. The Customer can use an evidence pack to retain a copy of its evidence. A pack contains no account IDs, names or e-mail addresses.
 - On uninstall, Atlassian removes the app's storage. Soft-deleted copies and backups are kept under Atlassian's own retention policy, documented as 28 days after uninstall in Atlassian's Forge storage documentation. This is controlled by Atlassian, and the Provider cannot shorten it.
-- The Provider holds no copy of End User Data to delete or return.
+- **Customer's choice at termination.** When the provision of the app ends, the Customer chooses whether stored evidence is deleted or returned, and the Provider will act on that choice within the limits of what the app can do. To have it returned, the Customer's Jira administrator exports an evidence pack before uninstalling; the pack contains the derived evidence only, because the app does not store raw Jira user data. To have it deleted, the administrator deletes the stored evidence in the app and, or, uninstalls the app. On request, the Provider will confirm in writing that it holds no copy of End User Data. The Provider does not retain End User Data after termination unless applicable law requires it to; the platform retention described above is controlled by Atlassian.
+- The Provider holds no copy of End User Data to delete or return, and has no means of exporting or deleting data in the Customer's installation itself.
 
 ---
 
 ## 13. Audits and information
 
-The Provider makes the information needed to demonstrate compliance with this DPA available in writing through this Trust Center. The Provider will answer reasonable written questions from the Customer sent to contact.us@opsiq.solutions. Because no Provider-operated system holds End User Data, an on-site audit would not give access to End User Data; the Provider and the Customer will agree on a suitable method if the Customer's regulator requires more.
+The Provider makes available to the Customer all information necessary to demonstrate compliance with this DPA and with Article 28 GDPR, and allows for and contributes to audits, including inspections, conducted by the Customer or by an auditor mandated by the Customer. Audits are subject to reasonable written notice, confidentiality obligations and the protection of other customers' information. The Provider makes this information available in writing through this Trust Center and will answer written questions sent to contact.us@opsiq.solutions. Because no Provider-operated system holds End User Data, an inspection of the Provider's premises would not give access to End User Data; the Provider and the Customer will agree on a suitable method of audit and inspection, and this paragraph does not limit any audit or inspection right of the Customer, its auditor or a supervisory authority under Data Protection Law. The Provider will inform the Customer if it considers that an audit instruction infringes Data Protection Law.
 
 ---
 
@@ -138,8 +141,9 @@ For End User Data that is personal information under the CCPA, the Provider acts
 
 ## 16. Liability, precedence and changes
 
-- Liability under this DPA is subject to the limits in the End User Terms.
+- Liability under this DPA is subject to the limits in the End User Terms, except to the extent that Data Protection Law does not allow liability to be limited or a data subject's rights to be restricted.
 - If this DPA conflicts with the End User Terms about the processing of End User Data, this DPA prevails. If it conflicts with Atlassian's terms that bind the Customer and Atlassian, those terms prevail as between the Customer and Atlassian.
+- Nothing in this DPA or in the End User Terms reduces an obligation that Data Protection Law imposes on the Provider as a processor, or the rights of data subjects. Where Data Protection Law requires a stricter obligation than this DPA states, the stricter obligation applies.
 - When this DPA changes, this page is updated with a new version number and effective date.
 
 ---
@@ -150,7 +154,7 @@ For End User Data that is personal information under the CCPA, the Provider acts
 |------|--------|
 | Frequency | Only when a Jira administrator starts a collection, an export or a deletion |
 | Data location | Customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site |
-| Retention | 90 days (not configurable) for snapshots, integrity chain entries and the history index; 10 minutes for the deletion-confirmation record |
+| Retention | 90 days (not configurable) for snapshots, integrity chain entries and the history index; 10 minutes (logical expiry, enforced by the app) for the deletion-confirmation record, which Atlassian removes physically and asynchronously, documented up to 48 hours |
 | Sub-processors | None engaged by the Provider; Atlassian is the hosting platform (Annex III) |
 | Contact | contact.us@opsiq.solutions |
 
@@ -161,10 +165,10 @@ For End User Data that is personal information under the CCPA, the Provider acts
 1. **Administrator authorisation.** Collection, export and deletion require the Jira global ADMINISTER permission, checked on the server with the invoking user's identity (`GET /rest/api/3/mypermissions`) on every call. Any error denies the action.
 2. **Read-only Jira access.** Three scopes only: `read:jira-user`, `read:jira-work`, `storage:app`. No write access to Jira.
 3. **No egress.** No remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
-4. **Data minimisation.** Account IDs, names and e-mail addresses are read in memory only and are not stored, logged or exported.
+4. **Data minimisation.** Account IDs, names and e-mail addresses of Jira users are read in memory only and are not stored, logged or exported. The one stored value derived from an account ID is the pseudonymous deletion-confirmation binding (item 7).
 5. **Storage.** Forge key-value storage in the Customer's installation, in the data-residency location of the host site. 90-day time-to-live that is not configurable; expired records are refused on read.
 6. **Integrity.** Tamper-evident SHA-256 hash chain of snapshots. Evidence pack with manifest.json (SHA-256 of every file) and the verify.mjs offline verifier (Node 18 or later, no network). Verification proves integrity, not authorship; the pack is unsigned.
-7. **Deletion safeguards.** Typed DELETE confirmation; staged, oldest-first deletion of large histories; the deletion-confirmation record is a one-way hash binding that is stored for 10 minutes, replaced when used, and never holds the raw account ID.
+7. **Deletion safeguards.** Typed DELETE confirmation; staged, oldest-first deletion of large histories; the deletion-confirmation record is a one-way hash binding of a random token and the administrator's account ID. It expires after 10 minutes (the app enforces this itself), is replaced when used, and never holds the raw account ID or the token. Atlassian removes expired records asynchronously (documented up to 48 hours).
 8. **Logging.** Hosted logs contain no account IDs, names or e-mail addresses. A deletion-confirmation record appears only as an 8-character hexadecimal prefix.
 9. **Platform controls.** Runtime isolation, tenant isolation, encryption and infrastructure security are provided by Atlassian's Forge platform.
 

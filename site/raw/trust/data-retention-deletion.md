@@ -13,7 +13,7 @@ This short page summarises the topic for release 3.0.0 of the app and points to 
 
 ## Retention periods
 
-Snapshots, integrity chain entries and the history index: 90 days (not configurable). Deletion-confirmation record: 10 minutes.
+Snapshots, integrity chain entries and the history index: 90 days (not configurable). Deletion-confirmation record: expires after 10 minutes (enforced by the app; Atlassian removes it physically and asynchronously, documented up to 48 hours).
 
 ## Deletion process
 

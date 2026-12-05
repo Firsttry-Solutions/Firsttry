@@ -214,7 +214,7 @@
 <h2 id="3-personal-data-accessed-in-memory">3. Personal data accessed in memory<a href="#3-personal-data-accessed-in-memory" class="anchor-link" aria-label="Link to section: 3. Personal data accessed in memory">&#182;</a></h2>
 <p>During an evidence collection that a Jira administrator starts, the app reads the Jira user list through the Jira API. For each account it reads the account ID, display name, e-mail address and account type. It uses this only to count and classify accounts (for example by account type) while the collection runs.</p>
 <p>These values are held in memory for the duration of the collection. They are <strong>not stored, not logged and not exported</strong>. The evidence pack contains no account IDs, names or e-mail addresses, and the hosted logs contain none.</p>
-<p>The app also reads projects, project roles, groups and permission schemes. Project keys and names and group and role names are business configuration data, but they can include personal names if a customer has named a project, group or role after a person.</p>
+<p>The app also reads projects, project roles, groups and permission schemes. Unlike Jira user names, e-mail addresses and account IDs, project keys and names and group and role names are stored in snapshots for 90 days and can appear in the evidence pack. They are names that the customer defines, not read from user profiles, but they can contain personal information if the customer has named a project, group or role after a person or included a person&#39;s name. The app cannot detect this.</p>
 <hr>
 <h2 id="4-what-is-stored">4. What is stored<a href="#4-what-is-stored" class="anchor-link" aria-label="Link to section: 4. What is stored">&#182;</a></h2>
 <p>The following is stored in Forge key-value storage (KVS) in the customer&#39;s own installation of the app:</p>
@@ -257,16 +257,16 @@
 <p>Snapshots, integrity chain entries and the history index carry a 90-day time-to-live. The 90-day period is not configurable.</p>
 <h3 id="what-is-not-stored">What is not stored<a href="#what-is-not-stored" class="anchor-link" aria-label="Link to section: What is not stored">&#182;</a></h3>
 <ul>
-<li>Account IDs, display names and e-mail addresses of Jira users</li>
+<li>Account IDs, display names and e-mail addresses of Jira users. The deletion-confirmation record in section 6 is derived from an administrator&#39;s account ID but does not contain it.</li>
 <li>Jira issue content, comments or attachments</li>
-<li>Credentials, tokens or secrets of any kind</li>
+<li>Passwords, API tokens or other credentials or secrets. The only token-related value stored is the one-way hash in the deletion-confirmation record (section 6); the random token itself is held only by the administrator&#39;s browser session and is not stored.</li>
 </ul>
 <hr>
 <h2 id="5-retention">5. Retention<a href="#5-retention" class="anchor-link" aria-label="Link to section: 5. Retention">&#182;</a></h2>
 <p>Stored evidence expires 90 days after it is written. The app refuses to read an expired record even before the platform has physically removed it. Atlassian removes expired time-to-live data asynchronously; Atlassian documents this as taking up to 48 hours.</p>
 <hr>
 <h2 id="6-deletion-confirmation-record">6. Deletion-confirmation record<a href="#6-deletion-confirmation-record" class="anchor-link" aria-label="Link to section: 6. Deletion-confirmation record">&#182;</a></h2>
-<p>Before stored evidence is deleted, the app asks the administrator to confirm. To bind the confirmation to the administrator who asked for it, the app stores for 10 minutes a record that holds a SHA-256 hash of a random token combined with the administrator&#39;s account ID. This is a one-way, pseudonymous binding. The raw account ID is never stored. The record is replaced when it is used, and it expires after 10 minutes.</p>
+<p>Before stored evidence is deleted, the app asks the administrator to confirm. To bind the confirmation to the administrator who asked for it, the app stores for 10 minutes a record that holds a SHA-256 hash of a random token combined with the administrator&#39;s account ID. This is a one-way, pseudonymous binding. The raw account ID and the token itself are never stored. The record is replaced when it is used. It expires 10 minutes after it is issued: the app checks the expiry time itself and refuses an expired or used record. Atlassian removes expired records asynchronously, documented as taking up to 48 hours, so a record can remain physically present after it has expired. In our staging test, a record was still present 10 minutes and 18 seconds after it was issued.</p>
 <p>This record is pseudonymous personal data. It is <strong>not claimed to be anonymous</strong>. The logs contain only an 8-character hexadecimal prefix of it as a reference.</p>
 <hr>
 <h2 id="7-deleting-data">7. Deleting data<a href="#7-deleting-data" class="anchor-link" aria-label="Link to section: 7. Deleting data">&#182;</a></h2>

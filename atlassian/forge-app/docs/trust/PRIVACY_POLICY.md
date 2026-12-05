@@ -32,7 +32,7 @@ During an evidence collection that a Jira administrator starts, the app reads th
 
 These values are held in memory for the duration of the collection. They are **not stored, not logged and not exported**. The evidence pack contains no account IDs, names or e-mail addresses, and the hosted logs contain none.
 
-The app also reads projects, project roles, groups and permission schemes. Project keys and names and group and role names are business configuration data, but they can include personal names if a customer has named a project, group or role after a person.
+The app also reads projects, project roles, groups and permission schemes. Unlike Jira user names, e-mail addresses and account IDs, project keys and names and group and role names are stored in snapshots for 90 days and can appear in the evidence pack. They are names that the customer defines, not read from user profiles, but they can contain personal information if the customer has named a project, group or role after a person or included a person's name. The app cannot detect this.
 
 ---
 
@@ -54,9 +54,9 @@ Snapshots, integrity chain entries and the history index carry a 90-day time-to-
 
 ### What is not stored
 
-- Account IDs, display names and e-mail addresses of Jira users
+- Account IDs, display names and e-mail addresses of Jira users. The deletion-confirmation record in section 6 is derived from an administrator's account ID but does not contain it.
 - Jira issue content, comments or attachments
-- Credentials, tokens or secrets of any kind
+- Passwords, API tokens or other credentials or secrets. The only token-related value stored is the one-way hash in the deletion-confirmation record (section 6); the random token itself is held only by the administrator's browser session and is not stored.
 
 ---
 
@@ -68,7 +68,7 @@ Stored evidence expires 90 days after it is written. The app refuses to read an 
 
 ## 6. Deletion-confirmation record
 
-Before stored evidence is deleted, the app asks the administrator to confirm. To bind the confirmation to the administrator who asked for it, the app stores for 10 minutes a record that holds a SHA-256 hash of a random token combined with the administrator's account ID. This is a one-way, pseudonymous binding. The raw account ID is never stored. The record is replaced when it is used, and it expires after 10 minutes.
+Before stored evidence is deleted, the app asks the administrator to confirm. To bind the confirmation to the administrator who asked for it, the app stores for 10 minutes a record that holds a SHA-256 hash of a random token combined with the administrator's account ID. This is a one-way, pseudonymous binding. The raw account ID and the token itself are never stored. The record is replaced when it is used. It expires 10 minutes after it is issued: the app checks the expiry time itself and refuses an expired or used record. Atlassian removes expired records asynchronously, documented as taking up to 48 hours, so a record can remain physically present after it has expired. In our staging test, a record was still present 10 minutes and 18 seconds after it was issued.
 
 This record is pseudonymous personal data. It is **not claimed to be anonymous**. The logs contain only an 8-character hexadecimal prefix of it as a reference.
 
