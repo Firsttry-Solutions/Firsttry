@@ -205,6 +205,12 @@
           "doc_id": "FT-TRUST-015"
         },
         {
+          "title": "Getting Started",
+          "src": "atlassian/forge-app/docs/trust/GETTING_STARTED.md",
+          "route": "trust/getting-started.html",
+          "doc_id": "FT-TRUST-030"
+        },
+        {
           "title": "Export Spec",
           "src": "atlassian/forge-app/docs/trust/EXPORT_SPEC.md",
           "route": "trust/export-spec.html",
