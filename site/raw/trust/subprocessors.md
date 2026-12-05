@@ -13,11 +13,11 @@ This short page summarises the topic for release 3.0.0 of the app and points to 
 
 ## Subprocessors
 
-FirstTry Solutions does not engage any sub-processor. Atlassian is the hosting platform, engaged by the customer under the customer's own agreement with Atlassian.
+FirstTry Solutions engages Atlassian as its sub-processor for the Atlassian Forge platform on which the app runs (Atlassian Forge Data Processing Addendum, section 1.2(a)). Atlassian's own sub-processors are listed at https://www.atlassian.com/legal/sub-processors (section 1.9). FirstTry Solutions engages no other sub-processor. The app has no egress, but that does not mean that Atlassian's processing or international transfers are absent; see [Subprocessors](SUBPROCESSORS.md).
 
 ## Purpose
 
-Atlassian provides the Forge runtime, Forge storage and Jira Cloud on which the app runs.
+Atlassian provides the Forge runtime and Forge storage on which the app runs, in the customer's Jira Cloud installation.
 
 ## Location
 
@@ -25,6 +25,6 @@ Data stays in the customer's Atlassian-hosted Forge storage, in the data-residen
 
 ## Updates
 
-If FirstTry Solutions ever proposes to engage a sub-processor, it will update the Subprocessors page and give notice through the Atlassian Marketplace listing before the engagement begins.
+Changes to Atlassian's sub-processors are passed on through the Subprocessors page and the Atlassian Marketplace listing as set out there. If FirstTry Solutions proposes to engage any other sub-processor, it will do the same before the engagement begins.
 
 Questions: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)

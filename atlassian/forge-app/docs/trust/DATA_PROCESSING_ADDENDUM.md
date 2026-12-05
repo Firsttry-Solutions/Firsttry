@@ -33,7 +33,7 @@ Publishing this page does not by itself create an agreement. This DPA forms part
 - If the version shown to you does not reference this DPA, contact contact.us@opsiq.solutions to have this DPA concluded with you.
 - This page does not claim that this DPA applies to a Customer earlier than that.
 
-Atlassian's own data processing addendum does not cover Marketplace apps. It governs the Customer's relationship with Atlassian, not with the Provider.
+Atlassian's own data processing addendum for Jira Cloud does not cover Marketplace apps. It governs the Customer's relationship with Atlassian, not with the Provider. The Provider's relationship with Atlassian for the Forge platform is described in section 9.
 
 ---
 
@@ -90,11 +90,19 @@ The Provider implements the technical and organisational measures in Annex II.
 
 ## 9. Sub-processors
 
-The Provider does not engage any sub-processor. Atlassian is the hosting platform (Forge runtime and Forge storage) and is engaged by the Customer under the Customer's own agreement with Atlassian, including Atlassian's data processing addendum and the Forge data processing terms.
+**Atlassian as the Provider's sub-processor.** The Provider engages Atlassian Pty Ltd (ABN 53 102 443 916) to host and run the app on the Atlassian Forge platform (Forge runtime and Forge storage). Where Atlassian processes End User Data on the Provider's behalf in doing so, Atlassian acts as a processor or sub-processor of the Provider under section 1.2(a) of the [Atlassian Forge Data Processing Addendum](https://developer.atlassian.com/platform/forge/resources/Forge-Data-Processing-Addendum.pdf) (the "Forge DPA"). As the Customer's processor, the Provider therefore treats Atlassian as its sub-processor for that processing. The Forge DPA is an agreement between the Provider, as a Forge developer, and Atlassian; the Customer is not a party to it. The Customer's own agreements with Atlassian for Jira Cloud are separate and are not affected.
 
-If the Provider proposes to engage a sub-processor in future, it will give the Customer notice by updating the [Subprocessors](SUBPROCESSORS.md) page and through the Atlassian Marketplace listing before the engagement begins. The Customer may object by uninstalling the app. The Provider will bind any sub-processor to data protection obligations no less protective than this DPA.
+**Atlassian's own sub-processors.** Under section 1.9 of the Forge DPA, the Provider consents to Atlassian engaging sub-processors, provided that Atlassian keeps an up-to-date list at [https://www.atlassian.com/legal/sub-processors](https://www.atlassian.com/legal/sub-processors) with a mechanism to subscribe to notice of new sub-processors, enters into a written agreement with each sub-processor that requires it to protect End User Personal Data to the standard of the Forge DPA, and remains liable to the Provider if a sub-processor fails to meet its data protection obligations. The Provider does not control that list and does not keep a copy of it.
+
+**Authorisation.** The Customer gives the Provider general written authorisation to use Atlassian as a sub-processor on these terms, including Atlassian's engagement of its own sub-processors under section 1.9 of the Forge DPA. Nothing in this section limits the Provider's responsibility to the Customer under Article 28(4) GDPR.
+
+**No other sub-processor.** The Provider does not engage any other sub-processor and has not selected any other external service to process End User Data. The app has no egress and calls no third-party service. The absence of egress does not mean that no sub-processor or international transfer is involved: processing by Atlassian and its sub-processors takes place on Atlassian's platform and is described in Atlassian's documents.
+
+**Changes and objection.** The Provider will subscribe to Atlassian's notifications of new sub-processors and will inform the Customer of a change that it learns of by updating the [Subprocessors](SUBPROCESSORS.md) page and through the Atlassian Marketplace listing as soon as reasonably practicable after it receives Atlassian's notice. Atlassian's notice to the Provider is given at least 14 days before a new sub-processor may process End User Personal Data. The Customer may object in writing to contact.us@opsiq.solutions on reasonable grounds relating to data protection. The Provider will consider the objection in good faith and, where the grounds are reasonable, will raise it with Atlassian within Atlassian's notice period. The Provider cannot promise the outcome: under section 1.9 of the Forge DPA the objection right belongs to the Provider and, if the matter is not resolved, Atlassian's contractual remedy is termination of the Forge terms. If the Customer does not accept a change, it may stop the processing by uninstalling the app.
 
 ---
+
+## 10.---
 
 ## 10. Assistance with data subject requests, security, impact assessments and consultations
 
@@ -129,7 +137,9 @@ The Provider makes available to the Customer all information necessary to demons
 
 ## 14. International transfers
 
-The Provider does not transfer End User Data out of Atlassian's platform: the app has no egress. End User Data stays in the Customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site. Any transfer carried out by Atlassian is governed by the Customer's agreement with Atlassian.
+The Provider does not itself transfer End User Data and does not receive a copy of it, and the app has no egress. This does not mean that no international transfer takes place. End User Data is stored in the Customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site, and is processed on Atlassian's platform. Atlassian and its sub-processors may process personal data in other countries; the locations are described in [Atlassian's Data Transfer Impact Assessment](https://www.atlassian.com/legal/data-transfer-impact-assessment) and in Atlassian's sub-processor list (https://www.atlassian.com/legal/sub-processors).
+
+For transfers between the Provider and Atlassian that are Restricted Transfers, section 1.6 of the Forge DPA applies the standard contractual clauses (including the UK Addendum and the Swiss modifications) where the applicable data protection law requires appropriate safeguards. Atlassian also states that it participates in and certifies compliance with the EU-U.S. Data Privacy Framework. These are Atlassian's arrangements, and the Provider does not control them. Any transfer in connection with the Customer's own Jira Cloud agreements with Atlassian is governed by those agreements.
 
 ---
 
@@ -155,7 +165,7 @@ For End User Data that is personal information under the CCPA, the Provider acts
 | Frequency | Only when a Jira administrator starts a collection, an export or a deletion |
 | Data location | Customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site |
 | Retention | 90 days (not configurable) for snapshots, integrity chain entries and the history index; 10 minutes (logical expiry, enforced by the app) for the deletion-confirmation record, which Atlassian removes physically and asynchronously, documented up to 48 hours |
-| Sub-processors | None engaged by the Provider; Atlassian is the hosting platform (Annex III) |
+| Sub-processors | Atlassian (Forge platform) under the Forge DPA, and Atlassian's own sub-processors under section 1.9 of the Forge DPA; no other sub-processor (Annex III) |
 | Contact | contact.us@opsiq.solutions |
 
 ---
@@ -178,9 +188,12 @@ No certification is claimed. The app is NOT certified, NOT SOC 2 compliant and N
 
 ## Annex III. Sub-processors
 
-| Sub-processor | Engaged by Provider | Note |
-|---------------|---------------------|------|
-| None | Not applicable | Atlassian is the hosting platform engaged by the Customer under the Customer's own agreement with Atlassian |
+| Sub-processor | Engaged by | Processing | Terms |
+|---------------|------------|------------|-------|
+| Atlassian Pty Ltd (ABN 53 102 443 916) | The Provider | Hosting and running the app: Forge runtime and Forge storage in the Customer's installation, in the data-residency location of the host Jira site | Forge DPA, section 1.2(a) (Atlassian as processor or sub-processor of the Provider) |
+| Atlassian's own sub-processors | Atlassian | As described in Atlassian's list (https://www.atlassian.com/legal/sub-processors) | Forge DPA, section 1.9; the Provider does not control the list |
+
+No other sub-processor is engaged by the Provider.
 
 ---
 

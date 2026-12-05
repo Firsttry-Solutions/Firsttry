@@ -98,7 +98,9 @@ Data stays in the customer's Atlassian-hosted Forge storage, in the data-residen
 
 ## 10. Sub-processors and sharing
 
-FirstTry Solutions does not use any sub-processor. Atlassian is the hosting platform and is engaged by the customer under the customer's own agreements with Atlassian. See [Subprocessors](SUBPROCESSORS.md).
+FirstTry Solutions engages Atlassian as its sub-processor for the Atlassian Forge platform (Forge runtime and Forge storage) on which the app runs. Where Atlassian processes personal data on FirstTry Solutions' behalf in doing so, Atlassian acts as a processor or sub-processor under section 1.2(a) of the Atlassian Forge Data Processing Addendum, and Atlassian's own sub-processors are listed by Atlassian at https://www.atlassian.com/legal/sub-processors. FirstTry Solutions does not engage any other sub-processor and has not selected any other external service to process this data. The Forge Data Processing Addendum is between FirstTry Solutions and Atlassian; your own agreements with Atlassian for Jira Cloud are separate. See [Subprocessors](SUBPROCESSORS.md) and the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md), which also sets out how customers are told of changes and can object.
+
+The app has no egress, but that does not mean that no international transfer takes place: Atlassian and its sub-processors may process personal data in other countries under Atlassian's transfer safeguards, which are described in section 14 of the Data Processing Agreement.
 
 The app does not send data to any service outside Atlassian's platform. Because FirstTry Solutions does not receive the data, it is not used for advertising, profiling, analytics or model training, and it is not sold.
 

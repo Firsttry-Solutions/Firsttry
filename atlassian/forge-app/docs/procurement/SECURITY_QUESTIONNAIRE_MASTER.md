@@ -92,7 +92,7 @@ A: Data stays in the data-residency location of the host Jira site; the app does
 ## Supply Chain and Dependencies
 
 **Q: Who are the sub-processors?**  
-A: FirstTry Solutions does not engage any sub-processor. Atlassian is the hosting platform under the customer's own agreement with Atlassian. See [SUBPROCESSORS.md](../trust/SUBPROCESSORS.md).
+A: FirstTry Solutions engages Atlassian as its sub-processor for the Forge platform on which the app runs (Atlassian Forge Data Processing Addendum, section 1.2(a)); Atlassian's own sub-processors are listed at https://www.atlassian.com/legal/sub-processors (section 1.9). FirstTry Solutions engages no other sub-processor and the app has no egress, which does not mean that Atlassian's processing or international transfers are absent. See [SUBPROCESSORS.md](../trust/SUBPROCESSORS.md).
 
 **Q: How are dependencies checked?**  
 A: Dependencies are audited as part of the build process. See [CI_CD_EVIDENCE.md](../operations/CI_CD_EVIDENCE.md).
