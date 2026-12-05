@@ -10,6 +10,17 @@ This guide is for Jira site administrators using release 3.0.0 of "FirstTry: Aud
 
 ---
 
+## Known limitation in release 3.0.0: project coverage and "resolved" findings
+
+In release 3.0.0 the app reads the projects that the app itself can see. It does not independently verify that every project on your site was read, even when the dashboard says the evidence was read completely, and even though a pack's report states "Complete: users true, projects true" for the projects the app could see.
+
+- **Check coverage.** Before you rely on an absence of findings, compare the projects in the evidence with the projects in Jira (Jira settings, Projects). A matching count is not proof that the same projects were read, because two different sets of projects can have the same size. Compare project keys, not only the number, and treat any project you cannot match as not covered.
+- **A finding that disappears is not proof of a fix.** A later snapshot can drop a finding because a project is no longer visible to the app, not because the risk was removed. Confirm in Jira before you treat any finding as resolved.
+- **Existing evidence is not rewritten.** Snapshots and packs created by 3.0.0 keep this limitation. Hashes and verification are unaffected: verification proves integrity, not coverage.
+- **A correction is being prepared.** This page will say when it is released.
+
+---
+
 ## 1. What it does
 
 FirstTry reads who can access which projects on your Jira Cloud site (users, projects, project roles, groups and permission schemes), counts and classifies accounts, and lists findings. It keeps dated snapshots and lets an administrator export an evidence pack that anyone can verify offline. It is read-only: it never changes Jira permissions or data.
@@ -48,7 +59,7 @@ Only Jira administrators can run, export or delete; the check happens on the ser
 
 ## 5. Understanding the findings
 
-Each finding states what was detected, why it matters, the data source, its limits and what to check in Jira. Finding types in this release include projects that any signed-in user can browse (`ANY_LOGGED_IN_BROWSE`), permissions granted directly to individual users (`DIRECT_USER_GRANTS`), groups with project administration rights (`GROUP_PROJECT_ADMINISTRATION`), public or anonymous project access (`PUBLIC_PROJECT_ACCESS`) and team-managed projects, which are indicative only (`TEAM_MANAGED_INDICATIVE`). A finding is a prompt to check your configuration, not a verdict that something is wrong.
+Each finding states what was detected, why it matters, the data source, its limits and what to check in Jira. Finding types in this release include projects that any signed-in user can browse (`ANY_LOGGED_IN_BROWSE`), permissions granted directly to individual users (`DIRECT_USER_GRANTS`), groups with project administration rights (`GROUP_PROJECT_ADMINISTRATION`), public or anonymous project access (`PUBLIC_PROJECT_ACCESS`) and team-managed projects, which are indicative only (`TEAM_MANAGED_INDICATIVE`). A finding is a prompt to check your configuration, not a verdict that something is wrong. A finding that stops appearing is not proof that it was fixed (see the known limitation above).
 
 ---
 
@@ -82,6 +93,7 @@ Sample findings from that test site (vendor-owned data, 25 projects): ANY_LOGGED
 ## 7. What it does not evaluate
 
 - Issue content, comments or attachments, and anything outside Jira Cloud project access.
+- Whether every project on your site was read. Release 3.0.0 reports the projects the app can see (see the known limitation above).
 - Nested groups are not expanded. Individual users are counted, not listed.
 - Customer and portal accounts are not necessarily covered by an any-signed-in-user grant.
 - Team-managed projects are indicative only, because Atlassian does not document permission-scheme data for them.
