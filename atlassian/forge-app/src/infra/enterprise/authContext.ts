@@ -1,0 +1,91 @@
+/**
+ * `buildAuthContext` and the runtime authoriser (R66 runtime builder F): the per-invocation path identity -> tenant -> administrator/role -> licence -> separation.
+ *
+ *  - identity: ONLY `request.context.accountId` (payload, call.payload and top-level fields are ignored); the actor comes from the injected actor service.
+ *  - tenant: ONLY the installation context (`cloudId` / `installContext`), never the payload.
+ *  - administrator: the live tri-state probe, ONE request per decision (onceProbe), no cross-request cache; a failed check is retryable, not a verdict.
+ *  - role slots: ONLY from `deps.roleSlots` (assignment records read from storage by the owning module); never from the payload; invoked only after a verified
+ *    administrator and only for a persistable actor.
+ *  - licence: read lazily through `deps.license` AFTER the administrator check, so a non-administrator learns nothing about entitlement.
+ *  - capabilities of the context: the central decision per capability (administrator, licence and tier folded in). Lifetime short (default 60 s); invocation id
+ *    from the platform when exposed (UNVERIFIED) else derived from the per-invocation sealer.
+ * No module-level state: everything lives in the call.
+ */
+import { authorize as centralAuthorize, authorizeFeature, buildAuthorizationInputs, type AuthorizationInputs, type ProbeOutcome } from '../../domain/enterprise/assurance/authorize';
+import { issueAuthContext } from '../../domain/enterprise/decisions/authz';
+import { CAPABILITIES, ADMIN_CHECK_FROM_PROBE, AUTH_CONTEXT_DEFAULT_LIFETIME_MS, AUTH_ROLE_SLOTS, type AuthDecision, type AuthDenialReason, type Capability } from '../../domain/enterprise/sharedContracts';
+import { CAPABILITY_TIER, FEATURE_POLICY } from '../../domain/enterprise/capabilityTiers';
+import type { EnterpriseDeps, AuthRequirement } from '../../resolvers/enterprise/registry';
+import type { Authority, Attribution, GuardedDecision, RefusalEnvelope } from '../../resolvers/enterprise/authority';
+import { onceProbe } from './permissionProbe';
+import { NO_ACTOR } from '../../domain/enterprise/actorRef';
+
+const deny = (capability: Capability, reason: AuthDenialReason): GuardedDecision => Object.freeze({ allow: false as const, capability, reason });
+const TOKEN = /^[A-Za-z0-9][A-Za-z0-9:._-]{7,127}$/;
+
+export const IDENTITY_NOT_APPROVED_ENVELOPE: RefusalEnvelope = Object.freeze({
+  ok: false as const, status: 'IDENTITY_PERSISTENCE_NOT_APPROVED' as const, retryable: false, debugCode: 'IDENTITY_PERSISTENCE_NOT_APPROVED',
+  reason: 'Recording who performed this action is not enabled for this installation. No change was made.',
+});
+export const IDENTITY_SECRET_ENVELOPE: RefusalEnvelope = Object.freeze({
+  ok: false as const, status: 'IDENTITY_SECRET_UNAVAILABLE' as const, retryable: false, debugCode: 'IDENTITY_SECRET_UNAVAILABLE',
+  reason: 'Recording who performed this action is unavailable for this installation right now. No change was made.',
+});
+
+/**
+ * Build the authority for ONE invocation and ONE required capability. Returns the guarded decision: a denial value, or an allow carrying the sealed context.
+ * Programming errors (malformed ids from a broken port) throw; the guard turns a throw into the explicit retryable PERMISSION_CHECK_FAILED denial.
+ */
+export async function buildAuthContext(request: unknown, deps: EnterpriseDeps, capability: Capability, requirement: AuthRequirement = { attribution: 'PERSON_ATTRIBUTED_WRITE', separation: null }): Promise<GuardedDecision> {
+  const sealer = deps.sealer();                                   // fresh per-invocation key
+  const nowMs = deps.clock.nowMs();
+  const ctx = request !== null && typeof request === 'object' ? (request as { context?: unknown }).context : undefined;
+  const accountId = ctx !== null && typeof ctx === 'object' ? (ctx as { accountId?: unknown }).accountId : undefined;
+  const ephemeral = { hmacSha256Hex: (m: string) => sealer.seal(`actor-ephemeral:v1|${m}`) };
+  const resolution = deps.actors.resolve
+    ? deps.actors.resolve(accountId, ephemeral)
+    : (() => { const a = typeof accountId === 'string' ? deps.actors.derive(accountId) : NO_ACTOR; return { state: a.kind === 'PSEUDONYM' ? 'PERSISTABLE' as const : 'NO_VERIFIED_IDENTITY' as const, authActor: a, storedActor: a, persistable: a.kind === 'PSEUDONYM' }; })();
+  const persistenceGate = requirement.attribution === 'PERSON_ATTRIBUTED_WRITE' && !resolution.persistable;
+  const probe = onceProbe(deps.permissions.forRequest ? deps.permissions.forRequest(request) : deps.permissions);
+  const separation = persistenceGate ? () => 'DIFFERENT_ACTOR' as const : requirement.separation;   // when the persistence gate will refuse anyway, do not report a separation error instead
+
+  const base = buildAuthorizationInputs(request, { deriveActor: () => resolution.authActor, probe, roleSlots: [], policy: { roleDelegationEnabled: false }, nowMs, separation, resourceInstallation: null });
+  const withLicense = (licensing?: AuthorizationInputs['licensing']): AuthorizationInputs => Object.defineProperties({ ...base, licensing }, { license: { enumerable: true, get: () => deps.license.read(request) } }) as AuthorizationInputs;
+  const decide = (c: Capability, inputs: AuthorizationInputs): Promise<AuthDecision> => (c === capability && requirement.feature ? authorizeFeature(requirement.feature, inputs) : centralAuthorize(c, inputs));
+
+  let inputs = withLicense();
+  let decision = await decide(capability, inputs);
+  const tierPaid = requirement.feature ? (FEATURE_POLICY[requirement.feature].tier === 'PAID' || CAPABILITY_TIER[capability] === 'PAID') : CAPABILITY_TIER[capability] === 'PAID';
+  if (decision.allow === false && decision.reason === 'LICENSE_REQUIRED' && tierPaid && deps.licensing && deps.licensing.config.lapseGraceMs > 0 && deps.licensing.loadObservation) {
+    const observation = await deps.licensing.loadObservation();   // only after an administrator was verified (licence step reached)
+    inputs = withLicense({ observation, config: deps.licensing.config });
+    decision = await decide(capability, inputs);
+  }
+  if (decision.allow === false) return deny(capability, decision.reason);
+
+  // Allowed: mint the request-scoped sealed context.
+  const outcome = await probe.outcome();
+  const adminCheck = outcome === null ? 'CHECK_FAILED' : ADMIN_CHECK_FROM_PROBE[outcome as ProbeOutcome];
+  const tenantId = inputs.installation.contextInstallation as string;
+  const granted: Capability[] = [];
+  for (const c of CAPABILITIES) if (c === capability || (await centralAuthorize(c, inputs)).allow) granted.push(c);
+  let roles: Array<(typeof AUTH_ROLE_SLOTS)[number]> = [];
+  if (resolution.persistable && deps.roleSlots) {
+    const slots = await deps.roleSlots({ tenantId, actor: resolution.storedActor, request });
+    if (!Array.isArray(slots) || slots.some((s) => !(AUTH_ROLE_SLOTS as readonly string[]).includes(s))) return deny(capability, 'PERMISSION_CHECK_FAILED');
+    roles = [...slots];
+  }
+  const platformId = deps.platformInvocationId ? deps.platformInvocationId(request) : null;
+  const invocationId = typeof platformId === 'string' && TOKEN.test(platformId) ? platformId : sealer.seal('invocation-id:v1').slice(0, 32);
+  const lifetimeMs = AUTH_CONTEXT_DEFAULT_LIFETIME_MS;
+  const issued = issueAuthContext({ tenantId, invocationId, actor: resolution.authActor, adminCheck, roles, capabilities: granted, issuedAtMs: nowMs, lifetimeMs }, sealer, lifetimeMs);
+  if (!issued.ok) return deny(capability, issued.reason);
+  const attribution: Attribution = Object.freeze({ state: resolution.state, persistable: resolution.persistable, storedActor: resolution.storedActor });
+  const authority: Authority = Object.freeze({ context: issued.context, verifier: Object.freeze({ sealer, tenantId, invocationId, maxLifetimeMs: lifetimeMs }), attribution });
+  const refusal = persistenceGate ? (resolution.state === 'SECRET_UNAVAILABLE' ? IDENTITY_SECRET_ENVELOPE : IDENTITY_NOT_APPROVED_ENVELOPE) : undefined;
+  return Object.freeze({ allow: true as const, capability, authority, ...(refusal ? { refusal } : {}) });
+}
+
+/** The `EnterpriseDeps.authorize` implementation: bound to the deps object, no state of its own. */
+export const runtimeAuthorize = (deps: EnterpriseDeps) => (capability: Capability, request: unknown, requirement?: AuthRequirement): Promise<GuardedDecision> => buildAuthContext(request, deps, capability, requirement);
+

@@ -44,7 +44,7 @@ export function invokingUserAccountId(request: unknown): string | null {
 
 export function createRequestScopedProbe(request: unknown, transport: ProbeTransport, opts: ProbeOptions = {}): PermissionProbe {
   const inner = createAdminPermissionProbe(transport, opts);
-  return Object.freeze({ administrator: (): Promise<ProbeOutcome> => (invokingUserAccountId(request) === null ? Promise.resolve('ERROR' as ProbeOutcome) : inner.administrator()) });
+  return Object.freeze({ administrator: (): Promise<ProbeOutcome> => (invokingUserAccountId(request) === null ? Promise.resolve('ERROR' as ProbeOutcome) : Promise.resolve(inner.administrator())) });
 }
 
 export interface OnceProbe extends PermissionProbe { outcome(): Promise<ProbeOutcome> | null }
