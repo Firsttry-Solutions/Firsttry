@@ -118,3 +118,16 @@ export async function evaluateCommittedRun(i: { kv: KvStore; clock: Clock; runId
   }
   return { status: 'EVALUATED', policyRecord, driftRecord, drift, rulesNotEvaluated: risk.notEvaluated.length, findings: risk.findings.length };
 }
+
+/** Per-dataset coverage records of a committed run, in the shape `collectionStatusView` consumes (state, freshness FRESH as of the read time; the view re-assesses staleness at `nowMs`). */
+export async function coverageRecordsOfRun(kv: KvStore, runId: string): Promise<import('../../domain/enterprise/collection/planner').DatasetCoverageRecord[]> {
+  const rm = validateRunManifest(await kv.get(runManifestKey(runId)));
+  if (!rm.ok) return [];
+  const out: import('../../domain/enterprise/collection/planner').DatasetCoverageRecord[] = [];
+  for (const d of rm.value.datasets) {
+    const m = validateChunkManifest(await kv.get(`ft:gov:v1:manifest:${d.datasetId}`));
+    if (!m.ok) continue;
+    out.push({ kind: d.datasetKind, state: m.value.coverage.state, freshness: 'FRESH', readAtMs: Date.parse(m.value.createdAtUtc), identity: 'asApp', basis: m.value.coverage.basis, reason: m.value.coverage.reason, contextKind: rm.value.collectionContext, carriedFromRunId: null, derivedFrom: null });
+  }
+  return out;
+}

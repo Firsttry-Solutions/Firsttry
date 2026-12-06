@@ -121,6 +121,20 @@ export async function writeSkippedUnlicensed(kv: KvStore, nowMs: number): Promis
   try { await kv.set(recordKey('SCHEDULE_RUN', rec.value.recordId), rec.value, { ttl: ttlFor('SCHEDULE_RUN'), failIfExists: true }); return 'WRITTEN'; } catch (err) { if (!isAlreadyExists(err)) throw err; return 'REPLAY'; }
 }
 
+/** Closes the slot of a TERMINAL scheduled job in the ledger (COMPLETE or FAILED). Idempotent: an already closed slot writes nothing. */
+export async function closeLedgerFor(ledger: RunLedger, job: JobRecord): Promise<boolean> {
+  if (job.trigger.kind !== 'SCHEDULED' || !isTerminalState(job.state)) return false;
+  const ok = job.state === 'COMMITTED';
+  return (await ledger.append(job.trigger.slotStartUtc, ok ? 'COMPLETE' : 'FAILED', { jobId: job.jobId, reason: ok ? null : (job.terminalReason ?? 'FAILED').slice(0, 100), runCompleteness: ok ? (job.terminalReason === 'COMPLETE' ? 'COMPLETE' : 'PARTIAL') : null, collectionKind: job.collectionKind })) !== null;
+}
+
+/** The newest COMPLETE run of the scheduled ledger other than `excludeJobId` (the previous comparable COMMITTED run of the same context). */
+export async function previousCommittedRunId(ledger: RunLedger, nowMs: number, tenantSlot: string, excludeJobId: string): Promise<string | null> {
+  const recs = await ledger.recent(nowMs, assignSlot(tenantSlot, DEFAULT_SCHEDULE_CONFIG.frequency), LOOKBACK_SLOTS);
+  const done = recs.filter((r) => { const p = r.payload as unknown as RunLedgerPayload; return p.status === 'COMPLETE' && p.jobId !== null && p.jobId !== excludeJobId; }).sort((a, b) => (a.createdAtUtc < b.createdAtUtc ? 1 : -1));
+  return done.length > 0 ? ((done[0].payload as unknown as RunLedgerPayload).jobId as string) : null;
+}
+
 // ---- the pump ---------------------------------------------------------------------------------------------------------------------------------
 
 export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpReport> {
@@ -171,8 +185,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
       if (!p || (p.status !== 'STARTED' && p.status !== 'PLANNED') || p.jobId === null) continue;
       const job = await d.store.getJob(p.jobId);
       if (job === null || !isTerminalState(job.state)) continue;
-      const ok = job.state === 'COMMITTED';
-      if (await ledger.append(slot, ok ? 'COMPLETE' : 'FAILED', { jobId: job.jobId, reason: ok ? null : (job.terminalReason ?? 'FAILED').slice(0, 100), runCompleteness: ok ? (job.terminalReason === 'COMPLETE' ? 'COMPLETE' : 'PARTIAL') : null, collectionKind: job.collectionKind })) ledgerRecords++;
+      if (await closeLedgerFor(ledger, job)) ledgerRecords++;
     }
   };
   await closeSlots();

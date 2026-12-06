@@ -100,12 +100,15 @@ describe('manifest: the ftjob entity, nothing else (scopes, egress, triggers unc
     expect(COLLECTION_POLICY.maxJobRecordBytes).toBeLessThanOrEqual(PLATFORM_LIMITS.kvsValueBytes);
     expect(validateJobRecord({}).ok).toBe(false);
   });
-  it('permissions are EXACTLY read:jira-user, read:jira-work, storage:app; no external egress, no web trigger, no scheduled trigger, no queue module yet', () => {
+  it('permissions are EXACTLY read:jira-user, read:jira-work, storage:app; no external egress, no web trigger, only the collection pump trigger and its consumer', () => {
     expect(manifest.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
     expect(manifest.permissions.external).toBeUndefined();
     const raw = readFileSync(join(APP, 'manifest.yml'), 'utf8').replace(/^\s*#.*$/gm, '');
-    expect(raw).not.toMatch(/webtrigger|scheduledTrigger|consumer:|\bqueue:|external:|fetch:|licensing/);
-    expect(Object.keys(manifest.modules).sort()).toEqual(['function', 'jira:adminPage', 'jira:dashboardGadget']);
+    // R66 integration B: the ONLY additions are the hourly collection pump (scheduledTrigger) and its queue consumer module; nothing else
+    expect(raw).not.toMatch(/webtrigger|external:|fetch:|licensing/);
+    expect(Object.keys(manifest.modules).sort()).toEqual(['consumer', 'function', 'jira:adminPage', 'jira:dashboardGadget', 'scheduledTrigger']);
+    expect((manifest.modules as any).scheduledTrigger).toEqual([{ key: 'ft-collection-pump', function: 'ft-collection-pump-fn', interval: 'hour' }]);
+    expect((manifest.modules as any).consumer).toEqual([{ key: 'ft-collection-wake-consumer', queue: 'ft-collection-wake', function: 'ft-collection-consumer-fn' }]);
     expect(Object.keys((manifest as unknown as { app: Record<string, unknown> }).app).sort()).toEqual(['description', 'id', 'runtime', 'storage']);
   });
 });

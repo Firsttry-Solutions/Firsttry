@@ -1,0 +1,123 @@
+/**
+ * Enterprise resolver module: collection start, job status, collection status/freshness, collection flags (R66 integration B). Exported as `collectionModule`; the coordinator wires it into
+ * `modules.ts`. Every handler runs only after the central guard allowed the call (administrator verified server-side; the paid key additionally needs a licence).
+ *
+ *   ft_startCollectionJob_v1       ADMIN         COLLECT   admission through `requestCollection` (idempotent on clientRequestId, refused while WAITING_QUOTA / cooldown / kill switch /
+ *                                                          deletion), then the job is DRIVEN here in the administrator's own invocation (15 s budget) and the status is returned. A job
+ *                                                          that needs more time is continued by calling again with the same clientRequestId (a duplicate returns the same job).
+ *   ft_getCollectionJobStatus_v1   ADMIN         VIEW_EVIDENCE   state, progress per dataset, resume time, points, last error code of one job.
+ *   ft_getCollectionStatus_v1      ADMIN         VIEW_EVIDENCE   per-dataset coverage and freshness of the last committed scheduled run, scheduler health (last success, failures, next expected run),
+ *                                                          quota wait, flags, indicators. A stale or partial state never reads as complete.
+ *   ft_setCollectionFlags_v1       ADMIN_LICENSED CONFIGURE kill switches and the schedule opt-in (default OFF), version compare-and-set, audited.
+ * Actors are NONE in every audit event: persisting an identity is not approved (the job record carries no actor either).
+ */
+import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
+import { classifyEntitlement, readLicenseFromRequest } from '../../../domain/enterprise/entitlement';
+import { requestCollection } from '../../../domain/enterprise/collection/admission';
+import { changeFlags } from '../../../domain/enterprise/collection/controlFlags';
+import { toJobStatus, collectionStatusView } from '../../../domain/enterprise/collection/status';
+import { analyzeRunLedger, assignSlot, DEFAULT_SCHEDULE_CONFIG, latestSlotStart } from '../../../domain/enterprise/collection/scheduling';
+import { defaultStalenessRules } from '../../../domain/enterprise/collection/planner';
+import { DAY_MS } from '../../../domain/enterprise/collection/policy';
+import { isTerminalState } from '../../../domain/enterprise/collection/jobModel';
+import { wakeFor } from '../../../domain/enterprise/collection/queueAdapter';
+import type { QueueAdapter } from '../../../domain/enterprise/collection/queueAdapter';
+import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
+import { buildCollectionRuntime, type CollectionPorts } from '../../../infra/enterprise/collectionRuntime';
+import { RunLedger, SCHEDULE_KEY } from '../../../infra/enterprise/scheduleRuntime';
+import { coverageRecordsOfRun } from '../../../infra/enterprise/collectionEvaluation';
+import type { RunLedgerPayload } from '../../../domain/enterprise/collection/scheduling';
+
+export type CollectionPortsProvider = (request: unknown, call: EnterpriseCall) => CollectionPorts;
+/** An administrator job is driven in this invocation; nothing may wake the (app-only) consumer for it. */
+const noWake: QueueAdapter = { push: async () => ({ eventIds: [] }) };
+const now = (c: EnterpriseCall): string => new Date(c.deps.clock.nowMs()).toISOString();
+const bad = (c: EnterpriseCall, code: string, message: string) => ({ ok: false as const, code, message, generatedAtUtc: now(c) });
+const good = <T,>(c: EnterpriseCall, data: T) => ({ ok: true as const, data, generatedAtUtc: now(c) });
+const input = (r: unknown): Record<string, unknown> => { const x = r !== null && typeof r === 'object' ? (r as { payload?: unknown }).payload : undefined; return x !== null && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {}; };
+
+export function createCollectionModule(provider: CollectionPortsProvider): EnterpriseResolverModule {
+  const startJob: EnterpriseHandler = async (request, call) => {
+    const body = input(request);
+    if (Object.keys(body).some((k) => k !== 'clientRequestId' && k !== 'collectionKind')) return bad(call, 'INVALID_INPUT', 'Unknown field.');
+    const kind = body.collectionKind === undefined ? 'SHALLOW' : body.collectionKind;
+    if (kind !== 'SHALLOW' && kind !== 'FULL') return bad(call, 'INVALID_INPUT', 'collectionKind must be SHALLOW or FULL.');
+    const ports = provider(request, call);
+    const rt = buildCollectionRuntime(ports, { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
+    // The guard allowed this call for COLLECT before the handler ran (central, server-side); the decision value the admission contract wants is that same allow.
+    const res = await requestCollection(rt.admission('ADMIN_INITIATED'), { source: 'MANUAL', clientRequestId: String(body.clientRequestId ?? ''), collectionKind: kind, auth: { allow: true, capability: 'COLLECT' }, actor: NO_ACTOR });
+    if (res.status === 'REFUSED_INVALID') return bad(call, 'INVALID_INPUT', res.errors.join(','));
+    if (res.status === 'ACCEPTED' || res.status === 'DUPLICATE') {
+      if (res.status === 'ACCEPTED' && ports.emitAudit) await ports.emitAudit(res.audit);
+      let job = res.job; let driven: string | null = null;
+      if (!isTerminalState(job.state)) {
+        const rep = await rt.runner.handleWake(wakeFor(job));
+        driven = rep.outcome;
+        job = (await rt.store.getJob(job.jobId)) ?? job;
+      }
+      return good(call, { status: res.status, driven, continuation: isTerminalState(job.state) ? null : 'CALL_AGAIN_WITH_SAME_CLIENT_REQUEST_ID', job: toJobStatus(job, call.deps.clock.nowMs()), audit: res.status === 'ACCEPTED' ? res.audit : null });
+    }
+    return good(call, { status: res.status, ...('resumeAfterMs' in res ? { resumeAfterMs: res.resumeAfterMs } : {}), ...('nextAllowedAtMs' in res ? { nextAllowedAtMs: res.nextAllowedAtMs } : {}), ...('jobId' in res ? { jobId: res.jobId } : {}) });
+  };
+
+  const jobStatus: EnterpriseHandler = async (request, call) => {
+    const id = input(request).jobId;
+    if (typeof id !== 'string' || !/^[A-Za-z0-9._-]{8,64}$/.test(id)) return bad(call, 'INVALID_INPUT', 'jobId is invalid.');
+    const rt = buildCollectionRuntime(provider(request, call), { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
+    const j = await rt.store.inspectJob(id);
+    if (j.status === 'MISSING') return bad(call, 'NOT_FOUND', 'No such job.');
+    if (j.status === 'CORRUPT') return bad(call, 'JOB_RECORD_CORRUPT', 'The stored job record failed validation.');
+    return good(call, toJobStatus(j.job as never, call.deps.clock.nowMs()));
+  };
+
+  const status: EnterpriseHandler = async (request, call) => {
+    const ports = provider(request, call);
+    const rt = buildCollectionRuntime(ports, { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
+    const nowMs = call.deps.clock.nowMs();
+    const flags = await rt.store.getFlags();
+    const control = await rt.store.getControl();
+    const ledger = new RunLedger(ports.kv, ports.clock);
+    const assignment = assignSlot(ports.tenantSlot, DEFAULT_SCHEDULE_CONFIG.frequency);
+    const records = await ledger.recent(nowMs, assignment, 12);
+    const lastDone = records.filter((r) => (r.payload as unknown as RunLedgerPayload).status === 'COMPLETE').sort((a, b) => (a.createdAtUtc < b.createdAtUtc ? 1 : -1))[0];
+    const lastRunId = lastDone ? ((lastDone.payload as unknown as RunLedgerPayload).jobId as string) : null;
+    const entitlement = classifyEntitlement(readLicenseFromRequest({ context: { license: ports.licenseRaw } }), nowMs).state;
+    const first = records.map((r) => Date.parse((r.payload as unknown as RunLedgerPayload).slotStartUtc)).sort((a, b) => a - b)[0];
+    const health = flags.scheduleEnabled ? analyzeRunLedger({ records, config: { ...DEFAULT_SCHEDULE_CONFIG, enabled: true }, assignment, nowMs, enabledSinceMs: first ?? latestSlotStart(nowMs, assignment), entitlement, killSwitch: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }, startedStaleAfterMs: 78 * 3_600_000 }) : null;
+    const view = collectionStatusView({ records: lastRunId ? await coverageRecordsOfRun(ports.kv, lastRunId) : [], rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs, scheduler: health, control });
+    const active = (await rt.store.listActiveJobs(20)).map((j) => toJobStatus(j, nowMs));
+    return good(call, { view, scheduleKey: SCHEDULE_KEY, flags: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled, maxPointsPerHour: flags.maxPointsPerHour, version: flags.version }, lastSuccessAtUtc: health?.lastSuccessAtUtc ?? null, consecutiveFailures: health?.consecutiveFailures ?? 0, nextExpectedSlotUtc: health?.nextExpectedSlotUtc ?? null, schedulerState: health?.state ?? 'DISABLED', activeJobs: active, lastCommittedRunId: lastRunId });
+  };
+
+  const setFlags: EnterpriseHandler = async (request, call) => {
+    const ports = provider(request, call);
+    const rt = buildCollectionRuntime(ports, { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
+    const current = await rt.store.getFlags();
+    const r = changeFlags(input(request), { current, sizeClass: ports.sizeClass ? ports.sizeClass() : 'small', auth: { allow: true, capability: 'CONFIGURE' }, actor: NO_ACTOR, nowMs: call.deps.clock.nowMs() });
+    if (r.status === 'REJECTED') return { ...bad(call, r.errors.includes('VERSION_CONFLICT') ? 'VERSION_CONFLICT' : 'INVALID_INPUT', r.errors.join(',')), audit: r.audit };
+    const cas = await rt.store.casFlags(current.version, r.flags);
+    if (!cas.ok) return bad(call, 'VERSION_CONFLICT', 'The flags changed meanwhile.');
+    if (ports.emitAudit) await ports.emitAudit(r.audit);
+    return good(call, { flags: r.flags, audit: r.audit });
+  };
+
+  return {
+    name: 'collection',
+    resolvers: { ft_startCollectionJob_v1: startJob, ft_getCollectionJobStatus_v1: jobStatus, ft_getCollectionStatus_v1: status, ft_setCollectionFlags_v1: setFlags },
+    classification: {
+      ft_startCollectionJob_v1: { class: 'ADMIN', capability: 'COLLECT' },
+      ft_getCollectionJobStatus_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_getCollectionStatus_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_setCollectionFlags_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE' },
+    },
+  };
+}
+
+/** Production provider: Forge ports for the invocation plus the administrator's project listing (loaded lazily; the only `asUser` of the plane). */
+const forgeProvider: CollectionPortsProvider = (request) => {
+  const ctx = request !== null && typeof request === 'object' ? (request as { context?: unknown }).context : undefined;
+  const ports = (require('../../../infra/enterprise/collectionForge') as typeof import('../../../infra/enterprise/collectionForge')).forgeCollectionPorts(ctx);
+  const admin = (require('../../../infra/enterprise/collectionForgeAdmin') as typeof import('../../../infra/enterprise/collectionForgeAdmin')).forgeAdminProjectPort();
+  return { ...ports, adminListing: admin };
+};
+export const collectionModule: EnterpriseResolverModule = createCollectionModule(forgeProvider);
