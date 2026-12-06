@@ -12,7 +12,7 @@ import { HEX64, UTC_ISO_PATTERN, compileStrict, contentHashOf, fail, parseUtcIso
 import { createGovernanceRecord, deriveIdempotencyKey, deriveRecordId, validateGovernanceRecord, verifyLineage, type GovernanceRecord, type PayloadValidators } from '../governanceRecord';
 import { NO_ACTOR, type ActorRef } from '../actorRef';
 import { validateEvidenceRef, type EvidenceRef } from '../evidenceRef';
-import { CAMPAIGN_STATUSES, type AssigneeRef, type CampaignStatus, type ReviewItemType, REVIEW_ITEM_TYPES, type SeparationFlag } from './types';
+import { CAMPAIGN_STATUSES, type AssigneeRef, type CampaignStatus, type ReviewItemType, REVIEW_ITEM_TYPES, SEPARATION_FLAGS, type SeparationFlag } from './types';
 import { validateTemplate, verifyTemplateIntegrity, type CampaignTemplate } from './template';
 import { validateScope, type CampaignScope, type ScopeResolution } from './scope';
 import { sha256Hex } from '../canonical';
@@ -89,7 +89,7 @@ const templateSchema = compileStrict({ type: 'object', additionalProperties: fal
 const assignmentSchema = { type: 'object', additionalProperties: false, required: ['assignee', 'assignedAtUtc', 'dueAtUtc', 'requestId', 'reasonCode', 'separation', 'dueChangeReason'], properties: {
   assignee: { type: 'object', additionalProperties: false, required: ['kind', 'ref'], properties: { kind: { enum: ['ACTOR', 'ROLE_SLOT'] }, ref: { type: 'string', pattern: '^(ap1_[0-9a-f]{16}|[A-Z][A-Z0-9_]{1,39})$' } } },
   assignedAtUtc: UTC, dueAtUtc: UTC, requestId: { type: 'string', pattern: REQ_ID }, reasonCode: { anyOf: [{ type: 'null' }, { type: 'string', pattern: REASON }] },
-  separation: { enum: ['NONE', 'SINGLE_ADMIN_SELF_ASSIGNED'] }, dueChangeReason: { anyOf: [{ type: 'null' }, { type: 'string', pattern: REASON }] },
+  separation: { enum: [...SEPARATION_FLAGS] }, dueChangeReason: { anyOf: [{ type: 'null' }, { type: 'string', pattern: REASON }] },
 } };
 const itemSchema = compileStrict({
   type: 'object', additionalProperties: false,

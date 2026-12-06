@@ -14,12 +14,13 @@
  */
 import { canonicalJson, parseUtcIso } from '../canonical';
 import { deriveRecordId, validateGovernanceRecord, type GovernanceRecord } from '../governanceRecord';
-import { lineageHeadKey, recordKey, KEY_FAMILIES } from '../storageKeys';
-import { containsDirectIdentifier, type ActorRef } from '../actorRef';
-import type { AuditEvent, Clock, Page, PageRequest } from '../sharedContracts';
+import { lineageHeadKey, recordKey, templateKey, KEY_FAMILIES } from '../storageKeys';
+import { DEFAULT_SOD_CONFIG, type SodConfig } from '../policyDefaults';
+import { containsDirectIdentifier, NO_ACTOR, type ActorRef } from '../actorRef';
+import type { AuditEvent, AuthVerifier, Clock, Page, PageRequest } from '../sharedContracts';
 import { MAX_PAGE_LIMIT } from '../sharedContracts';
 import { makeAuditEvent } from './audit';
-import { authorizeCampaignAction, projectItemForViewer, viewTierForItem, type AuthContext, type CampaignAction, type ItemViewDto } from './authorization';
+import { authorizeCampaignAction, isAdministratorContext, projectItemForViewer, viewTierForItem, type AuthContext, type CampaignAction, type ItemViewDto } from './authorization';
 import { planAssignment, type AssignmentRequest } from './assignment';
 import {
   buildCampaignNextVersion, buildCampaignV1, buildItemNextRevision, buildItemV1, buildTemplateRecord, campaignPayloadOf, campaignPayloadValidators, itemPayloadOf, templateIdempotencyKey, verifyCampaignIntegrity,
@@ -44,7 +45,15 @@ export interface CampaignKv {
 }
 /** Lane 3B supplies this; the default (absent) means no decisions exist. This lane never writes decisions. */
 export interface DecisionSummaryProvider { summariesFor(itemRecordIds: readonly string[]): Promise<ItemDecisionSummary[]> }
-export interface ServiceDeps { kv: CampaignKv; clock: Clock; decisions?: DecisionSummaryProvider }
+export interface ServiceDeps {
+  kv: CampaignKv; clock: Clock; decisions?: DecisionSummaryProvider;
+  /** Verifier built from the caller's OWN request (sealer, tenant, invocation). Absent: every authorised action is denied (fail closed). */
+  verifier?: AuthVerifier;
+  /** Shared policy default (SEPARATION_REQUIRED unless an explicit single-administrator opt-in). */
+  sod?: SodConfig;
+  /** Feature flag, default OFF: real (pseudonymous) actor identity is persisted only when on. OFF: records and audit events carry NONE and person-attributed assignment is refused. */
+  identityPersistence?: boolean;
+}
 
 export interface ServiceResult<T> { ok: boolean; data?: T; code?: string; detail?: string[]; replay?: boolean; audit: AuditEvent[] }
 
@@ -62,20 +71,23 @@ function tryParse(text: string): { parsed: true; value: unknown; error?: undefin
 
 export function createCampaignService(deps: ServiceDeps) {
   const nowUtc = (): string => new Date(deps.clock.nowMs()).toISOString();
+  const sod = deps.sod ?? DEFAULT_SOD_CONFIG;
+  const identityOn = deps.identityPersistence === true;
+  /** The actor that may be PERSISTED (records, audit events). In-memory authority checks keep using the verified actor. */
+  const persisted = (a: ActorRef): ActorRef => (identityOn ? a : NO_ACTOR);
 
   // ---- helpers -----------------------------------------------------------------------------------------------------------------------------------
   const done = <T>(data: T, audit: AuditEvent[], replay = false): ServiceResult<T> => ({ ok: true, data, replay, audit });
   const failed = <T = never>(code: string, audit: AuditEvent[], detail: string[] = []): ServiceResult<T> => ({ ok: false, code, detail, audit });
   const audit = (a: { kind: string; actor: ActorRef; capability: AuditEvent['capability']; outcome: AuditEvent['outcome']; subjectRef: string | null; evidence?: string | null; reason: string | null; discriminator?: string }): AuditEvent =>
-    makeAuditEvent({ kind: a.kind, occurredAtUtc: nowUtc(), actor: a.actor, capability: a.capability, outcome: a.outcome, subjectRef: a.subjectRef, evidenceContentHash: a.evidence ?? null, reasonCode: a.reason, discriminator: a.discriminator });
+    makeAuditEvent({ kind: a.kind, occurredAtUtc: nowUtc(), actor: persisted(a.actor), capability: a.capability, outcome: a.outcome, subjectRef: a.subjectRef, evidenceContentHash: a.evidence ?? null, reasonCode: a.reason, discriminator: a.discriminator });
 
   /** null when allowed; otherwise the denial result (code DENIED:<reason>) carrying a DENIED audit event. */
   function gate(action: CampaignAction, auth: AuthContext, subjectRef: string | null): ServiceResult<never> | null {
-    const d = authorizeCampaignAction(action, auth);
+    const d = authorizeCampaignAction(action, auth, deps.verifier, deps.clock.nowMs());
     if (d.allow) return null;
     const reason = (d as { reason: string }).reason;
-    const actor = auth?.actor ?? ({ kind: 'NONE', ref: null } as ActorRef);
-    return failed<never>(`DENIED:${reason}`, [audit({ kind: `CAMPAIGN_${action}`, actor, capability: d.capability, outcome: 'DENIED', subjectRef, reason })]);
+    return failed<never>(`DENIED:${reason}`, [audit({ kind: `CAMPAIGN_${action}`, actor: NO_ACTOR, capability: d.capability, outcome: 'DENIED', subjectRef, reason })]);
   }
 
   function parseRecord(text: string | null): GovernanceRecord | null {
@@ -157,10 +169,10 @@ export function createCampaignService(deps: ServiceDeps) {
 
   async function createTemplate(auth: AuthContext, templateInput: unknown): Promise<ServiceResult<{ templateId: string; version: number; templateHash: string }>> {
     const g = gate('CREATE_TEMPLATE', auth, null); if (g) return g;
-    const rec = buildTemplateRecord(templateInput, nowUtc(), auth.actor);
+    const rec = buildTemplateRecord(templateInput, nowUtc(), persisted(auth.actor));
     if (!rec.ok) return failed('INPUT_INVALID', [audit({ kind: 'CAMPAIGN_TEMPLATE_CREATE', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'FAILED', subjectRef: null, reason: 'INPUT_INVALID' })], rec.errors);
     const p = rec.value.payload as unknown as { template: CampaignTemplate; templateHash: string };
-    const key = recordKey('CAMPAIGN', rec.value.recordId);
+    const key = templateKey(rec.value.recordId);
     const subject = `template:${p.template.templateId}:v${p.template.version}`;
     const created = await deps.kv.createIfAbsent(key, canonicalJson(rec.value));
     const data = { templateId: p.template.templateId, version: p.template.version, templateHash: p.templateHash };
@@ -174,7 +186,7 @@ export function createCampaignService(deps: ServiceDeps) {
   async function loadTemplate(templateId: string, version: number): Promise<{ template: CampaignTemplate; hash: string } | { error: string }> {
     let id: string;
     try { id = deriveRecordId('CAMPAIGN', templateIdempotencyKey(templateId, version)); } catch (e) { return { error: 'TEMPLATE_REF_INVALID' }; }
-    const rec = parseRecord(await deps.kv.get(recordKey('CAMPAIGN', id)));
+    const rec = parseRecord(await deps.kv.get(templateKey(id)));
     if (!rec) return { error: 'TEMPLATE_NOT_FOUND' };
     const p = rec.payload as unknown as { template: CampaignTemplate; templateHash: string };
     return { template: p.template, hash: p.templateHash };
@@ -208,6 +220,7 @@ export function createCampaignService(deps: ServiceDeps) {
     if (input.expectedEvidenceHash !== undefined && input.expectedEvidenceHash !== d.value.evidenceRef.contentHash) return fail1('EVIDENCE_HASH_MISMATCH');
     const approvers = input.approvers ?? [];
     if (!Array.isArray(approvers) || approvers.length > MAX_APPROVERS || approvers.some(a => typeof a !== 'string' || !/^ap1_[0-9a-f]{16}$/.test(a))) return fail1('INPUT_INVALID', ['APPROVERS_INVALID']);
+    if (approvers.length > 0 && !identityOn) return fail1('IDENTITY_PERSISTENCE_NOT_APPROVED');
     const now = nowUtc();
     let period: CampaignPeriod, campaignKey: string, series: CampaignInstancePayload['series'] = null;
     if (input.series) {
@@ -232,7 +245,7 @@ export function createCampaignService(deps: ServiceDeps) {
     if (res.value.zeroItems) return fail1('SCOPE_RESOLVES_TO_ZERO_ITEMS', [`excluded:${res.value.excluded.length}`, `unknownProjectIds:${res.value.unknownProjectIds.length}`]);
     const built = buildCampaignV1({
       campaignKey, revision, rebasedFrom: input.rebasedFrom ?? null, template: tpl.template, evidence: d.value.evidenceRef, scope: sc.value, resolution: res.value, period, series, approvers,
-      requestId: input.requestId, createdAtUtc: now, actor: auth.actor,
+      requestId: input.requestId, createdAtUtc: now, actor: persisted(auth.actor),
     });
     if (!built.ok) return fail1('INPUT_INVALID', built.errors);
     const rec = built.value, p = campaignPayloadOf(rec);
@@ -278,7 +291,7 @@ export function createCampaignService(deps: ServiceDeps) {
     for (let n = from; n < to; n++) {
       const resolved = byRoot.get(c.itemRecordIds[n]);
       if (!resolved) return fail1('RESOLUTION_DIFFERS_FROM_CAMPAIGN');
-      const built = buildItemV1(cur.record, resolved, now, auth.actor);
+      const built = buildItemV1(cur.record, resolved, now, persisted(auth.actor));
       if (!built.ok) return fail1('INPUT_INVALID', built.errors);
       const rec = built.value;
       const created = await deps.kv.createIfAbsent(recordKey('REVIEW_ITEM', rec.recordId), canonicalJson(rec));
@@ -323,7 +336,7 @@ export function createCampaignService(deps: ServiceDeps) {
     const transitionEvent = (reason: string) => audit({ kind: `CAMPAIGN_${req.toStatus}`, actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: subject, evidence: c.evidence.contentHash, reason, discriminator: req.requestId });
     // Replays carry the same (deterministic-id) event again: an event lost with a crashed first attempt is never lost for good; consumers de-duplicate by eventId.
     if (plan.status === 'REPLAY') return done({ status: c.status, version: c.version }, [transitionEvent(c.lastTransition.reasonCode)], true);
-    const built = buildCampaignNextVersion(cur.record, plan.next, nowUtc(), auth.actor);
+    const built = buildCampaignNextVersion(cur.record, plan.next, nowUtc(), persisted(auth.actor));
     if (!built.ok) return fail1('INPUT_INVALID', built.errors);
     const next = built.value;
     const r = await commitNext('CAMPAIGN', lineageHeadKey('CAMPAIGN', c.rootRecordId), cur.headText, cur.record, next, rec => ({ recordId: rec.recordId, contentHash: rec.contentHash, version: campaignPayloadOf(rec).version, materialized: cur.head.materialized }),
@@ -343,11 +356,11 @@ export function createCampaignService(deps: ServiceDeps) {
     const item = await loadItem(itemId); if ('error' in item) return fail1(item.error);
     const c = campaignPayloadOf(camp.record), ip = itemPayloadOf(item.record);
     const dec = (await readDecisions([itemId])).filter(d => d.itemRecordId === itemId).sort((a, b) => cmp(b.decidedAtUtc, a.decidedAtUtc))[0] ?? null;
-    const plan = planAssignment({ campaign: camp.record, item: item.record, request, nowUtc: nowUtc(), assigner: auth.actor, decision: dec });
+    const plan = planAssignment({ campaign: camp.record, item: item.record, request, nowUtc: nowUtc(), assigner: auth.actor, decision: dec, sod, identityPersistence: identityOn });
     if (plan.status === 'REFUSED') return fail1(plan.code, c.evidence.contentHash);
     const assignEvent = (kind: string, reason: string | null) => audit({ kind, actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: subject, evidence: c.evidence.contentHash, reason, discriminator: request.requestId });
     if (plan.status === 'REPLAY') return done({ itemId, seq: ip.seq }, [assignEvent(ip.seq > 2 ? 'ITEM_REASSIGNED' : 'ITEM_ASSIGNED', ip.assignment ? ip.assignment.reasonCode : null)], true);
-    const built = buildItemNextRevision(item.record, plan.assignment, nowUtc(), auth.actor);
+    const built = buildItemNextRevision(item.record, plan.assignment, nowUtc(), persisted(auth.actor));
     if (!built.ok) return fail1('INPUT_INVALID');
     const r = await commitNext('REVIEW_ITEM', lineageHeadKey('REVIEW_ITEM', itemId), item.headText, item.record, built.value, rec => ({ recordId: rec.recordId, contentHash: rec.contentHash, seq: itemPayloadOf(rec).seq }),
       rec => itemPayloadOf(rec).assignment?.requestId === request.requestId);
@@ -422,7 +435,7 @@ export function createCampaignService(deps: ServiceDeps) {
     const cur = await loadCampaign(campaignId); if ('error' in cur) return failed(cur.error, []);
     const { progress, missing } = await loadProgressOf(cur);
     if (missing > 0) return failed('STORAGE_INCONSISTENT:ITEMS_MISSING', [], [`missing:${missing}`]);
-    const full = auth.adminCheck === 'VERIFIED_ADMIN' || auth.roles.includes('APPROVER');
+    const full = isAdministratorContext(auth) || auth.roles.includes('APPROVER');
     const dto: CampaignProgressDto = {
       campaignId: progress.campaignId, status: progress.status, version: progress.version, asOfUtc: progress.asOfUtc, itemCount: progress.itemCount, itemsRead: progress.itemsRead, byStatus: progress.byStatus, overdueCount: progress.overdueCount,
       completion: { met: progress.completion.met, unmet: full ? progress.completion.unmet : [] },
@@ -431,7 +444,7 @@ export function createCampaignService(deps: ServiceDeps) {
     return done(dto, []);
   }
 
-  async function listItems(auth: AuthContext, campaignId: string, page: PageRequest): Promise<ServiceResult<Page<ItemViewDto>>> {
+  async function listItems(auth: AuthContext, campaignId: string, page: PageRequest, heldSlotIds: readonly string[] = []): Promise<ServiceResult<Page<ItemViewDto>>> {
     const g = gate('LIST_ITEMS', auth, `campaign:${String(campaignId).slice(0, 40)}`); if (g) return g;
     const lim = clampLimit(page); if (lim === null) return failed('INPUT_INVALID', [], ['PAGE_LIMIT_INVALID']);
     const cur = await loadCampaign(campaignId); if ('error' in cur) return failed(cur.error, []);
@@ -446,13 +459,13 @@ export function createCampaignService(deps: ServiceDeps) {
       const id = c.itemRecordIds[i]; i++; scanned++;
       const li = await loadItem(id); if ('error' in li) return failed(li.error, []);
       const ip = itemPayloadOf(li.record);
-      if (viewTierForItem(auth, ip.assignment?.assignee ?? null) === null) continue;   // a reviewer never learns that other items exist beyond the aggregate counts
+      if (viewTierForItem(auth, ip.assignment?.assignee ?? null, heldSlotIds) === null) continue;   // a reviewer never learns that other items exist beyond the aggregate counts
       const status = itemStatusOf(li.record, dmap.get(id) ?? null, c.template);
       const dto = projectItemForViewer(auth, {
         itemId: id, campaignId: c.rootRecordId, itemType: ip.itemType, projectId: ip.projectId, status, isOverdue: isItemOverdue(c.status, status, effectiveDueUtc(li.record, cur.record), now),
         reviewable: ip.reviewable, notReviewableReasons: ip.notReviewableReasons, indicative: ip.indicative, evidenceSupport: ip.evidenceSupport, dueAtUtc: ip.assignment ? ip.assignment.dueAtUtc : c.period.dueAtUtc,
         assignee: ip.assignment?.assignee ?? null, separation: ip.assignment?.separation ?? 'NONE',
-      });
+      }, heldSlotIds);
       if (dto) out.push(dto);
     }
     const more = i < c.itemRecordIds.length;
@@ -462,7 +475,7 @@ export function createCampaignService(deps: ServiceDeps) {
   /** Re-verify the stored campaign: lineage, immutable evidence binding, template hash, item bindings. Reads every item head (bounded by MAX_CAMPAIGN_ITEMS). */
   async function verifyCampaign(auth: AuthContext, campaignId: string, opts: { expectedEvidenceHash?: string } = {}): Promise<ServiceResult<{ ok: boolean; problems: string[] }>> {
     const g = gate('VIEW_CAMPAIGN', auth, `campaign:${String(campaignId).slice(0, 40)}`); if (g) return g;
-    if (!(auth.adminCheck === 'VERIFIED_ADMIN' || auth.roles.includes('APPROVER'))) return failed('DENIED:ROLE_NOT_ASSIGNED', []);
+    if (!(isAdministratorContext(auth) || auth.roles.includes('APPROVER'))) return failed('DENIED:ROLE_NOT_ASSIGNED', []);
     const cur = await loadCampaign(campaignId); if ('error' in cur) return failed(cur.error, []);
     const versions: GovernanceRecord[] = [];
     let id: string | null = cur.head.recordId;

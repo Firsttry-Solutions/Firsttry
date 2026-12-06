@@ -3,8 +3,11 @@
  *
  * Rules: only DRAFT or ACTIVE campaigns accept assignment; only reviewable items can be assigned; an item that already has a Lane 3B decision is not
  * re-assignable here; replay of the same requestId is idempotent; a stale item sequence is a CONFLICT (concurrent assignment: exactly one writer wins);
- * the assignee may not be an approver of the campaign (separation); an administrator assigning an item to themself is refused unless the template allows it,
- * in which case the item carries a PERMANENT SINGLE_ADMIN_SELF_ASSIGNED flag (never silently "separated"); assigning or reassigning after the due date
+ * the assignee may not be an approver of the campaign and an administrator may not assign an item to themself, EXCEPT under the shared policy default's explicit
+ * single-administrator opt-in (policyDefaults SodConfig: SEPARATION_REQUIRED by default; SINGLE_ADMIN_ALLOWED needs explicitOptIn), in which case the item carries a
+ * PERMANENT disclosure flag (SINGLE_ADMIN_SELF_ASSIGNED / SINGLE_ADMIN_APPROVER_ASSIGNED; independent approval is NOT established, never silently "separated");
+ * a person-attributed (ACTOR) assignee is refused with IDENTITY_PERSISTENCE_NOT_APPROVED unless the identity feature flag is on (role-slot assignees always work);
+ * assigning or reassigning after the due date
  * needs an explicit reason code and does NOT move the due date (the item stays overdue) unless an explicit, reasoned extension is requested.
  * No identity is persisted: an assignee is an actor pseudonym or a role-slot label.
  */
@@ -13,6 +16,8 @@ import type { GovernanceRecord } from '../governanceRecord';
 import type { ActorRef } from '../actorRef';
 import type { AssigneeRef, ItemDecisionSummary, SeparationFlag } from './types';
 import { campaignPayloadOf, itemPayloadOf, type ItemAssignment } from './payloads';
+import { checkRoleSlotSeparation, DEFAULT_SOD_CONFIG, type SodConfig } from '../policyDefaults';
+import { parseActorRef } from '../actorRef';
 
 export const ASSIGNMENT_REASONS = ['INITIAL_ASSIGNMENT', 'REASSIGNED', 'REASSIGN_AFTER_DUE', 'ASSIGNED_AFTER_DUE', 'REVIEWER_UNAVAILABLE', 'WORKLOAD_REBALANCE', 'DUE_DATE_EXTENDED'] as const;
 export type AssignmentReason = typeof ASSIGNMENT_REASONS[number];
@@ -37,8 +42,9 @@ export function validateAssignee(a: unknown): a is AssigneeRef {
   return !!x && typeof x === 'object' && Object.keys(x).sort().join(',') === 'kind,ref' && ((x.kind === 'ACTOR' && typeof x.ref === 'string' && ACTOR_REF.test(x.ref)) || (x.kind === 'ROLE_SLOT' && typeof x.ref === 'string' && SLOT_REF.test(x.ref)));
 }
 
-export function planAssignment(input: { campaign: GovernanceRecord; item: GovernanceRecord; request: AssignmentRequest; nowUtc: string; assigner: ActorRef; decision: ItemDecisionSummary | null }): AssignmentPlan {
+export function planAssignment(input: { campaign: GovernanceRecord; item: GovernanceRecord; request: AssignmentRequest; nowUtc: string; assigner: ActorRef; decision: ItemDecisionSummary | null; sod?: SodConfig; identityPersistence?: boolean }): AssignmentPlan {
   const { campaign, item, request: r, nowUtc, assigner, decision } = input;
+  const sod = input.sod ?? DEFAULT_SOD_CONFIG;
   const c = campaignPayloadOf(campaign), it = itemPayloadOf(item);
   const now = parseUtcIso(nowUtc);
   if (now === null) return refuse('NOW_INVALID');
@@ -56,10 +62,18 @@ export function planAssignment(input: { campaign: GovernanceRecord; item: Govern
   if (decision) return refuse('ITEM_ALREADY_DECIDED');
   const last = cur ? parseUtcIso(cur.assignedAtUtc) : null, created = parseUtcIso(item.createdAtUtc);
   if ((last !== null && now < last) || (created !== null && now < created)) return refuse('CLOCK_REGRESSION');
-  if (r.assignee.kind === 'ACTOR' && c.approvers.includes(r.assignee.ref)) return refuse('ASSIGNEE_IS_CAMPAIGN_APPROVER');
+  if (r.assignee.kind === 'ACTOR' && input.identityPersistence !== true) return refuse('IDENTITY_PERSISTENCE_NOT_APPROVED');
   let separation: SeparationFlag = 'NONE';
+  if (r.assignee.kind === 'ACTOR' && c.approvers.includes(r.assignee.ref)) {
+    // The same actor in the reviewer slot and an approver slot is one actor (shared role-slot rule): refused by default, flagged only under the explicit opt-in.
+    const a = parseActorRef({ kind: 'PSEUDONYM', ref: r.assignee.ref });
+    if (!a.ok) return refuse('ASSIGNEE_INVALID');
+    const sep = checkRoleSlotSeparation([{ roleSlot: 'REVIEWER', actor: a.value }, { roleSlot: 'APPROVER', actor: a.value }], sod);
+    if (!sep.ok) return refuse('ASSIGNEE_IS_CAMPAIGN_APPROVER');
+    separation = 'SINGLE_ADMIN_APPROVER_ASSIGNED';
+  }
   if (r.assignee.kind === 'ACTOR' && assigner.kind === 'PSEUDONYM' && assigner.ref === r.assignee.ref) {
-    if (!c.template.allowSelfAssignment) return refuse('SELF_ASSIGNMENT_PROHIBITED');
+    if (!(sod.mode === 'SINGLE_ADMIN_ALLOWED' && sod.explicitOptIn === true)) return refuse('SELF_ASSIGNMENT_PROHIBITED');
     separation = 'SINGLE_ADMIN_SELF_ASSIGNED';
   }
   if (cur && sameAssignee(cur.assignee, r.assignee) && r.dueAtUtc === undefined) return refuse('ASSIGNMENT_UNCHANGED');
