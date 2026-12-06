@@ -24,6 +24,9 @@ const FILES = [
   'src/gadget-ui/src/main.ts',
   'src/continuous-drift/scheduled.ts',
   'src/jobs/v565/snapshotScheduleKickoff.ts',
+  // R66: the manifest now declares the collection pump and consumer functions; the contract checks that their handler sources exist
+  'src/enterprise/scheduled.ts',
+  'src/enterprise/consumer.ts',
 ];
 
 function fixture(mutate?: (root: string) => void): string {
