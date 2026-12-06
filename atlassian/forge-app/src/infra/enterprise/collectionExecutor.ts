@@ -1,0 +1,279 @@
+/**
+ * CollectionExecutor (R66 integration B): the Lane 2 `BatchExecutor` seam implemented over the real collection rules, for BOTH contexts, with the context made
+ * structural rather than a convention:
+ *
+ *   SCHEDULED_APP    the executor is given a `JiraAppPort` ONLY: typed methods that read as the app (users search, app project listing, permission schemes). There is no
+ *                    method that could read as a person, so a scheduled or queue invocation cannot assume administrator context even by mistake. A dataset the app is not
+ *                    PROVEN able to read (permission schemes before the readability spike, project scheme mapping, roles, group lookups) is never attempted: the job plan marks it
+ *                    NOT_ATTEMPTED with a reason (see `planForContext`), the run is PARTIAL, and nothing is ever COMPLETE from the end of pagination alone.
+ *   ADMIN_INITIATED  driven synchronously by the administrator start-job resolver, which additionally supplies an `AdminProjectPort` (the administrator's own project listing).
+ *                    That listing is what lets `projects` reach COMPLETE through the existing by-project-ID comparison. Deep grant datasets stay on the existing synchronous
+ *                    administrator path (they are NOT_ATTEMPTED here, reason ADMIN_DEEP_DATASETS_USE_EXISTING_SYNC_PATH).
+ * What is real: the same endpoints, page size, empty-page end for accounts, `projectPageVerdict`, project identity by Jira project ID, record anomalies (missing identity, duplicates,
+ * repeated page), and `finalizeDatasetCoverage` (the coverage invariants), all through the QuotaGovernor (budgets, Retry-After, 429). What is bounded differently from the one-shot
+ * handler: accounts repeated across NON-ADJACENT pages are not detected (only an identical adjacent page, a duplicate inside a page and a missing identity are), because the full
+ * identity set is not kept across invocations. A stored account record carries the account type and active flag only: no account id, name or e-mail is ever stored.
+ *
+ * Evidence is written as final immutable chunks (key `ft:gov:v1:chunk:<datasetId>:<index>`, one chunk per batch, create-only, an equal replay is a success, a different body is an
+ * integrity failure), sealed per dataset by writing the dataset manifest, and committed through Integration A's publication contract (`publishDatasets`) under the job's fencing token.
+ * No value is larger than the chunk budget (192 KiB < 240 KiB). Nothing here calls Jira with a user identity, reads a request, or holds module-level state.
+ */
+import { canonicalJson, sha256Hex } from '../../domain/enterprise/canonical';
+import { NO_ACTOR } from '../../domain/enterprise/actorRef';
+import type { Clock } from '../../domain/enterprise/sharedContracts';
+import { COVERAGE_DATASETS, projectIdOf, projectPageVerdict, type CoverageState } from '../../resolvers/coverage';
+import { buildManifest, deriveDatasetId, startJob, validateChunkManifest, CHUNK_BYTE_BUDGET, type BuiltChunk, type ChunkManifest, type ChunkRef, type DatasetKind } from '../../domain/enterprise/shardedEvidence';
+import { publishDatasets } from '../../domain/enterprise/publication';
+import type { ChainPort, KvStore } from '../../domain/enterprise/kvPort';
+import { chunkKey, manifestKey, ttlFor } from '../../domain/enterprise/storageKeys';
+import { buildCheckpoint, nextPendingKey, COLLECTION_ORDER, type Checkpoint, type DatasetProgress, type ProgressKey } from '../../domain/enterprise/collection/checkpoint';
+import { planCollection, finalizeDatasetCoverage, type AppReadability, type AppReadableKey, type DatasetFacts, type DatasetPlanItem } from '../../domain/enterprise/collection/planner';
+import type { BatchContext, BatchExecutor, BatchOutcome } from '../../domain/enterprise/collection/runner';
+import type { CollectionKind, JobRecord } from '../../domain/enterprise/collection/jobModel';
+import type { HttpResponseLike } from '../../domain/enterprise/collection/quotaGovernor';
+import type { DatasetPlanLite } from '../../domain/enterprise/collection/admission';
+import type { JobStore } from '../../domain/enterprise/collection/jobStore';
+import { isAlreadyExists } from '../kvlock';
+
+/** Reads as the APP. The only Jira surface a scheduled or queue invocation receives. */
+export interface JiraAppPort {
+  usersSearch(startAt: number, maxResults: number): Promise<HttpResponseLike>;
+  projectSearch(startAt: number, maxResults: number): Promise<HttpResponseLike>;
+  permissionSchemes(): Promise<HttpResponseLike>;
+}
+/** The administrator's own project listing. Supplied only by the administrator-context driver; never available to a scheduled or queue invocation. */
+export interface AdminProjectPort { projectSearch(startAt: number, maxResults: number): Promise<HttpResponseLike> }
+
+export interface ExecutorDeps {
+  readonly kv: KvStore;
+  readonly store: JobStore;
+  readonly clock: Clock;
+  readonly chain: ChainPort;
+  readonly jira: JiraAppPort;
+  readonly adminListing?: AdminProjectPort;
+  readonly pageSize?: number;
+  readonly pagesPerBatch?: number;
+}
+
+export class EvidenceIntegrityError extends Error { readonly code = 'INTEGRITY_FAILURE'; constructor(m: string) { super(m); this.name = 'EvidenceIntegrityError'; } }
+const SCHEMA = 'ft.dataset@1';
+const iso = (ms: number): string => new Date(ms).toISOString();
+const isCoverage = (k: string): k is DatasetKind => (COVERAGE_DATASETS as readonly string[]).includes(k);
+/** Datasets this executor can collect in each context. Everything else in a plan is demoted to NOT_ATTEMPTED by `planForContext`. */
+const IMPLEMENTED: Readonly<Record<'SCHEDULED_APP' | 'ADMIN_INITIATED', readonly ProgressKey[]>> = Object.freeze({ SCHEDULED_APP: ['accounts', 'projects', 'permissionSchemes'], ADMIN_INITIATED: ['accounts', 'projects'] });
+
+/**
+ * The coverage-aware plan of a job for a context, restricted to what this executor really implements. Used as the admission `planFor`, so the job record itself says what was
+ * and was not attempted (never silently skipped). `appReadability` is the proven app read access (default: every key UNVERIFIED, so permission schemes are not attempted).
+ */
+export function planForContext(contextKind: 'ADMIN_INITIATED' | 'SCHEDULED_APP', collectionKind: CollectionKind, appReadability: Partial<Record<AppReadableKey, AppReadability>> = {}): DatasetPlanLite {
+  const plan = planCollection({ contextKind, collectionKind, appReadability });
+  const ok = new Set(IMPLEMENTED[contextKind]);
+  const reasonFor = (k: ProgressKey): string => (contextKind === 'ADMIN_INITIATED' ? (k === 'globalAdminGroups' ? 'GROUP_LOOKUP_NOT_IN_RUNTIME' : 'ADMIN_DEEP_DATASETS_USE_EXISTING_SYNC_PATH') : (k === 'globalAdminGroups' ? 'GROUP_LOOKUP_NOT_IN_RUNTIME' : 'NOT_IMPLEMENTED_IN_APP_RUNTIME'));
+  const datasets: ProgressKey[] = []; const notAttempted: Array<{ kind: ProgressKey; reason: string }> = [];
+  for (const i of plan.items) {
+    if (i.action === 'COLLECT') { if (ok.has(i.kind)) datasets.push(i.kind); else notAttempted.push({ kind: i.kind, reason: reasonFor(i.kind) }); }
+    else if (i.action === 'NOT_ATTEMPTED' && i.reason !== null) notAttempted.push({ kind: i.kind, reason: i.reason });
+  }
+  return { datasets, notAttempted };
+}
+
+type Outcome = Awaited<ReturnType<import('../../domain/enterprise/collection/quotaGovernor').QuotaGovernor['execute']>>;
+
+export class CollectionExecutor implements BatchExecutor {
+  constructor(private readonly d: ExecutorDeps) {
+    if (!d || !d.kv || !d.store || !d.clock || !d.chain || !d.jira) throw new Error('EXECUTOR_DEPS_INVALID');
+  }
+  private get page(): number { return this.d.pageSize ?? 50; }
+  private get pages(): number { return this.d.pagesPerBatch ?? 4; }
+
+  private planItem(job: JobRecord, key: ProgressKey): DatasetPlanItem {
+    const p = planCollection({ contextKind: job.contextKind, collectionKind: job.collectionKind, appReadability: { permissionSchemes: 'SUPPORTED', projectSchemeMapping: 'UNVERIFIED', projectRoles: 'UNVERIFIED' } });
+    const item = p.items.find((i) => i.kind === key && i.action === 'COLLECT');
+    if (!item) throw new Error(`NO_PLAN_ITEM:${key}`);
+    return item;
+  }
+
+  private nextCp(cp: Checkpoint, key: ProgressKey, patch: Partial<DatasetProgress>, ctx: BatchContext, before: { calls: number; points: number; r429: number; retries: number }): Checkpoint {
+    const s = ctx.governor.stats;
+    const r = buildCheckpoint({
+      jobId: cp.jobId, planHash: cp.planHash, batchIndex: cp.batchIndex + 1, datasets: { ...cp.datasets, [key]: { ...cp.datasets[key], ...patch } },
+      counters: { jiraCalls: cp.counters.jiraCalls + (s.requests - before.calls), pointsEstimated: cp.counters.pointsEstimated + (s.pointsCharged - before.points), retries: cp.counters.retries + (s.retries - before.retries), http429: cp.counters.http429 + (s.burst429 + s.quota429 - before.r429), batches: cp.counters.batches + 1 },
+      bufferHash: null,
+    });
+    if (!r.ok) throw new Error(`EXECUTOR_CHECKPOINT_INVALID:${(r.errors ?? []).join(',')}`);
+    return r.value;
+  }
+
+  private chunkText(datasetId: string, index: number, items: unknown[]): string { return canonicalJson({ datasetId, index, items, schemaVersion: 1 }); }
+
+  private async writeChunk(datasetId: string, index: number, text: string): Promise<void> {
+    const key = chunkKey(datasetId, index);
+    const value = JSON.parse(text);
+    if (Buffer.byteLength(text, 'utf8') > CHUNK_BYTE_BUDGET) throw new Error('CHUNK_EXCEEDS_BUDGET');
+    try { await this.d.kv.set(key, value, { ttl: ttlFor('DATASET_CHUNK'), failIfExists: true }); return; } catch (e) { if (!isAlreadyExists(e)) throw e; }
+    const cur = await this.d.kv.get(key);
+    if (cur === undefined || canonicalJson(cur as never) !== text) throw new EvidenceIntegrityError(`chunk ${index} exists with a different body`);
+  }
+
+  private async readChunkTexts(datasetId: string, count: number): Promise<string[]> {
+    const out: string[] = [];
+    for (let i = 0; i < count; i++) { const v = await this.d.kv.get(chunkKey(datasetId, i)); if (v === undefined) throw new EvidenceIntegrityError(`chunk ${i} missing`); out.push(canonicalJson(v as never)); }
+    return out;
+  }
+
+  /** Seal one dataset: refs from the stored chunks, coverage from the facts (capped by the context ceiling), manifest written create-only/equal. */
+  private async seal(job: JobRecord, key: DatasetKind, chunksWritten: number, facts: DatasetFacts): Promise<Partial<DatasetProgress>> {
+    const now = this.d.clock.nowMs();
+    const rec = finalizeDatasetCoverage(this.planItem(job, key), facts, { nowMs: now, readAtMs: now }, job.contextKind);
+    const datasetId = deriveDatasetId(job.jobId, key);
+    const texts = await this.readChunkTexts(datasetId, chunksWritten);
+    const refs: ChunkRef[] = texts.map((t, i) => ({ index: i, byteLength: Buffer.byteLength(t, 'utf8'), sha256: sha256Hex(t), count: (JSON.parse(t).items as unknown[]).length }));
+    const m = buildManifest({ dataset: { datasetId, datasetKind: key, schemaVersion: SCHEMA }, jobId: job.jobId, collectionContext: job.contextKind, coverage: { state: rec.state, reason: rec.reason, basis: rec.basis.slice(0, 300) }, createdAtUtc: iso(now), chunkRefs: refs });
+    if (!m.ok) throw new Error(`MANIFEST_BUILD_FAILED:${(m.errors ?? []).join(',')}`);
+    const existing = await this.d.kv.get(manifestKey(datasetId));
+    if (existing === undefined) {
+      try { await this.d.kv.set(manifestKey(datasetId), m.value, { ttl: ttlFor('DATASET_MANIFEST'), failIfExists: true }); } catch (e) { if (!isAlreadyExists(e)) throw e; }
+    }
+    const stored = (await this.d.kv.get(manifestKey(datasetId))) as ChunkManifest | undefined;
+    // A manifest written by an earlier attempt that read different data keeps its content hash: the checkpoint must carry the STORED manifest's hash and coverage.
+    const sm = stored ? validateChunkManifest(stored) : null;
+    if (!sm || !sm.ok) throw new EvidenceIntegrityError('stored manifest invalid');
+    return { status: 'SEALED', sealedManifestHash: sm.value.manifestHash, coverageState: sm.value.coverage.state as CoverageState, coverageReason: sm.value.coverage.reason };
+  }
+
+  private park(out: Outcome, cp: Checkpoint): BatchOutcome | null {
+    if (out.kind === 'WAIT_QUOTA') return { kind: 'WAIT_QUOTA', checkpoint: cp, resumeAfterMs: out.resumeAfterMs, reason: out.reason };
+    if (out.kind === 'RETRY_LATER') return { kind: 'RETRY', checkpoint: cp, delayMs: out.delayMs, code: out.code };
+    return null;
+  }
+
+  async runBatch(ctx: BatchContext): Promise<BatchOutcome> {
+    const { job, checkpoint: cp, governor: gov } = ctx;
+    const key = nextPendingKey(cp, COLLECTION_ORDER.filter((k) => job.plan.datasets.includes(k)));
+    if (key === null) throw new Error('runBatch called on a finished checkpoint');
+    if (!(IMPLEMENTED[job.contextKind] as readonly string[]).includes(key) || !isCoverage(key)) return { kind: 'FAIL', code: 'DATASET_NOT_IMPLEMENTED' };
+    const p = cp.datasets[key];
+    const datasetId = deriveDatasetId(job.jobId, key);
+    const before = { calls: gov.stats.requests, points: gov.stats.pointsCharged, r429: gov.stats.burst429 + gov.stats.quota429, retries: gov.stats.retries };
+    const fail = (code: string): BatchOutcome => ({ kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, { status: 'FAILED', failureCode: code }, ctx, before) });
+    let startAt = p.cursor && p.cursor.kind === 'OFFSET' ? p.cursor.startAt : 0;
+
+    if (key === 'permissionSchemes') {
+      const out = await gov.execute({ endpoint: 'permissionscheme', call: () => this.d.jira.permissionSchemes() });
+      const parked = this.park(out, cp); if (parked) return parked;
+      if (out.kind === 'HTTP_FAILURE') return fail(`HTTP_${out.status}`.slice(0, 100));
+      const schemes: any[] = Array.isArray((out as { body: any }).body?.permissionSchemes) ? (out as { body: any }).body.permissionSchemes : [];
+      const items = schemes.map((s) => ({ id: String(s.id), name: typeof s.name === 'string' ? s.name : null, grants: Array.isArray(s.permissions) ? s.permissions.length : 0 }));
+      let written = 0;
+      if (items.length > 0) { await this.writeChunk(datasetId, 0, this.chunkText(datasetId, 0, items)); written = 1; }
+      const sealed = await this.seal(job, key, written, { kind: 'permissionSchemes', schemesRead: items.length, failureCode: null });
+      return { kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, { ...sealed, cursor: { kind: 'OFFSET', startAt: items.length }, chunksWritten: written, recordsCollected: items.length }, ctx, before) };
+    }
+
+    const items: unknown[] = []; let anomaly: string | null = p.anomaly; let ended = false; let lastFp = p.lastChunkSha256; let collected = p.recordsCollected; let reportedProjectEnd = false;
+    const seenInBatch = new Set<string>();
+    for (let n = 0; n < this.pages && !ended && anomaly === null; n++) {
+      if (n > 0 && ctx.budget.softExceeded()) break;
+      if (key === 'accounts') {
+        const out = await gov.execute({ endpoint: 'users/search', call: () => this.d.jira.usersSearch(startAt, this.page) });
+        const parked = this.park(out, cp); if (parked) return parked;
+        if (out.kind === 'HTTP_FAILURE') return fail(`HTTP_${out.status}`.slice(0, 100));
+        const data = (out as { body: unknown }).body;
+        if (!Array.isArray(data)) { anomaly = 'MALFORMED_PAGE'; break; }
+        if (data.length === 0) { ended = true; break; }
+        const ids: string[] = []; let missing = false, dup = false;
+        for (const u of data) {
+          const id = u && typeof u === 'object' && (u as any).accountId ? String((u as any).accountId) : null;
+          if (id === null) { missing = true; continue; }
+          if (seenInBatch.has(id) || ids.includes(id)) dup = true;
+          ids.push(id); seenInBatch.add(id);
+          items.push({ accountType: typeof (u as any).accountType === 'string' ? (u as any).accountType : 'unknown', active: (u as any).active === true });
+        }
+        const fp = sha256Hex(canonicalJson(ids));   // page identity only: hashed, never stored
+        if (missing) anomaly = 'MISSING_IDENTITY'; else if (dup) anomaly = 'DUPLICATE_RECORDS'; else if (fp === lastFp) anomaly = 'REPEATED_PAGE';
+        lastFp = fp; startAt += data.length; collected += data.length;
+      } else {
+        const out = await gov.execute({ endpoint: 'project/search', call: () => this.d.jira.projectSearch(startAt, this.page) });
+        const parked = this.park(out, cp); if (parked) return parked;
+        if (out.kind === 'HTTP_FAILURE') return fail(`HTTP_${out.status}`.slice(0, 100));
+        const body = (out as { body: any }).body;
+        if (!body || !Array.isArray(body.values)) { anomaly = 'MALFORMED_PAGE'; break; }
+        let missing = false, dup = false;
+        for (const v of body.values) {
+          const id = projectIdOf(v);
+          if (id === null) { missing = true; continue; }
+          if (seenInBatch.has(id)) dup = true;
+          seenInBatch.add(id);
+          items.push({ projectId: id, key: typeof v.key === 'string' ? v.key : null, name: typeof v.name === 'string' ? v.name : null, style: typeof v.style === 'string' ? v.style : null });
+        }
+        const total = collected + body.values.length;
+        const verdict = projectPageVerdict(total, body.values.length, body.isLast, body.total);
+        if (missing) anomaly = 'MISSING_IDENTITY'; else if (dup) anomaly = 'DUPLICATE_IDENTITY'; else if (verdict.anomaly) anomaly = verdict.anomaly;
+        startAt += body.values.length; collected = total;
+        if (verdict.next === 'END') { ended = true; reportedProjectEnd = true; }
+      }
+    }
+
+    let written = p.chunksWritten;
+    if (items.length > 0) { await this.writeChunk(datasetId, written, this.chunkText(datasetId, written, items)); written++; }
+    const patch: Partial<DatasetProgress> = { status: 'IN_PROGRESS', cursor: { kind: 'OFFSET', startAt }, chunksWritten: written, recordsCollected: collected, lastChunkSha256: lastFp, anomaly };
+    if (ended || anomaly !== null) {
+      if (key === 'accounts') Object.assign(patch, await this.seal(job, key, written, { kind: 'accounts', endedOnEmptyPage: ended && anomaly === null, anomaly, failureCode: null, interrupted: false }));
+      else {
+        let comparison: Extract<DatasetFacts, { kind: 'projects' }>['adminComparison'] = null;
+        if (job.contextKind === 'ADMIN_INITIATED' && this.d.adminListing && anomaly === null) {
+          const ours = new Set<string>();
+          for (const t of await this.readChunkTexts(datasetId, written)) for (const i of JSON.parse(t).items as Array<{ projectId: string }>) ours.add(i.projectId);
+          const cmp = await this.compareAdminListing(ctx, ours);
+          if ('parked' in cmp) return cmp.parked;
+          comparison = cmp.value;
+        }
+        Object.assign(patch, await this.seal(job, key, written, { kind: 'projects', paginationEnded: reportedProjectEnd || ended, anomaly, failureCode: null, interrupted: false, adminComparison: comparison }));
+      }
+    }
+    return { kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, patch, ctx, before) };
+  }
+
+  private async compareAdminListing(ctx: BatchContext, ours: ReadonlySet<string>): Promise<{ value: NonNullable<Extract<DatasetFacts, { kind: 'projects' }>['adminComparison']> } | { parked: BatchOutcome }> {
+    const admin = new Set<string>(); let at = 0; let failure: string | null = null; let anomaly: string | null = null;
+    for (let guard = 0; guard < 400; guard++) {
+      const r = await ctx.governor.execute({ endpoint: 'project/search', call: () => (this.d.adminListing as AdminProjectPort).projectSearch(at, this.page) });
+      const parked = this.park(r, ctx.checkpoint); if (parked) return { parked };
+      if (r.kind === 'HTTP_FAILURE') { failure = r.status === 429 ? 'RATE_LIMITED' : `HTTP_${r.status}`; break; }
+      const b = (r as { body: any }).body; const vs: any[] = Array.isArray(b?.values) ? b.values : [];
+      let bad = false; for (const v of vs) { const id = projectIdOf(v); if (id === null) bad = true; else admin.add(id); }
+      at += vs.length;
+      const v2 = projectPageVerdict(admin.size, vs.length, b?.isLast, b?.total);
+      if (bad) { anomaly = 'MISSING_IDENTITY'; break; }
+      if (v2.anomaly) { anomaly = v2.anomaly; break; }
+      if (v2.next === 'END') break;
+    }
+    const notVisible = [...admin].filter((i) => !ours.has(i)).length, appOnly = [...ours].filter((i) => !admin.has(i)).length;
+    return { value: { attempted: true, failureCode: failure, anomaly, sameProjectIds: notVisible === 0 && appOnly === 0, notVisibleToAppCount: notVisible, appOnlyCount: appOnly } };
+  }
+
+  /** Seal-and-commit through the publication contract under the job's fencing token. Idempotent: a repeat after a crash replays the committed publication. */
+  async commitRun(ctx: { job: JobRecord; holder: { holderId: string; generation: number } }): Promise<{ readonly kind: 'COMMITTED' } | { readonly kind: 'FAIL'; readonly code: string }> {
+    const { job, holder } = ctx;
+    const kinds = Object.keys(job.checkpoint.datasets).filter((k) => isCoverage(k) && job.checkpoint.datasets[k].status === 'SEALED').sort() as DatasetKind[];
+    if (kinds.length === 0) return { kind: 'FAIL', code: 'NOTHING_SEALED' };
+    const datasets: Array<{ chunks: BuiltChunk[]; manifest: ChunkManifest }> = [];
+    for (const kind of kinds) {
+      const raw = await this.d.kv.get(manifestKey(deriveDatasetId(job.jobId, kind)));
+      const m = validateChunkManifest(raw);
+      if (!m.ok || m.value.manifestHash !== job.checkpoint.datasets[kind].sealedManifestHash) return { kind: 'FAIL', code: 'INTEGRITY_FAILURE' };
+      const texts = await this.readChunkTexts(m.value.dataset.datasetId, m.value.chunkCount);
+      datasets.push({ manifest: m.value, chunks: texts.map((t, i) => ({ ref: m.value.chunks[i], text: t })) });
+    }
+    const draft = startJob({ jobId: job.jobId, createdAtUtc: iso(job.createdAtMs), expectedDatasets: kinds });
+    if (!draft.ok) return { kind: 'FAIL', code: 'NON_RETRYABLE_ERROR' };
+    const fence = { token: holder.generation, check: async (): Promise<boolean> => { const j = await this.d.store.getJob(job.jobId); return j !== null && j.state === 'RUNNING' && j.lease !== null && j.lease.generation === holder.generation; } };
+    const r = await publishDatasets({ snapshotId: job.jobId, job: draft.value as never, datasets }, { kv: this.d.kv, fence, chain: this.d.chain, clock: this.d.clock, actor: NO_ACTOR });
+    if (r.status === 'COMMITTED' || r.status === 'REPLAY_COMMITTED') return { kind: 'COMMITTED' };
+    if (r.status === 'RATE_LIMITED') throw Object.assign(new Error('PUBLICATION_RATE_LIMITED'), { code: 'RATE_LIMITED' });
+    const code = (r as { code: string }).code;
+    if (code === 'STALE_FENCE') return { kind: 'FAIL', code: 'COMMIT_FENCED' };
+    return { kind: 'FAIL', code: code === 'VERIFICATION_FAILED' || code === 'CHUNK_CONFLICT' || code === 'MANIFEST_CONFLICT' || code === 'RUN_MANIFEST_CONFLICT' ? 'INTEGRITY_FAILURE' : 'NON_RETRYABLE_ERROR' };
+  }
+}
