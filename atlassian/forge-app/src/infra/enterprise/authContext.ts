@@ -49,7 +49,9 @@ export async function buildAuthContext(request: unknown, deps: EnterpriseDeps, c
   const probe = onceProbe(deps.permissions.forRequest ? deps.permissions.forRequest(request) : deps.permissions);
   const separation = persistenceGate ? () => 'DIFFERENT_ACTOR' as const : requirement.separation;   // when the persistence gate will refuse anyway, do not report a separation error instead
 
-  const base = buildAuthorizationInputs(request, { deriveActor: () => resolution.authActor, probe, roleSlots: [], policy: { roleDelegationEnabled: false }, nowMs, separation, resourceInstallation: null });
+  const sc = ctx !== null && typeof ctx === 'object' ? (ctx as { cloudId?: unknown; installContext?: unknown }) : {};
+  // the licence is deliberately NOT part of the request handed to the builder: it is read lazily (getter below) only after the administrator is verified
+  const base = buildAuthorizationInputs({ context: { accountId, cloudId: sc.cloudId, installContext: sc.installContext } }, { deriveActor: () => resolution.authActor, probe, roleSlots: [], policy: { roleDelegationEnabled: false }, nowMs, separation, resourceInstallation: null });
   const withLicense = (licensing?: AuthorizationInputs['licensing']): AuthorizationInputs => Object.defineProperties({ ...base, licensing }, { license: { enumerable: true, get: () => deps.license.read(request) } }) as AuthorizationInputs;
   const decide = (c: Capability, inputs: AuthorizationInputs): Promise<AuthDecision> => (c === capability && requirement.feature ? authorizeFeature(requirement.feature, inputs) : centralAuthorize(c, inputs));
 
