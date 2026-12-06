@@ -5,7 +5,7 @@
   "portal_base_url": "https://firsttry-solutions.github.io/Firsttry",
   "portal_title": "FirstTry Trust Center",
   "portal_tagline": "Enterprise security and compliance documentation for Atlassian Marketplace diligence and procurement reviews.",
-  "release_notice": "This Trust Center describes release 3.0.0 of the app. Release 3.0.0 is being prepared for the Atlassian Marketplace and is not yet available from it. Until Atlassian approves and publishes it, the release available from the Marketplace is 2.2.0, which requests no scopes and does not collect, store or export evidence.",
+  "release_notice": "This Trust Center describes release 3.0.0 of FirstTry: Audit Evidence for Jira, which is available from the Atlassian Marketplace. The app reads Jira access information only when a Jira administrator starts a collection. In 3.0.0 it reports the projects it can see and does not verify that every project on a site was read: see the Getting Started guide for how to check coverage.",
   "metadata_contract": {
     "required_keys": [
       "Doc ID",
