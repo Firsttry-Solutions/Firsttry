@@ -12,7 +12,7 @@
 import { HEX64 } from '../canonical';
 import type { GovernanceRecord } from '../governanceRecord';
 import { campaignPayloadOf, itemPayloadOf } from './payloads';
-import { viewTierForItem, type AuthContext } from './authorization';
+import { isAssignedReviewer, type AuthContext } from './authorization';
 
 export const CAMPAIGN_CONTRACT_VERSION = '1.0.0';
 
@@ -43,8 +43,6 @@ export function checkDecisionTarget(link: DecisionLink, campaign: GovernanceReco
 }
 
 /** May this caller act as the REVIEWER of this item? Only the assignee (or a holder of the assigned role slot) with the REVIEWER role; being an administrator does not make someone the reviewer. */
-export function reviewerMayActOnItem(ctx: AuthContext, item: GovernanceRecord): boolean {
-  if (!ctx || !Array.isArray(ctx.roles) || !ctx.roles.includes('REVIEWER')) return false;
-  const a = itemPayloadOf(item).assignment?.assignee ?? null;
-  return a !== null && viewTierForItem({ ...ctx, adminCheck: 'NOT_ADMIN', roles: ['REVIEWER'] }, a) === 'FULL';
+export function reviewerMayActOnItem(ctx: AuthContext, item: GovernanceRecord, heldSlotIds: readonly string[] = []): boolean {
+  return isAssignedReviewer(ctx, itemPayloadOf(item).assignment?.assignee ?? null, heldSlotIds);
 }

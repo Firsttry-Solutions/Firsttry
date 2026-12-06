@@ -22,17 +22,15 @@ export interface CompletionCriteria {
 export interface CampaignTemplate {
   readonly templateId: string; readonly version: number; readonly name: string;
   readonly dueOffsetDays: number;
-  /** Permit an administrator to assign an item to themselves. Off by default (single-administrator policy is an open owner decision); when on, the item carries a permanent SINGLE_ADMIN_SELF_ASSIGNED flag. */
-  readonly allowSelfAssignment: boolean;
   readonly completion: CompletionCriteria;
   readonly recurrence: RecurrenceRule | null;
 }
 
 const check = compileStrict({
-  type: 'object', additionalProperties: false, required: ['templateId', 'version', 'name', 'dueOffsetDays', 'allowSelfAssignment', 'completion', 'recurrence'],
+  type: 'object', additionalProperties: false, required: ['templateId', 'version', 'name', 'dueOffsetDays', 'completion', 'recurrence'],
   properties: {
     templateId: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{2,47}$' }, version: { type: 'integer', minimum: 1, maximum: 9999 },
-    name: { type: 'string', minLength: 1, maxLength: 120 }, dueOffsetDays: { type: 'integer', minimum: 1, maximum: 366 }, allowSelfAssignment: { type: 'boolean' },
+    name: { type: 'string', minLength: 1, maxLength: 120 }, dueOffsetDays: { type: 'integer', minimum: 1, maximum: 366 },
     completion: { type: 'object', additionalProperties: false, required: ['acceptableOutcomes', 'requireApproval', 'coverageRequirement', 'minimumReviewableItems'], properties: {
       acceptableOutcomes: { type: 'array', minItems: 1, maxItems: DECISION_OUTCOMES.length, items: { enum: [...DECISION_OUTCOMES] } },
       requireApproval: { type: 'boolean' }, coverageRequirement: { enum: [...COVERAGE_REQUIREMENTS] }, minimumReviewableItems: { type: 'integer', minimum: 1, maximum: 1000 },

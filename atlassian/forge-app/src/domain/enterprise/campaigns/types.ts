@@ -52,5 +52,7 @@ export interface ItemDecisionSummary {
   readonly approved: boolean;
 }
 
-export type SeparationFlag = 'NONE' | 'SINGLE_ADMIN_SELF_ASSIGNED';
+/** Permanent disclosure flags (shared policy: single-administrator mode is an explicit opt-in and never reads as separated). */
+export const SEPARATION_FLAGS = ['NONE', 'SINGLE_ADMIN_SELF_ASSIGNED', 'SINGLE_ADMIN_APPROVER_ASSIGNED'] as const;
+export type SeparationFlag = typeof SEPARATION_FLAGS[number];
 export type { ActorRef };

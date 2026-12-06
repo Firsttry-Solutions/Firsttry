@@ -1,5 +1,7 @@
 /** Lane 3A orchestration service: create / materialise / assign / transition / revise / read, over the shared in-memory KV double, with hostile paths. */
 import { describe, it, expect } from 'vitest';
+import { createCampaignService } from '../../../../src/domain/enterprise/campaigns/service';
+import { VERIFIER, lapsedAdminCtx } from '../../../__mocks__/campaign-fixtures';
 import { newWorld, seedCampaign, adminCtx, reviewerCtx, readOnlyCtx, approverCtx, ctx, mkDescriptor, mkProject, ALL_SCOPE, TEMPLATE, PERIOD, ADMIN, ADMIN2, REV1, REV2, APP1, RO, DAY, T0, legacyRef, refWithHash, NO_ACTOR, type World } from '../../../__mocks__/campaign-fixtures';
 import { containsDirectIdentifier } from '../../../../src/domain/enterprise/actorRef';
 import { familyForKey } from '../../../../src/domain/enterprise/storageKeys';
@@ -7,9 +9,9 @@ import { CAMPAIGN_HEAD_PREFIX } from '../../../../src/domain/enterprise/campaign
 import { lineageHeadKey, recordKey } from '../../../../src/domain/enterprise/storageKeys';
 import { mkRef } from '../../../__mocks__/enterprise-fixtures';
 
-const items = async (w: World, id: string, who = adminCtx()) => {
+const items = async (w: World, id: string, who = adminCtx(), held: string[] = []) => {
   const out: any[] = []; let cursor: string | null = null;
-  for (let i = 0; i < 100; i++) { const p: any = await w.svc.listItems(who, id, { cursor, limit: 100 }); if (!p.ok) throw new Error(p.code); out.push(...p.data.items); if (!p.data.nextCursor) break; cursor = p.data.nextCursor; }
+  for (let i = 0; i < 100; i++) { const p: any = await w.svc.listItems(who, id, { cursor, limit: 100 }, held); if (!p.ok) throw new Error(p.code); out.push(...p.data.items); if (!p.data.nextCursor) break; cursor = p.data.nextCursor; }
   return out;
 };
 const itemOf = async (w: World, id: string, type: string) => (await items(w, id)).find(i => i.itemType === type)!.itemId as string;
@@ -22,7 +24,7 @@ describe('templates', () => {
     const w = newWorld();
     const a = await w.svc.createTemplate(adminCtx(), TEMPLATE); expect(a.ok).toBe(true); expect(a.audit).toHaveLength(1); expect(a.audit[0].kind).toBe('CAMPAIGN_TEMPLATE_CREATED');
     const b = await w.svc.createTemplate(adminCtx(), TEMPLATE); expect(b.ok).toBe(true); expect(b.replay).toBe(true);
-    expect(w.kv.kv.listByPrefix('ft:gov:v1:cmp:')).toHaveLength(1);
+    expect(w.kv.kv.listByPrefix('ft:gov:v1:tpl:')).toHaveLength(1); expect(w.kv.kv.listByPrefix('ft:gov:v1:cmp:')).toHaveLength(0);
   });
   it('HOSTILE: template mutation after use is refused; a new version is the only way', async () => {
     const w = newWorld(); await seedCampaign(w);
@@ -247,7 +249,7 @@ describe('assignment', () => {
   it('assigns to a role slot', async () => {
     const w = newWorld(); const s = await seedCampaign(w); const it = await itemOf(w, s.id, 'PROJECT_PUBLIC_BROWSE');
     expect(((await w.svc.assignItem(adminCtx(), s.id, it, { requestId: 'slot-assign-1', assignee: { kind: 'ROLE_SLOT', ref: 'SECURITY_LEAD' }, expectedSeq: 1 })) as any).ok).toBe(true);
-    const mine = await items(w, s.id, reviewerCtx(REV1, { heldSlotIds: ['SECURITY_LEAD'] })); expect(mine.map(i => i.itemId)).toEqual([it]);
+    const mine = await items(w, s.id, reviewerCtx(REV1), ['SECURITY_LEAD']); expect(mine.map(i => i.itemId)).toEqual([it]);
     expect(await items(w, s.id, reviewerCtx(REV1))).toEqual([]);
   });
   it('HOSTILE: replaying the same assignment request is idempotent (no new revision)', async () => {
@@ -288,9 +290,10 @@ describe('assignment', () => {
     const r = await w.svc.assignItem(adminCtx(ADMIN), s.id, it, assignReq(ADMIN.ref as string, 1));
     expect(r.code).toBe('SELF_ASSIGNMENT_PROHIBITED'); expect(r.audit[0]).toMatchObject({ outcome: 'FAILED', reasonCode: 'SELF_ASSIGNMENT_PROHIBITED' });
   });
-  it('self-assignment allowed by the template carries a permanent SINGLE_ADMIN flag (never silently separated)', async () => {
-    const w = newWorld(); const s = await seedCampaign(w, { template: { ...TEMPLATE, templateId: 'single-admin-site', allowSelfAssignment: true } }); const it = await itemOf(w, s.id, 'PROJECT_PUBLIC_BROWSE');
-    expect(((await w.svc.assignItem(adminCtx(ADMIN), s.id, it, assignReq(ADMIN.ref as string, 1))) as any).ok).toBe(true);
+  it('self-assignment under the explicit single-administrator opt-in (shared SodConfig) carries a permanent SINGLE_ADMIN flag (never silently separated)', async () => {
+    const w = newWorld(); const s = await seedCampaign(w); const it = await itemOf(w, s.id, 'PROJECT_PUBLIC_BROWSE');
+    const single = createCampaignService({ kv: w.kv, clock: w.clock, verifier: VERIFIER, identityPersistence: true, sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true, independentApprovalEstablished: false } });
+    expect(((await single.assignItem(adminCtx(ADMIN), s.id, it, assignReq(ADMIN.ref as string, 1))) as any).ok).toBe(true);
     expect((await items(w, s.id)).find(i => i.itemId === it).separation).toBe('SINGLE_ADMIN_SELF_ASSIGNED');
     expect(((await w.svc.assignItem(adminCtx(ADMIN), s.id, it, assignReq(REV1.ref as string, 2, { expectedSeq: 2 }))) as any).ok).toBe(true);
   });
@@ -351,9 +354,9 @@ describe('authorisation through the service (server-side, deny by default)', () 
   it('HOSTILE: a reviewer, approver, read-only user and a scheduled (no-user) context cannot mutate anything', async () => {
     const w = newWorld(); const s = await seedCampaign(w); const it = await itemOf(w, s.id, 'PROJECT_PUBLIC_BROWSE');
     const before = w.kv.log.length;
-    for (const who of [reviewerCtx(REV1), approverCtx(), readOnlyCtx(), adminCtx(NO_ACTOR as any), ctx(ADMIN, { roles: ['ADMINISTRATOR'] }), adminCtx(ADMIN, { entitlement: 'UNLICENSED' }), adminCtx(ADMIN, { tenantVerified: false })]) {
+    for (const who of [reviewerCtx(REV1), approverCtx(), readOnlyCtx(), null, undefined, { ...adminCtx(), actor: NO_ACTOR }, ctx(ADMIN), lapsedAdminCtx(), { ...adminCtx(), tenantId: 'tenant-other-0002' }]) {
       for (const r of [await w.svc.createTemplate(who, { ...TEMPLATE, templateId: 'zzz-tpl' }), await w.svc.transitionCampaign(who, s.id, { toStatus: 'CANCELLED', reasonCode: 'CANCELLED_BY_ADMIN', requestId: 'deny-req-0001', expectedVersion: 2 }), await w.svc.assignItem(who, s.id, it, assignReq(REV1.ref as string, 9)), await w.svc.materializeItems(who, s.id, s.descriptor), await w.svc.reviseCampaignForNewEvidence(who, s.id, { descriptor: mkDescriptor({ evidenceRef: refWithHash('d', { collectedAtUtc: '2026-12-02T00:00:00.000Z' }) }), requestId: 'deny-rev-0001' })]) {
-        expect(r.ok).toBe(false); expect(r.code).toMatch(/^DENIED:/); expect(r.audit).toHaveLength(1); expect(r.audit[0].outcome).toBe('DENIED');
+        expect(r.ok).toBe(false); expect(r.code).toMatch(/^DENIED:/); expect(r.audit).toHaveLength(1); expect(r.audit[0].actor.kind).toBe('NONE'); expect(r.audit[0].outcome).toBe('DENIED');
       }
     }
     expect(w.kv.log.length).toBe(before);
@@ -531,7 +534,7 @@ describe('storage and privacy invariants', () => {
     const w = newWorld(); const s = await seedCampaign(w); await activate(w, s.id); const list = await items(w, s.id);
     await w.svc.assignItem(adminCtx(), s.id, list[0].itemId, assignReq(REV1.ref as string, 1));
     const keys = w.kv.kv.keys();
-    for (const k of keys) expect(['CAMPAIGN', 'REVIEW_ITEM', 'LINEAGE_HEAD']).toContain(familyForKey(k));
+    for (const k of keys) expect(['CAMPAIGN', 'REVIEW_ITEM', 'LINEAGE_HEAD', 'TEMPLATE']).toContain(familyForKey(k));
     const creates = w.kv.log.filter(l => l.startsWith('C ')).map(l => l.slice(2));
     expect(new Set(creates).size).toBe(creates.length);   // create-only: no key created twice
     expect(lineageHeadKey('CAMPAIGN', s.id).startsWith(CAMPAIGN_HEAD_PREFIX)).toBe(true);
