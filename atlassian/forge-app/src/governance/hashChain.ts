@@ -50,6 +50,29 @@ export interface SnapshotHashChain {
   readonly ruleSetVersion: string;
   /** Key of the snapshot this entry registers. Informational (not part of any hash); it makes the chain a strictly enumerable membership list of the stored snapshots. Absent on entries written by earlier versions. */
   readonly snapshotKey?: string;
+  /**
+   * G06 kind switch (additive): absent on every snapshot entry (written by this or any earlier version, byte-identical to before) and 'RUN_MANIFEST' on an
+   * entry that registers a governance run manifest. Informational (not part of any hash); the hash formula is the same for both kinds.
+   */
+  readonly kind?: 'RUN_MANIFEST';
+}
+
+/** Payload kinds the chain accepts. SNAPSHOT is the shipped kind and stays the default. */
+export type ChainPayloadKind = 'SNAPSHOT' | 'RUN_MANIFEST';
+export const RUN_MANIFEST_CHAIN_SCHEMA = 'ft.runmanifest@1' as const;
+export const RUN_MANIFEST_CHAIN_RULESET = 'RUN_MANIFEST' as const;
+export interface RunManifestChainPayload { readonly kind: 'RUN_MANIFEST'; readonly runId: string; readonly runManifestHash: string }
+
+/** Strict validation of a run-manifest chain payload: exactly the three fields, a bounded run id and a 64-hex manifest hash. Throws (fail closed). */
+export function validateRunManifestChainPayload(payload: unknown): RunManifestChainPayload {
+  const p = payload as Record<string, unknown> | null;
+  if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: run manifest chain payload must be an object');
+  const keys = Object.keys(p).sort();
+  if (keys.join(',') !== 'kind,runId,runManifestHash') throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: run manifest chain payload must have exactly kind, runId, runManifestHash');
+  if (p.kind !== 'RUN_MANIFEST') throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: payload kind is not RUN_MANIFEST');
+  if (typeof p.runId !== 'string' || !/^[A-Za-z0-9._-]{8,64}$/.test(p.runId)) throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: runId is not a valid run id');
+  if (typeof p.runManifestHash !== 'string' || !/^[0-9a-f]{64}$/.test(p.runManifestHash)) throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: runManifestHash is not a 64-hex digest');
+  return p as unknown as RunManifestChainPayload;
 }
 
 export type SnapshotChainBlockMaterial = {
@@ -234,11 +257,22 @@ async function loadChainState(nowMs: number = Date.now()): Promise<ChainState | 
 export async function appendToChain(
   payload: unknown,
   appendedUtc: string,
-  extra?: { snapshotKey?: string }
+  extra?: { snapshotKey?: string; kind?: ChainPayloadKind }
 ): Promise<SnapshotHashChain> {
-  // Validate snapshot payload — throws on incomplete input
-  validateSnapshotPayload(payload);
-  const snapshotPayload = payload as SnapshotPayload;
+  // G06 kind switch: the default (no kind) is the shipped snapshot path, unchanged. RUN_MANIFEST registers a governance run manifest with the same hash formula.
+  const kind: ChainPayloadKind = extra?.kind ?? 'SNAPSHOT';
+  let snapshotPayload: { schemaVersion: string; ruleSetVersion: string };
+  if (kind === 'SNAPSHOT') {
+    // Validate snapshot payload — throws on incomplete input
+    validateSnapshotPayload(payload);
+    snapshotPayload = payload as SnapshotPayload;
+  } else if (kind === 'RUN_MANIFEST') {
+    validateRunManifestChainPayload(payload);
+    if (typeof extra?.snapshotKey !== 'string' || extra.snapshotKey.length === 0) throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: a run manifest registration must name its manifest key');
+    snapshotPayload = { schemaVersion: RUN_MANIFEST_CHAIN_SCHEMA, ruleSetVersion: RUN_MANIFEST_CHAIN_RULESET };
+  } else {
+    throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: unknown chain payload kind');
+  }
 
   if (typeof appendedUtc !== 'string' || appendedUtc.length === 0) {
     throw new Error(
@@ -247,7 +281,8 @@ export async function appendToChain(
   }
 
   const nowMs = Date.now();
-  const snapshotHash = sha256Hex(snapshotPayload);
+  const hashed = kind === 'SNAPSHOT' ? snapshotPayload : payload;
+  const snapshotHash = sha256Hex(hashed);
   for (let attempt = 0; attempt < APPEND_ATTEMPTS; attempt++) {
     const { head, status, last } = await loadReconciled(nowMs);
     if (status === 'INCONSISTENT') {
@@ -260,7 +295,7 @@ export async function appendToChain(
     const lastIndex = last ? last.chainIndex : head ? head.lastIndex : -1;
     const previousHash = last ? last.chainHash : head ? head.lastHash : GENESIS_HASH;
     const newChainIndex = lastIndex + 1;
-    const chainHash = sha256Hex({ previousHash, snapshotPayload });
+    const chainHash = sha256Hex({ previousHash, snapshotPayload: hashed });
     const newEntry: SnapshotHashChain = {
       chainIndex: newChainIndex,
       snapshotHash,
@@ -270,6 +305,7 @@ export async function appendToChain(
       schemaVersion: snapshotPayload.schemaVersion,
       ruleSetVersion: snapshotPayload.ruleSetVersion,
       ...(typeof extra?.snapshotKey === 'string' ? { snapshotKey: extra.snapshotKey } : {}),
+      ...(kind === 'RUN_MANIFEST' ? { kind: 'RUN_MANIFEST' as const } : {}),
     };
     try {
       // Atomic claim of the next index: exactly one concurrent appender can create this record.
@@ -334,6 +370,24 @@ export function toSnapshotChainBlockMaterial(blocks: ReadonlyArray<SnapshotHashC
   console.log(`[FT_PROOF] SNAPSHOT_BLOCK_MATERIAL_V1=1 len=${material.length}`);
   return material;
 }
+
+/** Live (unexpired) chain entries in index order, reconciled against nothing: a plain read for adapters (registration lookup, reconciliation, anchor verification). Throws if storage fails. */
+export async function listLiveChainEntries(nowMs: number = Date.now()): Promise<SnapshotHashChain[]> {
+  return loadLiveEntries(nowMs);
+}
+
+/**
+ * Completes an interrupted append (an entry written, the head not yet): the head is advanced to the last live entry when that entry links to the persisted head or is the
+ * first entry from genesis (the same recoverable state appendToChain repairs). Returns the reconciliation status; an INCONSISTENT chain is reported, never repaired.
+ */
+export async function repairChainHead(nowMs: number = Date.now()): Promise<ChainReconciliation | 'EMPTY'> {
+  const { status, last } = await loadReconciled(nowMs);
+  if (status === 'INCOMPLETE_APPEND_RECOVERABLE' && last) await kvs.set(CHAIN_HEAD_KEY, { lastIndex: last.chainIndex, lastHash: last.chainHash }, { ttl: CHAIN_TTL });
+  return status;
+}
+
+/** Chain retention in milliseconds (entries expire this long after `appendedUtc`). */
+export const CHAIN_RETENTION_MS = RETENTION_MS;
 
 // FT_ECL_ENGINE: HASH_CHAIN_V1 END
 
