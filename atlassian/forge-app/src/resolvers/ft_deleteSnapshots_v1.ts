@@ -323,8 +323,8 @@ async function runBatch(job: any): Promise<any> {
     enterpriseProven = step.proven;
     if ((job.enterprise as EnterpriseAuthorisation).mode === 'TRANCHE') {
       // A tranche removes the oldest authorised runs only; installation-level enterprise records and the legacy single records are removed by the final, ordinary round.
-      try { await kvs.delete(DELETE_PROGRESS_KEY); } catch { /* bound to the job id; harmless if left */ }
-      try { await kvs.delete(DELETE_JOB_KEY); } catch {
+      try { await kvs.delete(DELETE_PROGRESS_KEY); await kvs.delete(DELETE_JOB_KEY); } catch (closeErr) {
+        console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total + edel, code: (closeErr as { code?: unknown })?.code ?? 'ERROR' }));
         return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total + edel, remaining: 0, reason: 'This part of the evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
       }
       const more = (job.enterprise as EnterpriseAuthorisation).moreRuns;
