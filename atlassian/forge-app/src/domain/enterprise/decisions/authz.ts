@@ -4,7 +4,8 @@
  *
  * A frozen or sealed object alone is not authorisation. A context exists only if `issueAuthContext` was called (by the trusted server-side authorisation layer)
  * with VERIFIED inputs: the tenant/installation id from the Forge context, the actor derived server-side, the administrator check result as a tri-state
- * (shared AdminCheck VERIFIED_ADMIN | NOT_ADMIN | CHECK_FAILED | MALFORMED: only VERIFIED_ADMIN mints a context), the role slots, the exact capability set, the invocation id and the issue time.
+ * (shared AdminCheck VERIFIED_ADMIN | NOT_ADMIN | CHECK_FAILED | MALFORMED: an administrator-only capability mints only for VERIFIED_ADMIN; a DELEGATED capability (shared
+ * DELEGATED_CAPABILITY_ROLE) mints for a holder of its role slot, read from a stored assignment, without any administrator check), the role slots, the exact capability set, the invocation id and the issue time.
  * The context carries a SEAL: a keyed hash (injected `AuthSealer`, secret behind the interface, supplied per invocation) over the canonical form of ALL of those
  * fields, so:
  *   - PROVENANCE: a hand-built object or a seal made with another secret fails verification;
@@ -23,7 +24,7 @@
 import { canonicalJson } from '../canonical';
 import { isSameActor, parseActorRef, type ActorRef } from '../actorRef';
 import {
-  ADMIN_CHECKS, ADMIN_CHECK_DENIAL, AUTH_CONTEXT_DEFAULT_LIFETIME_MS, AUTH_CONTEXT_SEAL_DOMAIN, CAPABILITIES, type AuthContext, type AuthContextIssueInputs, type AuthContextIssueResult, type AuthContextVerdict, type AuthDecision, type AuthDenialReason,
+  ADMIN_CHECKS, ADMIN_CHECK_DENIAL, AUTH_CONTEXT_DEFAULT_LIFETIME_MS, AUTH_CONTEXT_SEAL_DOMAIN, CAPABILITIES, DELEGATED_CAPABILITY_ROLE, SYSTEM_CAPABILITIES, SYSTEM_CONTEXT_SEAL_DOMAIN, type SystemCapability, type SystemContext, type AuthContext, type AuthContextIssueInputs, type AuthContextIssueResult, type AuthContextVerdict, type AuthDecision, type AuthDenialReason,
   type AuthSealer, type AuthVerifier, type Capability,
 } from '../sharedContracts';
 import { ROLE_SLOTS, isValidInstantMs, type RoleSlot, type SeparationFlag } from './constants';
@@ -74,7 +75,11 @@ export function issueAuthContext(inputs: IssueInputs, sealer: AuthSealer, maxLif
   const life = inputs.lifetimeMs === undefined ? Math.min(DEFAULT_AUTH_LIFETIME_MS, maxLifetimeMs) : inputs.lifetimeMs;
   if (!Number.isInteger(maxLifetimeMs) || maxLifetimeMs < 1 || !Number.isInteger(life) || life < 1 || life > maxLifetimeMs) throw new Error('AUTH_LIFETIME_INVALID');
   if (!(ADMIN_CHECKS as readonly string[]).includes(inputs.adminCheck)) return { ok: false, reason: 'MALFORMED_PERMISSION_RESPONSE' };
-  if (inputs.adminCheck !== 'VERIFIED_ADMIN') return { ok: false, reason: ADMIN_CHECK_DENIAL[inputs.adminCheck] as AuthDenialReason };   // NOT_ADMIN, CHECK_FAILED and MALFORMED mint nothing; a failed check is NOT reported as NOT_ADMIN
+  // R67: a context is minted for (a) a VERIFIED_ADMIN, or (b) a DELEGATE: every requested capability is a delegated one (DELEGATED_CAPABILITY_ROLE) whose role slot the caller
+  // passes in `roles` (read from stored, verified assignments at issue time). An admin-only capability in the set always needs VERIFIED_ADMIN; for a delegate the administrator
+  // check is irrelevant (it is not asked, and a failed one is not a verdict on the delegate). Nothing else mints: NOT_ADMIN, CHECK_FAILED and MALFORMED without a role-backed set mint nothing.
+  const delegated = inputs.capabilities.length > 0 && (inputs.capabilities as Capability[]).every(c => { const need = DELEGATED_CAPABILITY_ROLE[c]; return need !== undefined && (inputs.roles as string[]).includes(need); });
+  if (inputs.adminCheck !== 'VERIFIED_ADMIN' && !delegated) return { ok: false, reason: ADMIN_CHECK_DENIAL[inputs.adminCheck] as AuthDenialReason };   // a failed check is NOT reported as NOT_ADMIN
   if (a.value.kind !== 'PSEUDONYM') return { ok: false, reason: 'NO_IDENTITY' };
   const body = {
     tenantId: inputs.tenantId, invocationId: inputs.invocationId, actor: a.value, roles: Object.freeze(sortedUnique(inputs.roles as RoleSlot[])), capabilities: Object.freeze(sortedUnique(inputs.capabilities as Capability[])),
@@ -83,10 +88,8 @@ export function issueAuthContext(inputs: IssueInputs, sealer: AuthSealer, maxLif
   return { ok: true, context: Object.freeze({ ...body, seal: computeSeal(sealer, body) }) };
 }
 
-/** Role slot each capability needs. Capabilities not listed are not owned by this lane and are denied. */
-export const CAPABILITY_ROLE: Readonly<Partial<Record<Capability, RoleSlot>>> = Object.freeze({
-  REVIEW: 'REVIEWER', APPROVE: 'APPROVER', MANAGE_EXCEPTIONS: 'EXCEPTION_MANAGER', MANAGE_REMEDIATION: 'REMEDIATION_MANAGER',
-});
+/** Role slot each capability needs: the ONE shared table (sharedContracts DELEGATED_CAPABILITY_ROLE). Capabilities not listed are administrator-only and are denied here. */
+export const CAPABILITY_ROLE: Readonly<Partial<Record<Capability, RoleSlot>>> = DELEGATED_CAPABILITY_ROLE;
 
 
 /** Verify provenance (seal), tenant, invocation and lifetime. Never trusts the context's own fields: they are re-parsed and the seal recomputed. */
@@ -115,7 +118,6 @@ export function authorize(ctx: unknown, capability: Capability, v: AuthVerifier,
   if (ver.valid === false) return deny(ver.reason as DecisionAuthReason);
   const c = ver.context as AuthContext;
   if (!c.capabilities.includes(capability)) return deny('ROLE_NOT_ASSIGNED');
-  if (capability === 'VIEW_AUDIT_HISTORY') return c.roles.length > 0 ? { allow: true, capability } : deny('ROLE_NOT_ASSIGNED');
   const need = CAPABILITY_ROLE[capability];
   return need && c.roles.includes(need) ? { allow: true, capability } : deny('ROLE_NOT_ASSIGNED');
 }
@@ -135,4 +137,46 @@ export function evaluateSeparation(approver: ActorRef, contributors: readonly Ac
   if (!approver || approver.kind !== 'PSEUDONYM' || !Array.isArray(contributors) || contributors.length === 0 || contributors.some(c => !c || c.kind !== 'PSEUDONYM')) return { allow: false, reason: 'NO_IDENTITY' };
   if (!contributors.some(c => isSameActor(approver, c))) return { allow: true, separation: 'SEPARATED' };
   return cfg.mode === 'SINGLE_ADMIN_ALLOWED' && cfg.explicitOptIn === true ? { allow: true, separation: 'SINGLE_ADMIN' } : { allow: false, reason: 'SELF_APPROVAL_PROHIBITED' };
+}
+
+// ---- SYSTEM authority (scheduled / asynchronous workers) --------------------------------------------------------------------------------------------------
+
+const SYS_CAP_RE = SYSTEM_CAPABILITIES as readonly string[];
+const sysMessage = (c: Omit<SystemContext, 'seal'>): string => canonicalJson({ domain: SYSTEM_CONTEXT_SEAL_DOMAIN, tenantId: c.tenantId, invocationId: c.invocationId, capabilities: c.capabilities, issuedAtMs: c.issuedAtMs, expiresAtMs: c.expiresAtMs });
+function sysSeal(sealer: AuthSealer, c: Omit<SystemContext, 'seal'>): string {
+  if (!sealer || typeof sealer.seal !== 'function') throw new Error('AUTH_SEALER_MISSING');
+  const out = sealer.seal(sysMessage(c));
+  if (typeof out !== 'string' || !SEAL_RE.test(out)) throw new Error('AUTH_SEAL_INVALID');
+  return out;
+}
+/**
+ * The only way to obtain a SystemContext: for a scheduled or asynchronous worker. It has no actor, no administrator check and no human capability; the tenant is the installation of
+ * the invocation; the same per-invocation sealing, tenant, invocation and lifetime binding as a human context. It can never be passed where a human AuthContext is required (different
+ * seal domain, different capability universe).
+ */
+export function issueSystemContext(inputs: { tenantId: string; invocationId: string; capabilities: readonly string[]; issuedAtMs: number; lifetimeMs?: number }, sealer: AuthSealer, maxLifetimeMs: number = DEFAULT_AUTH_LIFETIME_MS): SystemContext {
+  if (!inputs || typeof inputs !== 'object') throw new Error('AUTH_INPUT_INVALID');
+  if (typeof inputs.tenantId !== 'string' || !TENANT_RE.test(inputs.tenantId)) throw new Error('AUTH_TENANT_INVALID');
+  if (typeof inputs.invocationId !== 'string' || !INVOCATION_RE.test(inputs.invocationId)) throw new Error('AUTH_INVOCATION_INVALID');
+  if (!Array.isArray(inputs.capabilities) || inputs.capabilities.length === 0 || inputs.capabilities.some(c => !SYS_CAP_RE.includes(c))) throw new Error('AUTH_CAPABILITY_INVALID');
+  if (!isValidInstantMs(inputs.issuedAtMs)) throw new Error('AUTH_TIME_INVALID');
+  const life = inputs.lifetimeMs === undefined ? Math.min(DEFAULT_AUTH_LIFETIME_MS, maxLifetimeMs) : inputs.lifetimeMs;
+  if (!Number.isInteger(maxLifetimeMs) || maxLifetimeMs < 1 || !Number.isInteger(life) || life < 1 || life > maxLifetimeMs) throw new Error('AUTH_LIFETIME_INVALID');
+  const body = { tenantId: inputs.tenantId, invocationId: inputs.invocationId, capabilities: Object.freeze(sortedUnique(inputs.capabilities as SystemCapability[])), issuedAtMs: inputs.issuedAtMs, expiresAtMs: inputs.issuedAtMs + life };
+  return Object.freeze({ ...body, seal: sysSeal(sealer, body) });
+}
+/** Decision for a system capability: provenance (seal), tenant, invocation, lifetime, then the sealed capability set. A human context is never accepted (it has no system seal). */
+export function authorizeSystem(ctx: unknown, capability: SystemCapability, v: AuthVerifier, nowMs: number): { allow: true; capability: SystemCapability } | { allow: false; capability: SystemCapability | null; reason: AuthDenialReason } {
+  const no = (reason: AuthDenialReason) => ({ allow: false as const, capability: SYS_CAP_RE.includes(capability) ? capability : null, reason });
+  if (!SYS_CAP_RE.includes(capability)) return no('UNKNOWN_CAPABILITY');
+  if (!v || typeof v.tenantId !== 'string' || typeof v.invocationId !== 'string' || !v.sealer) throw new Error('AUTH_VERIFIER_INVALID');
+  if (typeof ctx !== 'object' || ctx === null) return no('ROLE_NOT_ASSIGNED');
+  const c = ctx as Record<string, unknown>;
+  if (!Array.isArray(c.capabilities) || c.capabilities.some(k => typeof k !== 'string' || !SYS_CAP_RE.includes(k)) || typeof c.tenantId !== 'string' || typeof c.invocationId !== 'string' || !isValidInstantMs(c.issuedAtMs) || !isValidInstantMs(c.expiresAtMs) || typeof c.seal !== 'string' || !SEAL_RE.test(c.seal)) return no('ROLE_NOT_ASSIGNED');
+  const body = { tenantId: c.tenantId, invocationId: c.invocationId, capabilities: c.capabilities as SystemCapability[], issuedAtMs: c.issuedAtMs as number, expiresAtMs: c.expiresAtMs as number };
+  if (sysSeal(v.sealer, body) !== c.seal) return no('ROLE_NOT_ASSIGNED');
+  if (body.tenantId !== v.tenantId) return no('TENANT_MISMATCH');
+  const max = v.maxLifetimeMs ?? DEFAULT_AUTH_LIFETIME_MS;
+  if (body.invocationId !== v.invocationId || !isValidInstantMs(nowMs) || nowMs < body.issuedAtMs || nowMs >= body.expiresAtMs || body.expiresAtMs - body.issuedAtMs > max) return no('STALE_AUTHORITY');
+  return body.capabilities.includes(capability) ? { allow: true, capability } : no('ROLE_NOT_ASSIGNED');
 }

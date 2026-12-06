@@ -2,6 +2,7 @@
  * Runtime builder F / registration gate: every enterprise key is classified, enumerated and routed through the single registration authority. Covers the demo
  * module (all classification shapes) and, when present in the tree (merge time), every module of the other runtime branches.
  */
+import { DELEGATED_CAPABILITY_ROLE } from '../../../../src/domain/enterprise/sharedContracts';
 import { declareWiring } from '../../../../src/resolvers/enterprise/modules';
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -87,7 +88,8 @@ describe('all runtime modules present in this tree (fixture for merge time)', ()
       expect(fx.transport.calls()).toBe(0);
     }
     const fx = makeFixture({ transport: (await import('../../../support/enterprise/runtime.mts')).scriptedTransport('NOT_ADMIN') }); const r = fakeResolver(); registerEnterpriseModules(r, modules, fx.deps);
-    for (const row of rows) expect(await r.defs[row.key](licensedRequest('active')), row.key).toMatchObject({ ok: false, debugCode: 'NOT_ADMINISTRATOR' });
+    // administrator-only keys: NOT_ADMINISTRATOR; DELEGATED capabilities (one shared table): a caller with no role assignment gets ROLE_NOT_ASSIGNED (never an allow)
+    for (const row of rows) expect(await r.defs[row.key](licensedRequest('active')), row.key).toMatchObject({ ok: false, debugCode: DELEGATED_CAPABILITY_ROLE[row.capability] ? 'ROLE_NOT_ASSIGNED' : 'NOT_ADMINISTRATOR' });
     const fx2 = makeFixture(); const r2 = fakeResolver(); registerEnterpriseModules(r2, modules, fx2.deps);
     for (const row of rows.filter((x) => x.classification === 'ADMIN_LICENSED')) expect(await r2.defs[row.key](licensedRequest('inactive')), row.key).toMatchObject({ ok: false, debugCode: 'LICENSE_REQUIRED' });
     expect(effects.calls).toEqual([]);

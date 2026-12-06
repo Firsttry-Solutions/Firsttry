@@ -13,6 +13,7 @@ import { createCampaignsModule } from '../../../src/resolvers/enterprise/modules
 import { decisionsModule } from '../../../src/resolvers/enterprise/modules/decisions';
 import { reportingModule } from '../../../src/resolvers/enterprise/modules/reporting';
 import { createStorageModule } from '../../../src/resolvers/enterprise/modules/storage';
+import { createInMemoryRoleStore } from '../../../src/infra/enterprise/roleAssignmentStore';
 import { InMemoryGovernanceStore } from '../../../src/domain/enterprise/decisions';
 import { counterRandom, scriptedTransport, syntheticInstallSecret, request, LICENSE, CLOUD_A, type ProbeScript } from '../enterprise/runtime.mts';
 import { syntheticInstallSecret as synSecret } from '../enterprise/syntheticActors.mts';
@@ -25,8 +26,9 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   const rt = makeRuntime(o);
   const transport = scriptedTransport(o.probe ?? 'ADMIN');
   const governance = new InMemoryGovernanceStore();
+  const roles = createInMemoryRoleStore();
   const deps: EnterpriseDeps = createForgeEnterpriseDeps({
-    kvs: (rt.world.kvs as any).kvs, kvStore: rt.kv, governance: governance as any, beginsWith: (p: string) => WhereConditions.beginsWith(p),
+    kvs: (rt.world.kvs as any).kvs, kvStore: rt.kv, governance: governance as any, roleStore: roles, beginsWith: (p: string) => WhereConditions.beginsWith(p),
     requestMyPermissionsAsUser: () => transport.run(), random: counterRandom('acceptance'), clock: rt.ports.clock,
     env: { ENTERPRISE_IDENTITY_PERSISTENCE: (o.identity ?? 'OFF') === 'ON' ? 'ON' : undefined },
     installActorSecret: (o.identity ?? 'OFF') === 'ON' ? (synSecret ?? syntheticInstallSecret)('synthetic-install-secret-acceptance') : undefined,
@@ -42,6 +44,6 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
     if (r.status !== 'COMPLETED') throw new Error(`INVOCATION_${r.status}`);
     return r.value;
   };
-  return { rt, deps, defs, keys, call, transport, governance, modules };
+  return { rt, deps, defs, keys, call, transport, governance, roles, modules };
 }
 export type Acceptance = ReturnType<typeof makeAcceptance>;

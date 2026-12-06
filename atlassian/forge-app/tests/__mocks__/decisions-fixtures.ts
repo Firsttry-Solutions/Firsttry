@@ -11,18 +11,18 @@ export const iso = (ms: number): string => (Number.isFinite(ms) && Math.abs(ms) 
 export const ACTOR_A = derivePseudonym('acct-alpha', testHmac());
 export const ACTOR_B = derivePseudonym('acct-beta', testHmac());
 export const ACTOR_C = derivePseudonym('acct-gamma', testHmac());
-export const ALL_ROLES = ['REVIEWER', 'APPROVER', 'EXCEPTION_MANAGER', 'REMEDIATION_MANAGER'];
+export const ALL_ROLES = ['REVIEWER', 'APPROVER', 'EXCEPTION_MANAGER', 'REMEDIATION_MANAGER', 'AUDITOR'];
 /** Test sealer: HMAC under a closure-held secret, exactly like a per-invocation provider. */
 export const sealerFor = (secret = 'unit-test-seal-secret-not-real'): AuthSealer => ({ seal: (m: string) => createHmac('sha256', secret).update(m, 'utf8').digest('hex') });
 export const SEALER = sealerFor();
 export const TENANT = 'tenant-test-0001';
 export const INVOCATION = 'invocation-test-0001';
 export const VERIFIER: AuthVerifier = { sealer: SEALER, tenantId: TENANT, invocationId: INVOCATION };
-const CAP_FOR: Record<string, string> = { REVIEWER: 'REVIEW', APPROVER: 'APPROVE', EXCEPTION_MANAGER: 'MANAGE_EXCEPTIONS', REMEDIATION_MANAGER: 'MANAGE_REMEDIATION' };
+const CAP_FOR: Record<string, string> = { REVIEWER: 'REVIEW', APPROVER: 'APPROVE', EXCEPTION_MANAGER: 'MANAGE_EXCEPTIONS', REMEDIATION_MANAGER: 'MANAGE_REMEDIATION', AUDITOR: 'VIEW_AUDIT_HISTORY' };
 /** Clock the next issued contexts are stamped with: the harness sets it, so a context is issued "now" (60 s lifetime) at the moment a test builds it. */
 export const fixtureClock = { nowMs: () => T0 };
 export const issueFor = (actor: any, roles: string[], over: Record<string, unknown> = {}, sealer: AuthSealer = SEALER) => issueAuthContext({
-  tenantId: TENANT, invocationId: INVOCATION, actor, adminCheck: 'VERIFIED_ADMIN', roles, capabilities: [...roles.map(r => CAP_FOR[r]), ...(roles.length > 0 ? ['VIEW_AUDIT_HISTORY'] : [])], issuedAtMs: fixtureClock.nowMs(), ...over,
+  tenantId: TENANT, invocationId: INVOCATION, actor, adminCheck: 'VERIFIED_ADMIN', roles, capabilities: roles.map(r => CAP_FOR[r]), issuedAtMs: fixtureClock.nowMs(), ...over,
 } as any, sealer);
 export const ctx = (actor = ACTOR_A, roles: string[] = ALL_ROLES, over: Record<string, unknown> = {}, sealer: AuthSealer = SEALER) => issueFor(actor, roles, over, sealer).context!;
 

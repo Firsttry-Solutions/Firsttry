@@ -4,8 +4,9 @@
  *  - identity: ONLY `request.context.accountId` (payload, call.payload and top-level fields are ignored); the actor comes from the injected actor service.
  *  - tenant: ONLY the installation context (`cloudId` / `installContext`), never the payload.
  *  - administrator: the live tri-state probe, ONE request per decision (onceProbe), no cross-request cache; a failed check is retryable, not a verdict.
- *  - role slots: ONLY from `deps.roleSlots` (assignment records read from storage by the owning module); never from the payload; invoked only after a verified
- *    administrator and only for a persistable actor.
+ *  - role slots (DELEGATED authority, R67): ONLY from `deps.roleSlots` (the stored, administrator-granted assignments, read FRESH at issue time: no cache, so a revocation or an
+ *    expiry bites on the next invocation); never from the payload; read only for a persistable actor (an ephemeral pseudonym matches no stored assignment). A delegate who holds the
+ *    slot of a DELEGATED capability is authorised for exactly that capability without being a Jira administrator; every other capability still needs the verified administrator.
  *  - licence: read lazily through `deps.license` AFTER the administrator check, so a non-administrator learns nothing about entitlement.
  *  - capabilities of the context: the central decision per capability (administrator, licence and tier folded in). Lifetime short (default 60 s); invocation id
  *    from the platform when exposed (UNVERIFIED) else derived from the per-invocation sealer.
@@ -13,7 +14,7 @@
  */
 import { authorize as centralAuthorize, authorizeFeature, buildAuthorizationInputs, type AuthorizationInputs, type ProbeOutcome } from '../../domain/enterprise/assurance/authorize';
 import { issueAuthContext } from '../../domain/enterprise/decisions/authz';
-import { CAPABILITIES, ADMIN_CHECK_FROM_PROBE, AUTH_CONTEXT_DEFAULT_LIFETIME_MS, AUTH_ROLE_SLOTS, type AuthDecision, type AuthDenialReason, type Capability } from '../../domain/enterprise/sharedContracts';
+import { CAPABILITIES, ADMIN_CHECK_FROM_PROBE, ADMIN_IMPLIED_ROLES, DELEGATED_CAPABILITY_ROLE, AUTH_CONTEXT_DEFAULT_LIFETIME_MS, AUTH_ROLE_SLOTS, type AuthRoleSlot, type AuthDecision, type AuthDenialReason, type Capability } from '../../domain/enterprise/sharedContracts';
 import { CAPABILITY_TIER, FEATURE_POLICY } from '../../domain/enterprise/capabilityTiers';
 import type { EnterpriseDeps, AuthRequirement } from '../../resolvers/enterprise/registry';
 import type { Authority, Attribution, GuardedDecision, RefusalEnvelope } from '../../resolvers/enterprise/authority';
@@ -51,7 +52,16 @@ export async function buildAuthContext(request: unknown, deps: EnterpriseDeps, c
 
   const sc = ctx !== null && typeof ctx === 'object' ? (ctx as { cloudId?: unknown; installContext?: unknown }) : {};
   // the licence is deliberately NOT part of the request handed to the builder: it is read lazily (getter below) only after the administrator is verified
-  const base = buildAuthorizationInputs({ context: { accountId, cloudId: sc.cloudId, installContext: sc.installContext } }, { deriveActor: () => resolution.authActor, probe, roleSlots: [], policy: { roleDelegationEnabled: false }, nowMs, separation, resourceInstallation: null });
+  const base0 = buildAuthorizationInputs({ context: { accountId, cloudId: sc.cloudId, installContext: sc.installContext } }, { deriveActor: () => resolution.authActor, probe, roleSlots: [], policy: { roleDelegationEnabled: true }, nowMs, separation, resourceInstallation: null });
+  // DELEGATED authority: the stored assignments of THIS actor in THIS installation, read fresh now. Only for a persistable actor with an established tenant; a malformed answer is a failed check.
+  let stored: AuthRoleSlot[] = [];
+  const tenant0 = base0.installation.contextInstallation;
+  if (resolution.persistable && deps.roleSlots && tenant0 !== null) {
+    const slots = await deps.roleSlots({ tenantId: tenant0, actor: resolution.storedActor, request });
+    if (!Array.isArray(slots) || slots.some((s) => !(AUTH_ROLE_SLOTS as readonly string[]).includes(s))) return deny(capability, 'PERMISSION_CHECK_FAILED');
+    stored = [...new Set(slots)].sort() as AuthRoleSlot[];
+  }
+  const base: AuthorizationInputs = { ...base0, roleSlots: stored };
   const withLicense = (licensing?: AuthorizationInputs['licensing']): AuthorizationInputs => Object.defineProperties({ ...base, licensing }, { license: { enumerable: true, get: () => deps.license.read(request) } }) as AuthorizationInputs;
   const decide = (c: Capability, inputs: AuthorizationInputs): Promise<AuthDecision> => (c === capability && requirement.feature ? authorizeFeature(requirement.feature, inputs) : centralAuthorize(c, inputs));
 
@@ -67,23 +77,26 @@ export async function buildAuthContext(request: unknown, deps: EnterpriseDeps, c
 
   // Allowed: mint the request-scoped sealed context.
   const outcome = await probe.outcome();
-  const adminCheck = outcome === null ? 'CHECK_FAILED' : ADMIN_CHECK_FROM_PROBE[outcome as ProbeOutcome];
+  // A delegate's decision never asked the administrator probe (outcome null): that is "no administrator claim" (NOT_ADMIN), never a failed check and never an admin verdict.
+  const adminCheck = outcome === null ? 'NOT_ADMIN' : ADMIN_CHECK_FROM_PROBE[outcome as ProbeOutcome];
   const tenantId = inputs.installation.contextInstallation as string;
   const granted: Capability[] = [];
-  for (const c of CAPABILITIES) if (c === capability || (await centralAuthorize(c, inputs)).allow) granted.push(c);
-  let roles: Array<(typeof AUTH_ROLE_SLOTS)[number]> = [];
-  if (resolution.persistable && deps.roleSlots) {
-    const slots = await deps.roleSlots({ tenantId, actor: resolution.storedActor, request });
-    if (!Array.isArray(slots) || slots.some((s) => !(AUTH_ROLE_SLOTS as readonly string[]).includes(s))) return deny(capability, 'PERMISSION_CHECK_FAILED');
-    roles = [...slots];
+  // An administrator context carries every capability the central decision allows. A DELEGATE's context carries ONLY the delegated capabilities whose role slot he holds (never a public or
+  // administrator-only one), decided WITHOUT asking the administrator probe again (a delegate's invocation makes no Jira call for authorisation).
+  for (const c of CAPABILITIES) {
+    const slot = DELEGATED_CAPABILITY_ROLE[c];
+    const eligible = adminCheck === 'VERIFIED_ADMIN' || (slot !== undefined && stored.includes(slot));
+    if (eligible && (c === capability || (await centralAuthorize(c, inputs)).allow)) granted.push(c);
   }
+  // roles of the context: the stored slots of the delegate; a VERIFIED administrator additionally holds every delegated slot implicitly (separation still depends on the actors being different).
+  const roles: AuthRoleSlot[] = [...new Set([...stored, ...(adminCheck === 'VERIFIED_ADMIN' ? ADMIN_IMPLIED_ROLES : [])])].sort() as AuthRoleSlot[];
   const platformId = deps.platformInvocationId ? deps.platformInvocationId(request) : null;
   const invocationId = typeof platformId === 'string' && TOKEN.test(platformId) ? platformId : sealer.seal('invocation-id:v1').slice(0, 32);
   const lifetimeMs = AUTH_CONTEXT_DEFAULT_LIFETIME_MS;
   const issued = issueAuthContext({ tenantId, invocationId, actor: resolution.authActor, adminCheck, roles, capabilities: granted, issuedAtMs: nowMs, lifetimeMs }, sealer, lifetimeMs);
   if (!issued.ok) return deny(capability, issued.reason);
   const attribution: Attribution = Object.freeze({ state: resolution.state, persistable: resolution.persistable, storedActor: resolution.storedActor });
-  const authority: Authority = Object.freeze({ context: issued.context, verifier: Object.freeze({ sealer, tenantId, invocationId, maxLifetimeMs: lifetimeMs }), attribution });
+  const authority: Authority = Object.freeze({ context: issued.context, verifier: Object.freeze({ sealer, tenantId, invocationId, maxLifetimeMs: lifetimeMs }), attribution, adminCheck });
   const refusal = persistenceGate ? (resolution.state === 'SECRET_UNAVAILABLE' ? IDENTITY_SECRET_ENVELOPE : IDENTITY_NOT_APPROVED_ENVELOPE) : undefined;
   return Object.freeze({ allow: true as const, capability, authority, ...(refusal ? { refusal } : {}) });
 }

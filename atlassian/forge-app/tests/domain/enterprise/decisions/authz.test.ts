@@ -17,13 +17,26 @@ describe('issuing: only verified server-side inputs mint a context', () => {
     const r = issueFor(A, ['REVIEWER']);
     expect(r.ok).toBe(true);
     const c = r.context!;
-    expect(c).toMatchObject({ tenantId: TENANT, invocationId: INVOCATION, actor: A, roles: ['REVIEWER'], capabilities: ['REVIEW', 'VIEW_AUDIT_HISTORY'], issuedAtMs: NOW, expiresAtMs: NOW + DEFAULT_AUTH_LIFETIME_MS });
+    expect(c).toMatchObject({ tenantId: TENANT, invocationId: INVOCATION, actor: A, roles: ['REVIEWER'], capabilities: ['REVIEW'], issuedAtMs: NOW, expiresAtMs: NOW + DEFAULT_AUTH_LIFETIME_MS });
     expect(c.seal).toMatch(/^[0-9a-f]{64}$/);
     expect(Object.isFrozen(c)).toBe(true);
     expect(DEFAULT_AUTH_LIFETIME_MS).toBe(60_000);
   });
-  it.each([['NOT_ADMIN', 'NOT_ADMINISTRATOR'], ['CHECK_FAILED', 'PERMISSION_CHECK_FAILED'], ['MALFORMED', 'MALFORMED_PERMISSION_RESPONSE'], ['MAYBE', 'MALFORMED_PERMISSION_RESPONSE'], [undefined, 'MALFORMED_PERMISSION_RESPONSE'], [true, 'MALFORMED_PERMISSION_RESPONSE']])('administrator check %s never yields a context (%s)', (adminCheck, reason) => {
-    expect(issueFor(A, ['REVIEWER'], { adminCheck })).toEqual({ ok: false, reason });
+  it.each([['NOT_ADMIN', 'NOT_ADMINISTRATOR'], ['CHECK_FAILED', 'PERMISSION_CHECK_FAILED'], ['MALFORMED', 'MALFORMED_PERMISSION_RESPONSE'], ['MAYBE', 'MALFORMED_PERMISSION_RESPONSE'], [undefined, 'MALFORMED_PERMISSION_RESPONSE'], [true, 'MALFORMED_PERMISSION_RESPONSE']])('administrator check %s never yields a context for an administrator-only capability set (%s)', (adminCheck, reason) => {
+    expect(issueFor(A, ['REVIEWER', 'APPROVER', 'AUDITOR'], { adminCheck, capabilities: ['CONFIGURE'] })).toEqual({ ok: false, reason });
+    expect(issueFor(A, ['REVIEWER', 'APPROVER', 'AUDITOR'], { adminCheck, capabilities: ['REVIEW', 'MANAGE_CAMPAIGNS'] })).toEqual({ ok: false, reason });   // one admin-only capability in the set needs the administrator
+  });
+  it('DELEGATION: a non-administrator gets a context only for capabilities backed by the role slots he holds; the administrator check is not needed (and not trusted for anything else)', () => {
+    for (const adminCheck of ['NOT_ADMIN', 'CHECK_FAILED']) {
+      const r = issueFor(A, ['REVIEWER'], { adminCheck });
+      expect(r.ok).toBe(true);
+      expect(r.context).toMatchObject({ roles: ['REVIEWER'], capabilities: ['REVIEW'] });
+      expect(az(r.context, 'REVIEW').allow).toBe(true);
+      expect(az(r.context, 'APPROVE')).toMatchObject({ allow: false, reason: 'ROLE_NOT_ASSIGNED' });   // only his own capability
+    }
+    expect(issueFor(A, ['REVIEWER'], { adminCheck: 'NOT_ADMIN', capabilities: ['REVIEW', 'APPROVE'] })).toEqual({ ok: false, reason: 'NOT_ADMINISTRATOR' });   // a capability whose slot he does not hold
+    expect(issueFor(A, [], { adminCheck: 'NOT_ADMIN', capabilities: ['REVIEW'] })).toEqual({ ok: false, reason: 'NOT_ADMINISTRATOR' });                        // no slot at all
+    expect(issueFor(A, ['REVIEWER'], { adminCheck: 'NOT_ADMIN', capabilities: [] })).toEqual({ ok: false, reason: 'NOT_ADMINISTRATOR' });                        // an empty set is not a delegation
   });
   it('an unattributed actor mints nothing', () => {
     expect(issueFor(NO_ACTOR, ['REVIEWER'])).toEqual({ ok: false, reason: 'NO_IDENTITY' });
@@ -63,8 +76,9 @@ describe('authorize: capability and role', () => {
     expect(az(ctx(A), 'LAUNCH_ROCKET')).toEqual({ allow: false, capability: null, reason: 'UNKNOWN_CAPABILITY' });
     expect(az(issueFor(A, ['REVIEWER', 'APPROVER'], { capabilities: ['DELETE_EVIDENCE'] }).context, 'DELETE_EVIDENCE')).toMatchObject({ allow: false });
   });
-  it('viewing history needs the sealed capability and any role', () => {
-    expect(az(ctx(A, ['APPROVER']), 'VIEW_AUDIT_HISTORY').allow).toBe(true);
+  it('viewing history needs the sealed capability and the AUDITOR slot (the one shared table)', () => {
+    expect(az(ctx(A, ['AUDITOR']), 'VIEW_AUDIT_HISTORY').allow).toBe(true);
+    expect(az(ctx(A, ['APPROVER']), 'VIEW_AUDIT_HISTORY')).toMatchObject({ allow: false, reason: 'ROLE_NOT_ASSIGNED' });
     expect(az(issueFor(A, [], { capabilities: ['VIEW_AUDIT_HISTORY'] }).context, 'VIEW_AUDIT_HISTORY').allow).toBe(false);
     expect(az(issueFor(A, ['APPROVER'], { capabilities: ['APPROVE'] }).context, 'VIEW_AUDIT_HISTORY').allow).toBe(false);
   });
@@ -135,9 +149,9 @@ describe('tenant, invocation and lifetime binding', () => {
     expect(az(c, 'REVIEW', { ...VERIFIER, invocationId: 'invocation-test-0002' })).toEqual(deny('STALE_AUTHORITY', 'REVIEW'));
     expect(az(c, 'REVIEW', { ...VERIFIER, invocationId: INVOCATION }).allow).toBe(true);
   });
-  it('a revoked administrator: the next invocation mints nothing, and the old context dies with its invocation and lifetime', () => {
+  it('a revoked administrator: the next invocation mints nothing for an admin-only set, and the old context dies with its invocation and lifetime', () => {
     const old = ctx(A, ['REVIEWER', 'APPROVER']);
-    const next = issueFor(A, ['REVIEWER', 'APPROVER'], { adminCheck: 'NOT_ADMIN', invocationId: 'invocation-test-0002', issuedAtMs: NOW + 1_000 });
+    const next = issueFor(A, ['REVIEWER', 'APPROVER'], { adminCheck: 'NOT_ADMIN', capabilities: ['CONFIGURE'], invocationId: 'invocation-test-0002', issuedAtMs: NOW + 1_000 });
     expect(next.ok).toBe(false);
     expect(az(old, 'APPROVE', { ...VERIFIER, invocationId: 'invocation-test-0002' }, NOW + 1_000)).toMatchObject({ allow: false, reason: 'STALE_AUTHORITY' });
     expect(az(old, 'APPROVE', VERIFIER, NOW + 61_000)).toMatchObject({ allow: false, reason: 'STALE_AUTHORITY' });

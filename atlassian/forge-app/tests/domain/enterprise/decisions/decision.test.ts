@@ -55,7 +55,7 @@ describe('recordDecision: authorisation first', () => {
     expect(r.audit[0]).toMatchObject({ outcome: 'DENIED', reasonCode: 'AUTH_DENIED' });
     expect(h.store.stats.gets).toBe(0); expect(h.store.stats.transactions).toBe(0); expect(h.itemCalls.n).toBe(0);
   });
-  it('a forged context (plain object, spread copy) is denied; its actor is not trusted', async () => {
+  it('a forged context (hand-built object, or a copy with an ALTERED field) is denied and its actor is not trusted; an identical copy of a genuine context is the same authority', async () => {
     const h = harness();
     const real = ctx(ACTOR_A, ['APPROVER']);
     for (const forged of [{ actor: ACTOR_A, roles: ['REVIEWER'] }, { ...real, roles: ['REVIEWER'] }, null, 0, 'REVIEWER']) {
@@ -64,6 +64,7 @@ describe('recordDecision: authorisation first', () => {
       expect(r.audit[0].actor).toEqual({ kind: 'NONE', ref: null });
     }
     expect(h.store.stats.gets).toBe(0);
+    expect(await h.decide({}, { ...ctx(ACTOR_A, ['REVIEWER']) })).not.toMatchObject({ code: 'AUTH_DENIED' });   // identical copy inside its invocation: valid
   });
   it('an actor, roles or licence field smuggled into the request is refused, never honoured', async () => {
     const h = harness();

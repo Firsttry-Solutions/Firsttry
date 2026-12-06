@@ -4,25 +4,29 @@
  *
  *  - Writes are ADMIN_LICENSED (REVIEW, APPROVE, MANAGE_EXCEPTIONS, MANAGE_REMEDIATION). Reads of existing records are ADMIN / VIEW_EVIDENCE (the never-paywalled
  *    "read stored evidence" floor): an unlicensed install can still read and export what exists, and writes nothing.
- *  - The handler re-verifies the administrator (fresh probe) and mints the sealed AuthContext server-side from the request CONTEXT only (cloudId, accountId):
- *    the payload can carry no actor, role, capability or licence (strict readers refuse unknown fields).
+ *  - R67 DELEGATION: the writes are authorised by the ONE central sealed AuthContext (call.auth / call.verifier) the guard issued for this invocation: a verified Jira
+ *    administrator, OR a person who is not an administrator but holds an active, administrator-granted role assignment for exactly the capability (reviewer, approver,
+ *    exception manager, remediation manager). The handler never probes again and never mints its own context when the guard ran; the payload can carry no actor, role,
+ *    capability or licence (strict readers refuse unknown fields). Role assignments are managed by ft_assignRole_v1 / ft_revokeRole_v1 (administrator only).
  *  - IDENTITY: persistence of a person-derived reference is NOT approved (IDENTITY_PERSISTENCE_APPROVED = false). With the flag OFF every person-attributed write is
  *    REFUSED with IDENTITY_PERSISTENCE_NOT_APPROVED before any storage access. A SYNTHETIC mode (explicit option, only accepts SYN_ account strings) exists for tests.
  *    Reads use a fixed non-person viewer reference that is never stored.
- *  - Role slots: v1 actors are verified Jira administrators holding every slot; no role assignment is persisted. Separation of duties is enforced on ActorRefs.
+ *  - Role slots: an administrator holds every slot implicitly; a delegate holds exactly the slots of his stored assignments. Separation of duties is enforced on ActorRefs across ALL slots.
  * Ports not wired in EnterpriseDeps (`governance`, `campaigns`) make a handler throw ENTERPRISE_ADAPTER_NOT_WIRED:<port> (the guard turns it into the error envelope).
  */
 import { randomUUID } from 'node:crypto';
 import type { EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule, EnterpriseCall } from '../registry';
 import { denialEnvelope } from '../licensedAdminOnly';
-import { ADMIN_CHECK_DENIAL, ADMIN_CHECK_FROM_PROBE, type AdminCheck, type Capability, type AuditEvent } from '../../../domain/enterprise/sharedContracts';
+import { ADMIN_CHECK_DENIAL, ADMIN_CHECK_FROM_PROBE, ADMIN_IMPLIED_ROLES, type AuthContext, type AuthVerifier, type AdminCheck, type Capability, type AuditEvent } from '../../../domain/enterprise/sharedContracts';
 import { actorLogLabel, derivePseudonym, parseActorRef, type ActorRef } from '../../../domain/enterprise/actorRef';
 import { IDENTITY_PERSISTENCE_APPROVED } from '../../../domain/enterprise/assurance/privacyAssessment';
 import { normalizeInstallation, type SeparationOutcome } from '../../../domain/enterprise/assurance/authorize';
 import {
-  DEFAULT_DECISION_CONFIG, DecisionService, ROLE_SLOTS, evaluateSeparation, issueAuthContext, loadLedger, payloadOf, currentDecision, currentException, currentRemediation, decisionContributors,
+  DEFAULT_DECISION_CONFIG, DecisionService, evaluateSeparation, issueAuthContext, loadLedger, payloadOf, currentDecision, currentException, currentRemediation, decisionContributors,
   remediationDerivedState, isoFromMs, type DecisionConfig, type MutationResult, type ReadResult, type ExceptionPayload, type RemediationPayload, type ApprovalPayload,
 } from '../../../domain/enterprise/decisions';
+import { planGrant, planRevoke, type RoleAssignmentEntry } from '../../../domain/enterprise/roleAssignments';
+import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import { MAX_PAGE_LIMIT } from '../../../domain/enterprise/sharedContracts';
 import type { GovernanceRecord } from '../../../domain/enterprise/governanceRecord';
 import { createCampaignSignoffPort, createOutcomeEvidencePort, createReviewItemPort, nextItemIds, type CampaignRecordReader, type DecisionRuntimeDeps } from '../../../infra/enterprise/decisionPorts';
@@ -92,20 +96,28 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     // R67: when the central guard ran (call.attribution / call.authz present) the stored actor and the verified administrator come from IT: no second probe, no second identity derivation.
     if (write && call?.attribution) { if (!call.attribution.persistable) return { envelope: refuse(d, 'IDENTITY_PERSISTENCE_NOT_APPROVED') }; actor = call.attribution.storedActor; }
     else if (write) { const w = writerActor(d, request); if ('refusal' in w) return { envelope: w.refusal }; actor = w.actor; }
-    const check = call?.authz ? call.authz.adminCheck : await adminCheck(d);
-    if (check !== 'VERIFIED_ADMIN') return { envelope: denialEnvelope(ADMIN_CHECK_DENIAL[check] as never) as unknown as Envelope };
     const gov = runtime(d);
-    const sealer = d.sealer();
-    const invocationId = newInvocationId();
-    const issued = issueAuthContext({ tenantId, invocationId, actor, adminCheck: check, roles: [...ROLE_SLOTS], capabilities: [capability], issuedAtMs: now(d) }, sealer);
-    if (issued.ok === false) return { envelope: denialEnvelope(issued.reason) as unknown as Envelope };
+    let auth: AuthContext; let verifier: AuthVerifier;
+    if (call?.auth && call.verifier) {
+      // THE central context of this invocation (administrator or delegate): one contract, no second probe, no second issuance.
+      auth = call.auth; verifier = call.verifier;
+    } else {
+      // Module used without the registry guard (its own tests only): same contract, issued here from a fresh administrator check.
+      const check = await adminCheck(d);
+      if (check !== 'VERIFIED_ADMIN') return { envelope: denialEnvelope(ADMIN_CHECK_DENIAL[check] as never) as unknown as Envelope };
+      const sealer = d.sealer();
+      const invocationId = newInvocationId();
+      const issued = issueAuthContext({ tenantId, invocationId, actor, adminCheck: check, roles: [...ADMIN_IMPLIED_ROLES], capabilities: [capability], issuedAtMs: now(d) }, sealer);
+      if (issued.ok === false) return { envelope: denialEnvelope(issued.reason) as unknown as Envelope };
+      auth = issued.context; verifier = { sealer, tenantId, invocationId };
+    }
     const config = await configOf(d);
     const svc = new DecisionService({
-      store: gov.governance, clock: d.clock, auth: { sealer, tenantId, invocationId }, config,
+      store: gov.governance, clock: d.clock, auth: verifier, config,
       reviewItems: createReviewItemPort(gov.campaigns, capability === 'REVIEW' ? { enforceAssignee: actor } : {}),
       campaigns: createCampaignSignoffPort(gov.campaigns, gov.governance), evidence: createOutcomeEvidencePort({ kv: d.kv, clock: d.clock }),
     });
-    return { svc, auth: issued.context, gov, config };
+    return { svc, auth, gov, config };
   }
 
   const recordsDto = (rs: readonly GovernanceRecord[]) => rs.map((r) => ({ recordId: r.recordId, kind: r.kind, contentHash: r.contentHash, createdAtUtc: r.createdAtUtc, supersedesRecordId: r.supersedes ? r.supersedes.recordId : null }));
@@ -201,7 +213,42 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     return { ok: true, generatedAtUtc: stamp(d), data: { page: { items: rows, nextCursor: cursor, total: null, truncated: false }, scan: { itemsScanned: scanned, invalidLedgers: invalid, complete } } };
   };
 
+  // ---- role assignments (administrator only) ---------------------------------------------------------------------------------------------------------
+  /** Grant or revoke a delegated role slot. Administrator + licence were decided by the guard; the stored ledger is written with a compare-and-set (retry on a lost race); a repeated requestId is a REPLAY. */
+  const roleWrite = (kind: 'grant' | 'revoke'): EnterpriseHandler => async (request, call) => {
+    const d = call.deps as DecisionsDeps;
+    const payload = plain(plain(request)?.payload);
+    const allowed = kind === 'grant' ? ['requestId', 'accountId', 'slot', 'durationDays'] : ['requestId', 'accountId', 'slot'];
+    if (!payload || Object.keys(payload).some((k) => !allowed.includes(k))) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
+    if (typeof payload.accountId !== 'string' || !/^[A-Za-z0-9:_.-]{1,128}$/.test(payload.accountId)) return refuse(d, 'REQUEST_INVALID', ['ACCOUNT_INVALID']);
+    if (!d.roles) return refuse(d, 'ROLE_STORE_UNAVAILABLE');
+    if (!call.attribution || !call.attribution.persistable) return refuse(d, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
+    const by = call.attribution.storedActor;
+    const target = d.actors.derive(payload.accountId);
+    const sod = (await configOf(d)).sod;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const ledger = await d.roles.read();
+      const t = now(d);
+      const plan = kind === 'grant'
+        ? planGrant(ledger, { requestId: payload.requestId as string, actor: target, slot: payload.slot, durationDays: payload.durationDays }, by, t, sod)
+        : planRevoke(ledger, { requestId: payload.requestId as string, actor: target, slot: payload.slot }, by, t);
+      if (plan.status === 'REFUSED') return refuse(d, 'REQUEST_REFUSED', [plan.code]);
+      const view = (e: RoleAssignmentEntry, status: string, version: number) => ({ ok: true, generatedAtUtc: stamp(d), data: { status, assignmentId: e.assignmentId, slot: e.slot, grantedAtUtc: isoFromMs(e.grantedAtMs), expiresAtUtc: isoFromMs(e.expiresAtMs), revoked: e.revokedAtMs !== null, ledgerVersion: version } });
+      if (plan.status === 'REPLAY') return view(plan.entry, 'REPLAY', ledger.version);
+      const cas = await d.roles.compareAndSet(ledger.version, plan.ledger);
+      if (cas.ok === false) continue;   // lost the race: re-read and re-plan (an identical request already applied becomes a REPLAY)
+      const body = { kind: kind === 'grant' ? 'ROLE_ASSIGNED' : 'ROLE_REVOKED', occurredAtUtc: isoFromMs(t), assignmentId: plan.entry.assignmentId, slot: plan.entry.slot, version: plan.ledger.version };
+      const event: AuditEvent = { eventId: sha256Hex(canonicalJson(body)).slice(0, 32), occurredAtUtc: body.occurredAtUtc, kind: body.kind, actor: by, capability: 'CONFIGURE', outcome: 'ALLOWED', subjectRef: plan.entry.assignmentId, evidenceContentHash: null, reasonCode: plan.entry.slot };
+      emit([event]);
+      if (opts.onReevaluation) opts.onReevaluation(['REVIEW_OWNER_CHANGED'], plan.entry.assignmentId);   // adaptive rule: who may review/approve changed
+      return { ...view(plan.entry, 'APPLIED', plan.ledger.version), data: { ...view(plan.entry, 'APPLIED', plan.ledger.version).data, auditEventIds: [event.eventId] } };
+    }
+    return { ok: false, code: 'CONFLICT', message: 'CONFLICT', reasons: [], status: 'CONFLICT', retryable: true, generatedAtUtc: stamp(d) };
+  };
+
   const handlers: Record<string, EnterpriseHandler> = {
+    ft_assignRole_v1: roleWrite('grant'),
+    ft_revokeRole_v1: roleWrite('revoke'),
     ft_recordDecision_v1: write('REVIEW', 'recordDecision', 'reviewItemId'),
     ft_recordApproval_v1: write('APPROVE', 'recordApproval', 'subjectId'),
     ft_createException_v1: write('MANAGE_EXCEPTIONS', 'createException', 'reviewItemId', (p) => ('renewsExceptionRecordId' in p ? 'RENEWAL_USES_RENEW_RESOLVER' : p)),
@@ -220,6 +267,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
   return {
     name: 'decisions', resolvers: handlers,
     classification: {
+      ft_assignRole_v1: LIC('CONFIGURE'), ft_revokeRole_v1: LIC('CONFIGURE'),
       ft_recordDecision_v1: LIC('REVIEW'), ft_recordApproval_v1: LIC('APPROVE'), ft_createException_v1: LIC('MANAGE_EXCEPTIONS'), ft_renewException_v1: LIC('MANAGE_EXCEPTIONS'), ft_revokeException_v1: LIC('MANAGE_EXCEPTIONS'),
       ft_saveRemediation_v1: LIC('MANAGE_REMEDIATION'), ft_submitVerification_v1: LIC('MANAGE_REMEDIATION'),
       ft_getExceptionRegister_v1: READ, ft_listRemediation_v1: READ, ft_getItemStatus_v1: READ, ft_queryHistory_v1: READ, ft_getOutcomeEvidenceRow_v1: READ,

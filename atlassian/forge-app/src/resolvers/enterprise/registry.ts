@@ -16,6 +16,7 @@
  * Dependencies are PORTS injected by the caller (an object, or a provider function evaluated only when a module exists, so an empty list never constructs an adapter) (gadget-resolver.ts builds them with the Forge adapters in src/infra/enterprise): kv, clock, sealer provider,
  * licence reader, permission probe, actor deriver. A handler receives them as `call.deps`; none is imported from Forge here.
  */
+import type { RoleAssignmentStore } from '../../infra/enterprise/roleAssignmentStore';
 import type { AuthContext, AuthRoleSlot, AuthSealer, AuthVerifier, Capability, Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { PermissionProbe, SeparationOutcome } from '../../domain/enterprise/assurance/authorize';
@@ -62,8 +63,10 @@ export interface EnterpriseDeps {
   /** R67: decision governance store (conditional entity transactions) and the campaign record reader (campaign and item heads/records); handlers of the decisions and reporting modules read them from here. */
   readonly governance?: GovernanceStore;
   readonly campaigns?: CampaignRecordReader;
-  /** Role slots granted by assignment records read from storage by the owning module (NEVER from the payload). Called only after a verified administrator and only for a persistable actor. */
+  /** DELEGATED authority: the role slots the actor holds RIGHT NOW by stored, administrator-granted assignments (read fresh at issue time, NEVER from the payload). Called only for a persistable actor. */
   readonly roleSlots?: (input: RoleSlotInput) => Promise<readonly AuthRoleSlot[]> | readonly AuthRoleSlot[];
+  /** R67: the role-assignment ledger store (grant, revoke); `roleSlots` is derived from the same store in production (createRoleSlotsProvider). */
+  readonly roles?: RoleAssignmentStore;
   /** Licensing configuration (grace, transition) and the remembered lapse observation loader (read lazily, only for paid capabilities after an administrator is verified). */
   readonly licensing?: { readonly config: LicensingConfig; readonly loadObservation?: () => Promise<unknown> | unknown };
   /** Platform invocation id when the platform exposes one (UNVERIFIED); otherwise the authoriser derives a per-invocation id from the invocation sealer. */
@@ -76,7 +79,7 @@ export interface EnterpriseCall {
   /** Sealed request-scoped context after an ALLOW (null only with doubles that return no authority). Never persist it. */
   readonly auth: AuthContext | null; readonly verifier: AuthVerifier | null; readonly attribution: Attribution | null;
   /** R67: what the central guard ALREADY established for this call (administrator verified by the single probe, entitlement classified from the server-side licence): handlers must not probe again. */
-  readonly authz: { readonly adminCheck: AdminCheck; readonly entitlement: EntitlementState };
+  readonly authz?: { readonly adminCheck: AdminCheck; readonly entitlement: EntitlementState };
 }
 export type EnterpriseHandler = (request: unknown, call: EnterpriseCall) => Promise<unknown>;
 
@@ -178,7 +181,7 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
     const guard = c.class === 'ADMIN_LICENSED' ? createLicensedAdminOnly(guardDeps) : createCapabilityGuard(guardDeps);
     const bound: ResolverHandler = (request, authority) => handler(request, {
       deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,
-      authz: { adminCheck: 'VERIFIED_ADMIN', entitlement: classifyEntitlement(readLicenseSnapshot(deps.license.read(request)), deps.clock.nowMs()).state },
+      ...(authority ? { authz: { adminCheck: authority.adminCheck, entitlement: classifyEntitlement(readLicenseSnapshot(deps.license.read(request)), deps.clock.nowMs()).state } } : {}),
     });
     resolver.define(key, guard(key, c.capability, bound, c.feature ? { feature: c.feature } : {}));
     defined.push(key);

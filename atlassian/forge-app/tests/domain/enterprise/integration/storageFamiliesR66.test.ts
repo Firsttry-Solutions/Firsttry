@@ -48,7 +48,7 @@ describe('new key families (all four are in every table the pure planner and the
     expect(() => templateKey('../x')).toThrow();
     expect(jobEntityKey('job_00000001')).toBe('ft:gov:v1:ejob:job_00000001'); expect(familyForKey(jobEntityKey('job_00000001'))).toBe('JOB_ENTITY');
     for (const bad of ['short', 'x'.repeat(65), 'a b c d e f g', '']) expect(() => jobEntityKey(bad)).toThrow();
-    expect([...CONTROL_RECORD_NAMES]).toEqual(['installation', 'flags']);
+    expect([...CONTROL_RECORD_NAMES]).toEqual(['installation', 'flags', 'roles']);
     expect(() => controlRecordKey('other' as never)).toThrow();
     expect(entitlementObservationKey()).toBe('ft:gov:v1:entl:state');
     for (const k of [templateKey(cid), jobEntityKey('job_00000001'), controlRecordKey('installation'), entitlementObservationKey()]) { expect(k).toMatch(/^[A-Za-z0-9:._-]+$/); expect(k.length).toBeLessThanOrEqual(KVS_KEY_MAX_LENGTH); }

@@ -30,7 +30,7 @@ describe('service refuses unsealed, foreign, stale and escalated authority and r
   it('an administrator revoked between invocations: NOT_ADMIN/CHECK_FAILED/MALFORMED mint nothing; the old context is dead in the next invocation', async () => {
     const h = harness();
     const old = ctx(ACTOR_A);
-    for (const adminCheck of ['NOT_ADMIN', 'CHECK_FAILED', 'MALFORMED']) expect(issueFor(ACTOR_A, ['REVIEWER'], { adminCheck }).ok).toBe(false);
+    for (const adminCheck of ['NOT_ADMIN', 'CHECK_FAILED', 'MALFORMED']) expect(issueFor(ACTOR_A, ['REVIEWER'], { adminCheck, capabilities: ['CONFIGURE'] }).ok).toBe(false);   // administrator-only: a revoked administrator mints nothing
     const next = new DecisionService({ store: h.store, clock: h.clock, auth: { ...VERIFIER, invocationId: 'invocation-test-0002' }, reviewItems: { getReviewItem: async () => item() }, campaigns: { getCampaignSignoff: async () => null }, evidence: { observe: async () => ({ availability: 'MISSING' }) } } as any);
     expect(await next.getItemStatus(old, ITEM_1)).toMatchObject({ status: 'REFUSED', code: 'AUTH_DENIED', reasons: ['STALE_AUTHORITY'] });
   });

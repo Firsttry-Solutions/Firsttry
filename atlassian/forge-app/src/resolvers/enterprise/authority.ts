@@ -6,7 +6,7 @@
  * so a stored copy cannot verify in any later invocation.
  */
 import type { ActorRef } from '../../domain/enterprise/actorRef';
-import type { AuthContext, AuthDecision, AuthVerifier } from '../../domain/enterprise/sharedContracts';
+import type { AdminCheck, AuthContext, AuthDecision, AuthVerifier } from '../../domain/enterprise/sharedContracts';
 
 /**
  * State of the actor identity for this invocation.
@@ -25,7 +25,8 @@ export interface Attribution {
   readonly storedActor: ActorRef;
 }
 
-export interface Authority { readonly context: AuthContext; readonly verifier: AuthVerifier; readonly attribution: Attribution }
+/** `adminCheck`: VERIFIED_ADMIN when the administrator probe answered yes in THIS invocation; NOT_ADMIN for a DELEGATE (authority = a verified stored role assignment; the probe was not asked and no administrator claim is made). */
+export interface Authority { readonly context: AuthContext; readonly verifier: AuthVerifier; readonly attribution: Attribution; readonly adminCheck: AdminCheck }
 
 /** Envelope for an allowed, administrator-verified call that is refused before the handler for a reason that is not an authorisation denial. */
 export interface RefusalEnvelope {

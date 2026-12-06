@@ -3,6 +3,7 @@
  * Deny by default; order: identity, tenant, administrator or role, license, separation; no entitlement detail to non-administrators; the administrator
  * permission is asked afresh on every call (no caching beyond the request); forged client hints are never read.
  */
+import { ADMIN_IMPLIED_ROLES } from '../../../../src/domain/enterprise/sharedContracts';
 import { describe, it, expect, vi } from 'vitest';
 import {
   authorize, authorizeFeature, authorizeAudited, buildAuthorizationInputs, interpretMyPermissionsResponse, entitlementDetailForAdministrator,
@@ -260,7 +261,9 @@ describe('role slots (groundwork, off by default: r63 requires administrator for
     for (const rs of [['ROOT'], 'REVIEWER', { REVIEWER: true }, null, undefined, [1], ['reviewer']]) {
       expect((await authorize('REVIEW', ctx({ permissions: probe('DENIED'), roleSlots: rs, policy: pol }))).allow).toBe(false);
     }
-    expect(await authorize('MANAGE_EXCEPTIONS', ctx({ permissions: probe('DENIED'), roleSlots: ['REVIEWER', 'APPROVER', 'AUDITOR'], policy: pol }))).toMatchObject({ allow: false, reason: 'NOT_ADMINISTRATOR' });
+    expect(await authorize('MANAGE_EXCEPTIONS', ctx({ permissions: probe('DENIED'), roleSlots: ['REVIEWER', 'APPROVER', 'AUDITOR'], policy: pol }))).toMatchObject({ allow: false, reason: 'ROLE_NOT_ASSIGNED' });   // delegated: needs EXCEPTION_MANAGER
+    expect(await authorize('MANAGE_EXCEPTIONS', ctx({ permissions: probe('DENIED'), roleSlots: ['EXCEPTION_MANAGER'], policy: pol }))).toEqual({ allow: true, capability: 'MANAGE_EXCEPTIONS' });
+    expect(await authorize('CONFIGURE', ctx({ permissions: probe('DENIED'), roleSlots: [...ADMIN_IMPLIED_ROLES], policy: pol }))).toMatchObject({ allow: false, reason: 'NOT_ADMINISTRATOR' });   // administrator-only ignores every slot
   });
   it('a role holder on an unlicensed install is refused by license after the role is accepted', async () => {
     expect(await authorize('REVIEW', ctx({ permissions: probe('DENIED'), roleSlots: ['REVIEWER'], policy: { roleDelegationEnabled: true }, license: undefined }))).toMatchObject({ allow: false, reason: 'LICENSE_REQUIRED' });

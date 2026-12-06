@@ -32,12 +32,14 @@ describe('Lane 3B implements the shared AuthContext sealing contract', () => {
     expect(impl.verify(ctx, v, ctx.expiresAtMs)).toEqual({ valid: false, reason: 'STALE_AUTHORITY' }); expect(impl.verify(ctx, v, NOW - 1)).toEqual({ valid: false, reason: 'STALE_AUTHORITY' });
     for (const r of ['TENANT_MISMATCH', 'STALE_AUTHORITY']) expect(AUTH_DENIAL_REASONS).toContain(r);
   });
-  it('the shared admin tri-state mints a context ONLY for VERIFIED_ADMIN; a failed check is CHECK_FAILED (PERMISSION_CHECK_FAILED), never NOT_ADMINISTRATOR', () => {
+  it('the shared admin tri-state mints an ADMINISTRATOR-ONLY capability set ONLY for VERIFIED_ADMIN; a failed check is CHECK_FAILED (PERMISSION_CHECK_FAILED), never NOT_ADMINISTRATOR', () => {
     for (const c of ADMIN_CHECKS) {
-      const r = impl.issue(inputs({ adminCheck: c }), hmac('s1'));
+      const r = impl.issue(inputs({ adminCheck: c, roles: ['REVIEWER', 'APPROVER', 'AUDITOR'], capabilities: ['CONFIGURE'] }), hmac('s1'));   // CONFIGURE is not delegated: no role slot can carry it
       expect(r.ok).toBe(c === 'VERIFIED_ADMIN');
       if (c === 'NOT_ADMIN') expect(r.reason).toBe('NOT_ADMINISTRATOR'); if (c === 'CHECK_FAILED') expect(r.reason).toBe('PERMISSION_CHECK_FAILED'); if (c === 'MALFORMED') expect(r.reason).toBe('MALFORMED_PERMISSION_RESPONSE');
     }
+    // a DELEGATED set (every capability backed by its stored role slot) does not need the administrator check at all
+    for (const c of ['NOT_ADMIN', 'CHECK_FAILED', 'MALFORMED'] as const) expect(impl.issue(inputs({ adminCheck: c }), hmac('s1')).ok).toBe(true);
     expect(impl.issue(inputs({ adminCheck: 'GRANTED' }), hmac('s1'))).toEqual({ ok: false, reason: 'MALFORMED_PERMISSION_RESPONSE' });   // the pre-R66 names are not accepted
     expect(Object.values(ADMIN_CHECK_FROM_PROBE).sort()).toEqual([...ADMIN_CHECKS].sort());
   });

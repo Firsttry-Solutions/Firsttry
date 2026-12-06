@@ -67,7 +67,7 @@ describe('order and hostile paths', () => {
     const outs: unknown[] = [];
     for (const lic of [{ active: true }, { active: false }, undefined, { active: 'bad' }]) {
       const req = request({}); (req.context as any) = Object.defineProperty({ ...(req.context as object) }, 'license', { enumerable: true, get: () => { reads += 1; return lic; } });
-      outs.push(await s.call('ft_demoCampaignRead_v1', req));
+      outs.push(await s.call('ft_demoConfigure_v1', req));
     }
     expect(reads).toBe(0);
     for (const o of outs) expect(o).toEqual(outs[0]);
@@ -92,16 +92,16 @@ describe('order and hostile paths', () => {
     const mk = () => setup({ world: s.fx.world, transport: { script: 'ADMIN', calls: () => 0, run: () => jira.asUser().requestJira('/rest/api/3/mypermissions?permissions=ADMINISTER') as never } });
     const a = mk(); expect(await a.call('ft_demoCampaignRead_v1', licensedRequest('active'))).toMatchObject({ ok: true });
     (s.fx.world.tenant as any).invokerIsAdmin = false;
-    expect(await mk().call('ft_demoCampaignRead_v1', licensedRequest('active'))).toMatchObject({ status: 'FORBIDDEN', debugCode: 'NOT_ADMINISTRATOR' });   // revocation visible on the very next call
+    expect(await mk().call('ft_demoConfigure_v1', licensedRequest('active'))).toMatchObject({ status: 'FORBIDDEN', debugCode: 'NOT_ADMINISTRATOR' });   // revocation visible on the very next call
     (s.fx.world.tenant as any).invokerIsAdmin = true;
     s.fx.world.faults.jiraRateLimitAlways('quota', 60, /mypermissions/);
     expect(await mk().call('ft_demoCampaignRead_v1', licensedRequest('active'))).toMatchObject({ status: 'PERMISSION_CHECK_UNAVAILABLE', retryable: true });
   });
   it('exactly one probe request per call and nothing is cached across requests: a revocation between two calls is visible', async () => {
     const t = scriptedTransport('ADMIN'); const s = setup({ transport: t });
-    expect((await s.call('ft_demoCampaignRead_v1', licensedRequest('active'))).ok).toBe(true); expect(t.calls()).toBe(1);   // decision + context share ONE answer
+    expect((await s.call('ft_demoConfigure_v1', licensedRequest('active'))).ok).toBe(true); expect(t.calls()).toBe(1);   // decision + context share ONE answer
     t.script = 'NOT_ADMIN';
-    expect(await s.call('ft_demoCampaignRead_v1', licensedRequest('active'))).toMatchObject({ debugCode: 'NOT_ADMINISTRATOR' }); expect(t.calls()).toBe(2);
+    expect(await s.call('ft_demoConfigure_v1', licensedRequest('active'))).toMatchObject({ debugCode: 'NOT_ADMINISTRATOR' }); expect(t.calls()).toBe(2);
   });
   it('client-controlled fields never grant anything: payload / top-level isAdmin, roles, license, tenant, actor are ignored', async () => {
     const s = setup({ transport: scriptedTransport('NOT_ADMIN') });
@@ -162,17 +162,19 @@ describe('separation hook (last in the central decision) and role slots (hook on
     registerEnterpriseModules(r, [{ ...m, separation: {} }], fx.deps);
     expect(await r.defs.ft_demoApprove_v1(licensedRequest('active'))).toMatchObject({ status: 'SELF_APPROVAL_PROHIBITED' });
   });
-  it('role slots come only from the hook: called after the administrator is verified and only for a persistable actor; invalid slots fail closed; the payload cannot add roles', async () => {
+  it('role slots come only from the hook (stored assignments read at issue time, only for a persistable actor); an administrator also holds every delegated slot; invalid slots fail closed; the payload cannot add roles', async () => {
     let calls = 0; let slots: unknown = ['REVIEWER'];
     const seen: any[] = []; const fx = makeFixture({ env: ON, installSecret: syntheticInstallSecret('s'), roleSlots: () => { calls += 1; return slots as never; } });
     const r = fakeResolver(); const m = makeDemoModule(newEffects());
     registerEnterpriseModules(r, [{ ...m, resolvers: { ...m.resolvers, ft_demoAudit_v1: async (_q, c) => { seen.push(c.auth); return { ok: true }; } } }], fx.deps);
     await r.defs.ft_demoAudit_v1(licensedRequest('active', { payload: { roles: ['APPROVER'] }, top: { roles: ['APPROVER'] } }));
-    expect(seen[0].roles).toEqual(['REVIEWER']); expect(calls).toBe(1);
-    (fx.transport as any).script = 'NOT_ADMIN'; await r.defs.ft_demoAudit_v1(licensedRequest('active')); expect(calls).toBe(1);
+    expect(seen[0].roles).toEqual(['APPROVER', 'AUDITOR', 'EXCEPTION_MANAGER', 'REMEDIATION_MANAGER', 'REVIEWER']); expect(calls).toBe(1);   // administrator: implied slots (the payload added nothing)
+    (fx.transport as any).script = 'NOT_ADMIN';
+    expect(await r.defs.ft_demoAudit_v1(licensedRequest('active'))).toMatchObject({ status: 'FORBIDDEN', debugCode: 'ROLE_NOT_ASSIGNED' });   // a REVIEWER slot does not carry the audit capability
+    expect(calls).toBe(2);   // the hook is consulted for a delegate too (fresh read, no cache)
     (fx.transport as any).script = 'ADMIN'; slots = ['ADMINISTRATOR'];
     expect(await r.defs.ft_demoAudit_v1(licensedRequest('active'))).toMatchObject({ status: 'PERMISSION_CHECK_UNAVAILABLE', retryable: true });
     const off = makeFixture({ roleSlots: () => { calls += 1; return ['REVIEWER']; } }); const r2 = fakeResolver(); registerEnterpriseModules(r2, [makeDemoModule(newEffects())], off.deps);
-    await r2.defs.ft_demoAudit_v1(licensedRequest('active')); expect(calls).toBe(2);   // +1 from the invalid-slot call above, +0 here: identity OFF never reaches the hook
+    await r2.defs.ft_demoAudit_v1(licensedRequest('active')); expect(calls).toBe(3);   // +1 from the invalid-slot call above, +0 here: identity OFF never reaches the hook
   });
 });

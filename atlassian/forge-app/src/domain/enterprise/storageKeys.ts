@@ -56,7 +56,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
   TEMPLATE: { prefix: `${KEY_NAMESPACE}tpl:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Immutable campaign template versions (a CAMPAIGN governance record with payloadType TEMPLATE), one create-only key per template version; installation-level configuration, not run-bound.' },
   ENTITLEMENT_OBSERVATION: { prefix: `${KEY_NAMESPACE}entl:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'RESERVED: the lapse memory of the licence adapter (first and last observed state and time; no identifier). Written only if the owner sets a grace period above zero; nothing writes it in this release. Declared so delete-all covers it from the first write.' },
   JOB_ENTITY: { prefix: `${KEY_NAMESPACE}ejob:`, ttlClass: 'RAW_90D', recordKind: null, description: 'Collection job record of the collection plane (state, sequence number, lease, counters, cursors; control data, never evidence), stored in the ftjob Custom Entity; the job id equals the run id.' },
-  CONTROL_RECORD: { prefix: `${KEY_NAMESPACE}ectl:`, ttlClass: NO_EXPIRY_CLASS, recordKind: null, description: 'Installation control records in the ftjob Custom Entity: `installation` (active-job slots, execution lease, quota window) and `flags` (kill switches). Never expire: an expiry would silently re-enable what an administrator disabled; removed only by delete-all.' },
+  CONTROL_RECORD: { prefix: `${KEY_NAMESPACE}ectl:`, ttlClass: NO_EXPIRY_CLASS, recordKind: null, description: 'Installation control records in the ftjob Custom Entity: `installation` (active-job slots, execution lease, quota window) and `flags` (kill switches) and `roles` (R67: the delegated role-assignment ledger: opaque actor pseudonyms, slots, grant and expiry instants). Never expire: an expiry would silently re-enable what an administrator disabled; removed only by delete-all.' },
 });
 
 /** TTL of a family; throws for an unknown family and for a NO_EXPIRY family (use `ttlOrNull`). */
@@ -96,7 +96,7 @@ export const templateKey = (recordId: string): string => { const id = part(recor
 export const entitlementObservationKey = (): string => finish(`${KEY_FAMILIES.ENTITLEMENT_OBSERVATION.prefix}state`);
 /** Logical key of a collection job record in the ftjob entity; the job id is the run id (8 to 64 characters). */
 export const jobEntityKey = (jobId: string): string => { const id = part(jobId); if (id.length < 8 || id.length > 64) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.JOB_ENTITY.prefix}${id}`); };
-export const CONTROL_RECORD_NAMES = ['installation', 'flags'] as const;
+export const CONTROL_RECORD_NAMES = ['installation', 'flags', 'roles'] as const;
 export type ControlRecordName = typeof CONTROL_RECORD_NAMES[number];
 /** Logical key of an installation control record in the ftjob entity. */
 export const controlRecordKey = (name: ControlRecordName): string => { if (!(CONTROL_RECORD_NAMES as readonly string[]).includes(name)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.CONTROL_RECORD.prefix}${name}`); };

@@ -54,6 +54,29 @@ export const ADMIN_CHECK_FROM_PROBE: Readonly<Record<'GRANTED' | 'DENIED' | 'ERR
 export const AUTH_ROLE_SLOTS = ['REVIEWER', 'APPROVER', 'AUDITOR', 'READ_ONLY', 'EXCEPTION_MANAGER', 'REMEDIATION_MANAGER'] as const;
 export type AuthRoleSlot = typeof AUTH_ROLE_SLOTS[number];
 
+/**
+ * R67 (one contract): the capabilities that may be DELEGATED to a person who is not a Jira administrator, and the role slot that carries each. Reviewer, approver,
+ * exception manager, remediation manager and auditor are derived from VERIFIED server-side role assignments (stored, read at issue time); every capability NOT in this
+ * table is administrator-only and needs AdminCheck VERIFIED_ADMIN. Broad Jira administration is never needed (and never granted) to take part in a review.
+ * A verified administrator holds every slot of this table implicitly (ADMIN_IMPLIED_ROLES); independent approval still depends on the actors being different.
+ */
+export const DELEGATED_CAPABILITY_ROLE: Readonly<Partial<Record<(typeof CAPABILITIES)[number], (typeof AUTH_ROLE_SLOTS)[number]>>> = Object.freeze({
+  VIEW_CAMPAIGNS: 'AUDITOR', VIEW_AUDIT_HISTORY: 'AUDITOR', REVIEW: 'REVIEWER', APPROVE: 'APPROVER', MANAGE_EXCEPTIONS: 'EXCEPTION_MANAGER', MANAGE_REMEDIATION: 'REMEDIATION_MANAGER',
+});
+export const ADMIN_IMPLIED_ROLES: readonly (typeof AUTH_ROLE_SLOTS)[number][] = Object.freeze(['APPROVER', 'AUDITOR', 'EXCEPTION_MANAGER', 'REMEDIATION_MANAGER', 'REVIEWER'] as const);
+
+/**
+ * R67: SYSTEM capabilities of scheduled and asynchronous workers. They have NO user (no asUser, no person, no administrator check) and are a DIFFERENT set from the
+ * human capabilities: a system context can never carry a human capability and a human context can never carry a system one. Defined centrally; the pump maintenance
+ * steps each require their own.
+ */
+export const SYSTEM_CAPABILITIES = ['SYSTEM_COLLECT_SCHEDULED', 'SYSTEM_RECONCILE_DRAFTS', 'SYSTEM_EXPIRE_EXCEPTIONS', 'SYSTEM_REEVALUATE', 'SYSTEM_ADVANCE_RECURRENCE'] as const;
+export type SystemCapability = typeof SYSTEM_CAPABILITIES[number];
+export const SYSTEM_CONTEXT_SEAL_DOMAIN = 'ft-sysctx:v1';
+export interface SystemContext {
+  readonly tenantId: string; readonly invocationId: string; readonly capabilities: readonly SystemCapability[]; readonly issuedAtMs: number; readonly expiresAtMs: number; readonly seal: string;
+}
+
 /** Default lifetime of one AuthContext (one short request, not a session) and the hard ceiling (one invocation: async/scheduled invocations may run up to 900 s, platformLimits asyncInvocationMs). */
 export const AUTH_CONTEXT_DEFAULT_LIFETIME_MS = 60_000;
 export const AUTH_CONTEXT_MAX_LIFETIME_MS = PLATFORM_LIMITS.asyncInvocationMs;
@@ -64,7 +87,9 @@ export const AUTH_CONTEXT_SEALED_FIELDS = ['tenantId', 'invocationId', 'actor', 
 
 /**
  * The ONE authorisation context every lane consumes (reconciled R66 from Lane 3B's sealed implementation and Lane 5's decision inputs). It is issued ONLY by the
- * central authorisation layer after it verified the caller server-side (the administrator check must be VERIFIED_ADMIN: any other outcome mints nothing), it is
+ * central authorisation layer after it verified the caller server-side: either a VERIFIED_ADMIN, or (R67 delegation) a DELEGATE whose every requested capability is a delegated one
+ * (DELEGATED_CAPABILITY_ROLE) backed by a role slot read from a stored, administrator-granted assignment at issue time; any administrator-only capability needs VERIFIED_ADMIN and any
+ * other outcome mints nothing. It is
  * frozen, and it is SEALED: `seal` is a keyed hash (an injected per-invocation `AuthSealer`; the secret never appears in domain code) over the canonical claims, so
  * a copy with altered fields, a lookalike or a context minted by a client does not verify. No module-level registry exists: validity is recomputed on every call.
  *  - `tenantId`: the installation identity from the server-side resolver context (never from a request field); a context of another tenant is TENANT_MISMATCH.

@@ -19,9 +19,8 @@ export type EscalationReason = typeof ESCALATION_REASONS[number];
 export const SEPARATION_FLAGS = ['SEPARATED', 'SINGLE_ADMIN', 'NOT_APPLICABLE'] as const;
 export type SeparationFlag = typeof SEPARATION_FLAGS[number];
 
-/** Role slots an injected AuthContext may carry. How a Jira administrator maps onto slots is the caller's decision (centralised authorisation, Lane 5). */
-export const ROLE_SLOTS = ['REVIEWER', 'APPROVER', 'EXCEPTION_MANAGER', 'REMEDIATION_MANAGER'] as const;
-export type RoleSlot = typeof ROLE_SLOTS[number];
+/** R67: the role slots an AuthContext may carry are the shared contract's (sharedContracts AUTH_ROLE_SLOTS); this lane no longer defines its own list. */
+export { AUTH_ROLE_SLOTS as ROLE_SLOTS, type AuthRoleSlot as RoleSlot } from '../sharedContracts';
 
 /** Stored remediation states. OVERDUE is deliberately NOT here: it is derived from the injected clock and never stored. */
 export const REMEDIATION_STATUSES = ['OPEN', 'IN_PROGRESS', 'PENDING_VERIFICATION', 'VERIFIED', 'FAILED_VERIFICATION'] as const;

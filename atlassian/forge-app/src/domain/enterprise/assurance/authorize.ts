@@ -16,7 +16,7 @@
  * The input type of this module is `AuthorizationInputs` (what the central layer needs to DECIDE). The shared sealed `AuthContext` (sharedContracts) is what a
  * successful decision is turned into for the rest of the lanes; this module does not seal anything.
  */
-import { AUTH_DENIAL_REASONS, CAPABILITIES, type AuditEvent, type AuthDecision, type AuthDenialReason, type Capability, type Clock } from '../sharedContracts';
+import { AUTH_DENIAL_REASONS, AUTH_ROLE_SLOTS, CAPABILITIES, DELEGATED_CAPABILITY_ROLE, type AuditEvent, type AuthDecision, type AuthDenialReason, type Capability, type Clock } from '../sharedContracts';
 import { NO_ACTOR, parseActorRef, type ActorRef } from '../actorRef';
 import { canonicalJson, sha256Hex } from '../canonical';
 import { CAPABILITY_TIER, FEATURE_POLICY, type FeatureId, type Tier } from '../capabilityTiers';
@@ -25,16 +25,17 @@ import { effectivePaidAccess, type LicensingConfig } from './licensing';
 
 // ---- requirement table ----------------------------------------------------------------------------------------------------------------------------------
 
-export const ROLE_SLOTS = ['REVIEWER', 'APPROVER', 'AUDITOR'] as const;
-export type RoleSlot = typeof ROLE_SLOTS[number];
+/** R67: one role-slot list for every lane: the shared contract's (sharedContracts AUTH_ROLE_SLOTS). */
+export const ROLE_SLOTS = AUTH_ROLE_SLOTS;
+export type RoleSlot = typeof AUTH_ROLE_SLOTS[number];
 export type Access = 'PUBLIC' | 'ADMIN' | 'ADMIN_OR_ROLE';
 export interface CapabilityRequirement { readonly access: Access; readonly roleSlot: RoleSlot | null; readonly separation: boolean }
 
 const req = (access: Access, roleSlot: RoleSlot | null = null, separation = false): CapabilityRequirement => Object.freeze({ access, roleSlot, separation });
 /**
  * One row per shared capability. The tier comes from licensing.CAPABILITY_TIER (a single table for the free floor). Every enterprise capability is
- * administrator-only today (r63 5.1); the ADMIN_OR_ROLE rows are groundwork that stays inert until `policy.roleDelegationEnabled` is switched on by an
- * owner decision.
+ * administrator-only unless the capability is DELEGATED (sharedContracts DELEGATED_CAPABILITY_ROLE, the one table): a delegated capability is allowed to a holder of its role slot
+ * (stored assignment, verified at issue time) with `policy.roleDelegationEnabled`, and to a verified administrator otherwise.
  */
 export const CAPABILITY_REQUIREMENTS: Readonly<Record<Capability, CapabilityRequirement>> = Object.freeze({
   VIEW_PUBLIC_STATUS: req('PUBLIC'),
@@ -43,13 +44,13 @@ export const CAPABILITY_REQUIREMENTS: Readonly<Record<Capability, CapabilityRequ
   EXPORT_EVIDENCE: req('ADMIN'),
   DELETE_EVIDENCE: req('ADMIN'),
   CONFIGURE: req('ADMIN'),
-  VIEW_CAMPAIGNS: req('ADMIN_OR_ROLE', 'AUDITOR'),
+  VIEW_CAMPAIGNS: req('ADMIN_OR_ROLE', DELEGATED_CAPABILITY_ROLE.VIEW_CAMPAIGNS),
   MANAGE_CAMPAIGNS: req('ADMIN'),
-  REVIEW: req('ADMIN_OR_ROLE', 'REVIEWER'),
-  APPROVE: req('ADMIN_OR_ROLE', 'APPROVER', true),
-  MANAGE_EXCEPTIONS: req('ADMIN'),
-  MANAGE_REMEDIATION: req('ADMIN'),
-  VIEW_AUDIT_HISTORY: req('ADMIN_OR_ROLE', 'AUDITOR'),
+  REVIEW: req('ADMIN_OR_ROLE', DELEGATED_CAPABILITY_ROLE.REVIEW),
+  APPROVE: req('ADMIN_OR_ROLE', DELEGATED_CAPABILITY_ROLE.APPROVE, true),
+  MANAGE_EXCEPTIONS: req('ADMIN_OR_ROLE', DELEGATED_CAPABILITY_ROLE.MANAGE_EXCEPTIONS),
+  MANAGE_REMEDIATION: req('ADMIN_OR_ROLE', DELEGATED_CAPABILITY_ROLE.MANAGE_REMEDIATION),
+  VIEW_AUDIT_HISTORY: req('ADMIN_OR_ROLE', DELEGATED_CAPABILITY_ROLE.VIEW_AUDIT_HISTORY),
 });
 
 // ---- injected context -------------------------------------------------------------------------------------------------------------------------------------

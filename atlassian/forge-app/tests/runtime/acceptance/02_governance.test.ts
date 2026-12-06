@@ -6,58 +6,21 @@
  */
 import { describe, it, expect } from 'vitest';
 import { createHash } from 'node:crypto';
-import { makeAcceptance, type Acceptance } from '../../support/runtime/acceptanceWorld.mts';
+import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';
+import { seedSnapshot, withoutFinding, world } from '../../support/runtime/governanceWorld.mts';
 import { legacySnapshot, TEMPLATE, createReq } from '../../domain/enterprise/runtimeC/harness.mts';
 import { syntheticActor } from '../../support/enterprise/syntheticActors.mts';
 import { canonicalizeToJSON } from '../../../src/canonicalize';
 
 const DAY = 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString();
-const SECRET = 'synthetic-install-secret-acceptance';
-
-function seedSnapshot(a: Acceptance, snap: Record<string, any>, atMs: number): string {
-  const id = `ft:snapshot:governance:${atMs}`;
-  a.rt.world.kvs.rawSet(id, snap);
-  const idx = (a.rt.world.kvs.rawGet('ft:snapshot:index:v1') as any) ?? { schemaVersion: 1, entries: [] };
-  a.rt.world.kvs.rawSet('ft:snapshot:index:v1', { schemaVersion: 1, entries: [...idx.entries, { snapshotId: id, canonicalHash: snap.canonicalHash, findingKeysTruncated: false }] });
-  a.rt.world.kvs.rawSet('ft:snapshot:latest:governance', { snapshotId: id, canonicalHash: snap.canonicalHash });
-  return id;
-}
-/** The same snapshot without its finding: the condition is gone in a NEW collection. */
-function withoutFinding(snap: Record<string, any>, collectedAtUtc: string): Record<string, any> {
-  const s = JSON.parse(JSON.stringify(snap)); s.accessGrants.findings = []; s.collection.collectedAtUtc = collectedAtUtc; s.canonicalHash = '';
-  s.canonicalHash = createHash('sha256').update(canonicalizeToJSON({ ...s, canonicalHash: '' })).digest('hex'); return s;
-}
-
-async function world(opts: { identity?: 'ON' | 'OFF' } = { identity: 'ON' }) {
-  const a = makeAcceptance({ identity: opts.identity ?? 'ON' });
-  const baseMs = a.rt.ports.clock.nowMs() - DAY;
-  const base = legacySnapshot();
-  seedSnapshot(a, base, baseMs);
-  const versions = new Map<string, number>(); let n = 0;
-  const who = (name: string) => ({ accountId: `SYN_${name}` });
-  const gcall = async (key: string, name: string, payload: Record<string, unknown>) => {
-    const idField = (payload.reviewItemId ?? payload.subjectId) as string | undefined;
-    const isWrite = /^ft_(record|create|renew|revoke|save|submit)/.test(key);
-    const body = isWrite ? { expectedHeadVersion: idField ? versions.get(idField) ?? 0 : 0, idempotencyKey: `idem-${++n}-${key}`, ...payload } : payload;
-    const r = await a.call(key, body, who(name));
-    if (r?.ok && r.data?.headVersion !== undefined && idField) versions.set(idField, r.data.headVersion);
-    return r;
-  };
-  const t = await a.call('ft_campCreateTemplate_v1', { template: TEMPLATE }, who('admin')); if (!t.ok) throw new Error('template ' + JSON.stringify(t));
-  const c = await a.call('ft_campCreateCampaign_v1', createReq(), who('admin')); if (!c.ok) throw new Error('campaign ' + JSON.stringify(c));
-  const campaignId = c.data.result.campaignId as string;
-  const act = await a.call('ft_campTransition_v1', { campaignId, toStatus: 'ACTIVE', reasonCode: 'ACTIVATED', requestId: 'activate-request-1', expectedVersion: 1 }, who('admin')); if (!act.ok) throw new Error('activate ' + JSON.stringify(act));
-  const items = (await a.call('ft_campListItems_v1', { campaignId, limit: 100 }, who('admin'))).data.items as any[];
-  const itemId = items.find((i) => i.itemType === 'FINDING_ON_PROJECT' && i.projectId === '10001')?.itemId as string;
-  return { a, base, baseMs, campaignId, items, itemId, gcall, who };
-}
+const SYN_SEED = 'synthetic-install-seed-acceptance';
 
 describe('A3 campaign -> scoped assignment -> decision -> independent approval -> exception -> remediation -> verification', () => {
   it('identity persistence ON (synthetic): the full governed flow, each step through its registered key', async () => {
     const w = await world();
     expect(w.itemId, 'the campaign materialised a finding item for project 10001').toMatch(/^rvw_/);
-    const reviewer = syntheticActor('SYN_reviewer', SECRET);
+    const reviewer = syntheticActor('SYN_reviewer', SYN_SEED);
     // scoped assignment
     const as = await w.a.call('ft_campAssign_v1', { campaignId: w.campaignId, requestId: 'assign-request-0001', assignments: [{ itemId: w.itemId, assignee: { kind: 'ACTOR', accountId: 'SYN_reviewer' }, expectedSeq: 1 }] }, w.who('admin'));
     expect(as, JSON.stringify(as).slice(0, 400)).toMatchObject({ ok: true });

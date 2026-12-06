@@ -4,11 +4,11 @@ import { enterpriseClassificationRows } from '../../src/resolvers/enterprise/reg
 import { decisionsModule } from '../../src/resolvers/enterprise/modules/decisions';
 
 describe('reachability through registerEnterpriseModules', () => {
-  it('defines the 12 keys, each classified; ADMIN_LICENSED for writes, ADMIN/VIEW_EVIDENCE for reads', async () => {
+  it('defines the 14 keys, each classified; ADMIN_LICENSED for writes, ADMIN/VIEW_EVIDENCE for reads', async () => {
     const w = await newDecisionsWorld();
-    expect(w.defined.sort()).toEqual(['ft_createException_v1', 'ft_getExceptionRegister_v1', 'ft_getItemStatus_v1', 'ft_getOutcomeEvidenceRow_v1', 'ft_listRemediation_v1', 'ft_queryHistory_v1', 'ft_recordApproval_v1', 'ft_recordDecision_v1', 'ft_renewException_v1', 'ft_revokeException_v1', 'ft_saveRemediation_v1', 'ft_submitVerification_v1']);
+    expect(w.defined.sort()).toEqual(['ft_assignRole_v1', 'ft_createException_v1', 'ft_getExceptionRegister_v1', 'ft_getItemStatus_v1', 'ft_getOutcomeEvidenceRow_v1', 'ft_listRemediation_v1', 'ft_queryHistory_v1', 'ft_recordApproval_v1', 'ft_recordDecision_v1', 'ft_renewException_v1', 'ft_revokeException_v1', 'ft_revokeRole_v1', 'ft_saveRemediation_v1', 'ft_submitVerification_v1']);
     const rows = enterpriseClassificationRows([decisionsModule]);
-    expect(rows.filter((r) => r.classification === 'ADMIN_LICENSED').map((r) => r.capability).sort()).toEqual(['APPROVE', 'MANAGE_EXCEPTIONS', 'MANAGE_EXCEPTIONS', 'MANAGE_EXCEPTIONS', 'MANAGE_REMEDIATION', 'MANAGE_REMEDIATION', 'REVIEW']);
+    expect(rows.filter((r) => r.classification === 'ADMIN_LICENSED').map((r) => r.capability).sort()).toEqual(['APPROVE', 'CONFIGURE', 'CONFIGURE', 'MANAGE_EXCEPTIONS', 'MANAGE_EXCEPTIONS', 'MANAGE_EXCEPTIONS', 'MANAGE_REMEDIATION', 'MANAGE_REMEDIATION', 'REVIEW']);
     expect(rows.filter((r) => r.classification === 'ADMIN').every((r) => r.capability === 'VIEW_EVIDENCE')).toBe(true);
   });
   it('full flow: decision -> approval by another actor -> exception -> status, history, evidence row, register', async () => {
@@ -40,7 +40,7 @@ describe('Lane 5 classification gate', () => {
   it('every decisions key is classified by the combined table, with the wrapper the registry uses', () => {
     const rows = enterpriseClassificationRows([decisionsModule]);
     const all = combinedClassification(rows);
-    expect(rows).toHaveLength(12);
+    expect(rows).toHaveLength(14);
     for (const r of rows) expect(all.find((x) => x.key === r.key)).toMatchObject({ classification: r.classification, wrapper: r.wrapper });
     expect(classificationFor).toBeTypeOf('function');
   });

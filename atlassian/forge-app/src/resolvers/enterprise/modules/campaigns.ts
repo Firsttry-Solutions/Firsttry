@@ -157,7 +157,7 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
     if (tenantId === null) return { ok: false, env: denial('TENANT_MISMATCH') };
     if (typeof c.accountId !== 'string' || !ACCOUNT_INPUT.test(c.accountId)) return { ok: false, env: denial('NO_IDENTITY') };
     // R67: the central guard already verified the administrator (call.authz); a second probe is only made when the module runs without the guard (its own tests).
-    const probe = call.authz ? 'GRANTED' : await deps.permissions.administrator();
+    const probe = call.authz ? (call.authz.adminCheck === 'VERIFIED_ADMIN' ? 'GRANTED' : 'DENIED') : await deps.permissions.administrator();
     const adminCheck: AdminCheck = (ADMIN_CHECK_FROM_PROBE as Record<string, AdminCheck>)[probe as string] ?? 'MALFORMED';
     if (!(ADMIN_CHECKS as readonly string[]).includes(adminCheck) || adminCheck !== 'VERIFIED_ADMIN') return { ok: false, env: denial((ADMIN_CHECK_DENIAL[adminCheck] ?? 'MALFORMED_PERMISSION_RESPONSE') as AuthDenialReason) };
     // R67: a person-attributed write stores ONLY the guard's storedActor (persistable); reads and ephemeral contexts use the authorisation actor and store nothing.
