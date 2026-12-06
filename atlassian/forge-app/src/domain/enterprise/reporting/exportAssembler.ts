@@ -27,7 +27,7 @@ export type AssembleOutcome =
 export interface AssembleOptions { plan: ExportPlan; fetchPage: PageFetcher; hasher: Hasher; state?: AssemblerState | null; maxAttemptsPerPage?: number; onProgress?: (p: AssembleProgress) => void }
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
-const NON_RETRYABLE = new Set(['NOT_AUTHORISED', 'EXPORT_SOURCE_UNAVAILABLE', 'EXPORT_NOT_COMMITTED', 'EXPORT_INPUT_REFUSED', 'EXPORT_PLAN_CHANGED', 'EXPORT_PAGE_OUT_OF_RANGE', 'EXPORT_INTEGRITY_FAILURE', 'EXPORT_TOO_LARGE']);
+export const NON_RETRYABLE: ReadonlySet<string> = new Set(['NOT_AUTHORISED', 'EXPORT_SOURCE_UNAVAILABLE', 'EXPORT_NOT_COMMITTED', 'EXPORT_INPUT_REFUSED', 'EXPORT_PLAN_CHANGED', 'EXPORT_PAGE_OUT_OF_RANGE', 'EXPORT_INTEGRITY_FAILURE', 'EXPORT_TOO_LARGE', 'RAW_EXPIRED_UNDER_POLICY', 'EXPORT_LEGACY_RUN']);
 
 export function base64ToBytes(s: string): Uint8Array {
   const bin = atob(s); const out = new Uint8Array(bin.length);
@@ -35,7 +35,7 @@ export function base64ToBytes(s: string): Uint8Array {
   return out;
 }
 
-async function planHashErrors(plan: ExportPlan, h: Hasher): Promise<string[]> {
+export async function planHashErrors(plan: ExportPlan, h: Hasher): Promise<string[]> {
   const errors = checkPlanStructure(plan);
   if (errors.length > 0) return errors;
   if (await h.sha256Hex(utf8(packDescriptor(plan.files))) !== plan.packFilesHash) errors.push('PLAN_PACK_HASH');
@@ -46,7 +46,7 @@ async function planHashErrors(plan: ExportPlan, h: Hasher): Promise<string[]> {
 }
 
 /** Verifies one response against the plan. Returns the verified parts or an error code; the response is never trusted for anything it merely states. */
-async function verifyPage(plan: ExportPlan, pageIndex: number, r: ExportPageResponse, h: Hasher): Promise<{ ok: true; parts: VerifiedPart[]; code?: undefined; detail?: undefined } | { ok: false; code: string; detail: string; parts?: undefined }> {
+export async function verifyPage(plan: ExportPlan, pageIndex: number, r: ExportPageResponse, h: Hasher): Promise<{ ok: true; parts: VerifiedPart[]; code?: undefined; detail?: undefined } | { ok: false; code: string; detail: string; parts?: undefined }> {
   const page = plan.pages[pageIndex];
   if (!r || r.schema !== EXPORT_PAGE_SCHEMA || r.planHash !== plan.planHash || r.pageIndex !== pageIndex || r.pageHash !== page.pageHash || r.pageCount !== plan.pages.length || r.rawBytes !== page.rawBytes) return { ok: false, code: 'PAGE_NOT_FOR_THIS_PLAN', detail: 'header differs' };
   if (!Array.isArray(r.parts) || r.parts.length !== page.segments.length) return { ok: false, code: 'PAGE_SEGMENTS_DIFFER', detail: 'segment count differs' };

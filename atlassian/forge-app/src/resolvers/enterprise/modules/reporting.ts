@@ -1,0 +1,188 @@
+/**
+ * Reporting resolver module (R66 integration E): the governance dashboard, the six paged lists and the paged export, registered through the enterprise registry.
+ * `export const reportingModule` (default ports: the REAL evidence and collection readers over `deps.kv`; governance readers unavailable until Integration C/D land) and
+ * `createReportingModule(provider)` (tests and the coordinator inject the ports). The coordinator adds the module to `modules.ts`; this file does not.
+ *
+ *   key                              class           capability          storage read (through the ports)
+ *   ft_getGovernanceDashboard_v1     ADMIN           VIEW_EVIDENCE       legacy snapshot index/values, committed runs (job, manifests, chunk keys), job records; licensed sections only after their own ALLOW
+ *   ft_listGovernanceRisks_v1        ADMIN           VIEW_EVIDENCE       as above (+ exceptions only when VIEW_CAMPAIGNS is allowed)
+ *   ft_listGovernanceCampaigns_v1    ADMIN_LICENSED  VIEW_CAMPAIGNS      CampaignReader (Integration C)
+ *   ft_listGovernanceDecisions_v1    ADMIN_LICENSED  VIEW_CAMPAIGNS      DecisionReader (Integration D)
+ *   ft_listGovernanceExceptions_v1   ADMIN_LICENSED  VIEW_CAMPAIGNS      DecisionReader
+ *   ft_listGovernanceRemediation_v1  ADMIN_LICENSED  VIEW_CAMPAIGNS      DecisionReader
+ *   ft_listGovernanceAudit_v1        ADMIN_LICENSED  VIEW_AUDIT_HISTORY  DecisionReader
+ *   ft_exportOpen_v1 / _Page_v1      ADMIN           EXPORT_EVIDENCE     job record, manifests, run manifest, chunk keys; chunk values lazily per page
+ *
+ * Rules:
+ *  - The registry guard decides first (identity, tenant, administrator, licence by class); a handler runs only after an ALLOW for ITS capability. Nothing here reads a
+ *    client hint: the request payload is only ever parsed as data (strict whitelist, no unknown key is ignored).
+ *  - The dashboard asks the central decision for VIEW_CAMPAIGNS and VIEW_AUDIT_HISTORY itself and gives the section gates to the service, which checks them BEFORE it calls
+ *    a licensed reader (an unlicensed administrator causes zero licensed reads).
+ *  - The format 5 export is a PAID feature (FEATURE_POLICY EXPORT_PACK_V5) whose capability EXPORT_EVIDENCE is FREE: it registers as ADMIN, and the feature gate runs
+ *    inside the handler through `authorizeFeature` (ports.authorizeFeature, or `deps.authorizeFeature` once Integration F adds it to EnterpriseDeps). With no gate the
+ *    paid export FAILS CLOSED (NOT_AVAILABLE, FEATURE_GATE_NOT_WIRED); a free-floor export of format 4 is the shipped resolver and is untouched.
+ *  - Every export response carries an audit event; it is handed to `ports.onAudit` BEFORE the response is returned. A sink that fails fails the call (nothing leaves
+ *    the server unrecorded) and the guard reports the failure through its onError hook.
+ *  - No resolver here writes storage.
+ */
+import type { AuditEvent, AuthDecision, AuthDenialReason, Capability } from '../../../domain/enterprise/sharedContracts';
+import type { FeatureId } from '../../../domain/enterprise/capabilityTiers';
+import { denialEnvelope } from '../licensedAdminOnly';
+import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseKeyClassification, EnterpriseResolverModule } from '../registry';
+import { GOVERNANCE_RESOLVERS } from '../../../domain/enterprise/reporting/wire';
+import { buildGovernanceDashboard, listPage, type ListKind, type SectionGate } from '../../../domain/enterprise/reporting/dashboardService';
+import { exportOpen, exportPage, type ExportDeps } from '../../../domain/enterprise/reporting/exportProtocol';
+import { EXPORT_MAX_PAGES } from '../../../domain/enterprise/reporting/exportPlan';
+import { NO_GOVERNANCE_EXPORT, UNAVAILABLE_CAMPAIGNS, UNAVAILABLE_DECISIONS, type ReportingPorts } from '../../../domain/enterprise/reporting/readerPorts';
+import { createCollectionStatusReader, createEvidenceReader } from '../../../infra/enterprise/reportingReaders';
+import { createExportSource, type EvidenceDocumentPort } from '../../../infra/enterprise/exportSource';
+import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../../../build/buildIdentityBackend.gen';
+
+export const REPORTING_KEYS: readonly string[] = Object.freeze(Object.values(GOVERNANCE_RESOLVERS));
+
+export interface ReportingModulePorts extends ReportingPorts {
+  /** Supplies the format 4 evidence document of a committed sharded run. The default supplies none (the export of a sharded run is then unavailable, never fabricated). */
+  readonly evidenceDocuments: EvidenceDocumentPort;
+  readonly build: { readonly appVersion: string; readonly buildSha: string };
+  /** Feature decision (Lane 5 `authorizeFeature` bound to the request). When absent the module looks for `deps.authorizeFeature`; when neither exists the paid export fails closed. */
+  readonly authorizeFeature?: (feature: FeatureId, request: unknown) => Promise<AuthDecision>;
+  /** Receives the audit event of every export response before it is returned. */
+  readonly onAudit?: (event: AuditEvent) => Promise<void> | void;
+}
+export type ReportingPortsProvider = (deps: EnterpriseDeps) => ReportingModulePorts;
+
+export const NO_EVIDENCE_DOCUMENTS: EvidenceDocumentPort = Object.freeze({ evidenceDocument: async () => null });
+
+/** Default ports: real evidence and collection readers over the injected KvStore; governance readers are Integration C/D's and are unavailable until wired. */
+export const defaultReportingPorts: ReportingPortsProvider = (deps) => ({
+  evidence: createEvidenceReader({ kv: deps.kv, clock: deps.clock }),
+  collection: createCollectionStatusReader({ kv: deps.kv, clock: deps.clock }),
+  campaigns: UNAVAILABLE_CAMPAIGNS, decisions: UNAVAILABLE_DECISIONS, governanceExport: NO_GOVERNANCE_EXPORT,
+  evidenceDocuments: NO_EVIDENCE_DOCUMENTS, build: { appVersion: BACKEND_APP_VERSION || 'unknown', buildSha: BACKEND_GIT_SHA_SHORT || 'unknown' },
+});
+
+// ---- request parsing -------------------------------------------------------------------------------------------------------------------------------
+
+const ENVELOPE_KEYS = new Set(['uiReqId', 'correlationId', 'ui_req_id', 'correlation_id']);
+const RUN_REF = /^[A-Za-z0-9._:-]{8,128}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+/** The client payload of a Forge resolver request. Only `request.payload` is read as data; nothing from it is ever an authorisation input. */
+const payloadOf = (request: unknown): unknown => (isObj(request) ? request.payload : undefined);
+
+const REQUEST_INVALID = Object.freeze({ ok: false as const, status: 'REQUEST_INVALID' as const, reason: 'The request is malformed.', debugCode: 'REQUEST_INVALID', retryable: false });
+const invalid = (debugCode = 'REQUEST_INVALID') => ({ ...REQUEST_INVALID, debugCode });
+/** Strict: exactly these keys (plus the UI envelope keys) and nothing else. */
+function strictPayload(payload: unknown, allowed: readonly string[]): Record<string, unknown> | null {
+  if (payload === undefined || payload === null) return {};
+  if (!isObj(payload)) return null;
+  for (const k of Object.keys(payload)) if (!allowed.includes(k) && !ENVELOPE_KEYS.has(k)) return null;
+  return payload;
+}
+
+// ---- decisions -------------------------------------------------------------------------------------------------------------------------------------
+
+const reasonOf = (d: unknown): AuthDenialReason => (isObj(d) && d.allow === false && typeof d.reason === 'string' ? (d.reason as AuthDenialReason) : 'NO_IDENTITY');
+
+/** One central decision for `capability`. A throwing decision is the explicit PERMISSION_CHECK_FAILED denial; an allow for another capability is not an allow. */
+async function decide(deps: EnterpriseDeps, capability: Capability, request: unknown): Promise<AuthDecision> {
+  let d: AuthDecision;
+  try { d = await deps.authorize(capability, request); } catch (e) { return { allow: false, capability, reason: 'PERMISSION_CHECK_FAILED' }; }
+  if (!isObj(d) || d.allow !== true) return { allow: false, capability, reason: reasonOf(d) };
+  return d.capability === capability ? d : { allow: false, capability, reason: 'ROLE_NOT_ASSIGNED' };
+}
+const gate: SectionGate = (d) => (d.allow === true ? null : reasonOf(d) === 'LICENSE_REQUIRED' ? { status: 'LICENSE_REQUIRED', text: denialEnvelope('LICENSE_REQUIRED').reason } : { status: 'DENIED', reason: reasonOf(d) });
+const iso = (deps: EnterpriseDeps): string => new Date(deps.clock.nowMs()).toISOString();
+
+// ---- handlers --------------------------------------------------------------------------------------------------------------------------------------
+
+const makeHandlers = (provider: ReportingPortsProvider) => {
+  const dashboard: EnterpriseHandler = async (request, call) => {
+    if (strictPayload(payloadOf(request), []) === null) return invalid();
+    const ports = provider(call.deps);
+    const [campaigns, audit] = await Promise.all([decide(call.deps, 'VIEW_CAMPAIGNS', request), decide(call.deps, 'VIEW_AUDIT_HISTORY', request)]);
+    const built = await buildGovernanceDashboard(ports, { campaigns, audit }, gate, call.deps.clock.nowMs());
+    return { ok: true, status: 'OK', data: built.data, generatedAtUtc: iso(call.deps) };
+  };
+
+  const list = (kind: ListKind): EnterpriseHandler => async (request, call) => {
+    const ports = provider(call.deps);
+    // Exceptions are licensed data: the free risk list reads them only when the caller is also allowed VIEW_CAMPAIGNS (otherwise statuses are computed without them, never with a guess).
+    const effective: ReportingPorts = kind === 'risks' && !(await decide(call.deps, 'VIEW_CAMPAIGNS', request)).allow ? { ...ports, decisions: UNAVAILABLE_DECISIONS } : ports;
+    const r = await listPage(effective, kind, payloadOf(request), call.deps.clock.nowMs());
+    if (r.ok === true) return { ok: true, status: 'OK', data: { tiles: r.tiles, rowCount: r.rowCount, nextCursor: r.nextCursor, total: r.total }, generatedAtUtc: iso(call.deps) };
+    if (r.code === 'NOT_AVAILABLE') return { ok: false, status: 'NOT_AVAILABLE', reason: r.text ?? 'NOT AVAILABLE', debugCode: 'NOT_AVAILABLE', retryable: false };
+    if (r.code === 'SCAN_LIMIT_EXCEEDED') return { ok: false, status: 'ERROR', reason: 'Service temporarily unavailable. Please try again.', debugCode: r.code, retryable: false };
+    return invalid(r.code);
+  };
+
+  /** The paid-feature decision for the format 5 export; resolves to the ALLOW for EXPORT_EVIDENCE or the envelope to return. */
+  async function exportAuth(request: unknown, call: EnterpriseCall, ports: ReportingModulePorts): Promise<{ auth: AuthDecision; envelope?: undefined } | { auth?: undefined; envelope: unknown }> {
+    const gateFn = ports.authorizeFeature ?? (call.deps as unknown as { authorizeFeature?: ReportingModulePorts['authorizeFeature'] }).authorizeFeature;
+    if (typeof gateFn !== 'function') return { envelope: { ok: false, status: 'NOT_AVAILABLE', reason: 'The enterprise export is not available on this site.', debugCode: 'FEATURE_GATE_NOT_WIRED', retryable: false } };
+    let d: AuthDecision;
+    try { d = await gateFn('EXPORT_PACK_V5', request); } catch (e) { d = { allow: false, capability: 'EXPORT_EVIDENCE', reason: 'PERMISSION_CHECK_FAILED' }; }
+    if (!d || typeof d !== 'object' || d.allow !== true || d.capability !== 'EXPORT_EVIDENCE') return { envelope: denialEnvelope(reasonOf(d)) };
+    return { auth: d };
+  }
+  const exportDeps = (call: EnterpriseCall, ports: ReportingModulePorts, auth: AuthDecision): ExportDeps => ({
+    source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build }), clock: call.deps.clock, auth,
+  });
+  async function emit<T extends { audit?: AuditEvent }>(ports: ReportingModulePorts, result: T): Promise<T> {
+    if (result.audit && ports.onAudit) await ports.onAudit(result.audit);
+    return result;
+  }
+
+  const open: EnterpriseHandler = async (request, call) => {
+    const p = strictPayload(payloadOf(request), ['runRef']);
+    if (p === null || typeof p.runRef !== 'string' || !RUN_REF.test(p.runRef)) return invalid();
+    const ports = provider(call.deps);
+    const a = await exportAuth(request, call, ports);
+    if (a.envelope) return a.envelope;
+    return emit(ports, await exportOpen(exportDeps(call, ports, a.auth as AuthDecision), { runRef: p.runRef }));
+  };
+  const page: EnterpriseHandler = async (request, call) => {
+    const p = strictPayload(payloadOf(request), ['runRef', 'planHash', 'pageIndex']);
+    if (p === null || typeof p.runRef !== 'string' || !RUN_REF.test(p.runRef) || typeof p.planHash !== 'string' || !HEX64.test(p.planHash)
+      || typeof p.pageIndex !== 'number' || !Number.isInteger(p.pageIndex) || p.pageIndex < 0 || p.pageIndex >= EXPORT_MAX_PAGES) return invalid();
+    const ports = provider(call.deps);
+    const a = await exportAuth(request, call, ports);
+    if (a.envelope) return a.envelope;
+    return emit(ports, await exportPage(exportDeps(call, ports, a.auth as AuthDecision), { runRef: p.runRef, planHash: p.planHash, pageIndex: p.pageIndex }));
+  };
+  return { dashboard, list, open, page };
+};
+
+const classification: Readonly<Record<string, EnterpriseKeyClassification>> = Object.freeze({
+  [GOVERNANCE_RESOLVERS.dashboard]: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+  [GOVERNANCE_RESOLVERS.risks]: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+  [GOVERNANCE_RESOLVERS.campaigns]: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' },
+  [GOVERNANCE_RESOLVERS.decisions]: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' },
+  [GOVERNANCE_RESOLVERS.exceptions]: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' },
+  [GOVERNANCE_RESOLVERS.remediation]: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' },
+  [GOVERNANCE_RESOLVERS.audit]: { class: 'ADMIN_LICENSED', capability: 'VIEW_AUDIT_HISTORY' },
+  [GOVERNANCE_RESOLVERS.exportOpen]: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' },
+  [GOVERNANCE_RESOLVERS.exportPage]: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' },
+});
+
+export function createReportingModule(provider: ReportingPortsProvider): EnterpriseResolverModule {
+  if (typeof provider !== 'function') throw new Error('REPORTING_PORTS_PROVIDER_INVALID');
+  const h = makeHandlers(provider);
+  return Object.freeze({
+    name: 'reporting',
+    resolvers: Object.freeze({
+      [GOVERNANCE_RESOLVERS.dashboard]: h.dashboard,
+      [GOVERNANCE_RESOLVERS.risks]: h.list('risks'),
+      [GOVERNANCE_RESOLVERS.campaigns]: h.list('campaigns'),
+      [GOVERNANCE_RESOLVERS.decisions]: h.list('decisions'),
+      [GOVERNANCE_RESOLVERS.exceptions]: h.list('exceptions'),
+      [GOVERNANCE_RESOLVERS.remediation]: h.list('remediation'),
+      [GOVERNANCE_RESOLVERS.audit]: h.list('audit'),
+      [GOVERNANCE_RESOLVERS.exportOpen]: h.open,
+      [GOVERNANCE_RESOLVERS.exportPage]: h.page,
+    }),
+    classification,
+  });
+}
+
+export const reportingModule: EnterpriseResolverModule = createReportingModule(defaultReportingPorts);

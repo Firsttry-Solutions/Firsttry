@@ -21,7 +21,11 @@ import { parseUtcIso } from '../canonical';
 import type { RiskStatus } from '../exceptionStatus';
 import { SEVERITY_ORDER, type CampaignRowDto, type EvidenceKey, type ExceptionRowDto, type PageKind, type RemediationRowDto, type RiskRowDto, type Severity } from './pagination';
 
-export type Section<T> = { status: 'LOADING' } | { status: 'DENIED'; reason: AuthDenialReason } | { status: 'ERROR'; code: string } | { status: 'OK'; data: T };
+export type Section<T> = { status: 'LOADING' } | { status: 'DENIED'; reason: AuthDenialReason } | { status: 'ERROR'; code: string } | { status: 'OK'; data: T }
+  /** R66: the server states that no data exists for this section (no governance data collected, or no adapter is wired). Never rendered as zero. */
+  | { status: 'NOT_AVAILABLE'; text: string }
+  /** R66: the server states that this section needs an active subscription (text supplied by the server's denial envelope). */
+  | { status: 'LICENSE_REQUIRED'; text: string };
 
 export interface DatasetStatusDto { kind: DatasetName; coverage: CoverageState; reason: string | null; collectedAtUtc: string | null; maxAgeMs: number; evidence: EvidenceRef | null }
 export interface RiskSnapshotDto { evidence: EvidenceRef; open: number; persistent: number; notVerifiable: number; bySeverity: Record<Severity, number> }
@@ -114,6 +118,8 @@ function nonSection(id: TileId, s: Section<unknown>): TileViewModel | null {
   if (s.status === 'LOADING') return tile(id, 'LOADING', { summary: 'Loading. No values are shown until the evidence has been read.' });
   if (s.status === 'DENIED') return deniedTile(id);
   if (s.status === 'ERROR') return tile(id, 'ERROR', { summary: `Could not be loaded (${safeCode((s as { code?: unknown }).code)}).` });
+  if (s.status === 'NOT_AVAILABLE') return tile(id, 'EMPTY', { statusLabel: 'Not available', summary: typeof (s as { text?: unknown }).text === 'string' && (s as { text: string }).text !== '' ? (s as { text: string }).text : 'NOT AVAILABLE', limitations: ['Nothing is shown for a section that has no data. A missing section is not a count of zero.'] });
+  if (s.status === 'LICENSE_REQUIRED') return tile(id, 'DENIED', { statusLabel: 'Subscription required', summary: typeof (s as { text?: unknown }).text === 'string' && (s as { text: string }).text !== '' ? (s as { text: string }).text : 'This feature needs an active subscription.', limitations: ['Nothing is shown for a feature that needs a subscription.'] });
   return s.status === 'OK' ? null : tile(id, 'ERROR', { summary: 'Could not be loaded (SECTION_STATUS_UNKNOWN).' });
 }
 const deniedTile = (id: TileId) => tile(id, 'DENIED', { summary: 'You do not have permission to see this. No values are shown.', limitations: ['Nothing is shown to a viewer who is not permitted to see it.'] });
