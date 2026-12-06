@@ -266,7 +266,7 @@ describe('offline verifier: negative', () => {
     expect(codes(rezip(withManifest(f, m => { m.files = 'nope'; })))).toContain('MALFORMED_MANIFEST');
   });
   it('unsupported format version or evidence schema', () => {
-    expect(codes(rezip(withManifest(entriesOf(pack.zip), m => { m.formatVersion = 5; })))).toContain('UNSUPPORTED_FORMAT');
+    expect(codes(rezip(withManifest(entriesOf(pack.zip), m => { m.formatVersion = 6; })))).toContain('UNSUPPORTED_FORMAT');
     let f = entriesOf(pack.zip); const ev = JSON.parse(f['evidence.json'].toString()); ev.schema = 'firsttry-evidence/99'; f['evidence.json'] = Buffer.from(JSON.stringify(ev));
     f = withManifest(f, m => { const e = m.files.find((x: any) => x.path === 'evidence.json'); e.sha256 = sha256(f['evidence.json']); e.bytes = f['evidence.json'].length; m.evidenceCanonicalSha256 = sha256(canonicalJson(ev)); });
     expect(codes(rezip(f))).toContain('UNSUPPORTED_SCHEMA');
