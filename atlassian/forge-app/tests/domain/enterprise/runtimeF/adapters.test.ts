@@ -9,8 +9,8 @@ import { createActorService, identityFlagsFromEnv, IDENTITY_FLAGS_OFF, IDENTITY_
 import { requestContextLicenseSource, injectedLicenseSource, snapshotToRawLicense, assessRequestLicense, runtimeScheduledGate, DEFAULT_LICENSING_CONFIG } from '../../../../src/infra/enterprise/licenseRuntime';
 import { derivePseudonym, NO_ACTOR, ACTOR_REF_PATTERN } from '../../../../src/domain/enterprise/actorRef';
 import { issueAuthContext, verifyAuthContext } from '../../../../src/domain/enterprise/decisions/authz';
-import { counterRandom, scriptedTransport, manualTimers, request, LICENSE, T0, type LicenseName } from '../../support/enterprise/runtime.mts';
-import { syntheticInstallSecret } from '../../support/enterprise/syntheticActors.mts';
+import { counterRandom, scriptedTransport, manualTimers, request, LICENSE, T0, type LicenseName } from '../../../support/enterprise/runtime.mts';
+import { syntheticInstallSecret } from '../../../support/enterprise/syntheticActors.mts';
 
 describe('sealer: per-invocation ephemeral key, Forge-secret adapter NOT enabled without the identity approval', () => {
   it('two sealers of one process seal the same message differently (fresh key per invocation) and each is deterministic', () => {
