@@ -21,3 +21,5 @@ export * from './runKeys';
 export * from './dualRead';
 export * from './resourceIdentity';
 // R66: the evidence-store job states are exported as EvidenceJobState (shardedEvidence); the nine collection job states keep the sharedContracts name. No ambiguity remains.
+export * from './retention';
+export * from './contentHashV2';

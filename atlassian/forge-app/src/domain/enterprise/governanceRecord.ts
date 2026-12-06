@@ -30,6 +30,29 @@ export const RECORD_ID_PREFIX: Readonly<Record<RecordKind, string>> = Object.fre
   SCHEDULE_RUN: 'run', POLICY_EVAL: 'pev', CAMPAIGN: 'cmp', REVIEW_ITEM: 'rvw', DECISION: 'dec', APPROVAL: 'apr', EXCEPTION: 'exc', REMEDIATION: 'rem', VERIFICATION: 'ver',
 });
 
+/**
+ * Maximum serialized size (UTF-8 bytes of the canonical JSON of the WHOLE record: envelope, actor, payload, hash) per kind (R66). No record kind is unbounded: the
+ * validator refuses a record above its kind's maximum with RECORD_EXCEEDS_KIND_BUDGET, before and independent of the 240 KiB value limit. The numbers are
+ * engineering budgets (ASSUMPTION), sized from the lane payload shapes with headroom, and are ceilings, not targets.
+ */
+export const RECORD_MAX_BYTES: Readonly<Record<RecordKind, number>> = Object.freeze({
+  SCHEDULE_RUN: 4 * 1024, POLICY_EVAL: 64 * 1024, CAMPAIGN: 128 * 1024, REVIEW_ITEM: 32 * 1024, DECISION: 16 * 1024, APPROVAL: 8 * 1024, EXCEPTION: 16 * 1024, REMEDIATION: 32 * 1024, VERIFICATION: 32 * 1024,
+});
+/**
+ * Tighter budget for ONE payload outcome of a kind. The skipped-unlicensed run-ledger entry (one per UTC day per unlicensed install) is budgeted at 512 bytes for the
+ * whole serialized record (R66; the earlier 300-byte target could not hold the 391-byte envelope). Economic impact: docs/enterprise/LEDGER_BUDGET_R66.md.
+ */
+export const SKIPPED_UNLICENSED_RECORD_BUDGET_BYTES = 512;
+export const RECORD_OUTCOME_MAX_BYTES: Readonly<Partial<Record<RecordKind, Readonly<Record<string, number>>>>> = Object.freeze({
+  SCHEDULE_RUN: Object.freeze({ SKIPPED_UNLICENSED: SKIPPED_UNLICENSED_RECORD_BUDGET_BYTES }),
+});
+/** The maximum serialized size that applies to a record of `kind` with this payload (the outcome budget when one exists, else the kind maximum). */
+export function recordMaxBytes(kind: RecordKind, payload: unknown): number {
+  const outcome = payload !== null && typeof payload === 'object' ? (payload as { outcome?: unknown }).outcome : undefined;
+  const tight = typeof outcome === 'string' ? RECORD_OUTCOME_MAX_BYTES[kind]?.[outcome] : undefined;
+  return tight !== undefined ? tight : RECORD_MAX_BYTES[kind];
+}
+
 export interface SupersedesPointer { readonly recordId: string; readonly contentHash: string }
 export interface GovernanceRecord {
   readonly schemaVersion: typeof GOVERNANCE_RECORD_SCHEMA_VERSION;
@@ -111,6 +134,7 @@ function validateInternal(input: unknown, opts: ValidateOptions | undefined): Va
   if (rec.contentHash !== contentHashOf(hashedBody(rec))) return fail('CONTENT_HASH_MISMATCH');
   const size = byteLength(canonicalJson({ ...hashedBody(rec), actor: rec.actor, contentHash: rec.contentHash }));
   if (size > KVS_VALUE_BUDGET_BYTES) return fail('RECORD_TOO_LARGE');
+  if (size > recordMaxBytes(rec.kind, rec.payload)) return fail('RECORD_EXCEEDS_KIND_BUDGET');
   return { ok: true, value: deepFreeze({ ...rec, actor: (actor as { ok: true; value: ActorRef }).value }) };
 }
 

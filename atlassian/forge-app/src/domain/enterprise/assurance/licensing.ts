@@ -168,7 +168,8 @@ export function chunkBoundaryGate(input: ScheduledGateInput): ChunkGateResult {
 
 export interface SkippedLedgerEntry { readonly kind: Extract<RecordKind, 'SCHEDULE_RUN'>; readonly idempotencyKey: string; readonly payload: { readonly outcome: 'SKIPPED_UNLICENSED'; readonly day: string } }
 /**
- * One ledger entry per UTC day for skipped unlicensed runs (at most 300 bytes with its key). It is expressed as input for a Lane 1 SCHEDULE_RUN
+ * One ledger entry per UTC day for skipped unlicensed runs (entry input at most 300 bytes with its key; the WHOLE serialized SCHEDULE_RUN record is budgeted at
+ * SKIPPED_UNLICENSED_RECORD_BUDGET_BYTES = 512 and enforced by the record validator, R66). It is expressed as input for a Lane 1 SCHEDULE_RUN
  * governance record: the idempotency key makes the second skip of the same day a replay, so a hourly pump cannot write more than one per day.
  */
 export function skippedUnlicensedLedgerEntry(nowMs: number): SkippedLedgerEntry {
