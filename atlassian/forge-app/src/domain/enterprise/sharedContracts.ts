@@ -52,3 +52,10 @@ export const MAX_PAGE_LIMIT = 100;
 /** Time source and request budget are injected, never ambient. */
 export interface Clock { nowMs(): number }
 export interface RequestBudget { tryAcquire(points: number): { granted: true } | { granted: false; retryAfterSeconds: number | null } }
+
+// ---- R65 additions (Lane 1 publication slice; ADDITIVE type re-exports only, no existing export changed) ----
+export type { PublicationResult, ResumeResult, PublicationPhase, PublicationState } from './publication';
+export type { DeletionPlan, DeleteResult, RemovalVerdict, RetentionSweepPlan, TtlAssignment } from './runKeys';
+export type { DatasetDescriptor, RunDescriptor } from './dualRead';
+export type { ResourceIdentity, ResourceKind } from './resourceIdentity';
+export type { KvStore, Fence, ChainPort, ChainRegistration, PublicationDeps } from './kvPort';

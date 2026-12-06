@@ -24,7 +24,7 @@ export const TTL_CLASSES = Object.freeze({
 });
 export type TtlClass = keyof typeof TTL_CLASSES;
 
-export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'JOB_STATE' | 'HISTORY_PAGE' | 'HISTORY_INDEX';
+export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'RUN_MANIFEST' | 'JOB_STATE' | 'HISTORY_PAGE' | 'HISTORY_INDEX';
 export interface KeyFamily { prefix: string; ttlClass: TtlClass; recordKind: RecordKind | null; description: string }
 
 const rec = (seg: string, kind: RecordKind, description: string): KeyFamily => ({ prefix: `${KEY_NAMESPACE}${seg}:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: kind, description });
@@ -43,6 +43,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
   LINEAGE_HEAD: { prefix: `${KEY_NAMESPACE}head:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Head pointer of a supersession lineage (latest record id and hash) per kind and root record.' },
   DATASET_CHUNK: { prefix: `${KEY_NAMESPACE}chunk:`, ttlClass: 'RAW_90D', recordKind: null, description: 'Immutable evidence chunks of a sharded dataset (raw evidence class: expires with raw snapshots).' },
   DATASET_MANIFEST: { prefix: `${KEY_NAMESPACE}manifest:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Chunk manifests: complete ordered chunk inventory and dataset hash; the manifest write is the commit of a dataset and is always the last write.' },
+  RUN_MANIFEST: { prefix: `${KEY_NAMESPACE}rman:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Run manifest: the inventory of dataset manifests of one publication job, written last of the data; the commit marker follows it.' },
   JOB_STATE: { prefix: `${KEY_NAMESPACE}job:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Collection job draft record naming the datasets a snapshot job must complete before it can be presented as evidence.' },
   HISTORY_PAGE: { prefix: `${KEY_NAMESPACE}hpage:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Immutable history page holding a bounded number of entries under the page byte budget.' },
   HISTORY_INDEX: { prefix: `${KEY_NAMESPACE}hindex:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Bounded index of history pages (page refs with hashes); full indexes roll over to a new history segment.' },
@@ -129,8 +130,10 @@ export interface DeletionCoverageRow {
   requirement: 'MUST_BE_DELETED_BY_DELETE_ALL';
   /** Whether src/resolvers/ft_deleteSnapshots_v1.ts covers this pattern today. Verified against that file's source by a test. */
   wiredInDeletionTool: boolean;
+  /** Whether the pure planner (runKeys.ts: enumerateRunKeys / enumerateInstallationKeys / planDeletion) enumerates this pattern. Independent of the real tool, which stays unwired. */
+  coveredByPurePlanner: boolean;
 }
-const existing = (pattern: string, match: 'PREFIX' | 'EXACT'): DeletionCoverageRow => ({ pattern, match, source: 'EXISTING_EVIDENCE', familyId: null, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: true });
+const existing = (pattern: string, match: 'PREFIX' | 'EXACT'): DeletionCoverageRow => ({ pattern, match, source: 'EXISTING_EVIDENCE', familyId: null, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: true, coveredByPurePlanner: true });
 export const DELETION_COVERAGE: readonly DeletionCoverageRow[] = Object.freeze([
   existing('ft:snapshot:governance:', 'PREFIX'),
   existing('ft:chain:v2:e:', 'PREFIX'),
@@ -140,6 +143,6 @@ export const DELETION_COVERAGE: readonly DeletionCoverageRow[] = Object.freeze([
   existing('ft:snapshot:seed:v1', 'EXACT'),
   existing('ft:chain:v2:head', 'EXACT'),
   ...(Object.keys(KEY_FAMILIES) as KeyFamilyId[]).map((id): DeletionCoverageRow => ({
-    pattern: KEY_FAMILIES[id].prefix, match: 'PREFIX', source: 'LANE1_GOVERNANCE', familyId: id, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: false,
+    pattern: KEY_FAMILIES[id].prefix, match: 'PREFIX', source: 'LANE1_GOVERNANCE', familyId: id, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: false, coveredByPurePlanner: true,
   })),
 ]);
