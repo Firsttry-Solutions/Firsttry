@@ -27,7 +27,7 @@ export type AssembleOutcome =
 export interface AssembleOptions { plan: ExportPlan; fetchPage: PageFetcher; hasher: Hasher; state?: AssemblerState | null; maxAttemptsPerPage?: number; onProgress?: (p: AssembleProgress) => void }
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
-const NON_RETRYABLE = new Set(['NOT_AUTHORISED', 'EXPORT_SOURCE_UNAVAILABLE', 'EXPORT_NOT_COMMITTED', 'EXPORT_INPUT_REFUSED', 'EXPORT_PLAN_CHANGED', 'EXPORT_PAGE_OUT_OF_RANGE', 'EXPORT_INTEGRITY_FAILURE', 'EXPORT_TOO_LARGE']);
+const NON_RETRYABLE = new Set(['NOT_AUTHORISED', 'EXPORT_SOURCE_UNAVAILABLE', 'EXPORT_NOT_COMMITTED', 'EXPORT_INPUT_REFUSED', 'EXPORT_PLAN_CHANGED', 'EXPORT_PAGE_OUT_OF_RANGE', 'EXPORT_INTEGRITY_FAILURE', 'EXPORT_TOO_LARGE', 'RAW_EXPIRED_UNDER_POLICY', 'EXPORT_LEGACY_RUN']);
 
 export function base64ToBytes(s: string): Uint8Array {
   const bin = atob(s); const out = new Uint8Array(bin.length);
