@@ -110,7 +110,7 @@ export function buildEvidenceDocument(snapshot: any, ctx: PackContext) {
   };
 }
 
-export function renderReport(evidence: any, evidenceHash: string): Buffer {
+export function renderReport(evidence: any, evidenceHash: string, extra?: PdfLine[]): Buffer {
   const L: PdfLine[] = [];
   const h = (t: string) => L.push({ text: t, bold: true, size: 12, gap: 12 });
   const p = (t: string) => L.push({ text: t });
@@ -166,6 +166,8 @@ export function renderReport(evidence: any, evidenceHash: string): Buffer {
   for (const l of evidence.limitations) p('- ' + l);
   h('Project inventory');
   for (const pr of evidence.projects.inventory) p(`${pr.key}  ${pr.name}  (${pr.projectTypeKey}, ${pr.style}${pr.isPrivate ? ', isPrivate flag set' : ''})`);
+  // Additive (format 5): extra sections are appended before the integrity statement; with no extra lines the output is byte-identical to format 4.
+  if (extra) for (const l of extra) L.push(l);
   h('Integrity');
   p('Verify with: node verify.mjs <this-zip>. Verification proves integrity only, not authenticity or origin.');
   return buildPdf(L, 'FirstTry evidence report');
