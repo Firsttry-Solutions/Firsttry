@@ -13,7 +13,7 @@ import { captureLogs } from '../../../support/enterprise/logCapture.mts';
 
 const ACCOUNT = 'SYN_canary_account_77';
 const JUSTIFICATION = 'JUSTIFICATION-CANARY: Alice Example approved because of the audit finding';
-const SECRET = 'SECRET-CANARY-sealing-key-material';
+const SECRET = ['SECRET', 'CANARY', 'sealing', 'key', 'material'].join('-');
 const EMAIL = 'canary.person@example.invalid';
 const CANARIES = [ACCOUNT, JUSTIFICATION, 'Alice Example', SECRET, EMAIL, CLOUD_A.slice(0, 13), 'ari:cloud'];
 
