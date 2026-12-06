@@ -29,10 +29,12 @@ import {
 import { MAX_APPROVERS } from './payloads';
 import { resolveScope, validateScope, type ScopeResolution } from './scope';
 import { computeProgress, effectiveDueUtc, isItemOverdue, itemStatusOf, planTransition, type CampaignProgress, type TransitionRequest } from './stateMachine';
-import { instanceWindow, seriesCampaignKey } from './recurrence';
+import { instanceWindow, nextInstanceToCreate, seriesCampaignKey } from './recurrence';
 import { validateDescriptor, type ReviewEvidenceDescriptor } from './evidenceDescriptor';
 import type { CampaignTemplate } from './template';
 import type { CampaignStatus, ItemDecisionSummary } from './types';
+import type { EntitlementState } from '../sharedContracts';
+import type { CampaignSignoffView, ReviewItemView } from '../decisions/ports';
 
 /** Storage the service needs. The Forge adapter (not part of this slice) implements it with KVS get / transactional set / listing by prefix. */
 export interface CampaignKv {
@@ -209,8 +211,15 @@ export function createCampaignService(deps: ServiceDeps) {
     return r.ok ? done(r.value, []) : failed('INPUT_INVALID', [], r.errors);
   }
 
-  async function createCampaign(auth: AuthContext, input: CreateInput): Promise<ServiceResult<{ campaignId: string; version: number; status: CampaignStatus; itemCount: number; reviewableCount: number; notReviewableCount: number }>> {
+  type CreateOut = { campaignId: string; version: number; status: CampaignStatus; itemCount: number; reviewableCount: number; notReviewableCount: number };
+  async function createCampaign(auth: AuthContext, input: CreateInput): Promise<ServiceResult<CreateOut>> {
     const g = gate('CREATE_CAMPAIGN', auth, null); if (g) return g;
+    return createCampaignAs(auth.actor, input, null);
+  }
+
+  /** Shared body. `systemReason` is set only by the recurrence path (scheduled, no user: actor NONE, reason recorded on the audit event). Authorisation is the caller's job. */
+  async function createCampaignAs(actor: ActorRef, input: CreateInput, systemReason: string | null): Promise<ServiceResult<CreateOut>> {
+    const auth = { actor };
     const fail1 = (code: string, detail: string[] = []) => failed<never>(code, [audit({ kind: 'CAMPAIGN_CREATE', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'FAILED', subjectRef: null, reason: code.slice(0, 60).replace(/[^A-Z0-9_]/g, '_') })], detail);
     if (!input || typeof input !== 'object' || typeof input.requestId !== 'string' || !/^[A-Za-z0-9._:-]{8,128}$/.test(input.requestId) || containsDirectIdentifier(input.requestId)) return fail1('INPUT_INVALID', ['REQUEST_ID_INVALID']);
     const tpl = await loadTemplate(input.template?.templateId, input.template?.version);
@@ -265,9 +274,9 @@ export function createCampaignService(deps: ServiceDeps) {
       const cur = await loadCampaign(rec.recordId);
       if ('error' in cur) return fail1(cur.error);
       const cp = campaignPayloadOf(cur.record);
-      return done({ ...summary, version: cp.version, status: cp.status }, [audit({ kind: 'CAMPAIGN_CREATED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: subject, evidence: p.evidence.contentHash, reason: null })], true);
+      return done({ ...summary, version: cp.version, status: cp.status }, [audit({ kind: 'CAMPAIGN_CREATED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: subject, evidence: p.evidence.contentHash, reason: systemReason })], true);
     }
-    return done(summary, [audit({ kind: 'CAMPAIGN_CREATED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: subject, evidence: p.evidence.contentHash, reason: null })]);
+    return done(summary, [audit({ kind: 'CAMPAIGN_CREATED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: subject, evidence: p.evidence.contentHash, reason: systemReason })]);
   }
 
   // ---- item materialisation ----------------------------------------------------------------------------------------------------------------------
@@ -406,6 +415,88 @@ export function createCampaignService(deps: ServiceDeps) {
     return fail1('PRIOR_CAMPAIGN_CANCELLED_NOTHING_TO_REVISE');
   }
 
+
+  // ---- template listing ----------------------------------------------------------------------------------------------------------------------------
+
+  async function listTemplates(auth: AuthContext, page: PageRequest): Promise<ServiceResult<Page<TemplateSummaryDto>>> {
+    const g = gate('LIST_TEMPLATES', auth, null); if (g) return g;
+    const lim = clampLimit(page); if (lim === null) return failed('INPUT_INVALID', [], ['PAGE_LIMIT_INVALID']);
+    const listed = await deps.kv.listKeys(KEY_FAMILIES.TEMPLATE.prefix, page.cursor ?? null, lim);
+    const out: TemplateSummaryDto[] = [];
+    for (const k of listed.keys) {
+      const rec = parseRecord(await deps.kv.get(k));
+      if (!rec) return failed('STORAGE_CORRUPT:TEMPLATE_RECORD', []);
+      const p = rec.payload as unknown as { template: CampaignTemplate; templateHash: string };
+      out.push({ templateId: p.template.templateId, version: p.template.version, name: p.template.name, dueOffsetDays: p.template.dueOffsetDays, recurrence: p.template.recurrence, completion: p.template.completion, templateHash: p.templateHash });
+    }
+    return done({ items: out, nextCursor: listed.next, total: null, truncated: listed.next !== null }, []);
+  }
+
+  // ---- recurrence ----------------------------------------------------------------------------------------------------------------------------------
+
+  /**
+   * Materialise the next instance of a recurring series (compute + create, idempotent: the instance key is derived from the series id and index, so a repeat or a
+   * concurrent call is a replay, and the same index with different evidence is IDEMPOTENCY_KEY_CONFLICT, never a second instance). Drift-free: windows come from the anchor.
+   * Two origins: an administrator (full authorisation, MANAGE_CAMPAIGNS) or the SYSTEM (a scheduled invocation has NO administrator authority: it can only create the
+   * DRAFT instance that an earlier administrator-created series already implies, records NO actor, and needs an entitlement of LICENSED or TRIAL: otherwise nothing is written).
+   * Nothing is activated or assigned here; an administrator still has to materialise items and activate.
+   */
+  async function advanceRecurrence(origin: { auth: AuthContext } | { system: { entitlement: EntitlementState } }, fromCampaignId: string, descriptor: unknown): Promise<ServiceResult<RecurrenceAdvance>> {
+    const subject = `campaign:${String(fromCampaignId).slice(0, 40)}`;
+    let actor: ActorRef; let reason: string | null;
+    if ('auth' in origin) { const g = gate('ADVANCE_RECURRENCE', origin.auth, subject); if (g) return g; actor = origin.auth.actor; reason = null; }
+    else {
+      if (origin.system?.entitlement !== 'LICENSED' && origin.system?.entitlement !== 'TRIAL') return failed('LICENSE_REQUIRED', []);
+      actor = NO_ACTOR; reason = 'SCHEDULED_RECURRENCE';
+    }
+    const fail1 = (code: string, detail: string[] = []) => failed<never>(code, [audit({ kind: 'CAMPAIGN_RECURRENCE_ADVANCE', actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'FAILED', subjectRef: subject, reason: code.slice(0, 60).replace(/[^A-Z0-9_]/g, '_') })], detail);
+    const cur = await loadCampaign(fromCampaignId); if ('error' in cur) return fail1(cur.error);
+    const p = campaignPayloadOf(cur.record);
+    const rule = p.template.recurrence;
+    if (!p.series || !rule) return done({ status: 'NOT_A_SERIES' }, []);
+    const next = nextInstanceToCreate(rule, p.template.dueOffsetDays, nowUtc(), { index: p.series.index, createdAtUtc: p.lastTransition.atUtc });
+    if (next.status === 'NOT_YET_DUE') return done({ status: 'NOT_YET_DUE', at: next.firstInstanceStartUtc }, []);
+    if (next.status === 'UP_TO_DATE') return done({ status: 'UP_TO_DATE', at: next.nextStartsAtUtc }, []);
+    if (next.status === 'CLOCK_REGRESSION') return fail1('CLOCK_REGRESSION', [`lastTransitionAtUtc:${next.lastCreatedAtUtc}`]);
+    const index = next.instance.index;
+    const created = await createCampaignAs(actor, {
+      template: { templateId: p.template.templateId, version: p.template.version }, scope: p.scope, descriptor, series: { seriesId: p.series.seriesId, index },
+      approvers: p.approvers, requestId: `adv:${p.series.seriesId}:${index}`.slice(0, 128),
+    }, reason);
+    if (!created.ok) return { ok: false, code: created.code, detail: created.detail, audit: created.audit };
+    return done({ status: 'CREATED', campaignId: (created.data as CreateOut).campaignId, index, skipped: next.skipped, skippedCount: next.skippedCount }, created.audit, created.replay === true);
+  }
+
+
+  // ---- ports for Lane 3B (internal: no caller authority, the decisions service authorises its own caller) ----------------------------------------------
+
+  /** Finding identity of an item for Lane 3B: the collector's finding id where the item type has one, else a stable synthetic id (such an item can never verify as resolved). */
+  const FINDING_OF_TYPE: Readonly<Record<string, string>> = Object.freeze({ PROJECT_PUBLIC_BROWSE: 'PUBLIC_PROJECT_ACCESS', PROJECT_ANY_LOGGED_IN_BROWSE: 'ANY_LOGGED_IN_BROWSE', PROJECT_DIRECT_USER_GRANTS: 'DIRECT_USER_GRANTS' });
+  async function reviewItemView(itemId: string): Promise<ReviewItemView | null> {
+    if (typeof itemId !== 'string' || !/^rvw_[0-9a-f]{32}$/.test(itemId)) return null;
+    const it = await loadItem(itemId); if ('error' in it) return null;
+    const ip = itemPayloadOf(it.record);
+    const camp = await loadCampaign(ip.campaign.recordId); if ('error' in camp) return null;
+    const c = campaignPayloadOf(camp.record);
+    const findingId = ip.itemType === 'FINDING_ON_PROJECT' ? String(ip.evidenceSupport.findingId ?? '') : (FINDING_OF_TYPE[ip.itemType] ?? `GRANT_REVIEW_${ip.itemType}`);
+    if (!/^[A-Za-z0-9_.-]{1,64}$/.test(findingId)) return null;
+    return {
+      reviewItemId: itemId, campaignId: c.rootRecordId, state: ip.reviewable ? 'REVIEWABLE' : 'NOT_REVIEWABLE', notReviewableReasons: [...ip.notReviewableReasons],
+      findingId, projectId: ip.projectId ?? 'SITE', observedIn: c.evidence,
+      policyVersion: { policyId: `campaign-${c.template.templateId}`, version: c.template.version, contentHash: c.templateHash },
+    };
+  }
+  async function campaignSignoffView(campaignId: string): Promise<CampaignSignoffView | null> {
+    const cur = await loadCampaign(campaignId); if ('error' in cur) return null;
+    const c = campaignPayloadOf(cur.record);
+    const { items, missing } = await readAllItems(c);
+    if (missing > 0) return null;
+    const refs = new Set<string>();
+    for (const it of items) { const a = itemPayloadOf(it).assignment?.assignee; if (a && a.kind === 'ACTOR') refs.add(a.ref); }
+    const reviewerActors = [...refs].sort().map(ref => ({ kind: 'PSEUDONYM', ref }) as unknown as ActorRef);
+    return { campaignId: c.rootRecordId, recordId: c.rootRecordId, contentHash: cur.record.contentHash, state: c.status === 'CLOSING' ? 'OPEN_FOR_SIGNOFF' : 'NOT_OPEN', reviewerActors };
+  }
+
   // ---- reads (Lane 4 DTOs) -----------------------------------------------------------------------------------------------------------------------
 
   async function getCampaign(auth: AuthContext, campaignId: string): Promise<ServiceResult<CampaignSummaryDto>> {
@@ -491,7 +582,7 @@ export function createCampaignService(deps: ServiceDeps) {
     return done({ ok: problems.length === 0, problems: [...new Set(problems)].sort() }, []);
   }
 
-  return { createTemplate, previewScope, createCampaign, materializeItems, transitionCampaign, assignItem, reviseCampaignForNewEvidence, getCampaign, listCampaigns, getProgress, listItems, verifyCampaign };
+  return { reviewItemView, campaignSignoffView, createTemplate, listTemplates, advanceRecurrence, previewScope, createCampaign, materializeItems, transitionCampaign, assignItem, reviseCampaignForNewEvidence, getCampaign, listCampaigns, getProgress, listItems, verifyCampaign };
 }
 
 // ---- Lane 4 DTOs ---------------------------------------------------------------------------------------------------------------------------------
@@ -504,6 +595,10 @@ export interface CampaignSummaryDto {
   readonly counts: { readonly itemCount: number; readonly reviewableCount: number; readonly notReviewableCount: number; readonly materialized: number };
   readonly rebasedFromCampaignId: string | null;
 }
+export interface TemplateSummaryDto { readonly templateId: string; readonly version: number; readonly name: string; readonly dueOffsetDays: number; readonly recurrence: CampaignTemplate['recurrence']; readonly completion: CampaignTemplate['completion']; readonly templateHash: string }
+export type RecurrenceAdvance =
+  | { status: 'NOT_A_SERIES' } | { status: 'NOT_YET_DUE'; at: string } | { status: 'UP_TO_DATE'; at: string }
+  | { status: 'CREATED'; campaignId: string; index: number; skipped: number[]; skippedCount: number };
 export interface CampaignProgressDto {
   readonly campaignId: string; readonly status: CampaignStatus; readonly version: number; readonly asOfUtc: string; readonly itemCount: number; readonly itemsRead: number;
   readonly byStatus: CampaignProgress['byStatus']; readonly overdueCount: number; readonly completion: { readonly met: boolean; readonly unmet: readonly string[] };

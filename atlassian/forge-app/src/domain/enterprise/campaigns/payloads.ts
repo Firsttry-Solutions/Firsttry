@@ -85,6 +85,11 @@ const instanceSchema = compileStrict({
     creationFingerprint: { type: 'string', pattern: HEX64.source },
   },
 });
+/** One audit event carried as a CAMPAIGN record (the actor is the record's own actor field: NONE unless the identity flag is on). */
+const auditSchema = compileStrict({ type: 'object', additionalProperties: false, required: ['payloadType', 'event'], properties: { payloadType: { const: 'AUDIT_EVENT' }, event: { type: 'object', additionalProperties: false,
+  required: ['eventId', 'occurredAtUtc', 'kind', 'capability', 'outcome', 'subjectRef', 'evidenceContentHash', 'reasonCode'],
+  properties: { eventId: { type: 'string', pattern: '^aud_[0-9a-f]{32}$' }, occurredAtUtc: UTC, kind: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{2,63}$' }, capability: { anyOf: [{ type: 'null' }, { type: 'string', pattern: '^[A-Z_]{3,40}$' }] },
+    outcome: { enum: ['ALLOWED', 'DENIED', 'FAILED'] }, subjectRef: { anyOf: [{ type: 'null' }, { type: 'string', maxLength: 120 }] }, evidenceContentHash: { anyOf: [{ type: 'null' }, { type: 'string', pattern: HEX64.source }] }, reasonCode: { anyOf: [{ type: 'null' }, { type: 'string', maxLength: 80 }] } } } } });
 const templateSchema = compileStrict({ type: 'object', additionalProperties: false, required: ['payloadType', 'template', 'templateHash'], properties: { payloadType: { const: 'TEMPLATE' }, template: { type: 'object' }, templateHash: { type: 'string', pattern: HEX64.source } } });
 const assignmentSchema = { type: 'object', additionalProperties: false, required: ['assignee', 'assignedAtUtc', 'dueAtUtc', 'requestId', 'reasonCode', 'separation', 'dueChangeReason'], properties: {
   assignee: { type: 'object', additionalProperties: false, required: ['kind', 'ref'], properties: { kind: { enum: ['ACTOR', 'ROLE_SLOT'] }, ref: { type: 'string', pattern: '^(ap1_[0-9a-f]{16}|[A-Z][A-Z0-9_]{1,39})$' } } },
@@ -110,6 +115,7 @@ export const campaignPayloadValidators: PayloadValidators = Object.freeze({
       const e = templateSchema(payload); if (e.length) return e;
       const t = verifyTemplateIntegrity(payload.template, payload.templateHash); return t.ok ? [] : [t.code as string];
     }
+    if (payload.payloadType === 'AUDIT_EVENT') return auditSchema(payload);
     if (payload.payloadType !== 'INSTANCE') return ['CAMPAIGN_PAYLOAD_TYPE_UNKNOWN'];
     const e = instanceSchema(payload); if (e.length) return e;
     const p = payload as unknown as CampaignInstancePayload;
@@ -212,6 +218,12 @@ export function buildItemNextRevision(prev: GovernanceRecord, assignment: ItemAs
   return createGovernanceRecord({ kind: 'REVIEW_ITEM', idempotencyKey: itemIdempotencyKey(p.campaign.recordId, p.itemKey, p.seq + 1), createdAtUtc, actor, payload: obj(payload), supersedes: { recordId: prev.recordId, contentHash: prev.contentHash } }, { payloadValidators: campaignPayloadValidators });
 }
 
+export const auditIdempotencyKey = (eventId: string): string => deriveIdempotencyKey('CAMPAIGN', ['aud', eventId]);
+/** Audit event as an append-only governance record (create-only; the id is derived from the deterministic event id, so a replayed mutation appends nothing twice). */
+export function buildAuditRecord(event: { eventId: string; occurredAtUtc: string; kind: string; capability: string | null; outcome: string; subjectRef: string | null; evidenceContentHash: string | null; reasonCode: string | null }, actor: ActorRef): Built {
+  const { eventId, occurredAtUtc, kind, capability, outcome, subjectRef, evidenceContentHash, reasonCode } = event;
+  return createGovernanceRecord({ kind: 'CAMPAIGN', idempotencyKey: auditIdempotencyKey(eventId), createdAtUtc: occurredAtUtc, actor, payload: obj({ payloadType: 'AUDIT_EVENT', event: { eventId, occurredAtUtc, kind, capability, outcome, subjectRef, evidenceContentHash, reasonCode } }) }, { payloadValidators: campaignPayloadValidators });
+}
 export const campaignPayloadOf = (r: GovernanceRecord): CampaignInstancePayload => r.payload as unknown as CampaignInstancePayload;
 export const itemPayloadOf = (r: GovernanceRecord): ReviewItemPayload => r.payload as unknown as ReviewItemPayload;
 export const campaignRefOf = (r: GovernanceRecord): CampaignRef => { const p = campaignPayloadOf(r); return { recordId: p.rootRecordId, campaignKey: p.campaignKey, revision: p.revision, evidenceContentHash: p.evidence.contentHash }; };
