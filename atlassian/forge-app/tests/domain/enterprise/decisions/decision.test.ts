@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { validateGovernanceRecord, verifyLineage } from '../../../../src/domain/enterprise/governanceRecord';
 import { DECISION_OUTCOMES, PAYLOAD_VALIDATORS, issueAuthContext } from '../../../../src/domain/enterprise/decisions';
-import { ACTOR_A, ACTOR_B, BASELINE, DAY, ITEM_1, ctx, harness, iso, item, POLICY } from '../../../__mocks__/decisions-fixtures';
+import { SEALER, ACTOR_A, ACTOR_B, BASELINE, DAY, ITEM_1, ctx, harness, iso, item, POLICY } from '../../../__mocks__/decisions-fixtures';
 import { completeCoverage, mkRef, RAW_ACCOUNT_IDS, RAW_EMAIL, coverageWith } from '../../../__mocks__/enterprise-fixtures';
 
 describe('recordDecision: happy path', () => {
@@ -57,7 +57,7 @@ describe('recordDecision: authorisation first', () => {
   });
   it('a forged context (plain object, spread copy) is denied; its actor is not trusted', async () => {
     const h = harness();
-    const real = issueAuthContext(ACTOR_A, ['APPROVER']);
+    const real = issueAuthContext(ACTOR_A, ['APPROVER'], SEALER);
     for (const forged of [{ actor: ACTOR_A, roles: ['REVIEWER'] }, { ...real, roles: ['REVIEWER'] }, null, 0, 'REVIEWER']) {
       const r = await h.decide({}, forged);
       expect(r).toMatchObject({ status: 'REFUSED', code: 'AUTH_DENIED' });

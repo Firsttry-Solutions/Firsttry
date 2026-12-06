@@ -20,7 +20,7 @@ import { isEvidenceSufficient, validateEvidenceRef } from '../evidenceRef';
 import { appendRecord, createGovernanceRecord, deriveRecordId, validateIdempotencyKey, validateGovernanceRecord, type GovernanceRecord, type RecordKind, type SupersedesPointer } from '../governanceRecord';
 import type { AuditEvent, Capability, Clock, Page, PageRequest } from '../sharedContracts';
 import { recordKey } from '../storageKeys';
-import { authorize, evaluateSeparation, isIssuedAuthContext, type AuthContext } from './authz';
+import { authorize, evaluateSeparation, isIssuedAuthContext, type AuthContext, type AuthSealer } from './authz';
 import type { DecisionConfig } from './config';
 import { validateDecisionConfig } from './config';
 import {
@@ -40,7 +40,7 @@ import {
 } from './payloads';
 
 export interface DecisionServiceDeps {
-  store: GovernanceStore; clock: Clock; reviewItems: ReviewItemPort; campaigns: CampaignSignoffPort; evidence: OutcomeEvidencePort; config: DecisionConfig;
+  store: GovernanceStore; clock: Clock; /** Verifies AuthContext seals (injected per installation; no module-level registry). */ sealer: AuthSealer; reviewItems: ReviewItemPort; campaigns: CampaignSignoffPort; evidence: OutcomeEvidencePort; config: DecisionConfig;
 }
 export type MutationStatus = 'APPLIED' | 'REPLAY' | 'CONFLICT' | 'REFUSED';
 export interface MutationResult {
@@ -96,7 +96,7 @@ const utcField = (r: Record<string, unknown>, k: string, code: string, errors: s
 export class DecisionService {
   private readonly d: DecisionServiceDeps;
   constructor(deps: DecisionServiceDeps) {
-    if (!deps || !deps.store || !deps.clock || !deps.reviewItems || !deps.campaigns || !deps.evidence) throw new Error('DECISION_SERVICE_DEPENDENCY_MISSING');
+    if (!deps || !deps.store || !deps.clock || !deps.reviewItems || !deps.campaigns || !deps.evidence || !deps.sealer || typeof deps.sealer.seal !== 'function') throw new Error('DECISION_SERVICE_DEPENDENCY_MISSING');
     const c = validateDecisionConfig(deps.config);
     if (!c.ok) throw new Error('DECISION_CONFIG_INVALID');
     this.d = { ...deps, config: c.value };
@@ -395,7 +395,7 @@ export class DecisionService {
   private key(r: Record<string, unknown>): string { return r.idempotencyKey as string; }
 
   private async readGate(auth: unknown, reviewItemId: unknown): Promise<{ ok: true; id: string; ledger: Ledger } | { ok: false; result: ReadResult<never> }> {
-    const a = authorize(auth, 'VIEW_AUDIT_HISTORY');
+    const a = authorize(auth, 'VIEW_AUDIT_HISTORY', this.d.sealer);
     if (a.allow === false) return { ok: false, result: refusedRead('AUTH_DENIED', [a.reason]) };
     if (typeof reviewItemId !== 'string' || !ITEM_ID.test(reviewItemId)) return { ok: false, result: refusedRead('REVIEW_ITEM_ID_INVALID') };
     const l = await loadLedger(this.d.store, { kind: 'ITEM', id: reviewItemId });
@@ -426,14 +426,14 @@ export class DecisionService {
 
   private async mutate(s: Spec): Promise<MutationResult> {
     const empty = (status: MutationStatus, code: string | null, reasons: string[], audit: AuditEvent[], extra: Partial<MutationResult> = {}): MutationResult => ({ status, code, reasons, primary: null, records: [], headVersion: null, warnings: [], audit, reevaluationTriggers: [], ...extra });
-    const actor: ActorRef = isIssuedAuthContext(s.auth) ? (s.auth as AuthContext).actor : NO_ACTOR;
+    const actor: ActorRef = isIssuedAuthContext(s.auth, this.d.sealer) ? (s.auth as AuthContext).actor : NO_ACTOR;
     const nowRaw = this.d.clock.nowMs();
     const atMs = isValidInstantMs(nowRaw) ? nowRaw : null;
     const refuse = (code: string, reasons: string[] = [], outcome: AuditEvent['outcome'] = 'FAILED', subject: string | null = s.subject ? s.subject.id : null, evidence: string | null = null): MutationResult =>
       empty('REFUSED', code, reasons, [this.auditEvent(actor, s.action, s.capability, outcome, subject, evidence, code, atMs)]);
 
     // 1 authorise: nothing is read from storage or from any port before ALLOW
-    const a = authorize(s.auth, s.capability);
+    const a = authorize(s.auth, s.capability, this.d.sealer);
     if (a.allow === false) return refuse('AUTH_DENIED', [a.reason], 'DENIED');
     const ctx = s.auth as AuthContext;
     // 2 request validation

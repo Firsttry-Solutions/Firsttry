@@ -1,6 +1,7 @@
 /** Lane 3B test harness: ports, fixtures and an auto-versioning caller. Synthetic values only; no real identifiers, no clock, no network. */
+import { createHmac } from 'crypto';
 import { derivePseudonym } from '../../src/domain/enterprise/actorRef';
-import { DecisionService, InMemoryGovernanceStore, issueAuthContext, type DecisionConfig, type ReviewItemView, type EvidenceObservation, type CampaignSignoffView, type MutationResult } from '../../src/domain/enterprise/decisions';
+import { DecisionService, InMemoryGovernanceStore, issueAuthContext, type AuthSealer, type DecisionConfig, type ReviewItemView, type EvidenceObservation, type CampaignSignoffView, type MutationResult } from '../../src/domain/enterprise/decisions';
 import { completeCoverage, mkRef, testHmac } from './enterprise-fixtures';
 
 export const DAY = 86_400_000;
@@ -11,7 +12,10 @@ export const ACTOR_A = derivePseudonym('acct-alpha', testHmac());
 export const ACTOR_B = derivePseudonym('acct-beta', testHmac());
 export const ACTOR_C = derivePseudonym('acct-gamma', testHmac());
 export const ALL_ROLES = ['REVIEWER', 'APPROVER', 'EXCEPTION_MANAGER', 'REMEDIATION_MANAGER'];
-export const ctx = (actor = ACTOR_A, roles: string[] = ALL_ROLES) => issueAuthContext(actor, roles);
+/** Test sealer: HMAC under a closure-held secret, exactly like a per-installation provider. */
+export const sealerFor = (secret = 'unit-test-seal-secret-not-real'): AuthSealer => ({ seal: (m: string) => createHmac('sha256', secret).update(m, 'utf8').digest('hex') });
+export const SEALER = sealerFor();
+export const ctx = (actor = ACTOR_A, roles: string[] = ALL_ROLES, sealer: AuthSealer = SEALER) => issueAuthContext(actor, roles, sealer);
 
 export const ITEM_1 = `rvw_${'1'.repeat(32)}`;
 export const ITEM_2 = `rvw_${'2'.repeat(32)}`;
@@ -48,7 +52,7 @@ export function harness(over: { config?: Partial<DecisionConfig>; item?: Partial
   const observations: Array<EvidenceObservation | Error> = [];
   const observeCalls: any[] = []; const itemCalls = { n: 0 };
   const svc = new DecisionService({
-    store, clock,
+    store, clock, sealer: SEALER,
     reviewItems: { async getReviewItem(id) { itemCalls.n++; return items.get(id) ?? null; } },
     campaigns: { async getCampaignSignoff(id) { return campaigns.get(id) ?? null; } },
     evidence: { async observe(input) { observeCalls.push(input); const o = observations.shift(); if (o === undefined) return { availability: 'MISSING' }; if (o instanceof Error) throw o; return o; } },
