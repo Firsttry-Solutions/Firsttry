@@ -237,30 +237,105 @@ function verifyEnterpriseChecks(entries, manifest, ev, ent, fail) {
   if (pdf) { const t = pdf.toString('latin1'); if (!t.includes(manifest.enterpriseCanonicalSha256.slice(0, 32)) || !t.includes(manifest.enterpriseCanonicalSha256.slice(32))) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf does not state the enterprise section hash'); }
 }
 
+// ---- ZIP container (hardened; fails closed; the same rules apply to every format) ---------------------------------------------------------------------
+// Documented limits. A legitimate format 5 pack holds at most 5 datasets x (1000 chunks + 1 manifest) + 10 base files = 5015 entries and at most 400 export
+// pages of 3.4 MB; a pack above these limits is refused, not partially read. Each refusal has a named code (listed in the README of the pack).
+//   MAX_ENTRIES      entries in the central directory (TOO_MANY_ENTRIES)
+//   MAX_ENTRY_BYTES  declared compressed or uncompressed size of one entry, 256 MiB (ENTRY_TOO_LARGE); inflation is also cut off at the declared size
+//   MAX_TOTAL_BYTES  sum of the declared uncompressed sizes, 1.5 GiB (ARCHIVE_TOO_LARGE)
+//   MAX_NAME_BYTES   bytes of an entry name (UNSAFE_PATH)
+export const ZIP_LIMITS = Object.freeze({ MAX_ENTRIES: 5100, MAX_ENTRY_BYTES: 268435456, MAX_TOTAL_BYTES: 1610612736, MAX_NAME_BYTES: 255 });
+const utf8Strict = new TextDecoder('utf-8', { fatal: true });
+const show = (n) => JSON.stringify(String(n).replace(/[\u0000-\u001f\u007f-\u009f]/g, '?').slice(0, 80));
+// Why an entry name is refused, or null. Applied to the central directory name; the local header name must equal it byte for byte.
+function nameProblem(raw) {
+  let n;
+  try { n = utf8Strict.decode(raw); } catch { return 'name is not valid UTF-8'; }
+  if (raw.length === 0) return 'empty name';
+  if (raw.length > ZIP_LIMITS.MAX_NAME_BYTES) return 'name is too long';
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(n)) return 'name contains a NUL or control character';
+  if (n.includes('\\')) return 'name contains a backslash';
+  if (n.startsWith('/')) return 'absolute path';
+  if (/^[A-Za-z]:/.test(n)) return 'drive letter';
+  if (n.endsWith('/')) return 'directory entry';
+  if (n.includes('..')) return 'path traversal';
+  if (n.split('/').some((x) => x === '' || x === '.')) return 'empty or current-directory path segment';
+  return null;
+}
+function hasZip64Extra(extra) {
+  let q = 0;
+  while (q + 4 <= extra.length) { const id = extra.readUInt16LE(q), len = extra.readUInt16LE(q + 2); if (id === 0x0001) return true; q += 4 + len; }
+  return false;
+}
 export function readZip(buf) {
-  const failures = [];
-  let eocd = -1;
-  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) return { entries: new Map(), failures: ['NOT_A_ZIP: end-of-central-directory record not found'] };
-  const count = buf.readUInt16LE(eocd + 10), cdOff = buf.readUInt32LE(eocd + 16);
-  const entries = new Map();
-  let p = cdOff;
+  const L = ZIP_LIMITS, entries = new Map(), failures = [];
+  const stop = (code, detail) => ({ entries: new Map(), failures: [detail ? `${code}: ${detail}` : code] });
+  if (buf.length < 22) return stop('NOT_A_ZIP', 'end-of-central-directory record not found');
+  const candidates = [];
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50 && i + 22 + buf.readUInt16LE(i + 20) === buf.length) candidates.push(i);
+  if (candidates.length === 0) return stop('NOT_A_ZIP', 'end-of-central-directory record not found');
+  if (candidates.length > 1) return stop('ZIP_CORRUPT', 'more than one end-of-central-directory record is consistent with the archive length');
+  const eocd = candidates[0];
+  const disk = buf.readUInt16LE(eocd + 4), cdDisk = buf.readUInt16LE(eocd + 6), countDisk = buf.readUInt16LE(eocd + 8), count = buf.readUInt16LE(eocd + 10), cdSize = buf.readUInt32LE(eocd + 12), cdOff = buf.readUInt32LE(eocd + 16);
+  if (count === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF || (eocd >= 20 && buf.readUInt32LE(eocd - 20) === 0x07064b50)) return stop('ZIP64_UNSUPPORTED', 'zip64 archives are not supported');
+  if (disk !== 0 || cdDisk !== 0 || countDisk !== count) return stop('ZIP_MULTIDISK_UNSUPPORTED', 'multi-disk archives are not supported');
+  if (count > L.MAX_ENTRIES) return stop('TOO_MANY_ENTRIES', `${count} entries, limit ${L.MAX_ENTRIES}`);
+  if (cdOff + cdSize > eocd) return stop('ZIP_CORRUPT', 'central directory is out of range');
+  // pass 1: central directory. Names, flags, method and declared sizes are judged before any data is touched.
+  const recs = [], seen = new Set(), seenFold = new Set();
+  let p = cdOff, total = 0, structural = false;
   for (let n = 0; n < count; n++) {
-    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) { failures.push('ZIP_CORRUPT: bad central directory'); break; }
-    const method = buf.readUInt16LE(p + 10), crc = buf.readUInt32LE(p + 16), csize = buf.readUInt32LE(p + 20), usize = buf.readUInt32LE(p + 24);
+    if (p + 46 > cdOff + cdSize || buf.readUInt32LE(p) !== 0x02014b50) { failures.push('ZIP_CORRUPT: bad central directory'); structural = true; break; }
+    const flags = buf.readUInt16LE(p + 8), method = buf.readUInt16LE(p + 10), crc = buf.readUInt32LE(p + 16), csize = buf.readUInt32LE(p + 20), usize = buf.readUInt32LE(p + 24);
     const nlen = buf.readUInt16LE(p + 28), xlen = buf.readUInt16LE(p + 30), clen = buf.readUInt16LE(p + 32), lho = buf.readUInt32LE(p + 42);
-    const name = buf.slice(p + 46, p + 46 + nlen).toString('utf8');
+    if (p + 46 + nlen + xlen + clen > cdOff + cdSize) { failures.push('ZIP_CORRUPT: bad central directory'); structural = true; break; }
+    const rawName = buf.subarray(p + 46, p + 46 + nlen), extra = buf.subarray(p + 46 + nlen, p + 46 + nlen + xlen);
     p += 46 + nlen + xlen + clen;
-    if (entries.has(name)) { failures.push(`DUPLICATE_ENTRY: ${name}`); continue; }
-    if (name.includes('..') || name.startsWith('/') || name.includes('\\') || name.endsWith('/')) { failures.push(`UNSAFE_PATH: ${name}`); continue; }
-    if (lho + 30 > buf.length || buf.readUInt32LE(lho) !== 0x04034b50) { failures.push(`ZIP_CORRUPT: bad local header for ${name}`); continue; }
-    if (buf.readUInt16LE(lho + 26) !== nlen || buf.slice(lho + 30, lho + 30 + nlen).toString('utf8') !== name) { failures.push(`ZIP_CORRUPT: local header name differs from central directory for ${name}`); continue; }
-    const ds = lho + 30 + buf.readUInt16LE(lho + 26) + buf.readUInt16LE(lho + 28);
-    let data;
-    try { const raw = buf.slice(ds, ds + csize); data = method === 0 ? raw : method === 8 ? inflateRawSync(raw) : null; } catch { data = null; }
-    if (!data) { failures.push(`ZIP_UNREADABLE: ${name} (method ${method})`); continue; }
-    if (data.length !== usize || crc32(data) !== crc) { failures.push(`ZIP_CRC_MISMATCH: ${name}`); continue; }
-    entries.set(name, data);
+    let name = null; try { name = utf8Strict.decode(rawName); } catch { name = rawName.toString('latin1'); }
+    if (seen.has(name)) { failures.push(`DUPLICATE_ENTRY: ${show(name)}`); continue; }
+    seen.add(name);
+    if (seenFold.has(name.toLowerCase())) { failures.push(`DUPLICATE_ENTRY_CASE_INSENSITIVE: ${show(name)}`); continue; }
+    seenFold.add(name.toLowerCase());
+    const bad = nameProblem(rawName);
+    if (bad) { failures.push(`UNSAFE_PATH: ${show(name)} (${bad})`); continue; }
+    if ((flags & 0x2041) !== 0) { failures.push(`ENCRYPTED_ENTRY: ${name}`); continue; }
+    if (csize === 0xFFFFFFFF || usize === 0xFFFFFFFF || lho === 0xFFFFFFFF || hasZip64Extra(extra)) { failures.push(`ZIP64_UNSUPPORTED: ${name}`); continue; }
+    if (method !== 0 && method !== 8) { failures.push(`UNSUPPORTED_COMPRESSION_METHOD: ${name} (method ${method})`); continue; }
+    if (usize > L.MAX_ENTRY_BYTES || csize > L.MAX_ENTRY_BYTES) { failures.push(`ENTRY_TOO_LARGE: ${name}`); continue; }
+    total += usize;
+    recs.push({ name, method, crc, csize, usize, nlen, lho });
+  }
+  if (!structural && p !== cdOff + cdSize) failures.push('ZIP_CORRUPT: central directory size differs from the entries it holds');
+  if (total > L.MAX_TOTAL_BYTES) return stop('ARCHIVE_TOO_LARGE', `declared uncompressed size ${total} exceeds ${L.MAX_TOTAL_BYTES}`);
+  // pass 2: local headers and data ranges. Ranges must lie before the central directory and must not overlap each other.
+  const ranges = [];
+  for (const r of recs) {
+    if (r.lho + 30 > cdOff) { failures.push(`ENTRY_OUT_OF_RANGE: ${r.name}`); continue; }
+    const lho = r.lho;
+    if (buf.readUInt32LE(lho) !== 0x04034b50) { failures.push(`ZIP_CORRUPT: bad local header for ${r.name}`); continue; }
+    if (buf.readUInt16LE(lho + 26) !== r.nlen || lho + 30 + r.nlen > cdOff || buf.subarray(lho + 30, lho + 30 + r.nlen).toString('utf8') !== r.name) { failures.push(`ZIP_CORRUPT: local header name differs from central directory for ${r.name}`); continue; }
+    r.ds = lho + 30 + r.nlen + buf.readUInt16LE(lho + 28);
+    r.end = r.ds + r.csize;
+    ranges.push(r);
+  }
+  ranges.sort((a, b) => a.lho - b.lho || a.end - b.end);
+  const refused = new Set();
+  for (let i = 0; i < ranges.length; i++) {
+    const r = ranges[i];
+    if (r.end > cdOff) { failures.push(`ENTRY_OUT_OF_RANGE: ${r.name}`); refused.add(r.name); }
+    if (i > 0 && r.lho < ranges[i - 1].end) { failures.push(`ENTRY_OVERLAP: ${ranges[i - 1].name} and ${r.name}`); refused.add(r.name); refused.add(ranges[i - 1].name); }
+  }
+  // pass 3: data
+  for (const r of ranges) {
+    if (refused.has(r.name)) continue;
+    let data = null, reason = 'ZIP_UNREADABLE';
+    try {
+      const raw = buf.subarray(r.ds, r.end);
+      data = r.method === 0 ? raw : inflateRawSync(raw, { maxOutputLength: Math.max(r.usize, 1) });
+    } catch (e) { data = null; if (e && e.code === 'ERR_BUFFER_TOO_LARGE') reason = 'ENTRY_EXPANDS_BEYOND_DECLARED_SIZE'; }
+    if (!data) { failures.push(reason === 'ZIP_UNREADABLE' ? `ZIP_UNREADABLE: ${r.name} (method ${r.method})` : `${reason}: ${r.name}`); continue; }
+    if (data.length !== r.usize || crc32(data) !== r.crc) { failures.push(`ZIP_CRC_MISMATCH: ${r.name}`); continue; }
+    entries.set(r.name, Buffer.from(data));
   }
   return { entries, failures };
 }
