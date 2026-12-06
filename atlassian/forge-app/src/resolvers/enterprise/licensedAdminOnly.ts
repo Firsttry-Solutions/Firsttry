@@ -1,0 +1,103 @@
+/**
+ * `licensedAdminOnly` (R66): the licensed-capability enforcement wrapper for enterprise resolvers, as a PURE wrapper factory. It imports nothing from Forge, reads no
+ * storage and holds no state: every dependency (the central decision, the audit sink) is injected, so the same code runs in tests and, later, behind
+ * `resolver.define` in the registry.
+ *
+ * Contract (r63 3.2, CLAUDE.md "all protected actions enforce authorisation server-side"):
+ *  - The wrapper is built for ONE capability whose base tier is PAID (CAPABILITY_TIER). Building it for a FREE capability throws at definition time: a free
+ *    capability must never be given a licence gate by accident (and a paid one must never be defined without it).
+ *  - Order inside the central decision (assurance/authorize.ts): identity, tenant, administrator, licence, separation of duties. The handler is called ONLY
+ *    after an ALLOW. A denial is a value; the wrapper never throws and never calls the handler on a denial.
+ *  - A failed or malformed administrator check (PERMISSION_CHECK_FAILED / MALFORMED_PERMISSION_RESPONSE) is NOT reported as "you are not an administrator": the
+ *    envelope says the permission could not be established, is retryable, and carries no verdict (finding F06G; shared contract ADMIN_CHECK_IS_VERDICT).
+ *  - A handler that throws becomes a customer-safe error envelope (same behaviour as the shipped `safeResolver`); a failing audit sink never changes the outcome
+ *    of the call but is reported through `deps.onError` (never swallowed silently; without a hook an audit failure propagates).
+ *  - FREE-floor capabilities keep the shipped `adminOnly` wrapper; this module only adds `createCapabilityGuard` for the registry's ADMIN class so the same
+ *    envelope vocabulary is used.
+ */
+import { CAPABILITIES, type AuditEvent, type AuthDecision, type AuthDenialReason, type Capability } from '../../domain/enterprise/sharedContracts';
+import { CAPABILITY_TIER, type Tier } from '../../domain/enterprise/capabilityTiers';
+
+export type ResolverHandler = (request: unknown) => Promise<unknown>;
+
+export interface DenialEnvelope {
+  readonly ok: false;
+  readonly status: 'FORBIDDEN' | 'LICENSE_REQUIRED' | 'PERMISSION_CHECK_UNAVAILABLE' | 'UNKNOWN_CAPABILITY' | 'STALE_AUTHORITY' | 'SELF_APPROVAL_PROHIBITED';
+  readonly reason: string;
+  readonly debugCode: AuthDenialReason;
+  /** True when the caller may simply try again (the permission could not be established); false for a verdict. */
+  readonly retryable: boolean;
+}
+export interface ErrorEnvelope { readonly ok: false; readonly status: 'ERROR'; readonly reason: string; readonly debugCode: string }
+
+export interface GuardDeps {
+  /** The central decision (Lane 5 `authorize` bound to the inputs built from this request). May throw: a throw is converted to PERMISSION_CHECK_FAILED. */
+  authorize(capability: Capability, request: unknown): Promise<AuthDecision>;
+  /** Optional audit sink; receives one value per call. */
+  audit?(event: { name: string; capability: Capability; decision: AuthDecision }): Promise<AuditEvent | void> | AuditEvent | void;
+  /** Receives every failure that the wrapper converts into a value (decision threw, audit sink failed, handler threw): reported, never swallowed. The call outcome is the explicit envelope. */
+  onError?(name: string, stage: 'AUTHORIZE' | 'AUDIT' | 'HANDLER', error: unknown): void;
+}
+
+const MESSAGES: Readonly<Record<AuthDenialReason, { status: DenialEnvelope['status']; reason: string; retryable: boolean }>> = Object.freeze({
+  NO_IDENTITY: { status: 'FORBIDDEN', reason: 'Jira administrator permission is required for this action.', retryable: false },
+  NOT_ADMINISTRATOR: { status: 'FORBIDDEN', reason: 'Jira administrator permission is required for this action.', retryable: false },
+  PERMISSION_CHECK_FAILED: { status: 'PERMISSION_CHECK_UNAVAILABLE', reason: 'Your permission could not be checked right now. Please try again.', retryable: true },
+  MALFORMED_PERMISSION_RESPONSE: { status: 'PERMISSION_CHECK_UNAVAILABLE', reason: 'Your permission could not be checked right now. Please try again.', retryable: true },
+  ROLE_NOT_ASSIGNED: { status: 'FORBIDDEN', reason: 'You do not hold the role this action requires.', retryable: false },
+  SELF_APPROVAL_PROHIBITED: { status: 'SELF_APPROVAL_PROHIBITED', reason: 'This action needs a different person than the one who prepared the work.', retryable: false },
+  LICENSE_REQUIRED: { status: 'LICENSE_REQUIRED', reason: 'This feature needs an active FirstTry subscription. Stored evidence, collection, export and deletion remain available.', retryable: false },
+  TENANT_MISMATCH: { status: 'FORBIDDEN', reason: 'Jira administrator permission is required for this action.', retryable: false },
+  UNKNOWN_CAPABILITY: { status: 'UNKNOWN_CAPABILITY', reason: 'This action is not available.', retryable: false },
+  STALE_AUTHORITY: { status: 'STALE_AUTHORITY', reason: 'Your session authority expired. Please try again.', retryable: true },
+});
+
+/** The only mapping from a denial to the envelope a client sees. A reason outside the contract maps to the most conservative envelope (non-retryable FORBIDDEN). */
+export function denialEnvelope(reason: AuthDenialReason): DenialEnvelope {
+  const m = MESSAGES[reason] ?? MESSAGES.NOT_ADMINISTRATOR;
+  return Object.freeze({ ok: false as const, status: m.status, reason: m.reason, debugCode: MESSAGES[reason] ? reason : 'NOT_ADMINISTRATOR', retryable: m.retryable });
+}
+
+const isCapability = (c: unknown): c is Capability => typeof c === 'string' && (CAPABILITIES as readonly string[]).includes(c);
+const errorEnvelope = (name: string): ErrorEnvelope => Object.freeze({ ok: false as const, status: 'ERROR' as const, reason: 'Service temporarily unavailable. Please try again.', debugCode: `${name}_ERR` });
+
+function build(requiredTier: Tier, deps: GuardDeps) {
+  if (!deps || typeof deps.authorize !== 'function') throw new Error('GUARD_DEPS_INVALID');
+  return function guard(name: string, capability: Capability, handler: ResolverHandler): ResolverHandler {
+    if (typeof name !== 'string' || name === '') throw new Error('GUARD_NAME_INVALID');
+    if (!isCapability(capability)) throw new Error('GUARD_CAPABILITY_UNKNOWN');
+    if (typeof handler !== 'function') throw new Error('GUARD_HANDLER_INVALID');
+    if (CAPABILITY_TIER[capability] !== requiredTier) throw new Error(`GUARD_TIER_MISMATCH:${capability}:${CAPABILITY_TIER[capability]}`);
+    return async (request: unknown): Promise<unknown> => {
+      let decision: AuthDecision;
+      try {
+        decision = await deps.authorize(capability, request);
+      } catch (e) {
+        if (deps.onError) deps.onError(name, 'AUTHORIZE', e);
+        decision = { allow: false, capability, reason: 'PERMISSION_CHECK_FAILED' };   // a failing decision is an explicit denial value, never an allow and never an exception to the client
+      }
+      if (deps.audit) {
+        try { await deps.audit({ name, capability, decision }); } catch (e) { if (deps.onError) deps.onError(name, 'AUDIT', e); else throw e; }
+      }
+      if (!decision || typeof decision !== 'object' || decision.allow !== true) {
+        return denialEnvelope(decision && typeof decision === 'object' && 'reason' in decision ? (decision.reason as AuthDenialReason) : 'NO_IDENTITY');
+      }
+      if (decision.capability !== capability) return denialEnvelope('ROLE_NOT_ASSIGNED');   // an allow for another capability is not an allow for this one
+      try {
+        return await handler(request);
+      } catch (e) {
+        if (deps.onError) deps.onError(name, 'HANDLER', e);
+        return errorEnvelope(name);
+      }
+    };
+  };
+}
+
+/** Wrapper for a PAID capability: administrator first, then the licence (both inside `deps.authorize`). */
+export function createLicensedAdminOnly(deps: GuardDeps): (name: string, capability: Capability, handler: ResolverHandler) => ResolverHandler {
+  return build('PAID', deps);
+}
+/** Wrapper for a FREE-floor capability of an enterprise module (administrator only; never licence-gated). */
+export function createCapabilityGuard(deps: GuardDeps): (name: string, capability: Capability, handler: ResolverHandler) => ResolverHandler {
+  return build('FREE', deps);
+}

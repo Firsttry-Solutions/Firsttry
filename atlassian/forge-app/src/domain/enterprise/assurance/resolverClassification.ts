@@ -74,3 +74,23 @@ export function acceptedWrappers(r: ResolverClassification): readonly ResolverWr
   const base: ResolverWrapper = r.classification === 'PUBLIC_NON_SENSITIVE' ? 'safeResolver' : r.classification === 'ADMIN' ? 'adminOnly' : 'licensedAdminOnly';
   return r.expectedToMoveTo === 'ADMIN' ? [base, 'adminOnly'] : [base];
 }
+
+// ---- R66: enterprise modules are covered automatically ------------------------------------------------------------------------------------------------
+/** A row derived from a registered enterprise module (resolvers/enterprise/registry.ts `enterpriseClassificationRows`). */
+export interface EnterpriseKeyRow { readonly key: string; readonly classification: Extract<ResolverClass, 'ADMIN' | 'ADMIN_LICENSED'>; readonly wrapper: 'adminOnly' | 'licensedAdminOnly'; readonly capability: string; readonly module: string }
+
+/**
+ * The shipped table plus one row per enterprise module key. Enterprise keys are never hand-added to RESOLVER_CLASSIFICATION: they are registered through
+ * `registerEnterpriseModules`, which refuses an unclassified key, so the module's own classification map IS the row and this function derives it. A key that is
+ * already in the shipped table, or listed twice, is a collision and throws (the registry rejects the same cases at registration time).
+ */
+export function combinedClassification(enterprise: readonly EnterpriseKeyRow[]): readonly ResolverClassification[] {
+  const seen = new Set(RESOLVER_CLASSIFICATION.map((r) => r.key));
+  const rows: ResolverClassification[] = [...RESOLVER_CLASSIFICATION];
+  for (const e of enterprise) {
+    if (seen.has(e.key)) throw new Error(`RESOLVER_KEY_COLLISION:${e.key}`);
+    seen.add(e.key);
+    rows.push(row(e.key, e.classification, e.wrapper, null, null, `Enterprise module ${e.module}, capability ${e.capability}; classified by the module and registered through registerEnterpriseModules (not by a hand-edited row).`));
+  }
+  return Object.freeze(rows);
+}

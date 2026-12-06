@@ -81,6 +81,10 @@ import { SCHEDULE_ENABLED_KEY, SCHEDULE_STATUS_KEY, V565_SCHEMA_VERSION } from '
 import { enqueueSnapshotMaster } from './jobs/v565/snapshotMasterEnqueueAdapter';
 
 import { isJiraAdmin, forbiddenResult, ADMIN_REQUIRED_MESSAGE } from './security/requireJiraAdmin';
+import { registerEnterpriseModules } from './resolvers/enterprise/registry';
+import { ENTERPRISE_MODULES } from './resolvers/enterprise/modules';
+import { createForgeEnterpriseDeps } from './infra/enterprise/deps';
+import { forgePorts } from './infra/enterprise/forgeRuntime';
 import { readLive, liveHistory } from './infra/retention';
 
 /** What the evidence actually covers, stated plainly. Single source for every customer-visible scope statement. */
@@ -330,6 +334,9 @@ resolver.define('ft_smokeIdentity_v1', adminOnly('ft_smokeIdentity_v1', async ()
     backendAppVersion: BACKEND_APP_VERSION || 'unknown',
   };
 }));
+
+// R66 enterprise modules: the list is EMPTY, so this registers nothing and the shipped behaviour is unchanged. Builders add a module in src/resolvers/enterprise/modules.ts only.
+registerEnterpriseModules(resolver, ENTERPRISE_MODULES, () => createForgeEnterpriseDeps(forgePorts()));
 
 // CRITICAL: Export as 'handler' - this is what Forge expects from manifest
 // Schedule management resolvers (ft_v565_schedule_*) were removed together with the scheduled triggers: nothing in the product used them.

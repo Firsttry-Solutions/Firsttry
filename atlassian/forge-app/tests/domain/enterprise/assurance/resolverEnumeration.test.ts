@@ -8,6 +8,9 @@ import { join } from 'node:path';
 import {
   RESOLVER_CLASSIFICATION, RESOLVER_CLASSES, RESOLVER_WRAPPERS, EXPECTED_TO_MOVE_TO_ADMIN, acceptedWrappers, classificationFor, type ResolverClassification,
 } from '../../../../src/domain/enterprise/assurance/resolverClassification';
+import { ENTERPRISE_MODULES } from '../../../../src/resolvers/enterprise/modules';
+import { enterpriseClassificationRows } from '../../../../src/resolvers/enterprise/registry';
+import { combinedClassification } from '../../../../src/domain/enterprise/assurance/resolverClassification';
 import { blankComments, checkRegistrations, enumerateResolverRegistrations, extractResolverDefinitions, summarize } from '../../../support/assurance/resolverEnumeration.mts';
 
 const APP = join(__dirname, '..', '..', '..', '..');
@@ -173,5 +176,32 @@ describe('scanner robustness (the parser is itself tested against hostile source
   it('reports the 1-based source line of each definition', () => {
     const d = extractResolverDefinitions(`\n\nresolver.define('a', safeResolver('a', h));\nresolver.define('b', safeResolver('b', h));`);
     expect(d.map((x) => x.line)).toEqual([3, 4]);
+  });
+});
+
+describe('R66: enterprise modules are covered by the same gate automatically', () => {
+  const rows = enterpriseClassificationRows(ENTERPRISE_MODULES);
+  it('every key of every registered enterprise module has a row in the combined table, none collides with a shipped key, and none is public', () => {
+    const table = combinedClassification(rows);
+    const byKey = new Map(table.map((r) => [r.key, r]));
+    for (const r of rows) {
+      expect(byKey.get(r.key)).toBeDefined();
+      expect(['ADMIN', 'ADMIN_LICENSED']).toContain(byKey.get(r.key)!.classification);
+      expect(RESOLVER_CLASSIFICATION.some((x) => x.key === r.key)).toBe(false);
+    }
+    expect(table.length).toBe(RESOLVER_CLASSIFICATION.length + rows.length);
+  });
+  it('the registry list is empty in this integration commit, so the shipped key set is exactly the scanned set', () => {
+    expect(ENTERPRISE_MODULES).toEqual([]);
+    expect(combinedClassification([]).map((r) => r.key).sort()).toEqual(real.definitions.map((d) => d.key).sort());
+  });
+  it('a derived row for a licensed key uses the licensedAdminOnly wrapper and a free-floor key the adminOnly wrapper; a collision with a shipped key throws', () => {
+    const t = combinedClassification([
+      { key: 'ft_demoPaid_v1', classification: 'ADMIN_LICENSED', wrapper: 'licensedAdminOnly', capability: 'MANAGE_CAMPAIGNS', module: 'demo' },
+      { key: 'ft_demoFree_v1', classification: 'ADMIN', wrapper: 'adminOnly', capability: 'COLLECT', module: 'demo' },
+    ]);
+    expect(t.find((r) => r.key === 'ft_demoPaid_v1')!.wrapper).toBe('licensedAdminOnly');
+    expect(t.find((r) => r.key === 'ft_demoFree_v1')!.wrapper).toBe('adminOnly');
+    expect(() => combinedClassification([{ key: 'refreshNow', classification: 'ADMIN', wrapper: 'adminOnly', capability: 'COLLECT', module: 'demo' }])).toThrow('RESOLVER_KEY_COLLISION');
   });
 });

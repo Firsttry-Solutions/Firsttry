@@ -56,6 +56,7 @@
     "verify:phase4-5": "node scripts/verify_phase4_5.mjs",
     "verify:phase5:payload-commit-selftest": "bash tools/selftest_phase5_payload_commit.sh",
     "verify:phase5:freeze-lock-selftest": "bash tools/selftest_phase5_freeze_lock_run_scoped.sh",
+    "gen:build-artifacts": "node tools/gen_build_artifacts.mjs",
     "gen:backend-build-identity": "node tools/gen_backend_build_identity.mjs",
     "release:freeze-lock": "node scripts/release_freeze_lock.mjs",
     "verify:ui-naming": "bash tools/verify_ui_naming_contract.sh",
