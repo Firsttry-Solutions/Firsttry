@@ -13,7 +13,7 @@
  * Ports not wired in EnterpriseDeps (`governance`, `campaigns`) make a handler throw ENTERPRISE_ADAPTER_NOT_WIRED:<port> (the guard turns it into the error envelope).
  */
 import { randomUUID } from 'node:crypto';
-import type { EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
+import type { EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule, EnterpriseCall } from '../registry';
 import { denialEnvelope } from '../licensedAdminOnly';
 import { ADMIN_CHECK_DENIAL, ADMIN_CHECK_FROM_PROBE, type AdminCheck, type Capability, type AuditEvent } from '../../../domain/enterprise/sharedContracts';
 import { actorLogLabel, derivePseudonym, parseActorRef, type ActorRef } from '../../../domain/enterprise/actorRef';
@@ -84,13 +84,15 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
   }
 
   /** Fresh admin check + sealed context. Returns the service and the auth, or an envelope. */
-  async function session(d: DecisionsDeps, request: unknown, capability: Capability, write: boolean) {
+  async function session(d: DecisionsDeps, request: unknown, capability: Capability, write: boolean, call?: EnterpriseCall) {
     const ctx = plain(plain(request)?.context);
     const tenantId = ctx ? normalizeInstallation(ctx.cloudId) : null;
     if (!tenantId) return { envelope: refuse(d, 'TENANT_CONTEXT_MISSING') };
     let actor: ActorRef = VIEWER_ACTOR;
-    if (write) { const w = writerActor(d, request); if ('refusal' in w) return { envelope: w.refusal }; actor = w.actor; }
-    const check = await adminCheck(d);
+    // R67: when the central guard ran (call.attribution / call.authz present) the stored actor and the verified administrator come from IT: no second probe, no second identity derivation.
+    if (write && call?.attribution) { if (!call.attribution.persistable) return { envelope: refuse(d, 'IDENTITY_PERSISTENCE_NOT_APPROVED') }; actor = call.attribution.storedActor; }
+    else if (write) { const w = writerActor(d, request); if ('refusal' in w) return { envelope: w.refusal }; actor = w.actor; }
+    const check = call?.authz ? call.authz.adminCheck : await adminCheck(d);
     if (check !== 'VERIFIED_ADMIN') return { envelope: denialEnvelope(ADMIN_CHECK_DENIAL[check] as never) as unknown as Envelope };
     const gov = runtime(d);
     const sealer = d.sealer();
@@ -122,7 +124,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     const d = call.deps as DecisionsDeps;
     const payload = plain(plain(request)?.payload);
     if (!payload) return refuse(d, 'REQUEST_INVALID', ['REQUEST_NOT_AN_OBJECT']);
-    const s = await session(d, request, capability, true);
+    const s = await session(d, request, capability, true, call);
     if ('envelope' in s) return s.envelope;
     let body = payload;
     if (prepare) { const p = prepare(payload); if (typeof p === 'string') return refuse(d, 'REQUEST_INVALID', [p]); body = p; }
@@ -135,7 +137,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     const d = call.deps as DecisionsDeps;
     const payload = plain(plain(request)?.payload);
     if (!payload || Object.keys(payload).some((k) => k !== 'reviewItemId')) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
-    const s = await session(d, request, 'VIEW_AUDIT_HISTORY', false);
+    const s = await session(d, request, 'VIEW_AUDIT_HISTORY', false, call);
     if ('envelope' in s) return s.envelope;
     const id = payload.reviewItemId;
     const r: ReadResult<any> = pick === 'status' ? await s.svc.getItemStatus(s.auth, id) : await s.svc.getOutcomeEvidenceRow(s.auth, id);
@@ -165,7 +167,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     const payload = plain(plain(request)?.payload);
     const pr = payload ? pageRequest(payload, ['reviewItemId']) : 'REQUEST_NOT_AN_OBJECT';
     if (typeof pr === 'string') return refuse(d, 'REQUEST_INVALID', [pr]);
-    const s = await session(d, request, 'VIEW_AUDIT_HISTORY', false);
+    const s = await session(d, request, 'VIEW_AUDIT_HISTORY', false, call);
     if ('envelope' in s) return s.envelope;
     const r = await s.svc.queryHistory(s.auth, payload!.reviewItemId, { cursor: pr.cursor, limit: pr.limit });
     return r.status === 'OK' ? { ok: true, generatedAtUtc: stamp(d), data: r.data } : refuse(d, r.code ?? 'READ_REFUSED', r.reasons);
@@ -179,7 +181,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     if (typeof pr === 'string') return refuse(d, 'REQUEST_INVALID', [pr]);
     const stateFilter = pr.extra.state;
     if (stateFilter !== undefined && !['OPEN', 'IN_PROGRESS', 'PENDING_VERIFICATION', 'VERIFIED', 'FAILED_VERIFICATION', 'OVERDUE'].includes(stateFilter as string)) return refuse(d, 'REQUEST_INVALID', ['STATE_FILTER_INVALID']);
-    const s = await session(d, request, 'VIEW_AUDIT_HISTORY', false);
+    const s = await session(d, request, 'VIEW_AUDIT_HISTORY', false, call);
     if ('envelope' in s) return s.envelope;
     const t = now(d), asOf = isoFromMs(t);
     const rows: Record<string, unknown>[] = [];

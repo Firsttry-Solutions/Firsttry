@@ -26,6 +26,10 @@ import { CAPABILITIES } from '../../domain/enterprise/sharedContracts';
 import { RESOLVER_CLASSIFICATION, type ResolverClass } from '../../domain/enterprise/assurance/resolverClassification';
 import { createCapabilityGuard, createLicensedAdminOnly, effectiveTier, type GuardDeps, type ResolverHandler } from './licensedAdminOnly';
 import type { ActorState, Attribution, AttributionClass, GuardedDecision } from './authority';
+import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
+import type { CampaignRecordReader } from '../../infra/enterprise/decisionPorts';
+import type { AdminCheck, EntitlementState } from '../../domain/enterprise/sharedContracts';
+import { classifyEntitlement, readLicenseSnapshot } from '../../domain/enterprise/entitlement';
 export type { Authority, Attribution, AttributionClass, GuardedDecision } from './authority';
 
 export type EnterpriseClass = Extract<ResolverClass, 'ADMIN' | 'ADMIN_LICENSED'>;
@@ -53,6 +57,11 @@ export interface EnterpriseDeps {
   readonly actors: { derive(accountId: string): ActorRef; resolve?(accountId: unknown, ephemeral: { hmacSha256Hex(message: string): string }): { readonly state: ActorState; readonly authActor: ActorRef; readonly storedActor: ActorRef; readonly persistable: boolean } };
   /** The central decision (Lane 5 `authorize` bound to inputs built from the request). The third argument carries the per-key requirement. */
   readonly authorize: (capability: Capability, request: unknown, requirement?: AuthRequirement) => Promise<GuardedDecision>;
+  /** R67: the authorisation of a NAMED feature (format 5 export, scheduled collection, drift): the same central decision with the feature's capability and tier. */
+  readonly authorizeFeature?: (feature: FeatureId, request: unknown, requirement?: Partial<AuthRequirement>) => Promise<GuardedDecision>;
+  /** R67: decision governance store (conditional entity transactions) and the campaign record reader (campaign and item heads/records); handlers of the decisions and reporting modules read them from here. */
+  readonly governance?: GovernanceStore;
+  readonly campaigns?: CampaignRecordReader;
   /** Role slots granted by assignment records read from storage by the owning module (NEVER from the payload). Called only after a verified administrator and only for a persistable actor. */
   readonly roleSlots?: (input: RoleSlotInput) => Promise<readonly AuthRoleSlot[]> | readonly AuthRoleSlot[];
   /** Licensing configuration (grace, transition) and the remembered lapse observation loader (read lazily, only for paid capabilities after an administrator is verified). */
@@ -66,6 +75,8 @@ export interface EnterpriseCall {
   readonly deps: EnterpriseDeps; readonly key: string; readonly capability: Capability;
   /** Sealed request-scoped context after an ALLOW (null only with doubles that return no authority). Never persist it. */
   readonly auth: AuthContext | null; readonly verifier: AuthVerifier | null; readonly attribution: Attribution | null;
+  /** R67: what the central guard ALREADY established for this call (administrator verified by the single probe, entitlement classified from the server-side licence): handlers must not probe again. */
+  readonly authz: { readonly adminCheck: AdminCheck; readonly entitlement: EntitlementState };
 }
 export type EnterpriseHandler = (request: unknown, call: EnterpriseCall) => Promise<unknown>;
 
@@ -165,7 +176,10 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
     });
     const guardDeps: GuardDeps = { authorize: (capability, request) => deps.authorize(capability, request, requirementFor(request)), ...guardHooks };
     const guard = c.class === 'ADMIN_LICENSED' ? createLicensedAdminOnly(guardDeps) : createCapabilityGuard(guardDeps);
-    const bound: ResolverHandler = (request, authority) => handler(request, { deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null });
+    const bound: ResolverHandler = (request, authority) => handler(request, {
+      deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,
+      authz: { adminCheck: 'VERIFIED_ADMIN', entitlement: classifyEntitlement(readLicenseSnapshot(deps.license.read(request)), deps.clock.nowMs()).state },
+    });
     resolver.define(key, guard(key, c.capability, bound, c.feature ? { feature: c.feature } : {}));
     defined.push(key);
   }

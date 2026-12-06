@@ -14,6 +14,7 @@
  *      is recorded as SKIPPED(MISSED_SLOT); health (`analyzeRunLedger`) gates admission when the circuit breaker is open.
  * Slot configuration (frequency DAILY, kind SHALLOW) is the Lane 2 default: persisting a changed schedule needs a `schedule` control record name in the shared storage registry (requested).
  */
+import type { EntitlementState } from '../../domain/enterprise/sharedContracts';
 import { NO_ACTOR } from '../../domain/enterprise/actorRef';
 import { parseUtcIso } from '../../domain/enterprise/canonical';
 import { createGovernanceRecord, validateGovernanceRecord, type GovernanceRecord } from '../../domain/enterprise/governanceRecord';
@@ -51,6 +52,8 @@ export interface ScheduleDeps {
   deletionInProgress(): Promise<boolean>;
   planFor(contextKind: 'ADMIN_INITIATED' | 'SCHEDULED_APP', kind: 'SHALLOW' | 'FULL'): DatasetPlanLite;
   emitAudit?(e: AuditEvent): Promise<void>;
+  /** R67: system maintenance run after job upkeep (publication drafts, exception expiry, re-evaluation, recurrences). Receives the entitlement the pump established. */
+  maintenance?(entitlement: EntitlementState): Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>;
 }
 
 export type PumpOutcomeName = 'KILL_SWITCH' | 'NOT_OPTED_IN' | 'UNLICENSED' | 'DELETION_IN_PROGRESS' | 'RAN';
@@ -64,6 +67,7 @@ export interface SchedulePumpReport {
   readonly ledgerRecords: number;
   readonly queueBlocked: boolean;
   readonly audit: AuditEvent[];
+  readonly maintenance?: ReadonlyArray<{ step: string; status: string; detail: string }>;
 }
 const report = (o: PumpOutcomeName, extra: Partial<SchedulePumpReport> = {}): SchedulePumpReport => ({ outcome: o, woken: 0, expired: 0, admission: null, slot: null, health: null, ledgerRecords: 0, queueBlocked: false, audit: [], ...extra });
 const iso = (ms: number): string => new Date(ms).toISOString();
@@ -172,6 +176,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   }
   await push(events);
   await healControl(d.store);
+  const maintenance = d.maintenance ? await d.maintenance(assessment.state) : undefined;
 
   // 5/6. ledger upkeep, health, slot admission
   const ledger = new RunLedger(d.kv, d.clock);
@@ -214,5 +219,5 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   }
   // Recommended ledger records (INTERRUPTED, MISSED_SLOT) are applied AFTER admission and never for the slot admitted now: a first run after opt-in must not be pre-empted by a MISSED record.
   for (const r of health.recommended) if (r.slotStartUtc !== slot && (await ledger.append(r.slotStartUtc, r.status, { reason: r.reason }))) ledgerRecords++;
-  return report('RAN', { woken: events.length, expired, admission, slot, health, ledgerRecords, queueBlocked, audit });
+  return report('RAN', { woken: events.length, expired, admission, slot, health, ledgerRecords, queueBlocked, audit, ...(maintenance ? { maintenance } : {}) });
 }

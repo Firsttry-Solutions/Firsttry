@@ -134,7 +134,7 @@ export async function advanceDueRecurrences(deps: AdvanceDeps): Promise<AdvanceS
 }
 
 export function createCampaignsModule(options: CampaignsModuleOptions = {}): EnterpriseResolverModule {
-  const identityOn = options.identityPersistence === true;
+  const identityOn = options.identityPersistence === true;   // R67 production registration passes `identityPersistence: true`; the registry still refuses person-attributed writes while the flag is OFF
 
   const now = (deps: EnterpriseDeps): string => isoOf(deps.clock);
   const okEnv = (deps: EnterpriseDeps, data: unknown): Env => ({ ok: true, data, generatedAtUtc: now(deps) });
@@ -156,10 +156,12 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
     const tenantId = given.length > 0 && given.every(x => x !== null && x === given[0]) ? given[0] : null;
     if (tenantId === null) return { ok: false, env: denial('TENANT_MISMATCH') };
     if (typeof c.accountId !== 'string' || !ACCOUNT_INPUT.test(c.accountId)) return { ok: false, env: denial('NO_IDENTITY') };
-    const probe = await deps.permissions.administrator();
+    // R67: the central guard already verified the administrator (call.authz); a second probe is only made when the module runs without the guard (its own tests).
+    const probe = call.authz ? 'GRANTED' : await deps.permissions.administrator();
     const adminCheck: AdminCheck = (ADMIN_CHECK_FROM_PROBE as Record<string, AdminCheck>)[probe as string] ?? 'MALFORMED';
     if (!(ADMIN_CHECKS as readonly string[]).includes(adminCheck) || adminCheck !== 'VERIFIED_ADMIN') return { ok: false, env: denial((ADMIN_CHECK_DENIAL[adminCheck] ?? 'MALFORMED_PERMISSION_RESPONSE') as AuthDenialReason) };
-    const actor = deps.actors.derive(c.accountId);
+    // R67: a person-attributed write stores ONLY the guard's storedActor (persistable); reads and ephemeral contexts use the authorisation actor and store nothing.
+    const actor = call.attribution ? (call.attribution.persistable ? call.attribution.storedActor : (call.auth?.actor ?? call.attribution.storedActor)) : deps.actors.derive(c.accountId);
     const nowMs = deps.clock.nowMs();
     const invocationId = `inv-${sha256Hex(canonicalJson({ tenantId, nowMs, key: call.key, h: sha256Hex(canonicalJson(payload)) })).slice(0, 32)}`;
     const sealer = deps.sealer();

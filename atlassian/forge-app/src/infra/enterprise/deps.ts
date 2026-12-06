@@ -14,6 +14,10 @@
  */
 import type { EnterpriseDeps } from '../../resolvers/enterprise/registry';
 import { forgeKvsAdapter } from './forgeKvs';
+import type { KvStore } from '../../domain/enterprise/kvPort';
+import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
+import { createCampaignKv } from './campaignKv';
+import { FEATURE_POLICY } from '../../domain/enterprise/capabilityTiers';
 import { createRequestScopedProbe, type TimeoutPort } from './permissionProbe';
 import { createEphemeralSealingKeyProvider, createForgeSecretSealingKeyProvider, createInvocationSealer, selectSealingKeyProvider, type ForgeSecretSource, type RandomPort } from './sealer';
 import { createActorService, identityFlagsFromEnv, type InstallActorSecretProvider } from './actors';
@@ -36,6 +40,10 @@ export interface ForgePorts {
   readonly requestMyPermissionsAsUser: () => Promise<MyPermissionsResponseLike>;
   /** Source of random bytes (`crypto.randomBytes` in the Forge shell). Required: the per-invocation seal key comes from it. */
   readonly random: RandomPort;
+  /** R67: the COMPLETE KvStore (A's createForgeKvStore: entity routing for job/control families, 429 normalisation, TTL and size policy). When absent the thin adapter over `kvs` is used (tests of the shells only). */
+  readonly kvStore?: KvStore;
+  /** R67: the decision governance store (D's createForgeGovernanceStore over the entity transactions). Absent: handlers needing it fail closed with ENTERPRISE_ADAPTER_NOT_WIRED:governance. */
+  readonly governance?: GovernanceStore;
   readonly clock?: Clock;
   readonly timers?: TimeoutPort;
   readonly probeTimeoutMs?: number;
@@ -61,7 +69,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   const transport = forge.requestMyPermissionsAsUser;
   const probeOpts = { timeoutMs: forge.probeTimeoutMs, timers: forge.timers };
   const deps: EnterpriseDeps = {
-    kv: forgeKvsAdapter(forge.kvs, forge.beginsWith),
+    kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),
     clock: forge.clock ?? { nowMs: () => Date.now() },
     sealer: () => createInvocationSealer(provider),
     license: requestContextLicenseSource,
@@ -71,6 +79,9 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     },
     actors,
     authorize: (capability, request, requirement) => runtimeAuthorize(deps)(capability, request, requirement),
+    authorizeFeature: (feature, request, requirement) => runtimeAuthorize(deps)(FEATURE_POLICY[feature].capability, request, { feature, attribution: 'NONE', separation: null, ...requirement }),
+    ...(forge.governance ? { governance: forge.governance } : {}),
+    campaigns: createCampaignKv(forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith)),
     ...(forge.roleSlots ? { roleSlots: forge.roleSlots } : {}),
     ...(forge.licensing ? { licensing: { config: forge.licensing, ...(forge.loadLicenseObservation ? { loadObservation: forge.loadLicenseObservation } : {}) } } : {}),
     ...(forge.platformInvocationId ? { platformInvocationId: forge.platformInvocationId } : {}),

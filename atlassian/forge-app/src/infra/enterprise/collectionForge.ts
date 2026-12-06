@@ -5,11 +5,13 @@
  *   entity       real: the `ftjob` entity binding (indexes and conditional transactions UNVERIFIED until `forge lint` and a hosted run).
  *   jira         real: users search, app project listing, permission schemes (GET only).
  *   queue        BLOCKED: `@forge/events` is not a dependency; every push fails loudly with QUEUE_DEPENDENCY_NOT_APPROVED (see queue.ts).
- *   chain        BLOCKED on Integration A's chain adapter (the current hash chain accepts snapshot payloads only): commit fails loudly with CHAIN_ADAPTER_NOT_WIRED.
+ *   chain        REAL (R67): A's createChainPort (run-manifest chain entries behind the kind switch); the CHAIN_ADAPTER_NOT_WIRED stub is gone.
  */
 import api from '@forge/api';
-import { kvs, Filter, FilterConditions, WhereConditions, Sort } from '@forge/kvs';
-import { forgeKvsAdapter, type ChainPort } from '../../domain/enterprise/kvPort';
+import { kvs, Filter, FilterConditions, WhereConditions, Sort, MetadataField } from '@forge/kvs';
+import type { ChainPort } from '../../domain/enterprise/kvPort';
+import { buildEnterpriseRuntime } from './deletionWiring';
+import { createChainPort } from './chainAdapter';
 import { forgeJobEntityPort } from './jobEntityStore';
 import { createUnboundQueuePort } from './queue';
 import { tenantSlotOf, type CollectionPorts } from './collectionRuntime';
@@ -20,8 +22,6 @@ import { DELETE_JOB_KEY } from '../kvlock';
 const { route } = require('@forge/api') as { route: any };
 const headers = { headers: { Accept: 'application/json' } };
 
-export class ChainAdapterNotWiredError extends Error { readonly code = 'CHAIN_ADAPTER_NOT_WIRED'; constructor() { super('CHAIN_ADAPTER_NOT_WIRED: the run-manifest chain adapter (Integration A) is not merged'); this.name = 'ChainAdapterNotWiredError'; } }
-const unwiredChain: ChainPort = { lookup: async () => { throw new ChainAdapterNotWiredError(); }, register: async () => { throw new ChainAdapterNotWiredError(); }, listRegistrations: async () => { throw new ChainAdapterNotWiredError(); } };
 
 const randomFloat = (): number => { const b = new Uint32Array(1); globalThis.crypto.getRandomValues(b); return b[0] / 4_294_967_296; };
 const newHolderId = (): string => { const b = new Uint8Array(12); globalThis.crypto.getRandomValues(b); return `h_${Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')}`; };
@@ -37,9 +37,9 @@ export function forgeCollectionPorts(context: unknown): CollectionPorts {
     permissionSchemes: () => (api as any).asApp().requestJira(route`/rest/api/3/permissionscheme?expand=all`, headers),
   };
   return {
-    kv: forgeKvsAdapter(kvs, (p: string) => WhereConditions.beginsWith(p)),
+    kv: buildEnterpriseRuntime({ kvs, WhereConditions, MetadataField, Filter, FilterConditions } as any).kv,
     entity: forgeJobEntityPort({ kvs, Filter: Filter as any, FilterConditions: FilterConditions as any, WhereConditions: WhereConditions as any, Sort: Sort as any }),
-    chain: unwiredChain, jira, queue: createUnboundQueuePort(), clock: { nowMs: () => Date.now() }, tenantSlot: tenantSlotOf(identity), newHolderId,
+    chain: createChainPort({ clock: { nowMs: () => Date.now() } }), jira, queue: createUnboundQueuePort(), clock: { nowMs: () => Date.now() }, tenantSlot: tenantSlotOf(identity), newHolderId,
     sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms)), random: randomFloat,
     deletionInProgress: async () => (await kvs.get(DELETE_JOB_KEY)) !== undefined,
     licenseRaw: c.license,

@@ -1,7 +1,43 @@
 /**
- * The list of enterprise resolver modules registered by src/gadget-resolver.ts. INITIALLY EMPTY: registering nothing keeps the shipped bundle behaviour identical
- * (a test asserts it). Each integration builder adds exactly one import and one array entry here; no other shared file changes.
+ * The enterprise resolver modules registered by src/gadget-resolver.ts (R67 integration): storage/publication/deletion, collection, campaigns, decisions, reporting.
+ * The lane modules declare class and capability; THIS file declares, per key, the two facts only the integration can decide centrally:
+ *   attribution  NONE (reads and the free floor: never blocked by identity gating, no actor stored) or PERSON_ATTRIBUTED_WRITE (decisions, approvals, exceptions,
+ *                remediation, verification, campaign mutations: refused with IDENTITY_PERSISTENCE_NOT_APPROVED unless an actor may be persisted);
+ *   feature      the PAID variant of a free capability (pack format 5 export, drift/comparison), which can only raise the tier;
+ *   separation   the APPROVE hook (Lane 3B's approvalSeparationCheck bound to the registry deps).
+ * `enterpriseGaps(ENTERPRISE_MODULES)` must be empty (a test): no key without a declared attribution, no APPROVE key without a separation hook.
  */
-import type { EnterpriseResolverModule } from './registry';
+import type { EnterpriseKeyClassification, EnterpriseResolverModule, SeparationHook } from './registry';
+import type { FeatureId } from '../../domain/enterprise/capabilityTiers';
+import { storageModule } from './modules/storage';
+import { collectionModule } from './modules/collection';
+import { createCampaignsModule } from './modules/campaigns';
+import { decisionsModule, approvalSeparationCheck, type DecisionsDeps } from './modules/decisions';
+import { reportingModule } from './modules/reporting';
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([]);
+const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
+  'ft_recordDecision_v1', 'ft_recordApproval_v1', 'ft_createException_v1', 'ft_renewException_v1', 'ft_revokeException_v1', 'ft_saveRemediation_v1', 'ft_submitVerification_v1',
+  'ft_campCreateTemplate_v1', 'ft_campCreateCampaign_v1', 'ft_campMaterialize_v1', 'ft_campTransition_v1', 'ft_campAssign_v1', 'ft_campRevise_v1',
+]);
+/** Paid variants of free capabilities. The class becomes ADMIN_LICENSED (the registry refuses a PAID tier under the free class). */
+const FEATURE_OF_KEY: Readonly<Record<string, FeatureId>> = Object.freeze({
+  ft_exportOpen_v1: 'EXPORT_PACK_V5', ft_exportPage_v1: 'EXPORT_PACK_V5', ft_listGovernanceRisks_v1: 'COMPARISON_DRIFT',
+});
+const plainPayload = (request: unknown): unknown => (request !== null && typeof request === 'object' ? (request as { payload?: unknown }).payload : undefined);
+const SEPARATION: Readonly<Record<string, SeparationHook>> = Object.freeze({
+  ft_recordApproval_v1: ({ request, actor, deps }) => approvalSeparationCheck(deps as DecisionsDeps, plainPayload(request), actor),
+});
+
+/** Returns the module with attribution, feature and separation declared for its keys (a new object; the lane's own module is not mutated). */
+export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverModule {
+  const classification: Record<string, EnterpriseKeyClassification> = {};
+  for (const k of Object.keys(m.classification)) {
+    const c = m.classification[k]; const feature = FEATURE_OF_KEY[k];
+    classification[k] = { ...c, ...(feature ? { feature, class: 'ADMIN_LICENSED' as const } : {}), attribution: PERSON_ATTRIBUTED_KEYS.has(k) ? 'PERSON_ATTRIBUTED_WRITE' : 'NONE' };
+  }
+  const separation: Record<string, SeparationHook> = { ...(m.separation ?? {}) };
+  for (const k of Object.keys(m.resolvers)) if (SEPARATION[k]) separation[k] = SEPARATION[k];
+  return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
+}
+
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule].map(declareWiring));
