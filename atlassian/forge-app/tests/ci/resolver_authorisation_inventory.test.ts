@@ -16,9 +16,10 @@ const INVENTORY: Record<string, Perm> = {
   debugSnapshotState: 'ADMIN', getSnapshotDebug: 'ADMIN', probe: 'ADMIN', ft_smokeIdentity_v1: 'ADMIN',
   ft_contractProof_dashEnvelope_v1: 'ADMIN', ft_getInstallMarker_v1: 'ADMIN', ft_getSnapshotAnchor_v1: 'ADMIN', ft_deleteSnapshots_v1: 'ADMIN', ft_setUiBuildSha_v1: 'ADMIN',
   // read-only views for any user who can open the gadget (actions inside ft_getDashboardState_v1 are admin-gated separately)
-  getStatusSnapshot: 'VIEWER_READ', getBuildInfo: 'VIEWER_READ', getBackendBuildIdentity: 'VIEWER_READ', getSnapshotVariant: 'VIEWER_READ',
-  ping: 'VIEWER_READ', getDashboardSnapshotV1: 'VIEWER_READ', ft_getDashboardState_v1: 'VIEWER_READ', ft_getTrustPanelProof_v1: 'VIEWER_READ',
-  ft_getEnterpriseGovernanceState_v1: 'VIEWER_READ', ft_getEnterpriseSellabilityPanels_v1: 'VIEWER_READ', ft_uiLogRelay_v1: 'VIEWER_READ',
+  // R65: evidence-bearing reads (administrator-collected tenant evidence) are administrator-only; the dashboard state returns a minimal ADMIN_REQUIRED envelope
+  getStatusSnapshot: 'ADMIN', getSnapshotVariant: 'ADMIN', ft_getDashboardState_v1: 'ADMIN', ft_getEnterpriseGovernanceState_v1: 'ADMIN', ft_getEnterpriseSellabilityPanels_v1: 'ADMIN',
+  // approved non-sensitive viewer set: build identity, health/ping, static proof markers, UI log relay (tests/ci/r65_read_resolver_authz.test.ts)
+  getBuildInfo: 'VIEWER_READ', getBackendBuildIdentity: 'VIEWER_READ', ping: 'VIEWER_READ', getDashboardSnapshotV1: 'VIEWER_READ', ft_getTrustPanelProof_v1: 'VIEWER_READ', ft_uiLogRelay_v1: 'VIEWER_READ',
 };
 
 let perm: 'admin' | 'viewer' = 'viewer';

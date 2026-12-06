@@ -17,9 +17,9 @@ vi.mock('@forge/api', () => {
       list: vi.fn(async function* ({ prefix }: { prefix: string }) { for (const k of [...kv.keys()]) if (k.startsWith(prefix)) yield { key: k, value: kv.get(k) }; }),
       query: vi.fn(() => ({ where: () => ({ getMany: async () => ({ results: [] }) }), getMany: async () => ({ results: [] }) })),
     },
-    api: { asUser: () => ({ requestJira: async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' }) }), asApp: () => ({ requestJira: async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' }) }), route: (s: TemplateStringsArray, ...v: unknown[]) => String.raw(s, ...v) },
+    api: { asUser: () => ({ requestJira: async () => ({ ok: true, status: 200, json: async () => ({ permissions: { ADMINISTER: { havePermission: true } } }), text: async () => '' }) }), asApp: () => ({ requestJira: async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' }) }), route: (s: TemplateStringsArray, ...v: unknown[]) => String.raw(s, ...v) },
     route: (s: TemplateStringsArray, ...v: unknown[]) => String.raw(s, ...v),
-    default: {},
+    default: { asUser: () => ({ requestJira: async () => ({ ok: true, status: 200, json: async () => ({ permissions: { ADMINISTER: { havePermission: true } } }), text: async () => '' }) }) },
   };
 });
 vi.mock('@forge/resolver', () => {

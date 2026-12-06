@@ -446,7 +446,7 @@ describe('administrator permission enforcement and tenant isolation', () => {
     S.appSees = p => pn(p) <= 10; await review();
     S.perm = 'viewer';
     const d = await dash();
-    expect(d.evidenceSummary).toEqual({ restricted: true, reason: 'Jira administrator permission is required for this action.' });
+    expect(d).toBeNull();                                                         // R65: the whole dashboard state is administrator-only (ADMIN_REQUIRED envelope, data null)
     expect(JSON.stringify(d)).not.toMatch(/notVisibleToApp|P11|P25/);
   });
   it('storage keys are unchanged: the same key families as 4628a279, nothing tenant-derived added', async () => {

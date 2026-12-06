@@ -35,7 +35,7 @@ describe('privileged resolvers deny a non-administrator and do not write', () =>
         perm = mode;
         const r: any = await call(key, payload);
         expect(r.ok).toBe(false);
-        expect(JSON.stringify(r)).toMatch(/administrator permission is required/i);
+        expect(JSON.stringify(r)).toMatch(mode === 'viewer' ? /administrator permission is required/i : /could not be verified/i);      // a thrown permission check is 'could not be verified' (R65 F06G)
         expect(writes.filter(k => !k.startsWith('ft:firstrun'))).toEqual([]);
       });
     }
@@ -45,10 +45,11 @@ describe('privileged resolvers deny a non-administrator and do not write', () =>
     const r: any = await call('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' });
     expect(JSON.stringify(r)).not.toMatch(/administrator permission is required/i);
   });
-  it('read-only dashboard state remains available to a viewer', async () => {
+  it('the dashboard state is administrator-only: a viewer receives the minimal ADMIN_REQUIRED envelope (R65)', async () => {
     perm = 'viewer';
     const r: any = await call('ft_getDashboardState_v1', {});
-    expect(r.error?.code).not.toBe('FORBIDDEN');
     expect(r.envelopeKind).toBe('FT_DASH_ENVELOPE_V1');
+    expect(r).toMatchObject({ ok: false, status: 'ADMIN_REQUIRED', data: null });
+    expect(writes).toEqual([]);
   });
 });

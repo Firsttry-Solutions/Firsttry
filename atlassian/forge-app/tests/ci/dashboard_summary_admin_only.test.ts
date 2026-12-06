@@ -49,18 +49,17 @@ describe('dashboard read path: administrator detail is withheld from non-adminis
     for (const mode of ['viewer', 'error'] as const) {
       perm = mode;
       const r: any = await call('ft_getDashboardState_v1', {});
-      expect(r.envelopeKind).toBe('FT_DASH_ENVELOPE_V1');
-      expect(r.data.evidenceSummary).toEqual({ restricted: true, reason: 'Jira administrator permission is required for this action.' });
-      expect(r.data.snapshotHistory).toEqual([]);
-      expect(r.data.comparison).toBeNull();
+      // R65: the whole state is administrator-only; a non-administrator (or a check that could not be completed) receives only a minimal envelope
+      expect(r).toMatchObject({ envelopeKind: 'FT_DASH_ENVELOPE_V1', ok: false, status: 'ADMIN_REQUIRED', data: null });
       expect(JSON.stringify(r)).not.toMatch(SENSITIVE);
       expect(JSON.stringify(r)).not.toContain('"A"');                                 // project keys A and B of the fixture
+      expect(JSON.stringify(r)).not.toMatch(/snapshotId|canonicalHash|createdAtUtc|totalUsers|snapshotHistory|evidenceSummary/);
     }
   });
-  it('a viewer who has never had a snapshot still gets the normal first-run state (not an error)', async () => {
+  it('a viewer on an installation that has never had a snapshot gets the minimal ADMIN_REQUIRED envelope (R65), not the first-run state', async () => {
     perm = 'viewer';
     const r: any = await call('ft_getDashboardState_v1', {});
-    expect(r.error?.code).not.toBe('FORBIDDEN');
+    expect(r).toMatchObject({ ok: false, status: 'ADMIN_REQUIRED', data: null });
   });
 });
 
@@ -81,7 +80,7 @@ describe('every other resolver that is not administrator-gated returns none of t
   });
 });
 
-const FORBIDDEN = /administrator permission is required/i;
+const FORBIDDEN = /administrator permission is required|could not be verified/i;    // a refusal: not an administrator, or the check could not be completed (R65 F06G)
 const WEBHOOK = 'https://hooks.slack.com/services/T000/B000/SECRETSECRET';
 
 describe('account counts, monitoring configuration and the repair branch are administrator-only', () => {
@@ -94,9 +93,8 @@ describe('account counts, monitoring configuration and the repair branch are adm
     for (const mode of ['viewer', 'error', 'viewer'] as const) {
       perm = mode;
       const r: any = await call('ft_getDashboardState_v1', { isAdmin: true, role: 'admin', accountId: 'adm-1', permissions: { ADMINISTER: { havePermission: true } } });
-      for (const s of r.data.snapshots) expect(s.totals).toBeNull();
+      expect(r).toMatchObject({ ok: false, status: 'ADMIN_REQUIRED', data: null });      // R65: forged hints and failed checks receive no state at all
       expect(JSON.stringify(r)).not.toMatch(/"(totalUsers|activeUsers|externalUsers)"\s*:\s*\d/);
-      expect(r.data.exportGateReasonCodeNormalized).toBe(gate);
       perm = 'admin';
       expect(typeof ((await call('ft_getDashboardState_v1', {})) as any).data.snapshots[0].totals.totalUsers).toBe('number');
     }
@@ -128,9 +126,7 @@ describe('account counts, monitoring configuration and the repair branch are adm
       perm = mode; kv.set('ft:snapshot:last:v1', bad);
       const r: any = await call('ft_getDashboardState_v1', {});
       expect(JSON.stringify(r)).not.toMatch(/"counts"|"riskTier"|"globalAdmins"|"toxicFindings"|"publicProjects"/);
-      expect(r.data.data).toBeNull();
-      expect(r.data.governanceActions).toEqual([]);
-      expect(r.data.driftAcknowledgements).toEqual({});
+      expect(r).toMatchObject({ ok: false, status: 'ADMIN_REQUIRED', data: null });   // R65: refused before the pointer is read, so no repair branch runs either
     }
   });
 });

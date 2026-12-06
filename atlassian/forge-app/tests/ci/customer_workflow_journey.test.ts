@@ -56,14 +56,14 @@ describe('minimum release workflow, end to end through the real UI and resolvers
     expect(text).toMatch(/No evidence|No snapshot|collected yet|Refresh now/i);
     expect(document.getElementById('ft-first-run-collect-btn')).toBeTruthy();
   });
-  it('2. a non-administrator cannot collect: told plainly, nothing stored', async () => {
+  it('2. a non-administrator cannot collect: told plainly that evidence is for administrators, no collect control, nothing stored (R65)', async () => {
     admin = false;
-    await boot();
-    (document.getElementById('ft-first-run-collect-btn') as HTMLButtonElement).click();
-    await waitFor(() => /administrators can collect/.test(document.body.textContent || ''));
-    expect(document.body.textContent).toMatch(/Only Jira administrators can collect evidence/);
-    expect([...kv.keys()].some(k => k.startsWith('ft:snapshot:governance:'))).toBe(false);
-    admin = true;
+    try {
+      const text = await boot();
+      expect(text).toMatch(/Evidence is available to Jira administrators/);
+      expect(document.getElementById('ft-first-run-collect-btn')).toBeNull();
+      expect([...kv.keys()].some(k => k.startsWith('ft:snapshot:governance:'))).toBe(false);
+    } finally { admin = true; }
   });
   it('3. an administrator collects; the dashboard then leads with the evidence summary, not engineering proofs', async () => {
     await boot();
@@ -120,7 +120,7 @@ describe('minimum release workflow, end to end through the real UI and resolvers
     await boot();
     const before = downloads.length;
     expect(document.querySelectorAll('.ft-history-export-btn').length).toBe(0);
-    expect(document.body.textContent).toMatch(/The evidence summary is available to Jira administrators/);
+    expect(document.body.textContent).toMatch(/Evidence is available to Jira administrators/);
     expect(document.body.textContent).not.toMatch(/Findings that need attention/);
     expect(downloads.length).toBe(before);
     admin = true;

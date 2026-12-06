@@ -80,7 +80,7 @@ import * as v565Crypto from 'crypto';
 import { SCHEDULE_ENABLED_KEY, SCHEDULE_STATUS_KEY, V565_SCHEMA_VERSION } from './v565/constants';
 import { enqueueSnapshotMaster } from './jobs/v565/snapshotMasterEnqueueAdapter';
 
-import { isJiraAdmin, forbiddenResult, ADMIN_REQUIRED_MESSAGE } from './security/requireJiraAdmin';
+import { isJiraAdmin, checkJiraAdmin, deniedResult, forbiddenResult, ADMIN_REQUIRED_MESSAGE, ADMIN_CHECK_UNAVAILABLE_MESSAGE } from './security/requireJiraAdmin';
 import { readLive, liveHistory } from './infra/retention';
 
 /** What the evidence actually covers, stated plainly. Single source for every customer-visible scope statement. */
@@ -122,9 +122,21 @@ function safeResolver(name: string, handler: (req: any) => Promise<any>): (req: 
 // Privileged resolvers (collect evidence, export, schedule): the invoking user must hold the Jira ADMINISTER permission. Enforced here, server-side.
 function adminOnly(name: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
   return safeResolver(name, async (req: any) => {
-    if (!(await isJiraAdmin())) {
-      console.log(`[FT_AUTHZ_DENIED] resolver=${name}`);
-      return forbiddenResult();
+    const check = await checkJiraAdmin();
+    if (check !== 'ADMIN') {
+      console.log(`[FT_AUTHZ_DENIED] resolver=${name} check=${check}`);
+      return deniedResult(check);
+    }
+    return handler(req);
+  });
+}
+
+// Evidence-bearing read resolvers whose handler has no installation-context check of its own (getStatusSnapshot and getSnapshotVariant fail closed themselves): administrator check first (every request, never cached), then the installation context, and only then any storage access.
+// A request without a valid installation context reads nothing. Tenant identity is never a substitute for user authorisation.
+function adminOnlyTenant(name: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
+  return adminOnly(name, async (req: any) => {
+    if (!resolveTenantIdentity(req?.context)) {
+      return { ok: false, status: 'ERROR', reason: 'TENANT_CONTEXT_MISSING', debugCode: 'FT_TENANT_CONTEXT_MISSING' };
     }
     return handler(req);
   });
@@ -189,14 +201,14 @@ function dedupeSnapshotsById(arr: any[]): any[] {
 // Register all gadget UI invoke keys with their handlers
 // CRITICAL: Keys must match UI invoke() calls exactly
 // ALL handlers wrapped with safeResolver to guarantee no INVOKE_THROW to UI
-resolver.define('getStatusSnapshot', safeResolver('getStatusSnapshot', getStatusSnapshot_resolver));
+resolver.define('getStatusSnapshot', adminOnly('getStatusSnapshot', getStatusSnapshot_resolver));
 resolver.define('getBuildInfo', safeResolver('getBuildInfo', getBuildInfo_resolver));
 resolver.define('getBackendBuildIdentity', safeResolver('getBackendBuildIdentity', getBackendBuildIdentity_resolver));
 resolver.define('refreshNow', adminOnly('refreshNow', refreshNow_resolver));
 resolver.define('exportTrustSnapshot', adminOnly('exportTrustSnapshot', exportTrustSnapshot));
 resolver.define('debugSnapshotState', adminOnly('debugSnapshotState', debugSnapshotState_resolver));
 resolver.define('getSnapshotDebug', adminOnly('getSnapshotDebug', getSnapshotDebug_resolver));
-resolver.define('getSnapshotVariant', safeResolver('getSnapshotVariant', getSnapshotVariant_resolver));
+resolver.define('getSnapshotVariant', adminOnly('getSnapshotVariant', getSnapshotVariant_resolver));
 resolver.define('ping', safeResolver('ping', ping));
 resolver.define('ensureFirstSnapshot', adminOnly('ensureFirstSnapshot', ensureFirstSnapshot));
 resolver.define('probe', adminOnly('probe', probe));
@@ -230,7 +242,7 @@ resolver.define('ft_getTrustPanelProof_v1', safeResolver('ft_getTrustPanelProof_
 
 // ECL-ENTERPRISE-HARDENING: Enterprise governance aggregator — all engines
 // FT_ECL_ENGINE: GOVERNANCE_AGGREGATOR_V1
-resolver.define('ft_getEnterpriseGovernanceState_v1', safeResolver('ft_getEnterpriseGovernanceState_v1', async () => {
+resolver.define('ft_getEnterpriseGovernanceState_v1', adminOnlyTenant('ft_getEnterpriseGovernanceState_v1', async () => {
   console.log('[FT_PROOF] ECL_ENTERPRISE_RESOLVER_CALLED=1');
   try {
     const state = await aggregateGovernanceState();
@@ -285,7 +297,7 @@ resolver.define('saveMonitoringConfig', adminOnly('saveMonitoringConfig', async 
 }));
 
 // PHASE 5.1.8: Enterprise Sellability Panels (FT_PROOF_ENTERPRISE_SELLABILITY_PANELS_WIRED_v1)
-resolver.define('ft_getEnterpriseSellabilityPanels_v1', safeResolver('ft_getEnterpriseSellabilityPanels_v1', async (request: any) => {
+resolver.define('ft_getEnterpriseSellabilityPanels_v1', adminOnlyTenant('ft_getEnterpriseSellabilityPanels_v1', async (request: any) => {
   try {
     // Tenant identity comes ONLY from the Forge invocation context. A client-supplied tenantKey is ignored and no fabricated
     // identifier is ever used: without a valid installation context this fails closed before any tenant data is read.
@@ -294,9 +306,8 @@ resolver.define('ft_getEnterpriseSellabilityPanels_v1', safeResolver('ft_getEnte
       return { ok: false, status: 'ERROR', reason: 'TENANT_CONTEXT_MISSING', debugCode: 'FT_TENANT_CONTEXT_MISSING' };
     }
     const tenantKey = identity.tenantKey;
-    const snapshot = request?.snapshot || {};
-    
-    const panelState = await buildEnterpriseSellabilityPanels(tenantKey, snapshot);
+    // A client-supplied snapshot is NOT trusted: it could assert the drift metrics the certification pre-check looks for. The pre-check works from stored data only.
+    const panelState = await buildEnterpriseSellabilityPanels(tenantKey, {});
     
     console.log(JSON.stringify({
       marker: '[FT_PROOF_ENTERPRISE_SELLABILITY_PANELS_WIRED_v1]',
@@ -1162,17 +1173,20 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
         ts: new Date().toISOString(),
       }));
 
-      if ((action === 'RUN_ACCESS_REVIEW' || action === 'EXPORT_PHASE1_PACK') && !(await isJiraAdmin())) {
+      const actionCheck = (action === 'RUN_ACCESS_REVIEW' || action === 'EXPORT_PHASE1_PACK') ? await checkJiraAdmin() : 'ADMIN';
+      if (actionCheck !== 'ADMIN') {
         const traceId = getOrCreateTraceId(request);
-        console.log(JSON.stringify({ marker: '[FT_AUTHZ_DENIED]', action, ts: new Date().toISOString() }));
+        console.log(JSON.stringify({ marker: '[FT_AUTHZ_DENIED]', action, check: actionCheck, ts: new Date().toISOString() }));
+        // Denied either way; the reason says whether Jira reported "not an administrator" or the check could not be completed (e.g. HTTP 429).
+        const deniedMessage = actionCheck === 'UNAVAILABLE' ? ADMIN_CHECK_UNAVAILABLE_MESSAGE : ADMIN_REQUIRED_MESSAGE;
         return {
           envelopeKind: 'FT_ACTION_RESULT_V1',
           ok: false,
           action: action as any,
           traceId,
           build: buildMeta(),
-          reason: ADMIN_REQUIRED_MESSAGE,
-          error: { code: 'FORBIDDEN', message: ADMIN_REQUIRED_MESSAGE, traceId },
+          reason: deniedMessage,
+          error: { code: actionCheck === 'UNAVAILABLE' ? 'ADMIN_CHECK_UNAVAILABLE' : 'FORBIDDEN', message: deniedMessage, traceId },
         } as any;
       }
 
@@ -1211,7 +1225,24 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       }
     }
 
-    // STEP 2: No action present - return normal dashboard state
+    // STEP 2: No action present - return normal dashboard state.
+    // The state carries administrator-collected tenant evidence (snapshot ids, hashes, timestamps, counts, controls). Only a Jira administrator receives it: the
+    // permission is checked on every request, before any storage read, and a non-administrator receives a minimal envelope that the gadget renders as a message.
+    const stateCheck = await checkJiraAdmin();
+    if (stateCheck !== 'ADMIN') {
+      console.log(JSON.stringify({ marker: '[FT_AUTHZ_DENIED]', resolver: 'ft_getDashboardState_v1', check: stateCheck, ts: new Date().toISOString() }));
+      const unavailable = stateCheck === 'UNAVAILABLE';
+      const message = unavailable ? ADMIN_CHECK_UNAVAILABLE_MESSAGE : ADMIN_REQUIRED_MESSAGE;
+      return {
+        envelopeKind: 'FT_DASH_ENVELOPE_V1',
+        schemaVersion: 'v1',
+        ok: false,
+        status: 'ADMIN_REQUIRED',
+        data: null,
+        error: { code: unavailable ? 'ADMIN_CHECK_UNAVAILABLE' : 'FORBIDDEN', message },
+        note: unavailable ? message : 'Evidence is available to Jira administrators. ' + message + ' Ask a Jira administrator to review it.',
+      } as any;
+    }
     
     // ENTERPRISE PROOF PACK: Extract dashboard context (non-PII)
     // BACKBONE FIX: Use null instead of "MISSING" placeholder strings

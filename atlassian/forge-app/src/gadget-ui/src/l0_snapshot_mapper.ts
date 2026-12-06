@@ -167,6 +167,19 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
     };
   }
 
+  // ADMIN_REQUIRED: the backend withholds evidence from non-administrators (checked server-side); show a clear message, not an error screen.
+  if (response.status === "ADMIN_REQUIRED") {
+    return {
+      status: "HARD_ERROR",
+      reasonCode: "STATE_HARD_ERROR",
+      snapshotId: null,
+      createdAtUtc: null,
+      schemaVersion: "L0",
+      error: "ADMIN_REQUIRED",
+      note: String(response.note || "Evidence is available to Jira administrators. Ask a Jira administrator to review it."),
+    };
+  }
+
   // AVAILABLE path: Resolver succeeded and has snapshot data
   if (payload.status === "AVAILABLE") {
     // STRICT EXTRACTION: Get snapshotId and createdAtUtc from payload
@@ -1629,7 +1642,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   } else {
     // Hard error state
     const title = document.createElement("h1");
-    title.textContent = "✗ Snapshot Unavailable";
+    title.textContent = state.error === "ADMIN_REQUIRED" ? "Evidence is available to Jira administrators" : "✗ Snapshot Unavailable";
     title.className = "l0-dashboard-title-error";
     content.appendChild(title);
 

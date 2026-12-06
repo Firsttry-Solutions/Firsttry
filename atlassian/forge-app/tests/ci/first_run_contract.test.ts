@@ -16,7 +16,7 @@ vi.mock('@forge/api', () => ({
     get: vi.fn(async (k: string) => { if (failStorage) throw new Error('storage down'); return kv.get(k); }),
     set: vi.fn(async (k: string, v: unknown) => { if (failStorage) throw new Error('storage down'); kv.set(k, v); }),
     delete: vi.fn(), list: vi.fn(async function* () {}), query: vi.fn(),
-  }, api: {}, route: (s: any) => String(s), default: {},
+  }, api: { asUser: () => ({ requestJira: async () => ({ ok: true, status: 200, json: async () => ({ permissions: { ADMINISTER: { havePermission: true } } }), text: async () => '' }) }) }, route: (s: any) => String(s), default: { asUser: () => ({ requestJira: async () => ({ ok: true, status: 200, json: async () => ({ permissions: { ADMINISTER: { havePermission: true } } }), text: async () => '' }) }) },  // R65: the evidence-bearing reads serve administrators only, so the invoking user here is a Jira administrator
 }));
 vi.mock('@forge/resolver', () => { class R { d: any = {}; define(k: string, f: any) { this.d[k] = f; return this; } getDefinitions() { return async (r: any) => this.d[r.call.functionKey](r); } } return { default: R }; });
 const CTX = { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', installContext: 'ari:cloud:jira::site/aaaaaaaa-1111-2222-3333-444444444444' };

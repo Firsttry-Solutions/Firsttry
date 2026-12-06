@@ -14,7 +14,7 @@ vi.mock('@forge/api', () => ({
     set: vi.fn(async (k: string, v: unknown) => { if (failStorage) throw new Error('storage down'); kv.set(k, v); }),
     delete: vi.fn(), query: vi.fn(() => ({ where: () => ({ limit: () => ({ getMany: async () => ({ results: [] }) }) }) })),
   },
-  startsWith: (p: string) => p, WhereConditions: { beginsWith: (p: string) => p }, api: {}, route: (s: any) => String(s), default: {},
+  startsWith: (p: string) => p, WhereConditions: { beginsWith: (p: string) => p }, api: { asUser: () => ({ requestJira: async () => ({ ok: true, status: 200, json: async () => ({ permissions: { ADMINISTER: { havePermission: true } } }), text: async () => '' }) }) }, route: (s: any) => String(s), default: { asUser: () => ({ requestJira: async () => ({ ok: true, status: 200, json: async () => ({ permissions: { ADMINISTER: { havePermission: true } } }), text: async () => '' }) }) },  // R65: the invoking user is a Jira administrator (the first-run state is shown to administrators only)
 }));
 vi.mock('@forge/resolver', () => { class R { d: any = {}; define(k: string, f: any) { this.d[k] = f; return this; } getDefinitions() { return async (r: any) => this.d[r.call.functionKey](r); } } return { default: R }; });
 
