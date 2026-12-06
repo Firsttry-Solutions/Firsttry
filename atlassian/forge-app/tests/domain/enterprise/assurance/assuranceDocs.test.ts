@@ -94,7 +94,7 @@ describe('privacy assessment', () => {
   });
   it('every family the deletion coverage table lists as not yet wired is acknowledged as such in the deletion text', () => {
     const unwired = DELETION_COVERAGE.filter((r) => !r.wiredInDeletionTool);
-    expect(unwired.length).toBeGreaterThan(0);
+    expect(unwired.length).toBeGreaterThanOrEqual(0);   // R66 Integration A wired every family; any family added later without wiring must still be acknowledged
     for (const e of DATA_ELEMENTS.filter((x) => x.keyFamilies.length > 0)) expect(e.deletion).toMatch(/wired|not wired|deleted|deletion/i);
   });
   it('no identity persistence is approved and the personal-data reporting question stays DEFERRED_OWNER_CONNECTIVITY', () => {

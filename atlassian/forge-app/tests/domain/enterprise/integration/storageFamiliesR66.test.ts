@@ -22,13 +22,13 @@ const manifest = parse(readFileSync(join(APP, 'manifest.yml'), 'utf8')) as {
 
 describe('new key families (all four are in every table the pure planner and the deletion tool contract read)', () => {
   const NEW: KeyFamilyId[] = ['TEMPLATE', 'ENTITLEMENT_OBSERVATION', 'JOB_ENTITY', 'CONTROL_RECORD'];
-  it('each has a prefix under ft:gov:v1:, a TTL class, a PLANNER_COVERAGE scope and a DELETION_COVERAGE row with coveredByPurePlanner true and wiredInDeletionTool false', () => {
+  it('each has a prefix under ft:gov:v1:, a TTL class, a PLANNER_COVERAGE scope and a DELETION_COVERAGE row with coveredByPurePlanner true and wiredInDeletionTool true (Integration A: deletion tool enterprise stage)', () => {
     for (const id of NEW) {
       expect(KEY_FAMILIES[id].prefix.startsWith('ft:gov:v1:')).toBe(true);
       expect(['INSTALLATION_SCOPE', 'RUN_SCOPE']).toContain(PLANNER_COVERAGE[id]);
       const rows = DELETION_COVERAGE.filter((r) => r.familyId === id);
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ match: 'PREFIX', source: 'LANE1_GOVERNANCE', coveredByPurePlanner: true, wiredInDeletionTool: false, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL' });
+      expect(rows[0]).toMatchObject({ match: 'PREFIX', source: 'LANE1_GOVERNANCE', coveredByPurePlanner: true, wiredInDeletionTool: true, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL' });
     }
     expect(PLANNER_COVERAGE.TEMPLATE).toBe('INSTALLATION_SCOPE'); expect(PLANNER_COVERAGE.JOB_ENTITY).toBe('RUN_SCOPE');
     expect(PLANNER_COVERAGE.CONTROL_RECORD).toBe('INSTALLATION_SCOPE'); expect(PLANNER_COVERAGE.ENTITLEMENT_OBSERVATION).toBe('INSTALLATION_SCOPE');

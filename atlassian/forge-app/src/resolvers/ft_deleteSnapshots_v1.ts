@@ -24,10 +24,17 @@
  * completes. The lock record contains no account id. Nothing but outcome codes, counts and short hash references is logged.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
+import { kvs, MetadataField, WhereConditions, Filter, FilterConditions } from '@forge/kvs';
 import { SNAPSHOT_KEY_PREFIX } from '../infra/retention';
 import { acquireLock, releaseLock, isAlreadyExists, DELETE_JOB_KEY } from '../infra/kvlock';
 import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY, HASH_CHAIN_STORAGE_KEY, chainEntryKey } from '../governance/hashChain';
+import { buildEnterpriseRuntime, deleteEnterpriseStep, previewEnterprise, type EnterpriseAuthorisation, type EnterprisePreview } from '../infra/enterprise/deletionWiring';
+import { KEY_FAMILIES } from '../domain/enterprise/storageKeys';
+
+/** R66: the enterprise key families (every registered governance family plus the ftjob entity) are deleted by ONE extra stage (infra/enterprise/deletionWiring.ts) after the legacy keys; the legacy protocol and responses are unchanged when no enterprise data exists. */
+const ENTERPRISE_BATCH_KEYS = 100;
+const enterpriseRuntime = () => buildEnterpriseRuntime({ kvs, WhereConditions, MetadataField, Filter, FilterConditions });
+const RUN_MANIFEST_CHAIN_PREFIX = KEY_FAMILIES.RUN_MANIFEST.prefix;
 
 export const DELETE_TOKEN_KEY = 'ft:delete:token:v1';
 export const DELETE_PROGRESS_KEY = 'ft:delete:progress:v1';
@@ -107,7 +114,7 @@ async function membership(fromIndex?: number, toIndex?: number): Promise<Members
     const from = fromIndex ?? Math.max(0, head.lastIndex - MANIFEST_MAX_KEYS); const to = toIndex ?? head.lastIndex + 2;
     const probe: string[] = []; for (let i = from; i <= to; i++) probe.push(chainEntryKey(i));
     const r = await readPresent(probe, Number.POSITIVE_INFINITY, () => true);
-    for (const [k, v] of r.values) { chainKeys.push(k); chainHashes.set(k, r.present.get(k) as string); if (typeof v?.snapshotKey === 'string' && SNAPSHOT_ID_RE.test(v.snapshotKey)) registered.add(v.snapshotKey); else unregisteredChain++; }
+    for (const [k, v] of r.values) { chainKeys.push(k); chainHashes.set(k, r.present.get(k) as string); if (typeof v?.snapshotKey === 'string' && SNAPSHOT_ID_RE.test(v.snapshotKey)) registered.add(v.snapshotKey); else if (v?.kind === 'RUN_MANIFEST' && typeof v?.snapshotKey === 'string' && v.snapshotKey.startsWith(RUN_MANIFEST_CHAIN_PREFIX)) { /* a run-manifest registration: covered by the enterprise stage's run list, not an unregistered legacy entry */ } else unregisteredChain++; }
   }
   return { head: head ?? null, chainKeys, chainHashes, registered, unregisteredChain, named };
 }
@@ -115,6 +122,7 @@ async function membership(fromIndex?: number, toIndex?: number): Promise<Members
 interface Dataset {
   complete: boolean; fingerprint: string; snapshotCount: number; keys: string[]; hashes: string[]; ptr: Record<string, string | null>; legacy: string | null;
   mode: 'FULL' | 'TRANCHE'; completeness: 'PROVEN' | 'IDENTIFIED_ONLY'; range: { from: number; to: number } | null; moreCollections: number;
+  enterprise?: EnterprisePreview | null;
 }
 const NONE: Dataset = { complete: false, fingerprint: '', snapshotCount: 0, keys: [], hashes: [], ptr: {}, legacy: null, mode: 'FULL', completeness: 'IDENTIFIED_ONLY', range: null, moreCollections: 0 };
 
@@ -173,9 +181,10 @@ async function buildDataset(): Promise<Dataset> {
   const legacy = lg === undefined || lg === null ? null : h16(lg);
   const snapshotKeys = keys.filter((k) => k.startsWith(SNAPSHOT_KEY_PREFIX));
   const chainPresent = keys.some((k) => k.startsWith(CHAIN_ENTRY_PREFIX));
-  const completeness: Dataset['completeness'] = snapshotKeys.every((k) => m.registered.has(k)) && m.unregisteredChain === 0 && legacy === null && (!chainPresent || m.head !== null) ? 'PROVEN' : 'IDENTIFIED_ONLY';
-  const fingerprint = sha(JSON.stringify(['FULL', keys, hashes, ptr, legacy, completeness]));
-  return { complete: true, fingerprint, snapshotCount: snapshotKeys.length, keys, hashes, ptr, legacy, mode: 'FULL', completeness, range: null, moreCollections: 0 };
+  const enterprise = await previewEnterprise(enterpriseRuntime());
+  const completeness: Dataset['completeness'] = snapshotKeys.every((k) => m.registered.has(k)) && m.unregisteredChain === 0 && legacy === null && (!chainPresent || m.head !== null) && (!enterprise || enterprise.auth.entityListing) ? 'PROVEN' : 'IDENTIFIED_ONLY';
+  const fingerprint = sha(JSON.stringify(enterprise ? ['FULL', keys, hashes, ptr, legacy, completeness, enterprise.auth.fingerprint] : ['FULL', keys, hashes, ptr, legacy, completeness]));
+  return { complete: true, fingerprint, snapshotCount: snapshotKeys.length, keys, hashes, ptr, legacy, mode: 'FULL', completeness, range: null, moreCollections: 0, ...(enterprise ? { enterprise } : {}) };
 }
 
 function newToken(): string {
@@ -264,7 +273,7 @@ async function runBatch(job: any): Promise<any> {
   const verifyTodo = await presentWithHash(todo);
   const survived = todo.filter((k) => verifyTodo.present.has(k));
   if (survived.length > 0 && failed === 0) failed += survived.length;
-  if (failed === 0 && complete) { try { await kvs.set(DELETE_PROGRESS_KEY, { jobId: job.jobId, next }, { ttl: { unit: 'DAYS', value: 90 } }); } catch { /* the cursor is an optimisation only */ } }
+  if (failed === 0 && complete) { try { await kvs.set(DELETE_PROGRESS_KEY, { jobId: job.jobId, next, ...(prog && prog.jobId === job.jobId && Number.isInteger(prog.edeleted) ? { edeleted: prog.edeleted } : {}) }, { ttl: { unit: 'DAYS', value: 90 } }); } catch { /* the cursor is an optimisation only */ } }
   else next = Math.max(0, next - todo.length);          // a failed batch is rescanned next time (its keys are re-read)
   const atEnd = next >= keys.length && failed === 0 && complete;
   // The end of the list: verify the WHOLE authorised list once (strict reads), so nothing recreated or surviving behind the cursor is missed.
@@ -300,6 +309,28 @@ async function runBatch(job: any): Promise<any> {
     return { ok: true, status: 'TRANCHE_DELETED', deleted: total, remaining: 0, moreCollections, reason: `The oldest part of the stored evidence is deleted (${total} records). ${moreCollections} more collection(s) remain: select "Review what will be deleted" again to continue until everything is deleted.` };
   }
 
+  // R66 enterprise stage: runs only when the confirmation authorised enterprise data (job.enterprise); a legacy-only installation never reaches it.
+  let edel = 0; let enterpriseProven = true;
+  if (job.enterprise) {
+    const step = await deleteEnterpriseStep(enterpriseRuntime(), job.enterprise as EnterpriseAuthorisation, { maxKeys: ENTERPRISE_BATCH_KEYS });
+    const prog2: any = await kvs.get(DELETE_PROGRESS_KEY);
+    edel = (prog2 && prog2.jobId === job.jobId && Number.isInteger(prog2.edeleted) ? prog2.edeleted : 0) + step.deleted;
+    await kvs.set(DELETE_PROGRESS_KEY, { jobId: job.jobId, next: keys.length, edeleted: edel }, { ttl: { unit: 'DAYS', value: 90 } });
+    if (!step.done) {
+      console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'ENTERPRISE_CONTINUE', deleted: total + edel }));
+      return { ok: true, status: 'IN_PROGRESS', deleted: total + edel, remaining: Math.max(1, step.remaining.length), enterprise: { deleted: edel, done: false }, reason: 'Deletion is in progress. Continue until it reports DELETED.' };
+    }
+    enterpriseProven = step.proven;
+    if ((job.enterprise as EnterpriseAuthorisation).mode === 'TRANCHE') {
+      // A tranche removes the oldest authorised runs only; installation-level enterprise records and the legacy single records are removed by the final, ordinary round.
+      try { await kvs.delete(DELETE_PROGRESS_KEY); await kvs.delete(DELETE_JOB_KEY); } catch (closeErr) {
+        console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total + edel, code: (closeErr as { code?: unknown })?.code ?? 'ERROR' }));
+        return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total + edel, remaining: 0, reason: 'This part of the evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
+      }
+      const more = (job.enterprise as EnterpriseAuthorisation).moreRuns;
+      return { ok: true, status: 'TRANCHE_DELETED', deleted: total + edel, remaining: 0, moreCollections: more, enterprise: { deleted: edel, done: true }, reason: `The oldest part of the stored enterprise evidence is deleted (${edel} records). ${more} more run(s) remain: select "Review what will be deleted" again to continue until everything is deleted.` };
+    }
+  }
   // Everything authorised by key is gone. Look for records that survive outside the authorisation (strict membership plus a query sweep).
   const known = new Set(keys);
   const sweep = new Set<string>();
@@ -318,23 +349,23 @@ async function runBatch(job: any): Promise<any> {
   }
   if (failed > 0) {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'PARTIAL', deleted: total, failed }));
-    return { ok: false, status: 'PARTIAL', reasonCode: 'DELETE_INCOMPLETE', deleted: total, remaining: 1, reason: 'Some stored evidence could not be deleted. Run the deletion again to remove the remainder.' };
+    return { ok: false, status: 'PARTIAL', reasonCode: 'DELETE_INCOMPLETE', deleted: total + edel, remaining: 1, reason: 'Some stored evidence could not be deleted. Run the deletion again to remove the remainder.' };
   }
   try { await kvs.delete(DELETE_PROGRESS_KEY); } catch { /* bound to the job id; harmless if left */ }
   try { await kvs.delete(DELETE_JOB_KEY); } catch {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total }));
-    return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total, remaining: kept.size, reason: 'The authorised evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
+    return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total + edel, remaining: kept.size, reason: 'The authorised evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
   }
   if (kept.size > 0) {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'OUTSIDE_AUTHORISATION', deleted: total, outside: kept.size }));
-    return { ok: false, status: 'PARTIAL', reasonCode: 'RECORDS_OUTSIDE_AUTHORISATION', deleted: total, remaining: kept.size, reason: `${kept.size} stored record(s) were not part of what you authorised, or changed after you reviewed it, and were kept. The authorised evidence is deleted. Review again to see and delete the rest.` };
+    return { ok: false, status: 'PARTIAL', reasonCode: 'RECORDS_OUTSIDE_AUTHORISATION', deleted: total + edel, remaining: kept.size, reason: `${kept.size} stored record(s) were not part of what you authorised, or changed after you reviewed it, and were kept. The authorised evidence is deleted. Review again to see and delete the rest.` };
   }
   console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'DONE', deleted: total, completeness: job.completeness }));
-  if (job.completeness !== 'PROVEN') {
+  if (job.completeness !== 'PROVEN' || !enterpriseProven) {
     // Records written by earlier versions are not registered anywhere, so only the records that were identified can be claimed.
-    return { ok: true, status: 'DELETED_IDENTIFIED', reasonCode: 'LEGACY_RECORDS_NOT_PROVEN', deleted: total, remaining: 0, completeness: 'IDENTIFIED_ONLY', reason: `${total} stored records were identified and deleted. This evidence includes records created by an earlier version that are not registered anywhere, so it cannot be proven that nothing older remains. Review again: anything still stored will be listed and can be deleted.`, note: PLATFORM_NOTE };
+    return { ok: true, status: 'DELETED_IDENTIFIED', reasonCode: 'LEGACY_RECORDS_NOT_PROVEN', deleted: total + edel, remaining: 0, completeness: 'IDENTIFIED_ONLY', ...(job.enterprise ? { enterprise: { deleted: edel, done: true } } : {}), reason: `${total + edel} stored records were identified and deleted. This evidence includes records created by an earlier version that are not registered anywhere, so it cannot be proven that nothing older remains. Review again: anything still stored will be listed and can be deleted.`, note: PLATFORM_NOTE };
   }
-  return { ok: true, status: 'DELETED', deleted: total, remaining: 0, completeness: 'PROVEN', note: PLATFORM_NOTE };
+  return { ok: true, status: 'DELETED', deleted: total + edel, remaining: 0, completeness: 'PROVEN', ...(job.enterprise ? { enterprise: { deleted: edel, done: true } } : {}), note: PLATFORM_NOTE };
 }
 
 export const handler = async (request: any): Promise<any> => {
@@ -364,8 +395,8 @@ export const handler = async (request: any): Promise<any> => {
       const d = await buildDataset();
       if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be enumerated completely enough to authorise a deletion, so none is offered. Try again shortly; nothing was changed.'));
       const token = newToken();
-      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: bindHash(token, adminId), issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.keys, hashes: d.hashes, ptr: d.ptr, legacy: d.legacy, mode: d.mode, completeness: d.completeness, range: d.range }, { ttl: { unit: 'MINUTES', value: 10 } });
-      return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, mode: d.mode, completeness: d.completeness, moreCollections: d.moreCollections, confirmationToken: token, expiresInMinutes: 10 }, { snapshots: d.snapshotCount, tokenRef: bindHash(token, adminId).slice(0, 8), fingerprintRef: d.fingerprint.slice(0, 8) });
+      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: bindHash(token, adminId), issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.keys, hashes: d.hashes, ptr: d.ptr, legacy: d.legacy, mode: d.mode, completeness: d.completeness, range: d.range, ...(d.enterprise ? { enterprise: d.enterprise.auth } : {}) }, { ttl: { unit: 'MINUTES', value: 10 } });
+      return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, mode: d.mode, completeness: d.completeness, moreCollections: d.moreCollections, ...(d.enterprise ? { enterprise: { runCount: d.enterprise.runCount, keyCount: d.enterprise.keyCount, moreRuns: d.enterprise.moreRuns, mode: d.enterprise.auth.mode } } : {}), confirmationToken: token, expiresInMinutes: 10 }, { snapshots: d.snapshotCount, tokenRef: bindHash(token, adminId).slice(0, 8), fingerprintRef: d.fingerprint.slice(0, 8) });
     }
 
     if (action === 'CONTINUE') {
@@ -409,7 +440,7 @@ export const handler = async (request: any): Promise<any> => {
 
     if (!Array.isArray(rec.keys) || !rec.keys.every((k: unknown) => typeof k === 'string') || !Array.isArray(rec.hashes) || rec.hashes.length !== rec.keys.length) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation is not valid. Start again.'));
     // The authorised key list is the one the administrator was shown, and it must equal what is stored now (the fingerprint covers both).
-    const job = { jobId: newToken(), startedAtMs: nowMs, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys, hashes: rec.hashes, ptr: rec.ptr ?? {}, legacy: rec.legacy ?? null, mode: rec.mode === 'TRANCHE' ? 'TRANCHE' : 'FULL', completeness: rec.completeness === 'PROVEN' ? 'PROVEN' : 'IDENTIFIED_ONLY', range: rec.range ?? null };
+    const job = { jobId: newToken(), startedAtMs: nowMs, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys, hashes: rec.hashes, ptr: rec.ptr ?? {}, legacy: rec.legacy ?? null, mode: rec.mode === 'TRANCHE' ? 'TRANCHE' : 'FULL', completeness: rec.completeness === 'PROVEN' ? 'PROVEN' : 'IDENTIFIED_ONLY', range: rec.range ?? null, ...(rec.enterprise && Array.isArray(rec.enterprise.runIds) ? { enterprise: rec.enterprise } : {}) };
     try {
       await kvs.set(DELETE_JOB_KEY, job, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'DAYS', value: 90 } });
     } catch (e: any) {

@@ -23,7 +23,8 @@ export interface KvStore {
 
 export interface Fence { readonly token: number; check(): Promise<boolean> }
 
-export interface ChainRegistration { chainIndex: number; chainHash: string; previousHash: string; snapshotHash: string; snapshotKey: string }
+/** `appendedUtc` (R66, additive and optional so records written before it stay valid): the chain entry's append time, retained in the job record so a later verification can tell an expired entry (90-day chain TTL) from a removed one. */
+export interface ChainRegistration { chainIndex: number; chainHash: string; previousHash: string; snapshotHash: string; snapshotKey: string; appendedUtc?: string }
 export interface ChainRequest { runId: string; payload: unknown; snapshotKey: string }
 export interface ChainPort {
   lookup(r: ChainRequest): Promise<ChainRegistration | null>;

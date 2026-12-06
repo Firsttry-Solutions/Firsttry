@@ -1,2 +1,106 @@
-/** The Forge KVS adapter of the enterprise KvStore port. The implementation stays in domain/enterprise/kvPort.ts (R65, allow-listed by the Lane 5 persistence-call rule); this is its infra-layer home for the integration builders. */
-export { forgeKvsAdapter } from '../../domain/enterprise/kvPort';
+/**
+ * The Forge KVS adapter of the enterprise KvStore port, complete (R66 Integration A). `forgeKvsAdapter` (R65, domain/enterprise/kvPort.ts) stays exported unchanged.
+ * `createForgeKvStore` adds what the production path needs and the thin adapter lacks:
+ *   - VALUE GUARD   a value over the platform limit (PLATFORM_LIMITS.kvsValueBytes, 240 KiB) is refused BEFORE the call (KvValueTooLargeError), never truncated.
+ *   - TTL CLASSES   a write without an explicit ttl takes the class of its key (storageKeys.ttlOrNull; chain/legacy keys 90 d); an explicit ttl above 365 d is refused;
+ *                   a key outside every registered family is refused (KV_KEY_NOT_REGISTERED) so nothing can be stored that deletion and retention do not know.
+ *   - CREATE-ONLY   plain keys use keyPolicy FAIL_IF_EXISTS (an expired-but-unswept key counts as existing, platform behaviour); entity records use entityStore.createIfAbsent.
+ *   - ERRORS        a platform error with responseDetails.status 429 is annotated code RATE_LIMITED / status 429 so publication's RATE_LIMITED translation fires (the real SDK
+ *                   error carries the status only in responseDetails). The original error is kept as `cause`; nothing is swallowed.
+ *   - LISTING       beginsWith query with a limit and cursor; expired-but-unswept keys are listed (deletion must reach them). `getWithMeta` exposes EXPIRE_TIME so readers
+ *                   treat a past-expiry value as absent.
+ *   - ENTITY FAMILIES  `ejob:` and `ectl:` keys are routed to the ftjob entity for get, delete and list (a namespace listing appends them); writing them through this
+ *                   store is refused (ENTITY_FAMILY_WRITE_REQUIRES_ENTITY_STORE): their writes are conditional and belong to EntityStore.
+ */
+import { forgeKvsAdapter } from '../../domain/enterprise/kvPort';
+import type { KvPage, KvStore, SetOptions } from '../../domain/enterprise/kvPort';
+import { PLATFORM_LIMITS } from '../../domain/enterprise/platformLimits';
+import { KEY_FAMILIES, MAX_KVS_TTL_DAYS, familyForKey } from '../../domain/enterprise/storageKeys';
+import { ttlAssignment } from '../../domain/enterprise/runKeys';
+import { CONTROL_LOGICAL_KEYS, JOB_INDEX, entityKeyOf, logicalKeyOfJobEntity, type EntityStore } from './entityStore';
+
+export { forgeKvsAdapter };
+
+export class KvValueTooLargeError extends Error { readonly code = 'VALUE_TOO_LARGE'; constructor(readonly key: string, readonly bytes: number, readonly limit: number) { super(`VALUE_TOO_LARGE:${bytes}>${limit}`); this.name = 'KvValueTooLargeError'; } }
+export class KvPolicyError extends Error { constructor(readonly code: 'KV_KEY_NOT_REGISTERED' | 'KV_TTL_ABOVE_CEILING' | 'ENTITY_FAMILY_WRITE_REQUIRES_ENTITY_STORE' | 'KV_VALUE_NOT_SERIALISABLE' | 'ENTITY_LISTING_NOT_CONFIGURED', readonly key: string) { super(`${code}:${key}`); this.name = 'KvPolicyError'; } }
+
+export interface KvStoreWithMeta extends KvStore { getWithMeta(key: string): Promise<{ value: unknown; expireAtMs: number | null } | undefined> }
+export interface ForgeKvStoreOptions { entities?: EntityStore; metadataExpire: unknown; valueLimitBytes?: number; allowKey?: (key: string) => boolean }
+
+const CHAIN_PREFIX = 'ft:chain:v2:';
+/** Annotate a platform rate-limit error in place of re-wrapping it (keeps the SDK error identity and stack). */
+export function normaliseKvError(e: unknown): unknown {
+  const status = (e as { responseDetails?: { status?: number } } | null)?.responseDetails?.status;
+  if (status === 429 && e && typeof e === 'object') { const o = e as Record<string, unknown>; if (o.code !== 'RATE_LIMITED') o.platformCode = o.code; o.code = 'RATE_LIMITED'; o.status = 429; }
+  return e;
+}
+const guard = async <T = any>(f: () => Promise<T>): Promise<T> => { try { return await f(); } catch (e) { throw normaliseKvError(e); } };
+
+export function createForgeKvStore(kvs: any, beginsWith: (prefix: string) => unknown, opts: ForgeKvStoreOptions): KvStoreWithMeta {
+  if (!kvs || typeof beginsWith !== 'function' || !opts) throw new Error('FORGE_KV_STORE_PORTS_INVALID');
+  const limit = opts.valueLimitBytes ?? PLATFORM_LIMITS.kvsValueBytes;
+  const registered = (key: string) => familyForKey(key) !== null || key.startsWith(CHAIN_PREFIX) || ttlAssignment(key) !== null || (opts.allowKey?.(key) ?? false);
+  const entities = opts.entities;
+  const jobPrefix = KEY_FAMILIES.JOB_ENTITY.prefix, ctlPrefix = KEY_FAMILIES.CONTROL_RECORD.prefix;
+
+  const plainPage = async (prefix: string, cursor: string | null, n: number): Promise<KvPage> => {
+    let q = kvs.query().where('key', beginsWith(prefix)).limit(n);
+    if (cursor) q = q.cursor(cursor);
+    const res: any = await guard<any>(() => q.getMany());
+    return { keys: (res.results as Array<{ key: string }>).map((r) => r.key), nextCursor: res.nextCursor ?? null };
+  };
+  const entityKeys = async (prefix: string, cursor: string | null, n: number): Promise<KvPage> => {
+    const wantsJobs = jobPrefix.startsWith(prefix) || prefix.startsWith(jobPrefix);
+    const wantsCtl = ctlPrefix.startsWith(prefix) || prefix.startsWith(ctlPrefix);
+    if (!entities) { if (wantsJobs || wantsCtl) throw new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', prefix); return { keys: [], nextCursor: null }; }
+    const out: string[] = [];
+    if (wantsCtl && !cursor) for (const k of CONTROL_LOGICAL_KEYS) if (k.startsWith(prefix)) { const e = entityKeyOf(k); if (e && (await guard(() => entities.get(e.entityKey))) !== undefined) out.push(k); }
+    let next: string | null = null;
+    if (wantsJobs) {
+      const page = await guard(() => entities.queryByIndex(JOB_INDEX, { limit: n, cursor }));
+      for (const r of page.records) { const l = logicalKeyOfJobEntity(r.key); if (l && l.startsWith(prefix)) out.push(l); }
+      next = page.nextCursor;
+    }
+    return { keys: out, nextCursor: next };
+  };
+
+  return {
+    async get(key) { const e = entityKeyOf(key); return guard(() => (e ? (entities ? entities.get(e.entityKey) : Promise.reject(new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', key))) : kvs.get(key))); },
+    async getWithMeta(key) {
+      if (entityKeyOf(key)) { const v = await this.get(key); return v === undefined ? undefined : { value: v, expireAtMs: null }; }
+      const r: any = await guard<any>(() => kvs.get(key, { metadataFields: [opts.metadataExpire] }));
+      if (r === undefined || r === null) return undefined;
+      const t = typeof r.expireTime === 'string' ? Date.parse(r.expireTime) : NaN;
+      return { value: r.value, expireAtMs: Number.isFinite(t) ? t : null };
+    },
+    async set(key, value, o?: SetOptions) {
+      if (entityKeyOf(key)) throw new KvPolicyError('ENTITY_FAMILY_WRITE_REQUIRES_ENTITY_STORE', key);
+      if (!registered(key)) throw new KvPolicyError('KV_KEY_NOT_REGISTERED', key);
+      const json = JSON.stringify(value);
+      if (json === undefined) throw new KvPolicyError('KV_VALUE_NOT_SERIALISABLE', key);
+      const bytes = Buffer.byteLength(json, 'utf8');
+      if (bytes > limit) throw new KvValueTooLargeError(key, bytes, limit);
+      let ttl = o?.ttl;
+      if (ttl && (ttl.unit !== 'DAYS' || !Number.isInteger(ttl.value) || ttl.value < 1 || ttl.value > MAX_KVS_TTL_DAYS)) throw new KvPolicyError('KV_TTL_ABOVE_CEILING', key);
+      if (!ttl) { const a = ttlAssignment(key); ttl = a ? a.ttl ?? undefined : undefined; }
+      await guard(() => kvs.set(key, value, { ...(ttl ? { ttl } : {}), ...(o?.failIfExists ? { keyPolicy: 'FAIL_IF_EXISTS' } : {}) }));
+    },
+    async delete(key) {
+      const e = entityKeyOf(key);
+      if (e) { if (!entities) throw new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', key); await guard(() => entities.delete(e.entityKey)); return; }
+      await guard(() => kvs.delete(key));
+    },
+    async list(prefix, cursor, n) {
+      // Composite cursor: "p|<plain cursor>" while the plain query has pages, then "e|<entity cursor>".
+      const touchesEntities = jobPrefix.startsWith(prefix) || ctlPrefix.startsWith(prefix) || prefix.startsWith(jobPrefix) || prefix.startsWith(ctlPrefix);
+      const plainOnly = !touchesEntities || prefix.startsWith(jobPrefix) || prefix.startsWith(ctlPrefix);
+      if (prefix.startsWith(jobPrefix) || prefix.startsWith(ctlPrefix)) { const p = await entityKeys(prefix, cursor, n); return p; }
+      if (plainOnly) return plainPage(prefix, cursor, n);
+      if (cursor && cursor.startsWith('e|')) { const p = await entityKeys(prefix, cursor.slice(2) || null, n); return { keys: p.keys, nextCursor: p.nextCursor ? `e|${p.nextCursor}` : null }; }
+      const plain = await plainPage(prefix, cursor && cursor.startsWith('p|') ? cursor.slice(2) : null, n);
+      if (plain.nextCursor) return { keys: plain.keys, nextCursor: `p|${plain.nextCursor}` };
+      const ent = await entityKeys(prefix, null, n);
+      return { keys: [...plain.keys, ...ent.keys], nextCursor: ent.nextCursor ? `e|${ent.nextCursor}` : null };
+    },
+  };
+}
