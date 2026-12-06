@@ -19,9 +19,9 @@
 import { AUTH_DENIAL_REASONS, CAPABILITIES, type AuditEvent, type AuthDecision, type AuthDenialReason, type Capability, type Clock } from '../sharedContracts';
 import { NO_ACTOR, parseActorRef, type ActorRef } from '../actorRef';
 import { canonicalJson, sha256Hex } from '../canonical';
-import {
-  CAPABILITY_TIER, FEATURE_POLICY, classifyEntitlement, effectivePaidAccess, readLicenseSnapshot, type EntitlementAssessment, type FeatureId, type LicensingConfig, type Tier,
-} from './licensing';
+import { CAPABILITY_TIER, FEATURE_POLICY, type FeatureId, type Tier } from '../capabilityTiers';
+import { classifyEntitlement, readLicenseSnapshot, type EntitlementAssessment } from '../entitlement';
+import { effectivePaidAccess, type LicensingConfig } from './licensing';
 
 // ---- requirement table ----------------------------------------------------------------------------------------------------------------------------------
 
