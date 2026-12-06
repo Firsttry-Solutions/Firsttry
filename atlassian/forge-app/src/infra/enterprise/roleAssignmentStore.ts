@@ -3,17 +3,10 @@
  * with a conditional compare-and-set on `seq` (= the ledger version): two concurrent administrators cannot both win, a lost response is resolved by reading back.
  * No Forge import: the EntityStore is injected. The in-memory store is the same contract for tests and the harness.
  */
-import { validateRoleLedger, EMPTY_ROLE_LEDGER, type RoleLedger } from '../../domain/enterprise/roleAssignments';
+import { validateRoleLedger, EMPTY_ROLE_LEDGER, activeSlots, type RoleAssignmentStore, type RoleLedger, type RoleSlotsLookup } from '../../domain/enterprise/roleAssignments';
 import { controlRecordKey } from '../../domain/enterprise/storageKeys';
 import { entityKeyOf, type EntityStore, type FtjobValue } from './entityStore';
 
-export type RoleCas = { ok: true } | { ok: false; current: RoleLedger };
-export interface RoleAssignmentStore {
-  /** Always a fresh read: authority is never served from a cache. A stored ledger that fails validation THROWS (fail closed: the caller turns it into PERMISSION_CHECK_FAILED). */
-  read(): Promise<RoleLedger>;
-  /** Writes `next` only while the stored version equals `expectedVersion` (next.version must be expectedVersion + 1). */
-  compareAndSet(expectedVersion: number, next: RoleLedger): Promise<RoleCas>;
-}
 
 export function createEntityRoleStore(entities: EntityStore): RoleAssignmentStore {
   const route = entityKeyOf(controlRecordKey('roles'));
@@ -57,12 +50,10 @@ export function createInMemoryRoleStore(): RoleAssignmentStore & { snapshot(): R
   };
 }
 
-import { activeSlots } from '../../domain/enterprise/roleAssignments';
 import { DEFAULT_SOD_CONFIG, type SodConfig } from '../../domain/enterprise/policyDefaults';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
-import type { EnterpriseDeps } from '../../resolvers/enterprise/registry';
 
 /** `EnterpriseDeps.roleSlots` over the ledger: a fresh read per call; an unreadable or corrupt ledger throws (the authoriser reports PERMISSION_CHECK_FAILED, never an allow). */
-export function createRoleSlotsProvider(store: RoleAssignmentStore, clock: Clock, sod: SodConfig = DEFAULT_SOD_CONFIG): NonNullable<EnterpriseDeps['roleSlots']> {
+export function createRoleSlotsProvider(store: RoleAssignmentStore, clock: Clock, sod: SodConfig = DEFAULT_SOD_CONFIG): RoleSlotsLookup {
   return async ({ actor }) => activeSlots(await store.read(), actor, clock.nowMs(), sod).slots;
 }

@@ -16,7 +16,7 @@
  * Dependencies are PORTS injected by the caller (an object, or a provider function evaluated only when a module exists, so an empty list never constructs an adapter) (gadget-resolver.ts builds them with the Forge adapters in src/infra/enterprise): kv, clock, sealer provider,
  * licence reader, permission probe, actor deriver. A handler receives them as `call.deps`; none is imported from Forge here.
  */
-import type { RoleAssignmentStore } from '../../infra/enterprise/roleAssignmentStore';
+import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import type { AuthContext, AuthRoleSlot, AuthSealer, AuthVerifier, Capability, Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { PermissionProbe, SeparationOutcome } from '../../domain/enterprise/assurance/authorize';

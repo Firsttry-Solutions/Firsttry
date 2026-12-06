@@ -123,3 +123,16 @@ export function activeSlots(ledger: RoleLedger, actor: ActorRef, nowMs: number, 
   const sep = checkRoleSlotSeparation(slots.map((s) => ({ roleSlot: s as string, actor })), sod);
   return sep.ok ? { slots, voidedBySeparation: false } : { slots: [], voidedBySeparation: true };
 }
+
+// ---- storage port (the contract; implementations live in infra) ---------------------------------------------------------------------------------------
+
+export type RoleCas = { ok: true } | { ok: false; current: RoleLedger };
+/** Port of the ledger store. Defined HERE (domain) so the resolver registry and the infra implementation depend on the domain only (no import cycle between them). */
+export interface RoleAssignmentStore {
+  /** Always a fresh read: authority is never served from a cache. A stored ledger that fails validation THROWS (fail closed: the caller turns it into PERMISSION_CHECK_FAILED). */
+  read(): Promise<RoleLedger>;
+  /** Writes `next` only while the stored version equals `expectedVersion` (next.version must be expectedVersion + 1). */
+  compareAndSet(expectedVersion: number, next: RoleLedger): Promise<RoleCas>;
+}
+/** The role-slot lookup the central authoriser consumes (EnterpriseDeps.roleSlots has this shape). */
+export type RoleSlotsLookup = (input: { readonly tenantId: string; readonly actor: ActorRef; readonly request: unknown }) => Promise<readonly AuthRoleSlot[]> | readonly AuthRoleSlot[];
