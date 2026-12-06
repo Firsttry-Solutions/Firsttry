@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-13 elements. Classification: MCB 7, NON_BLOCKING 6.
+14 elements. Classification: MCB 7, NON_BLOCKING 7.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -41,6 +41,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-11 | License value (context.license) | NOT_STORED | NON_BLOCKING | ADMINISTRATOR |
 | DE-12 | Entitlement observation record (first observed, last state, lapse time) | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
 | DE-13 | Consumption guard state and kill-switch configuration | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
+| DE-14 | Run manifest (inventory of the dataset manifests of one publication job) | NOT_PERSONAL | NON_BLOCKING | CLIENT_VISIBLE_IN_PACK |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
 
@@ -223,4 +224,18 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Who can read: Administrators (banners).
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.
+
+## DE-14 Run manifest (inventory of the dataset manifests of one publication job)
+
+- What it is: Run id, snapshot id, UTC time, collection context and, per dataset, the dataset kind and id, manifest hash, dataset hash, coverage state and counts. Hashes and identifiers of datasets only; no evidence content and no account identifier by design, but it is not asserted free of customer-defined text because dataset ids and counts derive from customer-configured resources.
+- Personal data: NOT_PERSONAL
+- Classification: NON_BLOCKING. Condition: None for identity. The existing customer-text caveat applies to anything derived from project, group or scheme names; this element carries none of those names.
+- Key families: RUN_MANIFEST
+- Where stored: RUN_MANIFEST keys (Lane 1 publication). Written last of the data of a publication, immutable once written; the job commit marker follows it. Not written by this branch.
+- Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Export: Run inventory and hashes in the pack so a verifier can recompute the chain of manifests.
+- Who can read: Jira administrators of the installation.
+- Internal-only versus client-visible: CLIENT_VISIBLE_IN_PACK
+- Leaves Forge: Only inside a pack.
 

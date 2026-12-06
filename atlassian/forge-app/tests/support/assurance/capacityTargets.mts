@@ -110,7 +110,7 @@ export function evaluateT3(cls: ClassName, m: CollectionMeasured): Evaluation {
     chk('stored bytes per collection within the target', t.storageBytesPerCollection, m.storedBytesPerCollection, m.storedBytesPerCollection <= t.storageBytesPerCollection),
   ]);
 }
-export interface ExportMeasured { status: string; elapsedS: number; responseBytes: number | null; packBytes: number | null; oneByteChangeFails: boolean; verifierFormats: Record<string, 'VERIFIED' | 'NOT_EXERCISED' | 'NOT_AVAILABLE'> }
+export interface ExportMeasured { status: string; elapsedS: number; responseBytes: number | null; packBytes: number | null; verifierBytes: number; oneByteChangeFails: boolean; verifierFormats: Record<string, 'VERIFIED' | 'NOT_EXERCISED' | 'NOT_AVAILABLE'> }
 export function evaluateT4(cls: ClassName, e: ExportMeasured): Evaluation {
   const t = MODEL_TARGETS[cls];
   const fmt = (f: string) => chk(`offline verifier returns INTEGRITY_VERIFIED on format ${f}`, 'VERIFIED', e.verifierFormats[f] ?? 'NOT_EXERCISED', e.verifierFormats[f] === 'VERIFIED');
@@ -209,4 +209,22 @@ export function artifactMismatches(committed: unknown, fresh: unknown, path = '$
     });
   }
   return committed === fresh ? [] : [`${path}: ${JSON.stringify(committed)} != ${JSON.stringify(fresh)}`];
+}
+
+/**
+ * The pack bundles the offline verifier (verify.mjs), so a pack's size moves by exactly the verifier's size when another lane changes the verifier (measured
+ * at integration: the verifier grew from 17,331 to 34,869 bytes and every pack grew by 17,532). `adjustForVerifier` rewrites a COMMITTED entry to the
+ * verifier size of the tree under test before comparison: pack figures change by the verifier delta, response figures (base64) by 4/3 of it. Nothing else is
+ * adjusted, and the byte tolerance of artifactMismatches still applies on top.
+ */
+export function adjustForVerifier<T>(entry: T, committedVerifierBytes: number, freshVerifierBytes: number): T {
+  const delta = freshVerifierBytes - committedVerifierBytes;
+  const copy = JSON.parse(JSON.stringify(entry));
+  const exp = copy?.measured?.export;
+  if (exp && typeof exp.packBytes === 'number') { exp.packBytes += delta; exp.verifierBytes = freshVerifierBytes; }
+  if (exp && typeof exp.responseBytes === 'number') exp.responseBytes += Math.round((delta * 4) / 3);
+  for (const e of Object.values(copy?.evaluation?.T4 ? { T4: copy.evaluation.T4 } : {}) as any[]) {
+    for (const c of e.failingChecks ?? []) if (/single pack/.test(c.name) && typeof c.measured === 'number') c.measured += delta;
+  }
+  return copy;
 }
