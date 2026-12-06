@@ -44,8 +44,7 @@ for a holder of the slot (stored assignment, read at issue time, no Jira adminis
 
 ## r64 matrix rows (139 rows in 10 groups): group level only
 
-Re-labelling each of the 139 rows was not done in this checkpoint; the groups are mapped to the E-level evidence above. r64 counts before R66 for reference: DONE-in-3.0.0 16,
-DONE-in-candidate 11, PARTIAL 16, BLOCKED 11, DEFERRED 19, NOT STARTED 62 (sum 139 incl. composite labels).
+Re-labelling each of the 139 rows was not done in this checkpoint; the groups are mapped to the E-level evidence above. The r64 status counts are in its own section 6 and are not restated here.
 
 | Group (rows) | Subject | Now reachable (key, test) | Not reachable |
 |---|---|---|---|
