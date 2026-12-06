@@ -1,6 +1,6 @@
 # contentHashV2: the substantive-content hash (R66)
 
-Status: IMPLEMENTED as a pure module (`src/domain/enterprise/contentHashV2.ts`) and LOCAL_PROVEN by `tests/domain/enterprise/integration/contentHashV2.test.ts`. It is NOT wired into the snapshot builder, nothing stores it yet, and no historical value changes.
+Status: IMPLEMENTED as a pure module (`src/domain/enterprise/contentHashV2.ts`) and LOCAL_PROVEN by `tests/domain/enterprise/integration/contentHashV2.test.ts`. It is NOT wired into the snapshot builder, nothing stores it yet, and no historical value changes. R66 Integration A (LOCAL_PROVEN, `tests/domain/enterprise/runtimeA/contentHashWiring.test.ts`): `ft_runAccessIntelligence_v1` now computes it for NEW snapshots and stores it ALONGSIDE the snapshot (in `ft:snapshot:last:v1`, `ft:snapshot:latest:governance` and the history entry), never inside the snapshot payload, so `canonicalHash`, the chain payload and the evidence pack bytes are unchanged; a legacy or ineligible snapshot carries none.
 
 ## Why a second hash
 

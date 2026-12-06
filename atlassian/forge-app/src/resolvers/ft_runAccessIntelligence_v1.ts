@@ -26,6 +26,7 @@ import { kvs } from '@forge/kvs';
 // @ts-ignore route() is exported from @forge/api but TS definitions may lag
 const { route } = require('@forge/api') as typeof import('@forge/api');
 import { appendToChain } from '../governance/hashChain';
+import { contentHashV2 } from '../domain/enterprise/contentHashV2';
 import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../governance/snapshotSchema';
 import { fetchAccessGrants } from './accessGrants';
 import { isJiraAdmin } from '../security/requireJiraAdmin';
@@ -211,6 +212,10 @@ export const handler = async (request: any): Promise<any> => {
     while ((await kvs.get(`ft:snapshot:governance:${idMs}`)) !== undefined) idMs++;
     const snapshotId = `ft:snapshot:governance:${idMs}`;
     const createdAtUtc = new Date().toISOString();
+    // R66: contentHashV2 is stored ALONGSIDE the snapshot (pointer and history entry) for NEW snapshots only. It is never written into the snapshot object, so canonicalHash, the
+    // chain payload and the evidence pack bytes are exactly what they were before; a snapshot that is not eligible simply carries none.
+    const v2 = contentHashV2(snapshot);
+    const contentHashV2Alongside = v2.status === 'OK' ? { contentHashV2: v2.hash } : {};
 
 
     // 9B) Dashboard meta store (contract pointer — L0-compatible so isValid passes)
@@ -227,6 +232,7 @@ export const handler = async (request: any): Promise<any> => {
       createdAtUtc,
       exportEligible: true,
       canonicalHash: snapshot?.canonicalHash || null,
+      ...contentHashV2Alongside,
       immutabilityStatement: "Timestamp recorded at snapshot creation (UTC) and cannot be modified.",
       exportDeclaration: "This export contains governance evidence collected from a live Jira tenant.",
       schemaVersion: "L0",
@@ -254,7 +260,7 @@ export const handler = async (request: any): Promise<any> => {
     // matches by identity and never concludes from keys that were cut off. The complete findings stay in the snapshot itself.
     const idByKey = new Map<string, string | null>(projects.map((p: any) => [String(p.key ?? p.id ?? ''), projectIdOf(p)]));
     const keyIndex = findingKeyIndex(snapshot.accessGrants, idByKey);
-    entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, projectSetHash, coverage: coverage.overall, projectsCoverage: coverage.projects.state, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0, ...keyIndex, grantsStatus: snapshot.accessGrants?.status ?? 'NOT_EVALUATED' });
+    entries.unshift({ snapshotId, createdAtUtc, canonicalHash: snapshot.canonicalHash, ...contentHashV2Alongside, totalUsers: snapshot.totals?.totalUsers ?? 0, activeUsers: snapshot.totals?.activeUsers ?? 0, customerAccounts: snapshot.userBreakdown?.customer ?? 0, appAccounts: snapshot.userBreakdown?.app ?? 0, projects: projects.length, projectSetHash, coverage: coverage.overall, projectsCoverage: coverage.projects.state, globalAdminCount: snapshot.exposure?.globalAdminCount ?? 0, ...keyIndex, grantsStatus: snapshot.accessGrants?.status ?? 'NOT_EVALUATED' });
     // STEP 10 (before persistence): REGISTER the snapshot in the hash chain. The chain entry names the snapshot key, so every snapshot that is
     // ever persisted is already recorded in a strictly enumerable list; a failure here persists nothing.
     // Build a minimal valid SnapshotPayload for the hash chain. No PII, only structural governance metadata.
