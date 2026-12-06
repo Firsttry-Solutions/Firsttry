@@ -237,7 +237,7 @@ function exceptionRow(id: string, records: readonly GovernanceRecord[], nowMs: n
   return {
     reviewItemId: id, ledgerStatus: 'OK', state: status, lifecycle, scope: p.scope, findingId: p.findingId, projectId: p.projectId, exceptionRecordId: exc.recordId, startsAtUtc: p.startsAtUtc, expiresAtUtc: p.expiresAtUtc, reviewByUtc: p.reviewByUtc,
     approverRole: 'APPROVER', approvalOutcome: apr ? payloadOf<ApprovalPayload>(apr).outcome : null, separation: p.separation, independentApprovalEstablished: p.independentApprovalEstablished,
-    renewalCount: chain.filter((c) => records.find((r) => r.recordId === c)?.kind === 'EXCEPTION').length, previousExceptionRecordIds: chain.slice(0, 10), riskStatus: risk,
+    renewalCount: chain.filter((c) => { const r = records.find((x) => x.recordId === c); return !!r && r.kind === 'EXCEPTION' && !payloadOf<ExceptionPayload>(r).revoked; }).length, previousExceptionRecordIds: chain.slice(0, 10), riskStatus: risk,
     expiredBySystem: isSystemExpiry(p), revokeReasonCode: p.revokeReasonCode,
   };
 }
