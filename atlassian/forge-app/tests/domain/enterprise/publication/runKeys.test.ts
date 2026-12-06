@@ -242,7 +242,7 @@ describe('planner covers 100% of the declared key families', () => {
     const inst = (await invoke(w, () => enumerateInstallationKeys(kv))).value;
     const seen = new Set<string>([...run.keys.map((k: any) => k.familyId), ...inst.keys.map((k: any) => k.familyId)]);
     for (const id of Object.keys(KEY_FAMILIES)) expect(seen.has(id), id).toBe(true);
-    for (const r of DELETION_COVERAGE.filter(x => x.source === 'LANE1_GOVERNANCE')) { expect(r.coveredByPurePlanner, r.pattern).toBe(true); expect(r.wiredInDeletionTool, r.pattern).toBe(false); }
+    for (const r of DELETION_COVERAGE.filter(x => x.source === 'LANE1_GOVERNANCE')) { expect(r.coveredByPurePlanner, r.pattern).toBe(true); expect(r.wiredInDeletionTool, r.pattern).toBe(true); }   // R66 Integration A: wired through the enterprise stage (proved by runtimeA/deletionTool.test.ts)
     const src = readFileSync(join(__dirname, '../../../../src/resolvers/ft_deleteSnapshots_v1.ts'), 'utf8');
     expect(src).not.toContain('ft:gov:v1');
   });

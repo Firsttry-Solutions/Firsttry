@@ -7,7 +7,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
   KEY_NAMESPACE, KEY_FAMILIES, TTL_CLASSES, MAX_KVS_TTL_DAYS, KVS_VALUE_BUDGET_BYTES, KVS_KEY_MAX_LENGTH, ttlFor, recordKey, policyVersionKey, evidenceRefKey, lineageHeadKey,
-  runCheckpointKey, shardKey, planShards, DELETION_COVERAGE, familyForKey, type KeyFamilyId,
+  runCheckpointKey, shardKey, planShards, DELETION_COVERAGE, DELETION_TOOL_WIRED_FAMILIES, familyForKey, type KeyFamilyId,
 } from '../../../src/domain/enterprise/storageKeys';
 import { RECORD_KINDS, deriveRecordId } from '../../../src/domain/enterprise/governanceRecord';
 import { RETENTION_DAYS, SNAPSHOT_KEY_PREFIX } from '../../../src/infra/retention';
@@ -158,12 +158,13 @@ describe('deletion-coverage table (declaration only; the deletion tool is unchan
     expect(p).toContain(`PREFIX:${CHAIN_ENTRY_PREFIX}`);
     for (const k of ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', 'ft:chain:v2:head']) expect(p).toContain(`EXACT:${k}`);
   });
-  it('every new-family row is marked REQUIRED and its wired flag matches the deletion tool source today (so wiring it later forces this table to be updated)', () => {
+  it('every new-family row is marked REQUIRED; a row is wired exactly when the family is in DELETION_TOOL_WIRED_FAMILIES, and the tool source imports the enterprise stage (R66 Integration A: behaviour proved by runtimeA/deletionTool.test.ts)', () => {
     const src = readFileSync(join(__dirname, '../../../src/resolvers/ft_deleteSnapshots_v1.ts'), 'utf8');
     for (const r of DELETION_COVERAGE.filter(x => x.source === 'LANE1_GOVERNANCE')) {
       expect(r.requirement).toBe('MUST_BE_DELETED_BY_DELETE_ALL');
-      expect(r.wiredInDeletionTool, r.pattern).toBe(src.includes(r.pattern));
+      expect(r.wiredInDeletionTool, r.pattern).toBe(DELETION_TOOL_WIRED_FAMILIES.includes(r.familyId as never));
     }
+    expect(src).toContain("infra/enterprise/deletionWiring");
   });
   it('the existing-family rows are declared as already wired and the tool really references their constants / literals', () => {
     const src = readFileSync(join(__dirname, '../../../src/resolvers/ft_deleteSnapshots_v1.ts'), 'utf8');
@@ -171,8 +172,8 @@ describe('deletion-coverage table (declaration only; the deletion tool is unchan
     expect(src).toContain('SNAPSHOT_KEY_PREFIX'); expect(src).toContain('CHAIN_ENTRY_PREFIX');
     for (const k of ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1']) expect(src).toContain(k);
   });
-  it('exposes the gap: new families that the deletion tool does not yet cover (P06 must pass before release)', () => {
-    const gap = DELETION_COVERAGE.filter(r => r.source === 'LANE1_GOVERNANCE' && !r.wiredInDeletionTool);
-    expect(gap.length).toBe(FAMILY_IDS.length);
+  it('no new family is left unwired: every registered family is covered by the deletion tool stage', () => {
+    expect(DELETION_COVERAGE.filter(r => r.source === 'LANE1_GOVERNANCE' && !r.wiredInDeletionTool)).toEqual([]);
+    expect(DELETION_TOOL_WIRED_FAMILIES.length).toBe(FAMILY_IDS.length);
   });
 });

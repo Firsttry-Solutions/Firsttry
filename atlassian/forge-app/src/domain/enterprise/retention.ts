@@ -50,7 +50,7 @@ export interface RetentionClassPolicy {
 }
 
 const cls = (c: RetentionClassPolicy): RetentionClassPolicy => Object.freeze({ ...c, keyFamilies: Object.freeze([...c.keyFamilies]) });
-const DELETE_WITH_INSTALLATION = 'Deleted with the installation data on request ("delete all stored evidence"); not wired into the real deletion tool yet (DELETION_COVERAGE).';
+const DELETE_WITH_INSTALLATION = 'Deleted with the installation data on request ("delete all stored evidence"); deleted by the enterprise stage of the shipped deletion tool (DELETION_COVERAGE).';
 
 export const RETENTION_POLICY: Readonly<Record<RetentionClassId, RetentionClassPolicy>> = Object.freeze({
   RAW_EVIDENCE_CHUNKS: cls({ id: 'RAW_EVIDENCE_CHUNKS', description: 'Raw evidence: dataset chunks, collection checkpoints and legacy single-value snapshots.', defaultDays: 90, maxDays: 90, configurableWithinAuditPeriod: false,

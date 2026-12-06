@@ -157,6 +157,11 @@ export interface DeletionCoverageRow {
   coveredByPurePlanner: boolean;
 }
 const existing = (pattern: string, match: 'PREFIX' | 'EXACT'): DeletionCoverageRow => ({ pattern, match, source: 'EXISTING_EVIDENCE', familyId: null, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: true, coveredByPurePlanner: true });
+/**
+ * R66 Integration A: the families the shipped deletion tool deletes through the enterprise stage (infra/enterprise/deletionWiring.ts). A family belongs here ONLY while
+ * tests/domain/enterprise/runtimeA/deletionTool.test.ts plants a key of it and watches the real tool delete it (the test also pins this list to the table below).
+ */
+export const DELETION_TOOL_WIRED_FAMILIES: readonly KeyFamilyId[] = Object.freeze(Object.keys(KEY_FAMILIES) as KeyFamilyId[]);
 export const DELETION_COVERAGE: readonly DeletionCoverageRow[] = Object.freeze([
   existing('ft:snapshot:governance:', 'PREFIX'),
   existing('ft:chain:v2:e:', 'PREFIX'),
@@ -166,6 +171,6 @@ export const DELETION_COVERAGE: readonly DeletionCoverageRow[] = Object.freeze([
   existing('ft:snapshot:seed:v1', 'EXACT'),
   existing('ft:chain:v2:head', 'EXACT'),
   ...(Object.keys(KEY_FAMILIES) as KeyFamilyId[]).map((id): DeletionCoverageRow => ({
-    pattern: KEY_FAMILIES[id].prefix, match: 'PREFIX', source: 'LANE1_GOVERNANCE', familyId: id, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: false, coveredByPurePlanner: true,
+    pattern: KEY_FAMILIES[id].prefix, match: 'PREFIX', source: 'LANE1_GOVERNANCE', familyId: id, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: DELETION_TOOL_WIRED_FAMILIES.includes(id), coveredByPurePlanner: true,
   })),
 ]);
