@@ -27,10 +27,10 @@ describe('service refuses unsealed, foreign, stale and escalated authority and r
     const h = harness();
     denied(await h.decide({}, { ...ctx(ACTOR_A), actor: ACTOR_B }), 'ROLE_NOT_ASSIGNED');
   });
-  it('an administrator revoked between invocations: DENIED/ERROR/MALFORMED mint nothing; the old context is dead in the next invocation', async () => {
+  it('an administrator revoked between invocations: NOT_ADMIN/CHECK_FAILED/MALFORMED mint nothing; the old context is dead in the next invocation', async () => {
     const h = harness();
     const old = ctx(ACTOR_A);
-    for (const adminCheck of ['DENIED', 'ERROR', 'MALFORMED']) expect(issueFor(ACTOR_A, ['REVIEWER'], { adminCheck }).ok).toBe(false);
+    for (const adminCheck of ['NOT_ADMIN', 'CHECK_FAILED', 'MALFORMED']) expect(issueFor(ACTOR_A, ['REVIEWER'], { adminCheck }).ok).toBe(false);
     const next = new DecisionService({ store: h.store, clock: h.clock, auth: { ...VERIFIER, invocationId: 'invocation-test-0002' }, reviewItems: { getReviewItem: async () => item() }, campaigns: { getCampaignSignoff: async () => null }, evidence: { observe: async () => ({ availability: 'MISSING' }) } } as any);
     expect(await next.getItemStatus(old, ITEM_1)).toMatchObject({ status: 'REFUSED', code: 'AUTH_DENIED', reasons: ['STALE_AUTHORITY'] });
   });
@@ -80,7 +80,7 @@ describe('disclosure flag independentApprovalEstablished', () => {
     expect(e1.primary!.payload).toMatchObject({ independentApprovalEstablished: true });
     expect((await sep.svc.getOutcomeEvidenceRow(ctx(), ITEM_1)).data).toMatchObject({ independentApprovalEstablished: true, approval: { independentApprovalEstablished: true }, exception: { independentApprovalEstablished: true } });
 
-    const one = harness({ config: { sod: { mode: 'SINGLE_ADMIN_ALLOWED' } } });
+    const one = harness({ config: { sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true } } });
     const both = () => ctx(ACTOR_A, ['REVIEWER', 'APPROVER', 'EXCEPTION_MANAGER']);
     const d = await one.decide({}, both()); const a = await one.approve(d, {}, both()); const e = await one.grant(d, a, {}, both());
     expect(a.primary!.payload).toMatchObject({ separation: 'SINGLE_ADMIN', independentApprovalEstablished: false });
@@ -91,7 +91,7 @@ describe('disclosure flag independentApprovalEstablished', () => {
     expect(row.exception).toMatchObject({ independentApprovalEstablished: false });
   });
   it('a different actor in SINGLE_ADMIN_ALLOWED mode is SEPARATED and true; no approval at all is never an established approval', async () => {
-    const h = harness({ config: { sod: { mode: 'SINGLE_ADMIN_ALLOWED' } } });
+    const h = harness({ config: { sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true } } });
     const d = await h.decide();
     expect((await h.svc.getOutcomeEvidenceRow(ctx(), ITEM_1)).data!.independentApprovalEstablished).toBe(false);
     const a = await h.approve(d);

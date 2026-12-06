@@ -22,7 +22,7 @@ const CAP_FOR: Record<string, string> = { REVIEWER: 'REVIEW', APPROVER: 'APPROVE
 /** Clock the next issued contexts are stamped with: the harness sets it, so a context is issued "now" (60 s lifetime) at the moment a test builds it. */
 export const fixtureClock = { nowMs: () => T0 };
 export const issueFor = (actor: any, roles: string[], over: Record<string, unknown> = {}, sealer: AuthSealer = SEALER) => issueAuthContext({
-  tenantId: TENANT, invocationId: INVOCATION, actor, adminCheck: 'GRANTED', roles, capabilities: [...roles.map(r => CAP_FOR[r]), ...(roles.length > 0 ? ['VIEW_AUDIT_HISTORY'] : [])], issuedAtMs: fixtureClock.nowMs(), ...over,
+  tenantId: TENANT, invocationId: INVOCATION, actor, adminCheck: 'VERIFIED_ADMIN', roles, capabilities: [...roles.map(r => CAP_FOR[r]), ...(roles.length > 0 ? ['VIEW_AUDIT_HISTORY'] : [])], issuedAtMs: fixtureClock.nowMs(), ...over,
 } as any, sealer);
 export const ctx = (actor = ACTOR_A, roles: string[] = ALL_ROLES, over: Record<string, unknown> = {}, sealer: AuthSealer = SEALER) => issueFor(actor, roles, over, sealer).context!;
 

@@ -45,7 +45,7 @@ describe('segregation of duties', () => {
     expect((await h.approve(d2, {}, ctx(ACTOR_C))).status).toBe('APPLIED');
   });
   it('the single-administrator policy allows it but records the permanent SINGLE_ADMIN flag, never SEPARATED', async () => {
-    const h = harness({ config: { sod: { mode: 'SINGLE_ADMIN_ALLOWED' } } });
+    const h = harness({ config: { sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true } } });
     const both = ctx(ACTOR_A, ['REVIEWER', 'APPROVER']);
     const d = await h.decide({}, both);
     const a = await h.approve(d, {}, both);

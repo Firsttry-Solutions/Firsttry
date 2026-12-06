@@ -13,7 +13,7 @@ const az = (c: unknown, cap: any, v: AuthVerifier = VERIFIER, now = NOW) => auth
 const deny = (reason: string, capability: any) => ({ allow: false, capability, reason });
 
 describe('issuing: only verified server-side inputs mint a context', () => {
-  it('GRANTED mints a sealed, frozen context bound to tenant, actor, roles, capabilities, invocation and a short lifetime', () => {
+  it('VERIFIED_ADMIN mints a sealed, frozen context bound to tenant, actor, roles, capabilities, invocation and a short lifetime', () => {
     const r = issueFor(A, ['REVIEWER']);
     expect(r.ok).toBe(true);
     const c = r.context!;
@@ -22,7 +22,7 @@ describe('issuing: only verified server-side inputs mint a context', () => {
     expect(Object.isFrozen(c)).toBe(true);
     expect(DEFAULT_AUTH_LIFETIME_MS).toBe(60_000);
   });
-  it.each([['DENIED', 'NOT_ADMINISTRATOR'], ['ERROR', 'PERMISSION_CHECK_FAILED'], ['MALFORMED', 'MALFORMED_PERMISSION_RESPONSE'], ['MAYBE', 'MALFORMED_PERMISSION_RESPONSE'], [undefined, 'MALFORMED_PERMISSION_RESPONSE'], [true, 'MALFORMED_PERMISSION_RESPONSE']])('administrator check %s never yields a context (%s)', (adminCheck, reason) => {
+  it.each([['NOT_ADMIN', 'NOT_ADMINISTRATOR'], ['CHECK_FAILED', 'PERMISSION_CHECK_FAILED'], ['MALFORMED', 'MALFORMED_PERMISSION_RESPONSE'], ['MAYBE', 'MALFORMED_PERMISSION_RESPONSE'], [undefined, 'MALFORMED_PERMISSION_RESPONSE'], [true, 'MALFORMED_PERMISSION_RESPONSE']])('administrator check %s never yields a context (%s)', (adminCheck, reason) => {
     expect(issueFor(A, ['REVIEWER'], { adminCheck })).toEqual({ ok: false, reason });
   });
   it('an unattributed actor mints nothing', () => {
@@ -30,7 +30,7 @@ describe('issuing: only verified server-side inputs mint a context', () => {
   });
   it('malformed inputs are programming errors with fixed codes', () => {
     expect(() => issueFor(A, ['ADMIN'])).toThrow('AUTH_ROLE_INVALID');
-    expect(() => issueAuthContext({ tenantId: TENANT, invocationId: INVOCATION, actor: A, adminCheck: 'GRANTED', roles: 'REVIEWER' as any, capabilities: [], issuedAtMs: NOW }, SEALER)).toThrow('AUTH_ROLE_INVALID');
+    expect(() => issueAuthContext({ tenantId: TENANT, invocationId: INVOCATION, actor: A, adminCheck: 'VERIFIED_ADMIN', roles: 'REVIEWER' as any, capabilities: [], issuedAtMs: NOW }, SEALER)).toThrow('AUTH_ROLE_INVALID');
     expect(() => issueFor({ kind: 'PSEUDONYM', ref: '5b10ac8d82e05b22cc7d4ef5' }, ['REVIEWER'])).toThrow('AUTH_ACTOR_INVALID');
     expect(() => issueFor(A, ['REVIEWER'], { capabilities: ['DO_ANYTHING'] })).toThrow('AUTH_CAPABILITY_INVALID');
     expect(() => issueFor(A, ['REVIEWER'], { tenantId: 'bad tenant!' })).toThrow('AUTH_TENANT_INVALID');
@@ -43,8 +43,8 @@ describe('issuing: only verified server-side inputs mint a context', () => {
     expect(() => issueFor(A, ['REVIEWER'], {}, { seal: () => 'short' })).toThrow('AUTH_SEAL_INVALID');
   });
   it('the injected maximum lifetime is honoured', () => {
-    expect(issueAuthContext({ tenantId: TENANT, invocationId: INVOCATION, actor: A, adminCheck: 'GRANTED', roles: ['REVIEWER'], capabilities: ['REVIEW'], issuedAtMs: NOW, lifetimeMs: 5_000 }, SEALER, 5_000).context!.expiresAtMs).toBe(NOW + 5_000);
-    expect(() => issueAuthContext({ tenantId: TENANT, invocationId: INVOCATION, actor: A, adminCheck: 'GRANTED', roles: ['REVIEWER'], capabilities: ['REVIEW'], issuedAtMs: NOW, lifetimeMs: 6_000 }, SEALER, 5_000)).toThrow('AUTH_LIFETIME_INVALID');
+    expect(issueAuthContext({ tenantId: TENANT, invocationId: INVOCATION, actor: A, adminCheck: 'VERIFIED_ADMIN', roles: ['REVIEWER'], capabilities: ['REVIEW'], issuedAtMs: NOW, lifetimeMs: 5_000 }, SEALER, 5_000).context!.expiresAtMs).toBe(NOW + 5_000);
+    expect(() => issueAuthContext({ tenantId: TENANT, invocationId: INVOCATION, actor: A, adminCheck: 'VERIFIED_ADMIN', roles: ['REVIEWER'], capabilities: ['REVIEW'], issuedAtMs: NOW, lifetimeMs: 6_000 }, SEALER, 5_000)).toThrow('AUTH_LIFETIME_INVALID');
   });
 });
 
@@ -126,7 +126,7 @@ describe('tenant, invocation and lifetime binding', () => {
     for (const bad of [Number.NaN, -5, 1.5, null as any]) expect(az(c, 'REVIEW', VERIFIER, bad)).toMatchObject({ reason: 'STALE_AUTHORITY' });
   });
   it('a context minted with a lifetime beyond the verifier maximum is refused', () => {
-    const long = issueAuthContext({ tenantId: TENANT, invocationId: INVOCATION, actor: A, adminCheck: 'GRANTED', roles: ['REVIEWER'], capabilities: ['REVIEW'], issuedAtMs: NOW, lifetimeMs: 600_000 }, SEALER, 600_000).context;
+    const long = issueAuthContext({ tenantId: TENANT, invocationId: INVOCATION, actor: A, adminCheck: 'VERIFIED_ADMIN', roles: ['REVIEWER'], capabilities: ['REVIEW'], issuedAtMs: NOW, lifetimeMs: 600_000 }, SEALER, 600_000).context;
     expect(az(long, 'REVIEW')).toMatchObject({ allow: false, reason: 'STALE_AUTHORITY' });
     expect(az(long, 'REVIEW', { ...VERIFIER, maxLifetimeMs: 600_000 }).allow).toBe(true);
   });
@@ -137,7 +137,7 @@ describe('tenant, invocation and lifetime binding', () => {
   });
   it('a revoked administrator: the next invocation mints nothing, and the old context dies with its invocation and lifetime', () => {
     const old = ctx(A, ['REVIEWER', 'APPROVER']);
-    const next = issueFor(A, ['REVIEWER', 'APPROVER'], { adminCheck: 'DENIED', invocationId: 'invocation-test-0002', issuedAtMs: NOW + 1_000 });
+    const next = issueFor(A, ['REVIEWER', 'APPROVER'], { adminCheck: 'NOT_ADMIN', invocationId: 'invocation-test-0002', issuedAtMs: NOW + 1_000 });
     expect(next.ok).toBe(false);
     expect(az(old, 'APPROVE', { ...VERIFIER, invocationId: 'invocation-test-0002' }, NOW + 1_000)).toMatchObject({ allow: false, reason: 'STALE_AUTHORITY' });
     expect(az(old, 'APPROVE', VERIFIER, NOW + 61_000)).toMatchObject({ allow: false, reason: 'STALE_AUTHORITY' });
@@ -148,7 +148,7 @@ describe('tenant, invocation and lifetime binding', () => {
 });
 
 describe('evaluateSeparation', () => {
-  const required = { mode: 'SEPARATION_REQUIRED' } as const, single = { mode: 'SINGLE_ADMIN_ALLOWED' } as const;
+  const required = { mode: 'SEPARATION_REQUIRED', explicitOptIn: false, independentApprovalEstablished: false } as const, single = { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true, independentApprovalEstablished: false } as const;
   it('different actors are SEPARATED', () => {
     expect(evaluateSeparation(B, [A], required)).toEqual({ allow: true, separation: 'SEPARATED' });
   });

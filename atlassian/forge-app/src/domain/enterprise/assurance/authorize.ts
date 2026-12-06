@@ -94,7 +94,7 @@ export function normalizeInstallation(v: unknown): string | null {
 
 // ---- decision ---------------------------------------------------------------------------------------------------------------------------------------------
 
-const deny = (capability: Capability, reason: AuthDenialReason): AuthDecision => Object.freeze({ allow: false as const, capability, reason });
+const deny = (capability: Capability | null, reason: AuthDenialReason): AuthDecision => Object.freeze({ allow: false as const, capability, reason });
 const allow = (capability: Capability): AuthDecision => Object.freeze({ allow: true as const, capability });
 
 const isKnownCapability = (c: unknown): c is Capability => typeof c === 'string' && (CAPABILITIES as readonly string[]).includes(c);
@@ -166,7 +166,7 @@ async function decide(capability: Capability, tier: Tier, ctx: AuthorizationInpu
 
 /** The central decision. `capability` is the shared contract name; the tier is the base tier of that capability. */
 export async function authorize(capability: Capability, ctx: AuthorizationInputs): Promise<AuthDecision> {
-  if (!isKnownCapability(capability)) return deny(capability as Capability, 'UNKNOWN_CAPABILITY');
+  if (!isKnownCapability(capability)) return deny(null, 'UNKNOWN_CAPABILITY');   // an unknown name is never typed as a Capability
   return decide(capability, CAPABILITY_TIER[capability], ctx);
 }
 

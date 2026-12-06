@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-14 elements. Classification: MCB 7, NON_BLOCKING 7.
+15 elements. Classification: MCB 7, NON_BLOCKING 8.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -42,6 +42,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-12 | Entitlement observation record (first observed, last state, lapse time) | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
 | DE-13 | Consumption guard state and kill-switch configuration | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
 | DE-14 | Run manifest (inventory of the dataset manifests of one publication job) | NOT_PERSONAL | NON_BLOCKING | CLIENT_VISIBLE_IN_PACK |
+| DE-15 | Collection control data (job records, installation control record, kill-switch flags) and campaign template versions | POSSIBLY_PERSONAL_CUSTOMER_TEXT | NON_BLOCKING | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
 
@@ -201,11 +202,11 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 - What it is: Optional record a caller may keep to prove the start of a lapse for the grace period. Timestamps and a state only; no identifier.
 - Personal data: NOT_PERSONAL
-- Classification: NON_BLOCKING. Condition: None. With a grace length of 0 no record is needed. Whether it must be a new key family is an integration decision: no family is registered for it today, so it is NOT persisted by this branch.
-- Key families: none (not stored under an enterprise key family by this branch)
-- Where stored: Not stored by this branch (pure value returned to the caller).
-- Retention: Life of the installation if adopted.
-- Deletion: With delete-all if adopted.
+- Classification: NON_BLOCKING. Condition: None. With a grace length of 0 (the default, an owner decision) no record is needed. R66 decision: PERSISTED ONLY IF a grace period above zero is set; the key family ENTITLEMENT_OBSERVATION is reserved so delete-all covers it from the first write; nothing writes it in this release.
+- Key families: ENTITLEMENT_OBSERVATION
+- Where stored: Reserved key ft:gov:v1:entl:state (audit-period class). Not written by any code in this release (pure value returned to the caller).
+- Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
 - Export: Not exported.
 - Who can read: Administrators (server-provided state text).
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -215,11 +216,11 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 - What it is: Manual-run timestamp, export timestamps, breaker mode and counters, operator configuration. No identifier.
 - Personal data: NOT_PERSONAL
-- Classification: NON_BLOCKING. Condition: None. No key family is registered for guard state today, so it is NOT persisted by this branch.
+- Classification: NON_BLOCKING. Condition: None. R66 decision: the consumption guard state is INJECTED ONLY and has no key family; the hourly quota window that must survive invocations is part of the installation control record (DE-15).
 - Key families: none (not stored under an enterprise key family by this branch)
-- Where stored: Not stored by this branch (pure values returned to the caller).
+- Where stored: Not stored (pure values returned to the caller); kill-switch flags are stored in the control record (DE-15).
 - Retention: Short-lived operational state.
-- Deletion: With delete-all if adopted.
+- Deletion: Not applicable (not stored).
 - Export: Not exported.
 - Who can read: Administrators (banners).
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -238,4 +239,18 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: CLIENT_VISIBLE_IN_PACK
 - Leaves Forge: Only inside a pack.
+
+## DE-15 Collection control data (job records, installation control record, kill-switch flags) and campaign template versions
+
+- What it is: Job records (state, sequence number, lease, counters, cursors, hashes, codes), the installation control record (active-job slots, execution lease, quota window) and the kill-switch flags (booleans and one integer); campaign template versions (an immutable CAMPAIGN record with payload type TEMPLATE: scope rules, recurrence, role labels). No evidence content and no account identifier by design; template text and role labels are customer-entered and carry the existing customer-text caveat.
+- Personal data: POSSIBLY_PERSONAL_CUSTOMER_TEXT
+- Classification: NON_BLOCKING. Condition: None for identity (no pseudonym is stored in job or control records). Template names, descriptions and role labels are customer text: the existing caveat applies and customer-entered personal names remain NOT ADOPTED (DE-04).
+- Key families: JOB_ENTITY, CONTROL_RECORD, TEMPLATE
+- Where stored: The ftjob Custom Entity (job records and the control records, reached through the logical key families JOB_ENTITY and CONTROL_RECORD) and TEMPLATE keys. Not written by this branch.
+- Retention: Job records: raw class (90 days). Template versions: audit-period class. Control records and flags: never expire (an expiry would re-enable what an administrator disabled); removed only by delete-all.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Export: Not exported (run history appears in the pack as the run ledger, DE-08).
+- Who can read: Jira administrators of the installation.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
 

@@ -25,7 +25,8 @@ export type Capability = typeof CAPABILITIES[number];
 export const AUTH_DENIAL_REASONS = ['NO_IDENTITY', 'NOT_ADMINISTRATOR', 'PERMISSION_CHECK_FAILED', 'MALFORMED_PERMISSION_RESPONSE', 'ROLE_NOT_ASSIGNED', 'SELF_APPROVAL_PROHIBITED', 'LICENSE_REQUIRED', 'TENANT_MISMATCH', 'UNKNOWN_CAPABILITY', 'STALE_AUTHORITY'] as const;
 export type AuthDenialReason = typeof AUTH_DENIAL_REASONS[number];
 /** Result of an authorisation decision. Denial is a value, never a thrown error; nothing sensitive is read before an ALLOW where the capability requires it. */
-export type AuthDecision = { allow: true; capability: Capability } | { allow: false; capability: Capability; reason: AuthDenialReason };
+/** R66: `capability` is null on a denial only when the requested name is not a Capability (reason UNKNOWN_CAPABILITY): an unknown name is never typed as one. */
+export type AuthDecision = { allow: true; capability: Capability } | { allow: false; capability: Capability | null; reason: AuthDenialReason };
 
 // ---- R66: ONE shared authorisation context shape (types and constants only; the sealed implementation is Lane 3B's, the decision logic is Lane 5's) ----------------
 

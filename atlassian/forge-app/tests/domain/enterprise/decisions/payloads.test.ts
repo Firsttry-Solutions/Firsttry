@@ -77,11 +77,11 @@ describe('decision and approval payloads', () => {
 });
 
 describe('validateDecisionConfig and the owner-approved product defaults (FirstTry defaults, not compliance claims)', () => {
-  const ok = { sod: { mode: 'SEPARATION_REQUIRED' }, exceptionMaxDurationDays: 90, exceptionMaxReviewIntervalDays: 90, remediationMaxDays: 90, remediationDeadlineDaysBySeverity: {}, verificationMaxAgeMs: 86_400_000 };
+  const ok = { sod: { mode: 'SEPARATION_REQUIRED', explicitOptIn: false, independentApprovalEstablished: false }, exceptionMaxDurationDays: 90, exceptionMaxReviewIntervalDays: 90, remediationMaxDays: 90, remediationDeadlineDaysBySeverity: {}, verificationMaxAgeMs: 86_400_000 };
   it('validateDecisionConfig needs every key and refuses unknown or malformed values', () => {
     expect(validateDecisionConfig(ok).ok).toBe(true);
     for (const k of Object.keys(ok)) { const { [k]: _omit, ...rest } = ok as any; expect(validateDecisionConfig(rest).ok, k).toBe(false); }
-    for (const bad of [{ sod: {} }, { sod: { mode: 'ALLOW_ALL' } }, { extra: 1 }, { exceptionMaxDurationDays: 1.5 }, { verificationMaxAgeMs: 1 }, { remediationDeadlineDaysBySeverity: { URGENT: 3 } }]) expect(validateDecisionConfig({ ...ok, ...bad }).ok, JSON.stringify(bad)).toBe(false);
+    for (const bad of [{ sod: {} }, { sod: { mode: 'ALLOW_ALL', explicitOptIn: false, independentApprovalEstablished: false } }, { sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: false, independentApprovalEstablished: false } }, { sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true, independentApprovalEstablished: true } }, { extra: 1 }, { exceptionMaxDurationDays: 1.5 }, { verificationMaxAgeMs: 1 }, { remediationDeadlineDaysBySeverity: { URGENT: 3 } }]) expect(validateDecisionConfig({ ...ok, ...bad }).ok, JSON.stringify(bad)).toBe(false);
   });
   it('values above the product maxima are refused (90 days exception, 90 days remediation, review not longer than duration)', () => {
     expect(validateDecisionConfig({ ...ok, exceptionMaxDurationDays: 91 }).ok).toBe(false);
@@ -104,7 +104,9 @@ describe('validateDecisionConfig and the owner-approved product defaults (FirstT
     expect(resolveDecisionConfig([]).ok).toBe(false);
   });
   it('the single-administrator mode is an explicit opt-in value', () => {
-    expect(resolveDecisionConfig({ sod: { mode: 'SINGLE_ADMIN_ALLOWED' } }).value!.sod.mode).toBe('SINGLE_ADMIN_ALLOWED');
+    expect(resolveDecisionConfig({ sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true } }).value!.sod.mode).toBe('SINGLE_ADMIN_ALLOWED');
     expect(resolveDecisionConfig({}).value!.sod.mode).not.toBe('SINGLE_ADMIN_ALLOWED');
+    expect(resolveDecisionConfig({ sod: { mode: 'SINGLE_ADMIN_ALLOWED' } }).ok).toBe(false);   // no opt-in flag, no single-administrator mode
+    expect(resolveDecisionConfig({ sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true } }).value!.sod).toEqual({ mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true, independentApprovalEstablished: false });
   });
 });

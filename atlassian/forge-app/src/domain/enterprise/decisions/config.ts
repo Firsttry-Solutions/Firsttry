@@ -14,12 +14,13 @@
  * values above the maxima are refused.
  */
 import { compileStrict, fail, type Validation } from '../canonical';
-import { SOD_MODES, type SodConfig } from './authz';
+import { DEFAULT_SOD_CONFIG, POLICY_DEFAULTS, SOD_MODES, validateSodConfig, type SodConfig } from '../policyDefaults';
 import { REMEDIATION_PRIORITIES, type RemediationPriority } from './constants';
 
-export const PRODUCT_MAX_EXCEPTION_DAYS = 90;
-export const PRODUCT_MAX_REMEDIATION_DAYS = 90;
-export const DEFAULT_VERIFICATION_FRESHNESS_MS = 24 * 3_600_000;
+/** R66: every number below is the SHARED approved default (policyDefaults.POLICY_DEFAULTS); this lane keeps no second copy. */
+export const PRODUCT_MAX_EXCEPTION_DAYS = POLICY_DEFAULTS.exception.hardCeilingDays;
+export const PRODUCT_MAX_REMEDIATION_DAYS = POLICY_DEFAULTS.remediation.initialMaxDeadlineDays;
+export const DEFAULT_VERIFICATION_FRESHNESS_MS = POLICY_DEFAULTS.verification.freshnessWindowHours * 3_600_000;
 
 export interface DecisionConfig {
   readonly sod: SodConfig;
@@ -35,9 +36,9 @@ export interface DecisionConfig {
   readonly verificationMaxAgeMs: number;
 }
 export const DEFAULT_DECISION_CONFIG: DecisionConfig = Object.freeze({
-  sod: Object.freeze({ mode: 'SEPARATION_REQUIRED' as const }),
+  sod: DEFAULT_SOD_CONFIG,
   exceptionMaxDurationDays: PRODUCT_MAX_EXCEPTION_DAYS,
-  exceptionMaxReviewIntervalDays: 90,
+  exceptionMaxReviewIntervalDays: POLICY_DEFAULTS.review.intervalDays,
   remediationMaxDays: PRODUCT_MAX_REMEDIATION_DAYS,
   remediationDeadlineDaysBySeverity: Object.freeze({}),
   verificationMaxAgeMs: DEFAULT_VERIFICATION_FRESHNESS_MS,
@@ -46,7 +47,7 @@ export const DEFAULT_DECISION_CONFIG: DecisionConfig = Object.freeze({
 const check = compileStrict({
   type: 'object', additionalProperties: false, required: ['sod', 'exceptionMaxDurationDays', 'exceptionMaxReviewIntervalDays', 'remediationMaxDays', 'remediationDeadlineDaysBySeverity', 'verificationMaxAgeMs'],
   properties: {
-    sod: { type: 'object', additionalProperties: false, required: ['mode'], properties: { mode: { enum: [...SOD_MODES] } } },
+    sod: { type: 'object', additionalProperties: false, required: ['mode', 'explicitOptIn', 'independentApprovalEstablished'], properties: { mode: { enum: [...SOD_MODES] }, explicitOptIn: { type: 'boolean' }, independentApprovalEstablished: { const: false } } },
     exceptionMaxDurationDays: { type: 'integer', minimum: 1, maximum: PRODUCT_MAX_EXCEPTION_DAYS },
     exceptionMaxReviewIntervalDays: { type: 'integer', minimum: 1, maximum: PRODUCT_MAX_EXCEPTION_DAYS },
     remediationMaxDays: { type: 'integer', minimum: 1, maximum: PRODUCT_MAX_REMEDIATION_DAYS },
@@ -58,6 +59,8 @@ export function validateDecisionConfig(input: unknown): Validation<DecisionConfi
   const e = check(input);
   if (e.length > 0) return fail(...e);
   const c = input as DecisionConfig;
+  const sod = validateSodConfig(c.sod);
+  if (!sod.ok) return fail(...sod.errors);
   if (c.exceptionMaxReviewIntervalDays > c.exceptionMaxDurationDays) return fail('REVIEW_INTERVAL_EXCEEDS_MAX_DURATION');
   if (Object.values(c.remediationDeadlineDaysBySeverity).some(d => (d as number) > c.remediationMaxDays)) return fail('SEVERITY_DEADLINE_EXCEEDS_REMEDIATION_MAXIMUM');
   return { ok: true, value: Object.freeze({ ...c, sod: Object.freeze({ ...c.sod }), remediationDeadlineDaysBySeverity: Object.freeze({ ...c.remediationDeadlineDaysBySeverity }) }) };
@@ -68,6 +71,9 @@ export function resolveDecisionConfig(partial: unknown): Validation<DecisionConf
   if (typeof partial !== 'object' || Array.isArray(partial)) return fail('SCHEMA:/:type');
   const p = partial as Partial<DecisionConfig>;
   const duration = p.exceptionMaxDurationDays === undefined ? DEFAULT_DECISION_CONFIG.exceptionMaxDurationDays : p.exceptionMaxDurationDays;
-  const review = p.exceptionMaxReviewIntervalDays === undefined ? (typeof duration === 'number' ? Math.min(90, duration) : 90) : p.exceptionMaxReviewIntervalDays;
-  return validateDecisionConfig({ ...DEFAULT_DECISION_CONFIG, ...p, exceptionMaxReviewIntervalDays: review });
+  const review = p.exceptionMaxReviewIntervalDays === undefined ? (typeof duration === 'number' ? Math.min(POLICY_DEFAULTS.review.intervalDays, duration) : POLICY_DEFAULTS.review.intervalDays) : p.exceptionMaxReviewIntervalDays;
+  // the shared validator normalises a partial SoD input (mode, explicitOptIn) to the complete config and refuses a single-administrator mode without the explicit opt-in
+  const sod = p.sod === undefined ? { ok: true as const, value: DEFAULT_SOD_CONFIG } : validateSodConfig(p.sod);
+  if (!sod.ok) return fail(...sod.errors);
+  return validateDecisionConfig({ ...DEFAULT_DECISION_CONFIG, ...p, sod: sod.value, exceptionMaxReviewIntervalDays: review });
 }

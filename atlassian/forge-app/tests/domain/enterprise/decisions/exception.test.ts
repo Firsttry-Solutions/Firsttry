@@ -30,7 +30,7 @@ describe('creating an exception', () => {
     expect(st.exception).toMatchObject({ lifecycle: 'ACTIVE' });
   });
   it('the single-administrator flag travels into the exception and stays permanent', async () => {
-    const h = harness({ config: { sod: { mode: 'SINGLE_ADMIN_ALLOWED' } } });
+    const h = harness({ config: { sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true } } });
     const both = ctx(ACTOR_A, ['REVIEWER', 'APPROVER', 'EXCEPTION_MANAGER']);
     const d = await h.decide({}, both); const a = await h.approve(d, {}, both);
     const e = await h.grant(d, a, {}, both);

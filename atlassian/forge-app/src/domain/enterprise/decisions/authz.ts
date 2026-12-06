@@ -4,7 +4,7 @@
  *
  * A frozen or sealed object alone is not authorisation. A context exists only if `issueAuthContext` was called (by the trusted server-side authorisation layer)
  * with VERIFIED inputs: the tenant/installation id from the Forge context, the actor derived server-side, the administrator check result as a tri-state
- * (GRANTED | DENIED | ERROR | MALFORMED: only GRANTED mints a context), the role slots, the exact capability set, the invocation id and the issue time.
+ * (shared AdminCheck VERIFIED_ADMIN | NOT_ADMIN | CHECK_FAILED | MALFORMED: only VERIFIED_ADMIN mints a context), the role slots, the exact capability set, the invocation id and the issue time.
  * The context carries a SEAL: a keyed hash (injected `AuthSealer`, secret behind the interface, supplied per invocation) over the canonical form of ALL of those
  * fields, so:
  *   - PROVENANCE: a hand-built object or a seal made with another secret fails verification;
@@ -22,40 +22,33 @@
  */
 import { canonicalJson } from '../canonical';
 import { isSameActor, parseActorRef, type ActorRef } from '../actorRef';
-import { CAPABILITIES, type AuthDecision, type AuthDenialReason, type Capability } from '../sharedContracts';
+import {
+  ADMIN_CHECKS, ADMIN_CHECK_DENIAL, AUTH_CONTEXT_DEFAULT_LIFETIME_MS, AUTH_CONTEXT_SEAL_DOMAIN, CAPABILITIES, type AuthContext, type AuthContextIssueInputs, type AuthContextIssueResult, type AuthContextVerdict, type AuthDecision, type AuthDenialReason,
+  type AuthSealer, type AuthVerifier, type Capability,
+} from '../sharedContracts';
 import { ROLE_SLOTS, isValidInstantMs, type RoleSlot, type SeparationFlag } from './constants';
+import { SOD_MODES, type SodConfig } from '../policyDefaults';
 
-/** Keyed hash provider (for example HMAC-SHA256 hex under a per-installation secret), supplied by the caller per invocation. Deterministic per secret and message. */
-export interface AuthSealer { seal(message: string): string }
-export type AdminCheckResult = 'GRANTED' | 'DENIED' | 'ERROR' | 'MALFORMED';
-export const ADMIN_CHECK_RESULTS: readonly AdminCheckResult[] = ['GRANTED', 'DENIED', 'ERROR', 'MALFORMED'];
-
-/** Denial reasons not yet in sharedContracts (the integration owner is adding them there). Defined locally as an adapter constant; widen AuthDecision when they land. */
-export const LOCAL_DENIAL_REASONS = ['STALE_AUTHORITY', 'UNKNOWN_CAPABILITY'] as const;
-export type LocalDenialReason = typeof LOCAL_DENIAL_REASONS[number];
-export type DecisionAuthReason = AuthDenialReason | LocalDenialReason;
-export type DecisionAuthDecision = { allow: true; capability: Capability; reason?: undefined } | { allow: false; capability: Capability | null; reason: DecisionAuthReason };
-
-/** Default and ceiling for the lifetime of one context: a context is for one short request, not a session. */
-export const DEFAULT_AUTH_LIFETIME_MS = 60_000;
-
-export interface AuthContext {
-  readonly tenantId: string; readonly invocationId: string; readonly actor: ActorRef; readonly roles: readonly RoleSlot[]; readonly capabilities: readonly Capability[];
-  readonly issuedAtMs: number; readonly expiresAtMs: number; readonly seal: string;
-}
-/** Everything the verifier knows from its own request context: never read from the context being verified. */
-export interface AuthVerifier { readonly sealer: AuthSealer; readonly tenantId: string; readonly invocationId: string; readonly maxLifetimeMs?: number }
-export interface IssueInputs {
-  tenantId: string; invocationId: string; actor: ActorRef; adminCheck: AdminCheckResult; roles: readonly string[]; capabilities: readonly string[]; issuedAtMs: number; lifetimeMs?: number;
-}
-export type IssueResult = { ok: true; context: AuthContext; reason?: undefined } | { ok: false; reason: AuthDenialReason; context?: undefined };
+/**
+ * R66: the sealed-context TYPES and the administrator tri-state are the shared contract (sharedContracts: AuthContext, AuthSealer, AuthVerifier, AuthContextIssueInputs,
+ * AuthContextIssueResult, AuthContextVerdict, AdminCheck). This module is the sealed IMPLEMENTATION of that contract; the names below are aliases, not second definitions.
+ * The shared denial reasons STALE_AUTHORITY and UNKNOWN_CAPABILITY replaced the lane-local ones.
+ */
+export type { AuthContext, AuthSealer, AuthVerifier } from '../sharedContracts';
+export type IssueInputs = AuthContextIssueInputs;
+export type IssueResult = AuthContextIssueResult;
+export type VerifyResult = AuthContextVerdict;
+export type DecisionAuthReason = AuthDenialReason;
+export type DecisionAuthDecision = AuthDecision;
+/** Default lifetime of one context: shared contract constant. */
+export const DEFAULT_AUTH_LIFETIME_MS = AUTH_CONTEXT_DEFAULT_LIFETIME_MS;
 
 const SEAL_RE = /^[0-9a-f]{64}$/;
 const TENANT_RE = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/;
 const INVOCATION_RE = /^[A-Za-z0-9][A-Za-z0-9:._-]{7,127}$/;
 
 const sealMessage = (c: Omit<AuthContext, 'seal'>): string => canonicalJson({
-  domain: 'ft-authctx:v2', tenantId: c.tenantId, invocationId: c.invocationId, actor: { kind: c.actor.kind, ref: c.actor.ref }, roles: c.roles, capabilities: c.capabilities, issuedAtMs: c.issuedAtMs, expiresAtMs: c.expiresAtMs,
+  domain: AUTH_CONTEXT_SEAL_DOMAIN, tenantId: c.tenantId, invocationId: c.invocationId, actor: { kind: c.actor.kind, ref: c.actor.ref }, roles: c.roles, capabilities: c.capabilities, issuedAtMs: c.issuedAtMs, expiresAtMs: c.expiresAtMs,
 });
 function computeSeal(sealer: AuthSealer, c: Omit<AuthContext, 'seal'>): string {
   if (!sealer || typeof sealer.seal !== 'function') throw new Error('AUTH_SEALER_MISSING');
@@ -67,7 +60,7 @@ const sortedUnique = <T extends string>(a: readonly T[]): T[] => [...new Set(a)]
 
 /**
  * The only way to obtain an AuthContext. Programming errors (malformed ids, unknown role or capability, bad time or lifetime) throw fixed codes; a verified
- * administrator check that is not GRANTED returns the matching denial and mints nothing.
+ * administrator check that is not VERIFIED_ADMIN returns the matching denial and mints nothing.
  */
 export function issueAuthContext(inputs: IssueInputs, sealer: AuthSealer, maxLifetimeMs: number = DEFAULT_AUTH_LIFETIME_MS): IssueResult {
   if (!inputs || typeof inputs !== 'object') throw new Error('AUTH_INPUT_INVALID');
@@ -80,10 +73,8 @@ export function issueAuthContext(inputs: IssueInputs, sealer: AuthSealer, maxLif
   if (!isValidInstantMs(inputs.issuedAtMs)) throw new Error('AUTH_TIME_INVALID');
   const life = inputs.lifetimeMs === undefined ? Math.min(DEFAULT_AUTH_LIFETIME_MS, maxLifetimeMs) : inputs.lifetimeMs;
   if (!Number.isInteger(maxLifetimeMs) || maxLifetimeMs < 1 || !Number.isInteger(life) || life < 1 || life > maxLifetimeMs) throw new Error('AUTH_LIFETIME_INVALID');
-  if (!ADMIN_CHECK_RESULTS.includes(inputs.adminCheck)) return { ok: false, reason: 'MALFORMED_PERMISSION_RESPONSE' };
-  if (inputs.adminCheck === 'DENIED') return { ok: false, reason: 'NOT_ADMINISTRATOR' };
-  if (inputs.adminCheck === 'ERROR') return { ok: false, reason: 'PERMISSION_CHECK_FAILED' };
-  if (inputs.adminCheck === 'MALFORMED') return { ok: false, reason: 'MALFORMED_PERMISSION_RESPONSE' };
+  if (!(ADMIN_CHECKS as readonly string[]).includes(inputs.adminCheck)) return { ok: false, reason: 'MALFORMED_PERMISSION_RESPONSE' };
+  if (inputs.adminCheck !== 'VERIFIED_ADMIN') return { ok: false, reason: ADMIN_CHECK_DENIAL[inputs.adminCheck] as AuthDenialReason };   // NOT_ADMIN, CHECK_FAILED and MALFORMED mint nothing; a failed check is NOT reported as NOT_ADMIN
   if (a.value.kind !== 'PSEUDONYM') return { ok: false, reason: 'NO_IDENTITY' };
   const body = {
     tenantId: inputs.tenantId, invocationId: inputs.invocationId, actor: a.value, roles: Object.freeze(sortedUnique(inputs.roles as RoleSlot[])), capabilities: Object.freeze(sortedUnique(inputs.capabilities as Capability[])),
@@ -97,7 +88,6 @@ export const CAPABILITY_ROLE: Readonly<Partial<Record<Capability, RoleSlot>>> = 
   REVIEW: 'REVIEWER', APPROVE: 'APPROVER', MANAGE_EXCEPTIONS: 'EXCEPTION_MANAGER', MANAGE_REMEDIATION: 'REMEDIATION_MANAGER',
 });
 
-export type VerifyResult = { valid: true; context: AuthContext; reason?: undefined } | { valid: false; reason: DecisionAuthReason; context?: undefined };
 
 /** Verify provenance (seal), tenant, invocation and lifetime. Never trusts the context's own fields: they are re-parsed and the seal recomputed. */
 export function verifyAuthContext(ctx: unknown, v: AuthVerifier, nowMs: number): VerifyResult {
@@ -130,8 +120,9 @@ export function authorize(ctx: unknown, capability: Capability, v: AuthVerifier,
   return need && c.roles.includes(need) ? { allow: true, capability } : deny('ROLE_NOT_ASSIGNED');
 }
 
-export const SOD_MODES = ['SEPARATION_REQUIRED', 'SINGLE_ADMIN_ALLOWED'] as const;
-export interface SodConfig { readonly mode: typeof SOD_MODES[number] }
+/** R66: the SoD modes and the config shape are the shared policy defaults (policyDefaults.ts): SEPARATION_REQUIRED by default, single administrator only by explicit opt-in. */
+export { SOD_MODES } from '../policyDefaults';
+export type { SodConfig } from '../policyDefaults';
 export type SeparationVerdict = { allow: true; separation: Exclude<SeparationFlag, 'NOT_APPLICABLE'>; reason?: undefined } | { allow: false; reason: AuthDenialReason; separation?: undefined };
 
 /**
@@ -143,5 +134,5 @@ export function evaluateSeparation(approver: ActorRef, contributors: readonly Ac
   if (!cfg || !SOD_MODES.includes(cfg.mode)) return { allow: false, reason: 'SELF_APPROVAL_PROHIBITED' };
   if (!approver || approver.kind !== 'PSEUDONYM' || !Array.isArray(contributors) || contributors.length === 0 || contributors.some(c => !c || c.kind !== 'PSEUDONYM')) return { allow: false, reason: 'NO_IDENTITY' };
   if (!contributors.some(c => isSameActor(approver, c))) return { allow: true, separation: 'SEPARATED' };
-  return cfg.mode === 'SINGLE_ADMIN_ALLOWED' ? { allow: true, separation: 'SINGLE_ADMIN' } : { allow: false, reason: 'SELF_APPROVAL_PROHIBITED' };
+  return cfg.mode === 'SINGLE_ADMIN_ALLOWED' && cfg.explicitOptIn === true ? { allow: true, separation: 'SINGLE_ADMIN' } : { allow: false, reason: 'SELF_APPROVAL_PROHIBITED' };
 }
