@@ -1,10 +1,11 @@
 /**
- * The ONLY file of the enterprise infra layer that imports Forge. It hands the real `kvs`, `WhereConditions.beginsWith` and the as-user Jira permission request to
- * `createForgeEnterpriseDeps`. Importing this file has no side effect beyond the imports; nothing is called until the deps provider is evaluated, which
- * the registry does only when at least one enterprise module is registered.
+ * The ONLY file of the enterprise infra layer that imports Forge (and the Node runtime primitives). It hands the real `kvs`, `WhereConditions.beginsWith`, the
+ * as-user Jira permission request, the random source, the timeout port and the environment to `createForgeEnterpriseDeps`. Importing this file has no side effect
+ * beyond the imports; nothing is called until the deps provider is evaluated, which the registry does only when at least one enterprise module is registered.
  */
 import api from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';
+import { randomBytes } from 'crypto';
 import type { ForgePorts } from './deps';
 // @ts-ignore route() is exported from @forge/api but TS definitions may lag (same pattern as security/requireJiraAdmin.ts)
 const { route } = require('@forge/api') as typeof import('@forge/api');
@@ -14,5 +15,8 @@ export function forgePorts(): ForgePorts {
     kvs,
     beginsWith: (prefix: string) => WhereConditions.beginsWith(prefix),
     requestMyPermissionsAsUser: () => (api as any).asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, { headers: { Accept: 'application/json' } }),
+    random: { bytes: (length: number) => Uint8Array.from(randomBytes(length)) },
+    timers: { start: (ms: number, onTimeout: () => void) => { const h = setTimeout(onTimeout, ms); return () => clearTimeout(h); } },
+    env: process.env,
   };
 }

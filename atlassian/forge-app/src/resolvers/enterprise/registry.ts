@@ -16,40 +16,65 @@
  * Dependencies are PORTS injected by the caller (an object, or a provider function evaluated only when a module exists, so an empty list never constructs an adapter) (gadget-resolver.ts builds them with the Forge adapters in src/infra/enterprise): kv, clock, sealer provider,
  * licence reader, permission probe, actor deriver. A handler receives them as `call.deps`; none is imported from Forge here.
  */
-import type { AuthDecision, AuthSealer, Capability, Clock } from '../../domain/enterprise/sharedContracts';
+import type { AuthContext, AuthRoleSlot, AuthSealer, AuthVerifier, Capability, Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
-import type { PermissionProbe } from '../../domain/enterprise/assurance/authorize';
+import type { PermissionProbe, SeparationOutcome } from '../../domain/enterprise/assurance/authorize';
+import type { LicensingConfig } from '../../domain/enterprise/assurance/licensing';
 import type { ActorRef } from '../../domain/enterprise/actorRef';
-import { CAPABILITY_TIER } from '../../domain/enterprise/capabilityTiers';
+import { CAPABILITY_TIER, FEATURE_POLICY, FEATURE_IDS, type FeatureId } from '../../domain/enterprise/capabilityTiers';
 import { CAPABILITIES } from '../../domain/enterprise/sharedContracts';
 import { RESOLVER_CLASSIFICATION, type ResolverClass } from '../../domain/enterprise/assurance/resolverClassification';
-import { createCapabilityGuard, createLicensedAdminOnly, type GuardDeps, type ResolverHandler } from './licensedAdminOnly';
+import { createCapabilityGuard, createLicensedAdminOnly, effectiveTier, type GuardDeps, type ResolverHandler } from './licensedAdminOnly';
+import type { ActorState, Attribution, AttributionClass, GuardedDecision } from './authority';
+export type { Authority, Attribution, AttributionClass, GuardedDecision } from './authority';
 
 export type EnterpriseClass = Extract<ResolverClass, 'ADMIN' | 'ADMIN_LICENSED'>;
-export interface EnterpriseKeyClassification { readonly class: EnterpriseClass; readonly capability: Capability }
+export interface EnterpriseKeyClassification {
+  readonly class: EnterpriseClass;
+  readonly capability: Capability;
+  /** Optional named feature: it may only RAISE the tier of its capability (EXPORT_PACK_V5, COLLECT_SCHEDULED, COMPARISON_DRIFT, ...); its capability must equal `capability`. */
+  readonly feature?: FeatureId;
+  /** NONE: no actor is stored (reads, free-floor collection/export/deletion: these must never be blocked by identity gating). PERSON_ATTRIBUTED_WRITE: refused with IDENTITY_PERSISTENCE_NOT_APPROVED unless an actor may be persisted. UNDECLARED is treated as PERSON_ATTRIBUTED_WRITE (fail closed) and reported by `enterpriseGaps`. */
+  readonly attribution?: AttributionClass;
+}
 
 /** Ports every enterprise handler may use. Implementations live in src/infra/enterprise (Forge) or tests (fakes). */
+export interface RoleSlotInput { readonly tenantId: string; readonly actor: ActorRef; readonly request: unknown }
 export interface EnterpriseDeps {
   readonly kv: KvStore;
   readonly clock: Clock;
-  /** Provides the keyed-hash sealer for AuthContext sealing; the secret stays behind this provider (never in domain code). */
+  /** Provides the keyed-hash sealer for AuthContext sealing; called ONCE per invocation (a fresh per-invocation key); the secret stays behind this provider. */
   readonly sealer: () => AuthSealer;
   /** Reads the raw `context.license` value of the server-side request (the entitlement mapper classifies it; this port never decides). */
   readonly license: { read(request: unknown): unknown };
-  /** Asks Jira whether the INVOKING user holds ADMINISTER (api.asUser); tri-state, a failure is not a denial. */
-  readonly permissions: PermissionProbe;
-  /** Derives the opaque ActorRef from the server-side accountId (installation secret behind it). */
-  readonly actors: { derive(accountId: string): ActorRef };
-  /** The central decision (Lane 5 `authorize` bound to inputs built from the request). */
-  readonly authorize: (capability: Capability, request: unknown) => Promise<AuthDecision>;
+  /** Asks Jira whether the INVOKING user holds ADMINISTER (api.asUser); tri-state, a failure is not a denial. `forRequest` returns a probe bound to one request (refuses without an invoking user). */
+  readonly permissions: PermissionProbe & { forRequest?(request: unknown): PermissionProbe };
+  /** Derives the opaque ActorRef from the server-side accountId (installation secret behind it). `resolve` adds the identity state and the ephemeral authorisation actor. */
+  readonly actors: { derive(accountId: string): ActorRef; resolve?(accountId: unknown, ephemeral: { hmacSha256Hex(message: string): string }): { readonly state: ActorState; readonly authActor: ActorRef; readonly storedActor: ActorRef; readonly persistable: boolean } };
+  /** The central decision (Lane 5 `authorize` bound to inputs built from the request). The third argument carries the per-key requirement. */
+  readonly authorize: (capability: Capability, request: unknown, requirement?: AuthRequirement) => Promise<GuardedDecision>;
+  /** Role slots granted by assignment records read from storage by the owning module (NEVER from the payload). Called only after a verified administrator and only for a persistable actor. */
+  readonly roleSlots?: (input: RoleSlotInput) => Promise<readonly AuthRoleSlot[]> | readonly AuthRoleSlot[];
+  /** Licensing configuration (grace, transition) and the remembered lapse observation loader (read lazily, only for paid capabilities after an administrator is verified). */
+  readonly licensing?: { readonly config: LicensingConfig; readonly loadObservation?: () => Promise<unknown> | unknown };
+  /** Platform invocation id when the platform exposes one (UNVERIFIED); otherwise the authoriser derives a per-invocation id from the invocation sealer. */
+  readonly platformInvocationId?: (request: unknown) => string | null;
 }
-export interface EnterpriseCall { readonly deps: EnterpriseDeps; readonly key: string; readonly capability: Capability }
+export type SeparationHook = (input: { readonly request: unknown; readonly actor: ActorRef; readonly deps: EnterpriseDeps }) => Promise<SeparationOutcome> | SeparationOutcome;
+export interface AuthRequirement { readonly feature?: FeatureId; readonly attribution: AttributionClass; readonly separation: ((actor: ActorRef) => Promise<SeparationOutcome> | SeparationOutcome) | null }
+export interface EnterpriseCall {
+  readonly deps: EnterpriseDeps; readonly key: string; readonly capability: Capability;
+  /** Sealed request-scoped context after an ALLOW (null only with doubles that return no authority). Never persist it. */
+  readonly auth: AuthContext | null; readonly verifier: AuthVerifier | null; readonly attribution: Attribution | null;
+}
 export type EnterpriseHandler = (request: unknown, call: EnterpriseCall) => Promise<unknown>;
 
 export interface EnterpriseResolverModule {
   readonly name: string;
   readonly resolvers: Readonly<Record<string, EnterpriseHandler>>;
   readonly classification: Readonly<Record<string, EnterpriseKeyClassification>>;
+  /** Separation-of-duties hook per key (compares the acting pseudonym with the originator of the subject). Runs LAST in the central decision. */
+  readonly separation?: Readonly<Record<string, SeparationHook>>;
 }
 export interface ResolverLike { define(key: string, handler: (request: any) => Promise<any>): unknown }
 
@@ -82,13 +107,33 @@ export function validateEnterpriseModules(modules: readonly EnterpriseResolverMo
       if (!c) { problems.push(`KEY_UNCLASSIFIED:${m.name}:${k}`); continue; }
       if (c.class !== 'ADMIN' && c.class !== 'ADMIN_LICENSED') { problems.push(`CLASS_NOT_ALLOWED:${m.name}:${k}:${String((c as { class?: unknown }).class)}`); continue; }
       if (!(CAPABILITIES as readonly string[]).includes(c.capability)) { problems.push(`CAPABILITY_UNKNOWN:${m.name}:${k}`); continue; }
-      const tier = CAPABILITY_TIER[c.capability];
+      if (c.capability === 'VIEW_PUBLIC_STATUS') { problems.push(`CAPABILITY_PUBLIC_NOT_ALLOWED:${m.name}:${k}`); continue; }
+      if (c.attribution !== undefined && c.attribution !== 'NONE' && c.attribution !== 'PERSON_ATTRIBUTED_WRITE') problems.push(`ATTRIBUTION_INVALID:${m.name}:${k}`);
+      if (c.feature !== undefined && (!(FEATURE_IDS as readonly string[]).includes(c.feature) || FEATURE_POLICY[c.feature].capability !== c.capability)) { problems.push(`FEATURE_INVALID:${m.name}:${k}`); continue; }
+      const tier = effectiveTier(c.capability, c.feature);
       if (c.class === 'ADMIN_LICENSED' && tier !== 'PAID') problems.push(`LICENSED_CLASS_ON_FREE_CAPABILITY:${m.name}:${k}`);
       if (c.class === 'ADMIN' && tier !== 'FREE') problems.push(`PAID_CAPABILITY_WITHOUT_LICENCE_GATE:${m.name}:${k}`);
     }
     for (const k of classKeys) if (!handlerKeys.includes(k)) problems.push(`CLASSIFICATION_WITHOUT_HANDLER:${m.name}:${k}`);
+    if (m.separation !== undefined) for (const k of Object.keys(m.separation)) if (!handlerKeys.includes(k) || typeof m.separation[k] !== 'function') problems.push(`SEPARATION_HOOK_INVALID:${m.name}:${k}`);
   }
   return problems;
+}
+
+/**
+ * SOFT findings that do not stop registration but must be closed before release (the CI fixture over all modules asserts none): a key without a declared
+ * attribution class (treated as person-attributed, so it is refused while identity persistence is off), and a capability that needs separation of duties
+ * (APPROVE) without a separation hook (the central decision then always refuses with SELF_APPROVAL_PROHIBITED: unreachable code).
+ */
+export function enterpriseGaps(modules: readonly EnterpriseResolverModule[]): string[] {
+  const gaps: string[] = [];
+  for (const m of modules) for (const k of Object.keys(m.resolvers).sort()) {
+    const c = m.classification[k];
+    if (!c) continue;
+    if (c.attribution === undefined) gaps.push(`ATTRIBUTION_UNDECLARED:${m.name}:${k}`);
+    if (c.capability === 'APPROVE' && !(m.separation && typeof m.separation[k] === 'function')) gaps.push(`SEPARATION_HOOK_MISSING:${m.name}:${k}`);
+  }
+  return gaps;
 }
 
 /** Rows for the Lane 5 resolver-classification gate, derived from the modules (so an enterprise key is covered automatically, never by a hand-edited row). */
@@ -110,15 +155,18 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
   if (!deps || !deps.kv || !deps.clock || typeof deps.sealer !== 'function' || !deps.license || !deps.permissions || !deps.actors || typeof deps.authorize !== 'function') {
     throw new EnterpriseRegistrationError('ENTERPRISE_DEPS_INVALID', ['kv', 'clock', 'sealer', 'license', 'permissions', 'actors', 'authorize']);
   }
-  const guardDeps: GuardDeps = { authorize: deps.authorize, ...guardHooks };
-  const licensed = createLicensedAdminOnly(guardDeps);
-  const free = createCapabilityGuard(guardDeps);
   const defined: string[] = [];
   for (const m of modules) for (const key of Object.keys(m.resolvers).sort()) {
     const c = m.classification[key]; const handler = m.resolvers[key];
-    const call: EnterpriseCall = { deps, key, capability: c.capability };
-    const bound: ResolverHandler = (request) => handler(request, call);
-    resolver.define(key, c.class === 'ADMIN_LICENSED' ? licensed(key, c.capability, bound) : free(key, c.capability, bound));
+    const hook = m.separation?.[key];
+    const requirementFor = (request: unknown): AuthRequirement => ({
+      feature: c.feature, attribution: c.attribution ?? 'PERSON_ATTRIBUTED_WRITE',
+      separation: hook ? (actor) => hook({ request, actor, deps }) : null,
+    });
+    const guardDeps: GuardDeps = { authorize: (capability, request) => deps.authorize(capability, request, requirementFor(request)), ...guardHooks };
+    const guard = c.class === 'ADMIN_LICENSED' ? createLicensedAdminOnly(guardDeps) : createCapabilityGuard(guardDeps);
+    const bound: ResolverHandler = (request, authority) => handler(request, { deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null });
+    resolver.define(key, guard(key, c.capability, bound, c.feature ? { feature: c.feature } : {}));
     defined.push(key);
   }
   return defined;

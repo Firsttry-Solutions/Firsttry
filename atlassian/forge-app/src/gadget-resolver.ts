@@ -85,6 +85,7 @@ import { registerEnterpriseModules } from './resolvers/enterprise/registry';
 import { ENTERPRISE_MODULES } from './resolvers/enterprise/modules';
 import { createForgeEnterpriseDeps } from './infra/enterprise/deps';
 import { forgePorts } from './infra/enterprise/forgeRuntime';
+import { createGuardHooks } from './infra/enterprise/guardHooks';
 import { readLive, liveHistory } from './infra/retention';
 
 /** What the evidence actually covers, stated plainly. Single source for every customer-visible scope statement. */
@@ -336,7 +337,7 @@ resolver.define('ft_smokeIdentity_v1', adminOnly('ft_smokeIdentity_v1', async ()
 }));
 
 // R66 enterprise modules: the list is EMPTY, so this registers nothing and the shipped behaviour is unchanged. Builders add a module in src/resolvers/enterprise/modules.ts only.
-registerEnterpriseModules(resolver, ENTERPRISE_MODULES, () => createForgeEnterpriseDeps(forgePorts()));
+registerEnterpriseModules(resolver, ENTERPRISE_MODULES, () => createForgeEnterpriseDeps(forgePorts()), createGuardHooks({ log: (l) => console.log(l), error: (l) => console.error(l) }));
 
 // CRITICAL: Export as 'handler' - this is what Forge expects from manifest
 // Schedule management resolvers (ft_v565_schedule_*) were removed together with the scheduled triggers: nothing in the product used them.

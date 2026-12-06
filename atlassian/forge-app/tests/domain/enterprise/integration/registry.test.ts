@@ -154,20 +154,26 @@ describe('the guard factories', () => {
   });
 });
 
-describe('Forge adapter shells', () => {
-  const ports = (resp: unknown) => ({ kvs: {}, beginsWith: (p: string) => p, requestMyPermissionsAsUser: async () => resp as never });
-  it('the unwired ports throw a named error (fail closed) and nothing pretends to work', () => {
+describe('Forge adapter assembly (R66 runtime F: sealer, actors and authorize are wired; the former not-wired tests are replaced)', () => {
+  const rnd = { bytes: (n: number) => Uint8Array.from({ length: n }, (_, i) => i + 1) };
+  const ports = (resp: unknown) => ({ kvs: {}, beginsWith: (p: string) => p, requestMyPermissionsAsUser: async () => resp as never, random: rnd });
+  const ADMIN = { ok: true, json: async () => ({ permissions: { ADMINISTER: { havePermission: true } } }) };
+  const REQ = { context: { accountId: 'SYN_admin_0001', cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', installContext: 'ari:cloud:jira::site/aaaaaaaa-1111-2222-3333-444444444444', license: { active: true } } };
+  it('sealer, actors and authorize no longer throw ENTERPRISE_ADAPTER_NOT_WIRED: the sealer seals, actors are NONE while identity persistence is OFF', () => {
     const d = createForgeEnterpriseDeps(ports({}));
-    for (const f of [() => d.sealer(), () => d.actors.derive('a'), () => d.authorize('COLLECT', {})]) expect(f).toThrow(EnterpriseAdapterNotWiredError);
+    expect(d.sealer().seal('m')).toMatch(/^[0-9a-f]{64}$/);
+    expect(d.actors.derive('SYN_admin_0001')).toMatchObject({ kind: 'NONE' });
+    expect(EnterpriseAdapterNotWiredError.name).toBe('EnterpriseAdapterNotWiredError');
   });
-  it('an unwired authorize behind the guard is an explicit PERMISSION_CHECK_FAILED denial and the handler never runs', async () => {
-    const d = createForgeEnterpriseDeps(ports({}));
-    const handler = vi.fn();
-    const g = createLicensedAdminOnly({ authorize: async (c, r) => d.authorize(c, r) })('k', 'MANAGE_CAMPAIGNS', handler);
-    expect(await g({})).toMatchObject({ ok: false, debugCode: 'PERMISSION_CHECK_FAILED' }); expect(handler).not.toHaveBeenCalled();
+  it('the wired authorize behind the guard allows a verified licensed administrator and refuses an unlicensed one without running the handler', async () => {
+    const d = createForgeEnterpriseDeps(ports(ADMIN));
+    const handler = vi.fn(async () => ({ ok: true }));
+    const g = createLicensedAdminOnly({ authorize: async (c, r) => d.authorize(c, r, { attribution: 'NONE', separation: null }) })('k', 'MANAGE_CAMPAIGNS', handler);
+    expect(await g(REQ)).toEqual({ ok: true }); expect(handler).toHaveBeenCalledTimes(1);
+    expect(await g({ context: { ...REQ.context, license: { active: false } } })).toMatchObject({ ok: false, debugCode: 'LICENSE_REQUIRED' }); expect(handler).toHaveBeenCalledTimes(1);
   });
   it('the permission probe is tri-state: GRANTED, DENIED, ERROR (429) and MALFORMED are distinct', async () => {
-    const mk = (resp: unknown) => createForgeEnterpriseDeps(ports(resp)).permissions.administrator();
+    const mk = (resp: unknown) => createForgeEnterpriseDeps(ports(resp)).permissions.forRequest!(REQ).administrator();
     expect(await mk({ ok: true, json: async () => ({ permissions: { ADMINISTER: { havePermission: true } } }) })).toBe('GRANTED');
     expect(await mk({ ok: true, json: async () => ({ permissions: { ADMINISTER: { havePermission: false } } }) })).toBe('DENIED');
     expect(await mk({ ok: false, status: 429, json: async () => ({}) })).toBe('ERROR');
@@ -178,5 +184,8 @@ describe('Forge adapter shells', () => {
     expect(d.license.read({ context: { license: { active: true } }, license: { active: false }, call: { payload: { license: 1 } } })).toEqual({ active: true });
     expect(d.license.read({ license: { active: true } })).toBeUndefined(); expect(d.license.read(null)).toBeUndefined();
   });
-  it('invalid forge ports are refused', () => { expect(() => createForgeEnterpriseDeps({} as never)).toThrow('FORGE_PORTS_INVALID'); });
+  it('invalid forge ports are refused (including a missing random source)', () => {
+    expect(() => createForgeEnterpriseDeps({} as never)).toThrow('FORGE_PORTS_INVALID');
+    expect(() => createForgeEnterpriseDeps({ kvs: {}, beginsWith: () => 1, requestMyPermissionsAsUser: async () => ({}) as never } as never)).toThrow('FORGE_PORTS_INVALID');
+  });
 });

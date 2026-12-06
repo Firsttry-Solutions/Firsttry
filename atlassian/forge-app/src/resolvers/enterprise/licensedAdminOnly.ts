@@ -16,9 +16,11 @@
  *    envelope vocabulary is used.
  */
 import { CAPABILITIES, type AuditEvent, type AuthDecision, type AuthDenialReason, type Capability } from '../../domain/enterprise/sharedContracts';
-import { CAPABILITY_TIER, type Tier } from '../../domain/enterprise/capabilityTiers';
+import { CAPABILITY_TIER, FEATURE_POLICY, type FeatureId, type Tier } from '../../domain/enterprise/capabilityTiers';
+import type { Authority, GuardedDecision } from './authority';
 
-export type ResolverHandler = (request: unknown) => Promise<unknown>;
+/** The handler receives the request and, after an ALLOW from the runtime authoriser, the request-scoped authority (sealed context, verifier, attribution). */
+export type ResolverHandler = (request: unknown, authority?: Authority) => Promise<unknown>;
 
 export interface DenialEnvelope {
   readonly ok: false;
@@ -27,12 +29,14 @@ export interface DenialEnvelope {
   readonly debugCode: AuthDenialReason;
   /** True when the caller may simply try again (the permission could not be established); false for a verdict. */
   readonly retryable: boolean;
+  /** Set only when the permission could not be established (finding F06G): the stable client-facing code for "try again", never a verdict. */
+  readonly errorCode?: 'ADMIN_CHECK_UNAVAILABLE';
 }
 export interface ErrorEnvelope { readonly ok: false; readonly status: 'ERROR'; readonly reason: string; readonly debugCode: string }
 
 export interface GuardDeps {
   /** The central decision (Lane 5 `authorize` bound to the inputs built from this request). May throw: a throw is converted to PERMISSION_CHECK_FAILED. */
-  authorize(capability: Capability, request: unknown): Promise<AuthDecision>;
+  authorize(capability: Capability, request: unknown): Promise<AuthDecision | GuardedDecision>;
   /** Optional audit sink; receives one value per call. */
   audit?(event: { name: string; capability: Capability; decision: AuthDecision }): Promise<AuditEvent | void> | AuditEvent | void;
   /** Receives every failure that the wrapper converts into a value (decision threw, audit sink failed, handler threw): reported, never swallowed. The call outcome is the explicit envelope. */
@@ -55,21 +59,31 @@ const MESSAGES: Readonly<Record<AuthDenialReason, { status: DenialEnvelope['stat
 /** The only mapping from a denial to the envelope a client sees. A reason outside the contract maps to the most conservative envelope (non-retryable FORBIDDEN). */
 export function denialEnvelope(reason: AuthDenialReason): DenialEnvelope {
   const m = MESSAGES[reason] ?? MESSAGES.NOT_ADMINISTRATOR;
-  return Object.freeze({ ok: false as const, status: m.status, reason: m.reason, debugCode: MESSAGES[reason] ? reason : 'NOT_ADMINISTRATOR', retryable: m.retryable });
+  const unavailable = reason === 'PERMISSION_CHECK_FAILED' || reason === 'MALFORMED_PERMISSION_RESPONSE';
+  return Object.freeze({ ok: false as const, status: m.status, reason: m.reason, debugCode: MESSAGES[reason] ? reason : 'NOT_ADMINISTRATOR', retryable: m.retryable, ...(unavailable ? { errorCode: 'ADMIN_CHECK_UNAVAILABLE' as const } : {}) });
 }
 
 const isCapability = (c: unknown): c is Capability => typeof c === 'string' && (CAPABILITIES as readonly string[]).includes(c);
 const errorEnvelope = (name: string): ErrorEnvelope => Object.freeze({ ok: false as const, status: 'ERROR' as const, reason: 'Service temporarily unavailable. Please try again.', debugCode: `${name}_ERR` });
 
+/** Effective tier: a feature may only RAISE the tier of its capability (format-5 export, scheduled collection), never lower it. */
+export function effectiveTier(capability: Capability, feature?: FeatureId): Tier {
+  if (feature === undefined) return CAPABILITY_TIER[capability];
+  const p = FEATURE_POLICY[feature];
+  if (!p || p.capability !== capability) throw new Error(`GUARD_FEATURE_MISMATCH:${String(feature)}`);
+  return p.tier === 'PAID' || CAPABILITY_TIER[capability] === 'PAID' ? 'PAID' : 'FREE';
+}
+
 function build(requiredTier: Tier, deps: GuardDeps) {
   if (!deps || typeof deps.authorize !== 'function') throw new Error('GUARD_DEPS_INVALID');
-  return function guard(name: string, capability: Capability, handler: ResolverHandler): ResolverHandler {
+  return function guard(name: string, capability: Capability, handler: ResolverHandler, opts: { feature?: FeatureId } = {}): ResolverHandler {
     if (typeof name !== 'string' || name === '') throw new Error('GUARD_NAME_INVALID');
     if (!isCapability(capability)) throw new Error('GUARD_CAPABILITY_UNKNOWN');
     if (typeof handler !== 'function') throw new Error('GUARD_HANDLER_INVALID');
-    if (CAPABILITY_TIER[capability] !== requiredTier) throw new Error(`GUARD_TIER_MISMATCH:${capability}:${CAPABILITY_TIER[capability]}`);
+    const tier = effectiveTier(capability, opts.feature);
+    if (tier !== requiredTier) throw new Error(`GUARD_TIER_MISMATCH:${capability}:${tier}`);
     return async (request: unknown): Promise<unknown> => {
-      let decision: AuthDecision;
+      let decision: AuthDecision | GuardedDecision;
       try {
         decision = await deps.authorize(capability, request);
       } catch (e) {
@@ -83,8 +97,10 @@ function build(requiredTier: Tier, deps: GuardDeps) {
         return denialEnvelope(decision && typeof decision === 'object' && 'reason' in decision ? (decision.reason as AuthDenialReason) : 'NO_IDENTITY');
       }
       if (decision.capability !== capability) return denialEnvelope('ROLE_NOT_ASSIGNED');   // an allow for another capability is not an allow for this one
+      const g = decision as GuardedDecision;
+      if (g.refusal) return g.refusal;   // administrator-verified and licensed, but refused before the handler (for example identity persistence not approved): nothing ran
       try {
-        return await handler(request);
+        return await handler(request, g.authority);
       } catch (e) {
         if (deps.onError) deps.onError(name, 'HANDLER', e);
         return errorEnvelope(name);
@@ -94,10 +110,10 @@ function build(requiredTier: Tier, deps: GuardDeps) {
 }
 
 /** Wrapper for a PAID capability: administrator first, then the licence (both inside `deps.authorize`). */
-export function createLicensedAdminOnly(deps: GuardDeps): (name: string, capability: Capability, handler: ResolverHandler) => ResolverHandler {
+export function createLicensedAdminOnly(deps: GuardDeps): (name: string, capability: Capability, handler: ResolverHandler, opts?: { feature?: FeatureId }) => ResolverHandler {
   return build('PAID', deps);
 }
 /** Wrapper for a FREE-floor capability of an enterprise module (administrator only; never licence-gated). */
-export function createCapabilityGuard(deps: GuardDeps): (name: string, capability: Capability, handler: ResolverHandler) => ResolverHandler {
+export function createCapabilityGuard(deps: GuardDeps): (name: string, capability: Capability, handler: ResolverHandler, opts?: { feature?: FeatureId }) => ResolverHandler {
   return build('FREE', deps);
 }
