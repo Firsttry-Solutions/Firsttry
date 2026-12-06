@@ -194,7 +194,6 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   const enabledSinceMs = firstSlot ?? latestSlotStart(now, assignment);
   const config = { ...DEFAULT_SCHEDULE_CONFIG, enabled: true };
   const health = analyzeRunLedger({ records, config, assignment, nowMs: now, enabledSinceMs, entitlement: assessment.state, killSwitch: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }, startedStaleAfterMs: STARTED_STALE_AFTER_MS });
-  for (const r of health.recommended) if (await ledger.append(r.slotStartUtc, r.status, { reason: r.reason })) ledgerRecords++;
 
   let admission: string | null = null; let slot: string | null = null;
   if (health.state !== 'BREAKER_OPEN' && health.state !== 'LEDGER_INVALID') {
@@ -213,5 +212,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
       }
     }
   }
+  // Recommended ledger records (INTERRUPTED, MISSED_SLOT) are applied AFTER admission and never for the slot admitted now: a first run after opt-in must not be pre-empted by a MISSED record.
+  for (const r of health.recommended) if (r.slotStartUtc !== slot && (await ledger.append(r.slotStartUtc, r.status, { reason: r.reason }))) ledgerRecords++;
   return report('RAN', { woken: events.length, expired, admission, slot, health, ledgerRecords, queueBlocked, audit });
 }
