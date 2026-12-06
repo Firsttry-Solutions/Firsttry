@@ -73,20 +73,20 @@ export function validateDecisionPayload(p: Record<string, JsonValue>): string[] 
 
 export interface ApprovalPayload {
   payloadVersion: 1; outcome: ApprovalOutcome; target: { kind: ApprovalTargetKind; recordId: string; contentHash: string };
-  reviewItemId: string | null; campaignId: string | null; reasonCode: string | null; reason: string | null; separation: SeparationFlag; requestFingerprint: string;
+  reviewItemId: string | null; campaignId: string | null; reasonCode: string | null; reason: string | null; separation: SeparationFlag; /** Permanent disclosure: true only when an actor separated from every reviewer approved. Product flag, not a compliance claim. */ independentApprovalEstablished: boolean; requestFingerprint: string;
 }
 export const approvalFingerprint = (p: Pick<ApprovalPayload, 'outcome' | 'target' | 'reviewItemId' | 'campaignId' | 'reasonCode' | 'reason'>): string =>
   contentHashOf({ k: 'APPROVAL', outcome: p.outcome, target: p.target, reviewItemId: p.reviewItemId, campaignId: p.campaignId, reasonCode: p.reasonCode, reason: p.reason });
 
 const checkApproval = compileStrict({
   type: 'object', additionalProperties: false,
-  required: ['payloadVersion', 'outcome', 'target', 'reviewItemId', 'campaignId', 'reasonCode', 'reason', 'separation', 'requestFingerprint'],
+  required: ['payloadVersion', 'outcome', 'target', 'reviewItemId', 'campaignId', 'reasonCode', 'reason', 'separation', 'independentApprovalEstablished', 'requestFingerprint'],
   properties: {
     payloadVersion: { const: PAYLOAD_VERSION }, outcome: { enum: [...APPROVAL_OUTCOMES] },
     target: { type: 'object', additionalProperties: false, required: ['kind', 'recordId', 'contentHash'], properties: { kind: { enum: [...APPROVAL_TARGET_KINDS] }, recordId: { type: 'string', pattern: RECORD_ID }, contentHash: { type: 'string', pattern: HEX64.source } } },
     reviewItemId: { anyOf: [{ type: 'null' }, itemProps.reviewItemId] }, campaignId: { anyOf: [{ type: 'null' }, { type: 'string', pattern: '^cmp_[0-9a-f]{32}$' }] },
     reasonCode: { anyOf: [{ type: 'null' }, { enum: [...ESCALATION_REASONS] }] }, reason: { anyOf: [{ type: 'null' }, { type: 'string' }] },
-    separation: { enum: [...SEPARATION_FLAGS] }, requestFingerprint: { type: 'string', pattern: HEX64.source },
+    separation: { enum: [...SEPARATION_FLAGS] }, independentApprovalEstablished: { type: 'boolean' }, requestFingerprint: { type: 'string', pattern: HEX64.source },
   },
 });
 export function validateApprovalPayload(p: Record<string, JsonValue>): string[] {
@@ -101,6 +101,7 @@ export function validateApprovalPayload(p: Record<string, JsonValue>): string[] 
   if (a.outcome === 'REJECTED') { const j = validateJustification(a.reason); if (!j.ok || j.text !== a.reason) bad.push('APPROVAL_REJECTION_REASON_INVALID'); if (a.reasonCode !== null) bad.push('APPROVAL_REASON_CODE_NOT_ALLOWED'); }
   if (a.outcome === 'ESCALATED' && a.reasonCode === null) bad.push('APPROVAL_ESCALATION_REASON_REQUIRED');
   if (a.outcome !== 'REJECTED' && a.reason !== null) bad.push('APPROVAL_REASON_TEXT_ONLY_FOR_REJECTION');
+  if (a.independentApprovalEstablished !== (a.outcome === 'APPROVED' && a.separation === 'SEPARATED')) bad.push('APPROVAL_INDEPENDENCE_FLAG_INCONSISTENT');
   if (a.requestFingerprint !== approvalFingerprint(a)) bad.push('APPROVAL_FINGERPRINT_MISMATCH');
   return bad;
 }
@@ -108,7 +109,7 @@ export function validateApprovalPayload(p: Record<string, JsonValue>): string[] 
 // ---- EXCEPTION -----------------------------------------------------------------------------------------------------------------------------------
 
 export interface ExceptionPayload extends ItemBinding {
-  payloadVersion: 1; scope: typeof EXCEPTION_SCOPE; decision: RecordRef; approval: RecordRef; separation: 'SEPARATED' | 'SINGLE_ADMIN'; justification: string;
+  payloadVersion: 1; scope: typeof EXCEPTION_SCOPE; decision: RecordRef; approval: RecordRef; separation: 'SEPARATED' | 'SINGLE_ADMIN'; independentApprovalEstablished: boolean; justification: string;
   startsAtUtc: string; expiresAtUtc: string; reviewByUtc: string; renewsRecordId: string | null; revoked: boolean; revokeReasonCode: string | null; evidence: EvidenceRef; policyVersion: PolicyRef; requestFingerprint: string;
 }
 export interface ExceptionFingerprintFields { reviewItemId: string; findingId: string; projectId: string; decisionRecordId: string; approvalRecordId: string; justification: string; expiresAtUtc: string; reviewByUtc: string; renewsRecordId: string | null; revoked: boolean; revokeReasonCode: string | null }
@@ -117,9 +118,9 @@ export const exceptionFingerprint = (f: ExceptionFingerprintFields): string =>
 
 const checkException = compileStrict({
   type: 'object', additionalProperties: false,
-  required: ['payloadVersion', ...itemRequired, 'scope', 'decision', 'approval', 'separation', 'justification', 'startsAtUtc', 'expiresAtUtc', 'reviewByUtc', 'renewsRecordId', 'revoked', 'revokeReasonCode', 'evidence', 'policyVersion', 'requestFingerprint'],
+  required: ['payloadVersion', ...itemRequired, 'scope', 'decision', 'approval', 'separation', 'independentApprovalEstablished', 'justification', 'startsAtUtc', 'expiresAtUtc', 'reviewByUtc', 'renewsRecordId', 'revoked', 'revokeReasonCode', 'evidence', 'policyVersion', 'requestFingerprint'],
   properties: {
-    payloadVersion: { const: PAYLOAD_VERSION }, ...itemProps, scope: { const: EXCEPTION_SCOPE }, decision: RECORD_REF, approval: RECORD_REF, separation: { enum: ['SEPARATED', 'SINGLE_ADMIN'] },
+    payloadVersion: { const: PAYLOAD_VERSION }, ...itemProps, scope: { const: EXCEPTION_SCOPE }, decision: RECORD_REF, approval: RECORD_REF, separation: { enum: ['SEPARATED', 'SINGLE_ADMIN'] }, independentApprovalEstablished: { type: 'boolean' },
     justification: { type: 'string' }, startsAtUtc: UTC, expiresAtUtc: UTC, reviewByUtc: UTC, renewsRecordId: { anyOf: [{ type: 'null' }, { type: 'string', pattern: '^exc_[0-9a-f]{32}$' }] }, revoked: { type: 'boolean' }, revokeReasonCode: { anyOf: [{ type: 'null' }, { type: 'string', pattern: CODE }] },
     evidence: { type: 'object' }, policyVersion: POLICY_REF, requestFingerprint: { type: 'string', pattern: HEX64.source },
   },
@@ -136,6 +137,7 @@ export function validateExceptionPayload(p: Record<string, JsonValue>): string[]
   if (!(t > s)) bad.push('EXCEPTION_EXPIRY_NOT_AFTER_START');
   else if (t - s > LIMITS.EXCEPTION_ABSOLUTE_MAX_DAYS * DAY_MS) bad.push('EXCEPTION_DURATION_EXCEEDS_ABSOLUTE_MAXIMUM');
   if (!(r > s && r <= t)) bad.push('EXCEPTION_REVIEW_DATE_OUT_OF_RANGE');
+  if (x.independentApprovalEstablished !== (x.separation === 'SEPARATED')) bad.push('EXCEPTION_INDEPENDENCE_FLAG_INCONSISTENT');
   if (x.revoked !== (x.revokeReasonCode !== null)) bad.push('EXCEPTION_REVOCATION_FIELDS_INCONSISTENT');
   if (!evidenceOk(x.evidence)) bad.push('EXCEPTION_EVIDENCE_INVALID');
   if (x.requestFingerprint !== exceptionFingerprint({ ...x, decisionRecordId: x.decision.recordId, approvalRecordId: x.approval.recordId })) bad.push('EXCEPTION_FINGERPRINT_MISMATCH');

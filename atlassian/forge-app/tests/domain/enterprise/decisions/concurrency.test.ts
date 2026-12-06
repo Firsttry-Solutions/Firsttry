@@ -1,7 +1,7 @@
 /** Lane 3B: concurrent decisions, ledger integrity and the in-memory store's atomicity. The loser of a race writes nothing. */
 import { describe, it, expect } from 'vitest';
 import { InMemoryGovernanceStore } from '../../../../src/domain/enterprise/decisions';
-import { ACTOR_A, ACTOR_B, ACTOR_C, ITEM_1, ctx, harness, DAY } from '../../../__mocks__/decisions-fixtures';
+import { VERIFIER, ACTOR_A, ACTOR_B, ACTOR_C, ITEM_1, ctx, harness, DAY } from '../../../__mocks__/decisions-fixtures';
 
 const decisionReq = (h: ReturnType<typeof harness>, over: Record<string, unknown>) => ({
   reviewItemId: ITEM_1, findingId: 'ANYONE_BROWSE', projectId: '10001', outcome: 'DEFER', justification: 'Waiting for the vendor reply this week.', expectedEvidenceContentHash: 'a'.repeat(64), expectedHeadVersion: 0, ...over,
@@ -74,7 +74,7 @@ describe('ledger integrity fails closed', () => {
       await s.transact(keys.map(k => ({ key: k, expectVersion: null, value: h.store.snapshot()[k].value })));
       await s.transact([{ key, expectVersion: 1, value }]);
       // re-point a fresh service at the damaged store
-      const svc = new (h.svc.constructor as any)({ store: s, clock: h.clock, reviewItems: { getReviewItem: async () => h.items.get(ITEM_1) }, campaigns: { getCampaignSignoff: async () => null }, evidence: { observe: async () => ({ availability: 'MISSING' }) }, config: { sod: { mode: 'SEPARATION_REQUIRED' }, exceptionMaxDurationDays: 90, exceptionMaxReviewIntervalDays: 30, remediationMaxDays: 180, verificationMaxAgeMs: 14 * DAY } });
+      const svc = new (h.svc.constructor as any)({ store: s, clock: h.clock, auth: VERIFIER, reviewItems: { getReviewItem: async () => h.items.get(ITEM_1) }, campaigns: { getCampaignSignoff: async () => null }, evidence: { observe: async () => ({ availability: 'MISSING' }) }, config: { sod: { mode: 'SEPARATION_REQUIRED' }, exceptionMaxDurationDays: 90, exceptionMaxReviewIntervalDays: 30, remediationMaxDays: 90, remediationDeadlineDaysBySeverity: {}, verificationMaxAgeMs: 14 * DAY } });
       expect(await svc.getItemStatus(ctx(), ITEM_1)).toMatchObject({ status: 'REFUSED', code });
     };
     const head = JSON.parse(headCell.value);
@@ -90,7 +90,7 @@ describe('ledger integrity fails closed', () => {
     const copy = new InMemoryGovernanceStore();
     const snap = h.store.snapshot();
     await copy.transact(Object.keys(snap).filter(k => k !== rec).map(k => ({ key: k, expectVersion: null, value: snap[k].value })));
-    const svc = new (h.svc.constructor as any)({ store: copy, clock: h.clock, reviewItems: { getReviewItem: async () => h.items.get(ITEM_1) }, campaigns: { getCampaignSignoff: async () => null }, evidence: { observe: async () => ({ availability: 'MISSING' }) }, config: { sod: { mode: 'SEPARATION_REQUIRED' }, exceptionMaxDurationDays: 90, exceptionMaxReviewIntervalDays: 30, remediationMaxDays: 180, verificationMaxAgeMs: 14 * DAY } });
+    const svc = new (h.svc.constructor as any)({ store: copy, clock: h.clock, auth: VERIFIER, reviewItems: { getReviewItem: async () => h.items.get(ITEM_1) }, campaigns: { getCampaignSignoff: async () => null }, evidence: { observe: async () => ({ availability: 'MISSING' }) }, config: { sod: { mode: 'SEPARATION_REQUIRED' }, exceptionMaxDurationDays: 90, exceptionMaxReviewIntervalDays: 30, remediationMaxDays: 90, remediationDeadlineDaysBySeverity: {}, verificationMaxAgeMs: 14 * DAY } });
     expect(await svc.getItemStatus(ctx(), ITEM_1)).toMatchObject({ status: 'REFUSED', code: 'LEDGER_RECORD_MISSING' });
   });
 });

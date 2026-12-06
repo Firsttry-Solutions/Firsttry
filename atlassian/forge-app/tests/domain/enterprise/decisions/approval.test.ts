@@ -1,6 +1,6 @@
 /** Lane 3B: approval, rejection, escalation (kind APPROVAL) and segregation of duties as enforced by the service. */
 import { describe, it, expect } from 'vitest';
-import { ACTOR_A, ACTOR_B, ACTOR_C, CAMPAIGN_1, ITEM_1, ctx, harness } from '../../../__mocks__/decisions-fixtures';
+import { SEALER, issueFor, ACTOR_A, ACTOR_B, ACTOR_C, CAMPAIGN_1, ITEM_1, ctx, harness } from '../../../__mocks__/decisions-fixtures';
 import { NO_ACTOR } from '../../../../src/domain/enterprise/actorRef';
 import { issueAuthContext } from '../../../../src/domain/enterprise/decisions';
 
@@ -57,8 +57,11 @@ describe('segregation of duties', () => {
   it('an unattributed approver is denied by authorisation (NO_IDENTITY)', async () => {
     const h = harness();
     const d = await h.decide();
-    const a = await h.approve(d, {}, issueAuthContext(NO_ACTOR, ['APPROVER']));
-    expect(a).toMatchObject({ status: 'REFUSED', code: 'AUTH_DENIED', reasons: ['NO_IDENTITY'] });
+    expect(issueFor(NO_ACTOR, ['APPROVER'])).toMatchObject({ ok: false, reason: 'NO_IDENTITY' });
+    const handBuilt = { ...ctx(ACTOR_B, ['APPROVER']), actor: NO_ACTOR };
+    const a = await h.approve(d, {}, handBuilt);
+    expect(a).toMatchObject({ status: 'REFUSED', code: 'AUTH_DENIED' });
+    void issueAuthContext; void SEALER;
   });
   it('a reviewer without the APPROVER slot cannot approve; a forged slot does nothing', async () => {
     const h = harness();

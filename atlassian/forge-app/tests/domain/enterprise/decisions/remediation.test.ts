@@ -30,8 +30,8 @@ describe('creating a remediation', () => {
     await planned(h);
     expect(await h.plan({ status: 'IN_PROGRESS' })).toMatchObject({ code: 'REMEDIATION_INITIAL_STATUS_MUST_BE_OPEN' });
     expect(await h.plan({ deadlineUtc: iso(h.clock.t - 1) })).toMatchObject({ code: 'DEADLINE_IN_PAST' });
-    expect(await h.plan({ deadlineUtc: iso(h.clock.t + 181 * DAY) })).toMatchObject({ code: 'DEADLINE_EXCEEDS_MAXIMUM' });
-    expect((await h.plan({ deadlineUtc: iso(h.clock.t + 180 * DAY) })).status).toBe('APPLIED');
+    expect(await h.plan({ deadlineUtc: iso(h.clock.t + 91 * DAY) })).toMatchObject({ code: 'DEADLINE_EXCEEDS_MAXIMUM' });
+    expect((await h.plan({ deadlineUtc: iso(h.clock.t + 90 * DAY) })).status).toBe('APPLIED');
   });
   it('the owner is a role label, never a person: e-mail, account-id and free-text shapes are refused', async () => {
     const h = harness();
