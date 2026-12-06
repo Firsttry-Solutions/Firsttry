@@ -20,9 +20,9 @@ import { isEvidenceSufficient, validateEvidenceRef } from '../evidenceRef';
 import { appendRecord, createGovernanceRecord, deriveRecordId, validateIdempotencyKey, validateGovernanceRecord, type GovernanceRecord, type RecordKind, type SupersedesPointer } from '../governanceRecord';
 import type { AuditEvent, Capability, Clock, Page, PageRequest } from '../sharedContracts';
 import { recordKey } from '../storageKeys';
-import { authorize, evaluateSeparation, isIssuedAuthContext, type AuthContext, type AuthSealer } from './authz';
+import { authorize, evaluateSeparation, type AuthContext, type AuthVerifier } from './authz';
 import type { DecisionConfig } from './config';
-import { validateDecisionConfig } from './config';
+import { resolveDecisionConfig } from './config';
 import {
   APPROVAL_OUTCOMES, DAY_MS, DECISION_OUTCOMES, ESCALATION_REASONS, EXCEPTION_SCOPE, LIMITS, PAYLOAD_VERSION, REMEDIATION_MANUAL_TRANSITIONS, REMEDIATION_PRIORITIES, REMEDIATION_STATUSES,
   isValidInstantMs, isoFromMs, type ApprovalOutcome, type DecisionOutcome, type RemediationPriority, type RemediationStatus,
@@ -40,7 +40,7 @@ import {
 } from './payloads';
 
 export interface DecisionServiceDeps {
-  store: GovernanceStore; clock: Clock; /** Verifies AuthContext seals (injected per installation; no module-level registry). */ sealer: AuthSealer; reviewItems: ReviewItemPort; campaigns: CampaignSignoffPort; evidence: OutcomeEvidencePort; config: DecisionConfig;
+  store: GovernanceStore; clock: Clock; /** Per-invocation verifier: sealer, expected tenant and invocation id (supplied by the caller; no module-level registry). */ auth: AuthVerifier; reviewItems: ReviewItemPort; campaigns: CampaignSignoffPort; evidence: OutcomeEvidencePort; config: DecisionConfig;
 }
 export type MutationStatus = 'APPLIED' | 'REPLAY' | 'CONFLICT' | 'REFUSED';
 export interface MutationResult {
@@ -96,8 +96,8 @@ const utcField = (r: Record<string, unknown>, k: string, code: string, errors: s
 export class DecisionService {
   private readonly d: DecisionServiceDeps;
   constructor(deps: DecisionServiceDeps) {
-    if (!deps || !deps.store || !deps.clock || !deps.reviewItems || !deps.campaigns || !deps.evidence || !deps.sealer || typeof deps.sealer.seal !== 'function') throw new Error('DECISION_SERVICE_DEPENDENCY_MISSING');
-    const c = validateDecisionConfig(deps.config);
+    if (!deps || !deps.store || !deps.clock || !deps.reviewItems || !deps.campaigns || !deps.evidence || !deps.auth || !deps.auth.sealer || typeof deps.auth.sealer.seal !== 'function') throw new Error('DECISION_SERVICE_DEPENDENCY_MISSING');
+    const c = resolveDecisionConfig(deps.config);
     if (!c.ok) throw new Error('DECISION_CONFIG_INVALID');
     this.d = { ...deps, config: c.value };
   }
@@ -186,7 +186,7 @@ export class DecisionService {
           if (v.allow === false) return { ok: false, code: 'SEPARATION_OF_DUTIES_VIOLATION', reasons: [v.reason as string] };
           separation = v.separation as ApprovalPayload['separation'];
         }
-        const payload: ApprovalPayload = { payloadVersion: PAYLOAD_VERSION, outcome, target, reviewItemId, campaignId, reasonCode, reason, separation, requestFingerprint: fingerprint as string };
+        const payload: ApprovalPayload = { payloadVersion: PAYLOAD_VERSION, outcome, target, reviewItemId, campaignId, reasonCode, reason, separation, independentApprovalEstablished: separation === 'SEPARATED', requestFingerprint: fingerprint as string };
         return { ok: true, evidenceContentHash: evidenceHash, subjectRef: targetRecordId, triggers: [`APPROVAL_${outcome}`], steps: [() => ({ kind: 'APPROVAL', idempotencyKey: this.key(r), payload: payload as unknown as Record<string, unknown>, supersedes: null })] };
       },
     });
@@ -238,7 +238,7 @@ export class DecisionService {
         } else if (renews !== null) return { ok: false, code: 'RENEWAL_TARGET_NOT_FOUND' };
         const payload: ExceptionPayload = {
           payloadVersion: PAYLOAD_VERSION, reviewItemId, findingId: item.item.findingId, projectId: item.item.projectId, scope: EXCEPTION_SCOPE,
-          decision: { recordId: dec.recordId, contentHash: dec.contentHash }, approval: { recordId: apr.recordId, contentHash: apr.contentHash }, separation: ap.separation as 'SEPARATED' | 'SINGLE_ADMIN',
+          decision: { recordId: dec.recordId, contentHash: dec.contentHash }, approval: { recordId: apr.recordId, contentHash: apr.contentHash }, separation: ap.separation as 'SEPARATED' | 'SINGLE_ADMIN', independentApprovalEstablished: ap.separation === 'SEPARATED',
           justification: text, startsAtUtc: c.nowIso, expiresAtUtc, reviewByUtc, renewsRecordId: renews, revoked: false, revokeReasonCode: null,
           evidence: item.item.observedIn, policyVersion: item.item.policyVersion, requestFingerprint: fingerprintOf(item.item.findingId, item.item.projectId),
         };
@@ -312,6 +312,8 @@ export class DecisionService {
             if (deadline - c.nowMs > this.d.config.remediationMaxDays * DAY_MS) return { ok: false, code: 'DEADLINE_EXCEEDS_MAXIMUM' };
           }
         }
+        const sevDays = this.d.config.remediationDeadlineDaysBySeverity[priority];
+        if (sevDays !== undefined && deadline - c.nowMs > sevDays * DAY_MS && (!head || payloadOf<RemediationPayload>(head).deadlineUtc !== deadlineUtc)) return { ok: false, code: 'DEADLINE_EXCEEDS_SEVERITY_MAXIMUM' };
         const payload: RemediationPayload = {
           payloadVersion: PAYLOAD_VERSION, reviewItemId, findingId: item.item.findingId, projectId: item.item.projectId, sequence: c.ledger.records.filter(x => x.kind === 'REMEDIATION').length + 1, status, ownerSlot, deadlineUtc, priority, instructionsKey,
           decision: decisionRef, statusReasonCode, verification: null, evidence: item.item.observedIn, policyVersion: item.item.policyVersion,
@@ -395,7 +397,7 @@ export class DecisionService {
   private key(r: Record<string, unknown>): string { return r.idempotencyKey as string; }
 
   private async readGate(auth: unknown, reviewItemId: unknown): Promise<{ ok: true; id: string; ledger: Ledger } | { ok: false; result: ReadResult<never> }> {
-    const a = authorize(auth, 'VIEW_AUDIT_HISTORY', this.d.sealer);
+    const a = authorize(auth, 'VIEW_AUDIT_HISTORY', this.d.auth, this.d.clock.nowMs());
     if (a.allow === false) return { ok: false, result: refusedRead('AUTH_DENIED', [a.reason]) };
     if (typeof reviewItemId !== 'string' || !ITEM_ID.test(reviewItemId)) return { ok: false, result: refusedRead('REVIEW_ITEM_ID_INVALID') };
     const l = await loadLedger(this.d.store, { kind: 'ITEM', id: reviewItemId });
@@ -426,24 +428,25 @@ export class DecisionService {
 
   private async mutate(s: Spec): Promise<MutationResult> {
     const empty = (status: MutationStatus, code: string | null, reasons: string[], audit: AuditEvent[], extra: Partial<MutationResult> = {}): MutationResult => ({ status, code, reasons, primary: null, records: [], headVersion: null, warnings: [], audit, reevaluationTriggers: [], ...extra });
-    const actor: ActorRef = isIssuedAuthContext(s.auth, this.d.sealer) ? (s.auth as AuthContext).actor : NO_ACTOR;
+    let actor: ActorRef = NO_ACTOR;
     const nowRaw = this.d.clock.nowMs();
     const atMs = isValidInstantMs(nowRaw) ? nowRaw : null;
     const refuse = (code: string, reasons: string[] = [], outcome: AuditEvent['outcome'] = 'FAILED', subject: string | null = s.subject ? s.subject.id : null, evidence: string | null = null): MutationResult =>
       empty('REFUSED', code, reasons, [this.auditEvent(actor, s.action, s.capability, outcome, subject, evidence, code, atMs)]);
 
-    // 1 authorise: nothing is read from storage or from any port before ALLOW
-    const a = authorize(s.auth, s.capability, this.d.sealer);
-    if (a.allow === false) return refuse('AUTH_DENIED', [a.reason], 'DENIED');
+    // 0 injected clock: authority lifetime is judged against it
+    if (atMs === null) return refuse('CLOCK_INVALID');
+    // 1 authorise (provenance seal, tenant, invocation, lifetime, capability, role slot): nothing is read from storage or from any port before ALLOW
+    const a = authorize(s.auth, s.capability, this.d.auth, atMs);
+    if (a.allow === false) return refuse('AUTH_DENIED', [a.reason as string], 'DENIED');
     const ctx = s.auth as AuthContext;
+    actor = ctx.actor;
     // 2 request validation
     const keyOk = typeof s.idempotencyKey === 'string' && validateIdempotencyKey(s.idempotencyKey) && (s.idempotencyKey as string).length <= MAX_IDEMPOTENCY_KEY_LENGTH;
     const errors = [...s.requestErrors];
     if (!keyOk) errors.push('IDEMPOTENCY_KEY_INVALID');
     if (!Number.isInteger(s.expectedHeadVersion) || (s.expectedHeadVersion as number) < 0 || (s.expectedHeadVersion as number) > 1_000_000) errors.push('EXPECTED_HEAD_VERSION_INVALID');
     if (!s.subject || errors.length > 0 || s.fingerprint === null) return refuse('REQUEST_INVALID', [...new Set(errors)].sort(), 'FAILED', null);
-    // 3 injected clock
-    if (atMs === null) return refuse('CLOCK_INVALID');
     const nowIso = isoFromMs(atMs);
     // 4 ledger
     const loaded = await loadLedger(this.d.store, s.subject);

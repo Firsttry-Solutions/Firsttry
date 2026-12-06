@@ -105,11 +105,13 @@ export interface OutcomeEvidenceRow {
   rowVersion: typeof OUTCOME_EVIDENCE_ROW_VERSION; asOfUtc: string; findingId: string; projectId: string; policyVersion: PolicyRef;
   baselineEvidence: { snapshotId: string; contentHash: string; collectedAtUtc: string };
   decision: { recordId: string; contentHash: string; outcome: string; state: DecisionState; decidedAtUtc: string; reviewerLabel: string } | null;
-  approval: { recordId: string; contentHash: string; outcome: string; approvedAtUtc: string; approverLabel: string; separation: SeparationFlag; separationVerified: boolean } | null;
-  exception: { recordId: string; contentHash: string; lifecycle: ExceptionLifecycle; startsAtUtc: string; expiresAtUtc: string; reviewByUtc: string; separation: SeparationFlag } | null;
+  approval: { recordId: string; contentHash: string; outcome: string; approvedAtUtc: string; approverLabel: string; separation: SeparationFlag; separationVerified: boolean; independentApprovalEstablished: boolean } | null;
+  exception: { recordId: string; contentHash: string; lifecycle: ExceptionLifecycle; startsAtUtc: string; expiresAtUtc: string; reviewByUtc: string; separation: SeparationFlag; independentApprovalEstablished: boolean } | null;
   remediation: { recordId: string; contentHash: string; state: string; deadlineUtc: string; priority: string } | null;
   verification: { recordId: string; contentHash: string; outcome: string; reasonCodes: string[]; evidenceSnapshotId: string | null; evidenceContentHash: string | null; evidenceCollectedAtUtc: string | null } | null;
   riskStatus: EffectiveRisk['status'];
+  /** Permanent disclosure (product flag, not a compliance claim): true only when an approval exists and every approval/exception record in force was made by an actor separated from the reviewers. */
+  independentApprovalEstablished: boolean;
   /** Chain of record ids and hashes this row is derived from, so a verifier can check every claim against the records. */
   records: Array<{ recordId: string; kind: RecordKind; contentHash: string }>;
   /** Classification: justification text is excluded from packs (internal-only). */
@@ -126,11 +128,12 @@ export function buildOutcomeEvidenceRow(item: ReviewItemView, records: readonly 
     rowVersion: OUTCOME_EVIDENCE_ROW_VERSION, asOfUtc, findingId: item.findingId, projectId: item.projectId, policyVersion: item.policyVersion,
     baselineEvidence: { snapshotId: item.observedIn.snapshotId, contentHash: item.observedIn.contentHash, collectedAtUtc: item.observedIn.collectedAtUtc },
     decision: dec ? { recordId: dec.recordId, contentHash: dec.contentHash, outcome: payloadOf<DecisionPayload>(dec).outcome, state: decisionState(records, dec), decidedAtUtc: dec.createdAtUtc, reviewerLabel: 'Reviewer 1' } : null,
-    approval: approval ? (() => { const p = payloadOf<ApprovalPayload>(approval); return { recordId: approval.recordId, contentHash: approval.contentHash, outcome: p.outcome, approvedAtUtc: approval.createdAtUtc, approverLabel: 'Approver 1', separation: p.separation, separationVerified: p.separation === 'SEPARATED' }; })() : null,
-    exception: exc ? (() => { const p = payloadOf<ExceptionPayload>(exc); return { recordId: exc.recordId, contentHash: exc.contentHash, lifecycle: exceptionLifecycle(p, nowMs), startsAtUtc: p.startsAtUtc, expiresAtUtc: p.expiresAtUtc, reviewByUtc: p.reviewByUtc, separation: p.separation }; })() : null,
+    approval: approval ? (() => { const p = payloadOf<ApprovalPayload>(approval); return { recordId: approval.recordId, contentHash: approval.contentHash, outcome: p.outcome, approvedAtUtc: approval.createdAtUtc, approverLabel: 'Approver 1', separation: p.separation, separationVerified: p.separation === 'SEPARATED', independentApprovalEstablished: p.independentApprovalEstablished }; })() : null,
+    exception: exc ? (() => { const p = payloadOf<ExceptionPayload>(exc); return { recordId: exc.recordId, contentHash: exc.contentHash, lifecycle: exceptionLifecycle(p, nowMs), startsAtUtc: p.startsAtUtc, expiresAtUtc: p.expiresAtUtc, reviewByUtc: p.reviewByUtc, separation: p.separation, independentApprovalEstablished: p.independentApprovalEstablished }; })() : null,
     remediation: rem ? (() => { const p = payloadOf<RemediationPayload>(rem); return { recordId: rem.recordId, contentHash: rem.contentHash, state: remediationDerivedState(p, nowMs), deadlineUtc: p.deadlineUtc, priority: p.priority }; })() : null,
     verification: ver ? (() => { const p = payloadOf<VerificationPayload>(ver); return { recordId: ver.recordId, contentHash: ver.contentHash, outcome: p.outcome, reasonCodes: [...p.reasonCodes], evidenceSnapshotId: ev ? ev.snapshotId : null, evidenceContentHash: ev ? ev.contentHash : null, evidenceCollectedAtUtc: ev ? ev.collectedAtUtc : null }; })() : null,
     riskStatus: risk.status,
+    independentApprovalEstablished: !!approval && payloadOf<ApprovalPayload>(approval).independentApprovalEstablished && (!exc || payloadOf<ExceptionPayload>(exc).independentApprovalEstablished),
     records: records.map(r => ({ recordId: r.recordId, kind: r.kind, contentHash: r.contentHash })),
     justificationIncluded: false,
   };

@@ -1,8 +1,8 @@
 /** Lane 3B: review decisions (kind DECISION). Hostile paths: idempotency, CAS, NOT_REVIEWABLE, identity, justification identifiers, clock regression, forged auth. */
 import { describe, it, expect } from 'vitest';
 import { validateGovernanceRecord, verifyLineage } from '../../../../src/domain/enterprise/governanceRecord';
-import { DECISION_OUTCOMES, PAYLOAD_VALIDATORS, issueAuthContext } from '../../../../src/domain/enterprise/decisions';
-import { SEALER, ACTOR_A, ACTOR_B, BASELINE, DAY, ITEM_1, ctx, harness, iso, item, POLICY } from '../../../__mocks__/decisions-fixtures';
+import { DECISION_OUTCOMES, PAYLOAD_VALIDATORS } from '../../../../src/domain/enterprise/decisions';
+import { ACTOR_A, ACTOR_B, BASELINE, DAY, ITEM_1, ctx, harness, iso, item, POLICY } from '../../../__mocks__/decisions-fixtures';
 import { completeCoverage, mkRef, RAW_ACCOUNT_IDS, RAW_EMAIL, coverageWith } from '../../../__mocks__/enterprise-fixtures';
 
 describe('recordDecision: happy path', () => {
@@ -57,7 +57,7 @@ describe('recordDecision: authorisation first', () => {
   });
   it('a forged context (plain object, spread copy) is denied; its actor is not trusted', async () => {
     const h = harness();
-    const real = issueAuthContext(ACTOR_A, ['APPROVER'], SEALER);
+    const real = ctx(ACTOR_A, ['APPROVER']);
     for (const forged of [{ actor: ACTOR_A, roles: ['REVIEWER'] }, { ...real, roles: ['REVIEWER'] }, null, 0, 'REVIEWER']) {
       const r = await h.decide({}, forged);
       expect(r).toMatchObject({ status: 'REFUSED', code: 'AUTH_DENIED' });
@@ -209,9 +209,10 @@ describe('recordDecision: compare-and-set and clock', () => {
   });
   it('an invalid clock value is refused', async () => {
     const h = harness();
+    const c = ctx(ACTOR_A);
     for (const bad of [Number.NaN, -1, 1.5, 3e15 * 1000]) {
       h.clock.t = bad;
-      expect(await h.decide({ outcome: 'DEFER', proposedExpiresAtUtc: null })).toMatchObject({ status: 'REFUSED', code: 'CLOCK_INVALID' });
+      expect(await h.decide({ outcome: 'DEFER', proposedExpiresAtUtc: null }, c)).toMatchObject({ status: 'REFUSED', code: 'CLOCK_INVALID' });
     }
     expect(h.store.keys()).toEqual([]);
   });
