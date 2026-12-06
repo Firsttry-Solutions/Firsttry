@@ -10,7 +10,7 @@ import { QuotaGovernor } from '../../domain/enterprise/collection/quotaGovernor'
 import { CollectionRunner, type RunReport, type RunnerDeps } from '../../domain/enterprise/collection/runner';
 import type { QueueAdapter } from '../../domain/enterprise/collection/queueAdapter';
 import type { AdmissionDeps } from '../../domain/enterprise/collection/admission';
-import type { BudgetKind } from '../../domain/enterprise/collection/timeBudget';
+import { BatchLatencyEstimator, type BudgetKind } from '../../domain/enterprise/collection/timeBudget';
 import type { AuditEvent } from '../../domain/enterprise/sharedContracts';
 import { EntityJobStore, type JobEntityPort } from './jobEntityStore';
 import { CollectionExecutor, planForContext, type AdminProjectPort, type JiraAppPort } from './collectionExecutor';
@@ -51,6 +51,8 @@ export function buildCollectionRuntime(p: CollectionPorts, opts: { budgetKind: B
   const runnerDeps: RunnerDeps = {
     store, clock: p.clock, queue, executor, holderId: p.newHolderId(), limits: COLLECTION_PLATFORM_LIMITS, budgetKind: opts.budgetKind, sizeClass,
     flags: flagsOf, deletionInProgress: p.deletionInProgress, emitAudit: p.emitAudit,
+    // An administrator invocation has a 15 s soft budget: the default pessimistic first-batch estimate (the 60 s batch cap) would never start a batch. A batch is at most four paged reads.
+    ...(opts.budgetKind === 'ADMIN_UI' ? { estimator: new BatchLatencyEstimator(0.3, 4_000) } : {}),
     makeGovernor: (initial, classCap) => {
       // NOT YET APPLIED: the administrator cap (flags.maxPointsPerHour) should lower this class cap; the runner builds the governor synchronously and the flag read is asynchronous (reported limitation).
       return new QuotaGovernor({ clock: p.clock, sleep: p.sleep, random: p.random, installationKey: p.tenantSlot, hourlyPointCap: classCap, initialState: initial });

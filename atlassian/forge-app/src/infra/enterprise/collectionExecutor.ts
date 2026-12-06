@@ -177,7 +177,7 @@ export class CollectionExecutor implements BatchExecutor {
       if (n > 0 && ctx.budget.softExceeded()) break;
       if (key === 'accounts') {
         const out = await gov.execute({ endpoint: 'users/search', call: () => this.d.jira.usersSearch(startAt, this.page) });
-        const parked = this.park(out, cp); if (parked) return parked;
+        const parked = this.park(out, cp); if (parked) { if (items.length === 0) return parked; break; }   // pages already read are kept (checkpointed below): a quota window smaller than one batch must still make progress
         if (out.kind === 'HTTP_FAILURE') return fail(`HTTP_${out.status}`.slice(0, 100));
         const data = (out as { body: unknown }).body;
         if (!Array.isArray(data)) { anomaly = 'MALFORMED_PAGE'; break; }
@@ -195,7 +195,7 @@ export class CollectionExecutor implements BatchExecutor {
         lastFp = fp; startAt += data.length; collected += data.length;
       } else {
         const out = await gov.execute({ endpoint: 'project/search', call: () => this.d.jira.projectSearch(startAt, this.page) });
-        const parked = this.park(out, cp); if (parked) return parked;
+        const parked = this.park(out, cp); if (parked) { if (items.length === 0) return parked; break; }
         if (out.kind === 'HTTP_FAILURE') return fail(`HTTP_${out.status}`.slice(0, 100));
         const body = (out as { body: any }).body;
         if (!body || !Array.isArray(body.values)) { anomaly = 'MALFORMED_PAGE'; break; }
@@ -238,6 +238,8 @@ export class CollectionExecutor implements BatchExecutor {
   private async compareAdminListing(ctx: BatchContext, ours: ReadonlySet<string>): Promise<{ value: NonNullable<Extract<DatasetFacts, { kind: 'projects' }>['adminComparison']> } | { parked: BatchOutcome }> {
     const admin = new Set<string>(); let at = 0; let failure: string | null = null; let anomaly: string | null = null;
     for (let guard = 0; guard < 400; guard++) {
+      // out of time inside one invocation: the comparison is recorded as FAILED (never complete); the administrator can start a new collection
+      if (ctx.budget.softExceeded()) { failure = 'TIME_BUDGET_EXCEEDED'; break; }
       const r = await ctx.governor.execute({ endpoint: 'project/search', call: () => (this.d.adminListing as AdminProjectPort).projectSearch(at, this.page) });
       const parked = this.park(r, ctx.checkpoint); if (parked) return { parked };
       if (r.kind === 'HTTP_FAILURE') { failure = r.status === 429 ? 'RATE_LIMITED' : `HTTP_${r.status}`; break; }
