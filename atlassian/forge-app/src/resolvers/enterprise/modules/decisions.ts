@@ -59,8 +59,9 @@ function runtime(d: DecisionsDeps): DecisionRuntimeDeps & { governance: Governan
 }
 
 async function adminCheck(d: DecisionsDeps): Promise<AdminCheck> {
-  let out: unknown;
-  try { out = await d.permissions.administrator(); } catch (e) { void e; return 'CHECK_FAILED'; }   // a failed probe is the explicit CHECK_FAILED state, never an allow
+  let out: unknown; let failed = false;
+  try { out = await d.permissions.administrator(); } catch (e) { failed = true; /* AUDIT-ALLOW: return error status (CHECK_FAILED) below */ console.error(JSON.stringify({ marker: '[FT_DECISIONS_ADMIN_PROBE_FAILED]', errorName: e instanceof Error ? e.name : 'NON_ERROR' })); }
+  if (failed) return 'CHECK_FAILED';   // return error status: reported above; an explicit state, a failed probe is never an allow
   return (typeof out === 'string' && ADMIN_CHECK_FROM_PROBE[out as 'GRANTED']) || 'MALFORMED';
 }
 

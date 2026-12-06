@@ -34,3 +34,22 @@ describe('reachability through registerEnterpriseModules', () => {
   });
 });
 void baseKey; void candKey; void snapshot; void BOTH;
+
+import { combinedClassification, classificationFor } from '../../src/domain/enterprise/assurance/resolverClassification';
+describe('Lane 5 classification gate', () => {
+  it('every decisions key is classified by the combined table, with the wrapper the registry uses', () => {
+    const rows = enterpriseClassificationRows([decisionsModule]);
+    const all = combinedClassification(rows);
+    expect(rows).toHaveLength(12);
+    for (const r of rows) expect(all.find((x) => x.key === r.key)).toMatchObject({ classification: r.classification, wrapper: r.wrapper });
+    expect(classificationFor).toBeTypeOf('function');
+  });
+  it('the module has no module-level mutable state and no Forge or Jira call (static scan of its sources)', async () => {
+    const { readFileSync } = await import('node:fs');
+    for (const f of ['src/resolvers/enterprise/modules/decisions.ts', 'src/infra/enterprise/decisionPorts.ts', 'src/infra/enterprise/decisionMaintenance.ts', 'src/infra/enterprise/governanceStore.ts']) {
+      const src = readFileSync(f, 'utf8');
+      expect(src).not.toMatch(/@forge\/|requestJira|fetch\(|^(let|var) /m);
+      expect(src).not.toMatch(/\.delete\(|batchDelete|kvs\.delete/);
+    }
+  });
+});
