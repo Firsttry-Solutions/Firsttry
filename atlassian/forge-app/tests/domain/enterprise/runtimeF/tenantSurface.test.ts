@@ -17,7 +17,7 @@ import { syntheticInstallSecret } from '../../../support/enterprise/syntheticAct
 import { KEY_NAMESPACE } from '../../../../src/domain/enterprise/storageKeys';
 
 const APP = join(__dirname, '..', '..', '..', '..');
-const walk = (d: string): string[] => { try { return readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : /\.ts$/.test(p) ? [p] : []; }); } catch (e) { return []; } };
+const walk = (d: string): string[] => { try { return readdirSync(d).filter((n) => n !== 'node_modules' && n !== 'dist').flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : /\.ts$/.test(p) ? [p] : []; }); } catch (e) { return []; } };
 const RUNTIME_FILES = [...walk(join(APP, 'src/infra/enterprise')), ...walk(join(APP, 'src/resolvers/enterprise')), ...['scheduled', 'consumer'].map((n) => join(APP, 'src/enterprise', `${n}.ts`)).filter((f) => { try { return statSync(f).isFile(); } catch (e) { return false; } })];
 
 describe('module-level state in the runtime layers', () => {
