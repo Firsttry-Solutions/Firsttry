@@ -122,11 +122,12 @@ describe('legacy snapshots: no V2 hash, never silently upgraded, history untouch
     expect(legacySnap.buildUtc).toBe('2026-12-05T18:18:56.355Z'); expect(legacySnap.collection.collectedAtUtc).toBe('2026-12-05T18:18:56.356Z');
     expect(legacyState['ft:chain:v2:e:0000000000']).toMatchObject({ chainHash: '266ac3ff519200a33eebccce542a32c34e7575ad1556d85227ec2f097614a1c6', snapshotHash: '33867fbf072f707e05befbb144a6c59da532ed39f579472733e6d15fdd7e8283', appendedUtc: '2026-12-05T18:18:56.356Z' });
   });
-  it('the module is not wired: it does not import the snapshot builder, the hash chain or any storage, and has no write call', () => {
+  it('the module stays pure (R66 Integration A wires it from the resolver, not the other way round): it does not import the snapshot builder, the hash chain or any storage, and has no write call', () => {
     const src = readFileSync(join(APP, 'src', 'domain', 'enterprise', 'contentHashV2.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     expect(src).not.toMatch(/hashChain|ft_runAccessIntelligence|@forge|kvs\.|storage\.|\.set\(|Date\.now|new Date|Math\.random/);
     const builder = readFileSync(join(APP, 'src', 'resolvers', 'ft_runAccessIntelligence_v1.ts'), 'utf8');
-    expect(builder).not.toMatch(/contentHashV2/);
+    expect(builder).toMatch(/contentHashV2Alongside/);   // wired ALONGSIDE (pointer + history entry), never into the snapshot object
+    expect(builder).not.toMatch(/snapshot\.contentHashV2\s*=/);
   });
   it('a stored V2 hash is verified against content: MATCH, MISMATCH when the content changed after hashing, ABSENT when none is stored (not a mismatch)', () => {
     const s = v2Snapshot(); expect(verifyStoredContentHashV2(s)).toBe('ABSENT');
