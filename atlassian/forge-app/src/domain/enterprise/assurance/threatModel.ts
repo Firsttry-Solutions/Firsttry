@@ -52,7 +52,7 @@ export const THREATS: readonly Threat[] = Object.freeze([
   // ---- Spoofing -----------------------------------------------------------------------------------------------------------------------------------------
   th({ id: 'TM-S01', stride: 'S', component: 'RESOLVERS', title: 'Forged administrator or identity claim in the invoke payload',
     scenario: 'A user crafts a bridge call whose payload (or whose spread top-level request fields) carries accountId, isAdmin, role or license values.',
-    control: 'authorize() takes an AuthContext built only from request.context by buildAuthContext; payload and top-level fields are never read; the administrator permission is asked of Jira as the invoking user.',
+    control: 'authorize() takes AuthorizationInputs built only from request.context by buildAuthorizationInputs; payload and top-level fields are never read; the administrator permission is asked of Jira as the invoking user.',
     controlStatus: 'IMPLEMENTED_TESTED', tests: [t(`${A}/authorize.test.ts`, 'forged client-side hints are ignored')], residualRisk: null, requirements: ['X04', 'L02'] }),
   th({ id: 'TM-S02', stride: 'S', component: 'LICENSING', title: 'Forged license value',
     scenario: 'A client supplies license:{active:true} in the payload or alters view.getContext() in the browser to unlock paid features.',
@@ -61,7 +61,7 @@ export const THREATS: readonly Threat[] = Object.freeze([
   th({ id: 'TM-S03', stride: 'S', component: 'RESOLVERS', title: 'Forged actor object accepted as an identity',
     scenario: 'A caller passes an object shaped like an ActorRef (or a raw string) as the acting identity.',
     control: 'authorize() re-parses the actor with parseActorRef: only the exact pseudonym shape with no extra field is an identity; NONE is no identity.',
-    controlStatus: 'IMPLEMENTED_TESTED', tests: [t(`${A}/authorize.test.ts`, 'a forged actor object')], residualRisk: 'A caller inside the server code can still construct a well-formed pseudonym; the derivation from the resolver context identity is the integration owner\'s responsibility (buildAuthContext).', requirements: ['X04'] }),
+    controlStatus: 'IMPLEMENTED_TESTED', tests: [t(`${A}/authorize.test.ts`, 'a forged actor object')], residualRisk: 'A caller inside the server code can still construct a well-formed pseudonym; the derivation from the resolver context identity is the integration owner\'s responsibility (buildAuthorizationInputs).', requirements: ['X04'] }),
   th({ id: 'TM-S04', stride: 'S', component: 'QUEUE_SCHEDULE', title: 'Scheduled run assumed to carry an administrator',
     scenario: 'A scheduled or queue-driven collection is authorised as if an administrator were present.',
     control: 'Scheduled gating is entitlement-only (scheduledRunGate has no administrator input); nothing in a scheduled path may call the administrator probe.',

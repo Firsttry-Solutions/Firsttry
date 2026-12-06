@@ -7,8 +7,9 @@
  *
  * Hash descriptors are plain strings (hashed with SHA-256 over their UTF-8 bytes by each side), so neither side needs a canonical JSON implementation.
  */
+import { PLATFORM_LIMITS } from '../platformLimits';
 export const EXPORT_PAGE_RAW_BYTES_MAX = 3_400_000;
-export const EXPORT_RESPONSE_LIMIT_BYTES = 5_000_000;
+export const EXPORT_RESPONSE_LIMIT_BYTES = PLATFORM_LIMITS.frontendResponseBytes;
 export const EXPORT_PLAN_SCHEMA = 'firsttry-export-plan/1';
 export const EXPORT_PAGE_SCHEMA = 'firsttry-export-page/1';
 export const EXPORT_MAX_PAGES = 400;

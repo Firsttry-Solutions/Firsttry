@@ -1,6 +1,9 @@
 /**
  * Lane 5 / native licensing adapter (pure; no I/O, no clock, no storage, no manifest change, nothing is activated by this module).
  *
+ * R66: the licence-to-entitlement mapper (readLicenseSnapshot, classifyEntitlement, ...) now lives in ../entitlement and the FREE / PAID capability table in
+ * ../capabilityTiers; both are re-exported below so this module stays the one import point of Lane 5 (no duplicate implementation).
+ *
  * Source of truth for the design: r63_option_a_preparation_package.md sections 3 to 5 and r64 capacity model protection P6.
  *  - The license value is read ONLY from the server-side Forge context object (`request.context.license`). The invoke payload, top-level request fields
  *    that a client can spread into the request, and browser `view.getContext()` are never read: the platform documents the resolver context as
@@ -22,167 +25,11 @@
  * The observation record (`EntitlementObservation`) is a pure value the CALLER may persist; this module neither reads nor writes storage. It holds no
  * identifier and no personal data. With a grace length of 0 no record is needed at all.
  */
-import type { Capability, EntitlementState, LicenseSnapshot } from '../sharedContracts';
-import { CAPABILITIES } from '../sharedContracts';
+import type { EntitlementState } from '../sharedContracts';
 import { deriveIdempotencyKey, type RecordKind } from '../governanceRecord';
-
-// ---- reading the license ------------------------------------------------------------------------------------------------------------------------------
-
-/** The fields of Forge `LicenseDetails` (runtime reference, fetched 2026-12-05). Extending this list is a conscious data change after re-reading the page. */
-export const DOCUMENTED_LICENSE_FIELDS = Object.freeze(['active', 'billingPeriod', 'ccpEntitlementId', 'ccpEntitlementSlug', 'isEvaluation', 'subscriptionEndDate', 'supportEntitlementNumber', 'trialEndDate', 'type'] as const);
-const DOCUMENTED = new Set<string>(DOCUMENTED_LICENSE_FIELDS);
-const STRING_FIELDS = ['billingPeriod', 'ccpEntitlementId', 'ccpEntitlementSlug', 'supportEntitlementNumber', 'type'] as const;
-const DATE_FIELDS = ['subscriptionEndDate', 'trialEndDate'] as const;
-
-export type LicenseRead =
-  | { malformed: false; snapshot: LicenseSnapshot }
-  | { malformed: true; snapshot: LicenseSnapshot; problems: readonly string[] };
-
-const MALFORMED_SNAPSHOT: LicenseSnapshot = Object.freeze({ present: true, active: null, isEvaluation: null, trialEndDate: null, subscriptionEndDate: null });
-const ABSENT_SNAPSHOT: LicenseSnapshot = Object.freeze({ present: false, active: null, isEvaluation: null, trialEndDate: null, subscriptionEndDate: null });
-const malformed = (...problems: string[]): LicenseRead => ({ malformed: true, snapshot: MALFORMED_SNAPSHOT, problems });
-
-const isPlainObject = (v: unknown): v is Record<string, unknown> => {
-  if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
-  const p = Object.getPrototypeOf(v);
-  return p === Object.prototype || p === null;
-};
-
-/**
- * Parse a license value taken from the server-side context. `undefined` means "no license object" (free, unlisted, unsubscribed, development, staging).
- * Anything else that is not exactly a documented LicenseDetails shape is malformed and can never produce `active: true`.
- */
-export function readLicenseSnapshot(raw: unknown): LicenseRead {
-  if (raw === undefined) return { malformed: false, snapshot: ABSENT_SNAPSHOT };
-  if (!isPlainObject(raw)) return malformed('LICENSE_NOT_AN_OBJECT');
-  if (Object.getOwnPropertySymbols(raw).length > 0) return malformed('LICENSE_HAS_SYMBOL_KEYS');
-  const problems: string[] = [];
-  for (const k of Object.keys(raw)) if (!DOCUMENTED.has(k)) problems.push('LICENSE_UNKNOWN_FIELD');
-  if (Object.prototype.hasOwnProperty.call(raw, '__proto__')) problems.push('LICENSE_PROTO_KEY');
-  const active = raw.active;
-  if (active !== undefined && typeof active !== 'boolean') problems.push('LICENSE_ACTIVE_NOT_BOOLEAN');
-  const evaluation = raw.isEvaluation;
-  if (evaluation !== undefined && typeof evaluation !== 'boolean') problems.push('LICENSE_EVALUATION_NOT_BOOLEAN');
-  for (const f of STRING_FIELDS) if (raw[f] !== undefined && typeof raw[f] !== 'string') problems.push('LICENSE_FIELD_NOT_STRING');
-  const dates: Record<string, string | null> = { subscriptionEndDate: null, trialEndDate: null };
-  for (const f of DATE_FIELDS) {
-    const v = raw[f];
-    if (v === undefined) continue;
-    if (typeof v !== 'string' || !Number.isFinite(Date.parse(v))) problems.push('LICENSE_DATE_INVALID');
-    else dates[f] = v;
-  }
-  if (problems.length > 0) return malformed(...Array.from(new Set(problems)).sort());
-  return {
-    malformed: false,
-    snapshot: Object.freeze({
-      present: true,
-      active: typeof active === 'boolean' ? active : null,
-      isEvaluation: typeof evaluation === 'boolean' ? evaluation : null,
-      trialEndDate: dates.trialEndDate,
-      subscriptionEndDate: dates.subscriptionEndDate,
-    }),
-  };
-}
-
-/**
- * The only way a resolver request is turned into a license value: `request.context.license`. Nothing else on the request is consulted, because a
- * client controls the payload and (in this repository's request spread) top-level request fields too.
- */
-export function readLicenseFromRequest(request: unknown): LicenseRead {
-  if (request === null || typeof request !== 'object') return { malformed: false, snapshot: ABSENT_SNAPSHOT };
-  const ctx = (request as { context?: unknown }).context;
-  if (ctx === null || typeof ctx !== 'object') return { malformed: false, snapshot: ABSENT_SNAPSHOT };
-  return readLicenseSnapshot((ctx as { license?: unknown }).license);
-}
-
-// ---- classification ------------------------------------------------------------------------------------------------------------------------------------
-
-export type EntitlementReason = 'ACTIVE_PAID' | 'ACTIVE_EVALUATION' | 'INACTIVE' | 'EXPIRED' | 'LICENSE_UNDEFINED' | 'ACTIVE_FLAG_MISSING' | 'MALFORMED_LICENSE';
-export type LapseKind = 'NONE' | 'INACTIVE' | 'EXPIRED';
-export interface EntitlementAssessment {
-  readonly state: EntitlementState;
-  readonly reason: EntitlementReason;
-  readonly lapse: LapseKind;
-  /** Display only. */
-  readonly displayTrialEndDate: string | null;
-  readonly displaySubscriptionEndDate: string | null;
-  readonly anomalies: readonly string[];
-}
-
-export function classifyEntitlement(read: LicenseRead, nowMs: number): EntitlementAssessment {
-  const none = { displayTrialEndDate: null, displaySubscriptionEndDate: null, anomalies: [] as string[] };
-  if (read.malformed) return { state: 'UNKNOWN', reason: 'MALFORMED_LICENSE', lapse: 'NONE', ...none, anomalies: [...read.problems] };
-  const s = read.snapshot;
-  if (!s.present) return { state: 'UNLICENSED', reason: 'LICENSE_UNDEFINED', lapse: 'NONE', ...none };
-  const display = { displayTrialEndDate: s.trialEndDate, displaySubscriptionEndDate: s.subscriptionEndDate };
-  if (s.active === null) return { state: 'UNKNOWN', reason: 'ACTIVE_FLAG_MISSING', lapse: 'NONE', ...display, anomalies: [] };
-  const ends = [s.trialEndDate, s.subscriptionEndDate].filter((d): d is string => d !== null).map((d) => Date.parse(d));
-  const pastEnd = ends.some((e) => e <= nowMs);
-  if (s.active) {
-    const anomalies = pastEnd ? ['END_DATE_IN_PAST_WHILE_ACTIVE'] : [];
-    return s.isEvaluation === true
-      ? { state: 'TRIAL', reason: 'ACTIVE_EVALUATION', lapse: 'NONE', ...display, anomalies }
-      : { state: 'LICENSED', reason: 'ACTIVE_PAID', lapse: 'NONE', ...display, anomalies };
-  }
-  return pastEnd
-    ? { state: 'UNLICENSED', reason: 'EXPIRED', lapse: 'EXPIRED', ...display, anomalies: [] }
-    : { state: 'UNLICENSED', reason: 'INACTIVE', lapse: 'INACTIVE', ...display, anomalies: [] };
-}
-
-/** Paid features are allowed by the entitlement alone for LICENSED and TRIAL; UNLICENSED and UNKNOWN never allow them (grace is decided separately). */
-export const paidFeaturesAllowed = (a: EntitlementAssessment): boolean => a.state === 'LICENSED' || a.state === 'TRIAL';
-
-// ---- policy table ---------------------------------------------------------------------------------------------------------------------------------------
-
-export type Tier = 'FREE' | 'PAID';
-
-/**
- * Base tier of each shared capability. `COLLECT`, `EXPORT_EVIDENCE` and `VIEW_EVIDENCE` are the free floor; a PAID variant of a free capability (format-5
- * export, scheduled collection) is expressed through FEATURE_POLICY and can only RAISE the tier at authorisation time, never lower it.
- * `CONFIGURE` is the enterprise configuration capability (retention, cadence, policies); existing free `getMonitoringConfig` / `saveMonitoringConfig`
- * keep their `adminOnly` (free) wrapper and are not mapped to it.
- */
-export const CAPABILITY_TIER: Readonly<Record<Capability, Tier>> = Object.freeze({
-  VIEW_PUBLIC_STATUS: 'FREE', VIEW_EVIDENCE: 'FREE', COLLECT: 'FREE', EXPORT_EVIDENCE: 'FREE', DELETE_EVIDENCE: 'FREE',
-  CONFIGURE: 'PAID', VIEW_CAMPAIGNS: 'PAID', MANAGE_CAMPAIGNS: 'PAID', REVIEW: 'PAID', APPROVE: 'PAID', MANAGE_EXCEPTIONS: 'PAID', MANAGE_REMEDIATION: 'PAID', VIEW_AUDIT_HISTORY: 'PAID',
-});
-
-export const FEATURE_IDS = [
-  'COLLECT_MANUAL', 'COVERAGE_VIEW', 'RECHECK_LIFECYCLE', 'EXPORT_PACK_V4', 'DELETE_STORED_EVIDENCE', 'READ_STORED_EVIDENCE', 'EXPORT_STORED_EVIDENCE', 'OFFLINE_VERIFICATION',
-  'EXPORT_PACK_V5', 'COLLECT_SCHEDULED', 'COMPARISON_DRIFT', 'REVIEW_WORKFLOW', 'APPROVAL_WORKFLOW', 'EXCEPTION_WORKFLOW', 'REMEDIATION_TRACKING', 'AUDIT_HISTORY', 'RETENTION_CONFIGURATION',
-] as const;
-export type FeatureId = typeof FEATURE_IDS[number];
-export interface FeaturePolicy { readonly capability: Capability | null; readonly tier: Tier; readonly description: string }
-
-const f = (capability: Capability | null, tier: Tier, description: string): FeaturePolicy => Object.freeze({ capability, tier, description });
-export const FEATURE_POLICY: Readonly<Record<FeatureId, FeaturePolicy>> = Object.freeze({
-  COLLECT_MANUAL: f('COLLECT', 'FREE', 'Administrator-initiated collection (free floor)'),
-  COVERAGE_VIEW: f('VIEW_EVIDENCE', 'FREE', 'Coverage state per dataset (free floor)'),
-  RECHECK_LIFECYCLE: f('COLLECT', 'FREE', 'Finding recheck lifecycle, RESOLVED_VERIFIED etc. (free floor)'),
-  EXPORT_PACK_V4: f('EXPORT_EVIDENCE', 'FREE', 'Evidence pack format 4 (free floor)'),
-  DELETE_STORED_EVIDENCE: f('DELETE_EVIDENCE', 'FREE', 'Deletion of all stored evidence: DPA obligation, never paywalled'),
-  READ_STORED_EVIDENCE: f('VIEW_EVIDENCE', 'FREE', 'Reading evidence already stored, including paid-class records after a lapse'),
-  EXPORT_STORED_EVIDENCE: f('EXPORT_EVIDENCE', 'FREE', 'Exporting evidence already stored, including paid-class records after a lapse'),
-  OFFLINE_VERIFICATION: f(null, 'FREE', 'Offline verification: a standalone file, no server call, no capability'),
-  EXPORT_PACK_V5: f('EXPORT_EVIDENCE', 'PAID', 'Enterprise evidence pack format 5'),
-  COLLECT_SCHEDULED: f('COLLECT', 'PAID', 'Scheduled / continuous collection (no user context; gated on entitlement only)'),
-  COMPARISON_DRIFT: f('VIEW_EVIDENCE', 'PAID', 'Comparison and drift detection across snapshots'),
-  REVIEW_WORKFLOW: f('REVIEW', 'PAID', 'Access review campaigns and review decisions'),
-  APPROVAL_WORKFLOW: f('APPROVE', 'PAID', 'Approval and sign-off by a different actor'),
-  EXCEPTION_WORKFLOW: f('MANAGE_EXCEPTIONS', 'PAID', 'Accepted-risk exceptions with expiry'),
-  REMEDIATION_TRACKING: f('MANAGE_REMEDIATION', 'PAID', 'Remediation plans and verification records'),
-  AUDIT_HISTORY: f('VIEW_AUDIT_HISTORY', 'PAID', 'Audit-period history of governed records'),
-  RETENTION_CONFIGURATION: f('CONFIGURE', 'PAID', 'Audit-period retention and cadence configuration (bounded values)'),
-});
-
-/** The never-paywalled floor (r63 3.4). Derived from the table so the two cannot drift. */
-export const FREE_FLOOR_FEATURES: readonly FeatureId[] = Object.freeze(FEATURE_IDS.filter((id) => FEATURE_POLICY[id].tier === 'FREE'));
-export const isFreeFloorFeature = (id: FeatureId): boolean => FEATURE_POLICY[id]?.tier === 'FREE';
-
-// Every shared capability must have a base tier: a capability added to sharedContracts without a decision here fails type checking and this guard.
-for (const c of CAPABILITIES) {
-  if (CAPABILITY_TIER[c] !== 'FREE' && CAPABILITY_TIER[c] !== 'PAID') throw new Error('CAPABILITY_TIER_MISSING');
-}
+import { classifyEntitlement, isPlainObject, paidFeaturesAllowed, readLicenseFromRequest, type EntitlementAssessment, type EntitlementReason } from '../entitlement';
+export * from '../entitlement';
+export * from '../capabilityTiers';
 
 // ---- configuration and lifecycle -----------------------------------------------------------------------------------------------------------------------
 
@@ -300,16 +147,13 @@ export interface ScheduledGateResult {
   readonly paid: EffectiveAccess['paid'];
 }
 
-const readFromContext = (serverContext: unknown): LicenseRead => (serverContext !== null && typeof serverContext === 'object'
-  ? readLicenseSnapshot((serverContext as { license?: unknown }).license) : { malformed: false, snapshot: ABSENT_SNAPSHOT });
-
 /**
  * Pure equivalent of the manifest filter `appIsLicensed` plus the in-function re-check at the start of every chunk (defence in depth; the platform
  * filter is the first gate and is configured outside this module). There is NO administrator input: scheduled and queue invocations have no user.
  * Whether scheduled and async contexts carry `license` is UNVERIFIED (U3): until proven, an absent value is unlicensed and the run is skipped.
  */
 export function scheduledRunGate(input: ScheduledGateInput): ScheduledGateResult {
-  const a = classifyEntitlement(readFromContext(input.serverContext), input.nowMs);
+  const a = classifyEntitlement(readLicenseFromRequest({ context: input.serverContext }), input.nowMs);
   const access = effectivePaidAccess(a, input.observation, input.nowMs, input.config);
   const run = access.paid === 'ALLOWED' || access.paid === 'GRACE';
   return { run, ledger: run ? null : 'SKIPPED_UNLICENSED', jiraCallsAllowed: run ? null : 0, reason: a.reason, paid: access.paid };

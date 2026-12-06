@@ -18,7 +18,7 @@ import { CollectionRunner, type BatchContext, type BatchExecutor, type BatchOutc
 import { requestCollection, type AdmissionDeps, type AdmissionRequest } from '../../../../../src/domain/enterprise/collection/admission';
 import { buildCheckpoint, nextPendingKey, COLLECTION_ORDER, type Checkpoint, type DatasetProgress, type ProgressKey } from '../../../../../src/domain/enterprise/collection/checkpoint';
 import { planCollection, finalizeDatasetCoverage, type DatasetFacts } from '../../../../../src/domain/enterprise/collection/planner';
-import { MIRRORED_PLATFORM_LIMITS, COLLECTION_POLICY } from '../../../../../src/domain/enterprise/collection/policy';
+import { COLLECTION_PLATFORM_LIMITS, COLLECTION_POLICY } from '../../../../../src/domain/enterprise/collection/policy';
 import { wakeFor, type QueueAdapter, type WakeEvent } from '../../../../../src/domain/enterprise/collection/queueAdapter';
 import type { JobRecord } from '../../../../../src/domain/enterprise/collection/jobModel';
 import { NO_ACTOR } from '../../../../../src/domain/enterprise/actorRef';
@@ -274,7 +274,7 @@ export function makeRig(o: RigOptions = {}) {
   const harnessQueue = world.queue(async () => undefined, { consumerTimeoutMs: 300_000 });
   const adapter = new HarnessQueueAdapter(harnessQueue);
   const runnerDeps: RunnerDeps = {
-    store, clock, queue: adapter, executor, holderId: o.holderId ?? 'holder-A', limits: MIRRORED_PLATFORM_LIMITS, sizeClass: () => 'small',
+    store, clock, queue: adapter, executor, holderId: o.holderId ?? 'holder-A', limits: COLLECTION_PLATFORM_LIMITS, sizeClass: () => 'small',
     flags: async () => flags, deletionInProgress: async () => state.deletion, makeGovernor,
   };
   const runner = new CollectionRunner(runnerDeps);

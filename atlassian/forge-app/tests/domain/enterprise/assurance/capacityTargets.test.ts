@@ -19,7 +19,7 @@ import {
   MODEL_TARGETS, timeFreeContentHash, artifactMismatches, evaluateT1, evaluateT2, evaluateT3, evaluateT4, evaluateT5, evaluateT6, evaluateT7, evaluateT8, evaluateT9, evaluateT10,
   type ClassName, type CollectionMeasured, type Evaluation, type ExportMeasured, type RecoveryCell, type DuplicateMeasured, type LicenseMeasured,
 } from '../../../support/assurance/capacityTargets.mts';
-import { authorize, type AuthContext } from '../../../../src/domain/enterprise/assurance/authorize';
+import { authorize, type AuthorizationInputs } from '../../../../src/domain/enterprise/assurance/authorize';
 import { scheduledRunGate, chunkBoundaryGate, skippedUnlicensedLedgerEntry, type LicensingConfig } from '../../../../src/domain/enterprise/assurance/licensing';
 import { RESOLVER_CLASSIFICATION } from '../../../../src/domain/enterprise/assurance/resolverClassification';
 import { createGovernanceRecord, deriveRecordId } from '../../../../src/domain/enterprise/governanceRecord';
@@ -179,7 +179,7 @@ async function measureLicense(): Promise<LicenseMeasured> {
     if (c === 2) licensed = false;
   }
   // 3. decisions
-  const admin = (license: unknown, dec: 'GRANTED' | 'DENIED'): AuthContext => ({ actor: derivePseudonym('admin-account-1', testHmac()), installation: { contextInstallation: SITE, resourceInstallation: null }, permissions: { administrator: async () => dec }, roleSlots: [], license, nowMs: w.clock.now(), policy: { roleDelegationEnabled: false }, separation: null });
+  const admin = (license: unknown, dec: 'GRANTED' | 'DENIED'): AuthorizationInputs => ({ actor: derivePseudonym('admin-account-1', testHmac()), installation: { contextInstallation: SITE, resourceInstallation: null }, permissions: { administrator: async () => dec }, roleSlots: [], license, nowMs: w.clock.now(), policy: { roleDelegationEnabled: false }, separation: null });
   const paid = await authorize('REVIEW', admin(undefined, 'GRANTED'));
   const free = await Promise.all((['VIEW_EVIDENCE', 'COLLECT', 'EXPORT_EVIDENCE', 'DELETE_EVIDENCE'] as const).map((c) => authorize(c, admin(undefined, 'GRANTED'))));
   const nonAdmin = await authorize('REVIEW', admin(undefined, 'DENIED'));

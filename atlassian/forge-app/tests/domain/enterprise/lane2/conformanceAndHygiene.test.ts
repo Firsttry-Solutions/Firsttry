@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { MIRRORED_PLATFORM_LIMITS, COLLECTION_POLICY, SIZE_CLASS_POLICY, HOUR_MS, msOf, utcHourKey, nextUtcHour } from '../../../../src/domain/enterprise/collection/policy';
+import { COLLECTION_PLATFORM_LIMITS, COLLECTION_POLICY, SIZE_CLASS_POLICY, HOUR_MS, msOf, utcHourKey, nextUtcHour } from '../../../../src/domain/enterprise/collection/policy';
 import { BUDGETS } from '../../../../src/domain/enterprise/collection/timeBudget';
 import { pointsFromBody } from '../../../../src/domain/enterprise/collection/quotaGovernor';
 import { InMemoryJobStore } from '../../../../src/domain/enterprise/collection/jobStore';
@@ -16,7 +16,7 @@ import { newJob } from './support/fixtures.mts';
 
 describe('conformance with the harness platform limit table (the C5 platformLimits import will replace the mirror)', () => {
   it('the mirrored limits equal the harness DOC limits: queue delay 900 s, cyclic pushes 1,000, 50 events per push', () => {
-    expect(MIRRORED_PLATFORM_LIMITS).toEqual({ queueMaxDelaySeconds: PLATFORM_LIMITS.queueMaxDelaySeconds, queueCyclicPushes: PLATFORM_LIMITS.queueCyclicPushes, queueEventsPerPush: PLATFORM_LIMITS.queueEventsPerPush });
+    expect(COLLECTION_PLATFORM_LIMITS).toEqual({ queueMaxDelaySeconds: PLATFORM_LIMITS.queueMaxDelaySeconds, queueCyclicPushes: PLATFORM_LIMITS.queueCyclicPushes, queueEventsPerPush: PLATFORM_LIMITS.queueEventsPerPush });
     const prov = Object.fromEntries(limitProvenance().map(p => [p.name, p.source]));
     for (const k of ['queueMaxDelaySeconds', 'queueCyclicPushes', 'queueEventsPerPush']) expect(prov[k], k).toBe('DOC');
   });

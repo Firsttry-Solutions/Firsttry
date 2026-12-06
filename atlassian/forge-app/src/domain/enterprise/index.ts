@@ -11,6 +11,7 @@ export * from './shardedEvidence';
 export * from './orphanAnalysis';
 export * from './historyPages';
 export * from './sharedContracts';
+export * from './platformLimits';
 export * from './kvPort';
 export * from './runManifest';
 export * from './jobRecord';
@@ -19,7 +20,4 @@ export * from './publicationOrphans';
 export * from './runKeys';
 export * from './dualRead';
 export * from './resourceIdentity';
-// Two modules export `JobStateName` with different meanings (shardedEvidence: DRAFT/COMMITTED/ABANDONED; sharedContracts: the nine collection job states).
-// The barrel resolves the ambiguity explicitly and additively: the original name keeps the Lane 1 meaning, the shared one is also exported as CollectionJobStateName.
-export type { JobStateName } from './shardedEvidence';
-export type { JobStateName as CollectionJobStateName } from './sharedContracts';
+// R66: the evidence-store job states are exported as EvidenceJobState (shardedEvidence); the nine collection job states keep the sharedContracts name. No ambiguity remains.

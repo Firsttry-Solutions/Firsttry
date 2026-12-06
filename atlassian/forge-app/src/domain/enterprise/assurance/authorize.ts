@@ -7,12 +7,14 @@
  *    one passed, so nothing sensitive is read before an ALLOW and a non-administrator never learns entitlement detail (the license is not even parsed).
  *  - NO CACHING: the administrator permission is asked of the injected `PermissionProbe` on every call. A permission revoked between two calls is
  *    visible on the second. Nothing in this module keeps state.
- *  - NO CLIENT HINTS: the context is built from the server-side resolver context (`buildAuthContext`). Payload fields, spread request fields,
+ *  - NO CLIENT HINTS: the context is built from the server-side resolver context (`buildAuthorizationInputs`). Payload fields, spread request fields,
  *    `view.getContext()` values and any "isAdmin" / "role" / "license" supplied by a client are never read.
  *  - No raw Atlassian identifier enters or leaves this module: the actor is the opaque `ActorRef` pseudonym derived by the caller.
  *  - Scheduled and asynchronous invocations have no user: they must not call this module for an administrator decision (see licensing.scheduledRunGate).
  *
- * `AUTH_DENIAL_REASONS` (shared contract) has no code for an unknown capability; ROLE_NOT_ASSIGNED is used and a new code is a requested contract change.
+ * An unknown capability name is denied with UNKNOWN_CAPABILITY (shared contract, R66; it was ROLE_NOT_ASSIGNED before the code existed).
+ * The input type of this module is `AuthorizationInputs` (what the central layer needs to DECIDE). The shared sealed `AuthContext` (sharedContracts) is what a
+ * successful decision is turned into for the rest of the lanes; this module does not seal anything.
  */
 import { AUTH_DENIAL_REASONS, CAPABILITIES, type AuditEvent, type AuthDecision, type AuthDenialReason, type Capability, type Clock } from '../sharedContracts';
 import { NO_ACTOR, parseActorRef, type ActorRef } from '../actorRef';
@@ -62,7 +64,7 @@ export type SeparationCheck = (actor: ActorRef) => Promise<SeparationOutcome> | 
 export interface AuthPolicy { readonly roleDelegationEnabled: boolean }
 export interface InstallationBinding { readonly contextInstallation: string | null; readonly resourceInstallation: string | null }
 
-export interface AuthContext {
+export interface AuthorizationInputs {
   /** Pseudonym derived server-side from the resolver context identity; null when there is none. */
   readonly actor: ActorRef | null;
   readonly installation: InstallationBinding;
@@ -126,13 +128,13 @@ async function runSeparation(hook: SeparationCheck | null, actor: ActorRef): Pro
   }
 }
 
-function licenseAllows(ctx: AuthContext): { ok: boolean; assessment: EntitlementAssessment } {
+function licenseAllows(ctx: AuthorizationInputs): { ok: boolean; assessment: EntitlementAssessment } {
   const a = classifyEntitlement(readLicenseSnapshot(ctx.license), ctx.nowMs);
   const access = ctx.licensing ? effectivePaidAccess(a, ctx.licensing.observation, ctx.nowMs, ctx.licensing.config) : effectivePaidAccess(a, null, ctx.nowMs, { lapseGraceMs: 0, transitionNoticeMs: 0 });
   return { ok: access.paid === 'ALLOWED' || access.paid === 'GRACE', assessment: a };
 }
 
-async function decide(capability: Capability, tier: Tier, ctx: AuthContext): Promise<AuthDecision> {
+async function decide(capability: Capability, tier: Tier, ctx: AuthorizationInputs): Promise<AuthDecision> {
   if (!ctx || typeof ctx !== 'object') return deny(capability, 'NO_IDENTITY');
   const r = CAPABILITY_REQUIREMENTS[capability];
   // 1. identity (a public capability does not need one)
@@ -163,13 +165,13 @@ async function decide(capability: Capability, tier: Tier, ctx: AuthContext): Pro
 }
 
 /** The central decision. `capability` is the shared contract name; the tier is the base tier of that capability. */
-export async function authorize(capability: Capability, ctx: AuthContext): Promise<AuthDecision> {
-  if (!isKnownCapability(capability)) return deny(capability as Capability, 'ROLE_NOT_ASSIGNED');
+export async function authorize(capability: Capability, ctx: AuthorizationInputs): Promise<AuthDecision> {
+  if (!isKnownCapability(capability)) return deny(capability as Capability, 'UNKNOWN_CAPABILITY');
   return decide(capability, CAPABILITY_TIER[capability], ctx);
 }
 
 /** Decision for a named feature: the feature may only RAISE the tier of its capability (format-5 export, scheduled collection), never lower it. */
-export async function authorizeFeature(feature: FeatureId, ctx: AuthContext): Promise<AuthDecision> {
+export async function authorizeFeature(feature: FeatureId, ctx: AuthorizationInputs): Promise<AuthDecision> {
   const p = FEATURE_POLICY[feature];
   if (!p) throw new Error('FEATURE_UNKNOWN');
   if (p.capability === null) throw new Error('FEATURE_HAS_NO_CAPABILITY');
@@ -178,7 +180,7 @@ export async function authorizeFeature(feature: FeatureId, ctx: AuthContext): Pr
 }
 
 /** The entitlement detail an ADMINISTRATOR may see (state banner); null for anyone else, so a non-administrator learns nothing about the license. */
-export async function entitlementDetailForAdministrator(ctx: AuthContext): Promise<EntitlementAssessment | null> {
+export async function entitlementDetailForAdministrator(ctx: AuthorizationInputs): Promise<EntitlementAssessment | null> {
   if (!ctx || typeof ctx !== 'object' || validActor(ctx.actor) === null) return null;
   const here = ctx.installation && typeof ctx.installation === 'object' ? normalizeInstallation(ctx.installation.contextInstallation) : null;
   if (here === null) return null;
@@ -188,7 +190,7 @@ export async function entitlementDetailForAdministrator(ctx: AuthContext): Promi
 
 // ---- audit ---------------------------------------------------------------------------------------------------------------------------------------------
 
-export async function authorizeAudited(capability: Capability, ctx: AuthContext, clock: Clock): Promise<{ decision: AuthDecision; event: AuditEvent }> {
+export async function authorizeAudited(capability: Capability, ctx: AuthorizationInputs, clock: Clock): Promise<{ decision: AuthDecision; event: AuditEvent }> {
   const now = clock.nowMs();
   if (typeof now !== 'number' || !Number.isFinite(now)) throw new Error('AUTH_CLOCK_INVALID');
   const decision = await authorize(capability, ctx);
@@ -204,7 +206,7 @@ export async function authorizeAudited(capability: Capability, ctx: AuthContext,
 // ---- building the context from a resolver request -------------------------------------------------------------------------------------------------
 
 const ACCOUNT_INPUT = /^[A-Za-z0-9:_.-]{1,128}$/;
-export interface AuthContextDeps {
+export interface AuthorizationInputsDeps {
   deriveActor(accountId: string): ActorRef;
   probe: PermissionProbe;
   roleSlots: unknown;
@@ -212,7 +214,7 @@ export interface AuthContextDeps {
   nowMs: number;
   separation: SeparationCheck | null;
   resourceInstallation: string | null;
-  licensing?: AuthContext['licensing'];
+  licensing?: AuthorizationInputs['licensing'];
 }
 
 /**
@@ -220,7 +222,7 @@ export interface AuthContextDeps {
  * payload, `request.call.payload` and every top-level request field are ignored, because a client controls them. A derivation failure of the injected
  * `deriveActor` (for example a secret provider fault) propagates: it is not turned into an identity.
  */
-export function buildAuthContext(request: unknown, deps: AuthContextDeps): AuthContext {
+export function buildAuthorizationInputs(request: unknown, deps: AuthorizationInputsDeps): AuthorizationInputs {
   const c = request !== null && typeof request === 'object' ? (request as { context?: unknown }).context : undefined;
   const sc = c !== null && typeof c === 'object' ? (c as { accountId?: unknown; cloudId?: unknown; installContext?: unknown; license?: unknown }) : {};
   const actor = typeof sc.accountId === 'string' && ACCOUNT_INPUT.test(sc.accountId) ? deps.deriveActor(sc.accountId) : null;
@@ -263,5 +265,5 @@ export async function interpretMyPermissionsResponse(responseOrPromise: MyPermis
 }
 
 // Compile-time and load-time guard: the denial reasons the module can return must all be members of the shared contract.
-const USED_REASONS: readonly AuthDenialReason[] = ['NO_IDENTITY', 'NOT_ADMINISTRATOR', 'PERMISSION_CHECK_FAILED', 'MALFORMED_PERMISSION_RESPONSE', 'ROLE_NOT_ASSIGNED', 'SELF_APPROVAL_PROHIBITED', 'LICENSE_REQUIRED', 'TENANT_MISMATCH'];
+const USED_REASONS: readonly AuthDenialReason[] = ['NO_IDENTITY', 'NOT_ADMINISTRATOR', 'PERMISSION_CHECK_FAILED', 'MALFORMED_PERMISSION_RESPONSE', 'ROLE_NOT_ASSIGNED', 'SELF_APPROVAL_PROHIBITED', 'LICENSE_REQUIRED', 'TENANT_MISMATCH', 'UNKNOWN_CAPABILITY'];
 for (const r of USED_REASONS) if (!AUTH_DENIAL_REASONS.includes(r)) throw new Error('AUTH_REASON_NOT_IN_CONTRACT');

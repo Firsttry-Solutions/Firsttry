@@ -4,6 +4,7 @@
  * resource identity (projectIdentity), actor identity (actorRef), evidence references (evidenceRef), manifests (shardedEvidence),
  * coverage states (src/resolvers/coverage.ts) and governance records (governanceRecord); they are re-exported here by name so lanes import one place.
  */
+import { PLATFORM_LIMITS } from './platformLimits';
 export type { ActorRef } from './actorRef';
 export type { EvidenceRef, CollectionContext, EvidencePurpose } from './evidenceRef';
 export type { RecordKind } from './governanceRecord';
@@ -20,10 +21,72 @@ export const CAPABILITIES = [
 ] as const;
 export type Capability = typeof CAPABILITIES[number];
 
-export const AUTH_DENIAL_REASONS = ['NO_IDENTITY', 'NOT_ADMINISTRATOR', 'PERMISSION_CHECK_FAILED', 'MALFORMED_PERMISSION_RESPONSE', 'ROLE_NOT_ASSIGNED', 'SELF_APPROVAL_PROHIBITED', 'LICENSE_REQUIRED', 'TENANT_MISMATCH'] as const;
+// R66: UNKNOWN_CAPABILITY (a capability name outside CAPABILITIES; previously reported as ROLE_NOT_ASSIGNED) and STALE_AUTHORITY (a sealed AuthContext past its expiry or issued in the future) added.
+export const AUTH_DENIAL_REASONS = ['NO_IDENTITY', 'NOT_ADMINISTRATOR', 'PERMISSION_CHECK_FAILED', 'MALFORMED_PERMISSION_RESPONSE', 'ROLE_NOT_ASSIGNED', 'SELF_APPROVAL_PROHIBITED', 'LICENSE_REQUIRED', 'TENANT_MISMATCH', 'UNKNOWN_CAPABILITY', 'STALE_AUTHORITY'] as const;
 export type AuthDenialReason = typeof AUTH_DENIAL_REASONS[number];
 /** Result of an authorisation decision. Denial is a value, never a thrown error; nothing sensitive is read before an ALLOW where the capability requires it. */
 export type AuthDecision = { allow: true; capability: Capability } | { allow: false; capability: Capability; reason: AuthDenialReason };
+
+// ---- R66: ONE shared authorisation context shape (types and constants only; the sealed implementation is Lane 3B's, the decision logic is Lane 5's) ----------------
+
+/**
+ * Result of the single Jira administrator check (`GET /rest/api/3/mypermissions?permissions=ADMINISTER` as the invoking user). TRI-STATE plus MALFORMED:
+ * a check that FAILED (429, 5xx, network, thrown error) or returned an undocumented shape is NOT a denial and is NOT "not an administrator": the authority is
+ * UNKNOWN, the operation fails closed, and the caller reports a retryable condition rather than a permission verdict (finding F06G).
+ */
+export const ADMIN_CHECKS = ['VERIFIED_ADMIN', 'NOT_ADMIN', 'CHECK_FAILED', 'MALFORMED'] as const;
+export type AdminCheck = typeof ADMIN_CHECKS[number];
+/** Which outcomes are an actual permission verdict. Only NOT_ADMIN says the user lacks the permission; CHECK_FAILED and MALFORMED say the permission could not be established. */
+export const ADMIN_CHECK_IS_VERDICT: Readonly<Record<AdminCheck, boolean>> = Object.freeze({ VERIFIED_ADMIN: true, NOT_ADMIN: true, CHECK_FAILED: false, MALFORMED: false });
+/** Denial reason an administrator-only operation returns for each outcome (null = no denial from this check). */
+export const ADMIN_CHECK_DENIAL: Readonly<Record<AdminCheck, AuthDenialReason | null>> = Object.freeze({
+  VERIFIED_ADMIN: null, NOT_ADMIN: 'NOT_ADMINISTRATOR', CHECK_FAILED: 'PERMISSION_CHECK_FAILED', MALFORMED: 'MALFORMED_PERMISSION_RESPONSE',
+});
+
+/** Non-administrator role slots held by an actor (data resolved server-side, never a client hint). `ADMINISTRATOR` is deliberately NOT a slot: administrator authority comes only from `adminCheck`. */
+export const AUTH_ROLE_SLOTS = ['REVIEWER', 'APPROVER', 'AUDITOR', 'READ_ONLY', 'EXCEPTION_MANAGER', 'REMEDIATION_MANAGER'] as const;
+export type AuthRoleSlot = typeof AUTH_ROLE_SLOTS[number];
+
+/** Upper bound of an AuthContext lifetime: one invocation (async/scheduled invocations may run up to 900 s; see platformLimits asyncInvocationMs). A longer-lived context is not valid. */
+export const AUTH_CONTEXT_MAX_LIFETIME_MS = PLATFORM_LIMITS.asyncInvocationMs;
+/** Domain separation label of the seal message. */
+export const AUTH_CONTEXT_SEAL_DOMAIN = 'ft-authctx:v2';
+/** Fields covered by the seal, in the order they enter the canonical seal message `{ domain, ...fields }`. `seal` itself is never covered. */
+export const AUTH_CONTEXT_SEALED_FIELDS = ['tenantId', 'actor', 'adminCheck', 'roles', 'capabilities', 'issuedAtMs', 'expiresAtMs', 'invocationId'] as const;
+
+/**
+ * The ONE authorisation context every lane consumes. It is issued ONLY by the central authorisation layer after it verified the caller server-side, it is
+ * frozen, and it is SEALED: `seal` is a keyed hash (an injected `AuthSealer`; the secret never appears in domain code) over the canonical claims, so a copy with
+ * altered fields, a lookalike or a context minted by a client does not verify. It carries no module-level registry: validity is recomputed on every call.
+ *  - `tenantId`: the installation identity from the server-side resolver context (never from a request field); a resource that belongs to another tenant is TENANT_MISMATCH.
+ *  - `actor`: opaque ActorRef (NONE for a scheduled/async invocation, which has no user and must never carry administrator authority).
+ *  - `capabilities`: the capabilities the central layer granted for THIS invocation (administrator check, role slots and licence already folded in).
+ *  - `issuedAtMs` / `expiresAtMs`: validity window; outside it the authority is STALE_AUTHORITY.
+ *  - `invocationId`: correlation id of the invocation that issued it (audit events and idempotency scoping); it is not a secret and not an identity.
+ */
+export interface AuthContext {
+  readonly tenantId: string;
+  readonly actor: import('./actorRef').ActorRef;
+  readonly adminCheck: AdminCheck;
+  readonly roles: readonly AuthRoleSlot[];
+  readonly capabilities: readonly Capability[];
+  readonly issuedAtMs: number;
+  readonly expiresAtMs: number;
+  readonly invocationId: string;
+  readonly seal: string;
+}
+/** The claims before sealing. */
+export type AuthContextClaims = Omit<AuthContext, 'seal'>;
+/** Keyed hash provider (for example HMAC-SHA256 hex under a per-installation secret). Deterministic for a given secret and message; returns 64 lower-case hex characters. */
+export interface AuthSealer { seal(message: string): string }
+export type AuthContextVerdict =
+  | { valid: true; context: AuthContext }
+  | { valid: false; reason: Extract<AuthDenialReason, 'NO_IDENTITY' | 'TENANT_MISMATCH' | 'STALE_AUTHORITY'> };
+/** Contract of the sealing implementation (Lane 3B). `verify` never trusts a field it did not recompute and never throws for a malformed input (it returns an invalid verdict). */
+export interface AuthContextSealing {
+  issue(claims: AuthContextClaims, sealer: AuthSealer): AuthContext;
+  verify(ctx: unknown, sealer: AuthSealer, expected: { tenantId: string; nowMs: number }): AuthContextVerdict;
+}
 
 /** Licence snapshot as read server-side from the Forge resolver context (never from client input). `active` is the only documented field. */
 export interface LicenseSnapshot { present: boolean; active: boolean | null; isEvaluation: boolean | null; trialEndDate: string | null; subscriptionEndDate: string | null }

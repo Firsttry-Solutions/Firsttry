@@ -3,10 +3,11 @@
  *
  * Source: r64_scale_architecture.md sections 1.2 to 1.6 and 3.4 (SCALE) and r64_scheduled_execution_feasibility.md 4.3 (FEAS). Every value here is POLICY or
  * ASSUMPTION (a design constant chosen to stay below a documented platform limit), never an Atlassian rule. The documented PLATFORM limits that the
- * collection plane reacts to are not hard-coded here: they are part of the injected `CollectionPlatformLimits`. `MIRRORED_PLATFORM_LIMITS` is the value set
- * SCALE used, kept ONLY as the default for tests and for the integration owner to replace with the Lane 5 `platformLimits` (contract C5) import; a conformance
- * test compares it with the harness limit table so a drift is detected.
+ * collection plane reacts to are not hard-coded here: they are part of the injected `CollectionPlatformLimits`, whose default `COLLECTION_PLATFORM_LIMITS` is
+ * derived from the C5 shared `platformLimits` module (R66; the Lane 2 mirror was removed).
  */
+import { PLATFORM_LIMITS } from '../platformLimits';
+
 export const HOUR_MS = 3_600_000;
 export const MINUTE_MS = 60_000;
 export const DAY_MS = 86_400_000;
@@ -20,8 +21,10 @@ export interface CollectionPlatformLimits {
   /** Events accepted by one push request. */
   readonly queueEventsPerPush: number;
 }
-/** Mirror of SCALE 1.11 (DOC, Sep 2026). To be replaced by the C5 `platformLimits` import; see the conformance test. */
-export const MIRRORED_PLATFORM_LIMITS: Readonly<CollectionPlatformLimits> = Object.freeze({ queueMaxDelaySeconds: 900, queueCyclicPushes: 1000, queueEventsPerPush: 50 });
+/** The collection plane's view of the C5 shared platform limits (src/domain/enterprise/platformLimits.ts is the single source; R66 replaced the Lane 2 mirror). */
+export const COLLECTION_PLATFORM_LIMITS: Readonly<CollectionPlatformLimits> = Object.freeze({
+  queueMaxDelaySeconds: PLATFORM_LIMITS.queueMaxDelaySeconds, queueCyclicPushes: PLATFORM_LIMITS.queueCyclicPushes, queueEventsPerPush: PLATFORM_LIMITS.queueEventsPerPush,
+});
 
 export const COLLECTION_POLICY = Object.freeze({
   /** SCALE 1.6: lease length stays 120 s; renewed at every batch with fencing. */

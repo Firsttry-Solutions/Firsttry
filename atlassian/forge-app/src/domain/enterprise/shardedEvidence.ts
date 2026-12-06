@@ -199,10 +199,11 @@ export async function verifyManifestAsync(manifest: unknown, reader: AsyncChunkR
 
 // ---- commit-state machine ------------------------------------------------------------------------------------------------------------------------
 
-export type JobStateName = 'DRAFT' | 'COMMITTED' | 'ABANDONED';
+/** States of an evidence-store publication job (renamed from JobStateName in R66: `JobStateName` in sharedContracts is the nine collection job states). */
+export type EvidenceJobState = 'DRAFT' | 'COMMITTED' | 'ABANDONED';
 export interface JobState {
   readonly jobId: string;
-  readonly state: JobStateName;
+  readonly state: EvidenceJobState;
   readonly createdAtUtc: string;
   readonly expectedDatasets: readonly DatasetKind[];
   readonly decidedAtUtc: string | null;
@@ -256,7 +257,7 @@ export function abandonJob(job: JobState, atUtc: string, reason: string): Valida
 export const isPresentableAsCommittedEvidence = (job: JobState): boolean => !!job && job.state === 'COMMITTED' && Array.isArray(job.committedManifests) && job.committedManifests.length === job.expectedDatasets.length && job.committedManifests.length > 0;
 
 /** State derived from storage: COMMITTED only when the stored manifests (re-verified) satisfy the commit gate; otherwise DRAFT. (ABANDONED leaves nothing stored.) */
-export function effectiveJobState(draft: JobState, manifests: readonly unknown[], results: readonly VerifyResult[]): JobStateName {
+export function effectiveJobState(draft: JobState, manifests: readonly unknown[], results: readonly VerifyResult[]): EvidenceJobState {
   return commitJob({ ...draft, state: 'DRAFT' } as JobState, manifests, results, draft.createdAtUtc).ok ? 'COMMITTED' : 'DRAFT';
 }
 

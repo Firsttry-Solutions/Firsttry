@@ -5,9 +5,9 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
-  authorize, authorizeFeature, authorizeAudited, buildAuthContext, interpretMyPermissionsResponse, entitlementDetailForAdministrator,
+  authorize, authorizeFeature, authorizeAudited, buildAuthorizationInputs, interpretMyPermissionsResponse, entitlementDetailForAdministrator,
   CAPABILITY_REQUIREMENTS, normalizeInstallation,
-  type AuthContext, type ProbeOutcome, type PermissionProbe,
+  type AuthorizationInputs, type ProbeOutcome, type PermissionProbe,
 } from '../../../../src/domain/enterprise/assurance/authorize';
 import { CAPABILITIES, AUTH_DENIAL_REASONS, type Capability } from '../../../../src/domain/enterprise/sharedContracts';
 import { derivePseudonym, NO_ACTOR } from '../../../../src/domain/enterprise/actorRef';
@@ -22,7 +22,7 @@ const probe = (r: ProbeOutcome | (() => Promise<ProbeOutcome>) | Error): Permiss
   const p = { calls: 0, administrator: async () => { p.calls++; if (r instanceof Error) throw r; return typeof r === 'function' ? r() : r; } };
   return p as any;
 };
-const ctx = (over: Partial<AuthContext> = {}): AuthContext => ({
+const ctx = (over: Partial<AuthorizationInputs> = {}): AuthorizationInputs => ({
   actor: alice, installation: { contextInstallation: SITE, resourceInstallation: null }, permissions: probe('GRANTED'), roleSlots: [], license: { active: true },
   nowMs: NOW, policy: { roleDelegationEnabled: false }, separation: null, ...over,
 });
@@ -134,29 +134,29 @@ describe('forged client-side hints are ignored (authorisation context is built f
   it('payload fields spread to the top of the request (as this repository does) change nothing', async () => {
     const p = probe('DENIED');
     const req = { call: { functionKey: 'x', payload: forged }, context: { accountId: RAW_ACCOUNT_IDS[0], cloudId: SITE }, ...forged };
-    const c = buildAuthContext(req, deps(p));
+    const c = buildAuthorizationInputs(req, deps(p));
     expect(c.actor).toEqual(alice);                                              // derived from context.accountId, not from the forged accountId
     expect(c.installation.contextInstallation).toBe(SITE);
     expect(await authorize('REVIEW', c)).toMatchObject({ allow: false, reason: 'NOT_ADMINISTRATOR' });
     expect(p.calls).toBe(1);
   });
   it('a forged license in the payload does not unlock paid capabilities', async () => {
-    const c = buildAuthContext({ call: { payload: { license: { active: true } } }, context: { accountId: RAW_ACCOUNT_IDS[0], cloudId: SITE }, license: { active: true } }, deps(probe('GRANTED')));
+    const c = buildAuthorizationInputs({ call: { payload: { license: { active: true } } }, context: { accountId: RAW_ACCOUNT_IDS[0], cloudId: SITE }, license: { active: true } }, deps(probe('GRANTED')));
     expect(await authorize('REVIEW', c)).toMatchObject({ allow: false, reason: 'LICENSE_REQUIRED' });
   });
   it('a request without a valid context accountId has no identity; a malformed accountId has none either', () => {
     for (const ctxv of [{ cloudId: SITE }, { accountId: '', cloudId: SITE }, { accountId: 'a b', cloudId: SITE }, { accountId: 5, cloudId: SITE }, { accountId: 'x'.repeat(200), cloudId: SITE }]) {
-      expect(buildAuthContext({ context: ctxv }, deps(probe('GRANTED'))).actor).toBeNull();
+      expect(buildAuthorizationInputs({ context: ctxv }, deps(probe('GRANTED'))).actor).toBeNull();
     }
-    expect(buildAuthContext(undefined, deps(probe('GRANTED'))).actor).toBeNull();
+    expect(buildAuthorizationInputs(undefined, deps(probe('GRANTED'))).actor).toBeNull();
   });
   it('the installation comes from the context only; ARI and bare id forms normalise to the same value; disagreement fails closed', () => {
     expect(normalizeInstallation(SITE)).toBe(SITE);
     expect(normalizeInstallation(`ari:cloud:jira::site/${SITE}`)).toBe(SITE);
     expect(normalizeInstallation('not-an-id')).toBeNull();
     expect(normalizeInstallation(undefined)).toBeNull();
-    expect(buildAuthContext({ context: { accountId: 'a1', cloudId: SITE, installContext: `ari:cloud:jira::site/${SITE}` } }, deps(probe('GRANTED'))).installation.contextInstallation).toBe(SITE);
-    expect(buildAuthContext({ context: { accountId: 'a1', cloudId: SITE, installContext: `ari:cloud:jira::site/${OTHER_SITE}` } }, deps(probe('GRANTED'))).installation.contextInstallation).toBeNull();
+    expect(buildAuthorizationInputs({ context: { accountId: 'a1', cloudId: SITE, installContext: `ari:cloud:jira::site/${SITE}` } }, deps(probe('GRANTED'))).installation.contextInstallation).toBe(SITE);
+    expect(buildAuthorizationInputs({ context: { accountId: 'a1', cloudId: SITE, installContext: `ari:cloud:jira::site/${OTHER_SITE}` } }, deps(probe('GRANTED'))).installation.contextInstallation).toBeNull();
   });
 });
 
@@ -311,6 +311,7 @@ describe('deny by default and exhaustive reasons', () => {
       const d = await authorize(c as any, ctx());
       expect(d.allow).toBe(false);
       expect(AUTH_DENIAL_REASONS).toContain((d as any).reason);
+      expect((d as any).reason).toBe('UNKNOWN_CAPABILITY');
     }
   });
   it('a missing, null or non-object context is denied with NO_IDENTITY', async () => {

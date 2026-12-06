@@ -7,7 +7,7 @@ import { InMemoryJobStore, WriteFaultGate, SimulatedKill } from '../../../../src
 import { requestCollection, releaseActiveSlot, type AdmissionDeps, type AdmissionRequest } from '../../../../src/domain/enterprise/collection/admission';
 import { transitionJob } from '../../../../src/domain/enterprise/collection/jobStateMachine';
 import { classifyWake, planPump, wakeFor, wakeDelaySeconds, validateWakeEvent, type WakeEvent } from '../../../../src/domain/enterprise/collection/queueAdapter';
-import { MIRRORED_PLATFORM_LIMITS, COLLECTION_POLICY, HOUR_MS, SIZE_CLASS_POLICY } from '../../../../src/domain/enterprise/collection/policy';
+import { COLLECTION_PLATFORM_LIMITS, COLLECTION_POLICY, HOUR_MS, SIZE_CLASS_POLICY } from '../../../../src/domain/enterprise/collection/policy';
 import { initialControl, acquireExec, claimActive, setQuota, validateControl } from '../../../../src/domain/enterprise/collection/installationControl';
 import { NO_ACTOR } from '../../../../src/domain/enterprise/actorRef';
 import { T0, SLOT, newJob, apply, acquire, advance } from './support/fixtures.mts';
@@ -274,7 +274,7 @@ describe('requestCollection (C2): order of checks and every result', () => {
 });
 
 describe('wake classification (duplicate, stale, early, late, reordered events)', () => {
-  const lim = MIRRORED_PLATFORM_LIMITS;
+  const lim = COLLECTION_PLATFORM_LIMITS;
   it('wake events carry only ids and counters and are strictly validated', () => {
     const j = newJob();
     const ev = wakeFor(j);

@@ -43,7 +43,7 @@ Control status vocabulary: IMPLEMENTED_TESTED = a test in this repository exerci
 
 - Component: RESOLVERS
 - Scenario: A user crafts a bridge call whose payload (or whose spread top-level request fields) carries accountId, isAdmin, role or license values.
-- Control: authorize() takes an AuthContext built only from request.context by buildAuthContext; payload and top-level fields are never read; the administrator permission is asked of Jira as the invoking user.
+- Control: authorize() takes AuthorizationInputs built only from request.context by buildAuthorizationInputs; payload and top-level fields are never read; the administrator permission is asked of Jira as the invoking user.
 - Control status: IMPLEMENTED_TESTED
 - Requirements: X04, L02
 - Tests:
@@ -70,7 +70,7 @@ Control status vocabulary: IMPLEMENTED_TESTED = a test in this repository exerci
 - Requirements: X04
 - Tests:
   - `tests/domain/enterprise/assurance/authorize.test.ts` (test text: "a forged actor object")
-- Residual risk: A caller inside the server code can still construct a well-formed pseudonym; the derivation from the resolver context identity is the integration owner's responsibility (buildAuthContext).
+- Residual risk: A caller inside the server code can still construct a well-formed pseudonym; the derivation from the resolver context identity is the integration owner's responsibility (buildAuthorizationInputs).
 
 ### TM-S04 Scheduled run assumed to carry an administrator
 
