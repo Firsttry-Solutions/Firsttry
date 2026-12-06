@@ -150,7 +150,7 @@ describe('already downloaded complete packs stay verifiable: the offline verifie
   // Re-pinned by runtime E2 (verifier ZIP hardening, sign-off references, verified/not verified fields): the verifier file is pinned so that any further change is deliberate.
   it('the verifier file is the pinned revision (SHA-256) and does not import the storage or retention modules', () => {
     const src = readFileSync(join(__dirname, '..', '..', '..', '..', 'tools', 'verify_evidence_pack.mjs'));
-    expect(createHash('sha256').update(src).digest('hex')).toBe('723fbccd2bab4a05324f91d0f0f8f41852c01ff0c82bb40459f777deb08b079c');
+    expect(createHash('sha256').update(src).digest('hex')).toBe('f77e749870f595ffb3f4d3f0fdaba3b520cb05f88e06e7d2fe440435b96a0e70');
     expect(src.toString('utf8')).not.toMatch(/retention|storageKeys|@forge/);
   });
 });

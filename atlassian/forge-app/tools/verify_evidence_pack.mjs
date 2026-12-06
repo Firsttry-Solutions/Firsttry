@@ -448,6 +448,11 @@ export function readZip(buf) {
     const lho = r.lho;
     if (buf.readUInt32LE(lho) !== 0x04034b50) { failures.push(`ZIP_CORRUPT: bad local header for ${r.name}`); continue; }
     if (buf.readUInt16LE(lho + 26) !== r.nlen || lho + 30 + r.nlen > cdOff || buf.subarray(lho + 30, lho + 30 + r.nlen).toString('utf8') !== r.name) { failures.push(`ZIP_CORRUPT: local header name differs from central directory for ${r.name}`); continue; }
+    const lflags = buf.readUInt16LE(lho + 6);
+    if ((lflags & 0x2041) !== 0) { failures.push(`ENCRYPTED_ENTRY: ${r.name}`); continue; }
+    if (buf.readUInt16LE(lho + 8) !== r.method) { failures.push(`ZIP_CORRUPT: local header method differs from central directory for ${r.name}`); continue; }
+    // without a data descriptor (bit 3) the local header repeats CRC and sizes; they must agree with the central directory
+    if ((lflags & 8) === 0 && (buf.readUInt32LE(lho + 14) !== r.crc || buf.readUInt32LE(lho + 18) !== r.csize || buf.readUInt32LE(lho + 22) !== r.usize)) { failures.push(`ZIP_CORRUPT: local header CRC or sizes differ from central directory for ${r.name}`); continue; }
     r.ds = lho + 30 + r.nlen + buf.readUInt16LE(lho + 28);
     r.end = r.ds + r.csize;
     ranges.push(r);

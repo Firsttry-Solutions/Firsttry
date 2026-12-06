@@ -201,6 +201,18 @@ describe('central directory and end-of-central-directory consistency', () => {
     const longer = buildRawZip([{ name: 'a.txt', data: Buffer.from('x'), localName: 'a.txtX' }]);
     expect(readZip(longer).failures.join('|')).toMatch(/local header name differs/);
   });
+  it('the local header must agree with the central directory on method, encryption, CRC and sizes (unless a data descriptor is declared)', () => {
+    const base = buildRawZip([textEntry('a.txt', 'hello')]);
+    const flip = (off: number, to: number | Buffer) => { const z = Buffer.from(base); if (typeof to === 'number') z[off] = to; else to.copy(z, off); return z; };
+    expect(readZip(flip(8, 8)).failures.join('|')).toMatch(/local header method differs/);
+    expect(readZip(flip(6, 0x01)).failures.map(codeOf)).toContain('ENCRYPTED_ENTRY');
+    expect(readZip(flip(14, Buffer.from([1, 2, 3, 4]))).failures.join('|')).toMatch(/local header CRC or sizes differ/);
+    expect(readZip(flip(18, Buffer.from([9, 0, 0, 0]))).failures.join('|')).toMatch(/local header CRC or sizes differ/);
+    expect(readZip(flip(22, Buffer.from([9, 0, 0, 0]))).failures.join('|')).toMatch(/local header CRC or sizes differ/);
+    // with a data descriptor declared (bit 3) the local sizes may be zero, as streaming writers produce
+    expect(readZip(flip(6, 0x08)).failures.join('|')).not.toMatch(/local header CRC or sizes differ/);
+    const stream = Buffer.from(base); stream[6] = 0x08; stream.fill(0, 14, 26); expect(readZip(stream).failures).toEqual([]);
+  });
   it('an entry count that disagrees with the central directory, a wrong central directory size and a comment length mismatch are ZIP_CORRUPT', () => {
     expect(readZip(buildRawZip([textEntry('a'), textEntry('b')], { eocd: { count: 3 } })).failures.map(codeOf)).toContain('ZIP_CORRUPT');
     expect(readZip(buildRawZip([textEntry('a'), textEntry('b')], { eocd: { count: 1 } })).failures.map(codeOf)).toContain('ZIP_CORRUPT');
