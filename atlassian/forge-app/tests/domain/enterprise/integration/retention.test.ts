@@ -146,10 +146,11 @@ describe('verifyManifest results map onto the classifier inputs', () => {
   });
 });
 
-describe('already downloaded complete packs stay verifiable: the offline verifier is unchanged by R66', () => {
-  it('the verifier file is byte-identical to the integration base (pinned SHA-256) and does not import the storage or retention modules', () => {
+describe('already downloaded complete packs stay verifiable: the offline verifier does not depend on R66 storage or retention', () => {
+  // Re-pinned by runtime E2 (verifier ZIP hardening, sign-off references, verified/not verified fields): the verifier file is pinned so that any further change is deliberate.
+  it('the verifier file is the pinned revision (SHA-256) and does not import the storage or retention modules', () => {
     const src = readFileSync(join(__dirname, '..', '..', '..', '..', 'tools', 'verify_evidence_pack.mjs'));
-    expect(createHash('sha256').update(src).digest('hex')).toBe('e29a757314e95c78fcc272b8b4ca2d4c33bd11a791188abf9f0fcd5e2b99a6cf');
+    expect(createHash('sha256').update(src).digest('hex')).toBe('723fbccd2bab4a05324f91d0f0f8f41852c01ff0c82bb40459f777deb08b079c');
     expect(src.toString('utf8')).not.toMatch(/retention|storageKeys|@forge/);
   });
 });
