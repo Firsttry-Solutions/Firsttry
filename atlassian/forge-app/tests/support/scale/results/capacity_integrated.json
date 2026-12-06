@@ -52,6 +52,14 @@
     "virtualElapsedMs": 2260,
     "jiraCalls": 4,
     "jiraPoints": 163
+   },
+   "productionScheduled": {
+    "state": "ABANDONED",
+    "terminalReason": "EXPIRED",
+    "pumpRounds": 72,
+    "virtualElapsedMs": 259252720,
+    "jiraCalls": 0,
+    "queuePushesAccepted": 0
    }
   },
   "medium": {
@@ -104,6 +112,14 @@
     "virtualElapsedMs": 4436646,
     "jiraCalls": 58,
     "jiraPoints": 4846
+   },
+   "productionScheduled": {
+    "state": "ABANDONED",
+    "terminalReason": "EXPIRED",
+    "pumpRounds": 72,
+    "virtualElapsedMs": 259252720,
+    "jiraCalls": 0,
+    "queuePushesAccepted": 0
    }
   },
   "large": {
@@ -156,6 +172,14 @@
     "virtualElapsedMs": 29462137,
     "jiraCalls": 295,
     "jiraPoints": 26255
+   },
+   "productionScheduled": {
+    "state": "ABANDONED",
+    "terminalReason": "EXPIRED",
+    "pumpRounds": 72,
+    "virtualElapsedMs": 259252720,
+    "jiraCalls": 0,
+    "queuePushesAccepted": 0
    }
   },
   "xl": {
@@ -208,6 +232,14 @@
     "virtualElapsedMs": 133283249,
     "jiraCalls": 1251,
     "jiraPoints": 114071
+   },
+   "productionScheduled": {
+    "state": "ABANDONED",
+    "terminalReason": "EXPIRED",
+    "pumpRounds": 72,
+    "virtualElapsedMs": 259252720,
+    "jiraCalls": 0,
+    "queuePushesAccepted": 0
    }
   }
  }

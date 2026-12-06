@@ -15,6 +15,7 @@ import { isTerminalState } from '../../../src/domain/enterprise/collection/jobMo
 import { KEY_FAMILIES } from '../../../src/domain/enterprise/storageKeys';
 import { deleteRuns, verifyRemoval } from '../../../src/domain/enterprise/runKeys';
 import { PLATFORM_LIMITS } from '../../../src/domain/enterprise/platformLimits';
+import { createUnboundQueuePort } from '../../../src/infra/enterprise/queue';
 
 const HOUR = 3_600_000;
 const FULL = process.env.FT_SCALE_FULL === '1';
@@ -55,7 +56,8 @@ async function measure(cls: Cls) {
 }
 async function measureAdminAndKill(cls: Cls) {
   // (b) administrator job through the registered resolver, continued with the same clientRequestId until terminal
-  const a = makeAcceptance({ tenant: cls, sizeClass: cls }); const t0 = a.rt.world.clock.now(); let calls = 0; let last: any = null;
+  const a = makeAcceptance({ tenant: cls, sizeClass: cls }); (a.rt.ports as any).queue = createUnboundQueuePort();   // PRODUCTION configuration: @forge/events is not approved, every push fails loudly
+  const t0 = a.rt.world.clock.now(); let calls = 0; let last: any = null;
   while (calls++ < 600) {
     last = await a.call('ft_startCollectionJob_v1', { clientRequestId: `cap-admin-${cls}-0001`, collectionKind: 'SHALLOW' });
     if (last?.data?.job?.terminal) break;
@@ -63,13 +65,21 @@ async function measureAdminAndKill(cls: Cls) {
     await a.rt.world.advance(resume && resume > a.rt.world.clock.now() ? resume - a.rt.world.clock.now() + 1_000 : 60_000);
   }
   const admin = { state: last?.data?.job?.state ?? 'UNKNOWN', resolverCalls: calls, virtualElapsedMs: a.rt.world.clock.now() - t0, jiraCalls: a.rt.world.meter.jira.calls, jiraPoints: a.rt.world.meter.jira.points, uiInvocationMaxMs: Math.max(0, ...a.rt.world.runner.history.filter((h) => h.kind === 'ui').map((h) => h.elapsedMs)) };
-  // (b2) the same administrator job, continued by the hourly pump (what the product relies on: the queue continuation is BLOCKED(approval), so the pump and further UI calls are the only continuations)
+  // (b2) the same administrator job with a queue standing in for the APPROVED @forge/events queue (ASSUMPTION: the dependency is not approved), continued by the hourly pump
   const b = makeAcceptance({ tenant: cls, sizeClass: cls }); await b.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true });
   const s0 = b.rt.world.clock.now(); const started = await b.call('ft_startCollectionJob_v1', { clientRequestId: `cap-adminp-${cls}-0001`, collectionKind: 'SHALLOW' });
   const idOf = () => b.rt.jobKeys()[0]?.slice('ft:gov:v1:ejob:'.length); let r2 = 0;
   while (r2++ < 80 && !isTerminalState((await b.rt.store.getJob(idOf()!))!.state)) { await b.rt.world.advance(HOUR); await b.rt.pump(); await b.rt.drain(); }
   const adminWithPump = { startedOk: started?.ok === true, state: (await b.rt.store.getJob(idOf()!))!.state, pumpRounds: r2 - 1, virtualElapsedMs: b.rt.world.clock.now() - s0, jiraCalls: b.rt.world.meter.jira.calls, jiraPoints: b.rt.world.meter.jira.points };
-  return { admin, adminWithPump };
+  // (b3) PRODUCTION configuration, scheduled: the pump admits a job, but without the queue nothing runs it
+  const c = makeAcceptance({ tenant: cls, sizeClass: cls }); (c.rt.ports as any).queue = createUnboundQueuePort();
+  await c.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true });
+  const c0 = c.rt.world.clock.now(); const cid = () => c.rt.jobKeys()[0]?.slice('ft:gov:v1:ejob:'.length); let r3 = 0;
+  await c.rt.pump();
+  while (r3++ < 80 && (c.rt.jobKeys().length === 0 || !isTerminalState((await c.rt.store.getJob(cid()!))!.state))) { await c.rt.world.advance(HOUR); await c.rt.pump(); }
+  const cj = (await c.rt.store.getJob(cid()!))!;
+  const productionScheduled = { state: cj.state, terminalReason: cj.terminalReason, pumpRounds: r3 - 1, virtualElapsedMs: c.rt.world.clock.now() - c0, jiraCalls: c.rt.world.meter.jira.calls, queuePushesAccepted: c.rt.world.meter.queue.pushes };
+  return { admin, adminWithPump, productionScheduled };
 }
 
 describe('integrated capacity acceptance (MEASURED_IN_HARNESS)', () => {
@@ -92,6 +102,8 @@ describe('integrated capacity acceptance (MEASURED_IN_HARNESS)', () => {
       // not a pass): the supported way to collect large and xl is the scheduled collection (pump + queue consumer). The state is pinned so a change in either direction is noticed.
       if (cls === 'small' || cls === 'medium') expect(r.admin.state).toBe('COMMITTED'); else expect(['PARTIAL', 'FAILED']).toContain(r.admin.state);
       expect(r.adminWithPump.startedOk).toBe(true); expect(r.adminWithPump.state).toBe('COMMITTED');
+      // PRODUCTION configuration (no approved queue): the scheduled job is admitted but never executed: BLOCKED(approval) pinned, not a pass
+      expect(r.productionScheduled).toMatchObject({ state: 'ABANDONED', terminalReason: 'EXPIRED', jiraCalls: 0, queuePushesAccepted: 0 });
     }, 900_000);
   }
   it('the committed artifact equals the fresh measurement (small and medium always; large and xl with FT_SCALE_FULL=1); FT_WRITE_CAPACITY=1 rewrites it', () => {
