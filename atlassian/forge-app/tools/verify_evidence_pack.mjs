@@ -156,10 +156,141 @@ function verifyRecords(list, kind, name, bad) {
   }
   for (const n of superseded.values()) if (n > 1) bad(`${name}: lineage forks`);
 }
-function verifyEnterprise(entries, manifest, ev, ent, fail) {
-  try { verifyEnterpriseChecks(entries, manifest, ev, ent, fail); } catch (e) { fail('INVALID_ENTERPRISE', 'enterprise section could not be processed (' + (e && e.name ? e.name : 'error') + ')'); }
+// ---- governance cross-references (format 5) -----------------------------------------------------------------------------------------------------------
+// What is recomputed here, from the records that are IN the pack:
+//  - sign-off references: every approval names its target {kind, recordId, contentHash}; a DECISION target must be a decision in the pack with the same content
+//    hash (and the same review item, not later than the approval); a CAMPAIGN_SIGNOFF target must be named in reviewScope.campaignRecordIds (its content is not in the pack).
+//  - exception, remediation and verification references {recordId, contentHash} resolve to records in the pack with the same content hash.
+//  - per review item: decision and remediation `sequence` runs 1..k in creation order without gaps or duplicates and each record supersedes the previous one;
+//    one root per item and kind; a lineage never crosses review items and never loops.
+// Not recomputed: whether the record set is complete, whether an actor was entitled to act, payload fields other than those named here.
+const ITEM_ID = /^rvw_[0-9a-f]{32}$/;
+const refOf = (v) => (sameKeys(v, ['recordId', 'contentHash']) && typeof v.recordId === 'string' && HEX64.test(String(v.contentHash)) ? v : null);
+function verifyGovernanceLinks(ent, fail, out) {
+  const rows = (k) => (Array.isArray(ent[k]) ? ent[k].filter((r) => isObj(r) && isObj(r.payload) && typeof r.recordId === 'string' && typeof r.contentHash === 'string') : []);
+  const decisions = rows('decisions'), approvals = rows('approvals'), exceptions = rows('exceptions'), remediation = rows('remediation'), verifs = rows('verificationOutcomes');
+  const index = (l) => new Map(l.map((r) => [r.recordId, r]));
+  const dI = index(decisions), aI = index(approvals), eI = index(exceptions), rI = index(remediation), vI = index(verifs);
+  const resolve = (where, ref, map, label) => {
+    const r = refOf(ref);
+    if (!r) { fail('LEDGER_REF_MALFORMED', `${where}: ${label} reference is missing or malformed`); return null; }
+    const t = map.get(r.recordId);
+    if (!t) { fail('LEDGER_REF_NOT_IN_PACK', `${where}: ${label} ${r.recordId} is not in the pack`); return null; }
+    if (t.contentHash !== r.contentHash) { fail('LEDGER_REF_HASH_MISMATCH', `${where}: ${label} ${r.recordId} has a different content hash than the reference`); return null; }
+    return t;
+  };
+  const campaigns = isObj(ent.reviewScope) && Array.isArray(ent.reviewScope.campaignRecordIds) ? ent.reviewScope.campaignRecordIds : [];
+  out.campaignSignoffTargets = 0;
+  for (const a of approvals) {
+    const t = a.payload.target, p = a.payload;
+    if (!sameKeys(t, ['kind', 'recordId', 'contentHash']) || !['DECISION', 'CAMPAIGN_SIGNOFF'].includes(t.kind) || typeof t.recordId !== 'string' || !HEX64.test(String(t.contentHash))) { fail('SIGNOFF_TARGET_MALFORMED', `approval ${a.recordId}: payload.target must be {kind, recordId, contentHash}`); continue; }
+    if (p.independentApprovalEstablished !== undefined && p.separation !== undefined && p.independentApprovalEstablished !== (p.outcome === 'APPROVED' && p.separation === 'SEPARATED')) fail('SIGNOFF_FLAGS_INCONSISTENT', `approval ${a.recordId}: independence flag does not follow from outcome and separation`);
+    if (t.kind === 'CAMPAIGN_SIGNOFF') {
+      if (!campaigns.includes(t.recordId)) fail('SIGNOFF_TARGET_NOT_IN_PACK', `approval ${a.recordId}: campaign ${t.recordId} is not named in the review scope`);
+      else out.campaignSignoffTargets++;
+      continue;
+    }
+    const d = dI.get(t.recordId);
+    if (!d) { fail('SIGNOFF_TARGET_NOT_IN_PACK', `approval ${a.recordId}: decision ${t.recordId} is not in the pack`); continue; }
+    if (d.contentHash !== t.contentHash) fail('SIGNOFF_TARGET_HASH_MISMATCH', `approval ${a.recordId}: decision ${t.recordId} has a different content hash than the one approved`);
+    if (p.reviewItemId !== d.payload.reviewItemId) fail('SIGNOFF_ITEM_MISMATCH', `approval ${a.recordId}: review item differs from its decision`);
+    if (a.createdAtUtc < d.createdAtUtc) fail('SIGNOFF_BEFORE_TARGET', `approval ${a.recordId}: created before the decision it approves`);
+    if (p.independentApprovalEstablished === true && typeof a.actorLabel === 'string' && a.actorLabel === d.actorLabel) fail('SIGNOFF_SEPARATION_CONTRADICTED', `approval ${a.recordId}: claims independent approval but the decision and the approval carry the same pack-local actor label`);
+  }
+  for (const e of exceptions) {
+    const p = e.payload, w = `exception ${e.recordId}`;
+    const d = resolve(w, p.decision, dI, 'decision'), a = resolve(w, p.approval, aI, 'approval');
+    if (d && p.reviewItemId !== d.payload.reviewItemId) fail('LEDGER_LINEAGE_CROSS_ITEM', `${w}: review item differs from its decision`);
+    if (a && a.payload.outcome !== 'APPROVED') fail('EXCEPTION_APPROVAL_NOT_APPROVED', `${w}: the referenced approval record is not an approval`);
+    if (a && d && !(isObj(a.payload.target) && a.payload.target.recordId === d.recordId && a.payload.target.contentHash === d.contentHash)) fail('EXCEPTION_APPROVAL_DOES_NOT_COVER_DECISION', `${w}: the referenced approval does not cover the referenced decision`);
+    if (p.renewsRecordId !== null && p.renewsRecordId !== undefined && !(e.supersedes && e.supersedes.recordId === p.renewsRecordId && eI.has(p.renewsRecordId))) fail('EXCEPTION_RENEWAL_NOT_SUPERSEDING', `${w}: renewsRecordId is not the exception it supersedes`);
+    if (p.revoked === true && !e.supersedes) fail('EXCEPTION_REVOKE_WITHOUT_SUPERSEDES', `${w}: a revocation must supersede the exception it ends`);
+  }
+  for (const r of remediation) {
+    const p = r.payload, w = `remediation ${r.recordId}`;
+    const d = resolve(w, p.decision, dI, 'decision');
+    if (d && p.reviewItemId !== d.payload.reviewItemId) fail('LEDGER_LINEAGE_CROSS_ITEM', `${w}: review item differs from its decision`);
+    if (p.verification !== null && p.verification !== undefined) resolve(w, p.verification, vI, 'verification');
+  }
+  for (const v of verifs) {
+    const p = v.payload, w = `verification ${v.recordId}`;
+    if (p.remediation !== null && p.remediation !== undefined) { const r = resolve(w, p.remediation, rI, 'remediation'); if (r && p.reviewItemId !== r.payload.reviewItemId) fail('LEDGER_LINEAGE_CROSS_ITEM', `${w}: review item differs from its remediation`); }
+    if (p.priorVerification !== null && p.priorVerification !== undefined) resolve(w, p.priorVerification, vI, 'verification');
+  }
+  // lineage shape per review item: supersedes pointers stay inside the item, never loop, one root per item and kind
+  for (const [name, list] of [['decisions', decisions], ['exceptions', exceptions], ['remediation', remediation], ['verificationOutcomes', verifs]]) {
+    const byId = index(list), roots = new Map();
+    for (const r of list) {
+      const item = r.payload.reviewItemId;
+      if (r.supersedes === null || r.supersedes === undefined) roots.set(item, (roots.get(item) ?? 0) + 1);
+      else if (isObj(r.supersedes)) {
+        const t = byId.get(r.supersedes.recordId);
+        if (t && t.payload.reviewItemId !== item) fail('LEDGER_LINEAGE_CROSS_ITEM', `${name}: ${r.recordId} supersedes a record of another review item`);
+        let hops = 0, cur = r; const seen = new Set();
+        while (cur && isObj(cur.supersedes) && hops <= list.length) { if (seen.has(cur.recordId)) { fail('LEDGER_LINEAGE_CYCLE', `${name}: lineage of ${r.recordId} loops`); break; } seen.add(cur.recordId); cur = byId.get(cur.supersedes.recordId); hops++; }
+      }
+    }
+    for (const [item, n] of roots) if (n > 1) fail('LEDGER_MULTIPLE_ROOTS', `${name}: review item ${String(item)} has ${n} parallel lineages`);
+  }
+  // sequence continuity (decisions and remediation carry `sequence` per review item)
+  for (const [name, list] of [['decisions', decisions], ['remediation', remediation]]) {
+    const byItem = new Map();
+    for (const r of list) {
+      const item = r.payload.reviewItemId, seq = r.payload.sequence;
+      if (typeof item !== 'string' || !ITEM_ID.test(item) || !Number.isInteger(seq) || seq < 1) { fail('LEDGER_SEQUENCE_MALFORMED', `${name}: ${r.recordId} has no valid reviewItemId and sequence`); continue; }
+      if (!byItem.has(item)) byItem.set(item, []);
+      byItem.get(item).push(r);
+    }
+    for (const [item, recs] of byItem) {
+      const seqs = recs.map((r) => r.payload.sequence);
+      if (new Set(seqs).size !== seqs.length) { fail('LEDGER_SEQUENCE_DUPLICATE', `${name}: review item ${item} repeats a sequence number`); continue; }
+      if (seqs.some((x, i) => i > 0 && x < seqs[i - 1])) fail('LEDGER_SEQUENCE_ORDER', `${name}: review item ${item} sequence numbers do not increase in creation order`);
+      const sorted = [...recs].sort((a, b) => a.payload.sequence - b.payload.sequence);
+      if (sorted.some((r, i) => r.payload.sequence !== i + 1)) { fail('LEDGER_SEQUENCE_GAP', `${name}: review item ${item} sequence numbers are not contiguous from 1 (records missing from the pack)`); continue; }
+      sorted.forEach((r, i) => {
+        const prev = i === 0 ? null : sorted[i - 1];
+        if (prev === null ? (r.supersedes !== null && r.supersedes !== undefined) : !(isObj(r.supersedes) && r.supersedes.recordId === prev.recordId)) fail('LEDGER_SEQUENCE_LINK', `${name}: ${r.recordId} does not supersede the record with the previous sequence number`);
+      });
+    }
+  }
 }
-function verifyEnterpriseChecks(entries, manifest, ev, ent, fail) {
+
+// ---- chain link and drift: disclosed precisely, recomputed only when the pack carries what recomputation needs ---------------------------------------------
+// chainLink {chainIndex, entryHash, runContentSha256} is always compared with the run content hash. The chain entry itself is recomputed ONLY when the pack carries an
+// anchor chainAnchor {chainIndex, previousHash, snapshotPayload, snapshotHash, chainHash}: snapshotHash = sha256(canonical(snapshotPayload)),
+// chainHash = sha256(canonical({previousHash, snapshotPayload})) (the production hash chain formula), chainIndex and chainHash equal the chain link, and
+// snapshotPayload.runContentSha256 equals the run content hash. Earlier chain entries are never in a pack: the chain as a whole is not recomputed.
+function chainStatus(ent, runHash, fail) {
+  const cl = ent.chainLink, an = ent.chainAnchor;
+  if (cl === null || cl === undefined) {
+    if (an !== undefined) fail('CHAIN_ANCHOR_INVALID', 'a chain anchor is present without a chain link');
+    return { status: 'CHAIN_NOT_RECOMPUTED_IN_PACK', reason: 'the pack records no chain link and carries no chain data' };
+  }
+  if (an === undefined) return { status: 'ANCHOR_NOT_IN_PACK', reason: 'the pack records a chain link (index and entry hash) but not the chain entry it points to; the link is only compared with the run content hash' };
+  if (!sameKeys(an, ['chainIndex', 'previousHash', 'snapshotPayload', 'snapshotHash', 'chainHash']) || !Number.isInteger(an.chainIndex) || an.chainIndex < 0 || !HEX64.test(String(an.previousHash)) || !HEX64.test(String(an.snapshotHash)) || !HEX64.test(String(an.chainHash)) || !isObj(an.snapshotPayload)) {
+    fail('CHAIN_ANCHOR_INVALID', 'chain anchor is malformed'); return { status: 'ANCHOR_NOT_IN_PACK', reason: 'the chain anchor in the pack is malformed' };
+  }
+  if (chash(an.snapshotPayload) !== an.snapshotHash) fail('CHAIN_ANCHOR_MISMATCH', 'anchor snapshot hash is not the hash of its payload');
+  if (chash({ previousHash: an.previousHash, snapshotPayload: an.snapshotPayload }) !== an.chainHash) fail('CHAIN_ANCHOR_MISMATCH', 'anchor chain hash is not the hash of its previous hash and payload');
+  if (an.chainIndex !== cl.chainIndex || an.chainHash !== cl.entryHash) fail('CHAIN_ANCHOR_MISMATCH', 'anchor is not the entry named by the chain link');
+  if (an.snapshotPayload.runContentSha256 !== runHash) fail('CHAIN_ANCHOR_MISMATCH', 'anchor payload does not name this run content hash');
+  return { status: 'ANCHOR_ENTRY_RECOMPUTED', reason: 'the anchor entry was recomputed and bound to this run; earlier chain entries are not in the pack and the chain as a whole is not recomputed' };
+}
+// Drift: a drift result cites two evidence descriptors by hash. Recomputing it needs BOTH descriptors in the pack and the drift engine; a format 5 pack carries the
+// descriptor of its own run only (evidence.json), and this verifier does not embed the drift engine. A drift result is therefore never reported as verified.
+function driftStatus(ent, manifest, fail) {
+  const d = ent.driftResults;
+  if (d === undefined) return { status: 'NOT_RECOMPUTABLE', reason: 'NO_DRIFT_RESULT_IN_PACK' };
+  if (!Array.isArray(d) || d.some((x) => !isObj(x) || !HEX64.test(String(x.fromHash)) || !HEX64.test(String(x.toHash)))) { fail('INVALID_ENTERPRISE', 'driftResults is malformed'); return { status: 'NOT_RECOMPUTABLE', reason: 'DRIFT_RESULT_MALFORMED' }; }
+  const inPack = new Set([manifest.evidenceCanonicalSha256]);
+  if (d.some((x) => !inPack.has(x.fromHash) || !inPack.has(x.toHash))) return { status: 'NOT_RECOMPUTABLE', reason: 'DRIFT_DESCRIPTOR_NOT_IN_PACK' };
+  return { status: 'NOT_RECOMPUTABLE', reason: 'DRIFT_ENGINE_NOT_EMBEDDED' };
+}
+
+function verifyEnterprise(entries, manifest, ev, ent, fail, out) {
+  try { verifyEnterpriseChecks(entries, manifest, ev, ent, fail, out); } catch (e) { fail('INVALID_ENTERPRISE', 'enterprise section could not be processed (' + (e && e.name ? e.name : 'error') + ')'); }
+}
+function verifyEnterpriseChecks(entries, manifest, ev, ent, fail, out) {
   const bad = (m) => fail('INVALID_ENTERPRISE', m);
   if (!isObj(ent) || ent.schema !== ENTERPRISE_SCHEMA) { bad('enterprise.json is missing, malformed or of an unsupported schema'); return; }
   // Every field of the format 5 manifest is bound to something: unknown fields, a different generation time or schema, or a different note fail.
@@ -193,6 +324,7 @@ function verifyEnterpriseChecks(entries, manifest, ev, ent, fail) {
   if (!isObj(rs) || !isUtc(rs.periodStartUtc) || !isUtc(rs.periodEndUtc) || rs.periodStartUtc > rs.periodEndUtc || typeof rs.statement !== 'string' || rs.statement.trim() === '' || !Array.isArray(rs.campaignRecordIds) || canonicalJson(rs.datasetKinds) !== canonicalJson([...kinds].sort())) bad('review scope is missing or inconsistent with the included datasets');
   // records, policies
   for (const [name, kind] of Object.entries(RECORD_LISTS)) verifyRecords(ent[name], kind, name, bad);
+  verifyGovernanceLinks(ent, fail, out);
   if (!Array.isArray(ent.policyVersions)) bad('policyVersions is not a list');
   else {
     const seen = new Map();
@@ -219,8 +351,10 @@ function verifyEnterpriseChecks(entries, manifest, ev, ent, fail) {
     truncated = a.truncated === true || (a.totalInPeriod !== null && a.totalInPeriod > a.entries.length);
     if (truncated && a.truncated !== true) bad('audit excerpt is truncated but not marked truncated');
   }
-  // chain link: compared with the run content hash only
+  // chain link: compared with the run content hash; the chain entry is recomputed only when the pack carries its anchor (see chainStatus)
   if (ent.chainLink !== null && (!sameKeys(ent.chainLink, ['chainIndex', 'entryHash', 'runContentSha256']) || ent.chainLink.runContentSha256 !== runHash || !HEX64.test(String(ent.chainLink.entryHash)))) fail('CHAIN_LINK_MISMATCH', 'chain link does not name this run content hash');
+  out.chain = chainStatus(ent, runHash, fail);
+  out.drift = driftStatus(ent, manifest, fail);
   // coverage limitations: the notices the evidence REQUIRES must be present (a pack cannot omit them)
   const need = new Set(['INTEGRITY_NOT_AUTHENTICITY', 'RECORD_SET_NOT_PROVEN_COMPLETE', 'CHAIN_NOT_RECOMPUTED_IN_PACK']);
   for (const c of coverageStates) if (c.state !== 'COMPLETE') need.add('DATASET_NOT_COMPLETE:' + c.kind);
@@ -340,9 +474,60 @@ export function readZip(buf) {
   return { entries, failures };
 }
 
+// ---- verified fields and not verified fields ------------------------------------------------------------------------------------------------------------
+// The result and the printed output name exactly which fields this run recomputed (verified) and which it did not (not verified). Nothing outside the verified
+// list is claimed. Entries are [id, first format that has the field, text]. Every id is also listed in the pack README and in docs/enterprise/OFFLINE_VERIFIER.md.
+export const INTEGRITY_CLAIM = 'This verifies integrity and internal consistency only (files unmodified and mutually consistent). It does not prove who created the pack, that Jira data is unchanged, or any compliance status.';
+export const VERIFIED_FIELDS = Object.freeze([
+  ['ARCHIVE_STRUCTURE', 2, 'ZIP container: entry names, entry count and size limits, CRC-32 and sizes of every entry, no overlapping, encrypted, zip64 or unsupported-method entries, local header names equal central directory names.'],
+  ['FILE_SET_AND_HASHES', 2, 'The file set is exactly the one the format defines, and the size and SHA-256 of every file listed in manifest.json are recomputed.'],
+  ['EVIDENCE_SCHEMA_AND_HASH', 2, 'evidence.json matches its documented schema shape, its totals are internally consistent and its canonical SHA-256 equals the manifest value.'],
+  ['REPORT_BINDING', 2, 'report.pdf is a PDF that states the evidence hash and the account and project figures of evidence.json (only these statements are checked, not the rest of the report).'],
+  ['CSV_REGENERATION', 3, 'findings.csv, project_access.csv and group_project_access.csv are regenerated from evidence.json and equal the files byte for byte.'],
+  ['COVERAGE_CONSISTENCY', 4, 'coverage.csv is regenerated from evidence.json; the overall coverage state is the least favourable dataset state; incomplete coverage is disclosed and never reported as an evaluated public-access check.'],
+  ['ENTERPRISE_SECTION_HASH', 5, 'enterprise.json canonical SHA-256 equals the manifest value, the manifest has no unexpected fields and the integrity metadata claims integrity only.'],
+  ['DATASET_HASHES', 5, 'Every dataset chunk hash, count and size, the dataset hash (from the chunk hashes) and the dataset manifest hash are recomputed from the files and agree with enterprise.json and evidence.json coverage.'],
+  ['RUN_CONTENT_HASH', 5, 'The run content hash is recomputed from the dataset hashes and agrees with enterprise.json and the manifest.'],
+  ['RECORD_HASHES_AND_LINEAGE', 5, 'For decisions, approvals, exceptions, remediation and verification outcomes: record id derivation, content hash, ordering, supersedes pointers (resolving, hash-matching, no forks, no duplicates, no time regression).'],
+  ['SIGNOFF_REFERENCES', 5, 'Every approval target {kind, recordId, contentHash} exists in the decisions of the pack with the same content hash, the same review item and no later creation time; campaign sign-off targets are named in the review scope.'],
+  ['LEDGER_REFERENCES', 5, 'Exception decision and approval references, remediation decision and verification references and verification remediation and prior references resolve to records in the pack with matching content hashes.'],
+  ['LEDGER_SEQUENCE_CONTINUITY', 5, 'Per review item, decision and remediation sequence numbers run 1..k in creation order without gaps or duplicates, each record supersedes the previous one, each item has one root per record kind and no lineage crosses items or loops.'],
+  ['POLICY_VERSION_HASHES', 5, 'Policy version content hashes and previous-version links are recomputed.'],
+  ['AUDIT_EXCERPT_DIGEST', 5, 'The audit excerpt count, digest and ordering are recomputed and a truncated excerpt is marked truncated.'],
+  ['REQUIRED_LIMITATIONS_PRESENT', 5, 'The coverage limitations that the evidence requires are present with text.'],
+  ['CHAIN_ENTRY_RECOMPUTED', 5, 'The chain entry named by the chain link was recomputed from the anchor recorded in the pack and bound to the run content hash.'],
+]);
+export const NOT_VERIFIED_FIELDS = Object.freeze([
+  ['AUTHORSHIP_AND_ORIGIN', 2, 'Who created the pack, and that FirstTry produced it. The pack is unsigned and nobody is attested.'],
+  ['JIRA_STATE', 2, 'That the recorded evidence matches the Jira site at collection time or now, including the coverage states as recorded by the producer.'],
+  ['VERIFIER_SELF', 2, 'verify.mjs inside the pack is hash-listed like any file but cannot vouch for itself: use a copy of the verifier obtained independently of the pack.'],
+  ['REPORT_AND_README_TEXT', 2, 'The text of report.pdf beyond the hash and figure statements named above, and README.txt, are hash-listed only.'],
+  ['REGULATORY_STATUS', 2, 'Any regulatory, compliance or audit status. Verification is not a certification.'],
+  ['COMPLETENESS_ASSERTED_BY_PRODUCER', 2, 'Format 2 and 3 packs assert completeness flags that were never verified; this run only checks that they are present and consistent.'],
+  ['RECORD_SET_COMPLETENESS', 5, 'That the pack holds every record that exists: records can be missing without any hash disagreeing, except where a sequence gap or a dangling pointer shows it.'],
+  ['ACTOR_IDENTITY_AND_ENTITLEMENT', 5, 'Who the actors were and whether they were entitled to act. Actors are pack-local labels; the separation flags are product flags, and only their consistency with the labels is checked.'],
+  ['RECORD_PAYLOAD_SEMANTICS', 5, 'Payload fields other than those named under the verified fields: request fingerprints, evidence references (their snapshots are not in the pack), policy references, justification text and outcome validity.'],
+  ['POLICY_RULE_EVALUATION', 5, 'Whether the policy rules were applied correctly; only the policy version hashes and links are recomputed.'],
+  ['AUDIT_EXCERPT_COMPLETENESS_AND_ORIGIN', 5, 'That the audit excerpt holds every audit event of the period or matches the application audit log; only its own digest, count and order are recomputed.'],
+  ['DATASET_CONTENT_ACCURACY', 5, 'That the items inside dataset chunks are what Jira held; only their hashes, counts and sizes are recomputed.'],
+]);
+const fieldsFor = (version, enterpriseOut) => {
+  const v = VERIFIED_FIELDS.filter(([id, from]) => from <= version && (id !== 'CHAIN_ENTRY_RECOMPUTED' || (enterpriseOut.chain && enterpriseOut.chain.status === 'ANCHOR_ENTRY_RECOMPUTED'))).map(([id, , text]) => ({ id, text }));
+  const nv = NOT_VERIFIED_FIELDS.filter(([id, from]) => from <= version && (id !== 'COMPLETENESS_ASSERTED_BY_PRODUCER' || version <= 3)).map(([id, , text]) => ({ id, text }));
+  if (version === 5) {
+    const c = enterpriseOut.chain || { status: 'CHAIN_NOT_RECOMPUTED_IN_PACK', reason: 'no chain data' }, d = enterpriseOut.drift || { status: 'NOT_RECOMPUTABLE', reason: 'NO_DRIFT_RESULT_IN_PACK' };
+    if (c.status !== 'ANCHOR_ENTRY_RECOMPUTED') nv.push({ id: 'CHAIN_LINK_ENTRY', code: c.status, text: 'Chain link: ' + c.reason + '.' });
+    nv.push({ id: 'CHAIN_HISTORY', code: 'CHAIN_NOT_RECOMPUTED_IN_PACK', text: 'The hash chain as a whole: entries before the linked one are not in the pack and are not recomputed.' });
+    nv.push({ id: 'DRIFT', code: d.status, reason: d.reason, text: 'Drift between runs is NOT_RECOMPUTABLE here (' + d.reason + '): recomputation needs both cited evidence descriptors in the pack and the drift engine, and no drift result is reported as verified.' });
+    if (enterpriseOut.campaignSignoffTargets > 0) nv.push({ id: 'CAMPAIGN_SIGNOFF_TARGET_CONTENT', text: `${enterpriseOut.campaignSignoffTargets} campaign sign-off target(s) are named in the review scope; the campaign records themselves are not in the pack, so their content hashes are not checked.` });
+  }
+  return { verified: v, notVerified: nv };
+};
+
 export function verifyPack(buf) {
   const { entries, failures } = readZip(buf);
   const fail = (code, detail) => failures.push(detail ? `${code}: ${detail}` : code);
+  const enterpriseOut = {};
   let manifest = null;
   if (entries.has('manifest.json')) {
     try { manifest = JSON.parse(entries.get('manifest.json').toString('utf8')); } catch { fail('MALFORMED_MANIFEST', 'manifest.json is not valid JSON'); }
@@ -417,23 +602,37 @@ export function verifyPack(buf) {
             else if (!t.includes(`${ev.accounts.total} accounts`) || !t.includes(`${ev.projects.total} projects.`)) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf figures differ from evidence.json');
             else if (version >= 4 && !(ev.collection.coverage && t.includes(`Coverage state: ${ev.collection.coverage.overall}`))) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf does not state the coverage state of evidence.json');
           }
-          if (version === 5) verifyEnterprise(entries, manifest, ev, entObj, fail);
+          if (version === 5) verifyEnterprise(entries, manifest, ev, entObj, fail, enterpriseOut);
         }
       }
     }
   }
-  return { ok: failures.length === 0, failures, evidenceSha256: manifest ? manifest.evidenceCanonicalSha256 : null };
+  const ok = failures.length === 0 && manifest !== null && typeof version === 'number';
+  // Fields are reported only for a pack that passed every check: a failed run claims nothing.
+  return {
+    ok: failures.length === 0, failures, evidenceSha256: manifest ? manifest.evidenceCanonicalSha256 : null, formatVersion: typeof version === 'number' ? version : null, integrityClaim: INTEGRITY_CLAIM,
+    fields: ok ? fieldsFor(version, enterpriseOut) : null, statuses: ok && version === 5 ? { drift: enterpriseOut.drift, chain: enterpriseOut.chain } : null,
+  };
 }
 
 const isMain = process.argv[1] && import.meta.url === new URL(process.argv[1], 'file://').href || (process.argv[1] && process.argv[1].endsWith('verify.mjs'));
 if (isMain && !process.env.FT_VERIFY_NO_MAIN) {
-  const path = process.argv[2];
-  if (!path) { console.error('Usage: node verify.mjs <evidence-pack.zip>'); process.exit(2); }
+  const args = process.argv.slice(2), json = args.includes('--json'), path = args.find((a) => !a.startsWith('--'));
+  if (!path || args.some((a) => a.startsWith('--') && a !== '--json')) { console.error('Usage: node verify.mjs [--json] <evidence-pack.zip>'); process.exit(2); }
   let buf; try { buf = readFileSync(path); } catch (e) { console.error('CANNOT_READ: ' + e.message); process.exit(2); }
   const r = verifyPack(buf);
+  if (json) { console.log(JSON.stringify({ result: r.ok ? 'INTEGRITY_VERIFIED' : 'VERIFICATION_FAILED', ...r }, null, 2)); process.exit(r.ok ? 0 : 1); }
   if (r.ok) {
     console.log('INTEGRITY_VERIFIED');
     console.log('evidence canonical sha256: ' + r.evidenceSha256);
+    console.log('format: firsttry-evidence-pack/' + r.formatVersion);
+    console.log('');
+    console.log('Verified fields (recomputed by this run):');
+    for (const f of r.fields.verified) console.log(' + ' + f.id + ': ' + f.text);
+    console.log('');
+    console.log('Not verified fields (not recomputed; nothing is claimed for them):');
+    for (const f of r.fields.notVerified) console.log(' - ' + f.id + (f.code ? ' [' + f.code + ']' : '') + ': ' + f.text);
+    console.log('');
     console.log('Note: this verifies integrity and internal consistency only (files unmodified and mutually consistent). It does not prove who created the pack, that Jira data is unchanged, or any compliance status.');
     process.exit(0);
   }

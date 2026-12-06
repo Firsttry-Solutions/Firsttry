@@ -108,26 +108,36 @@ export const evidenceDocument = (t: SyntheticTenant, cov: ReturnType<typeof cove
 
 // ---- governance records ------------------------------------------------------------------------------------------------------------------------------------
 
-const rec = (kind: RecordKind, parts: string[], at: string, who: ActorRef, payload: Record<string, unknown>, supersedes: GovernanceRecord | null = null): GovernanceRecord => {
+export const govRec = (kind: RecordKind, parts: string[], at: string, who: ActorRef, payload: Record<string, unknown>, supersedes: GovernanceRecord | null = null): GovernanceRecord => {
   const r = createGovernanceRecord({ kind, idempotencyKey: deriveIdempotencyKey(kind, parts), createdAtUtc: at, actor: who, payload, supersedes: supersedes ? { recordId: supersedes.recordId, contentHash: supersedes.contentHash } : null });
   if (!r.ok) throw new Error(`fixture record failed: ${r.errors.join()}`);
   return r.value;
 };
+const rec = govRec;
 export const A1 = actor('reviewer-one'), A2 = actor('approver-two');
+/** Review item ids as the decisions service derives them (rvw_ + 32 hex). */
+export const itemId = (i: number) => `rvw_${sha(`fixture-item-${i}`).slice(0, 32)}`;
+export const refOf = (r: GovernanceRecord) => ({ recordId: r.recordId, contentHash: r.contentHash });
 
+/**
+ * Governance records with the REAL cross-reference shapes of the decisions lane (decisions/payloads.ts): an approval names its target {kind, recordId, contentHash},
+ * an exception names its decision and approval {recordId, contentHash}, remediation names its decision, a verification names its remediation. Per-item decision
+ * and remediation `sequence` runs 1..k. Only the fields the offline verifier cross-checks (and a few identifying ones) are present: these are fixtures, not full payloads.
+ */
 export function governanceInputs(o: { decisions?: number; auditEvents?: number; auditTotal?: number | null; chainLink?: boolean } = {}): EnterpriseInputs {
   const n = o.decisions ?? 3;
   const decisions: GovernanceRecord[] = []; const approvals: GovernanceRecord[] = []; const exceptions: GovernanceRecord[] = []; const remediation: GovernanceRecord[] = []; const verifications: GovernanceRecord[] = [];
   for (let i = 0; i < n; i++) {
     const at = `2026-12-02T10:${String(i % 60).padStart(2, '0')}:00.000Z`;
-    const d = rec('DECISION', ['d', String(i)], at, A1, { findingId: `PUBLIC_PROJECT_ACCESS`, projectId: String(10000 + i), decision: i % 2 ? 'ACCEPT_RISK' : 'PLAN_REMEDIATION' });
+    const d = rec('DECISION', ['d', String(i)], at, A1, { payloadVersion: 1, reviewItemId: itemId(i), findingId: `PUBLIC_PROJECT_ACCESS`, projectId: String(10000 + i), sequence: 1, outcome: i % 2 ? 'ACCEPT_RISK' : 'REMEDIATION_PLANNED' });
     decisions.push(d);
-    approvals.push(rec('APPROVAL', ['a', String(i)], at, A2, { decisionRecordId: d.recordId, outcome: 'APPROVED' }));
+    approvals.push(rec('APPROVAL', ['a', String(i)], at, A2, { payloadVersion: 1, outcome: 'APPROVED', target: { kind: 'DECISION', recordId: d.recordId, contentHash: d.contentHash }, reviewItemId: itemId(i), campaignId: null, reasonCode: null, reason: null, separation: 'SEPARATED', independentApprovalEstablished: true }));
   }
-  const e1 = rec('EXCEPTION', ['e', '1'], '2026-12-02T11:00:00.000Z', A1, { findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10000', expiresAtUtc: '2027-01-01T00:00:00.000Z' });
-  exceptions.push(e1, rec('EXCEPTION', ['e', '1', 'renew'], '2026-12-03T11:00:00.000Z', A1, { findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10000', expiresAtUtc: '2027-02-01T00:00:00.000Z' }, e1));
-  remediation.push(rec('REMEDIATION', ['r', '1'], '2026-12-02T12:00:00.000Z', A1, { findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10001', status: 'PLANNED' }));
-  verifications.push(rec('VERIFICATION', ['v', '1'], '2026-12-04T12:00:00.000Z', NO_ACTOR, { findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10001', state: 'RESOLVED_VERIFIED', evidenceSnapshotId: SNAPSHOT_ID }));
+  const e1 = rec('EXCEPTION', ['e', '1'], '2026-12-02T11:00:00.000Z', A1, { payloadVersion: 1, reviewItemId: itemId(1), findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10001', decision: refOf(decisions[1]), approval: refOf(approvals[1]), renewsRecordId: null, revoked: false, expiresAtUtc: '2027-01-01T00:00:00.000Z' });
+  exceptions.push(e1, rec('EXCEPTION', ['e', '1', 'renew'], '2026-12-03T11:00:00.000Z', A1, { payloadVersion: 1, reviewItemId: itemId(1), findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10001', decision: refOf(decisions[1]), approval: refOf(approvals[1]), renewsRecordId: e1.recordId, revoked: false, expiresAtUtc: '2027-02-01T00:00:00.000Z' }, e1));
+  const rem = rec('REMEDIATION', ['r', '1'], '2026-12-02T12:00:00.000Z', A1, { payloadVersion: 1, reviewItemId: itemId(2), findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10002', sequence: 1, status: 'PLANNED', decision: refOf(decisions[2]), verification: null });
+  remediation.push(rem);
+  verifications.push(rec('VERIFICATION', ['v', '1'], '2026-12-04T12:00:00.000Z', NO_ACTOR, { payloadVersion: 1, reviewItemId: itemId(2), findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10002', outcome: 'STILL_PRESENT', lifecycleState: 'RISK_REMAINS', priorVerification: null, remediation: refOf(rem), candidateSnapshotId: SNAPSHOT_ID }));
   const p1 = createPolicyVersion({ policyId: 'access-review', createdAtUtc: '2026-11-01T00:00:00.000Z', rules: [{ ruleId: 'no-public-projects', ruleVersion: 1, parameters: { severity: 'HIGH' } }] }, null);
   if (!p1.ok) throw new Error(p1.errors.join());
   const p2 = createPolicyVersion({ policyId: 'access-review', createdAtUtc: '2026-11-15T00:00:00.000Z', rules: [{ ruleId: 'no-public-projects', ruleVersion: 2, parameters: { severity: 'HIGH' } }] }, p1.value);

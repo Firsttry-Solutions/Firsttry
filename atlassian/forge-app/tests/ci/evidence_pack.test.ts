@@ -217,7 +217,7 @@ describe('recheck after remediation', () => {
 });
 
 describe('offline verifier: positive', () => {
-  it('verifies the unmodified pack', () => expect(verify(pack.zip)).toEqual({ ok: true, failures: [], evidenceSha256: pack.evidenceHash }));
+  it('verifies the unmodified pack', () => expect(verify(pack.zip)).toMatchObject({ ok: true, failures: [], evidenceSha256: pack.evidenceHash, formatVersion: 4 }));
   it('the command line tool exits 0 and states the integrity-only limit; exits 1 on a damaged pack', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ftpack-'));
     const good = join(dir, 'good.zip'); writeFileSync(good, pack.zip);
