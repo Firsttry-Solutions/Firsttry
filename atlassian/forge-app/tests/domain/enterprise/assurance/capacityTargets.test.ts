@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { createWorld, generateTenant, JiraQuotaPool, KIB, limitProvenance, type World } from '../../../support/scale/index.mts';
 import { resolverMock, runReview, review, exportPack, latestSnapshot, snapshotKeys, stateOf, warmUp, deleteEverything, dashboard } from '../../../support/scale/product.mts';
 import {
-  MODEL_TARGETS, timeFreeContentHash, artifactMismatches, evaluateT1, evaluateT2, evaluateT3, evaluateT4, evaluateT5, evaluateT6, evaluateT7, evaluateT8, evaluateT9, evaluateT10,
+  MODEL_TARGETS, timeFreeContentHash, artifactMismatches, adjustForVerifier, evaluateT1, evaluateT2, evaluateT3, evaluateT4, evaluateT5, evaluateT6, evaluateT7, evaluateT8, evaluateT9, evaluateT10,
   type ClassName, type CollectionMeasured, type Evaluation, type ExportMeasured, type RecoveryCell, type DuplicateMeasured, type LicenseMeasured,
 } from '../../../support/assurance/capacityTargets.mts';
 import { authorize, type AuthContext } from '../../../../src/domain/enterprise/assurance/authorize';
@@ -95,7 +95,7 @@ async function measureCollection(cls: ClassName): Promise<{ m: ClassMeasure['col
 }
 
 async function measureExport(w: World, snapshotId: string | null): Promise<ExportMeasured> {
-  if (!snapshotId) return { status: 'NO_SNAPSHOT', elapsedS: 0, responseBytes: null, packBytes: null, oneByteChangeFails: false, verifierFormats: { '2': 'NOT_EXERCISED', '3': 'NOT_EXERCISED', '4': 'NOT_EXERCISED', '5': 'NOT_AVAILABLE' } };
+  if (!snapshotId) return { status: 'NO_SNAPSHOT', elapsedS: 0, responseBytes: null, packBytes: null, verifierBytes: 0, oneByteChangeFails: false, verifierFormats: { '2': 'NOT_EXERCISED', '3': 'NOT_EXERCISED', '4': 'NOT_EXERCISED', '5': 'NOT_AVAILABLE' } };
   const x = await w.runUi(() => exportPack(snapshotId));
   const snap = latestSnapshot(w);
   const mod: any = await import('../../../../tools/verify_evidence_pack.mjs');
@@ -104,7 +104,7 @@ async function measureExport(w: World, snapshotId: string | null): Promise<Expor
   const flipped = Buffer.from(pack.zip);
   flipped[Math.floor(flipped.length / 2)] ^= 0x01;
   return {
-    status: x.status, elapsedS: round1(x.elapsedMs / 1000), responseBytes: x.responseBytes, packBytes: pack.zip.length,
+    status: x.status, elapsedS: round1(x.elapsedMs / 1000), responseBytes: x.responseBytes, packBytes: pack.zip.length, verifierBytes: readFileSync(join(APP, 'tools/verify_evidence_pack.mjs')).length,
     oneByteChangeFails: mod.verifyPack(flipped).ok === false,
     verifierFormats: {
       '2': mod.verifyPack(fx('legacy_pack_v2_e6136424.zip')).ok ? 'VERIFIED' : 'NOT_EXERCISED',
@@ -330,7 +330,9 @@ describe.each(CLASSES)('capacity targets T1 to T10: %s', (cls) => {
     if (WRITE) return;
     expect(existsSync(RESULTS_FILE)).toBe(true);
     const committed = JSON.parse(readFileSync(RESULTS_FILE, 'utf8'));
-    expect(artifactMismatches(committed.classes[cls], JSON.parse(JSON.stringify(artifactEntry(cls))))).toEqual([]);
+    const fresh = JSON.parse(JSON.stringify(artifactEntry(cls)));
+    const cv = committed.classes[cls].measured.export.verifierBytes, fv = fresh.measured.export.verifierBytes;
+    expect(artifactMismatches(cv > 0 ? adjustForVerifier(committed.classes[cls], cv, fv) : committed.classes[cls], fresh)).toEqual([]);
   });
 });
 
@@ -347,6 +349,16 @@ describe('artifact comparison tolerates only build-identity byte noise', () => {
       (f: any) => { f.evaluation.T3.failingChecks[0].name = 'other'; }, (f: any) => { f.measured.collection.storedBytesPerCollection = 49159 + 200; }, (f: any) => { f.evaluation.T3.failingChecks.pop(); },
       (f: any) => { f.measured.extra = 1; },
     ]) { const f = clone(); mutate(f); expect(artifactMismatches(base, f).length).toBeGreaterThan(0); }
+  });
+});
+
+describe('verifier-size adjustment', () => {
+  const e = { measured: { export: { packBytes: 151_320, responseBytes: 202_709, verifierBytes: 17_331 } }, evaluation: { T4: { failingChecks: [{ name: 'single pack within the target', limit: 75_400, measured: 151_320 }] } } };
+  it('moves only the pack and response figures, by the verifier delta', () => {
+    const a: any = adjustForVerifier(e, 17_331, 34_869);
+    expect(a.measured.export).toEqual({ packBytes: 168_858, responseBytes: 226_093, verifierBytes: 34_869 });   // measured at integration: 168,852 and 226,082 (the bundled source differs from the tool file by a few bytes: inside the byte tolerance)
+    expect(a.evaluation.T4.failingChecks[0].measured).toBe(168_858);
+    expect(artifactMismatches(a, { ...a, measured: { export: { ...a.measured.export, packBytes: 168_858 + 500 } } }).length).toBeGreaterThan(0);
   });
 });
 

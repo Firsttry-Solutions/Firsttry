@@ -56,9 +56,9 @@
           "invocationStatus": "COMPLETED",
           "longestInvocationS": 5.6,
           "jiraCalls": 202,
-          "largestValueBytes": 49162,
+          "largestValueBytes": 49159,
           "rejectedWrites": 0,
-          "storedBytesPerCollection": 49162,
+          "storedBytesPerCollection": 49159,
           "snapshotId": "ft:snapshot:governance:1796464805375",
           "calls": {
             "meterTotal": 202,
@@ -76,8 +76,9 @@
         "export": {
           "status": "COMPLETED",
           "elapsedS": 0.2,
-          "responseBytes": 202709,
-          "packBytes": 151320,
+          "responseBytes": 226082,
+          "packBytes": 168852,
+          "verifierBytes": 34869,
           "oneByteChangeFails": true,
           "verifierFormats": {
             "2": "VERIFIED",
@@ -196,7 +197,7 @@
             {
               "name": "stored bytes per collection within the target",
               "limit": 32000,
-              "measured": 49162
+              "measured": 49159
             }
           ],
           "passingChecks": 3
@@ -208,7 +209,7 @@
             {
               "name": "single pack within the target",
               "limit": 75400,
-              "measured": 151320
+              "measured": 168852
             },
             {
               "name": "offline verifier returns INTEGRITY_VERIFIED on format 5",
@@ -339,9 +340,9 @@
           "invocationStatus": "COMPLETED",
           "longestInvocationS": 23.2,
           "jiraCalls": 1036,
-          "largestValueBytes": 42897,
+          "largestValueBytes": 42894,
           "rejectedWrites": 0,
-          "storedBytesPerCollection": 42897,
+          "storedBytesPerCollection": 42894,
           "snapshotId": "ft:snapshot:governance:1796464822929",
           "calls": {
             "meterTotal": 1036,
@@ -359,8 +360,9 @@
         "export": {
           "status": "COMPLETED",
           "elapsedS": 0.2,
-          "responseBytes": 172085,
-          "packBytes": 128352,
+          "responseBytes": 195458,
+          "packBytes": 145884,
+          "verifierBytes": 34869,
           "oneByteChangeFails": true,
           "verifierFormats": {
             "2": "VERIFIED",
@@ -644,6 +646,7 @@
           "elapsedS": 0,
           "responseBytes": null,
           "packBytes": null,
+          "verifierBytes": 0,
           "oneByteChangeFails": false,
           "verifierFormats": {
             "2": "NOT_EXERCISED",
@@ -1079,6 +1082,7 @@
           "elapsedS": 0,
           "responseBytes": null,
           "packBytes": null,
+          "verifierBytes": 0,
           "oneByteChangeFails": false,
           "verifierFormats": {
             "2": "NOT_EXERCISED",
