@@ -11,7 +11,7 @@ import {
 } from '../../../../src/domain/enterprise/runKeys';
 import { publishDatasets } from '../../../../src/domain/enterprise/publication';
 import {
-  KEY_FAMILIES, DELETION_COVERAGE, recordKey, runCheckpointKey, historyIndexKey, historyPageKey, evidenceRefKey, lineageHeadKey, policyVersionKey, chunkKey, jobKey, manifestKey, ttlFor,
+  KEY_FAMILIES, DELETION_COVERAGE, recordKey, runCheckpointKey, historyIndexKey, historyPageKey, evidenceRefKey, lineageHeadKey, policyVersionKey, chunkKey, jobKey, jobEntityKey, manifestKey, ttlOrNull, templateKey, entitlementObservationKey, controlRecordKey,
   type KeyFamilyId,
 } from '../../../../src/domain/enterprise/storageKeys';
 import { RECORD_KINDS, createGovernanceRecord } from '../../../../src/domain/enterprise/governanceRecord';
@@ -45,6 +45,11 @@ async function populated(w = mkWorld()) {
     await kv.set(evidenceRefKey(SNAP), { stub: 'evref' }, ttl);
     await kv.set(lineageHeadKey('DECISION', recs.DECISION), { stub: 'head' }, ttl);
     await kv.set(policyVersionKey('access-baseline', 1), { stub: 'policy' }, ttl);
+    await kv.set(templateKey(recs.CAMPAIGN), { stub: 'template version' }, ttl);
+    await kv.set(entitlementObservationKey(), { stub: 'lapse memory (reserved family)' }, ttl);
+    await kv.set(controlRecordKey('installation'), { stub: 'installation control (no ttl)' });
+    await kv.set(controlRecordKey('flags'), { stub: 'flags (no ttl)' });
+    await kv.set(jobEntityKey(RID), { stub: 'entity job record (ftjob via the adapter routing)' }, { ttl: { unit: 'DAYS', value: 90 } });
   });
   return { w, kv, input, recs, otherKey: recordKey('DECISION', other.value.recordId) };
 }
@@ -59,7 +64,7 @@ describe('enumerateRunKeys: every family, from the run id', () => {
     expect(keys).not.toContain(otherKey);
     expect(keys.some((k: string) => k.startsWith('ft:gov:v1:policy:'))).toBe(false);
     const fams = new Set(e.keys.map((k: any) => k.familyId));
-    for (const f of Object.keys(KEY_FAMILIES) as KeyFamilyId[]) if (f !== 'POLICY_VERSION') expect(fams.has(f), f).toBe(true);
+    for (const f of Object.keys(KEY_FAMILIES) as KeyFamilyId[]) if (PLANNER_COVERAGE[f] === 'RUN_SCOPE') expect(fams.has(f), f).toBe(true); else expect(fams.has(f), `${f} is installation-scoped`).toBe(false);
     expect(keys).toContain(jobKey(RID)); expect(keys).toContain(runManifestKey(RID));
     for (const d of input.datasets) expect(keys).toContain(manifestKey(d.manifest.dataset.datasetId));
     expect(new Set(keys).size).toBe(keys.length);
@@ -185,7 +190,7 @@ describe('TTL class assignment and retention sweep planning', () => {
     expect(ttlAssignment(runManifestKey(RID))).toMatchObject({ ttlClass: 'AUDIT_PERIOD_MAX_365D', ttl: { unit: 'DAYS', value: 365 } });
     expect(ttlAssignment('ft:snapshot:governance:1796494736356')).toMatchObject({ familyId: null, ttlClass: 'RAW_90D', ttl: { unit: 'DAYS', value: 90 } });   // legacy raw evidence
     expect(ttlAssignment('something-else')).toBeNull();
-    for (const id of Object.keys(KEY_FAMILIES) as KeyFamilyId[]) expect(ttlFor(id).value).toBeLessThanOrEqual(365);
+    for (const id of Object.keys(KEY_FAMILIES) as KeyFamilyId[]) { const t = ttlOrNull(id); if (t !== null) expect(t.value).toBeLessThanOrEqual(365); else expect(KEY_FAMILIES[id].ttlClass).toBe('CONTROL_NO_EXPIRY'); }
   });
   it('plans a raw sweep at 90 days (chunks, checkpoints) and a full sweep at the audit period; nothing before; the audit period is capped at 365 days', async () => {
     const { w, kv } = await populated();

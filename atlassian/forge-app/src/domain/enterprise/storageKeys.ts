@@ -22,9 +22,12 @@ export const TTL_CLASSES = Object.freeze({
   RAW_90D: Object.freeze({ unit: 'DAYS' as const, value: 90 }),
   AUDIT_PERIOD_MAX_365D: Object.freeze({ unit: 'DAYS' as const, value: MAX_KVS_TTL_DAYS }),
 });
-export type TtlClass = keyof typeof TTL_CLASSES;
+/** R66: control data that must NEVER expire silently (the kill-switch flags and the installation control record: an expiry would re-enable what an administrator switched off). Written without a TTL; removed only by delete-all / uninstall. */
+export const NO_EXPIRY_CLASS = 'CONTROL_NO_EXPIRY' as const;
+export type TtlClass = keyof typeof TTL_CLASSES | typeof NO_EXPIRY_CLASS;
 
-export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'RUN_MANIFEST' | 'JOB_STATE' | 'HISTORY_PAGE' | 'HISTORY_INDEX';
+export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'RUN_MANIFEST' | 'JOB_STATE' | 'HISTORY_PAGE' | 'HISTORY_INDEX'
+  | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD';
 export interface KeyFamily { prefix: string; ttlClass: TtlClass; recordKind: RecordKind | null; description: string }
 
 const rec = (seg: string, kind: RecordKind, description: string): KeyFamily => ({ prefix: `${KEY_NAMESPACE}${seg}:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: kind, description });
@@ -48,13 +51,23 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
   HISTORY_PAGE: { prefix: `${KEY_NAMESPACE}hpage:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Immutable history page holding a bounded number of entries under the page byte budget.' },
   HISTORY_INDEX: { prefix: `${KEY_NAMESPACE}hindex:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Bounded index of history pages (page refs with hashes); full indexes roll over to a new history segment.' },
   RUN_CHECKPOINT: { prefix: `${KEY_NAMESPACE}ckpt:`, ttlClass: 'RAW_90D', recordKind: null, description: 'Transient collection checkpoints for a chunked run; discarded with raw evidence retention.' },
+  // ---- R66 additions (integration owner). The two entity families are LOGICAL keys: the Forge KvStore adapter routes `ejob:` / `ectl:` to the `ftjob` Custom Entity, so the
+  // pure deletion planner, the retention sweep and the orphan analysis see them through the same port as every other family.
+  TEMPLATE: { prefix: `${KEY_NAMESPACE}tpl:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Immutable campaign template versions (a CAMPAIGN governance record with payloadType TEMPLATE), one create-only key per template version; installation-level configuration, not run-bound.' },
+  ENTITLEMENT_OBSERVATION: { prefix: `${KEY_NAMESPACE}entl:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'RESERVED: the lapse memory of the licence adapter (first and last observed state and time; no identifier). Written only if the owner sets a grace period above zero; nothing writes it in this release. Declared so delete-all covers it from the first write.' },
+  JOB_ENTITY: { prefix: `${KEY_NAMESPACE}ejob:`, ttlClass: 'RAW_90D', recordKind: null, description: 'Collection job record of the collection plane (state, sequence number, lease, counters, cursors; control data, never evidence), stored in the ftjob Custom Entity; the job id equals the run id.' },
+  CONTROL_RECORD: { prefix: `${KEY_NAMESPACE}ectl:`, ttlClass: NO_EXPIRY_CLASS, recordKind: null, description: 'Installation control records in the ftjob Custom Entity: `installation` (active-job slots, execution lease, quota window) and `flags` (kill switches). Never expire: an expiry would silently re-enable what an administrator disabled; removed only by delete-all.' },
 });
 
+/** TTL of a family; throws for an unknown family and for a NO_EXPIRY family (use `ttlOrNull`). */
 export const ttlFor = (id: KeyFamilyId): { unit: 'DAYS'; value: number } => {
   const f = KEY_FAMILIES[id];
   if (!f) throw new Error('KEY_FAMILY_UNKNOWN');
+  if (f.ttlClass === NO_EXPIRY_CLASS) throw new Error('KEY_FAMILY_HAS_NO_TTL');
   return TTL_CLASSES[f.ttlClass];
 };
+/** TTL of a family, or null when the family never expires (control records). */
+export const ttlOrNull = (id: KeyFamilyId): { unit: 'DAYS'; value: number } | null => (KEY_FAMILIES[id]?.ttlClass === NO_EXPIRY_CLASS ? null : ttlFor(id));
 
 const PART_RE = /^[A-Za-z0-9._-]{1,128}$/;
 const part = (v: unknown): string => { if (typeof v !== 'string' || !PART_RE.test(v)) throw new Error('KEY_PART_INVALID'); return v; };
@@ -77,6 +90,16 @@ export const manifestKey = (datasetId: string): string => finish(`${KEY_FAMILIES
 export const jobKey = (jobId: string): string => finish(`${KEY_FAMILIES.JOB_STATE.prefix}${part(jobId)}`);
 export const historyPageKey = (historyId: string, pageIndex: number): string => finish(`${KEY_FAMILIES.HISTORY_PAGE.prefix}${part(historyId)}:${String(idx(pageIndex)).padStart(10, '0')}`);
 export const historyIndexKey = (historyId: string): string => finish(`${KEY_FAMILIES.HISTORY_INDEX.prefix}${part(historyId)}`);
+/** Template version key: the id of the CAMPAIGN governance record that carries the template (prefix `cmp_`). */
+export const templateKey = (recordId: string): string => { const id = part(recordId); if (!id.startsWith(`${RECORD_ID_PREFIX.CAMPAIGN}_`)) throw new Error('KEY_RECORD_ID_KIND_MISMATCH'); return finish(`${KEY_FAMILIES.TEMPLATE.prefix}${id}`); };
+/** The single entitlement-observation key of an installation (reserved family). */
+export const entitlementObservationKey = (): string => finish(`${KEY_FAMILIES.ENTITLEMENT_OBSERVATION.prefix}state`);
+/** Logical key of a collection job record in the ftjob entity; the job id is the run id (8 to 64 characters). */
+export const jobEntityKey = (jobId: string): string => { const id = part(jobId); if (id.length < 8 || id.length > 64) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.JOB_ENTITY.prefix}${id}`); };
+export const CONTROL_RECORD_NAMES = ['installation', 'flags'] as const;
+export type ControlRecordName = typeof CONTROL_RECORD_NAMES[number];
+/** Logical key of an installation control record in the ftjob entity. */
+export const controlRecordKey = (name: ControlRecordName): string => { if (!(CONTROL_RECORD_NAMES as readonly string[]).includes(name)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.CONTROL_RECORD.prefix}${name}`); };
 export const runCheckpointKey = (runId: string): string => finish(`${KEY_FAMILIES.RUN_CHECKPOINT.prefix}${part(runId)}`);
 
 /** The family a key belongs to, or null (foreign key, or the bare prefix). */

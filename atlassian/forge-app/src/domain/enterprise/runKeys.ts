@@ -21,7 +21,7 @@ import { runManifestKey } from './runManifest';
 import { analyzePublicationOrphans } from './publicationOrphans';
 import { sha256Hex, parseUtcIso } from './canonical';
 import {
-  KEY_FAMILIES, TTL_CLASSES, chunkKey, evidenceRefKey, familyForKey, historyIndexKey, jobKey, lineageHeadKey, manifestKey, runCheckpointKey, ttlFor, type KeyFamilyId,
+  KEY_FAMILIES, TTL_CLASSES, chunkKey, evidenceRefKey, familyForKey, historyIndexKey, jobEntityKey, jobKey, lineageHeadKey, manifestKey, runCheckpointKey, ttlOrNull, type KeyFamilyId, type TtlClass,
 } from './storageKeys';
 
 const DAY_MS = 86_400_000;
@@ -38,6 +38,8 @@ export const PLANNER_COVERAGE: Readonly<Record<KeyFamilyId, 'RUN_SCOPE' | 'INSTA
   SCHEDULE_RUN: 'RUN_SCOPE', POLICY_EVAL: 'RUN_SCOPE', CAMPAIGN: 'RUN_SCOPE', REVIEW_ITEM: 'RUN_SCOPE', DECISION: 'RUN_SCOPE', APPROVAL: 'RUN_SCOPE', EXCEPTION: 'RUN_SCOPE', REMEDIATION: 'RUN_SCOPE', VERIFICATION: 'RUN_SCOPE',
   POLICY_VERSION: 'INSTALLATION_SCOPE', EVIDENCE_REF: 'RUN_SCOPE', LINEAGE_HEAD: 'RUN_SCOPE', RUN_CHECKPOINT: 'RUN_SCOPE', DATASET_CHUNK: 'RUN_SCOPE', DATASET_MANIFEST: 'RUN_SCOPE', RUN_MANIFEST: 'RUN_SCOPE',
   JOB_STATE: 'RUN_SCOPE', HISTORY_PAGE: 'RUN_SCOPE', HISTORY_INDEX: 'RUN_SCOPE',
+  // R66: templates, the (reserved) entitlement observation and the control records are installation-level; the entity job record is run-bound (job id = run id).
+  TEMPLATE: 'INSTALLATION_SCOPE', ENTITLEMENT_OBSERVATION: 'INSTALLATION_SCOPE', JOB_ENTITY: 'RUN_SCOPE', CONTROL_RECORD: 'INSTALLATION_SCOPE',
 });
 
 /** History id of a run's history (deterministic, within the 64-character id limit). */
@@ -103,6 +105,7 @@ export async function enumerateRunKeys(runId: string, kv: KvStore, opts?: ScanOp
     if (await exists(runManifestKey(runId))) add(runManifestKey(runId), 'RUN_MANIFEST', 'RUN_MANIFEST');
     if (await exists(evidenceRefKey(rec.snapshotId))) add(evidenceRefKey(rec.snapshotId), 'EVIDENCE_REF', 'EVIDENCE_REF');
   } else if (await exists(runManifestKey(runId))) add(runManifestKey(runId), 'RUN_MANIFEST', 'RUN_MANIFEST');
+  if (await exists(jobEntityKey(runId))) add(jobEntityKey(runId), 'JOB_ENTITY', 'JOB_ENTITY');
   if (await exists(jobKey(runId))) add(jobKey(runId), 'JOB_STATE', 'JOB');
   return { runId, layout: out.length > 0 ? 'SHARDED' : 'NONE', keys: out, scanTruncated: scan.truncated };
 }
@@ -148,7 +151,7 @@ export async function planDeletion(authorisedRunIds: readonly string[], kv: KvSt
 
 export type RemovalVerdict = { status: 'DELETED_PROVEN' | 'REMAINING' | 'UNPROVEN'; remaining: string[]; scanTruncated: boolean };
 
-const RUN_BOUND_FAMILIES = new Set<KeyFamilyId>(['DATASET_CHUNK', 'DATASET_MANIFEST', 'RUN_MANIFEST', 'JOB_STATE', 'RUN_CHECKPOINT']);
+const RUN_BOUND_FAMILIES = new Set<KeyFamilyId>(['DATASET_CHUNK', 'DATASET_MANIFEST', 'RUN_MANIFEST', 'JOB_STATE', 'RUN_CHECKPOINT', 'JOB_ENTITY']);
 
 /**
  * DELETED_PROVEN only when (1) re-enumeration of every authorised run lists nothing, and (2) no UNDECLARED run-bound key (chunk, manifest, run manifest, job,
@@ -203,12 +206,12 @@ export async function deleteRuns(authorisedRunIds: readonly string[], kv: KvStor
 
 // ---- TTL class and retention -----------------------------------------------------------------------------------------------------------------------
 
-export interface TtlAssignment { familyId: KeyFamilyId | null; ttlClass: 'RAW_90D' | 'AUDIT_PERIOD_MAX_365D'; ttl: { unit: 'DAYS'; value: number } }
+export interface TtlAssignment { familyId: KeyFamilyId | null; ttlClass: TtlClass; /** null: the family never expires (control records). */ ttl: { unit: 'DAYS'; value: number } | null }
 
 /** The TTL class every stored key must be written with: registered families by their declared class; legacy snapshot, chain entry and pointer keys are raw evidence (90 days); anything else has none. */
 export function ttlAssignment(key: string): TtlAssignment | null {
   const f = familyForKey(key);
-  if (f) return { familyId: f, ttlClass: KEY_FAMILIES[f].ttlClass, ttl: ttlFor(f) };
+  if (f) return { familyId: f, ttlClass: KEY_FAMILIES[f].ttlClass, ttl: ttlOrNull(f) };
   if (LEGACY_KEY.test(key) || key.startsWith(LEGACY_CHAIN_PREFIX) || (LEGACY_POINTER_KEYS as readonly string[]).includes(key)) return { familyId: null, ttlClass: 'RAW_90D', ttl: TTL_CLASSES.RAW_90D };
   return null;
 }

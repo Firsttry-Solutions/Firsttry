@@ -27,7 +27,17 @@ It runs, in the order of `build:gadget`, the repository's own four generators (`
 
 ## Verification (LOCAL_PROVEN)
 
-Fresh worktree of the branch (no copied generated file, `node_modules` linked), then `npm run gen:build-artifacts`, `npx tsc --noEmit`, and the tests that need generated files. Results are recorded in `r65_lane_evidence.md` ("R66 integration owner").
+Fresh worktree of the branch (no copied generated file, `node_modules` linked), then `npm run gen:build-artifacts`, `npx tsc --noEmit`, and the tests that need generated files. Measured on branch commit `bce81eaa` (2026-12-06):
+
+| Step in the fresh worktree | Result |
+|---|---|
+| before generation: `tsc --noEmit` | 103 errors (29 are missing-generated-file errors) |
+| before generation: `vitest run` of five build-identity tests | 1 of 5 files fails (`backbone_layer0_instrumentation`, imports `src/build/backend_build`) |
+| `npm run gen:build-artifacts` | 4 generators ok, 6 required files present, `git status` clean (nothing tracked changed) |
+| after generation: `tsc --noEmit` | 74 errors, **line-for-line identical** to the pre-existing base error set |
+| after generation: eight build-identity test files | 8/8 files, 119/119 tests pass |
+
+Results are also recorded in `r65_lane_evidence.md` ("R66 integration owner").
 
 ## What this does not do
 

@@ -37,7 +37,8 @@ describe('family registry', () => {
     expect(f.prefix.startsWith(KEY_NAMESPACE)).toBe(true);
     expect(f.prefix.endsWith(':')).toBe(true);
     expect(f.description.length).toBeGreaterThan(20);
-    expect(['RAW_90D', 'AUDIT_PERIOD_MAX_365D']).toContain(f.ttlClass);
+    expect(['RAW_90D', 'AUDIT_PERIOD_MAX_365D', 'CONTROL_NO_EXPIRY']).toContain(f.ttlClass);
+    if (f.ttlClass === 'CONTROL_NO_EXPIRY') { expect(() => ttlFor(id)).toThrow('KEY_FAMILY_HAS_NO_TTL'); return; }
     expect(ttlFor(id).value).toBeLessThanOrEqual(MAX_KVS_TTL_DAYS);
     expect(ttlFor(id).unit).toBe('DAYS');
   });
@@ -49,8 +50,8 @@ describe('family registry', () => {
     for (const id of FAMILY_IDS) expect(KEY_FAMILIES[id].prefix).not.toMatch(/cloud|tenant|install|site|org/i);
   });
   it('transient run checkpoints and raw dataset chunks are the raw class; every durable governance record, manifest and history page is the audit-period class', () => {
-    const RAW = ['RUN_CHECKPOINT', 'DATASET_CHUNK'];
-    for (const id of FAMILY_IDS) expect(KEY_FAMILIES[id].ttlClass, id).toBe(RAW.includes(id) ? 'RAW_90D' : 'AUDIT_PERIOD_MAX_365D');
+    const RAW = ['RUN_CHECKPOINT', 'DATASET_CHUNK', 'JOB_ENTITY'];
+    for (const id of FAMILY_IDS) expect(KEY_FAMILIES[id].ttlClass, id).toBe(id === 'CONTROL_RECORD' ? 'CONTROL_NO_EXPIRY' : RAW.includes(id) ? 'RAW_90D' : 'AUDIT_PERIOD_MAX_365D');
   });
 });
 
