@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
-  registerEnterpriseModules, validateEnterpriseModules, enterpriseClassificationRows, EnterpriseRegistrationError, type EnterpriseDeps, type EnterpriseResolverModule,
+  enterpriseGaps, registerEnterpriseModules, validateEnterpriseModules, enterpriseClassificationRows, EnterpriseRegistrationError, type EnterpriseDeps, type EnterpriseResolverModule,
 } from '../../../../src/resolvers/enterprise/registry';
 import { ENTERPRISE_MODULES } from '../../../../src/resolvers/enterprise/modules';
 import { createLicensedAdminOnly, createCapabilityGuard, denialEnvelope } from '../../../../src/resolvers/enterprise/licensedAdminOnly';
@@ -26,11 +26,12 @@ const mod = (over: Partial<EnterpriseResolverModule> = {}): EnterpriseResolverMo
   ...over,
 });
 
-describe('the registry list in this integration commit', () => {
-  it('is empty and registering it defines nothing, never evaluates the deps provider and does not throw', () => {
-    expect(ENTERPRISE_MODULES).toEqual([]);
+describe('the registry', () => {
+  it('R67: ENTERPRISE_MODULES holds the five runtime modules with no gap; an EMPTY list still defines nothing, never evaluates the deps provider and does not throw', () => {
+    expect(ENTERPRISE_MODULES.map((m) => m.name)).toEqual(['storage', 'collection', 'campaigns', 'decisions', 'reporting']);
+    expect(enterpriseGaps(ENTERPRISE_MODULES)).toEqual([]); expect(validateEnterpriseModules(ENTERPRISE_MODULES)).toEqual([]);
     const r = fakeResolver(); const provider = vi.fn();
-    expect(registerEnterpriseModules(r, ENTERPRISE_MODULES, provider as never)).toEqual([]);
+    expect(registerEnterpriseModules(r, [], provider as never)).toEqual([]);
     expect(Object.keys(r.defs)).toEqual([]); expect(provider).not.toHaveBeenCalled();
   });
 });

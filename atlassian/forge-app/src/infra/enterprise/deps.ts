@@ -27,6 +27,12 @@ import type { MyPermissionsResponseLike } from '../../domain/enterprise/assuranc
 import type { LicensingConfig } from '../../domain/enterprise/assurance/licensing';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
 
+/** A value built on first use: deps are assembled at module load, but Forge-bound stores must not be constructed until a request needs them (and never in tests that import the resolver file). */
+export function lazy<T extends object>(build: () => T): T {
+  let inst: T | null = null; const get = (): T => (inst ??= build());
+  return new Proxy({} as T, { get: (_t, prop) => { const v = (get() as any)[prop]; return typeof v === 'function' ? v.bind(get()) : v; }, has: (_t, prop) => prop in get() });
+}
+
 export class EnterpriseAdapterNotWiredError extends Error {
   readonly code = 'ENTERPRISE_ADAPTER_NOT_WIRED';
   constructor(readonly port: string) { super(`ENTERPRISE_ADAPTER_NOT_WIRED:${port}`); this.name = 'EnterpriseAdapterNotWiredError'; }
@@ -69,7 +75,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   const transport = forge.requestMyPermissionsAsUser;
   const probeOpts = { timeoutMs: forge.probeTimeoutMs, timers: forge.timers };
   const deps: EnterpriseDeps = {
-    kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),
+    kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),   // forgeRuntime passes a lazy store
     clock: forge.clock ?? { nowMs: () => Date.now() },
     sealer: () => createInvocationSealer(provider),
     license: requestContextLicenseSource,

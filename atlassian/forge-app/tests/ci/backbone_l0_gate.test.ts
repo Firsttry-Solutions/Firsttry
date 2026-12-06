@@ -54,7 +54,7 @@ const editManifest = (root: string, fn: (m: any) => void) => {
 describe('forbidden-string gate (fail closed)', () => {
   it('passes on the real tree', () => {
     expect(forbid(APP).status).toBe(0);
-  });
+  }, 120_000);   // R67: the tree walk grew with the enterprise modules; 10 s default timed out under a loaded runner
   it('FAILS (1) when a response value is a forbidden string', () => {
     const r = forbid(fixture((root) => edit(root, 'src/gadget-resolver.ts', (s) => s + '\nconst x = { capturedBy: "UNKNOWN" };\n')));
     expect(r.status).toBe(1);

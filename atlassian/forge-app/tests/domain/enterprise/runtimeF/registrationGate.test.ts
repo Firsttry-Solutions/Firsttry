@@ -2,6 +2,7 @@
  * Runtime builder F / registration gate: every enterprise key is classified, enumerated and routed through the single registration authority. Covers the demo
  * module (all classification shapes) and, when present in the tree (merge time), every module of the other runtime branches.
  */
+import { declareWiring } from '../../../../src/resolvers/enterprise/modules';
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -63,7 +64,8 @@ describe('single registration authority: no other enterprise file defines a reso
 
 describe('all runtime modules present in this tree (fixture for merge time)', () => {
   it('loads every module of the other runtime branches, or says explicitly which are absent', async () => {
-    const { loaded, skipped } = await loadRuntimeModules();
+    const { loaded: loadedRaw, skipped } = await loadRuntimeModules();
+    const loaded = loadedRaw.map(declareWiring);   // R67: modules.ts declares attribution / feature / separation centrally
     for (const s of skipped) console.info(s);
     expect(loaded.length + skipped.length).toBe(4);
     if (loaded.length === 0) { expect(skipped.length).toBe(4); return; }
@@ -71,7 +73,7 @@ describe('all runtime modules present in this tree (fixture for merge time)', ()
     expect(enterpriseGaps(loaded), 'every key must declare attribution (NONE or PERSON_ATTRIBUTED_WRITE) and every APPROVE key needs a separation hook').toEqual([]);
     const r = fakeResolver(); const fx = makeFixture({ env: { ENTERPRISE_IDENTITY_PERSISTENCE: 'ON' }, installSecret: syntheticInstallSecret('s') });
     const keys = registerEnterpriseModules(r, loaded, fx.deps);
-    expect(keys).toEqual(enterpriseClassificationRows(loaded).map((x) => x.key).sort());
+    expect([...keys].sort()).toEqual(enterpriseClassificationRows(loaded).map((x) => x.key).sort());
     expect(combinedClassification(enterpriseClassificationRows(loaded)).length).toBe(26 + keys.length);
   });
   it('every registered key (demo + loaded modules) refuses: no identity, wrong tenant, non-administrator, and (paid) unlicensed, before any handler effect', async () => {

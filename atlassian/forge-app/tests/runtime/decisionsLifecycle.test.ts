@@ -192,7 +192,7 @@ describe('deletion enumeration', () => {
     const keys = (w.store as InMemoryGovernanceStore).keys();
     const fams = new Set(keys.map((k) => familyForKey(k)));
     expect([...fams].sort()).toEqual(['APPROVAL', 'DECISION', 'EXCEPTION', 'LINEAGE_HEAD']);
-    for (const f of fams) expect(DELETION_COVERAGE.find((r) => r.familyId === f)).toMatchObject({ coveredByPurePlanner: true, wiredInDeletionTool: false });
+    for (const f of fams) expect(DELETION_COVERAGE.find((r) => r.familyId === f)).toMatchObject({ coveredByPurePlanner: true })   // R67: Integration A wired the families into the deletion tool (wiredInDeletionTool is now true and pinned by the storage tests);
     for (const k of keys) expect(ttlAssignment(k)!.ttl).toEqual({ unit: 'DAYS', value: 365 });
     const kv = { get: async () => undefined, set: async () => undefined, delete: async () => undefined, list: async (p: string, c: string | null, l: number) => { const ks = keys.filter((k) => k.startsWith(p) && (c === null || k > c)); return { keys: ks.slice(0, l), nextCursor: ks.length > l ? ks[l - 1] : null }; } };
     const en = await enumerateInstallationKeys(kv as any);

@@ -80,7 +80,7 @@ describe('committed sharded run: open, lazy pages, verified assembly', () => {
     expect((a as any).data.planHash).toBe((b as any).data.planHash);
   });
   it('governance records supplied by the reader are in the pack; with none, the pack states that nothing was collected (never an invented record)', async () => {
-    const gov: GovernanceExportReader = { enterpriseInputs: async () => governanceInputs({ decisions: 2 }) };
+    const gov: GovernanceExportReader = { enterpriseInputs: async () => governanceInputs({ decisions: 3 }) };
     const withGov = await rig({ governance: gov }); const plan = ((await exportOpen(withGov.deps, { runRef: JOB })) as any).data as ExportPlan;
     const out = await assembleExport({ plan, fetchPage: fetcher(withGov.deps), hasher }); expect(out.status).toBe('COMPLETE');
     const none = await rig(); const plan2 = ((await exportOpen(none.deps, { runRef: JOB })) as any).data as ExportPlan;
@@ -88,7 +88,7 @@ describe('committed sharded run: open, lazy pages, verified assembly', () => {
     const v2 = verify(Buffer.from((out2 as { zip: Uint8Array }).zip)); expect(v2.failures).toEqual([]); expect(v2.ok).toBe(true);
     const ent = await fileOf(none.deps, plan2, 'enterprise.json'); const entGov = await fileOf(withGov.deps, plan, 'enterprise.json');
     expect(ent.reviewScope.statement).toBe(NO_GOVERNANCE_STATEMENT); expect(ent.decisions).toEqual([]); expect(ent.chainLink).toMatchObject({ chainIndex: 0 });
-    expect(entGov.decisions).toHaveLength(2); expect(entGov.reviewScope.statement).not.toBe(NO_GOVERNANCE_STATEMENT);
+    expect(entGov.decisions).toHaveLength(3); expect(entGov.reviewScope.statement).not.toBe(NO_GOVERNANCE_STATEMENT);
   }, 60000);
 });
 

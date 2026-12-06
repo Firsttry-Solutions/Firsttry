@@ -4,15 +4,18 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { RESOLVER_CLASSIFICATION } from '../../../../src/domain/enterprise/assurance/resolverClassification';
+import { ENTERPRISE_MODULES } from '../../../../src/resolvers/enterprise/modules';
+import { enterpriseClassificationRows } from '../../../../src/resolvers/enterprise/registry';
 
 const defined: string[] = [];
 vi.mock('@forge/resolver', () => { class R { d: Record<string, unknown> = {}; define(k: string, f: unknown) { defined.push(k); this.d[k] = f; return this; } getDefinitions() { return () => undefined; } } return { default: R }; });
 
-describe('gadget-resolver.ts with the empty enterprise module list', () => {
-  it('defines exactly the shipped keys and no enterprise key', async () => {
+describe('gadget-resolver.ts with the registered enterprise modules (R67)', () => {
+  it('defines every shipped key unchanged plus exactly the enterprise keys of the registered modules, once each', async () => {
     await import('../../../../src/gadget-resolver');
-    expect([...defined].sort()).toEqual(RESOLVER_CLASSIFICATION.map((r) => r.key).sort());
-    expect(defined.filter((k) => /^ft_[A-Za-z0-9]+_v\d+$/.test(k) && !RESOLVER_CLASSIFICATION.some((r) => r.key === k))).toEqual([]);
+    const enterprise = enterpriseClassificationRows(ENTERPRISE_MODULES).map((r) => r.key);
+    expect([...defined].sort()).toEqual([...RESOLVER_CLASSIFICATION.map((r) => r.key), ...enterprise].sort());
+    expect(enterprise.length).toBe(43);
     expect(new Set(defined).size).toBe(defined.length);
   });
 });

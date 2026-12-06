@@ -8,15 +8,15 @@ import { kvs, WhereConditions, MetadataField, Filter, FilterConditions } from '@
 import { buildEnterpriseRuntime } from './deletionWiring';
 import { createForgeGovernanceStore } from './governanceStore';
 import { randomBytes } from 'crypto';
-import type { ForgePorts } from './deps';
+import { lazy, type ForgePorts } from './deps';
 // @ts-ignore route() is exported from @forge/api but TS definitions may lag (same pattern as security/requireJiraAdmin.ts)
 const { route } = require('@forge/api') as typeof import('@forge/api');
 
 export function forgePorts(): ForgePorts {
   return {
     kvs,
-    kvStore: buildEnterpriseRuntime({ kvs, WhereConditions, MetadataField, Filter, FilterConditions } as any).kv,
-    governance: createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }),
+    kvStore: lazy(() => buildEnterpriseRuntime({ kvs, WhereConditions, MetadataField, Filter, FilterConditions } as any).kv),
+    governance: lazy(() => createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any })),
     beginsWith: (prefix: string) => WhereConditions.beginsWith(prefix),
     requestMyPermissionsAsUser: () => (api as any).asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, { headers: { Accept: 'application/json' } }),
     random: { bytes: (length: number) => Uint8Array.from(randomBytes(length)) },

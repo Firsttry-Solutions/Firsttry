@@ -58,7 +58,8 @@ function importGraph(entries: string[]): string[] {
   const seen = new Set<string>(); const q = [...entries];
   while (q.length) {
     const f = q.pop()!; if (seen.has(f) || !existsSync(f)) continue; seen.add(f);
-    for (const m of readFileSync(f, 'utf8').matchAll(/(?:from\s*|import\s*\(\s*|require\s*\(\s*)['"]([^'"]+)['"]/g)) {
+    // R67: a TYPE-ONLY import is erased at compile time and executes nothing, so it does not put the imported file on the runtime path (campaigns/evidenceDescriptor imports types from accessGrants).
+    for (const m of readFileSync(f, 'utf8').replace(/^\s*import\s+type\s[^;]*;?$/gm, '').matchAll(/(?:from\s*|import\s*\(\s*|require\s*\(\s*)['"]([^'"]+)['"]/g)) {
       if (!m[1].startsWith('.')) continue;
       const base = resolve(dirname(f), m[1]);
       for (const c of [`${base}.ts`, join(base, 'index.ts')]) if (existsSync(c)) { q.push(c); break; }
