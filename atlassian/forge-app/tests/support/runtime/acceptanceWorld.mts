@@ -1,0 +1,47 @@
+/**
+ * Acceptance world (R67): ONE simulated installation (harness world, FakeJira with the shared points pool, FakeKvs, FakeQueue) with the REAL runtime on top, driven only through
+ * `registerEnterpriseModules` with deps built by the REAL `createForgeEnterpriseDeps` (central authorisation, sealed context, tri-state probe, actor service) and the REAL modules
+ * (collection, campaigns, decisions, reporting, storage) wrapped by `declareWiring`. Doubles: Jira (FakeJira), KVS (FakeKvs), queue, the permission transport (scripted), the governance store
+ * (in-memory implementation of the same GovernanceStore contract). Actors are SYNTHETIC (`SYN_` accounts); the identity flag is ON only when a test says so.
+ */
+import { makeRuntime, TINY, type RigOptions } from '../../domain/enterprise/runtime/support/runtimeRig.mts';
+import { createForgeEnterpriseDeps } from '../../../src/infra/enterprise/deps';
+import { registerEnterpriseModules, type EnterpriseDeps, type EnterpriseResolverModule } from '../../../src/resolvers/enterprise/registry';
+import { declareWiring } from '../../../src/resolvers/enterprise/modules';
+import { createCollectionModule } from '../../../src/resolvers/enterprise/modules/collection';
+import { createCampaignsModule } from '../../../src/resolvers/enterprise/modules/campaigns';
+import { decisionsModule } from '../../../src/resolvers/enterprise/modules/decisions';
+import { reportingModule } from '../../../src/resolvers/enterprise/modules/reporting';
+import { createStorageModule } from '../../../src/resolvers/enterprise/modules/storage';
+import { InMemoryGovernanceStore } from '../../../src/domain/enterprise/decisions';
+import { counterRandom, scriptedTransport, syntheticInstallSecret, request, LICENSE, CLOUD_A, type ProbeScript } from '../enterprise/runtime.mts';
+import { syntheticInstallSecret as synSecret } from '../enterprise/syntheticActors.mts';
+import { WhereConditions } from '@forge/kvs';
+
+export { TINY, LICENSE, CLOUD_A };
+export interface AcceptanceOptions extends RigOptions { identity?: 'ON' | 'OFF'; probe?: ProbeScript }
+
+export function makeAcceptance(o: AcceptanceOptions = {}) {
+  const rt = makeRuntime(o);
+  const transport = scriptedTransport(o.probe ?? 'ADMIN');
+  const governance = new InMemoryGovernanceStore();
+  const deps: EnterpriseDeps = createForgeEnterpriseDeps({
+    kvs: (rt.world.kvs as any).kvs, kvStore: rt.kv, governance: governance as any, beginsWith: (p: string) => WhereConditions.beginsWith(p),
+    requestMyPermissionsAsUser: () => transport.run(), random: counterRandom('acceptance'), clock: rt.ports.clock,
+    env: { ENTERPRISE_IDENTITY_PERSISTENCE: (o.identity ?? 'OFF') === 'ON' ? 'ON' : undefined },
+    installActorSecret: (o.identity ?? 'OFF') === 'ON' ? (synSecret ?? syntheticInstallSecret)('synthetic-install-secret-acceptance') : undefined,
+  });
+  const storage = createStorageModule();
+  const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule].map(declareWiring);
+  const defs: Record<string, (r: unknown) => Promise<any>> = {};
+  const keys = registerEnterpriseModules({ define: (k, f) => { defs[k] = f as never; } }, modules, deps);
+  /** One resolver invocation inside a virtual UI invocation (25 s limit). */
+  const call = async (key: string, payload: Record<string, unknown> = {}, who: { accountId?: string | null; license?: unknown; cloudId?: string | null } = {}): Promise<any> => {
+    const req = request({ payload, accountId: who.accountId === undefined ? 'SYN_admin_0001' : who.accountId, license: 'license' in who ? who.license : LICENSE.active, ...(who.cloudId !== undefined ? { cloudId: who.cloudId } : {}) });
+    const r = await rt.world.runUi(() => defs[key](req), { limitMs: 25_000 });
+    if (r.status !== 'COMPLETED') throw new Error(`INVOCATION_${r.status}`);
+    return r.value;
+  };
+  return { rt, deps, defs, keys, call, transport, governance, modules };
+}
+export type Acceptance = ReturnType<typeof makeAcceptance>;
