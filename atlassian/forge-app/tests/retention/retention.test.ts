@@ -339,7 +339,9 @@ describe('scope, egress and scheduling unchanged', () => {
   it('manifest adds no scheduled trigger and no external fetch; storage:app is the only storage scope', async () => {
     const { readFileSync } = await import('node:fs');
     const m = readFileSync('manifest.yml', 'utf8');
-    expect(m).not.toMatch(/scheduledTrigger/);
+    // R66: the ONLY scheduled trigger is the collection pump (no retention work); asserted exactly in tests/ci/product_contract_scheduling.test.ts
+    expect(m.match(/scheduledTrigger:/g)?.length).toBe(1);
+    expect(m).not.toMatch(/retention.*scheduledTrigger|scheduledTrigger[\s\S]{0,200}retention-/i);
     expect(m).not.toMatch(/external:\s*\n\s*fetch/);
     expect(m).toMatch(/storage:app/);
   });

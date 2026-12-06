@@ -89,12 +89,32 @@ modules:
       resolver:
         function: get-status-snapshot-fn
 
-  # Scheduled triggers were removed from this release: the daily drift monitor built its baseline from a mock snapshot and the weekly
-  # collection was opt-in with no way to enable it from the product, so neither delivered a customer outcome. Evidence is collected only
-  # when a Jira administrator selects Refresh now. Stored keys from earlier versions are left in place (no deletion).
+  # Collection plane (R66 integration B). The earlier scheduled triggers were removed because they delivered no customer outcome; THIS trigger is different: it is a wake-up
+  # and safety net for the durable job plane and it is a NO-OP unless an administrator opted in (stored flag `scheduleEnabled`, default OFF) and the installation is licensed,
+  # so deploying it changes no customer behaviour by default. interval `hour` (documented values: fiveMinute, hour, day, week); never fiveMinute. No `filter.appIsLicensed`:
+  # the licence is checked inside the function so that an unlicensed install leaves its one-record-per-day ledger entry (a platform filter would skip the invocation silently).
+  # Adding a scheduledTrigger / consumer / function is expected to be a MINOR version (inferred from the versions page; UNVERIFIED until a deployment shows it). Editing this block
+  # later recreates every installation's trigger and resets its start time (documented): keep it stable. The consumer module form (`function:` directly versus a Resolver with
+  # `resolver: { function, method }`) and the exact `timeoutSeconds` semantics are UNVERIFIED until `forge lint`.
+  scheduledTrigger:
+    - key: ft-collection-pump
+      function: ft-collection-pump-fn
+      interval: hour
+  consumer:
+    - key: ft-collection-wake-consumer
+      queue: ft-collection-wake
+      function: ft-collection-consumer-fn
+  # Separate function keys: the lowest timeoutSeconds among modules sharing a function applies (SCALE 1.3). Pump: 55 s (soft 20 s, hard 40 s). Consumer: 300 s (soft 100 s, hard 240 s;
+  # a stuck invocation dies after 300 s, not 900 s).
   function:
     - key: get-status-snapshot-fn
       handler: gadget-resolver.handler
+    - key: ft-collection-pump-fn
+      handler: enterprise/scheduled.handler
+      timeoutSeconds: 55
+    - key: ft-collection-consumer-fn
+      handler: enterprise/consumer.handler
+      timeoutSeconds: 300
 
 permissions:
   scopes:

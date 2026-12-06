@@ -1,0 +1,218 @@
+/**
+ * Schedule runtime (R66 integration B): what the hourly scheduled trigger does. The trigger is a WAKE-UP and a safety net, never a unit of truth (SCALE 1.1): it decides
+ * whether anything is due, admits at most one scheduled job per slot, wakes or expires jobs, and keeps the run ledger. It reads job records and the ledger only: it makes NO Jira
+ * call and holds NO administrator authority (a scheduled invocation has no user).
+ *
+ * Order (each step pinned by a test):
+ *   1. flags (one entity read). `collectionEnabled` false => KILL_SWITCH. `scheduleEnabled` false (the DEFAULT: an administrator opt-in) => NOT_OPTED_IN. Both return before
+ *      anything else is read or written, so merging the trigger changes no customer behaviour by default.
+ *   2. licence through the shared mapper (`scheduledRunGate`, server context only). UNLICENSED or UNKNOWN => zero Jira calls, zero jobs, and ONE SCHEDULE_RUN ledger record per UTC
+ *      day (idempotent key: a second pump of the day collides create-only), <= 512 bytes. Whether a scheduled invocation carries `license` is UNVERIFIED: absent means unlicensed.
+ *   3. deletion in progress => skip. 4. job upkeep: wake due or stalled scheduled jobs, expire jobs past their deadline, heal control claims (Lane 2 `planPump`).
+ *   5. the installation's hashed slot: if due and not attempted, admit through `requestCollection` (kill switches, licence, deletion, active-job, create-only job id), write the
+ *      slot's ledger record STARTED, and push the first wake. 6. ledger upkeep: a terminal job closes its slot (COMPLETE / FAILED), a stale STARTED becomes INTERRUPTED, a missed slot
+ *      is recorded as SKIPPED(MISSED_SLOT); health (`analyzeRunLedger`) gates admission when the circuit breaker is open.
+ * Slot configuration (frequency DAILY, kind SHALLOW) is the Lane 2 default: persisting a changed schedule needs a `schedule` control record name in the shared storage registry (requested).
+ */
+import { NO_ACTOR } from '../../domain/enterprise/actorRef';
+import { parseUtcIso } from '../../domain/enterprise/canonical';
+import { createGovernanceRecord, validateGovernanceRecord, type GovernanceRecord } from '../../domain/enterprise/governanceRecord';
+import { lineageHeadKey, recordKey, ttlFor } from '../../domain/enterprise/storageKeys';
+import { sha256Hex } from '../../domain/enterprise/canonical';
+import type { AuditEvent, Clock } from '../../domain/enterprise/sharedContracts';
+import type { KvStore } from '../../domain/enterprise/kvPort';
+import { classifyEntitlement, readLicenseFromRequest } from '../../domain/enterprise/entitlement';
+import { scheduledRunGate, skippedUnlicensedLedgerEntry } from '../../domain/enterprise/assurance/licensing';
+import { requestCollection, releaseActiveSlot, type AdmissionDeps, type DatasetPlanLite } from '../../domain/enterprise/collection/admission';
+import { buildRunLedgerRecord, assignSlot, analyzeRunLedger, ledgerHeads, isSlotDue, latestSlotStart, slotIdOf, DEFAULT_SCHEDULE_CONFIG, LEDGER_VALIDATORS, type RunLedgerPayload, type SchedulerHealth } from '../../domain/enterprise/collection/scheduling';
+import { COLLECTION_POLICY, DAY_MS, msOf, type CollectionPlatformLimits, type SizeClassName } from '../../domain/enterprise/collection/policy';
+import { planPump, wakeFor, wakeDelaySeconds, type QueueAdapter, type WakeEvent } from '../../domain/enterprise/collection/queueAdapter';
+import { transitionJob } from '../../domain/enterprise/collection/jobStateMachine';
+import { healControl } from '../../domain/enterprise/collection/runner';
+import { isTerminalState, type JobRecord } from '../../domain/enterprise/collection/jobModel';
+import type { EntityJobStore } from './jobEntityStore';
+import { isAlreadyExists } from '../kvlock';
+
+export const SCHEDULE_KEY = 'collect-v1';
+const LOOKBACK_SLOTS = 12;
+const STARTED_STALE_AFTER_MS = COLLECTION_POLICY.scheduledMaxAgeMs + 6 * 3_600_000;
+
+export interface ScheduleDeps {
+  readonly store: EntityJobStore;
+  readonly kv: KvStore;
+  readonly clock: Clock;
+  readonly queue: QueueAdapter;
+  readonly limits: CollectionPlatformLimits;
+  /** Opaque per-installation label (a hash, never a cloud id read from a request). */
+  readonly tenantSlot: string;
+  /** The `license` value of the server-side invocation context (UNVERIFIED that a scheduled context carries it). */
+  readonly licenseRaw: unknown;
+  sizeClass(): SizeClassName;
+  deletionInProgress(): Promise<boolean>;
+  planFor(contextKind: 'ADMIN_INITIATED' | 'SCHEDULED_APP', kind: 'SHALLOW' | 'FULL'): DatasetPlanLite;
+  emitAudit?(e: AuditEvent): Promise<void>;
+}
+
+export type PumpOutcomeName = 'KILL_SWITCH' | 'NOT_OPTED_IN' | 'UNLICENSED' | 'DELETION_IN_PROGRESS' | 'RAN';
+export interface SchedulePumpReport {
+  readonly outcome: PumpOutcomeName;
+  readonly woken: number;
+  readonly expired: number;
+  readonly admission: string | null;
+  readonly slot: string | null;
+  readonly health: SchedulerHealth | null;
+  readonly ledgerRecords: number;
+  readonly queueBlocked: boolean;
+  readonly audit: AuditEvent[];
+}
+const report = (o: PumpOutcomeName, extra: Partial<SchedulePumpReport> = {}): SchedulePumpReport => ({ outcome: o, woken: 0, expired: 0, admission: null, slot: null, health: null, ledgerRecords: 0, queueBlocked: false, audit: [], ...extra });
+const iso = (ms: number): string => new Date(ms).toISOString();
+
+// ---- run ledger over the KvStore -------------------------------------------------------------------------------------------------------------------
+
+const headId = (slot: string): string => `s_${sha256Hex(`${SCHEDULE_KEY}|${slot}`).slice(0, 32)}`;
+interface Head { recordId: string; contentHash: string }
+
+export class RunLedger {
+  constructor(private readonly kv: KvStore, private readonly clock: Clock) {}
+  private async readRecord(recordId: string): Promise<GovernanceRecord | null> {
+    const v = await this.kv.get(recordKey('SCHEDULE_RUN', recordId));
+    if (v === undefined) return null;
+    const r = validateGovernanceRecord(v, { payloadValidators: LEDGER_VALIDATORS });
+    return r.ok ? r.value : null;
+  }
+  /** The chain of one slot, newest first, followed through the `supersedes` pointers from the head pointer. */
+  async chain(slot: string): Promise<GovernanceRecord[]> {
+    const head = (await this.kv.get(lineageHeadKey('SCHEDULE_RUN', headId(slot)))) as Head | undefined;
+    const out: GovernanceRecord[] = [];
+    let id: string | null = head?.recordId ?? null;
+    for (let i = 0; id !== null && i < 12; i++) {
+      const r = await this.readRecord(id);
+      if (!r) break;
+      out.push(r);
+      id = r.supersedes ? r.supersedes.recordId : null;
+    }
+    return out;
+  }
+  async append(slot: string, status: RunLedgerPayload['status'], extra: { reason?: string | null; jobId?: string | null; runCompleteness?: 'COMPLETE' | 'PARTIAL' | null; collectionKind?: 'SHALLOW' | 'FULL' } = {}): Promise<GovernanceRecord | null> {
+    const prev = (await this.chain(slot))[0] ?? null;
+    const built = buildRunLedgerRecord({ scheduleKey: SCHEDULE_KEY, slotStartUtc: slot, status, collectionKind: extra.collectionKind ?? 'SHALLOW', createdAtUtc: iso(msOf(this.clock)), reason: extra.reason ?? null, jobId: extra.jobId ?? null, runCompleteness: extra.runCompleteness ?? null, previous: prev });
+    if (!built.ok) return null;   // an illegal status change (for example closing an already closed slot) writes nothing: the existing record stands
+    const rec = built.value;
+    try { await this.kv.set(recordKey('SCHEDULE_RUN', rec.recordId), rec, { ttl: ttlFor('SCHEDULE_RUN'), failIfExists: true }); } catch (e) { if (!isAlreadyExists(e)) throw e; }
+    await this.kv.set(lineageHeadKey('SCHEDULE_RUN', headId(slot)), { recordId: rec.recordId, contentHash: rec.contentHash } satisfies Head, { ttl: ttlFor('LINEAGE_HEAD') });
+    return rec;
+  }
+  /** All records of the most recent `n` slots (for `analyzeRunLedger`). */
+  async recent(nowMs: number, assignment: ReturnType<typeof assignSlot>, n: number): Promise<GovernanceRecord[]> {
+    const out: GovernanceRecord[] = [];
+    let probe = latestSlotStart(nowMs, assignment);
+    for (let i = 0; i < n; i++, probe -= assignment.periodDays * DAY_MS) out.push(...(await this.chain(slotIdOf(probe))));
+    return out;
+  }
+}
+
+/** One SKIPPED_UNLICENSED record per UTC day (the idempotency key makes a second write a replay). */
+export async function writeSkippedUnlicensed(kv: KvStore, nowMs: number): Promise<'WRITTEN' | 'REPLAY'> {
+  const e = skippedUnlicensedLedgerEntry(nowMs);
+  const day = e.payload.day;
+  const rec = createGovernanceRecord({ kind: e.kind, idempotencyKey: e.idempotencyKey, createdAtUtc: `${day}T00:00:00.000Z`, actor: NO_ACTOR, payload: { ...e.payload } });
+  if (!rec.ok) throw new Error(`SKIP_RECORD_INVALID:${rec.errors[0]}`);
+  try { await kv.set(recordKey('SCHEDULE_RUN', rec.value.recordId), rec.value, { ttl: ttlFor('SCHEDULE_RUN'), failIfExists: true }); return 'WRITTEN'; } catch (err) { if (!isAlreadyExists(err)) throw err; return 'REPLAY'; }
+}
+
+/** Closes the slot of a TERMINAL scheduled job in the ledger (COMPLETE or FAILED). Idempotent: an already closed slot writes nothing. */
+export async function closeLedgerFor(ledger: RunLedger, job: JobRecord): Promise<boolean> {
+  if (job.trigger.kind !== 'SCHEDULED' || !isTerminalState(job.state)) return false;
+  const ok = job.state === 'COMMITTED';
+  return (await ledger.append(job.trigger.slotStartUtc, ok ? 'COMPLETE' : 'FAILED', { jobId: job.jobId, reason: ok ? null : (job.terminalReason ?? 'FAILED').slice(0, 100), runCompleteness: ok ? (job.terminalReason === 'COMPLETE' ? 'COMPLETE' : 'PARTIAL') : null, collectionKind: job.collectionKind })) !== null;
+}
+
+/** The newest COMPLETE run of the scheduled ledger other than `excludeJobId` (the previous comparable COMMITTED run of the same context). */
+export async function previousCommittedRunId(ledger: RunLedger, nowMs: number, tenantSlot: string, excludeJobId: string): Promise<string | null> {
+  const recs = await ledger.recent(nowMs, assignSlot(tenantSlot, DEFAULT_SCHEDULE_CONFIG.frequency), LOOKBACK_SLOTS);
+  const done = recs.filter((r) => { const p = r.payload as unknown as RunLedgerPayload; return p.status === 'COMPLETE' && p.jobId !== null && p.jobId !== excludeJobId; }).sort((a, b) => (a.createdAtUtc < b.createdAtUtc ? 1 : -1));
+  return done.length > 0 ? ((done[0].payload as unknown as RunLedgerPayload).jobId as string) : null;
+}
+
+// ---- the pump ---------------------------------------------------------------------------------------------------------------------------------
+
+export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpReport> {
+  const now = msOf(d.clock);
+  const flags = await d.store.getFlags();
+  if (!flags.collectionEnabled) return report('KILL_SWITCH');
+  if (!flags.scheduleEnabled) return report('NOT_OPTED_IN');
+
+  const assessment = classifyEntitlement(readLicenseFromRequest({ context: { license: d.licenseRaw } }), now);
+  const gate = scheduledRunGate({ serverContext: { license: d.licenseRaw }, nowMs: now, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 } });
+  if (!gate.run) { await writeSkippedUnlicensed(d.kv, now); return report('UNLICENSED'); }
+  if (await d.deletionInProgress()) return report('DELETION_IN_PROGRESS');
+
+  const audit: AuditEvent[] = [];
+  let queueBlocked = false;
+  const push = async (events: WakeEvent[], delay = 0): Promise<void> => {
+    try { for (let i = 0; i < events.length; i += d.limits.queueEventsPerPush) await d.queue.push(events.slice(i, i + d.limits.queueEventsPerPush), delay > 0 ? { delayInSeconds: delay } : undefined); } catch (e) {
+      if ((e as { code?: unknown })?.code === 'QUEUE_DEPENDENCY_NOT_APPROVED') { queueBlocked = true; return; }   // reported in the outcome (never silent); the job stays durable
+      throw e;
+    }
+  };
+
+  // 4. job upkeep (scheduled jobs only are woken: an administrator job needs an administrator driver; every job may expire)
+  const jobs = await d.store.listActiveJobs(200);
+  const events: WakeEvent[] = []; let expired = 0;
+  for (const a of planPump(jobs, now, 50)) {
+    if (a.type === 'WAKE') { const j = jobs.find((x) => x.jobId === a.event.jobId); if (j && j.contextKind === 'SCHEDULED_APP') events.push(a.event); continue; }
+    const job = await d.store.getJob(a.jobId);
+    if (job === null) continue;
+    const r = transitionJob(job, { type: 'EXPIRE', nowMs: now, expectedSeq: job.seq });
+    if (r.status !== 'APPLIED' || !(await d.store.casJob(job.seq, r.job)).ok) continue;
+    audit.push(r.audit); expired++;
+    if (d.emitAudit) await d.emitAudit(r.audit);
+    await releaseActiveSlot(d.store, r.job);
+  }
+  await push(events);
+  await healControl(d.store);
+
+  // 5/6. ledger upkeep, health, slot admission
+  const ledger = new RunLedger(d.kv, d.clock);
+  const assignment = assignSlot(d.tenantSlot, DEFAULT_SCHEDULE_CONFIG.frequency);
+  let ledgerRecords = 0;
+  const closeSlots = async (): Promise<void> => {
+    let probe = latestSlotStart(now, assignment);
+    for (let i = 0; i < LOOKBACK_SLOTS; i++, probe -= assignment.periodDays * DAY_MS) {
+      const slot = slotIdOf(probe); const head = (await ledger.chain(slot))[0];
+      const p = head ? (head.payload as unknown as RunLedgerPayload) : null;
+      if (!p || (p.status !== 'STARTED' && p.status !== 'PLANNED') || p.jobId === null) continue;
+      const job = await d.store.getJob(p.jobId);
+      if (job === null || !isTerminalState(job.state)) continue;
+      if (await closeLedgerFor(ledger, job)) ledgerRecords++;
+    }
+  };
+  await closeSlots();
+  const records = await ledger.recent(now, assignment, LOOKBACK_SLOTS);
+  const firstSlot = records.map((r) => parseUtcIso((r.payload as unknown as RunLedgerPayload).slotStartUtc) as number).sort((a, b) => a - b)[0];
+  const enabledSinceMs = firstSlot ?? latestSlotStart(now, assignment);
+  const config = { ...DEFAULT_SCHEDULE_CONFIG, enabled: true };
+  const health = analyzeRunLedger({ records, config, assignment, nowMs: now, enabledSinceMs, entitlement: assessment.state, killSwitch: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }, startedStaleAfterMs: STARTED_STALE_AFTER_MS });
+
+  let admission: string | null = null; let slot: string | null = null;
+  if (health.state !== 'BREAKER_OPEN' && health.state !== 'LEDGER_INVALID') {
+    const heads = ledgerHeads(records).heads;
+    const due = isSlotDue({ nowMs: now, assignment, heads, enabledSinceMs });
+    slot = due.slotStartUtc;
+    if (due.due) {
+      const adm: AdmissionDeps = { store: d.store, clock: d.clock, tenantSlot: d.tenantSlot, flags: async () => ({ collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }), deletionInProgress: d.deletionInProgress, planFor: d.planFor, sizeClass: d.sizeClass };
+      const res = await requestCollection(adm, { source: 'SCHEDULED', scheduleKey: SCHEDULE_KEY, slotStartUtc: due.slotStartUtc, collectionKind: DEFAULT_SCHEDULE_CONFIG.collectionKind, entitlement: assessment.state });
+      admission = res.status;
+      if (res.status === 'ACCEPTED' || res.status === 'DUPLICATE') {
+        const job: JobRecord = res.job;
+        if (res.status === 'ACCEPTED') { audit.push(res.audit); if (d.emitAudit) await d.emitAudit(res.audit); }
+        if (await ledger.append(due.slotStartUtc, 'STARTED', { jobId: job.jobId, collectionKind: job.collectionKind })) ledgerRecords++;
+        if (!isTerminalState(job.state)) await push([wakeFor(job)], wakeDelaySeconds(job.resumeAfterMs, now, d.limits));
+      }
+    }
+  }
+  // Recommended ledger records (INTERRUPTED, MISSED_SLOT) are applied AFTER admission and never for the slot admitted now: a first run after opt-in must not be pre-empted by a MISSED record.
+  for (const r of health.recommended) if (r.slotStartUtc !== slot && (await ledger.append(r.slotStartUtc, r.status, { reason: r.reason }))) ledgerRecords++;
+  return report('RAN', { woken: events.length, expired, admission, slot, health, ledgerRecords, queueBlocked, audit });
+}

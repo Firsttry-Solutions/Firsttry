@@ -21,10 +21,11 @@ describe('the shipped source: every resolver key is classified', () => {
   it('only src/gadget-resolver.ts constructs a Resolver (a second registration file must be added here consciously)', () => {
     expect(real.resolverFiles).toEqual(REGISTRATION_FILES);
   });
-  it('the manifest points every resolver function at the scanned registration file, and declares no other handler', () => {
+  it('the manifest points every resolver function at the scanned registration file, and declares no other resolver handler (only the two collection-plane trigger handlers)', () => {
     const manifest = readFileSync(join(APP, 'manifest.yml'), 'utf8');
     const handlers = [...manifest.matchAll(/^\s*handler:\s*(\S+)\s*$/gm)].map((m) => m[1]);
-    expect(handlers).toEqual(['gadget-resolver.handler']);
+    // R66 integration B: the two collection-plane handlers (scheduled pump, queue consumer) define NO resolver keys; the resolver function stays the only one scanned
+    expect(handlers).toEqual(['gadget-resolver.handler', 'enterprise/scheduled.handler', 'enterprise/consumer.handler']);
   });
   it('no violation: every key is in the table, wrappers match classes, no duplicates, no dynamic keys, no stale rows', () => {
     const v = checkRegistrations(real.definitions, { resolverFiles: real.resolverFiles, allowedResolverFiles: REGISTRATION_FILES });

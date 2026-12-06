@@ -202,7 +202,9 @@ describe('the manifest and the source stay as the base left them', () => {
   it('the manifest declares no Connect module, no web trigger, no scheduled trigger, no remote and no external permission', () => {
     const code = manifest().split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
     expect(code).not.toMatch(/\bconnectModules\b|\bconnect:/i);
-    expect(code).not.toMatch(/^\s*(?:-\s*)?(?:webtrigger|scheduledTrigger|remote|trigger|consumer|queue):/m);
+    // R66: ONLY the collection plane's `scheduledTrigger` and `consumer` module kinds are permitted (integration B); everything else stays forbidden
+    expect(code).not.toMatch(/^\s*(?:-\s*)?(?:webtrigger|remote|trigger):/m);
+    expect((code.match(/^\s*queue:/gm) ?? []).length).toBe(1);   // the consumer module's queue name only
     expect(code).not.toMatch(/^\s*external:/m);
     expect(code).not.toMatch(/^\s*fetch:/m);
   });
