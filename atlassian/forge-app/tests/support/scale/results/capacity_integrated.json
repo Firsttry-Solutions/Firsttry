@@ -1,0 +1,214 @@
+{
+ "evidenceClass": "MEASURED_IN_HARNESS",
+ "note": "virtual time; DOC or ASSUMPTION limits from platformLimits.ts; no hosted measurement",
+ "classes": {
+  "small": {
+   "scheduled": {
+    "state": "COMMITTED",
+    "terminalReason": "PARTIAL_COMMITTED",
+    "virtualElapsedMs": 153081,
+    "pumpRounds": 1,
+    "jiraCalls": 3,
+    "jiraPoints": 132,
+    "jira429": 0,
+    "kvsWrites": 28,
+    "kvsReads": 160,
+    "largestValueBytes": 3179,
+    "kvsRejected": 0,
+    "queuePushes": 1,
+    "chunks": 2,
+    "datasetManifests": 2,
+    "runManifests": 1,
+    "storedBytes": 11107,
+    "maxInvocationMs": 2361,
+    "invocations": 5
+   },
+   "duplicate": {
+    "extraJobs": 0,
+    "extraJiraCalls": 0
+   },
+   "deletion": {
+    "runs": 1,
+    "status": "DELETED_PROVEN",
+    "remainingChunkKeys": 0
+   },
+   "licence": {
+    "jiraCallsUnlicensedPump": 0,
+    "kvsWritesUnlicensedPump": 0,
+    "queuePushes": 0
+   },
+   "admin": {
+    "state": "COMMITTED",
+    "resolverCalls": 1,
+    "virtualElapsedMs": 2220,
+    "jiraCalls": 4,
+    "jiraPoints": 163,
+    "uiInvocationMaxMs": 2220
+   },
+   "adminWithPump": {
+    "startedOk": true,
+    "state": "COMMITTED",
+    "pumpRounds": 0,
+    "virtualElapsedMs": 2260,
+    "jiraCalls": 4,
+    "jiraPoints": 163
+   }
+  },
+  "medium": {
+   "scheduled": {
+    "state": "COMMITTED",
+    "terminalReason": "PARTIAL_COMMITTED",
+    "virtualElapsedMs": 158865,
+    "pumpRounds": 1,
+    "jiraCalls": 27,
+    "jiraPoints": 2321,
+    "jira429": 0,
+    "kvsWrites": 51,
+    "kvsReads": 209,
+    "largestValueBytes": 17684,
+    "kvsRejected": 0,
+    "queuePushes": 1,
+    "chunks": 7,
+    "datasetManifests": 2,
+    "runManifests": 1,
+    "storedBytes": 75176,
+    "maxInvocationMs": 8145,
+    "invocations": 5
+   },
+   "duplicate": {
+    "extraJobs": 0,
+    "extraJiraCalls": 0
+   },
+   "deletion": {
+    "runs": 1,
+    "status": "DELETED_PROVEN",
+    "remainingChunkKeys": 0
+   },
+   "licence": {
+    "jiraCallsUnlicensedPump": 0,
+    "kvsWritesUnlicensedPump": 0,
+    "queuePushes": 0
+   },
+   "admin": {
+    "state": "COMMITTED",
+    "resolverCalls": 2,
+    "virtualElapsedMs": 4426799,
+    "jiraCalls": 39,
+    "jiraPoints": 2927,
+    "uiInvocationMaxMs": 7481
+   },
+   "adminWithPump": {
+    "startedOk": true,
+    "state": "COMMITTED",
+    "pumpRounds": 1,
+    "virtualElapsedMs": 4436646,
+    "jiraCalls": 58,
+    "jiraPoints": 4846
+   }
+  },
+  "large": {
+   "scheduled": {
+    "state": "COMMITTED",
+    "terminalReason": "PARTIAL_COMMITTED",
+    "virtualElapsedMs": 26250916,
+    "pumpRounds": 1,
+    "jiraCalls": 264,
+    "jiraPoints": 23204,
+    "jira429": 0,
+    "kvsWrites": 334,
+    "kvsReads": 875,
+    "largestValueBytes": 17760,
+    "kvsRejected": 0,
+    "queuePushes": 34,
+    "chunks": 69,
+    "datasetManifests": 2,
+    "runManifests": 1,
+    "storedBytes": 697835,
+    "maxInvocationMs": 16982,
+    "invocations": 38
+   },
+   "duplicate": {
+    "extraJobs": 0,
+    "extraJiraCalls": 0
+   },
+   "deletion": {
+    "runs": 1,
+    "status": "DELETED_PROVEN",
+    "remainingChunkKeys": 0
+   },
+   "licence": {
+    "jiraCallsUnlicensedPump": 0,
+    "kvsWritesUnlicensedPump": 0,
+    "queuePushes": 0
+   },
+   "admin": {
+    "state": "PARTIAL",
+    "resolverCalls": 24,
+    "virtualElapsedMs": 83051862,
+    "jiraCalls": 1246,
+    "jiraPoints": 73126,
+    "uiInvocationMaxMs": 15200
+   },
+   "adminWithPump": {
+    "startedOk": true,
+    "state": "COMMITTED",
+    "pumpRounds": 1,
+    "virtualElapsedMs": 29462137,
+    "jiraCalls": 295,
+    "jiraPoints": 26255
+   }
+  },
+  "xl": {
+   "scheduled": {
+    "state": "COMMITTED",
+    "terminalReason": "PARTIAL_COMMITTED",
+    "virtualElapsedMs": 130494028,
+    "pumpRounds": 1,
+    "jiraCalls": 1220,
+    "jiraPoints": 111020,
+    "jira429": 0,
+    "kvsWrites": 1471,
+    "kvsReads": 3541,
+    "largestValueBytes": 32429,
+    "kvsRejected": 0,
+    "queuePushes": 164,
+    "chunks": 317,
+    "datasetManifests": 2,
+    "runManifests": 1,
+    "storedBytes": 3028730,
+    "maxInvocationMs": 34195,
+    "invocations": 168
+   },
+   "duplicate": {
+    "extraJobs": 0,
+    "extraJiraCalls": 0
+   },
+   "deletion": {
+    "runs": 1,
+    "status": "DELETED_PROVEN",
+    "remainingChunkKeys": 0
+   },
+   "licence": {
+    "jiraCallsUnlicensedPump": 0,
+    "kvsWritesUnlicensedPump": 0,
+    "queuePushes": 0
+   },
+   "admin": {
+    "state": "FAILED",
+    "resolverCalls": 24,
+    "virtualElapsedMs": 83045601,
+    "jiraCalls": 743,
+    "jiraPoints": 73203,
+    "uiInvocationMaxMs": 7363
+   },
+   "adminWithPump": {
+    "startedOk": true,
+    "state": "COMMITTED",
+    "pumpRounds": 1,
+    "virtualElapsedMs": 133283249,
+    "jiraCalls": 1251,
+    "jiraPoints": 114071
+   }
+  }
+ }
+}
