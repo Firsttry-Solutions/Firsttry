@@ -1,0 +1,226 @@
+# FirstTry Evidence: privacy assessment of the enterprise data elements (internal)
+
+Version 1.0.0, 2026-12-06. Generated from `src/domain/enterprise/assurance/privacyAssessment.ts`; a test compares this file with the rendering, so edit the data, not this file.
+
+Method: every enterprise data element is classified anew (r64 enterprise assurance matrix, section 3). The classification of the corrective release (NON_BLOCKING because it stored no scope, no personal data and only project IDs) is not inherited. MCB = MANDATORY_COMPLIANCE_BLOCKER for release or claim of the feature until the stated condition is met.
+
+This is an engineering classification. It is not legal advice and not a data protection impact assessment.
+
+## Decisions recorded here
+
+- Identity persistence approved: NO. No lane may store a raw account identifier, a display name or an e-mail address. The only identity value that exists is the opaque ActorRef pseudonym behind an interface, and no shipped code path persists it.
+- Personal-data reporting question: DEFERRED_OWNER_CONNECTIVITY. Whether a pseudonym derived from an account identifier, or a stable reviewer reference, falls under Atlassian's personal data reporting duty (and whether `storesPersonalData` must become true) is NOT resolved here and no answer is assumed. It waits for the owner to submit the prepared request and for Atlassian's written answer (ECOHELP-193625).
+- Customer-entered reviewer or approver names: not adopted.
+- Nothing in this document changes a Marketplace form, a contract text or a public statement.
+
+<!-- claims-not-made:start -->
+## Claims this document does not make
+
+- No certification or attestation of any kind is claimed: no SOC 2, no ISO 27001, no Atlassian Enterprise Certified status, no Cloud Fortified status.
+- No penetration test has been performed and none is implied.
+- No independent review has been performed of anything described here.
+- Nothing here was verified on a hosted Jira or Forge installation: results are LOCAL_PROVEN or REPRODUCED_IN_HARNESS only, and no Atlassian or Jira call was made.
+<!-- claims-not-made:end -->
+
+## Summary
+
+13 elements. Classification: MCB 7, NON_BLOCKING 6.
+
+| ID | Element | Personal data | Classification | Visibility |
+|---|---|---|---|---|
+| DE-01 | Actor pseudonym (ActorRef, format ap1_<16 hex>) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
+| DE-02 | Decision justification (free text or reason code) | POSSIBLY_PERSONAL_CUSTOMER_TEXT | MCB | ADMINISTRATOR |
+| DE-03 | Exception justification and expiry | POSSIBLY_PERSONAL_CUSTOMER_TEXT | MCB | ADMINISTRATOR |
+| DE-04 | Campaign assignees (reviewer and approver assignment) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
+| DE-05 | Audit events (AuditEvent) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
+| DE-06 | Project IDs and keys (and customer-defined project, group and scheme names) | POSSIBLY_PERSONAL_CUSTOMER_TEXT | NON_BLOCKING | CLIENT_VISIBLE_IN_PACK |
+| DE-07 | Evidence pack (downloaded zip) | POSSIBLY_PERSONAL_CUSTOMER_TEXT | MCB | CLIENT_VISIBLE_IN_PACK |
+| DE-08 | Run ledger entries (scheduled run outcomes, skipped-unlicensed, circuit and cap trips) | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
+| DE-09 | Policy versions | POSSIBLY_PERSONAL_CUSTOMER_TEXT | NON_BLOCKING | CLIENT_VISIBLE_IN_PACK |
+| DE-10 | Per-install HMAC secret (identity option B only) | SECRET_ENABLES_REIDENTIFICATION | MCB | INTERNAL_ONLY |
+| DE-11 | License value (context.license) | NOT_STORED | NON_BLOCKING | ADMINISTRATOR |
+| DE-12 | Entitlement observation record (first observed, last state, lapse time) | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
+| DE-13 | Consumption guard state and kill-switch configuration | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
+
+## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
+
+- What it is: Opaque per-installation reference to the person who recorded a decision, approval, exception or remediation step. Derived through an injected HMAC; the secret never enters the domain layer. No raw accountId, name or e-mail field exists in the type.
+- Personal data: UNRESOLVED_PSEUDONYM
+- Classification: MCB. Condition: Written Atlassian answer to the personal-data reporting question (ECOHELP-193625, r53 Q1-Q4) and re-filed Privacy and security form. Until then no pseudonym is persisted by any shipped code path.
+- Key families: DECISION, APPROVAL, EXCEPTION, REMEDIATION, VERIFICATION
+- Where stored: Inside the actor field of append-only governance records (Lane 1); NOT stored by this branch (the type and the derivation exist behind interfaces only).
+- Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families. Erasure of a single person is not possible without the reporting flow and an identity to recompute from; only whole-installation deletion or TTL expiry removes it (r64 section 3.2).
+- Export: Pack-local labels (Reviewer 1, Approver 1) plus a boolean separationVerified are recommended; the install-stable pseudonym is not exported (not linkable across packs). Not built.
+- Who can read: Jira administrators of the installation (and a delegated role holder only if the owner enables role delegation).
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Only as pack-local labels if the recommendation is adopted; never as the stable pseudonym.
+
+## DE-02 Decision justification (free text or reason code)
+
+- What it is: Why a finding was accepted, deferred or marked a false positive. Free text may contain names or e-mail addresses typed by the administrator; the app cannot detect them.
+- Personal data: POSSIBLY_PERSONAL_CUSTOMER_TEXT
+- Classification: MCB. Condition: Prefer reason codes; if free text is allowed: length cap, on-screen warning, never logged, redaction rule for append-only records (open owner decision), Privacy Policy and DPA updated.
+- Key families: DECISION
+- Where stored: Payload of a DECISION record. No justification field exists in this branch.
+- Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families. A record cannot be edited in place; correction is a new record, so erasure of one text needs a defined redaction rule (OPEN).
+- Export: In the pack only if included; opt-in recommended.
+- Who can read: Jira administrators of the installation.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Only inside a pack the administrator downloads.
+
+## DE-03 Exception justification and expiry
+
+- What it is: Accepted-risk exception: justification text (same risk as DE-02) and an expiry date (not personal).
+- Personal data: POSSIBLY_PERSONAL_CUSTOMER_TEXT
+- Classification: MCB. Condition: Same as DE-02 for the text; the expiry date alone is NON_BLOCKING.
+- Key families: EXCEPTION
+- Where stored: Payload of an EXCEPTION record; renewal is a new record that supersedes. Not stored by this branch.
+- Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Export: In the pack only if included.
+- Who can read: Jira administrators of the installation.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Only inside a pack the administrator downloads.
+
+## DE-04 Campaign assignees (reviewer and approver assignment)
+
+- What it is: Who is asked to review or approve a campaign item. Customer-entered NAMES are NOT ADOPTED (prohibited by design); an assignee is a role label or an ActorRef pseudonym.
+- Personal data: UNRESOLVED_PSEUDONYM
+- Classification: MCB. Condition: As DE-01 when a pseudonym is used; role labels alone are NON_BLOCKING.
+- Key families: CAMPAIGN, REVIEW_ITEM
+- Where stored: Payload of CAMPAIGN and REVIEW_ITEM records. Not stored by this branch.
+- Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Export: Role labels in the pack; no pseudonym.
+- Who can read: Jira administrators of the installation.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Only as role labels inside a pack.
+
+## DE-05 Audit events (AuditEvent)
+
+- What it is: One value per meaningful mutation or authorisation decision: event id, UTC time, kind, ActorRef, capability, outcome, subject reference, evidence content hash, reason code. No raw identifier.
+- Personal data: UNRESOLVED_PSEUDONYM
+- Classification: MCB. Condition: As DE-01 (it carries the pseudonym). The log-scrape test over every write path does not exist yet (r63 criterion 16).
+- Key families: none (not stored under an enterprise key family by this branch)
+- Where stored: Carried as governance record payloads (Lane 1). The authorisation module returns the event as a value; nothing in this branch persists it.
+- Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families. The deletion itself cannot append to the history it deletes (TM-R03).
+- Export: Subset in the pack (period history) if the owner decides; not built.
+- Who can read: Jira administrators of the installation.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Only inside a pack.
+
+## DE-06 Project IDs and keys (and customer-defined project, group and scheme names)
+
+- What it is: Identity of the resource a finding or review item concerns. IDs are numeric strings; keys and names are customer-defined text and may be person-named (the app cannot detect that).
+- Personal data: POSSIBLY_PERSONAL_CUSTOMER_TEXT
+- Classification: NON_BLOCKING. Condition: Existing customer-text caveat applies (names are customer text, not account data); IDs are not personal.
+- Key families: EVIDENCE_REF, LINEAGE_HEAD, DATASET_CHUNK, DATASET_MANIFEST, HISTORY_PAGE, HISTORY_INDEX, JOB_STATE, RUN_CHECKPOINT
+- Where stored: Existing snapshots (project inventory, up to 200 keys) and the enterprise evidence families.
+- Retention: Raw evidence class (90 days) for chunks and checkpoints; audit-period class for references, manifests, history and job records.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Export: In the pack (project inventory, findings).
+- Who can read: Jira administrators of the installation; the stored payload is admin-only.
+- Internal-only versus client-visible: CLIENT_VISIBLE_IN_PACK
+- Leaves Forge: Only inside a pack.
+
+## DE-07 Evidence pack (downloaded zip)
+
+- What it is: Contains the exported subset of the elements above. The app cannot delete a pack once downloaded.
+- Personal data: POSSIBLY_PERSONAL_CUSTOMER_TEXT
+- Classification: MCB. Condition: As to contents (DE-01 to DE-04); the customer controls onward sharing (DPA s12 already says so). Whether an administrator-initiated download counts as egress for Atlassian is UNVERIFIED.
+- Key families: none (not stored under an enterprise key family by this branch)
+- Where stored: Not stored by the app: built on request and returned to the administrator; the customer keeps the file.
+- Retention: Outside the app after download.
+- Deletion: Not deletable by the app after download; the statement must say so.
+- Export: It IS the export.
+- Who can read: Whoever the administrator gives the file to.
+- Internal-only versus client-visible: CLIENT_VISIBLE_IN_PACK
+- Leaves Forge: Yes, by administrator action (a download, not application egress: UNVERIFIED Atlassian treatment).
+
+## DE-08 Run ledger entries (scheduled run outcomes, skipped-unlicensed, circuit and cap trips)
+
+- What it is: Outcome codes and UTC day or time of a run slot; no identifier. The skipped-unlicensed entry is one per UTC day.
+- Personal data: NOT_PERSONAL
+- Classification: NON_BLOCKING. Condition: Scheduled collection by the app identity contradicts the current DPA and privacy wording that says no scheduled triggers exist (r58 C1-C3, C6): a documentation blocker, not a data blocker.
+- Key families: SCHEDULE_RUN
+- Where stored: SCHEDULE_RUN governance records (Lane 1). Not stored by this branch.
+- Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Export: Run ledger in the pack.
+- Who can read: Jira administrators of the installation.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Only inside a pack.
+
+## DE-09 Policy versions
+
+- What it is: Immutable policy definitions and versions (rule set, thresholds). Customer-authored descriptions may contain free text.
+- Personal data: POSSIBLY_PERSONAL_CUSTOMER_TEXT
+- Classification: NON_BLOCKING. Condition: Owner role labels instead of named owners in policies (X01).
+- Key families: POLICY_VERSION, POLICY_EVAL
+- Where stored: POLICY_VERSION keys and POLICY_EVAL records (evaluation of one version against one assessment). Not stored by this branch.
+- Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Export: In the pack with the evaluations that cite them.
+- Who can read: Jira administrators of the installation.
+- Internal-only versus client-visible: CLIENT_VISIBLE_IN_PACK
+- Leaves Forge: Only inside a pack.
+
+## DE-10 Per-install HMAC secret (identity option B only)
+
+- What it is: Secret used to derive ActorRef pseudonyms. Not personal data itself, but it enables re-identification of a pseudonym by anyone who has it.
+- Personal data: SECRET_ENABLES_REIDENTIFICATION
+- Classification: MCB. Condition: Only with option B after the Atlassian answer; Forge secret storage only, never logged, never in source, deleted with the data and on uninstall.
+- Key families: none (not stored under an enterprise key family by this branch)
+- Where stored: NOT stored: no secret provider exists in this branch (ActorHmac is an interface).
+- Retention: Life of the installation, if ever adopted.
+- Deletion: With the data and on uninstall.
+- Export: Never.
+- Who can read: Nobody: it is inside the secret provider.
+- Internal-only versus client-visible: INTERNAL_ONLY
+- Leaves Forge: Never.
+
+## DE-11 License value (context.license)
+
+- What it is: Read per request from the server-side resolver context; the fields used are active, isEvaluation and the end dates. Nothing is persisted.
+- Personal data: NOT_STORED
+- Classification: NON_BLOCKING. Condition: None: no storage, no key, no log line carries it.
+- Key families: none (not stored under an enterprise key family by this branch)
+- Where stored: Not stored.
+- Retention: Request scope.
+- Deletion: Not applicable.
+- Export: Not exported.
+- Who can read: Administrators see the entitlement state in the UI (server-provided); non-administrators see nothing.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
+
+## DE-12 Entitlement observation record (first observed, last state, lapse time)
+
+- What it is: Optional record a caller may keep to prove the start of a lapse for the grace period. Timestamps and a state only; no identifier.
+- Personal data: NOT_PERSONAL
+- Classification: NON_BLOCKING. Condition: None. With a grace length of 0 no record is needed. Whether it must be a new key family is an integration decision: no family is registered for it today, so it is NOT persisted by this branch.
+- Key families: none (not stored under an enterprise key family by this branch)
+- Where stored: Not stored by this branch (pure value returned to the caller).
+- Retention: Life of the installation if adopted.
+- Deletion: With delete-all if adopted.
+- Export: Not exported.
+- Who can read: Administrators (server-provided state text).
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
+
+## DE-13 Consumption guard state and kill-switch configuration
+
+- What it is: Manual-run timestamp, export timestamps, breaker mode and counters, operator configuration. No identifier.
+- Personal data: NOT_PERSONAL
+- Classification: NON_BLOCKING. Condition: None. No key family is registered for guard state today, so it is NOT persisted by this branch.
+- Key families: none (not stored under an enterprise key family by this branch)
+- Where stored: Not stored by this branch (pure values returned to the caller).
+- Retention: Short-lived operational state.
+- Deletion: With delete-all if adopted.
+- Export: Not exported.
+- Who can read: Administrators (banners).
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
+
