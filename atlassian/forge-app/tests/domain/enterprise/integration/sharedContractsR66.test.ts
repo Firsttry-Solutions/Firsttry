@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import * as barrel from '../../../../src/domain/enterprise';
 import {
-  AUTH_DENIAL_REASONS, AUTH_CONTEXT_SEALED_FIELDS, AUTH_CONTEXT_MAX_LIFETIME_MS, AUTH_CONTEXT_SEAL_DOMAIN, AUTH_ROLE_SLOTS, JOB_STATES, TERMINAL_JOB_STATES,
+  AUTH_DENIAL_REASONS, AUTH_CONTEXT_SEALED_FIELDS, AUTH_CONTEXT_MAX_LIFETIME_MS, AUTH_CONTEXT_SEAL_DOMAIN, AUTH_CONTEXT_DEFAULT_LIFETIME_MS, ADMIN_CHECK_FROM_PROBE, AUTH_ROLE_SLOTS, JOB_STATES, TERMINAL_JOB_STATES,
   type AuthContext, type AuthContextClaims, type AuthContextSealing, type JobStateName,
 } from '../../../../src/domain/enterprise/sharedContracts';
 import { effectiveJobState, startJob, type EvidenceJobState } from '../../../../src/domain/enterprise/shardedEvidence';
@@ -30,11 +30,13 @@ describe('denial reasons', () => {
 
 describe('the shared AuthContext contract', () => {
   it('the sealed fields are exactly the AuthContext fields except `seal`, and the contract constants are fixed', () => {
-    const sample: AuthContext = { tenantId: 't', actor: { kind: 'NONE', ref: null } as never, adminCheck: 'NOT_ADMIN', roles: ['REVIEWER'], capabilities: ['VIEW_EVIDENCE'], issuedAtMs: 1, expiresAtMs: 2, invocationId: 'i', seal: 's' };
+    const sample: AuthContext = { tenantId: 't', actor: { kind: 'NONE', ref: null } as never, roles: ['REVIEWER'], capabilities: ['VIEW_EVIDENCE'], issuedAtMs: 1, expiresAtMs: 2, invocationId: 'i', seal: 's' };
     expect(Object.keys(sample).filter((k) => k !== 'seal').sort()).toEqual([...AUTH_CONTEXT_SEALED_FIELDS].sort());
     const claims: AuthContextClaims = { ...sample }; delete (claims as Partial<AuthContext>).seal;
     expect(Object.keys(claims)).not.toContain('seal');
-    expect(AUTH_CONTEXT_SEAL_DOMAIN).toBe('ft-authctx:v2'); expect(AUTH_CONTEXT_MAX_LIFETIME_MS).toBe(PLATFORM_LIMITS.asyncInvocationMs);
+    expect(AUTH_CONTEXT_SEAL_DOMAIN).toBe('ft-authctx:v2'); expect(AUTH_CONTEXT_MAX_LIFETIME_MS).toBe(PLATFORM_LIMITS.asyncInvocationMs); expect(AUTH_CONTEXT_DEFAULT_LIFETIME_MS).toBe(60_000);
+    expect([...AUTH_CONTEXT_SEALED_FIELDS]).toEqual(['tenantId', 'invocationId', 'actor', 'roles', 'capabilities', 'issuedAtMs', 'expiresAtMs']);
+    expect(ADMIN_CHECK_FROM_PROBE).toEqual({ GRANTED: 'VERIFIED_ADMIN', DENIED: 'NOT_ADMIN', ERROR: 'CHECK_FAILED', MALFORMED: 'MALFORMED' });
     expect([...AUTH_ROLE_SLOTS]).not.toContain('ADMINISTRATOR');
   });
   it('the sealing interface is a type-only contract: the module exports no sealing implementation and holds no module-level registry', () => {

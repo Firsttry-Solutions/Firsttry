@@ -43,49 +43,61 @@ export const ADMIN_CHECK_DENIAL: Readonly<Record<AdminCheck, AuthDenialReason | 
   VERIFIED_ADMIN: null, NOT_ADMIN: 'NOT_ADMINISTRATOR', CHECK_FAILED: 'PERMISSION_CHECK_FAILED', MALFORMED: 'MALFORMED_PERMISSION_RESPONSE',
 });
 
-/** Non-administrator role slots held by an actor (data resolved server-side, never a client hint). `ADMINISTRATOR` is deliberately NOT a slot: administrator authority comes only from `adminCheck`. */
+/**
+ * The same tri-state under the names Lane 5 (`ProbeOutcome`) and Lane 3B (`AdminCheckResult`) used before R66: GRANTED, DENIED, ERROR, MALFORMED. Kept so the three
+ * lanes convert at one place instead of each inventing a mapping.
+ */
+export const ADMIN_CHECK_FROM_PROBE: Readonly<Record<'GRANTED' | 'DENIED' | 'ERROR' | 'MALFORMED', AdminCheck>> = Object.freeze({ GRANTED: 'VERIFIED_ADMIN', DENIED: 'NOT_ADMIN', ERROR: 'CHECK_FAILED', MALFORMED: 'MALFORMED' });
+
+/** Non-administrator role slots held by an actor (data resolved server-side, never a client hint). `ADMINISTRATOR` is deliberately NOT a slot: administrator authority comes only from the verified administrator check (AdminCheck VERIFIED_ADMIN). */
 export const AUTH_ROLE_SLOTS = ['REVIEWER', 'APPROVER', 'AUDITOR', 'READ_ONLY', 'EXCEPTION_MANAGER', 'REMEDIATION_MANAGER'] as const;
 export type AuthRoleSlot = typeof AUTH_ROLE_SLOTS[number];
 
-/** Upper bound of an AuthContext lifetime: one invocation (async/scheduled invocations may run up to 900 s; see platformLimits asyncInvocationMs). A longer-lived context is not valid. */
+/** Default lifetime of one AuthContext (one short request, not a session) and the hard ceiling (one invocation: async/scheduled invocations may run up to 900 s, platformLimits asyncInvocationMs). */
+export const AUTH_CONTEXT_DEFAULT_LIFETIME_MS = 60_000;
 export const AUTH_CONTEXT_MAX_LIFETIME_MS = PLATFORM_LIMITS.asyncInvocationMs;
 /** Domain separation label of the seal message. */
 export const AUTH_CONTEXT_SEAL_DOMAIN = 'ft-authctx:v2';
-/** Fields covered by the seal, in the order they enter the canonical seal message `{ domain, ...fields }`. `seal` itself is never covered. */
-export const AUTH_CONTEXT_SEALED_FIELDS = ['tenantId', 'actor', 'adminCheck', 'roles', 'capabilities', 'issuedAtMs', 'expiresAtMs', 'invocationId'] as const;
+/** Fields covered by the seal (canonical JSON of `{ domain, ...these }`, sorted keys). `seal` itself is never covered. */
+export const AUTH_CONTEXT_SEALED_FIELDS = ['tenantId', 'invocationId', 'actor', 'roles', 'capabilities', 'issuedAtMs', 'expiresAtMs'] as const;
 
 /**
- * The ONE authorisation context every lane consumes. It is issued ONLY by the central authorisation layer after it verified the caller server-side, it is
- * frozen, and it is SEALED: `seal` is a keyed hash (an injected `AuthSealer`; the secret never appears in domain code) over the canonical claims, so a copy with
- * altered fields, a lookalike or a context minted by a client does not verify. It carries no module-level registry: validity is recomputed on every call.
- *  - `tenantId`: the installation identity from the server-side resolver context (never from a request field); a resource that belongs to another tenant is TENANT_MISMATCH.
- *  - `actor`: opaque ActorRef (NONE for a scheduled/async invocation, which has no user and must never carry administrator authority).
+ * The ONE authorisation context every lane consumes (reconciled R66 from Lane 3B's sealed implementation and Lane 5's decision inputs). It is issued ONLY by the
+ * central authorisation layer after it verified the caller server-side (the administrator check must be VERIFIED_ADMIN: any other outcome mints nothing), it is
+ * frozen, and it is SEALED: `seal` is a keyed hash (an injected per-invocation `AuthSealer`; the secret never appears in domain code) over the canonical claims, so
+ * a copy with altered fields, a lookalike or a context minted by a client does not verify. No module-level registry exists: validity is recomputed on every call.
+ *  - `tenantId`: the installation identity from the server-side resolver context (never from a request field); a context of another tenant is TENANT_MISMATCH.
+ *  - `actor`: opaque ActorRef (a scheduled/async invocation has no user and never receives administrator authority).
  *  - `capabilities`: the capabilities the central layer granted for THIS invocation (administrator check, role slots and licence already folded in).
- *  - `issuedAtMs` / `expiresAtMs`: validity window; outside it the authority is STALE_AUTHORITY.
- *  - `invocationId`: correlation id of the invocation that issued it (audit events and idempotency scoping); it is not a secret and not an identity.
+ *  - `issuedAtMs` / `expiresAtMs`: validity window; outside it, or under another invocation id, the authority is STALE_AUTHORITY.
+ *  - `invocationId`: correlation id of the invocation that issued it (audit events and idempotency scoping); not a secret and not an identity.
  */
 export interface AuthContext {
   readonly tenantId: string;
+  readonly invocationId: string;
   readonly actor: import('./actorRef').ActorRef;
-  readonly adminCheck: AdminCheck;
   readonly roles: readonly AuthRoleSlot[];
   readonly capabilities: readonly Capability[];
   readonly issuedAtMs: number;
   readonly expiresAtMs: number;
-  readonly invocationId: string;
   readonly seal: string;
 }
 /** The claims before sealing. */
 export type AuthContextClaims = Omit<AuthContext, 'seal'>;
 /** Keyed hash provider (for example HMAC-SHA256 hex under a per-installation secret). Deterministic for a given secret and message; returns 64 lower-case hex characters. */
 export interface AuthSealer { seal(message: string): string }
-export type AuthContextVerdict =
-  | { valid: true; context: AuthContext }
-  | { valid: false; reason: Extract<AuthDenialReason, 'NO_IDENTITY' | 'TENANT_MISMATCH' | 'STALE_AUTHORITY'> };
-/** Contract of the sealing implementation (Lane 3B). `verify` never trusts a field it did not recompute and never throws for a malformed input (it returns an invalid verdict). */
+/** What the central layer verified before asking for a context. `adminCheck` is the tri-state result; anything but VERIFIED_ADMIN mints nothing. */
+export interface AuthContextIssueInputs {
+  tenantId: string; invocationId: string; actor: import('./actorRef').ActorRef; adminCheck: AdminCheck; roles: readonly string[]; capabilities: readonly string[]; issuedAtMs: number; lifetimeMs?: number;
+}
+export type AuthContextIssueResult = { ok: true; context: AuthContext; reason?: undefined } | { ok: false; reason: AuthDenialReason; context?: undefined };
+/** Everything the verifier knows from ITS OWN request context (never read from the context being verified). */
+export interface AuthVerifier { readonly sealer: AuthSealer; readonly tenantId: string; readonly invocationId: string; readonly maxLifetimeMs?: number }
+export type AuthContextVerdict = { valid: true; context: AuthContext; reason?: undefined } | { valid: false; reason: AuthDenialReason; context?: undefined };
+/** Contract of the sealing implementation (Lane 3B). `verify` never trusts a field it did not recompute and never throws for a malformed context (it returns an invalid verdict). */
 export interface AuthContextSealing {
-  issue(claims: AuthContextClaims, sealer: AuthSealer): AuthContext;
-  verify(ctx: unknown, sealer: AuthSealer, expected: { tenantId: string; nowMs: number }): AuthContextVerdict;
+  issue(inputs: AuthContextIssueInputs, sealer: AuthSealer, maxLifetimeMs?: number): AuthContextIssueResult;
+  verify(ctx: unknown, verifier: AuthVerifier, nowMs: number): AuthContextVerdict;
 }
 
 /** Licence snapshot as read server-side from the Forge resolver context (never from client input). `active` is the only documented field. */
