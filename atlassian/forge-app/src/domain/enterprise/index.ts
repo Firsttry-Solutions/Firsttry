@@ -10,3 +10,4 @@ export * from './storageKeys';
 export * from './shardedEvidence';
 export * from './orphanAnalysis';
 export * from './historyPages';
+export * from './sharedContracts';
