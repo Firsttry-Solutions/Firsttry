@@ -268,7 +268,9 @@ export function createCampaignService(deps: ServiceDeps) {
       if (campaignPayloadOf(existing).creationFingerprint !== p.creationFingerprint) return fail1('IDEMPOTENCY_KEY_CONFLICT', ['same campaign key and revision with different content (new evidence needs a new revision)']);
       isReplay = true;
     }
-    const headCreated = await deps.kv.createIfAbsent(lineageHeadKey('CAMPAIGN', rec.recordId), headText({ recordId: rec.recordId, contentHash: rec.contentHash, version: 1, materialized: 0 }));
+    // After a crash between the record write and the head write the STORED record is authoritative: a rebuilt record has a new createdAt and so a new content hash.
+    const stored = isReplay ? (parseRecord(await deps.kv.get(recordKey('CAMPAIGN', rec.recordId))) ?? rec) : rec;
+    const headCreated = await deps.kv.createIfAbsent(lineageHeadKey('CAMPAIGN', rec.recordId), headText({ recordId: stored.recordId, contentHash: stored.contentHash, version: 1, materialized: 0 }));
     if (!headCreated && !isReplay) return fail1('STORAGE_INCONSISTENT:HEAD_EXISTS_WITHOUT_RECORD');
     if (isReplay) {
       const cur = await loadCampaign(rec.recordId);
@@ -289,7 +291,9 @@ export function createCampaignService(deps: ServiceDeps) {
     const c = campaignPayloadOf(cur.record);
     if (c.status !== 'DRAFT') return fail1('CAMPAIGN_NOT_IN_DRAFT');
     const total = c.itemRecordIds.length;
-    if (cur.head.materialized >= total) return done({ materialized: total, total, complete: true }, [], true);
+    // Replay of a completed materialisation carries the final batch's event again (same deterministic id: `upto-<n>`), so an event lost with a crashed attempt is healed and a stored one is deduplicated.
+    const completeEvent = () => audit({ kind: 'CAMPAIGN_ITEMS_MATERIALIZED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: `campaign:${c.rootRecordId}`, evidence: c.evidence.contentHash, reason: null, discriminator: `upto-${total}` });
+    if (cur.head.materialized >= total) return done({ materialized: total, total, complete: true }, [completeEvent()], true);
     const d = validateDescriptor(descriptor); if (!d.ok) return fail1('INPUT_INVALID', d.errors);
     if (!contentHashEq(d.value.evidenceRef, c.evidence)) return fail1('BOUND_EVIDENCE_MISMATCH');
     const res = resolveScope(d.value, c.scope); if (!res.ok) return fail1('INPUT_INVALID', res.errors);
@@ -304,11 +308,13 @@ export function createCampaignService(deps: ServiceDeps) {
       if (!built.ok) return fail1('INPUT_INVALID', built.errors);
       const rec = built.value;
       const created = await deps.kv.createIfAbsent(recordKey('REVIEW_ITEM', rec.recordId), canonicalJson(rec));
+      let landedItem = rec;
       if (!created) {
         const ex = parseRecord(await deps.kv.get(recordKey('REVIEW_ITEM', rec.recordId)));
         if (!ex || itemPayloadOf(ex).creationFingerprint !== itemPayloadOf(rec).creationFingerprint) return fail1('STORAGE_CORRUPT:ITEM_RECORD_DIFFERS');
+        landedItem = ex;      // a crash between the record and its head: the stored record is authoritative (a rebuilt one has a new createdAt, so a new hash)
       }
-      const headOk = await deps.kv.createIfAbsent(lineageHeadKey('REVIEW_ITEM', rec.recordId), headText({ recordId: rec.recordId, contentHash: rec.contentHash, seq: 1 }));
+      const headOk = await deps.kv.createIfAbsent(lineageHeadKey('REVIEW_ITEM', rec.recordId), headText({ recordId: landedItem.recordId, contentHash: landedItem.contentHash, seq: 1 }));
       if (!headOk) {
         const li = await loadItem(rec.recordId);   // an existing head (earlier attempt, or an already-assigned item) must resolve to a valid record
         if ('error' in li) return fail1(li.error);
@@ -316,7 +322,7 @@ export function createCampaignService(deps: ServiceDeps) {
     }
     const advanced = await deps.kv.compareAndSet(lineageHeadKey('CAMPAIGN', c.rootRecordId), cur.headText, headText({ ...cur.head, materialized: to }));
     if (!advanced) return fail1('CONFLICT');
-    return done({ materialized: to, total, complete: to === total }, [audit({ kind: 'CAMPAIGN_ITEMS_MATERIALIZED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: `campaign:${c.rootRecordId}`, evidence: c.evidence.contentHash, reason: null, discriminator: `${from}-${to}` })]);
+    return done({ materialized: to, total, complete: to === total }, [audit({ kind: 'CAMPAIGN_ITEMS_MATERIALIZED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: `campaign:${c.rootRecordId}`, evidence: c.evidence.contentHash, reason: null, discriminator: `upto-${to}` })]);
   }
 
   // ---- transitions -------------------------------------------------------------------------------------------------------------------------------
