@@ -71,6 +71,15 @@ function tryParse(text: string): { parsed: true; value: unknown; error?: undefin
   try { return { parsed: true, value: JSON.parse(text) }; } catch (e) { return { parsed: false, error: 'UNPARSEABLE_JSON' }; }
 }
 
+export interface CreateInput {
+  campaignKey?: string; template: { templateId: string; version: number }; scope: unknown; descriptor: unknown;
+  period?: { startUtc: string; endUtc: string }; series?: { seriesId: string; index: number };
+  approvers?: readonly string[]; requestId: string; expectedEvidenceHash?: string;
+  /** Internal: set by reviseCampaignForNewEvidence. */
+  revision?: number; rebasedFrom?: { recordId: string; evidenceContentHash: string };
+}
+export type CreateOut = { campaignId: string; version: number; status: CampaignStatus; itemCount: number; reviewableCount: number; notReviewableCount: number };
+
 export function createCampaignService(deps: ServiceDeps) {
   const nowUtc = (): string => new Date(deps.clock.nowMs()).toISOString();
   const sod = deps.sod ?? DEFAULT_SOD_CONFIG;
@@ -196,14 +205,6 @@ export function createCampaignService(deps: ServiceDeps) {
 
   // ---- campaign creation -------------------------------------------------------------------------------------------------------------------------
 
-  interface CreateInput {
-    campaignKey?: string; template: { templateId: string; version: number }; scope: unknown; descriptor: unknown;
-    period?: { startUtc: string; endUtc: string }; series?: { seriesId: string; index: number };
-    approvers?: readonly string[]; requestId: string; expectedEvidenceHash?: string;
-    /** Internal: set by reviseCampaignForNewEvidence. */
-    revision?: number; rebasedFrom?: { recordId: string; evidenceContentHash: string };
-  }
-
   /** Dry run: what a scope would resolve to, with no write. Requires MANAGE_CAMPAIGNS (the preview exposes evidence detail). */
   async function previewScope(auth: AuthContext, descriptor: unknown, scope: unknown): Promise<ServiceResult<ScopeResolution>> {
     const g = gate('CREATE_CAMPAIGN', auth, null); if (g) return g;
@@ -211,7 +212,6 @@ export function createCampaignService(deps: ServiceDeps) {
     return r.ok ? done(r.value, []) : failed('INPUT_INVALID', [], r.errors);
   }
 
-  type CreateOut = { campaignId: string; version: number; status: CampaignStatus; itemCount: number; reviewableCount: number; notReviewableCount: number };
   async function createCampaign(auth: AuthContext, input: CreateInput): Promise<ServiceResult<CreateOut>> {
     const g = gate('CREATE_CAMPAIGN', auth, null); if (g) return g;
     return createCampaignAs(auth.actor, input, null);
