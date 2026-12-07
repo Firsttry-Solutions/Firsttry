@@ -31,7 +31,8 @@ import { parseJobRecord, readJobRecord, readManifests, type PublicationJobRecord
 import { enumerateRunKeys } from './runKeys';
 import type { AuditEvent } from './sharedContracts';
 
-export interface PublicationInput { snapshotId: string; job: JobDraft; datasets: ReadonlyArray<{ chunks: readonly BuiltChunk[]; manifest: ChunkManifest }> }
+/** `chunksAlreadyStored` (R68): the caller just READ these chunk texts from storage (the collection executor), so the per-chunk ensure pass is skipped; the verification pass below still reads every stored chunk and checks it against its manifest hash. */
+export interface PublicationInput { snapshotId: string; job: JobDraft; datasets: ReadonlyArray<{ chunks: readonly BuiltChunk[]; manifest: ChunkManifest }>; chunksAlreadyStored?: boolean }
 
 export type PublicationRefusalCode =
   | 'INPUT_INVALID' | 'DATASET_ID_NOT_DERIVED' | 'JOB_CONTENT_CONFLICT' | 'JOB_ABANDONED' | 'JOB_ALREADY_COMMITTED' | 'STALE_FENCE' | 'CHUNK_CONFLICT' | 'MANIFEST_CONFLICT'
@@ -159,7 +160,7 @@ export async function publishDatasets(input: PublicationInput, deps: Publication
       rec = rec ?? draft;
       if (rec.job.state === 'COMMITTED') return replayOf(deps, rec);
     }
-    for (const d of input.datasets) for (const c of d.chunks) await ensureSame(deps, g, chunkKey(d.manifest.dataset.datasetId, c.ref.index), JSON.parse(c.text), 'CHUNK_CONFLICT');
+    if (input.chunksAlreadyStored !== true) for (const d of input.datasets) for (const c of d.chunks) await ensureSame(deps, g, chunkKey(d.manifest.dataset.datasetId, c.ref.index), JSON.parse(c.text), 'CHUNK_CONFLICT');
     for (const d of input.datasets) await ensureSame(deps, g, manifestKey(d.manifest.dataset.datasetId), d.manifest, 'MANIFEST_CONFLICT');
     await ensureSame(deps, g, runManifestKey(runId), run, 'RUN_MANIFEST_CONFLICT');
     // re-verify what is actually stored (not what we think we wrote) before anything is registered or committed

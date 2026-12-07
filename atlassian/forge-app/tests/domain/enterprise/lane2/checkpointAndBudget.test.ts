@@ -114,7 +114,7 @@ describe('time budget (injected clock)', () => {
     expect(b.canStartBatch(Number.NaN)).toBe(true);
     expect(b.canStartBatch(-5)).toBe(true);
     expect(b.canStartBatch(Number.POSITIVE_INFINITY)).toBe(true);
-    const near = clock(0); const bb = TimeBudget.of(near.clock, 'QUEUE_CONSUMER'); near.add(BUDGETS.QUEUE_CONSUMER.softMs - COLLECTION_POLICY.maxBatchMs);
+    const near = clock(0); const bb = TimeBudget.of(near.clock, 'QUEUE_CONSUMER'); near.add(BUDGETS.QUEUE_CONSUMER.softMs - COLLECTION_POLICY.maxBatchMs + 1);
     expect(bb.canStartBatch(Number.NaN)).toBe(false);
   });
   it('a clock that goes BACKWARDS never extends the budget: elapsed time is the high-water mark', () => {
@@ -146,8 +146,10 @@ describe('time budget (injected clock)', () => {
     expect(() => new BatchLatencyEstimator(0)).toThrow();
   });
   it('a holder may start another batch only if the lease still covers the batch plus the margin', () => {
-    expect(leaseCoversBatch(120_000, 0, 30_000)).toBe(true);
-    expect(leaseCoversBatch(100_000, 40_000, 30_000)).toBe(true);    // 60,000 remaining = 30,000 + 30,000 margin
-    expect(leaseCoversBatch(100_000, 45_000, 30_000)).toBe(false);   // 55,000 remaining < 60,000
+    const B = COLLECTION_POLICY.maxBatchMs, M = COLLECTION_POLICY.leaseMarginMs;
+    expect(leaseCoversBatch(120_000, 0, B)).toBe(true);
+    expect(leaseCoversBatch(100_000, 100_000 - (B + M), B)).toBe(true);        // remaining = batch + margin
+    expect(leaseCoversBatch(100_000, 100_000 - (B + M) + 1, B)).toBe(false);   // one millisecond short
+    expect(leaseCoversBatch(100_000, 100_000 - (B + M) + 1, 10 * B)).toBe(false);   // a larger p95 is clamped to the batch cap, never above
   });
 });

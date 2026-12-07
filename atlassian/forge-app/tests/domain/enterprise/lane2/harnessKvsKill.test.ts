@@ -85,8 +85,8 @@ describe('the plane on the harness FakeKvs (conditional entity transactions, FAI
     const rig = makeKvsRig({ tenant: customSpec('small', { name: 'slow-kvs', users: 400, projects: 12, hiddenFromApp: 0, schemes: 3, shortPageRate: 0 }), datasets: DATASETS });
     (rig.world.jira.latency as any).users = 20_000;
     const a = await rig.admit(); const job = (a as any).job as JobRecord;
-    // an invocation limited to 30 s (as if the platform limit were much lower than the soft budget): the runner is killed mid-batch
-    const r = await rig.world.runAsync(() => rig.runner.handleWake(rig.wake(job)), { limitMs: 30_000 });
+    // an invocation limited to 15 s (as if the platform limit were much lower than the soft budget): the runner is killed mid-batch
+    const r = await rig.world.runAsync(() => rig.runner.handleWake(rig.wake(job)), { limitMs: 15_000 });
     expect(r.status).toBe('KILLED_TIMEOUT');
     expect(isTerminalState(rig.readJob(job.jobId).state)).toBe(false);
     (rig.world.jira.latency as any).users = 171;

@@ -23,6 +23,7 @@ import { NO_ACTOR } from '../../domain/enterprise/actorRef';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
 import { COVERAGE_DATASETS, projectIdOf, projectPageVerdict, type CoverageState } from '../../resolvers/coverage';
 import { buildManifest, deriveDatasetId, startJob, validateChunkManifest, CHUNK_BYTE_BUDGET, type BuiltChunk, type ChunkManifest, type ChunkRef, type DatasetKind } from '../../domain/enterprise/shardedEvidence';
+import { READ_CONCURRENCY } from '../../domain/enterprise/shardedEvidence';
 import { publishDatasets } from '../../domain/enterprise/publication';
 import type { ChainPort, KvStore } from '../../domain/enterprise/kvPort';
 import { chunkKey, manifestKey, ttlFor } from '../../domain/enterprise/storageKeys';
@@ -118,7 +119,11 @@ export class CollectionExecutor implements BatchExecutor {
 
   private async readChunkTexts(datasetId: string, count: number): Promise<string[]> {
     const out: string[] = [];
-    for (let i = 0; i < count; i++) { const v = await this.d.kv.get(chunkKey(datasetId, i)); if (v === undefined) throw new EvidenceIntegrityError(`chunk ${i} missing`); out.push(canonicalJson(v as never)); }
+    for (let i = 0; i < count; i += READ_CONCURRENCY) {   // bounded concurrency (R68), order preserved
+      const idx = Array.from({ length: Math.min(READ_CONCURRENCY, count - i) }, (_, k) => i + k);
+      const got = await Promise.all(idx.map((n) => this.d.kv.get(chunkKey(datasetId, n))));
+      got.forEach((v, k) => { if (v === undefined) throw new EvidenceIntegrityError(`chunk ${idx[k]} missing`); out.push(canonicalJson(v as never)); });
+    }
     return out;
   }
 
@@ -271,7 +276,7 @@ export class CollectionExecutor implements BatchExecutor {
     const draft = startJob({ jobId: job.jobId, createdAtUtc: iso(job.createdAtMs), expectedDatasets: kinds });
     if (!draft.ok) return { kind: 'FAIL', code: 'NON_RETRYABLE_ERROR' };
     const fence = { token: holder.generation, check: async (): Promise<boolean> => { const j = await this.d.store.getJob(job.jobId); return j !== null && j.state === 'RUNNING' && j.lease !== null && j.lease.generation === holder.generation; } };
-    const r = await publishDatasets({ snapshotId: job.jobId, job: draft.value as never, datasets }, { kv: this.d.kv, fence, chain: this.d.chain, clock: this.d.clock, actor: NO_ACTOR });
+    const r = await publishDatasets({ snapshotId: job.jobId, job: draft.value as never, datasets, chunksAlreadyStored: true }, { kv: this.d.kv, fence, chain: this.d.chain, clock: this.d.clock, actor: NO_ACTOR });
     if (r.status === 'COMMITTED' || r.status === 'REPLAY_COMMITTED') return { kind: 'COMMITTED' };
     if (r.status === 'RATE_LIMITED') throw Object.assign(new Error('PUBLICATION_RATE_LIMITED'), { code: 'RATE_LIMITED' });
     const code = (r as { code: string }).code;

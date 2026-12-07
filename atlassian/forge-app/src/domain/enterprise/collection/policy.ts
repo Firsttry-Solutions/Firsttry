@@ -29,8 +29,8 @@ export const COLLECTION_PLATFORM_LIMITS: Readonly<CollectionPlatformLimits> = Ob
 export const COLLECTION_POLICY = Object.freeze({
   /** SCALE 1.6: lease length stays 120 s; renewed at every batch with fencing. */
   leaseMs: 120_000,
-  /** A single batch is capped at 60 s so that batch + clock margin fits the lease (SCALE 1.6). */
-  maxBatchMs: 60_000,
+  /** A single batch is capped at 15 s (R68: so that a whole consumer invocation, batch plus write margin, stays inside the 26 s internal engineering target; the platform limit is 900 s and is NOT the target; the lease stays 120 s). */
+  maxBatchMs: 15_000,
   /** A holder refuses to start a batch when the remaining lease is below p95 batch + this margin. */
   leaseMarginMs: 30_000,
   /** Clock disagreement tolerated between invocations before a write is refused (monotonic clamp inside the tolerance). */

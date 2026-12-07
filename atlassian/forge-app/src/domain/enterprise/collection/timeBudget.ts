@@ -15,7 +15,7 @@ export type BudgetKind = 'ADMIN_UI' | 'QUEUE_CONSUMER' | 'PUMP';
 export interface BudgetSpec { readonly softMs: number; readonly hardMs: number; readonly writeMarginMs: number }
 export const BUDGETS: Readonly<Record<BudgetKind, BudgetSpec>> = Object.freeze({
   ADMIN_UI: Object.freeze({ softMs: 15_000, hardMs: 20_000, writeMarginMs: 1_500 }),
-  QUEUE_CONSUMER: Object.freeze({ softMs: 100_000, hardMs: 240_000, writeMarginMs: 3_000 }),
+  QUEUE_CONSUMER: Object.freeze({ softMs: 22_000, hardMs: 240_000, writeMarginMs: 3_000 }),
   PUMP: Object.freeze({ softMs: 20_000, hardMs: 40_000, writeMarginMs: 1_000 }),
 });
 

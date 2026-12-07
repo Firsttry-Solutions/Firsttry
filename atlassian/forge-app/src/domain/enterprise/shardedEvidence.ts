@@ -189,11 +189,18 @@ export function verifyManifest(manifest: unknown, reader: ChunkReader): VerifyRe
   for (const ref of v.value.chunks) checkChunk(v.value, ref, reader.readChunk(v.value.dataset.datasetId, ref.index), acc);
   return finishVerify(v.value, acc);
 }
+export const READ_CONCURRENCY = 8;
 export async function verifyManifestAsync(manifest: unknown, reader: AsyncChunkReader): Promise<VerifyResult> {
   const v = validateChunkManifest(manifest);
   if (!v.ok) return inventoryFailure(v.errors);
   const acc = { missing: [] as number[], mismatched: [] as number[], details: [] as string[] };
-  for (const ref of v.value.chunks) checkChunk(v.value, ref, await reader.readChunk(v.value.dataset.datasetId, ref.index), acc);
+  // R68: bounded read concurrency (READ_CONCURRENCY at a time, results checked in index order): a verification of a large run no longer costs one storage round trip per chunk in series.
+  const refs = v.value.chunks;
+  for (let i = 0; i < refs.length; i += READ_CONCURRENCY) {
+    const batch = refs.slice(i, i + READ_CONCURRENCY);
+    const got = await Promise.all(batch.map(ref => reader.readChunk(v.value.dataset.datasetId, ref.index)));
+    batch.forEach((ref, j) => checkChunk(v.value, ref, got[j], acc));
+  }
   return finishVerify(v.value, acc);
 }
 
