@@ -33,6 +33,19 @@ FirstTry reads who can access which projects on your Jira Cloud site (users, pro
 
 **Upgrade from 2.2.0.** Release 3.0.0 asks for permissions that 2.2.0 did not, so it is not applied automatically. A Jira site administrator must approve the update in Jira (Apps, Manage apps). Atlassian does not send an e-mail for this approval; until an administrator approves it, the site stays on 2.2.0, which only adds an administration page.
 
+**To approve the update.** Because 3.0.0 asks for permissions that 2.2.0 did not have, a Jira site administrator or an organisation administrator must approve it. There are two routes.
+
+*In Jira (site administrator).*
+
+1. Open Apps, then Manage apps, and find FirstTry: Audit Evidence for Jira.
+2. Review the three permissions listed and choose Update.
+
+*In Atlassian Administration (organisation or site administrator).* Select your organisation, then Apps, then Sites, and select the site. Select Connected apps. An app with an available update shows an UPDATE status; open the app's actions, choose View app details, choose Update, review the capabilities listed and choose Update again ([Atlassian: Manage an installed app](https://support.atlassian.com/organization-administration/docs/managing-an-installed-app/)).
+
+After the update, open the app and run a collection. Then compare the projects the app lists with the projects in Jira by project key. A matching count alone does not prove the same projects were read.
+
+**If the update is not approved.** The site stays on its current major version. Forge applies minor versions automatically within a major version, but by default a new major version is not applied to a site until an administrator consents; updates that add permissions need that approval, even where a developer rolls out code in stages ([Atlassian: Forge app versions](https://developer.atlassian.com/platform/forge/versions/)). FirstTry does not promise to keep older major versions updated or supported indefinitely, and the project coverage reporting described above is available only in 3.0.0 or later.
+
 ---
 
 ## 3. Why the three permissions are needed
