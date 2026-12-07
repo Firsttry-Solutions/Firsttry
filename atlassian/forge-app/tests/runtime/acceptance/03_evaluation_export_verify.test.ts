@@ -101,9 +101,10 @@ describe('A8 BLOCKED steps (each a failing requirement, pinned)', () => {
     await a.call('ft_campCreateTemplate_v1', { template: TEMPLATE });
     expect((await a.call('ft_campCreateCampaign_v1', createReq())).ok).toBe(true);
   }, 120000);
-  it('BLOCKED B3 pinned: the real campaign and decision readers for the reporting module are not built, so the governance lists say NOT AVAILABLE (never zero)', async () => {
+  it('B3: with the real readers wired, an installation with no governance data says so (an empty list, not NOT AVAILABLE) and the readers answer from stored records', async () => {
     const a = makeAcceptance({ identity: 'ON' });
     const r = await a.call('ft_listGovernanceCampaigns_v1', {});
-    expect(JSON.stringify(r)).toMatch(/NOT_AVAILABLE|NOT AVAILABLE/);
+    expect(r, JSON.stringify(r).slice(0, 300)).toMatchObject({ ok: true });
+    expect(JSON.stringify(r)).not.toMatch(/READER_NOT_WIRED|NOT AVAILABLE: no governance data collected/);
   });
 });

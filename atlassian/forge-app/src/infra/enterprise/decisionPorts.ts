@@ -56,8 +56,8 @@ async function readRecord(r: CampaignRecordReader, kind: 'CAMPAIGN' | 'REVIEW_IT
   if (!v.ok || v.value.contentHash !== head.contentHash) return fail(`STORAGE_CORRUPT:${code}_RECORD`);
   return v.value;
 }
-const loadCampaignRecord = (r: CampaignRecordReader, rootId: string) => readRecord(r, 'CAMPAIGN', lineageHeadKey('CAMPAIGN', rootId), 'CAMPAIGN');
-const loadItemRecord = (r: CampaignRecordReader, rootId: string) => readRecord(r, 'REVIEW_ITEM', lineageHeadKey('REVIEW_ITEM', rootId), 'ITEM');
+export const loadCampaignRecord = (r: CampaignRecordReader, rootId: string) => readRecord(r, 'CAMPAIGN', lineageHeadKey('CAMPAIGN', rootId), 'CAMPAIGN');
+export const loadItemRecord = (r: CampaignRecordReader, rootId: string) => readRecord(r, 'REVIEW_ITEM', lineageHeadKey('REVIEW_ITEM', rootId), 'ITEM');
 
 // ---- ReviewItemPort -------------------------------------------------------------------------------------------------------------------------------
 
