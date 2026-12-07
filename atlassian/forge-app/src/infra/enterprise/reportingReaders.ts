@@ -110,7 +110,8 @@ export async function presentChunkIndexes(kv: KvStore, datasetId: string): Promi
   return out;
 }
 
-export async function newestCommittedRuns(kv: KvStore, limit: number): Promise<{ probes: Array<Extract<RunProbe, { status: 'OK' }>>; truncated: boolean }> {
+/** `exhaustive` also probes the runs older than the `limit` newest readable ones, only to report `truncated` (an unreadable run anywhere in the history); the user-facing history needs that disclosure, the idle pump and the single-run readers do not. */
+export async function newestCommittedRuns(kv: KvStore, limit: number, opts: { exhaustive?: boolean } = {}): Promise<{ probes: Array<Extract<RunProbe, { status: 'OK' }>>; truncated: boolean }> {
   const { keys, truncated } = await listBounded(kv, KEY_FAMILIES.JOB_STATE.prefix, MAX_RUN_KEYS);
   // The job records are read once and ordered newest first; only as many runs as `limit` needs are probed (manifests and run manifest), instead of every committed run (R68 idle-pump budget).
   const committed: Array<{ runId: string; createdAtUtc: string }> = [];
@@ -124,9 +125,10 @@ export async function newestCommittedRuns(kv: KvStore, limit: number): Promise<{
   const probes: Array<Extract<RunProbe, { status: 'OK' }>> = [];
   let incomplete = truncated;
   for (const c of committed) {
-    if (probes.length >= limit) break;
+    const full = probes.length >= limit;
+    if (full && opts.exhaustive !== true) break;
     const p = await probeCommittedRun(kv, c.runId);
-    if (p.status === 'OK') probes.push(p); else incomplete = true;
+    if (p.status === 'OK') { if (!full) probes.push(p); } else incomplete = true;
   }
   probes.sort((a, b) => (a.run.createdAtUtc < b.run.createdAtUtc ? 1 : a.run.createdAtUtc > b.run.createdAtUtc ? -1 : a.rec.runId < b.rec.runId ? 1 : -1));
   return { probes: probes.slice(0, limit), truncated: incomplete };
@@ -246,7 +248,7 @@ export function createEvidenceReader(deps: ReaderDeps): EvidenceReader {
     async recentSnapshots(limit: number): Promise<EvidenceSnapshotList> {
       if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error('SNAPSHOT_LIMIT_INVALID');
       const legacy = await legacySnapshots(deps, limit);
-      const sharded = await newestCommittedRuns(deps.kv, limit);
+      const sharded = await newestCommittedRuns(deps.kv, limit, { exhaustive: true });
       const shardedViews: EvidenceSnapshotView[] = []; let incomplete = legacy.incomplete || sharded.truncated;
       for (const p of sharded.probes) { const v = await shardedView(deps.kv, p); if (v) shardedViews.push(v); else incomplete = true; }
       const all = [...legacy.views, ...shardedViews].sort((a, b) => (a.ref.collectedAtUtc < b.ref.collectedAtUtc ? -1 : a.ref.collectedAtUtc > b.ref.collectedAtUtc ? 1 : a.runId < b.runId ? -1 : 1));

@@ -57,7 +57,7 @@ async function step(name: string, system: SystemAuthority, capability: SystemCap
  * (id `ft:snapshot:governance:<ms>`), whichever was created later. R68: the sharded side was missing, so scheduled re-evaluation (regression) never saw a sharded collection.
  */
 export async function latestCommittedRun(kv: KvStore, maxKeys = 200): Promise<CommittedRunRef | null> {
-  // ONE scan of the job family: the job records are read once; the newest legacy job and the newest sharded runs are chosen from them, and only the newest sharded run (at most three on a failed probe) is probed.
+  // ONE scan of the job family: the job records are read once; the newest legacy job and the newest sharded runs are chosen from them, and sharded runs are probed newest first and only until one is readable.
   const prefix = KEY_FAMILIES.JOB_STATE.prefix; let legacy: CommittedRunRef | null = null; const sharded: Array<{ runId: string; createdAtUtc: string }> = []; let seen = 0; let cursor: string | null = null;
   scan: do {
     const page = await kv.list(prefix, cursor, 50); cursor = page.nextCursor;
@@ -71,7 +71,7 @@ export async function latestCommittedRun(kv: KvStore, maxKeys = 200): Promise<Co
   } while (cursor);
   sharded.sort((x, y) => (x.createdAtUtc < y.createdAtUtc ? 1 : x.createdAtUtc > y.createdAtUtc ? -1 : x.runId < y.runId ? 1 : -1));
   let newest: CommittedRunRef | null = null;
-  for (const c of sharded.slice(0, 3)) {
+  for (const c of sharded) {   // newest first until one is readable: a run whose manifests are gone must not hide an older readable one
     const p = await probeCommittedRun(kv, c.runId);
     if (p.status === 'OK') { newest = { runId: p.rec.runId, snapshotId: p.rec.runId, createdAtUtc: p.run.createdAtUtc, collectionContext: p.run.collectionContext as CommittedRunRef['collectionContext'] }; break; }
   }

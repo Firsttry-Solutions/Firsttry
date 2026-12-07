@@ -83,7 +83,9 @@ function changeSection(d: any): ReviewSection {
     ...cap(f.added as any[], 10).map((x) => row('OBSERVED', `Added: ${x.name} (${x.id})`, 'Who added it is not known.')),
     ...cap(f.removed as any[], 10).map((x) => row('ATTENTION', `Removed: ${x.name} (${x.id})`, 'Who removed it is not known.')),
     ...cap(f.changed as any[], 10).map((x) => row('OBSERVED', `Changed: ${x.id}`, x.changes.join(', '))),
-    ...([['Groups', d.groupCatalogue], ['Issue types', d.issueTypes], ['Permission schemes', d.schemes]] as Array<[string, any]>).map(([label, x]) => (x && x.status === 'COMPARED' ? row('OBSERVED', `${label}: added ${x.added.length}, removed ${x.removed.length}, changed ${x.changed.length}`, 'Who changed them is not known.') : row('UNKNOWN', `${label}: not comparable`, String(x?.reason ?? 'Not in one of the versions.')))),
+    ...([['Groups', d.groupCatalogue], ['Issue types', d.issueTypes], ['Permission schemes', d.schemes]] as Array<[string, any]>).flatMap(([label, x]) => (x && x.status === 'COMPARED'
+      ? [row('OBSERVED', `${label}: added ${x.added.length}, removed ${x.removed.length}, changed ${x.changed.length}`, 'Who changed them is not known.'), ...cap(x.changed as any[], 5).map((c) => row('OBSERVED', `${label} changed: ${c.id}`, c.changes.join(', ')))]
+      : [row('UNKNOWN', `${label}: not comparable`, String(x?.reason ?? 'Not in one of the versions.'))])),
   ] };
 }
 

@@ -46,3 +46,22 @@ describe('configuration documentation and inventory search', () => {
     const pf = partial.sections.find((x) => x.id === 'fields')!; expect(pf.searched).toBe(true); expect(pf.matchCount).toBe(0); expect(pf.note).toMatch(/PARTIAL.*not evidence of absence/);
   });
 });
+
+import { diffInventory } from '../../../src/domain/enterprise/inventory/inventory';
+import { snapshotChangeDisplay } from '../../../src/domain/enterprise/inventory/display';
+describe('inventory drift names the attribute that changed in every section', () => {
+  const sec = (items?: unknown) => ({ state: 'COMPLETE', reason: null, readCount: 1, dataset: null, ...(items ? { items } : {}) });
+  const load = (seq: number, h: number | null, sub: boolean, projects: number) => ({
+    payload: { event: 'INVENTORY_SNAPSHOT', schema: 'ft.inventory@1', seq, source: { runId: null, runContentHash: null }, accounts: { state: 'COMPLETE', total: 1, active: 1, inactive: 0, byType: {} }, groups: { state: 'COMPLETE', basis: 'OBSERVED_IN_PERMISSION_SCHEME_GRANTS', names: [], totalObserved: 0 }, fields: sec(), trashedFields: sec(), catalogs: { groupCatalogue: sec(), issueTypes: sec(), schemes: { state: 'COMPLETE', reason: null, items: [{ i: 's1', n: 'Default', p: projects }] } } },
+    fields: [], trashed: [], groupCatalogue: [{ i: 'g1', n: 'devs' }], issueTypes: [{ i: '10', n: 'Task', s: sub, h, p: false }], listsState: 'LOADED',
+  }) as never;
+  it('an issue type hierarchy or sub-task change and a scheme project-count change are reported under their own names (not another section label), and shown in the change display', () => {
+    const d: any = diffInventory(load(1, 0, false, 3), load(2, 1, true, 5));
+    expect(d.issueTypes.changed).toEqual([{ id: '10', changes: ['subtask', 'hierarchyLevel'] }]);
+    expect(d.schemes.changed).toEqual([{ id: 's1', changes: ['projectCount'] }]);
+    expect(JSON.stringify(d)).not.toMatch(/trashedDate/);
+    const text = JSON.stringify(snapshotChangeDisplay(d, { fromSeq: 1, toSeq: 2, fromAtUtc: 'a', toAtUtc: 'b' }));
+    expect(text).toMatch(/Issue types changed: 10/); expect(text).toMatch(/Permission schemes changed: s1.*projectCount|projectCount/);
+    expect((diffInventory(load(1, 0, false, 3), load(2, 0, false, 3)) as any).schemes.changed).toEqual([]);
+  });
+});

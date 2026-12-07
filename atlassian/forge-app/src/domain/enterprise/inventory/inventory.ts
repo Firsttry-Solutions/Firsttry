@@ -175,16 +175,18 @@ export type SectionDiff<T> = { status: 'COMPARED'; added: T[]; removed: T[]; cha
 export interface InventoryDiff { readonly fromSeq: number; readonly toSeq: number; readonly accounts: { status: 'COMPARED'; delta: { total: number; active: number; inactive: number } } | { status: 'NOT_COMPARABLE'; reason: string }; readonly groups: SectionDiff<string>; readonly fields: SectionDiff<{ id: string; name: string }>; readonly trashedFields: SectionDiff<{ id: string; name: string }>; readonly groupCatalogue: SectionDiff<{ id: string; name: string }>; readonly issueTypes: SectionDiff<{ id: string; name: string }>; readonly schemes: SectionDiff<{ id: string; name: string }>; readonly diffHash: string; readonly statement: string }
 export const DIFF_STATEMENT = 'Differences are between two observed inventories. A section that was not complete on both sides is NOT_COMPARABLE; no change is inferred from missing data, and who changed anything is not known.';
 
-function listDiff<T extends { id: string; name: string; sig: string }>(a: T[], b: T[], aOk: boolean, bOk: boolean, label: string): SectionDiff<{ id: string; name: string }> {
+function listDiff<T extends { id: string; name: string; sig: string }>(a: T[], b: T[], aOk: boolean, bOk: boolean, label: string, attrs: readonly string[]): SectionDiff<{ id: string; name: string }> {
   if (!aOk || !bOk) return { status: 'NOT_COMPARABLE', reason: `${label}_NOT_COMPLETE_ON_${!aOk && !bOk ? 'BOTH_SIDES' : !aOk ? 'FROM_SIDE' : 'TO_SIDE'}` };
   const am = new Map(a.map((x) => [x.id, x])), bm = new Map(b.map((x) => [x.id, x]));
   const added = [...bm.values()].filter((x) => !am.has(x.id)).map((x) => ({ id: x.id, name: x.name })).sort((p, q) => (p.id < q.id ? -1 : 1));
   const removed = [...am.values()].filter((x) => !bm.has(x.id)).map((x) => ({ id: x.id, name: x.name })).sort((p, q) => (p.id < q.id ? -1 : 1));
   const changed: Array<{ id: string; changes: string[] }> = [];
-  for (const [id, x] of am) { const y = bm.get(id); if (y && x.sig !== y.sig) changed.push({ id, changes: describeChange(x.sig, y.sig) }); }
+  for (const [id, x] of am) { const y = bm.get(id); if (y && x.sig !== y.sig) changed.push({ id, changes: describeChange(x.sig, y.sig, attrs) }); }
   return { status: 'COMPARED', added, removed, changed: changed.sort((p, q) => (p.id < q.id ? -1 : 1)) };
 }
-const describeChange = (x: string, y: string): string[] => { const xs = x.split('|'), ys = y.split('|'); const names = ['name', 'type', 'screens', 'contexts', 'locked', 'trashedDate']; return xs.map((v, k) => (v !== ys[k] ? names[k] ?? `attr${k}` : '')).filter(Boolean); };
+/** Attribute names per section: a changed issue type hierarchy level or scheme project count is named as such (it was once reported under another section's attribute name). */
+const FIELD_ATTRS = ['name', 'type', 'screens', 'contexts', 'locked'] as const, TRASHED_ATTRS = ['name', '', '', '', '', 'trashedDate'] as const, TYPE_ATTRS = ['name', '', '', '', 'subtask', 'hierarchyLevel'] as const, SCHEME_ATTRS = ['name', 'projectCount'] as const, GROUP_ATTRS = ['name'] as const;
+const describeChange = (x: string, y: string, names: readonly string[]): string[] => { const xs = x.split('|'), ys = y.split('|'); return xs.map((v, k) => (v !== ys[k] ? names[k] || `attr${k}` : '')).filter(Boolean); };
 
 export function diffInventory(fromL: LoadedInventory, toL: LoadedInventory): InventoryDiff {
   const from = fromL.payload, to = toL.payload;
@@ -194,13 +196,13 @@ export function diffInventory(fromL: LoadedInventory, toL: LoadedInventory): Inv
   const accounts: InventoryDiff['accounts'] = accOk ? { status: 'COMPARED', delta: { total: to.accounts.total - from.accounts.total, active: to.accounts.active - from.accounts.active, inactive: to.accounts.inactive - from.accounts.inactive } } : { status: 'NOT_COMPARABLE', reason: 'ACCOUNTS_NOT_COMPLETE_ON_A_SIDE' };
   const groups: SectionDiff<string> = from.groups.state === 'UNKNOWN' || to.groups.state === 'UNKNOWN' || from.groups.totalObserved > from.groups.names.length || to.groups.totalObserved > to.groups.names.length ? { status: 'NOT_COMPARABLE', reason: 'GROUPS_NOT_COMPLETE_ON_A_SIDE' }
     : { status: 'COMPARED', added: to.groups.names.filter((g) => !from.groups.names.includes(g)), removed: from.groups.names.filter((g) => !to.groups.names.includes(g)), changed: [] };
-  const fields = listDiff((fromL.fields ?? []).map(fe), (toL.fields ?? []).map(fe), from.fields.state === 'COMPLETE' && fromL.fields !== null, to.fields.state === 'COMPLETE' && toL.fields !== null, 'FIELDS');
-  const trashedFields = listDiff((fromL.trashed ?? []).map(te), (toL.trashed ?? []).map(te), from.trashedFields.state === 'COMPLETE' && fromL.trashed !== null, to.trashedFields.state === 'COMPLETE' && toL.trashed !== null, 'TRASHED');
-  const ge = (g: GroupEntry) => ({ id: g.i, name: g.n, sig: g.n }), ie = (t: IssueTypeEntry) => ({ id: t.i, name: t.n, sig: [t.n, '', '', '', t.s, t.h].join('|') }), se = (x: SchemeEntry) => ({ id: x.i, name: x.n, sig: x.n });
+  const fields = listDiff((fromL.fields ?? []).map(fe), (toL.fields ?? []).map(fe), from.fields.state === 'COMPLETE' && fromL.fields !== null, to.fields.state === 'COMPLETE' && toL.fields !== null, 'FIELDS', FIELD_ATTRS);
+  const trashedFields = listDiff((fromL.trashed ?? []).map(te), (toL.trashed ?? []).map(te), from.trashedFields.state === 'COMPLETE' && fromL.trashed !== null, to.trashedFields.state === 'COMPLETE' && toL.trashed !== null, 'TRASHED', TRASHED_ATTRS);
+  const ge = (g: GroupEntry) => ({ id: g.i, name: g.n, sig: g.n }), ie = (t: IssueTypeEntry) => ({ id: t.i, name: t.n, sig: [t.n, '', '', '', t.s, t.h].join('|') }), se = (x: SchemeEntry) => ({ id: x.i, name: x.n, sig: [x.n, x.p].join('|') });
   const fc = from.catalogs, tc = to.catalogs;
-  const groupCatalogue = listDiff((fromL.groupCatalogue ?? []).map(ge), (toL.groupCatalogue ?? []).map(ge), fc?.groupCatalogue.state === 'COMPLETE' && !!fromL.groupCatalogue, tc?.groupCatalogue.state === 'COMPLETE' && !!toL.groupCatalogue, 'GROUP_CATALOGUE');
-  const issueTypes = listDiff((fromL.issueTypes ?? []).map(ie), (toL.issueTypes ?? []).map(ie), fc?.issueTypes.state === 'COMPLETE' && !!fromL.issueTypes, tc?.issueTypes.state === 'COMPLETE' && !!toL.issueTypes, 'ISSUE_TYPES');
-  const schemes = listDiff((fc?.schemes.items ?? []).map(se), (tc?.schemes.items ?? []).map(se), fc?.schemes.state === 'COMPLETE', tc?.schemes.state === 'COMPLETE', 'SCHEMES');
+  const groupCatalogue = listDiff((fromL.groupCatalogue ?? []).map(ge), (toL.groupCatalogue ?? []).map(ge), fc?.groupCatalogue.state === 'COMPLETE' && !!fromL.groupCatalogue, tc?.groupCatalogue.state === 'COMPLETE' && !!toL.groupCatalogue, 'GROUP_CATALOGUE', GROUP_ATTRS);
+  const issueTypes = listDiff((fromL.issueTypes ?? []).map(ie), (toL.issueTypes ?? []).map(ie), fc?.issueTypes.state === 'COMPLETE' && !!fromL.issueTypes, tc?.issueTypes.state === 'COMPLETE' && !!toL.issueTypes, 'ISSUE_TYPES', TYPE_ATTRS);
+  const schemes = listDiff((fc?.schemes.items ?? []).map(se), (tc?.schemes.items ?? []).map(se), fc?.schemes.state === 'COMPLETE', tc?.schemes.state === 'COMPLETE', 'SCHEMES', SCHEME_ATTRS);
   const body = { fromSeq: from.seq, toSeq: to.seq, accounts, groups, fields, trashedFields, groupCatalogue, issueTypes, schemes };
   return { ...body, diffHash: sha256Hex(canonicalJson(body)), statement: DIFF_STATEMENT };
 }

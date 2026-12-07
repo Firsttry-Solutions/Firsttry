@@ -27,3 +27,11 @@ Not opted in: exactly one entity read. Opted in and idle with three runs: at mos
 
 ## What this does not explain
 If the hosted pump was NOT opted in, it performed one entity read, so the 2 to 4 seconds are not storage: the likely causes are cold start and module load of the handler bundle (UNVERIFIED). The next hosted observation is the pump's duration with scheduled collection off versus on, and the cold-start share (invocation log timestamps). No bundle change is made without that observation.
+
+## Correctness review of the optimisation (candidate 4 work)
+Test `tests/runtime/acceptance/26_pump_cache_correctness.test.ts` checks that no early exit or cache skips real work. Findings:
+- The campaign guard is sound: review items are enumerated only through campaign heads (`nextItemIds`), so no head means no item. A campaign created between two pumps is seen by the next pump (re-evaluation scans it, the recurrence step examines it), and an exception that falls due is expired by the pump.
+- Hole found and fixed at root cause: the latest-committed-run lookup probed only the three newest sharded runs, so three runs with unreadable manifests hid an older readable run. It now probes newest first until one is readable. The test fails without the fix.
+- Disclosure regression found and fixed: reading only the newest readable runs stopped flagging an unreadable OLDER run in the history reader (`historyTruncated`). The history reader now probes the rest only to report that flag (`exhaustive`); the idle pump and the single-run readers do not.
+- RunLedger cache scope: per instance, created once per pump invocation. An append through the instance invalidates the slot and extends the head set; a new instance (the next invocation) reads the stored heads. A head written by a different instance during the SAME invocation would not be seen; that cannot happen under the pump lease and is not exercised.
+- Gating (kill switch, opt-in) is decided before any maintenance. Step A (reconcile drafts) is untouched and runs every pump; end-to-end recovery of an interrupted draft through the pump is not exercised here (covered at service level by `publicationService.test.ts`).
