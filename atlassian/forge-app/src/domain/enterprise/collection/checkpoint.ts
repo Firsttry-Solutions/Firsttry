@@ -148,6 +148,12 @@ export function checkProgression(prev: Checkpoint | null, next: Checkpoint): str
   return [...new Set(problems)].sort();
 }
 
+/** Closes every dataset that is not final as FAILED with the given code (never SEALED, never COMPLETE), so a run holding only sealed datasets can be committed as PARTIAL. Pure. */
+export function closeUnfinished(c: Checkpoint, code: string): Validation<Checkpoint> {
+  const datasets: { [k: string]: DatasetProgress } = {};
+  for (const [k, p] of Object.entries(c.datasets)) datasets[k] = p.status === 'PENDING' || p.status === 'IN_PROGRESS' ? { ...p, status: 'FAILED', failureCode: code, coverageState: null, coverageReason: null } : p;
+  return buildCheckpoint({ jobId: c.jobId, planHash: c.planHash, batchIndex: c.batchIndex + 1, datasets, counters: c.counters, bufferHash: null });
+}
 /** Datasets that are SEALED (durable) in a checkpoint. */
 export const sealedKeys = (c: Checkpoint | null): ProgressKey[] => (c ? (Object.keys(c.datasets) as ProgressKey[]).filter(k => c.datasets[k].status === 'SEALED').sort() : []);
 /** True when every dataset is in a final status (SEALED, FAILED or NOT_ATTEMPTED): nothing is left to collect. */

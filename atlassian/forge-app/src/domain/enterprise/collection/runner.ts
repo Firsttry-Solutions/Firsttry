@@ -20,10 +20,10 @@
 import type { AuditEvent, Clock } from '../sharedContracts';
 import { sha256Hex } from '../canonical';
 import { NO_ACTOR } from '../actorRef';
-import { checkpointFinished, type Checkpoint } from './checkpoint';
+import { checkpointFinished, closeUnfinished, type Checkpoint } from './checkpoint';
 import { releaseActiveSlot, type ControlFlags } from './admission';
 import { acquireExec, quotaAt, releaseExec, releaseStale, setQuota, type InstallationControl } from './installationControl';
-import { isTerminalState, type JobRecord } from './jobModel';
+import { isTerminalState, sealedCount, type JobRecord } from './jobModel';
 import { deriveRunCompleteness, transitionJob, type HolderRef, type JobCommand, type TransitionResult } from './jobStateMachine';
 import type { JobStore } from './jobStore';
 import { COLLECTION_POLICY, SIZE_CLASS_POLICY, msOf, type CollectionPlatformLimits, type SizeClassName } from './policy';
@@ -170,6 +170,14 @@ export class CollectionRunner {
         return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit };
       }
 
+      if (!checkpointFinished(job.checkpoint) && job.collectionKind === 'FULL' && job.contextKind === 'ADMIN_INITIATED' && sealedCount(job) > 0 && msOf(this.d.clock) >= job.deadlineAtMs - COLLECTION_POLICY.fullWrapUpReserveMs) {
+        // Close to the deadline: keep what is sealed and commit it as a PARTIAL run (never COMPLETE). The unfinished datasets are recorded FAILED(DEADLINE_RESERVE).
+        const closed = closeUnfinished(job.checkpoint, 'DEADLINE_RESERVE');
+        if (closed.ok === false) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit, detail: 'WRAP_UP_CHECKPOINT_INVALID' };
+        const w = await this.applyTransition(job, { type: 'CHECKPOINT', holder, checkpoint: closed.value, continue: true, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
+        if (!w.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit, detail: w.result.status === 'REFUSED' ? w.result.code : 'REPLAY' };
+        job = w.job; continue;
+      }
       if (checkpointFinished(job.checkpoint)) return this.commitStep(job, holder, execGeneration, batches, audit);
 
       const nowLoop = msOf(this.d.clock);

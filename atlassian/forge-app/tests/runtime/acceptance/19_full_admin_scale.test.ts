@@ -24,18 +24,21 @@ async function measure(cls: 'medium' | 'large' | 'xl') {
   const m = a.rt.world.meter.jira; const job = last.data.job;
   return { state: job.state, terminalReason: job.terminalReason, resolverCalls: calls, virtualHours: Math.round((a.rt.world.clock.now() - t0) / 360_000) / 10, jiraCalls: m.calls, jiraPoints: m.points,
     projectSearchCalls: m.byEndpoint['project/search']?.calls ?? 0, uiInvocationMaxMs: Math.max(0, ...a.rt.world.runner.history.filter((h: any) => h.kind === 'ui').map((h: any) => h.elapsedMs)),
-    sealed: (job.progress as Array<{ dataset: string; status: string }>).filter((p) => p.status === 'SEALED').map((p) => p.dataset).sort(), chunkKeysStored: a.rt.world.kvs.rawKeys('ft:gov:v1:chunk:').length };
+    sealed: (job.progress as Array<{ dataset: string; status: string }>).filter((p) => p.status === 'SEALED').map((p) => p.dataset).sort(), chunkKeysStored: a.rt.world.kvs.rawKeys('ft:gov:v1:chunk:').length,
+    byEndpoint: Object.fromEntries(Object.entries(m.byEndpoint as Record<string, { calls: number; points: number }>).map(([k, v]) => [k, { calls: v.calls, points: v.points }]).sort((x: any, y: any) => y[1].points - x[1].points)),
+    unfinished: (job.progress as Array<{ dataset: string; status: string; failureCode?: string | null }>).filter((p) => p.status !== 'SEALED').map((p) => `${p.dataset}:${p.status}:${p.failureCode ?? ''}`).sort() };
 }
 describe('administrator FULL collection at size', () => {
   for (const cls of ['medium', 'large', 'xl'] as const) {
     ((cls === 'medium' || FULL) ? it : it.skip)(`${cls}: every invocation stays under 26 s; the job completes or ends PARTIAL honestly; the project listing is read once per window of work, not once per window of waiting`, async () => {
       const r = await measure(cls); results[cls] = r;
       expect(r.uiInvocationMaxMs).toBeLessThan(26_000);
-      expect(['COMMITTED', 'PARTIAL']).toContain(r.state);
-      if (r.state === 'PARTIAL') expect(r.terminalReason).toBe('DEADLINE_EXCEEDED');   // never FAILED, never silently complete
+      // Always COMMITTED as PARTIAL_COMMITTED or COMPLETE: an unfinished dataset at the deadline reserve is closed FAILED(DEADLINE_RESERVE) and the sealed ones are committed (never COMPLETE, never lost).
+      expect(r.state).toBe('COMMITTED'); expect(['COMPLETE', 'PARTIAL_COMMITTED']).toContain(r.terminalReason);
+      expect(r.byEndpoint['project/{key}/role'], 'the role list call is not needed').toBeUndefined();
+      if (cls === 'xl') { expect(r.unfinished).toEqual(['projectRoles:FAILED:DEADLINE_RESERVE']); expect(r.terminalReason).toBe('PARTIAL_COMMITTED'); expect(r.sealed).toEqual(['accounts', 'permissionSchemes', 'projectSchemeMapping', 'projects']); }
       const projects = { medium: 300, large: 3000, xl: 10000 }[cls];
       expect(r.projectSearchCalls, 'the administrator listing is resumable: roughly two passes over the projects (app and administrator), not one per quota window').toBeLessThan((projects / 100) * 4 + 20);
-      if (cls !== 'xl') expect(r.state).toBe('COMMITTED');
     }, 900_000);
   }
   it('the committed artifact equals the fresh measurement (medium always; large and xl with FT_SCALE_FULL=1); FT_WRITE_CAPACITY=1 rewrites it', () => {

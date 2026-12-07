@@ -3483,6 +3483,18 @@ async function proceedWithBoot() {
                             if (!(r && r.ok && r.data)) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : r.code)) || 'No inventory version to export. Take a snapshot first.')); return; }
                             _download(String(r.data.filename), JSON.stringify(r.data.document), 'application/json'); _say(`Inventory file downloaded (${String(r.data.filename)}). It is not a backup and cannot be restored by this app.`);
                         })().catch(() => _say('The file could not be prepared.')); },
+                        onProject: (key, asText) => { void (async () => {
+                            const r = await safeInvoke('ft_getProjectReview_v1', { key }, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data)) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The project review could not be shown.')); return; }
+                            if (asText) { _download(`project-review-${key}.txt`, String(r.data.text), 'text/plain'); _say('Project review downloaded as text.'); return; }
+                            const n = renderReview(r.data.display);
+                            if (n) { _rvOut.replaceChildren(n); _say('Project review shown below.'); } else _say('The project review could not be shown.');
+                        })().catch(() => _say('The project review could not be shown.')); },
+                        onSupport: () => { void (async () => {
+                            const r = await safeInvoke('ft_getSupportDetails_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && typeof r.data.text === 'string')) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : r.code)) || 'The support details could not be prepared.')); return; }
+                            _download('firsttry-support-details.txt', String(r.data.text), 'text/plain'); _say('Support details downloaded. Attach the file to your support request. It holds no Jira content or personal data.');
+                        })().catch(() => _say('The support details could not be prepared.')); },
                         onDownloadReport: () => { void (async () => {
                             const r = await safeInvoke('ft_getBeforeAfter_v1', {}, FT_UI_REQ_ID);
                             if (!(r && r.ok && r.data && r.data.status === 'OK')) { _say('Take at least two field inventory snapshots first.'); return; }

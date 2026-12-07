@@ -305,17 +305,12 @@ export class CollectionExecutor implements BatchExecutor {
       if (scheme === undefined) { items.push({ projectId: pr.projectId, key: k, roles: [], error: 'SCHEME_NOT_AVAILABLE' }); continue; }
       const needed = new Set<string>(); for (const g of scheme) if (g.holder?.type === 'projectRole') needed.add(String(g.holder.parameter ?? g.holder.value ?? ''));
       if (needed.size === 0) { items.push({ projectId: pr.projectId, key: k, roles: [] }); continue; }
-      const list = await gov.execute({ endpoint: 'project/{key}/role', call: () => grants.projectRoles(k) });
-      const parked = this.park(list, cp); if (parked) { if (items.length === 0) return parked; break; }
-      if (list.kind === 'HTTP_FAILURE') { items.push({ projectId: pr.projectId, key: k, roles: [], error: `HTTP_${list.status}` }); continue; }
-      const lb = (list as { body: any }).body;
-      if (!lb || typeof lb !== 'object' || Array.isArray(lb)) { items.push({ projectId: pr.projectId, key: k, roles: [], error: 'PROJECT_ROLES_MALFORMED' }); continue; }
+      // Cheaper pattern (R68): the role list call is not needed. Project roles are instance-wide, so each role the scheme grants through is read directly by its id; a role Jira does not return for the project (404) is recorded as PROJECT_ROLE_MISSING for that project, never skipped silently.
       const roles: Array<{ id: string; name: string; groups: string[]; userCount: number }> = []; let error: string | null = null; let parkedRole: BatchOutcome | null = null;
-      for (const url of Object.values(lb) as string[]) {
-        const rid = String(url).split('/').pop() as string; if (!needed.has(rid)) continue;
+      for (const rid of [...needed].sort()) {
         const rd = await gov.execute({ endpoint: 'project/{key}/role/{id}', call: () => grants.projectRole(k, rid) });
         const pk = this.park(rd, cp); if (pk) { parkedRole = pk; break; }
-        if (rd.kind === 'HTTP_FAILURE') { error = `HTTP_${rd.status}`; break; }
+        if (rd.kind === 'HTTP_FAILURE') { error = rd.status === 404 ? 'PROJECT_ROLE_MISSING' : `HTTP_${rd.status}`; break; }
         const body = (rd as { body: any }).body; const actors: any[] = body?.actors;
         if (!Array.isArray(actors) || actors.some((a) => !a || typeof a !== 'object' || typeof a.type !== 'string')) { error = 'PROJECT_ROLE_MALFORMED'; break; }
         roles.push({ id: rid, name: String(body?.name ?? rid), groups: actors.filter((a) => a.type === 'atlassian-group-role-actor').map((a) => String(a.actorGroup?.displayName ?? a.actorGroup?.name ?? a.displayName)), userCount: actors.filter((a) => a.type === 'atlassian-user-role-actor').length });

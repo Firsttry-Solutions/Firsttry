@@ -19,9 +19,9 @@ async function oneRun(rt: Runtime): Promise<string> {
 }
 
 describe('registered resolver module: reachability, authorisation, validation', () => {
-  it('registers six keys with the right classes and every key is reachable through the registration entry point', () => {
+  it('registers seven keys with the right classes and every key is reachable through the registration entry point', () => {
     const rt = makeRuntime();
-    expect(Object.keys(rt.resolverDefs).sort()).toEqual(['ft_getCollectionJobStatus_v1', 'ft_getCollectionPreflight_v1', 'ft_getCollectionStatus_v1', 'ft_getFirstRunGuide_v1', 'ft_setCollectionFlags_v1', 'ft_startCollectionJob_v1']);
+    expect(Object.keys(rt.resolverDefs).sort()).toEqual(['ft_getCollectionJobStatus_v1', 'ft_getCollectionPreflight_v1', 'ft_getCollectionStatus_v1', 'ft_getFirstRunGuide_v1', 'ft_getSupportDetails_v1', 'ft_setCollectionFlags_v1', 'ft_startCollectionJob_v1']);
   });
   it('an unauthorised caller gets a denial envelope and NOTHING is read, written or called', async () => {
     const rt = makeRuntime();

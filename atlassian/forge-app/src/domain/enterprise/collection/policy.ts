@@ -44,6 +44,8 @@ export const COLLECTION_POLICY = Object.freeze({
   manualFullMaxAgeMs: 7 * DAY_MS,
   /** Waits allowed for such a FULL job (one per quota window; 7 days is 168 windows). */
   maxWaitsFull: 200,
+  /** R68: an administrator FULL job that is still unfinished this long before its deadline closes its unfinished datasets as FAILED(DEADLINE_RESERVE) and commits what is sealed as a PARTIAL run. Longer than the longest quota wait (one hour) so a wake always falls inside it. */
+  fullWrapUpReserveMs: 3 * HOUR_MS,
   scheduledMaxAgeMs: 72 * HOUR_MS,
   /** SCALE 1.11 option D: at most this many chained delayed-event hops before the hourly pump takes over. */
   maxChainPushes: 600,

@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { renderReviewToolbar } from '../../../../src/gadget-ui/src/components/ReviewToolbar';
 
 const model = { seq: 3, builtIn: [{ name: 'Overview', reviews: [{ id: 'health', key: 'ft_getHealthQueue_v1', title: 'Health work queue' }] }], saved: [{ name: '<img src=x onerror=alert(1)>', reviews: [{ id: 'drift', key: 'ft_getDriftMonitor_v1', title: 'Change' }] }], catalogue: [{ id: 'health', title: 'Health work queue' }, { id: 'drift', title: 'Change between collections' }] };
-const handlers = () => ({ onShow: vi.fn(), onSave: vi.fn(), onDownloadSnapshot: vi.fn(), onDownloadReport: vi.fn(), onCompareFile: vi.fn(), onPlan: vi.fn() });
+const handlers = () => ({ onShow: vi.fn(), onSave: vi.fn(), onDownloadSnapshot: vi.fn(), onDownloadReport: vi.fn(), onCompareFile: vi.fn(), onPlan: vi.fn(), onProject: vi.fn(), onSupport: vi.fn() });
 describe('review toolbar', () => {
   it('labels every control, offers built-in and saved views, and passes the chosen view, name, checked reviews and version to the handlers', () => {
     const h = handlers(); const t = renderReviewToolbar(model, h)!; document.body.appendChild(t.root);
@@ -19,6 +19,12 @@ describe('review toolbar', () => {
     [...t.root.querySelectorAll('button')].find((b) => /before\/after/.test(b.textContent!))!.dispatchEvent(new Event('click')); expect(h.onDownloadReport).toHaveBeenCalledTimes(1);
     (t.root.querySelector('#ft-rt-pkind') as HTMLSelectElement).value = 'FIELD'; (t.root.querySelector('#ft-rt-pname') as HTMLInputElement).value = ' Team '; (t.root.querySelector('#ft-rt-pact') as HTMLSelectElement).value = 'REMOVE';
     [...t.root.querySelectorAll('button')].find((b) => b.textContent === 'Show plan')!.dispatchEvent(new Event('click')); expect(h.onPlan).toHaveBeenCalledWith('FIELD', 'Team', 'REMOVE'); expect(t.root.textContent).toMatch(/dry run, nothing is changed/);
+    // project picker: labelled, validated before any call, keyboard (Enter) and text download
+    const pk = t.root.querySelector('#ft-rt-pkey') as HTMLInputElement; expect(t.root.querySelector('label[for="ft-rt-pkey"]')).toBeTruthy(); expect(pk.getAttribute('aria-describedby')).toBe('ft-rt-pkey-help');
+    pk.value = '1x'; pk.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })); expect(h.onProject).not.toHaveBeenCalled(); expect(pk.getAttribute('aria-invalid')).toBe('true'); expect(t.status.textContent).toMatch(/starts with a letter/);
+    pk.value = ' abc '; pk.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })); expect(h.onProject).toHaveBeenLastCalledWith('abc', false); expect(pk.hasAttribute('aria-invalid')).toBe(false);
+    [...t.root.querySelectorAll('button')].find((b) => /Download project review/.test(b.textContent!))!.dispatchEvent(new Event('click')); expect(h.onProject).toHaveBeenLastCalledWith('abc', true);
+    [...t.root.querySelectorAll('button')].find((b) => /Download support details/.test(b.textContent!))!.dispatchEvent(new Event('click')); expect(h.onSupport).toHaveBeenCalledTimes(1);
     for (const b of t.root.querySelectorAll('button')) expect((b as HTMLButtonElement).type).toBe('button');
     expect(t.status.getAttribute('role')).toBe('status'); expect(t.status.getAttribute('aria-live')).toBe('polite');
   });

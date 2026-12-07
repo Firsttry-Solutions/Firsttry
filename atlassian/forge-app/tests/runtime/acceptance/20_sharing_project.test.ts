@@ -48,3 +48,18 @@ describe('per-project configuration review', () => {
     for (const bad of [{}, { key: '1ab' }, { key: 'A' }, { key: 'ABC', x: 1 }, { key: 'abc def' }]) expect(await a.call('ft_getProjectReview_v1', bad as never, who)).toMatchObject({ ok: false, code: 'REQUEST_INVALID' });
   }, 300000);
 });
+
+describe('support details (pain point P12)', () => {
+  it('returns plain text of checklist, settings, running collections and saved results; no Jira content or identifiers; 1 call and 0 Jira calls; admin only', async () => {
+    const a = fresh();
+    const before = a.rt.world.meter.jira.calls;
+    const r = (await a.call('ft_getSupportDetails_v1', {}, who)).data;
+    expect(a.rt.world.meter.jira.calls).toBe(before);
+    expect(r.text).toMatch(/^Support details/); expect(r.text).toMatch(/Attach this text to your support request/); expect(r.text).toMatch(/No saved collection yet/); expect(r.text).toMatch(/\[OBSERVED\] Collection on/);
+    expect(r.text).not.toMatch(/SYN_|accountId|@/);
+    await full(a, 'sup-full-000001');
+    const r2 = (await a.call('ft_getSupportDetails_v1', {}, who)).data; expect(r2.text).toMatch(/Latest saved collection: /);
+    expect(await a.call('ft_getSupportDetails_v1', { x: 1 }, who)).toBeTruthy();
+    a.transport.script = 'NOT_ADMIN'; expect(await a.call('ft_getSupportDetails_v1', {}, who)).toMatchObject({ ok: false, debugCode: 'NOT_ADMINISTRATOR' });
+  }, 300000);
+});

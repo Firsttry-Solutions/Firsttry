@@ -5,7 +5,7 @@
  */
 export interface ViewView { readonly name: string; readonly reviews: ReadonlyArray<{ readonly id: string; readonly key: string; readonly title: string }> }
 export interface ViewsModel { readonly builtIn: readonly ViewView[]; readonly saved: readonly ViewView[]; readonly catalogue: ReadonlyArray<{ readonly id: string; readonly title: string }>; readonly seq: number }
-export interface ToolbarHandlers { onShow(view: ViewView): void; onSave(name: string, reviewIds: string[], expectedSeq: number): void; onDownloadSnapshot(): void; onDownloadReport(): void; onCompareFile(text: string): void; onPlan(kind: string, name: string, action: string): void }
+export interface ToolbarHandlers { onShow(view: ViewView): void; onSave(name: string, reviewIds: string[], expectedSeq: number): void; onDownloadSnapshot(): void; onDownloadReport(): void; onCompareFile(text: string): void; onPlan(kind: string, name: string, action: string): void; onProject(key: string, asText: boolean): void; onSupport(): void }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e;
 };
@@ -39,10 +39,19 @@ export function renderReviewToolbar(m: unknown, h: ToolbarHandlers): { root: HTM
   const aLabel = el('label', { for: 'ft-rt-pact', style: 'margin-left:8px;' }, 'Change: '); const aSel = el('select', { id: 'ft-rt-pact' }); aSel.appendChild(el('option', { value: 'MODIFY' }, 'Modify')); aSel.appendChild(el('option', { value: 'REMOVE' }, 'Remove'));
   const pBtn = el('button', { type: 'button', style: BTN }, 'Show plan'); pBtn.addEventListener('click', () => h.onPlan(kSel.value, nIn.value.trim(), aSel.value));
   plan.append(kLabel, kSel, nLabel, nIn, aLabel, aSel, pBtn); root.appendChild(plan);
+  const proj = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;' }); proj.appendChild(el('legend', {}, 'Review one project'));
+  const pkLabel = el('label', { for: 'ft-rt-pkey' }, 'Project key: '); const pkIn = el('input', { id: 'ft-rt-pkey', type: 'text', maxlength: '10', autocomplete: 'off', 'aria-describedby': 'ft-rt-pkey-help' });
+  const pkHelp = el('span', { id: 'ft-rt-pkey-help', style: 'font-size:12px;margin-left:6px;' }, 'For example ABC. Letters, digits and underscore; starts with a letter.');
+  const askProject = (asText: boolean) => { const k = pkIn.value.trim(); if (!/^[A-Za-z][A-Za-z0-9_]{1,9}$/.test(k)) { status.textContent = 'Enter a project key of 2 to 10 characters. It starts with a letter and uses letters, digits or underscore.'; pkIn.setAttribute('aria-invalid', 'true'); pkIn.focus(); return; } pkIn.removeAttribute('aria-invalid'); h.onProject(k, asText); };
+  const pkBtn = el('button', { type: 'button', style: BTN }, 'Show project review'); pkBtn.addEventListener('click', () => askProject(false));
+  const pkTxt = el('button', { type: 'button', style: BTN }, 'Download project review (text)'); pkTxt.addEventListener('click', () => askProject(true));
+  pkIn.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); askProject(false); } });
+  proj.append(pkLabel, pkIn, pkHelp, pkBtn, pkTxt); root.appendChild(proj);
   const dl = el('button', { type: 'button', style: BTN }, 'Download inventory file (JSON)'); dl.addEventListener('click', () => h.onDownloadSnapshot());
   const rp = el('button', { type: 'button', style: BTN }, 'Download before/after report (text)'); rp.addEventListener('click', () => h.onDownloadReport());
   const fl = el('label', { for: 'ft-rt-file' }, 'Compare with an inventory file from another site: '); const fi = el('input', { id: 'ft-rt-file', type: 'file', accept: 'application/json,.json' });
   fi.addEventListener('change', () => { const f = fi.files && fi.files[0]; if (!f) return; void f.text().then((t) => h.onCompareFile(t)); });
-  root.append(dl, rp, el('br'), fl, fi, status);
+  const sp = el('button', { type: 'button', style: BTN }, 'Download support details (text)'); sp.addEventListener('click', () => h.onSupport());
+  root.append(dl, rp, sp, el('br'), fl, fi, status);
   return { root, status };
 }

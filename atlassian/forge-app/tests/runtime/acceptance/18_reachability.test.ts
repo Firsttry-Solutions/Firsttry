@@ -14,7 +14,6 @@ const API_ONLY: Readonly<Record<string, string>> = {
   ft_listInventorySnapshots_v1: 'the view picker and before/after report cover listing; kept for integrations',
   ft_diffInventory_v1: 'the before/after report and the snapshot view cover diffs; kept for integrations and arbitrary version pairs',
   ft_verifyInventoryDocument_v1: 'the comparison verifies the file first; the stand-alone check has no button yet',
-  ft_getProjectReview_v1: 'needs a project key; the gadget has no project picker yet, so it is reachable by the resolver API only (stated limitation)',
   ft_getInventorySnapshot_v1: 'used through the reviews list (listed by key in main.ts)',
 };
 describe('(a) UI reachability of the collection and inventory modules', () => {
@@ -26,7 +25,7 @@ describe('(a) UI reachability of the collection and inventory modules', () => {
     expect(missing, `keys with neither a UI use nor an API-only reason: ${missing.join(', ')}`).toEqual([]);
     for (const k of Object.keys(API_ONLY)) expect(keys, k).toContain(k);   // the allow list cannot go stale
     const apiOnlyReallyUnused = Object.keys(API_ONLY).filter((k) => !ui.includes(`'${k}'`));
-    expect(apiOnlyReallyUnused.sort()).toEqual(['ft_diffInventory_v1', 'ft_getCollectionJobStatus_v1', 'ft_getProjectReview_v1', 'ft_listInventorySnapshots_v1', 'ft_setCollectionFlags_v1', 'ft_verifyInventoryDocument_v1']);
+    expect(apiOnlyReallyUnused.sort()).toEqual(['ft_diffInventory_v1', 'ft_getCollectionJobStatus_v1', 'ft_listInventorySnapshots_v1', 'ft_setCollectionFlags_v1', 'ft_verifyInventoryDocument_v1']);
   });
 });
 
