@@ -15,7 +15,7 @@
 import { forgeKvsAdapter } from '../../domain/enterprise/kvPort';
 import type { KvPage, KvStore, SetOptions } from '../../domain/enterprise/kvPort';
 import { PLATFORM_LIMITS } from '../../domain/enterprise/platformLimits';
-import { KEY_FAMILIES, MAX_KVS_TTL_DAYS, familyForKey } from '../../domain/enterprise/storageKeys';
+import { GOVERNANCE_ENTITY_PREFIXES, KEY_FAMILIES, MAX_KVS_TTL_DAYS, familyForKey, isGovernanceCellKey } from '../../domain/enterprise/storageKeys';
 import { ttlAssignment } from '../../domain/enterprise/runKeys';
 import { CONTROL_LOGICAL_KEYS, JOB_INDEX, entityKeyOf, logicalKeyOfJobEntity, type EntityStore } from './entityStore';
 
@@ -25,7 +25,9 @@ export class KvValueTooLargeError extends Error { readonly code = 'VALUE_TOO_LAR
 export class KvPolicyError extends Error { constructor(readonly code: 'KV_KEY_NOT_REGISTERED' | 'KV_TTL_ABOVE_CEILING' | 'ENTITY_FAMILY_WRITE_REQUIRES_ENTITY_STORE' | 'KV_VALUE_NOT_SERIALISABLE' | 'ENTITY_LISTING_NOT_CONFIGURED', readonly key: string) { super(`${code}:${key}`); this.name = 'KvPolicyError'; } }
 
 export interface KvStoreWithMeta extends KvStore { getWithMeta(key: string): Promise<{ value: unknown; expireAtMs: number | null } | undefined> }
-export interface ForgeKvStoreOptions { entities?: EntityStore; metadataExpire: unknown; valueLimitBytes?: number; allowKey?: (key: string) => boolean }
+/** Access to the `ftgov` governance cells for get, delete and listing (R68). Writes belong to the GovernanceStore. */
+export interface GovernanceCellPort { get(key: string): Promise<unknown>; delete(key: string): Promise<void>; listPage(cursor: string | null, n: number): Promise<{ keys: string[]; nextCursor: string | null }> }
+export interface ForgeKvStoreOptions { entities?: EntityStore; governanceCells?: GovernanceCellPort; metadataExpire: unknown; valueLimitBytes?: number; allowKey?: (key: string) => boolean }
 
 const CHAIN_PREFIX = 'ft:chain:v2:';
 /** Annotate a platform rate-limit error in place of re-wrapping it (keeps the SDK error identity and stack). */
@@ -64,8 +66,18 @@ export function createForgeKvStore(kvs: any, beginsWith: (prefix: string) => unk
     return { keys: out, nextCursor: next };
   };
 
+  const govCells = opts.governanceCells;
+  const govList = async (prefix: string, cursor: string | null, n: number): Promise<KvPage> => {
+    if (!govCells) throw new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', prefix);
+    const page = await guard(() => govCells.listPage(cursor, n));
+    return { keys: page.keys.filter((k) => k.startsWith(prefix)), nextCursor: page.nextCursor };
+  };
+  const govTouches = (prefix: string) => GOVERNANCE_ENTITY_PREFIXES.some((g) => g.startsWith(prefix) || prefix.startsWith(g));
+
   return {
-    async get(key) { const e = entityKeyOf(key); return guard(() => (e ? (entities ? entities.get(e.entityKey) : Promise.reject(new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', key))) : kvs.get(key))); },
+    async get(key) {
+      if (isGovernanceCellKey(key) && govCells) { const c: any = await guard(() => govCells.get(key)); if (c !== undefined && c !== null) return typeof c.value === 'string' ? JSON.parse(c.value) : c.value; }   // the cell, else a plain key of the same name
+      const e = entityKeyOf(key); return guard(() => (e ? (entities ? entities.get(e.entityKey) : Promise.reject(new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', key))) : kvs.get(key))); },
     async getWithMeta(key) {
       if (entityKeyOf(key)) { const v = await this.get(key); return v === undefined ? undefined : { value: v, expireAtMs: null }; }
       const r: any = await guard<any>(() => kvs.get(key, { metadataFields: [opts.metadataExpire] }));
@@ -86,11 +98,20 @@ export function createForgeKvStore(kvs: any, beginsWith: (prefix: string) => unk
       await guard(() => kvs.set(key, value, { ...(ttl ? { ttl } : {}), ...(o?.failIfExists ? { keyPolicy: 'FAIL_IF_EXISTS' } : {}) }));
     },
     async delete(key) {
+      if (isGovernanceCellKey(key) && govCells) await guard(() => govCells.delete(key));   // and the plain key of the same name below (idempotent): delete-all must leave neither
       const e = entityKeyOf(key);
       if (e) { if (!entities) throw new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', key); await guard(() => entities.delete(e.entityKey)); return; }
       await guard(() => kvs.delete(key));
     },
     async list(prefix, cursor, n) {
+      if (govCells && govTouches(prefix) && !prefix.startsWith(jobPrefix) && !prefix.startsWith(ctlPrefix)) {
+        // plain keys first (a family may hold plain keys, e.g. the lineage heads), then the governance cells
+        if (cursor && cursor.startsWith('g|')) { const g = await govList(prefix, cursor.slice(2) || null, n); return { keys: g.keys, nextCursor: g.nextCursor ? `g|${g.nextCursor}` : null }; }
+        const plain = await plainPage(prefix, cursor && cursor.startsWith('p|') ? cursor.slice(2) : null, n);
+        if (plain.nextCursor) return { keys: plain.keys, nextCursor: `p|${plain.nextCursor}` };
+        const g = await govList(prefix, null, n);
+        return { keys: [...plain.keys, ...g.keys], nextCursor: g.nextCursor ? `g|${g.nextCursor}` : null };
+      }
       // Composite cursor: "p|<plain cursor>" while the plain query has pages, then "e|<entity cursor>".
       const touchesEntities = jobPrefix.startsWith(prefix) || ctlPrefix.startsWith(prefix) || prefix.startsWith(jobPrefix) || prefix.startsWith(ctlPrefix);
       const plainOnly = !touchesEntities || prefix.startsWith(jobPrefix) || prefix.startsWith(ctlPrefix);

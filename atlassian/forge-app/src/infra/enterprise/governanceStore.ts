@@ -4,8 +4,8 @@
  * (condition: version equals). Either every condition holds and every write applies, or nothing changes (Forge transaction semantics; UNVERIFIED hosted).
  *
  * Imports nothing from Forge: the `kvs` object and the `Filter` / `FilterConditions` helpers are injected, so the same code runs against the scale harness.
- * The entity `ftgov` is NOT in manifest.yml (only Integration B edits the manifest); the production wiring is blocked on that request. The entity name and the
- * two attribute names are configurable so tests can use a declared entity schema.
+ * The entity `ftgov` is declared in manifest.yml (R68: attributes version, value, family; index by-family so delete-all can enumerate the cells). The entity name and the
+ * attribute names are configurable.
  * Every key must belong to a registered governance key family; its TTL is the family's TTL (storageKeys.ttlOrNull). Nothing is ever deleted here.
  */
 import { byteLength } from '../../domain/enterprise/canonical';
@@ -13,8 +13,8 @@ import { KVS_VALUE_BUDGET_BYTES, familyForKey, ttlOrNull } from '../../domain/en
 import { PLATFORM_LIMITS } from '../../domain/enterprise/platformLimits';
 import type { GovernanceStore, StoredCell, StoreWrite, TransactResult } from '../../domain/enterprise/decisions/ports';
 
-export interface GovernanceEntityConfig { readonly entityName: string; readonly versionAttribute: string; readonly valueAttribute: string }
-export const GOVERNANCE_ENTITY: GovernanceEntityConfig = Object.freeze({ entityName: 'ftgov', versionAttribute: 'version', valueAttribute: 'value' });
+export interface GovernanceEntityConfig { readonly entityName: string; readonly versionAttribute: string; readonly valueAttribute: string; /** Optional indexed attribute holding the key family (enumeration by delete-all). */ readonly familyAttribute?: string }
+export const GOVERNANCE_ENTITY: GovernanceEntityConfig = Object.freeze({ entityName: 'ftgov', versionAttribute: 'version', valueAttribute: 'value', familyAttribute: 'family' });
 
 interface FilterLike { and(property: string, condition: unknown): FilterLike }
 export interface GovernanceForgePorts {
@@ -59,7 +59,7 @@ export function createForgeGovernanceStore(ports: GovernanceForgePorts, config: 
       for (const w of writes) {
         const cond = new Filter().and(config.versionAttribute, w.expectVersion === null ? FilterConditions.notExists() : FilterConditions.equalTo(w.expectVersion));
         const ttl = ttlOrNull(familyForKey(w.key) as NonNullable<ReturnType<typeof familyForKey>>);
-        tx.set(w.key, { [config.versionAttribute]: (w.expectVersion ?? 0) + 1, [config.valueAttribute]: w.value }, { entityName: config.entityName, conditions: cond }, ttl ? { ttl } : undefined);
+        tx.set(w.key, { [config.versionAttribute]: (w.expectVersion ?? 0) + 1, [config.valueAttribute]: w.value, ...(config.familyAttribute ? { [config.familyAttribute]: familyForKey(w.key) } : {}) }, { entityName: config.entityName, conditions: cond }, ttl ? { ttl } : undefined);
       }
       try {
         await tx.execute();

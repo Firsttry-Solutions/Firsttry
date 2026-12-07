@@ -14,7 +14,7 @@ export function withEntityQuery(fake: any): any {
               index: () => q, where: (c: any) => { where = c; return q; }, sort: () => q, limit: (n: number) => { limit = n; return q; }, cursor: (c: string) => { cursor = c; return q; },
               getMany: async () => {
                 const m: Map<string, { json: string }> = (fake as any).entities.get(name) ?? new Map();
-                let rows = [...m.entries()].map(([key, r]) => ({ key, value: JSON.parse(r.json) })).filter((r) => typeof r.value.phase === 'string').sort((a, b) => (a.key < b.key ? -1 : 1));
+                let rows = [...m.entries()].map(([key, r]) => ({ key, value: JSON.parse(r.json) })).filter((r) => typeof r.value.phase === 'string' || typeof r.value.family === 'string').sort((a, b) => (a.key < b.key ? -1 : 1));
                 if (where?.condition === 'EQUAL_TO') rows = rows.filter((r) => r.value.phase === where.values[0]);
                 const start = cursor === undefined ? 0 : rows.findIndex((r) => r.key > cursor!) === -1 ? rows.length : rows.findIndex((r) => r.key > cursor!);
                 const page = rows.slice(start, start + limit);

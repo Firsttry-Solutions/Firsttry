@@ -69,6 +69,22 @@ app:
             range:
               - phase
               - updatedAt
+      # Governance cells (R68): decision, approval, exception, remediation and verification records and their lineage heads, written ONLY by conditional entity transactions
+      # (create-only keys + head expecting the version read). `value` is the canonical JSON string of the cell (any: the platform limit applies, the code caps it below 240 KiB),
+      # `version` the compare-and-set attribute, `family` the key family: the index `by-family` lets the delete-all tool enumerate every cell. Written with the family TTL
+      # (365 d ceiling). 3 attributes (limit 50), 1 index (limit 7); entities used: ftlock, ftjob, ftgov = 3 of 20. The `indexes` syntax is UNVERIFIED until `forge lint`.
+      - name: ftgov
+        attributes:
+          version:
+            type: float
+          value:
+            type: any
+          family:
+            type: string
+        indexes:
+          - name: by-family
+            range:
+              - family
 
 modules:
   # Dashboard Gadget (Custom UI for Jira dashboards)

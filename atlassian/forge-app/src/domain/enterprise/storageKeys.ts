@@ -161,6 +161,17 @@ const existing = (pattern: string, match: 'PREFIX' | 'EXACT'): DeletionCoverageR
  * R66 Integration A: the families the shipped deletion tool deletes through the enterprise stage (infra/enterprise/deletionWiring.ts). A family belongs here ONLY while
  * tests/domain/enterprise/runtimeA/deletionTool.test.ts plants a key of it and watches the real tool delete it (the test also pins this list to the table below).
  */
+/**
+ * R68: key prefixes of GOVERNANCE CELLS held in the `ftgov` Custom Entity (decisions, approvals, exceptions, remediation, verification records and THEIR lineage heads): written only through
+ * the conditional-transaction GovernanceStore, listed and deleted through the entity (the delete-all tool reaches them through the KvStore, which routes these prefixes to the entity).
+ * Campaign records and heads (CAMPAIGN, REVIEW_ITEM, TEMPLATE) stay in plain KVS.
+ */
+export const GOVERNANCE_ENTITY_PREFIXES: readonly string[] = Object.freeze([
+  ...(['DECISION', 'APPROVAL', 'EXCEPTION', 'REMEDIATION', 'VERIFICATION'] as const).map((f) => KEY_FAMILIES[f].prefix),
+  `${KEY_FAMILIES.LINEAGE_HEAD.prefix}decision:`, `${KEY_FAMILIES.LINEAGE_HEAD.prefix}approval:`,
+]);
+export const isGovernanceCellKey = (key: string): boolean => typeof key === 'string' && GOVERNANCE_ENTITY_PREFIXES.some((p) => key.startsWith(p) && key.length > p.length);
+
 export const DELETION_TOOL_WIRED_FAMILIES: readonly KeyFamilyId[] = Object.freeze(Object.keys(KEY_FAMILIES) as KeyFamilyId[]);
 export const DELETION_COVERAGE: readonly DeletionCoverageRow[] = Object.freeze([
   existing('ft:snapshot:governance:', 'PREFIX'),
