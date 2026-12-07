@@ -15,7 +15,7 @@ describe('gadget-resolver.ts with the registered enterprise modules (R67)', () =
     await import('../../../../src/gadget-resolver');
     const enterprise = enterpriseClassificationRows(ENTERPRISE_MODULES).map((r) => r.key);
     expect([...defined].sort()).toEqual([...RESOLVER_CLASSIFICATION.map((r) => r.key), ...enterprise].sort());
-    expect(enterprise.length).toBe(74);
+    expect(enterprise.length).toBe(76);
     expect(new Set(defined).size).toBe(defined.length);
   });
 });

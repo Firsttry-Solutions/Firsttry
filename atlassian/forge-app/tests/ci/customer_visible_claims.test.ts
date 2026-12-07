@@ -47,7 +47,7 @@ describe('claims in customer-visible strings', () => {
     const who = { accountId: 'SYN_admin' };
     for (let i = 0; i < 60; i++) { const r: any = await a.call('ft_startCollectionJob_v1', { clientRequestId: 'claims-full-0001', collectionKind: 'FULL' }, who); if (r?.data?.job?.terminal) break; await a.rt.world.advance(30_000); }
     a.rt.world.jira.fieldData.fields = [{ id: 'customfield_1', name: 'Team', schema: { type: 'string', custom: 'c' }, screensCount: 1, contextsCount: 1 }];
-    const keys = ['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getLicenceCandidates_v1', 'ft_getSharingInventory_v1', 'ft_getAppDisclosure_v1', 'ft_getReviewReport_v1', 'ft_getSupportDetails_v1', 'ft_getFirstRunGuide_v1', 'ft_getCollectionPreflight_v1', 'ft_getGovernanceDashboard_v1'];
+    const keys = ['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getLicenceCandidates_v1', 'ft_getSharingInventory_v1', 'ft_getAppDisclosure_v1', 'ft_getReviewReport_v1', 'ft_getConfigDocumentation_v1', 'ft_getSupportDetails_v1', 'ft_getFirstRunGuide_v1', 'ft_getCollectionPreflight_v1', 'ft_getGovernanceDashboard_v1'];
     const hits: string[] = []; let seen = 0;
     for (const k of keys) { const r: any = await a.call(k, {}, who); const t = r?.ok ? JSON.stringify(r.data) : ''; if (t) seen++; for (const s of t.match(/"(?:[^"\\]|\\.){12,}"/g) ?? []) for (const h of claimsIn(JSON.parse(s))) hits.push(`${k}: ${h}`); }
     expect(seen).toBeGreaterThanOrEqual(10); expect(hits).toEqual([]);

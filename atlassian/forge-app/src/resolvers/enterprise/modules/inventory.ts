@@ -11,6 +11,8 @@
  *  ft_getDriftMonitor_v1           ADMIN VIEW_EVIDENCE  {}                          the EXISTING drift engine over the two newest deep committed runs of the same context (on demand, not scheduled).
  *  ft_getSharingInventory_v1       ADMIN VIEW_EVIDENCE  {}                          filters and dashboards the invoking administrator can see (names and sharing scope; no JQL, no owners); bounded read, PARTIAL if it stops early; visibility gap stated.
  *  ft_getProjectReview_v1          ADMIN VIEW_EVIDENCE  {key}                       one project's observed permission scheme, browse and administer access and findings from the newest deep run; what was not read is listed.
+ *  ft_getConfigDocumentation_v1    ADMIN EXPORT_EVIDENCE {seq?}                     human-readable configuration documentation of one saved inventory version (default newest): OBSERVED, PARTIAL and UNKNOWN stated per section; text and JSON; hash over source and content.
+ *  ft_searchInventory_v1           ADMIN VIEW_EVIDENCE  {query, seq?}               case-insensitive name or id search across the saved fields, trashed fields, group catalogue, issue types and permission schemes; sections that cannot be searched are named.
  *  ft_getHealthQueue_v1            ADMIN VIEW_EVIDENCE  {}                          prioritised work queue (no score) with financial candidates; savings UNKNOWN.
  * No write to Jira, no new scope (read:jira-work covers the field reads), no personal data stored (accounts are counted). Not a certification, not a savings figure.
  * Hosted semantics of the field listing expansions (screensCount, contextsCount, lastUsed) are UNVERIFIED; a missing value is UNKNOWN, never zero.
@@ -26,6 +28,7 @@ import { PLAN_ACTIONS, PLAN_TARGET_KINDS, buildChangePlan, licenceCandidates, ty
 import { buildDocument, compareDocuments, verifyDocument, MAX_DOCUMENT_BYTES } from '../../../domain/enterprise/inventory/transfer';
 import { compareDisplay, licenceDisplay, planDisplay, snapshotChangeDisplay, verifyDisplay } from '../../../domain/enterprise/inventory/display';
 import { IMPACT_KINDS, type ImpactKind } from '../../../domain/enterprise/inventory/health';
+import { buildConfigDocumentation, checkQuery, searchDisplay, searchInventory } from '../../../domain/enterprise/inventory/documentation';
 import { disclosureDisplay } from '../../../domain/enterprise/inventory/disclosure';
 import { MAX_REPORT_PROJECTS, buildReviewReport, type ReportSection } from '../../../domain/enterprise/inventory/report';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
@@ -305,9 +308,30 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     return ok(call, { document: r.report, text: r.text, filename: r.filename, auditEventIds: [event.eventId] });
   };
 
+  const srcOf = (e: IndexEntry) => ({ seq: e.seq, recordId: e.recordId, contentHash: e.contentHash, createdAtUtc: e.createdAtUtc });
+  const seqOk = (p: Json) => p.seq === undefined || (Number.isInteger(p.seq) && (p.seq as number) >= 1 && (p.seq as number) <= 1_000_000);
+  const configDoc: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'seq') || !seqOk(p)) return bad(call, 'REQUEST_INVALID', ['SEQ_INVALID']);
+    const r = await pick(call, p.seq === undefined ? null : (p.seq as number));
+    if ('err' in r) return bad(call, r.err);
+    const d = buildConfigDocumentation({ ...r.s, source: srcOf(r.e) }, at(call));
+    const event = auditOf(call, 'CONFIG_DOCUMENTATION_EXPORTED', `inventory#${r.e.seq}`, 'EXPORTED'); emit(event);
+    return ok(call, { document: d.document, text: d.text, filename: d.filename, display: d.document.display, auditEventIds: [event.eventId] });
+  };
+  const searchInv: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'query' && k !== 'seq') || !seqOk(p)) return bad(call, 'REQUEST_INVALID', ['SEQ_OR_FIELD_INVALID']);
+    const q = checkQuery(p.query); if (q.ok === false) return bad(call, 'REQUEST_INVALID', [q.code]);
+    const r = await pick(call, p.seq === undefined ? null : (p.seq as number));
+    if ('err' in r) return bad(call, r.err);
+    const res = searchInventory({ ...r.s, source: srcOf(r.e) }, q.query);
+    return ok(call, { ...res, display: searchDisplay(res) });
+  };
+
   return {
     name: 'inventory',
-    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff, ft_getDependencyImpact_v1: depend, ft_getDriftMonitor_v1: drift, ft_getHealthQueue_v1: health, ft_exportInventorySnapshot_v1: exportOne, ft_verifyInventoryDocument_v1: verifyDoc, ft_compareInventoryDocument_v1: compareDoc, ft_getReviewViews_v1: getViews, ft_saveReviewViews_v1: saveViews, ft_getBeforeAfter_v1: beforeAfter, ft_planChange_v1: planChange, ft_getLicenceCandidates_v1: licence, ft_getSharingInventory_v1: sharing, ft_getProjectReview_v1: projectRev, ft_getReviewReport_v1: report, ft_getAppDisclosure_v1: disclosure },
+    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff, ft_getDependencyImpact_v1: depend, ft_getDriftMonitor_v1: drift, ft_getHealthQueue_v1: health, ft_exportInventorySnapshot_v1: exportOne, ft_verifyInventoryDocument_v1: verifyDoc, ft_compareInventoryDocument_v1: compareDoc, ft_getReviewViews_v1: getViews, ft_saveReviewViews_v1: saveViews, ft_getBeforeAfter_v1: beforeAfter, ft_planChange_v1: planChange, ft_getLicenceCandidates_v1: licence, ft_getSharingInventory_v1: sharing, ft_getProjectReview_v1: projectRev, ft_getReviewReport_v1: report, ft_getAppDisclosure_v1: disclosure, ft_getConfigDocumentation_v1: configDoc, ft_searchInventory_v1: searchInv },
     classification: {
       ft_getEffectiveAccessReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getHygieneView_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_collectInventory_v1: { class: 'ADMIN', capability: 'COLLECT' },
       ft_listInventorySnapshots_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getInventorySnapshot_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_diffInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
@@ -316,6 +340,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
       ft_getReviewViews_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_saveReviewViews_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE' }, ft_getBeforeAfter_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_planChange_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getLicenceCandidates_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getSharingInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getProjectReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getReviewReport_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_getAppDisclosure_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_getConfigDocumentation_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_searchInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }
     },
   };
 }

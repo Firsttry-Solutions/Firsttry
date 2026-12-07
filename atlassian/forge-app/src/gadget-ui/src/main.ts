@@ -3497,6 +3497,17 @@ async function proceedWithBoot() {
                             if (asJson) _download(String(r.data.filename).replace(/\.txt$/, '.json'), JSON.stringify(r.data.document), 'application/json'); else _download(String(r.data.filename), String(r.data.text), 'text/plain');
                             _say('Review report downloaded. It lists what was not read. It is not a certification.');
                         })().catch(() => _say('The review report could not be prepared.')); },
+                        onSearch: (query) => { void (async () => {
+                            const r = await safeInvoke('ft_searchInventory_v1', { query }, FT_UI_REQ_ID);
+                            const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Search results shown below. A section that is not complete can hide a match.'); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The search could not be run. Take a snapshot first.'));
+                        })().catch(() => _say('The search could not be run.')); },
+                        onDocumentation: (asJson) => { void (async () => {
+                            const r = await safeInvoke('ft_getConfigDocumentation_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && typeof r.data.text === 'string')) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'No inventory version to document. Take a snapshot first.')); return; }
+                            if (asJson) _download(String(r.data.filename).replace(/\.txt$/, '.json'), JSON.stringify(r.data.document), 'application/json'); else _download(String(r.data.filename), String(r.data.text), 'text/plain');
+                            _say('Configuration documentation downloaded. It lists what was not read. It is not a backup or a certification.');
+                        })().catch(() => _say('The documentation could not be prepared.')); },
                         onSupport: () => { void (async () => {
                             const r = await safeInvoke('ft_getSupportDetails_v1', {}, FT_UI_REQ_ID);
                             if (!(r && r.ok && r.data && typeof r.data.text === 'string')) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : r.code)) || 'The support details could not be prepared.')); return; }

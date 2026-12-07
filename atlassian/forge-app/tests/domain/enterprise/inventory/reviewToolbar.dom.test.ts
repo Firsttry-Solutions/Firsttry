@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { renderReviewToolbar } from '../../../../src/gadget-ui/src/components/ReviewToolbar';
 
 const model = { seq: 3, builtIn: [{ name: 'Overview', reviews: [{ id: 'health', key: 'ft_getHealthQueue_v1', title: 'Health work queue' }] }], saved: [{ name: '<img src=x onerror=alert(1)>', reviews: [{ id: 'drift', key: 'ft_getDriftMonitor_v1', title: 'Change' }] }], catalogue: [{ id: 'health', title: 'Health work queue' }, { id: 'drift', title: 'Change between collections' }] };
-const handlers = () => ({ onShow: vi.fn(), onSave: vi.fn(), onDownloadSnapshot: vi.fn(), onDownloadReport: vi.fn(), onCompareFile: vi.fn(), onPlan: vi.fn(), onProject: vi.fn(), onSupport: vi.fn(), onReport: vi.fn() });
+const handlers = () => ({ onShow: vi.fn(), onSave: vi.fn(), onDownloadSnapshot: vi.fn(), onDownloadReport: vi.fn(), onCompareFile: vi.fn(), onPlan: vi.fn(), onProject: vi.fn(), onSupport: vi.fn(), onReport: vi.fn(), onSearch: vi.fn(), onDocumentation: vi.fn() });
 describe('review toolbar', () => {
   it('labels every control, offers built-in and saved views, and passes the chosen view, name, checked reviews and version to the handlers', () => {
     const h = handlers(); const t = renderReviewToolbar(model, h)!; document.body.appendChild(t.root);
@@ -25,6 +25,11 @@ describe('review toolbar', () => {
     pk.value = ' abc '; pk.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })); expect(h.onProject).toHaveBeenLastCalledWith('abc', false); expect(pk.hasAttribute('aria-invalid')).toBe(false);
     [...t.root.querySelectorAll('button')].find((b) => /Download project review/.test(b.textContent!))!.dispatchEvent(new Event('click')); expect(h.onProject).toHaveBeenLastCalledWith('abc', true);
     [...t.root.querySelectorAll('button')].find((b) => /Download support details/.test(b.textContent!))!.dispatchEvent(new Event('click')); expect(h.onSupport).toHaveBeenCalledTimes(1);
+    const sq = t.root.querySelector('#ft-rt-search') as HTMLInputElement; expect(t.root.querySelector('label[for="ft-rt-search"]')).toBeTruthy();
+    sq.value = 'a'; sq.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })); expect(h.onSearch).not.toHaveBeenCalled(); expect(sq.getAttribute('aria-invalid')).toBe('true');
+    sq.value = ' Team '; [...t.root.querySelectorAll('button')].find((b) => b.textContent === 'Search')!.dispatchEvent(new Event('click')); expect(h.onSearch).toHaveBeenLastCalledWith('Team'); expect(sq.hasAttribute('aria-invalid')).toBe(false);
+    [...t.root.querySelectorAll('button')].find((b) => b.textContent === 'Download configuration documentation (JSON)')!.dispatchEvent(new Event('click')); expect(h.onDocumentation).toHaveBeenLastCalledWith(true);
+    [...t.root.querySelectorAll('button')].find((b) => b.textContent === 'Download configuration documentation (text)')!.dispatchEvent(new Event('click')); expect(h.onDocumentation).toHaveBeenLastCalledWith(false);
     const rk = t.root.querySelector('#ft-rt-rkeys') as HTMLInputElement; expect(t.root.querySelector('label[for="ft-rt-rkeys"]')).toBeTruthy();
     rk.value = 'ABC, DEF'; [...t.root.querySelectorAll('button')].find((b) => b.textContent === 'Download review report (JSON)')!.dispatchEvent(new Event('click')); expect(h.onReport).toHaveBeenLastCalledWith(true, ['ABC', 'DEF']);
     rk.value = '9x'; [...t.root.querySelectorAll('button')].find((b) => b.textContent === 'Download review report (text)')!.dispatchEvent(new Event('click')); expect(h.onReport).toHaveBeenCalledTimes(1); expect(rk.getAttribute('aria-invalid')).toBe('true');

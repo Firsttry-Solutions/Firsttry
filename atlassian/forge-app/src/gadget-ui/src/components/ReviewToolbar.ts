@@ -5,7 +5,7 @@
  */
 export interface ViewView { readonly name: string; readonly reviews: ReadonlyArray<{ readonly id: string; readonly key: string; readonly title: string }> }
 export interface ViewsModel { readonly builtIn: readonly ViewView[]; readonly saved: readonly ViewView[]; readonly catalogue: ReadonlyArray<{ readonly id: string; readonly title: string }>; readonly seq: number }
-export interface ToolbarHandlers { onShow(view: ViewView): void; onSave(name: string, reviewIds: string[], expectedSeq: number): void; onDownloadSnapshot(): void; onDownloadReport(): void; onCompareFile(text: string): void; onPlan(kind: string, name: string, action: string): void; onProject(key: string, asText: boolean): void; onSupport(): void; onReport(asJson: boolean, projectKeys: string[]): void }
+export interface ToolbarHandlers { onShow(view: ViewView): void; onSave(name: string, reviewIds: string[], expectedSeq: number): void; onDownloadSnapshot(): void; onDownloadReport(): void; onCompareFile(text: string): void; onPlan(kind: string, name: string, action: string): void; onProject(key: string, asText: boolean): void; onSupport(): void; onReport(asJson: boolean, projectKeys: string[]): void; onSearch(query: string): void; onDocumentation(asJson: boolean): void }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e;
 };
@@ -58,6 +58,14 @@ export function renderReviewToolbar(m: unknown, h: ToolbarHandlers): { root: HTM
   const rTxt = el('button', { type: 'button', style: BTN }, 'Download review report (text)'); rTxt.addEventListener('click', () => askReport(false));
   const rJson = el('button', { type: 'button', style: BTN }, 'Download review report (JSON)'); rJson.addEventListener('click', () => askReport(true));
   rpt.append(rkLabel, rkIn, rTxt, rJson); root.appendChild(rpt);
+  const srch = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;' }); srch.appendChild(el('legend', {}, 'Search and document the saved inventory'));
+  const sLabel = el('label', { for: 'ft-rt-search' }, 'Search names or ids (2 to 100 characters): '); const sIn = el('input', { id: 'ft-rt-search', type: 'text', maxlength: '100', autocomplete: 'off' });
+  const askSearch = () => { const q = sIn.value.trim(); if (q.length < 2 || q.length > 100) { status.textContent = 'Enter 2 to 100 characters to search.'; sIn.setAttribute('aria-invalid', 'true'); sIn.focus(); return; } sIn.removeAttribute('aria-invalid'); h.onSearch(q); };
+  const sBtn = el('button', { type: 'button', style: BTN }, 'Search'); sBtn.addEventListener('click', () => askSearch());
+  sIn.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); askSearch(); } });
+  const dTxt = el('button', { type: 'button', style: BTN }, 'Download configuration documentation (text)'); dTxt.addEventListener('click', () => h.onDocumentation(false));
+  const dJson = el('button', { type: 'button', style: BTN }, 'Download configuration documentation (JSON)'); dJson.addEventListener('click', () => h.onDocumentation(true));
+  srch.append(sLabel, sIn, sBtn, dTxt, dJson); root.appendChild(srch);
   root.append(dl, rp, sp, el('br'), fl, fi, status);
   return { root, status };
 }
