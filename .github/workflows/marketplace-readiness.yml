@@ -42,7 +42,9 @@ jobs:
 
       - name: Run tests
         working-directory: atlassian/forge-app
-        run: npm test || npm run test:ci || echo "No test script configured"
+        # Fail-closed: a failing test run must fail the job. (Previously the trailing
+        # `|| echo` turned any double failure into success.) package.json defines `test`.
+        run: npm test
 
       - name: Install ripgrep (required by repository gates)
         run: |
