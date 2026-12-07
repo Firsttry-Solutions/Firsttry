@@ -22,7 +22,7 @@ Every family has a PLANNER_COVERAGE scope and a DELETION_COVERAGE row with `cove
 
 One entity, two record roles (an app may declare 20 entities; only entities have conditional transactions): `JOB` (key = job id) and `CONTROL` (keys `installation`, `flags`). Attributes (10 of 50): `role`, `phase` (ACTIVE or TERMINAL, drives the pump scan), `state`, `contextKind`, `seq` (float; the compare-and-set attribute: job `seq`, control `version`), `createdAt`, `updatedAt`, `leaseExpiresAt`, `resumeAfter` (floats: a Custom Entity `integer` is 32-bit and cannot hold epoch milliseconds, as `ftlock` learned), `record` (type `any`: the full validated record, capped at 16 KiB in code). One index (of 7): `by-phase-updated` on `phase`, `updatedAt`. Job records are written with a 90-day TTL; control records without a TTL.
 
-UNVERIFIED: the exact `indexes` / `type: any` syntax (the Forge CLI is not installed here, so `forge lint` has not run) and whether conditional transactions can be combined with plain-key writes (feasibility T9). The ftlock entity is unchanged.
+UNVERIFIED: the exact `indexes` / `type: any` syntax (the Forge CLI is not installed in builder sessions; the coordinator ran `forge lint` on 618704516: the entity index syntax passed, the only errors were the consumer function key length, fixed by renaming it to `ft-collect-consumer-fn`) and whether conditional transactions can be combined with plain-key writes (feasibility T9). The ftlock entity is unchanged.
 
 ## Retained limitation
 

@@ -119,7 +119,7 @@ modules:
   consumer:
     - key: ft-collection-wake-consumer
       queue: ft-collection-wake
-      function: ft-collection-consumer-fn
+      function: ft-collect-consumer-fn
   # Separate function keys: the lowest timeoutSeconds among modules sharing a function applies (SCALE 1.3). Pump: 55 s (soft 20 s, hard 40 s). Consumer: 300 s (soft 100 s, hard 240 s;
   # a stuck invocation dies after 300 s, not 900 s).
   function:
@@ -128,7 +128,7 @@ modules:
     - key: ft-collection-pump-fn
       handler: enterprise/scheduled.handler
       timeoutSeconds: 55
-    - key: ft-collection-consumer-fn
+    - key: ft-collect-consumer-fn
       handler: enterprise/consumer.handler
       timeoutSeconds: 300
 

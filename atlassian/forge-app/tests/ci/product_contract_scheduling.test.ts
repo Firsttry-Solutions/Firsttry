@@ -18,7 +18,7 @@ describe('manifest product contract', () => {
   });
   it('registers exactly ONE scheduled trigger: the hourly collection pump (R66), a no-op unless an administrator opted in; never fiveMinute; no other trigger', () => {
     expect((manifest.modules.scheduledTrigger ?? []).map((t: any) => [t.key, t.function, t.interval])).toEqual([['ft-collection-pump', 'ft-collection-pump-fn', 'hour']]);
-    expect((manifest.modules.function ?? []).map((f: any) => f.key)).toEqual(['get-status-snapshot-fn', 'ft-collection-pump-fn', 'ft-collection-consumer-fn']);
+    expect((manifest.modules.function ?? []).map((f: any) => f.key)).toEqual(['get-status-snapshot-fn', 'ft-collection-pump-fn', 'ft-collect-consumer-fn']);
   });
   it('does not advertise real-time behaviour', () => {
     const text = JSON.stringify(manifest.modules['jira:dashboardGadget']);

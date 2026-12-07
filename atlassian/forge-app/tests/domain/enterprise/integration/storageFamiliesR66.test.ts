@@ -109,7 +109,7 @@ describe('manifest: the ftjob entity, nothing else (scopes, egress, triggers unc
     expect(raw).not.toMatch(/webtrigger|external:|fetch:|licensing/);
     expect(Object.keys(manifest.modules).sort()).toEqual(['consumer', 'function', 'jira:adminPage', 'jira:dashboardGadget', 'scheduledTrigger']);
     expect((manifest.modules as any).scheduledTrigger).toEqual([{ key: 'ft-collection-pump', function: 'ft-collection-pump-fn', interval: 'hour' }]);
-    expect((manifest.modules as any).consumer).toEqual([{ key: 'ft-collection-wake-consumer', queue: 'ft-collection-wake', function: 'ft-collection-consumer-fn' }]);
+    expect((manifest.modules as any).consumer).toEqual([{ key: 'ft-collection-wake-consumer', queue: 'ft-collection-wake', function: 'ft-collect-consumer-fn' }]);
     expect(Object.keys((manifest as unknown as { app: Record<string, unknown> }).app).sort()).toEqual(['description', 'id', 'runtime', 'storage']);
   });
 });

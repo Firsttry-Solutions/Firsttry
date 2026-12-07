@@ -101,7 +101,7 @@ describe('static guarantees', () => {
     const fn = Object.fromEntries(m.modules.function.map((f: any) => [f.key, f]));
     expect(m.modules.scheduledTrigger[0].interval).toBe('hour');
     expect(fn['ft-collection-pump-fn']).toMatchObject({ handler: 'enterprise/scheduled.handler', timeoutSeconds: 55 });
-    expect(fn['ft-collection-consumer-fn']).toMatchObject({ handler: 'enterprise/consumer.handler', timeoutSeconds: 300 });
+    expect(fn['ft-collect-consumer-fn']).toMatchObject({ handler: 'enterprise/consumer.handler', timeoutSeconds: 300 });
     for (const f of Object.values(fn) as any[]) expect(existsSync(join(SRC, f.handler.replace(/\.[^.]+$/, '') + '.ts'))).toBe(true);
     expect(m.modules.scheduledTrigger[0].filter).toBeUndefined();
   });

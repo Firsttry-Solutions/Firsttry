@@ -9,6 +9,8 @@ Context: keep one compact execution record (objective, branch+SHA, requirements,
 
 Agents: reuse existing ones; one assignment, defined file ownership, acceptance criteria, completion condition, bounded report. Lowest-cost adequate model; high effort only for hard architecture/security/concurrency/correctness. Stop an agent when its criteria are met. Never `git stash` in shared worktrees.
 
+Batch gate list (every batch, before the exact-SHA CI is called accepted): tsc, vitest (one full run), secret scan, `npm audit --omit=dev`, audit phases 5/6/10, gadget build, and `forge lint` on the manifest. `forge lint` needs the Forge CLI on the owner-side environment: builder sessions report it as `run by coordinator` and never as passed. Manifest key limits (function key at most 23 characters) are pinned by tests/ci/manifest_key_limits.test.ts.
+
 Testing: focused test reproducing a confirmed defect -> smallest fix -> affected tests -> relevant integration tests -> ONE full suite at a meaningful integrated checkpoint -> exact-SHA CI. Re-run broader suites only when coverage materially changed. Never weaken assertions; expected-fail tests stay unresolved acceptance failures.
 
 Reporting: delta-only, normally <= 500 words: work done, SHA + components, tests and real results, new material defects, blockers, owner decisions needed, commercial outcomes, next action, token usage only if genuinely available (never estimate). Logs and evidence stay in project records. Exceed the limit only for a material security/compliance/correctness issue.
