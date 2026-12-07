@@ -50,7 +50,9 @@ Every key is defined only through `registerEnterpriseModules` (scan test), carri
 **Delegated capabilities** (one shared table, `DELEGATED_CAPABILITY_ROLE`): REVIEW, APPROVE, MANAGE_EXCEPTIONS, MANAGE_REMEDIATION, VIEW_CAMPAIGNS, VIEW_AUDIT_HISTORY are authorised
 for a holder of the slot (stored assignment, read at issue time, no Jira administrator, no Jira call); every other key stays administrator-only.
 
-## r64 matrix rows (139 rows in 10 groups): group level only
+## r64 matrix rows (139 rows in 10 groups): group level here, per row in `TRACEABILITY_139_ROWS.md`
+
+R68 update: every one of the 139 rows now has an evidence class, pointer and remaining gap in `docs/enterprise/TRACEABILITY_139_ROWS.md`, gated by `tests/domain/enterprise/assurance/traceability139.test.ts`. The paragraph below is the earlier group-level note and is kept unchanged.
 
 Re-labelling each of the 139 rows was not done in this checkpoint; the groups are mapped to the E-level evidence above. The r64 status counts are in its own section 6 and are not restated here.
 

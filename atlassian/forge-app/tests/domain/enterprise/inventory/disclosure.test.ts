@@ -21,3 +21,12 @@ describe('app disclosure', () => {
     for (const s of d.sections) for (const r of s.rows) { expect(['OBSERVED', 'ATTENTION', 'UNKNOWN', 'NOT_AVAILABLE']).toContain(r.state); for (const sn of `${r.label}. ${r.detail}`.split(/(?<=[.!?])\s+/)) expect(sn.split(/\s+/).length).toBeLessThanOrEqual(32); }
   });
 });
+
+import { readdirSync, statSync } from 'node:fs';
+describe('human-factors rule (r64 X16): no person-level inference vocabulary in the enterprise domain code', () => {
+  it('the enterprise domain sources contain none of the forbidden pseudo-psychology terms', () => {
+    const root = join(__dirname, '../../../../src/domain/enterprise'); const hits: string[] = [];
+    const walk = (d: string) => { for (const e of readdirSync(d)) { const p = join(d, e); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith('.ts') && /\b(personality|mental[- ]health|psycholog\w*|diagnosis|burnout|neurotic)\b/i.test(readFileSync(p, 'utf8'))) hits.push(p.slice(root.length)); } };
+    walk(root); expect(hits).toEqual([]);
+  });
+});

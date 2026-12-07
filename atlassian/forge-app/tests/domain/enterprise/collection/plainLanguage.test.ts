@@ -56,3 +56,14 @@ describe('first-run content: plain language and accessibility', () => {
     }
   });
 });
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+describe('legacy governance panel wording (r64 M02, partial retirement)', () => {
+  it('no customer-visible "Scoreboard" title remains and the panel states that it is not a compliance score', () => {
+    const root = join(__dirname, '../../../../src/gadget-ui/src');
+    const panel = readFileSync(join(root, 'components/EnterpriseGovernancePanel.ts'), 'utf8'), copy = readFileSync(join(root, 'customerCopy.ts'), 'utf8');
+    expect(panel).not.toMatch(/textContent = '[^']*Scoreboard/); expect(copy).not.toMatch(/governanceScoreboardTitle: '[^']*Scoreboard/);
+    expect(panel).toMatch(/It is not a compliance score and not a pass mark for any standard/);
+  });
+});

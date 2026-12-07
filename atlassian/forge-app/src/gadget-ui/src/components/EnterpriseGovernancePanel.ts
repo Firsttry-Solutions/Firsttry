@@ -182,8 +182,12 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
   scoreHeader.style.fontSize = '13px';
   scoreHeader.style.color = '#1a237e';
   scoreHeader.style.marginBottom = '6px';
-  scoreHeader.textContent = 'Governance Controls Scoreboard';
+  scoreHeader.textContent = 'Governance checks on the saved evidence';
   container.appendChild(scoreHeader);
+  const scoreNote = document.createElement('p');
+  scoreNote.style.cssText = 'margin:0 0 6px;font-size:12px;color:#42526e;';
+  scoreNote.textContent = 'Each line says whether a check on the saved evidence ran and what it found. It is not a compliance score and not a pass mark for any standard.';
+  container.appendChild(scoreNote);
 
   const scoreTable = document.createElement('table');
   scoreTable.style.width = '100%';
