@@ -8,6 +8,7 @@
  *  ft_getInventorySnapshot_v1      ADMIN VIEW_EVIDENCE  {seq?}                      one version (default newest) with duplicate and no-screen field candidates labelled OBSERVED, usage UNKNOWN.
  *  ft_diffInventory_v1             ADMIN VIEW_EVIDENCE  {fromSeq, toSeq}            semantic difference; a section not complete on both sides is NOT_COMPARABLE.
  * No write to Jira, no new scope (read:jira-work covers the field reads), no personal data stored (accounts are counted). Not a certification, not a savings figure.
+ * Hosted semantics of the field listing expansions (screensCount, contextsCount, lastUsed) are UNVERIFIED; a missing value is UNKNOWN, never zero.
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { accountSectionAndGroups, collectFields, collectTrashed, effectiveAccessReview, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
