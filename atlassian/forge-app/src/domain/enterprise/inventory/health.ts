@@ -1,0 +1,76 @@
+/**
+ * Dependency intelligence and health assessment (R68 objective 4000, X04/X05/X08): PURE views over what the app has OBSERVED. No score and no rating: a prioritised work queue by fixed rules, every item
+ * saying what it rests on (OBSERVED) and what is not known (UNKNOWN). Dependencies cover ONLY the tracked permissions (browse and administer) of the collected projects: workflows, screens, filters,
+ * boards, notification schemes, automation and apps are not read, so "not listed here" never means "not used". Savings are never computed (licence and price data are not read).
+ */
+import type { ProjectAccess } from '../grantAnalysis';
+
+export const DEPENDENCY_STATEMENT = 'Dependencies cover only the browse and administer permissions of the collected projects, from the permission schemes and project roles that were read. Workflows, screens, filters, boards, notifications, automation and apps are not read: an object that is not listed here may still be in use.';
+export const MAX_DEPENDENCY_ROWS = 100;
+export const MAX_IMPACT_PROJECTS = 200;
+export interface DependencyRow { readonly name: string; readonly projectCount: number; readonly sampleProjectKeys: readonly string[] }
+export interface DependencyView { readonly schemes: readonly DependencyRow[]; readonly groups: readonly DependencyRow[]; readonly roles: readonly DependencyRow[]; readonly totals: { readonly schemes: number; readonly groups: number; readonly roles: number; readonly projects: number }; readonly truncated: boolean; readonly statement: string }
+export type ImpactKind = 'SCHEME' | 'GROUP' | 'ROLE';
+export const IMPACT_KINDS: readonly ImpactKind[] = Object.freeze(['SCHEME', 'GROUP', 'ROLE']);
+
+function index(projects: readonly ProjectAccess[]): { schemes: Map<string, Set<string>>; groups: Map<string, Set<string>>; roles: Map<string, Set<string>> } {
+  const schemes = new Map<string, Set<string>>(), groups = new Map<string, Set<string>>(), roles = new Map<string, Set<string>>();
+  const add = (m: Map<string, Set<string>>, k: string, p: string) => { if (!m.has(k)) m.set(k, new Set()); m.get(k)!.add(p); };
+  for (const p of projects) {
+    add(schemes, p.schemeName, p.key);
+    for (const perm of [p.browse, p.administer]) { for (const g of perm.groups) add(groups, g.name, p.key); for (const r of perm.roles) add(roles, r, p.key); }
+  }
+  return { schemes, groups, roles };
+}
+const rows = (m: Map<string, Set<string>>): DependencyRow[] => [...m.entries()].map(([name, s]) => ({ name, projectCount: s.size, sampleProjectKeys: [...s].sort().slice(0, 5) })).sort((a, b) => b.projectCount - a.projectCount || (a.name < b.name ? -1 : 1));
+
+export function dependencyView(projects: readonly ProjectAccess[]): DependencyView {
+  const ix = index(projects); const s = rows(ix.schemes), g = rows(ix.groups), r = rows(ix.roles);
+  return { schemes: s.slice(0, MAX_DEPENDENCY_ROWS), groups: g.slice(0, MAX_DEPENDENCY_ROWS), roles: r.slice(0, MAX_DEPENDENCY_ROWS), totals: { schemes: s.length, groups: g.length, roles: r.length, projects: projects.length }, truncated: s.length > MAX_DEPENDENCY_ROWS || g.length > MAX_DEPENDENCY_ROWS || r.length > MAX_DEPENDENCY_ROWS, statement: DEPENDENCY_STATEMENT };
+}
+export function impactOf(projects: readonly ProjectAccess[], kind: ImpactKind, name: string): { found: boolean; projectCount: number; projectKeys: readonly string[]; truncated: boolean; statement: string } {
+  const ix = index(projects); const m = kind === 'SCHEME' ? ix.schemes : kind === 'GROUP' ? ix.groups : ix.roles;
+  const s = m.get(name); const keys = s ? [...s].sort() : [];
+  return { found: !!s, projectCount: keys.length, projectKeys: keys.slice(0, MAX_IMPACT_PROJECTS), truncated: keys.length > MAX_IMPACT_PROJECTS, statement: DEPENDENCY_STATEMENT };
+}
+
+export type Priority = 'P1' | 'P2' | 'P3';
+export interface HealthItem { readonly priority: Priority; readonly category: 'EVIDENCE' | 'ACCESS' | 'CONFIGURATION' | 'ACCOUNTS' | 'INVENTORY'; readonly basis: 'OBSERVED' | 'UNKNOWN'; readonly title: string; readonly why: string; readonly nextStep: string }
+export interface HealthInput {
+  readonly nowMs: number; readonly run: { readonly collectedAtMs: number; readonly datasetStates: Readonly<Record<string, string>> } | null;
+  readonly findingsBySeverity: Readonly<Record<string, number>> | null; readonly projectsNotEvaluated: number;
+  readonly sharedSchemes: ReadonlyArray<{ name: string; projectCount: number }>;
+  readonly accounts: { total: number; inactive: number } | null;
+  readonly inventory: { duplicates: number; noScreen: number; fieldsState: string; seq: number } | null;
+}
+export const HEALTH_STATEMENT = 'A prioritised work queue from observed data, by fixed rules. It is not a score, a rating or a compliance result. Items marked UNKNOWN say what could not be established. Estimated savings are not computed: licence and price data are not read.';
+export const STALE_DAYS = 7;
+export const SHARED_SCHEME_MIN_PROJECTS = 10;
+const DAY = 86_400_000;
+
+/** Fixed rule order: evidence gaps first (they limit every other statement), then access findings by severity, then configuration, accounts, inventory. */
+export function healthQueue(i: HealthInput): HealthItem[] {
+  const q: HealthItem[] = [];
+  if (i.run === null) q.push({ priority: 'P1', category: 'EVIDENCE', basis: 'UNKNOWN', title: 'No committed collection with permission data', why: 'Without it no access, dependency or hygiene statement can be made.', nextStep: 'Run a full collection from the collection panel.' });
+  else {
+    for (const [d, st] of Object.entries(i.run.datasetStates).sort()) if (st !== 'COMPLETE') q.push({ priority: 'P1', category: 'EVIDENCE', basis: 'OBSERVED', title: `Evidence incomplete: ${d} is ${st}`, why: 'Findings below rest on incomplete data; absence of a finding is not absence of risk.', nextStep: 'Review the coverage reason in the collection status and collect again.' });
+    if (i.projectsNotEvaluated > 0) q.push({ priority: 'P1', category: 'EVIDENCE', basis: 'OBSERVED', title: `${i.projectsNotEvaluated} project(s) could not be evaluated`, why: 'Their permissions were not read.', nextStep: 'Open the effective access review for the reasons.' });
+    const age = Math.floor((i.nowMs - i.run.collectedAtMs) / DAY);
+    if (age > STALE_DAYS) q.push({ priority: 'P2', category: 'EVIDENCE', basis: 'OBSERVED', title: `Evidence is ${age} days old`, why: `Older than ${STALE_DAYS} days.`, nextStep: 'Collect again before relying on these views.' });
+  }
+  const f = i.findingsBySeverity ?? {};
+  const sev: Array<[string, Priority]> = [['HIGH', 'P1'], ['MEDIUM', 'P2'], ['LOW', 'P3']];
+  for (const [s, p] of sev) if ((f[s] ?? 0) > 0) q.push({ priority: p, category: 'ACCESS', basis: 'OBSERVED', title: `${f[s]} ${s.toLowerCase()}-severity access finding(s)`, why: 'Observed in permission schemes and project roles of the collected projects.', nextStep: 'Open the effective access review; review each finding with its owner.' });
+  for (const s of i.sharedSchemes.filter((x) => x.projectCount >= SHARED_SCHEME_MIN_PROJECTS).slice(0, 5)) q.push({ priority: 'P3', category: 'CONFIGURATION', basis: 'OBSERVED', title: `Scheme "${s.name}" is shared by ${s.projectCount} projects`, why: 'A change to this scheme affects all of them.', nextStep: 'Check the impact view before changing it.' });
+  if (i.accounts) {
+    if (i.accounts.inactive > 0) q.push({ priority: 'P3', category: 'ACCOUNTS', basis: 'OBSERVED', title: `${i.accounts.inactive} of ${i.accounts.total} accounts are inactive (account state)`, why: 'Candidates for a licence review. Last activity is not read, and savings are UNKNOWN.', nextStep: 'Check these accounts in Jira user management before any action.' });
+  } else q.push({ priority: 'P3', category: 'ACCOUNTS', basis: 'UNKNOWN', title: 'Account state not available', why: 'No committed collection with accounts.', nextStep: 'Run a collection.' });
+  if (i.inventory === null) q.push({ priority: 'P3', category: 'INVENTORY', basis: 'UNKNOWN', title: 'No field inventory snapshot yet', why: 'Duplicate and no-screen field candidates cannot be listed.', nextStep: 'Take a field inventory snapshot.' });
+  else {
+    if (i.inventory.fieldsState !== 'COMPLETE') q.push({ priority: 'P2', category: 'INVENTORY', basis: 'OBSERVED', title: `Field inventory version ${i.inventory.seq} is ${i.inventory.fieldsState}`, why: 'Candidates below may be missing fields.', nextStep: 'Take a new snapshot; see the stated reason.' });
+    if (i.inventory.duplicates > 0) q.push({ priority: 'P3', category: 'INVENTORY', basis: 'OBSERVED', title: `${i.inventory.duplicates} group(s) of custom fields share name and type`, why: 'Possible duplicates; redundancy is not established.', nextStep: 'Compare their use before any consolidation.' });
+    if (i.inventory.noScreen > 0) q.push({ priority: 'P3', category: 'INVENTORY', basis: 'OBSERVED', title: `${i.inventory.noScreen} custom field(s) observed on no screen`, why: 'Use in automation, filters, apps and issues is UNKNOWN.', nextStep: 'Check usage before any clean-up.' });
+  }
+  const order = { P1: 0, P2: 1, P3: 2 } as const;
+  return q.map((x, k) => ({ x, k })).sort((a, b) => order[a.x.priority] - order[b.x.priority] || a.k - b.k).map((e) => e.x);
+}

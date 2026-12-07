@@ -7,14 +7,18 @@
  *  ft_listInventorySnapshots_v1    ADMIN VIEW_EVIDENCE  {}                          versions oldest first (sequence, hash, time).
  *  ft_getInventorySnapshot_v1      ADMIN VIEW_EVIDENCE  {seq?}                      one version (default newest) with duplicate and no-screen field candidates labelled OBSERVED, usage UNKNOWN.
  *  ft_diffInventory_v1             ADMIN VIEW_EVIDENCE  {fromSeq, toSeq}            semantic difference; a section not complete on both sides is NOT_COMPARABLE.
+ *  ft_getDependencyImpact_v1       ADMIN VIEW_EVIDENCE  {} or {kind, name}          permission-scheme, group and role dependencies of the collected projects; or the projects a named scheme, group or role affects.
+ *  ft_getDriftMonitor_v1           ADMIN VIEW_EVIDENCE  {}                          the EXISTING drift engine over the two newest deep committed runs of the same context (on demand, not scheduled).
+ *  ft_getHealthQueue_v1            ADMIN VIEW_EVIDENCE  {}                          prioritised work queue (no score) with financial candidates; savings UNKNOWN.
  * No write to Jira, no new scope (read:jira-work covers the field reads), no personal data stored (accounts are counted). Not a certification, not a savings figure.
  * Hosted semantics of the field listing expansions (screensCount, contextsCount, lastUsed) are UNVERIFIED; a missing value is UNKNOWN, never zero.
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
-import { accountSectionAndGroups, collectFields, collectTrashed, effectiveAccessReview, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
+import { accountSectionAndGroups, collectFields, collectTrashed, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
 import { listIndex, readSnapshot, requestHashOf, saveSnapshot, type IndexEntry } from '../../../infra/enterprise/inventoryStore';
-import { buildInventoryPayload, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
-import { accessDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
+import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
+import { accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
+import { IMPACT_KINDS, type ImpactKind } from '../../../domain/enterprise/inventory/health';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
@@ -45,12 +49,14 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     const existing = (await listIndex(kv)).entries.find((e) => e.requestHash === requestHashOf(clientRequestId));
     if (existing) return ok(call, { status: 'REPLAY', seq: existing.seq, recordId: existing.recordId, contentHash: existing.contentHash, reevaluationTriggers: [] });
     const port = portOf();
-    const fields = await collectFields(port); const trashed = await collectTrashed(port);
+    const t0 = call.deps.clock.nowMs(); const outOfTime = () => call.deps.clock.nowMs() - t0 > FIELD_TIME_BUDGET_MS;
+    const fields = await collectFields(port, outOfTime); const trashed = await collectTrashed(port, outOfTime);
     const acc = await accountSectionAndGroups(kv);
     let built: ReturnType<typeof buildInventoryPayload> | null = null;
-    const saved = await saveSnapshot(kv, { clientRequestId, nowIso: at(call), build: (seq) => (built = buildInventoryPayload({
+    const saved = await saveSnapshot(kv, { clientRequestId, nowIso: at(call), lists: { fields: fields.entries, trashed: trashed.entries }, build: (seq, refs) => (built = buildInventoryPayload({
       seq, runId: acc.status === 'OK' ? acc.runId : null, runContentHash: acc.status === 'OK' ? acc.runContentHash : null, accounts: acc.status === 'OK' ? acc.accounts : null, groupNames: acc.status === 'OK' ? acc.groupNames : null,
-      fields, trashed,
+      fields: { complete: fields.complete, reason: fields.reason, unreadable: fields.unreadable, readCount: new Set(fields.entries.map((x) => x.i)).size, dataset: refs.fields },
+      trashed: { complete: trashed.complete, reason: trashed.reason, readCount: new Set(trashed.entries.map((x) => x.i)).size, dataset: refs.trashed },
     })) });
     if (saved.status === 'REFUSED') return bad(call, saved.code === 'CONFLICT' ? 'CONFLICT' : saved.code === 'HISTORY_LIMIT' ? 'HISTORY_LIMIT' : 'INVENTORY_REFUSED', saved.detail);
     const event = auditOf(call, 'INVENTORY_SNAPSHOT_SAVED', `inventory#${saved.seq}`, saved.status); if (saved.status === 'CREATED') emit(event);
@@ -58,7 +64,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if (saved.status === 'CREATED' && saved.seq > 1) {
       const idx = (await listIndex(kv)).entries; const prev = idx.find((e) => e.seq === saved.seq - 1); const cur = idx.find((e) => e.seq === saved.seq);
       const a = prev ? await readSnapshot(kv, prev) : null; const b = cur ? await readSnapshot(kv, cur) : null;
-      if (a && b) { const d = diffInventory(a.payload, b.payload); change = { fieldsAdded: d.fields.status === 'COMPARED' ? d.fields.added.length : null, fieldsRemoved: d.fields.status === 'COMPARED' ? d.fields.removed.length : null, fieldsChanged: d.fields.status === 'COMPARED' ? d.fields.changed.length : null, diffHash: d.diffHash }; if (d.fields.status === 'COMPARED' && (d.fields.added.length + d.fields.removed.length + d.fields.changed.length) > 0) triggers.push('INVENTORY_CHANGED'); }
+      if (a && b) { const d = diffInventory(a, b); change = { fieldsAdded: d.fields.status === 'COMPARED' ? d.fields.added.length : null, fieldsRemoved: d.fields.status === 'COMPARED' ? d.fields.removed.length : null, fieldsChanged: d.fields.status === 'COMPARED' ? d.fields.changed.length : null, diffHash: d.diffHash }; if (d.fields.status === 'COMPARED' && (d.fields.added.length + d.fields.removed.length + d.fields.changed.length) > 0) triggers.push('INVENTORY_CHANGED'); }
     }
     return ok(call, { status: saved.status, seq: saved.seq, recordId: saved.recordId, contentHash: saved.contentHash, fieldsState: built ? built.fields.state : null, fieldsReason: built ? built.fields.reason : null, trashedState: built ? built.trashedFields.state : null, changeSincePrevious: change, reevaluationTriggers: triggers, auditEventIds: [event.eventId] });
   };
@@ -80,7 +86,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if (Object.keys(p).some((k) => k !== 'seq') || (p.seq !== undefined && (!Number.isInteger(p.seq) || (p.seq as number) < 1 || (p.seq as number) > 1_000_000))) return bad(call, 'REQUEST_INVALID', ['SEQ_INVALID']);
     const r = await pick(call, p.seq === undefined ? null : (p.seq as number));
     if ('err' in r) return bad(call, r.err);
-    const out = { seq: r.e.seq, recordId: r.e.recordId, contentHash: r.e.contentHash, createdAtUtc: r.e.createdAtUtc, snapshot: r.s.payload, candidates: fieldCandidates(r.s.payload.fields.items, call.deps.clock.nowMs()) };
+    const out = { seq: r.e.seq, recordId: r.e.recordId, contentHash: r.e.contentHash, createdAtUtc: r.e.createdAtUtc, snapshot: r.s.payload, listsState: r.s.listsState, candidates: r.s.fields === null ? null : fieldCandidates(r.s.fields, call.deps.clock.nowMs()) };
     return ok(call, { ...out, display: snapshotDisplay(out) });
   };
   const diff: EnterpriseHandler = async (request, call) => {
@@ -88,15 +94,34 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if (Object.keys(p).some((k) => k !== 'fromSeq' && k !== 'toSeq') || !Number.isInteger(p.fromSeq) || !Number.isInteger(p.toSeq) || (p.fromSeq as number) < 1 || (p.toSeq as number) < 1 || (p.fromSeq as number) >= (p.toSeq as number)) return bad(call, 'REQUEST_INVALID', ['SEQ_RANGE_INVALID']);
     const a = await pick(call, p.fromSeq as number), b = await pick(call, p.toSeq as number);
     if ('err' in a) return bad(call, a.err, ['FROM']); if ('err' in b) return bad(call, b.err, ['TO']);
-    return ok(call, diffInventory(a.s.payload, b.s.payload));
+    return ok(call, diffInventory(a.s, b.s));
+  };
+
+  const depend: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request); const keys = Object.keys(p);
+    if (keys.some((k) => k !== 'kind' && k !== 'name') || (keys.length !== 0 && keys.length !== 2)) return bad(call, 'REQUEST_INVALID', ['KIND_AND_NAME_TOGETHER']);
+    if (keys.length === 2 && (!(IMPACT_KINDS as readonly unknown[]).includes(p.kind) || typeof p.name !== 'string' || p.name.length < 1 || p.name.length > 256)) return bad(call, 'REQUEST_INVALID', ['KIND_OR_NAME_INVALID']);
+    const d = await dependencyIntel(call.deps.kv, keys.length === 2 ? { kind: p.kind as ImpactKind, name: p.name as string } : null);
+    return ok(call, { ...d, display: dependencyDisplay(d) });
+  };
+  const drift: EnterpriseHandler = async (request, call) => {
+    if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+    const d = await driftMonitor(call.deps.kv, at(call));
+    return ok(call, { ...d, display: driftDisplay(d) });
+  };
+  const health: EnterpriseHandler = async (request, call) => {
+    if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+    const h = await healthView(call.deps.kv, call.deps.clock.nowMs());
+    return ok(call, { ...h, display: healthDisplay(h) });
   };
 
   return {
     name: 'inventory',
-    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff },
+    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff, ft_getDependencyImpact_v1: depend, ft_getDriftMonitor_v1: drift, ft_getHealthQueue_v1: health },
     classification: {
       ft_getEffectiveAccessReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getHygieneView_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_collectInventory_v1: { class: 'ADMIN', capability: 'COLLECT' },
       ft_listInventorySnapshots_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getInventorySnapshot_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_diffInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_getDependencyImpact_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getDriftMonitor_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getHealthQueue_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
     },
   };
 }

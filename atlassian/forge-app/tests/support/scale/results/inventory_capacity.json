@@ -1,0 +1,54 @@
+{
+ "evidenceClass": "MEASURED_IN_HARNESS",
+ "note": "virtual time; FakeJira field latency is the project-page latency (ASSUMPTION); no hosted measurement",
+ "classes": {
+  "small": {
+   "fields": 200,
+   "state": "COMPLETE",
+   "reason": null,
+   "jiraPages": 5,
+   "virtualElapsedMs": 1215,
+   "kvsWrites": 3,
+   "chunks": 1,
+   "storedBytes": 26132,
+   "largestValueBytes": 24779,
+   "kvsRejected": 0
+  },
+  "medium": {
+   "fields": 1500,
+   "state": "COMPLETE",
+   "reason": null,
+   "jiraPages": 31,
+   "virtualElapsedMs": 6909,
+   "kvsWrites": 3,
+   "chunks": 1,
+   "storedBytes": 187835,
+   "largestValueBytes": 186479,
+   "kvsRejected": 0
+  },
+  "large": {
+   "fields": 5000,
+   "state": "PARTIAL",
+   "reason": "TIME_BUDGET",
+   "jiraPages": 69,
+   "virtualElapsedMs": 15271,
+   "kvsWrites": 5,
+   "chunks": 3,
+   "storedBytes": 432019,
+   "largestValueBytes": 196589,
+   "kvsRejected": 0
+  },
+  "xl": {
+   "fields": 12000,
+   "state": "PARTIAL",
+   "reason": "TIME_BUDGET",
+   "jiraPages": 69,
+   "virtualElapsedMs": 15271,
+   "kvsWrites": 5,
+   "chunks": 3,
+   "storedBytes": 432019,
+   "largestValueBytes": 196589,
+   "kvsRejected": 0
+  }
+ }
+}

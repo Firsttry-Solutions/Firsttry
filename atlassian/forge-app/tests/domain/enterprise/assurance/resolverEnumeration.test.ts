@@ -193,7 +193,7 @@ describe('R66: enterprise modules are covered by the same gate automatically', (
     expect(table.length).toBe(RESOLVER_CLASSIFICATION.length + rows.length);
   });
   it('R67: the shipped key set is exactly the scanned set (enterprise keys are registered through registerEnterpriseModules, not scanned as resolver.define literals), and the six modules carry 48 keys', () => {
-    expect(enterpriseClassificationRows(ENTERPRISE_MODULES).length).toBe(57);
+    expect(enterpriseClassificationRows(ENTERPRISE_MODULES).length).toBe(60);
     expect(combinedClassification([]).map((r) => r.key).sort()).toEqual(real.definitions.map((d) => d.key).sort());
   });
   it('a derived row for a licensed key uses the licensedAdminOnly wrapper and a free-floor key the adminOnly wrapper; a collision with a shipped key throws', () => {

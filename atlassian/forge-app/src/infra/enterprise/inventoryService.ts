@@ -72,9 +72,10 @@ export async function hygieneView(kv: KvStore) {
 }
 
 export interface FieldRead { entries: FieldEntry[]; complete: boolean; reason: string | null; unreadable: number }
-async function pages<T>(read: (at: number, max: number) => Promise<HttpResponseLike>, norm: (r: unknown) => T | null): Promise<{ entries: T[]; complete: boolean; reason: string | null; unreadable: number }> {
+async function pages<T>(read: (at: number, max: number) => Promise<HttpResponseLike>, norm: (r: unknown) => T | null, outOfTime: () => boolean): Promise<{ entries: T[]; complete: boolean; reason: string | null; unreadable: number }> {
   const out: T[] = []; let unreadable = 0; let at = 0;
   for (let p = 0; p < MAX_FIELD_PAGES; p++) {
+    if (outOfTime()) return { entries: out, complete: false, reason: 'TIME_BUDGET', unreadable };
     const r = await read(at, FIELD_PAGE_SIZE);
     if (!r.ok) return { entries: out, complete: false, reason: r.status === 429 ? 'RATE_LIMITED' : `HTTP_${r.status}`, unreadable };
     const b = (await r.json()) as { values?: unknown[]; isLast?: boolean; total?: number } | null;
@@ -86,5 +87,81 @@ async function pages<T>(read: (at: number, max: number) => Promise<HttpResponseL
   }
   return { entries: out, complete: false, reason: 'PAGE_LIMIT', unreadable };
 }
-export const collectFields = (port: AdminInventoryPort) => pages((a, m) => port.fields(a, m), normaliseField) as Promise<FieldRead>;
-export const collectTrashed = (port: AdminInventoryPort) => pages((a, m) => port.trashedFields(a, m), normaliseTrashed);
+/** `outOfTime` is the administrator-invocation soft budget (the caller's clock): a read that runs out of time is PARTIAL with reason TIME_BUDGET, never presented as complete. */
+export const collectFields = (port: AdminInventoryPort, outOfTime: () => boolean) => pages((a, m) => port.fields(a, m), normaliseField, outOfTime) as Promise<FieldRead>;
+export const collectTrashed = (port: AdminInventoryPort, outOfTime: () => boolean) => pages((a, m) => port.trashedFields(a, m), normaliseTrashed, outOfTime);
+
+// ---- dependency intelligence, drift monitor, health (R68 objective 4000: X03/X04/X05/X08) -------------------------------------------------------------------------------------------
+import type { ProjectAccess } from '../../domain/enterprise/grantAnalysis';
+import { dependencyView, healthQueue, impactOf, HEALTH_STATEMENT, type ImpactKind } from '../../domain/enterprise/inventory/health';
+import { fieldCandidates } from '../../domain/enterprise/inventory/inventory';
+import { listIndex, readSnapshot } from './inventoryStore';
+import { descriptorOfRun } from './collectionEvaluation';
+import { computeDrift, DRIFT_LIMITATIONS } from '../../domain/enterprise/drift/driftEngine';
+import { comparableSubsetHash, validateComparableSubset, type CommittedEvidenceDescriptor, type PermissionFacts } from '../../domain/enterprise/drift/comparableSubset';
+
+const facts = (p: ProjectAccess['browse']): PermissionFacts => ({ anyone: p.anyone, anyLoggedIn: p.anyLoggedIn, customerPortalOnly: p.customerPortalOnly, applicationRoles: [...p.applicationRoles].sort(), roles: [...p.roles].sort(), dynamicHolders: [...p.dynamicHolders].sort(), groups: [...p.groups].map((g) => ({ name: g.name, via: g.via })).sort((a, b) => (a.name + a.via < b.name + b.via ? -1 : 1)), directUserGrants: p.directUserGrants, roleUserActors: p.roleUserActors });
+
+/** The newest committed run with the deep datasets: its evaluated projects (as the grant analysis builds them) and its coverage. */
+export async function deepRun(kv: KvStore) {
+  const r = await latestRun(kv, true);
+  if (r.status === 'NONE') return r;
+  const g = r.snap.snapshot.accessGrants as { projects: ProjectAccess[]; projectsFailed: number; findings: Array<{ severity: string }> };
+  const cov = r.snap.snapshot.collection.coverage;
+  return { status: 'OK' as const, runId: r.snap.probe.rec.runId, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string, contentHash: r.snap.contentHash, projects: g.projects, projectsFailed: g.projectsFailed, findings: g.findings,
+    datasetStates: Object.fromEntries(['accounts', 'projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'].map((k) => [k, String(cov[k]?.state ?? 'UNKNOWN')])) as Record<string, string> };
+}
+
+export async function dependencyIntel(kv: KvStore, query: { kind: ImpactKind; name: string } | null) {
+  const r = await deepRun(kv);
+  if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason };
+  const evidence = { runId: r.runId, runContentHash: r.contentHash, collectedAtUtc: r.collectedAtUtc };
+  if (query) return { status: 'OK' as const, evidence, impact: { kind: query.kind, name: query.name, ...impactOf(r.projects, query.kind, query.name) } };
+  return { status: 'OK' as const, evidence, view: dependencyView(r.projects) };
+}
+
+/** The deep descriptor of a run: the committed descriptor plus the evaluated projects' permission facts, so the EXISTING drift engine compares grants as well as projects and accounts. */
+async function deepDescriptor(kv: KvStore, runId: string, nowIso: string): Promise<CommittedEvidenceDescriptor | null> {
+  const base = await descriptorOfRun(kv, runId, nowIso); if (!base) return null;
+  const snap = await materializeShardedSnapshot(kv, runId); if (snap.status !== 'OK') return null;
+  const g = snap.snapshot.accessGrants as { projects: ProjectAccess[] };
+  const idByKey = new Map(base.subset.projects.map((p) => [p.keyLabel, p.projectId]));
+  const projectAccess = g.projects.flatMap((p) => { const id = idByKey.get(p.key); return id ? [{ projectId: id, browse: facts(p.browse), administer: facts(p.administer) }] : []; }).sort((a, b) => (a.projectId < b.projectId ? -1 : 1));
+  const subset = validateComparableSubset({ ...base.subset, projectAccess });
+  if (!subset.ok) return null;
+  return { ...base, subset: subset.value, subsetHash: comparableSubsetHash(subset.value), ref: { ...base.ref, contentHash: comparableSubsetHash(subset.value) } };
+}
+
+export const MAX_DRIFT_ITEMS_SHOWN = 50;
+/** On-demand drift between the two newest committed runs WITH deep datasets of the SAME context (like with like), by the existing drift engine. Not a schedule and not continuous. */
+export async function driftMonitor(kv: KvStore, nowIso: string) {
+  const { probes } = await newestCommittedRuns(kv, 8);
+  const deep = probes.filter((p) => { const k = new Set(p.manifests.map((m) => m.dataset.datasetKind)); return k.has('permissionSchemes') && k.has('projectSchemeMapping') && k.has('projectRoles'); });
+  if (deep.length < 2) return { status: 'NOT_AVAILABLE' as const, reason: deep.length === 0 ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'ONLY_ONE_RUN_WITH_DEEP_DATASETS', deepRuns: deep.length };
+  const newer = deep[0], older = deep.find((p, k) => k > 0 && p.run.collectionContext === newer.run.collectionContext);
+  if (!older) return { status: 'NOT_AVAILABLE' as const, reason: 'NO_COMPARABLE_CONTEXT', deepRuns: deep.length };
+  const a = await deepDescriptor(kv, older.rec.runId, nowIso), b = await deepDescriptor(kv, newer.rec.runId, nowIso);
+  if (!a || !b) return { status: 'NOT_AVAILABLE' as const, reason: 'RUN_NOT_READABLE', deepRuns: deep.length };
+  const d = computeDrift(a, b);
+  return { status: d.status, from: { runId: older.rec.runId, collectedAtUtc: older.run.createdAtUtc }, to: { runId: newer.rec.runId, collectedAtUtc: newer.run.createdAtUtc }, driftHash: d.driftHash, summary: d.summary,
+    itemsShown: Math.min(d.items.length, MAX_DRIFT_ITEMS_SHOWN), itemsTotal: d.items.length + d.omittedItems, items: d.items.slice(0, MAX_DRIFT_ITEMS_SHOWN).map((x) => ({ change: x.change, entity: x.entity, direction: x.direction, projectId: x.projectId, permission: x.permission, subject: x.subject })),
+    notices: d.notices.slice(0, 20).map((n) => ({ category: n.category, code: n.code, projectId: n.projectId, dataset: n.dataset })), limitations: [...DRIFT_LIMITATIONS, 'On-demand comparison of two committed runs; no schedule runs it and nothing says who made a change.'] };
+}
+
+export async function healthView(kv: KvStore, nowMs: number) {
+  const deep = await deepRun(kv);
+  const acc = await accountSectionAndGroups(kv);
+  const idx = (await listIndex(kv)).entries; const last = idx.length > 0 ? await readSnapshot(kv, idx[idx.length - 1]) : null;
+  const cand = last && last.fields ? fieldCandidates(last.fields, nowMs) : null;
+  const dep = deep.status === 'OK' ? dependencyView(deep.projects) : null;
+  const sev: Record<string, number> = {}; if (deep.status === 'OK') for (const f of deep.findings) sev[f.severity] = (sev[f.severity] ?? 0) + 1;
+  const queue = healthQueue({
+    nowMs, run: deep.status === 'OK' ? { collectedAtMs: Date.parse(deep.collectedAtUtc), datasetStates: deep.datasetStates } : null,
+    findingsBySeverity: deep.status === 'OK' ? sev : null, projectsNotEvaluated: deep.status === 'OK' ? deep.projectsFailed : 0,
+    sharedSchemes: dep ? dep.schemes.map((s) => ({ name: s.name, projectCount: s.projectCount })) : [],
+    accounts: acc.status === 'OK' ? { total: acc.accounts.total, inactive: acc.accounts.inactive } : null,
+    inventory: last ? { duplicates: cand ? cand.duplicateNameCandidates.length : 0, noScreen: cand ? cand.noScreenCandidates.length : 0, fieldsState: last.payload.fields.state, seq: last.payload.seq } : null,
+  });
+  return { status: 'OK' as const, statement: HEALTH_STATEMENT, items: queue.slice(0, 50), itemsTotal: queue.length, evidence: deep.status === 'OK' ? { runId: deep.runId, collectedAtUtc: deep.collectedAtUtc } : null,
+    financial: { inactiveAccountsObserved: acc.status === 'OK' ? acc.accounts.inactive : null, estimatedSavings: 'UNKNOWN' as const, reason: 'Licence seat counts, product access and price are not read (they need a scope that is not granted); inactive means account state, not unused.' } };
+}

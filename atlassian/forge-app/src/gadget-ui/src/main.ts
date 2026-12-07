@@ -3433,7 +3433,7 @@ async function proceedWithBoot() {
                 _rvBtn.addEventListener('click', () => {
                     void (async () => {
                         const nodes: HTMLElement[] = [];
-                        for (const key of ['ft_getEffectiveAccessReview_v1', 'ft_getHygieneView_v1', 'ft_getInventorySnapshot_v1']) {
+                        for (const key of ['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getInventorySnapshot_v1']) {
                             const r = await safeInvoke(key, {}, FT_UI_REQ_ID);
                             const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
                             if (n) nodes.push(n);

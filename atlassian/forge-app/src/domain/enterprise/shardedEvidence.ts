@@ -65,6 +65,13 @@ export interface BuiltChunk { ref: ChunkRef; text: string }
  */
 export function buildChunks(identity: DatasetIdentity, items: readonly unknown[]): { ok: true; chunks: BuiltChunk[]; errors?: undefined } | { ok: false; errors: string[]; chunks?: undefined } {
   if (!identity || !/^ds_[0-9a-f]{32}$/.test(identity.datasetId) || !isKind(identity.datasetKind)) return fail('DATASET_IDENTITY_INVALID');
+  return packChunks(identity.datasetId, items);
+}
+
+/** The kind-agnostic packer behind `buildChunks` (R68: the configuration inventory packs its own datasets with the SAME chunk format, budget and hashing, outside any run). */
+export function packChunks(datasetIdIn: string, items: readonly unknown[]): { ok: true; chunks: BuiltChunk[]; errors?: undefined } | { ok: false; errors: string[]; chunks?: undefined } {
+  const identity = { datasetId: datasetIdIn };
+  if (!/^ds_[0-9a-f]{32}$/.test(identity.datasetId)) return fail('DATASET_IDENTITY_INVALID');
   if (!Array.isArray(items) || !isJsonSafe(items)) return fail('ITEMS_NOT_JSON_SAFE_ARRAY');
   const overhead = byteLength(canonicalJson({ datasetId: identity.datasetId, index: 9_999_999_999, items: [], schemaVersion: CHUNK_SCHEMA_VERSION }));
   const out: BuiltChunk[] = []; let cur: unknown[] = []; let curBytes = overhead;

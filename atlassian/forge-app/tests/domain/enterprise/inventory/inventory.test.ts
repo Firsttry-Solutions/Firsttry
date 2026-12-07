@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 /** R68 objective 4000 slices 2-5: pure inventory rules (normalisation, candidates, budget, diff) and the render-only review panel. Hostile inputs included. */
 import { describe, it, expect } from 'vitest';
-import { normaliseField, normaliseTrashed, fieldCandidates, buildInventoryPayload, diffInventory, validateInventoryPayload, SNAPSHOT_PAYLOAD_BUDGET_BYTES } from '../../../../src/domain/enterprise/inventory/inventory';
+import { normaliseField, normaliseTrashed, fieldCandidates, buildInventoryPayload, diffInventory, validateInventoryPayload } from '../../../../src/domain/enterprise/inventory/inventory';
 import { accessDisplay, hygieneDisplay } from '../../../../src/domain/enterprise/inventory/display';
 import { renderReview } from '../../../../src/gadget-ui/src/components/ReviewPanel';
-import { canonicalJson, byteLength } from '../../../../src/domain/enterprise/canonical';
 
 const f = (id: string, over: Record<string, unknown> = {}) => normaliseField({ id, name: id, schema: { type: 'string', custom: 'c' }, screensCount: 1, ...over })!;
 describe('normalisation', () => {
@@ -24,21 +23,22 @@ describe('candidates', () => {
     expect(c.duplicateNameCandidates).toEqual([{ name: 'Same', fieldIds: ['customfield_5', 'customfield_6'], label: 'OBSERVED_SAME_NAME_AND_TYPE' }]);
   });
 });
-describe('payload budget and diff', () => {
+describe('payload and diff', () => {
   const base = { seq: 1, runId: null, runContentHash: null, accounts: null, groupNames: null, trashed: null };
-  it('cuts only to the budget and says so; the payload validates; unknown sections stay UNKNOWN', () => {
-    const entries = Array.from({ length: 3000 }, (_, k) => f(`customfield_${100000 + k}`, { name: `Field number ${k}` }));
-    const p = buildInventoryPayload({ ...base, fields: { entries, complete: true, reason: null, unreadable: 0 } });
-    expect(byteLength(canonicalJson(p))).toBeLessThanOrEqual(SNAPSHOT_PAYLOAD_BUDGET_BYTES); expect(p.fields).toMatchObject({ state: 'PARTIAL', reason: 'RECORD_BUDGET', readCount: 3000 }); expect(p.fields.storedCount).toBeLessThan(3000);
-    expect(validateInventoryPayload(p)).toBe(true); expect(p.accounts.state).toBe('UNKNOWN'); expect(p.trashedFields.state).toBe('UNKNOWN'); expect(validateInventoryPayload({ ...p, schema: 'x' })).toBe(false); expect(validateInventoryPayload(null)).toBe(false);
+  const loaded = (payload: any, fields: any, trashed: any = []): any => ({ payload, fields, trashed, listsState: 'LOADED' });
+  it('builds a payload that references its lists; unknown sections stay UNKNOWN; it validates', () => {
+    const p = buildInventoryPayload({ ...base, fields: { complete: true, reason: null, unreadable: 0, readCount: 3, dataset: null } });
+    expect(validateInventoryPayload(p)).toBe(true); expect(p.accounts.state).toBe('UNKNOWN'); expect(p.trashedFields.state).toBe('UNKNOWN'); expect(p.fields.state).toBe('COMPLETE');
+    expect(validateInventoryPayload({ ...p, schema: 'x' })).toBe(false); expect(validateInventoryPayload(null)).toBe(false);
+    expect(buildInventoryPayload({ ...base, fields: { complete: true, reason: null, unreadable: 2, readCount: 3, dataset: null } }).fields).toMatchObject({ state: 'PARTIAL', reason: 'UNREADABLE_ENTRIES' });
   });
-  it('unreadable entries make the section PARTIAL; a diff of a PARTIAL or UNKNOWN side is NOT_COMPARABLE and never an empty list', () => {
-    const ok = buildInventoryPayload({ ...base, accounts: { state: 'COMPLETE', total: 3, active: 2, inactive: 1, byType: {} }, fields: { entries: [f('customfield_1')], complete: true, reason: null, unreadable: 0 }, trashed: { entries: [], complete: true, reason: null } });
-    const part = buildInventoryPayload({ ...base, seq: 2, fields: { entries: [f('customfield_1')], complete: true, reason: null, unreadable: 2 }, trashed: null });
-    expect(part.fields.state).toBe('PARTIAL');
-    const d = diffInventory(ok, part);
+  it('a diff of a PARTIAL, UNKNOWN or expired side is NOT_COMPARABLE and never an empty change list', () => {
+    const ok = buildInventoryPayload({ ...base, accounts: { state: 'COMPLETE', total: 3, active: 2, inactive: 1, byType: {} }, fields: { complete: true, reason: null, unreadable: 0, readCount: 1, dataset: null }, trashed: { complete: true, reason: null, readCount: 0, dataset: null } });
+    const part = buildInventoryPayload({ ...base, seq: 2, fields: { complete: true, reason: null, unreadable: 2, readCount: 1, dataset: null }, trashed: null });
+    const d = diffInventory(loaded(ok, [f('customfield_1')]), loaded(part, [f('customfield_1')]));
     expect(d.fields).toEqual({ status: 'NOT_COMPARABLE', reason: 'FIELDS_NOT_COMPLETE_ON_TO_SIDE' }); expect(d.trashedFields.status).toBe('NOT_COMPARABLE'); expect(d.accounts.status).toBe('NOT_COMPARABLE');
-    expect(diffInventory(ok, ok).diffHash).toBe(diffInventory(ok, ok).diffHash);
+    expect(diffInventory(loaded(ok, null), loaded(ok, [])).fields).toEqual({ status: 'NOT_COMPARABLE', reason: 'FIELDS_NOT_COMPLETE_ON_FROM_SIDE' });
+    expect(diffInventory(loaded(ok, [f('customfield_1')]), loaded(ok, [f('customfield_1')])).diffHash).toBe(diffInventory(loaded(ok, [f('customfield_1')]), loaded(ok, [f('customfield_1')])).diffHash);
   });
 });
 describe('review panel (render only)', () => {

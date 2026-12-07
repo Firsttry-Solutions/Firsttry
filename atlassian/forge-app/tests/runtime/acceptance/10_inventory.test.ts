@@ -47,7 +47,7 @@ describe('slices 4-5: field inventory, candidates, versioned snapshots, semantic
     expect(c1, JSON.stringify(c1).slice(0, 300)).toMatchObject({ ok: true, data: { status: 'CREATED', seq: 1, fieldsState: 'COMPLETE', trashedState: 'COMPLETE' } });
     expect(await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0001' }, who)).toMatchObject({ ok: true, data: { status: 'REPLAY', seq: 1 } });
     const s1 = (await a.call('ft_getInventorySnapshot_v1', {}, who)).data;
-    expect(s1.snapshot.fields.state).toBe('COMPLETE'); expect(s1.snapshot.accounts.state).not.toBe('UNKNOWN');
+    expect(s1.snapshot.fields.state).toBe('COMPLETE'); expect(s1.listsState).toBe('LOADED'); expect(s1.snapshot.accounts.state).not.toBe('UNKNOWN');
     expect(s1.candidates.duplicateNameCandidates).toEqual([{ name: 'Team', fieldIds: ['customfield_10001', 'customfield_10002'], label: 'OBSERVED_SAME_NAME_AND_TYPE' }]);
     expect(s1.candidates.noScreenCandidates.map((x: any) => x.id)).toEqual(['customfield_10003']);   // recent use and system fields are not candidates
     expect(s1.candidates.noScreenCandidates[0]).toMatchObject({ label: 'OBSERVED_ON_NO_SCREEN', usageElsewhere: 'UNKNOWN' }); expect(s1.candidates.statement).toMatch(/not findings/);
@@ -78,19 +78,39 @@ describe('slices 4-5: field inventory, candidates, versioned snapshots, semantic
     const key = a.rt.world.kvs.rawKeys('ft:gov:v1:pev:').find((k) => (a.rt.world.kvs.rawGet(k) as any)?.payload?.event === 'INVENTORY_SNAPSHOT')!;
     const rec = a.rt.world.kvs.rawGet(key) as any; a.rt.world.kvs.rawSet(key, { ...rec, payload: { ...rec.payload, accounts: { ...rec.payload.accounts, total: 999999 } } });
     expect(await a.call('ft_getInventorySnapshot_v1', {}, who)).toMatchObject({ ok: false, code: 'SNAPSHOT_UNREADABLE_OR_ALTERED' });
-    // an e-mail shaped field name is refused by the record validator (no personal data is stored)
-    a.rt.world.jira.fieldData.fields = [field('customfield_10002', 'owner@example.com')];
-    expect(await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0011' }, who)).toMatchObject({ ok: false, code: 'INVENTORY_REFUSED' });
+    // an e-mail shaped field name is never stored: the entry is unreadable and the section PARTIAL
+    a.rt.world.jira.fieldData.fields = [field('customfield_10002', 'owner@example.com'), field('customfield_10003', 'Fine')];
+    expect(await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0011' }, who)).toMatchObject({ ok: true, data: { fieldsState: 'PARTIAL', fieldsReason: 'UNREADABLE_ENTRIES' } });
+    expect(a.rt.world.kvs.rawKeys('ft:gov:v1:chunk:').map((k) => JSON.stringify(a.rt.world.kvs.rawGet(k))).join('')).not.toContain('owner@example.com');
     a.transport.script = 'NOT_ADMIN';
     for (const k of ['ft_getEffectiveAccessReview_v1', 'ft_getHygieneView_v1', 'ft_collectInventory_v1', 'ft_listInventorySnapshots_v1', 'ft_getInventorySnapshot_v1', 'ft_diffInventory_v1']) expect(await a.call(k, { clientRequestId: 'inv-snap-0012', fromSeq: 1, toSeq: 2 } as never, who), k).toMatchObject({ ok: false, debugCode: 'NOT_ADMINISTRATOR' });
   }, 120000);
 
-  it('a large catalogue is cut ONLY to the record budget and the section says PARTIAL with the reason', async () => {
+  it('a large catalogue is stored in full as sharded chunks (no record-size limit), is verified on read, survives a diff, and expires with raw evidence: after the chunk TTL the version stays but its lists are NOT_AVAILABLE and diffs are NOT_COMPARABLE', async () => {
     const a = fresh();
-    a.rt.world.jira.fieldData.fields = Array.from({ length: 1000 }, (_, k) => field(`customfield_3${String(k).padStart(4, '0')}`, `A fairly long custom field name number ${k}`));
+    const mk = (n: number, tag: string) => Array.from({ length: n }, (_, k) => field(`customfield_3${String(k).padStart(5, '0')}`, `A fairly long custom field name number ${k} ${tag}`));
+    a.rt.world.jira.fieldData.fields = mk(1500, 'a');
     const c = await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0020' }, who);
-    expect(c, JSON.stringify(c).slice(0, 200)).toMatchObject({ ok: true, data: { fieldsState: 'PARTIAL' } });
-    const s = (await a.call('ft_getInventorySnapshot_v1', {}, who)).data.snapshot;
-    expect(s.fields).toMatchObject({ state: 'PARTIAL', reason: 'RECORD_BUDGET', readCount: 1000 }); expect(s.fields.storedCount).toBeLessThan(1000); expect(s.fields.items.length).toBe(s.fields.storedCount);
+    expect(c, JSON.stringify(c).slice(0, 200)).toMatchObject({ ok: true, data: { status: 'CREATED', fieldsState: 'COMPLETE' } });
+    const s = (await a.call('ft_getInventorySnapshot_v1', {}, who)).data;
+    expect(s.snapshot.fields).toMatchObject({ state: 'COMPLETE', readCount: 1500 }); expect(s.snapshot.fields.dataset.chunks.length).toBeGreaterThanOrEqual(1); expect(s.listsState).toBe('LOADED');
+    expect(JSON.stringify(s.snapshot).length).toBeLessThan(20_000);   // the record references the lists, it does not embed them
+    a.rt.world.jira.fieldData.fields = mk(1500, 'b');
+    await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0021' }, who);
+    expect((await a.call('ft_diffInventory_v1', { fromSeq: 1, toSeq: 2 }, who)).data.fields).toMatchObject({ status: 'COMPARED', added: [], removed: [] });
+    // tamper with one chunk: integrity failure is reported, never silently used
+    const ck = a.rt.world.kvs.rawKeys('ft:gov:v1:chunk:')[0]; const cv = a.rt.world.kvs.rawGet(ck) as any; a.rt.world.kvs.rawSet(ck, { ...cv, items: cv.items.slice(1) });
+    expect((await a.call('ft_getInventorySnapshot_v1', { seq: 1 }, who)).data).toMatchObject({ listsState: 'INTEGRITY_FAILED', candidates: null });
+    // raw evidence TTL: chunks are gone, the records remain
+    for (const k of a.rt.world.kvs.rawKeys('ft:gov:v1:chunk:')) a.rt.world.kvs.rawDelete(k);
+    expect((await a.call('ft_getInventorySnapshot_v1', { seq: 2 }, who)).data).toMatchObject({ listsState: 'RAW_EXPIRED', candidates: null, display: { sections: [{ rows: [{ state: 'NOT_AVAILABLE' }] }] } });
+    expect((await a.call('ft_diffInventory_v1', { fromSeq: 1, toSeq: 2 }, who)).data.fields).toMatchObject({ status: 'NOT_COMPARABLE' });
+  }, 120000);
+
+  it('an administrator read that runs out of its time budget is PARTIAL with reason TIME_BUDGET, never complete', async () => {
+    const a = fresh();
+    a.rt.world.jira.fieldData.fields = Array.from({ length: 12000 }, (_, k) => field(`customfield_4${String(k).padStart(5, '0')}`, `F${k}`));
+    const c = await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0030' }, who);
+    expect(c, JSON.stringify(c).slice(0, 200)).toMatchObject({ ok: true, data: { fieldsState: 'PARTIAL', fieldsReason: 'TIME_BUDGET' } });
   }, 120000);
 });

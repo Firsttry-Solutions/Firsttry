@@ -31,13 +31,35 @@ export function hygieneDisplay(h: any): ReviewDisplay {
 }
 export function snapshotDisplay(s: any): ReviewDisplay {
   const f = s.snapshot.fields, t = s.snapshot.trashedFields, c = s.candidates;
+  if (c === null) return { id: 'inventory', title: `Field inventory, version ${s.seq}`, statement: '', sections: [{ heading: 'Lists', rows: [row('NOT_AVAILABLE', 'Field lists not available', `State: ${s.listsState}. The stored lists expire with raw evidence (90 days) or failed verification; the version record and its hashes remain.`)] }] };
   return {
     id: 'inventory', title: `Field inventory, version ${s.seq}`, statement: c.statement,
     sections: [
-      { heading: 'Coverage', rows: [row(f.state === 'COMPLETE' ? 'OBSERVED' : 'ATTENTION', `Fields: ${f.state}`, `${f.storedCount} stored of ${f.readCount} read${f.reason ? `. Reason: ${f.reason}` : ''}.`), row(t.state === 'COMPLETE' ? 'OBSERVED' : 'ATTENTION', `Trashed fields: ${t.state}`, `${t.readCount} read.`)] },
+      { heading: 'Coverage', rows: [row(f.state === 'COMPLETE' ? 'OBSERVED' : 'ATTENTION', `Fields: ${f.state}`, `${f.readCount} read${f.reason ? `. Reason: ${f.reason}` : ''}.`), row(t.state === 'COMPLETE' ? 'OBSERVED' : 'ATTENTION', `Trashed fields: ${t.state}`, `${t.readCount} read.`)] },
       { heading: `Possible duplicates (${c.duplicateNameCandidates.length})`, rows: cap(c.duplicateNameCandidates as any[], 25).map((d) => row('ATTENTION', `Same name and type: ${d.name}`, `Fields: ${d.fieldIds.join(', ')}. Redundancy is not established.`)) },
       { heading: `Observed on no screen (${c.noScreenCandidates.length})`, rows: cap(c.noScreenCandidates as any[], 25).map((x) => row('ATTENTION', `${x.name} (${x.id})`, `Use in automation, filters, apps and issues: UNKNOWN. Last used: ${x.lastUsedDate ?? x.lastUsed}.`)) },
       { heading: 'Not known', rows: [row('UNKNOWN', `Screen count not read for ${c.usageUnknown} field(s)`, 'They cannot be a candidate.')] },
     ],
   };
+}
+
+export function dependencyDisplay(d: any): ReviewDisplay {
+  if (d.status === 'NOT_AVAILABLE') return { id: 'dependencies', title: 'Dependencies', statement: '', sections: [{ heading: 'Status', rows: [row('NOT_AVAILABLE', 'No deep evidence', `Reason: ${d.reason}. Run a full collection first.`)] }] };
+  if (d.impact) return { id: 'dependencies', title: `Impact of ${d.impact.kind.toLowerCase()} ${d.impact.name}`, statement: d.impact.statement, sections: [{ heading: `Projects affected (${d.impact.projectCount})`, rows: d.impact.found ? [row('OBSERVED', `${d.impact.projectCount} project(s)`, d.impact.projectKeys.join(', ') + (d.impact.truncated ? ' (list cut)' : ''))] : [row('UNKNOWN', 'Not seen in the collected permissions', 'It may still exist or be used elsewhere.')] }] };
+  const sec = (heading: string, rs: readonly any[]): ReviewSection => ({ heading, rows: cap(rs, 15).map((r) => row('OBSERVED', `${r.name}: ${r.projectCount} project(s)`, `e.g. ${r.sampleProjectKeys.join(', ')}`)) });
+  return { id: 'dependencies', title: 'Dependencies (permissions only)', statement: d.view.statement, sections: [sec(`Permission schemes (${d.view.totals.schemes})`, d.view.schemes), sec(`Groups granted (${d.view.totals.groups})`, d.view.groups), sec(`Project roles (${d.view.totals.roles})`, d.view.roles)] };
+}
+export function driftDisplay(d: any): ReviewDisplay {
+  if (d.status === 'NOT_AVAILABLE') return { id: 'drift', title: 'Change between collections', statement: '', sections: [{ heading: 'Status', rows: [row('NOT_AVAILABLE', 'Not enough evidence', `Reason: ${d.reason}. Two full collections of the same kind are needed.`)] }] };
+  if (d.status === 'NOT_COMPARABLE') return { id: 'drift', title: 'Change between collections', statement: (d.limitations ?? []).join(' '), sections: [{ heading: 'Status', rows: [row('UNKNOWN', 'Not comparable', `No change is inferred. ${d.notices.map((n: any) => n.code).join(', ')}`)] }] };
+  return { id: 'drift', title: 'Change between collections', statement: (d.limitations ?? []).join(' '), sections: [
+    { heading: 'Compared', rows: [row('OBSERVED', `Added ${d.summary.added}, removed ${d.summary.removed}, changed ${d.summary.changed}`, `Widened ${d.summary.widened}, narrowed ${d.summary.narrowed}. From ${d.from.collectedAtUtc} to ${d.to.collectedAtUtc}.`)] },
+    { heading: `Changes (${d.itemsShown} of ${d.itemsTotal})`, rows: cap(d.items as any[], 25).map((x) => row(x.direction === 'WIDENED' ? 'ATTENTION' : 'OBSERVED', `${x.change} ${x.entity}`, `Project ${x.projectId ?? '-'}${x.permission ? `, ${x.permission}` : ''}${x.subject ? `, ${x.subject}` : ''}`)) },
+  ] };
+}
+export function healthDisplay(h: any): ReviewDisplay {
+  return { id: 'health', title: 'Configuration health work queue', statement: h.statement, sections: [
+    { heading: `Work queue (${h.items.length} of ${h.itemsTotal})`, rows: h.items.map((i: any) => row(i.basis === 'UNKNOWN' ? 'UNKNOWN' : i.priority === 'P1' ? 'ATTENTION' : 'OBSERVED', `${i.priority} ${i.title}`, `${i.why} Next: ${i.nextStep}`)) },
+    { heading: 'Financial candidates', rows: [row(h.financial.inactiveAccountsObserved === null ? 'UNKNOWN' : 'OBSERVED', `Inactive accounts (state): ${h.financial.inactiveAccountsObserved ?? 'not available'}`, 'Candidates for a licence review only.'), row('UNKNOWN', 'Estimated savings', h.financial.reason)] },
+  ] };
 }

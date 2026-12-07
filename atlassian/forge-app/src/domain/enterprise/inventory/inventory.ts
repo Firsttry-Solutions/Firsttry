@@ -5,17 +5,18 @@
  *  - Every figure is OBSERVED (read from Jira or from a committed run) or UNKNOWN. A candidate is a lead for an administrator to check, never proof: "no screen observed" is not "unused",
  *    "same name" is not "duplicate", an inactive ACCOUNT STATE is not inactivity of use (no last-activity data is read), a group never seen in a scheme grant may be used elsewhere.
  *  - No personal data: accounts are counted by type and active state only; no account identifier, name or e-mail is read into a snapshot.
- *  - A snapshot is a bounded version of the observed inventory. Fields beyond the record budget are counted as not stored and the section is PARTIAL (never silently shortened).
+ *  - A snapshot is a versioned record that REFERENCES its field and trashed-field lists, which are stored as chunks in the existing sharded-evidence format (same packer, 192 KiB chunks, chunk hashes, dataset hash), so the list size is not limited by one record. The chunks carry the raw-evidence TTL (90 days): after it the record and its hashes remain but the lists are RAW_EXPIRED and a diff against that version is NOT_COMPARABLE.
  *  - The diff compares like with like: a section that is not COMPLETE on either side is NOT_COMPARABLE (the same principle as the drift engine), never an empty change list.
  */
-import { canonicalJson, byteLength, sha256Hex } from '../canonical';
+import { canonicalJson, sha256Hex } from '../canonical';
+import type { ChunkRef } from '../shardedEvidence';
+import { containsDirectIdentifier } from '../actorRef';
 
 export type SectionState = 'COMPLETE' | 'PARTIAL' | 'UNKNOWN';
 export const INVENTORY_SCHEMA = 'ft.inventory@1' as const;
-export const MAX_FIELD_PAGES = 20;
+export const MAX_FIELD_PAGES = 200;
+export const FIELD_TIME_BUDGET_MS = 15_000;
 export const FIELD_PAGE_SIZE = 50;
-/** Ceiling for the serialised snapshot payload (the POLICY_EVAL record budget is 64 KiB for the whole record; the envelope takes the rest). */
-export const SNAPSHOT_PAYLOAD_BUDGET_BYTES = 56 * 1024;
 export const MAX_GROUPS_STORED = 300;
 
 export interface FieldEntry { readonly i: string; readonly n: string; readonly t: string; readonly c: boolean; readonly s: number | null; readonly x: number | null; readonly u: 'TRACKED' | 'NO_INFORMATION' | 'UNKNOWN'; readonly d: string | null; readonly r: boolean }
@@ -24,9 +25,14 @@ export interface InventoryPayload {
   readonly event: 'INVENTORY_SNAPSHOT'; readonly schema: typeof INVENTORY_SCHEMA; readonly seq: number; readonly source: { readonly runId: string | null; readonly runContentHash: string | null };
   readonly accounts: AccountSection;
   readonly groups: { readonly state: SectionState; readonly basis: 'OBSERVED_IN_PERMISSION_SCHEME_GRANTS'; readonly names: readonly string[]; readonly totalObserved: number };
-  readonly fields: { readonly state: SectionState; readonly reason: string | null; readonly readCount: number; readonly storedCount: number; readonly items: readonly FieldEntry[] };
-  readonly trashedFields: { readonly state: SectionState; readonly reason: string | null; readonly readCount: number; readonly items: ReadonlyArray<{ readonly i: string; readonly n: string; readonly d: string | null }> };
+  readonly fields: { readonly state: SectionState; readonly reason: string | null; readonly readCount: number; readonly dataset: DatasetRef | null };
+  readonly trashedFields: { readonly state: SectionState; readonly reason: string | null; readonly readCount: number; readonly dataset: DatasetRef | null };
 }
+export interface DatasetRef { readonly datasetId: string; readonly datasetHash: string; readonly chunks: readonly ChunkRef[] }
+export interface TrashedEntry { readonly i: string; readonly n: string; readonly d: string | null }
+/** A snapshot with its lists loaded and verified; `items === null` means the chunks are no longer there (RAW_EXPIRED) or failed verification. */
+export interface LoadedInventory { readonly payload: InventoryPayload; readonly fields: readonly FieldEntry[] | null; readonly trashed: readonly TrashedEntry[] | null; readonly listsState: 'LOADED' | 'RAW_EXPIRED' | 'INTEGRITY_FAILED' }
+export const datasetIdFor = (seq: number, requestHash: string, kind: 'fields' | 'trashedFields'): string => `ds_${sha256Hex(`ft-inventory-dataset:v1\n${seq}\n${requestHash}\n${kind}`).slice(0, 32)}`;
 
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null);
@@ -37,6 +43,7 @@ export function normaliseField(raw: unknown): FieldEntry | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as { id?: unknown; name?: unknown; schema?: { type?: unknown; custom?: unknown } | null; isLocked?: unknown; screensCount?: unknown; contextsCount?: unknown; lastUsed?: { type?: unknown; value?: unknown } | null };
   const id = typeof o.id === 'string' ? o.id : ''; if (!/^[A-Za-z0-9_.-]{1,100}$/.test(id)) return null;
+  if (containsDirectIdentifier(str(o.name, 120))) return null;   // a name that looks like an account id or e-mail is never stored: the entry counts as unreadable (the section is PARTIAL)
   const lu = o.lastUsed && typeof o.lastUsed === 'object' ? o.lastUsed : null;
   const u: FieldEntry['u'] = lu === null ? 'UNKNOWN' : lu.type === 'TRACKED' ? 'TRACKED' : lu.type === 'NO_INFORMATION' ? 'NO_INFORMATION' : 'UNKNOWN';
   const d = u === 'TRACKED' && typeof lu?.value === 'string' && DATE.test(lu.value) ? lu.value.slice(0, 10) : null;
@@ -46,6 +53,7 @@ export function normaliseTrashed(raw: unknown): { i: string; n: string; d: strin
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as { id?: unknown; name?: unknown; trashedDate?: unknown };
   const id = typeof o.id === 'string' ? o.id : ''; if (!/^[A-Za-z0-9_.-]{1,100}$/.test(id)) return null;
+  if (containsDirectIdentifier(str(o.name, 120))) return null;
   return { i: id, n: str(o.name, 120), d: typeof o.trashedDate === 'string' && DATE.test(o.trashedDate) ? o.trashedDate.slice(0, 10) : null };
 }
 
@@ -68,31 +76,25 @@ export function fieldCandidates(fields: readonly FieldEntry[], nowMs: number, re
   return { duplicateNameCandidates: dup, noScreenCandidates: none, usageUnknown: custom.filter((f) => f.s === null).length, statement: CANDIDATE_STATEMENT };
 }
 
-/** Builds the payload; the field list is cut ONLY to fit the budget and the cut is stated (storedCount < readCount, section PARTIAL). */
+/** Builds the payload from lists that are ALREADY packed into datasets. The section is COMPLETE only when the read finished and every entry was readable. */
 export function buildInventoryPayload(i: {
   seq: number; runId: string | null; runContentHash: string | null; accounts: AccountSection | null; groupNames: readonly string[] | null;
-  fields: { entries: readonly FieldEntry[]; complete: boolean; reason: string | null; unreadable: number } | null; trashed: { entries: ReadonlyArray<{ i: string; n: string; d: string | null }>; complete: boolean; reason: string | null } | null;
+  fields: { complete: boolean; reason: string | null; unreadable: number; readCount: number; dataset: DatasetRef | null } | null; trashed: { complete: boolean; reason: string | null; readCount: number; dataset: DatasetRef | null } | null;
 }): InventoryPayload {
   const groups = [...new Set(i.groupNames ?? [])].sort();
-  const fieldsAll = i.fields ? [...i.fields.entries].sort((a, b) => (a.i < b.i ? -1 : a.i > b.i ? 1 : 0)) : [];
-  const trashedAll = i.trashed ? [...i.trashed.entries].sort((a, b) => (a.i < b.i ? -1 : 1)) : [];
-  const make = (nf: number): InventoryPayload => ({
+  return {
     event: 'INVENTORY_SNAPSHOT', schema: INVENTORY_SCHEMA, seq: i.seq, source: { runId: i.runId, runContentHash: i.runContentHash },
     accounts: i.accounts ?? { state: 'UNKNOWN', total: 0, active: 0, inactive: 0, byType: {} },
     groups: { state: i.groupNames === null ? 'UNKNOWN' : 'PARTIAL', basis: 'OBSERVED_IN_PERMISSION_SCHEME_GRANTS', names: groups.slice(0, MAX_GROUPS_STORED), totalObserved: groups.length },
-    fields: { state: i.fields === null ? 'UNKNOWN' : i.fields.complete && i.fields.unreadable === 0 && nf === fieldsAll.length ? 'COMPLETE' : 'PARTIAL',
-      reason: i.fields === null ? 'FIELDS_NOT_READ' : nf < fieldsAll.length ? 'RECORD_BUDGET' : i.fields.unreadable > 0 ? 'UNREADABLE_ENTRIES' : i.fields.reason, readCount: fieldsAll.length, storedCount: nf, items: fieldsAll.slice(0, nf) },
-    trashedFields: { state: i.trashed === null ? 'UNKNOWN' : i.trashed.complete ? 'COMPLETE' : 'PARTIAL', reason: i.trashed === null ? 'TRASHED_NOT_READ' : i.trashed.reason, readCount: trashedAll.length, items: trashedAll.slice(0, 200) },
-  });
-  let lo = 0, hi = fieldsAll.length;   // the largest prefix that fits the budget
-  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (byteLength(canonicalJson(make(mid))) <= SNAPSHOT_PAYLOAD_BUDGET_BYTES) lo = mid; else hi = mid - 1; }
-  return make(lo);
+    fields: { state: i.fields === null ? 'UNKNOWN' : i.fields.complete && i.fields.unreadable === 0 ? 'COMPLETE' : 'PARTIAL', reason: i.fields === null ? 'FIELDS_NOT_READ' : i.fields.unreadable > 0 && i.fields.complete ? 'UNREADABLE_ENTRIES' : i.fields.reason, readCount: i.fields?.readCount ?? 0, dataset: i.fields?.dataset ?? null },
+    trashedFields: { state: i.trashed === null ? 'UNKNOWN' : i.trashed.complete ? 'COMPLETE' : 'PARTIAL', reason: i.trashed === null ? 'TRASHED_NOT_READ' : i.trashed.reason, readCount: i.trashed?.readCount ?? 0, dataset: i.trashed?.dataset ?? null },
+  };
 }
 
 export function validateInventoryPayload(p: unknown): p is InventoryPayload {
   const o = p as InventoryPayload | null;
   return !!o && typeof o === 'object' && o.event === 'INVENTORY_SNAPSHOT' && o.schema === INVENTORY_SCHEMA && Number.isInteger(o.seq) && o.seq >= 1 && !!o.accounts && !!o.groups && Array.isArray(o.groups.names)
-    && !!o.fields && Array.isArray(o.fields.items) && !!o.trashedFields && Array.isArray(o.trashedFields.items);
+    && !!o.fields && Number.isInteger(o.fields.readCount) && (o.fields.dataset === null || Array.isArray(o.fields.dataset.chunks)) && !!o.trashedFields && Number.isInteger(o.trashedFields.readCount) && (o.trashedFields.dataset === null || Array.isArray(o.trashedFields.dataset.chunks));
 }
 
 export type SectionDiff<T> = { status: 'COMPARED'; added: T[]; removed: T[]; changed: Array<{ id: string; changes: string[] }> } | { status: 'NOT_COMPARABLE'; reason: string };
@@ -110,15 +112,16 @@ function listDiff<T extends { id: string; name: string; sig: string }>(a: T[], b
 }
 const describeChange = (x: string, y: string): string[] => { const xs = x.split('|'), ys = y.split('|'); const names = ['name', 'type', 'screens', 'contexts', 'locked', 'trashedDate']; return xs.map((v, k) => (v !== ys[k] ? names[k] ?? `attr${k}` : '')).filter(Boolean); };
 
-export function diffInventory(from: InventoryPayload, to: InventoryPayload): InventoryDiff {
+export function diffInventory(fromL: LoadedInventory, toL: LoadedInventory): InventoryDiff {
+  const from = fromL.payload, to = toL.payload;
   const fe = (f: FieldEntry) => ({ id: f.i, name: f.n, sig: [f.n, f.t, f.s, f.x, f.r].join('|') });
   const te = (f: { i: string; n: string; d: string | null }) => ({ id: f.i, name: f.n, sig: [f.n, '', '', '', '', f.d].join('|') });
   const accOk = from.accounts.state === 'COMPLETE' && to.accounts.state === 'COMPLETE';
   const accounts: InventoryDiff['accounts'] = accOk ? { status: 'COMPARED', delta: { total: to.accounts.total - from.accounts.total, active: to.accounts.active - from.accounts.active, inactive: to.accounts.inactive - from.accounts.inactive } } : { status: 'NOT_COMPARABLE', reason: 'ACCOUNTS_NOT_COMPLETE_ON_A_SIDE' };
   const groups: SectionDiff<string> = from.groups.state === 'UNKNOWN' || to.groups.state === 'UNKNOWN' || from.groups.totalObserved > from.groups.names.length || to.groups.totalObserved > to.groups.names.length ? { status: 'NOT_COMPARABLE', reason: 'GROUPS_NOT_COMPLETE_ON_A_SIDE' }
     : { status: 'COMPARED', added: to.groups.names.filter((g) => !from.groups.names.includes(g)), removed: from.groups.names.filter((g) => !to.groups.names.includes(g)), changed: [] };
-  const fields = listDiff(from.fields.items.map(fe), to.fields.items.map(fe), from.fields.state === 'COMPLETE', to.fields.state === 'COMPLETE', 'FIELDS');
-  const trashedFields = listDiff(from.trashedFields.items.map(te), to.trashedFields.items.map(te), from.trashedFields.state === 'COMPLETE', to.trashedFields.state === 'COMPLETE', 'TRASHED');
+  const fields = listDiff((fromL.fields ?? []).map(fe), (toL.fields ?? []).map(fe), from.fields.state === 'COMPLETE' && fromL.fields !== null, to.fields.state === 'COMPLETE' && toL.fields !== null, 'FIELDS');
+  const trashedFields = listDiff((fromL.trashed ?? []).map(te), (toL.trashed ?? []).map(te), from.trashedFields.state === 'COMPLETE' && fromL.trashed !== null, to.trashedFields.state === 'COMPLETE' && toL.trashed !== null, 'TRASHED');
   const body = { fromSeq: from.seq, toSeq: to.seq, accounts, groups, fields, trashedFields };
   return { ...body, diffHash: sha256Hex(canonicalJson(body)), statement: DIFF_STATEMENT };
 }
