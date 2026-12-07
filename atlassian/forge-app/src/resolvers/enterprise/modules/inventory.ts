@@ -1,0 +1,105 @@
+/**
+ * inventoryModule (R68 objective 4000, slices 2-5; X01/X02/X05/X06). Administrator-only reads of what the app has OBSERVED, with coverage and limitations on every response.
+ *
+ *  ft_getEffectiveAccessReview_v1  ADMIN VIEW_EVIDENCE  {}                          grant analysis (projects, roles, permission schemes) of the newest committed run with the deep datasets; names the run to export as a format 5 pack.
+ *  ft_getHygieneView_v1            ADMIN VIEW_EVIDENCE  {}                          accounts by type and active state (observed) and groups observed in grants; last activity and membership UNKNOWN.
+ *  ft_collectInventory_v1          ADMIN COLLECT        {clientRequestId}           reads fields and trashed fields (bounded, paged, as the administrator), joins the newest committed run's account and group facts, stores the next versioned snapshot; replay by clientRequestId.
+ *  ft_listInventorySnapshots_v1    ADMIN VIEW_EVIDENCE  {}                          versions oldest first (sequence, hash, time).
+ *  ft_getInventorySnapshot_v1      ADMIN VIEW_EVIDENCE  {seq?}                      one version (default newest) with duplicate and no-screen field candidates labelled OBSERVED, usage UNKNOWN.
+ *  ft_diffInventory_v1             ADMIN VIEW_EVIDENCE  {fromSeq, toSeq}            semantic difference; a section not complete on both sides is NOT_COMPARABLE.
+ * No write to Jira, no new scope (read:jira-work covers the field reads), no personal data stored (accounts are counted). Not a certification, not a savings figure.
+ */
+import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
+import { accountSectionAndGroups, collectFields, collectTrashed, effectiveAccessReview, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
+import { listIndex, readSnapshot, requestHashOf, saveSnapshot, type IndexEntry } from '../../../infra/enterprise/inventoryStore';
+import { buildInventoryPayload, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
+import { accessDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
+import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
+import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
+import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
+
+export type InventoryPortProvider = () => AdminInventoryPort;
+type Json = Record<string, unknown>;
+const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
+const payloadOf = (r: unknown): Json => plain(plain(r)?.payload) ?? {};
+const at = (c: EnterpriseCall) => new Date(c.deps.clock.nowMs()).toISOString();
+const ok = (c: EnterpriseCall, data: unknown) => ({ ok: true as const, generatedAtUtc: at(c), data });
+const bad = (c: EnterpriseCall, code: string, reasons: string[] = []) => ({ ok: false as const, code, message: code, reasons, generatedAtUtc: at(c) });
+const noFields = (r: unknown) => Object.keys(payloadOf(r)).length > 0;
+const REQUEST_ID = /^[A-Za-z0-9._-]{8,64}$/;
+const emit = (e: AuditEvent) => console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+const auditOf = (c: EnterpriseCall, kind: string, subject: string, reason: string): AuditEvent => {
+  const occurredAtUtc = at(c); const body = { kind, occurredAtUtc, subject, reason };
+  return { eventId: sha256Hex(canonicalJson(body)).slice(0, 32), occurredAtUtc, kind, actor: NO_ACTOR, capability: 'COLLECT', outcome: 'ALLOWED', subjectRef: subject, evidenceContentHash: null, reasonCode: reason };
+};
+
+export function createInventoryModule(portOf: InventoryPortProvider): EnterpriseResolverModule {
+  const access: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const r = await effectiveAccessReview(call.deps.kv); return ok(call, { ...r, display: accessDisplay(r) }); })());
+  const hygiene: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const h = await hygieneView(call.deps.kv); return ok(call, { ...h, display: hygieneDisplay(h) }); })());
+
+  const collect: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'clientRequestId') || typeof p.clientRequestId !== 'string' || !REQUEST_ID.test(p.clientRequestId)) return bad(call, 'REQUEST_INVALID', ['CLIENT_REQUEST_ID_INVALID']);
+    const kv = call.deps.kv; const clientRequestId = p.clientRequestId;
+    const existing = (await listIndex(kv)).entries.find((e) => e.requestHash === requestHashOf(clientRequestId));
+    if (existing) return ok(call, { status: 'REPLAY', seq: existing.seq, recordId: existing.recordId, contentHash: existing.contentHash, reevaluationTriggers: [] });
+    const port = portOf();
+    const fields = await collectFields(port); const trashed = await collectTrashed(port);
+    const acc = await accountSectionAndGroups(kv);
+    let built: ReturnType<typeof buildInventoryPayload> | null = null;
+    const saved = await saveSnapshot(kv, { clientRequestId, nowIso: at(call), build: (seq) => (built = buildInventoryPayload({
+      seq, runId: acc.status === 'OK' ? acc.runId : null, runContentHash: acc.status === 'OK' ? acc.runContentHash : null, accounts: acc.status === 'OK' ? acc.accounts : null, groupNames: acc.status === 'OK' ? acc.groupNames : null,
+      fields, trashed,
+    })) });
+    if (saved.status === 'REFUSED') return bad(call, saved.code === 'CONFLICT' ? 'CONFLICT' : saved.code === 'HISTORY_LIMIT' ? 'HISTORY_LIMIT' : 'INVENTORY_REFUSED', saved.detail);
+    const event = auditOf(call, 'INVENTORY_SNAPSHOT_SAVED', `inventory#${saved.seq}`, saved.status); if (saved.status === 'CREATED') emit(event);
+    let change: Json | null = null; const triggers: string[] = [];
+    if (saved.status === 'CREATED' && saved.seq > 1) {
+      const idx = (await listIndex(kv)).entries; const prev = idx.find((e) => e.seq === saved.seq - 1); const cur = idx.find((e) => e.seq === saved.seq);
+      const a = prev ? await readSnapshot(kv, prev) : null; const b = cur ? await readSnapshot(kv, cur) : null;
+      if (a && b) { const d = diffInventory(a.payload, b.payload); change = { fieldsAdded: d.fields.status === 'COMPARED' ? d.fields.added.length : null, fieldsRemoved: d.fields.status === 'COMPARED' ? d.fields.removed.length : null, fieldsChanged: d.fields.status === 'COMPARED' ? d.fields.changed.length : null, diffHash: d.diffHash }; if (d.fields.status === 'COMPARED' && (d.fields.added.length + d.fields.removed.length + d.fields.changed.length) > 0) triggers.push('INVENTORY_CHANGED'); }
+    }
+    return ok(call, { status: saved.status, seq: saved.seq, recordId: saved.recordId, contentHash: saved.contentHash, fieldsState: built ? built.fields.state : null, fieldsReason: built ? built.fields.reason : null, trashedState: built ? built.trashedFields.state : null, changeSincePrevious: change, reevaluationTriggers: triggers, auditEventIds: [event.eventId] });
+  };
+
+  const list: EnterpriseHandler = async (request, call) => {
+    if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+    const { entries, invalid, truncated } = await listIndex(call.deps.kv);
+    return ok(call, { snapshots: entries.map((e) => ({ seq: e.seq, recordId: e.recordId, contentHash: e.contentHash, createdAtUtc: e.createdAtUtc })), invalidEntries: invalid, truncated });
+  };
+  const pick = async (call: EnterpriseCall, seq: number | null): Promise<{ e: IndexEntry; s: NonNullable<Awaited<ReturnType<typeof readSnapshot>>> } | { err: string }> => {
+    const { entries } = await listIndex(call.deps.kv);
+    const e = seq === null ? entries[entries.length - 1] : entries.find((x) => x.seq === seq);
+    if (!e) return { err: 'SNAPSHOT_NOT_FOUND' };
+    const s = await readSnapshot(call.deps.kv, e);
+    return s ? { e, s } : { err: 'SNAPSHOT_UNREADABLE_OR_ALTERED' };
+  };
+  const getOne: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'seq') || (p.seq !== undefined && (!Number.isInteger(p.seq) || (p.seq as number) < 1 || (p.seq as number) > 1_000_000))) return bad(call, 'REQUEST_INVALID', ['SEQ_INVALID']);
+    const r = await pick(call, p.seq === undefined ? null : (p.seq as number));
+    if ('err' in r) return bad(call, r.err);
+    const out = { seq: r.e.seq, recordId: r.e.recordId, contentHash: r.e.contentHash, createdAtUtc: r.e.createdAtUtc, snapshot: r.s.payload, candidates: fieldCandidates(r.s.payload.fields.items, call.deps.clock.nowMs()) };
+    return ok(call, { ...out, display: snapshotDisplay(out) });
+  };
+  const diff: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'fromSeq' && k !== 'toSeq') || !Number.isInteger(p.fromSeq) || !Number.isInteger(p.toSeq) || (p.fromSeq as number) < 1 || (p.toSeq as number) < 1 || (p.fromSeq as number) >= (p.toSeq as number)) return bad(call, 'REQUEST_INVALID', ['SEQ_RANGE_INVALID']);
+    const a = await pick(call, p.fromSeq as number), b = await pick(call, p.toSeq as number);
+    if ('err' in a) return bad(call, a.err, ['FROM']); if ('err' in b) return bad(call, b.err, ['TO']);
+    return ok(call, diffInventory(a.s.payload, b.s.payload));
+  };
+
+  return {
+    name: 'inventory',
+    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff },
+    classification: {
+      ft_getEffectiveAccessReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getHygieneView_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_collectInventory_v1: { class: 'ADMIN', capability: 'COLLECT' },
+      ft_listInventorySnapshots_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getInventorySnapshot_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_diffInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+    },
+  };
+}
+
+/** Production provider: the administrator port, loaded lazily (the only `asUser` file of the collection plane; never imported by a scheduled or queue entry). */
+const forgeInventoryPort: InventoryPortProvider = () => (require('../../../infra/enterprise/collectionForgeAdmin') as typeof import('../../../infra/enterprise/collectionForgeAdmin')).forgeAdminInventoryPort();
+export const inventoryModule: EnterpriseResolverModule = createInventoryModule(forgeInventoryPort);

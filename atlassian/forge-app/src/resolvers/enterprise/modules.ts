@@ -15,6 +15,7 @@ import { createCampaignsModule } from './modules/campaigns';
 import { decisionsModule, approvalSeparationCheck, type DecisionsDeps } from './modules/decisions';
 import { reportingModule } from './modules/reporting';
 import { policyModule } from './modules/policy';
+import { inventoryModule } from './modules/inventory';
 
 const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
   'ft_assignRole_v1', 'ft_revokeRole_v1', 'ft_recordDecision_v1', 'ft_recordApproval_v1', 'ft_createException_v1', 'ft_renewException_v1', 'ft_revokeException_v1', 'ft_saveRemediation_v1', 'ft_submitVerification_v1',
@@ -41,4 +42,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule].map(declareWiring));

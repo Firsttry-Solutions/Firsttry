@@ -22,3 +22,12 @@ export function forgeAdminGrantsPort(): AdminGrantsPort {
     projectRole: (key, id) => get(route`/rest/api/3/project/${key}/role/${id}`),
   };
 }
+
+/** The administrator's field inventory reads (R68 slices 4-5): two read-only GETs as the invoking user (read:jira-work). Same lazy, administrator-only reachability as the ports above. */
+export function forgeAdminInventoryPort(): import('./inventoryService').AdminInventoryPort {
+  const get = (r: any) => (api as any).asUser().requestJira(r, { headers: { Accept: 'application/json' } });
+  return {
+    fields: (startAt, max) => get(route`/rest/api/3/field/search?startAt=${startAt}&maxResults=${max}&expand=lastUsed,screensCount,contextsCount`),
+    trashedFields: (startAt, max) => get(route`/rest/api/3/field/search/trashed?startAt=${startAt}&maxResults=${max}`),
+  };
+}

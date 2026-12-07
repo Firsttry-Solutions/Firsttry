@@ -1,0 +1,124 @@
+/**
+ * Configuration inventory (R68 objective 4000, slices 2-5; X01/X02/X05/X06): PURE normalisation, hygiene candidates, snapshot payload, validation and semantic diff.
+ *
+ * What this models and what it does NOT claim:
+ *  - Every figure is OBSERVED (read from Jira or from a committed run) or UNKNOWN. A candidate is a lead for an administrator to check, never proof: "no screen observed" is not "unused",
+ *    "same name" is not "duplicate", an inactive ACCOUNT STATE is not inactivity of use (no last-activity data is read), a group never seen in a scheme grant may be used elsewhere.
+ *  - No personal data: accounts are counted by type and active state only; no account identifier, name or e-mail is read into a snapshot.
+ *  - A snapshot is a bounded version of the observed inventory. Fields beyond the record budget are counted as not stored and the section is PARTIAL (never silently shortened).
+ *  - The diff compares like with like: a section that is not COMPLETE on either side is NOT_COMPARABLE (the same principle as the drift engine), never an empty change list.
+ */
+import { canonicalJson, byteLength, sha256Hex } from '../canonical';
+
+export type SectionState = 'COMPLETE' | 'PARTIAL' | 'UNKNOWN';
+export const INVENTORY_SCHEMA = 'ft.inventory@1' as const;
+export const MAX_FIELD_PAGES = 20;
+export const FIELD_PAGE_SIZE = 50;
+/** Ceiling for the serialised snapshot payload (the POLICY_EVAL record budget is 64 KiB for the whole record; the envelope takes the rest). */
+export const SNAPSHOT_PAYLOAD_BUDGET_BYTES = 56 * 1024;
+export const MAX_GROUPS_STORED = 300;
+
+export interface FieldEntry { readonly i: string; readonly n: string; readonly t: string; readonly c: boolean; readonly s: number | null; readonly x: number | null; readonly u: 'TRACKED' | 'NO_INFORMATION' | 'UNKNOWN'; readonly d: string | null; readonly r: boolean }
+export interface AccountSection { readonly state: SectionState; readonly total: number; readonly active: number; readonly inactive: number; readonly byType: { readonly [t: string]: number } }
+export interface InventoryPayload {
+  readonly event: 'INVENTORY_SNAPSHOT'; readonly schema: typeof INVENTORY_SCHEMA; readonly seq: number; readonly source: { readonly runId: string | null; readonly runContentHash: string | null };
+  readonly accounts: AccountSection;
+  readonly groups: { readonly state: SectionState; readonly basis: 'OBSERVED_IN_PERMISSION_SCHEME_GRANTS'; readonly names: readonly string[]; readonly totalObserved: number };
+  readonly fields: { readonly state: SectionState; readonly reason: string | null; readonly readCount: number; readonly storedCount: number; readonly items: readonly FieldEntry[] };
+  readonly trashedFields: { readonly state: SectionState; readonly reason: string | null; readonly readCount: number; readonly items: ReadonlyArray<{ readonly i: string; readonly n: string; readonly d: string | null }> };
+}
+
+const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null);
+const DATE = /^\d{4}-\d{2}-\d{2}/;
+
+/** Normalises one /rest/api/3/field/search value. Returns null for an entry without a usable id (counted by the caller as unreadable, never invented). */
+export function normaliseField(raw: unknown): FieldEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as { id?: unknown; name?: unknown; schema?: { type?: unknown; custom?: unknown } | null; isLocked?: unknown; screensCount?: unknown; contextsCount?: unknown; lastUsed?: { type?: unknown; value?: unknown } | null };
+  const id = typeof o.id === 'string' ? o.id : ''; if (!/^[A-Za-z0-9_.-]{1,100}$/.test(id)) return null;
+  const lu = o.lastUsed && typeof o.lastUsed === 'object' ? o.lastUsed : null;
+  const u: FieldEntry['u'] = lu === null ? 'UNKNOWN' : lu.type === 'TRACKED' ? 'TRACKED' : lu.type === 'NO_INFORMATION' ? 'NO_INFORMATION' : 'UNKNOWN';
+  const d = u === 'TRACKED' && typeof lu?.value === 'string' && DATE.test(lu.value) ? lu.value.slice(0, 10) : null;
+  return { i: id, n: str(o.name, 120), t: str(o.schema?.type, 40) || 'unknown', c: id.startsWith('customfield_') || o.schema?.custom !== undefined && o.schema?.custom !== null, s: num(o.screensCount), x: num(o.contextsCount), u, d, r: o.isLocked === true };
+}
+export function normaliseTrashed(raw: unknown): { i: string; n: string; d: string | null } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as { id?: unknown; name?: unknown; trashedDate?: unknown };
+  const id = typeof o.id === 'string' ? o.id : ''; if (!/^[A-Za-z0-9_.-]{1,100}$/.test(id)) return null;
+  return { i: id, n: str(o.name, 120), d: typeof o.trashedDate === 'string' && DATE.test(o.trashedDate) ? o.trashedDate.slice(0, 10) : null };
+}
+
+const normName = (n: string): string => n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export interface FieldCandidates {
+  readonly duplicateNameCandidates: ReadonlyArray<{ readonly name: string; readonly fieldIds: readonly string[]; readonly label: 'OBSERVED_SAME_NAME_AND_TYPE' }>;
+  readonly noScreenCandidates: ReadonlyArray<{ readonly id: string; readonly name: string; readonly label: 'OBSERVED_ON_NO_SCREEN'; readonly lastUsed: 'TRACKED' | 'NO_INFORMATION' | 'UNKNOWN'; readonly lastUsedDate: string | null; readonly usageElsewhere: 'UNKNOWN' }>;
+  readonly usageUnknown: number; readonly statement: string;
+}
+export const CANDIDATE_STATEMENT = 'Candidates are leads to check, not findings. "On no screen" does not show a field is unused (automation, filters, apps, boards and issues are not read); "same name and type" does not show two fields are redundant. Anything not observed is UNKNOWN.';
+const DAY = 86_400_000;
+/** Custom, unlocked fields only. A field with tracked last use within `recentDays` is never a no-screen candidate. */
+export function fieldCandidates(fields: readonly FieldEntry[], nowMs: number, recentDays = 365): FieldCandidates {
+  const custom = fields.filter((f) => f.c);
+  const by = new Map<string, FieldEntry[]>();
+  for (const f of custom) { const k = `${normName(f.n)}|${f.t}`; if (normName(f.n) === '') continue; by.set(k, [...(by.get(k) ?? []), f]); }
+  const dup = [...by.values()].filter((g) => g.length > 1).map((g) => ({ name: g[0].n, fieldIds: g.map((f) => f.i).sort(), label: 'OBSERVED_SAME_NAME_AND_TYPE' as const })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const recent = (f: FieldEntry) => f.u === 'TRACKED' && f.d !== null && nowMs - Date.parse(f.d) < recentDays * DAY;
+  const none = custom.filter((f) => !f.r && f.s === 0 && !recent(f)).map((f) => ({ id: f.i, name: f.n, label: 'OBSERVED_ON_NO_SCREEN' as const, lastUsed: f.u, lastUsedDate: f.d, usageElsewhere: 'UNKNOWN' as const })).sort((a, b) => (a.id < b.id ? -1 : 1));
+  return { duplicateNameCandidates: dup, noScreenCandidates: none, usageUnknown: custom.filter((f) => f.s === null).length, statement: CANDIDATE_STATEMENT };
+}
+
+/** Builds the payload; the field list is cut ONLY to fit the budget and the cut is stated (storedCount < readCount, section PARTIAL). */
+export function buildInventoryPayload(i: {
+  seq: number; runId: string | null; runContentHash: string | null; accounts: AccountSection | null; groupNames: readonly string[] | null;
+  fields: { entries: readonly FieldEntry[]; complete: boolean; reason: string | null; unreadable: number } | null; trashed: { entries: ReadonlyArray<{ i: string; n: string; d: string | null }>; complete: boolean; reason: string | null } | null;
+}): InventoryPayload {
+  const groups = [...new Set(i.groupNames ?? [])].sort();
+  const fieldsAll = i.fields ? [...i.fields.entries].sort((a, b) => (a.i < b.i ? -1 : a.i > b.i ? 1 : 0)) : [];
+  const trashedAll = i.trashed ? [...i.trashed.entries].sort((a, b) => (a.i < b.i ? -1 : 1)) : [];
+  const make = (nf: number): InventoryPayload => ({
+    event: 'INVENTORY_SNAPSHOT', schema: INVENTORY_SCHEMA, seq: i.seq, source: { runId: i.runId, runContentHash: i.runContentHash },
+    accounts: i.accounts ?? { state: 'UNKNOWN', total: 0, active: 0, inactive: 0, byType: {} },
+    groups: { state: i.groupNames === null ? 'UNKNOWN' : 'PARTIAL', basis: 'OBSERVED_IN_PERMISSION_SCHEME_GRANTS', names: groups.slice(0, MAX_GROUPS_STORED), totalObserved: groups.length },
+    fields: { state: i.fields === null ? 'UNKNOWN' : i.fields.complete && i.fields.unreadable === 0 && nf === fieldsAll.length ? 'COMPLETE' : 'PARTIAL',
+      reason: i.fields === null ? 'FIELDS_NOT_READ' : nf < fieldsAll.length ? 'RECORD_BUDGET' : i.fields.unreadable > 0 ? 'UNREADABLE_ENTRIES' : i.fields.reason, readCount: fieldsAll.length, storedCount: nf, items: fieldsAll.slice(0, nf) },
+    trashedFields: { state: i.trashed === null ? 'UNKNOWN' : i.trashed.complete ? 'COMPLETE' : 'PARTIAL', reason: i.trashed === null ? 'TRASHED_NOT_READ' : i.trashed.reason, readCount: trashedAll.length, items: trashedAll.slice(0, 200) },
+  });
+  let lo = 0, hi = fieldsAll.length;   // the largest prefix that fits the budget
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (byteLength(canonicalJson(make(mid))) <= SNAPSHOT_PAYLOAD_BUDGET_BYTES) lo = mid; else hi = mid - 1; }
+  return make(lo);
+}
+
+export function validateInventoryPayload(p: unknown): p is InventoryPayload {
+  const o = p as InventoryPayload | null;
+  return !!o && typeof o === 'object' && o.event === 'INVENTORY_SNAPSHOT' && o.schema === INVENTORY_SCHEMA && Number.isInteger(o.seq) && o.seq >= 1 && !!o.accounts && !!o.groups && Array.isArray(o.groups.names)
+    && !!o.fields && Array.isArray(o.fields.items) && !!o.trashedFields && Array.isArray(o.trashedFields.items);
+}
+
+export type SectionDiff<T> = { status: 'COMPARED'; added: T[]; removed: T[]; changed: Array<{ id: string; changes: string[] }> } | { status: 'NOT_COMPARABLE'; reason: string };
+export interface InventoryDiff { readonly fromSeq: number; readonly toSeq: number; readonly accounts: { status: 'COMPARED'; delta: { total: number; active: number; inactive: number } } | { status: 'NOT_COMPARABLE'; reason: string }; readonly groups: SectionDiff<string>; readonly fields: SectionDiff<{ id: string; name: string }>; readonly trashedFields: SectionDiff<{ id: string; name: string }>; readonly diffHash: string; readonly statement: string }
+export const DIFF_STATEMENT = 'Differences are between two observed inventories. A section that was not complete on both sides is NOT_COMPARABLE; no change is inferred from missing data, and who changed anything is not known.';
+
+function listDiff<T extends { id: string; name: string; sig: string }>(a: T[], b: T[], aOk: boolean, bOk: boolean, label: string): SectionDiff<{ id: string; name: string }> {
+  if (!aOk || !bOk) return { status: 'NOT_COMPARABLE', reason: `${label}_NOT_COMPLETE_ON_${!aOk && !bOk ? 'BOTH_SIDES' : !aOk ? 'FROM_SIDE' : 'TO_SIDE'}` };
+  const am = new Map(a.map((x) => [x.id, x])), bm = new Map(b.map((x) => [x.id, x]));
+  const added = [...bm.values()].filter((x) => !am.has(x.id)).map((x) => ({ id: x.id, name: x.name })).sort((p, q) => (p.id < q.id ? -1 : 1));
+  const removed = [...am.values()].filter((x) => !bm.has(x.id)).map((x) => ({ id: x.id, name: x.name })).sort((p, q) => (p.id < q.id ? -1 : 1));
+  const changed: Array<{ id: string; changes: string[] }> = [];
+  for (const [id, x] of am) { const y = bm.get(id); if (y && x.sig !== y.sig) changed.push({ id, changes: describeChange(x.sig, y.sig) }); }
+  return { status: 'COMPARED', added, removed, changed: changed.sort((p, q) => (p.id < q.id ? -1 : 1)) };
+}
+const describeChange = (x: string, y: string): string[] => { const xs = x.split('|'), ys = y.split('|'); const names = ['name', 'type', 'screens', 'contexts', 'locked', 'trashedDate']; return xs.map((v, k) => (v !== ys[k] ? names[k] ?? `attr${k}` : '')).filter(Boolean); };
+
+export function diffInventory(from: InventoryPayload, to: InventoryPayload): InventoryDiff {
+  const fe = (f: FieldEntry) => ({ id: f.i, name: f.n, sig: [f.n, f.t, f.s, f.x, f.r].join('|') });
+  const te = (f: { i: string; n: string; d: string | null }) => ({ id: f.i, name: f.n, sig: [f.n, '', '', '', '', f.d].join('|') });
+  const accOk = from.accounts.state === 'COMPLETE' && to.accounts.state === 'COMPLETE';
+  const accounts: InventoryDiff['accounts'] = accOk ? { status: 'COMPARED', delta: { total: to.accounts.total - from.accounts.total, active: to.accounts.active - from.accounts.active, inactive: to.accounts.inactive - from.accounts.inactive } } : { status: 'NOT_COMPARABLE', reason: 'ACCOUNTS_NOT_COMPLETE_ON_A_SIDE' };
+  const groups: SectionDiff<string> = from.groups.state === 'UNKNOWN' || to.groups.state === 'UNKNOWN' || from.groups.totalObserved > from.groups.names.length || to.groups.totalObserved > to.groups.names.length ? { status: 'NOT_COMPARABLE', reason: 'GROUPS_NOT_COMPLETE_ON_A_SIDE' }
+    : { status: 'COMPARED', added: to.groups.names.filter((g) => !from.groups.names.includes(g)), removed: from.groups.names.filter((g) => !to.groups.names.includes(g)), changed: [] };
+  const fields = listDiff(from.fields.items.map(fe), to.fields.items.map(fe), from.fields.state === 'COMPLETE', to.fields.state === 'COMPLETE', 'FIELDS');
+  const trashedFields = listDiff(from.trashedFields.items.map(te), to.trashedFields.items.map(te), from.trashedFields.state === 'COMPLETE', to.trashedFields.state === 'COMPLETE', 'TRASHED');
+  const body = { fromSeq: from.seq, toSeq: to.seq, accounts, groups, fields, trashedFields };
+  return { ...body, diffHash: sha256Hex(canonicalJson(body)), statement: DIFF_STATEMENT };
+}

@@ -358,6 +358,7 @@ import './snapshot_ui/snapshot_ui.css';
 import { renderEnterpriseGovernancePanel as EnterpriseGovernancePanel } from './components/EnterpriseGovernancePanel';
 import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
 import { renderCollectionPreflight } from './components/CollectionPreflightPanel';
+import { renderReview } from './components/ReviewPanel';
 
 // Import shared status schema and normalizer (CRITICAL to prevent UI crashes)
 import { normalizeStatusV1, EMPTY_STATUS_V1, GovernanceStatusV1 } from '../../shared/statusSchema';
@@ -3422,6 +3423,38 @@ async function proceedWithBoot() {
                     _cgHost.replaceChildren(...(node ? [node] : []));
                 };
                 void _cgLoad().catch(() => { _cgHost.replaceChildren(); });
+                // Administrator reviews (slices 2-5): on request only (no automatic reads). Each display is built by the server; this code only places it. A refusal renders nothing.
+                const _rvHost = document.createElement('div');
+                _rvHost.id = 'ft-admin-reviews-mount';
+                const _rvBtn = document.createElement('button');
+                _rvBtn.type = 'button'; _rvBtn.textContent = 'Show administrator reviews';
+                _rvBtn.setAttribute('style', 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:8px 0;');
+                const _rvOut = document.createElement('div'); _rvOut.setAttribute('aria-live', 'polite');
+                _rvBtn.addEventListener('click', () => {
+                    void (async () => {
+                        const nodes: HTMLElement[] = [];
+                        for (const key of ['ft_getEffectiveAccessReview_v1', 'ft_getHygieneView_v1', 'ft_getInventorySnapshot_v1']) {
+                            const r = await safeInvoke(key, {}, FT_UI_REQ_ID);
+                            const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                            if (n) nodes.push(n);
+                        }
+                        _rvOut.replaceChildren(...nodes);
+                    })().catch(() => { _rvOut.replaceChildren(); });
+                });
+                const _snBtn = document.createElement('button');
+                _snBtn.type = 'button'; _snBtn.textContent = 'Take field inventory snapshot';
+                _snBtn.setAttribute('style', _rvBtn.getAttribute('style') + 'margin-left:8px;');
+                const _snOut = document.createElement('p'); _snOut.setAttribute('role', 'status'); _snOut.setAttribute('aria-live', 'polite');
+                _snBtn.addEventListener('click', () => {
+                    _snBtn.disabled = true;
+                    void (async () => {
+                        // One click, one request id: a repeated delivery of the same click is a replay on the server.
+                        const r = await safeInvoke('ft_collectInventory_v1', { clientRequestId: `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}` }, FT_UI_REQ_ID);
+                        _snOut.textContent = r && r.ok && r.data ? `Snapshot version ${String(r.data.seq)} saved (fields: ${String(r.data.fieldsState)}).` : 'The snapshot could not be taken. Nothing was saved.';
+                    })().catch(() => { _snOut.textContent = 'The snapshot could not be taken. Nothing was saved.'; }).finally(() => { _snBtn.disabled = false; });
+                });
+                _rvHost.append(_rvBtn, _snBtn, _snOut, _rvOut);
+                _ftEclMount.appendChild(_rvHost);
             } catch (cgErr: any) {
                 console.info('[FT_PROOF] UI_COLLECTION_GUIDANCE_NOT_RENDERED=1');
             }

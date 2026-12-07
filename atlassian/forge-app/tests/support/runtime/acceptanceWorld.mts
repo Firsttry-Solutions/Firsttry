@@ -19,6 +19,7 @@ import { InMemoryGovernanceStore } from '../../../src/domain/enterprise/decision
 import { counterRandom, scriptedTransport, syntheticInstallSecret, request, LICENSE, CLOUD_A, type ProbeScript } from '../enterprise/runtime.mts';
 import { syntheticInstallSecret as synSecret } from '../enterprise/syntheticActors.mts';
 import { WhereConditions } from '@forge/kvs';
+import { createInventoryModule } from '../../../src/resolvers/enterprise/modules/inventory';
 
 export { TINY, LICENSE, CLOUD_A };
 export interface AcceptanceOptions extends RigOptions { identity?: 'ON' | 'OFF'; probe?: ProbeScript }
@@ -35,7 +36,7 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
     installActorSecret: (o.identity ?? 'OFF') === 'ON' ? (synSecret ?? syntheticInstallSecret)('synthetic-install-secret-acceptance') : undefined,
   });
   const storage = createStorageModule();
-  const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule].map(declareWiring);
+  const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, createInventoryModule(() => ({ fields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search?startAt=${a}&maxResults=${m}&expand=lastUsed,screensCount,contextsCount`) as any, trashedFields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search/trashed?startAt=${a}&maxResults=${m}`) as any }))].map(declareWiring);
   const defs: Record<string, (r: unknown) => Promise<any>> = {};
   const errors: Array<{ key: string; stage: string; error: unknown }> = [];
   const keys = registerEnterpriseModules({ define: (k, f) => { defs[k] = f as never; } }, modules, deps, { onError: (key: string, stage: string, error: unknown) => { errors.push({ key, stage, error }); } } as never);

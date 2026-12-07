@@ -78,6 +78,8 @@ export class FakeJira {
   private readonly lastBody = new Map<string, unknown>();
   private readonly perSecond = new Map<string, number>();
 
+  /** R68 inventory: the field catalogue served by /field/search and /field/search/trashed (empty unless a test sets it). `failAfterPages` makes the field listing answer 500 after that many pages. */
+  fieldData: { fields: unknown[]; trashed: unknown[]; failAfterPages: number | null; pagesServed: number } = { fields: [], trashed: [], failAfterPages: null, pagesServed: 0 };
   private current: SyntheticTenant;
   constructor(private readonly ctx: HarnessContext, tenant: SyntheticTenant, opts: FakeJiraOptions = {}) {
     this.current = tenant;
@@ -112,6 +114,17 @@ export class FakeJira {
         const startAt = Number(q.get('startAt') ?? 0), max = Math.min(Number(q.get('maxResults') ?? 50), 1000);
         const size = this.shortPage(startAt) ? Math.max(1, Math.floor(max * 0.6)) : max;
         return { status: 200, body: t.accounts.slice(startAt, startAt + size).map((a) => ({ accountId: a.accountId, accountType: a.accountType, active: a.active })) };
+      } };
+    }
+    if (p === '/rest/api/3/field/search' || p === '/rest/api/3/field/search/trashed') {
+      const list = p.endsWith('/trashed') ? this.fieldData.trashed : this.fieldData.fields;
+      return { label: 'field/search', latencyKey: 'projects', run: () => {
+        if (identity !== 'user') return { status: 403, body: {} };
+        const startAt = Number(q.get('startAt') ?? 0), max = Math.min(Number(q.get('maxResults') ?? 50), 100);
+        if (this.fieldData.failAfterPages !== null && this.fieldData.pagesServed >= this.fieldData.failAfterPages) return { status: 500, body: {} };
+        this.fieldData.pagesServed++;
+        const values = list.slice(startAt, startAt + max);
+        return { status: 200, body: { startAt, maxResults: max, total: list.length, isLast: startAt + values.length >= list.length, values } };
       } };
     }
     if (p === '/rest/api/3/project/search') {
