@@ -357,6 +357,7 @@ import './snapshot_ui/snapshot_ui.css';
 // Prevents tree-shaker from dropping EnterpriseGovernancePanel and all ECL-1..8 engines
 import { renderEnterpriseGovernancePanel as EnterpriseGovernancePanel } from './components/EnterpriseGovernancePanel';
 import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
+import { renderCollectionPreflight } from './components/CollectionPreflightPanel';
 
 // Import shared status schema and normalizer (CRITICAL to prevent UI crashes)
 import { normalizeStatusV1, EMPTY_STATUS_V1, GovernanceStatusV1 } from '../../shared/statusSchema';
@@ -3412,7 +3413,12 @@ async function proceedWithBoot() {
                 const _cgLoad = async (): Promise<void> => {
                     const r = await safeInvoke('ft_getCollectionStatus_v1', {}, FT_UI_REQ_ID);
                     const jobs = r && r.ok && r.data && Array.isArray(r.data.activeJobs) ? r.data.activeJobs : [];
-                    const node = jobs.length > 0 ? renderCollectionGuidance(jobs[0].guidance, { onRefresh: () => { void _cgLoad(); } }) : null;
+                    let node = jobs.length > 0 ? renderCollectionGuidance(jobs[0].guidance, { onRefresh: () => { void _cgLoad(); } }) : null;
+                    if (!node && jobs.length === 0) {
+                        // No active job: show the server-built first-run preflight (UX-002). Render only.
+                        const pf = await safeInvoke('ft_getCollectionPreflight_v1', {}, FT_UI_REQ_ID);
+                        node = pf && pf.ok ? renderCollectionPreflight(pf.data, { onRefresh: () => { void _cgLoad(); } }) : null;
+                    }
                     _cgHost.replaceChildren(...(node ? [node] : []));
                 };
                 void _cgLoad().catch(() => { _cgHost.replaceChildren(); });

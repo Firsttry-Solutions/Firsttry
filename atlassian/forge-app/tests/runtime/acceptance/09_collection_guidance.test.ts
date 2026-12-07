@@ -3,6 +3,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';
 import { renderCollectionGuidance } from '../../../src/gadget-ui/src/components/CollectionGuidancePanel';
+import { renderCollectionPreflight } from '../../../src/gadget-ui/src/components/CollectionPreflightPanel';
 import { buildJobGuidance } from '../../../src/domain/enterprise/collection/jobGuidance';
 
 describe('guidance in the resolver output', () => {
@@ -16,6 +17,22 @@ describe('guidance in the resolver output', () => {
     const c = await a.call('ft_getCollectionStatus_v1', {});
     expect(c.ok).toBe(true); expect(Array.isArray(c.data.activeJobs)).toBe(true);
     for (const j of c.data.activeJobs) expect(j.guidance).toMatchObject({ code: expect.any(String), title: expect.any(String), nextStep: expect.any(String) });
+  });
+});
+
+describe('preflight panel (render only, accessible) over the real resolver output', () => {
+  it('renders the server checklist as an ordered list with words plus symbols, a polite live summary and a native button; malformed views render nothing', async () => {
+    const a = makeAcceptance();
+    const pf = await a.call('ft_getCollectionPreflight_v1', {});
+    const n = renderCollectionPreflight(pf.data, { onRefresh: () => undefined })!;
+    document.body.appendChild(n);
+    expect(n.getAttribute('aria-labelledby')).toBe('ft-pf-title'); expect(n.querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
+    const items = [...n.querySelectorAll('ol > li')]; expect(items.length).toBe(pf.data.checks.length);
+    for (const li of items) expect(li.querySelector('strong')!.textContent).toMatch(/^(✓ Ready|✕ Action required|\? Not established): /);
+    expect(n.querySelector('li[data-ft-check="JIRA_DATA_ACCESS"]')!.textContent).toContain('Not established');
+    expect(n.textContent).toContain(pf.data.statement); expect(n.querySelector('button')!.getAttribute('type')).toBe('button');
+    for (const bad of [null, {}, { canStart: true, statement: 's', checks: [] }, { canStart: true, statement: 's', checks: [{ id: 'x', state: 'GREEN', title: 't', detail: 'd', nextStep: null }] }]) expect(renderCollectionPreflight(bad)).toBeNull();
+    const evil = renderCollectionPreflight({ ...pf.data, checks: [{ ...pf.data.checks[0], detail: '<img src=x onerror=alert(1)>' }, ...pf.data.checks.slice(1)] })!; expect(evil.querySelector('img')).toBeNull();
   });
 });
 
