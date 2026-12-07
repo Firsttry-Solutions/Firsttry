@@ -33,6 +33,15 @@ FirstTry reads who can access which projects on your Jira Cloud site (users, pro
 
 **Upgrade from 2.2.0.** Release 3.0.0 asks for permissions that 2.2.0 did not, so it is not applied automatically. A Jira site administrator must approve the update in Jira (Apps, Manage apps). Atlassian does not send an e-mail for this approval; until an administrator approves it, the site stays on 2.2.0, which only adds an administration page.
 
+**To approve the update (Jira site administrator).**
+
+1. Open Apps, then Manage apps, and find FirstTry: Audit Evidence for Jira.
+2. Review the three permissions listed and choose Update.
+3. Open the app and run a collection.
+4. Compare the projects the app lists with the projects in Jira by project key. A matching count alone does not prove the same projects were read.
+
+**If the update is not approved.** The site stays on its current major version; Forge applies minor versions automatically within a major version, but a new major version is applied only after an administrator consents ([Atlassian: Forge app versions](https://developer.atlassian.com/platform/forge/versions/)). FirstTry does not promise to keep older major versions updated or supported indefinitely, and the project coverage reporting described above is available only in 3.0.0 or later.
+
 ---
 
 ## 3. Why the three permissions are needed

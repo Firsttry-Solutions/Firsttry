@@ -221,6 +221,14 @@
 <h2 id="2-install-or-upgrade">2. Install or upgrade<a href="#2-install-or-upgrade" class="anchor-link" aria-label="Link to section: 2. Install or upgrade">&#182;</a></h2>
 <p><strong>New installation.</strong> A Jira site administrator opens the app&#39;s Marketplace listing for Jira Cloud and selects <strong>Get it now</strong>, then approves the three permissions below.</p>
 <p><strong>Upgrade from 2.2.0.</strong> Release 3.0.0 asks for permissions that 2.2.0 did not, so it is not applied automatically. A Jira site administrator must approve the update in Jira (Apps, Manage apps). Atlassian does not send an e-mail for this approval; until an administrator approves it, the site stays on 2.2.0, which only adds an administration page.</p>
+<p><strong>To approve the update (Jira site administrator).</strong></p>
+<ol>
+<li>Open Apps, then Manage apps, and find FirstTry: Audit Evidence for Jira.</li>
+<li>Review the three permissions listed and choose Update.</li>
+<li>Open the app and run a collection.</li>
+<li>Compare the projects the app lists with the projects in Jira by project key. A matching count alone does not prove the same projects were read.</li>
+</ol>
+<p><strong>If the update is not approved.</strong> The site stays on its current major version; Forge applies minor versions automatically within a major version, but a new major version is applied only after an administrator consents (<a href="https://developer.atlassian.com/platform/forge/versions/">Atlassian: Forge app versions</a>). FirstTry does not promise to keep older major versions updated or supported indefinitely, and the project coverage reporting described above is available only in 3.0.0 or later.</p>
 <hr>
 <h2 id="3-why-the-three-permissions-are-needed">3. Why the three permissions are needed<a href="#3-why-the-three-permissions-are-needed" class="anchor-link" aria-label="Link to section: 3. Why the three permissions are needed">&#182;</a></h2>
 <table>
