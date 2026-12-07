@@ -77,3 +77,11 @@ describe('governance panel status words (r64 M02): one plain word per distinct b
     expect(new Set(cases.slice(0, 9).map(([e]) => eclDisplayStatus(e))).size).toBeGreaterThanOrEqual(6);
   });
 });
+
+describe('older score view wording (r64 M02)', () => {
+  it('the component table says MET, NOT MET or NOT ASSESSED, never PASS, FAIL or NOT EVALUATED', () => {
+    const src = readFileSync(join(__dirname, '../../../../src/gadget-ui/src/l0_snapshot_mapper.ts'), 'utf8');
+    expect(src).toMatch(/\\u2713 MET/); expect(src).toMatch(/\\u2717 NOT MET/); expect(src).toMatch(/\\u25CB NOT ASSESSED/);
+    expect(src).not.toMatch(/textContent = [^;]*(" PASS"|" FAIL"|NOT EVALUATED)/); expect(src).not.toMatch(/Checks marked NOT EVALUATED/);
+  });
+});

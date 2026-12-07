@@ -40,7 +40,7 @@ export interface HealthInput {
   readonly nowMs: number; readonly run: { readonly collectedAtMs: number; readonly datasetStates: Readonly<Record<string, string>> } | null;
   readonly findingsBySeverity: Readonly<Record<string, number>> | null; readonly projectsNotEvaluated: number;
   readonly sharedSchemes: ReadonlyArray<{ name: string; projectCount: number }>;
-  readonly accounts: { total: number; inactive: number } | null;
+  readonly accounts: { total: number; inactive: number; state?: 'COMPLETE' | 'PARTIAL' | 'UNKNOWN' } | null;
   readonly inventory: { duplicates: number; noScreen: number; fieldsState: string; seq: number; groupsNotInGrants?: number | null; duplicateIssueTypes?: number } | null;
 }
 export const HEALTH_STATEMENT = 'A prioritised work queue from observed data, by fixed rules. It is not a score, a rating or a compliance result. Items marked UNKNOWN say what could not be established. Estimated savings are not computed: licence and price data are not read.';
@@ -63,7 +63,7 @@ export function healthQueue(i: HealthInput): HealthItem[] {
   for (const [s, p] of sev) if ((f[s] ?? 0) > 0) q.push({ priority: p, category: 'ACCESS', basis: 'OBSERVED', title: `${f[s]} ${s.toLowerCase()}-severity access finding(s)`, why: 'Observed in permission schemes and project roles of the collected projects.', nextStep: 'Open the effective access review; review each finding with its owner.' });
   for (const s of i.sharedSchemes.filter((x) => x.projectCount >= SHARED_SCHEME_MIN_PROJECTS).slice(0, 5)) q.push({ priority: 'P3', category: 'CONFIGURATION', basis: 'OBSERVED', title: `Scheme "${s.name}" is shared by ${s.projectCount} projects`, why: 'A change to this scheme affects all of them.', nextStep: 'Check the impact view before changing it.' });
   if (i.accounts) {
-    if (i.accounts.inactive > 0) q.push({ priority: 'P3', category: 'ACCOUNTS', basis: 'OBSERVED', title: `${i.accounts.inactive} of ${i.accounts.total} accounts are inactive (account state)`, why: 'Candidates for a licence review. Last activity is not read, and savings are UNKNOWN.', nextStep: 'Check these accounts in Jira user management before any action.' });
+    if (i.accounts.inactive > 0) q.push({ priority: 'P3', category: 'ACCOUNTS', basis: 'OBSERVED', title: `${i.accounts.inactive} of ${i.accounts.total} accounts are inactive (account state)${i.accounts.state && i.accounts.state !== 'COMPLETE' ? ', partial list' : ''}`, why: `Candidates for a licence review. Last activity is not read, and savings are UNKNOWN.${i.accounts.state && i.accounts.state !== 'COMPLETE' ? ' The account list is not complete, so the real numbers may be higher.' : ''}`, nextStep: 'Check these accounts in Jira user management before any action.' });
   } else q.push({ priority: 'P3', category: 'ACCOUNTS', basis: 'UNKNOWN', title: 'Account state not available', why: 'No committed collection with accounts.', nextStep: 'Run a collection.' });
   if (i.inventory === null) q.push({ priority: 'P3', category: 'INVENTORY', basis: 'UNKNOWN', title: 'No field inventory snapshot yet', why: 'Duplicate and no-screen field candidates cannot be listed.', nextStep: 'Take a field inventory snapshot.' });
   else {

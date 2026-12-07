@@ -1,5 +1,6 @@
 /** Test world for Integration D: real registry + real Lane 5 central decision + Lane 3A campaign records + product snapshots. Synthetic actors and an in-test sealer only. */
-import { createHmac } from 'node:crypto';
+import { createHmac, createHash } from 'node:crypto';
+import { canonicalizeToJSON } from '../../../src/canonicalize';
 import { newWorld as newCampaignWorld, seedCampaign, mkDescriptor, adminCtx, TEMPLATE, DAY } from '../../__mocks__/campaign-fixtures';
 import { mkRef, testHmac, completeCoverage } from '../../__mocks__/enterprise-fixtures';
 import { registerEnterpriseModules, type EnterpriseDeps } from '../../../src/resolvers/enterprise/registry';
@@ -22,8 +23,10 @@ const HMAC = testHmac();
 export const actorOf = (name: string) => derivePseudonym(`SYN_${name}`, HMAC);
 const cov = (over: Record<string, unknown> = {}) => ({ version: 1, overall: 'COMPLETE', accounts: { state: 'COMPLETE' }, projects: { state: 'COMPLETE', basis: 'APP_LISTING_COMPARED_WITH_ADMINISTRATOR_LISTING_BY_PROJECT_ID' }, projectSchemeMapping: { state: 'COMPLETE' }, projectRoles: { state: 'COMPLETE' }, permissionSchemes: { state: 'COMPLETE' }, ...over });
 export const INV = [{ id: '10001', key: 'K10001' }, { id: '10002', key: 'K10002' }, { id: '10003', key: 'K10003' }];
-export const snapshot = (hex: string, at: string, findings: Array<[string, string]>, over: Record<string, unknown> = {}) => ({
-  canonicalHash: hex.repeat(64).slice(0, 64), projectInventory: INV, accessGrants: { status: 'EVALUATED', projects: INV.map((p) => ({ key: p.key })), findings: findings.map(([id, key]) => ({ id, severity: 'HIGH', appliesTo: [key] })) },
+/** The stored snapshot with a REAL canonical hash (the verification port refuses a snapshot whose content no longer hashes to the hash it records). */
+const withRealHash = (s: Record<string, any>) => ({ ...s, canonicalHash: createHash('sha256').update(canonicalizeToJSON({ ...s, canonicalHash: '' })).digest('hex') });
+export const snapshot = (hex: string, at: string, findings: Array<[string, string]>, over: Record<string, unknown> = {}) => withRealHash({
+  fixtureId: hex, canonicalHash: '', projectInventory: INV, accessGrants: { status: 'EVALUATED', projects: INV.map((p) => ({ key: p.key })), findings: findings.map(([id, key]) => ({ id, severity: 'HIGH', appliesTo: [key] })) },
   collection: { collectedAtUtc: at, coverage: cov() }, ...over,
 });
 export const BOTH: Array<[string, string]> = [['PUBLIC_PROJECT_ACCESS', 'K10001'], ['ANY_LOGGED_IN_BROWSE', 'K10002']];

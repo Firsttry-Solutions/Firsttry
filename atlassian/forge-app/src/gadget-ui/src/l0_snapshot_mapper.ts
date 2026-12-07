@@ -526,7 +526,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         scoreBasis.style.cssText = "margin:4px 0 0 0;font-size:12px;color:#555;";
         scoreBasis.textContent = metrics.assessmentComplete
           ? "All four checks were evaluated."
-          : `Assessment incomplete: only ${metrics.evaluatedPoints} of 100 points could be evaluated. Checks marked NOT EVALUATED earn no points and are not counted as failures.`;
+          : `Assessment incomplete: only ${metrics.evaluatedPoints} of 100 points could be evaluated. Checks marked NOT ASSESSED earn no points and are not counted as not met.`;
         scoreRow.appendChild(scoreBasis);
         execSection.appendChild(scoreRow);
 
@@ -560,7 +560,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           tdL.style.color = "#333";
           tr.appendChild(tdL);
           const tdR = document.createElement("td");
-          tdR.textContent = st === "PASS" ? "\u2713 PASS" : st === "FAIL" ? "\u2717 FAIL" : "\u25CB NOT EVALUATED";
+          tdR.textContent = st === "PASS" ? "\u2713 MET" : st === "FAIL" ? "\u2717 NOT MET" : "\u25CB NOT ASSESSED";
           tdR.style.padding = "6px 12px";
           tdR.style.fontFamily = "monospace";
           tdR.style.whiteSpace = "nowrap";

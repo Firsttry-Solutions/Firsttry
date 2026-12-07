@@ -211,7 +211,7 @@ export async function healthView(kv: KvStore, nowMs: number) {
     nowMs, run: deep.status === 'OK' ? { collectedAtMs: Date.parse(deep.collectedAtUtc), datasetStates: deep.datasetStates } : null,
     findingsBySeverity: deep.status === 'OK' ? sev : null, projectsNotEvaluated: deep.status === 'OK' ? deep.projectsFailed : 0,
     sharedSchemes: dep ? dep.schemes.map((s) => ({ name: s.name, projectCount: s.projectCount })) : [],
-    accounts: acc.status === 'OK' ? { total: acc.accounts.total, inactive: acc.accounts.inactive } : null,
+    accounts: acc.status === 'OK' ? { total: acc.accounts.total, inactive: acc.accounts.inactive, state: acc.accounts.state } : null,
     inventory: last ? { duplicates: cand ? cand.duplicateNameCandidates.length : 0, noScreen: cand ? cand.noScreenCandidates.length : 0, fieldsState: last.payload.fields.state, seq: last.payload.seq, groupsNotInGrants: cc && cc.groupsNotInGrants ? cc.groupsNotInGrants.length : null, duplicateIssueTypes: cc ? cc.duplicateIssueTypes.length : 0 } : null,
   });
   return { status: 'OK' as const, statement: HEALTH_STATEMENT, items: queue.slice(0, 50), itemsTotal: queue.length, evidence: deep.status === 'OK' ? { runId: deep.runId, collectedAtUtc: deep.collectedAtUtc } : null,

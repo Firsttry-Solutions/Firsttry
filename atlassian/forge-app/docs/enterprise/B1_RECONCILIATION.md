@@ -22,3 +22,6 @@ The domain states stay separate end to end: MET, NOT MET, PARTIAL, NOT READY, NO
 
 ## Second defect found while proving the lifecycle
 `ft_getDriftMonitor_v1` turned an unreadable earlier run (chunks expired or damaged) into a generic service error (`EVALUATION_CHUNK_MISSING`). It now answers NOT_AVAILABLE with reason RUN_NOT_READABLE and compares nothing (`22_sharded_regression.test.ts`, case I).
+
+## Third defect found while proving the legacy path
+`createOutcomeEvidencePort` read a legacy snapshot from storage and trusted the hash it recorded without recomputing it, so a stored snapshot whose content had been changed could have verified a remediation. It now recomputes the canonical hash and treats a mismatch as inaccessible evidence (verification NOT_VERIFIABLE, EVIDENCE_INACCESSIBLE). Test fixtures now carry real hashes. Legacy-path cases in `tests/runtime/decisionsLifecycle.test.ts`: missing, legacy, partial, truncated, stale, unchanged copy, corrupted, lost visibility (PROJECT_NOT_VISIBLE) and a dataset that is not complete; every case asserts the item is not RESOLVED_VERIFIED. Recurrence: a VERIFIED item whose finding returns in a later committed run is REGRESSED and its remediation is reopened, once per run (same file, regression case).

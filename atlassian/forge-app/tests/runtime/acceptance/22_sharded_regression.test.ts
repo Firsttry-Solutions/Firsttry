@@ -9,6 +9,11 @@ import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';
 import { customSpec, mutateTenant } from '../../support/scale/index.mts';
 import { latestCommittedRun } from '../../../src/infra/enterprise/pumpMaintenance';
 import { reevaluateAfterCollection } from '../../../src/resolvers/enterprise/modules/decisions';
+import { createScheduledHandler } from '../../../src/enterprise/scheduled';
+import { createSystemAuthority, runPumpMaintenance } from '../../../src/infra/enterprise/pumpMaintenance';
+import { createInvocationSealer, createEphemeralSealingKeyProvider } from '../../../src/infra/enterprise/sealer';
+import { normalizeInstallation } from '../../../src/domain/enterprise/assurance/authorize';
+import { randomBytes } from 'node:crypto';
 import { createCampaignKv } from '../../../src/infra/enterprise/campaignKv';
 import { TEMPLATE, createReq } from '../../domain/enterprise/runtimeC/harness.mts';
 
@@ -136,5 +141,28 @@ describe('sharded verification, regression and run comparison', () => {
     for (const k of before) s.a.rt.world.kvs.rawDelete(k);
     const d2 = (await s.a.call('ft_getDriftMonitor_v1', {}, who('admin'))).data;
     expect(d2.status).toBe('NOT_AVAILABLE'); expect(d2.reason).toBe('RUN_NOT_READABLE'); expect(d2.items ?? []).toEqual([]); expect(s.a.errors).toEqual([]);
+  }, 300000);
+
+  it('J: scheduled monitoring is reachable end to end: the real scheduled entry (opt-in, licensed) runs system maintenance and the re-evaluation step appends REGRESSED from a sharded run, once', async () => {
+    const s = await setup(); const { a, g, itemId } = s;
+    const original = schemesOf(a).map((sc) => sc.permissions.slice());
+    fix(a); const run2 = await s.collectAgain('regr-collect-0002');
+    expect(JSON.stringify(await g('ft_submitVerification_v1', 'remmgr', { reviewItemId: itemId, candidateSnapshotId: run2 }))).toMatch(/VERIFIED/);
+    schemesOf(a).forEach((sc, i) => { sc.permissions = original[i]; });
+    await s.collectAgain('regr-collect-0003');
+    expect(await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true }, who('admin'))).toMatchObject({ ok: true });
+    const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));
+    const CLOUD = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+    const handler = createScheduledHandler(() => a.rt.ports, (ports, ctx) => (entitlement) => {
+      const system = createSystemAuthority({ sealer, tenantId: normalizeInstallation((ctx as { cloudId?: unknown }).cloudId), invocationId: sealer.seal('invocation-id:v1').slice(0, 32), clock: ports.clock });
+      return runPumpMaintenance({ system, kv: ports.kv, clock: ports.clock, entitlement, governance: a.governance as never, campaigns: createCampaignKv(ports.kv) });
+    });
+    const pump = async () => ((await a.rt.world.runAsync(() => handler({}, { cloudId: CLOUD }), { limitMs: 55_000 })) as any).value;
+    const first = await pump(); expect(first.outcome).toBe('RAN');
+    const step = (r: any) => (r.maintenance as Array<{ step: string; status: string; detail: string }>).find((x) => x.step === 'D.reevaluateAfterCollection')!;
+    expect(step(first)).toMatchObject({ status: 'DONE' }); expect(step(first).detail).toMatch(/applied=1/);
+    const st = (await a.call('ft_getItemStatus_v1', { reviewItemId: itemId }, who('admin'))).data;
+    expect(st, JSON.stringify(st).slice(0, 300)).toMatchObject({ remediation: { state: 'OPEN' }, verification: { outcome: 'REGRESSED' } });
+    expect(step(await pump()).detail).toMatch(/applied=0/);   // once per run
   }, 300000);
 });

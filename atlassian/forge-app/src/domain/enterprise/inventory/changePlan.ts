@@ -66,11 +66,12 @@ export function buildChangePlan(i: PlanInput): ChangePlan {
 /** Licence-optimisation candidates over VERIFIED data only: account type and state. No saving, price, seat or usage figure is produced. */
 export interface LicenceView { readonly status: 'OK'; readonly byType: ReadonlyArray<{ readonly type: string; readonly total: number }>; readonly totals: { readonly accounts: number; readonly active: number; readonly inactive: number }; readonly estimatedSavings: 'UNKNOWN'; readonly statement: string; readonly unknown: readonly PlanItem[] }
 export const LICENCE_STATEMENT = 'Inactive means the account state Jira reports. It does not mean the person does not use Jira, and an active account may be unused: no activity data is read. This lists where a licence review could start. FirstTry cannot deactivate anyone and computes no saving.';
-export function licenceCandidates(a: { total: number; active: number; inactive: number; byType: { [t: string]: number } }): LicenceView {
+export function licenceCandidates(a: { total: number; active: number; inactive: number; byType: { [t: string]: number }; state?: 'COMPLETE' | 'PARTIAL' | 'UNKNOWN' }): LicenceView {
   const types = Object.entries(a.byType).sort(([x], [y]) => (x < y ? -1 : 1)).map(([type, total]) => ({ type, total }));
   return { status: 'OK', byType: types, totals: { accounts: a.total, active: a.active, inactive: a.inactive }, estimatedSavings: 'UNKNOWN', statement: LICENCE_STATEMENT, unknown: [
     { label: 'Estimated savings', detail: 'UNKNOWN: seat counts, product access and prices are not read (manage:jira-configuration is not granted).' },
     { label: 'Last activity', detail: 'UNKNOWN: not in the Jira users API; the organization API needs a key and egress (not granted).' },
-    { label: 'Which accounts', detail: 'Not stored: accounts are counted, not listed, by design.' }] };
+    { label: 'Which accounts', detail: 'Not stored: accounts are counted, not listed, by design.' },
+    ...(a.state === 'COMPLETE' ? [] : [{ label: 'Account list coverage', detail: `${a.state ?? 'UNKNOWN'}: these counts cover only the accounts the app could read, so the real totals may be higher.` }])] };
 }
 export type _DV = DependencyView;

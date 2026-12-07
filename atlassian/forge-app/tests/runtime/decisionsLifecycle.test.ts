@@ -1,7 +1,7 @@
 /** R66 D: exception expiry, verified outcomes over real snapshots, regression reopen, sign-off, kill/resume, deletion enumeration. */
 import { describe, it, expect } from 'vitest';
 import { createWorld, kvsModuleOf } from '../support/scale/index.mts';
-import { newDecisionsWorld, actorOf, DAY, baseKey, candKey, snapshot, BOTH, T0, type DW } from '../support/runtime/decisionsWorld.mts';
+import { newDecisionsWorld, actorOf, DAY, baseKey, candKey, snapshot, BOTH, INV, T0, type DW } from '../support/runtime/decisionsWorld.mts';
 import { adminCtx } from '../__mocks__/campaign-fixtures';
 import { InMemoryGovernanceStore, loadLedger, payloadOf, type ExceptionPayload } from '../../src/domain/enterprise/decisions';
 import { createForgeGovernanceStore } from '../../src/infra/enterprise/governanceStore';
@@ -88,13 +88,17 @@ describe('verified outcomes over the real stored snapshots', () => {
     ['partial evidence', (w) => w.kv.map.set(candKey(), snapshot('b', '2026-12-06T09:00:00.000Z', [], { collection: { collectedAtUtc: '2026-12-06T09:00:00.000Z', coverage: { version: 1, overall: 'PARTIAL', accounts: { state: 'COMPLETE' }, projects: { state: 'COMPLETE', basis: 'X' }, projectSchemeMapping: { state: 'COMPLETE' }, projectRoles: { state: 'PARTIAL' }, permissionSchemes: { state: 'COMPLETE' } } } })), 'DATASET_NOT_COMPLETE_PROJECT_ROLES'],
     ['truncated history', (w) => { w.kv.map.set(candKey(), snapshot('b', '2026-12-06T09:00:00.000Z', [])); w.kv.map.set('ft:snapshot:index:v1', { entries: [{ snapshotId: candKey(), findingKeys: [], findingKeysTruncated: true }] }); }, 'EVIDENCE_TRUNCATED'],
     ['stale evidence', (w) => { w.kv.map.set(candKey(), snapshot('b', '2026-12-06T09:00:00.000Z', [])); w.t.now += 3 * DAY; }, 'EVIDENCE_STALE'],
-    ['unchanged evidence (same hash as baseline)', (w) => w.kv.map.set(candKey(), snapshot('a', '2026-12-06T09:00:00.000Z', BOTH)), 'EVIDENCE_NOT_A_NEW_OBSERVATION'],
+    ['unchanged evidence (a copy of the baseline)', (w) => w.kv.map.set(candKey(), JSON.parse(JSON.stringify(w.kv.map.get(baseKey)))), 'EVIDENCE_NOT_AFTER_OBSERVATION'],
+    ['corrupted evidence (content changed, recorded hash kept)', (w) => { const c: any = snapshot('b', '2026-12-06T09:00:00.000Z', [['ANY_LOGGED_IN_BROWSE', 'K10002']]); c.accessGrants.findings = []; w.kv.map.set(candKey(), c); }, 'EVIDENCE_INACCESSIBLE'],
+    ['lost visibility (the item project is no longer in the inventory)', (w) => w.kv.map.set(candKey(), snapshot('b', '2026-12-06T09:00:00.000Z', [['ANY_LOGGED_IN_BROWSE', 'K10002']], { projectInventory: INV.filter((p) => p.id !== '10001'), accessGrants: { status: 'EVALUATED', projects: [{ key: 'K10002' }, { key: 'K10003' }], findings: [{ id: 'ANY_LOGGED_IN_BROWSE', severity: 'HIGH', appliesTo: ['K10002'] }] } })), 'PROJECT_NOT_VISIBLE'],
+    ['non-comparable evidence (a dataset of the candidate is UNKNOWN)', (w) => w.kv.map.set(candKey(), snapshot('b', '2026-12-06T09:00:00.000Z', [['ANY_LOGGED_IN_BROWSE', 'K10002']], { collection: { collectedAtUtc: '2026-12-06T09:00:00.000Z', coverage: { version: 1, overall: 'PARTIAL', accounts: { state: 'COMPLETE' }, projects: { state: 'COMPLETE', basis: 'APP_LISTING_COMPARED_WITH_ADMINISTRATOR_LISTING_BY_PROJECT_ID' }, projectSchemeMapping: { state: 'PARTIAL' }, projectRoles: { state: 'COMPLETE' }, permissionSchemes: { state: 'COMPLETE' } } } })), 'DATASET_NOT_COMPLETE_PROJECT_SCHEME_MAPPING'],
   ];
   for (const [name, setup, code] of cases) it(`${name}: NOT_VERIFIABLE with reasons, remediation is not marked verified`, async () => {
     const { w, id } = await planned(); setup(w);
     const r: any = await verify(w, id); expect(r.ok).toBe(true);
     const s = await outcome(w, id); expect(s.outcome).toBe('NOT_VERIFIABLE'); expect(s.reasonCodes).toContain(code);
     expect((await w.call('ft_listRemediation_v1', 'dave', {})).data.page.items[0].storedStatus).toBe('OPEN');
+    expect((await w.call('ft_getItemStatus_v1', 'dave', { reviewItemId: id })).data.riskStatus, 'no false resolution').not.toBe('RESOLVED_VERIFIED');
   });
   it('fresh, complete, identity-matched evidence with the finding gone is VERIFIED; the remediation becomes VERIFIED in the same transaction', async () => {
     const { w, id } = await planned();

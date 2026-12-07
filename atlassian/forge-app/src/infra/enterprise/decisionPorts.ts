@@ -181,6 +181,8 @@ export function createDecisionSummaryProvider(store: GovernanceStore): DecisionS
 // ---- OutcomeEvidencePort ----------------------------------------------------------------------------------------------------------------------------
 
 import { materializeShardedSnapshot } from './shardedSnapshot';
+import { createHash } from 'crypto';
+import { canonicalizeToJSON } from '../../canonicalize';
 export interface OutcomeEvidenceOptions { readonly kv: KvStore; readonly clock: Clock; /** Collection context of a snapshot (a committed scheduled run); default ADMIN_INITIATED. */ readonly contextOf?: (snapshotId: string) => CollectionContext | null }
 
 const snapshotAgeExpired = (key: string, nowMs: number): boolean => {
@@ -209,6 +211,8 @@ async function loadSnapshot(o: OutcomeEvidenceOptions, id: string, now: number):
     if (snapshotAgeExpired(id, now)) return null;
     const raw = await o.kv.get(id); if (raw === undefined || raw === null) return null;
     const payload = obj(raw); if (!payload) return { payload: 'INACCESSIBLE', ms: 0, context: null, entry: null, sharded: false };
+    // Corrupted evidence is refused: the stored content must still hash to the canonical hash it records (a changed snapshot can never verify a remediation).
+    if (typeof payload.canonicalHash !== 'string' || createHash('sha256').update(canonicalizeToJSON({ ...payload, canonicalHash: '' })).digest('hex') !== payload.canonicalHash) return { payload: 'INACCESSIBLE', ms: 0, context: null, entry: null, sharded: false };
     const idx = obj(await o.kv.get(INDEX_KEY));
     const entry = (Array.isArray(idx?.entries) ? (idx!.entries as any[]) : []).find((e) => e && e.snapshotId === id) ?? null;
     return { payload, ms: Number(SNAPSHOT_KEY.exec(id)![1]), context: o.contextOf?.(id) ?? 'ADMIN_INITIATED', entry: obj(entry), sharded: false };
