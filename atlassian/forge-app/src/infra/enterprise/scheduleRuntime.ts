@@ -88,7 +88,13 @@ export class RunLedger {
     return r.ok ? r.value : null;
   }
   /** The chain of one slot, newest first, followed through the `supersedes` pointers from the head pointer. */
+  private headSlots: Set<string> | null = null;
+  private readonly chains = new Map<string, GovernanceRecord[]>();   // per instance (one pump invocation): a slot chain is read once; an append of that slot drops it
   async chain(slot: string): Promise<GovernanceRecord[]> {
+    const cached = this.chains.get(slot); if (cached) return cached;
+    // One key listing tells which slots have a head; a slot without one is not read at all (an idle installation reads no head).
+    if (this.headSlots === null) { const set = new Set<string>(); const prefix = lineageHeadKey('SCHEDULE_RUN', 'x').slice(0, -1); let cur: string | null = null; do { const pg = await this.kv.list(prefix, cur, 50); for (const k of pg.keys) set.add(k); cur = pg.nextCursor; } while (cur !== null); this.headSlots = set; }
+    if (!this.headSlots.has(lineageHeadKey('SCHEDULE_RUN', headId(slot)))) { this.chains.set(slot, []); return []; }
     const head = (await this.kv.get(lineageHeadKey('SCHEDULE_RUN', headId(slot)))) as Head | undefined;
     const out: GovernanceRecord[] = [];
     let id: string | null = head?.recordId ?? null;
@@ -98,15 +104,18 @@ export class RunLedger {
       out.push(r);
       id = r.supersedes ? r.supersedes.recordId : null;
     }
+    this.chains.set(slot, out);
     return out;
   }
   async append(slot: string, status: RunLedgerPayload['status'], extra: { reason?: string | null; jobId?: string | null; runCompleteness?: 'COMPLETE' | 'PARTIAL' | null; collectionKind?: 'SHALLOW' | 'FULL' } = {}): Promise<GovernanceRecord | null> {
+    this.chains.delete(slot);
     const prev = (await this.chain(slot))[0] ?? null;
     const built = buildRunLedgerRecord({ scheduleKey: SCHEDULE_KEY, slotStartUtc: slot, status, collectionKind: extra.collectionKind ?? 'SHALLOW', createdAtUtc: iso(msOf(this.clock)), reason: extra.reason ?? null, jobId: extra.jobId ?? null, runCompleteness: extra.runCompleteness ?? null, previous: prev });
     if (!built.ok) return null;   // an illegal status change (for example closing an already closed slot) writes nothing: the existing record stands
     const rec = built.value;
     try { await this.kv.set(recordKey('SCHEDULE_RUN', rec.recordId), rec, { ttl: ttlFor('SCHEDULE_RUN'), failIfExists: true }); } catch (e) { if (!isAlreadyExists(e)) throw e; }
     await this.kv.set(lineageHeadKey('SCHEDULE_RUN', headId(slot)), { recordId: rec.recordId, contentHash: rec.contentHash } satisfies Head, { ttl: ttlFor('LINEAGE_HEAD') });
+    this.chains.delete(slot); this.headSlots?.add(lineageHeadKey('SCHEDULE_RUN', headId(slot)));
     return rec;
   }
   /** All records of the most recent `n` slots (for `analyzeRunLedger`). */

@@ -115,10 +115,12 @@ export async function advanceDueRecurrences(deps: AdvanceDeps): Promise<AdvanceS
   if (!Number.isInteger(max) || max < 1 || max > 100) throw new Error('ADVANCE_MAX_INVALID');
   const ckv = createCampaignKv(deps.kv);
   const svc = createCampaignService({ kv: ckv, clock: deps.clock, identityPersistence: false });
-  const ev = await deps.evidence.latest(deps.clock.nowMs());
-  if (ev.status !== 'OK') return empty('EVIDENCE_NOT_AVAILABLE', ev.reason);
   const prefix = `${KEY_FAMILIES.LINEAGE_HEAD.prefix}campaign:`;
   const listed = await ckv.listKeys(prefix, deps.cursor ?? null, max);
+  // Idle path: with no campaign there is nothing to advance, so the newest evidence is not read at all (it is the expensive part of an idle pump).
+  if (listed.keys.length === 0) return { status: 'DONE', examined: 0, created: [], upToDate: 0, failed: [], nextCursor: listed.next, auditWritten: 0, reevaluationTriggers: [] };
+  const ev = await deps.evidence.latest(deps.clock.nowMs());
+  if (ev.status !== 'OK') return empty('EVIDENCE_NOT_AVAILABLE', ev.reason);
   const created: AdvanceSummary['created'] = []; const failed: AdvanceSummary['failed'] = []; const events: AuditEvent[] = []; let upToDate = 0;
   for (const k of listed.keys) {
     const campaignId = k.slice(prefix.length);

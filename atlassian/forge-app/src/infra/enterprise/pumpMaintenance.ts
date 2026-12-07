@@ -21,7 +21,8 @@ import { acquireLeaseFence } from './leaseFence';
 import { expireDueExceptions, reevaluateAfterCollection, type CommittedRunRef } from './decisionMaintenance';
 import type { CampaignRecordReader } from './decisionPorts';
 import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
-import { newestCommittedRuns } from './reportingReaders';
+import { probeCommittedRun } from './reportingReaders';
+import { CAMPAIGN_HEAD_PREFIX } from '../../domain/enterprise/campaigns/service';
 import { createCompositeEvidenceReader, type EvidenceReader } from './campaignEvidence';
 import { advanceDueRecurrences } from '../../resolvers/enterprise/modules/campaigns';
 
@@ -56,25 +57,26 @@ async function step(name: string, system: SystemAuthority, capability: SystemCap
  * (id `ft:snapshot:governance:<ms>`), whichever was created later. R68: the sharded side was missing, so scheduled re-evaluation (regression) never saw a sharded collection.
  */
 export async function latestCommittedRun(kv: KvStore, maxKeys = 200): Promise<CommittedRunRef | null> {
-  const legacy = await latestCommittedLegacyRun(kv, maxKeys);
-  const { probes } = await newestCommittedRuns(kv, 1);
-  const p = probes[0];
-  const sharded: CommittedRunRef | null = p ? { runId: p.rec.runId, snapshotId: p.rec.runId, createdAtUtc: p.run.createdAtUtc, collectionContext: p.run.collectionContext as CommittedRunRef['collectionContext'] } : null;
-  if (sharded === null) return legacy;
-  return legacy !== null && legacy.createdAtUtc > sharded.createdAtUtc ? legacy : sharded;
-}
-async function latestCommittedLegacyRun(kv: KvStore, maxKeys: number): Promise<CommittedRunRef | null> {
-  const prefix = KEY_FAMILIES.JOB_STATE.prefix; let best: CommittedRunRef | null = null; let seen = 0; let cursor: string | null = null;
-  do {
+  // ONE scan of the job family: the job records are read once; the newest legacy job and the newest sharded runs are chosen from them, and only the newest sharded run (at most three on a failed probe) is probed.
+  const prefix = KEY_FAMILIES.JOB_STATE.prefix; let legacy: CommittedRunRef | null = null; const sharded: Array<{ runId: string; createdAtUtc: string }> = []; let seen = 0; let cursor: string | null = null;
+  scan: do {
     const page = await kv.list(prefix, cursor, 50); cursor = page.nextCursor;
     for (const k of page.keys) {
-      if (seen++ >= maxKeys) return best;
+      if (seen++ >= maxKeys) break scan;
       const rec = parseJobRecord(await kv.get(k), k.slice(prefix.length));
-      if (!rec || rec.job.state !== 'COMMITTED' || !/^\d{6,20}$/.test(rec.snapshotId)) continue;
-      if (best === null || rec.job.createdAtUtc > best.createdAtUtc) best = { runId: rec.runId, snapshotId: `ft:snapshot:governance:${rec.snapshotId}`, createdAtUtc: rec.job.createdAtUtc, collectionContext: 'SCHEDULED_APP' };
+      if (!rec || rec.job.state !== 'COMMITTED') continue;
+      if (/^\d{6,20}$/.test(rec.snapshotId)) { if (legacy === null || rec.job.createdAtUtc > legacy.createdAtUtc) legacy = { runId: rec.runId, snapshotId: `ft:snapshot:governance:${rec.snapshotId}`, createdAtUtc: rec.job.createdAtUtc, collectionContext: 'SCHEDULED_APP' }; }
+      else sharded.push({ runId: rec.runId, createdAtUtc: rec.job.createdAtUtc });
     }
   } while (cursor);
-  return best;
+  sharded.sort((x, y) => (x.createdAtUtc < y.createdAtUtc ? 1 : x.createdAtUtc > y.createdAtUtc ? -1 : x.runId < y.runId ? 1 : -1));
+  let newest: CommittedRunRef | null = null;
+  for (const c of sharded.slice(0, 3)) {
+    const p = await probeCommittedRun(kv, c.runId);
+    if (p.status === 'OK') { newest = { runId: p.rec.runId, snapshotId: p.rec.runId, createdAtUtc: p.run.createdAtUtc, collectionContext: p.run.collectionContext as CommittedRunRef['collectionContext'] }; break; }
+  }
+  if (newest === null) return legacy;
+  return legacy !== null && legacy.createdAtUtc > newest.createdAtUtc ? legacy : newest;
 }
 
 export async function runPumpMaintenance(p: PumpMaintenancePorts): Promise<StepResult[]> {
@@ -89,6 +91,8 @@ export async function runPumpMaintenance(p: PumpMaintenancePorts): Promise<StepR
     const rt = { kv: p.kv, clock: p.clock, governance: p.governance, campaigns: p.campaigns };
     out.push(await step('D.expireDueExceptions', p.system, 'SYSTEM_EXPIRE_EXCEPTIONS', async () => { const r = await expireDueExceptions(rt, p.clock.nowMs()); return `scanned=${r.scanned} applied=${r.applied.length}`; }));
     out.push(await step('D.reevaluateAfterCollection', p.system, 'SYSTEM_REEVALUATE', async () => {
+      // Idle path: with no campaign there is no review item to re-evaluate, so the job family is not even scanned.
+      if ((await p.campaigns.listKeys(CAMPAIGN_HEAD_PREFIX, null, 1)).keys.length === 0) return null;
       const run = await latestCommittedRun(p.kv); if (run === null) return null;
       const r = await reevaluateAfterCollection(rt, run); return `scanned=${r.scanned} applied=${r.applied.length} triggers=${r.triggers.length}`;
     }));

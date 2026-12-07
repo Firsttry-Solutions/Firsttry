@@ -1,0 +1,29 @@
+# Idle hourly pump: storage operations and budget (R68)
+
+Trigger: the hosted idle pump of the deployed candidate took 2 to 4 seconds (Forge metric bucket (2,4] s). This file lists what the pump reads and writes from source, the harness measurement before and after the change, and the pinned budget (`tests/runtime/acceptance/24_idle_pump_budget.test.ts`). Harness numbers are storage operation counts and bytes, not seconds: the hosted time is not reproduced here.
+
+## What the pump does (source: `src/enterprise/scheduled.ts`, `src/infra/enterprise/scheduleRuntime.ts`, `src/infra/enterprise/pumpMaintenance.ts`)
+1. Building the handler performs no storage operation (ports and runtime objects only).
+2. `getFlags`: one entity read. Collection switched off, or scheduled collection not opted in (the default): return here. This state costs exactly one entity read, no write, no Jira call, no queue push.
+3. Opted in: licence check (no storage), `deletionInProgress` (one key read), `listActiveJobs` (one entity query), expiry of overdue jobs (a read and a transaction per overdue job only), `healControl` (one entity read), then maintenance:
+   - A reconcile drafts: one listing of the job family and one read per job record.
+   - D expire exceptions and D re-evaluation: one campaign head listing each; with no campaign nothing else is read (R68: the job family is no longer scanned and no run is probed when there is no review item).
+   - C advance recurrences: one campaign head listing; with no campaign the newest evidence is no longer materialised (R68).
+   - Ledger upkeep: one listing of the schedule ledger heads, then only the heads that exist (R68; it used to read twelve lookback heads twice, found or not).
+   - Admitting a due slot (writes, a queue push) happens only when a slot is due; that is work, not idle.
+
+## Measured in the harness (small tenant, three committed sharded runs, scheduled collection on, nothing due, no campaign)
+| State | Reads | Writes | Bytes read | Notes |
+|---|---|---|---|---|
+| Not opted in (before and after) | 1 | 0 | 0 | one entity read |
+| Idle, opted in, before this change (candidate 2 code) | 126 to 130 | 0 | 121 to 127 KB | every committed run probed (manifests, run manifests), twelve ledger heads read twice, newest evidence materialised |
+| Idle, opted in, after | 23 | 0 | 17.6 KB | job records, schedule heads that exist, no manifest, run manifest or chunk read |
+| Opted in, nothing yet collected, before | 37 | 4 | 0.3 KB | the first pump admits the due slot (writes) |
+| Same, after | 11 | 4 | 0.3 KB | |
+Candidate 1 (449c518c) was not measured separately; its re-evaluation step found no run and skipped, but it scanned the job family and read every ledger head as well.
+
+## Pinned budget (fails when the idle path gets heavier)
+Not opted in: exactly one entity read. Opted in and idle with three runs: at most 30 reads, no write, no Jira call, no queue push, at most 25 KB read, and no manifest, run manifest or chunk key read; with six runs at most 12 more reads and 40 KB. Adding a run costs about three small job-record reads (two scans of the job family): the remaining linear part, accepted because the records are small.
+
+## What this does not explain
+If the hosted pump was NOT opted in, it performed one entity read, so the 2 to 4 seconds are not storage: the likely causes are cold start and module load of the handler bundle (UNVERIFIED). The next hosted observation is the pump's duration with scheduled collection off versus on, and the cold-start share (invocation log timestamps). No bundle change is made without that observation.

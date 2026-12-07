@@ -112,13 +112,20 @@ export async function presentChunkIndexes(kv: KvStore, datasetId: string): Promi
 
 export async function newestCommittedRuns(kv: KvStore, limit: number): Promise<{ probes: Array<Extract<RunProbe, { status: 'OK' }>>; truncated: boolean }> {
   const { keys, truncated } = await listBounded(kv, KEY_FAMILIES.JOB_STATE.prefix, MAX_RUN_KEYS);
-  const probes: Array<Extract<RunProbe, { status: 'OK' }>> = [];
-  let incomplete = truncated;
+  // The job records are read once and ordered newest first; only as many runs as `limit` needs are probed (manifests and run manifest), instead of every committed run (R68 idle-pump budget).
+  const committed: Array<{ runId: string; createdAtUtc: string }> = [];
   for (const k of keys) {
     const runId = k.slice(KEY_FAMILIES.JOB_STATE.prefix.length);
     const rec = await readJobRecord(kv, runId);
     if (!rec || rec.job.state !== 'COMMITTED') continue;     // a DRAFT is not evidence; its leftovers are the publication service's concern
-    const p = await probeCommittedRun(kv, runId);
+    committed.push({ runId, createdAtUtc: rec.job.createdAtUtc });
+  }
+  committed.sort((x, y) => (x.createdAtUtc < y.createdAtUtc ? 1 : x.createdAtUtc > y.createdAtUtc ? -1 : x.runId < y.runId ? 1 : -1));
+  const probes: Array<Extract<RunProbe, { status: 'OK' }>> = [];
+  let incomplete = truncated;
+  for (const c of committed) {
+    if (probes.length >= limit) break;
+    const p = await probeCommittedRun(kv, c.runId);
     if (p.status === 'OK') probes.push(p); else incomplete = true;
   }
   probes.sort((a, b) => (a.run.createdAtUtc < b.run.createdAtUtc ? 1 : a.run.createdAtUtc > b.run.createdAtUtc ? -1 : a.rec.runId < b.rec.runId ? 1 : -1));
