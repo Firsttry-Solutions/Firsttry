@@ -1,4 +1,4 @@
-/** R68 objective 4000, X03/X04/X05/X08: dependency intelligence, on-demand drift over deep runs (existing drift engine), health work queue with financial candidates (savings UNKNOWN). */
+/** R68 objective 4000, XP03/XP04/XP05/XP08: dependency intelligence, on-demand drift over deep runs (existing drift engine), health work queue with financial candidates (savings UNKNOWN). */
 import { describe, it, expect } from 'vitest';
 import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';
 import { customSpec, generateTenant } from '../../support/scale/index.mts';

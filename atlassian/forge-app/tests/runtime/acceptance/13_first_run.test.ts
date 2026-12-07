@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** R68 objective 4000 (X18): the first-run flow from install to the first trustworthy result, measured in the harness (calls and virtual time), the guide panel (accessible, render-only), and actionable denial messages. */
+/** R68 objective 4000 (XP18): the first-run flow from install to the first trustworthy result, measured in the harness (calls and virtual time), the guide panel (accessible, render-only), and actionable denial messages. */
 import { describe, it, expect, vi } from 'vitest';
 import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';
 import { customSpec } from '../../support/scale/index.mts';

@@ -1,5 +1,5 @@
 /**
- * Versioned inventory snapshots in storage:app (R68 objective 4000, X02). A snapshot is ONE POLICY_EVAL governance record (create-only, hash-linked to its predecessor through the record's
+ * Versioned inventory snapshots in storage:app (R68 objective 4000, XP02). A snapshot is ONE POLICY_EVAL governance record (create-only, hash-linked to its predecessor through the record's
  * `supersedes` pointer, validated like every governance record: bounded, JSON-safe, identifier scan) plus ONE small create-only index entry under the reserved policy id
  * `_inventory-index` (the registered POLICY_VERSION family; authored ids cannot start with `_`). The index entry is the concurrency point: two writers of the same sequence collide on
  * it and the loser recomputes (it never overwrites). The field and trashed-field LISTS are packed by the existing sharded-evidence packer (`packChunks`: 192 KiB chunks, chunk hashes, dataset hash) and stored

@@ -1,4 +1,4 @@
-/** R68 batch (X05/X17): saved review views (immutable versions, hostile input) and the before/after report (semantic diff in words and as text, never who). Local proof. */
+/** R68 batch (XP05/XP17): saved review views (immutable versions, hostile input) and the before/after report (semantic diff in words and as text, never who). Local proof. */
 import { describe, it, expect } from 'vitest';
 import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';
 import { collectInventoryAll } from '../../support/runtime/inventoryHelpers.mts';

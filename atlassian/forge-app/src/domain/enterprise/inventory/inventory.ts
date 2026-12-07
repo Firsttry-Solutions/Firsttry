@@ -1,5 +1,5 @@
 /**
- * Configuration inventory (R68 objective 4000, slices 2-5; X01/X02/X05/X06): PURE normalisation, hygiene candidates, snapshot payload, validation and semantic diff.
+ * Configuration inventory (R68 objective 4000, slices 2-5; XP01/XP02/XP05/XP06): PURE normalisation, hygiene candidates, snapshot payload, validation and semantic diff.
  *
  * What this models and what it does NOT claim:
  *  - Every figure is OBSERVED (read from Jira or from a committed run) or UNKNOWN. A candidate is a lead for an administrator to check, never proof: "no screen observed" is not "unused",
@@ -40,7 +40,7 @@ export interface ListSection { readonly state: SectionState; readonly reason: st
 export interface CatalogSections { readonly groupCatalogue: ListSection; readonly issueTypes: ListSection; readonly schemes: { readonly state: SectionState; readonly reason: string | null; readonly items: readonly SchemeEntry[] } }
 export const MAX_SCHEMES_STORED = 500;
 /**
- * Feasibility of user activity and licence data on the CURRENT scopes (X08/X09), from the collection source and the harness, not from assumption. AVAILABLE = read and used; NOT_COLLECTED = the API
+ * Feasibility of user activity and licence data on the CURRENT scopes (XP08/XP09), from the collection source and the harness, not from assumption. AVAILABLE = read and used; NOT_COLLECTED = the API
  * exists with current scopes but the app does not read it (cost or privacy), with the reason; UNKNOWN = the source is not available with current scopes, with the exact missing source.
  */
 export const ACCOUNT_DATA_SOURCES: ReadonlyArray<{ readonly datum: string; readonly state: 'AVAILABLE' | 'NOT_COLLECTED' | 'UNKNOWN'; readonly note: string }> = Object.freeze([

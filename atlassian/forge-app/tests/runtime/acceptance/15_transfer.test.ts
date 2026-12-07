@@ -1,4 +1,4 @@
-/** R68 batch (X12 migration readiness, X15 configuration protection): portable inventory file, integrity check, cross-site comparison by names as candidates only. Local proof; the file is not a backup. */
+/** R68 batch (XP12 migration readiness, XP15 configuration protection): portable inventory file, integrity check, cross-site comparison by names as candidates only. Local proof; the file is not a backup. */
 import { describe, it, expect } from 'vitest';
 import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';
 import { customSpec } from '../../support/scale/index.mts';

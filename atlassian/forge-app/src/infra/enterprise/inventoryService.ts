@@ -118,7 +118,7 @@ export const advanceIssueTypes = (kv: KvStore, id: string, side: DraftSide, port
 }, normaliseIssueType, outOfTime);
 export const advanceTrashed = (kv: KvStore, id: string, side: DraftSide, port: AdminInventoryPort, outOfTime: () => boolean) => advanceSide(kv, id, side, (a, m) => port.trashedFields(a, m), normaliseTrashed, outOfTime);
 
-// ---- dependency intelligence, drift monitor, health (R68 objective 4000: X03/X04/X05/X08) -------------------------------------------------------------------------------------------
+// ---- dependency intelligence, drift monitor, health (R68 objective 4000: XP03/XP04/XP05/XP08) -------------------------------------------------------------------------------------------
 import type { ProjectAccess } from '../../domain/enterprise/grantAnalysis';
 import { dependencyView, healthQueue, impactOf, HEALTH_STATEMENT, type ImpactKind } from '../../domain/enterprise/inventory/health';
 import { ACCOUNT_DATA_SOURCES, catalogCandidates, fieldCandidates } from '../../domain/enterprise/inventory/inventory';
@@ -189,7 +189,9 @@ async function deepDrift(kv: KvStore, nowIso: string) {
   if (deep.length < 2) return { status: 'NOT_AVAILABLE' as const, reason: deep.length === 0 ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'ONLY_ONE_RUN_WITH_DEEP_DATASETS', deepRuns: deep.length };
   const newer = deep[0], older = deep.find((p, k) => k > 0 && p.run.collectionContext === newer.run.collectionContext);
   if (!older) return { status: 'NOT_AVAILABLE' as const, reason: 'NO_COMPARABLE_CONTEXT', deepRuns: deep.length };
-  const a = await deepDescriptor(kv, older.rec.runId, nowIso), b = await deepDescriptor(kv, newer.rec.runId, nowIso);
+  // A run whose stored chunks expired or no longer verify must not turn the whole view into an error: it is reported as not readable and nothing is compared.
+  const read = async (runId: string) => { try { return await deepDescriptor(kv, runId, nowIso); } catch { return null; } };
+  const a = await read(older.rec.runId), b = await read(newer.rec.runId);
   if (!a || !b) return { status: 'NOT_AVAILABLE' as const, reason: 'RUN_NOT_READABLE', deepRuns: deep.length };
   const d = computeDrift(a, b);
   return { status: d.status, from: { runId: older.rec.runId, collectedAtUtc: older.run.createdAtUtc }, to: { runId: newer.rec.runId, collectedAtUtc: newer.run.createdAtUtc }, driftHash: d.driftHash, summary: d.summary,

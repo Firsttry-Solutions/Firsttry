@@ -21,6 +21,7 @@ import { acquireLeaseFence } from './leaseFence';
 import { expireDueExceptions, reevaluateAfterCollection, type CommittedRunRef } from './decisionMaintenance';
 import type { CampaignRecordReader } from './decisionPorts';
 import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
+import { newestCommittedRuns } from './reportingReaders';
 import { createCompositeEvidenceReader, type EvidenceReader } from './campaignEvidence';
 import { advanceDueRecurrences } from '../../resolvers/enterprise/modules/campaigns';
 
@@ -50,8 +51,19 @@ async function step(name: string, system: SystemAuthority, capability: SystemCap
   catch (e) { return { step: name, status: 'FAILED', detail: e instanceof Error ? `${e.name}:${e.message.slice(0, 120)}` : 'UNKNOWN' }; }   // reported in the summary, not swallowed
 }
 
-/** Latest COMMITTED publication job of this installation, or null. Bounded listing of the job family. */
+/**
+ * Latest COMMITTED evidence of this installation, or null: the newest committed SHARDED run (the authoritative layout; its id is the run id) or the newest committed legacy publication job
+ * (id `ft:snapshot:governance:<ms>`), whichever was created later. R68: the sharded side was missing, so scheduled re-evaluation (regression) never saw a sharded collection.
+ */
 export async function latestCommittedRun(kv: KvStore, maxKeys = 200): Promise<CommittedRunRef | null> {
+  const legacy = await latestCommittedLegacyRun(kv, maxKeys);
+  const { probes } = await newestCommittedRuns(kv, 1);
+  const p = probes[0];
+  const sharded: CommittedRunRef | null = p ? { runId: p.rec.runId, snapshotId: p.rec.runId, createdAtUtc: p.run.createdAtUtc, collectionContext: p.run.collectionContext as CommittedRunRef['collectionContext'] } : null;
+  if (sharded === null) return legacy;
+  return legacy !== null && legacy.createdAtUtc > sharded.createdAtUtc ? legacy : sharded;
+}
+async function latestCommittedLegacyRun(kv: KvStore, maxKeys: number): Promise<CommittedRunRef | null> {
   const prefix = KEY_FAMILIES.JOB_STATE.prefix; let best: CommittedRunRef | null = null; let seen = 0; let cursor: string | null = null;
   do {
     const page = await kv.list(prefix, cursor, 50); cursor = page.nextCursor;
@@ -59,7 +71,7 @@ export async function latestCommittedRun(kv: KvStore, maxKeys = 200): Promise<Co
       if (seen++ >= maxKeys) return best;
       const rec = parseJobRecord(await kv.get(k), k.slice(prefix.length));
       if (!rec || rec.job.state !== 'COMMITTED' || !/^\d{6,20}$/.test(rec.snapshotId)) continue;
-      if (best === null || rec.job.createdAtUtc > best.createdAtUtc) best = { runId: rec.runId, snapshotId: rec.snapshotId, createdAtUtc: rec.job.createdAtUtc, collectionContext: 'SCHEDULED_APP' };
+      if (best === null || rec.job.createdAtUtc > best.createdAtUtc) best = { runId: rec.runId, snapshotId: `ft:snapshot:governance:${rec.snapshotId}`, createdAtUtc: rec.job.createdAtUtc, collectionContext: 'SCHEDULED_APP' };
     }
   } while (cursor);
   return best;

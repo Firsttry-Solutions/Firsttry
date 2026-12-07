@@ -138,7 +138,7 @@ export interface RetentionAssessment {
 
 /** The only wording a surface may use for each state. Never states reconstruction, independent re-verification or currency for a non-complete state. */
 export const RETENTION_STATE_TEXT: Readonly<Record<RetentionState, string>> = Object.freeze({
-  COMPLETE_EVIDENCE_AVAILABLE: 'Complete evidence is stored and verified. It describes access as of the collection time shown, not as of today.',
+  COMPLETE_EVIDENCE_AVAILABLE: 'The collection is stored and its checksums were verified. It covers what the app could read, as of the collection time shown, not as of today.',
   RAW_EXPIRED_UNDER_POLICY: 'The raw evidence passed its 90-day retention and was removed as designed. The inventory and the recorded decisions remain; the underlying raw data cannot be shown or checked again.',
   HISTORICAL_METADATA_RETAINED: 'Only retained records remain (decisions and their history). The evidence they cite has passed its retention period. These records are history, not evidence of current access.',
   UNEXPECTED_MISSING_EVIDENCE: 'Evidence that should still be stored is missing. This is a fault, not an expiry. Collect again and contact support if it persists.',

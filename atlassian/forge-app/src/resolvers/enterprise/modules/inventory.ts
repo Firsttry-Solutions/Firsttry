@@ -1,5 +1,5 @@
 /**
- * inventoryModule (R68 objective 4000, slices 2-5; X01/X02/X05/X06). Administrator-only reads of what the app has OBSERVED, with coverage and limitations on every response.
+ * inventoryModule (R68 objective 4000, slices 2-5; XP01/XP02/XP05/XP06). Administrator-only reads of what the app has OBSERVED, with coverage and limitations on every response.
  *
  *  ft_getEffectiveAccessReview_v1  ADMIN VIEW_EVIDENCE  {}                          grant analysis (projects, roles, permission schemes) of the newest committed run with the deep datasets; names the run to export as a format 5 pack.
  *  ft_getHygieneView_v1            ADMIN VIEW_EVIDENCE  {}                          accounts by type and active state (observed) and groups observed in grants; last activity and membership UNKNOWN.

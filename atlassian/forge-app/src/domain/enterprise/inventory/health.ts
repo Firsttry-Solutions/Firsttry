@@ -1,5 +1,5 @@
 /**
- * Dependency intelligence and health assessment (R68 objective 4000, X04/X05/X08): PURE views over what the app has OBSERVED. No score and no rating: a prioritised work queue by fixed rules, every item
+ * Dependency intelligence and health assessment (R68 objective 4000, XP04/XP05/XP08): PURE views over what the app has OBSERVED. No score and no rating: a prioritised work queue by fixed rules, every item
  * saying what it rests on (OBSERVED) and what is not known (UNKNOWN). Dependencies cover ONLY the tracked permissions (browse and administer) of the collected projects: workflows, screens, filters,
  * boards, notification schemes, automation and apps are not read, so "not listed here" never means "not used". Savings are never computed (licence and price data are not read).
  */

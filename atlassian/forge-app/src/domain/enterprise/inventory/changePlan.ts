@@ -1,5 +1,5 @@
 /**
- * Read-only change planning (R68 objective 4000, X13): a DRY RUN over data the app has already observed. It describes what a change would touch according to the collected evidence, what is NOT
+ * Read-only change planning (R68 objective 4000, XP13): a DRY RUN over data the app has already observed. It describes what a change would touch according to the collected evidence, what is NOT
  * known, and what a person must do in Jira themselves. It has NO execution path: the app holds no write scope, nothing here calls Jira, and the plan is information, not an instruction, a
  * prediction of outcome or an approval. It never claims a change can be undone: reversibility is stated as not verified and not provided by this app. Pure and deterministic.
  */

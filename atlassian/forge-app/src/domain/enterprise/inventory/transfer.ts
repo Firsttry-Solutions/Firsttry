@@ -1,5 +1,5 @@
 /**
- * Portable inventory document, integrity verification and cross-site comparison (R68, X12 migration readiness and X15 configuration protection; read-only, local proof).
+ * Portable inventory document, integrity verification and cross-site comparison (R68, XP12 migration readiness and XP15 configuration protection; read-only, local proof).
  *
  *  - The document carries one stored inventory version (its governance record, payload and the verified lists) and a document hash. `verifyDocument` re-derives everything it can WITHOUT
  *    the app that produced it: the record hash and id (the same validator as storage), the chunk hashes and dataset hash of every list (the same packer), and the document hash.

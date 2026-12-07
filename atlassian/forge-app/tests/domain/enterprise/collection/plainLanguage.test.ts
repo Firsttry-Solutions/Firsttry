@@ -67,3 +67,13 @@ describe('legacy governance panel wording (r64 M02, partial retirement)', () => 
     expect(panel).toMatch(/It is not a compliance score and not a pass mark for any standard/);
   });
 });
+
+import { eclDisplayStatus } from '../../../../src/gadget-ui/src/components/EnterpriseGovernancePanel';
+describe('governance panel status words (r64 M02): one plain word per distinct backend state', () => {
+  it('maps each backend state to its own word, never PASS or FAIL, never collapsing partial, not ready or not assessed into met or not met; severity words pass through', () => {
+    const cases: Array<[any, string]> = [[{ pass: true }, 'MET'], [{ pass: false }, 'NOT MET'], [{ pass: true, status: 'PASS' }, 'MET'], [{ pass: false, status: 'FAIL' }, 'NOT MET'], [{ pass: false, status: 'NOT_READY' }, 'NOT READY'],
+      [{ pass: false, status: 'PARTIAL' }, 'PARTIAL'], [{ pass: false, status: 'NOT_EVALUATED' }, 'NOT ASSESSED'], [{ pass: false, status: 'NOT_APPLICABLE' }, 'NOT APPLICABLE'], [undefined, 'UNKNOWN'], [{ pass: true, status: 'HIGH' }, 'HIGH']];
+    for (const [e, want] of cases) { const got = eclDisplayStatus(e); expect(got).toBe(want); expect(got).not.toMatch(/^(PASS|FAIL)$/); }
+    expect(new Set(cases.slice(0, 9).map(([e]) => eclDisplayStatus(e))).size).toBeGreaterThanOrEqual(6);
+  });
+});

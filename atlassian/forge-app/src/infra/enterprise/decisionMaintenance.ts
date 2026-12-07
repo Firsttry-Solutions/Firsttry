@@ -115,7 +115,7 @@ export async function expireDueExceptions(deps: DecisionRuntimeDeps, nowMs: numb
 
 export interface CommittedRunRef { readonly runId: string; readonly snapshotId: string; readonly createdAtUtc: string; readonly collectionContext: CollectionContext }
 export async function reevaluateAfterCollection(deps: DecisionRuntimeDeps, run: CommittedRunRef, opts: { cursor?: string | null; maxItems?: number; verificationMaxAgeMs?: number } = {}): Promise<MaintenanceResult> {
-  if (!run || !/^[A-Za-z0-9._-]{8,64}$/.test(run.runId) || !SNAPSHOT_KEY.test(run.snapshotId) || parseUtcIso(run.createdAtUtc) === null || (run.collectionContext !== 'ADMIN_INITIATED' && run.collectionContext !== 'SCHEDULED_APP')) throw new Error('COMMITTED_RUN_INVALID');
+  if (!run || !/^[A-Za-z0-9._-]{8,64}$/.test(run.runId) || !(SNAPSHOT_KEY.test(run.snapshotId) || (run.snapshotId === run.runId && /^[A-Za-z0-9._-]{8,64}$/.test(run.snapshotId))) || parseUtcIso(run.createdAtUtc) === null || (run.collectionContext !== 'ADMIN_INITIATED' && run.collectionContext !== 'SCHEDULED_APP')) throw new Error('COMMITTED_RUN_INVALID');
   const nowMs = deps.clock.nowMs();
   const maxAge = opts.verificationMaxAgeMs ?? DEFAULT_DECISION_CONFIG.verificationMaxAgeMs;
   const out: MaintenanceResult = { scanned: 0, applied: [], alreadyApplied: 0, unchanged: 0, skipped: [], nextCursor: null, triggers: [], audit: [] };

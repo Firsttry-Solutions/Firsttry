@@ -1,4 +1,4 @@
-/** R68 batch (X13, X08): dry-run change planning (no execution path, unknowns and non-reversibility stated) and licence review candidates (verified data only, no saving, no inactive-equals-unused claim). Local proof. */
+/** R68 batch (XP13, XP08): dry-run change planning (no execution path, unknowns and non-reversibility stated) and licence review candidates (verified data only, no saving, no inactive-equals-unused claim). Local proof. */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

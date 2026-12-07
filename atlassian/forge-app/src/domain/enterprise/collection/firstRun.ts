@@ -1,5 +1,5 @@
 /**
- * First-run guide (R68 objective 4000, X18/UX-002): the path from install to the first trustworthy result as ordered steps, derived from facts the server already has (preflight, active job,
+ * First-run guide (R68 objective 4000, XP18/UX-002): the path from install to the first trustworthy result as ordered steps, derived from facts the server already has (preflight, active job,
  * committed deep evidence, inventory snapshots). Pure; no authority decision and no completeness claim: "trustworthy" means evidence that is committed, hash-verified and labelled with its coverage,
  * not that every Jira object was assessed. One step is NEXT at a time; a blocked step names what blocks it.
  */

@@ -103,11 +103,18 @@ function renderEngineFailed(container: HTMLElement, reason?: string): void {
   container.appendChild(marker);
 }
 
-/** Display state of a control: the backend status when present, otherwise derived from pass. A prerequisite that is not met is NOT READY, never FAIL. */
-function eclDisplayStatus(entry: { pass: boolean; status?: string } | undefined): string {
-  if (!entry) return 'NOT EVALUATED';
+/** Display words of a control, one per distinct backend state (no collapse): MET, NOT MET, PARTIAL, NOT READY, NOT ASSESSED, NOT APPLICABLE, UNKNOWN. Severity words (LOW, HIGH, ...) pass through. The panel only words the state; it decides nothing. */
+export function eclDisplayStatus(entry: { pass: boolean; status?: string } | undefined): string {
+  if (!entry) return 'UNKNOWN';
   const st = entry.status ?? (entry.pass ? 'PASS' : 'FAIL');
-  return st === 'NOT_READY' ? 'NOT READY' : st === 'NOT_EVALUATED' ? 'NOT EVALUATED' : st;
+  switch (st) {
+    case 'PASS': return 'MET';
+    case 'FAIL': return 'NOT MET';
+    case 'NOT_READY': return 'NOT READY';
+    case 'NOT_EVALUATED': return 'NOT ASSESSED';
+    case 'NOT_APPLICABLE': return 'NOT APPLICABLE';
+    default: return st;
+  }
 }
 
 /**
@@ -123,13 +130,13 @@ function statusBadge(status: string): HTMLSpanElement {
   badge.style.fontFamily = 'monospace';
   badge.style.marginLeft = '8px';
 
-  if (status === 'PASS' || status === 'LOW' || status === 'NONE') {
+  if (status === 'MET' || status === 'LOW' || status === 'NONE') {
     badge.style.background = '#e8f5e9';
     badge.style.color = '#2e7d32';
-  } else if (status === 'PARTIAL' || status === 'MEDIUM' || status === 'NOT READY' || status === 'NOT EVALUATED') {
+  } else if (status === 'UNKNOWN' || status === 'PARTIAL' || status === 'NOT READY' || status === 'NOT ASSESSED' || status === 'NOT APPLICABLE' || status === 'MEDIUM') {
     badge.style.background = '#fff8e1';
     badge.style.color = '#f57f17';
-  } else if (status === 'FAIL' || status === 'CRITICAL' || status === 'HIGH') {
+  } else if (status === 'NOT MET' || status === 'CRITICAL' || status === 'HIGH') {
     badge.style.background = '#ffebee';
     badge.style.color = '#c62828';
   } else {

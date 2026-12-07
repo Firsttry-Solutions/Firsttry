@@ -1,5 +1,5 @@
 /**
- * First-run panel (R68 objective 4000, X18): renders the server-built guide from install to the first trustworthy result (check, collect, review, export). RENDER ONLY: step states, titles and
+ * First-run panel (R68 objective 4000, XP18): renders the server-built guide from install to the first trustworthy result (check, collect, review, export). RENDER ONLY: step states, titles and
  * sentences arrive from the server (domain/enterprise/collection/firstRun); the only behaviour is calling an injected handler for the action the server names. Accessibility: labelled region, an
  * ordered list, each step led by a state word plus a symbol (never colour alone), the current step marked with aria-current, a polite live status for progress, native buttons.
  */

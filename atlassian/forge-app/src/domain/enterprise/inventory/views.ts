@@ -1,5 +1,5 @@
 /**
- * Saved review views and the before/after report (R68 objective 4000, X05/X17; local proof). A view is a NAME plus an ordered list of review ids; the server maps ids to resolver keys so the
+ * Saved review views and the before/after report (R68 objective 4000, XP05/XP17; local proof). A view is a NAME plus an ordered list of review ids; the server maps ids to resolver keys so the
  * gadget only repeats the calls it is told to. Views are installation-wide (no person is recorded), versioned as immutable hash-linked entries, and limited in number and size.
  * The before/after report is the semantic diff of two stored inventory versions in plain words and as a plain-text file; it never says who changed anything.
  */
