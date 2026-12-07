@@ -85,8 +85,8 @@ describe('persisted or injected (decisions)', () => {
 
 describe('manifest: the ftjob entity, nothing else (scopes, egress, triggers unchanged)', () => {
   const ent = manifest.app.storage.entities.find((e) => e.name === 'ftjob')!;
-  it('ftlock is unchanged in name and ftjob is the only new entity; the app stays far below the 20-entity limit', () => {
-    expect(manifest.app.storage.entities.map((e) => e.name)).toEqual(['ftlock', 'ftjob']); expect(manifest.app.storage.entities.length).toBeLessThanOrEqual(PLATFORM_LIMITS.kvsEntitiesPerApp);
+  it('ftlock is unchanged in name and ftjob (R66) and ftgov (R68, governance cells) are the only new entities; the app stays far below the 20-entity limit', () => {
+    expect(manifest.app.storage.entities.map((e) => e.name)).toEqual(['ftlock', 'ftjob', 'ftgov']); expect(manifest.app.storage.entities.length).toBeLessThanOrEqual(PLATFORM_LIMITS.kvsEntitiesPerApp);
   });
   it('ftjob has at most 50 attributes and 7 indexes, uses float (never 32-bit integer) for epoch milliseconds, and its index attributes are declared', () => {
     expect(Object.keys(ent.attributes).length).toBeLessThanOrEqual(PLATFORM_LIMITS.kvsAttributesPerEntity);
