@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-16 elements. Classification: MCB 7, NON_BLOCKING 8.
+16 elements. Classification: MCB 8, NON_BLOCKING 8.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-12 | Entitlement observation record (first observed, last state, lapse time) | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
 | DE-13 | Consumption guard state and kill-switch configuration | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
 | DE-14 | Run manifest (inventory of the dataset manifests of one publication job) | NOT_PERSONAL | NON_BLOCKING | CLIENT_VISIBLE_IN_PACK |
-| DE-17 | Actor link (erasable): {recordId, actorRef, nonce} (R68, ID-1 controlled identity pilot) | PSEUDONYM_INSIDE_RECORDS | BLOCKING | ADMINISTRATOR |
+| DE-17 | Actor link (erasable): {recordId, actorRef, nonce} (R68, ID-1 controlled identity pilot) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-15 | Collection control data (job records, installation control record, kill-switch flags) and campaign template versions | POSSIBLY_PERSONAL_CUSTOMER_TEXT | NON_BLOCKING | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
@@ -244,8 +244,8 @@ This is an engineering classification. It is not legal advice and not a data pro
 ## DE-17 Actor link (erasable): {recordId, actorRef, nonce} (R68, ID-1 controlled identity pilot)
 
 - What it is: One record per person-made governance record: the record id, the per-install pseudonym (HMAC-SHA256 under a per-install secret in Forge secret storage, first 16 hex) and a random nonce. No raw account id, name, e-mail or avatar is stored anywhere. Written only when ENTERPRISE_IDENTITY_PERSISTENCE is ON (default OFF; hosted use only on owner-controlled staging accounts).
-- Personal data: PSEUDONYM_INSIDE_RECORDS
-- Classification: BLOCKING. Condition: Treated as personal data (the app holds the key and can re-identify). Real use stays blocked until the owner approves a staging candidate at an exact SHA; no production persistence, no customer data, no public claim. Limit: governance records still carry the pseudonym in their actor field, so erasing a link does not yet unattribute a record.
+- Personal data: UNRESOLVED_PSEUDONYM
+- Classification: MCB. Condition: Treated as personal data (the app holds the key and can re-identify). Real use stays blocked until the owner approves a staging candidate at an exact SHA; no production persistence, no customer data, no public claim. Limit: governance records still carry the pseudonym in their actor field, so erasing a link does not yet unattribute a record.
 - Key families: ACTOR_LINK
 - Where stored: KVS family ACTOR_LINK (ft:gov:v1:actlink:); the secret in Forge secret storage key ft:gov:v1:actsec:1 (never a KVS value).
 - Retention: Audit-period class (365 days at most); the secret is kept while any link or record depends on it and is deleted by the FULL delete-all.
