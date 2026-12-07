@@ -13,6 +13,7 @@ import type { AdmissionDeps } from '../../domain/enterprise/collection/admission
 import { BatchLatencyEstimator, type BudgetKind } from '../../domain/enterprise/collection/timeBudget';
 import type { AuditEvent } from '../../domain/enterprise/sharedContracts';
 import { EntityJobStore, type JobEntityPort } from './jobEntityStore';
+import type { AppReadableKey, AppReadability } from '../../domain/enterprise/collection/planner';
 import { CollectionExecutor, planForContext, type AdminGrantsPort, type AdminProjectPort, type JiraAppPort } from './collectionExecutor';
 import { ForgeQueueAdapter, type QueuePort } from './queue';
 import { RunLedger, closeLedgerFor, previousCommittedRunId, type ScheduleDeps } from './scheduleRuntime';
@@ -36,6 +37,11 @@ export interface CollectionPorts {
   readonly licenseRaw?: unknown;
   readonly adminListing?: AdminProjectPort;
   readonly adminGrants?: AdminGrantsPort;
+  /** App-identity grant reads for the scheduled path and the app read access proven for them (hosted evidence only). Absent or empty: the scheduled path never attempts mapping or roles. */
+  readonly appGrants?: AdminGrantsPort;
+  readonly appReadability?: Partial<Record<AppReadableKey, AppReadability>>;
+  /** Harness only: kind of the scheduled job (default SHALLOW). */
+  readonly scheduleCollectionKind?: 'SHALLOW' | 'FULL';
   emitAudit?(e: AuditEvent): Promise<void>;
   sizeClass?(): SizeClassName;
 }
@@ -47,7 +53,7 @@ export function buildCollectionRuntime(p: CollectionPorts, opts: { budgetKind: B
   const store = new EntityJobStore(p.entity);
   const queue: QueueAdapter = opts.wakeQueue ?? new ForgeQueueAdapter(p.queue);
   const sizeClass = p.sizeClass ?? ((): SizeClassName => 'small');
-  const executor = new CollectionExecutor({ kv: p.kv, store, clock: p.clock, chain: p.chain, jira: p.jira, adminListing: opts.contextKind === 'ADMIN_INITIATED' ? p.adminListing : undefined, adminGrants: opts.contextKind === 'ADMIN_INITIATED' ? p.adminGrants : undefined });
+  const executor = new CollectionExecutor({ kv: p.kv, store, clock: p.clock, chain: p.chain, jira: p.jira, adminListing: opts.contextKind === 'ADMIN_INITIATED' ? p.adminListing : undefined, adminGrants: opts.contextKind === 'ADMIN_INITIATED' ? p.adminGrants : undefined, appGrants: opts.contextKind === 'SCHEDULED_APP' ? p.appGrants : undefined, appReadability: opts.contextKind === 'SCHEDULED_APP' ? p.appReadability : undefined });
   const flagsOf = async () => { const f = await store.getFlags(); return { collectionEnabled: f.collectionEnabled, scheduleEnabled: f.scheduleEnabled }; };
   const runnerDeps: RunnerDeps = {
     store, clock: p.clock, queue, executor, holderId: p.newHolderId(), limits: COLLECTION_PLATFORM_LIMITS, budgetKind: opts.budgetKind, sizeClass,
@@ -60,8 +66,8 @@ export function buildCollectionRuntime(p: CollectionPorts, opts: { budgetKind: B
     },
   };
   const runner = new CollectionRunner(runnerDeps);
-  const admission = (planKind: 'SCHEDULED_APP' | 'ADMIN_INITIATED'): AdmissionDeps => ({ store, clock: p.clock, tenantSlot: p.tenantSlot, flags: flagsOf, deletionInProgress: p.deletionInProgress, planFor: (c, k) => planForContext(c ?? planKind, k), sizeClass });
-  const scheduleDeps = (): ScheduleDeps => ({ store, kv: p.kv, clock: p.clock, queue, limits: COLLECTION_PLATFORM_LIMITS, tenantSlot: p.tenantSlot, licenseRaw: p.licenseRaw, sizeClass, deletionInProgress: p.deletionInProgress, planFor: (c, k) => planForContext(c, k), emitAudit: p.emitAudit });
+  const admission = (planKind: 'SCHEDULED_APP' | 'ADMIN_INITIATED'): AdmissionDeps => ({ store, clock: p.clock, tenantSlot: p.tenantSlot, flags: flagsOf, deletionInProgress: p.deletionInProgress, planFor: (c, k) => planForContext(c ?? planKind, k, (c ?? planKind) === 'SCHEDULED_APP' ? p.appReadability : undefined), sizeClass });
+  const scheduleDeps = (): ScheduleDeps => ({ store, kv: p.kv, clock: p.clock, queue, limits: COLLECTION_PLATFORM_LIMITS, tenantSlot: p.tenantSlot, licenseRaw: p.licenseRaw, sizeClass, scheduleCollectionKind: p.scheduleCollectionKind, deletionInProgress: p.deletionInProgress, planFor: (c, k) => planForContext(c, k, c === 'SCHEDULED_APP' ? p.appReadability : undefined), emitAudit: p.emitAudit });
   return { store, queue, executor, runner, runnerDeps, admission, scheduleDeps, ports: p };
 }
 export type CollectionRuntime = ReturnType<typeof buildCollectionRuntime>;

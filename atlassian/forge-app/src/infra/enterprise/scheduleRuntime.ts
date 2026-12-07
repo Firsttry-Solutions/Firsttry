@@ -49,6 +49,8 @@ export interface ScheduleDeps {
   /** The `license` value of the server-side invocation context (UNVERIFIED that a scheduled context carries it). */
   readonly licenseRaw: unknown;
   sizeClass(): SizeClassName;
+  /** Kind of the scheduled job. Default SHALLOW (the shipped behaviour). FULL is for the harness proof of an unattended deep collection and is not wired in production. */
+  readonly scheduleCollectionKind?: 'SHALLOW' | 'FULL';
   deletionInProgress(): Promise<boolean>;
   planFor(contextKind: 'ADMIN_INITIATED' | 'SCHEDULED_APP', kind: 'SHALLOW' | 'FULL'): DatasetPlanLite;
   emitAudit?(e: AuditEvent): Promise<void>;
@@ -207,7 +209,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
     slot = due.slotStartUtc;
     if (due.due) {
       const adm: AdmissionDeps = { store: d.store, clock: d.clock, tenantSlot: d.tenantSlot, flags: async () => ({ collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }), deletionInProgress: d.deletionInProgress, planFor: d.planFor, sizeClass: d.sizeClass };
-      const res = await requestCollection(adm, { source: 'SCHEDULED', scheduleKey: SCHEDULE_KEY, slotStartUtc: due.slotStartUtc, collectionKind: DEFAULT_SCHEDULE_CONFIG.collectionKind, entitlement: assessment.state });
+      const res = await requestCollection(adm, { source: 'SCHEDULED', scheduleKey: SCHEDULE_KEY, slotStartUtc: due.slotStartUtc, collectionKind: d.scheduleCollectionKind ?? DEFAULT_SCHEDULE_CONFIG.collectionKind, entitlement: assessment.state });
       admission = res.status;
       if (res.status === 'ACCEPTED' || res.status === 'DUPLICATE') {
         const job: JobRecord = res.job;

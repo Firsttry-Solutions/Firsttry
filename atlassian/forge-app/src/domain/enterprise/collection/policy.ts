@@ -124,3 +124,10 @@ export function msOf(clock: { nowMs(): number }): number {
   if (typeof t !== 'number' || !Number.isFinite(t) || t < 0) throw new Error('CLOCK_INVALID');
   return Math.floor(t);
 }
+
+/**
+ * App-identity read access to the deep datasets (R68). EMPTY on purpose: whether the app identity (no user) may read permission schemes, project-to-scheme mapping and project roles is a HOSTED
+ * question (checklist area "App-identity access"). Until a hosted run proves it, the scheduled plan records these datasets as NOT_ATTEMPTED (APP_READABILITY_UNVERIFIED) and spends no points on them.
+ * To enable after proof set the three keys to 'SUPPORTED'; the code path is already proven in the harness (tests/runtime/acceptance/21_scheduled_deep.test.ts).
+ */
+export const APP_DEEP_READABILITY: Readonly<Partial<Record<'permissionSchemes' | 'projectSchemeMapping' | 'projectRoles', 'SUPPORTED' | 'DENIED' | 'UNVERIFIED'>>> = Object.freeze({});

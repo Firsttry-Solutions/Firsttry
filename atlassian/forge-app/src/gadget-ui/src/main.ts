@@ -3490,6 +3490,13 @@ async function proceedWithBoot() {
                             const n = renderReview(r.data.display);
                             if (n) { _rvOut.replaceChildren(n); _say('Project review shown below.'); } else _say('The project review could not be shown.');
                         })().catch(() => _say('The project review could not be shown.')); },
+                        onReport: (asJson, projectKeys) => { void (async () => {
+                            _say('Preparing the review report. This can take a moment.');
+                            const r = await safeInvoke('ft_getReviewReport_v1', projectKeys.length > 0 ? { projectKeys } : {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && typeof r.data.text === 'string')) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The review report could not be prepared.')); return; }
+                            if (asJson) _download(String(r.data.filename).replace(/\.txt$/, '.json'), JSON.stringify(r.data.document), 'application/json'); else _download(String(r.data.filename), String(r.data.text), 'text/plain');
+                            _say('Review report downloaded. It lists what was not read. It is not a certification.');
+                        })().catch(() => _say('The review report could not be prepared.')); },
                         onSupport: () => { void (async () => {
                             const r = await safeInvoke('ft_getSupportDetails_v1', {}, FT_UI_REQ_ID);
                             if (!(r && r.ok && r.data && typeof r.data.text === 'string')) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : r.code)) || 'The support details could not be prepared.')); return; }
@@ -3540,7 +3547,7 @@ async function proceedWithBoot() {
                 });
                 _rvHost.prepend(_snBtn, _snOut);
                 _takeSnapshot = () => { _snBtn.click(); };
-                _showAll = () => { void _showKeys(['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getLicenceCandidates_v1', 'ft_getSharingInventory_v1', 'ft_getInventorySnapshot_v1', 'ft_getBeforeAfter_v1']).catch(() => _rvOut.replaceChildren()); };
+                _showAll = () => { void _showKeys(['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getLicenceCandidates_v1', 'ft_getSharingInventory_v1', 'ft_getAppDisclosure_v1', 'ft_getInventorySnapshot_v1', 'ft_getBeforeAfter_v1']).catch(() => _rvOut.replaceChildren()); };
             } catch (cgErr: any) {
                 console.info('[FT_PROOF] UI_COLLECTION_GUIDANCE_NOT_RENDERED=1');
             }

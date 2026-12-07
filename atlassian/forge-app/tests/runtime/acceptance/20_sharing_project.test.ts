@@ -63,3 +63,33 @@ describe('support details (pain point P12)', () => {
     a.transport.script = 'NOT_ADMIN'; expect(await a.call('ft_getSupportDetails_v1', {}, who)).toMatchObject({ ok: false, debugCode: 'NOT_ADMINISTRATOR' });
   }, 300000);
 });
+
+describe('access and configuration review report', () => {
+  it('combines the existing reviews with explicit NOT_AVAILABLE and UNKNOWN sections, a verifiable content hash, selected projects, and refuses bad input', async () => {
+    const { reportHashOf } = await import('../../../src/domain/enterprise/inventory/report');
+    const a = fresh(); a.rt.world.jira.fieldData.filters = [flt('1', 'F', [{ type: 'global' }])];
+    const empty = (await a.call('ft_getReviewReport_v1', {}, who)).data;
+    expect(empty.document.sections.map((s: any) => `${s.id}:${s.status}`)).toEqual(['access:NOT_AVAILABLE', 'hygiene:NOT_AVAILABLE', 'inventory:NOT_AVAILABLE', 'sharing:INCLUDED']);
+    expect(empty.text).toMatch(/not available/); expect(empty.text).toMatch(/What was not read/); expect(empty.text).toMatch(/\[UNKNOWN\] Group membership/); expect(empty.text).toMatch(/not a certification/);
+    await full(a, 'rep-full-000001'); a.rt.world.jira.fieldData.fields = [{ id: 'customfield_1', name: 'Team', schema: { type: 'string', custom: 'c' }, screensCount: 1, contextsCount: 1 }];
+    const dep = (await a.call('ft_getDependencyImpact_v1', {}, who)).data.view.schemes[0];
+    const key = (await a.call('ft_getDependencyImpact_v1', { kind: 'SCHEME', name: dep.name }, who)).data.impact.projectKeys[0];
+    const r = (await a.call('ft_getReviewReport_v1', { projectKeys: [key] }, who)).data;
+    expect(r.document.sections.find((s: any) => s.id === 'access').status).toBe('INCLUDED'); expect(r.document.sections.find((s: any) => s.id === `project-${key}`).status).toBe('INCLUDED');
+    expect(r.document.contentHash).toBe(reportHashOf(r.document.sections)); expect(r.text).toContain(r.document.contentHash); expect(r.text).toMatch(/Project configuration review/);
+    const again = (await a.call('ft_getReviewReport_v1', { projectKeys: [key] }, who)).data; expect(again.document.contentHash).toBe(r.document.contentHash);
+    expect(JSON.stringify(r)).not.toMatch(/SYN_owner_secret|project = SECRET/);
+    for (const bad of [{ projectKeys: 'ABC' }, { projectKeys: ['1x'] }, { projectKeys: Array(11).fill('ABC') }, { x: 1 }]) expect(await a.call('ft_getReviewReport_v1', bad as never, who)).toMatchObject({ ok: false, code: 'REQUEST_INVALID' });
+    a.transport.script = 'NOT_ADMIN'; expect(await a.call('ft_getReviewReport_v1', {}, who)).toMatchObject({ ok: false, debugCode: 'NOT_ADMINISTRATOR' });
+  }, 300000);
+});
+
+describe('permission schemes with no project (pain point P08)', () => {
+  it('counts schemes read minus schemes used by an evaluated project; UNKNOWN when a project could not be read; counts only', async () => {
+    const a = fresh(); await full(a, 'sch-full-000001');
+    const d = (await a.call('ft_getDependencyImpact_v1', {}, who)).data;
+    expect(d.schemeUse.read).toBeGreaterThanOrEqual(d.schemeUse.assignedToEvaluatedProjects);
+    if (d.schemeUse.projectsNotEvaluated === 0) expect(d.schemeUse.notAssignedCandidates).toBe(d.schemeUse.read - d.schemeUse.assignedToEvaluatedProjects); else expect(d.schemeUse.notAssignedCandidates).toBeNull();
+    const text = JSON.stringify(d.display); expect(text).toMatch(/Permission schemes with no project/); expect(text).toMatch(/A lead only|could not be read/);
+  }, 300000);
+});

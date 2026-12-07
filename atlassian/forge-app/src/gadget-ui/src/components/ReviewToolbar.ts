@@ -5,7 +5,7 @@
  */
 export interface ViewView { readonly name: string; readonly reviews: ReadonlyArray<{ readonly id: string; readonly key: string; readonly title: string }> }
 export interface ViewsModel { readonly builtIn: readonly ViewView[]; readonly saved: readonly ViewView[]; readonly catalogue: ReadonlyArray<{ readonly id: string; readonly title: string }>; readonly seq: number }
-export interface ToolbarHandlers { onShow(view: ViewView): void; onSave(name: string, reviewIds: string[], expectedSeq: number): void; onDownloadSnapshot(): void; onDownloadReport(): void; onCompareFile(text: string): void; onPlan(kind: string, name: string, action: string): void; onProject(key: string, asText: boolean): void; onSupport(): void }
+export interface ToolbarHandlers { onShow(view: ViewView): void; onSave(name: string, reviewIds: string[], expectedSeq: number): void; onDownloadSnapshot(): void; onDownloadReport(): void; onCompareFile(text: string): void; onPlan(kind: string, name: string, action: string): void; onProject(key: string, asText: boolean): void; onSupport(): void; onReport(asJson: boolean, projectKeys: string[]): void }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e;
 };
@@ -52,6 +52,12 @@ export function renderReviewToolbar(m: unknown, h: ToolbarHandlers): { root: HTM
   const fl = el('label', { for: 'ft-rt-file' }, 'Compare with an inventory file from another site: '); const fi = el('input', { id: 'ft-rt-file', type: 'file', accept: 'application/json,.json' });
   fi.addEventListener('change', () => { const f = fi.files && fi.files[0]; if (!f) return; void f.text().then((t) => h.onCompareFile(t)); });
   const sp = el('button', { type: 'button', style: BTN }, 'Download support details (text)'); sp.addEventListener('click', () => h.onSupport());
+  const rpt = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;' }); rpt.appendChild(el('legend', {}, 'Access and configuration review report'));
+  const rkLabel = el('label', { for: 'ft-rt-rkeys' }, 'Project keys to include (optional, up to 10, separated by commas or spaces): '); const rkIn = el('input', { id: 'ft-rt-rkeys', type: 'text', maxlength: '120', autocomplete: 'off' });
+  const askReport = (asJson: boolean) => { const ks = rkIn.value.split(/[\s,]+/).filter(Boolean); if (ks.length > 10 || ks.some((k) => !/^[A-Za-z][A-Za-z0-9_]{1,9}$/.test(k))) { status.textContent = 'Project keys must be 2 to 10 characters, start with a letter, and there can be at most 10.'; rkIn.setAttribute('aria-invalid', 'true'); rkIn.focus(); return; } rkIn.removeAttribute('aria-invalid'); h.onReport(asJson, ks); };
+  const rTxt = el('button', { type: 'button', style: BTN }, 'Download review report (text)'); rTxt.addEventListener('click', () => askReport(false));
+  const rJson = el('button', { type: 'button', style: BTN }, 'Download review report (JSON)'); rJson.addEventListener('click', () => askReport(true));
+  rpt.append(rkLabel, rkIn, rTxt, rJson); root.appendChild(rpt);
   root.append(dl, rp, sp, el('br'), fl, fi, status);
   return { root, status };
 }

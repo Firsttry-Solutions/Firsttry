@@ -94,6 +94,9 @@ export class FakeJira {
   /** Swaps the served tenant (a Jira site that changed between two collections: drift, deleted or hidden projects). */
   setTenant(t: SyntheticTenant): void { this.current = t; }
 
+  /** Harness switch for the HOSTED question: may the app identity (no user) read the grant endpoints? Default false (assumed refused). */
+  appCanReadGrants = false;
+  grantsAllowed(identity: string): boolean { return identity === 'user' || (this.appCanReadGrants && identity === 'app'); }
   asApp() { return { requestJira: (u: unknown, init?: unknown) => this.request('app', u, init) }; }
   asUser() { return { requestJira: (u: unknown, init?: unknown) => this.request('user', u, init) }; }
 
@@ -162,12 +165,12 @@ export class FakeJira {
       } };
     }
     if (p === '/rest/api/3/permissionscheme') {
-      return { label: 'permissionscheme', latencyKey: 'schemeList', run: () => (identity !== 'user' ? { status: 403, body: {} } : { status: 200, body: { permissionSchemes: t.schemes.map((s) => ({ id: s.id, name: s.name, permissions: s.permissions })) } }) };
+      return { label: 'permissionscheme', latencyKey: 'schemeList', run: () => (!this.grantsAllowed(identity) ? { status: 403, body: {} } : { status: 200, body: { permissionSchemes: t.schemes.map((s) => ({ id: s.id, name: s.name, permissions: s.permissions })) } }) };
     }
     if ((m = p.match(/^\/rest\/api\/3\/project\/([^/]+)\/permissionscheme$/))) {
       return { label: 'project/{key}/permissionscheme', latencyKey: 'grants', run: () => {
         const proj = t.projectByKey(m![1]);
-        if (identity !== 'user') return { status: 403, body: {} };
+        if (!this.grantsAllowed(identity)) return { status: 403, body: {} };
         if (!proj) return { status: 404, body: {} };
         const s = t.schemeOfProject(proj);
         return { status: 200, body: { id: Number(s.id), name: s.name } };
@@ -176,7 +179,7 @@ export class FakeJira {
     if ((m = p.match(/^\/rest\/api\/3\/project\/([^/]+)\/role$/))) {
       return { label: 'project/{key}/role', latencyKey: 'grants', run: () => {
         const proj = t.projectByKey(m![1]);
-        if (identity !== 'user') return { status: 403, body: {} };
+        if (!this.grantsAllowed(identity)) return { status: 403, body: {} };
         if (!proj) return { status: 404, body: {} };
         return { status: 200, body: Object.fromEntries(t.roles.map((r) => [r.name, `https://x/rest/api/3/project/${proj.key}/role/${r.id}`])) };
       } };
@@ -185,7 +188,7 @@ export class FakeJira {
       return { label: 'project/{key}/role/{id}', latencyKey: 'grants', run: () => {
         const proj = t.projectByKey(m![1]);
         const role = t.roles.find((r) => r.id === m![2]);
-        if (identity !== 'user') return { status: 403, body: {} };
+        if (!this.grantsAllowed(identity)) return { status: 403, body: {} };
         if (!proj || !role) return { status: 404, body: {} };
         return { status: 200, body: { id: Number(role.id), name: role.name, actors: t.actorsFor(proj, role.id) } };
       } };

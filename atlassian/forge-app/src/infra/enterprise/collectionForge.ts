@@ -15,7 +15,8 @@ import { createChainPort } from './chainAdapter';
 import { forgeJobEntityPort } from './jobEntityStore';
 import { createForgeQueuePort } from './queueForge';
 import { tenantSlotOf, type CollectionPorts } from './collectionRuntime';
-import type { JiraAppPort } from './collectionExecutor';
+import type { AdminGrantsPort, JiraAppPort } from './collectionExecutor';
+import { APP_DEEP_READABILITY } from '../../domain/enterprise/collection/policy';
 import { DELETE_JOB_KEY } from '../kvlock';
 
 // route() is exported from @forge/api but TS definitions may lag (same pattern as security/requireJiraAdmin.ts)
@@ -36,7 +37,16 @@ export function forgeCollectionPorts(context: unknown): CollectionPorts {
     projectSearch: (startAt, max) => (api as any).asApp().requestJira(route`/rest/api/3/project/search?startAt=${startAt}&maxResults=${max}`, headers),
     permissionSchemes: () => (api as any).asApp().requestJira(route`/rest/api/3/permissionscheme?expand=all`, headers),
   };
+  // App-identity grant reads for the scheduled path. Never used unless `appReadability` marks them SUPPORTED, which only hosted evidence may do (see APP_DEEP_READABILITY).
+  const app = (r: unknown) => (api as any).asApp().requestJira(r, headers);
+  const appGrants: AdminGrantsPort = {
+    permissionSchemes: () => app(route`/rest/api/3/permissionscheme?expand=all`),
+    projectScheme: (key) => app(route`/rest/api/3/project/${key}/permissionscheme`),
+    projectRoles: (key) => app(route`/rest/api/3/project/${key}/role`),
+    projectRole: (key, id) => app(route`/rest/api/3/project/${key}/role/${id}`),
+  };
   return {
+    appGrants, appReadability: APP_DEEP_READABILITY,
     kv: buildEnterpriseRuntime({ kvs, WhereConditions, MetadataField, Filter, FilterConditions } as any).kv,
     entity: forgeJobEntityPort({ kvs, Filter: Filter as any, FilterConditions: FilterConditions as any, WhereConditions: WhereConditions as any, Sort: Sort as any }),
     chain: createChainPort({ clock: { nowMs: () => Date.now() } }), jira, queue: createForgeQueuePort(), clock: { nowMs: () => Date.now() }, tenantSlot: tenantSlotOf(identity), newHolderId,

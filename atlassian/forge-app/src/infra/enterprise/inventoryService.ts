@@ -135,7 +135,7 @@ export async function deepRun(kv: KvStore) {
   if (r.status === 'NONE') return r;
   const g = r.snap.snapshot.accessGrants as { projects: ProjectAccess[]; projectsFailed: number; findings: Array<{ severity: string }> };
   const cov = r.snap.snapshot.collection.coverage;
-  return { status: 'OK' as const, runId: r.snap.probe.rec.runId, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string, contentHash: r.snap.contentHash, projects: g.projects, projectsFailed: g.projectsFailed, findings: g.findings,
+  return { status: 'OK' as const, runId: r.snap.probe.rec.runId, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string, contentHash: r.snap.contentHash, projects: g.projects, projectsFailed: g.projectsFailed, findings: g.findings, schemesRead: (g as unknown as { schemesRead: number }).schemesRead,
     datasetStates: Object.fromEntries(['accounts', 'projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'].map((k) => [k, String(cov[k]?.state ?? 'UNKNOWN')])) as Record<string, string> };
 }
 
@@ -143,8 +143,11 @@ export async function dependencyIntel(kv: KvStore, query: { kind: ImpactKind; na
   const r = await deepRun(kv);
   if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason };
   const evidence = { runId: r.runId, runContentHash: r.contentHash, collectedAtUtc: r.collectedAtUtc };
+  const assigned = new Set(r.projects.map((p) => p.schemeId)).size;
+  // Schemes read minus schemes assigned to an evaluated project. A candidate only when every project was evaluated: a scheme may be used by a project that could not be read.
+  const schemeUse = { read: r.schemesRead, assignedToEvaluatedProjects: assigned, notAssignedCandidates: r.projectsFailed === 0 && r.schemesRead >= assigned ? r.schemesRead - assigned : null, projectsNotEvaluated: r.projectsFailed };
   if (query) return { status: 'OK' as const, evidence, impact: { kind: query.kind, name: query.name, ...impactOf(r.projects, query.kind, query.name) } };
-  return { status: 'OK' as const, evidence, view: dependencyView(r.projects) };
+  return { status: 'OK' as const, evidence, view: dependencyView(r.projects), schemeUse };
 }
 
 /** The deep descriptor of a run: the committed descriptor plus the evaluated projects' permission facts, so the EXISTING drift engine compares grants as well as projects and accounts. */

@@ -65,6 +65,9 @@ export interface ExecutorDeps {
   readonly jira: JiraAppPort;
   readonly adminListing?: AdminProjectPort;
   readonly adminGrants?: AdminGrantsPort;
+  /** Scheduled (app identity) grant reads and the app read access that was PROVEN for them. Both absent by default: the scheduled plan then never attempts the deep datasets. */
+  readonly appGrants?: AdminGrantsPort;
+  readonly appReadability?: Partial<Record<AppReadableKey, AppReadability>>;
   readonly pageSize?: number;
   readonly pagesPerBatch?: number;
 }
@@ -74,7 +77,7 @@ const SCHEMA = 'ft.dataset@1';
 const iso = (ms: number): string => new Date(ms).toISOString();
 const isCoverage = (k: string): k is DatasetKind => (COVERAGE_DATASETS as readonly string[]).includes(k);
 /** Datasets this executor can collect in each context. Everything else in a plan is demoted to NOT_ATTEMPTED by `planForContext`. */
-const IMPLEMENTED: Readonly<Record<'SCHEDULED_APP' | 'ADMIN_INITIATED', readonly ProgressKey[]>> = Object.freeze({ SCHEDULED_APP: ['accounts', 'projects', 'permissionSchemes'], ADMIN_INITIATED: ['accounts', 'projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'] });
+const IMPLEMENTED: Readonly<Record<'SCHEDULED_APP' | 'ADMIN_INITIATED', readonly ProgressKey[]>> = Object.freeze({ SCHEDULED_APP: ['accounts', 'projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'], ADMIN_INITIATED: ['accounts', 'projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'] });
 
 /**
  * The coverage-aware plan of a job for a context, restricted to what this executor really implements. Used as the admission `planFor`, so the job record itself says what was
@@ -102,7 +105,7 @@ export class CollectionExecutor implements BatchExecutor {
   private get pages(): number { return this.d.pagesPerBatch ?? 4; }
 
   private planItem(job: JobRecord, key: ProgressKey): DatasetPlanItem {
-    const p = planCollection({ contextKind: job.contextKind, collectionKind: job.collectionKind, appReadability: { permissionSchemes: 'SUPPORTED', projectSchemeMapping: 'UNVERIFIED', projectRoles: 'UNVERIFIED' } });
+    const p = planCollection({ contextKind: job.contextKind, collectionKind: job.collectionKind, appReadability: job.contextKind === 'ADMIN_INITIATED' ? { permissionSchemes: 'SUPPORTED', projectSchemeMapping: 'UNVERIFIED', projectRoles: 'UNVERIFIED' } : (this.d.appReadability ?? { permissionSchemes: 'SUPPORTED' }) });
     const item = p.items.find((i) => i.kind === key && i.action === 'COLLECT');
     if (!item) throw new Error(`NO_PLAN_ITEM:${key}`);
     return item;
@@ -280,7 +283,7 @@ export class CollectionExecutor implements BatchExecutor {
   private async runGrantBatch(ctx: BatchContext, key: 'projectSchemeMapping' | 'projectRoles', datasetId: string, before: { calls: number; points: number; r429: number; retries: number }): Promise<BatchOutcome> {
     const { job, checkpoint: cp, governor: gov } = ctx; const p = cp.datasets[key];
     const fail = (code: string): BatchOutcome => ({ kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, { status: 'FAILED', failureCode: code }, ctx, before) });
-    const grants = this.d.adminGrants; if (!grants || job.contextKind !== 'ADMIN_INITIATED') return fail('GRANTS_PORT_ABSENT');
+    const grants = job.contextKind === 'ADMIN_INITIATED' ? this.d.adminGrants : this.d.appGrants; if (!grants) return fail('GRANTS_PORT_ABSENT');
     const projects: Array<{ projectId: string; key: string | null }> = await this.datasetItems(job, 'projects');
     let at = p.cursor && p.cursor.kind === 'OFFSET' ? p.cursor.startAt : 0;
     let schemes: Map<string, any[]> | null = null, mapping: Map<string, string | null> | null = null;

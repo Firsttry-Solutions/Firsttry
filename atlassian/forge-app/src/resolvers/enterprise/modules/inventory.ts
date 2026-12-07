@@ -26,6 +26,8 @@ import { PLAN_ACTIONS, PLAN_TARGET_KINDS, buildChangePlan, licenceCandidates, ty
 import { buildDocument, compareDocuments, verifyDocument, MAX_DOCUMENT_BYTES } from '../../../domain/enterprise/inventory/transfer';
 import { compareDisplay, licenceDisplay, planDisplay, snapshotChangeDisplay, verifyDisplay } from '../../../domain/enterprise/inventory/display';
 import { IMPACT_KINDS, type ImpactKind } from '../../../domain/enterprise/inventory/health';
+import { disclosureDisplay } from '../../../domain/enterprise/inventory/disclosure';
+import { MAX_REPORT_PROJECTS, buildReviewReport, type ReportSection } from '../../../domain/enterprise/inventory/report';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
@@ -281,9 +283,31 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     return ok(call, { ...v, display, text: displayToText(display) });
   };
 
+  const disclosure: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : ok(call, { display: disclosureDisplay() }));
+  /** Combined access and configuration review (assembly of the reviews above; no new engine). Reads committed evidence and, for the filters and dashboards section, the administrator lists. */
+  const report: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    const keys = p.projectKeys;
+    if (Object.keys(p).some((k) => k !== 'projectKeys') || (keys !== undefined && (!Array.isArray(keys) || keys.length > MAX_REPORT_PROJECTS || keys.some((k) => typeof k !== 'string' || !/^[A-Za-z][A-Za-z0-9_]{1,9}$/.test(k))))) return bad(call, 'REQUEST_INVALID', ['PROJECT_KEYS_INVALID']);
+    const via = async (id: string, title: string, h: EnterpriseHandler, req: unknown): Promise<ReportSection> => {
+      const r = await h(req, call) as { ok?: boolean; code?: string; data?: { display?: unknown; status?: string; reason?: string } };
+      if (!r || r.ok !== true || !r.data || !r.data.display) return { id, title, status: 'NOT_AVAILABLE', display: null, reason: String((r && r.code) || 'NOT_READABLE') };
+      if (r.data.status === 'NOT_AVAILABLE') return { id, title, status: 'NOT_AVAILABLE', display: r.data.display as never, reason: String(r.data.reason ?? 'NOT_AVAILABLE') };
+      return { id, title, status: 'INCLUDED', display: r.data.display as never, reason: null };
+    };
+    const sections: ReportSection[] = [
+      await via('access', 'Effective access review', access, {}), await via('hygiene', 'Group and account hygiene', hygiene, {}),
+      await via('inventory', 'Field inventory (newest saved version)', getOne, {}), await via('sharing', 'Filters and dashboards', sharing, {}),
+      ...(await Promise.all(((keys as string[] | undefined) ?? []).map((k) => via(`project-${k}`, `Project ${k}`, projectRev, { payload: { key: k } })))),
+    ];
+    const r = buildReviewReport(at(call), sections);
+    const event = auditOf(call, 'REVIEW_REPORT_EXPORTED', r.report.contentHash.slice(0, 16), 'EXPORTED'); emit(event);
+    return ok(call, { document: r.report, text: r.text, filename: r.filename, auditEventIds: [event.eventId] });
+  };
+
   return {
     name: 'inventory',
-    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff, ft_getDependencyImpact_v1: depend, ft_getDriftMonitor_v1: drift, ft_getHealthQueue_v1: health, ft_exportInventorySnapshot_v1: exportOne, ft_verifyInventoryDocument_v1: verifyDoc, ft_compareInventoryDocument_v1: compareDoc, ft_getReviewViews_v1: getViews, ft_saveReviewViews_v1: saveViews, ft_getBeforeAfter_v1: beforeAfter, ft_planChange_v1: planChange, ft_getLicenceCandidates_v1: licence, ft_getSharingInventory_v1: sharing, ft_getProjectReview_v1: projectRev },
+    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff, ft_getDependencyImpact_v1: depend, ft_getDriftMonitor_v1: drift, ft_getHealthQueue_v1: health, ft_exportInventorySnapshot_v1: exportOne, ft_verifyInventoryDocument_v1: verifyDoc, ft_compareInventoryDocument_v1: compareDoc, ft_getReviewViews_v1: getViews, ft_saveReviewViews_v1: saveViews, ft_getBeforeAfter_v1: beforeAfter, ft_planChange_v1: planChange, ft_getLicenceCandidates_v1: licence, ft_getSharingInventory_v1: sharing, ft_getProjectReview_v1: projectRev, ft_getReviewReport_v1: report, ft_getAppDisclosure_v1: disclosure },
     classification: {
       ft_getEffectiveAccessReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getHygieneView_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_collectInventory_v1: { class: 'ADMIN', capability: 'COLLECT' },
       ft_listInventorySnapshots_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getInventorySnapshot_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_diffInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
@@ -291,7 +315,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
       ft_exportInventorySnapshot_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_verifyInventoryDocument_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_compareInventoryDocument_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getReviewViews_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_saveReviewViews_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE' }, ft_getBeforeAfter_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_planChange_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getLicenceCandidates_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
-      ft_getSharingInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getProjectReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_getSharingInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getProjectReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getReviewReport_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_getAppDisclosure_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
     },
   };
 }
