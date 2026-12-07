@@ -121,21 +121,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Bounded discovery check only; it is not a guarantee against the platform race.
-          # It never uploads or rebuilds anything. Zero or duplicate artifacts => fail, no deploy.
+          # Bounded discovery check. REST visibility of the artifact does NOT guarantee that
+          # deploy-pages (which uses a different lookup) can see it; this only rejects the
+          # missing, duplicate and expired cases before attempting deployment. It never uploads
+          # or rebuilds. Artifacts expire (retention default 1 day for Pages artifacts): a
+          # deployment-only rerun after expiry fails here and needs a full new run.
           MAX_TRIES=6
           SLEEP_SEC=10
           attempt=0
           while true; do
             attempt=$((attempt + 1))
-            count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
-              --jq '[.artifacts[] | select(.name == "github-pages" and (.expired | not))] | length')
-            echo "Attempt $attempt / $MAX_TRIES: github-pages artifacts for this run = $count"
-            if [ "$count" = "1" ]; then
+            # Name-filtered, paginated, run-scoped listing; only artifacts whose workflow_run.id
+            # equals this run are counted.
+            summary=$(gh api --paginate \
+              "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=github-pages&per_page=100" \
+              --jq '.artifacts[] | select(.workflow_run.id == (env.GITHUB_RUN_ID | tonumber)) | (if .expired then "expired" else "live" end)' | sort | uniq -c)
+            live=$(printf '%s\n' "$summary" | awk '$2=="live"{print $1}')
+            expired=$(printf '%s\n' "$summary" | awk '$2=="expired"{print $1}')
+            live=${live:-0}; expired=${expired:-0}
+            echo "Attempt $attempt / $MAX_TRIES: github-pages artifacts for run ${GITHUB_RUN_ID}: live=$live expired=$expired"
+            if [ "$live" = "1" ] && [ "$expired" = "0" ]; then
               exit 0
             fi
-            if [ "$count" != "0" ]; then
-              echo "FAIL: unexpected duplicate github-pages artifacts ($count); refusing to deploy" >&2
+            if [ "$live" -gt 1 ] || [ "$expired" -gt 0 ]; then
+              echo "FAIL: duplicate or expired github-pages artifact(s) (live=$live expired=$expired); refusing to deploy" >&2
               exit 1
             fi
             if [ $attempt -ge $MAX_TRIES ]; then
@@ -148,6 +157,10 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Record deployment result (deployment succeeded; live content NOT yet verified)
+        run: |
+          echo "Deployment step succeeded. Live content verification follows and is reported separately." | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Verify live GitHub Pages (fail-closed, 10-min backoff retries)
         run: |
@@ -186,5 +199,6 @@ jobs:
       - name: Report success
         if: success()
         run: |
+          echo "Deployment succeeded AND live content verification passed (live verification + full live audit)" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "Enterprise Documentation Validation and Publish PASSED"
           echo "Pages URL: https://firsttry-solutions.github.io/Firsttry/"
