@@ -1,4 +1,6 @@
-# Capacity acceptance on the integrated architecture (R67 checkpoint of R66)
+# Capacity acceptance on the integrated architecture (R67 checkpoint of R66, updated R68)
+
+**R68 update.** `@forge/events` 3.0.11 is now a pinned dependency and the real queue is bound (`queueForge.ts`): the configuration called "production (queue not approved)" below is now the platform-fault case (every push fails), no longer the shipped state. The scheduled results with a queue are therefore the capacity of the shipped architecture in the harness; the real queue itself is HOSTED_UNVERIFIED. xl longest invocation is **16.0 s** (was 34.2 s) against the unchanged 26 s internal engineering target (the platform limit of 900 s is a different thing and is not the target): the final commit made three serial passes over every chunk; one pass was removed and the others read 8 chunks concurrently, the batch cap is 15 s and the consumer soft budget 22 s. Max invocation per class is now 2.3 / 7.7 / 12.9 / 16.0 s; the other numbers in the tables are unchanged (artifact regenerated).
 
 Evidence class of every number below: **MEASURED_IN_HARNESS**. Virtual time; a fake Jira with the shared 65,000-points-per-hour pool; a fake KVS that enforces the documented
 value (240 KiB) and transaction limits; a fake queue; platform limits from `src/domain/enterprise/platformLimits.ts` (DOC or ASSUMPTION, labelled there). Nothing here is
@@ -23,10 +25,10 @@ r64 call-count formula (target T2) therefore does not apply to these runs and th
 
 | Class | Scheduled job | Wall time (virtual) | Jira calls / points | 429 | KVS writes | Largest value | Max invocation | Chunks | Stored bytes | Queue pushes |
 |---|---|---|---|---|---|---|---|---|---|---|
-| small | COMMITTED | 153 s | 3 / 132 | 0 | 28 | 3,179 B | 2.4 s | 2 | 11,107 | 1 |
-| medium | COMMITTED | 159 s | 27 / 2,321 | 0 | 51 | 17,684 B | 8.1 s | 7 | 75,176 | 1 |
-| large | COMMITTED | 26,251 s (7.3 h) | 264 / 23,204 | 0 | 334 | 17,760 B | 17.0 s | 69 | 697,835 | 34 |
-| xl | COMMITTED | 130,494 s (36.2 h) | 1,220 / 111,020 | 0 | 1,471 | 32,429 B | 34.2 s | 317 | 3,028,730 | 164 |
+| small | COMMITTED | 153 s | 3 / 132 | 0 | 28 | 3,179 B | 2.3 s | 2 | 11,107 | 1 |
+| medium | COMMITTED | 158 s | 27 / 2,321 | 0 | 51 | 17,684 B | 7.7 s | 7 | 75,176 | 1 |
+| large | COMMITTED | 26,247 s (7.3 h) | 264 / 23,204 | 0 | 334 | 17,760 B | 12.9 s | 69 | 697,835 | 34 |
+| xl | COMMITTED | 130,476 s (36.2 h) | 1,220 / 111,020 | 0 | 1,471 | 32,429 B | 16.0 s | 317 | 3,028,730 | 164 |
 
 Wall time of a scheduled job includes the hashed first-batch start jitter (0 to 900 s, `COLLECTION_POLICY`), the hop latency between invocations and the hourly quota windows
 (xl used 111,020 points, so at 65,000 per hour it needs at least two windows). No KVS rejection occurred in any class (`kvsRejected` 0); the largest value is 32,429 B (13% of the
@@ -62,7 +64,7 @@ invocation inside its own budget; r64 T1 used one per-chunk figure). Status word
 
 | # | Target (r64, unchanged) | Status in the integrated harness | Evidence |
 |---|---|---|---|
-| T1 | Collection duration: wall p95 and longest single invocation per class (small 20 s, medium 20 s, large 23 s, xl 26 s; every invocation at most 25 s at 1x) | Longest invocation: small 2.4 s MET, medium 8.1 s MET, large 17.0 s MET, **xl 34.2 s NOT MET against 26 s** (it is inside the 55 s pump and 300 s consumer budgets, which is the revision proposed below). Wall p95 (39 s, 128 s, 14,066 s, 24,472 s): small 153 s and medium 159 s are NOT MET as scheduled jobs (they include up to 900 s of start jitter, so the comparison is not like for like; the administrator-started small job took 2.2 s MET); large 26,251 s and xl 130,494 s NOT MET and the r64 text itself says large and xl assume a Tier 2 pool and must report BLOCKED_BY_POOL otherwise: **BLOCKED_BY_POOL** (this harness is the default pool). Every UI invocation at most 25 s: MET (max 15.2 s) | `04_capacity` |
+| T1 | Collection duration: wall p95 and longest single invocation per class (small 20 s, medium 20 s, large 23 s, xl 26 s; every invocation at most 25 s at 1x) | Longest invocation: small 2.3 s MET, medium 7.7 s MET, large 12.9 s MET, **xl 16.0 s MET against 26 s (R68; was 34.2 s)**. Wall p95 (39 s, 128 s, 14,066 s, 24,472 s): small 153 s and medium 159 s are NOT MET as scheduled jobs (they include up to 900 s of start jitter, so the comparison is not like for like; the administrator-started small job took 2.2 s MET); large 26,251 s and xl 130,494 s NOT MET and the r64 text itself says large and xl assume a Tier 2 pool and must report BLOCKED_BY_POOL otherwise: **BLOCKED_BY_POOL** (this harness is the default pool). Every UI invocation at most 25 s: MET (max 15.2 s) | `04_capacity` |
 | T2 | API calls exactly the r64 formula; at most 110% with 5% 429 | **NOT MEASURED** (shallow plane only; the deep grants calls are not part of the sharded plane). Burst-429 behaviour is covered by the Lane 2 suites, not by this run (`jira429` is 0 here) | n/a |
 | T3 | Storage: every value at most 200 KiB; zero value-too-large rejections; stored bytes at most 125% of the model | Largest value 32.4 KB MET; `kvsRejected` 0 MET. Stored bytes per collection are measured (11 KB, 75 KB, 698 KB, 3.03 MB) but NOT compared with the r64 deep-collection model for the reason in T2 | `04_capacity` |
 | T4 | Export: no response above 4.8 MB, no invocation above 25 s, offline verifier INTEGRITY_VERIFIED on formats 2 to 5 and a sharded large pack, one changed byte fails | Offline verifier: formats 2, 3, 4 and a built format 5 verify, one changed byte fails: MET (`03_evaluation_export_verify`). **Export of a committed sharded run is BLOCKED (B2)**: no format-4 evidence document can be built from shallow sharded datasets, so a sharded large pack cannot be produced | `03`, pinned `it.fails` |
@@ -75,7 +77,7 @@ invocation inside its own budget; r64 T1 used one per-chunk figure). Status word
 
 ### Proposed revisions (separate from the targets above; none is applied)
 
-1. T1 longest invocation: replace the single per-chunk figure by "inside the budget of the invocation class" (UI 25 s, pump 55 s, consumer 300 s). xl would then be MET (34.2 s inside 55 s).
+1. (Withdrawn in R68: the 26 s xl target is met without changing it.)
 2. T1 wall time of a scheduled job: state it from the end of the start jitter, or add the jitter ceiling (900 s) to the target.
 3. Add a target for the administrator-started job: "COMMITTED by UI calls plus the hourly pump" for large and xl, and "UI-only continuation is not required to commit".
 Revisions require an owner decision; they are not part of the evidence above.
