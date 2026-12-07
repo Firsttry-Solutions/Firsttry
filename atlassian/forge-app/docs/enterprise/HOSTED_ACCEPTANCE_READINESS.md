@@ -1,0 +1,27 @@
+# Hosted acceptance readiness (R68)
+
+Everything below is LOCAL_PROVEN or built but HOSTED_UNVERIFIED. This list says what a hosted acceptance run on an owner-controlled staging site must capture before any feature is called delivered. No deploy, spend or customer data is implied; each item needs the owner's exact-SHA approval before it runs.
+
+## Preconditions (owner side)
+- `forge lint` clean on the manifest (run by the coordinator: builder sessions do not have the CLI). Last known: function-key length fixed in 9205f183; the 33 deprecated-storage warnings remain.
+- A staging Jira site with synthetic data only, the app installed from the exact SHA under test, scopes unchanged (`read:jira-user`, `read:jira-work`, `storage:app`), licensing disabled, ENTERPRISE_IDENTITY_PERSISTENCE default OFF (the ID-1 pilot needs its own approval).
+- A written list of the staging site size (projects, users, custom fields, groups) so results can be compared with the harness classes.
+
+## Evidence to capture per area
+| Area | What to run | Evidence to record | Harness expectation to compare |
+|---|---|---|---|
+| Admin FULL collection (B1) | Start a FULL collection as a Jira administrator; repeat the call until terminal | invocation count and duration of each call, points used, 429 behaviour, committed run id, coverage per dataset | small site completes; large/xl NOT validated |
+| App-identity access | Run the scheduled collection; try the permission-scheme and project-role reads as the app identity | whether `asApp` is allowed (decides if scheduled grant drift is possible) | assumed refused |
+| Field inventory | `ft_collectInventory_v1` repeatedly | whether `field/search` returns `screensCount`, `contextsCount`, `lastUsed`; real page-size limit; points per page; resume behaviour after a deliberate interruption | 5,000 fields in 3 calls, 12,000 in 6, each under 10 s |
+| Queue and scheduler | Enable the opt-in schedule; wait for the hourly pump | pump and consumer durations, duplicate deliveries, interruption recovery, drift records | harness numbers |
+| Export | Gadget "Download evidence pack"; verify offline with `tools/verify_evidence_pack.mjs` | file size, time, hash, verifier result, one-byte tamper failure | verifies; tamper fails |
+| First-run flow | A new administrator follows the guide with a stopwatch | steps, time to first reviewed result, errors met, denial texts shown | 6 calls and 13.6 s virtual on a small site |
+| Accessibility | Keyboard-only and a screen reader on the guide, preflight and review panels | defects found, fixes | jsdom proof only |
+| Deletion | Delete-all, then list every key family and the secret | none left, including ftjob, ftgov and inventory chunks | harness proves the planner |
+| Security | Non-administrator and cross-site attempts on every key | all refused with a next step | registry tests |
+
+## Not hosted-testable until built or approved
+Scheduled deep drift and scheduled inventory (blocked by the app-identity question), group membership, licence counts, workflows, screens, schemes and field contexts (NEEDS_NEW_SCOPE), licensing activation, production persistence of identities.
+
+## Exit rule
+A feature moves from LOCAL_PROVEN to HOSTED_PROVEN only with its row filled in from a real run at an exact SHA, recorded in the evidence ledger. A missing or surprising result is recorded as such; the feature keeps its stated limitation.

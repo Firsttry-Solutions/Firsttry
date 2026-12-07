@@ -103,7 +103,9 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if (Object.keys(p).some((k) => k !== 'seq') || (p.seq !== undefined && (!Number.isInteger(p.seq) || (p.seq as number) < 1 || (p.seq as number) > 1_000_000))) return bad(call, 'REQUEST_INVALID', ['SEQ_INVALID']);
     const r = await pick(call, p.seq === undefined ? null : (p.seq as number));
     if ('err' in r) return bad(call, r.err);
-    const out = { seq: r.e.seq, recordId: r.e.recordId, contentHash: r.e.contentHash, createdAtUtc: r.e.createdAtUtc, snapshot: r.s.payload, listsState: r.s.listsState, candidates: r.s.fields === null ? null : fieldCandidates(r.s.fields, call.deps.clock.nowMs()) };
+    let change: ReturnType<typeof diffInventory> | null = null;
+    if (r.e.seq > 1) { const prev = await pick(call, r.e.seq - 1); if (!('err' in prev)) change = diffInventory(prev.s, r.s); }
+    const out = { change, seq: r.e.seq, recordId: r.e.recordId, contentHash: r.e.contentHash, createdAtUtc: r.e.createdAtUtc, snapshot: r.s.payload, listsState: r.s.listsState, candidates: r.s.fields === null ? null : fieldCandidates(r.s.fields, call.deps.clock.nowMs()) };
     return ok(call, { ...out, display: snapshotDisplay(out) });
   };
   const diff: EnterpriseHandler = async (request, call) => {

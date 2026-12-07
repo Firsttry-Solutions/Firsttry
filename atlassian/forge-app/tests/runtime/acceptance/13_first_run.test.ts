@@ -5,6 +5,8 @@ import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';
 import { customSpec } from '../../support/scale/index.mts';
 import { renderFirstRun } from '../../../src/gadget-ui/src/components/FirstRunPanel';
 import { buildFirstRunGuide } from '../../../src/domain/enterprise/collection/firstRun';
+import { runExport, webHasher } from '../../../src/gadget-ui/src/components/ExportAction';
+import { webcrypto } from 'node:crypto';
 import { buildPreflight } from '../../../src/domain/enterprise/collection/preflight';
 
 const who = { accountId: 'SYN_admin' };
@@ -20,7 +22,7 @@ describe('first-run flow measured in the harness', () => {
     for (; collectCalls < 60;) { r = await call('ft_startCollectionJob_v1', { clientRequestId: 'first-run-0001', collectionKind: 'FULL' }); collectCalls++; if (r.data.continuation !== 'CALL_AGAIN_WITH_SAME_CLIENT_REQUEST_ID') break; await a.rt.world.advance(30_000); }
     expect(r.data.job.state).toBe('COMMITTED');
     const g1 = (await call('ft_getFirstRunGuide_v1')).data;
-    expect(g1.currentStep).toBe('REVIEW'); expect(g1.steps.find((s: any) => s.id === 'COLLECT').state).toBe('DONE'); expect(g1.steps.find((s: any) => s.id === 'EXPORT').state).toBe('NOT_IN_THIS_BUILD'); expect(g1.statement).toMatch(/not a statement that everything in Jira was assessed/);
+    expect(g1.currentStep).toBe('REVIEW'); expect(g1.steps.find((s: any) => s.id === 'COLLECT').state).toBe('DONE'); expect(g1.steps.find((s: any) => s.id === 'EXPORT')).toMatchObject({ state: 'OPTIONAL', action: 'EXPORT_EVIDENCE' }); expect(g1.exportRunId).toBe(r.data.job.jobId); expect(g1.statement).toMatch(/not a statement that everything in Jira was assessed/);
     const health = (await call('ft_getHealthQueue_v1')).data; const access = (await call('ft_getEffectiveAccessReview_v1')).data;
     expect(health.items.length).toBeGreaterThan(0); expect(['EVALUATED', 'PARTIAL']).toContain(access.status);
     const elapsedMs = a.rt.world.clock.now() - t0;
@@ -68,4 +70,30 @@ describe('first-run panel (render only, accessible)', () => {
     const blocked = buildFirstRunGuide({ preflight: buildPreflight({ adminVerified: true, entitlement: 'LICENSED', collectionEnabled: false, scheduleEnabled: false, activeJobCount: 0, indicators: [], hasCommittedRun: false }), activeJobCount: 0, hasDeepRun: false, snapshotCount: 0 });
     expect(blocked.currentStep).toBe('PREFLIGHT'); expect(blocked.steps[1]).toMatchObject({ state: 'LOCKED', action: null });
   });
+});
+
+describe('format 5 export from the gadget action (existing keys and assembler)', () => {
+  const hasher = webHasher(webcrypto.subtle as unknown as SubtleCrypto);
+  it('exports the committed deep run through ft_exportOpen_v1 / ft_exportPage_v1, the pack verifies offline, one changed byte fails, a transient page failure is retried, a persistent one stops with nothing downloaded, and bad input or a denial gives a plain message', async () => {
+    const a = makeAcceptance({ identity: 'ON', tenant: customSpec('small', { name: 'exportui', users: 40, projects: 6, hiddenFromApp: 0, schemes: 3, shortPageRate: 0 }) as never });
+    let r: any; for (let i = 0; i < 60; i++) { r = await a.call('ft_startCollectionJob_v1', { clientRequestId: 'export-ui-0001', collectionKind: 'FULL' }, who); if (r.data.job.terminal) break; await a.rt.world.advance(30_000); }
+    const guide = (await a.call('ft_getFirstRunGuide_v1', {}, who)).data; const runRef = guide.exportRunId as string; expect(runRef).toBe(r.data.job.jobId);
+    const invoke = (k: string, p: Record<string, unknown>) => a.call(k, p, who);
+    const progress: string[] = [];
+    const out = await runExport({ invoke, runRef, hasher, onProgress: (t) => progress.push(t) });
+    expect(out.ok, JSON.stringify(out).slice(0, 200)).toBe(true); if (!out.ok) return;
+    expect(out.filename).toMatch(/^firsttry-evidence-.*\.zip$/); expect(progress.length).toBeGreaterThan(1); expect(out.sha256).toMatch(/^[0-9a-f]{64}$/);
+    const mod: any = await import('../../../tools/verify_evidence_pack.mjs'); const zip = Buffer.from(out.bytes);
+    expect(mod.verifyPack(zip).ok).toBe(true); const bad = Buffer.from(zip); bad[Math.floor(bad.length / 2)] ^= 1; expect(mod.verifyPack(bad).ok).toBe(false);
+    // transient failure of one page: retried
+    let failedOnce = false; const flaky = async (k: string, p: Record<string, unknown>) => { if (k === 'ft_exportPage_v1' && !failedOnce) { failedOnce = true; return { ok: false, code: 'TRANSIENT', status: 'ERROR', reason: 'x' }; } return invoke(k, p); };
+    expect((await runExport({ invoke: flaky, runRef, hasher })).ok).toBe(true);
+    // persistent failure: stops, says so, downloads nothing
+    const broken = async (k: string, p: Record<string, unknown>) => (k === 'ft_exportPage_v1' ? { ok: false, code: 'TRANSIENT', status: 'ERROR', reason: 'x' } : invoke(k, p));
+    expect(await runExport({ invoke: broken, runRef, hasher })).toMatchObject({ ok: false, message: expect.stringMatching(/Nothing was downloaded/) });
+    // bad input and denial
+    expect(await runExport({ invoke, runRef: '../x', hasher })).toMatchObject({ ok: false, message: 'There is no committed collection to export.' });
+    a.transport.script = 'NOT_ADMIN';
+    const denied = await runExport({ invoke, runRef, hasher }); expect(denied.ok).toBe(false); if (!denied.ok) expect(denied.message).toMatch(/Ask a Jira administrator/);
+  }, 300000);
 });

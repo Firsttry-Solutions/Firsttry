@@ -39,6 +39,7 @@ export function snapshotDisplay(s: any): ReviewDisplay {
       { heading: `Possible duplicates (${c.duplicateNameCandidates.length})`, rows: cap(c.duplicateNameCandidates as any[], 25).map((d) => row('ATTENTION', `Same name and type: ${d.name}`, `Fields: ${d.fieldIds.join(', ')}. Redundancy is not established.`)) },
       { heading: `Observed on no screen (${c.noScreenCandidates.length})`, rows: cap(c.noScreenCandidates as any[], 25).map((x) => row('ATTENTION', `${x.name} (${x.id})`, `Use in automation, filters, apps and issues: UNKNOWN. Last used: ${x.lastUsedDate ?? x.lastUsed}.`)) },
       { heading: 'Not known', rows: [row('UNKNOWN', `Screen count not read for ${c.usageUnknown} field(s)`, 'They cannot be a candidate.')] },
+      ...(s.change ? [changeSection(s.change)] : []),
     ],
   };
 }
@@ -66,5 +67,16 @@ export function healthDisplay(h: any): ReviewDisplay {
   return { id: 'health', title: 'Configuration health work queue', statement: h.statement, sections: [
     { heading: `Work queue (${h.items.length} of ${h.itemsTotal})`, rows: h.items.map((i: any) => row(i.basis === 'UNKNOWN' ? 'UNKNOWN' : i.priority === 'P1' ? 'ATTENTION' : 'OBSERVED', `${i.priority} ${i.title}`, `${i.why} Next: ${i.nextStep}`)) },
     { heading: 'Financial candidates', rows: [row(h.financial.inactiveAccountsObserved === null ? 'UNKNOWN' : 'OBSERVED', `Inactive accounts (state): ${h.financial.inactiveAccountsObserved ?? 'not available'}`, 'Candidates for a licence review only.'), row('UNKNOWN', 'Estimated savings', h.financial.reason)] },
+  ] };
+}
+
+function changeSection(d: any): ReviewSection {
+  if (d.fields.status !== 'COMPARED') return { heading: `Change since version ${d.fromSeq}`, rows: [row('UNKNOWN', 'Not comparable', `${d.fields.reason}. No change is inferred. ${d.statement}`)] };
+  const f = d.fields;
+  return { heading: `Change since version ${d.fromSeq}`, rows: [
+    row('OBSERVED', `Fields added ${f.added.length}, removed ${f.removed.length}, changed ${f.changed.length}`, d.statement),
+    ...cap(f.added as any[], 10).map((x) => row('OBSERVED', `Added: ${x.name} (${x.id})`, 'Who added it is not known.')),
+    ...cap(f.removed as any[], 10).map((x) => row('ATTENTION', `Removed: ${x.name} (${x.id})`, 'Who removed it is not known.')),
+    ...cap(f.changed as any[], 10).map((x) => row('OBSERVED', `Changed: ${x.id}`, x.changes.join(', '))),
   ] };
 }

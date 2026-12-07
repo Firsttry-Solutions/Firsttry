@@ -18,8 +18,8 @@ Status vocabulary: NOT_STARTED | FEASIBILITY | LOCAL_PROVEN | HOSTED_PROVEN | BL
 | X14 | Governed bulk administration | B | X13 | BLOCKED(write scopes unapproved) |
 | X15 | Configuration protection, backup, recovery | B | per-dataset feasibility/cost/privacy | FEASIBILITY |
 | X16 | Cross-environment configuration management | B | X02, per-site identity | NOT_STARTED |
-| X17 | Enterprise reporting + portable evidence (format 5) | A | B2 delivered locally | PARTIAL |
-| X18 | Onboarding / first-run preflight / self-service | C | guidance patch | PARTIAL: LOCAL_PROVEN job guidance, first-run preflight, a first-run guide (`ft_getFirstRunGuide_v1`: check, collect, review, export, snapshot) rendered in the gadget, and a next step on every denial; measured in the harness: install to first reviewed result in 6 resolver calls and 13.6 s virtual time on a small site; the format 5 export has no button (stated in the guide); jsdom only, no hosted usability or assistive-technology test |
+| X17 | Enterprise reporting + portable evidence (format 5) | A | B2 delivered locally | PARTIAL: LOCAL_PROVEN export from the gadget (existing keys and assembler; tested end to end with offline verification); hosted UNVERIFIED |
+| X18 | Onboarding / first-run preflight / self-service | C | guidance patch | PARTIAL: LOCAL_PROVEN job guidance, first-run preflight, a first-run guide (`ft_getFirstRunGuide_v1`: check, collect, review, export, snapshot) rendered in the gadget, and a next step on every denial; measured in the harness: install to first reviewed result in 6 resolver calls and 13.6 s virtual time on a small site; the format 5 export has a gadget button (hash-checked assembly, offline-verifiable); jsdom only, no hosted usability or assistive-technology test |
 | X19 | Competitive pain-point elimination + usability measurement | C | competitor_register.md | STARTED |
 | X20 | Confluence / Azure DevOps expansion (platform-neutral contracts) | B | feasibility only, zero spend | NOT_STARTED |
 Commercial targets (installs, rating, reviews, revenue, retention) tracked in commercial/09 scoreboard; UNKNOWN until measured.

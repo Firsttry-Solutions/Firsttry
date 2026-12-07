@@ -5,13 +5,13 @@
  */
 export interface GuideStepView { readonly id: string; readonly state: string; readonly title: string; readonly detail: string; readonly action: string | null }
 export interface GuideView { readonly currentStep: string | null; readonly steps: readonly GuideStepView[]; readonly statement: string }
-export interface GuideHandlers { readonly START_COLLECTION?: () => void; readonly SHOW_REVIEWS?: () => void; readonly TAKE_SNAPSHOT?: () => void }
+export interface GuideHandlers { readonly START_COLLECTION?: () => void; readonly SHOW_REVIEWS?: () => void; readonly TAKE_SNAPSHOT?: () => void; readonly EXPORT_EVIDENCE?: () => void }
 
 const STATE: Readonly<Record<string, { text: string; symbol: string }>> = {
   DONE: { text: 'Done', symbol: '✓' }, NEXT: { text: 'Next', symbol: '▶' }, WAITING: { text: 'In progress', symbol: '…' }, BLOCKED: { text: 'Blocked', symbol: '✕' },
   LOCKED: { text: 'Later', symbol: '–' }, OPTIONAL: { text: 'Optional', symbol: '+' }, NOT_IN_THIS_BUILD: { text: 'Not in this build', symbol: '–' },
 };
-const LABEL: Readonly<Record<string, string>> = { START_COLLECTION: 'Start full collection', SHOW_REVIEWS: 'Show administrator reviews', TAKE_SNAPSHOT: 'Take field inventory snapshot' };
+const LABEL: Readonly<Record<string, string>> = { START_COLLECTION: 'Start full collection', SHOW_REVIEWS: 'Show administrator reviews', TAKE_SNAPSHOT: 'Take field inventory snapshot', EXPORT_EVIDENCE: 'Download evidence pack (format 5)' };
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e;
 };

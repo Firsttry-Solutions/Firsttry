@@ -360,6 +360,7 @@ import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
 import { renderCollectionPreflight } from './components/CollectionPreflightPanel';
 import { renderReview } from './components/ReviewPanel';
 import { renderFirstRun } from './components/FirstRunPanel';
+import { runExport, webHasher } from './components/ExportAction';
 
 // Import shared status schema and normalizer (CRITICAL to prevent UI crashes)
 import { normalizeStatusV1, EMPTY_STATUS_V1, GovernanceStatusV1 } from '../../shared/statusSchema';
@@ -3424,6 +3425,7 @@ async function proceedWithBoot() {
                     }
                     // The guide from install to the first trustworthy result (server-built). It is shown above the collection guidance; its actions call the controls below.
                     const gr = await safeInvoke('ft_getFirstRunGuide_v1', {}, FT_UI_REQ_ID);
+                    const _exportRunId: string | null = gr && gr.ok && typeof gr.data.exportRunId === 'string' ? gr.data.exportRunId : null;
                     const guide = gr && gr.ok ? renderFirstRun(gr.data, {
                         START_COLLECTION: () => { void (async () => {
                             const id = `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
@@ -3436,6 +3438,13 @@ async function proceedWithBoot() {
                             await _cgLoad();
                         })().catch(() => { if (_frStatus) _frStatus.textContent = 'The collection could not be started.'; }); },
                         SHOW_REVIEWS: () => { _rvBtn.click(); }, TAKE_SNAPSHOT: () => { _snBtn.click(); },
+                        EXPORT_EVIDENCE: () => { void (async () => {
+                            const out = await runExport({ invoke: (k, p) => safeInvoke(k, p, FT_UI_REQ_ID), runRef: _exportRunId ?? '', hasher: webHasher(window.crypto.subtle), onProgress: (t) => { if (_frStatus) _frStatus.textContent = t; } });
+                            if (!out.ok) { if (_frStatus) _frStatus.textContent = out.message; return; }
+                            const url = URL.createObjectURL(new Blob([out.bytes as unknown as BlobPart], { type: 'application/zip' }));
+                            const a = document.createElement('a'); a.href = url; a.download = out.filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+                            if (_frStatus) _frStatus.textContent = `Evidence pack downloaded (${out.filename}, ${out.fileCount} files). SHA-256 ${out.sha256.slice(0, 16)}... Verify it offline with the FirstTry verifier.`;
+                        })().catch(() => { if (_frStatus) _frStatus.textContent = 'The export could not be completed. Nothing was downloaded.'; }); },
                     }) : null;
                     _frStatus = guide ? guide.status : null;
                     _cgHost.replaceChildren(...(guide ? [guide.root] : []), ...(node ? [node] : []));

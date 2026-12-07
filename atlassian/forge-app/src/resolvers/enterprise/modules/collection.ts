@@ -108,7 +108,7 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const st = await status(request, call) as { ok: boolean; data?: { activeJobs: unknown[] } };
     const deep = await deepRun(call.deps.kv);
     const snaps = (await listIndex(call.deps.kv)).entries.length;
-    return good(call, buildFirstRunGuide({ preflight: pf.data, activeJobCount: st.data ? st.data.activeJobs.length : 0, hasDeepRun: deep.status === 'OK', snapshotCount: snaps }));
+    return good(call, { ...buildFirstRunGuide({ preflight: pf.data, activeJobCount: st.data ? st.data.activeJobs.length : 0, hasDeepRun: deep.status === 'OK', snapshotCount: snaps }), exportRunId: deep.status === 'OK' ? deep.runId : null });
   };
 
   const setFlags: EnterpriseHandler = async (request, call) => {

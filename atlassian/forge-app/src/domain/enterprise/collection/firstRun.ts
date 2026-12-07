@@ -5,7 +5,7 @@
  */
 import type { Preflight } from './preflight';
 export type StepState = 'DONE' | 'NEXT' | 'WAITING' | 'BLOCKED' | 'LOCKED' | 'OPTIONAL' | 'NOT_IN_THIS_BUILD';
-export interface GuideStep { readonly id: 'PREFLIGHT' | 'COLLECT' | 'REVIEW' | 'EXPORT' | 'INVENTORY'; readonly state: StepState; readonly title: string; readonly detail: string; readonly action: 'START_COLLECTION' | 'SHOW_REVIEWS' | 'TAKE_SNAPSHOT' | null }
+export interface GuideStep { readonly id: 'PREFLIGHT' | 'COLLECT' | 'REVIEW' | 'EXPORT' | 'INVENTORY'; readonly state: StepState; readonly title: string; readonly detail: string; readonly action: 'START_COLLECTION' | 'SHOW_REVIEWS' | 'TAKE_SNAPSHOT' | 'EXPORT_EVIDENCE' | null }
 export interface FirstRunGuide { readonly currentStep: GuideStep['id'] | null; readonly steps: readonly GuideStep[]; readonly statement: string }
 export const FIRST_RUN_STATEMENT = 'These steps lead to a first result that is committed, hash-verified and labelled with its coverage. That is not a statement that everything in Jira was assessed.';
 
@@ -18,7 +18,7 @@ export function buildFirstRunGuide(i: { preflight: Preflight; activeJobCount: nu
     : pre.state === 'BLOCKED' ? { id: 'COLLECT', state: 'LOCKED', title: 'Run a full collection', detail: 'Resolve the blocked prerequisite first.', action: null }
     : { id: 'COLLECT', state: 'NEXT', title: 'Run a full collection', detail: 'Reads projects, accounts and permission schemes as you. It may take several steps; it continues by itself.', action: 'START_COLLECTION' };
   const review: GuideStep = i.hasDeepRun ? { id: 'REVIEW', state: 'NEXT', title: 'Review the results', detail: 'Open the administrator reviews: health queue, effective access, dependencies, change, hygiene.', action: 'SHOW_REVIEWS' } : { id: 'REVIEW', state: 'LOCKED', title: 'Review the results', detail: 'Available after a full collection.', action: null };
-  const exportStep: GuideStep = i.hasDeepRun ? { id: 'EXPORT', state: 'NOT_IN_THIS_BUILD', title: 'Export verifiable evidence', detail: 'The offline-verifiable format 5 export exists as a service but has no button in this build.', action: null } : { id: 'EXPORT', state: 'LOCKED', title: 'Export verifiable evidence', detail: 'Available after a full collection.', action: null };
+  const exportStep: GuideStep = i.hasDeepRun ? { id: 'EXPORT', state: 'OPTIONAL', title: 'Export verifiable evidence', detail: 'Downloads the committed collection as a format 5 evidence pack to your computer. It can be verified offline; it states its coverage and is not a certification.', action: 'EXPORT_EVIDENCE' } : { id: 'EXPORT', state: 'LOCKED', title: 'Export verifiable evidence', detail: 'Available after a full collection.', action: null };
   const inv: GuideStep = { id: 'INVENTORY', state: i.snapshotCount > 0 ? 'DONE' : 'OPTIONAL', title: 'Take a field inventory snapshot', detail: i.snapshotCount > 0 ? `${i.snapshotCount} snapshot(s) stored.` : 'Optional: lists custom fields for duplicate and no-screen candidates.', action: i.snapshotCount > 0 ? null : 'TAKE_SNAPSHOT' };
   const steps = [pre, collect, review, exportStep, inv];
   const current = steps.find((s) => s.state === 'BLOCKED' || s.state === 'NEXT' || s.state === 'WAITING');

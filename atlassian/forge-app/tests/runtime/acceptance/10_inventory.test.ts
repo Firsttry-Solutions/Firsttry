@@ -61,6 +61,8 @@ describe('slices 4-5: field inventory, candidates, versioned snapshots, semantic
     jira.fieldData.fields = [field('customfield_10001', 'Team'), field('customfield_10003', 'Orphan renamed', { screensCount: 0 }), field('customfield_10005', 'Added')];
     const c2 = await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0002' }, who);
     expect(c2.data).toMatchObject({ status: 'CREATED', seq: 2, reevaluationTriggers: ['INVENTORY_CHANGED'], changeSincePrevious: { fieldsAdded: 1, fieldsRemoved: 3, fieldsChanged: 1 } });
+    const latest = (await a.call('ft_getInventorySnapshot_v1', {}, who)).data;
+    expect(latest.change).toMatchObject({ fromSeq: 1, toSeq: 2 }); const chg = latest.display.sections.find((x: any) => /Change since version 1/.test(x.heading)); expect(chg.rows[0].label).toBe('Fields added 1, removed 3, changed 1'); expect(chg.rows.some((r: any) => /Who removed it is not known/.test(r.detail))).toBe(true);
     const list = (await a.call('ft_listInventorySnapshots_v1', {}, who)).data.snapshots; expect(list.map((x: any) => x.seq)).toEqual([1, 2]);
     const d = (await a.call('ft_diffInventory_v1', { fromSeq: 1, toSeq: 2 }, who)).data;
     expect(d.fields).toMatchObject({ status: 'COMPARED', added: [{ id: 'customfield_10005' }], changed: [{ id: 'customfield_10003', changes: ['name'] }] }); expect(d.fields.removed.map((x: any) => x.id)).toEqual(['customfield_10002', 'customfield_10004', 'summary']);
