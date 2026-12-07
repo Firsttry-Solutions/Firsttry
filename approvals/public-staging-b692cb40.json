@@ -1,0 +1,13 @@
+{
+  "target": "public",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "guardCodeSha": "0d59bba4e403db86df670f3d3024ea8dd5098bda",
+  "applicationSha": "b692cb40f9383875ff6a1de1f2452b62f6273771",
+  "assetsSha256": "e6fcc037b474261dc9b952c8840e004b815b39020e851c56611994744a87fa64",
+  "environment": "staging",
+  "environmentId": "b4f77793-245c-413b-805f-50a3576ecb79",
+  "productionReleaseApproved": false,
+  "approvedBy": "Owner (written authorisation 'R67 - OWNER APPROVAL AND CONTINUATION', 2026-12-07: guarded staging deployment of corrective candidate b692cb40; F07, F07R and orphan-chain limitations accepted for controlled staging only)",
+  "approvedAt": "2026-12-07T00:00:00Z",
+  "scope": "Staging only, existing authorised staging installation only. No production deployment, no customer installation change, no application merge, no new scopes."
+}
