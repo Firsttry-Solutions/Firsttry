@@ -23,7 +23,7 @@ set -euo pipefail
 
 trap 'echo "ERROR: Script failed at line $LINENO"; exit 1' ERR
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Create RUN_DIR
 RUN_DIR="/tmp/ft_postdeploy_verify_$(date -u +%Y%m%dT%H%M%SZ)"

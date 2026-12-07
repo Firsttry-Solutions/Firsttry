@@ -18,7 +18,7 @@ import crypto from "crypto";
 
 const filePath = process.argv[2];
 if (!filePath) {
-  console.error("Usage: node strip_and_hash.js <bundle_file>");
+  console.error("Usage: node strip_and_hash.mjs <bundle_file>");
   process.exit(1);
 }
 
