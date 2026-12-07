@@ -6,6 +6,12 @@ import { customSpec } from '../../support/scale/index.mts';
 const who = { accountId: 'SYN_admin' };
 const field = (id: string, name: string, over: Record<string, unknown> = {}) => ({ id, name, schema: { type: 'string', custom: 'x' }, isLocked: false, screensCount: 2, contextsCount: 1, lastUsed: { type: 'NO_INFORMATION' }, ...over });
 const fresh = () => makeAcceptance({ identity: 'ON', tenant: customSpec('small', { name: 'inv', users: 40, projects: 6, hiddenFromApp: 0, schemes: 3, shortPageRate: 0 }) as never });
+/** Calls ft_collectInventory_v1 with ONE client request id until it ends (IN_PROGRESS and WAITING_QUOTA continue). */
+export async function collectInventoryAll(a: any, id: string, maxCalls = 40): Promise<{ last: any; calls: number }> {
+  let last: any; let calls = 0;
+  for (; calls < maxCalls;) { last = await a.call('ft_collectInventory_v1', { clientRequestId: id }, who); calls++; if (!last.ok || !['IN_PROGRESS', 'WAITING_QUOTA'].includes(last.data.status)) break; if (last.data.status === 'WAITING_QUOTA') await a.rt.world.advance(last.data.retryAfterSeconds * 1000); }
+  return { last, calls };
+}
 async function collectFull(a: ReturnType<typeof fresh>, req: string) { let r: any; for (let i = 0; i < 60; i++) { r = await a.call('ft_startCollectionJob_v1', { clientRequestId: req, collectionKind: 'FULL' }, who); if (r?.data?.job?.terminal) break; await a.rt.world.advance(30_000); } expect(r.data.job.state).toBe('COMMITTED'); return r.data.job.jobId as string; }
 
 describe('slice 2: effective-access review over the committed deep datasets', () => {
@@ -61,7 +67,7 @@ describe('slices 4-5: field inventory, candidates, versioned snapshots, semantic
     expect(d.statement).toMatch(/who changed anything is not known/);
     // a partial read is stated and is NOT_COMPARABLE, never an empty change list
     jira.fieldData.pagesServed = 0; jira.fieldData.fields = Array.from({ length: 120 }, (_, k) => field(`customfield_2${String(k).padStart(4, '0')}`, `F${k}`)); jira.fieldData.failAfterPages = 1;
-    const c3 = await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0003' }, who);
+    const c3 = (await collectInventoryAll(a, 'inv-snap-0003')).last;   // two retries, then the list is closed as PARTIAL with the reason
     expect(c3.data).toMatchObject({ status: 'CREATED', seq: 3, fieldsState: 'PARTIAL', fieldsReason: 'HTTP_500' });
     expect((await a.call('ft_diffInventory_v1', { fromSeq: 2, toSeq: 3 }, who)).data.fields).toEqual({ status: 'NOT_COMPARABLE', reason: 'FIELDS_NOT_COMPLETE_ON_TO_SIDE' });
   }, 120000);
@@ -99,7 +105,7 @@ describe('slices 4-5: field inventory, candidates, versioned snapshots, semantic
     await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0021' }, who);
     expect((await a.call('ft_diffInventory_v1', { fromSeq: 1, toSeq: 2 }, who)).data.fields).toMatchObject({ status: 'COMPARED', added: [], removed: [] });
     // tamper with one chunk: integrity failure is reported, never silently used
-    const ck = a.rt.world.kvs.rawKeys('ft:gov:v1:chunk:')[0]; const cv = a.rt.world.kvs.rawGet(ck) as any; a.rt.world.kvs.rawSet(ck, { ...cv, items: cv.items.slice(1) });
+    const ck = `ft:gov:v1:chunk:${s.snapshot.fields.dataset.datasetId}:0000000000`; const cv = a.rt.world.kvs.rawGet(ck) as any; a.rt.world.kvs.rawSet(ck, { ...cv, items: cv.items.slice(1) });
     expect((await a.call('ft_getInventorySnapshot_v1', { seq: 1 }, who)).data).toMatchObject({ listsState: 'INTEGRITY_FAILED', candidates: null });
     // raw evidence TTL: chunks are gone, the records remain
     for (const k of a.rt.world.kvs.rawKeys('ft:gov:v1:chunk:')) a.rt.world.kvs.rawDelete(k);
@@ -107,10 +113,41 @@ describe('slices 4-5: field inventory, candidates, versioned snapshots, semantic
     expect((await a.call('ft_diffInventory_v1', { fromSeq: 1, toSeq: 2 }, who)).data.fields).toMatchObject({ status: 'NOT_COMPARABLE' });
   }, 120000);
 
-  it('an administrator read that runs out of its time budget is PARTIAL with reason TIME_BUDGET, never complete', async () => {
+  it('RESUMABLE: a catalogue larger than one invocation completes across invocations (each under the time budget) with the same client request id; the result equals a single-pass read', async () => {
     const a = fresh();
     a.rt.world.jira.fieldData.fields = Array.from({ length: 12000 }, (_, k) => field(`customfield_4${String(k).padStart(5, '0')}`, `F${k}`));
-    const c = await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0030' }, who);
-    expect(c, JSON.stringify(c).slice(0, 200)).toMatchObject({ ok: true, data: { fieldsState: 'PARTIAL', fieldsReason: 'TIME_BUDGET' } });
-  }, 120000);
+    const first = await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0030' }, who);
+    expect(first.data).toMatchObject({ status: 'IN_PROGRESS', continuation: 'CALL_AGAIN_WITH_SAME_CLIENT_REQUEST_ID', progress: { fieldsDone: false } });
+    const { last, calls } = await collectInventoryAll(a, 'inv-snap-0030');
+    expect(last, JSON.stringify(last).slice(0, 200)).toMatchObject({ ok: true, data: { status: 'CREATED', fieldsState: 'COMPLETE' } }); expect(calls).toBeGreaterThanOrEqual(3);
+    const s = (await a.call('ft_getInventorySnapshot_v1', {}, who)).data; expect(s.snapshot.fields).toMatchObject({ state: 'COMPLETE', readCount: 12000 }); expect(s.listsState).toBe('LOADED');
+    expect(s.snapshot.fields.dataset.chunks.map((c: any) => c.index)).toEqual(s.snapshot.fields.dataset.chunks.map((_: any, k: number) => k));   // contiguous across invocations
+    expect(await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0030' }, who)).toMatchObject({ ok: true, data: { status: 'REPLAY', seq: 1 } });
+  }, 300000);
+
+  it('HOSTILE: a duplicate delivery of the same step is an equal replay (no corruption); a 429 pauses as WAITING_QUOTA with the Retry-After and resumes; an interruption between chunks and checkpoint is repaired by the next call; a tampered draft is refused', async () => {
+    const a = fresh(); const jira = a.rt.world.jira;
+    jira.fieldData.fields = Array.from({ length: 9000 }, (_, k) => field(`customfield_5${String(k).padStart(5, '0')}`, `G${k}`));
+    // duplicate concurrent delivery: both calls read the same checkpoint; one writes the step, the other gets a retryable CONFLICT; the chunks are identical so nothing is corrupted
+    const both = await Promise.all([a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0040' }, who), a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0040' }, who)]);
+    expect(both.filter((r: any) => r.ok).length).toBeGreaterThanOrEqual(1);
+    for (const r of both.filter((x: any) => !x.ok)) expect(r).toMatchObject({ code: 'CONFLICT', retryable: true });
+    // interruption: a second full step is written, then its checkpoint is lost (a crash between the chunk write and the checkpoint write): the next call re-reads the same pages and writes byte-identical chunks (equal replay)
+    expect((await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0040' }, who)).data).toMatchObject({ status: 'IN_PROGRESS' });
+    const steps = a.rt.world.kvs.rawKeys('ft:gov:v1:policy:_inventory-draft-'); expect(steps.length).toBe(2); a.rt.world.kvs.rawDelete(steps[1]);
+    expect((await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0040' }, who)).data).toMatchObject({ status: 'IN_PROGRESS' });
+    // quota: the next page answers 429 -> WAITING_QUOTA with the Retry-After; it resumes after the wait
+    jira.fieldData.rateLimitAfterPages = jira.fieldData.pagesServed + 1;
+    const q = await a.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0040' }, who);
+    expect(q.data).toMatchObject({ status: 'WAITING_QUOTA', retryAfterSeconds: 120, continuation: 'CALL_AGAIN_WITH_SAME_CLIENT_REQUEST_ID' });
+    jira.fieldData.rateLimitAfterPages = null; await a.rt.world.advance(120_000);
+    const { last } = await collectInventoryAll(a, 'inv-snap-0040');
+    expect(last, JSON.stringify(last).slice(0, 200)).toMatchObject({ ok: true, data: { status: 'CREATED', fieldsState: 'COMPLETE' } });
+    expect((await a.call('ft_getInventorySnapshot_v1', {}, who)).data.snapshot.fields).toMatchObject({ readCount: 9000 });
+    // a tampered checkpoint is refused, never trusted
+    const b = fresh(); b.rt.world.jira.fieldData.fields = Array.from({ length: 4000 }, (_, k) => field(`customfield_6${String(k).padStart(5, '0')}`, `H${k}`));
+    await b.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0041' }, who);
+    const dk = b.rt.world.kvs.rawKeys('ft:gov:v1:policy:_inventory-draft-').pop()!; const dv = b.rt.world.kvs.rawGet(dk) as any; b.rt.world.kvs.rawSet(dk, { ...dv, fields: { ...dv.fields, nextStartAt: -5 } });
+    expect(await b.call('ft_collectInventory_v1', { clientRequestId: 'inv-snap-0041' }, who)).toMatchObject({ ok: false, code: 'INVENTORY_DRAFT_INVALID' });
+  }, 300000);
 });

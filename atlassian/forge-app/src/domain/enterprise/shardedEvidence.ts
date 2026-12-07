@@ -68,8 +68,8 @@ export function buildChunks(identity: DatasetIdentity, items: readonly unknown[]
   return packChunks(identity.datasetId, items);
 }
 
-/** The kind-agnostic packer behind `buildChunks` (R68: the configuration inventory packs its own datasets with the SAME chunk format, budget and hashing, outside any run). */
-export function packChunks(datasetIdIn: string, items: readonly unknown[]): { ok: true; chunks: BuiltChunk[]; errors?: undefined } | { ok: false; errors: string[]; chunks?: undefined } {
+/** `startIndex` lets a dataset be packed in several invocations (R68 resumable inventory): the chunk indexes continue where the previous batch ended. The kind-agnostic packer behind `buildChunks` (R68: the configuration inventory packs its own datasets with the SAME chunk format, budget and hashing, outside any run). */
+export function packChunks(datasetIdIn: string, items: readonly unknown[], startIndex = 0): { ok: true; chunks: BuiltChunk[]; errors?: undefined } | { ok: false; errors: string[]; chunks?: undefined } {
   const identity = { datasetId: datasetIdIn };
   if (!/^ds_[0-9a-f]{32}$/.test(identity.datasetId)) return fail('DATASET_IDENTITY_INVALID');
   if (!Array.isArray(items) || !isJsonSafe(items)) return fail('ITEMS_NOT_JSON_SAFE_ARRAY');
@@ -77,7 +77,7 @@ export function packChunks(datasetIdIn: string, items: readonly unknown[]): { ok
   const out: BuiltChunk[] = []; let cur: unknown[] = []; let curBytes = overhead;
   const flush = () => {
     if (cur.length === 0) return;
-    const index = out.length;
+    const index = startIndex + out.length;
     const text = canonicalJson({ datasetId: identity.datasetId, index, items: cur, schemaVersion: CHUNK_SCHEMA_VERSION });
     out.push({ ref: { index, byteLength: byteLength(text), sha256: sha256Hex(text), count: cur.length }, text });
     cur = []; curBytes = overhead;
@@ -89,7 +89,7 @@ export function packChunks(datasetIdIn: string, items: readonly unknown[]): { ok
     cur.push(items[i]); curBytes += size;
   }
   flush();
-  if (out.length > MAX_CHUNKS_PER_DATASET) return fail('TOO_MANY_CHUNKS');
+  if (startIndex + out.length > MAX_CHUNKS_PER_DATASET) return fail('TOO_MANY_CHUNKS');
   return { ok: true, chunks: out };
 }
 

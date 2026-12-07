@@ -31,6 +31,8 @@ export interface DenialEnvelope {
   readonly retryable: boolean;
   /** Set only when the permission could not be established (finding F06G): the stable client-facing code for "try again", never a verdict. */
   readonly errorCode?: 'ADMIN_CHECK_UNAVAILABLE';
+  /** What the person can do next (R68 UX): a plain sentence, never a permission decision. */
+  readonly nextStep: string;
 }
 export interface ErrorEnvelope { readonly ok: false; readonly status: 'ERROR'; readonly reason: string; readonly debugCode: string }
 
@@ -43,6 +45,19 @@ export interface GuardDeps {
   onError?(name: string, stage: 'AUTHORIZE' | 'AUDIT' | 'HANDLER', error: unknown): void;
 }
 
+/** Next step per reason (plain language; no permission is granted or implied by this text). */
+const NEXT_STEP: Readonly<Record<AuthDenialReason, string>> = Object.freeze({
+  NO_IDENTITY: 'Sign in to Jira as a Jira administrator, then open this page again.',
+  NOT_ADMINISTRATOR: 'Ask a Jira administrator (Settings > User management) to open this page or to grant you the administrator permission.',
+  PERMISSION_CHECK_FAILED: 'Reload the page and try again. If it keeps failing, check Atlassian status and then contact support.',
+  MALFORMED_PERMISSION_RESPONSE: 'Reload the page and try again. If it keeps failing, contact support with the time of the attempt.',
+  ROLE_NOT_ASSIGNED: 'Ask a Jira administrator to assign you the review role for this work.',
+  SELF_APPROVAL_PROHIBITED: 'Ask a different authorised person to approve this item.',
+  LICENSE_REQUIRED: 'An administrator can check the app subscription in Jira Settings > Apps > Manage apps.',
+  TENANT_MISMATCH: 'Open the app from the Jira site where it is installed, as a Jira administrator.',
+  UNKNOWN_CAPABILITY: 'Reload the page; if this action is still missing, contact support.',
+  STALE_AUTHORITY: 'Reload the page and repeat the action.',
+});
 const MESSAGES: Readonly<Record<AuthDenialReason, { status: DenialEnvelope['status']; reason: string; retryable: boolean }>> = Object.freeze({
   NO_IDENTITY: { status: 'FORBIDDEN', reason: 'Jira administrator permission is required for this action.', retryable: false },
   NOT_ADMINISTRATOR: { status: 'FORBIDDEN', reason: 'Jira administrator permission is required for this action.', retryable: false },
@@ -60,7 +75,7 @@ const MESSAGES: Readonly<Record<AuthDenialReason, { status: DenialEnvelope['stat
 export function denialEnvelope(reason: AuthDenialReason): DenialEnvelope {
   const m = MESSAGES[reason] ?? MESSAGES.NOT_ADMINISTRATOR;
   const unavailable = reason === 'PERMISSION_CHECK_FAILED' || reason === 'MALFORMED_PERMISSION_RESPONSE';
-  return Object.freeze({ ok: false as const, status: m.status, reason: m.reason, debugCode: MESSAGES[reason] ? reason : 'NOT_ADMINISTRATOR', retryable: m.retryable, ...(unavailable ? { errorCode: 'ADMIN_CHECK_UNAVAILABLE' as const } : {}) });
+  return Object.freeze({ ok: false as const, status: m.status, reason: m.reason, debugCode: MESSAGES[reason] ? reason : 'NOT_ADMINISTRATOR', retryable: m.retryable, nextStep: NEXT_STEP[MESSAGES[reason] ? reason : 'NOT_ADMINISTRATOR'], ...(unavailable ? { errorCode: 'ADMIN_CHECK_UNAVAILABLE' as const } : {}) });
 }
 
 const isCapability = (c: unknown): c is Capability => typeof c === 'string' && (CAPABILITIES as readonly string[]).includes(c);

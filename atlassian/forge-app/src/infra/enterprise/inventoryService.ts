@@ -6,11 +6,13 @@
  *  - collectFields / buildSnapshot: bounded paged reads of fields and trashed fields; a read that stops early is PARTIAL with its reason.
  */
 import type { KvStore } from '../../domain/enterprise/kvPort';
+import { KEY_FAMILIES } from '../../domain/enterprise/storageKeys';
 import type { HttpResponseLike } from '../../domain/enterprise/collection/quotaGovernor';
 import { GRANT_LIMITATIONS } from '../../domain/enterprise/grantAnalysis';
 import { newestCommittedRuns } from './reportingReaders';
 import { materializeShardedSnapshot } from './shardedSnapshot';
-import { FIELD_PAGE_SIZE, MAX_FIELD_PAGES, normaliseField, normaliseTrashed, type AccountSection, type FieldEntry } from '../../domain/enterprise/inventory/inventory';
+import { FIELD_PAGE_SIZE, MAX_FIELD_PAGES, PAGES_PER_STEP, normaliseField, normaliseTrashed, type AccountSection, type FieldEntry } from '../../domain/enterprise/inventory/inventory';
+import { appendBatch, type DraftSide } from './inventoryStore';
 
 export interface AdminInventoryPort { fields(startAt: number, max: number): Promise<HttpResponseLike>; trashedFields(startAt: number, max: number): Promise<HttpResponseLike> }
 export const REVIEW_LIMITATIONS: readonly string[] = Object.freeze([
@@ -71,25 +73,43 @@ export async function hygieneView(kv: KvStore) {
   };
 }
 
-export interface FieldRead { entries: FieldEntry[]; complete: boolean; reason: string | null; unreadable: number }
-async function pages<T>(read: (at: number, max: number) => Promise<HttpResponseLike>, norm: (r: unknown) => T | null, outOfTime: () => boolean): Promise<{ entries: T[]; complete: boolean; reason: string | null; unreadable: number }> {
-  const out: T[] = []; let unreadable = 0; let at = 0;
-  for (let p = 0; p < MAX_FIELD_PAGES; p++) {
-    if (outOfTime()) return { entries: out, complete: false, reason: 'TIME_BUDGET', unreadable };
+export type SideStep = { side: DraftSide; pause: 'TIME_BUDGET' | 'RATE_LIMITED' | null; retryAfterSeconds: number | null; pagesRead: number };
+/**
+ * Advances ONE list by reading pages from its checkpoint until it is done, the time budget is spent, or Jira asks to wait. Entries read in this call are stored as the next chunks of the dataset
+ * BEFORE the checkpoint moves, so a checkpoint never points at data that is not stored. 429 pauses without counting as a failure; any other HTTP failure is retried on later calls and after
+ * three in a row the list is closed as PARTIAL with its reason; an unexpected shape closes it at once. A closed list is never COMPLETE unless the last page said so.
+ */
+export async function advanceSide<T>(kv: KvStore, datasetId: string, side: DraftSide, read: (at: number, max: number) => Promise<HttpResponseLike>, norm: (r: unknown) => T | null, outOfTime: () => boolean): Promise<SideStep & { error: string | null }> {
+  if (side.done) return { side, pause: null, retryAfterSeconds: null, pagesRead: 0, error: null };
+  const items: T[] = []; let unreadable = side.unreadable, at = side.nextStartAt, pages = 0, done = false, reason: string | null = side.reason, failures = side.failures;
+  let pause: SideStep['pause'] = null, retry: number | null = null;
+  for (let guard = 0; guard < PAGES_PER_STEP; guard++) {
+    if (outOfTime()) { pause = 'TIME_BUDGET'; break; }
     const r = await read(at, FIELD_PAGE_SIZE);
-    if (!r.ok) return { entries: out, complete: false, reason: r.status === 429 ? 'RATE_LIMITED' : `HTTP_${r.status}`, unreadable };
-    const b = (await r.json()) as { values?: unknown[]; isLast?: boolean; total?: number } | null;
+    if (!r.ok) {
+      if (r.status === 429) { pause = 'RATE_LIMITED'; const ra = Number(r.headers.get('Retry-After')); retry = Number.isFinite(ra) && ra > 0 ? Math.min(ra, 3600) : 60; break; }
+      failures++; reason = `HTTP_${r.status}`;
+      if (failures >= 3) done = true; else pause = 'TIME_BUDGET';
+      break;
+    }
+    failures = 0; reason = null;
+    const b = (await r.json()) as { values?: unknown[]; isLast?: boolean } | null;
     const vs = Array.isArray(b?.values) ? (b as { values: unknown[] }).values : null;
-    if (vs === null) return { entries: out, complete: false, reason: 'RESPONSE_SHAPE_UNEXPECTED', unreadable };
-    for (const v of vs) { const n = norm(v); if (n === null) unreadable++; else out.push(n); }
+    if (vs === null) { done = true; reason = 'RESPONSE_SHAPE_UNEXPECTED'; break; }
+    pages++;
+    for (const v of vs) { const n = norm(v); if (n === null) unreadable++; else items.push(n); }
     at += vs.length;
-    if (b?.isLast === true || vs.length === 0) return { entries: out, complete: b?.isLast === true, reason: b?.isLast === true ? null : 'EMPTY_PAGE_BEFORE_LAST', unreadable };
+    if (b?.isLast === true) { done = true; reason = null; break; }
+    if (vs.length === 0) { done = true; reason = 'EMPTY_PAGE_BEFORE_LAST'; break; }
+    if (at >= MAX_FIELD_PAGES * FIELD_PAGE_SIZE) { done = true; reason = 'PAGE_LIMIT'; break; }
+    if (guard === PAGES_PER_STEP - 1) pause = 'TIME_BUDGET';   // the step is full: continue in the next call
   }
-  return { entries: out, complete: false, reason: 'PAGE_LIMIT', unreadable };
+  const stored = await appendBatch(kv, datasetId, items, side.chunks.length);
+  if (stored.ok === false) return { side, pause: null, retryAfterSeconds: null, pagesRead: pages, error: stored.errors[0] ?? 'CHUNK_PACK_FAILED' };
+  return { side: { nextStartAt: at, done, count: side.count + items.length, unreadable, reason, failures, chunks: [...side.chunks, ...stored.refs] }, pause: done ? null : pause, retryAfterSeconds: retry, pagesRead: pages, error: null };
 }
-/** `outOfTime` is the administrator-invocation soft budget (the caller's clock): a read that runs out of time is PARTIAL with reason TIME_BUDGET, never presented as complete. */
-export const collectFields = (port: AdminInventoryPort, outOfTime: () => boolean) => pages((a, m) => port.fields(a, m), normaliseField, outOfTime) as Promise<FieldRead>;
-export const collectTrashed = (port: AdminInventoryPort, outOfTime: () => boolean) => pages((a, m) => port.trashedFields(a, m), normaliseTrashed, outOfTime);
+export const advanceFields = (kv: KvStore, id: string, side: DraftSide, port: AdminInventoryPort, outOfTime: () => boolean) => advanceSide<FieldEntry>(kv, id, side, (a, m) => port.fields(a, m), normaliseField, outOfTime);
+export const advanceTrashed = (kv: KvStore, id: string, side: DraftSide, port: AdminInventoryPort, outOfTime: () => boolean) => advanceSide(kv, id, side, (a, m) => port.trashedFields(a, m), normaliseTrashed, outOfTime);
 
 // ---- dependency intelligence, drift monitor, health (R68 objective 4000: X03/X04/X05/X08) -------------------------------------------------------------------------------------------
 import type { ProjectAccess } from '../../domain/enterprise/grantAnalysis';
@@ -133,8 +153,27 @@ async function deepDescriptor(kv: KvStore, runId: string, nowIso: string): Promi
 }
 
 export const MAX_DRIFT_ITEMS_SHOWN = 50;
+export const SCHEDULED_DRIFT_NOTE = 'Scheduled comparisons come from the existing scheduler (opt-in collection switch, licence-gated, app identity only, no user identity) and cover only what the app itself can see: projects and account totals. Permission grants cannot be collected by the app identity in this build (the deep datasets are administrator-initiated), so there is no scheduled grant drift; whether the app identity could read them is UNVERIFIED hosted.';
+/** The drift records the scheduled evaluation already wrote (event DRIFT, same drift engine), newest first. Bounded scan; a record that fails validation is skipped. */
+export async function scheduledDriftHistory(kv: KvStore, limit = 10) {
+  const prefix = KEY_FAMILIES.POLICY_EVAL.prefix; const keys: string[] = []; let cursor: string | null = null;
+  do { const pg = await kv.list(prefix, cursor, 50); keys.push(...pg.keys); cursor = pg.nextCursor; } while (cursor !== null && keys.length < 400);
+  const out: Array<{ createdAtUtc: string; runId: string; previousRunId: string; status: string; summary: unknown; notices: unknown }> = [];
+  for (const k of keys) {
+    const v = await kv.get(k) as { payload?: Record<string, unknown>; createdAtUtc?: string } | undefined;
+    const pl = v?.payload; if (!pl || pl.event !== 'DRIFT') continue;
+    out.push({ createdAtUtc: String(v?.createdAtUtc ?? ''), runId: String(pl.runId), previousRunId: String(pl.previousRunId), status: String(pl.status), summary: pl.summary ?? null, notices: Array.isArray(pl.notices) ? (pl.notices as unknown[]).slice(0, 5) : [] });
+  }
+  out.sort((a, b) => (a.createdAtUtc < b.createdAtUtc ? 1 : -1));
+  return { note: SCHEDULED_DRIFT_NOTE, records: out.slice(0, limit), total: out.length };
+}
 /** On-demand drift between the two newest committed runs WITH deep datasets of the SAME context (like with like), by the existing drift engine. Not a schedule and not continuous. */
 export async function driftMonitor(kv: KvStore, nowIso: string) {
+  const scheduled = await scheduledDriftHistory(kv);
+  const deepView = await deepDrift(kv, nowIso);
+  return { ...deepView, scheduled };
+}
+async function deepDrift(kv: KvStore, nowIso: string) {
   const { probes } = await newestCommittedRuns(kv, 8);
   const deep = probes.filter((p) => { const k = new Set(p.manifests.map((m) => m.dataset.datasetKind)); return k.has('permissionSchemes') && k.has('projectSchemeMapping') && k.has('projectRoles'); });
   if (deep.length < 2) return { status: 'NOT_AVAILABLE' as const, reason: deep.length === 0 ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'ONLY_ONE_RUN_WITH_DEEP_DATASETS', deepRuns: deep.length };

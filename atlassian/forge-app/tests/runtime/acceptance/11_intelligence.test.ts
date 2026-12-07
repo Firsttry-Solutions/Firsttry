@@ -44,6 +44,19 @@ describe('drift monitor over deep runs (existing drift engine)', () => {
   }, 300000);
 });
 
+describe('scheduled drift (existing scheduler, app identity only)', () => {
+  it('opt-in scheduled collection leaves drift records that the monitor lists; they are NOT_COMPARABLE for incomplete app-visible evidence; the response states that grants are not monitored on a schedule', async () => {
+    const a = makeAcceptance({ identity: 'ON' });
+    expect((await a.call('ft_getDriftMonitor_v1', {}, who)).data.scheduled).toMatchObject({ total: 0, records: [] });
+    await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true }, who);
+    await a.rt.pump(); await a.rt.drain(); await a.rt.world.advance(25 * 3_600_000); await a.rt.pump(); await a.rt.drain();
+    const d = (await a.call('ft_getDriftMonitor_v1', {}, who)).data;
+    expect(d.scheduled.total).toBeGreaterThanOrEqual(1); expect(d.scheduled.records[0]).toMatchObject({ status: 'NOT_COMPARABLE' }); expect(d.scheduled.note).toMatch(/no scheduled grant drift/);
+    expect(d.display.sections.some((s: any) => /Scope of scheduled monitoring/.test(s.heading))).toBe(true);
+    expect(JSON.stringify(d)).not.toMatch(/asUser|SYN_/);
+  }, 120000);
+});
+
 describe('health work queue and financial candidates', () => {
   it('without evidence the first items say so (P1, UNKNOWN); after collection and a snapshot it lists findings, shared schemes, inactive accounts and field candidates by fixed rules, with no score and savings UNKNOWN', async () => {
     const a = makeAcceptance({ identity: 'ON', tenant: spec('health', { projects: 30, schemes: 2 }) as never });

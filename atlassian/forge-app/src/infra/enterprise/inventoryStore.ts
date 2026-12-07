@@ -9,10 +9,10 @@
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { createGovernanceRecord, deriveIdempotencyKey, validateGovernanceRecord, type GovernanceRecord } from '../../domain/enterprise/governanceRecord';
 import { KEY_FAMILIES, chunkKey, policyVersionKey, recordKey, ttlFor } from '../../domain/enterprise/storageKeys';
-import { datasetHashOf, packChunks, type BuiltChunk } from '../../domain/enterprise/shardedEvidence';
+import { datasetHashOf, packChunks, type BuiltChunk, type ChunkRef } from '../../domain/enterprise/shardedEvidence';
 import { NO_ACTOR } from '../../domain/enterprise/actorRef';
 import { canonicalJson, sha256Hex } from '../../domain/enterprise/canonical';
-import { datasetIdFor, validateInventoryPayload, type DatasetRef, type FieldEntry, type InventoryPayload, type LoadedInventory, type TrashedEntry } from '../../domain/enterprise/inventory/inventory';
+import { validateInventoryPayload, type DatasetRef, type FieldEntry, type InventoryPayload, type LoadedInventory, type TrashedEntry } from '../../domain/enterprise/inventory/inventory';
 import { isAlreadyExists } from '../kvlock';
 
 export const INVENTORY_INDEX_ID = '_inventory-index';
@@ -53,15 +53,14 @@ async function loadList<T>(kv: KvStore, ref: DatasetRef | null): Promise<T[] | '
     if (sha256Hex(text) !== c.sha256 || !Array.isArray((v as { items?: unknown }).items)) return 'INTEGRITY_FAILED';
     out.push(...((v as { items: T[] }).items)); refs.push(c);
   }
-  return datasetHashOf(refs) === ref.datasetHash ? out : 'INTEGRITY_FAILED';
+  if (datasetHashOf(refs) !== ref.datasetHash) return 'INTEGRITY_FAILED';
+  const seen = new Set<string>();   // a read resumed across invocations can see an entry twice when the site changed between pages: the first one wins
+  return out.filter((x) => { const id = (x as unknown as { i: string }).i; if (seen.has(id)) return false; seen.add(id); return true; });
 }
 
 export type SaveResult = { status: 'CREATED' | 'REPLAY'; seq: number; recordId: string; contentHash: string } | { status: 'REFUSED'; code: 'HISTORY_LIMIT' | 'RECORD_INVALID' | 'CONFLICT'; detail: string[] };
 
-export interface InventoryLists { readonly fields: readonly FieldEntry[] | null; readonly trashed: readonly TrashedEntry[] | null }
-const byId = <T extends { i: string }>(a: readonly T[]): T[] => { const m = new Map<string, T>(); for (const x of a) if (!m.has(x.i)) m.set(x.i, x); return [...m.values()].sort((p, q) => (p.i < q.i ? -1 : 1)); };
-
-async function putChunks(kv: KvStore, id: string, chunks: readonly BuiltChunk[]): Promise<void> {
+export async function putChunks(kv: KvStore, id: string, chunks: readonly BuiltChunk[]): Promise<void> {
   for (const c of chunks) {
     try { await kv.set(chunkKey(id, c.ref.index), JSON.parse(c.text), { ttl: ttlFor('DATASET_CHUNK'), failIfExists: true }); } catch (e) {
       if (!isAlreadyExists(e)) throw e;
@@ -69,18 +68,40 @@ async function putChunks(kv: KvStore, id: string, chunks: readonly BuiltChunk[])
     }
   }
 }
-async function packAndStore(kv: KvStore, id: string, items: readonly unknown[]): Promise<{ ok: true; ref: DatasetRef | null } | { ok: false; errors: string[] }> {
-  if (items.length === 0) return { ok: true, ref: null };
-  const p = packChunks(id, items); if (!p.ok) return { ok: false, errors: p.errors };
+/** Packs a batch of items as the NEXT chunks of a dataset (indexes continue from `startIndex`) and stores them create-only; an equal replay of the same batch is a success. */
+export async function appendBatch(kv: KvStore, id: string, items: readonly unknown[], startIndex: number): Promise<{ ok: true; refs: ChunkRef[] } | { ok: false; errors: string[] }> {
+  if (items.length === 0) return { ok: true, refs: [] };
+  const p = packChunks(id, items, startIndex); if (p.ok === false) return { ok: false, errors: p.errors };
   await putChunks(kv, id, p.chunks);
-  const refs = p.chunks.map((c) => c.ref);
-  return { ok: true, ref: { datasetId: id, datasetHash: datasetHashOf(refs), chunks: refs } };
+  return { ok: true, refs: p.chunks.map((c) => c.ref) };
+}
+export const refOf = (id: string, refs: readonly ChunkRef[]): DatasetRef | null => (refs.length === 0 ? null : { datasetId: id, datasetHash: datasetHashOf(refs), chunks: refs });
+
+// ---- the resumable read: a draft is a chain of small create-only steps (a checkpoint per invocation) --------------------------------------------------------------------------------
+export const MAX_DRAFT_STEPS = 80;
+export interface DraftSide { readonly nextStartAt: number; readonly done: boolean; readonly count: number; readonly unreadable: number; readonly reason: string | null; readonly failures: number; readonly chunks: readonly ChunkRef[] }
+export interface InventoryDraft { readonly schema: 'ft.inventory-draft@1'; readonly requestHash: string; readonly step: number; readonly startedAtUtc: string; readonly updatedAtUtc: string; readonly fields: DraftSide; readonly trashed: DraftSide }
+export const emptySide = (): DraftSide => ({ nextStartAt: 0, done: false, count: 0, unreadable: 0, reason: null, failures: 0, chunks: [] });
+const draftId = (rh: string) => `_inventory-draft-${rh.slice(0, 24)}`;
+const validSide = (x: unknown): x is DraftSide => !!x && typeof x === 'object' && Number.isInteger((x as DraftSide).nextStartAt) && (x as DraftSide).nextStartAt >= 0 && typeof (x as DraftSide).done === 'boolean' && Number.isInteger((x as DraftSide).count)
+  && Number.isInteger((x as DraftSide).unreadable) && Number.isInteger((x as DraftSide).failures) && Array.isArray((x as DraftSide).chunks) && ((x as DraftSide).reason === null || typeof (x as DraftSide).reason === 'string');
+const validDraft = (d: unknown, rh: string): d is InventoryDraft => !!d && typeof d === 'object' && (d as InventoryDraft).schema === 'ft.inventory-draft@1' && (d as InventoryDraft).requestHash === rh && Number.isInteger((d as InventoryDraft).step) && validSide((d as InventoryDraft).fields) && validSide((d as InventoryDraft).trashed);
+export async function readLatestDraft(kv: KvStore, rh: string): Promise<{ draft: InventoryDraft | null; invalid: boolean }> {
+  const prefix = `${KEY_FAMILIES.POLICY_VERSION.prefix}${draftId(rh)}:`;
+  let cursor: string | null = null, last: string | null = null;
+  do { const pg = await kv.list(prefix, cursor, 50); for (const k of pg.keys) if (last === null || k > last) last = k; cursor = pg.nextCursor; } while (cursor !== null);
+  if (last === null) return { draft: null, invalid: false };
+  const v = await kv.get(last);
+  return validDraft(v, rh) && policyVersionKey(draftId(rh), v.step) === last ? { draft: v, invalid: false } : { draft: null, invalid: true };
+}
+/** Create-only: two invocations that continue the same step collide and the loser writes nothing (its identical chunks were already an equal replay). */
+export async function writeDraft(kv: KvStore, d: InventoryDraft): Promise<'WRITTEN' | 'CONFLICT'> {
+  try { await kv.set(policyVersionKey(draftId(d.requestHash), d.step), d, { ttl: ttlFor('POLICY_VERSION'), failIfExists: true }); return 'WRITTEN'; } catch (e) { if (isAlreadyExists(e)) return 'CONFLICT'; throw e; }
 }
 
-/** Saves the next version. `build(seq, refs)` returns the payload for that sequence, given the stored list datasets. Replay of the same `clientRequestId` returns the existing snapshot. */
-export async function saveSnapshot(kv: KvStore, i: { clientRequestId: string; nowIso: string; lists: InventoryLists; build: (seq: number, refs: { fields: DatasetRef | null; trashed: DatasetRef | null }) => InventoryPayload }): Promise<SaveResult> {
+/** Saves the next version over datasets that are ALREADY stored. Replay of the same `clientRequestId` returns the existing snapshot. */
+export async function saveSnapshot(kv: KvStore, i: { clientRequestId: string; nowIso: string; build: (seq: number) => InventoryPayload }): Promise<SaveResult> {
   const rh = requestHashOf(i.clientRequestId);
-  const fieldItems = i.lists.fields === null ? null : byId(i.lists.fields), trashedItems = i.lists.trashed === null ? null : byId(i.lists.trashed);
   for (let attempt = 0; attempt < 3; attempt++) {
     const { entries } = await listIndex(kv);
     const prior = entries.find((e) => e.requestHash === rh);
@@ -88,11 +109,9 @@ export async function saveSnapshot(kv: KvStore, i: { clientRequestId: string; no
     if (entries.length >= MAX_SNAPSHOTS) return { status: 'REFUSED', code: 'HISTORY_LIMIT', detail: ['INVENTORY_HISTORY_LIMIT'] };
     const last = entries.length > 0 ? entries[entries.length - 1] : null;
     const seq = (last?.seq ?? 0) + 1;
-    const fr = await packAndStore(kv, datasetIdFor(seq, rh, 'fields'), fieldItems ?? []); if (fr.ok === false) return { status: 'REFUSED', code: 'RECORD_INVALID', detail: fr.errors.slice(0, 3) };
-    const tr = await packAndStore(kv, datasetIdFor(seq, rh, 'trashedFields'), trashedItems ?? []); if (tr.ok === false) return { status: 'REFUSED', code: 'RECORD_INVALID', detail: tr.errors.slice(0, 3) };
     const created = createGovernanceRecord({
       kind: 'POLICY_EVAL', idempotencyKey: deriveIdempotencyKey('POLICY_EVAL', ['inventory', String(seq), rh]), createdAtUtc: i.nowIso, actor: NO_ACTOR,
-      payload: i.build(seq, { fields: fr.ref, trashed: tr.ref }) as unknown as { [k: string]: unknown }, supersedes: last ? { recordId: last.recordId, contentHash: last.contentHash } : null,
+      payload: i.build(seq) as unknown as { [k: string]: unknown }, supersedes: last ? { recordId: last.recordId, contentHash: last.contentHash } : null,
     });
     if (!created.ok) return { status: 'REFUSED', code: 'RECORD_INVALID', detail: created.errors.slice(0, 3) };
     const rec = created.value;

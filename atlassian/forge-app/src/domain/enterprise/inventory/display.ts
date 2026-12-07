@@ -50,11 +50,16 @@ export function dependencyDisplay(d: any): ReviewDisplay {
   return { id: 'dependencies', title: 'Dependencies (permissions only)', statement: d.view.statement, sections: [sec(`Permission schemes (${d.view.totals.schemes})`, d.view.schemes), sec(`Groups granted (${d.view.totals.groups})`, d.view.groups), sec(`Project roles (${d.view.totals.roles})`, d.view.roles)] };
 }
 export function driftDisplay(d: any): ReviewDisplay {
-  if (d.status === 'NOT_AVAILABLE') return { id: 'drift', title: 'Change between collections', statement: '', sections: [{ heading: 'Status', rows: [row('NOT_AVAILABLE', 'Not enough evidence', `Reason: ${d.reason}. Two full collections of the same kind are needed.`)] }] };
-  if (d.status === 'NOT_COMPARABLE') return { id: 'drift', title: 'Change between collections', statement: (d.limitations ?? []).join(' '), sections: [{ heading: 'Status', rows: [row('UNKNOWN', 'Not comparable', `No change is inferred. ${d.notices.map((n: any) => n.code).join(', ')}`)] }] };
+  const sched: ReviewSection = { heading: `Scheduled comparisons (${d.scheduled?.total ?? 0})`, rows: d.scheduled && d.scheduled.records.length > 0
+    ? cap(d.scheduled.records as any[], 5).map((x) => row(x.status === 'COMPARED' ? 'OBSERVED' : 'UNKNOWN', `${x.status} at ${x.createdAtUtc}`, `Run ${x.runId} against ${x.previousRunId}. ${x.status === 'NOT_COMPARABLE' ? 'No change is inferred.' : ''}`))
+    : [row('NOT_AVAILABLE', 'No scheduled comparison recorded', 'Switch scheduled collection on in the collection settings; it is opt-in.')] };
+  const note: ReviewSection = { heading: 'Scope of scheduled monitoring', rows: [row('UNKNOWN', 'Permission grants are not monitored on a schedule', d.scheduled?.note ?? '')] };
+  if (d.status === 'NOT_AVAILABLE') return { id: 'drift', title: 'Change between collections', statement: '', sections: [{ heading: 'On-demand comparison', rows: [row('NOT_AVAILABLE', 'Not enough evidence', `Reason: ${d.reason}. Two full collections of the same kind are needed.`)] }, sched, note] };
+  if (d.status === 'NOT_COMPARABLE') return { id: 'drift', title: 'Change between collections', statement: (d.limitations ?? []).join(' '), sections: [{ heading: 'On-demand comparison', rows: [row('UNKNOWN', 'Not comparable', `No change is inferred. ${d.notices.map((n: any) => n.code).join(', ')}`)] }, sched, note] };
   return { id: 'drift', title: 'Change between collections', statement: (d.limitations ?? []).join(' '), sections: [
-    { heading: 'Compared', rows: [row('OBSERVED', `Added ${d.summary.added}, removed ${d.summary.removed}, changed ${d.summary.changed}`, `Widened ${d.summary.widened}, narrowed ${d.summary.narrowed}. From ${d.from.collectedAtUtc} to ${d.to.collectedAtUtc}.`)] },
+    { heading: 'On-demand comparison', rows: [row('OBSERVED', `Added ${d.summary.added}, removed ${d.summary.removed}, changed ${d.summary.changed}`, `Widened ${d.summary.widened}, narrowed ${d.summary.narrowed}. From ${d.from.collectedAtUtc} to ${d.to.collectedAtUtc}.`)] },
     { heading: `Changes (${d.itemsShown} of ${d.itemsTotal})`, rows: cap(d.items as any[], 25).map((x) => row(x.direction === 'WIDENED' ? 'ATTENTION' : 'OBSERVED', `${x.change} ${x.entity}`, `Project ${x.projectId ?? '-'}${x.permission ? `, ${x.permission}` : ''}${x.subject ? `, ${x.subject}` : ''}`)) },
+    sched, note,
   ] };
 }
 export function healthDisplay(h: any): ReviewDisplay {

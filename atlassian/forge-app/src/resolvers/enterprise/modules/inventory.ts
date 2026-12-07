@@ -3,7 +3,7 @@
  *
  *  ft_getEffectiveAccessReview_v1  ADMIN VIEW_EVIDENCE  {}                          grant analysis (projects, roles, permission schemes) of the newest committed run with the deep datasets; names the run to export as a format 5 pack.
  *  ft_getHygieneView_v1            ADMIN VIEW_EVIDENCE  {}                          accounts by type and active state (observed) and groups observed in grants; last activity and membership UNKNOWN.
- *  ft_collectInventory_v1          ADMIN COLLECT        {clientRequestId}           reads fields and trashed fields (bounded, paged, as the administrator), joins the newest committed run's account and group facts, stores the next versioned snapshot; replay by clientRequestId.
+ *  ft_collectInventory_v1          ADMIN COLLECT        {clientRequestId}           reads fields and trashed fields as the administrator in RESUMABLE steps (15 s budget per call; call again with the same id while status is IN_PROGRESS or WAITING_QUOTA), joins the newest committed run's account and group facts, then stores the next versioned snapshot; replay by clientRequestId.
  *  ft_listInventorySnapshots_v1    ADMIN VIEW_EVIDENCE  {}                          versions oldest first (sequence, hash, time).
  *  ft_getInventorySnapshot_v1      ADMIN VIEW_EVIDENCE  {seq?}                      one version (default newest) with duplicate and no-screen field candidates labelled OBSERVED, usage UNKNOWN.
  *  ft_diffInventory_v1             ADMIN VIEW_EVIDENCE  {fromSeq, toSeq}            semantic difference; a section not complete on both sides is NOT_COMPARABLE.
@@ -14,9 +14,9 @@
  * Hosted semantics of the field listing expansions (screensCount, contextsCount, lastUsed) are UNVERIFIED; a missing value is UNKNOWN, never zero.
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
-import { accountSectionAndGroups, collectFields, collectTrashed, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
-import { listIndex, readSnapshot, requestHashOf, saveSnapshot, type IndexEntry } from '../../../infra/enterprise/inventoryStore';
-import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
+import { accountSectionAndGroups, advanceFields, advanceTrashed, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
+import { MAX_DRAFT_STEPS, emptySide, listIndex, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
+import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, datasetIdFor, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
 import { accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
 import { IMPACT_KINDS, type ImpactKind } from '../../../domain/enterprise/inventory/health';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
@@ -45,28 +45,45 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
   const collect: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
     if (Object.keys(p).some((k) => k !== 'clientRequestId') || typeof p.clientRequestId !== 'string' || !REQUEST_ID.test(p.clientRequestId)) return bad(call, 'REQUEST_INVALID', ['CLIENT_REQUEST_ID_INVALID']);
-    const kv = call.deps.kv; const clientRequestId = p.clientRequestId;
-    const existing = (await listIndex(kv)).entries.find((e) => e.requestHash === requestHashOf(clientRequestId));
+    const kv = call.deps.kv; const clientRequestId = p.clientRequestId; const rh = requestHashOf(clientRequestId);
+    const existing = (await listIndex(kv)).entries.find((e) => e.requestHash === rh);
     if (existing) return ok(call, { status: 'REPLAY', seq: existing.seq, recordId: existing.recordId, contentHash: existing.contentHash, reevaluationTriggers: [] });
+    // Resumable read (a checkpoint per invocation): the same clientRequestId continues where the last call stopped, until both lists are closed; then one snapshot is saved.
+    const cur = await readLatestDraft(kv, rh);
+    if (cur.invalid) return bad(call, 'INVENTORY_DRAFT_INVALID');
+    const now = at(call);
+    const draft: InventoryDraft = cur.draft ?? { schema: 'ft.inventory-draft@1', requestHash: rh, step: 0, startedAtUtc: now, updatedAtUtc: now, fields: emptySide(), trashed: emptySide() };
+    if (draft.step >= MAX_DRAFT_STEPS) return bad(call, 'INVENTORY_STEP_LIMIT');
     const port = portOf();
     const t0 = call.deps.clock.nowMs(); const outOfTime = () => call.deps.clock.nowMs() - t0 > FIELD_TIME_BUDGET_MS;
-    const fields = await collectFields(port, outOfTime); const trashed = await collectTrashed(port, outOfTime);
+    const fid = datasetIdFor(rh, 'fields'), tid = datasetIdFor(rh, 'trashedFields');
+    const f = await advanceFields(kv, fid, draft.fields, port, outOfTime);
+    if (f.error) return bad(call, 'INVENTORY_REFUSED', [f.error]);
+    const t = f.side.done ? await advanceTrashed(kv, tid, draft.trashed, port, outOfTime) : { side: draft.trashed, pause: null, retryAfterSeconds: null, pagesRead: 0, error: null as string | null };
+    if (t.error) return bad(call, 'INVENTORY_REFUSED', [t.error]);
+    const next: InventoryDraft = { ...draft, step: draft.step + 1, updatedAtUtc: now, fields: f.side, trashed: t.side };
+    if ((await writeDraft(kv, next)) === 'CONFLICT') return { ...bad(call, 'CONFLICT', ['INVENTORY_STEP_TAKEN']), retryable: true };
+    const progress = { fieldsRead: next.fields.count, trashedRead: next.trashed.count, fieldsDone: next.fields.done, trashedDone: next.trashed.done, step: next.step };
+    if (!next.fields.done || !next.trashed.done) {
+      const pause = f.pause ?? t.pause;
+      return ok(call, { status: pause === 'RATE_LIMITED' ? 'WAITING_QUOTA' : 'IN_PROGRESS', continuation: 'CALL_AGAIN_WITH_SAME_CLIENT_REQUEST_ID', retryAfterSeconds: f.retryAfterSeconds ?? t.retryAfterSeconds, progress, reevaluationTriggers: [] });
+    }
     const acc = await accountSectionAndGroups(kv);
     let built: ReturnType<typeof buildInventoryPayload> | null = null;
-    const saved = await saveSnapshot(kv, { clientRequestId, nowIso: at(call), lists: { fields: fields.entries, trashed: trashed.entries }, build: (seq, refs) => (built = buildInventoryPayload({
+    const saved = await saveSnapshot(kv, { clientRequestId, nowIso: now, build: (seq) => (built = buildInventoryPayload({
       seq, runId: acc.status === 'OK' ? acc.runId : null, runContentHash: acc.status === 'OK' ? acc.runContentHash : null, accounts: acc.status === 'OK' ? acc.accounts : null, groupNames: acc.status === 'OK' ? acc.groupNames : null,
-      fields: { complete: fields.complete, reason: fields.reason, unreadable: fields.unreadable, readCount: new Set(fields.entries.map((x) => x.i)).size, dataset: refs.fields },
-      trashed: { complete: trashed.complete, reason: trashed.reason, readCount: new Set(trashed.entries.map((x) => x.i)).size, dataset: refs.trashed },
+      fields: { complete: next.fields.reason === null, reason: next.fields.reason, unreadable: next.fields.unreadable, readCount: next.fields.count, dataset: refOf(fid, next.fields.chunks) },
+      trashed: { complete: next.trashed.reason === null, reason: next.trashed.reason, readCount: next.trashed.count, dataset: refOf(tid, next.trashed.chunks) },
     })) });
     if (saved.status === 'REFUSED') return bad(call, saved.code === 'CONFLICT' ? 'CONFLICT' : saved.code === 'HISTORY_LIMIT' ? 'HISTORY_LIMIT' : 'INVENTORY_REFUSED', saved.detail);
     const event = auditOf(call, 'INVENTORY_SNAPSHOT_SAVED', `inventory#${saved.seq}`, saved.status); if (saved.status === 'CREATED') emit(event);
     let change: Json | null = null; const triggers: string[] = [];
     if (saved.status === 'CREATED' && saved.seq > 1) {
-      const idx = (await listIndex(kv)).entries; const prev = idx.find((e) => e.seq === saved.seq - 1); const cur = idx.find((e) => e.seq === saved.seq);
-      const a = prev ? await readSnapshot(kv, prev) : null; const b = cur ? await readSnapshot(kv, cur) : null;
+      const idx = (await listIndex(kv)).entries; const prev = idx.find((e) => e.seq === saved.seq - 1); const cur2 = idx.find((e) => e.seq === saved.seq);
+      const a = prev ? await readSnapshot(kv, prev) : null; const b = cur2 ? await readSnapshot(kv, cur2) : null;
       if (a && b) { const d = diffInventory(a, b); change = { fieldsAdded: d.fields.status === 'COMPARED' ? d.fields.added.length : null, fieldsRemoved: d.fields.status === 'COMPARED' ? d.fields.removed.length : null, fieldsChanged: d.fields.status === 'COMPARED' ? d.fields.changed.length : null, diffHash: d.diffHash }; if (d.fields.status === 'COMPARED' && (d.fields.added.length + d.fields.removed.length + d.fields.changed.length) > 0) triggers.push('INVENTORY_CHANGED'); }
     }
-    return ok(call, { status: saved.status, seq: saved.seq, recordId: saved.recordId, contentHash: saved.contentHash, fieldsState: built ? built.fields.state : null, fieldsReason: built ? built.fields.reason : null, trashedState: built ? built.trashedFields.state : null, changeSincePrevious: change, reevaluationTriggers: triggers, auditEventIds: [event.eventId] });
+    return ok(call, { status: saved.status, seq: saved.seq, recordId: saved.recordId, contentHash: saved.contentHash, fieldsState: built ? (built as ReturnType<typeof buildInventoryPayload>).fields.state : null, fieldsReason: built ? (built as ReturnType<typeof buildInventoryPayload>).fields.reason : null, trashedState: built ? (built as ReturnType<typeof buildInventoryPayload>).trashedFields.state : null, steps: next.step, progress, changeSincePrevious: change, reevaluationTriggers: triggers, auditEventIds: [event.eventId] });
   };
 
   const list: EnterpriseHandler = async (request, call) => {

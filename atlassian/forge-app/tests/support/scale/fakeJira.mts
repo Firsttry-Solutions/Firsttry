@@ -50,7 +50,7 @@ const response = (status: number, body: unknown, headers: Record<string, string>
 };
 
 type Identity = 'app' | 'user';
-interface Routed { label: string; latencyKey: keyof LatencyProfile; run: () => { status: number; body: any } }
+interface Routed { label: string; latencyKey: keyof LatencyProfile; run: () => { status: number; body: any; headers?: Record<string, string> } }
 
 /** Points for a response. ASSUMPTION (rate-limiting page: 1 base + 1 per core object + 2 per identity/access object): projects/schemes are core objects; accounts, groups, role entries and actors are identity/access objects. */
 export function pointsOf(label: string, body: any): number {
@@ -79,7 +79,7 @@ export class FakeJira {
   private readonly perSecond = new Map<string, number>();
 
   /** R68 inventory: the field catalogue served by /field/search and /field/search/trashed (empty unless a test sets it). `failAfterPages` makes the field listing answer 500 after that many pages. */
-  fieldData: { fields: unknown[]; trashed: unknown[]; failAfterPages: number | null; pagesServed: number } = { fields: [], trashed: [], failAfterPages: null, pagesServed: 0 };
+  fieldData: { fields: unknown[]; trashed: unknown[]; failAfterPages: number | null; pagesServed: number; rateLimitAfterPages: number | null } = { fields: [], trashed: [], failAfterPages: null, pagesServed: 0, rateLimitAfterPages: null };
   private current: SyntheticTenant;
   constructor(private readonly ctx: HarnessContext, tenant: SyntheticTenant, opts: FakeJiraOptions = {}) {
     this.current = tenant;
@@ -121,6 +121,7 @@ export class FakeJira {
       return { label: 'field/search', latencyKey: 'projects', run: () => {
         if (identity !== 'user') return { status: 403, body: {} };
         const startAt = Number(q.get('startAt') ?? 0), max = Math.min(Number(q.get('maxResults') ?? 50), 100);
+        if (this.fieldData.rateLimitAfterPages !== null && this.fieldData.pagesServed >= this.fieldData.rateLimitAfterPages) return { status: 429, body: {}, headers: { 'retry-after': '120' } };
         if (this.fieldData.failAfterPages !== null && this.fieldData.pagesServed >= this.fieldData.failAfterPages) return { status: 500, body: {} };
         this.fieldData.pagesServed++;
         const values = list.slice(startAt, startAt + max);
@@ -229,7 +230,7 @@ export class FakeJira {
       if (c > ctx.limits.jiraBurstGetPerSecond) { await ctx.clock.sleep(latency); ctx.runner.assertAlive(); return denied(429, { 'retry-after': '1', 'ratelimit-reason': 'jira-burst-based' }); }
     }
 
-    let { status, body } = run();
+    const ran = run(); let { status, body } = ran;
     let malformed = false;
     if (fault) {
       const a = fault.action;
@@ -248,7 +249,7 @@ export class FakeJira {
     await ctx.clock.sleep(latency);
     ctx.runner.assertAlive();
     ctx.meter.jiraCall(label, status, points, bytes);
-    const headers: Record<string, string> = this.pool.nearLimit(now()) ? { 'x-ratelimit-nearlimit': 'true' } : {};
+    const headers: Record<string, string> = { ...(this.pool.nearLimit(now()) ? { 'x-ratelimit-nearlimit': 'true' } : {}), ...(ran.headers ?? {}) };
     return response(status, body, headers, malformed);
   }
 }

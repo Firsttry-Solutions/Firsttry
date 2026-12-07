@@ -14,8 +14,10 @@ import { containsDirectIdentifier } from '../actorRef';
 
 export type SectionState = 'COMPLETE' | 'PARTIAL' | 'UNKNOWN';
 export const INVENTORY_SCHEMA = 'ft.inventory@1' as const;
-export const MAX_FIELD_PAGES = 200;
+export const MAX_FIELD_PAGES = 600;
 export const FIELD_TIME_BUDGET_MS = 15_000;
+/** Pages per invocation (a step): fixed so that a repeated step reads the SAME pages and writes byte-identical chunks (an equal replay); the time budget only cuts earlier on a slow Jira. */
+export const PAGES_PER_STEP = 40;
 export const FIELD_PAGE_SIZE = 50;
 export const MAX_GROUPS_STORED = 300;
 
@@ -32,7 +34,8 @@ export interface DatasetRef { readonly datasetId: string; readonly datasetHash: 
 export interface TrashedEntry { readonly i: string; readonly n: string; readonly d: string | null }
 /** A snapshot with its lists loaded and verified; `items === null` means the chunks are no longer there (RAW_EXPIRED) or failed verification. */
 export interface LoadedInventory { readonly payload: InventoryPayload; readonly fields: readonly FieldEntry[] | null; readonly trashed: readonly TrashedEntry[] | null; readonly listsState: 'LOADED' | 'RAW_EXPIRED' | 'INTEGRITY_FAILED' }
-export const datasetIdFor = (seq: number, requestHash: string, kind: 'fields' | 'trashedFields'): string => `ds_${sha256Hex(`ft-inventory-dataset:v1\n${seq}\n${requestHash}\n${kind}`).slice(0, 32)}`;
+/** One dataset id per REQUEST and kind (not per sequence): a resumed read keeps writing to the same dataset whichever invocation continues it. */
+export const datasetIdFor = (requestHash: string, kind: 'fields' | 'trashedFields'): string => `ds_${sha256Hex(`ft-inventory-dataset:v2\n${requestHash}\n${kind}`).slice(0, 32)}`;
 
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null);

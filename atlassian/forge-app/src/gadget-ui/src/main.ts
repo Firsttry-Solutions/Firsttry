@@ -359,6 +359,7 @@ import { renderEnterpriseGovernancePanel as EnterpriseGovernancePanel } from './
 import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
 import { renderCollectionPreflight } from './components/CollectionPreflightPanel';
 import { renderReview } from './components/ReviewPanel';
+import { renderFirstRun } from './components/FirstRunPanel';
 
 // Import shared status schema and normalizer (CRITICAL to prevent UI crashes)
 import { normalizeStatusV1, EMPTY_STATUS_V1, GovernanceStatusV1 } from '../../shared/statusSchema';
@@ -3411,6 +3412,7 @@ async function proceedWithBoot() {
                 const _cgHost = document.createElement('div');
                 _cgHost.id = 'ft-collection-guidance-mount';
                 _ftEclMount.appendChild(_cgHost);
+                let _frStatus: HTMLElement | null = null;
                 const _cgLoad = async (): Promise<void> => {
                     const r = await safeInvoke('ft_getCollectionStatus_v1', {}, FT_UI_REQ_ID);
                     const jobs = r && r.ok && r.data && Array.isArray(r.data.activeJobs) ? r.data.activeJobs : [];
@@ -3420,7 +3422,23 @@ async function proceedWithBoot() {
                         const pf = await safeInvoke('ft_getCollectionPreflight_v1', {}, FT_UI_REQ_ID);
                         node = pf && pf.ok ? renderCollectionPreflight(pf.data, { onRefresh: () => { void _cgLoad(); } }) : null;
                     }
-                    _cgHost.replaceChildren(...(node ? [node] : []));
+                    // The guide from install to the first trustworthy result (server-built). It is shown above the collection guidance; its actions call the controls below.
+                    const gr = await safeInvoke('ft_getFirstRunGuide_v1', {}, FT_UI_REQ_ID);
+                    const guide = gr && gr.ok ? renderFirstRun(gr.data, {
+                        START_COLLECTION: () => { void (async () => {
+                            const id = `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+                            for (let n = 0; n < 40; n++) {
+                                const r = await safeInvoke('ft_startCollectionJob_v1', { clientRequestId: id, collectionKind: 'FULL' }, FT_UI_REQ_ID);
+                                if (!(r && r.ok && r.data)) { if (_frStatus) _frStatus.textContent = String((r && (r.nextStep || r.reason)) || 'The collection could not be started.'); return; }
+                                if (r.data.continuation === 'CALL_AGAIN_WITH_SAME_CLIENT_REQUEST_ID') { if (_frStatus) _frStatus.textContent = 'Collecting... this continues by itself.'; continue; }
+                                break;
+                            }
+                            await _cgLoad();
+                        })().catch(() => { if (_frStatus) _frStatus.textContent = 'The collection could not be started.'; }); },
+                        SHOW_REVIEWS: () => { _rvBtn.click(); }, TAKE_SNAPSHOT: () => { _snBtn.click(); },
+                    }) : null;
+                    _frStatus = guide ? guide.status : null;
+                    _cgHost.replaceChildren(...(guide ? [guide.root] : []), ...(node ? [node] : []));
                 };
                 void _cgLoad().catch(() => { _cgHost.replaceChildren(); });
                 // Administrator reviews (slices 2-5): on request only (no automatic reads). Each display is built by the server; this code only places it. A refusal renders nothing.
@@ -3432,12 +3450,13 @@ async function proceedWithBoot() {
                 const _rvOut = document.createElement('div'); _rvOut.setAttribute('aria-live', 'polite');
                 _rvBtn.addEventListener('click', () => {
                     void (async () => {
-                        const nodes: HTMLElement[] = [];
+                        const nodes: HTMLElement[] = []; let refusal = '';
                         for (const key of ['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getInventorySnapshot_v1']) {
                             const r = await safeInvoke(key, {}, FT_UI_REQ_ID);
                             const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
-                            if (n) nodes.push(n);
+                            if (n) nodes.push(n); else if (r && !r.ok && typeof r.nextStep === 'string' && !refusal) refusal = `${String(r.reason)} ${String(r.nextStep)}`;
                         }
+                        if (nodes.length === 0 && refusal) { const p = document.createElement('p'); p.textContent = refusal; nodes.push(p); }
                         _rvOut.replaceChildren(...nodes);
                     })().catch(() => { _rvOut.replaceChildren(); });
                 });
@@ -3445,12 +3464,20 @@ async function proceedWithBoot() {
                 _snBtn.type = 'button'; _snBtn.textContent = 'Take field inventory snapshot';
                 _snBtn.setAttribute('style', _rvBtn.getAttribute('style') + 'margin-left:8px;');
                 const _snOut = document.createElement('p'); _snOut.setAttribute('role', 'status'); _snOut.setAttribute('aria-live', 'polite');
+                let _snPendingId: string | null = null;   // kept while a read is paused, so pressing the button again CONTINUES it
                 _snBtn.addEventListener('click', () => {
                     _snBtn.disabled = true;
                     void (async () => {
-                        // One click, one request id: a repeated delivery of the same click is a replay on the server.
-                        const r = await safeInvoke('ft_collectInventory_v1', { clientRequestId: `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}` }, FT_UI_REQ_ID);
-                        _snOut.textContent = r && r.ok && r.data ? `Snapshot version ${String(r.data.seq)} saved (fields: ${String(r.data.fieldsState)}).` : 'The snapshot could not be taken. Nothing was saved.';
+                        // One click, one request id: a repeated delivery is a replay on the server. The server reads in resumable steps; this loop only repeats the call it is told to repeat.
+                        const id = _snPendingId ?? `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`; _snPendingId = id;
+                        for (let n = 0; n < 40; n++) {
+                            const r = await safeInvoke('ft_collectInventory_v1', { clientRequestId: id }, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data)) { _snPendingId = null; _snOut.textContent = 'The snapshot could not be taken. Nothing was saved.'; return; }
+                            if (r.data.status === 'IN_PROGRESS') { _snOut.textContent = `Reading fields: ${String(r.data.progress.fieldsRead)} so far.`; continue; }
+                            if (r.data.status === 'WAITING_QUOTA') { _snOut.textContent = `Jira asked to wait. Press the button again in about ${String(r.data.retryAfterSeconds)} seconds to continue; nothing is lost.`; return; }
+                            _snPendingId = null; _snOut.textContent = `Snapshot version ${String(r.data.seq)} saved (fields: ${String(r.data.fieldsState)}).`; return;
+                        }
+                        _snOut.textContent = 'The read is taking many steps. Open the reviews later and take the snapshot again.';
                     })().catch(() => { _snOut.textContent = 'The snapshot could not be taken. Nothing was saved.'; }).finally(() => { _snBtn.disabled = false; });
                 });
                 _rvHost.append(_rvBtn, _snBtn, _snOut, _rvOut);
