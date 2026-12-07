@@ -11,6 +11,7 @@ import { declareWiring } from '../../../src/resolvers/enterprise/modules';
 import { createCollectionModule } from '../../../src/resolvers/enterprise/modules/collection';
 import { createCampaignsModule } from '../../../src/resolvers/enterprise/modules/campaigns';
 import { decisionsModule } from '../../../src/resolvers/enterprise/modules/decisions';
+import { policyModule } from '../../../src/resolvers/enterprise/modules/policy';
 import { reportingModule } from '../../../src/resolvers/enterprise/modules/reporting';
 import { createStorageModule } from '../../../src/resolvers/enterprise/modules/storage';
 import { createInMemoryRoleStore } from '../../../src/infra/enterprise/roleAssignmentStore';
@@ -34,7 +35,7 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
     installActorSecret: (o.identity ?? 'OFF') === 'ON' ? (synSecret ?? syntheticInstallSecret)('synthetic-install-secret-acceptance') : undefined,
   });
   const storage = createStorageModule();
-  const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule].map(declareWiring);
+  const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule].map(declareWiring);
   const defs: Record<string, (r: unknown) => Promise<any>> = {};
   const keys = registerEnterpriseModules({ define: (k, f) => { defs[k] = f as never; } }, modules, deps);
   /** One resolver invocation inside a virtual UI invocation (25 s limit). */
