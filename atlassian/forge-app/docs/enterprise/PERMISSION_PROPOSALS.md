@@ -60,8 +60,37 @@ A scope is only included when the first implemented function needs it. Each pack
 - Scopes if ever needed: `read:group:jira`, `read:user:jira`, `read:avatar:jira`.
 - Why deferred: the current-scope route `GET /user/groups?accountId=` (classic `read:jira-user`) rebuilds per-group member counts with no consent event (see the next section). Request this package only if a stated customer need requires member lists or nested groups that the current route cannot give. It is the highest privacy impact (account identifiers, emails), so the privacy assessment and erasure design come first.
 
-### Datasets from the earlier study not re-verified in this pass
-Field contexts, screens and screen schemes, field configurations, issue type schemes, audit records and boards were studied from the same documentation earlier (private record `lane_b_feasibility.md`) but their pages were not re-read here, so their scope lists must be treated as UNVERIFIED and no manifest diff is offered. Audit records carry actor identifiers and are the next privacy-heavy candidate after group membership.
+### Datasets re-read on 2026-12-07 (OpenAPI document excerpts)
+Source: the published Jira Cloud platform OpenAPI document (dac-static.atlassian.com, excerpt mode, acquired 2026-12-06 per the fetch tool). Excerpts are fragments: a granular list is recorded COMPLETE only when the excerpt shows its closing; otherwise it is INCOMPLETE and its remainder UNVERIFIED. Every row below is Beta for granular scopes; the classic scope is "Current". Nothing here is requested and no manifest change is offered.
+
+| Operation | Classic (as documented) | Granular (as read) | Status |
+| --- | --- | --- | --- |
+| GET `/workflowscheme/project` | `manage:jira-configuration` | `read:workflow-scheme:jira`, `read:workflow:jira`, `read:application-role:jira`, `read:avatar:jira`, `read:group:jira`, `read:issue-type:jira`, `read:project-category:jira`, `read:project:jira`, `read:user:jira` | COMPLETE (closes the earlier truncation) |
+| GET `/workflowscheme/{workflowSchemeId}/projectUsages` | `manage:jira-configuration` | `read:project:jira`, `read:workflow-scheme:jira` | COMPLETE |
+| GET `/field/{fieldId}/context/issuetypemapping`, `.../projectmapping`, POST `.../context/mapping` | `manage:jira-configuration` | `read:field:jira` | COMPLETE |
+| GET `/field/{fieldId}/context/{contextId}/option`, GET `/field/{fieldKey}/option` | `manage:jira-configuration` | `read:field.option:jira` | COMPLETE |
+| GET `/app/field/{fieldIdOrKey}/context/configuration` | `manage:jira-configuration` | `read:custom-field-contextual-configuration:jira` | COMPLETE |
+| GET `/field/{fieldId}/contexts` (deprecated) | `manage:jira-project` | `read:field:jira`, `read:avatar:jira`, `read:project-category:jira`, `read:project:jira` | COMPLETE |
+| GET `/field/{fieldId}/context`, `.../context/defaultValue` (deprecated) | `manage:jira-configuration` | not shown in the excerpts | UNVERIFIED |
+| GET `/field/search` (fields paginated) | `read:jira-work` | `read:field:jira`, `read:field-configuration:jira` | COMPLETE |
+| GET `/field` | `read:jira-work` | `read:field:jira`, `read:avatar:jira`, `read:project-category:jira`, `read:project:jira`, `read:field-configuration:jira` | COMPLETE |
+| GET `/fieldconfiguration` | `manage:jira-configuration` | `read:field-configuration:jira` | COMPLETE |
+| GET `/fieldconfigurationscheme`, `/mapping`, `/project` (deprecated in favour of field schemes) | `manage:jira-configuration` | `read:field-configuration-scheme:jira` | COMPLETE |
+| GET `/config/fieldschemes` | `manage:jira-configuration` | begins `read:field-conf...` | INCOMPLETE |
+| GET `/issuetypescreenscheme`, `/mapping`, `/project` | `manage:jira-configuration` | `read:issue-type-screen-scheme:jira` | COMPLETE for these three; `/{id}/project` INCOMPLETE |
+| GET `/screens` | `manage:jira-project` | begins `read:project:jira`, `read:screen:jira`, ... | INCOMPLETE |
+| GET `/screens/{id}/tabs`, bulk tabs | `manage:jira-project` | `read:screen-tab:jira` | COMPLETE |
+| GET `/screenscheme` | `manage:jira-project` | begins `read:screen-scheme:jira`, ... | INCOMPLETE |
+| GET tab fields, available screen fields | `manage:jira-project` | `read:screen-field:jira` / `read:screenable-field:jira` family | INCOMPLETE |
+| GET `/issuetypescheme`, `/mapping`, `/project` | `manage:jira-configuration` | begins `read:issue-type-scheme:jira`... | INCOMPLETE |
+| GET `/auditing/record` | `manage:jira-configuration` | begins `read:audit-log:jira`... | INCOMPLETE |
+| GET `/notificationscheme`, `/project`, `/{id}` | `manage:jira-configuration` | begins `read:notification-scheme:jira`... | INCOMPLETE |
+| GET `/project/{key}/notificationscheme` | `read:jira-work` (current scope) | begins `read:project-category:jira`... | INCOMPLETE |
+
+Observations that matter for the decision: (1) the configuration-scheme reads (field configurations, issue type screen schemes, notification schemes, audit records, issue type schemes) document `manage:jira-configuration` as the classic scope, a MANAGE scope that also authorises writes elsewhere; the app must not request it (the product is read-only), so each of these is reachable only through the granular read scopes, and whether a granular scope alone is accepted by a Forge manifest for these operations is UNVERIFIED until a staging run. (2) Several operations are flagged experimental in the document (for example field scheme associations and the workflow scheme switch); none of the rows above except `/config/fieldschemes` is among them as far as the excerpts show, which is not a stability guarantee. (3) `/field/search` and `/field` are already reachable with the current `read:jira-work` scope, which is why fields and contexts' issue-type and project mappings are inventoried without a new scope where the route accepts it. (4) Audit records carry actor identifiers and stay the privacy-heavy candidate.
+
+Still NOT READ in this pass (kept honest): boards (Jira Software REST, a different document), project role defaults (global role list), instance configuration and application properties, notification scheme granular tail, screens and screen scheme granular tails, issue type scheme granular list, audit record granular tail, paging and permission text per page. No scope list for these is asserted.
+
 
 ## Rollback and version class (all packages)
 Adding scopes is a MAJOR version with per-site administrator consent (Forge versions documentation, read 2026-12-07); sites that do not consent stay on the previous major. Rollback is a new major without the scope; whether a granted scope can be withdrawn from an installed version is UNVERIFIED. Order: staging site first, read the operations as an administrator and as a non-administrator, record both in `tools/hosted_acceptance.mjs`, update the privacy assessment, run the claims gate, then one package at a time. None of this is requested here.
