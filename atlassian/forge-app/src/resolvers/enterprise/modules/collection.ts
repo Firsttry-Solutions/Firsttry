@@ -15,6 +15,7 @@ import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
 import { classifyEntitlement, readLicenseFromRequest } from '../../../domain/enterprise/entitlement';
 import { requestCollection } from '../../../domain/enterprise/collection/admission';
 import { changeFlags } from '../../../domain/enterprise/collection/controlFlags';
+import { buildPreflight } from '../../../domain/enterprise/collection/preflight';
 import { toJobStatus, collectionStatusView } from '../../../domain/enterprise/collection/status';
 import { analyzeRunLedger, assignSlot, DEFAULT_SCHEDULE_CONFIG, latestSlotStart } from '../../../domain/enterprise/collection/scheduling';
 import { defaultStalenessRules } from '../../../domain/enterprise/collection/planner';
@@ -89,6 +90,14 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     return good(call, { view, scheduleKey: SCHEDULE_KEY, flags: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled, maxPointsPerHour: flags.maxPointsPerHour, version: flags.version }, lastSuccessAtUtc: health?.lastSuccessAtUtc ?? null, consecutiveFailures: health?.consecutiveFailures ?? 0, nextExpectedSlotUtc: health?.nextExpectedSlotUtc ?? null, schedulerState: health?.state ?? 'DISABLED', activeJobs: active, lastCommittedRunId: lastRunId });
   };
 
+  /** First-run preflight (UX-002): derived from the status this module already computes plus the central guard's verified facts; reads no Jira data. */
+  const preflight: EnterpriseHandler = async (request, call) => {
+    const st = await status(request, call) as { ok: boolean; data?: { flags: { collectionEnabled: boolean; scheduleEnabled: boolean }; activeJobs: unknown[]; lastCommittedRunId: string | null; view: { indicators: readonly string[] } } };
+    if (!st.ok || !st.data) return st;
+    const d = st.data;
+    return good(call, buildPreflight({ adminVerified: call.authz ? call.authz.adminCheck === 'VERIFIED_ADMIN' : null, entitlement: call.authz?.entitlement ?? null, collectionEnabled: d.flags.collectionEnabled, scheduleEnabled: d.flags.scheduleEnabled, activeJobCount: d.activeJobs.length, indicators: d.view.indicators, hasCommittedRun: d.lastCommittedRunId !== null }));
+  };
+
   const setFlags: EnterpriseHandler = async (request, call) => {
     const ports = provider(request, call);
     const rt = buildCollectionRuntime(ports, { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
@@ -103,11 +112,12 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
 
   return {
     name: 'collection',
-    resolvers: { ft_startCollectionJob_v1: startJob, ft_getCollectionJobStatus_v1: jobStatus, ft_getCollectionStatus_v1: status, ft_setCollectionFlags_v1: setFlags },
+    resolvers: { ft_startCollectionJob_v1: startJob, ft_getCollectionJobStatus_v1: jobStatus, ft_getCollectionStatus_v1: status, ft_getCollectionPreflight_v1: preflight, ft_setCollectionFlags_v1: setFlags },
     classification: {
       ft_startCollectionJob_v1: { class: 'ADMIN', capability: 'COLLECT' },
       ft_getCollectionJobStatus_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getCollectionStatus_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_getCollectionPreflight_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_setCollectionFlags_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE' },
     },
   };

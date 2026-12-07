@@ -356,6 +356,7 @@ import './snapshot_ui/snapshot_ui.css';
 // ECL-ENTERPRISE-HARDENING: Hard import — forces module into bundle (FT_ECL_UI_RENDER_GUARD_V1)
 // Prevents tree-shaker from dropping EnterpriseGovernancePanel and all ECL-1..8 engines
 import { renderEnterpriseGovernancePanel as EnterpriseGovernancePanel } from './components/EnterpriseGovernancePanel';
+import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
 
 // Import shared status schema and normalizer (CRITICAL to prevent UI crashes)
 import { normalizeStatusV1, EMPTY_STATUS_V1, GovernanceStatusV1 } from '../../shared/statusSchema';
@@ -3402,6 +3403,21 @@ async function proceedWithBoot() {
                 _ftEclMount.appendChild(_eclPanelEl);
             } catch (eclWireErr: any) {
                 console.error('[FT_ECL] CRITICAL: Enterprise Governance Panel instantiation failed', eclWireErr);
+            }
+            // Collection guidance (UX-001): the server-built guidance of the newest active collection job. Render only; administrators only (a refusal renders nothing).
+            try {
+                const _cgHost = document.createElement('div');
+                _cgHost.id = 'ft-collection-guidance-mount';
+                _ftEclMount.appendChild(_cgHost);
+                const _cgLoad = async (): Promise<void> => {
+                    const r = await safeInvoke('ft_getCollectionStatus_v1', {}, FT_UI_REQ_ID);
+                    const jobs = r && r.ok && r.data && Array.isArray(r.data.activeJobs) ? r.data.activeJobs : [];
+                    const node = jobs.length > 0 ? renderCollectionGuidance(jobs[0].guidance, { onRefresh: () => { void _cgLoad(); } }) : null;
+                    _cgHost.replaceChildren(...(node ? [node] : []));
+                };
+                void _cgLoad().catch(() => { _cgHost.replaceChildren(); });
+            } catch (cgErr: any) {
+                console.info('[FT_PROOF] UI_COLLECTION_GUIDANCE_NOT_RENDERED=1');
             }
         }
         // ECL-ENTERPRISE-HARDENING END
