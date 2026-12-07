@@ -38,17 +38,16 @@ jobs:
       - name: Block old reviewer path references
         run: |
           set -euo pipefail
-          command -v rg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep; }
+          # Scope: all TRACKED files (includes hidden and force-added ignored files; excludes
+          # untracked/generated output and git history). No external executable beyond git.
+          # git grep exit codes: 0 = match (forbidden), 1 = no match (ok), >=2 = error.
           rc=0
-          rg -n "tools/reviewer/" . \
-            --glob '!.github/workflows/reviewer_demo_guard.yml' \
-            --glob '!.git/**' || rc=$?
-          # rg exit codes: 0 = match (forbidden), 1 = no match (ok), >=2 = error / missing executable.
+          git grep -nF -e "tools/reviewer/" -- . ':!.github/workflows/reviewer_demo_guard.yml' || rc=$?
           if [ "$rc" -eq 0 ]; then
             echo "Found forbidden old references to tools/reviewer/"
             exit 1
           elif [ "$rc" -ne 1 ]; then
-            echo "rg failed with exit code $rc (not a legitimate no-match)" >&2
+            echo "git grep failed with exit code $rc (not a legitimate no-match)" >&2
             exit "$rc"
           fi
 

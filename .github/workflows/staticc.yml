@@ -50,15 +50,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          command -v rg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep; }
+          # Scope: tracked files under docs/ (includes hidden/force-added ignored files).
+          # A missing docs/ directory must fail closed (git grep treats it as no match).
+          test -d docs || { echo "STOP: docs/ directory missing; cannot scan" >&2; exit 2; }
           rc=0
-          rg -n "SUPPORT_EMAIL" docs/ || rc=$?
-          # rg exit codes: 0 = match (forbidden), 1 = no match (ok), >=2 = error / missing executable.
+          git grep -nF -e "SUPPORT_EMAIL" -- docs/ || rc=$?
+          # git grep exit codes: 0 = match (forbidden), 1 = no match (ok), >=2 = error.
           if [ "$rc" -eq 0 ]; then
             echo "STOP: SUPPORT_EMAIL placeholder found in docs/"
             exit 1
           elif [ "$rc" -ne 1 ]; then
-            echo "rg failed with exit code $rc (not a legitimate no-match)" >&2
+            echo "git grep failed with exit code $rc (not a legitimate no-match)" >&2
             exit "$rc"
           fi
 
