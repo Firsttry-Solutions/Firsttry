@@ -13,6 +13,7 @@
  * Entity families (ftjob job and control records) are reached through the entity store; if the runtime cannot list entities (`entityListing` false: only an old test double),
  * the preview says so and the final status can never be PROVEN. Legacy single-value snapshots and chain entries stay with the legacy path of the tool, untouched.
  */
+import { INSTALL_SECRET_KEY } from './installSecret';
 import { createForgeKvStore, type KvStoreWithMeta } from './forgeKvs';
 import { EntityStore } from './entityStore';
 import { enumerateRunKeys, planDeletion, MAX_TRANCHE_KEYS } from '../../domain/enterprise/runKeys';
@@ -27,7 +28,9 @@ const ENTITY_FAMILIES: ReadonlySet<KeyFamilyId> = new Set(['JOB_ENTITY', 'CONTRO
 export const WIRED_FAMILIES: readonly KeyFamilyId[] = DELETION_TOOL_WIRED_FAMILIES;
 
 export interface ForgeDeletionPorts { kvs: any; WhereConditions: { beginsWith(p: string): unknown }; MetadataField: { EXPIRE_TIME: unknown }; Filter: new () => { and(p: string, c: unknown): unknown }; FilterConditions: { equalTo(v: unknown): unknown } }
-export interface EnterpriseRuntime { kv: KvStoreWithMeta; entityListing: boolean }
+/** R68 (ID-1): the per-install actor secret is deleted by the FULL deletion (Forge secret storage is not a listable key space). */
+export interface SecretEraser { eraseInstallSecret(): Promise<void> }
+export interface EnterpriseRuntime { kv: KvStoreWithMeta; entityListing: boolean; secrets?: SecretEraser }
 export function buildEnterpriseRuntime(p: ForgeDeletionPorts): EnterpriseRuntime {
   const probe = p.kvs.entity('ftjob');
   const entityListing = !!probe && typeof probe.query === 'function';
@@ -37,7 +40,8 @@ export function buildEnterpriseRuntime(p: ForgeDeletionPorts): EnterpriseRuntime
     get: (k: string) => gov.get(k) as Promise<unknown>, delete: (k: string) => gov.delete(k),
     async listPage(cursor: string | null, n: number) { const pg = await gov.queryByIndex('by-family', { limit: Math.min(n, 100), cursor }); return { keys: pg.records.map((r) => r.key), nextCursor: pg.nextCursor }; },
   } : undefined;
-  return { kv: createForgeKvStore(p.kvs, p.WhereConditions.beginsWith, { entities: entityListing ? entities : undefined, governanceCells, metadataExpire: p.MetadataField.EXPIRE_TIME }), entityListing };
+  const secrets: SecretEraser | undefined = typeof p.kvs.deleteSecret === 'function' ? { eraseInstallSecret: async () => { await p.kvs.deleteSecret(INSTALL_SECRET_KEY); } } : undefined;
+  return { kv: createForgeKvStore(p.kvs, p.WhereConditions.beginsWith, { entities: entityListing ? entities : undefined, governanceCells, metadataExpire: p.MetadataField.EXPIRE_TIME }), entityListing, ...(secrets ? { secrets } : {}) };
 }
 
 export interface EnterpriseAuthorisation { runIds: string[]; mode: 'FULL' | 'TRANCHE'; fingerprint: string; entityListing: boolean; moreRuns: number }
@@ -90,6 +94,7 @@ export async function deleteEnterpriseStep(rt: EnterpriseRuntime, auth: Enterpri
     const left = (await installationKeys(kv, auth.entityListing)).slice(0, Math.max(0, maxKeys - deleted));
     for (const k of left) { await kv.delete(k); deleted++; }
     const after = await installationKeys(kv, auth.entityListing);
+    if (after.length === 0 && rt.secrets) await rt.secrets.eraseInstallSecret();   // idempotent: the identity secret goes with the data it could re-identify
     return { deleted, done: after.length === 0, proven: after.length === 0 && auth.entityListing, remaining: after.slice(0, 20) };
   }
   let remaining: string[] = [];

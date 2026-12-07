@@ -37,7 +37,7 @@ describe('retention policy data (each class separately)', () => {
     expect(RETENTION_POLICY.CONTROL_DATA.defaultDays).toBeNull();
   });
   it('actor references have no retention of their own, extend no personal-data retention and are deleted with the installation data on request', () => {
-    expect(RETENTION_POLICY.ACTOR_REFERENCES.defaultDays).toBeNull(); expect(RETENTION_POLICY.ACTOR_REFERENCES.keyFamilies).toEqual([]);
+    expect(RETENTION_POLICY.ACTOR_REFERENCES.keyFamilies).toEqual(['ACTOR_LINK']); expect(RETENTION_POLICY.ACTOR_REFERENCES.maxDays).toBe(365);   // R68 ID-1: the erasable link is the one family of its own, inside the audit ceiling
     expect(RETENTION_POLICY.ACTOR_REFERENCES.deletion).toMatch(/installation data on request/);
     for (const c of RETENTION_CLASSES) expect(RETENTION_POLICY[c].extendsPersonalDataRetention).toBe(false);
     for (const c of RETENTION_CLASSES) if (RETENTION_POLICY[c].personalData !== 'NONE') expect(RETENTION_POLICY[c].maxDays === null || RETENTION_POLICY[c].maxDays! <= 365).toBe(true);

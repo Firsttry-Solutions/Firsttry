@@ -27,6 +27,8 @@ import {
 } from '../../../domain/enterprise/decisions';
 import { planGrant, planRevoke, type RoleAssignmentEntry } from '../../../domain/enterprise/roleAssignments';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
+import { buildActorLink } from '../../../domain/enterprise/actorLink';
+import { createActorLinkStore } from '../../../infra/enterprise/actorLinkStore';
 import { MAX_PAGE_LIMIT } from '../../../domain/enterprise/sharedContracts';
 import type { GovernanceRecord } from '../../../domain/enterprise/governanceRecord';
 import { createCampaignSignoffPort, createOutcomeEvidencePort, createReviewItemPort, nextItemIds, type CampaignRecordReader, type DecisionRuntimeDeps } from '../../../infra/enterprise/decisionPorts';
@@ -121,6 +123,14 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
   }
 
   const recordsDto = (rs: readonly GovernanceRecord[]) => rs.map((r) => ({ recordId: r.recordId, kind: r.kind, contentHash: r.contentHash, createdAtUtc: r.createdAtUtc, supersedesRecordId: r.supersedes ? r.supersedes.recordId : null }));
+  /** R68 (ID-1): one erasable link per person-made record (create-only, so a replay writes nothing new). Best effort after the commit: a failure is logged by code and never blocks or fakes the result. */
+  async function linkActors(d: DecisionsDeps, r: MutationResult): Promise<void> {
+    if (r.status !== 'APPLIED') return;
+    try {
+      const store = createActorLinkStore(d.kv); const sealer = d.sealer();
+      for (const rec of r.records) { const l = buildActorLink(rec.recordId, rec.actor, sealer.seal(`actlink-nonce:v1|${rec.recordId}`).slice(0, 32)); if (l) await store.put(l); }
+    } catch { console.error(JSON.stringify({ marker: '[FT_ACTOR_LINK_WRITE_FAILED]' })); }
+  }
   function mutationEnvelope(d: DecisionsDeps, r: MutationResult, itemId: string): Envelope {
     if (r.audit.length > 0) emit(r.audit);
     if (r.status === 'APPLIED' || r.status === 'REPLAY') {
@@ -141,6 +151,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     let body = payload;
     if (prepare) { const p = prepare(payload); if (typeof p === 'string') return refuse(d, 'REQUEST_INVALID', [p]); body = p; }
     const result = await (s.svc[method] as (a: unknown, b: unknown) => Promise<MutationResult>)(s.auth, body);
+    await linkActors(d, result);
     return mutationEnvelope(d, result, itemOf(payload, idField));
   };
 

@@ -41,4 +41,15 @@ describe('governance cells: ftgov entity, enumeration and delete-all', () => {
     expect(done.value).toMatchObject({ done: true, proven: true, remaining: [] });
     expect(world.kvs.entityRaw('ftgov', K)).toBeUndefined(); expect(world.kvs.entityRaw('ftgov', H)).toBeUndefined(); expect(world.kvs.rawGet(CH)).toBeUndefined();
   }, 60000);
+  it('ID-1 test-data deletion path: FULL delete-all removes actor links and the per-install secret, and the result is PROVEN', async () => {
+    const world = createWorld({ tenant: 'small', autoDrive: true });
+    const m = kvsModuleOf(() => world.kvs) as any;
+    const deleted: string[] = []; const secrets = new Map<string, string>([['ft:gov:v1:actsec:1', 'a'.repeat(64)]]);
+    const api = new Proxy(withEntityQuery(world.kvs), { get: (t, p) => (p === 'deleteSecret' ? async (k: string) => { deleted.push(k); secrets.delete(k); } : (t as any)[p]) });
+    const rt = buildEnterpriseRuntime({ kvs: api, WhereConditions: m.WhereConditions, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, Filter: m.Filter, FilterConditions: m.FilterConditions } as never);
+    world.kvs.rawSet('ft:gov:v1:actlink:dec_' + 'a'.repeat(32), { recordId: 'dec_' + 'a'.repeat(32), actorRef: 'ap1_0123456789abcdef', nonce: 'c'.repeat(32) });
+    const done = await world.runAsync(async () => { const pv = await previewEnterprise(rt); if (!pv) throw new Error('no preview'); let st = await deleteEnterpriseStep(rt, pv.auth, { maxKeys: 100 }); for (let i = 0; i < 5 && !st.done; i++) st = await deleteEnterpriseStep(rt, pv.auth, { maxKeys: 100 }); return st; });
+    expect(done.value).toMatchObject({ done: true, proven: true });
+    expect(world.kvs.rawKeys('ft:gov:v1:actlink:')).toEqual([]); expect(deleted).toEqual(['ft:gov:v1:actsec:1']); expect(secrets.size).toBe(0);
+  }, 60000);
 });

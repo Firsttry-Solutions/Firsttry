@@ -15,7 +15,7 @@
  * Slot configuration (frequency DAILY, kind SHALLOW) is the Lane 2 default: persisting a changed schedule needs a `schedule` control record name in the shared storage registry (requested).
  */
 import type { EntitlementState } from '../../domain/enterprise/sharedContracts';
-import { NO_ACTOR } from '../../domain/enterprise/actorRef';
+import { SYSTEM_JOB_ACTOR } from '../../domain/enterprise/actorRef';
 import { parseUtcIso } from '../../domain/enterprise/canonical';
 import { createGovernanceRecord, validateGovernanceRecord, type GovernanceRecord } from '../../domain/enterprise/governanceRecord';
 import { lineageHeadKey, recordKey, ttlFor } from '../../domain/enterprise/storageKeys';
@@ -120,7 +120,7 @@ export class RunLedger {
 export async function writeSkippedUnlicensed(kv: KvStore, nowMs: number): Promise<'WRITTEN' | 'REPLAY'> {
   const e = skippedUnlicensedLedgerEntry(nowMs);
   const day = e.payload.day;
-  const rec = createGovernanceRecord({ kind: e.kind, idempotencyKey: e.idempotencyKey, createdAtUtc: `${day}T00:00:00.000Z`, actor: NO_ACTOR, payload: { ...e.payload } });
+  const rec = createGovernanceRecord({ kind: e.kind, idempotencyKey: e.idempotencyKey, createdAtUtc: `${day}T00:00:00.000Z`, actor: SYSTEM_JOB_ACTOR, payload: { ...e.payload } });
   if (!rec.ok) throw new Error(`SKIP_RECORD_INVALID:${rec.errors[0]}`);
   try { await kv.set(recordKey('SCHEDULE_RUN', rec.value.recordId), rec.value, { ttl: ttlFor('SCHEDULE_RUN'), failIfExists: true }); return 'WRITTEN'; } catch (err) { if (!isAlreadyExists(err)) throw err; return 'REPLAY'; }
 }

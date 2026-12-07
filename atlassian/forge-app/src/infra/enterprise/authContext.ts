@@ -43,6 +43,7 @@ export async function buildAuthContext(request: unknown, deps: EnterpriseDeps, c
   const ctx = request !== null && typeof request === 'object' ? (request as { context?: unknown }).context : undefined;
   const accountId = ctx !== null && typeof ctx === 'object' ? (ctx as { accountId?: unknown }).accountId : undefined;
   const ephemeral = { hmacSha256Hex: (m: string) => sealer.seal(`actor-ephemeral:v1|${m}`) };
+  if (deps.actors.prepare) await deps.actors.prepare();   // R68: loads the per-install secret for this invocation (flag ON only)
   const resolution = deps.actors.resolve
     ? deps.actors.resolve(accountId, ephemeral)
     : (() => { const a = typeof accountId === 'string' ? deps.actors.derive(accountId) : NO_ACTOR; return { state: a.kind === 'PSEUDONYM' ? 'PERSISTABLE' as const : 'NO_VERIFIED_IDENTITY' as const, authActor: a, storedActor: a, persistable: a.kind === 'PSEUDONYM' }; })();

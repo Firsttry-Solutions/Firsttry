@@ -15,6 +15,8 @@ declare const ACTOR_BRAND: unique symbol;
 export type ActorRef = (
   | { readonly kind: 'PSEUDONYM'; readonly ref: string }
   | { readonly kind: 'NONE'; readonly ref: null }
+  /** R68 (ID-1): the actor of scheduled and asynchronous runs. It is NOT a person: it has no reference, equals nobody (never separated from anyone, never an approver), and carries no person capability. */
+  | { readonly kind: 'SYSTEM_JOB'; readonly ref: null }
 ) & { readonly [ACTOR_BRAND]: true };
 
 /** Provider of the per-install keyed hash. The secret lives behind this interface and is never visible to the domain code. */
@@ -26,6 +28,7 @@ const ACCOUNT_INPUT = /^[A-Za-z0-9:_.-]{1,128}$/;
 const HEX64_LOWER = /^[0-9a-f]{64}$/;
 
 export const NO_ACTOR: ActorRef = Object.freeze({ kind: 'NONE', ref: null }) as ActorRef;
+export const SYSTEM_JOB_ACTOR: ActorRef = Object.freeze({ kind: 'SYSTEM_JOB', ref: null }) as ActorRef;
 
 /**
  * Derive the pseudonym for an identifier held in memory by the caller. The identifier is read once to build the HMAC message and is not retained.
@@ -45,6 +48,7 @@ export function parseActorRef(input: unknown): Validation<ActorRef> {
   if (keys !== 'kind,ref') return fail('ACTOR_INVALID_FIELDS');
   const { kind, ref } = input as { kind: unknown; ref: unknown };
   if (kind === 'NONE') return ref === null ? { ok: true, value: NO_ACTOR } : fail('ACTOR_NONE_MUST_HAVE_NULL_REF');
+  if (kind === 'SYSTEM_JOB') return ref === null ? { ok: true, value: SYSTEM_JOB_ACTOR } : fail('ACTOR_SYSTEM_JOB_MUST_HAVE_NULL_REF');
   if (kind === 'PSEUDONYM') return typeof ref === 'string' && ACTOR_REF_PATTERN.test(ref) ? { ok: true, value: Object.freeze({ kind: 'PSEUDONYM', ref }) as ActorRef } : fail('ACTOR_REF_NOT_A_PSEUDONYM');
   return fail('ACTOR_KIND_UNKNOWN');
 }
@@ -53,7 +57,7 @@ export function parseActorRef(input: unknown): Validation<ActorRef> {
 export const isSameActor = (a: ActorRef, b: ActorRef): boolean => a.kind === 'PSEUDONYM' && b.kind === 'PSEUDONYM' && a.ref === b.ref;
 
 /** Redacted label safe for logs: a short pseudonym prefix, never an identifier. */
-export const actorLogLabel = (a: ActorRef): string => (a.kind === 'PSEUDONYM' ? `actor:${a.ref.slice(0, 8)}` : 'actor:none');
+export const actorLogLabel = (a: ActorRef): string => (a.kind === 'PSEUDONYM' ? `actor:${a.ref.slice(0, 8)}` : a.kind === 'SYSTEM_JOB' ? 'actor:system-job' : 'actor:none');
 
 const ACCOUNT_ID_SHAPES = [
   /(?<![0-9A-Za-z])[0-9a-f]{24}(?![0-9A-Za-z])/,                                                       // legacy 24-hex account id

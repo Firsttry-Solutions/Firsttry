@@ -10,7 +10,7 @@
  *    VERIFICATION(REGRESSED) and reopens the remediation. Accepted risk is never converted to resolved (a vanished condition is only signalled). Insufficient evidence
  *    never writes a conclusive record: a possible regression is signalled with its reasons.
  */
-import { NO_ACTOR } from '../../domain/enterprise/actorRef';
+import { SYSTEM_JOB_ACTOR } from '../../domain/enterprise/actorRef';
 import type { AuditEvent } from '../../domain/enterprise/sharedContracts';
 import { canonicalJson, parseUtcIso, sha256Hex } from '../../domain/enterprise/canonical';
 import { appendRecord, createGovernanceRecord, deriveRecordId, type GovernanceRecord } from '../../domain/enterprise/governanceRecord';
@@ -45,7 +45,7 @@ export function riskStatusWithExpiry(finding: FindingForStatus, records: readonl
 
 const audit = (kind: string, outcome: AuditEvent['outcome'], subjectRef: string, evidence: string | null, reason: string | null, atMs: number): AuditEvent => {
   const occurredAtUtc = isoFromMs(atMs);
-  return { eventId: `ae_${sha256Hex(canonicalJson({ kind, outcome, subjectRef, occurredAtUtc, reason, evidence })).slice(0, 32)}`, occurredAtUtc, kind, actor: NO_ACTOR, capability: null, outcome, subjectRef, evidenceContentHash: evidence, reasonCode: reason };
+  return { eventId: `ae_${sha256Hex(canonicalJson({ kind, outcome, subjectRef, occurredAtUtc, reason, evidence })).slice(0, 32)}`, occurredAtUtc, kind, actor: SYSTEM_JOB_ACTOR, capability: null, outcome, subjectRef, evidenceContentHash: evidence, reasonCode: reason };
 };
 
 /** Append `build(ledger)` records for one item with bounded retries on a head conflict. `build` returns null when nothing is to be done for the CURRENT ledger. */
@@ -92,7 +92,7 @@ export async function expireDueExceptions(deps: DecisionRuntimeDeps, nowMs: numb
       if (nowMs < (parseUtcIso(p.expiresAtUtc) as number)) return null;
       const next: ExceptionPayload = { ...p, revoked: true, revokeReasonCode: EXCEPTION_EXPIRED_CODE, renewsRecordId: null, requestFingerprint: '' };
       next.requestFingerprint = exceptionFingerprint({ ...next, decisionRecordId: next.decision.recordId, approvalRecordId: next.approval.recordId });
-      const rec = createGovernanceRecord({ kind: 'EXCEPTION', idempotencyKey: `sys.exp.${exc.recordId}`, createdAtUtc: isoFromMs(nowMs), actor: NO_ACTOR, payload: next as unknown as Record<string, unknown>, supersedes: { recordId: exc.recordId, contentHash: exc.contentHash } }, validatorOpts);
+      const rec = createGovernanceRecord({ kind: 'EXCEPTION', idempotencyKey: `sys.exp.${exc.recordId}`, createdAtUtc: isoFromMs(nowMs), actor: SYSTEM_JOB_ACTOR, payload: next as unknown as Record<string, unknown>, supersedes: { recordId: exc.recordId, contentHash: exc.contentHash } }, validatorOpts);
       if (!rec.ok) return { skip: 'RECORD_INVALID' };
       const risk = riskStatusWithExpiry({ findingId: p.findingId, projectId: p.projectId, observedIn: p.evidence }, [...ledger.records, rec.value], isoFromMs(nowMs), DEFAULT_DECISION_CONFIG.verificationMaxAgeMs);
       tr.v = { kind: 'EXCEPTION_EXPIRED', reviewItemId: itemId, findingId: p.findingId, projectId: p.projectId, atUtc: isoFromMs(nowMs), detail: [risk.status] };
@@ -160,7 +160,7 @@ export async function reevaluateAfterCollection(deps: DecisionRuntimeDeps, run: 
         priorVerification: { recordId: conclusive.recordId, contentHash: conclusive.contentHash }, remediation: remHead ? { recordId: remHead.recordId, contentHash: remHead.contentHash } : null,
         requestFingerprint: verificationFingerprint({ reviewItemId: itemId, candidateSnapshotId: run.snapshotId }),
       };
-      const ver = createGovernanceRecord({ kind: 'VERIFICATION', idempotencyKey: baseKey, createdAtUtc: isoFromMs(nowMs), actor: NO_ACTOR, payload: vp as unknown as Record<string, unknown>, supersedes: { recordId: lastVer.recordId, contentHash: lastVer.contentHash } }, validatorOpts);
+      const ver = createGovernanceRecord({ kind: 'VERIFICATION', idempotencyKey: baseKey, createdAtUtc: isoFromMs(nowMs), actor: SYSTEM_JOB_ACTOR, payload: vp as unknown as Record<string, unknown>, supersedes: { recordId: lastVer.recordId, contentHash: lastVer.contentHash } }, validatorOpts);
       if (!ver.ok) return { skip: 'RECORD_INVALID' };
       const recs: GovernanceRecord[] = [ver.value];
       if (remHead) {
@@ -168,7 +168,7 @@ export async function reevaluateAfterCollection(deps: DecisionRuntimeDeps, run: 
         if (hp.status !== 'OPEN') {
           const p: RemediationPayload = { ...hp, sequence: ledger.records.filter((x) => x.kind === 'REMEDIATION').length + 1, status: 'OPEN', statusReasonCode: 'VERIFICATION_REGRESSED', verification: { recordId: ver.value.recordId, contentHash: ver.value.contentHash }, evidence: verdict.evidence ?? hp.evidence, requestFingerprint: '' };
           p.requestFingerprint = remediationFingerprint({ ...p, verificationRecordId: ver.value.recordId });
-          const rem = createGovernanceRecord({ kind: 'REMEDIATION', idempotencyKey: `sec.${sha256Hex(`REMEDIATION\n${baseKey}`).slice(0, 40)}`, createdAtUtc: isoFromMs(nowMs), actor: NO_ACTOR, payload: p as unknown as Record<string, unknown>, supersedes: { recordId: remHead.recordId, contentHash: remHead.contentHash } }, validatorOpts);
+          const rem = createGovernanceRecord({ kind: 'REMEDIATION', idempotencyKey: `sec.${sha256Hex(`REMEDIATION\n${baseKey}`).slice(0, 40)}`, createdAtUtc: isoFromMs(nowMs), actor: SYSTEM_JOB_ACTOR, payload: p as unknown as Record<string, unknown>, supersedes: { recordId: remHead.recordId, contentHash: remHead.contentHash } }, validatorOpts);
           if (!rem.ok) return { skip: 'RECORD_INVALID' };
           recs.push(rem.value);
         }

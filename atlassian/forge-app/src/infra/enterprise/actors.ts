@@ -21,12 +21,14 @@ export function identityFlagsFromEnv(env: Readonly<Record<string, string | undef
 }
 
 /** Per-install secret provider (NOT BUILT: BLOCKED(identity approval)). */
-export interface InstallActorSecretProvider { actorHmac(): ActorHmac }
+export interface InstallActorSecretProvider { actorHmac(): ActorHmac; /** R68: loads (or creates) the secret for THIS invocation; absent for synthetic providers. */ prepare?(): Promise<void> }
 
 export interface ActorResolution { readonly state: ActorState; readonly authActor: ActorRef; readonly storedActor: ActorRef; readonly persistable: boolean }
 export interface ActorService {
   /** The stored actor: NONE unless persistence is enabled and the provider works. */
   derive(accountId: string): ActorRef;
+  /** R68: called once per invocation before `resolve`/`derive` when persistence is ON; a failure leaves the state SECRET_UNAVAILABLE (never throws). */
+  prepare(): Promise<void>;
   /** `ephemeral` is the per-invocation HMAC used for authorisation when nothing may be persisted. */
   resolve(accountId: unknown, ephemeral: ActorHmac): ActorResolution;
 }
@@ -40,6 +42,7 @@ export function createActorService(deps: { flags: IdentityFlags; installSecret: 
     try { return derivePseudonym(accountId, deps.installSecret.actorHmac()); } catch (e) { return null; }   // reported as the explicit state SECRET_UNAVAILABLE by resolve()
   };
   return Object.freeze({
+    prepare: async (): Promise<void> => { if (!deps.flags.identityPersistenceEnabled() || deps.installSecret === null || typeof deps.installSecret.prepare !== 'function') return; try { await deps.installSecret.prepare(); } catch { /* reported as SECRET_UNAVAILABLE by resolve(): actorHmac() refuses until a prepare succeeded */ } },
     derive: (accountId: string): ActorRef => (typeof accountId === 'string' && ACCOUNT_INPUT.test(accountId) ? (stable(accountId) ?? NO_ACTOR) : NO_ACTOR),
     resolve: (accountId: unknown, ephemeral: ActorHmac): ActorResolution => {
       if (typeof accountId !== 'string' || accountId === 'unknown' || !ACCOUNT_INPUT.test(accountId)) return none('NO_VERIFIED_IDENTITY');

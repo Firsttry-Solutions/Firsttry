@@ -55,7 +55,7 @@ export interface EnterpriseDeps {
   /** Asks Jira whether the INVOKING user holds ADMINISTER (api.asUser); tri-state, a failure is not a denial. `forRequest` returns a probe bound to one request (refuses without an invoking user). */
   readonly permissions: PermissionProbe & { forRequest?(request: unknown): PermissionProbe };
   /** Derives the opaque ActorRef from the server-side accountId (installation secret behind it). `resolve` adds the identity state and the ephemeral authorisation actor. */
-  readonly actors: { derive(accountId: string): ActorRef; resolve?(accountId: unknown, ephemeral: { hmacSha256Hex(message: string): string }): { readonly state: ActorState; readonly authActor: ActorRef; readonly storedActor: ActorRef; readonly persistable: boolean } };
+  readonly actors: { derive(accountId: string): ActorRef; prepare?(): Promise<void>; resolve?(accountId: unknown, ephemeral: { hmacSha256Hex(message: string): string }): { readonly state: ActorState; readonly authActor: ActorRef; readonly storedActor: ActorRef; readonly persistable: boolean } };
   /** The central decision (Lane 5 `authorize` bound to inputs built from the request). The third argument carries the per-key requirement. */
   readonly authorize: (capability: Capability, request: unknown, requirement?: AuthRequirement) => Promise<GuardedDecision>;
   /** R67: the authorisation of a NAMED feature (format 5 export, scheduled collection, drift): the same central decision with the feature's capability and tier. */
