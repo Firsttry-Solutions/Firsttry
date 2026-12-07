@@ -10,15 +10,15 @@ export const REVIEW_CATALOGUE: Readonly<Record<string, { readonly key: string; r
   health: { key: 'ft_getHealthQueue_v1', title: 'Health work queue' }, access: { key: 'ft_getEffectiveAccessReview_v1', title: 'Effective access review' },
   dependencies: { key: 'ft_getDependencyImpact_v1', title: 'Dependencies' }, drift: { key: 'ft_getDriftMonitor_v1', title: 'Change between collections' },
   hygiene: { key: 'ft_getHygieneView_v1', title: 'Group and account hygiene' }, inventory: { key: 'ft_getInventorySnapshot_v1', title: 'Field inventory' },
-  change: { key: 'ft_getBeforeAfter_v1', title: 'Before and after report' },
+  change: { key: 'ft_getBeforeAfter_v1', title: 'Before and after report' }, licence: { key: 'ft_getLicenceCandidates_v1', title: 'Licence review candidates' },
 });
 export const REVIEW_IDS: readonly string[] = Object.freeze(Object.keys(REVIEW_CATALOGUE));
-export const MAX_VIEWS = 10; export const MAX_REVIEWS_PER_VIEW = 7;
+export const MAX_VIEWS = 10; export const MAX_REVIEWS_PER_VIEW = 8;
 export const VIEW_NAME = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/;
 export interface ReviewView { readonly name: string; readonly reviews: readonly string[] }
 export const BUILT_IN_VIEWS: readonly ReviewView[] = Object.freeze([
   { name: 'Overview', reviews: ['health', 'access'] }, { name: 'Configuration', reviews: ['inventory', 'dependencies', 'drift', 'change'] },
-  { name: 'Accounts and groups', reviews: ['hygiene', 'inventory'] }, { name: 'All reviews', reviews: [...REVIEW_IDS] },
+  { name: 'Accounts and groups', reviews: ['hygiene', 'licence', 'inventory'] }, { name: 'All reviews', reviews: [...REVIEW_IDS] },
 ]);
 export interface ViewsEntry { readonly schemaVersion: 1; readonly seq: number; readonly views: readonly ReviewView[]; readonly previous: { readonly seq: number; readonly contentHash: string } | null; readonly savedAtUtc: string; readonly contentHash: string }
 const body = (e: Omit<ViewsEntry, 'contentHash'>) => ({ schemaVersion: e.schemaVersion, seq: e.seq, views: e.views, previous: e.previous, savedAtUtc: e.savedAtUtc });

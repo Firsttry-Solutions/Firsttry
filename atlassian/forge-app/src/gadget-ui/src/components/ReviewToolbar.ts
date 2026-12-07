@@ -5,7 +5,7 @@
  */
 export interface ViewView { readonly name: string; readonly reviews: ReadonlyArray<{ readonly id: string; readonly key: string; readonly title: string }> }
 export interface ViewsModel { readonly builtIn: readonly ViewView[]; readonly saved: readonly ViewView[]; readonly catalogue: ReadonlyArray<{ readonly id: string; readonly title: string }>; readonly seq: number }
-export interface ToolbarHandlers { onShow(view: ViewView): void; onSave(name: string, reviewIds: string[], expectedSeq: number): void; onDownloadSnapshot(): void; onDownloadReport(): void; onCompareFile(text: string): void }
+export interface ToolbarHandlers { onShow(view: ViewView): void; onSave(name: string, reviewIds: string[], expectedSeq: number): void; onDownloadSnapshot(): void; onDownloadReport(): void; onCompareFile(text: string): void; onPlan(kind: string, name: string, action: string): void }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e;
 };
@@ -32,6 +32,13 @@ export function renderReviewToolbar(m: unknown, h: ToolbarHandlers): { root: HTM
   for (const c of m.catalogue) { const w = el('label', { style: 'margin-left:10px;white-space:nowrap;' }); const b = el('input', { type: 'checkbox', value: c.id }); w.append(b, document.createTextNode(` ${c.title}`)); save.appendChild(w); boxes.push({ id: c.id, box: b }); }
   const saveBtn = el('button', { type: 'button', style: BTN }, 'Save view'); saveBtn.addEventListener('click', () => h.onSave(name.value.trim(), boxes.filter((x) => x.box.checked).map((x) => x.id), m.seq));
   save.appendChild(saveBtn); root.appendChild(save);
+  const plan = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;' }); plan.appendChild(el('legend', {}, 'Plan a change (dry run, nothing is changed)'));
+  const kLabel = el('label', { for: 'ft-rt-pkind' }, 'Object: '); const kSel = el('select', { id: 'ft-rt-pkind' });
+  for (const [v, t] of [['SCHEME', 'Permission scheme'], ['GROUP', 'Group'], ['ROLE', 'Project role'], ['FIELD', 'Field'], ['ISSUE_TYPE', 'Issue type']]) kSel.appendChild(el('option', { value: v }, t));
+  const nLabel = el('label', { for: 'ft-rt-pname', style: 'margin-left:8px;' }, 'Name or id: '); const nIn = el('input', { id: 'ft-rt-pname', type: 'text', maxlength: '256' });
+  const aLabel = el('label', { for: 'ft-rt-pact', style: 'margin-left:8px;' }, 'Change: '); const aSel = el('select', { id: 'ft-rt-pact' }); aSel.appendChild(el('option', { value: 'MODIFY' }, 'Modify')); aSel.appendChild(el('option', { value: 'REMOVE' }, 'Remove'));
+  const pBtn = el('button', { type: 'button', style: BTN }, 'Show plan'); pBtn.addEventListener('click', () => h.onPlan(kSel.value, nIn.value.trim(), aSel.value));
+  plan.append(kLabel, kSel, nLabel, nIn, aLabel, aSel, pBtn); root.appendChild(plan);
   const dl = el('button', { type: 'button', style: BTN }, 'Download inventory file (JSON)'); dl.addEventListener('click', () => h.onDownloadSnapshot());
   const rp = el('button', { type: 'button', style: BTN }, 'Download before/after report (text)'); rp.addEventListener('click', () => h.onDownloadReport());
   const fl = el('label', { for: 'ft-rt-file' }, 'Compare with an inventory file from another site: '); const fi = el('input', { id: 'ft-rt-file', type: 'file', accept: 'application/json,.json' });

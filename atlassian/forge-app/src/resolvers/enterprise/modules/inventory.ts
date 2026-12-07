@@ -20,8 +20,9 @@ import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, catalogCandidates, dataset
 import { accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
 import { BUILT_IN_VIEWS, MAX_VIEWS, REVIEW_CATALOGUE, REVIEW_IDS, createViewsEntry, beforeAfterText, resolveView, validateViews, validateViewsEntry, type ViewsEntry } from '../../../domain/enterprise/inventory/views';
 import { KEY_FAMILIES, policyVersionKey, ttlFor } from '../../../domain/enterprise/storageKeys';
+import { PLAN_ACTIONS, PLAN_TARGET_KINDS, buildChangePlan, licenceCandidates, type PlanRequest } from '../../../domain/enterprise/inventory/changePlan';
 import { buildDocument, compareDocuments, verifyDocument, MAX_DOCUMENT_BYTES } from '../../../domain/enterprise/inventory/transfer';
-import { compareDisplay, snapshotChangeDisplay, verifyDisplay } from '../../../domain/enterprise/inventory/display';
+import { compareDisplay, licenceDisplay, planDisplay, snapshotChangeDisplay, verifyDisplay } from '../../../domain/enterprise/inventory/display';
 import { IMPACT_KINDS, type ImpactKind } from '../../../domain/enterprise/inventory/health';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
@@ -231,15 +232,48 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     return ok(call, { status: 'OK', ...meta, diffHash: d.diffHash, reportText: text, filename: `firsttry-before-after-v${from.seq}-v${to.seq}.txt`, display: snapshotChangeDisplay(d, meta) });
   };
 
+  // ---- dry-run change plan (read only, no execution path) and licence review candidates (verified data only) ----
+  const planChange: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'kind' && k !== 'name' && k !== 'action') || !(PLAN_TARGET_KINDS as readonly unknown[]).includes(p.kind) || !(PLAN_ACTIONS as readonly unknown[]).includes(p.action)
+      || typeof p.name !== 'string' || p.name.length < 1 || p.name.length > 256 || /[\u0000-\u001f]/.test(p.name)) return bad(call, 'REQUEST_INVALID', ['KIND_NAME_ACTION_INVALID']);
+    const r: PlanRequest = { kind: p.kind as PlanRequest['kind'], name: p.name, action: p.action as PlanRequest['action'] };
+    const nowMs = call.deps.clock.nowMs(); const kv = call.deps.kv;
+    let permissionImpact: Parameters<typeof buildChangePlan>[0]['permissionImpact'] = null; let catalogMatches: Parameters<typeof buildChangePlan>[0]['catalogMatches'] = null; let inventorySeq: number | null = null;
+    if (r.kind === 'SCHEME' || r.kind === 'GROUP' || r.kind === 'ROLE') {
+      const d = await dependencyIntel(kv, { kind: r.kind, name: r.name });
+      permissionImpact = d.status === 'OK' && 'impact' in d && d.impact ? { status: 'OK', found: d.impact.found, projectCount: d.impact.projectCount, projectKeys: d.impact.projectKeys, truncated: d.impact.truncated, collectedAtMs: Date.parse(d.evidence.collectedAtUtc) } : { status: 'NOT_AVAILABLE', reason: d.status === 'NOT_AVAILABLE' ? d.reason : 'NO_EVIDENCE' };
+    } else {
+      const { entries } = await listIndex(kv); const e = entries[entries.length - 1];
+      const snap = e ? await readSnapshot(kv, e) : null;
+      if (snap) {
+        inventorySeq = snap.payload.seq; const key = r.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const nm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        if (r.kind === 'FIELD' && snap.fields) catalogMatches = snap.fields.filter((f) => f.i === r.name || nm(f.n) === key).map((f) => ({ id: f.i, name: f.n, detail: `${f.c ? 'Custom' : 'System'} field, type ${f.t}; observed on ${f.s === null ? 'an unknown number of' : f.s} screen(s); contexts ${f.x === null ? 'unknown' : f.x}.` }));
+        if (r.kind === 'ISSUE_TYPE' && snap.issueTypes) catalogMatches = snap.issueTypes.filter((t) => t.i === r.name || nm(t.n) === key).map((t) => ({ id: t.i, name: t.n, detail: `${t.s ? 'Sub-task' : 'Standard'} type${t.p ? ', project-scoped' : ''}.` }));
+      }
+    }
+    const plan = buildChangePlan({ request: r, nowMs, permissionImpact, catalogMatches, inventorySeq });
+    const event = auditOf(call, 'CHANGE_PLAN_VIEWED', `${r.kind}:${plan.planHash.slice(0, 16)}`, plan.status); emit(event);
+    return ok(call, { ...plan, display: planDisplay(plan), auditEventIds: [event.eventId] });
+  };
+  const licence: EnterpriseHandler = async (request, call) => {
+    if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+    const a = await accountSectionAndGroups(call.deps.kv);
+    const v = a.status === 'OK' ? licenceCandidates(a.accounts) : { status: 'NOT_AVAILABLE' as const, reason: a.reason };
+    return ok(call, { ...v, display: licenceDisplay(v) });
+  };
+
   return {
     name: 'inventory',
-    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff, ft_getDependencyImpact_v1: depend, ft_getDriftMonitor_v1: drift, ft_getHealthQueue_v1: health, ft_exportInventorySnapshot_v1: exportOne, ft_verifyInventoryDocument_v1: verifyDoc, ft_compareInventoryDocument_v1: compareDoc, ft_getReviewViews_v1: getViews, ft_saveReviewViews_v1: saveViews, ft_getBeforeAfter_v1: beforeAfter },
+    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff, ft_getDependencyImpact_v1: depend, ft_getDriftMonitor_v1: drift, ft_getHealthQueue_v1: health, ft_exportInventorySnapshot_v1: exportOne, ft_verifyInventoryDocument_v1: verifyDoc, ft_compareInventoryDocument_v1: compareDoc, ft_getReviewViews_v1: getViews, ft_saveReviewViews_v1: saveViews, ft_getBeforeAfter_v1: beforeAfter, ft_planChange_v1: planChange, ft_getLicenceCandidates_v1: licence },
     classification: {
       ft_getEffectiveAccessReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getHygieneView_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_collectInventory_v1: { class: 'ADMIN', capability: 'COLLECT' },
       ft_listInventorySnapshots_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getInventorySnapshot_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_diffInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getDependencyImpact_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getDriftMonitor_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getHealthQueue_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_exportInventorySnapshot_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_verifyInventoryDocument_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_compareInventoryDocument_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getReviewViews_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_saveReviewViews_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE' }, ft_getBeforeAfter_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_planChange_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getLicenceCandidates_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
     },
   };
 }

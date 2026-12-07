@@ -3488,6 +3488,11 @@ async function proceedWithBoot() {
                             if (!(r && r.ok && r.data && r.data.status === 'OK')) { _say('Take at least two field inventory snapshots first.'); return; }
                             _download(String(r.data.filename), String(r.data.reportText), 'text/plain'); _say('Before/after report downloaded.');
                         })().catch(() => _say('The report could not be prepared.')); },
+                        onPlan: (kind, name, action) => { void (async () => {
+                            const r = await safeInvoke('ft_planChange_v1', { kind, name, action }, FT_UI_REQ_ID);
+                            const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Plan shown below. It is a dry run: nothing was changed.'); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The plan could not be made. Check the name.'));
+                        })().catch(() => _say('The plan could not be made.')); },
                         onCompareFile: (text) => { void (async () => {
                             let doc: unknown; try { doc = JSON.parse(text); } catch (e) { _say('That file is not valid JSON.'); return; }
                             const r = await safeInvoke('ft_compareInventoryDocument_v1', { document: doc }, FT_UI_REQ_ID);
@@ -3523,7 +3528,7 @@ async function proceedWithBoot() {
                 });
                 _rvHost.prepend(_snBtn, _snOut);
                 _takeSnapshot = () => { _snBtn.click(); };
-                _showAll = () => { void _showKeys(['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getInventorySnapshot_v1', 'ft_getBeforeAfter_v1']).catch(() => _rvOut.replaceChildren()); };
+                _showAll = () => { void _showKeys(['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getLicenceCandidates_v1', 'ft_getInventorySnapshot_v1', 'ft_getBeforeAfter_v1']).catch(() => _rvOut.replaceChildren()); };
             } catch (cgErr: any) {
                 console.info('[FT_PROOF] UI_COLLECTION_GUIDANCE_NOT_RENDERED=1');
             }

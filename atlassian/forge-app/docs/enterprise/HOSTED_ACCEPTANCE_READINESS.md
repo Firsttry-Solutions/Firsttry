@@ -27,3 +27,6 @@ Scheduled deep drift and scheduled inventory (blocked by the app-identity questi
 
 ## Exit rule
 A feature moves from LOCAL_PROVEN to HOSTED_PROVEN only with its row filled in from a real run at an exact SHA, recorded in the evidence ledger. A missing or surprising result is recorded as such; the feature keeps its stated limitation.
+
+## Executable checklist (owner side, no credentials)
+`node tools/hosted_acceptance.mjs steps` prints the numbered steps for the 11 areas above; `template > evidence.json` writes an empty recording (null means not run); `verify evidence.json` reports NOT_RUN, INCOMPLETE, VERIFIED or FAILED per area against the stated thresholds (calls within 26 s, pump within 55 s, consumer within 300 s, the pack verifies and a changed byte fails, nothing left after delete-all, every key refuses a non-administrator). The script never touches a network, holds no secret and refuses a file that contains a secret-looking value or an e-mail address (exit 3). Attach the verified file to the evidence ledger with the exact SHA; a row becomes HOSTED_PROVEN only when it is VERIFIED there. Tested by `tests/ci/hosted_acceptance_script.test.ts`.

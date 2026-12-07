@@ -124,3 +124,23 @@ export function snapshotChangeDisplay(d: any, m: { fromSeq: number; toSeq: numbe
   const acc = d.accounts.status === 'COMPARED' ? row('OBSERVED', `Accounts: total ${d.accounts.delta.total}, active ${d.accounts.delta.active}, inactive ${d.accounts.delta.inactive} (change)`, 'Counts only; which accounts changed is not stored.') : row('UNKNOWN', 'Accounts: not comparable', String(d.accounts.reason));
   return { id: 'change', title: `Before and after: version ${m.fromSeq} to ${m.toSeq}`, statement: d.statement, sections: [{ heading: `${m.fromAtUtc} to ${m.toAtUtc}`, rows: [acc] }, sec2] };
 }
+
+import type { ChangePlan, LicenceView } from './changePlan';
+export function planDisplay(p: ChangePlan): ReviewDisplay {
+  return { id: 'plan', title: `Change plan (dry run): ${p.request.action.toLowerCase()} ${p.request.kind.toLowerCase()} ${p.request.name}`, statement: p.statement, sections: [
+    { heading: `Status: ${p.status}${p.reason ? ` (${p.reason})` : ''}`, rows: [row('OBSERVED', 'Execution: none', 'No change is made by this plan, and FirstTry has no write permission.')] },
+    { heading: 'Affected according to the collected evidence', rows: p.affected.length > 0 ? p.affected.map((x) => row('OBSERVED', x.label, x.detail)) : [row('UNKNOWN', 'Nothing could be listed', 'See the unknowns below.')] },
+    { heading: 'Not known', rows: p.unknown.map((x) => row('UNKNOWN', x.label, x.detail)) },
+    { heading: 'Before you start', rows: p.beforeYouStart.map((x) => row('ATTENTION', x, 'Done by you.')) },
+    { heading: 'Reversibility', rows: [row('UNKNOWN', 'Undo is not provided or verified', p.reversibility)] },
+    { heading: 'Suggested order (for you to do in Jira)', rows: p.steps.map((x, k) => row('OBSERVED', `${k + 1}. ${x}`, '')) },
+  ] };
+}
+export function licenceDisplay(v: LicenceView | { status: 'NOT_AVAILABLE'; reason: string }): ReviewDisplay {
+  if (v.status !== 'OK') return { id: 'licence', title: 'Licence review candidates', statement: '', sections: [{ heading: 'Status', rows: [row('NOT_AVAILABLE', 'No committed collection', `Reason: ${v.reason}.`)] }] };
+  return { id: 'licence', title: 'Licence review candidates', statement: v.statement, sections: [
+    { heading: 'Accounts by state (observed)', rows: [row('OBSERVED', `Total ${v.totals.accounts}: active ${v.totals.active}, inactive state ${v.totals.inactive}`, 'Counts only; accounts are not listed.'), ...v.byType.map((t) => row('OBSERVED', `Type ${t.type}: ${t.total}`, 'Account type as Jira reports it.'))] },
+    { heading: 'Candidates', rows: [v.totals.inactive > 0 ? row('ATTENTION', `${v.totals.inactive} account(s) in the inactive state`, 'A place to start a licence review in Jira user management. Not a finding and not proof of non-use.') : row('OBSERVED', 'No account in the inactive state', 'This does not show that all active accounts are in use.')] },
+    { heading: 'Not known', rows: v.unknown.map((x) => row('UNKNOWN', x.label, x.detail)) },
+  ] };
+}
