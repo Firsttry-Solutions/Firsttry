@@ -50,9 +50,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if rg -n "SUPPORT_EMAIL" docs/; then
+          command -v rg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep; }
+          rc=0
+          rg -n "SUPPORT_EMAIL" docs/ || rc=$?
+          # rg exit codes: 0 = match (forbidden), 1 = no match (ok), >=2 = error / missing executable.
+          if [ "$rc" -eq 0 ]; then
             echo "STOP: SUPPORT_EMAIL placeholder found in docs/"
             exit 1
+          elif [ "$rc" -ne 1 ]; then
+            echo "rg failed with exit code $rc (not a legitimate no-match)" >&2
+            exit "$rc"
           fi
 
       - name: Setup Pages
