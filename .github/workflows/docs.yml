@@ -11,17 +11,13 @@ env:
   AUDIT_DIR: /tmp/ft_portal_audit_${{ github.run_number }}
 
 jobs:
-  validate-and-publish:
+  build:
+    name: Validate and build documentation site
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
+      pages: write   # actions/configure-pages (unchanged from the single-job workflow)
 
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -94,7 +90,61 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: 'site'
-      
+
+  deploy:
+    name: Deploy validated artifact and verify live site
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read     # checkout of the same SHA for the live-verification scripts
+      actions: read      # list this run's artifacts (availability check)
+      pages: write       # actions/deploy-pages
+      id-token: write    # actions/deploy-pages OIDC
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout code (same SHA as build; used only by live-verification scripts)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js v20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify exactly one github-pages artifact exists for this run (bounded, fail-closed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Bounded discovery check only; it is not a guarantee against the platform race.
+          # It never uploads or rebuilds anything. Zero or duplicate artifacts => fail, no deploy.
+          MAX_TRIES=6
+          SLEEP_SEC=10
+          attempt=0
+          while true; do
+            attempt=$((attempt + 1))
+            count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
+              --jq '[.artifacts[] | select(.name == "github-pages" and (.expired | not))] | length')
+            echo "Attempt $attempt / $MAX_TRIES: github-pages artifacts for this run = $count"
+            if [ "$count" = "1" ]; then
+              exit 0
+            fi
+            if [ "$count" != "0" ]; then
+              echo "FAIL: unexpected duplicate github-pages artifacts ($count); refusing to deploy" >&2
+              exit 1
+            fi
+            if [ $attempt -ge $MAX_TRIES ]; then
+              echo "FAIL: github-pages artifact not discoverable after $MAX_TRIES attempts; not deploying" >&2
+              exit 1
+            fi
+            sleep $SLEEP_SEC
+          done
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
