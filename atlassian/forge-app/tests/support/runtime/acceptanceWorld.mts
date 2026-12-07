@@ -37,7 +37,8 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   const storage = createStorageModule();
   const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule].map(declareWiring);
   const defs: Record<string, (r: unknown) => Promise<any>> = {};
-  const keys = registerEnterpriseModules({ define: (k, f) => { defs[k] = f as never; } }, modules, deps);
+  const errors: Array<{ key: string; stage: string; error: unknown }> = [];
+  const keys = registerEnterpriseModules({ define: (k, f) => { defs[k] = f as never; } }, modules, deps, { onError: (key: string, stage: string, error: unknown) => { errors.push({ key, stage, error }); } } as never);
   /** One resolver invocation inside a virtual UI invocation (25 s limit). */
   const call = async (key: string, payload: Record<string, unknown> = {}, who: { accountId?: string | null; license?: unknown; cloudId?: string | null } = {}): Promise<any> => {
     const req = request({ payload, accountId: who.accountId === undefined ? 'SYN_admin_0001' : who.accountId, license: 'license' in who ? who.license : LICENSE.active, ...(who.cloudId !== undefined ? { cloudId: who.cloudId } : {}) });
@@ -45,6 +46,6 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
     if (r.status !== 'COMPLETED') throw new Error(`INVOCATION_${r.status}`);
     return r.value;
   };
-  return { rt, deps, defs, keys, call, transport, governance, roles, modules };
+  return { rt, deps, defs, keys, call, transport, governance, roles, modules, errors };
 }
 export type Acceptance = ReturnType<typeof makeAcceptance>;

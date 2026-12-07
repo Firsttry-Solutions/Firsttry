@@ -19,6 +19,8 @@ import { hasCoverage, legacyCoverage } from '../../resolvers/coverage';
 import { canonicalizeToJSON } from '../../canonicalize';
 import { isPastRetention, snapshotCreatedMs } from '../retention';
 import { HEX64, parseUtcIso } from '../../domain/enterprise/canonical';
+import { materializeShardedSnapshot } from './shardedSnapshot';
+import { newestCommittedRuns } from './reportingReaders';
 
 export type EvidenceRead = { status: 'OK'; descriptor: ReviewEvidenceDescriptor } | { status: 'NOT_AVAILABLE'; reason: string };
 export interface EvidenceReader {
@@ -79,6 +81,55 @@ export function createLegacyEvidenceReader(kv: KvStore): EvidenceReader {
       const p = obj(await kv.get(POINTER_KEY));
       if (!p || typeof p.snapshotId !== 'string') return na('NO_COMMITTED_SNAPSHOT');
       return bySnapshotId(p.snapshotId, nowMs);
+    },
+  };
+}
+
+// ---- committed SHARDED runs (R68 B1) --------------------------------------------------------------------------------------------------------------
+
+/** EvidenceReader over COMMITTED SHARDED runs: the materialised snapshot (shardedSnapshot.ts) turned into the same review descriptor as a legacy snapshot. */
+export function createShardedEvidenceReader(kv: KvStore): EvidenceReader {
+  async function bySnapshotId(runId: string, nowMs: number): Promise<EvidenceRead> {
+    if (typeof runId !== 'string' || !/^[A-Za-z0-9._:-]{8,128}$/.test(runId) || SNAPSHOT_ID.test(runId)) return na('SNAPSHOT_ID_NOT_A_SHARDED_RUN');
+    const m = await materializeShardedSnapshot(kv, runId);
+    if (m.status !== 'OK') return na(m.reason);
+    const created = Date.parse(m.probe.run.createdAtUtc);
+    if (!Number.isFinite(created) || isPastRetention(created, nowMs)) return na('EVIDENCE_PAST_RETENTION');
+    const snap = m.snapshot as Record<string, any>;
+    const inv = snap.projectInventory as Array<{ id?: unknown }>;
+    const ref: EvidenceRef = {
+      snapshotId: m.probe.rec.snapshotId, contentHash: m.contentHash, hashKind: 'CONTENT_HASH', evidenceSchemaVersion: m.probe.manifests[0].dataset.schemaVersion,
+      collectionContext: m.probe.run.collectionContext, collectedAtUtc: m.probe.run.createdAtUtc,
+      coverage: summarizeCoverage(snap.collection.coverage, { historyTruncated: false, projectIdentityPresent: inv.length > 0 && inv.every((p) => p.id !== undefined && p.id !== null && String(p.id) !== '') }),
+    };
+    const g = snap.accessGrants as { status: string; projects: unknown[]; findings: unknown[] };
+    const evaluated = g.status === 'EVALUATED' || g.status === 'PARTIAL';
+    const okKeys = new Set((g.projects as Array<{ key: string }>).map((p) => p.key));
+    const failedKeys = evaluated && g.status === 'PARTIAL' ? (snap.projectInventory as Array<{ key: string | null }>).map((p) => p.key).filter((k): k is string => k !== null && !okKeys.has(k)) : [];
+    let built: ReviewEvidenceDescriptor;
+    try { built = descriptorFromAccessGrants({ evidenceRef: ref, accessGrants: evaluated ? ({ projects: g.projects, findings: g.findings } as never) : null, inventory: snap.projectInventory, grantsFailedKeys: failedKeys, siteAdministrators: { status: 'NOT_EVALUATED', memberCount: 0, matchedGroupNames: [] } }); } catch { return na('DESCRIPTOR_BUILD_FAILED'); }
+    const v = validateDescriptor(built);
+    return v.ok ? { status: 'OK', descriptor: v.value } : na(`DESCRIPTOR_INVALID:${v.errors[0]}`);
+  }
+  return {
+    bySnapshotId,
+    async latest(nowMs) {
+      const { probes } = await newestCommittedRuns(kv, 5);
+      for (const p of probes) { const r = await bySnapshotId(p.rec.runId, nowMs); if (r.status === 'OK') return r; }
+      return na('NO_COMMITTED_SHARDED_RUN');
+    },
+  };
+}
+
+/** The campaign evidence source: the newest committed evidence of either layout (legacy single-value snapshot or sharded run), by collection time; a bound snapshot id is read by its own layout. */
+export function createCompositeEvidenceReader(kv: KvStore): EvidenceReader {
+  const legacy = createLegacyEvidenceReader(kv), sharded = createShardedEvidenceReader(kv);
+  return {
+    bySnapshotId: (id, nowMs) => (SNAPSHOT_ID.test(id) ? legacy.bySnapshotId(id, nowMs) : sharded.bySnapshotId(id, nowMs)),
+    async latest(nowMs) {
+      const [l, s] = await Promise.all([legacy.latest(nowMs), sharded.latest(nowMs)]);
+      if (l.status === 'OK' && s.status === 'OK') return s.descriptor.evidenceRef.collectedAtUtc >= l.descriptor.evidenceRef.collectedAtUtc ? s : l;
+      return s.status === 'OK' ? s : l;
     },
   };
 }

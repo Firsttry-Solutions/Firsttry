@@ -9,7 +9,11 @@
  *
  * E14 is NOT a certification and NOT a compliance rating: no framework is named, no pass/fail or score is produced, and a state is only EVIDENCE_PRESENT (records exist, with a count),
  * NO_EVIDENCE (the reader answered and found none) or NOT_AVAILABLE (the reader could not answer). Every response carries the statement below (claims guard tested).
- * Evaluation of collected evidence still uses the default policy: selecting an authored version for the scheduled evaluation is NOT wired in this release.
+ *  ft_selectEvaluationPolicy_v1 ADMIN_LICENSED CONFIGURE {policyId, policyVersion, expectedSelection}  selects the authored policy version the SCHEDULED evaluation of each committed run uses: a NEW immutable,
+ *                             hash-linked selection entry (create-only; two concurrent selections of one sequence: one wins, the other CONFLICT; same request replays); the policy version must exist.
+ *  ft_getEvaluationPolicy_v1  ADMIN VIEW_EVIDENCE       {}                                                                       the current selection, or the default; says when a fallback applies and why.
+ * A scheduled evaluation resolves the selection per run (infra/enterprise/evaluationPolicy.ts) and records policySource / selection sequence / fallback reason in its POLICY_EVAL record.
+ * A selection is a significant change: the response names the re-evaluation trigger POLICY_CHANGED (the next committed run is evaluated under the new policy; stored evaluations are never rewritten).
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { createPolicyVersion, validatePolicyVersion } from '../../../domain/enterprise/policyVersion';
@@ -18,6 +22,8 @@ import { policyVersionKey, KEY_FAMILIES, ttlFor } from '../../../domain/enterpri
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
+import { createSelection, selectionKey, MAX_SELECTIONS } from '../../../domain/enterprise/policySelection';
+import { readCurrentSelection, resolveEvaluationPolicy } from '../../../infra/enterprise/evaluationPolicy';
 import { createCampaignReader, createDecisionReader } from '../../../infra/enterprise/governanceReaders';
 
 export const CONTROL_MAP_STATEMENT = 'This map lists which stored governance records exist for each review objective. It is not a certification, not an assessment against any standard and not a compliance rating; it says nothing about the parts of the site that were not collected.';
@@ -74,6 +80,39 @@ const list: EnterpriseHandler = async (request, call) => {
   return ok(call, { policyId: p.policyId, versions, truncated: cursor !== null });
 };
 
+const select: EnterpriseHandler = async (request, call) => {
+  const p = payloadOf(request);
+  if (Object.keys(p).some((k) => !['policyId', 'policyVersion', 'expectedSelection'].includes(k))) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+  if (typeof p.policyId !== 'string' || !POLICY_ID.test(p.policyId)) return bad(call, 'REQUEST_INVALID', ['POLICY_ID_INVALID']);
+  if (!Number.isInteger(p.policyVersion) || (p.policyVersion as number) < 1 || (p.policyVersion as number) > 1_000_000) return bad(call, 'REQUEST_INVALID', ['POLICY_VERSION_INVALID']);
+  if (!Number.isInteger(p.expectedSelection) || (p.expectedSelection as number) < 0 || (p.expectedSelection as number) >= MAX_SELECTIONS) return bad(call, 'REQUEST_INVALID', ['EXPECTED_SELECTION_INVALID']);
+  const kv = call.deps.kv; const expected = p.expectedSelection as number;
+  const target = validatePolicyVersion(await kv.get(policyVersionKey(p.policyId, p.policyVersion as number)));
+  if (!target.ok) return bad(call, 'POLICY_VERSION_NOT_FOUND');
+  const cur = await readCurrentSelection(kv);
+  if (cur.status === 'INVALID') return bad(call, 'SELECTION_STORE_INVALID');
+  const currentSeq = cur.status === 'OK' ? cur.selection.seq : 0;
+  const same = (s: { policyId: string; policyVersion: number; policyContentHash: string }) => s.policyId === target.value.policyId && s.policyVersion === target.value.version && s.policyContentHash === target.value.contentHash;
+  if (cur.status === 'OK' && currentSeq === expected + 1 && same(cur.selection)) return ok(call, { status: 'REPLAY', seq: currentSeq, policyId: p.policyId, policyVersion: target.value.version, selectionHash: cur.selection.contentHash, reevaluationTriggers: [] });
+  if (currentSeq !== expected) return bad(call, 'CONFLICT', ['SELECTION_CHANGED']);
+  if (cur.status === 'OK' && same(cur.selection)) return bad(call, 'REQUEST_REFUSED', ['NO_CHANGE']);
+  const built = createSelection({ seq: expected + 1, policyId: target.value.policyId, policyVersion: target.value.version, policyContentHash: target.value.contentHash, selectedAtUtc: at(call) }, cur.status === 'OK' ? cur.selection : null);
+  if (built.ok === false) return bad(call, 'REQUEST_REFUSED', [...built.errors]);
+  try { await kv.set(selectionKey(built.value.seq), built.value, { ttl: ttlFor('POLICY_VERSION'), failIfExists: true }); } catch (e) {
+    const again = await readCurrentSelection(kv);
+    if (again.status === 'OK' && again.selection.seq === built.value.seq) return bad(call, 'CONFLICT', ['SELECTION_CHANGED']);
+    throw e;
+  }
+  const event = auditOf(call, 'EVALUATION_POLICY_SELECTED', `${target.value.policyId}@${target.value.version}#${built.value.seq}`, 'ALLOWED', 'EVALUATION_POLICY_SELECTED'); emit(event);
+  return ok(call, { status: 'APPLIED', seq: built.value.seq, policyId: target.value.policyId, policyVersion: target.value.version, selectionHash: built.value.contentHash, reevaluationTriggers: ['POLICY_CHANGED'], auditEventIds: [event.eventId] });
+};
+
+const getSelected: EnterpriseHandler = async (request, call) => {
+  if (Object.keys(payloadOf(request)).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+  const r = await resolveEvaluationPolicy(call.deps.kv);
+  return ok(call, { source: r.source, policyId: r.policy.policyId, policyVersion: r.policy.version, policyContentHash: r.policy.contentHash, selectionSeq: r.selectionSeq, selectionHash: r.selectionHash, fallbackReason: r.fallbackReason, ruleIds: r.policy.rules.map((x) => x.ruleId) });
+};
+
 type State = 'EVIDENCE_PRESENT' | 'NO_EVIDENCE' | 'NOT_AVAILABLE';
 const controlMap: EnterpriseHandler = async (request, call) => {
   if (Object.keys(payloadOf(request)).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
@@ -97,10 +136,12 @@ const controlMap: EnterpriseHandler = async (request, call) => {
 
 export const policyModule: EnterpriseResolverModule = {
   name: 'policy',
-  resolvers: { ft_createPolicyVersion_v1: create, ft_listPolicyVersions_v1: list, ft_getControlEvidenceMap_v1: controlMap },
+  resolvers: { ft_createPolicyVersion_v1: create, ft_listPolicyVersions_v1: list, ft_getControlEvidenceMap_v1: controlMap, ft_selectEvaluationPolicy_v1: select, ft_getEvaluationPolicy_v1: getSelected },
   classification: {
     ft_createPolicyVersion_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE' },
     ft_listPolicyVersions_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
     ft_getControlEvidenceMap_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_AUDIT_HISTORY' },
+    ft_selectEvaluationPolicy_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE' },
+    ft_getEvaluationPolicy_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
   },
 };

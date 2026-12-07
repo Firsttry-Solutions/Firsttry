@@ -35,6 +35,7 @@ import type { HttpResponseLike } from '../../domain/enterprise/collection/quotaG
 import type { DatasetPlanLite } from '../../domain/enterprise/collection/admission';
 import type { JobStore } from '../../domain/enterprise/collection/jobStore';
 import { isAlreadyExists } from '../kvlock';
+import { TRACKED } from '../../domain/enterprise/grantAnalysis';
 
 /** Reads as the APP. The only Jira surface a scheduled or queue invocation receives. */
 export interface JiraAppPort {
@@ -45,6 +46,17 @@ export interface JiraAppPort {
 /** The administrator's own project listing. Supplied only by the administrator-context driver; never available to a scheduled or queue invocation. */
 export interface AdminProjectPort { projectSearch(startAt: number, maxResults: number): Promise<HttpResponseLike> }
 
+/**
+ * The administrator's per-project grant reads (R68 B1): the deep datasets of an ADMIN_INITIATED FULL collection. Supplied only by the administrator-context driver (collection module provider);
+ * never available to a scheduled or queue invocation (the static asUser test pins that). Four read-only GETs; the scheme list is the app-level one (same as the scheduled dataset).
+ */
+export interface AdminGrantsPort {
+  permissionSchemes(): Promise<HttpResponseLike>;
+  projectScheme(key: string): Promise<HttpResponseLike>;
+  projectRoles(key: string): Promise<HttpResponseLike>;
+  projectRole(key: string, roleId: string): Promise<HttpResponseLike>;
+}
+
 export interface ExecutorDeps {
   readonly kv: KvStore;
   readonly store: JobStore;
@@ -52,6 +64,7 @@ export interface ExecutorDeps {
   readonly chain: ChainPort;
   readonly jira: JiraAppPort;
   readonly adminListing?: AdminProjectPort;
+  readonly adminGrants?: AdminGrantsPort;
   readonly pageSize?: number;
   readonly pagesPerBatch?: number;
 }
@@ -61,7 +74,7 @@ const SCHEMA = 'ft.dataset@1';
 const iso = (ms: number): string => new Date(ms).toISOString();
 const isCoverage = (k: string): k is DatasetKind => (COVERAGE_DATASETS as readonly string[]).includes(k);
 /** Datasets this executor can collect in each context. Everything else in a plan is demoted to NOT_ATTEMPTED by `planForContext`. */
-const IMPLEMENTED: Readonly<Record<'SCHEDULED_APP' | 'ADMIN_INITIATED', readonly ProgressKey[]>> = Object.freeze({ SCHEDULED_APP: ['accounts', 'projects', 'permissionSchemes'], ADMIN_INITIATED: ['accounts', 'projects'] });
+const IMPLEMENTED: Readonly<Record<'SCHEDULED_APP' | 'ADMIN_INITIATED', readonly ProgressKey[]>> = Object.freeze({ SCHEDULED_APP: ['accounts', 'projects', 'permissionSchemes'], ADMIN_INITIATED: ['accounts', 'projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'] });
 
 /**
  * The coverage-aware plan of a job for a context, restricted to what this executor really implements. Used as the admission `planFor`, so the job record itself says what was
@@ -165,16 +178,25 @@ export class CollectionExecutor implements BatchExecutor {
     let startAt = p.cursor && p.cursor.kind === 'OFFSET' ? p.cursor.startAt : 0;
 
     if (key === 'permissionSchemes') {
-      const out = await gov.execute({ endpoint: 'permissionscheme', call: () => this.d.jira.permissionSchemes() });
+      const call = job.contextKind === 'ADMIN_INITIATED' && this.d.adminGrants ? () => (this.d.adminGrants as AdminGrantsPort).permissionSchemes() : () => this.d.jira.permissionSchemes();
+      const out = await gov.execute({ endpoint: 'permissionscheme', call });
       const parked = this.park(out, cp); if (parked) return parked;
       if (out.kind === 'HTTP_FAILURE') return fail(`HTTP_${out.status}`.slice(0, 100));
       const schemes: any[] = Array.isArray((out as { body: any }).body?.permissionSchemes) ? (out as { body: any }).body.permissionSchemes : [];
-      const items = schemes.map((s) => ({ id: String(s.id), name: typeof s.name === 'string' ? s.name : null, grants: Array.isArray(s.permissions) ? s.permissions.length : 0 }));
-      let written = 0;
-      if (items.length > 0) { await this.writeChunk(datasetId, 0, this.chunkText(datasetId, 0, items)); written = 1; }
+      // Stored: id, name and ONLY the grants of the two tracked permissions (the access-review surface), in the Jira shape buildProjectAccess reads. Nothing else of a scheme is kept.
+      const items = schemes.map((sc) => ({ id: String(sc.id), name: typeof sc.name === 'string' ? sc.name : null, grants: Array.isArray(sc.permissions) ? sc.permissions.length : 0,
+        tracked: (Array.isArray(sc.permissions) ? sc.permissions : []).filter((g: any) => g && (TRACKED as readonly string[]).includes(g.permission)).map((g: any) => ({ permission: g.permission, holder: { type: String(g.holder?.type ?? ''), ...(g.holder?.parameter !== undefined ? { parameter: String(g.holder.parameter) } : {}), ...(g.holder?.value !== undefined ? { value: String(g.holder.value) } : {}), ...(g.holder?.group?.name !== undefined ? { group: { name: String(g.holder.group.name) } } : {}) } })) }));
+      let written = 0, cur: unknown[] = [];
+      for (const it of items) {
+        if (cur.length > 0 && Buffer.byteLength(this.chunkText(datasetId, written, [...cur, it]), 'utf8') > CHUNK_BYTE_BUDGET - 4096) { await this.writeChunk(datasetId, written, this.chunkText(datasetId, written, cur)); written++; cur = []; }
+        cur.push(it);
+      }
+      if (cur.length > 0) { await this.writeChunk(datasetId, written, this.chunkText(datasetId, written, cur)); written++; }
       const sealed = await this.seal(job, key, written, { kind: 'permissionSchemes', schemesRead: items.length, failureCode: null });
       return { kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, { ...sealed, cursor: { kind: 'OFFSET', startAt: items.length }, chunksWritten: written, recordsCollected: items.length }, ctx, before) };
     }
+
+    if (key === 'projectSchemeMapping' || key === 'projectRoles') return this.runGrantBatch(ctx, key, datasetId, before);
 
     const items: unknown[] = []; let anomaly: string | null = p.anomaly; let ended = false; let lastFp = p.lastChunkSha256; let collected = p.recordsCollected; let reportedProjectEnd = false;
     const seenInBatch = new Set<string>();
@@ -236,6 +258,77 @@ export class CollectionExecutor implements BatchExecutor {
         }
         Object.assign(patch, await this.seal(job, key, written, { kind: 'projects', paginationEnded: reportedProjectEnd || ended, anomaly, failureCode: null, interrupted: false, adminComparison: comparison }));
       }
+    }
+    return { kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, patch, ctx, before) };
+  }
+
+  /** All items of a SEALED dataset of this job (the manifest is the inventory). */
+  private async datasetItems(job: JobRecord, kind: DatasetKind): Promise<any[]> {
+    const m = validateChunkManifest(await this.d.kv.get(manifestKey(deriveDatasetId(job.jobId, kind))));
+    if (!m.ok) throw new EvidenceIntegrityError(`${kind} manifest missing`);
+    const out: any[] = [];
+    for (const t of await this.readChunkTexts(m.value.dataset.datasetId, m.value.chunkCount)) out.push(...(JSON.parse(t).items as unknown[]));
+    return out;
+  }
+
+  /**
+   * The per-project deep datasets (R68 B1), as the administrator. One batch reads up to `page` projects (resumable by the project offset): projectSchemeMapping = the scheme id of each
+   * project; projectRoles = for every project role the project's scheme grants through, the role's group names and user COUNT (no account identifier is stored). A project whose read failed is
+   * recorded WITH its failure code (never dropped, never an empty grant): coverage becomes PARTIAL and the reader excludes it from the findings.
+   */
+  private async runGrantBatch(ctx: BatchContext, key: 'projectSchemeMapping' | 'projectRoles', datasetId: string, before: { calls: number; points: number; r429: number; retries: number }): Promise<BatchOutcome> {
+    const { job, checkpoint: cp, governor: gov } = ctx; const p = cp.datasets[key];
+    const fail = (code: string): BatchOutcome => ({ kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, { status: 'FAILED', failureCode: code }, ctx, before) });
+    const grants = this.d.adminGrants; if (!grants || job.contextKind !== 'ADMIN_INITIATED') return fail('GRANTS_PORT_ABSENT');
+    const projects: Array<{ projectId: string; key: string | null }> = await this.datasetItems(job, 'projects');
+    let at = p.cursor && p.cursor.kind === 'OFFSET' ? p.cursor.startAt : 0;
+    let schemes: Map<string, any[]> | null = null, mapping: Map<string, string | null> | null = null;
+    if (key === 'projectRoles') {
+      schemes = new Map((await this.datasetItems(job, 'permissionSchemes')).map((s: any) => [String(s.id), s.tracked as any[]]));
+      mapping = new Map((await this.datasetItems(job, 'projectSchemeMapping')).map((m: any) => [String(m.projectId), m.schemeId as string | null]));
+    }
+    const items: unknown[] = []; const end = Math.min(projects.length, at + this.page);
+    for (; at < end; at++) {
+      if (items.length > 0 && ctx.budget.softExceeded()) break;
+      const pr = projects[at]; const k = pr.key;
+      if (k === null) { items.push({ projectId: pr.projectId, key: null, ...(key === 'projectSchemeMapping' ? { schemeId: null } : { roles: [] }), error: 'PROJECT_KEY_MISSING' }); continue; }
+      if (key === 'projectSchemeMapping') {
+        const out = await gov.execute({ endpoint: 'project/{key}/permissionscheme', call: () => grants.projectScheme(k) });
+        const parked = this.park(out, cp); if (parked) { if (items.length === 0) return parked; break; }
+        if (out.kind === 'HTTP_FAILURE') { items.push({ projectId: pr.projectId, key: k, schemeId: null, error: `HTTP_${out.status}` }); continue; }
+        const id = (out as { body: any }).body?.id;
+        items.push(id === undefined || id === null ? { projectId: pr.projectId, key: k, schemeId: null, error: 'PROJECT_SCHEME_MALFORMED' } : { projectId: pr.projectId, key: k, schemeId: String(id) });
+        continue;
+      }
+      const scheme = (schemes as Map<string, any[]>).get(String((mapping as Map<string, string | null>).get(pr.projectId) ?? ''));
+      if (scheme === undefined) { items.push({ projectId: pr.projectId, key: k, roles: [], error: 'SCHEME_NOT_AVAILABLE' }); continue; }
+      const needed = new Set<string>(); for (const g of scheme) if (g.holder?.type === 'projectRole') needed.add(String(g.holder.parameter ?? g.holder.value ?? ''));
+      if (needed.size === 0) { items.push({ projectId: pr.projectId, key: k, roles: [] }); continue; }
+      const list = await gov.execute({ endpoint: 'project/{key}/role', call: () => grants.projectRoles(k) });
+      const parked = this.park(list, cp); if (parked) { if (items.length === 0) return parked; break; }
+      if (list.kind === 'HTTP_FAILURE') { items.push({ projectId: pr.projectId, key: k, roles: [], error: `HTTP_${list.status}` }); continue; }
+      const lb = (list as { body: any }).body;
+      if (!lb || typeof lb !== 'object' || Array.isArray(lb)) { items.push({ projectId: pr.projectId, key: k, roles: [], error: 'PROJECT_ROLES_MALFORMED' }); continue; }
+      const roles: Array<{ id: string; name: string; groups: string[]; userCount: number }> = []; let error: string | null = null; let parkedRole: BatchOutcome | null = null;
+      for (const url of Object.values(lb) as string[]) {
+        const rid = String(url).split('/').pop() as string; if (!needed.has(rid)) continue;
+        const rd = await gov.execute({ endpoint: 'project/{key}/role/{id}', call: () => grants.projectRole(k, rid) });
+        const pk = this.park(rd, cp); if (pk) { parkedRole = pk; break; }
+        if (rd.kind === 'HTTP_FAILURE') { error = `HTTP_${rd.status}`; break; }
+        const body = (rd as { body: any }).body; const actors: any[] = body?.actors;
+        if (!Array.isArray(actors) || actors.some((a) => !a || typeof a !== 'object' || typeof a.type !== 'string')) { error = 'PROJECT_ROLE_MALFORMED'; break; }
+        roles.push({ id: rid, name: String(body?.name ?? rid), groups: actors.filter((a) => a.type === 'atlassian-group-role-actor').map((a) => String(a.actorGroup?.displayName ?? a.actorGroup?.name ?? a.displayName)), userCount: actors.filter((a) => a.type === 'atlassian-user-role-actor').length });
+      }
+      if (parkedRole) { if (items.length === 0) return parkedRole; break; }
+      if (error === null) for (const id of needed) if (!roles.some((r) => r.id === id)) { error = 'PROJECT_ROLE_MISSING'; break; }
+      items.push({ projectId: pr.projectId, key: k, roles, ...(error ? { error } : {}) });
+    }
+    let written = p.chunksWritten;
+    if (items.length > 0) { await this.writeChunk(datasetId, written, this.chunkText(datasetId, written, items)); written++; }
+    const patch: Partial<DatasetProgress> = { status: 'IN_PROGRESS', cursor: { kind: 'OFFSET', startAt: at }, chunksWritten: written, recordsCollected: at };
+    if (at >= projects.length) {
+      let failed = 0; for (const t of await this.readChunkTexts(datasetId, written)) for (const i of JSON.parse(t).items as Array<{ error?: string }>) if (i.error) failed++;
+      Object.assign(patch, await this.seal(job, key, written, { kind: key, attempted: projects.length, read: projects.length - failed, failed, interrupted: false, failureCode: null }));
     }
     return { kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, patch, ctx, before) };
   }

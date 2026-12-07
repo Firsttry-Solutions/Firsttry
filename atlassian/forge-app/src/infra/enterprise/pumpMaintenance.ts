@@ -21,7 +21,7 @@ import { acquireLeaseFence } from './leaseFence';
 import { expireDueExceptions, reevaluateAfterCollection, type CommittedRunRef } from './decisionMaintenance';
 import type { CampaignRecordReader } from './decisionPorts';
 import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
-import { createLegacyEvidenceReader, type EvidenceReader } from './campaignEvidence';
+import { createCompositeEvidenceReader, type EvidenceReader } from './campaignEvidence';
 import { advanceDueRecurrences } from '../../resolvers/enterprise/modules/campaigns';
 
 /** What the maintenance steps ask before they run. `require` returns null when the sealed system context of THIS invocation carries the capability, else the denial reason. */
@@ -81,6 +81,6 @@ export async function runPumpMaintenance(p: PumpMaintenancePorts): Promise<StepR
       const r = await reevaluateAfterCollection(rt, run); return `scanned=${r.scanned} applied=${r.applied.length} triggers=${r.triggers.length}`;
     }));
   } else out.push({ step: 'D.maintenance', status: 'SKIPPED', detail: 'GOVERNANCE_OR_CAMPAIGN_PORT_ABSENT' });
-  out.push(await step('C.advanceDueRecurrences', p.system, 'SYSTEM_ADVANCE_RECURRENCE', async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createLegacyEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; }));
+  out.push(await step('C.advanceDueRecurrences', p.system, 'SYSTEM_ADVANCE_RECURRENCE', async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createCompositeEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; }));
   return out;
 }

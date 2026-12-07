@@ -39,6 +39,7 @@ export function makeRuntime(o: RigOptions = {}) {
     deletionInProgress: async () => state.deletion,
     get licenseRaw() { return state.license; },
     adminListing: { projectSearch: (s, m) => world.jira.asUser().requestJira(`/rest/api/3/project/search?startAt=${s}&maxResults=${m}`) as any },
+    adminGrants: { permissionSchemes: () => world.jira.asUser().requestJira('/rest/api/3/permissionscheme?expand=all') as any, projectScheme: (k) => world.jira.asUser().requestJira(`/rest/api/3/project/${k}/permissionscheme`) as any, projectRoles: (k) => world.jira.asUser().requestJira(`/rest/api/3/project/${k}/role`) as any, projectRole: (k, id) => world.jira.asUser().requestJira(`/rest/api/3/project/${k}/role/${id}`) as any },
     emitAudit: async (e) => { audit.push(e); },
     ...(o.sizeClass ? { sizeClass: () => o.sizeClass as any } : {}),
   };

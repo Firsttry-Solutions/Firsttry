@@ -48,3 +48,51 @@ describe('E14 evidence-to-objective map (no certification)', () => {
     expect(text).not.toMatch(/PASS|FAIL|score|SOC|ISO/i);
   }, 120000);
 });
+
+describe('E06 authored policy as the scheduled-evaluation policy', () => {
+  const pevs = (a: ReturnType<typeof makeAcceptance>) => a.rt.world.kvs.rawKeys('ft:gov:v1:pev:').map((k) => (a.rt.world.kvs.rawGet(k) as any).payload).filter((p) => p.event === 'POLICY_EVALUATION');
+  it('selection is versioned, hash-linked, audited and refuses stale, unknown, repeated and hostile requests; the default applies until one is selected', async () => {
+    const a = makeAcceptance({ identity: 'ON' });
+    expect(await a.call('ft_getEvaluationPolicy_v1', {})).toMatchObject({ ok: true, data: { source: 'DEFAULT', policyId: 'firsttry-default-risk', selectionSeq: null, fallbackReason: null } });
+    const v1 = await a.call('ft_createPolicyVersion_v1', { policyId: 'sched-policy', expectedVersion: 0, rules: RULES });
+    expect(await a.call('ft_selectEvaluationPolicy_v1', { policyId: 'sched-policy', policyVersion: 9, expectedSelection: 0 })).toMatchObject({ ok: false, code: 'POLICY_VERSION_NOT_FOUND' });
+    expect(await a.call('ft_selectEvaluationPolicy_v1', { policyId: 'sched-policy', policyVersion: 1, expectedSelection: 3 })).toMatchObject({ ok: false, code: 'CONFLICT' });
+    for (const bad of [{ policyId: '_evaluation-selection', policyVersion: 1, expectedSelection: 0 }, { policyId: 'sched-policy', policyVersion: 1, expectedSelection: 0, actor: 'x' }, { policyId: 'sched-policy', policyVersion: 0, expectedSelection: 0 }, { policyId: 'sched-policy', policyVersion: 1, expectedSelection: -1 }])
+      expect(await a.call('ft_selectEvaluationPolicy_v1', bad)).toMatchObject({ ok: false, code: 'REQUEST_INVALID' });
+    const s1 = await a.call('ft_selectEvaluationPolicy_v1', { policyId: 'sched-policy', policyVersion: 1, expectedSelection: 0 });
+    expect(s1).toMatchObject({ ok: true, data: { status: 'APPLIED', seq: 1, policyVersion: 1, reevaluationTriggers: ['POLICY_CHANGED'] } });
+    expect(await a.call('ft_selectEvaluationPolicy_v1', { policyId: 'sched-policy', policyVersion: 1, expectedSelection: 0 })).toMatchObject({ ok: true, data: { status: 'REPLAY', seq: 1 } });
+    expect(await a.call('ft_selectEvaluationPolicy_v1', { policyId: 'sched-policy', policyVersion: 1, expectedSelection: 1 })).toMatchObject({ ok: false, code: 'REQUEST_REFUSED', reasons: ['NO_CHANGE'] });
+    const v2 = await a.call('ft_createPolicyVersion_v1', { policyId: 'sched-policy', expectedVersion: 1, rules: [RULES[0]] });
+    expect(await a.call('ft_selectEvaluationPolicy_v1', { policyId: 'sched-policy', policyVersion: 2, expectedSelection: 1 })).toMatchObject({ ok: true, data: { status: 'APPLIED', seq: 2 } });
+    expect(await a.call('ft_getEvaluationPolicy_v1', {})).toMatchObject({ ok: true, data: { source: 'AUTHORED', policyId: 'sched-policy', policyVersion: 2, policyContentHash: v2.data.contentHash, selectionSeq: 2, ruleIds: ['PUBLIC_PROJECT_ACCESS'] } });
+    expect(v1.ok).toBe(true);
+    // the selection entries are immutable and linked
+    const e1 = a.rt.world.kvs.rawGet('ft:gov:v1:policy:_evaluation-selection:0000000001') as any, e2 = a.rt.world.kvs.rawGet('ft:gov:v1:policy:_evaluation-selection:0000000002') as any;
+    expect(e2.previous).toEqual({ seq: 1, contentHash: e1.contentHash });
+    // gates: licence and administrator
+    expect(await a.call('ft_selectEvaluationPolicy_v1', { policyId: 'sched-policy', policyVersion: 1, expectedSelection: 2 }, { license: { active: false } })).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED' });
+    a.transport.script = 'NOT_ADMIN';
+    expect(await a.call('ft_selectEvaluationPolicy_v1', { policyId: 'sched-policy', policyVersion: 1, expectedSelection: 2 })).toMatchObject({ ok: false, debugCode: 'NOT_ADMINISTRATOR' });
+  });
+  it('a scheduled run is evaluated under the selected authored policy (only its rules, recorded with source and selection); a tampered selected policy falls back to the default WITH the reason', async () => {
+    const a = makeAcceptance({ identity: 'ON' });
+    await a.call('ft_createPolicyVersion_v1', { policyId: 'sched-policy', expectedVersion: 0, rules: RULES });
+    await a.call('ft_selectEvaluationPolicy_v1', { policyId: 'sched-policy', policyVersion: 1, expectedSelection: 0 });
+    await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true });
+    await a.rt.pump(); await a.rt.drain();
+    const first = pevs(a);
+    expect(first.length).toBeGreaterThanOrEqual(1);
+    expect(first[0]).toMatchObject({ policyId: 'sched-policy', policyVersion: 1, policySource: 'AUTHORED', policySelectionSeq: 1, policyFallbackReason: null, notEvaluated: 2 });
+    expect(first[0].ruleStatuses.map((r: { ruleId: string }) => r.ruleId).sort()).toEqual(['ANY_LOGGED_IN_BROWSE', 'PUBLIC_PROJECT_ACCESS']);
+    // tamper: the selected policy version is replaced by a different (valid-looking) body -> hash mismatch -> default policy, reason recorded
+    const k = 'ft:gov:v1:policy:sched-policy:0000000001'; const stored = a.rt.world.kvs.rawGet(k) as any;
+    a.rt.world.kvs.rawSet(k, { ...stored, contentHash: 'f'.repeat(64) });
+    await a.rt.world.advance(25 * 3_600_000);
+    await a.rt.pump(); await a.rt.drain();
+    const later = pevs(a).filter((p) => p.runId !== first[0].runId);
+    expect(later.length).toBeGreaterThanOrEqual(1);
+    expect(later[0]).toMatchObject({ policyId: 'firsttry-default-risk', policySource: 'DEFAULT', policyFallbackReason: 'SELECTED_POLICY_MISSING_OR_INVALID', notEvaluated: 5 });
+    expect(await a.call('ft_getEvaluationPolicy_v1', {})).toMatchObject({ ok: true, data: { source: 'DEFAULT', fallbackReason: 'SELECTED_POLICY_MISSING_OR_INVALID' } });
+  }, 120000);
+});

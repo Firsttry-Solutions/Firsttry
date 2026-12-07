@@ -85,22 +85,8 @@ describe('A6 audit export (paged, assembled) and A7 offline verification', () =>
   }, 120000);
 });
 
-describe('A8 BLOCKED steps (each a failing requirement, pinned)', () => {
-  it('BLOCKED B1 pinned: campaigns read evidence ONLY from the stored legacy snapshot; with a committed sharded run and no legacy snapshot a campaign cannot be created (EVIDENCE_NOT_AVAILABLE)', async () => {
-    const a = makeAcceptance({ identity: 'ON' });
-    await a.call('ft_startCollectionJob_v1', { clientRequestId: 'acc-req-0105' });
-    const { TEMPLATE, createReq } = await import('../../domain/enterprise/runtimeC/harness.mts');
-    await a.call('ft_campCreateTemplate_v1', { template: TEMPLATE });
-    const c = await a.call('ft_campCreateCampaign_v1', createReq());
-    expect(c.ok).toBe(false);
-  }, 120000);
-  it.fails('BLOCKED B1: Collection -> Campaign on the SAME committed sharded evidence (no legacy snapshot seed)', async () => {
-    const a = makeAcceptance({ identity: 'ON' });
-    await a.call('ft_startCollectionJob_v1', { clientRequestId: 'acc-req-0106' });
-    const { TEMPLATE, createReq } = await import('../../domain/enterprise/runtimeC/harness.mts');
-    await a.call('ft_campCreateTemplate_v1', { template: TEMPLATE });
-    expect((await a.call('ft_campCreateCampaign_v1', createReq())).ok).toBe(true);
-  }, 120000);
+describe('A8 reporting readers', () => {
+  // B1 is delivered: see 08_sharded_lifecycle.test.ts (sharded collection -> campaign -> decision -> approval -> exception -> remediation -> verification -> export).
   it('B3: with the real readers wired, an installation with no governance data says so (an empty list, not NOT AVAILABLE) and the readers answer from stored records', async () => {
     const a = makeAcceptance({ identity: 'ON' });
     const r = await a.call('ft_listGovernanceCampaigns_v1', {});

@@ -28,7 +28,7 @@ import { recordKey, KEY_FAMILIES } from '../../../domain/enterprise/storageKeys'
 import { isRateLimited, retryAfterOf, type KvStore } from '../../../domain/enterprise/kvPort';
 import type { SodConfig } from '../../../domain/enterprise/policyDefaults';
 import { createCampaignKv } from '../../../infra/enterprise/campaignKv';
-import { createLegacyEvidenceReader, type EvidenceReader } from '../../../infra/enterprise/campaignEvidence';
+import { createCompositeEvidenceReader, type EvidenceReader } from '../../../infra/enterprise/campaignEvidence';
 
 export interface CampaignsModuleOptions {
   /** Identity feature flag, default OFF (identity persistence is not approved). */
@@ -170,7 +170,7 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
     if (!issued.ok) return { ok: false, env: denial(issued.reason) };
     const ckv = createCampaignKv(deps.kv);
     const svc = createCampaignService({ kv: ckv, clock: deps.clock, verifier: { sealer, tenantId, invocationId }, sod: options.sod, identityPersistence: identityOn, decisions: options.decisions?.(deps) });
-    const reader = options.evidence ? options.evidence(deps) : createLegacyEvidenceReader(deps.kv);
+    const reader = options.evidence ? options.evidence(deps) : createCompositeEvidenceReader(deps.kv);
     return { ok: true, p: { deps, payload, svc, ckv, ctx: issued.context, reader } };
   }
 

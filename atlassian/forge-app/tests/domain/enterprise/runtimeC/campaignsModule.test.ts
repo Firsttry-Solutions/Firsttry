@@ -191,7 +191,7 @@ describe('creation, scope and evidence', () => {
     expect(await rt.call(K.createCampaign, createReq())).toMatchObject({ detail: ['SNAPSHOT_NOT_IN_HISTORY_INDEX'] });
     rt.seed(legacySnapshot(), rt.world.clock.now() - 91 * DAY);
     expect(await rt.call(K.createCampaign, createReq())).toMatchObject({ detail: ['EVIDENCE_PAST_RETENTION'] });
-    expect(await rt.call(K.createCampaign, createReq({ descriptorSnapshotId: 'run-0123456789' }))).toMatchObject({ detail: ['SNAPSHOT_ID_NOT_A_LEGACY_GOVERNANCE_SNAPSHOT'] });
+    expect(await rt.call(K.createCampaign, createReq({ descriptorSnapshotId: 'run-0123456789' }))).toMatchObject({ detail: ['RUN_NO_JOB'] });
     expect(rt.world.kvs.rawKeys('ft:gov:v1:head:')).toEqual([]);
   });
   it('revising on newer evidence rebinds by a NEW revision, never in place; the prior revision is cancelled and the triggers say so', async () => {

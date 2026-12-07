@@ -21,10 +21,11 @@ import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
 import { comparableSubsetHash, validateComparableSubset, type CommittedEvidenceDescriptor, type ComparableSubset, type DescriptorDataset } from '../../domain/enterprise/drift/comparableSubset';
 import { computeDrift, type DriftResult } from '../../domain/enterprise/drift/driftEngine';
-import { assessRisks, assessmentOf, createRiskPolicy } from '../../domain/enterprise/policy/riskRules';
+import { resolveEvaluationPolicy, DEFAULT_EVALUATION_POLICY_ID } from './evaluationPolicy';
+import { assessRisks, assessmentOf } from '../../domain/enterprise/policy/riskRules';
 import { isAlreadyExists } from '../kvlock';
 
-export const EVALUATION_POLICY_ID = 'firsttry-default-risk';
+export const EVALUATION_POLICY_ID = DEFAULT_EVALUATION_POLICY_ID;
 export const MAX_DRIFT_ITEMS_RECORDED = 40;
 
 async function readChunks(kv: KvStore, m: ChunkManifest): Promise<unknown[]> {
@@ -94,12 +95,11 @@ export async function evaluateCommittedRun(i: { kv: KvStore; clock: Clock; runId
   const nowIso = new Date(i.clock.nowMs()).toISOString();
   const cur = await descriptorOfRun(i.kv, i.runId, nowIso);
   if (!cur) return { status: 'RUN_NOT_COMMITTED', policyRecord: null, driftRecord: null, drift: null, rulesNotEvaluated: 0, findings: 0 };
-  const policy = createRiskPolicy({ policyId: EVALUATION_POLICY_ID, createdAtUtc: '2026-12-01T00:00:00.000Z' }, null);
-  if (!policy.ok) throw new Error('EVALUATION_POLICY_INVALID');
-  const risk = assessRisks(policy.value, assessmentOf(cur));
+  const resolved = await resolveEvaluationPolicy(i.kv);   // R68 E06: the authored policy selected for scheduled evaluation, else the default (reason recorded)
+  const risk = assessRisks(resolved.policy, assessmentOf(cur));
   const pol = createGovernanceRecord({
     kind: 'POLICY_EVAL', idempotencyKey: deriveIdempotencyKey('POLICY_EVAL', ['run', i.runId]), createdAtUtc: nowIso, actor: NO_ACTOR,
-    payload: { event: 'POLICY_EVALUATION', runId: i.runId, context: cur.ref.collectionContext, policyId: risk.evaluation.policyId, policyVersion: risk.evaluation.policyVersion, evaluationHash: risk.evaluation.evaluationHash,
+    payload: { event: 'POLICY_EVALUATION', runId: i.runId, context: cur.ref.collectionContext, policyId: risk.evaluation.policyId, policyVersion: risk.evaluation.policyVersion, policySource: resolved.source, policySelectionSeq: resolved.selectionSeq, policySelectionHash: resolved.selectionHash, policyFallbackReason: resolved.fallbackReason, evaluationHash: risk.evaluation.evaluationHash,
       ruleStatuses: risk.evaluation.results.map((r) => ({ ruleId: r.ruleId, outcome: r.outcome, reason: r.reason })), findings: risk.findings.length, notEvaluated: risk.notEvaluated.length, projectsNotEvaluated: risk.projectsNotEvaluated.length } as never,
   });
   if (!pol.ok) throw new Error(`EVALUATION_RECORD_INVALID:${pol.errors[0]}`);

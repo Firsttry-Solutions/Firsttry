@@ -5,9 +5,20 @@
  * with the app's listing lets `projects` reach COMPLETE.
  */
 import api from '@forge/api';
-import type { AdminProjectPort } from './collectionExecutor';
+import type { AdminGrantsPort, AdminProjectPort } from './collectionExecutor';
 const { route } = require('@forge/api') as { route: any };
 
 export function forgeAdminProjectPort(): AdminProjectPort {
   return { projectSearch: (startAt, max) => (api as any).asUser().requestJira(route`/rest/api/3/project/search?startAt=${startAt}&maxResults=${max}`, { headers: { Accept: 'application/json' } }) };
+}
+
+/** The administrator's per-project grant reads (R68 B1): four read-only GETs as the invoking user. Same lazy, administrator-only reachability as the project listing above. */
+export function forgeAdminGrantsPort(): AdminGrantsPort {
+  const get = (r: any) => (api as any).asUser().requestJira(r, { headers: { Accept: 'application/json' } });
+  return {
+    permissionSchemes: () => get(route`/rest/api/3/permissionscheme?expand=all`),
+    projectScheme: (key) => get(route`/rest/api/3/project/${key}/permissionscheme`),
+    projectRoles: (key) => get(route`/rest/api/3/project/${key}/role`),
+    projectRole: (key, id) => get(route`/rest/api/3/project/${key}/role/${id}`),
+  };
 }

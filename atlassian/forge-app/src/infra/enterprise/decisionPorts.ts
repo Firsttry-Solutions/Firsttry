@@ -180,6 +180,7 @@ export function createDecisionSummaryProvider(store: GovernanceStore): DecisionS
 
 // ---- OutcomeEvidencePort ----------------------------------------------------------------------------------------------------------------------------
 
+import { materializeShardedSnapshot } from './shardedSnapshot';
 export interface OutcomeEvidenceOptions { readonly kv: KvStore; readonly clock: Clock; /** Collection context of a snapshot (a committed scheduled run); default ADMIN_INITIATED. */ readonly contextOf?: (snapshotId: string) => CollectionContext | null }
 
 const snapshotAgeExpired = (key: string, nowMs: number): boolean => {
@@ -188,38 +189,52 @@ const snapshotAgeExpired = (key: string, nowMs: number): boolean => {
 };
 const obj = (v: unknown): Record<string, any> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : null);
 
-function evidenceRefOf(key: string, payload: Record<string, any>, entry: Record<string, any> | null, context: CollectionContext): EvidenceRef | null {
+function evidenceRefOf(key: string, payload: Record<string, any>, entry: Record<string, any> | null, context: CollectionContext, ms: number, sharded = false): EvidenceRef | null {
   const hash = payload.canonicalHash;
   if (typeof hash !== 'string' || !HEX64.test(hash)) return null;
   const inv: any[] = Array.isArray(payload.projectInventory) ? payload.projectInventory : [];
   const identity = inv.every((p) => p && p.id !== undefined && p.id !== null && String(p.id) !== '');
   const cov = payload.collection?.coverage;
-  const ms = Number(SNAPSHOT_KEY.exec(key)![1]);
   const at = typeof payload.collection?.collectedAtUtc === 'string' && parseUtcIso(payload.collection.collectedAtUtc) !== null ? payload.collection.collectedAtUtc : new Date(ms).toISOString();
   const truncated = !!entry && (entry.findingKeysTruncated === true || (entry.findingKeysTruncated === undefined && Array.isArray(entry.findingKeys) && entry.findingKeys.length >= MAX_FINDING_KEYS));
   const coverage = cov && cov.version === 1
     ? summarizeCoverage(cov, { historyTruncated: truncated, projectIdentityPresent: identity })
     : { legacy: true, overall: 'UNKNOWN' as const, datasets: { accounts: 'UNKNOWN', projects: 'UNKNOWN', projectSchemeMapping: 'UNKNOWN', projectRoles: 'UNKNOWN', permissionSchemes: 'UNKNOWN' } as any, projectsBasis: 'LEGACY', historyTruncated: truncated, projectIdentityPresent: identity };
-  return { snapshotId: key, contentHash: hash, hashKind: 'CANONICAL_HASH', evidenceSchemaVersion: PRODUCT_SNAPSHOT_SCHEMA, collectionContext: context, collectedAtUtc: at, coverage };
+  return { snapshotId: key, contentHash: hash, hashKind: sharded ? 'CONTENT_HASH' : 'CANONICAL_HASH', evidenceSchemaVersion: sharded ? String(payload.schemaVersion) : PRODUCT_SNAPSHOT_SCHEMA, collectionContext: context, collectedAtUtc: at, coverage };
+}
+
+/** A snapshot by id: a legacy governance snapshot key, or the id of a COMMITTED SHARDED run (materialised, R68 B1). null = missing or past retention. */
+async function loadSnapshot(o: OutcomeEvidenceOptions, id: string, now: number): Promise<{ payload: Record<string, any> | 'INACCESSIBLE'; ms: number; context: CollectionContext | null; entry: Record<string, any> | null; sharded: boolean } | null> {
+  if (SNAPSHOT_KEY.test(id)) {
+    if (snapshotAgeExpired(id, now)) return null;
+    const raw = await o.kv.get(id); if (raw === undefined || raw === null) return null;
+    const payload = obj(raw); if (!payload) return { payload: 'INACCESSIBLE', ms: 0, context: null, entry: null, sharded: false };
+    const idx = obj(await o.kv.get(INDEX_KEY));
+    const entry = (Array.isArray(idx?.entries) ? (idx!.entries as any[]) : []).find((e) => e && e.snapshotId === id) ?? null;
+    return { payload, ms: Number(SNAPSHOT_KEY.exec(id)![1]), context: o.contextOf?.(id) ?? 'ADMIN_INITIATED', entry: obj(entry), sharded: false };
+  }
+  if (!/^[A-Za-z0-9._:-]{8,128}$/.test(id)) return null;
+  const m = await materializeShardedSnapshot(o.kv, id);
+  if (m.status !== 'OK') return null;
+  const ms = Date.parse(m.probe.run.createdAtUtc);
+  if (!Number.isFinite(ms) || now - ms >= RETENTION_POLICY.RAW_EVIDENCE_CHUNKS.defaultDays * DAY_MS) return null;
+  return { payload: m.snapshot, ms, context: m.probe.run.collectionContext as CollectionContext, entry: null, sharded: true };
 }
 
 export function createOutcomeEvidencePort(o: OutcomeEvidenceOptions): OutcomeEvidencePort {
   return {
     async observe(i): Promise<EvidenceObservation> {
       const now = o.clock.nowMs();
-      if (!SNAPSHOT_KEY.test(i.candidateSnapshotId) || snapshotAgeExpired(i.candidateSnapshotId, now)) return { availability: 'MISSING' };
-      const raw = await o.kv.get(i.candidateSnapshotId);
-      if (raw === undefined || raw === null) return { availability: 'MISSING' };
-      const cand = obj(raw);
-      if (!cand) return { availability: 'INACCESSIBLE' };
-      const idx = obj(await o.kv.get(INDEX_KEY));
-      const entry = (Array.isArray(idx?.entries) ? (idx!.entries as any[]) : []).find((e) => e && e.snapshotId === i.candidateSnapshotId) ?? null;
-      const ref = evidenceRefOf(i.candidateSnapshotId, cand, obj(entry), o.contextOf?.(i.candidateSnapshotId) ?? 'ADMIN_INITIATED');
+      const loaded = await loadSnapshot(o, i.candidateSnapshotId, now);
+      if (loaded === null) return { availability: 'MISSING' };
+      if (loaded.payload === 'INACCESSIBLE') return { availability: 'INACCESSIBLE' };
+      const cand = loaded.payload;
+      const ref = evidenceRefOf(i.candidateSnapshotId, cand, loaded.entry, loaded.context ?? 'ADMIN_INITIATED', loaded.ms, loaded.sharded);
       if (!ref) return { availability: 'INACCESSIBLE' };
       const base = (a: string) => ({ availability: 'AVAILABLE' as const, evidenceRef: ref, lifecycleState: a, findingId: i.findingId, projectId: i.projectId });
       // The earlier side is read from the COMPLETE stored baseline snapshot, never from the capped history index (C06).
       let basePayload: Record<string, any> | null = null;
-      if (SNAPSHOT_KEY.test(i.baselineSnapshotId) && !snapshotAgeExpired(i.baselineSnapshotId, now)) basePayload = obj(await o.kv.get(i.baselineSnapshotId));
+      { const b = await loadSnapshot(o, i.baselineSnapshotId, now); if (b && b.payload !== 'INACCESSIBLE') basePayload = b.payload; }
       if (!basePayload) return base('COVERAGE_INCOMPLETE');
       const inv: any[] = Array.isArray(basePayload.projectInventory) ? basePayload.projectInventory : [];
       const keyOfProject = inv.find((p) => p && String(p.id ?? '') === i.projectId)?.key;

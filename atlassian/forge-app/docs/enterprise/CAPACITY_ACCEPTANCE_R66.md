@@ -91,7 +91,7 @@ Revisions require an owner decision; they are not part of the evidence above.
 | Storage per value | 32.4 KB at xl | 240 KiB per value; 0 rejections |
 | Run deletion | xl run deleted with proof | lease fence required |
 | Export of a sharded run | **not validated** (BLOCKED B2) | no evidence document can be built from sharded datasets |
-| Campaigns and decisions on sharded evidence | **not validated** (BLOCKED B1: they read the stored legacy snapshot only) | needs a reader over committed sharded runs |
+| Campaigns and decisions on sharded evidence | **local proof** (`08_sharded_lifecycle`, small site): the admin FULL collection stores grants; campaigns, decisions and export read the committed sharded run. Large and xl FULL admin collection: **not validated** (15 s UI slices inside the job deadline; the scheduled collection has no per-project grants) | a hosted run on a real site |
 | Role assignments | 300 ledger entries per installation (stated bound), compare-and-set on one control record | `ROLE_LEDGER_MAX_ENTRIES` |
 
 ## Not covered by this document

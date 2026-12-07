@@ -110,7 +110,7 @@ export async function presentChunkIndexes(kv: KvStore, datasetId: string): Promi
   return out;
 }
 
-async function newestCommittedRuns(kv: KvStore, limit: number): Promise<{ probes: Array<Extract<RunProbe, { status: 'OK' }>>; truncated: boolean }> {
+export async function newestCommittedRuns(kv: KvStore, limit: number): Promise<{ probes: Array<Extract<RunProbe, { status: 'OK' }>>; truncated: boolean }> {
   const { keys, truncated } = await listBounded(kv, KEY_FAMILIES.JOB_STATE.prefix, MAX_RUN_KEYS);
   const probes: Array<Extract<RunProbe, { status: 'OK' }>> = [];
   let incomplete = truncated;

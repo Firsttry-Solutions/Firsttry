@@ -13,7 +13,7 @@ import type { AdmissionDeps } from '../../domain/enterprise/collection/admission
 import { BatchLatencyEstimator, type BudgetKind } from '../../domain/enterprise/collection/timeBudget';
 import type { AuditEvent } from '../../domain/enterprise/sharedContracts';
 import { EntityJobStore, type JobEntityPort } from './jobEntityStore';
-import { CollectionExecutor, planForContext, type AdminProjectPort, type JiraAppPort } from './collectionExecutor';
+import { CollectionExecutor, planForContext, type AdminGrantsPort, type AdminProjectPort, type JiraAppPort } from './collectionExecutor';
 import { ForgeQueueAdapter, type QueuePort } from './queue';
 import { RunLedger, closeLedgerFor, previousCommittedRunId, type ScheduleDeps } from './scheduleRuntime';
 import { evaluateCommittedRun } from './collectionEvaluation';
@@ -35,6 +35,7 @@ export interface CollectionPorts {
   deletionInProgress(): Promise<boolean>;
   readonly licenseRaw?: unknown;
   readonly adminListing?: AdminProjectPort;
+  readonly adminGrants?: AdminGrantsPort;
   emitAudit?(e: AuditEvent): Promise<void>;
   sizeClass?(): SizeClassName;
 }
@@ -46,7 +47,7 @@ export function buildCollectionRuntime(p: CollectionPorts, opts: { budgetKind: B
   const store = new EntityJobStore(p.entity);
   const queue: QueueAdapter = opts.wakeQueue ?? new ForgeQueueAdapter(p.queue);
   const sizeClass = p.sizeClass ?? ((): SizeClassName => 'small');
-  const executor = new CollectionExecutor({ kv: p.kv, store, clock: p.clock, chain: p.chain, jira: p.jira, adminListing: opts.contextKind === 'ADMIN_INITIATED' ? p.adminListing : undefined });
+  const executor = new CollectionExecutor({ kv: p.kv, store, clock: p.clock, chain: p.chain, jira: p.jira, adminListing: opts.contextKind === 'ADMIN_INITIATED' ? p.adminListing : undefined, adminGrants: opts.contextKind === 'ADMIN_INITIATED' ? p.adminGrants : undefined });
   const flagsOf = async () => { const f = await store.getFlags(); return { collectionEnabled: f.collectionEnabled, scheduleEnabled: f.scheduleEnabled }; };
   const runnerDeps: RunnerDeps = {
     store, clock: p.clock, queue, executor, holderId: p.newHolderId(), limits: COLLECTION_PLATFORM_LIMITS, budgetKind: opts.budgetKind, sizeClass,

@@ -118,6 +118,7 @@ const forgeProvider: CollectionPortsProvider = (request) => {
   const ctx = request !== null && typeof request === 'object' ? (request as { context?: unknown }).context : undefined;
   const ports = (require('../../../infra/enterprise/collectionForge') as typeof import('../../../infra/enterprise/collectionForge')).forgeCollectionPorts(ctx);
   const admin = (require('../../../infra/enterprise/collectionForgeAdmin') as typeof import('../../../infra/enterprise/collectionForgeAdmin')).forgeAdminProjectPort();
-  return { ...ports, adminListing: admin };
+  const adminGrants = (require('../../../infra/enterprise/collectionForgeAdmin') as typeof import('../../../infra/enterprise/collectionForgeAdmin')).forgeAdminGrantsPort();
+  return { ...ports, adminListing: admin, adminGrants };
 };
 export const collectionModule: EnterpriseResolverModule = createCollectionModule(forgeProvider);
