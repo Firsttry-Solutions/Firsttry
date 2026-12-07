@@ -34,6 +34,8 @@ describe('slice 3: hygiene view labels observed state and leaves the rest UNKNOW
     const h = (await a.call('ft_getHygieneView_v1', {}, who)).data;
     expect(h.status).toBe('OK'); expect(h.accounts).toMatchObject({ label: 'OBSERVED_ACCOUNT_STATE', lastActivity: 'UNKNOWN' }); expect(h.accounts.active + h.accounts.inactive).toBe(h.accounts.total);
     expect(h.groups).toMatchObject({ basis: 'OBSERVED_IN_PERMISSION_SCHEME_GRANTS', membership: 'UNKNOWN', notObservedInGrants: 'UNKNOWN' });
+    expect(h.dataAvailability.map((x: any) => [x.datum.split(' (')[0], x.state])).toEqual([['Account type', 'AVAILABLE'], ['Account state', 'AVAILABLE'], ['Display name and e-mail', 'NOT_COLLECTED'], ['Groups of one user', 'NOT_COLLECTED'], ['Last activity or last login', 'UNKNOWN'], ['Product access and licence seat counts', 'UNKNOWN']]);
+    expect(JSON.stringify(h.dataAvailability)).toMatch(/manage:jira-configuration/); expect(h.display.sections.find((x: any) => /user and licence data/.test(x.heading)).rows.filter((r: any) => r.state === 'UNKNOWN').length).toBe(4);
     expect(h.accounts.statement).toMatch(/No last-activity/); expect(JSON.stringify(h)).not.toMatch(/SYN_|accountId/);
   }, 120000);
 });

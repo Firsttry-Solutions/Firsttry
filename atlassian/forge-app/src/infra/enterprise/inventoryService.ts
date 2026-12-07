@@ -67,7 +67,7 @@ export async function hygieneView(kv: KvStore) {
   const a = await accountSectionAndGroups(kv);
   if (a.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: a.reason };
   return {
-    status: 'OK' as const, evidence: { runId: a.runId, runContentHash: a.runContentHash },
+    status: 'OK' as const, evidence: { runId: a.runId, runContentHash: a.runContentHash }, dataAvailability: ACCOUNT_DATA_SOURCES,
     accounts: { ...a.accounts, label: 'OBSERVED_ACCOUNT_STATE', lastActivity: 'UNKNOWN' as const, statement: 'Inactive means the account state reported by Jira. No last-activity or last-login data is read, so an active account may be unused and an inactive one is not a savings figure.' },
     groups: { basis: 'OBSERVED_IN_PERMISSION_SCHEME_GRANTS', observedInGrants: a.groupNames === null ? null : a.groupNames.length, names: (a.groupNames ?? []).slice(0, 300), membership: 'UNKNOWN' as const, notObservedInGrants: 'UNKNOWN' as const, statement: 'Only groups that appear in a permission-scheme grant of the collected projects are listed. A group is not listed because it has no member or no use: groups outside grants, their membership and their use in workflows, filters or notifications are not read.' },
   };
@@ -121,7 +121,7 @@ export const advanceTrashed = (kv: KvStore, id: string, side: DraftSide, port: A
 // ---- dependency intelligence, drift monitor, health (R68 objective 4000: X03/X04/X05/X08) -------------------------------------------------------------------------------------------
 import type { ProjectAccess } from '../../domain/enterprise/grantAnalysis';
 import { dependencyView, healthQueue, impactOf, HEALTH_STATEMENT, type ImpactKind } from '../../domain/enterprise/inventory/health';
-import { catalogCandidates, fieldCandidates } from '../../domain/enterprise/inventory/inventory';
+import { ACCOUNT_DATA_SOURCES, catalogCandidates, fieldCandidates } from '../../domain/enterprise/inventory/inventory';
 import { listIndex, readSnapshot } from './inventoryStore';
 import { descriptorOfRun } from './collectionEvaluation';
 import { computeDrift, DRIFT_LIMITATIONS } from '../../domain/enterprise/drift/driftEngine';

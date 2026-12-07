@@ -45,7 +45,7 @@ describe('review panel (render only)', () => {
   it('renders sections as lists with a state word and symbol, shows UNKNOWN and NOT_AVAILABLE plainly, treats data as text, and renders nothing for a malformed display', () => {
     const d = hygieneDisplay({ status: 'OK', accounts: { total: 3, active: 2, inactive: 1, state: 'COMPLETE', byType: { atlassian: 3 }, statement: 'S' }, groups: { observedInGrants: 2, statement: 'G' } });
     const n = renderReview({ ...d, title: '<img src=x onerror=alert(1)>' })!; document.body.appendChild(n);
-    expect(n.querySelector('img')).toBeNull(); expect(n.getAttribute('aria-labelledby')).toBe('ft-rv-hygiene-title'); expect(n.querySelectorAll('h4').length).toBe(2);
+    expect(n.querySelector('img')).toBeNull(); expect(n.getAttribute('aria-labelledby')).toBe('ft-rv-hygiene-title'); expect(n.querySelectorAll('h4').length).toBe(3);   // accounts, data availability, groups
     for (const li of n.querySelectorAll('li')) expect(li.querySelector('strong')!.textContent).toMatch(/^(✓ Observed|! Check|\? Unknown|– Not available): /);
     expect(n.textContent).toContain('Unknown: Last activity');
     expect(renderReview(accessDisplay({ status: 'NOT_AVAILABLE', reason: 'NO_COMMITTED_RUN', limitations: ['x'] }))!.textContent).toContain('Not available: No deep evidence');

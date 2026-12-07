@@ -25,6 +25,7 @@ export function hygieneDisplay(h: any): ReviewDisplay {
     id: 'hygiene', title: 'Group and account hygiene', statement: h.accounts.statement,
     sections: [
       { heading: 'Accounts', rows: [row('OBSERVED', `Total ${h.accounts.total}: active ${h.accounts.active}, inactive ${h.accounts.inactive}`, `Coverage: ${h.accounts.state}. By type: ${Object.entries(h.accounts.byType).map(([k, v]) => `${k} ${v}`).join(', ')}.`), row('UNKNOWN', 'Last activity', 'Not read; an active account may be unused.')] },
+      { heading: 'What user and licence data is available with the current scopes', rows: ACCOUNT_DATA_SOURCES.map((x) => row(x.state === 'AVAILABLE' ? 'OBSERVED' : 'UNKNOWN', `${x.datum}: ${x.state === 'AVAILABLE' ? 'read' : x.state === 'NOT_COLLECTED' ? 'not collected' : 'unknown'}`, x.note)) },
       { heading: 'Groups', rows: [row('OBSERVED', `Seen in permission grants: ${h.groups.observedInGrants === null ? 'not evaluated' : h.groups.observedInGrants}`, h.groups.statement), row('UNKNOWN', 'Membership and use elsewhere', 'Not read.')] },
     ],
   };
@@ -83,7 +84,7 @@ function changeSection(d: any): ReviewSection {
   ] };
 }
 
-import { UNAVAILABLE_SOURCES } from './inventory';
+import { ACCOUNT_DATA_SOURCES, UNAVAILABLE_SOURCES } from './inventory';
 function catalogSections(s: any): ReviewSection[] {
   const c = s.snapshot.catalogs; const cc = s.catalogCandidates;
   const out: ReviewSection[] = [];
@@ -99,4 +100,27 @@ function catalogSections(s: any): ReviewSection[] {
   }
   out.push({ heading: 'Not readable with the current scopes', rows: UNAVAILABLE_SOURCES.map((u) => row('UNKNOWN', u.dataset, `Missing source: ${u.missing}.`)) });
   return out;
+}
+
+import type { CompareResult } from './transfer';
+export function compareDisplay(c: CompareResult, meta: { sourceSeq: number; targetSeq: number }): ReviewDisplay {
+  return { id: 'migration', title: 'Readiness comparison with an exported inventory', statement: c.statement, sections: [
+    { heading: `Compared: exported version ${meta.sourceSeq} against this site's version ${meta.targetSeq}`, rows: c.sections.map((s) => (s.state === 'COMPARED'
+      ? row('OBSERVED', `${s.dataset}: ${s.sourceCount} in the file, ${s.targetCount} here`, `Names on both sides (candidates to map, not equivalent): ${s.nameCandidates.length}. Only in the file: ${s.onlyInSourceNames}. Only here: ${s.onlyInTargetNames}.`)
+      : row('UNKNOWN', `${s.dataset}: not comparable`, `${s.reason}. No statement is made.`))) },
+    { heading: 'Name candidates (first 25 of each dataset)', rows: c.sections.flatMap((s) => cap(s.nameCandidates as any[], 25).map((n) => row('ATTENTION', `${s.dataset}: ${n.name}`, `File ids ${n.sourceIds.join(', ')}; here ${n.targetIds.join(', ')}. Not matched: ids are per site.`))) },
+    { heading: 'Not compared (not readable with the current scopes)', rows: c.unknown.map((u) => row('UNKNOWN', u.dataset, `Missing source: ${u.missing}.`)) },
+  ] };
+}
+export function verifyDisplay(v: { ok: boolean; code?: string; detail?: string | null; matchesStoredVersion?: number | null; recordContentHash?: string }): ReviewDisplay {
+  return { id: 'verify', title: 'Inventory file check', statement: 'The check re-derives the record hash, the list hashes and the file hash. It proves the file is intact and equals a version stored here; it does not make the file a backup and the app cannot restore it.',
+    sections: [{ heading: 'Result', rows: v.ok
+      ? [row('OBSERVED', 'The file is intact', `Record ${String(v.recordContentHash).slice(0, 16)}... ${v.matchesStoredVersion ? `equals stored version ${v.matchesStoredVersion}.` : 'does not equal a version stored on this site (for example it came from another site or the version expired).'}`)]
+      : [row('ATTENTION', 'The file failed the check', `Reason: ${v.code}${v.detail ? ` (${v.detail})` : ''}. Do not rely on it.`)] }] };
+}
+
+export function snapshotChangeDisplay(d: any, m: { fromSeq: number; toSeq: number; fromAtUtc: string; toAtUtc: string }): ReviewDisplay {
+  const sec2 = changeSection({ ...d, fromSeq: m.fromSeq });
+  const acc = d.accounts.status === 'COMPARED' ? row('OBSERVED', `Accounts: total ${d.accounts.delta.total}, active ${d.accounts.delta.active}, inactive ${d.accounts.delta.inactive} (change)`, 'Counts only; which accounts changed is not stored.') : row('UNKNOWN', 'Accounts: not comparable', String(d.accounts.reason));
+  return { id: 'change', title: `Before and after: version ${m.fromSeq} to ${m.toSeq}`, statement: d.statement, sections: [{ heading: `${m.fromAtUtc} to ${m.toAtUtc}`, rows: [acc] }, sec2] };
 }

@@ -14,6 +14,8 @@ Everything below is LOCAL_PROVEN or built but HOSTED_UNVERIFIED. This list says 
 | App-identity access | Run the scheduled collection; try the permission-scheme and project-role reads as the app identity | whether `asApp` is allowed (decides if scheduled grant drift is possible) | assumed refused |
 | Field inventory | `ft_collectInventory_v1` repeatedly | whether `field/search` returns `screensCount`, `contextsCount`, `lastUsed`; real page-size limit; points per page; resume behaviour after a deliberate interruption | 5,000 fields in 3 calls, 12,000 in 6, each under 10 s |
 | Queue and scheduler | Enable the opt-in schedule; wait for the hourly pump | pump and consumer durations, duplicate deliveries, interruption recovery, drift records | harness numbers |
+| Catalogues | `ft_collectInventory_v1` on a site with many groups | `/group/bulk` page size, `groupId` presence, `/issuetype` response shape and visibility (admin sees all), points per call | harness serves `values`, `isLast`, `groupId` |
+| Inventory file and comparison | Download the inventory file, verify, compare with a file from a second staging site | file size under the 4 MiB limit, verifier result, name candidates reviewed by a person | ids never matched across sites |
 | Export | Gadget "Download evidence pack"; verify offline with `tools/verify_evidence_pack.mjs` | file size, time, hash, verifier result, one-byte tamper failure | verifies; tamper fails |
 | First-run flow | A new administrator follows the guide with a stopwatch | steps, time to first reviewed result, errors met, denial texts shown | 6 calls and 13.6 s virtual on a small site |
 | Accessibility | Keyboard-only and a screen reader on the guide, preflight and review panels | defects found, fixes | jsdom proof only |

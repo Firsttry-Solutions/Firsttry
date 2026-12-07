@@ -15,9 +15,13 @@
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { accountSectionAndGroups, advanceFields, advanceGroups, advanceIssueTypes, advanceTrashed, schemesOfDeepRun, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
-import { MAX_DRAFT_STEPS, emptySide, listIndex, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type DraftSide, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
+import { MAX_DRAFT_STEPS, emptySide, listIndex, loadListRaw, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type DraftSide, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
 import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, catalogCandidates, datasetIdFor, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
 import { accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
+import { BUILT_IN_VIEWS, MAX_VIEWS, REVIEW_CATALOGUE, REVIEW_IDS, createViewsEntry, beforeAfterText, resolveView, validateViews, validateViewsEntry, type ViewsEntry } from '../../../domain/enterprise/inventory/views';
+import { KEY_FAMILIES, policyVersionKey, ttlFor } from '../../../domain/enterprise/storageKeys';
+import { buildDocument, compareDocuments, verifyDocument, MAX_DOCUMENT_BYTES } from '../../../domain/enterprise/inventory/transfer';
+import { compareDisplay, snapshotChangeDisplay, verifyDisplay } from '../../../domain/enterprise/inventory/display';
 import { IMPACT_KINDS, type ImpactKind } from '../../../domain/enterprise/inventory/health';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
@@ -142,13 +146,100 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     return ok(call, { ...h, display: healthDisplay(h) });
   };
 
+  const exportOne: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'seq') || (p.seq !== undefined && (!Number.isInteger(p.seq) || (p.seq as number) < 1 || (p.seq as number) > 1_000_000))) return bad(call, 'REQUEST_INVALID', ['SEQ_INVALID']);
+    const { entries } = await listIndex(call.deps.kv);
+    const e = p.seq === undefined ? entries[entries.length - 1] : entries.find((x) => x.seq === p.seq);
+    if (!e) return bad(call, 'SNAPSHOT_NOT_FOUND');
+    const s = await readSnapshot(call.deps.kv, e); if (!s) return bad(call, 'SNAPSHOT_UNREADABLE_OR_ALTERED');
+    const raw = async (ref: Parameters<typeof loadListRaw>[1]) => { const r = await loadListRaw(call.deps.kv, ref); return typeof r === 'string' ? r : r; };
+    const f = await raw(s.payload.fields.dataset), t = await raw(s.payload.trashedFields.dataset), g = await raw(s.payload.catalogs?.groupCatalogue.dataset ?? null), it = await raw(s.payload.catalogs?.issueTypes.dataset ?? null);
+    const bad2 = [f, t, g, it].find((x) => typeof x === 'string');
+    if (bad2) return bad(call, 'LISTS_NOT_AVAILABLE', [String(bad2)]);   // RAW_EXPIRED or INTEGRITY_FAILED: nothing partial is exported as if complete
+    const doc = buildDocument({ record: s.record, exportedAtUtc: at(call), lists: { fields: s.payload.fields.dataset === null ? null : f as unknown[], trashed: s.payload.trashedFields.dataset === null ? null : t as unknown[], groupCatalogue: s.payload.catalogs?.groupCatalogue.dataset == null ? null : g as unknown[], issueTypes: s.payload.catalogs?.issueTypes.dataset == null ? null : it as unknown[] } });
+    if ('error' in doc) return bad(call, doc.error, [`LIMIT_${MAX_DOCUMENT_BYTES}_BYTES`]);
+    const event = auditOf(call, 'INVENTORY_EXPORTED', `inventory#${e.seq}`, 'EXPORTED'); emit(event);
+    return ok(call, { seq: e.seq, document: doc, documentHash: doc.documentHash, filename: `firsttry-inventory-v${e.seq}-${doc.documentHash.slice(0, 12)}.json`, auditEventIds: [event.eventId] });
+  };
+  const docInput = (request: unknown): { document?: unknown; err?: string } => {
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'document') || p.document === undefined) return { err: 'DOCUMENT_REQUIRED' };
+    return { document: p.document };
+  };
+  const verifyDoc: EnterpriseHandler = async (request, call) => {
+    const i = docInput(request); if (i.err) return bad(call, 'REQUEST_INVALID', [i.err]);
+    const v = verifyDocument(i.document);
+    if (v.ok === false) { const out = { ok: false, code: v.code, detail: v.detail }; return ok(call, { ...out, display: verifyDisplay(out) }); }
+    const m = (await listIndex(call.deps.kv)).entries.find((x) => x.contentHash === v.recordContentHash);
+    const out = { ok: true, matchesStoredVersion: m ? m.seq : null, recordContentHash: v.recordContentHash };
+    return ok(call, { ...out, display: verifyDisplay(out) });
+  };
+  const compareDoc: EnterpriseHandler = async (request, call) => {
+    const i = docInput(request); if (i.err) return bad(call, 'REQUEST_INVALID', [i.err]);
+    const v = verifyDocument(i.document);
+    if (v.ok === false) return bad(call, 'DOCUMENT_INVALID', [v.code]);   // an unverified file is never compared
+    const { entries } = await listIndex(call.deps.kv); const e = entries[entries.length - 1];
+    if (!e) return bad(call, 'SNAPSHOT_NOT_FOUND', ['TAKE_A_SNAPSHOT_FIRST']);
+    const t = await readSnapshot(call.deps.kv, e); if (!t) return bad(call, 'SNAPSHOT_UNREADABLE_OR_ALTERED');
+    const doc = i.document as { lists: Parameters<typeof compareDocuments>[0]['lists'] };
+    const c = compareDocuments({ payload: v.payload, lists: doc.lists }, { payload: t.payload, lists: { fields: t.fields ?? null, trashed: t.trashed ?? null, groupCatalogue: t.groupCatalogue ?? null, issueTypes: t.issueTypes ?? null } });
+    return ok(call, { ...c, sourceSeq: v.payload.seq, targetSeq: t.payload.seq, display: compareDisplay(c, { sourceSeq: v.payload.seq, targetSeq: t.payload.seq }) });
+  };
+
+  // ---- saved review views (installation-wide, immutable hash-linked versions) and the before/after report ----
+  const VIEWS_ID = '_review-views';
+  const latestViews = async (kv: EnterpriseCall['deps']['kv']): Promise<{ entry: ViewsEntry | null; invalid: boolean }> => {
+    const prefix = `${KEY_FAMILIES.POLICY_VERSION.prefix}${VIEWS_ID}:`; let cursor: string | null = null, last: string | null = null;
+    do { const pg = await kv.list(prefix, cursor, 50); for (const k of pg.keys) if (last === null || k > last) last = k; cursor = pg.nextCursor; } while (cursor !== null);
+    if (last === null) return { entry: null, invalid: false };
+    const e = validateViewsEntry(await kv.get(last));
+    return e && policyVersionKey(VIEWS_ID, e.seq) === last ? { entry: e, invalid: false } : { entry: null, invalid: true };
+  };
+  const getViews: EnterpriseHandler = async (request, call) => {
+    if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+    const { entry, invalid } = await latestViews(call.deps.kv);
+    if (invalid) return bad(call, 'VIEWS_STORE_INVALID');
+    return ok(call, { seq: entry ? entry.seq : 0, builtIn: BUILT_IN_VIEWS.map(resolveView), saved: (entry ? entry.views : []).map(resolveView), limits: { maxViews: MAX_VIEWS }, catalogue: REVIEW_IDS.map((id) => ({ id, title: REVIEW_CATALOGUE[id].title })) });
+  };
+  const saveViews: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'views' && k !== 'expectedSeq') || !Number.isInteger(p.expectedSeq) || (p.expectedSeq as number) < 0 || (p.expectedSeq as number) > 100_000) return bad(call, 'REQUEST_INVALID', ['EXPECTED_SEQ_INVALID']);
+    const v = validateViews(p.views); if (v.ok === false) return bad(call, 'REQUEST_INVALID', v.errors);
+    const { entry, invalid } = await latestViews(call.deps.kv); if (invalid) return bad(call, 'VIEWS_STORE_INVALID');
+    const cur = entry ? entry.seq : 0;
+    if (cur === (p.expectedSeq as number) + 1 && entry && JSON.stringify(entry.views) === JSON.stringify(v.value)) return ok(call, { status: 'REPLAY', seq: cur, saved: entry.views.map(resolveView) });
+    if (cur !== p.expectedSeq) return bad(call, 'CONFLICT', ['VIEWS_CHANGED']);
+    const made = createViewsEntry({ seq: cur + 1, views: v.value, savedAtUtc: at(call) }, entry);
+    try { await call.deps.kv.set(policyVersionKey(VIEWS_ID, made.seq), made, { ttl: ttlFor('POLICY_VERSION'), failIfExists: true }); } catch (e) { if ((await latestViews(call.deps.kv)).entry?.seq === made.seq) return bad(call, 'CONFLICT', ['VIEWS_CHANGED']); throw e; }
+    const event = auditOf(call, 'REVIEW_VIEWS_SAVED', `views#${made.seq}`, 'SAVED'); emit(event);
+    return ok(call, { status: 'APPLIED', seq: made.seq, saved: made.views.map(resolveView), auditEventIds: [event.eventId] });
+  };
+  const beforeAfter: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request); const keys = Object.keys(p);
+    if (keys.some((k) => k !== 'fromSeq' && k !== 'toSeq') || (keys.length !== 0 && keys.length !== 2)) return bad(call, 'REQUEST_INVALID', ['FROM_AND_TO_TOGETHER']);
+    const { entries } = await listIndex(call.deps.kv);
+    let from: IndexEntry | undefined, to: IndexEntry | undefined;
+    if (keys.length === 2) { if (!Number.isInteger(p.fromSeq) || !Number.isInteger(p.toSeq) || (p.fromSeq as number) >= (p.toSeq as number) || (p.fromSeq as number) < 1) return bad(call, 'REQUEST_INVALID', ['SEQ_RANGE_INVALID']); from = entries.find((e) => e.seq === p.fromSeq); to = entries.find((e) => e.seq === p.toSeq); }
+    else if (entries.length >= 2) { from = entries[entries.length - 2]; to = entries[entries.length - 1]; }
+    if (!from || !to) { const out = { status: 'NOT_AVAILABLE' as const, reason: keys.length === 2 ? 'SNAPSHOT_NOT_FOUND' : 'FEWER_THAN_TWO_SNAPSHOTS' }; return ok(call, { ...out, display: { id: 'change', title: 'Before and after report', statement: '', sections: [{ heading: 'Status', rows: [{ state: 'NOT_AVAILABLE', label: 'Not enough versions', detail: `Reason: ${out.reason}. Take at least two field inventory snapshots.` }] }] } }); }
+    const a = await readSnapshot(call.deps.kv, from), b = await readSnapshot(call.deps.kv, to);
+    if (!a || !b) return bad(call, 'SNAPSHOT_UNREADABLE_OR_ALTERED');
+    const d = diffInventory(a, b);
+    const meta = { fromSeq: from.seq, toSeq: to.seq, fromAtUtc: from.createdAtUtc, toAtUtc: to.createdAtUtc };
+    const text = beforeAfterText(d, meta);
+    return ok(call, { status: 'OK', ...meta, diffHash: d.diffHash, reportText: text, filename: `firsttry-before-after-v${from.seq}-v${to.seq}.txt`, display: snapshotChangeDisplay(d, meta) });
+  };
+
   return {
     name: 'inventory',
-    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff, ft_getDependencyImpact_v1: depend, ft_getDriftMonitor_v1: drift, ft_getHealthQueue_v1: health },
+    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff, ft_getDependencyImpact_v1: depend, ft_getDriftMonitor_v1: drift, ft_getHealthQueue_v1: health, ft_exportInventorySnapshot_v1: exportOne, ft_verifyInventoryDocument_v1: verifyDoc, ft_compareInventoryDocument_v1: compareDoc, ft_getReviewViews_v1: getViews, ft_saveReviewViews_v1: saveViews, ft_getBeforeAfter_v1: beforeAfter },
     classification: {
       ft_getEffectiveAccessReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getHygieneView_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_collectInventory_v1: { class: 'ADMIN', capability: 'COLLECT' },
       ft_listInventorySnapshots_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getInventorySnapshot_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_diffInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getDependencyImpact_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getDriftMonitor_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getHealthQueue_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_exportInventorySnapshot_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_verifyInventoryDocument_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_compareInventoryDocument_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_getReviewViews_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_saveReviewViews_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE' }, ft_getBeforeAfter_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
     },
   };
 }

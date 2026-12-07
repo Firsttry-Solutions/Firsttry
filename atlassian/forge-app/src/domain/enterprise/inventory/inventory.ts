@@ -39,6 +39,18 @@ export interface ListSection { readonly state: SectionState; readonly reason: st
 /** R68 batch: catalogues beyond fields, read on current scopes (read:jira-user: /group/bulk; read:jira-work: /issuetype) plus the permission schemes seen in the newest deep run. */
 export interface CatalogSections { readonly groupCatalogue: ListSection; readonly issueTypes: ListSection; readonly schemes: { readonly state: SectionState; readonly reason: string | null; readonly items: readonly SchemeEntry[] } }
 export const MAX_SCHEMES_STORED = 500;
+/**
+ * Feasibility of user activity and licence data on the CURRENT scopes (X08/X09), from the collection source and the harness, not from assumption. AVAILABLE = read and used; NOT_COLLECTED = the API
+ * exists with current scopes but the app does not read it (cost or privacy), with the reason; UNKNOWN = the source is not available with current scopes, with the exact missing source.
+ */
+export const ACCOUNT_DATA_SOURCES: ReadonlyArray<{ readonly datum: string; readonly state: 'AVAILABLE' | 'NOT_COLLECTED' | 'UNKNOWN'; readonly note: string }> = Object.freeze([
+  { datum: 'Account type (atlassian, customer, app)', state: 'AVAILABLE', note: 'GET /rest/api/3/users/search (read:jira-user), counted, never stored per person' },
+  { datum: 'Account state (active or inactive)', state: 'AVAILABLE', note: 'same call; this is the account state, not usage' },
+  { datum: 'Display name and e-mail', state: 'NOT_COLLECTED', note: 'returned by the API (e-mail subject to the account privacy setting) but deliberately never read into storage' },
+  { datum: 'Groups of one user', state: 'NOT_COLLECTED', note: 'GET /rest/api/3/user/groups (read:jira-user) costs one call and 2 points per user: not collected for the whole site; a bounded sample is possible and is not built' },
+  { datum: 'Last activity or last login', state: 'UNKNOWN', note: 'not in the Jira users API; the Atlassian Admin organization API (last-active dates) needs an organization API key and egress, neither granted' },
+  { datum: 'Product access and licence seat counts', state: 'UNKNOWN', note: 'GET /rest/api/3/applicationrole and /license/approximateLicenseCount need manage:jira-configuration (not granted); counts are also cached up to 7 days' },
+]);
 /** What this inventory CANNOT read with the current scopes, each with the exact missing source (never shown as empty). */
 export const UNAVAILABLE_SOURCES: ReadonlyArray<{ readonly dataset: string; readonly missing: string }> = Object.freeze([
   { dataset: 'Workflows', missing: 'GET /rest/api/3/workflows/search needs manage:jira-configuration (not granted)' },

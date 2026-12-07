@@ -359,6 +359,7 @@ import { renderEnterpriseGovernancePanel as EnterpriseGovernancePanel } from './
 import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
 import { renderCollectionPreflight } from './components/CollectionPreflightPanel';
 import { renderReview } from './components/ReviewPanel';
+import { renderReviewToolbar } from './components/ReviewToolbar';
 import { renderFirstRun } from './components/FirstRunPanel';
 import { runExport, webHasher } from './components/ExportAction';
 
@@ -3414,6 +3415,7 @@ async function proceedWithBoot() {
                 _cgHost.id = 'ft-collection-guidance-mount';
                 _ftEclMount.appendChild(_cgHost);
                 let _frStatus: HTMLElement | null = null;
+                let _showAll: (() => void) | null = null; let _takeSnapshot: (() => void) | null = null;
                 const _cgLoad = async (): Promise<void> => {
                     const r = await safeInvoke('ft_getCollectionStatus_v1', {}, FT_UI_REQ_ID);
                     const jobs = r && r.ok && r.data && Array.isArray(r.data.activeJobs) ? r.data.activeJobs : [];
@@ -3437,7 +3439,7 @@ async function proceedWithBoot() {
                             }
                             await _cgLoad();
                         })().catch(() => { if (_frStatus) _frStatus.textContent = 'The collection could not be started.'; }); },
-                        SHOW_REVIEWS: () => { _rvBtn.click(); }, TAKE_SNAPSHOT: () => { _snBtn.click(); },
+                        SHOW_REVIEWS: () => { if (_showAll) _showAll(); }, TAKE_SNAPSHOT: () => { if (_takeSnapshot) _takeSnapshot(); },
                         EXPORT_EVIDENCE: () => { void (async () => {
                             const out = await runExport({ invoke: (k, p) => safeInvoke(k, p, FT_UI_REQ_ID), runRef: _exportRunId ?? '', hasher: webHasher(window.crypto.subtle), onProgress: (t) => { if (_frStatus) _frStatus.textContent = t; } });
                             if (!out.ok) { if (_frStatus) _frStatus.textContent = out.message; return; }
@@ -3450,47 +3452,78 @@ async function proceedWithBoot() {
                     _cgHost.replaceChildren(...(guide ? [guide.root] : []), ...(node ? [node] : []));
                 };
                 void _cgLoad().catch(() => { _cgHost.replaceChildren(); });
-                // Administrator reviews (slices 2-5): on request only (no automatic reads). Each display is built by the server; this code only places it. A refusal renders nothing.
+                // Administrator reviews: a view picker, saved views, the inventory file, the before/after report and a file comparison. On request only; every display is server-built.
                 const _rvHost = document.createElement('div');
                 _rvHost.id = 'ft-admin-reviews-mount';
-                const _rvBtn = document.createElement('button');
-                _rvBtn.type = 'button'; _rvBtn.textContent = 'Show administrator reviews';
-                _rvBtn.setAttribute('style', 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:8px 0;');
                 const _rvOut = document.createElement('div'); _rvOut.setAttribute('aria-live', 'polite');
-                _rvBtn.addEventListener('click', () => {
-                    void (async () => {
-                        const nodes: HTMLElement[] = []; let refusal = '';
-                        for (const key of ['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getInventorySnapshot_v1']) {
-                            const r = await safeInvoke(key, {}, FT_UI_REQ_ID);
+                const _rvStatusRef: { el: HTMLElement | null } = { el: null };
+                const _say = (t: string) => { if (_rvStatusRef.el) _rvStatusRef.el.textContent = t; };
+                const _download = (name: string, text: string, type: string) => { const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); };
+                const _showKeys = async (keys: string[]) => {
+                    const nodes: HTMLElement[] = []; let refusal = '';
+                    for (const key of keys) {
+                        const r = await safeInvoke(key, {}, FT_UI_REQ_ID);
+                        const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                        if (n) nodes.push(n); else if (r && !r.ok && typeof r.nextStep === 'string' && !refusal) refusal = `${String(r.reason)} ${String(r.nextStep)}`;
+                    }
+                    if (nodes.length === 0 && refusal) { const p = document.createElement('p'); p.textContent = refusal; nodes.push(p); }
+                    _rvOut.replaceChildren(...nodes);
+                };
+                const _loadToolbar = async (): Promise<void> => {
+                    const vr = await safeInvoke('ft_getReviewViews_v1', {}, FT_UI_REQ_ID);
+                    const tb = vr && vr.ok ? renderReviewToolbar(vr.data, {
+                        onShow: (v) => { void _showKeys(v.reviews.map((r) => r.key)).catch(() => _rvOut.replaceChildren()); },
+                        onSave: (name, ids, seq) => { void (async () => {
+                            const cur = vr.data.saved.map((v: any) => ({ name: v.name, reviews: v.reviews.map((r: any) => r.id) }));
+                            const r = await safeInvoke('ft_saveReviewViews_v1', { views: [...cur, { name, reviews: ids }], expectedSeq: seq }, FT_UI_REQ_ID);
+                            if (r && r.ok) { _say('View saved.'); await _loadToolbar(); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.reason)) || 'The view could not be saved.'));
+                        })().catch(() => _say('The view could not be saved.')); },
+                        onDownloadSnapshot: () => { void (async () => {
+                            const r = await safeInvoke('ft_exportInventorySnapshot_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data)) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : r.code)) || 'No inventory version to export. Take a snapshot first.')); return; }
+                            _download(String(r.data.filename), JSON.stringify(r.data.document), 'application/json'); _say(`Inventory file downloaded (${String(r.data.filename)}). It is not a backup and cannot be restored by this app.`);
+                        })().catch(() => _say('The file could not be prepared.')); },
+                        onDownloadReport: () => { void (async () => {
+                            const r = await safeInvoke('ft_getBeforeAfter_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && r.data.status === 'OK')) { _say('Take at least two field inventory snapshots first.'); return; }
+                            _download(String(r.data.filename), String(r.data.reportText), 'text/plain'); _say('Before/after report downloaded.');
+                        })().catch(() => _say('The report could not be prepared.')); },
+                        onCompareFile: (text) => { void (async () => {
+                            let doc: unknown; try { doc = JSON.parse(text); } catch (e) { _say('That file is not valid JSON.'); return; }
+                            const r = await safeInvoke('ft_compareInventoryDocument_v1', { document: doc }, FT_UI_REQ_ID);
                             const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
-                            if (n) nodes.push(n); else if (r && !r.ok && typeof r.nextStep === 'string' && !refusal) refusal = `${String(r.reason)} ${String(r.nextStep)}`;
-                        }
-                        if (nodes.length === 0 && refusal) { const p = document.createElement('p'); p.textContent = refusal; nodes.push(p); }
-                        _rvOut.replaceChildren(...nodes);
-                    })().catch(() => { _rvOut.replaceChildren(); });
-                });
+                            if (n) { _rvOut.replaceChildren(n); _say('Comparison shown below. Names on both sides are candidates only.'); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The file could not be compared.'));
+                        })().catch(() => _say('The file could not be compared.')); },
+                    }) : null;
+                    _rvStatusRef.el = tb ? tb.status : null;
+                    _rvHost.replaceChildren(...(tb ? [tb.root] : []), _rvOut);
+                };
+                _rvHost.appendChild(_rvOut);
+                _ftEclMount.appendChild(_rvHost);
+                void _loadToolbar().catch(() => { _rvHost.replaceChildren(_rvOut); });
+                // The snapshot control (resumable read): pressing it again continues a paused read.
                 const _snBtn = document.createElement('button');
                 _snBtn.type = 'button'; _snBtn.textContent = 'Take field inventory snapshot';
-                _snBtn.setAttribute('style', _rvBtn.getAttribute('style') + 'margin-left:8px;');
+                _snBtn.setAttribute('style', 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:8px 0;');
                 const _snOut = document.createElement('p'); _snOut.setAttribute('role', 'status'); _snOut.setAttribute('aria-live', 'polite');
                 let _snPendingId: string | null = null;   // kept while a read is paused, so pressing the button again CONTINUES it
                 _snBtn.addEventListener('click', () => {
                     _snBtn.disabled = true;
                     void (async () => {
-                        // One click, one request id: a repeated delivery is a replay on the server. The server reads in resumable steps; this loop only repeats the call it is told to repeat.
                         const id = _snPendingId ?? `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`; _snPendingId = id;
                         for (let n = 0; n < 40; n++) {
                             const r = await safeInvoke('ft_collectInventory_v1', { clientRequestId: id }, FT_UI_REQ_ID);
                             if (!(r && r.ok && r.data)) { _snPendingId = null; _snOut.textContent = 'The snapshot could not be taken. Nothing was saved.'; return; }
-                            if (r.data.status === 'IN_PROGRESS') { _snOut.textContent = `Reading fields: ${String(r.data.progress.fieldsRead)} so far.`; continue; }
+                            if (r.data.status === 'IN_PROGRESS') { _snOut.textContent = `Reading: ${String(r.data.progress.fieldsRead)} fields, ${String(r.data.progress.groupsRead)} groups so far.`; continue; }
                             if (r.data.status === 'WAITING_QUOTA') { _snOut.textContent = `Jira asked to wait. Press the button again in about ${String(r.data.retryAfterSeconds)} seconds to continue; nothing is lost.`; return; }
-                            _snPendingId = null; _snOut.textContent = `Snapshot version ${String(r.data.seq)} saved (fields: ${String(r.data.fieldsState)}).`; return;
+                            _snPendingId = null; _snOut.textContent = `Snapshot version ${String(r.data.seq)} saved (fields: ${String(r.data.fieldsState)}).`; await _loadToolbar(); return;
                         }
-                        _snOut.textContent = 'The read is taking many steps. Open the reviews later and take the snapshot again.';
+                        _snOut.textContent = 'The read is taking many steps. Press the button again to continue.';
                     })().catch(() => { _snOut.textContent = 'The snapshot could not be taken. Nothing was saved.'; }).finally(() => { _snBtn.disabled = false; });
                 });
-                _rvHost.append(_rvBtn, _snBtn, _snOut, _rvOut);
-                _ftEclMount.appendChild(_rvHost);
+                _rvHost.prepend(_snBtn, _snOut);
+                _takeSnapshot = () => { _snBtn.click(); };
+                _showAll = () => { void _showKeys(['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getInventorySnapshot_v1', 'ft_getBeforeAfter_v1']).catch(() => _rvOut.replaceChildren()); };
             } catch (cgErr: any) {
                 console.info('[FT_PROOF] UI_COLLECTION_GUIDANCE_NOT_RENDERED=1');
             }

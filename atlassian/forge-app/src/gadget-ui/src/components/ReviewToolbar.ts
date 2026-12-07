@@ -1,0 +1,41 @@
+/**
+ * Review toolbar (R68 objective 4000): a view picker (built-in and saved views, server-built), a save form (name plus review checkboxes from the server's catalogue), and buttons for the inventory
+ * file, the before/after report and the file comparison. RENDER ONLY: names, review lists and limits come from the server; every action is an injected handler; text is set as text. Accessibility: a
+ * fieldset with legends, labelled native controls (select, checkboxes, text input, file input, buttons), a polite status. Nothing is uploaded by the page itself.
+ */
+export interface ViewView { readonly name: string; readonly reviews: ReadonlyArray<{ readonly id: string; readonly key: string; readonly title: string }> }
+export interface ViewsModel { readonly builtIn: readonly ViewView[]; readonly saved: readonly ViewView[]; readonly catalogue: ReadonlyArray<{ readonly id: string; readonly title: string }>; readonly seq: number }
+export interface ToolbarHandlers { onShow(view: ViewView): void; onSave(name: string, reviewIds: string[], expectedSeq: number): void; onDownloadSnapshot(): void; onDownloadReport(): void; onCompareFile(text: string): void }
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => {
+  const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e;
+};
+const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 8px 4px 0;';
+const isView = (v: unknown): v is ViewView => !!v && typeof v === 'object' && typeof (v as ViewView).name === 'string' && Array.isArray((v as ViewView).reviews) && (v as ViewView).reviews.every((r) => r && typeof r.id === 'string' && typeof r.key === 'string' && typeof r.title === 'string');
+export const isViewsModel = (m: unknown): m is ViewsModel => !!m && typeof m === 'object' && Array.isArray((m as ViewsModel).builtIn) && (m as ViewsModel).builtIn.length > 0 && (m as ViewsModel).builtIn.every(isView)
+  && Array.isArray((m as ViewsModel).saved) && (m as ViewsModel).saved.every(isView) && Array.isArray((m as ViewsModel).catalogue) && (m as ViewsModel).catalogue.every((c) => c && typeof c.id === 'string' && typeof c.title === 'string') && Number.isInteger((m as ViewsModel).seq);
+
+/** Returns null for a malformed model: nothing is rendered rather than something invented. `status` is the element the caller updates. */
+export function renderReviewToolbar(m: unknown, h: ToolbarHandlers): { root: HTMLElement; status: HTMLElement } | null {
+  if (!isViewsModel(m)) return null;
+  const root = el('fieldset', { 'data-ft-review-toolbar': '1', style: 'margin:8px 0;border:1px solid #8993a4;border-radius:6px;padding:8px 12px;' });
+  root.appendChild(el('legend', {}, 'Administrator reviews'));
+  const views = [...m.builtIn, ...m.saved];
+  const label = el('label', { for: 'ft-rt-view' }, 'View: '); const select = el('select', { id: 'ft-rt-view' });
+  views.forEach((v, k) => { const o = el('option', { value: String(k) }, `${v.name}${k >= m.builtIn.length ? ' (saved)' : ''}`); select.appendChild(o); });
+  const show = el('button', { type: 'button', style: BTN }, 'Show reviews'); show.addEventListener('click', () => h.onShow(views[Number(select.value)] ?? views[0]));
+  root.append(label, select, show);
+  const status = el('p', { role: 'status', 'aria-live': 'polite', style: 'margin:4px 0;font-size:12px;' });
+  const save = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;' }); save.appendChild(el('legend', {}, 'Save a view'));
+  const nameLabel = el('label', { for: 'ft-rt-name' }, 'Name: '); const name = el('input', { id: 'ft-rt-name', type: 'text', maxlength: '40' });
+  save.append(nameLabel, name);
+  const boxes: Array<{ id: string; box: HTMLInputElement }> = [];
+  for (const c of m.catalogue) { const w = el('label', { style: 'margin-left:10px;white-space:nowrap;' }); const b = el('input', { type: 'checkbox', value: c.id }); w.append(b, document.createTextNode(` ${c.title}`)); save.appendChild(w); boxes.push({ id: c.id, box: b }); }
+  const saveBtn = el('button', { type: 'button', style: BTN }, 'Save view'); saveBtn.addEventListener('click', () => h.onSave(name.value.trim(), boxes.filter((x) => x.box.checked).map((x) => x.id), m.seq));
+  save.appendChild(saveBtn); root.appendChild(save);
+  const dl = el('button', { type: 'button', style: BTN }, 'Download inventory file (JSON)'); dl.addEventListener('click', () => h.onDownloadSnapshot());
+  const rp = el('button', { type: 'button', style: BTN }, 'Download before/after report (text)'); rp.addEventListener('click', () => h.onDownloadReport());
+  const fl = el('label', { for: 'ft-rt-file' }, 'Compare with an inventory file from another site: '); const fi = el('input', { id: 'ft-rt-file', type: 'file', accept: 'application/json,.json' });
+  fi.addEventListener('change', () => { const f = fi.files && fi.files[0]; if (!f) return; void f.text().then((t) => h.onCompareFile(t)); });
+  root.append(dl, rp, el('br'), fl, fi, status);
+  return { root, status };
+}

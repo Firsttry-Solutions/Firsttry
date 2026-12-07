@@ -45,7 +45,8 @@ export async function readSnapshot(kv: KvStore, e: IndexEntry): Promise<(LoadedI
   const listsState = all.includes('INTEGRITY_FAILED') ? 'INTEGRITY_FAILED' : all.includes('RAW_EXPIRED') ? 'RAW_EXPIRED' : 'LOADED';
   return { record: v.value, payload, fields: Array.isArray(f) ? f : null, trashed: Array.isArray(t) ? t : null, groupCatalogue: Array.isArray(g) ? g : null, issueTypes: Array.isArray(it) ? it : null, listsState };
 }
-async function loadList<T>(kv: KvStore, ref: DatasetRef | null): Promise<T[] | 'RAW_EXPIRED' | 'INTEGRITY_FAILED'> {
+/** Raw list as stored (duplicates kept, so the recorded chunk hashes can be re-derived); null reasons are the same as for `loadList`. */
+export async function loadListRaw<T>(kv: KvStore, ref: DatasetRef | null): Promise<T[] | 'RAW_EXPIRED' | 'INTEGRITY_FAILED'> {
   if (ref === null) return [];
   const out: T[] = []; const refs: DatasetRef['chunks'][number][] = [];
   for (const c of ref.chunks) {
@@ -55,9 +56,13 @@ async function loadList<T>(kv: KvStore, ref: DatasetRef | null): Promise<T[] | '
     if (sha256Hex(text) !== c.sha256 || !Array.isArray((v as { items?: unknown }).items)) return 'INTEGRITY_FAILED';
     out.push(...((v as { items: T[] }).items)); refs.push(c);
   }
-  if (datasetHashOf(refs) !== ref.datasetHash) return 'INTEGRITY_FAILED';
+  return datasetHashOf(refs) === ref.datasetHash ? out : 'INTEGRITY_FAILED';
+}
+async function loadList<T>(kv: KvStore, ref: DatasetRef | null): Promise<T[] | 'RAW_EXPIRED' | 'INTEGRITY_FAILED'> {
+  const raw = await loadListRaw<T>(kv, ref);
+  if (typeof raw === 'string') return raw;
   const seen = new Set<string>();   // a read resumed across invocations can see an entry twice when the site changed between pages: the first one wins
-  return out.filter((x) => { const id = (x as unknown as { i: string }).i; if (seen.has(id)) return false; seen.add(id); return true; });
+  return raw.filter((x) => { const id = (x as unknown as { i: string }).i; if (seen.has(id)) return false; seen.add(id); return true; });
 }
 
 export type SaveResult = { status: 'CREATED' | 'REPLAY'; seq: number; recordId: string; contentHash: string } | { status: 'REFUSED'; code: 'HISTORY_LIMIT' | 'RECORD_INVALID' | 'CONFLICT'; detail: string[] };
