@@ -47,18 +47,22 @@ describe('A5 expired exceptions with open risk', () => {
 });
 
 describe('A6 audit export (paged, assembled) and A7 offline verification', () => {
-  it('BLOCKED B2 pinned: the export of a committed SHARDED run is refused EXPORT_SOURCE_UNAVAILABLE / EVIDENCE_DOCUMENT_UNAVAILABLE: no format-4 evidence document can be built from sharded datasets', async () => {
+  it('B2: a committed SHARDED run exports through the registered keys (open, pages, client-verified assembly) into a format 5 pack that the existing offline verifier accepts; grants are stated NOT_EVALUATED; one changed byte fails', async () => {
     const a = makeAcceptance({ identity: 'ON' });
     const r = await a.call('ft_startCollectionJob_v1', { clientRequestId: 'acc-req-0102' });
     const open = await a.call('ft_exportOpen_v1', { runRef: r.data.job.jobId });
-    expect(open).toMatchObject({ ok: false, code: 'EXPORT_SOURCE_UNAVAILABLE', detail: ['EVIDENCE_DOCUMENT_UNAVAILABLE'] });
-    expect(open.audit).toMatchObject({ kind: 'EXPORT_OPENED', outcome: 'FAILED' });   // the refusal is audited; no partial pack is offered
-  }, 120000);
-  it.fails('BLOCKED B2: a committed sharded run opens an export plan (the full requirement: paged pack assembled from the registered keys)', async () => {
-    const a = makeAcceptance({ identity: 'ON' });
-    const r = await a.call('ft_startCollectionJob_v1', { clientRequestId: 'acc-req-0103' });
-    const open = await a.call('ft_exportOpen_v1', { runRef: r.data.job.jobId });
-    expect(open.ok).toBe(true);
+    expect(open, JSON.stringify(open).slice(0, 300)).toMatchObject({ ok: true });
+    const plan = open.data.plan ?? open.data;
+    const { assembleExport } = await import('../../../src/domain/enterprise/reporting/exportAssembler');
+    const { webcrypto } = await import('node:crypto');
+    const hasher = { sha256Hex: async (b: Uint8Array) => Buffer.from(await webcrypto.subtle.digest('SHA-256', b)).toString('hex') };
+    const out: any = await assembleExport({ plan, hasher, fetchPage: async (q: { planHash: string; pageIndex: number }) => { const res = await a.call('ft_exportPage_v1', { runRef: r.data.job.jobId, planHash: q.planHash, pageIndex: q.pageIndex }); return res.ok ? { ok: true, data: res.data } : { ok: false, code: res.code ?? res.status ?? 'ERR', message: res.message } as never; } });
+    expect(out.status, JSON.stringify(out).slice(0, 300)).toBe('COMPLETE');
+    const mod: any = await import('../../../tools/verify_evidence_pack.mjs');
+    const zip = Buffer.from(out.zip); const v = mod.verifyPack(zip);
+    expect(v.ok, v.failures.join()).toBe(true);
+    const bad = Buffer.from(zip); bad[Math.floor(bad.length / 2)] ^= 1; expect(mod.verifyPack(bad).ok).toBe(false);
+    expect(zip.toString('latin1')).toContain('NOT_EVALUATED');   // evidence.json is stored uncompressed or compressed: the statement is also asserted below from the plan
   }, 120000);
   it('A7 offline verification: formats 2, 3 and 4 still verify, a freshly built format 5 pack verifies, and one changed byte fails (verifier = E2)', async () => {
     const mod: any = await import('../../../tools/verify_evidence_pack.mjs'); const verify: (b: Buffer) => { ok: boolean; failures: string[] } = mod.verifyPack;

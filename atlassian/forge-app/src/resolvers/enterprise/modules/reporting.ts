@@ -35,6 +35,7 @@ import { exportOpen, exportPage, type ExportDeps } from '../../../domain/enterpr
 import { EXPORT_MAX_PAGES } from '../../../domain/enterprise/reporting/exportPlan';
 import { NO_GOVERNANCE_EXPORT, UNAVAILABLE_CAMPAIGNS, UNAVAILABLE_DECISIONS, type ReportingPorts } from '../../../domain/enterprise/reporting/readerPorts';
 import { createCollectionStatusReader, createEvidenceReader } from '../../../infra/enterprise/reportingReaders';
+import { createShardedEvidenceDocumentPort } from '../../../infra/enterprise/shardedEvidenceDocument';
 import { createExportSource, type EvidenceDocumentPort } from '../../../infra/enterprise/exportSource';
 import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../../../build/buildIdentityBackend.gen';
 
@@ -58,7 +59,7 @@ export const defaultReportingPorts: ReportingPortsProvider = (deps) => ({
   evidence: createEvidenceReader({ kv: deps.kv, clock: deps.clock }),
   collection: createCollectionStatusReader({ kv: deps.kv, clock: deps.clock }),
   campaigns: UNAVAILABLE_CAMPAIGNS, decisions: UNAVAILABLE_DECISIONS, governanceExport: NO_GOVERNANCE_EXPORT,
-  evidenceDocuments: NO_EVIDENCE_DOCUMENTS, build: { appVersion: BACKEND_APP_VERSION || 'unknown', buildSha: BACKEND_GIT_SHA_SHORT || 'unknown' },
+  evidenceDocuments: createShardedEvidenceDocumentPort(deps.kv), build: { appVersion: BACKEND_APP_VERSION || 'unknown', buildSha: BACKEND_GIT_SHA_SHORT || 'unknown' },
 });
 
 // ---- request parsing -------------------------------------------------------------------------------------------------------------------------------
