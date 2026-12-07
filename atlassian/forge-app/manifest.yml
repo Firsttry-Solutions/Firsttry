@@ -36,7 +36,7 @@ app:
             type: string
       # Collection plane (R66; Lane 2 JobStore). ONE entity holds both record roles because only entities offer conditional transactions and an app may declare 20:
       #   role JOB      one record per collection job, key = job id (8 to 64 characters of [A-Za-z0-9._-]); `seq` is the compare-and-set attribute (create-only on
-      #                 creation, then conditional on seq == expected and written as expected + 1); `phase` ACTIVE or TERMINAL drives the pump scan.
+      #                 creation, then conditional on seq == expected and written as expected + 1); `phase` ACTIVE or TERMINAL drives the pump scan (index `by-phase`: Forge requires exactly ONE range attribute per index, so order is applied in code by createdAt).
       #   role CONTROL  key `installation` (active-job slots, execution lease, quota window) and key `flags` (kill switches); `seq` carries the record's `version`.
       # `record` is the full validated record (a job record is control data, never evidence; hard cap 16 KiB in code, far below the 240 KiB value limit). Epoch
       # milliseconds are `float` (a Custom Entity `integer` is 32-bit, see ftlock). Job records are written with a 90-day TTL; control records are written WITHOUT a
@@ -65,10 +65,9 @@ app:
           record:
             type: any
         indexes:
-          - name: by-phase-updated
+          - name: by-phase
             range:
               - phase
-              - updatedAt
       # Governance cells (R68): decision, approval, exception, remediation and verification records and their lineage heads, written ONLY by conditional entity transactions
       # (create-only keys + head expecting the version read). `value` is the canonical JSON string of the cell (any: the platform limit applies, the code caps it below 240 KiB),
       # `version` the compare-and-set attribute, `family` the key family: the index `by-family` lets the delete-all tool enumerate every cell. Written with the family TTL

@@ -28,3 +28,26 @@ describe('manifest module keys', () => {
     for (const r of refs) expect(fnKeys.has(r), r).toBe(true);
   });
 });
+
+describe('manifest storage entities (forge lint: "Storage entity named index must include exactly one range attribute")', () => {
+  const entities: Array<{ name: string; attributes: Record<string, unknown>; indexes?: Array<{ name: string; range?: string[]; partition?: string[] }> }> = m.app?.storage?.entities ?? m.storage?.entities ?? [];
+  it('declares entities, at most 20, with at most 50 attributes and at most 7 indexes each', () => {
+    expect(entities.length).toBeGreaterThan(0); expect(entities.length).toBeLessThanOrEqual(20);
+    for (const e of entities) { expect(Object.keys(e.attributes).length, e.name).toBeLessThanOrEqual(50); expect((e.indexes ?? []).length, e.name).toBeLessThanOrEqual(7); }
+  });
+  it('every index has exactly one range attribute that the entity declares, and unique names', () => {
+    expect(entities.flatMap((e) => e.indexes ?? []).length).toBeGreaterThanOrEqual(2);
+    for (const e of entities) {
+      const names = (e.indexes ?? []).map((i) => i.name); expect(new Set(names).size, e.name).toBe(names.length);
+      for (const i of e.indexes ?? []) {
+        expect(Array.isArray(i.range) && i.range.length === 1, `${e.name}.${i.name} needs exactly one range attribute`).toBe(true);
+        for (const a of [...(i.range ?? []), ...(i.partition ?? [])]) expect(Object.keys(e.attributes), `${e.name}.${i.name}: ${a}`).toContain(a);
+        expect(i.name, `${e.name} index name`).toMatch(/^[A-Za-z0-9_-]+$/);
+      }
+    }
+  });
+  it('the job index is the one-attribute phase index the code queries', () => {
+    const job = entities.find((e) => e.name === 'ftjob')!; expect(job.indexes).toEqual([{ name: 'by-phase', range: ['phase'] }]);
+    expect(entities.find((e) => e.name === 'ftgov')!.indexes).toEqual([{ name: 'by-family', range: ['family'] }]);
+  });
+});

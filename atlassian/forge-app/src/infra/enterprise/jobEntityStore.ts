@@ -12,7 +12,7 @@
  *
  * What is proven locally and what is not (R66 report): the contract (create-only, compare-and-set, validation on the way in and out, corruption reported as a value,
  * kill at every write) is proven against the harness FakeKvs. The `indexes` syntax of the manifest, the entity QUERY semantics used by the pump scan (index
- * `by-phase-updated`, equality on `phase`) and the error shape of a failed conditional transaction are UNVERIFIED until `forge lint` and a hosted run; this adapter therefore
+ * `by-phase`, equality on `phase`) and the error shape of a failed conditional transaction are UNVERIFIED until `forge lint` and a hosted run; this adapter therefore
  * never relies on the error shape: after ANY transaction error it re-reads the row and decides from the stored `seq` (success by lost response, lost race, or rethrow).
  */
 import { cloneJson } from '../../domain/enterprise/canonical';
@@ -25,7 +25,7 @@ import { controlRecordKey, jobEntityKey, ttlOrNull } from '../../domain/enterpri
 import { isAlreadyExists } from '../kvlock';
 
 export const JOB_ENTITY_NAME = 'ftjob';
-export const JOB_INDEX_NAME = 'by-phase-updated';
+export const JOB_INDEX_NAME = 'by-phase';
 /** Rows read per entity query page and the most rows one scan returns (bounded: a pump scan never walks an unbounded collection). */
 export const SCAN_PAGE_SIZE = 50;
 export const MAX_SCAN_ROWS = 400;
@@ -51,7 +51,7 @@ export interface JobEntityPort {
   create(key: string, row: EntityRow, ttl: TtlSpec | null): Promise<boolean>;
   /** Conditional write: applied only while the stored `seq` equals `expectedSeq`. Returns true when applied; false or a thrown error when it was not (the store re-reads the row and decides, so the error shape does not matter). */
   replace(key: string, row: EntityRow, expectedSeq: number, ttl: TtlSpec | null): Promise<boolean>;
-  /** One page of the rows of a phase through the `by-phase-updated` index, oldest update first. */
+  /** One page of the rows of a phase through the `by-phase` index (order is applied by the caller; the index has one range attribute). */
   listByPhase(phase: 'ACTIVE' | 'TERMINAL', limit: number, cursor: string | null): Promise<{ rows: Array<{ key: string; row: EntityRow }>; nextCursor: string | null }>;
 }
 

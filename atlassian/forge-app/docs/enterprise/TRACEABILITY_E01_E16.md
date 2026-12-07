@@ -77,7 +77,7 @@ Re-labelling each of the 139 rows was not done in this checkpoint; the groups ar
 - **B6** Governance cells and the `ftgov` question. DECISION: `ftgov` is **not** added to the manifest in this checkpoint. The `ftjob` entity can carry the cells (its `record` is
   `any`, `seq` is the conditional attribute, and `GovernanceEntityConfig` already maps entity and attribute names; `tests/runtime/governanceStore.test.ts` runs on the `ftjob`
   schema). What stays unresolved: (1) the production composition still names `ftgov`, so a hosted decision write would fail loudly on the missing entity; (2) the delete-all
-  tool enumerates plain KVS prefixes, and entity-held governance cells are not enumerable by the `by-phase-updated` index (rows without a `phase` are not in it); a `phase`
+  tool enumerates plain KVS prefixes, and entity-held governance cells are not enumerable by the `by-phase` index (rows without a `phase` are not in it); a `phase`
   value for governance rows plus an entity-listing step in the deletion coverage is the smallest fix. Until both are done, governance persistence in production is BLOCKED and
   delete-all would not reach decision records. Not implemented here because it changes the production composition and the deletion tool beyond this checkpoint's scope.
 
