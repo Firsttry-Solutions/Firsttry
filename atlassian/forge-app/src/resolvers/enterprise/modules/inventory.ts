@@ -14,9 +14,9 @@
  * Hosted semantics of the field listing expansions (screensCount, contextsCount, lastUsed) are UNVERIFIED; a missing value is UNKNOWN, never zero.
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
-import { accountSectionAndGroups, advanceFields, advanceTrashed, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
-import { MAX_DRAFT_STEPS, emptySide, listIndex, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
-import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, datasetIdFor, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
+import { accountSectionAndGroups, advanceFields, advanceGroups, advanceIssueTypes, advanceTrashed, schemesOfDeepRun, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
+import { MAX_DRAFT_STEPS, emptySide, listIndex, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type DraftSide, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
+import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, catalogCandidates, datasetIdFor, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
 import { accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
 import { IMPACT_KINDS, type ImpactKind } from '../../../domain/enterprise/inventory/health';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
@@ -56,24 +56,32 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if (draft.step >= MAX_DRAFT_STEPS) return bad(call, 'INVENTORY_STEP_LIMIT');
     const port = portOf();
     const t0 = call.deps.clock.nowMs(); const outOfTime = () => call.deps.clock.nowMs() - t0 > FIELD_TIME_BUDGET_MS;
-    const fid = datasetIdFor(rh, 'fields'), tid = datasetIdFor(rh, 'trashedFields');
+    const fid = datasetIdFor(rh, 'fields'), tid = datasetIdFor(rh, 'trashedFields'), gid = datasetIdFor(rh, 'groupCatalogue'), iid = datasetIdFor(rh, 'issueTypes');
+    type Step = { side: DraftSide; pause: 'TIME_BUDGET' | 'RATE_LIMITED' | null; retryAfterSeconds: number | null; error: string | null };
+    const idle = (side: DraftSide): Step => ({ side, pause: null, retryAfterSeconds: null, error: null });
+    // Lists are advanced in order; a later list starts only when the earlier one is closed (one step budget per call).
     const f = await advanceFields(kv, fid, draft.fields, port, outOfTime);
-    if (f.error) return bad(call, 'INVENTORY_REFUSED', [f.error]);
-    const t = f.side.done ? await advanceTrashed(kv, tid, draft.trashed, port, outOfTime) : { side: draft.trashed, pause: null, retryAfterSeconds: null, pagesRead: 0, error: null as string | null };
-    if (t.error) return bad(call, 'INVENTORY_REFUSED', [t.error]);
-    const next: InventoryDraft = { ...draft, step: draft.step + 1, updatedAtUtc: now, fields: f.side, trashed: t.side };
+    const t: Step = f.error || !f.side.done ? idle(draft.trashed) : await advanceTrashed(kv, tid, draft.trashed, port, outOfTime);
+    const g: Step = f.error || t.error || !t.side.done ? idle(draft.groups ?? emptySide()) : await advanceGroups(kv, gid, draft.groups ?? emptySide(), port, outOfTime);
+    const it: Step = f.error || t.error || g.error || !g.side.done ? idle(draft.issueTypes ?? emptySide()) : await advanceIssueTypes(kv, iid, draft.issueTypes ?? emptySide(), port, outOfTime);
+    const failed = f.error ?? t.error ?? g.error ?? it.error;
+    if (failed) return bad(call, 'INVENTORY_REFUSED', [failed]);
+    const next: InventoryDraft = { ...draft, step: draft.step + 1, updatedAtUtc: now, fields: f.side, trashed: t.side, groups: g.side, issueTypes: it.side };
     if ((await writeDraft(kv, next)) === 'CONFLICT') return { ...bad(call, 'CONFLICT', ['INVENTORY_STEP_TAKEN']), retryable: true };
-    const progress = { fieldsRead: next.fields.count, trashedRead: next.trashed.count, fieldsDone: next.fields.done, trashedDone: next.trashed.done, step: next.step };
-    if (!next.fields.done || !next.trashed.done) {
-      const pause = f.pause ?? t.pause;
-      return ok(call, { status: pause === 'RATE_LIMITED' ? 'WAITING_QUOTA' : 'IN_PROGRESS', continuation: 'CALL_AGAIN_WITH_SAME_CLIENT_REQUEST_ID', retryAfterSeconds: f.retryAfterSeconds ?? t.retryAfterSeconds, progress, reevaluationTriggers: [] });
+    const progress = { fieldsRead: next.fields.count, trashedRead: next.trashed.count, groupsRead: next.groups!.count, issueTypesRead: next.issueTypes!.count, fieldsDone: next.fields.done, trashedDone: next.trashed.done, groupsDone: next.groups!.done, issueTypesDone: next.issueTypes!.done, step: next.step };
+    if (!next.fields.done || !next.trashed.done || !next.groups!.done || !next.issueTypes!.done) {
+      const pause = f.pause ?? t.pause ?? g.pause ?? it.pause;
+      return ok(call, { status: pause === 'RATE_LIMITED' ? 'WAITING_QUOTA' : 'IN_PROGRESS', continuation: 'CALL_AGAIN_WITH_SAME_CLIENT_REQUEST_ID', retryAfterSeconds: f.retryAfterSeconds ?? t.retryAfterSeconds ?? g.retryAfterSeconds ?? it.retryAfterSeconds, progress, reevaluationTriggers: [] });
     }
+    const schemes = await schemesOfDeepRun(kv);
     const acc = await accountSectionAndGroups(kv);
     let built: ReturnType<typeof buildInventoryPayload> | null = null;
     const saved = await saveSnapshot(kv, { clientRequestId, nowIso: now, build: (seq) => (built = buildInventoryPayload({
       seq, runId: acc.status === 'OK' ? acc.runId : null, runContentHash: acc.status === 'OK' ? acc.runContentHash : null, accounts: acc.status === 'OK' ? acc.accounts : null, groupNames: acc.status === 'OK' ? acc.groupNames : null,
       fields: { complete: next.fields.reason === null, reason: next.fields.reason, unreadable: next.fields.unreadable, readCount: next.fields.count, dataset: refOf(fid, next.fields.chunks) },
       trashed: { complete: next.trashed.reason === null, reason: next.trashed.reason, readCount: next.trashed.count, dataset: refOf(tid, next.trashed.chunks) },
+      catalogs: { groups: { complete: next.groups!.reason === null, reason: next.groups!.reason, unreadable: next.groups!.unreadable, readCount: next.groups!.count, dataset: refOf(gid, next.groups!.chunks) },
+        issueTypes: { complete: next.issueTypes!.reason === null, reason: next.issueTypes!.reason, unreadable: next.issueTypes!.unreadable, readCount: next.issueTypes!.count, dataset: refOf(iid, next.issueTypes!.chunks) }, schemes },
     })) });
     if (saved.status === 'REFUSED') return bad(call, saved.code === 'CONFLICT' ? 'CONFLICT' : saved.code === 'HISTORY_LIMIT' ? 'HISTORY_LIMIT' : 'INVENTORY_REFUSED', saved.detail);
     const event = auditOf(call, 'INVENTORY_SNAPSHOT_SAVED', `inventory#${saved.seq}`, saved.status); if (saved.status === 'CREATED') emit(event);
@@ -105,7 +113,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if ('err' in r) return bad(call, r.err);
     let change: ReturnType<typeof diffInventory> | null = null;
     if (r.e.seq > 1) { const prev = await pick(call, r.e.seq - 1); if (!('err' in prev)) change = diffInventory(prev.s, r.s); }
-    const out = { change, seq: r.e.seq, recordId: r.e.recordId, contentHash: r.e.contentHash, createdAtUtc: r.e.createdAtUtc, snapshot: r.s.payload, listsState: r.s.listsState, candidates: r.s.fields === null ? null : fieldCandidates(r.s.fields, call.deps.clock.nowMs()) };
+    const out = { change, seq: r.e.seq, recordId: r.e.recordId, contentHash: r.e.contentHash, createdAtUtc: r.e.createdAtUtc, snapshot: r.s.payload, listsState: r.s.listsState, candidates: r.s.fields === null ? null : fieldCandidates(r.s.fields, call.deps.clock.nowMs()), catalogCandidates: r.s.payload.catalogs ? catalogCandidates(r.s.groupCatalogue ?? null, r.s.payload.groups.state === 'UNKNOWN' || r.s.payload.groups.totalObserved > r.s.payload.groups.names.length ? null : r.s.payload.groups.names, r.s.issueTypes ?? null) : null };
     return ok(call, { ...out, display: snapshotDisplay(out) });
   };
   const diff: EnterpriseHandler = async (request, call) => {

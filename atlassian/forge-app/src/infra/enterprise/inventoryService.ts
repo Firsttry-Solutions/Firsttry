@@ -11,10 +11,10 @@ import type { HttpResponseLike } from '../../domain/enterprise/collection/quotaG
 import { GRANT_LIMITATIONS } from '../../domain/enterprise/grantAnalysis';
 import { newestCommittedRuns } from './reportingReaders';
 import { materializeShardedSnapshot } from './shardedSnapshot';
-import { FIELD_PAGE_SIZE, MAX_FIELD_PAGES, PAGES_PER_STEP, normaliseField, normaliseTrashed, type AccountSection, type FieldEntry } from '../../domain/enterprise/inventory/inventory';
+import { FIELD_PAGE_SIZE, MAX_FIELD_PAGES, PAGES_PER_STEP, normaliseField, normaliseGroup, normaliseIssueType, normaliseTrashed, type AccountSection, type FieldEntry, type GroupEntry, type IssueTypeEntry, type SchemeEntry } from '../../domain/enterprise/inventory/inventory';
 import { appendBatch, type DraftSide } from './inventoryStore';
 
-export interface AdminInventoryPort { fields(startAt: number, max: number): Promise<HttpResponseLike>; trashedFields(startAt: number, max: number): Promise<HttpResponseLike> }
+export interface AdminInventoryPort { fields(startAt: number, max: number): Promise<HttpResponseLike>; trashedFields(startAt: number, max: number): Promise<HttpResponseLike>; groups(startAt: number, max: number): Promise<HttpResponseLike>; issueTypes(): Promise<HttpResponseLike> }
 export const REVIEW_LIMITATIONS: readonly string[] = Object.freeze([
   'Read from the newest committed collection that holds the deep datasets; anything that run could not read is counted and named, never shown as no access.',
   'Group membership, nested groups, application-role membership and issue-level security are not read.',
@@ -109,12 +109,19 @@ export async function advanceSide<T>(kv: KvStore, datasetId: string, side: Draft
   return { side: { nextStartAt: at, done, count: side.count + items.length, unreadable, reason, failures, chunks: [...side.chunks, ...stored.refs] }, pause: done ? null : pause, retryAfterSeconds: retry, pagesRead: pages, error: null };
 }
 export const advanceFields = (kv: KvStore, id: string, side: DraftSide, port: AdminInventoryPort, outOfTime: () => boolean) => advanceSide<FieldEntry>(kv, id, side, (a, m) => port.fields(a, m), normaliseField, outOfTime);
+export const advanceGroups = (kv: KvStore, id: string, side: DraftSide, port: AdminInventoryPort, outOfTime: () => boolean) => advanceSide<GroupEntry>(kv, id, side, (a, m) => port.groups(a, m), normaliseGroup, outOfTime);
+/** /issuetype is not paged: its array is presented as one last page, so the same checkpointed step logic applies. */
+export const advanceIssueTypes = (kv: KvStore, id: string, side: DraftSide, port: AdminInventoryPort, outOfTime: () => boolean) => advanceSide<IssueTypeEntry>(kv, id, side, async (a) => {
+  if (a > 0) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ values: [], isLast: true }), text: async () => '' } as unknown as HttpResponseLike;
+  const r = await port.issueTypes();
+  return { ok: r.ok, status: r.status, headers: r.headers, json: async () => { const b = await r.json(); return { values: Array.isArray(b) ? b : null, isLast: true }; } } as unknown as HttpResponseLike;
+}, normaliseIssueType, outOfTime);
 export const advanceTrashed = (kv: KvStore, id: string, side: DraftSide, port: AdminInventoryPort, outOfTime: () => boolean) => advanceSide(kv, id, side, (a, m) => port.trashedFields(a, m), normaliseTrashed, outOfTime);
 
 // ---- dependency intelligence, drift monitor, health (R68 objective 4000: X03/X04/X05/X08) -------------------------------------------------------------------------------------------
 import type { ProjectAccess } from '../../domain/enterprise/grantAnalysis';
 import { dependencyView, healthQueue, impactOf, HEALTH_STATEMENT, type ImpactKind } from '../../domain/enterprise/inventory/health';
-import { fieldCandidates } from '../../domain/enterprise/inventory/inventory';
+import { catalogCandidates, fieldCandidates } from '../../domain/enterprise/inventory/inventory';
 import { listIndex, readSnapshot } from './inventoryStore';
 import { descriptorOfRun } from './collectionEvaluation';
 import { computeDrift, DRIFT_LIMITATIONS } from '../../domain/enterprise/drift/driftEngine';
@@ -192,6 +199,7 @@ export async function healthView(kv: KvStore, nowMs: number) {
   const acc = await accountSectionAndGroups(kv);
   const idx = (await listIndex(kv)).entries; const last = idx.length > 0 ? await readSnapshot(kv, idx[idx.length - 1]) : null;
   const cand = last && last.fields ? fieldCandidates(last.fields, nowMs) : null;
+  const cc = last && last.payload.catalogs ? catalogCandidates(last.groupCatalogue ?? null, last.payload.groups.state === 'UNKNOWN' || last.payload.groups.totalObserved > last.payload.groups.names.length ? null : last.payload.groups.names, last.issueTypes ?? null) : null;
   const dep = deep.status === 'OK' ? dependencyView(deep.projects) : null;
   const sev: Record<string, number> = {}; if (deep.status === 'OK') for (const f of deep.findings) sev[f.severity] = (sev[f.severity] ?? 0) + 1;
   const queue = healthQueue({
@@ -199,8 +207,17 @@ export async function healthView(kv: KvStore, nowMs: number) {
     findingsBySeverity: deep.status === 'OK' ? sev : null, projectsNotEvaluated: deep.status === 'OK' ? deep.projectsFailed : 0,
     sharedSchemes: dep ? dep.schemes.map((s) => ({ name: s.name, projectCount: s.projectCount })) : [],
     accounts: acc.status === 'OK' ? { total: acc.accounts.total, inactive: acc.accounts.inactive } : null,
-    inventory: last ? { duplicates: cand ? cand.duplicateNameCandidates.length : 0, noScreen: cand ? cand.noScreenCandidates.length : 0, fieldsState: last.payload.fields.state, seq: last.payload.seq } : null,
+    inventory: last ? { duplicates: cand ? cand.duplicateNameCandidates.length : 0, noScreen: cand ? cand.noScreenCandidates.length : 0, fieldsState: last.payload.fields.state, seq: last.payload.seq, groupsNotInGrants: cc && cc.groupsNotInGrants ? cc.groupsNotInGrants.length : null, duplicateIssueTypes: cc ? cc.duplicateIssueTypes.length : 0 } : null,
   });
   return { status: 'OK' as const, statement: HEALTH_STATEMENT, items: queue.slice(0, 50), itemsTotal: queue.length, evidence: deep.status === 'OK' ? { runId: deep.runId, collectedAtUtc: deep.collectedAtUtc } : null,
     financial: { inactiveAccountsObserved: acc.status === 'OK' ? acc.accounts.inactive : null, estimatedSavings: 'UNKNOWN' as const, reason: 'Licence seat counts, product access and price are not read (they need a scope that is not granted); inactive means account state, not unused.' } };
+}
+
+/** The permission schemes of the newest deep run (id, name, number of projects using it), for the inventory snapshot. Counts come from the evaluated projects only. */
+export async function schemesOfDeepRun(kv: KvStore): Promise<{ complete: boolean; reason: string | null; items: SchemeEntry[] } | null> {
+  const d = await deepRun(kv);
+  if (d.status !== 'OK') return null;
+  const m = new Map<string, SchemeEntry>();
+  for (const p of d.projects) { const k = p.schemeId; const cur = m.get(k); m.set(k, { i: k, n: p.schemeName.slice(0, 120), p: (cur?.p ?? 0) + 1 }); }
+  return { complete: d.projectsFailed === 0, reason: d.projectsFailed > 0 ? 'PROJECTS_NOT_EVALUATED' : null, items: [...m.values()] };
 }

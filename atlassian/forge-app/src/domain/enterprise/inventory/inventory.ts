@@ -29,13 +29,33 @@ export interface InventoryPayload {
   readonly groups: { readonly state: SectionState; readonly basis: 'OBSERVED_IN_PERMISSION_SCHEME_GRANTS'; readonly names: readonly string[]; readonly totalObserved: number };
   readonly fields: { readonly state: SectionState; readonly reason: string | null; readonly readCount: number; readonly dataset: DatasetRef | null };
   readonly trashedFields: { readonly state: SectionState; readonly reason: string | null; readonly readCount: number; readonly dataset: DatasetRef | null };
+  /** Optional: absent in a version taken before the catalogues existed (those sections then read as UNKNOWN). */
+  readonly catalogs?: CatalogSections;
 }
+export interface GroupEntry { readonly i: string; readonly n: string }
+export interface IssueTypeEntry { readonly i: string; readonly n: string; readonly s: boolean; readonly h: number | null; readonly p: boolean }
+export interface SchemeEntry { readonly i: string; readonly n: string; readonly p: number }
+export interface ListSection { readonly state: SectionState; readonly reason: string | null; readonly readCount: number; readonly dataset: DatasetRef | null }
+/** R68 batch: catalogues beyond fields, read on current scopes (read:jira-user: /group/bulk; read:jira-work: /issuetype) plus the permission schemes seen in the newest deep run. */
+export interface CatalogSections { readonly groupCatalogue: ListSection; readonly issueTypes: ListSection; readonly schemes: { readonly state: SectionState; readonly reason: string | null; readonly items: readonly SchemeEntry[] } }
+export const MAX_SCHEMES_STORED = 500;
+/** What this inventory CANNOT read with the current scopes, each with the exact missing source (never shown as empty). */
+export const UNAVAILABLE_SOURCES: ReadonlyArray<{ readonly dataset: string; readonly missing: string }> = Object.freeze([
+  { dataset: 'Workflows', missing: 'GET /rest/api/3/workflows/search needs manage:jira-configuration (not granted)' },
+  { dataset: 'Workflow schemes', missing: 'GET /rest/api/3/workflowscheme needs manage:jira-configuration (not granted)' },
+  { dataset: 'Issue type schemes', missing: 'GET /rest/api/3/issuetypescheme needs manage:jira-configuration (not granted)' },
+  { dataset: 'Screens and screen schemes', missing: 'GET /rest/api/3/screens and /screenscheme need manage:jira-project or manage:jira-configuration (not granted)' },
+  { dataset: 'Field contexts and options', missing: 'GET /rest/api/3/field/{id}/context needs manage:jira-configuration (not granted)' },
+  { dataset: 'Group membership', missing: 'GET /rest/api/3/group/member needs manage:jira-configuration (not granted); per-user /user/groups costs one call per user' },
+  { dataset: 'Licence seat counts', missing: 'GET /rest/api/3/license/approximateLicenseCount needs manage:jira-configuration (not granted)' },
+  { dataset: 'User last activity', missing: 'not in the Jira users API; the Atlassian Admin organization API needs an organization key and egress (not granted)' },
+]);
 export interface DatasetRef { readonly datasetId: string; readonly datasetHash: string; readonly chunks: readonly ChunkRef[] }
 export interface TrashedEntry { readonly i: string; readonly n: string; readonly d: string | null }
 /** A snapshot with its lists loaded and verified; `items === null` means the chunks are no longer there (RAW_EXPIRED) or failed verification. */
-export interface LoadedInventory { readonly payload: InventoryPayload; readonly fields: readonly FieldEntry[] | null; readonly trashed: readonly TrashedEntry[] | null; readonly listsState: 'LOADED' | 'RAW_EXPIRED' | 'INTEGRITY_FAILED' }
+export interface LoadedInventory { readonly payload: InventoryPayload; readonly fields: readonly FieldEntry[] | null; readonly trashed: readonly TrashedEntry[] | null; readonly groupCatalogue?: readonly GroupEntry[] | null; readonly issueTypes?: readonly IssueTypeEntry[] | null; readonly listsState: 'LOADED' | 'RAW_EXPIRED' | 'INTEGRITY_FAILED' }
 /** One dataset id per REQUEST and kind (not per sequence): a resumed read keeps writing to the same dataset whichever invocation continues it. */
-export const datasetIdFor = (requestHash: string, kind: 'fields' | 'trashedFields'): string => `ds_${sha256Hex(`ft-inventory-dataset:v2\n${requestHash}\n${kind}`).slice(0, 32)}`;
+export const datasetIdFor = (requestHash: string, kind: 'fields' | 'trashedFields' | 'groupCatalogue' | 'issueTypes'): string => `ds_${sha256Hex(`ft-inventory-dataset:v2\n${requestHash}\n${kind}`).slice(0, 32)}`;
 
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null);
@@ -60,6 +80,34 @@ export function normaliseTrashed(raw: unknown): { i: string; n: string; d: strin
   return { i: id, n: str(o.name, 120), d: typeof o.trashedDate === 'string' && DATE.test(o.trashedDate) ? o.trashedDate.slice(0, 10) : null };
 }
 
+export function normaliseGroup(raw: unknown): GroupEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as { groupId?: unknown; name?: unknown };
+  const name = str(o.name, 120); const id = typeof o.groupId === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(o.groupId) ? o.groupId : '';
+  if (name === '' || id === '' || containsDirectIdentifier(name)) return null;   // a group without an id cannot be matched later; an identifier-shaped name is never stored
+  return { i: id, n: name };
+}
+export function normaliseIssueType(raw: unknown): IssueTypeEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as { id?: unknown; name?: unknown; subtask?: unknown; hierarchyLevel?: unknown; scope?: unknown };
+  const id = typeof o.id === 'string' ? o.id : typeof o.id === 'number' ? String(o.id) : ''; if (!/^[0-9]{1,20}$/.test(id)) return null;
+  const name = str(o.name, 120); if (name === '' || containsDirectIdentifier(name)) return null;
+  return { i: id, n: name, s: o.subtask === true, h: Number.isSafeInteger(o.hierarchyLevel) ? (o.hierarchyLevel as number) : null, p: !!o.scope && typeof o.scope === 'object' };
+}
+export interface CatalogCandidates {
+  readonly groupsNotInGrants: ReadonlyArray<{ readonly id: string; readonly name: string; readonly label: 'OBSERVED_IN_CATALOGUE_NOT_IN_PERMISSION_GRANTS'; readonly membership: 'UNKNOWN'; readonly useElsewhere: 'UNKNOWN' }> | null;
+  readonly duplicateIssueTypes: ReadonlyArray<{ readonly name: string; readonly ids: readonly string[]; readonly label: 'OBSERVED_SAME_NAME' }>;
+  readonly statement: string;
+}
+export const CATALOG_STATEMENT = 'A group not seen in a permission-scheme grant may still have members and be used in workflows, filters, notifications or apps; membership is not read. Issue types with the same name may be intended (project-scoped types). These are leads to check, not findings.';
+export function catalogCandidates(groups: readonly GroupEntry[] | null, observedGrantGroups: readonly string[] | null, issueTypes: readonly IssueTypeEntry[] | null): CatalogCandidates {
+  const seen = observedGrantGroups === null ? null : new Set(observedGrantGroups.map((g) => g.toLowerCase()));
+  const notIn = groups === null || seen === null ? null : groups.filter((g) => !seen.has(g.n.toLowerCase())).map((g) => ({ id: g.i, name: g.n, label: 'OBSERVED_IN_CATALOGUE_NOT_IN_PERMISSION_GRANTS' as const, membership: 'UNKNOWN' as const, useElsewhere: 'UNKNOWN' as const })).sort((a, b) => (a.name < b.name ? -1 : 1));
+  const by = new Map<string, IssueTypeEntry[]>(); for (const t of issueTypes ?? []) { const k = normName(t.n); if (k !== '') by.set(k, [...(by.get(k) ?? []), t]); }
+  const dup = [...by.values()].filter((g) => g.length > 1).map((g) => ({ name: g[0].n, ids: g.map((t) => t.i).sort(), label: 'OBSERVED_SAME_NAME' as const })).sort((a, b) => (a.name < b.name ? -1 : 1));
+  return { groupsNotInGrants: notIn, duplicateIssueTypes: dup, statement: CATALOG_STATEMENT };
+}
+
 const normName = (n: string): string => n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 export interface FieldCandidates {
   readonly duplicateNameCandidates: ReadonlyArray<{ readonly name: string; readonly fieldIds: readonly string[]; readonly label: 'OBSERVED_SAME_NAME_AND_TYPE' }>;
@@ -79,9 +127,19 @@ export function fieldCandidates(fields: readonly FieldEntry[], nowMs: number, re
   return { duplicateNameCandidates: dup, noScreenCandidates: none, usageUnknown: custom.filter((f) => f.s === null).length, statement: CANDIDATE_STATEMENT };
 }
 
+const listSection = (x: { complete: boolean; reason: string | null; unreadable: number; readCount: number; dataset: DatasetRef | null } | null, missing: string): ListSection =>
+  (x === null ? { state: 'UNKNOWN', reason: missing, readCount: 0, dataset: null } : { state: x.complete && x.unreadable === 0 ? 'COMPLETE' : 'PARTIAL', reason: x.unreadable > 0 && x.complete ? 'UNREADABLE_ENTRIES' : x.reason, readCount: x.readCount, dataset: x.dataset });
+function catalogSections(c: NonNullable<Parameters<typeof buildInventoryPayload>[0]['catalogs']>): CatalogSections {
+  const sch = c.schemes;
+  const items = sch ? [...sch.items].sort((a, b) => (a.i < b.i ? -1 : 1)).slice(0, MAX_SCHEMES_STORED) : [];
+  return { groupCatalogue: listSection(c.groups, 'GROUPS_NOT_READ'), issueTypes: listSection(c.issueTypes, 'ISSUE_TYPES_NOT_READ'),
+    schemes: sch === null ? { state: 'UNKNOWN', reason: 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS', items: [] } : { state: sch.complete && sch.items.length <= MAX_SCHEMES_STORED ? 'COMPLETE' : 'PARTIAL', reason: sch.items.length > MAX_SCHEMES_STORED ? 'RECORD_BUDGET' : sch.reason, items } };
+}
+
 /** Builds the payload from lists that are ALREADY packed into datasets. The section is COMPLETE only when the read finished and every entry was readable. */
 export function buildInventoryPayload(i: {
   seq: number; runId: string | null; runContentHash: string | null; accounts: AccountSection | null; groupNames: readonly string[] | null;
+  catalogs?: { groups: { complete: boolean; reason: string | null; unreadable: number; readCount: number; dataset: DatasetRef | null } | null; issueTypes: { complete: boolean; reason: string | null; unreadable: number; readCount: number; dataset: DatasetRef | null } | null; schemes: { complete: boolean; reason: string | null; items: readonly SchemeEntry[] } | null };
   fields: { complete: boolean; reason: string | null; unreadable: number; readCount: number; dataset: DatasetRef | null } | null; trashed: { complete: boolean; reason: string | null; readCount: number; dataset: DatasetRef | null } | null;
 }): InventoryPayload {
   const groups = [...new Set(i.groupNames ?? [])].sort();
@@ -90,6 +148,7 @@ export function buildInventoryPayload(i: {
     accounts: i.accounts ?? { state: 'UNKNOWN', total: 0, active: 0, inactive: 0, byType: {} },
     groups: { state: i.groupNames === null ? 'UNKNOWN' : 'PARTIAL', basis: 'OBSERVED_IN_PERMISSION_SCHEME_GRANTS', names: groups.slice(0, MAX_GROUPS_STORED), totalObserved: groups.length },
     fields: { state: i.fields === null ? 'UNKNOWN' : i.fields.complete && i.fields.unreadable === 0 ? 'COMPLETE' : 'PARTIAL', reason: i.fields === null ? 'FIELDS_NOT_READ' : i.fields.unreadable > 0 && i.fields.complete ? 'UNREADABLE_ENTRIES' : i.fields.reason, readCount: i.fields?.readCount ?? 0, dataset: i.fields?.dataset ?? null },
+    ...(i.catalogs ? { catalogs: catalogSections(i.catalogs) } : {}),
     trashedFields: { state: i.trashed === null ? 'UNKNOWN' : i.trashed.complete ? 'COMPLETE' : 'PARTIAL', reason: i.trashed === null ? 'TRASHED_NOT_READ' : i.trashed.reason, readCount: i.trashed?.readCount ?? 0, dataset: i.trashed?.dataset ?? null },
   };
 }
@@ -101,7 +160,7 @@ export function validateInventoryPayload(p: unknown): p is InventoryPayload {
 }
 
 export type SectionDiff<T> = { status: 'COMPARED'; added: T[]; removed: T[]; changed: Array<{ id: string; changes: string[] }> } | { status: 'NOT_COMPARABLE'; reason: string };
-export interface InventoryDiff { readonly fromSeq: number; readonly toSeq: number; readonly accounts: { status: 'COMPARED'; delta: { total: number; active: number; inactive: number } } | { status: 'NOT_COMPARABLE'; reason: string }; readonly groups: SectionDiff<string>; readonly fields: SectionDiff<{ id: string; name: string }>; readonly trashedFields: SectionDiff<{ id: string; name: string }>; readonly diffHash: string; readonly statement: string }
+export interface InventoryDiff { readonly fromSeq: number; readonly toSeq: number; readonly accounts: { status: 'COMPARED'; delta: { total: number; active: number; inactive: number } } | { status: 'NOT_COMPARABLE'; reason: string }; readonly groups: SectionDiff<string>; readonly fields: SectionDiff<{ id: string; name: string }>; readonly trashedFields: SectionDiff<{ id: string; name: string }>; readonly groupCatalogue: SectionDiff<{ id: string; name: string }>; readonly issueTypes: SectionDiff<{ id: string; name: string }>; readonly schemes: SectionDiff<{ id: string; name: string }>; readonly diffHash: string; readonly statement: string }
 export const DIFF_STATEMENT = 'Differences are between two observed inventories. A section that was not complete on both sides is NOT_COMPARABLE; no change is inferred from missing data, and who changed anything is not known.';
 
 function listDiff<T extends { id: string; name: string; sig: string }>(a: T[], b: T[], aOk: boolean, bOk: boolean, label: string): SectionDiff<{ id: string; name: string }> {
@@ -125,6 +184,11 @@ export function diffInventory(fromL: LoadedInventory, toL: LoadedInventory): Inv
     : { status: 'COMPARED', added: to.groups.names.filter((g) => !from.groups.names.includes(g)), removed: from.groups.names.filter((g) => !to.groups.names.includes(g)), changed: [] };
   const fields = listDiff((fromL.fields ?? []).map(fe), (toL.fields ?? []).map(fe), from.fields.state === 'COMPLETE' && fromL.fields !== null, to.fields.state === 'COMPLETE' && toL.fields !== null, 'FIELDS');
   const trashedFields = listDiff((fromL.trashed ?? []).map(te), (toL.trashed ?? []).map(te), from.trashedFields.state === 'COMPLETE' && fromL.trashed !== null, to.trashedFields.state === 'COMPLETE' && toL.trashed !== null, 'TRASHED');
-  const body = { fromSeq: from.seq, toSeq: to.seq, accounts, groups, fields, trashedFields };
+  const ge = (g: GroupEntry) => ({ id: g.i, name: g.n, sig: g.n }), ie = (t: IssueTypeEntry) => ({ id: t.i, name: t.n, sig: [t.n, '', '', '', t.s, t.h].join('|') }), se = (x: SchemeEntry) => ({ id: x.i, name: x.n, sig: x.n });
+  const fc = from.catalogs, tc = to.catalogs;
+  const groupCatalogue = listDiff((fromL.groupCatalogue ?? []).map(ge), (toL.groupCatalogue ?? []).map(ge), fc?.groupCatalogue.state === 'COMPLETE' && !!fromL.groupCatalogue, tc?.groupCatalogue.state === 'COMPLETE' && !!toL.groupCatalogue, 'GROUP_CATALOGUE');
+  const issueTypes = listDiff((fromL.issueTypes ?? []).map(ie), (toL.issueTypes ?? []).map(ie), fc?.issueTypes.state === 'COMPLETE' && !!fromL.issueTypes, tc?.issueTypes.state === 'COMPLETE' && !!toL.issueTypes, 'ISSUE_TYPES');
+  const schemes = listDiff((fc?.schemes.items ?? []).map(se), (tc?.schemes.items ?? []).map(se), fc?.schemes.state === 'COMPLETE', tc?.schemes.state === 'COMPLETE', 'SCHEMES');
+  const body = { fromSeq: from.seq, toSeq: to.seq, accounts, groups, fields, trashedFields, groupCatalogue, issueTypes, schemes };
   return { ...body, diffHash: sha256Hex(canonicalJson(body)), statement: DIFF_STATEMENT };
 }

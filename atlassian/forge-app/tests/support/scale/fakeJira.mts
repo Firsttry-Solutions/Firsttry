@@ -79,7 +79,7 @@ export class FakeJira {
   private readonly perSecond = new Map<string, number>();
 
   /** R68 inventory: the field catalogue served by /field/search and /field/search/trashed (empty unless a test sets it). `failAfterPages` makes the field listing answer 500 after that many pages. */
-  fieldData: { fields: unknown[]; trashed: unknown[]; failAfterPages: number | null; pagesServed: number; rateLimitAfterPages: number | null } = { fields: [], trashed: [], failAfterPages: null, pagesServed: 0, rateLimitAfterPages: null };
+  fieldData: { groups: unknown[]; issueTypes: unknown[]; fields: unknown[]; trashed: unknown[]; failAfterPages: number | null; pagesServed: number; rateLimitAfterPages: number | null } = { groups: [], issueTypes: [], fields: [], trashed: [], failAfterPages: null, pagesServed: 0, rateLimitAfterPages: null };
   private current: SyntheticTenant;
   constructor(private readonly ctx: HarnessContext, tenant: SyntheticTenant, opts: FakeJiraOptions = {}) {
     this.current = tenant;
@@ -114,6 +114,15 @@ export class FakeJira {
         const startAt = Number(q.get('startAt') ?? 0), max = Math.min(Number(q.get('maxResults') ?? 50), 1000);
         const size = this.shortPage(startAt) ? Math.max(1, Math.floor(max * 0.6)) : max;
         return { status: 200, body: t.accounts.slice(startAt, startAt + size).map((a) => ({ accountId: a.accountId, accountType: a.accountType, active: a.active })) };
+      } };
+    }
+    if (p === '/rest/api/3/issuetype') return { label: 'issuetype', latencyKey: 'projects', run: () => (identity !== 'user' ? { status: 403, body: {} } : { status: 200, body: this.fieldData.issueTypes }) };
+    if (p === '/rest/api/3/group/bulk') {
+      return { label: 'group/bulk', latencyKey: 'groups', run: () => {
+        if (identity !== 'user') return { status: 403, body: {} };
+        const startAt = Number(q.get('startAt') ?? 0), max = Math.min(Number(q.get('maxResults') ?? 50), 100);
+        const values = this.fieldData.groups.slice(startAt, startAt + max);
+        return { status: 200, body: { startAt, maxResults: max, total: this.fieldData.groups.length, isLast: startAt + values.length >= this.fieldData.groups.length, values } };
       } };
     }
     if (p === '/rest/api/3/field/search' || p === '/rest/api/3/field/search/trashed') {

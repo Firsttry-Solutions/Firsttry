@@ -39,6 +39,7 @@ export function snapshotDisplay(s: any): ReviewDisplay {
       { heading: `Possible duplicates (${c.duplicateNameCandidates.length})`, rows: cap(c.duplicateNameCandidates as any[], 25).map((d) => row('ATTENTION', `Same name and type: ${d.name}`, `Fields: ${d.fieldIds.join(', ')}. Redundancy is not established.`)) },
       { heading: `Observed on no screen (${c.noScreenCandidates.length})`, rows: cap(c.noScreenCandidates as any[], 25).map((x) => row('ATTENTION', `${x.name} (${x.id})`, `Use in automation, filters, apps and issues: UNKNOWN. Last used: ${x.lastUsedDate ?? x.lastUsed}.`)) },
       { heading: 'Not known', rows: [row('UNKNOWN', `Screen count not read for ${c.usageUnknown} field(s)`, 'They cannot be a candidate.')] },
+      ...catalogSections(s),
       ...(s.change ? [changeSection(s.change)] : []),
     ],
   };
@@ -78,5 +79,24 @@ function changeSection(d: any): ReviewSection {
     ...cap(f.added as any[], 10).map((x) => row('OBSERVED', `Added: ${x.name} (${x.id})`, 'Who added it is not known.')),
     ...cap(f.removed as any[], 10).map((x) => row('ATTENTION', `Removed: ${x.name} (${x.id})`, 'Who removed it is not known.')),
     ...cap(f.changed as any[], 10).map((x) => row('OBSERVED', `Changed: ${x.id}`, x.changes.join(', '))),
+    ...([['Groups', d.groupCatalogue], ['Issue types', d.issueTypes], ['Permission schemes', d.schemes]] as Array<[string, any]>).map(([label, x]) => (x && x.status === 'COMPARED' ? row('OBSERVED', `${label}: added ${x.added.length}, removed ${x.removed.length}, changed ${x.changed.length}`, 'Who changed them is not known.') : row('UNKNOWN', `${label}: not comparable`, String(x?.reason ?? 'Not in one of the versions.')))),
   ] };
+}
+
+import { UNAVAILABLE_SOURCES } from './inventory';
+function catalogSections(s: any): ReviewSection[] {
+  const c = s.snapshot.catalogs; const cc = s.catalogCandidates;
+  const out: ReviewSection[] = [];
+  if (!c) return [{ heading: 'Groups, issue types and schemes', rows: [row('UNKNOWN', 'Not in this version', 'Take a new snapshot to include them.')] }];
+  const st = (x: any) => (x.state === 'COMPLETE' ? 'OBSERVED' : 'ATTENTION') as RowState;
+  out.push({ heading: 'Catalogue coverage', rows: [
+    row(st(c.groupCatalogue), `Groups: ${c.groupCatalogue.state}`, `${c.groupCatalogue.readCount} read${c.groupCatalogue.reason ? `. Reason: ${c.groupCatalogue.reason}` : ''}. Membership: UNKNOWN.`),
+    row(st(c.issueTypes), `Issue types: ${c.issueTypes.state}`, `${c.issueTypes.readCount} read${c.issueTypes.reason ? `. Reason: ${c.issueTypes.reason}` : ''}.`),
+    row(st(c.schemes), `Permission schemes: ${c.schemes.state}`, `${c.schemes.items.length} seen in the newest full collection${c.schemes.reason ? `. Reason: ${c.schemes.reason}` : ''}.`) ] });
+  if (cc) {
+    out.push({ heading: `Groups not seen in permission grants (${cc.groupsNotInGrants === null ? 'not available' : cc.groupsNotInGrants.length})`, rows: cc.groupsNotInGrants === null ? [row('UNKNOWN', 'Cannot be listed', 'Needs the group catalogue and an evaluated full collection.')] : cap(cc.groupsNotInGrants as any[], 25).map((g) => row('ATTENTION', g.name, 'Membership and use elsewhere: UNKNOWN. Not a finding.')) });
+    out.push({ heading: `Issue types sharing a name (${cc.duplicateIssueTypes.length})`, rows: cap(cc.duplicateIssueTypes as any[], 25).map((d) => row('ATTENTION', d.name, `Types: ${d.ids.join(', ')}. May be intended.`)) });
+  }
+  out.push({ heading: 'Not readable with the current scopes', rows: UNAVAILABLE_SOURCES.map((u) => row('UNKNOWN', u.dataset, `Missing source: ${u.missing}.`)) });
+  return out;
 }

@@ -12,7 +12,7 @@ import { KEY_FAMILIES, chunkKey, policyVersionKey, recordKey, ttlFor } from '../
 import { datasetHashOf, packChunks, type BuiltChunk, type ChunkRef } from '../../domain/enterprise/shardedEvidence';
 import { NO_ACTOR } from '../../domain/enterprise/actorRef';
 import { canonicalJson, sha256Hex } from '../../domain/enterprise/canonical';
-import { validateInventoryPayload, type DatasetRef, type FieldEntry, type InventoryPayload, type LoadedInventory, type TrashedEntry } from '../../domain/enterprise/inventory/inventory';
+import { validateInventoryPayload, type DatasetRef, type FieldEntry, type GroupEntry, type IssueTypeEntry, type InventoryPayload, type LoadedInventory, type TrashedEntry } from '../../domain/enterprise/inventory/inventory';
 import { isAlreadyExists } from '../kvlock';
 
 export const INVENTORY_INDEX_ID = '_inventory-index';
@@ -40,8 +40,10 @@ export async function readSnapshot(kv: KvStore, e: IndexEntry): Promise<(LoadedI
   if (!v.ok || v.value.recordId !== e.recordId || v.value.contentHash !== e.contentHash || !validateInventoryPayload(v.value.payload)) return null;
   const payload = v.value.payload as unknown as InventoryPayload;
   const f = await loadList<FieldEntry>(kv, payload.fields.dataset), t = await loadList<TrashedEntry>(kv, payload.trashedFields.dataset);
-  const listsState = f === 'INTEGRITY_FAILED' || t === 'INTEGRITY_FAILED' ? 'INTEGRITY_FAILED' : f === 'RAW_EXPIRED' || t === 'RAW_EXPIRED' ? 'RAW_EXPIRED' : 'LOADED';
-  return { record: v.value, payload, fields: Array.isArray(f) ? f : null, trashed: Array.isArray(t) ? t : null, listsState };
+  const g = payload.catalogs ? await loadList<GroupEntry>(kv, payload.catalogs.groupCatalogue.dataset) : null, it = payload.catalogs ? await loadList<IssueTypeEntry>(kv, payload.catalogs.issueTypes.dataset) : null;
+  const all = [f, t, g, it];
+  const listsState = all.includes('INTEGRITY_FAILED') ? 'INTEGRITY_FAILED' : all.includes('RAW_EXPIRED') ? 'RAW_EXPIRED' : 'LOADED';
+  return { record: v.value, payload, fields: Array.isArray(f) ? f : null, trashed: Array.isArray(t) ? t : null, groupCatalogue: Array.isArray(g) ? g : null, issueTypes: Array.isArray(it) ? it : null, listsState };
 }
 async function loadList<T>(kv: KvStore, ref: DatasetRef | null): Promise<T[] | 'RAW_EXPIRED' | 'INTEGRITY_FAILED'> {
   if (ref === null) return [];
@@ -80,12 +82,13 @@ export const refOf = (id: string, refs: readonly ChunkRef[]): DatasetRef | null 
 // ---- the resumable read: a draft is a chain of small create-only steps (a checkpoint per invocation) --------------------------------------------------------------------------------
 export const MAX_DRAFT_STEPS = 80;
 export interface DraftSide { readonly nextStartAt: number; readonly done: boolean; readonly count: number; readonly unreadable: number; readonly reason: string | null; readonly failures: number; readonly chunks: readonly ChunkRef[] }
-export interface InventoryDraft { readonly schema: 'ft.inventory-draft@1'; readonly requestHash: string; readonly step: number; readonly startedAtUtc: string; readonly updatedAtUtc: string; readonly fields: DraftSide; readonly trashed: DraftSide }
+export interface InventoryDraft { readonly schema: 'ft.inventory-draft@1'; readonly requestHash: string; readonly step: number; readonly startedAtUtc: string; readonly updatedAtUtc: string; readonly fields: DraftSide; readonly trashed: DraftSide; readonly groups?: DraftSide; readonly issueTypes?: DraftSide }
 export const emptySide = (): DraftSide => ({ nextStartAt: 0, done: false, count: 0, unreadable: 0, reason: null, failures: 0, chunks: [] });
 const draftId = (rh: string) => `_inventory-draft-${rh.slice(0, 24)}`;
 const validSide = (x: unknown): x is DraftSide => !!x && typeof x === 'object' && Number.isInteger((x as DraftSide).nextStartAt) && (x as DraftSide).nextStartAt >= 0 && typeof (x as DraftSide).done === 'boolean' && Number.isInteger((x as DraftSide).count)
   && Number.isInteger((x as DraftSide).unreadable) && Number.isInteger((x as DraftSide).failures) && Array.isArray((x as DraftSide).chunks) && ((x as DraftSide).reason === null || typeof (x as DraftSide).reason === 'string');
-const validDraft = (d: unknown, rh: string): d is InventoryDraft => !!d && typeof d === 'object' && (d as InventoryDraft).schema === 'ft.inventory-draft@1' && (d as InventoryDraft).requestHash === rh && Number.isInteger((d as InventoryDraft).step) && validSide((d as InventoryDraft).fields) && validSide((d as InventoryDraft).trashed);
+const validDraft = (d: unknown, rh: string): d is InventoryDraft => !!d && typeof d === 'object' && (d as InventoryDraft).schema === 'ft.inventory-draft@1' && (d as InventoryDraft).requestHash === rh && Number.isInteger((d as InventoryDraft).step) && validSide((d as InventoryDraft).fields) && validSide((d as InventoryDraft).trashed)
+  && ((d as InventoryDraft).groups === undefined || validSide((d as InventoryDraft).groups)) && ((d as InventoryDraft).issueTypes === undefined || validSide((d as InventoryDraft).issueTypes));
 export async function readLatestDraft(kv: KvStore, rh: string): Promise<{ draft: InventoryDraft | null; invalid: boolean }> {
   const prefix = `${KEY_FAMILIES.POLICY_VERSION.prefix}${draftId(rh)}:`;
   let cursor: string | null = null, last: string | null = null;

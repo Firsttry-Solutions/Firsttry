@@ -41,7 +41,7 @@ export interface HealthInput {
   readonly findingsBySeverity: Readonly<Record<string, number>> | null; readonly projectsNotEvaluated: number;
   readonly sharedSchemes: ReadonlyArray<{ name: string; projectCount: number }>;
   readonly accounts: { total: number; inactive: number } | null;
-  readonly inventory: { duplicates: number; noScreen: number; fieldsState: string; seq: number } | null;
+  readonly inventory: { duplicates: number; noScreen: number; fieldsState: string; seq: number; groupsNotInGrants?: number | null; duplicateIssueTypes?: number } | null;
 }
 export const HEALTH_STATEMENT = 'A prioritised work queue from observed data, by fixed rules. It is not a score, a rating or a compliance result. Items marked UNKNOWN say what could not be established. Estimated savings are not computed: licence and price data are not read.';
 export const STALE_DAYS = 7;
@@ -71,6 +71,8 @@ export function healthQueue(i: HealthInput): HealthItem[] {
     if (i.inventory.duplicates > 0) q.push({ priority: 'P3', category: 'INVENTORY', basis: 'OBSERVED', title: `${i.inventory.duplicates} group(s) of custom fields share name and type`, why: 'Possible duplicates; redundancy is not established.', nextStep: 'Compare their use before any consolidation.' });
     if (i.inventory.noScreen > 0) q.push({ priority: 'P3', category: 'INVENTORY', basis: 'OBSERVED', title: `${i.inventory.noScreen} custom field(s) observed on no screen`, why: 'Use in automation, filters, apps and issues is UNKNOWN.', nextStep: 'Check usage before any clean-up.' });
   }
+  if (i.inventory && typeof i.inventory.groupsNotInGrants === 'number' && i.inventory.groupsNotInGrants > 0) q.push({ priority: 'P3', category: 'INVENTORY', basis: 'OBSERVED', title: `${i.inventory.groupsNotInGrants} group(s) not seen in permission grants`, why: 'Membership and use in workflows, filters or notifications are not read, so this is a lead only.', nextStep: 'Check membership and use in Jira user management before any clean-up.' });
+  if (i.inventory && (i.inventory.duplicateIssueTypes ?? 0) > 0) q.push({ priority: 'P3', category: 'INVENTORY', basis: 'OBSERVED', title: `${i.inventory.duplicateIssueTypes} issue type name(s) used more than once`, why: 'May be project-scoped types and intended.', nextStep: 'Review them in Jira issue types.' });
   const order = { P1: 0, P2: 1, P3: 2 } as const;
   return q.map((x, k) => ({ x, k })).sort((a, b) => order[a.x.priority] - order[b.x.priority] || a.k - b.k).map((e) => e.x);
 }
