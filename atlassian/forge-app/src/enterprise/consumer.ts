@@ -12,4 +12,4 @@ export function createConsumerEntry(portsFor: (context: unknown) => CollectionPo
   };
 }
 
-export const handler = createConsumerEntry((context) => (require('../infra/enterprise/collectionForge') as typeof import('../infra/enterprise/collectionForge')).forgeCollectionPorts(context));
+export const handler = createConsumerEntry((context) => (require('../infra/enterprise/collectionForge') as typeof import('../infra/enterprise/collectionForge')).forgeCollectionPorts(context), { retry: (o) => (require('../infra/enterprise/queueForge') as typeof import('../infra/enterprise/queueForge')).createForgeInvocationErrorFactory().retry(o) });   // lazy: the platform binding loads only when a retry is needed

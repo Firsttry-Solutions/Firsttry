@@ -56,7 +56,7 @@ async function measure(cls: Cls) {
 }
 async function measureAdminAndKill(cls: Cls) {
   // (b) administrator job through the registered resolver, continued with the same clientRequestId until terminal
-  const a = makeAcceptance({ tenant: cls, sizeClass: cls }); (a.rt.ports as any).queue = createUnboundQueuePort();   // PRODUCTION configuration: @forge/events is not approved, every push fails loudly
+  const a = makeAcceptance({ tenant: cls, sizeClass: cls }); (a.rt.ports as any).queue = createUnboundQueuePort();   // UI-only path: no queue available (also the case if a push fails)
   const t0 = a.rt.world.clock.now(); let calls = 0; let last: any = null;
   while (calls++ < 600) {
     last = await a.call('ft_startCollectionJob_v1', { clientRequestId: `cap-admin-${cls}-0001`, collectionKind: 'SHALLOW' });
@@ -71,8 +71,8 @@ async function measureAdminAndKill(cls: Cls) {
   const idOf = () => b.rt.jobKeys()[0]?.slice('ft:gov:v1:ejob:'.length); let r2 = 0;
   while (r2++ < 80 && !isTerminalState((await b.rt.store.getJob(idOf()!))!.state)) { await b.rt.world.advance(HOUR); await b.rt.pump(); await b.rt.drain(); }
   const adminWithPump = { startedOk: started?.ok === true, state: (await b.rt.store.getJob(idOf()!))!.state, pumpRounds: r2 - 1, virtualElapsedMs: b.rt.world.clock.now() - s0, jiraCalls: b.rt.world.meter.jira.calls, jiraPoints: b.rt.world.meter.jira.points };
-  // (b3) PRODUCTION configuration, scheduled: the pump admits a job, but without the queue nothing runs it
-  const c = makeAcceptance({ tenant: cls, sizeClass: cls }); (c.rt.ports as any).queue = createUnboundQueuePort();
+  // (b3) queue push failing, scheduled: the pump admits a job, but without a working queue nothing runs it
+  const c = makeAcceptance({ tenant: cls, sizeClass: cls }); (c.rt.ports as any).queue = createUnboundQueuePort();   // FAILURE INJECTION: every queue push fails (R68: the real queue is bound in production; this is the platform-fault case)
   await c.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true });
   const c0 = c.rt.world.clock.now(); const cid = () => c.rt.jobKeys()[0]?.slice('ft:gov:v1:ejob:'.length); let r3 = 0;
   await c.rt.pump();
@@ -102,7 +102,7 @@ describe('integrated capacity acceptance (MEASURED_IN_HARNESS)', () => {
       // not a pass): the supported way to collect large and xl is the scheduled collection (pump + queue consumer). The state is pinned so a change in either direction is noticed.
       if (cls === 'small' || cls === 'medium') expect(r.admin.state).toBe('COMMITTED'); else expect(['PARTIAL', 'FAILED']).toContain(r.admin.state);
       expect(r.adminWithPump.startedOk).toBe(true); expect(r.adminWithPump.state).toBe('COMMITTED');
-      // PRODUCTION configuration (no approved queue): the scheduled job is admitted but never executed: BLOCKED(approval) pinned, not a pass
+      // queue pushes failing: the scheduled job is admitted but never executed (pinned fault behaviour)
       expect(r.productionScheduled).toMatchObject({ state: 'ABANDONED', terminalReason: 'EXPIRED', jiraCalls: 0, queuePushesAccepted: 0 });
     }, 900_000);
   }

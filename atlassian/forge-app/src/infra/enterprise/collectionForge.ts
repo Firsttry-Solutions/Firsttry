@@ -13,7 +13,7 @@ import type { ChainPort } from '../../domain/enterprise/kvPort';
 import { buildEnterpriseRuntime } from './deletionWiring';
 import { createChainPort } from './chainAdapter';
 import { forgeJobEntityPort } from './jobEntityStore';
-import { createUnboundQueuePort } from './queue';
+import { createForgeQueuePort } from './queueForge';
 import { tenantSlotOf, type CollectionPorts } from './collectionRuntime';
 import type { JiraAppPort } from './collectionExecutor';
 import { DELETE_JOB_KEY } from '../kvlock';
@@ -39,7 +39,7 @@ export function forgeCollectionPorts(context: unknown): CollectionPorts {
   return {
     kv: buildEnterpriseRuntime({ kvs, WhereConditions, MetadataField, Filter, FilterConditions } as any).kv,
     entity: forgeJobEntityPort({ kvs, Filter: Filter as any, FilterConditions: FilterConditions as any, WhereConditions: WhereConditions as any, Sort: Sort as any }),
-    chain: createChainPort({ clock: { nowMs: () => Date.now() } }), jira, queue: createUnboundQueuePort(), clock: { nowMs: () => Date.now() }, tenantSlot: tenantSlotOf(identity), newHolderId,
+    chain: createChainPort({ clock: { nowMs: () => Date.now() } }), jira, queue: createForgeQueuePort(), clock: { nowMs: () => Date.now() }, tenantSlot: tenantSlotOf(identity), newHolderId,
     sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms)), random: randomFloat,
     deletionInProgress: async () => (await kvs.get(DELETE_JOB_KEY)) !== undefined,
     licenseRaw: c.license,
