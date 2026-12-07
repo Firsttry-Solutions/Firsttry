@@ -1,0 +1,59 @@
+{
+ "evidenceClass": "MEASURED_IN_HARNESS",
+ "note": "virtual time; hourly point cap 3,000 for large and xl (ASSUMPTION, policy.ts); no hosted measurement",
+ "classes": {
+  "medium": {
+   "state": "COMMITTED",
+   "terminalReason": "PARTIAL_COMMITTED",
+   "resolverCalls": 33,
+   "virtualHours": 6.2,
+   "jiraCalls": 1804,
+   "jiraPoints": 15965,
+   "projectSearchCalls": 13,
+   "uiInvocationMaxMs": 15360,
+   "sealed": [
+    "accounts",
+    "permissionSchemes",
+    "projectRoles",
+    "projectSchemeMapping",
+    "projects"
+   ],
+   "chunkKeysStored": 39
+  },
+  "large": {
+   "state": "COMMITTED",
+   "terminalReason": "PARTIAL_COMMITTED",
+   "resolverCalls": 382,
+   "virtualHours": 62.1,
+   "jiraCalls": 21110,
+   "jiraPoints": 187163,
+   "projectSearchCalls": 120,
+   "uiInvocationMaxMs": 15944,
+   "sealed": [
+    "accounts",
+    "permissionSchemes",
+    "projectRoles",
+    "projectSchemeMapping",
+    "projects"
+   ],
+   "chunkKeysStored": 389
+  },
+  "xl": {
+   "state": "PARTIAL",
+   "terminalReason": "DEADLINE_EXCEEDED",
+   "resolverCalls": 978,
+   "virtualHours": 167.2,
+   "jiraCalls": 53009,
+   "jiraPoints": 506868,
+   "projectSearchCalls": 399,
+   "uiInvocationMaxMs": 15960,
+   "sealed": [
+    "accounts",
+    "permissionSchemes",
+    "projectSchemeMapping",
+    "projects"
+   ],
+   "chunkKeysStored": 1125
+  }
+ }
+}

@@ -10,7 +10,7 @@ export const REVIEW_CATALOGUE: Readonly<Record<string, { readonly key: string; r
   health: { key: 'ft_getHealthQueue_v1', title: 'Health work queue' }, access: { key: 'ft_getEffectiveAccessReview_v1', title: 'Effective access review' },
   dependencies: { key: 'ft_getDependencyImpact_v1', title: 'Dependencies' }, drift: { key: 'ft_getDriftMonitor_v1', title: 'Change between collections' },
   hygiene: { key: 'ft_getHygieneView_v1', title: 'Group and account hygiene' }, inventory: { key: 'ft_getInventorySnapshot_v1', title: 'Field inventory' },
-  change: { key: 'ft_getBeforeAfter_v1', title: 'Before and after report' }, licence: { key: 'ft_getLicenceCandidates_v1', title: 'Licence review candidates' },
+  change: { key: 'ft_getBeforeAfter_v1', title: 'Before and after report' }, licence: { key: 'ft_getLicenceCandidates_v1', title: 'Licence review candidates' }, sharing: { key: 'ft_getSharingInventory_v1', title: 'Filters and dashboards' },
 });
 export const REVIEW_IDS: readonly string[] = Object.freeze(Object.keys(REVIEW_CATALOGUE));
 export const MAX_VIEWS = 10; export const MAX_REVIEWS_PER_VIEW = 8;

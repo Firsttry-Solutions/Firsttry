@@ -201,7 +201,7 @@ function waitQuota(job: JobRecord, cmd: Extract<JobCommand, { type: 'WAIT_QUOTA'
   const withCp: JobRecord = cmd.checkpoint ? { ...job, checkpoint: cloneJson(cmd.checkpoint), ...pointsPatch(job, cmd.points, effNow) } : { ...job, ...pointsPatch(job, cmd.points, effNow) };
   const patchBase: Partial<JobRecord> = { checkpoint: withCp.checkpoint, pointsByWindow: withCp.pointsByWindow, lastProgressAtMs: cmd.checkpoint && cmd.checkpoint.checkpointHash !== job.checkpoint.checkpointHash ? effNow : job.lastProgressAtMs };
   if (effNow >= job.deadlineAtMs || cmd.resumeAfterMs >= job.deadlineAtMs) return escalate(withCp, cmd, effNow, 'DEADLINE_EXCEEDED', patchBase);
-  if (job.waits + 1 > COLLECTION_POLICY.maxWaits) return escalate(withCp, cmd, effNow, 'MAX_WAITS_EXCEEDED', patchBase);
+  if (job.waits + 1 > (job.collectionKind === 'FULL' && job.contextKind === 'ADMIN_INITIATED' ? COLLECTION_POLICY.maxWaitsFull : COLLECTION_POLICY.maxWaits)) return escalate(withCp, cmd, effNow, 'MAX_WAITS_EXCEEDED', patchBase);
   return build(job, cmd, effNow, { ...patchBase, state: 'WAITING_QUOTA', lease: null, resumeAfterMs: cmd.resumeAfterMs, waits: job.waits + 1, lastErrorCode: cmd.reasonCode, chainPushes: job.chainPushes + 1 }, 'JOB_WAIT_QUOTA', cmd.reasonCode, 'COLLECT');
 }
 

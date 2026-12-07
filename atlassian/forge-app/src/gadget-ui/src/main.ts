@@ -3528,7 +3528,7 @@ async function proceedWithBoot() {
                 });
                 _rvHost.prepend(_snBtn, _snOut);
                 _takeSnapshot = () => { _snBtn.click(); };
-                _showAll = () => { void _showKeys(['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getLicenceCandidates_v1', 'ft_getInventorySnapshot_v1', 'ft_getBeforeAfter_v1']).catch(() => _rvOut.replaceChildren()); };
+                _showAll = () => { void _showKeys(['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getLicenceCandidates_v1', 'ft_getSharingInventory_v1', 'ft_getInventorySnapshot_v1', 'ft_getBeforeAfter_v1']).catch(() => _rvOut.replaceChildren()); };
             } catch (cgErr: any) {
                 console.info('[FT_PROOF] UI_COLLECTION_GUIDANCE_NOT_RENDERED=1');
             }

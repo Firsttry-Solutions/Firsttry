@@ -31,5 +31,7 @@ export function forgeAdminInventoryPort(): import('./inventoryService').AdminInv
     trashedFields: (startAt, max) => get(route`/rest/api/3/field/search/trashed?startAt=${startAt}&maxResults=${max}`),
     groups: (startAt, max) => get(route`/rest/api/3/group/bulk?startAt=${startAt}&maxResults=${max}`),
     issueTypes: () => get(route`/rest/api/3/issuetype`),
+    filters: (startAt, max) => get(route`/rest/api/3/filter/search?startAt=${startAt}&maxResults=${max}&expand=sharePermissions`),
+    dashboards: (startAt, max) => get(route`/rest/api/3/dashboard/search?startAt=${startAt}&maxResults=${max}`),
   };
 }

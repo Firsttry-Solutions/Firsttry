@@ -40,6 +40,10 @@ export const COLLECTION_POLICY = Object.freeze({
   maxJobAttempts: 12,
   maxWaits: 120,
   manualMaxAgeMs: 24 * HOUR_MS,
+  /** R68: an administrator FULL collection of a large site is paced by the hourly point cap (about 3,000 points per hour) and needs days, not hours: it keeps its checkpoint and continues whenever the administrator calls again; it ends PARTIAL (DEADLINE_EXCEEDED) honestly when this limit passes. Other manual jobs keep 24 hours. */
+  manualFullMaxAgeMs: 7 * DAY_MS,
+  /** Waits allowed for such a FULL job (one per quota window; 7 days is 168 windows). */
+  maxWaitsFull: 200,
   scheduledMaxAgeMs: 72 * HOUR_MS,
   /** SCALE 1.11 option D: at most this many chained delayed-event hops before the hourly pump takes over. */
   maxChainPushes: 600,

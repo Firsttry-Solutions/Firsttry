@@ -11,10 +11,23 @@ The inventory read is RESUMABLE: `ft_collectInventory_v1` reads at most 40 pages
 | large (5,000, 2,000, 80) | 3 | 11.5 s | 29.4 s | 142 | 12, 7 | 715 KB | COMPLETE |
 | xl (12,000, 6,000, 150) | 9 | 15.2 s | 73.9 s | 362 | 28, 17 | 1.8 MB | COMPLETE |
 
-Permission schemes section (from the newest FULL admin collection): small (4 projects) and medium (12 projects) COMPLETE in one inventory call, projects covered equal to projects collected. For large and xl the FULL admin collection itself is NOT validated (see the capacity artifact `capacity_integrated.json`), so the schemes section is NOT measured there and would be PARTIAL or UNKNOWN. Group and issue-type sizes per class are an ASSUMPTION (groups about half the field count).
+Permission schemes section (from the newest FULL admin collection): small (4 projects) and medium (12 projects) COMPLETE in one inventory call, projects covered equal to projects collected. For large the FULL admin collection now completes (see below); for xl the FULL admin collection itself is NOT validated (see the capacity artifact `capacity_integrated.json`), so the schemes section is NOT measured there and would be PARTIAL or UNKNOWN. Group and issue-type sizes per class are an ASSUMPTION (groups about half the field count).
 
 Every invocation stays under the 26 s engineering target (longest 15.2 s, xl). The lists are read one after the other (fields, trashed fields, groups, issue types), so a larger site needs more calls, not longer ones. Limits that remain: the list is capped at 30,000 fields (PAGE_LIMIT, PARTIAL); a step cut short by the 15 s budget on a slow Jira can differ from an earlier interrupted attempt of the same step, in which case the call is refused (chunk conflict, nothing corrupted) and the administrator starts a new request id; chunks expire after the 90-day raw-evidence TTL while version records last 365 days (older lists read RAW_EXPIRED).
 
 What a HOSTED acceptance would need (none of it exists yet): (1) a hosted run of `field/search` as the administrator confirming that `screensCount`, `contextsCount` and `lastUsed` expansions are returned and the real page-size limit; (2) measured latency and points per page on a real large site (points cost of field pages is an ASSUMPTION); (3) the real Retry-After behaviour; (4) assistive-technology review of the review panel; (5) the scope set confirmed against the real calls (`read:jira-work`).
 
 The queue and scheduler are not used by this read (it is administrator-driven; asApp access to these endpoints is UNVERIFIED), so no scheduled inventory exists. Group membership, licence counts, workflows, screens, schemes and field contexts remain NEEDS_NEW_SCOPE and are not built.
+
+## Full admin collection at large and xl (R68; MEASURED_IN_HARNESS, virtual time, hourly cap 3,000 points is an ASSUMPTION)
+Root cause of the earlier gap: the comparison of the administrator project listing with the app's listing was not checkpointed, so every pause for the hourly cap lost its progress and the app project pages were re-read (6,861 `project/search` calls for 3,000 projects). The comparison is now resumable (scratch chunks keyed by the job, deleted on completion). FULL administrator jobs also have a 7-day deadline and 200 waits (other jobs keep 24 h and 120).
+Artifact: `tests/support/scale/results/full_admin_capacity.json` (test `19_full_admin_scale.test.ts`).
+| class | state | resolver calls | virtual hours | Jira calls | longest UI call | `project/search` calls |
+|---|---|---|---|---|---|---|
+| medium | COMMITTED | 33 | 6.2 | 1,804 | 15.4 s | 13 |
+| large | COMMITTED (PARTIAL_COMMITTED) | 382 | 62.1 | 21,110 | 15.9 s | 120 |
+| xl | PARTIAL (DEADLINE_EXCEEDED) | 978 | 167.2 | 53,009 | 16.0 s | 399 |
+Every invocation stays under 26 s. xl does not finish inside 7 days at the assumed cap (about 9 days are needed) and at the deadline nothing is committed; no usable run exists. Not done: committing the sealed datasets as a partial run at the deadline. Hosted caps are UNVERIFIED.
+
+## Filters, dashboards and project review (R68)
+`ft_getSharingInventory_v1` reads `/rest/api/3/filter/search` (expand sharePermissions) and `/rest/api/3/dashboard/search` as the invoking administrator (read:jira-work, no new scope), up to 40 pages each, not stored. It keeps id, name and sharing scope only (no JQL, no owner identity). A list that stops early is PARTIAL with its reason. Visibility gap: only what this administrator can see; never "none exist"; use is not read so nothing is called unused. `ft_getProjectReview_v1 {key}` reads committed evidence only (0 Jira calls): scheme, browse and administer access, findings; workflows, screens, fields, notification schemes and group membership are listed as UNKNOWN. Hosted semantics of both endpoints are UNVERIFIED.

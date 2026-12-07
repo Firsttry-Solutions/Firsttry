@@ -100,7 +100,8 @@ describe('integrated capacity acceptance (MEASURED_IN_HARNESS)', () => {
       expect(r.admin.uiInvocationMaxMs).toBeLessThanOrEqual(PLATFORM_LIMITS.uiInvocationMs);
       // UI-only continuation (no queue, no pump): COMMITTED only while the whole collection fits the UI slices inside the job deadline; larger classes end PARTIAL or FAILED (a stated limit,
       // not a pass): the supported way to collect large and xl is the scheduled collection (pump + queue consumer). The state is pinned so a change in either direction is noticed.
-      if (cls === 'small' || cls === 'medium') expect(r.admin.state).toBe('COMMITTED'); else expect(['PARTIAL', 'FAILED']).toContain(r.admin.state);
+      // large completes inside the 7-day FULL admin deadline (resumable admin comparison); xl ends PARTIAL/FAILED (stated limit, see full_admin_capacity.json).
+      if (cls === 'small' || cls === 'medium' || cls === 'large') expect(r.admin.state).toBe('COMMITTED'); else expect(['PARTIAL', 'FAILED']).toContain(r.admin.state);
       expect(r.adminWithPump.startedOk).toBe(true); expect(r.adminWithPump.state).toBe('COMMITTED');
       // queue pushes failing: the scheduled job is admitted but never executed (pinned fault behaviour)
       expect(r.productionScheduled).toMatchObject({ state: 'ABANDONED', terminalReason: 'EXPIRED', jiraCalls: 0, queuePushesAccepted: 0 });

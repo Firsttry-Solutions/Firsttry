@@ -170,7 +170,7 @@ export function createJobRecord(i: NewJobInput): Validation<JobRecord> {
   const jobId = deriveJobId({ tenantSlot: i.tenantSlot, trigger: i.trigger, planHash });
   const cp = i.checkpoint(jobId, planHash);
   if (!cp.ok) return fail(...(cp.errors ?? ['CHECKPOINT_INVALID']));
-  const maxAge = contextKind === 'SCHEDULED_APP' ? COLLECTION_POLICY.scheduledMaxAgeMs : COLLECTION_POLICY.manualMaxAgeMs;
+  const maxAge = contextKind === 'SCHEDULED_APP' ? COLLECTION_POLICY.scheduledMaxAgeMs : i.collectionKind === 'FULL' ? COLLECTION_POLICY.manualFullMaxAgeMs : COLLECTION_POLICY.manualMaxAgeMs;
   const record = {
     schemaVersion: JOB_SCHEMA_VERSION, jobId, tenantSlot: i.tenantSlot, contextKind, collectionKind: i.collectionKind, trigger: i.trigger,
     plan: { datasets: planCore.datasets, notAttempted: planCore.notAttempted, planHash },

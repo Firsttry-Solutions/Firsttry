@@ -33,9 +33,10 @@ describe('job record and idempotency keys', () => {
     expect(newJob({ trigger: { kind: 'SCHEDULED', scheduleKey: 'daily', slotStartUtc: '2026-12-06T04:30:00Z' } }).contextKind).toBe('SCHEDULED_APP');
   });
   it('QUEUED at seq 0 with a deadline by context (manual 24 h, scheduled 72 h) and no lease', () => {
-    const m = newJob(), s = newJob({ trigger: { kind: 'SCHEDULED', scheduleKey: 'daily', slotStartUtc: '2026-12-06T04:30:00Z' } });
+    const m = newJob({ collectionKind: 'SHALLOW' }), f = newJob(), s = newJob({ trigger: { kind: 'SCHEDULED', scheduleKey: 'daily', slotStartUtc: '2026-12-06T04:30:00Z' } });
     expect([m.state, m.seq, m.lease, m.leaseGeneration]).toEqual(['QUEUED', 0, null, 0]);
     expect(m.deadlineAtMs - m.createdAtMs).toBe(24 * HOUR_MS);
+    expect(f.deadlineAtMs - f.createdAtMs).toBe(7 * 24 * HOUR_MS); // admin FULL collection: large sites need days at the hourly cap
     expect(s.deadlineAtMs - s.createdAtMs).toBe(72 * HOUR_MS);
   });
   it('refuses malformed, tampered and inconsistent records (never echoes the value)', () => {
@@ -129,7 +130,7 @@ describe('lifecycle: acquire, checkpoint, wait, retry, commit', () => {
     expect(w.terminalReason).toBe('DEADLINE_EXCEEDED');
   });
   it('too many waits end the job (max waits)', () => {
-    let { job, holder } = acquire(newJob(), T0);
+    let { job, holder } = acquire(newJob({ collectionKind: 'SHALLOW' }), T0);
     for (let i = 0; i < COLLECTION_POLICY.maxWaits; i++) {
       job = apply(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: T0 + 1000 * (i + 2), reasonCode: 'GLOBAL_QUOTA', nowMs: T0 + 1000 * (i + 1), expectedSeq: job.seq });
       const a = acquire(job, T0 + 1000 * (i + 2) + 1, `h${i}`); job = a.job; holder = a.holder;
@@ -292,13 +293,13 @@ describe('abandon, expire, deadline and partial resolution', () => {
     expect(p.state).toBe('PARTIAL');
   });
   it('EXPIRE: refused before the deadline and while a live lease runs; QUEUED expires to ABANDONED(EXPIRED); a job with sealed data to PARTIAL', () => {
-    const q = newJob();
+    const q = newJob({ collectionKind: 'SHALLOW' });
     expect(transitionJob(q, { type: 'EXPIRE', nowMs: T0 + 1, expectedSeq: 0 })).toMatchObject({ status: 'REFUSED', code: 'NOT_EXPIRED' });
     expect(apply(q, { type: 'EXPIRE', nowMs: q.deadlineAtMs, expectedSeq: 0 }).terminalReason).toBe('EXPIRED');
     const { job, holder } = acquire(newJob(), T0 + 1);
     const sealed = apply(job, { type: 'CHECKPOINT', holder, checkpoint: advance(job.checkpoint, 'accounts', 3, { seal: { state: 'COMPLETE' } }), continue: false, nowMs: T0 + 2, expectedSeq: job.seq });
     expect(apply(sealed, { type: 'EXPIRE', nowMs: sealed.deadlineAtMs, expectedSeq: sealed.seq }).state).toBe('PARTIAL');
-    const live = acquire(newJob({ nowMs: T0 }), T0 + 24 * HOUR_MS - 1000).job;
+    const live = acquire(newJob({ nowMs: T0, collectionKind: 'SHALLOW' }), T0 + 24 * HOUR_MS - 1000).job;
     expect(transitionJob(live, { type: 'EXPIRE', nowMs: live.deadlineAtMs, expectedSeq: live.seq })).toMatchObject({ status: 'REFUSED', code: 'LEASE_HELD' });
   });
   it('FAIL: PARTIAL when something is sealed, FAILED when nothing is, always FAILED on an integrity failure', () => {
@@ -408,5 +409,19 @@ describe('audit events', () => {
     expect(JSON.stringify(q)).toBe(before);
     expect(Object.isFrozen((r as any).job)).toBe(true);
     expect(() => { ((r as any).job).state = 'COMMITTED'; }).toThrow();
+  });
+});
+
+describe('FULL admin job limits (large sites)', () => {
+  it('allows 200 waits for FULL admin jobs and still ends at the limit', () => {
+    expect(COLLECTION_POLICY.maxWaitsFull).toBe(200);
+    expect(COLLECTION_POLICY.maxWaits).toBe(120);
+    let { job, holder } = acquire(newJob(), T0);
+    for (let i = 0; i < COLLECTION_POLICY.maxWaitsFull; i++) {
+      job = apply(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: T0 + 1000 * (i + 2), reasonCode: 'GLOBAL_QUOTA', nowMs: T0 + 1000 * (i + 1), expectedSeq: job.seq });
+      const a = acquire(job, T0 + 1000 * (i + 2) + 1, `h${i}`); job = a.job; holder = a.holder;
+    }
+    const end = apply(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: job.updatedAtMs + 1000, reasonCode: 'GLOBAL_QUOTA', nowMs: job.updatedAtMs + 1, expectedSeq: job.seq });
+    expect(end.terminalReason).toBe('MAX_WAITS_EXCEEDED');
   });
 });

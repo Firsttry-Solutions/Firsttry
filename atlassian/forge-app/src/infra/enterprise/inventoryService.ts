@@ -14,7 +14,7 @@ import { materializeShardedSnapshot } from './shardedSnapshot';
 import { FIELD_PAGE_SIZE, MAX_FIELD_PAGES, PAGES_PER_STEP, normaliseField, normaliseGroup, normaliseIssueType, normaliseTrashed, type AccountSection, type FieldEntry, type GroupEntry, type IssueTypeEntry, type SchemeEntry } from '../../domain/enterprise/inventory/inventory';
 import { appendBatch, type DraftSide } from './inventoryStore';
 
-export interface AdminInventoryPort { fields(startAt: number, max: number): Promise<HttpResponseLike>; trashedFields(startAt: number, max: number): Promise<HttpResponseLike>; groups(startAt: number, max: number): Promise<HttpResponseLike>; issueTypes(): Promise<HttpResponseLike> }
+export interface AdminInventoryPort { fields(startAt: number, max: number): Promise<HttpResponseLike>; trashedFields(startAt: number, max: number): Promise<HttpResponseLike>; groups(startAt: number, max: number): Promise<HttpResponseLike>; issueTypes(): Promise<HttpResponseLike>; filters(startAt: number, max: number): Promise<HttpResponseLike>; dashboards(startAt: number, max: number): Promise<HttpResponseLike> }
 export const REVIEW_LIMITATIONS: readonly string[] = Object.freeze([
   'Read from the newest committed collection that holds the deep datasets; anything that run could not read is counted and named, never shown as no access.',
   'Group membership, nested groups, application-role membership and issue-level security are not read.',
@@ -220,4 +220,42 @@ export async function schemesOfDeepRun(kv: KvStore): Promise<{ complete: boolean
   const m = new Map<string, SchemeEntry>();
   for (const p of d.projects) { const k = p.schemeId; const cur = m.get(k); m.set(k, { i: k, n: p.schemeName.slice(0, 120), p: (cur?.p ?? 0) + 1 }); }
   return { complete: d.projectsFailed === 0, reason: d.projectsFailed > 0 ? 'PROJECTS_NOT_EVALUATED' : null, items: [...m.values()] };
+}
+
+// ---- filters and dashboards (bounded single read, not stored) ------------------------------------------------------------------------------------------------------------------
+import { normaliseShared, summariseSharing, type SharedItem, type SharingKind, type SharingSection } from '../../domain/enterprise/inventory/sharing';
+/** Reads one paged list for at most PAGES_PER_STEP pages inside the time budget. A list that does not finish is PARTIAL with its reason, never COMPLETE. */
+async function readShared(kind: SharingKind, read: (a: number, m: number) => Promise<HttpResponseLike>, outOfTime: () => boolean): Promise<SharingSection> {
+  const items: SharedItem[] = []; let at = 0, unreadable = 0, total: number | null = null, complete = false, reason: string | null = null;
+  for (let page = 0; page < PAGES_PER_STEP; page++) {
+    if (outOfTime()) { reason = 'TIME_BUDGET'; break; }
+    const r = await read(at, FIELD_PAGE_SIZE);
+    if (!r.ok) { reason = r.status === 429 ? 'RATE_LIMITED' : `HTTP_${r.status}`; break; }
+    const b = (await r.json()) as { values?: unknown[]; isLast?: boolean; total?: number } | null;
+    if (!Array.isArray(b?.values)) { reason = 'RESPONSE_SHAPE_UNEXPECTED'; break; }
+    if (typeof b?.total === 'number') total = b.total;
+    for (const v of b.values) { const n = normaliseShared(v); if (n === null) unreadable++; else items.push(n); }
+    at += b.values.length;
+    if (b.isLast === true) { complete = true; break; }
+    if (b.values.length === 0) { reason = 'EMPTY_PAGE_BEFORE_LAST'; break; }
+    if (page === PAGES_PER_STEP - 1) reason = 'PAGE_BUDGET';
+  }
+  return summariseSharing(kind, items, { complete, reason: complete ? null : reason, unreadable, totalReported: total, notRead: items.length === 0 && !complete && unreadable === 0 && reason !== null && reason !== 'PAGE_BUDGET' && reason !== 'TIME_BUDGET' });
+}
+export async function sharingInventory(port: AdminInventoryPort, outOfTime: () => boolean) {
+  const filters = await readShared('FILTER', (a, m) => port.filters(a, m), outOfTime);
+  const dashboards = await readShared('DASHBOARD', (a, m) => port.dashboards(a, m), outOfTime);
+  return { filters, dashboards };
+}
+
+// ---- per-project configuration review (from the newest deep committed run) --------------------------------------------------------------------------------------------------
+export async function projectReview(kv: KvStore, key: string) {
+  const r = await deepRun(kv);
+  if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason };
+  const p = r.projects.find((x) => x.key === key);
+  const evidence = { runId: r.runId, runContentHash: r.contentHash, collectedAtUtc: r.collectedAtUtc };
+  if (!p) return { status: 'PROJECT_NOT_EVALUATED' as const, evidence, key, projectsEvaluated: r.projects.length, projectsNotEvaluated: r.projectsFailed };
+  const slim = (a: ProjectAccess['browse']) => ({ anyone: a.anyone, anyLoggedIn: a.anyLoggedIn, applicationRoles: [...a.applicationRoles].sort(), customerPortalOnly: a.customerPortalOnly, groups: a.groups.slice(0, 50), roles: a.roles.slice(0, 50), directUserGrants: a.directUserGrants, dynamicHolders: a.dynamicHolders });
+  const findings = r.findings.filter((f: any) => Array.isArray(f.appliesTo) && f.appliesTo.includes(key)).slice(0, 20).map((f: any) => ({ severity: f.severity, title: f.title, detected: f.detected, investigate: f.investigate }));
+  return { status: 'OK' as const, evidence, project: { key: p.key, name: p.name, style: p.style, schemeName: p.schemeName }, browse: slim(p.browse), administer: slim(p.administer), findings };
 }

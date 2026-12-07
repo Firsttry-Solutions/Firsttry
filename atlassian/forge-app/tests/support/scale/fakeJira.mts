@@ -79,7 +79,7 @@ export class FakeJira {
   private readonly perSecond = new Map<string, number>();
 
   /** R68 inventory: the field catalogue served by /field/search and /field/search/trashed (empty unless a test sets it). `failAfterPages` makes the field listing answer 500 after that many pages. */
-  fieldData: { groups: unknown[]; issueTypes: unknown[]; fields: unknown[]; trashed: unknown[]; failAfterPages: number | null; pagesServed: number; rateLimitAfterPages: number | null } = { groups: [], issueTypes: [], fields: [], trashed: [], failAfterPages: null, pagesServed: 0, rateLimitAfterPages: null };
+  fieldData: { filters: unknown[]; dashboards: unknown[]; groups: unknown[]; issueTypes: unknown[]; fields: unknown[]; trashed: unknown[]; failAfterPages: number | null; pagesServed: number; rateLimitAfterPages: number | null } = { filters: [], dashboards: [], groups: [], issueTypes: [], fields: [], trashed: [], failAfterPages: null, pagesServed: 0, rateLimitAfterPages: null };
   private current: SyntheticTenant;
   constructor(private readonly ctx: HarnessContext, tenant: SyntheticTenant, opts: FakeJiraOptions = {}) {
     this.current = tenant;
@@ -117,6 +117,15 @@ export class FakeJira {
       } };
     }
     if (p === '/rest/api/3/issuetype') return { label: 'issuetype', latencyKey: 'projects', run: () => (identity !== 'user' ? { status: 403, body: {} } : { status: 200, body: this.fieldData.issueTypes }) };
+    if (p === '/rest/api/3/filter/search' || p === '/rest/api/3/dashboard/search') {
+      const list = p.includes('filter') ? this.fieldData.filters : this.fieldData.dashboards;
+      return { label: 'filter-dashboard/search', latencyKey: 'groups', run: () => {
+        if (identity !== 'user') return { status: 403, body: {} };
+        const startAt = Number(q.get('startAt') ?? 0), max = Math.min(Number(q.get('maxResults') ?? 50), 50);
+        const values = list.slice(startAt, startAt + max);
+        return { status: 200, body: { startAt, maxResults: max, total: list.length, isLast: startAt + values.length >= list.length, values } };
+      } };
+    }
     if (p === '/rest/api/3/group/bulk') {
       return { label: 'group/bulk', latencyKey: 'groups', run: () => {
         if (identity !== 'user') return { status: 403, body: {} };

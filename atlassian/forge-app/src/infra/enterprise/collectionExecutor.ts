@@ -252,8 +252,9 @@ export class CollectionExecutor implements BatchExecutor {
         if (job.contextKind === 'ADMIN_INITIATED' && this.d.adminListing && anomaly === null) {
           const ours = new Set<string>();
           for (const t of await this.readChunkTexts(datasetId, written)) for (const i of JSON.parse(t).items as Array<{ projectId: string }>) ours.add(i.projectId);
-          const cmp = await this.compareAdminListing(ctx, ours);
+          const cmp = await this.compareAdminListing(ctx, ours, `ds_${sha256Hex(`${job.jobId}|admin-compare`).slice(0, 32)}`);
           if ('parked' in cmp) return cmp.parked;
+          if ('pending' in cmp) return { kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, patch, ctx, before) };   // the listing is complete here, the comparison continues in the next batch
           comparison = cmp.value;
         }
         Object.assign(patch, await this.seal(job, key, written, { kind: 'projects', paginationEnded: reportedProjectEnd || ended, anomaly, failureCode: null, interrupted: false, adminComparison: comparison }));
@@ -333,22 +334,34 @@ export class CollectionExecutor implements BatchExecutor {
     return { kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, patch, ctx, before) };
   }
 
-  private async compareAdminListing(ctx: BatchContext, ours: ReadonlySet<string>): Promise<{ value: NonNullable<Extract<DatasetFacts, { kind: 'projects' }>['adminComparison']> } | { parked: BatchOutcome }> {
-    const admin = new Set<string>(); let at = 0; let failure: string | null = null; let anomaly: string | null = null;
+  /**
+   * Administrator listing comparison, RESUMABLE (R68): the ids read so far are kept in scratch chunks (not evidence; overwritten by the single lease holder, deleted when the comparison ends), so a
+   * quota wait or the time budget in the middle of a long listing continues at the same offset in the next batch instead of starting again (starting again never finishes when the listing needs more
+   * than one quota window). Returns the comparison, or `pending` when progress was saved and the job must continue, or the parked outcome when not one page could be read.
+   */
+  private async compareAdminListing(ctx: BatchContext, ours: ReadonlySet<string>, scratchId: string): Promise<{ value: NonNullable<Extract<DatasetFacts, { kind: 'projects' }>['adminComparison']> } | { pending: true } | { parked: BatchOutcome }> {
+    const admin = new Set<string>(); let chunks = 0;
+    for (; chunks < 400; chunks++) { const v = await this.d.kv.get(chunkKey(scratchId, chunks)) as { items?: string[] } | undefined; if (v === undefined) break; for (const id of v.items ?? []) admin.add(id); }
+    let at = admin.size; let failure: string | null = null; let anomaly: string | null = null; let ended = false; const fresh: string[] = []; let parkedOutcome: BatchOutcome | null = null;
     for (let guard = 0; guard < 400; guard++) {
-      // out of time inside one invocation: the comparison is recorded as FAILED (never complete); the administrator can start a new collection
-      if (ctx.budget.softExceeded()) { failure = 'TIME_BUDGET_EXCEEDED'; break; }
+      if (ctx.budget.softExceeded()) break;   // out of time: keep what was read; the next batch continues
       const r = await ctx.governor.execute({ endpoint: 'project/search', call: () => (this.d.adminListing as AdminProjectPort).projectSearch(at, this.page) });
-      const parked = this.park(r, ctx.checkpoint); if (parked) return { parked };
-      if (r.kind === 'HTTP_FAILURE') { failure = r.status === 429 ? 'RATE_LIMITED' : `HTTP_${r.status}`; break; }
+      const parked = this.park(r, ctx.checkpoint); if (parked) { parkedOutcome = parked; break; }
+      if (r.kind === 'HTTP_FAILURE') { failure = r.status === 429 ? 'RATE_LIMITED' : `HTTP_${r.status}`; ended = true; break; }
       const b = (r as { body: any }).body; const vs: any[] = Array.isArray(b?.values) ? b.values : [];
-      let bad = false; for (const v of vs) { const id = projectIdOf(v); if (id === null) bad = true; else admin.add(id); }
+      let bad = false; for (const v of vs) { const id = projectIdOf(v); if (id === null) bad = true; else { admin.add(id); fresh.push(id); } }
       at += vs.length;
       const v2 = projectPageVerdict(admin.size, vs.length, b?.isLast, b?.total);
-      if (bad) { anomaly = 'MISSING_IDENTITY'; break; }
-      if (v2.anomaly) { anomaly = v2.anomaly; break; }
-      if (v2.next === 'END') break;
+      if (bad) { anomaly = 'MISSING_IDENTITY'; ended = true; break; }
+      if (v2.anomaly) { anomaly = v2.anomaly; ended = true; break; }
+      if (v2.next === 'END') { ended = true; break; }
     }
+    if (!ended) {
+      if (fresh.length > 0) { const text = this.chunkText(scratchId, chunks, fresh); if (Buffer.byteLength(text, 'utf8') <= CHUNK_BYTE_BUDGET) await this.d.kv.set(chunkKey(scratchId, chunks), JSON.parse(text), { ttl: ttlFor('DATASET_CHUNK') }); else throw new Error('CHUNK_EXCEEDS_BUDGET'); return { pending: true }; }
+      if (parkedOutcome) return { parked: parkedOutcome };
+      return { pending: true };   // no time left before the first page: nothing to save, the next batch starts here
+    }
+    for (let i = 0; i <= chunks; i++) await this.d.kv.delete(chunkKey(scratchId, i));   // the scratch ids are not evidence
     const notVisible = [...admin].filter((i) => !ours.has(i)).length, appOnly = [...ours].filter((i) => !admin.has(i)).length;
     return { value: { attempted: true, failureCode: failure, anomaly, sameProjectIds: notVisible === 0 && appOnly === 0, notVisibleToAppCount: notVisible, appOnlyCount: appOnly } };
   }

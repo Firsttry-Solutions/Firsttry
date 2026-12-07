@@ -9,15 +9,17 @@
  *  ft_diffInventory_v1             ADMIN VIEW_EVIDENCE  {fromSeq, toSeq}            semantic difference; a section not complete on both sides is NOT_COMPARABLE.
  *  ft_getDependencyImpact_v1       ADMIN VIEW_EVIDENCE  {} or {kind, name}          permission-scheme, group and role dependencies of the collected projects; or the projects a named scheme, group or role affects.
  *  ft_getDriftMonitor_v1           ADMIN VIEW_EVIDENCE  {}                          the EXISTING drift engine over the two newest deep committed runs of the same context (on demand, not scheduled).
+ *  ft_getSharingInventory_v1       ADMIN VIEW_EVIDENCE  {}                          filters and dashboards the invoking administrator can see (names and sharing scope; no JQL, no owners); bounded read, PARTIAL if it stops early; visibility gap stated.
+ *  ft_getProjectReview_v1          ADMIN VIEW_EVIDENCE  {key}                       one project's observed permission scheme, browse and administer access and findings from the newest deep run; what was not read is listed.
  *  ft_getHealthQueue_v1            ADMIN VIEW_EVIDENCE  {}                          prioritised work queue (no score) with financial candidates; savings UNKNOWN.
  * No write to Jira, no new scope (read:jira-work covers the field reads), no personal data stored (accounts are counted). Not a certification, not a savings figure.
  * Hosted semantics of the field listing expansions (screensCount, contextsCount, lastUsed) are UNVERIFIED; a missing value is UNKNOWN, never zero.
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
-import { accountSectionAndGroups, advanceFields, advanceGroups, advanceIssueTypes, advanceTrashed, schemesOfDeepRun, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
+import { sharingInventory, projectReview, accountSectionAndGroups, advanceFields, advanceGroups, advanceIssueTypes, advanceTrashed, schemesOfDeepRun, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
 import { MAX_DRAFT_STEPS, emptySide, listIndex, loadListRaw, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type DraftSide, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
 import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, catalogCandidates, datasetIdFor, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
-import { accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
+import { sharingDisplay, projectReviewDisplay, displayToText, accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
 import { BUILT_IN_VIEWS, MAX_VIEWS, REVIEW_CATALOGUE, REVIEW_IDS, createViewsEntry, beforeAfterText, resolveView, validateViews, validateViewsEntry, type ViewsEntry } from '../../../domain/enterprise/inventory/views';
 import { KEY_FAMILIES, policyVersionKey, ttlFor } from '../../../domain/enterprise/storageKeys';
 import { PLAN_ACTIONS, PLAN_TARGET_KINDS, buildChangePlan, licenceCandidates, type PlanRequest } from '../../../domain/enterprise/inventory/changePlan';
@@ -264,9 +266,24 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     return ok(call, { ...v, display: licenceDisplay(v) });
   };
 
+  const sharing: EnterpriseHandler = async (request, call) => {
+    if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+    const t0 = call.deps.clock.nowMs();
+    const v = await sharingInventory(portOf(), () => call.deps.clock.nowMs() - t0 > FIELD_TIME_BUDGET_MS);
+    const display = sharingDisplay(v);
+    return ok(call, { ...v, display, text: displayToText(display) });
+  };
+  const projectRev: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'key') || typeof p.key !== 'string' || !/^[A-Za-z][A-Za-z0-9_]{1,9}$/.test(p.key)) return bad(call, 'REQUEST_INVALID', ['PROJECT_KEY_INVALID']);
+    const v = await projectReview(call.deps.kv, p.key);
+    const display = projectReviewDisplay(v);
+    return ok(call, { ...v, display, text: displayToText(display) });
+  };
+
   return {
     name: 'inventory',
-    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff, ft_getDependencyImpact_v1: depend, ft_getDriftMonitor_v1: drift, ft_getHealthQueue_v1: health, ft_exportInventorySnapshot_v1: exportOne, ft_verifyInventoryDocument_v1: verifyDoc, ft_compareInventoryDocument_v1: compareDoc, ft_getReviewViews_v1: getViews, ft_saveReviewViews_v1: saveViews, ft_getBeforeAfter_v1: beforeAfter, ft_planChange_v1: planChange, ft_getLicenceCandidates_v1: licence },
+    resolvers: { ft_getEffectiveAccessReview_v1: access, ft_getHygieneView_v1: hygiene, ft_collectInventory_v1: collect, ft_listInventorySnapshots_v1: list, ft_getInventorySnapshot_v1: getOne, ft_diffInventory_v1: diff, ft_getDependencyImpact_v1: depend, ft_getDriftMonitor_v1: drift, ft_getHealthQueue_v1: health, ft_exportInventorySnapshot_v1: exportOne, ft_verifyInventoryDocument_v1: verifyDoc, ft_compareInventoryDocument_v1: compareDoc, ft_getReviewViews_v1: getViews, ft_saveReviewViews_v1: saveViews, ft_getBeforeAfter_v1: beforeAfter, ft_planChange_v1: planChange, ft_getLicenceCandidates_v1: licence, ft_getSharingInventory_v1: sharing, ft_getProjectReview_v1: projectRev },
     classification: {
       ft_getEffectiveAccessReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getHygieneView_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_collectInventory_v1: { class: 'ADMIN', capability: 'COLLECT' },
       ft_listInventorySnapshots_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getInventorySnapshot_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_diffInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
@@ -274,6 +291,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
       ft_exportInventorySnapshot_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_verifyInventoryDocument_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_compareInventoryDocument_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getReviewViews_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_saveReviewViews_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE' }, ft_getBeforeAfter_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_planChange_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getLicenceCandidates_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_getSharingInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getProjectReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
     },
   };
 }

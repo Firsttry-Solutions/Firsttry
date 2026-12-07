@@ -144,3 +144,40 @@ export function licenceDisplay(v: LicenceView | { status: 'NOT_AVAILABLE'; reaso
     { heading: 'Not known', rows: v.unknown.map((x) => row('UNKNOWN', x.label, x.detail)) },
   ] };
 }
+
+import { SHARING_NEXT, SHARING_STATEMENT, type SharingSection } from './sharing';
+const sharingSection = (s: SharingSection, noun: string): ReviewSection[] => {
+  const state: RowState = s.state === 'COMPLETE' ? 'OBSERVED' : s.state === 'NOT_READ' ? 'NOT_AVAILABLE' : 'UNKNOWN';
+  const sc = s.byScope;
+  return [
+    { heading: `${noun} seen by this administrator`, rows: [
+      row(state, `${s.read} read${s.totalReported === null ? '' : ` of ${s.totalReported} reported`}. Read status: ${s.state}`, s.reason ? `Stopped because: ${s.reason}. The rest were not read.` : s.unreadable > 0 ? `${s.unreadable} could not be understood and are not counted.` : 'The list ended normally. Items this administrator cannot see are still not included.'),
+      row('OBSERVED', `Private ${sc.PRIVATE}, everyone ${sc.ALL_USERS}, group ${sc.GROUP}, project ${sc.PROJECT}, project role ${sc.PROJECT_ROLE}, person ${sc.USER}`, 'An item shared in more than one way is counted in each.'),
+    ] },
+    ...(s.sharedWithAllUsers.length > 0 ? [{ heading: `${noun} shared with all users (${s.sharedWithAllUsers.length} shown)`, rows: s.sharedWithAllUsers.map((x) => row('ATTENTION', `${x.name} (${x.id})`, 'Anyone with access to the site can open it. Check that this is intended.')) }] : []),
+    ...(s.ownerNotActive.length > 0 ? [{ heading: `${noun} whose owner account is not active (${s.ownerNotActive.length} shown)`, rows: s.ownerNotActive.map((x) => row('ATTENTION', `${x.name} (${x.id})`, 'Nobody may maintain it. A lead only.')) }] : []),
+    ...(s.duplicateNames.length > 0 ? [{ heading: `${noun} sharing a name (${s.duplicateNames.length} shown)`, rows: s.duplicateNames.map((d) => row('ATTENTION', d.name, `Ids: ${d.ids.join(', ')}. Same name only; they may differ.`)) }] : []),
+  ];
+};
+export function sharingDisplay(v: { filters: SharingSection; dashboards: SharingSection }): ReviewDisplay {
+  return { id: 'sharing', title: 'Filters and dashboards', statement: SHARING_STATEMENT, sections: [
+    ...sharingSection(v.filters, 'Filters'), ...sharingSection(v.dashboards, 'Dashboards'),
+    { heading: 'Not read', rows: [row('UNKNOWN', 'Use, last run, subscriptions, JQL, owners', 'Not read, so nothing is called unused.'), row('OBSERVED', 'Next step', SHARING_NEXT)] },
+  ] };
+}
+export function projectReviewDisplay(v: any): ReviewDisplay {
+  const title = 'Project configuration review';
+  if (v.status === 'NOT_AVAILABLE') return { id: 'project', title, statement: '', sections: [{ heading: 'Status', rows: [row('NOT_AVAILABLE', 'No deep evidence', `Reason: ${v.reason}. Run a full collection as an administrator first.`)] }] };
+  if (v.status === 'PROJECT_NOT_EVALUATED') return { id: 'project', title, statement: '', sections: [{ heading: `Project ${v.key}`, rows: [row('UNKNOWN', 'Not in the newest deep collection', `${v.projectsEvaluated} projects were evaluated and ${v.projectsNotEvaluated} could not be. This project is either missing, not visible to the collection, or not evaluated. No access is implied either way.`)] }] };
+  const acc = (a: any, what: string) => row('OBSERVED', `${what}: ${a.anyone ? 'anyone (no login), ' : ''}${a.anyLoggedIn ? 'any signed-in user, ' : ''}${a.groups.length} group grants, ${a.roles.length} roles, ${a.directUserGrants} direct people`, a.groups.length > 0 ? `Groups: ${a.groups.slice(0, 10).map((g: any) => g.name).join(', ')}.` : 'No group grants observed.');
+  return { id: 'project', title, statement: 'Seen in the newest saved full collection only. Anything not listed was not read.', sections: [
+    { heading: `${v.project.name} (${v.project.key})`, rows: [row('OBSERVED', `Permission scheme: ${v.project.schemeName}`, `Project style: ${v.project.style}.`), acc(v.browse, 'Who can browse'), acc(v.administer, 'Who can administer')] },
+    { heading: 'Findings for this project', rows: v.findings.length > 0 ? v.findings.map((f: any) => row('ATTENTION', `${f.severity}: ${f.title}`, `${f.detected} ${f.investigate}`)) : [row('OBSERVED', 'No finding raised for this project', 'The checks that ran found nothing. It is not an assurance about checks that did not run.')] },
+    { heading: 'Not read for this project', rows: [row('UNKNOWN', 'Workflow, screens, fields, notification and issue security schemes', 'Not collected in this build.'), row('UNKNOWN', 'Group membership', 'Not read, so who is in a granted group is not known.'), row('OBSERVED', 'Evidence', `Run ${v.evidence.runId}, collected ${v.evidence.collectedAtUtc}.`)] },
+  ] };
+}
+
+/** Plain text of any review display, for pasting into a ticket or a document. State words are kept so nothing is read as certain that is not. */
+export function displayToText(d: ReviewDisplay): string {
+  return [d.title, '', d.statement, ...d.sections.flatMap((s) => ['', s.heading, ...s.rows.map((r) => `- [${r.state}] ${r.label}. ${r.detail}`)])].filter((l, i, a) => !(l === '' && (i === 0 || a[i - 1] === ''))).join('\n');
+}

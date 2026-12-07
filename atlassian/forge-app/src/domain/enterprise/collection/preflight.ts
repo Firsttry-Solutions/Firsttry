@@ -11,25 +11,25 @@ export interface PreflightInput {
   readonly activeJobCount: number; readonly indicators: readonly string[]; readonly hasCommittedRun: boolean;
 }
 export interface Preflight { readonly canStart: boolean; readonly checks: readonly PreflightCheck[]; readonly statement: string }
-export const PREFLIGHT_STATEMENT = 'This checklist covers what can be established without reading Jira. It does not show that the collection will succeed or that any Jira data will be complete; coverage is reported per dataset after a collection.';
+export const PREFLIGHT_STATEMENT = 'This checklist covers what can be checked without reading Jira. It does not show that the collection will succeed or that any Jira data will be complete. After a collection, what it covers is shown for each kind of data.';
 const c = (id: string, state: PreflightState, title: string, detail: string, nextStep: string | null, blocksStart = false): PreflightCheck => ({ id, state, title, detail, nextStep, blocksStart: blocksStart && state === 'ACTION_REQUIRED' });
 
 export function buildPreflight(i: PreflightInput): Preflight {
   const checks: PreflightCheck[] = [
     i.adminVerified === true ? c('ADMINISTRATOR', 'READY', 'Jira administrator verified', 'Your Jira administrator permission was verified for this request.', null)
-      : c('ADMINISTRATOR', 'ACTION_REQUIRED', 'Administrator permission not established', 'The administrator check did not give a verified result for this request.', 'Reload the page; if it persists, ask a Jira administrator to open this page.', true),
-    i.collectionEnabled ? c('COLLECTION_SWITCH', 'READY', 'Collection is switched on', 'The collection kill switch is not engaged.', null)
-      : c('COLLECTION_SWITCH', 'ACTION_REQUIRED', 'Collection is switched off', 'A collection kill switch is engaged, so no job can start.', 'An administrator can switch collection on in the collection settings.', true),
+      : c('ADMINISTRATOR', 'ACTION_REQUIRED', 'We could not confirm you are a Jira administrator', 'The administrator check did not give a clear answer for this request.', 'Reload the page. If it happens again, ask a Jira administrator to open this page.', true),
+    i.collectionEnabled ? c('COLLECTION_SWITCH', 'READY', 'Collection is switched on', 'Collection has not been turned off.', null)
+      : c('COLLECTION_SWITCH', 'ACTION_REQUIRED', 'Collection is switched off', 'Collection has been turned off, so no collection can start.', 'An administrator can turn collection on in the collection settings.', true),
     i.entitlement === 'LICENSED' || i.entitlement === 'TRIAL' ? c('LICENCE', 'READY', 'Licence state allows collection', `The licence state is ${i.entitlement}.`, null)
-      : i.entitlement === 'UNLICENSED' ? c('LICENCE', 'ACTION_REQUIRED', 'No active licence or trial', 'The licence state is UNLICENSED, so licensed features are refused.', 'Check the app licence in Manage apps.', true)
-      : c('LICENCE', 'UNKNOWN', 'Licence state not established', 'The licence state could not be determined from this request.', null),
-    i.activeJobCount === 0 ? c('NO_ACTIVE_JOB', 'READY', 'No collection is running', 'There is no active collection job.', null)
-      : c('NO_ACTIVE_JOB', 'ACTION_REQUIRED', 'A collection job is already active', `${i.activeJobCount} active job(s) reported. Starting another is refused.`, 'Open its status instead of starting a new job.', true),
-    i.indicators.includes('WAITING_FOR_QUOTA') ? c('API_CAPACITY', 'ACTION_REQUIRED', 'Waiting for Jira API capacity', 'A recent collection stopped to respect API limits and is not yet eligible to resume.', 'Check the collection status for the next eligible time, then continue.', true)
-      : c('API_CAPACITY', 'READY', 'No API capacity wait recorded', 'No quota wait is recorded for this installation.', null),
-    i.hasCommittedRun ? c('PRIOR_EVIDENCE', 'READY', 'Earlier evidence exists', 'A committed collection exists. Its coverage per dataset is shown in the collection status; it may be partial or stale.', null)
+      : i.entitlement === 'UNLICENSED' ? c('LICENCE', 'ACTION_REQUIRED', 'No active licence or trial', 'The app has no active licence or trial, so licensed features are refused.', 'Check the app licence in Manage apps.', true)
+      : c('LICENCE', 'UNKNOWN', 'Licence state unknown', 'We could not tell the licence state from this request.', null),
+    i.activeJobCount === 0 ? c('NO_ACTIVE_JOB', 'READY', 'No collection is running', 'Nothing is running right now.', null)
+      : c('NO_ACTIVE_JOB', 'ACTION_REQUIRED', 'A collection is already running', `${i.activeJobCount} collection(s) running. Starting another is refused.`, 'Open its status instead of starting a new one.', true),
+    i.indicators.includes('WAITING_FOR_QUOTA') ? c('API_CAPACITY', 'ACTION_REQUIRED', 'Waiting for Jira rate limits', 'A recent collection paused to respect Jira rate limits and cannot continue yet.', 'Check the collection status for the time it can continue, then continue.', true)
+      : c('API_CAPACITY', 'READY', 'No Jira rate-limit wait', 'No rate-limit wait is recorded for this installation.', null),
+    i.hasCommittedRun ? c('PRIOR_EVIDENCE', 'READY', 'Earlier evidence exists', 'A saved collection exists. The collection status shows how much it covers. It may be partial or out of date.', null)
       : c('PRIOR_EVIDENCE', 'READY', 'No evidence collected yet', 'This is a first run: nothing has been collected on this installation.', 'Start the first collection.'),
-    c('JIRA_DATA_ACCESS', 'UNKNOWN', 'What the app can read in Jira is established by the collection', 'Project visibility and permission-scheme access depend on Jira and are reported as coverage per dataset after the collection. Nothing is assumed complete.', 'Run the collection and read the coverage per dataset.'),
+    c('JIRA_DATA_ACCESS', 'UNKNOWN', 'What the app can read in Jira is only known after a collection', 'Which projects and permission schemes the app can see depends on Jira. The collection reports this for each kind of data. Nothing is assumed complete.', 'Run the collection and read what it covers.'),
   ];
   return Object.freeze({ canStart: !checks.some((x) => x.blocksStart), checks: Object.freeze(checks), statement: PREFLIGHT_STATEMENT });
 }

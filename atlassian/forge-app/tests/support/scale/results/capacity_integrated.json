@@ -40,16 +40,16 @@
    "admin": {
     "state": "COMMITTED",
     "resolverCalls": 1,
-    "virtualElapsedMs": 2180,
+    "virtualElapsedMs": 2220,
     "jiraCalls": 4,
     "jiraPoints": 163,
-    "uiInvocationMaxMs": 2180
+    "uiInvocationMaxMs": 2220
    },
    "adminWithPump": {
     "startedOk": true,
     "state": "COMMITTED",
     "pumpRounds": 0,
-    "virtualElapsedMs": 2220,
+    "virtualElapsedMs": 2260,
     "jiraCalls": 4,
     "jiraPoints": 163
    },
@@ -100,16 +100,16 @@
    "admin": {
     "state": "COMMITTED",
     "resolverCalls": 2,
-    "virtualElapsedMs": 4426319,
-    "jiraCalls": 39,
-    "jiraPoints": 2927,
-    "uiInvocationMaxMs": 7381
+    "virtualElapsedMs": 4425304,
+    "jiraCalls": 34,
+    "jiraPoints": 2628,
+    "uiInvocationMaxMs": 7561
    },
    "adminWithPump": {
     "startedOk": true,
     "state": "COMMITTED",
     "pumpRounds": 1,
-    "virtualElapsedMs": 4436126,
+    "virtualElapsedMs": 4435306,
     "jiraCalls": 58,
     "jiraPoints": 4846
    },
@@ -158,12 +158,12 @@
     "queuePushes": 0
    },
    "admin": {
-    "state": "PARTIAL",
-    "resolverCalls": 24,
-    "virtualElapsedMs": 83052182,
-    "jiraCalls": 1246,
-    "jiraPoints": 73126,
-    "uiInvocationMaxMs": 14920
+    "state": "COMMITTED",
+    "resolverCalls": 10,
+    "virtualElapsedMs": 29450398,
+    "jiraCalls": 325,
+    "jiraPoints": 26265,
+    "uiInvocationMaxMs": 15060
    },
    "adminWithPump": {
     "startedOk": true,

@@ -22,7 +22,7 @@ describe('first-run flow measured in the harness', () => {
     for (; collectCalls < 60;) { r = await call('ft_startCollectionJob_v1', { clientRequestId: 'first-run-0001', collectionKind: 'FULL' }); collectCalls++; if (r.data.continuation !== 'CALL_AGAIN_WITH_SAME_CLIENT_REQUEST_ID') break; await a.rt.world.advance(30_000); }
     expect(r.data.job.state).toBe('COMMITTED');
     const g1 = (await call('ft_getFirstRunGuide_v1')).data;
-    expect(g1.currentStep).toBe('REVIEW'); expect(g1.steps.find((s: any) => s.id === 'COLLECT').state).toBe('DONE'); expect(g1.steps.find((s: any) => s.id === 'EXPORT')).toMatchObject({ state: 'OPTIONAL', action: 'EXPORT_EVIDENCE' }); expect(g1.exportRunId).toBe(r.data.job.jobId); expect(g1.statement).toMatch(/not a statement that everything in Jira was assessed/);
+    expect(g1.currentStep).toBe('REVIEW'); expect(g1.steps.find((s: any) => s.id === 'COLLECT').state).toBe('DONE'); expect(g1.steps.find((s: any) => s.id === 'EXPORT')).toMatchObject({ state: 'OPTIONAL', action: 'EXPORT_EVIDENCE' }); expect(g1.exportRunId).toBe(r.data.job.jobId); expect(g1.statement).toMatch(/not a statement that everything in Jira was checked/);
     const health = (await call('ft_getHealthQueue_v1')).data; const access = (await call('ft_getEffectiveAccessReview_v1')).data;
     expect(health.items.length).toBeGreaterThan(0); expect(['EVALUATED', 'PARTIAL']).toContain(access.status);
     const elapsedMs = a.rt.world.clock.now() - t0;

@@ -17,13 +17,13 @@ describe('collection guidance: truthful and actionable status', () => {
       expect(r.nextStep.length).toBeGreaterThan(0);
     });
   }
-  it('does not equate plan completion with site-wide assurance', () => expect(buildJobGuidance(input('COMMITTED'), now).detail).toContain('does not establish site-wide completeness'));
+  it('does not equate plan completion with site-wide assurance', () => expect(buildJobGuidance(input('COMMITTED'), now).detail).toContain('does not show that the whole site was checked'));
   it('distinguishes committed partial evidence', () => expect(buildJobGuidance(input('COMMITTED', { terminalReason: 'PARTIAL_COMMITTED' }), now).code).toBe('PARTIAL_COMMITTED'));
   it('distinguishes integrity failure', () => expect(buildJobGuidance(input('FAILED', { terminalReason: 'INTEGRITY_FAILURE' }), now).code).toBe('INTEGRITY_FAILURE'));
   it('reports future eligibility, not a completion time', () => {
     const r = buildJobGuidance(input('WAITING_QUOTA'), now);
     expect(r.nextEligibleAtMs).toBe(2000);
-    expect(r.detail).toContain('not a guarantee');
+    expect(r.detail).toContain('not a promise');
   });
   it('does not report an elapsed eligibility time as future', () => expect(buildJobGuidance(input('RETRYING', { resumeAfterMs: 1000 }), now).nextEligibleAtMs).toBeNull());
   it('flags an expired active deadline without inventing a terminal state', () => expect(buildJobGuidance(input('RUNNING', { deadlineAtMs: now }), now).code).toBe('DEADLINE_REACHED'));
