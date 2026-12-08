@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-18 elements. Classification: MCB 10, NON_BLOCKING 8.
+19 elements. Classification: MCB 10, NON_BLOCKING 9.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -46,6 +46,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-15 | Collection control data (job records, installation control record, kill-switch flags) and campaign template versions | POSSIBLY_PERSONAL_CUSTOMER_TEXT | NON_BLOCKING | ADMINISTRATOR |
 | DE-18 | Governance-by-exception ledger (R72): finding ledger buckets, run manifests, latest-run outputs, human escalation records | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-19 | Remediation link ledger (R72): Jira issue ids linked to a finding, bounded status-category snapshots, resolution events | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
+| DE-20 | Deletion receipt (R76): counts-only, content-hashed record of what a deletion or erasure did | NOT_STORED | NON_BLOCKING | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
 
@@ -298,4 +299,18 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Who can read: Server code only; a person sees task content solely from a fresh read made as that person.
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.
+
+## DE-20 Deletion receipt (R76): counts-only, content-hashed record of what a deletion or erasure did
+
+- What it is: Operation kind, scope (authorised run count), per-family record COUNTS before and after, a verdict per family, unresolved limitations, fixed statements, a UTC time and a SHA-256 content hash of the body. No key, record id, run id, value, actor reference or account id.
+- Personal data: NOT_STORED
+- Classification: NON_BLOCKING. Condition: None: it is built from counts and static family names only (tests/runtime/deletionReceiptR76.test.ts scans the serialised receipt for every seeded identifier). Decision: for COMPLETE deletion the receipt is RETURNED to the authorised administrator as a downloadable document and is NOT persisted, because a stored receipt after complete deletion would itself be a new stored record. Only the before-counts (a small map of family name to integer) travel inside the existing confirmation record (10 minutes) and deletion job record (deleted when the job closes); no new key family exists.
+- Key families: none (not stored under an enterprise key family by this branch)
+- Where stored: Not stored by the app. Held by the administrator who downloads it. The before-counts sit only in the existing temporary confirmation and job records.
+- Retention: Outside the app after download; the app cannot reissue a lost receipt (a repeated deletion run yields a fresh receipt whose before-counts reflect the then-current, possibly empty, storage).
+- Deletion: Not applicable inside the app (nothing stored). The administrator controls the downloaded file.
+- Export: Returned in the deletion response; not part of the evidence pack.
+- Who can read: The authorised administrator who ran the deletion.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Only as the file the administrator downloads. The content hash detects later alteration; it is not a signature and does not prove platform-level deletion.
 
