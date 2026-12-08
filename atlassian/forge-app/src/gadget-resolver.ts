@@ -1130,7 +1130,12 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
 export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvelopeV1> {
   // FAIL CLOSED: tenant identity comes only from the Forge invocation context. Without it, no tenant storage is read or written.
   if (!resolveTenantIdentity(request?.context)) {
-    return hardErrorEnvelope('TENANT_CONTEXT_MISSING', 'Installation context is missing; no data was read.', undefined, undefined) as FtDashEnvelopeV1;
+    // Request-metadata echo ONLY (never identity): untrusted client-supplied correlation ids, charset/length-bounded, no tenant data.
+    const echo = (v: unknown): string | undefined => (typeof v === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(v) ? v : undefined);
+    const uiReqIdEcho = echo(request?.payload?.ui_req_id) ?? echo(request?.ui_req_id) ?? 'UNSET';
+    const correlationEcho = echo(request?.payload?.correlation_id) ?? echo(request?.correlation_id);
+    const failClosed = hardErrorEnvelope('TENANT_CONTEXT_MISSING', 'Installation context is missing; no data was read.', undefined, undefined) as FtDashEnvelopeV1;
+    return { ...failClosed, meta: { ui_req_id: uiReqIdEcho, ...(correlationEcho ? { correlation_id: correlationEcho } : {}) } } as FtDashEnvelopeV1;
   }
   try {
     // ALWAYS-ON build fingerprint - logs on every resolver call (critical for proof window)

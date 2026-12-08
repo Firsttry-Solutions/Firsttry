@@ -20,16 +20,18 @@ import { probe } from '../src/resolvers/probe';
 /**
  * BACKBONE FIX A - Test 1: ft_getDashboardState_v1 echoes ui_req_id
  * 
- * R76f: the probe/handler cases run again (6 of 10 pass). The 4 ft_getDashboardState_v1 cases (it.skip below) call the resolver WITHOUT an installation context; the current
- * resolver then fails closed with the FT_DASH_ENVELOPE_V1 error envelope {ok:false, status:'HARD_ERROR', error:{code:'TENANT_CONTEXT_MISSING'}} that has no `meta`, so
- * `response.meta.ui_req_id` is undefined (reproduced 2026-12-08). Open question for the owner: should the HARD_ERROR envelope echo ui_req_id (a correlation gap), or
- * should these tests be rewritten against an installation-context fixture? Left skipped, not deleted, not weakened.
- * Original note: DISABLED FOR L0: These tests validate the old envelope format.
- * L0 marketplace uses simple SnapshotMeta format (no envelope).
- * New L0-specific tests will replace this.
+ * R76g: the ft_getDashboardState_v1 cases are re-enabled; the fail-closed HARD_ERROR envelope now carries meta.ui_req_id (sanitized untrusted echo, else UNSET).
  */
 describe('BACKBONE FIX A: Correlation Echoing', () => {
-  it.skip('ft_getDashboardState_v1: Should echo ui_req_id from payload in response.meta.ui_req_id', async () => {
+  it('fail-closed envelope echoes only sanitized ids, never leaks tenant data, and stays HARD_ERROR', async () => {
+    const r: any = await ft_getDashboardState_v1({ payload: { ui_req_id: 'bad id<script>', correlation_id: 'corr-1', cloudId: 'victim' }, context: {} });
+    expect(r.status).toBe('HARD_ERROR');
+    expect(r.error.code).toBe('TENANT_CONTEXT_MISSING');
+    expect(r.meta).toEqual({ ui_req_id: 'UNSET', correlation_id: 'corr-1' });
+    expect(JSON.stringify(r)).not.toContain('victim');
+  });
+
+  it('ft_getDashboardState_v1: Should echo ui_req_id from payload in response.meta.ui_req_id', async () => {
     // Simulate UI invoke request with ui_req_id
     const testUiReqId = 'ui_test_12345_abc';
     const request = {
@@ -57,7 +59,7 @@ describe('BACKBONE FIX A: Correlation Echoing', () => {
     expect(response.meta.ui_req_id).toEqual(testUiReqId);
   });
 
-  it.skip('ft_getDashboardState_v1: Should handle missing ui_req_id gracefully', async () => {
+  it('ft_getDashboardState_v1: Should handle missing ui_req_id gracefully', async () => {
     // Request WITHOUT ui_req_id (contract violation, but backend should handle)
     const request = {
       payload: {
@@ -81,7 +83,7 @@ describe('BACKBONE FIX A: Correlation Echoing', () => {
     expect(response.meta.ui_req_id).not.toBeUndefined();
   });
 
-  it.skip('ft_getDashboardState_v1: data.request_id should match meta.ui_req_id when available', async () => {
+  it('ft_getDashboardState_v1: data.request_id should match meta.ui_req_id when available', async () => {
     const testUiReqId = 'ui_test_probe_xyz_789';
     const request = {
       payload: {
@@ -197,7 +199,7 @@ describe('BACKBONE FIX A: Correlation Echoing', () => {
   /**
    * BACKBONE FIX A - Test 4: Contract invariants
    */
-  it.skip('Invariant: meta.ui_req_id should never be undefined (always string)', async () => {
+  it('Invariant: meta.ui_req_id should never be undefined (always string)', async () => {
     const request = {
       payload: { ui_req_id: 'ui_invariant_test' },
       context: {},
