@@ -125,6 +125,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_auditorPacks_v1: 'FREE_FLOOR',
   ft_auditorRemediation_v1: 'FREE_FLOOR',
   ft_auditorRevoke_v1: 'FREE_FLOOR',
+  ft_auditorScopeReduce_v1: 'FREE_FLOOR',   // narrows access only (atomic revoke + narrower grant, same expiry): never a paid action
   ft_auditorSnapshots_v1: 'FREE_FLOOR',
   ft_identityConsentGet_v1: 'FREE_FLOOR',   // R76 IDENT: the customer's privacy setting is readable and withdrawable in EVERY licence state
   ft_identityConsentSet_v1: 'FREE_FLOOR',

@@ -124,6 +124,8 @@ export interface ScopeFilter {
   section<T>(name: string, evidenceClass: ExportEvidenceClass, source: readonly T[] | null, attribution: AttributionOf<T>, opts?: { viewerAuthorisedRequired?: boolean; viewerAuthorisedAvailable?: boolean }): FilteredSection<T>;
   /** A section that cannot be filtered per scope (installation-wide evidence): delivered only for a FULL scope, otherwise ABSENT with a static reason. */
   wholeSection<T>(name: string, evidenceClass: ExportEvidenceClass, source: T | null): { value: T | null; declaration: SectionDeclaration };
+  /** Run-level metadata with NO project/campaign dimension (for example the exportable run reference): gated by class only. */
+  runLevel<T>(name: string, evidenceClass: ExportEvidenceClass, source: T | null): { value: T | null; declaration: SectionDeclaration };
 }
 const declare = (scope: ExportScope, section: string, evidenceClass: ExportEvidenceClass, status: SectionStatus, reason: SectionReason, items: readonly unknown[] | null): SectionDeclaration =>
   Object.freeze({ section, evidenceClass, status, reason, recordCount: status === 'PRESENT' && items ? items.length : null, contentDigest: status === 'PRESENT' && items ? sha256Hex(canonicalJson({ d: 'ft.section@1', section, items })) : null, scopeDigest: scopeDigestOf(scope) });
@@ -139,6 +141,11 @@ export function createScopeFilter(scopeIn: ExportScope): ScopeFilter {
       // FILTER FIRST: the delivered array is the only thing counted or digested.
       const kept = source.filter((r) => { try { return inScope(scope, attribution(r)); } catch { return false; } });
       return { records: kept, declaration: declare(scope, name, evidenceClass, 'PRESENT', isFullScope(scope) || (scope.projectIds === 'ALL' && scope.campaignIds === 'ALL') ? 'IN_SCOPE' : 'FILTERED_TO_SCOPE', kept) };
+    },
+    runLevel<T>(name: string, evidenceClass: ExportEvidenceClass, source: T | null) {
+      if (!scope.classes.includes(evidenceClass)) return { value: null, declaration: declare(scope, name, evidenceClass, 'ABSENT', 'CLASS_NOT_IN_SCOPE', null) };
+      if (source === null) return { value: null, declaration: declare(scope, name, evidenceClass, 'UNKNOWN', 'SOURCE_NOT_AVAILABLE', null) };
+      return { value: source, declaration: declare(scope, name, evidenceClass, 'PRESENT', 'IN_SCOPE', [source]) };
     },
     wholeSection<T>(name: string, evidenceClass: ExportEvidenceClass, source: T | null) {
       if (!scope.classes.includes(evidenceClass)) return { value: null, declaration: declare(scope, name, evidenceClass, 'ABSENT', 'CLASS_NOT_IN_SCOPE', null) };

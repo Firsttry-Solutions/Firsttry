@@ -15,12 +15,17 @@
  * Jira read is wired). Nothing here starts collection, analysis, a campaign or a remediation history; nothing reads the licence (free floor).
  */
 import type { AuditEvent, AuthDecision, Capability } from '../../../domain/enterprise/sharedContracts';
-import { planAuditorGrant, planAuditorRevoke, type AuditorGrantEntry, type AuditorEvidenceClass } from '../../../domain/enterprise/auditorGrants';
+import { planAuditorGrant, planAuditorRevoke, planAuditorReduce, type AuditorGrantEntry, type AuditorEvidenceClass } from '../../../domain/enterprise/auditorGrants';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import { GOVERNANCE_RESOLVERS } from '../../../domain/enterprise/reporting/wire';
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseKeyClassification, EnterpriseResolverModule } from '../registry';
 import { AUDITOR_DISABLED, auditorEvent, auditorRefusalOf, emitAuditorEvent } from '../auditorGuard';
 import { createReportingModule, defaultReportingPorts, type ReportingModulePorts } from './reporting';
+import { scopeFromGrant, scopeRevisionOf } from '../../../domain/enterprise/exportScope';
+import { buildScopedExtract, planScopedExtract, type ScopedSources } from '../../../domain/enterprise/reporting/scopedExtract';
+import { EXPORT_MAX_PAGES, EXPORT_PAGE_SCHEMA } from '../../../domain/enterprise/reporting/exportPlan';
+import { createExportSource } from '../../../infra/enterprise/exportSource';
+import { probeCommittedRun } from '../../../infra/enterprise/reportingReaders';
 
 type Json = Record<string, unknown>;
 const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
@@ -144,6 +149,85 @@ export function createAuditorAccessModule(): EnterpriseResolverModule {
     return inner(GOVERNANCE_RESOLVERS.decisions)(request, { ...call, deps: grantDeps(call.deps, [], false) });
   };
 
+  // ---- scope reduction (free-floor: it only narrows access, so it works in every licence state and with the feature switch OFF) ---------------------------------------------------
+  const reduce: EnterpriseHandler = async (request, call) => {
+    const d = call.deps; const p = payloadOf(request);
+    if (!p || !only(p, ['requestId', 'grantId', 'classes', 'campaigns', 'exportAllowed'])) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
+    if (!d.auditors) return bad(call, 'AUDITOR_STORE_UNAVAILABLE');
+    if (!call.attribution || !call.attribution.persistable || !call.auth) return { ok: false, status: 'IDENTITY_PERSISTENCE_NOT_APPROVED', retryable: false, debugCode: 'IDENTITY_PERSISTENCE_NOT_APPROVED', reason: 'Recording who narrowed auditor access needs identity recording to be enabled for this installation. No change was made.' };
+    const by = call.attribution.storedActor; const tenantId = call.auth.tenantId;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const ledger = await d.auditors.read(); const now = d.clock.nowMs();
+      const plan = planAuditorReduce(ledger, { requestId: p.requestId, grantId: p.grantId, tenantId, classes: p.classes, campaigns: p.campaigns, exportAllowed: p.exportAllowed }, by, now);
+      if (plan.status === 'REFUSED') { emitAuditorEvent(auditorEvent(d, 'AUDITOR_SCOPE_REDUCE_REFUSED', call.key, 'DENIED', by, plan.code, null)); return bad(call, 'REQUEST_REFUSED', [plan.code]); }
+      if (plan.status === 'REPLAY') return { ok: true, status: 'OK', generatedAtUtc: iso(now), data: { status: 'REPLAY', grant: view(plan.entry, now) } };
+      const cas = await d.auditors.compareAndSet(ledger.version, plan.ledger);
+      if (cas.ok === false) continue;
+      const ev = auditorEvent(d, 'AUDITOR_SCOPE_REDUCED', call.key, 'ALLOWED', by, null, plan.entry.grantId);
+      emitAuditorEvent(ev);
+      return { ok: true, status: 'OK', generatedAtUtc: iso(now), data: { status: 'APPLIED', grant: view(plan.entry, now), auditEventIds: [ev.eventId] } };
+    }
+    return { ok: false, status: 'CONFLICT', debugCode: 'CONFLICT', reason: 'CONFLICT', retryable: true };
+  };
+
+  // ---- scoped export (C3 / C6.5 / C6.6): the delegate NEVER receives the unrestricted pack ---------------------------------------------------------------------------------------
+  const RUN_REF = /^[A-Za-z0-9._:-]{8,128}$/;
+  const HEX64 = /^[0-9a-f]{64}$/;
+  const exportErr = (call: EnterpriseCall, code: string, message: string) => ({ ok: false as const, code, message, generatedAtUtc: iso(call.deps.clock.nowMs()) });
+  const SOURCE_UNAVAILABLE = (call: EnterpriseCall) => exportErr(call, 'EXPORT_SOURCE_UNAVAILABLE', 'The export is not available.');   // one generic answer: no run-existence, scope or count oracle
+  const SESSION_ENDED = (call: EnterpriseCall) => exportErr(call, 'EXPORT_SESSION_ENDED', 'This export session has ended. Open the export again.');
+  /** Builds the filtered extract from a FRESH read of every source for the grant as it is NOW. Read-only, no collection, no queue, no licence read. */
+  async function buildFor(call: EnterpriseCall, grant: AuditorGrantEntry, runRef: string) {
+    const scope = scopeFromGrant(grant); if (!scope) return null;
+    const deps = call.deps; const ports = defaultReportingPorts(deps);
+    const latest = await ports.evidence.latestExportableRun();
+    if (latest !== runRef) return null;                                   // only the exportable run is addressable: a delegate cannot probe other run ids
+    const probe = await probeCommittedRun(deps.kv, runRef);
+    if (probe.status !== 'OK') return null;
+    const generatedAtUtc = probe.rec.job.decidedAtUtc ?? probe.run.createdAtUtc;
+    const gov = await ports.governanceExport.enterpriseInputs(probe.rec.runId);
+    let snapshotEvidence: unknown | null = null;
+    if (scope.classes.includes('SNAPSHOTS') && scope.projectIds === 'ALL' && scope.campaignIds === 'ALL') {
+      const src = createExportSource({ kv: deps.kv, clock: deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build });
+      const l = await src.load(runRef); snapshotEvidence = l.ok ? l.input.evidence : null;
+    }
+    const sources: ScopedSources = { decisions: gov ? gov.decisions : null, approvals: gov ? gov.approvals : null, exceptions: gov ? gov.exceptions : null, verifications: gov ? gov.verifications : null,
+      remediation: gov ? gov.remediation : null, audit: gov ? gov.audit.events : null, snapshotEvidence, packInventory: { exportableRunRef: latest }, generatedAtUtc };
+    const extract = buildScopedExtract(scope, sources); const planned = planScopedExtract(extract);
+    return planned.ok ? { extract, plan: planned.plan } : null;
+  }
+  /** Delivery-time reauthorisation: a FRESH ledger read AFTER the content was built. The grant must still be live, export-enabled, the SAME grant revision (a scope reduction creates a new grant id). */
+  async function stillAuthorised(a: NonNullable<EnterpriseCall['auditor']>, built: AuditorGrantEntry): Promise<boolean> {
+    const d = await a.recheck({ evidenceClass: 'PACKS', export: true });
+    return d.allow === true && d.entry.grantId === built.grantId && scopeRevisionOf(d.entry) === scopeRevisionOf(built);
+  }
+  const scopedOpen: EnterpriseHandler = async (request, call) => {
+    const a = call.auditor; if (!a) return AUDITOR_DISABLED;
+    const p = payloadOf(request);
+    if (!p || !only(p, ['runRef']) || typeof p.runRef !== 'string' || !RUN_REF.test(p.runRef)) return bad(call, 'REQUEST_INVALID');
+    const b = await buildFor(call, a.grant, p.runRef);
+    if (!b) { emitAuditorEvent(auditorEvent(call.deps, 'AUDITOR_EXPORT_OPEN', call.key, 'FAILED', a.actorRef, 'EXPORT_SOURCE_UNAVAILABLE', null)); return SOURCE_UNAVAILABLE(call); }
+    if (!(await stillAuthorised(a, a.grant))) { emitAuditorEvent(auditorEvent(call.deps, 'AUDITOR_EXPORT_OPEN', call.key, 'DENIED', a.actorRef, 'REAUTH_FAILED_AT_DELIVERY', a.grant.grantId)); return SESSION_ENDED(call); }
+    emitAuditorEvent(auditorEvent(call.deps, 'AUDITOR_EXPORT_OPEN', call.key, 'ALLOWED', a.actorRef, null, a.grant.grantId));
+    return { ok: true, data: b.plan, generatedAtUtc: iso(call.deps.clock.nowMs()) };
+  };
+  const scopedPage: EnterpriseHandler = async (request, call) => {
+    const a = call.auditor; if (!a) return AUDITOR_DISABLED;
+    const p = payloadOf(request);
+    if (!p || !only(p, ['runRef', 'planHash', 'pageIndex']) || typeof p.runRef !== 'string' || !RUN_REF.test(p.runRef) || typeof p.planHash !== 'string' || !HEX64.test(p.planHash)
+      || typeof p.pageIndex !== 'number' || !Number.isInteger(p.pageIndex) || p.pageIndex < 0 || p.pageIndex >= EXPORT_MAX_PAGES) return bad(call, 'REQUEST_INVALID');
+    const b = await buildFor(call, a.grant, p.runRef);
+    if (!b) return SOURCE_UNAVAILABLE(call);
+    // the plan hash covers the scope declaration, the grant-derived content and the manifest: any scope reduction, concurrent change of in-scope content or replay of another session ends it
+    if (b.plan.planHash !== p.planHash) { emitAuditorEvent(auditorEvent(call.deps, 'AUDITOR_EXPORT_PAGE', call.key, 'DENIED', a.actorRef, 'SESSION_ENDED', a.grant.grantId)); return SESSION_ENDED(call); }
+    const page = b.plan.pages[p.pageIndex];
+    if (!page) return exportErr(call, 'EXPORT_PAGE_OUT_OF_RANGE', 'The requested page does not exist.');
+    const parts = page.segments.map((s) => ({ path: s.path, offset: s.offset, length: s.length, sha256: s.sha256, dataBase64: b.extract.files[s.path].subarray(s.offset, s.offset + s.length).toString('base64') }));
+    if (!(await stillAuthorised(a, a.grant))) { emitAuditorEvent(auditorEvent(call.deps, 'AUDITOR_EXPORT_PAGE', call.key, 'DENIED', a.actorRef, 'REAUTH_FAILED_AT_DELIVERY', a.grant.grantId)); return SESSION_ENDED(call); }
+    emitAuditorEvent(auditorEvent(call.deps, 'AUDITOR_EXPORT_PAGE', call.key, 'ALLOWED', a.actorRef, null, a.grant.grantId));
+    return { ok: true, data: { schema: EXPORT_PAGE_SCHEMA, exportId: b.plan.exportId, planHash: b.plan.planHash, pageIndex: page.pageIndex, pageCount: b.plan.pages.length, pageHash: page.pageHash, rawBytes: page.rawBytes, parts }, generatedAtUtc: iso(call.deps.clock.nowMs()) };
+  };
+
   const AUD = (cls: AuditorEvidenceClass | 'ANY', extra: { export?: boolean; campaignDeferred?: boolean } = {}, capability: Capability = 'VIEW_EVIDENCE'): EnterpriseKeyClassification =>
     ({ class: 'ADMIN', capability, audience: 'GRANTED_AUDITOR', auditorNeed: { evidenceClass: cls, ...extra }, attribution: 'NONE' });
   const ADM = (capability: Capability): EnterpriseKeyClassification => ({ class: 'ADMIN', capability });
@@ -157,11 +241,10 @@ export function createAuditorAccessModule(): EnterpriseResolverModule {
       ft_auditorAudit_v1: through(GOVERNANCE_RESOLVERS.audit, []),
       ft_auditorDecisions_v1: decisions,
       ft_auditorRemediation_v1: through(GOVERNANCE_RESOLVERS.remediation, []),
-      ft_auditorExportOpen_v1: through(GOVERNANCE_RESOLVERS.exportOpen, ['EXPORT_EVIDENCE'], true),
-      ft_auditorExportPage_v1: through(GOVERNANCE_RESOLVERS.exportPage, ['EXPORT_EVIDENCE'], true),
+      ft_auditorExportOpen_v1: scopedOpen, ft_auditorExportPage_v1: scopedPage, ft_auditorScopeReduce_v1: reduce,
     }),
     classification: Object.freeze({
-      ft_auditorGrant_v1: ADM('EXPORT_EVIDENCE'), ft_auditorRevoke_v1: ADM('EXPORT_EVIDENCE'), ft_auditorGrantList_v1: ADM('VIEW_EVIDENCE'),
+      ft_auditorGrant_v1: ADM('EXPORT_EVIDENCE'), ft_auditorRevoke_v1: ADM('EXPORT_EVIDENCE'), ft_auditorScopeReduce_v1: ADM('EXPORT_EVIDENCE'), ft_auditorGrantList_v1: ADM('VIEW_EVIDENCE'),
       ft_auditorMyAccess_v1: AUD('ANY'), ft_auditorSnapshots_v1: AUD('SNAPSHOTS'), ft_auditorPacks_v1: AUD('PACKS'), ft_auditorAudit_v1: AUD('AUDIT_HISTORY'),
       ft_auditorDecisions_v1: AUD('AUDIT_HISTORY', { campaignDeferred: true }), ft_auditorRemediation_v1: AUD('REMEDIATION_HISTORY'),
       ft_auditorExportOpen_v1: AUD('PACKS', { export: true }, 'EXPORT_EVIDENCE'), ft_auditorExportPage_v1: AUD('PACKS', { export: true }, 'EXPORT_EVIDENCE'),
