@@ -86,14 +86,18 @@ describe('3.0.0 store: enterprise readers', () => {
 });
 
 describe('3.0.0 store: the shipped scheduled handler (pump)', () => {
-  it('default state of an upgraded installation (schedule flag never set): the pump does nothing and writes nothing', async () => {
+  it('default state of an upgraded installation (schedule flag never set): no OPTIONAL step runs, no Jira/collection, no legacy record changes; only ESSENTIAL maintenance runs and the only write is the data-free status record (R76 monitoring model)', async () => {
     const { a } = fresh(); const before = storeBytes(a.rt.world);
     const r = await pump(a);
     expect(r.value, JSON.stringify(r.error)).toBeDefined();
     expect(r.value.outcome).toBe('NOT_OPTED_IN');
-    expect(r.value.maintenance ?? []).toEqual([]);
+    const steps: Array<{ step: string; status: string; detail: string }> = r.value.maintenance ?? [];
+    const OPTIONAL = ['D.reevaluateAfterCollection', 'V.recordObservedVerification', 'E.evaluateExceptions', 'B.generateBriefings', 'C.advanceDueRecurrences'];
+    for (const o of OPTIONAL) expect(steps.find((s) => s.step === o), o).toMatchObject({ status: 'SKIPPED', detail: 'NOT_OPTED_IN' });
+    expect(steps.filter((s) => s.status === 'FAILED'), JSON.stringify(steps)).toEqual([]);
     const d = diffBytes(before, storeBytes(a.rt.world));
-    expect(d.changed).toEqual([]); expect(d.removed).toEqual([]);
+    expect(d.changed).toEqual([]); expect(d.removed).toEqual([]);                     // no existing record (legacy or enterprise) is modified or removed
+    expect(d.added).toEqual(['ft:gov:v1:exl:pst:status']);                            // the data-free pump status record (step names, codes, instants)
   });
 
   it('opted in and licensed: every step completes without FAILED over the 3.0.0 store (history reconcile has no ledger to scan) and no 3.0.0 record is modified or removed', async () => {
