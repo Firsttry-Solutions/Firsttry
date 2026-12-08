@@ -147,13 +147,9 @@ describe('authority is the exporter\'s CURRENT authority', () => {
     expect(first.items.length).toBe(1); expect(second.items.length).toBe(0); expect(second.authority.decision).toBe('DENIED');
     const boom = await hist(s, { authorize: () => { throw new Error('x'); } }); expect(boom.authority.decision).toBe('DENIED');
   });
-  it('a non-administrator exporter sees only projects it may see now; the rest is counted as omitted (no project id, no item)', async () => {
-    const s = await seed();
-    const none = await hist(s, allow(['EXPORT_EVIDENCE'], { projects: { visible: async () => false } }));
-    expect(none.items).toEqual([]); expect(none.gaps.OMITTED_PROJECT_NOT_VISIBLE).toEqual({ items: 1, events: 5 });
-    const noPorts = await hist(s, allow(['EXPORT_EVIDENCE'])); expect(noPorts.items).toEqual([]);
-    const some = await hist(s, allow(['EXPORT_EVIDENCE'], { projects: { visible: async (p) => p === '10002' } })); expect(some.items.length).toBe(1); expect(some.authority.audience).toBe('PROJECT_SCOPED');
-    expect(JSON.stringify(packWith(none).files['enterprise.json'].toString())).not.toContain('10002"');
+  it('administrator-only by default: a non-administrator exporter is DENIED unless delegation is enabled (R76)', async () => {
+    const s = await seed(); const h = await hist(s, allow(['EXPORT_EVIDENCE'], { projects: { visible: async () => true } }));
+    expect(h.authority).toMatchObject({ decision: 'DENIED', audience: 'NONE' }); expect(h.items).toEqual([]);
   });
 });
 

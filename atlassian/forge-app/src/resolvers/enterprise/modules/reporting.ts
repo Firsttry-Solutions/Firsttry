@@ -39,6 +39,8 @@ import { createCampaignReader, createDecisionReader, createGovernanceExportReade
 import { createShardedEvidenceDocumentPort } from '../../../infra/enterprise/shardedEvidenceDocument';
 import { assembleHistoryInput, type ExporterAuthority, type KeyedHash, type RemediationHistoryReadPort } from '../../../domain/enterprise/reporting/remediationHistoryExport';
 import { remediationSubjectOf } from './remediation';
+import { EXPORT_DELEGATION_ENABLED } from '../../../domain/enterprise/reporting/exportDelegation';
+import type { KeyedRefProvider } from '../../../infra/enterprise/keyedRefProvider';
 import { createRemediationHistoryReader } from '../../../infra/enterprise/remediationHistoryReader';
 import { createExportSource, type EvidenceDocumentPort } from '../../../infra/enterprise/exportSource';
 import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../../../build/buildIdentityBackend.gen';
@@ -54,7 +56,11 @@ export interface ReportingModulePorts extends ReportingPorts {
   /** Receives the audit event of every export response before it is returned. */
   readonly onAudit?: (event: AuditEvent) => Promise<void> | void;
   /** R75: the history subset in the pack. `port` defaults to the governance-store reader. `keyed` is the per-install keyed hash (absent: pack-local ordinals instead of keyed references). `canReadIssue` is a FRESH viewer-authorised Jira read for the exporter (never the app); absent: issue ids are never disclosed. `projects`: project visibility of the exporter. */
-  readonly remediationHistory?: { readonly port?: RemediationHistoryReadPort; readonly keyed?: KeyedHash | null; readonly canReadIssue?: (issueId: string, request: unknown) => Promise<boolean>; readonly projects?: ExporterAuthority['projects'] } | null;
+  readonly remediationHistory?: { readonly port?: RemediationHistoryReadPort; readonly keyed?: KeyedHash | null; readonly canReadIssue?: (issueId: string, request: unknown) => Promise<boolean>; readonly projects?: ExporterAuthority['projects'];
+    /** R76: installation-isolated keyed provider (purposes issue-ref / source-head-ref). Default OFF (absent): `keyed` or pack-local ordinals. If prepare() fails the export falls back to ordinals (never fails, never leaks the cause). */
+    readonly refKeys?: KeyedRefProvider;
+    /** R76: delegated export override (tests / coordinator). Absent: EXPORT_DELEGATION_ENABLED (false = administrator-only). */
+    readonly delegation?: boolean } | null;
 }
 export type ReportingPortsProvider = (deps: EnterpriseDeps) => ReportingModulePorts;
 
@@ -142,7 +148,12 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     const h = ports.remediationHistory; if (h === null || (h === undefined && !call.deps.governance)) return {};
     const port = h?.port ?? createRemediationHistoryReader({ governance: call.deps.governance, campaigns: call.deps.campaigns, nowMs: () => call.deps.clock.nowMs(), ...(call.deps.campaigns ? { subjectOf: remediationSubjectOf(call.deps.campaigns) } : {}) });
     const authority: ExporterAuthority = { authorize: (c) => decide(call.deps, c, request), ...(h?.projects ? { projects: h.projects } : {}), ...(h?.canReadIssue ? { canReadIssue: (id: string) => h.canReadIssue!(id, request) } : {}) };
-    return { history: { assemble: (runId: string) => assembleHistoryInput({ port, authority, keyed: h?.keyed ?? null, runId }) } };
+    const assemble = async (runId: string) => {
+      let keyed: KeyedHash | null = h?.keyed ?? null; let keyedHead: KeyedHash | null | undefined;
+      if (h?.refKeys) { try { await h.refKeys.prepare(); keyed = h.refKeys.keyed('issue-ref'); keyedHead = h.refKeys.keyed('source-head-ref'); } catch { keyed = null; keyedHead = null; } }
+      return assembleHistoryInput({ port, authority, keyed, ...(keyedHead !== undefined ? { keyedHead } : {}), runId, delegation: h?.delegation ?? EXPORT_DELEGATION_ENABLED });
+    };
+    return { history: { assemble } };
   };
   async function emit<T extends { audit?: AuditEvent }>(ports: ReportingModulePorts, result: T): Promise<T> {
     if (result.audit && ports.onAudit) await ports.onAudit(result.audit);
