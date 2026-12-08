@@ -65,7 +65,7 @@ run_manifest() {
 
   for pat in "${export_patterns[@]}"; do
     local hits
-    hits=$(rg -rl --glob '!**/node_modules/**' "$pat" "${repo_dir}/src" 2>/dev/null || true)
+    hits=$(rg -l --glob '!**/node_modules/**' "$pat" "${repo_dir}/src" 2>/dev/null || true)
     if [[ -n "$hits" ]]; then
       found_files+="$hits"$'\n'
     fi
@@ -101,7 +101,7 @@ run_manifest() {
 
   if [[ -z "$handler_file" ]]; then
     # Try to find any resolver that imports export functions
-    handler_file=$(rg -rl --glob 'src/resolvers/*.ts' \
+    handler_file=$(rg -l --glob 'src/resolvers/*.ts' \
       'reviewPack\|exportPack\|packHash\|computePackHash' \
       "${repo_dir}/src" 2>/dev/null | head -1 || true)
   fi

@@ -54,11 +54,11 @@ describe('real tree', () => {
   it('the two previously flagged sites (remediation read-through cache, reporting permission gate) are not findings', () => {
     for (const f of ['src/resolvers/enterprise/modules/remediation.ts', 'src/resolvers/enterprise/modules/reporting.ts']) expect(scanSource(f, fs.readFileSync(path.join(APP, f), 'utf8'))).toEqual([]);
   });
-  it('the best-effort actor-link write failure is structured and disclosed (not console-only)', () => {
+  it('the actor-link write failure is structured and refuses the mutation (R76b: link-first, never a success with a missing link)', () => {
     const f = 'src/resolvers/enterprise/modules/decisions.ts';
     const src = fs.readFileSync(path.join(APP, f), 'utf8');
     expect(scanSource(f, src)).toEqual([]);
-    expect(src).toContain("attributionLinked: false");
+    expect(src).toContain('ACTOR_LINK_WRITE_FAILED'); expect(src).not.toContain('attributionLinked');
   });
   it('phase 10 calls the syntax-tree scanner (the text-window heuristic is gone)', () => {
     const sh = fs.readFileSync(path.join(APP, 'tools/audit/v3_1/lib/silent_failures.sh'), 'utf8');

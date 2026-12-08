@@ -23,7 +23,7 @@ import { IDENTITY_PERSISTENCE_APPROVED } from '../../../domain/enterprise/assura
 import { normalizeInstallation, type SeparationOutcome } from '../../../domain/enterprise/assurance/authorize';
 import {
   DEFAULT_DECISION_CONFIG, DecisionService, evaluateSeparation, issueAuthContext, loadLedger, payloadOf, currentDecision, currentException, currentRemediation, decisionContributors,
-  remediationDerivedState, isoFromMs, type DecisionConfig, type MutationResult, type ReadResult, type ExceptionPayload, type RemediationPayload, type ApprovalPayload,
+  remediationDerivedState, isoFromMs, ACTOR_LINK_WRITE_FAILED, type AttributionPort, type DecisionConfig, type MutationResult, type ReadResult, type ExceptionPayload, type RemediationPayload, type ApprovalPayload,
 } from '../../../domain/enterprise/decisions';
 import { planGrant, planRevoke, type RoleAssignmentEntry } from '../../../domain/enterprise/roleAssignments';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
@@ -118,26 +118,35 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
       store: gov.governance, clock: d.clock, auth: verifier, config,
       reviewItems: createReviewItemPort(gov.campaigns, capability === 'REVIEW' ? { enforceAssignee: actor } : {}),
       campaigns: createCampaignSignoffPort(gov.campaigns, gov.governance), evidence: createOutcomeEvidencePort({ kv: d.kv, clock: d.clock }),
+      attribution: attributionPort(d),
     });
     return { svc, auth, gov, config };
   }
 
   const recordsDto = (rs: readonly GovernanceRecord[]) => rs.map((r) => ({ recordId: r.recordId, kind: r.kind, contentHash: r.contentHash, createdAtUtc: r.createdAtUtc, supersedesRecordId: r.supersedes ? r.supersedes.recordId : null }));
-  /** R68 (ID-1): one erasable link per person-made record (create-only, so a replay writes nothing new). Best effort after the commit: a failure is logged by code and never blocks or fakes the result. */
-  async function linkActors(d: DecisionsDeps, r: MutationResult): Promise<boolean> {
-    if (r.status !== 'APPLIED') return true;
-    try {
-      const store = createActorLinkStore(d.kv); const sealer = d.sealer();
-      for (const rec of r.records) { const l = buildActorLink(rec.recordId, rec.actor, sealer.seal(`actlink-nonce:v1|${rec.recordId}`).slice(0, 32)); if (l) await store.put(l); }
-      return true;
-    } catch { console.error(JSON.stringify({ marker: '[FT_ACTOR_LINK_WRITE_FAILED]', errorCode: 'ACTOR_LINK_WRITE_FAILED' })); return false; }   // disclosed to the caller as attributionLinked:false (R76), not only logged
+  /** R68 (ID-1) / R76b: one erasable link per person-made record, create-only (a replay writes nothing new; the first link and its nonce stand, but only for the same pseudonym). Throws when a link
+   *  cannot be established; the caller turns that into a REFUSED, retryable result, never a success. Records whose actor is not a person (SYSTEM_JOB / NONE, e.g. after erasure) need and get none. */
+  async function putLinks(d: DecisionsDeps, records: readonly GovernanceRecord[]): Promise<void> {
+    const store = createActorLinkStore(d.kv); const sealer = d.sealer();
+    for (const rec of records) {
+      if (rec.actor.kind !== 'PSEUDONYM') continue;
+      const l = buildActorLink(rec.recordId, rec.actor, sealer.seal(`actlink-nonce:v1|${rec.recordId}`).slice(0, 32));
+      if (!l) throw new Error('ACTOR_LINK_INVALID');
+      if ((await store.put(l)) === 'EXISTS') { const cur = await store.get(rec.recordId); if (!cur || cur.actorRef !== l.actorRef) throw new Error('ACTOR_LINK_CONFLICT'); }
+    }
   }
-  function mutationEnvelope(d: DecisionsDeps, r: MutationResult, itemId: string, attributionLinked = true): Envelope {
+  /** Written BEFORE the ledger commit by DecisionService (order proof: tests/runtime/attributionAtomicity.test.ts). A failure is logged by code and surfaces as ACTOR_LINK_WRITE_FAILED. */
+  function attributionPort(d: DecisionsDeps): AttributionPort {
+    return { async bind(records) { try { await putLinks(d, records); return true; } catch { console.error(JSON.stringify({ marker: '[FT_ACTOR_LINK_WRITE_FAILED]', errorCode: ACTOR_LINK_WRITE_FAILED })); return false; } } };
+  }
+  const linkFailureEnvelope = (d: DecisionsDeps): Envelope => ({ ok: false, code: ACTOR_LINK_WRITE_FAILED, message: 'Not recorded: the link to the accountable person could not be saved, so nothing was changed. Please try again.', reasons: [], status: 'REFUSED', retryable: true, generatedAtUtc: stamp(d) });
+  function mutationEnvelope(d: DecisionsDeps, r: MutationResult, itemId: string): Envelope {
     if (r.audit.length > 0) emit(r.audit);
     if (r.status === 'APPLIED' || r.status === 'REPLAY') {
       if (r.reevaluationTriggers.length > 0 && opts.onReevaluation) opts.onReevaluation(r.reevaluationTriggers, itemId);
-      return { ok: true, generatedAtUtc: stamp(d), data: { status: r.status, primaryRecordId: r.primary ? r.primary.recordId : null, primaryContentHash: r.primary ? r.primary.contentHash : null, records: recordsDto(r.records), headVersion: r.headVersion, warnings: r.warnings, reevaluationTriggers: r.reevaluationTriggers, auditEventIds: r.audit.map((a) => a.eventId), ...(attributionLinked ? {} : { attributionLinked: false }) } };
+      return { ok: true, generatedAtUtc: stamp(d), data: { status: r.status, primaryRecordId: r.primary ? r.primary.recordId : null, primaryContentHash: r.primary ? r.primary.contentHash : null, records: recordsDto(r.records), headVersion: r.headVersion, warnings: r.warnings, reevaluationTriggers: r.reevaluationTriggers, auditEventIds: r.audit.map((a) => a.eventId) } };
     }
+    if (r.code === ACTOR_LINK_WRITE_FAILED) return linkFailureEnvelope(d);
     return { ok: false, code: r.code ?? r.status, message: r.code ?? r.status, reasons: r.reasons, status: r.status, headVersion: r.headVersion, retryable: r.status === 'CONFLICT', generatedAtUtc: stamp(d) };
   }
 
@@ -152,8 +161,10 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     let body = payload;
     if (prepare) { const p = prepare(payload); if (typeof p === 'string') return refuse(d, 'REQUEST_INVALID', [p]); body = p; }
     const result = await (s.svc[method] as (a: unknown, b: unknown) => Promise<MutationResult>)(s.auth, body);
-    const linked = await linkActors(d, result);
-    return mutationEnvelope(d, result, itemOf(payload, idField), linked);
+    // R76b: a REPLAY of a record whose person link is missing (committed before the link-first ordering, or after a TTL lapse) heals it here, idempotently. An ERASED record has actor NONE and is skipped, so an
+    // erased identity is never recreated; a failed heal is a REFUSED retryable result, not a success.
+    if (result.status === 'REPLAY' && result.primary) { try { await putLinks(d, [result.primary]); } catch { console.error(JSON.stringify({ marker: '[FT_ACTOR_LINK_WRITE_FAILED]', errorCode: ACTOR_LINK_WRITE_FAILED })); return linkFailureEnvelope(d); } }
+    return mutationEnvelope(d, result, itemOf(payload, idField));
   };
 
   // ---- reads --------------------------------------------------------------------------------------------------------------------------------------

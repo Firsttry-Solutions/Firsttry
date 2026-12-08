@@ -103,7 +103,7 @@ run_silent_failures() {
           local fp; fp=$(echo "$hit" | cut -d: -f1)
           local ln; ln=$(echo "$hit" | cut -d: -f2)
           # This is a FLAG not FAIL (optional chaining is common; FLAG if on required schema fields)
-          phase_flag "10" "MEDIUM" "Optional chaining on likely-required field without guard: ${content}" \
+          phase_flag "10" "MEDIUM" "Optional chaining on likely-required field without guard: ${fp#"${repo_dir}"/}:${ln}:${content}" \
             "$findings_txt"
         fi
       done <<< "$opt_chain_hits"
@@ -122,7 +122,7 @@ run_silent_failures() {
         local ct; ct=$(echo "$hit" | cut -d: -f3-)
         # Flag only in canonicalization/hash paths
         if echo "$fp" | grep -qiE 'canonical|hash|export|pack|ledger'; then
-          phase_flag "10" "MEDIUM" "Default fallback on schema field in critical path may mask missing data: ${ct}" \
+          phase_flag "10" "MEDIUM" "Default fallback on schema field in critical path may mask missing data: ${fp#"${repo_dir}"/}:${ln}:${ct}" \
             "$findings_txt"
         fi
       done <<< "$default_fallback_hits"
