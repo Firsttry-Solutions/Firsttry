@@ -298,9 +298,13 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
       if (r.data.status === 'NOT_AVAILABLE') return { id, title, status: 'NOT_AVAILABLE', display: r.data.display as never, reason: String(r.data.reason ?? 'NOT_AVAILABLE') };
       return { id, title, status: 'INCLUDED', display: r.data.display as never, reason: null };
     };
+    let liveAllowed = false;   // entitlement probe for NEW live analysis (NEW_PAID_WORK): a throwing or missing decision is a denial, never an allow
+    try { const d = await call.deps.authorize('VIEW_CAMPAIGNS', request, { attribution: 'NONE', separation: null, workClass: 'NEW_PAID_WORK' }); liveAllowed = !!d && (d as { allow?: unknown }).allow === true; } catch { liveAllowed = false; }
     const sections: ReportSection[] = [
       await via('access', 'Effective access review', access, {}), await via('hygiene', 'Group and account hygiene', hygiene, {}),
-      await via('inventory', 'Field inventory (newest saved version)', getOne, {}), await via('sharing', 'Filters and dashboards', sharing, {}),
+      await via('inventory', 'Field inventory (newest saved version)', getOne, {}),
+      // R76G split: the stored report (access, hygiene, inventory, project reviews) is free floor in every licence state; the filters-and-dashboards section is a LIVE Jira analysis (new work) and is generated only for an entitled, fresh licence.
+      liveAllowed ? await via('sharing', 'Filters and dashboards', sharing, {}) : { id: 'sharing', title: 'Filters and dashboards', status: 'NOT_AVAILABLE' as const, display: null, reason: 'LIVE_ANALYSIS_NOT_PART_OF_STORED_EXPORT' },
       ...(await Promise.all(((keys as string[] | undefined) ?? []).map((k) => via(`project-${k}`, `Project ${k}`, projectRev, { payload: { key: k } })))),
     ];
     const r = buildReviewReport(at(call), sections);
