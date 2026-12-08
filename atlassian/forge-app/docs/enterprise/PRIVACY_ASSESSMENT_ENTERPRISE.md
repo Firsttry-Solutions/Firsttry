@@ -287,14 +287,14 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## DE-19 Remediation link ledger (R72): Jira issue ids linked to a finding, bounded status-category snapshots, resolution events
 
-- What it is: One versioned record per review item: the ids of the Jira issues linked to the finding (explicit marker, automatic strong match, or human confirmation), the signal CODES of an automatic link, rejected issue ids, bounded status-category and resolved-flag snapshots, resolution events with an evidence hash, and for a human confirmation the per-install actor pseudonym. It never stores an issue key, summary, status name, description or any Jira text.
+- What it is: One versioned record per review item: the ids of the Jira issues linked to the finding (explicit marker, automatic strong match, or human confirmation), the signal CODES of an automatic link, rejected issue ids, bounded status-category and resolved-flag snapshots, resolution events with an evidence hash, and for a human confirmation the per-install actor pseudonym. It never stores an issue key, summary, status name, description or any Jira text. R74 adds a formal history of MATERIAL events only (link made, link rejected by a human, recurrence) as governance records of kind REMEDIATION (payload type TASK_LINK_EVENT) on a lineage head: issue id, source, signal codes, evidence reference (snapshot id and hash), a human-action flag; the envelope actor (pseudonym for a human confirmation, none for a rejection) lies outside the content hash and is erasable. Routine polls write nothing to it.
 - Personal data: UNRESOLVED_PSEUDONYM
 - Classification: MCB. Condition: The pseudonym is written only for a human confirmation, which needs identity persistence (default OFF, owner approval required, as DE-17). Issue ids are not personal data. Residual disclosure: the existence of a link is shown to a viewer who cannot read the issue as "a corrective task may exist that you cannot see"; nothing else is shown to them.
-- Key families: REMEDIATION_LINK
-- Where stored: KVS family REMEDIATION_LINK (ft:gov:v1:rdl:<review item id>), versioned compare-and-set in the governance entity.
-- Retention: Audit-period class (365 days at most), removed by delete-all.
+- Key families: REMEDIATION_LINK, REMEDIATION, LINEAGE_HEAD
+- Where stored: KVS family REMEDIATION_LINK (ft:gov:v1:rdl:<review item id>), versioned compare-and-set in the governance entity; R74 history: REMEDIATION records and the remediation LINEAGE_HEAD in the governance entity, written in one conditional transaction.
+- Retention: Audit-period class (365 days at most) for the ledger and the history records; removed by delete-all. History is bounded to 200 events per review item; beyond that new events are refused, never truncated.
 - Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
-- Export: Never exported: no export, briefing or other view reads it. Every display re-reads the issue with the viewing user's own Jira authority in the same request.
+- Export: Never exported: no export, briefing or other view reads it (the R74 history records are not included in the evidence pack by this change either). Every display re-reads the issue with the viewing user's own Jira authority in the same request.
 - Who can read: Server code only; a person sees task content solely from a fresh read made as that person.
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.

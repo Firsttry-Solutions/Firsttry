@@ -17,6 +17,7 @@ import {
   type ApprovalOutcome, type ApprovalTargetKind, type DecisionOutcome, type RemediationPriority, type RemediationStatus, type SeparationFlag, type VerificationOutcome, DAY_MS,
 } from './constants';
 import { validateJustification } from './justification';
+import { LINK_EVENT_TYPE, validateLinkEventPayload } from './linkEventPayload';
 
 // ---- shared pieces -------------------------------------------------------------------------------------------------------------------------------
 
@@ -168,6 +169,7 @@ const checkRemediation = compileStrict({
   },
 });
 export function validateRemediationPayload(p: Record<string, JsonValue>): string[] {
+  if (p && (p as { payloadType?: unknown }).payloadType === LINK_EVENT_TYPE) return validateLinkEventPayload(p);   // R74: remediation link history events (remediationHistory/payload.ts)
   if (p && (p as { status?: unknown }).status === 'OVERDUE') return ['REMEDIATION_OVERDUE_IS_DERIVED_NOT_STORABLE'];
   const e = checkRemediation(p);
   if (e.length > 0) return e;
