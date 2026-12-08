@@ -175,7 +175,7 @@ export async function publishDatasets(input: PublicationInput, deps: Publication
   } catch (e) { return translate(e); }
 }
 
-const isAlreadyExists = (e: unknown): boolean => {
+export const isAlreadyExists = (e: unknown): boolean => {
   const status = (e as { responseDetails?: { status?: number } })?.responseDetails?.status;
   return /already.?exist|key.?exist|conflict/i.test(`${(e as { code?: unknown })?.code ?? ''} ${(e as { message?: unknown })?.message ?? ''}`) || status === 409 || status === 412;
 };

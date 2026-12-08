@@ -27,7 +27,7 @@ export const NO_EXPIRY_CLASS = 'CONTROL_NO_EXPIRY' as const;
 export type TtlClass = keyof typeof TTL_CLASSES | typeof NO_EXPIRY_CLASS;
 
 export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'RUN_MANIFEST' | 'JOB_STATE' | 'HISTORY_PAGE' | 'HISTORY_INDEX'
-  | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD' | 'ACTOR_LINK';
+  | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD' | 'ACTOR_LINK' | 'EXCEPTION_LEDGER';
 export interface KeyFamily { prefix: string; ttlClass: TtlClass; recordKind: RecordKind | null; description: string }
 
 const rec = (seg: string, kind: RecordKind, description: string): KeyFamily => ({ prefix: `${KEY_NAMESPACE}${seg}:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: kind, description });
@@ -57,6 +57,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
   ENTITLEMENT_OBSERVATION: { prefix: `${KEY_NAMESPACE}entl:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'RESERVED: the lapse memory of the licence adapter (first and last observed state and time; no identifier). Written only if the owner sets a grace period above zero; nothing writes it in this release. Declared so delete-all covers it from the first write.' },
   JOB_ENTITY: { prefix: `${KEY_NAMESPACE}ejob:`, ttlClass: 'RAW_90D', recordKind: null, description: 'Collection job record of the collection plane (state, sequence number, lease, counters, cursors; control data, never evidence), stored in the ftjob Custom Entity; the job id equals the run id.' },
   ACTOR_LINK: { prefix: `${KEY_NAMESPACE}actlink:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R68 (ID-1): erasable actor link {recordId, actorRef, nonce} of one governance record; personal data by design; erased by delete-all, TTL or explicit erasure.' },
+  EXCEPTION_LEDGER: { prefix: `${KEY_NAMESPACE}exl:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R72 governance-by-exception ledger: sharded finding-ledger buckets, run manifests (commit points), latest-run outputs, human escalation records; every key is rewritten or superseded per run, so the TTL restarts on each commit.' },
   CONTROL_RECORD: { prefix: `${KEY_NAMESPACE}ectl:`, ttlClass: NO_EXPIRY_CLASS, recordKind: null, description: 'Installation control records in the ftjob Custom Entity: `installation` (active-job slots, execution lease, quota window) and `flags` (kill switches) and `roles` (R67: the delegated role-assignment ledger: opaque actor pseudonyms, slots, grant and expiry instants). Never expire: an expiry would silently re-enable what an administrator disabled; removed only by delete-all.' },
 });
 
@@ -102,6 +103,16 @@ export const CONTROL_RECORD_NAMES = ['installation', 'flags', 'roles'] as const;
 export type ControlRecordName = typeof CONTROL_RECORD_NAMES[number];
 /** Logical key of an installation control record in the ftjob entity. */
 export const controlRecordKey = (name: ControlRecordName): string => { if (!(CONTROL_RECORD_NAMES as readonly string[]).includes(name)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.CONTROL_RECORD.prefix}${name}`); };
+/** R72 governance-by-exception ledger keys (family EXCEPTION_LEDGER). Immutable keys carry the version or the run key, so a writer never overwrites another writer's data. */
+const exl = (...parts: string[]): string => finish(`${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}${parts.join(':')}`);
+export const exlHeadKey = (): string => exl('head');
+export const exlProgressKey = (): string => exl('prog');
+export const exlManifestKey = (version: number): string => exl('man', pad(version));
+export const exlBucketKey = (bucket: string, runKey: string): string => exl('b', part(bucket), part(runKey));
+export const exlOutputKey = (runKey: string, bucket: string, page: number): string => exl('o', part(runKey), part(bucket), String(idx(page)).padStart(4, '0'));
+export const exlPolicyKey = (version: number): string => exl('pol', pad(version));
+export const exlEscalationKey = (recordId: string): string => exl('esc', part(recordId));
+export const exlEscalationRevokedKey = (recordId: string): string => exl('escx', part(recordId));
 export const runCheckpointKey = (runId: string): string => finish(`${KEY_FAMILIES.RUN_CHECKPOINT.prefix}${part(runId)}`);
 
 /** The family a key belongs to, or null (foreign key, or the bare prefix). */

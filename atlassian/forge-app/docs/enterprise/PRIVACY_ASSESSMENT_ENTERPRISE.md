@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-16 elements. Classification: MCB 8, NON_BLOCKING 8.
+17 elements. Classification: MCB 9, NON_BLOCKING 8.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -44,6 +44,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-14 | Run manifest (inventory of the dataset manifests of one publication job) | NOT_PERSONAL | NON_BLOCKING | CLIENT_VISIBLE_IN_PACK |
 | DE-17 | Actor link (erasable): {recordId, actorRef, nonce} (R68, ID-1 controlled identity pilot) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-15 | Collection control data (job records, installation control record, kill-switch flags) and campaign template versions | POSSIBLY_PERSONAL_CUSTOMER_TEXT | NON_BLOCKING | ADMINISTRATOR |
+| DE-18 | Governance-by-exception ledger (R72): finding ledger buckets, run manifests, latest-run outputs, human escalation records | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
 
@@ -265,6 +266,20 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Retention: Job records: raw class (90 days). Template versions: audit-period class. Control records and flags: never expire (an expiry would re-enable what an administrator disabled); removed only by delete-all.
 - Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
 - Export: Not exported (run history appears in the pack as the run ledger, DE-08).
+- Who can read: Jira administrators of the installation.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
+
+## DE-18 Governance-by-exception ledger (R72): finding ledger buckets, run manifests, latest-run outputs, human escalation records
+
+- What it is: Per finding: finding class id, project id, severity, exposure number, state, fingerprint and facts hash, UTC times, counters; per run: coverage state and counts; candidate delivery states; human escalation records carry the ActorRef pseudonym of the escalating administrator and a reason code. No raw account id, name or e-mail; facts are a hash.
+- Personal data: UNRESOLVED_PSEUDONYM
+- Classification: MCB. Condition: Human escalation records carry an ActorRef: the DE-01 condition applies (no pseudonym is persisted until the owner decision). The ledger itself holds no personal data.
+- Key families: EXCEPTION_LEDGER
+- Where stored: KVS family EXCEPTION_LEDGER (ft:gov:v1:exl:). Not wired to the pump in this branch.
+- Retention: Audit-period class (365 days at most); every commit rewrites the touched buckets, and resolved findings are pruned after a policy parameter (default 90 days).
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Export: Not exported by this change.
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.
