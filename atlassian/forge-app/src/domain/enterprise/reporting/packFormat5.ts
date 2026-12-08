@@ -29,6 +29,7 @@ import type { AuditEvent } from '../sharedContracts';
 import { COVERAGE_DATASETS } from '../../../resolvers/coverage';
 import { HISTORY_LIMITATION_ID, buildHistorySection, type PackRecordRef, type RemediationHistoryInput } from './remediationHistoryExport';
 import { PACK_FORMAT, buildCsvFiles, canonicalJson as packCanonicalJson, renderReport, sha256, type PackContext } from '../../../export/evidencePack';
+import { buildCoverageManifest, buildCoverageSignatureFile, PACK_FORMAT_VERSION_6, COVERAGE_MANIFEST_PATH, COVERAGE_SIGNATURE_PATH, GENESIS_PREVIOUS_HASH, type PackCoverageInput, type ChainSegmentInput } from './packCoverage';
 import { makeDeterministicZip } from '../../../zip/deterministicZip';
 import { VERIFIER_SOURCE } from '../../../export/verifierSource.generated';
 import type { PdfLine } from '../../../export/simplePdf';
@@ -47,6 +48,8 @@ export const BASE_FILES_V5 = Object.freeze(['README.txt', 'coverage.csv', 'enter
 export const datasetManifestPath = (kind: DatasetKind): string => `datasets/${kind}/manifest.json`;
 export const datasetChunkPath = (kind: DatasetKind, index: number): string => `datasets/${kind}/chunks/${String(index).padStart(4, '0')}.json`;
 
+export const INTEGRITY_STATEMENT_V6 = 'Integrity and internal consistency, plus a signed coverage manifest whose authenticity depends on an independently obtained key fingerprint. A signature does not prove source completeness, Jira data accuracy, or any regulatory or compliance status.';
+export const MANIFEST_NOTE_V6 = 'Signed coverage manifest (see coverage-signature.json). Authenticity requires an independently trusted key fingerprint; completeness of the source collection is not established by the signature.';
 export const INTEGRITY_STATEMENT = 'Integrity and internal consistency only. This pack is unsigned. It does not prove who produced it, that FirstTry produced it, that Jira data is unchanged since collection, or any regulatory or compliance status.';
 export const MANIFEST_INTEGRITY_NOTE = 'Unsigned. Verifies integrity and internal consistency only; does not prove origin.';
 export const LIMITATION_IDS = Object.freeze({
@@ -72,6 +75,8 @@ export interface EnterpriseInputs {
   verifications: readonly GovernanceRecord[];
   audit: AuditExcerptInput;
   chainLink: ChainLinkInput | null;
+  /** R76: hash-only chain segment (entries up to the pinned head) so the offline verifier can check predecessor links, sequence, head and count. Optional. */
+  chainSegment?: ChainSegmentInput | null;
   /** R75: the authorised remediation-history subset (already reduced to what the CURRENT exporter may see). Absent: the pack carries no remediationHistory section. */
   remediationHistory?: RemediationHistoryInput;
 }
@@ -82,6 +87,8 @@ export interface PackV5Input {
   job: JobState;
   manifests: readonly unknown[];
   enterprise: EnterpriseInputs;
+  /** R76 format 6: when present the pack carries the signed coverage manifest (built from THIS final, filtered content). Absent: a format 5 (unsigned) pack. */
+  coverage?: PackCoverageInput;
 }
 
 export interface ChunkFilePlan { path: string; datasetId: string; kind: DatasetKind; index: number; bytes: number; sha256: string }
@@ -269,6 +276,12 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
   if (!rs || typeof rs.statement !== 'string' || rs.statement.trim() === '' || rs.statement.length > 500 || containsDirectIdentifier(rs.statement)) errors.push('REVIEW_SCOPE_STATEMENT_INVALID');
   if (!rs || !Array.isArray(rs.campaignRecordIds) || rs.campaignRecordIds.length > 1000 || !rs.campaignRecordIds.every(x => /^cmp_[0-9a-f]{32}$/.test(x))) errors.push('REVIEW_SCOPE_CAMPAIGNS_INVALID');
   if (e.chainLink !== null && (!e.chainLink || !Number.isInteger(e.chainLink.chainIndex) || e.chainLink.chainIndex < 0 || !HEX64.test(String(e.chainLink.entryHash)))) errors.push('CHAIN_LINK_INVALID');
+  const seg = e.chainSegment ?? null;
+  if (seg !== null) {
+    const ok = !!seg && Array.isArray(seg.entries) && seg.entries.length >= 1 && seg.entries.length <= 1000 && Number.isInteger(seg.declaredHeadIndex) && HEX64.test(String(seg.declaredHeadHash)) && Number.isInteger(seg.declaredCount) && typeof seg.startsAtGenesis === 'boolean'
+      && seg.entries.every((x) => x && Number.isInteger(x.chainIndex) && x.chainIndex >= 0 && HEX64.test(String(x.previousHash)) && HEX64.test(String(x.snapshotHash)) && HEX64.test(String(x.chainHash)));
+    if (!ok) errors.push('CHAIN_SEGMENT_INVALID');
+  }
   if (errors.length > 0) return fail(...[...new Set(errors)].sort());
 
   const datasets = manifests.map(m => ({
@@ -290,8 +303,9 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
     auditExcerpt: audit,
     coverageLimitations: ids.map(id => ({ id, text: limitationText(id, manifests) })),
     chainLink: e.chainLink === null ? null : { chainIndex: e.chainLink.chainIndex, entryHash: e.chainLink.entryHash, runContentSha256: runContentHashOf(datasets) },
+    ...(e.chainSegment ? { chainSegment: { entries: e.chainSegment.entries.map((x) => ({ chainIndex: x.chainIndex, previousHash: x.previousHash, snapshotHash: x.snapshotHash, chainHash: x.chainHash, ...(x.snapshotPayload !== undefined ? { snapshotPayload: cloneJson(x.snapshotPayload) } : {}) })), declaredHeadIndex: e.chainSegment.declaredHeadIndex, declaredHeadHash: e.chainSegment.declaredHeadHash, declaredCount: e.chainSegment.declaredCount, startsAtGenesis: e.chainSegment.startsAtGenesis, genesisPreviousHash: GENESIS_PREVIOUS_HASH } } : {}),
     actorLabelCount: count(),
-    integrity: { authorship: 'NOT_ATTESTED', claims: 'INTEGRITY_AND_INTERNAL_CONSISTENCY_ONLY', hashAlgorithm: 'SHA-256', canonicalisation: 'JSON, object keys sorted, no whitespace', statement: INTEGRITY_STATEMENT },
+    integrity: { authorship: 'NOT_ATTESTED', claims: 'INTEGRITY_AND_INTERNAL_CONSISTENCY_ONLY', hashAlgorithm: 'SHA-256', canonicalisation: 'JSON, object keys sorted, no whitespace', statement: input.coverage ? INTEGRITY_STATEMENT_V6 : INTEGRITY_STATEMENT },
   };
   if (!isJsonSafe(section)) return fail('ENTERPRISE_SECTION_NOT_JSON_SAFE');
   return { ok: true, value: section };
@@ -301,6 +315,13 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
 const packCanonicalHashOf = (evidenceV5: any): string => sha256(packCanonicalJson({ ...evidenceV5, schema: EVIDENCE_SCHEMA_V5 }));
 
 // ---- README and report ------------------------------------------------------------------------------------------------------------------------------------
+
+export const READMEV6_ADDENDUM = [
+  'Format 6 adds coverage-manifest.json (every declared section PRESENT/ABSENT/UNKNOWN with count and digest, scope, pinned ledger heads, pending counts) and coverage-signature.json (Ed25519, purpose pack-coverage-v1).',
+  'The verifier reports separately: FILE_INTEGRITY, CHAIN_INTEGRITY, AUTHENTICITY, DECLARED_COVERAGE, SOURCE_COMPLETENESS (always NOT_ESTABLISHED_BY_SIGNATURE), ATTRIBUTION, FRESHNESS.',
+  'AUTHENTICITY is UNVERIFIED_KEY_PROVENANCE unless you supply a key fingerprint you obtained independently of this pack (--trusted-key-fingerprint). The key embedded in this pack proves nothing about who issued it.',
+  'A signature does not prove that every source record was collected.',
+  ''].join('\n');
 
 export function readmeTextV5(): string {
   return [
@@ -380,7 +401,7 @@ function planFromGate(input: PackV5Input, manifests: ChunkManifest[]): Validatio
   const section = sec.value;
   const enterpriseHash = sha256(packCanonicalJson(section));
   const body: Record<string, Buffer> = {
-    'README.txt': Buffer.from(readmeTextV5(), 'utf8'),
+    'README.txt': Buffer.from(input.coverage ? readmeTextV5().replace('This pack is unsigned.', 'See the format 6 addendum at the end for signing.') + '\n' + READMEV6_ADDENDUM : readmeTextV5(), 'utf8'),
     'evidence.json': Buffer.from(JSON.stringify(evidence, null, 2) + '\n', 'utf8'),
     'report.pdf': renderReport(evidence, evidenceHash, reportExtra(section, enterpriseHash)),
     'enterprise.json': Buffer.from(JSON.stringify(section, null, 2) + '\n', 'utf8'),
@@ -393,10 +414,18 @@ function planFromGate(input: PackV5Input, manifests: ChunkManifest[]): Validatio
     body[datasetManifestPath(kind)] = Buffer.from(canonicalJson(m) + '\n', 'utf8');
     for (const c of m.chunks) chunkFiles.push({ path: datasetChunkPath(kind, c.index), datasetId: m.dataset.datasetId, kind, index: c.index, bytes: c.byteLength, sha256: c.sha256 });
   }
-  const listed = [...Object.keys(body).map(path => ({ path, bytes: body[path].length, sha256: sha256(body[path]) })), ...chunkFiles.map(c => ({ path: c.path, bytes: c.bytes, sha256: c.sha256 }))].sort((a, b) => (a.path < b.path ? -1 : 1));
+  const listed: Array<{ path: string; bytes: number; sha256: string }> = [...Object.keys(body).map(path => ({ path, bytes: body[path].length, sha256: sha256(body[path]) })), ...chunkFiles.map(c => ({ path: c.path, bytes: c.bytes, sha256: c.sha256 }))].sort((a, b) => (a.path < b.path ? -1 : 1));
+  const cov = input.coverage;
+  if (cov) {
+    const cm = buildCoverageManifest({ input: cov, section, evidenceHash, enterpriseHash, runContentHash: section.run.contentHash, generatedAtUtc: input.ctx.generatedAtUtc, files: listed });
+    body[COVERAGE_MANIFEST_PATH] = Buffer.from(JSON.stringify(cm, null, 2) + '\n', 'utf8');
+    body[COVERAGE_SIGNATURE_PATH] = Buffer.from(JSON.stringify(buildCoverageSignatureFile(cm, cov), null, 2) + '\n', 'utf8');
+    listed.length = 0; listed.push(...Object.keys(body).map(path => ({ path, bytes: body[path].length, sha256: sha256(body[path]) })), ...chunkFiles.map(c => ({ path: c.path, bytes: c.bytes, sha256: c.sha256 })));
+    listed.sort((a, b) => (a.path < b.path ? -1 : 1));
+  }
   const manifest = {
     format: PACK_FORMAT,
-    formatVersion: PACK_FORMAT_VERSION_5,
+    formatVersion: cov ? PACK_FORMAT_VERSION_6 : PACK_FORMAT_VERSION_5,
     generatedAtUtc: input.ctx.generatedAtUtc,
     evidenceSchema: EVIDENCE_SCHEMA_V5,
     coverageOverall: evidence.collection.coverage.overall,
@@ -406,7 +435,7 @@ function planFromGate(input: PackV5Input, manifests: ChunkManifest[]): Validatio
     runContentSha256: section.run.contentHash,
     datasets: section.datasets.map((d: any) => ({ kind: d.kind, datasetId: d.datasetId, datasetHash: d.datasetHash, manifestHash: d.manifestHash })),
     files: listed,
-    integrityNote: MANIFEST_INTEGRITY_NOTE,
+    integrityNote: cov ? MANIFEST_NOTE_V6 : MANIFEST_INTEGRITY_NOTE,
   };
   const files: Record<string, Buffer> = { ...body, 'manifest.json': Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8') };
   return { ok: true, value: { files, chunkFiles, manifest, evidenceHash, enterpriseHash, runContentHash: section.run.contentHash, datasetManifests: manifests } };

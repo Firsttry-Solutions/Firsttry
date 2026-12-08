@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { readLicenseSnapshot, classifyEntitlement, paidFeaturesAllowed } from '../../../src/domain/enterprise/entitlement';
 
 const NOW = Date.UTC(2026, 11, 8, 12);
-const cls = (raw: unknown) => classifyEntitlement(readLicenseSnapshot(raw), NOW);
+const cls = (raw: unknown) => classifyEntitlement(readLicenseSnapshot(raw), NOW, 'FRESH');
 
 describe('official schema fixtures: editions page capabilitySet union', () => {
   it.each(['capabilitystandard ', 'capabilityadvanced', null])('capabilitySet %j with active=true is LICENSED', (cs) => {
@@ -49,7 +49,7 @@ describe('official schema fixtures: License API data (nullable documented metada
 describe('KNOWN DEFECT (R74): capabilitySet casing differs between official pages', () => {
   // The License API page example shows "capabilityAdvanced" (camelCase); the editions page shows lower-case. The parser compares case-sensitively after trim(),
   // so a genuine active licence from the License API would be classified UNKNOWN (fail-closed, but a paying customer would be denied). Fix: compare caps.trim().toLowerCase().
-  // it.fails: passes while the defect exists; when the parser is fixed this test FAILS and must be converted to a normal `it`.
+  // (R76g: the parser was fixed and this is now a normal `it`; no it.fails remains in the tree.)
   it('accepts camelCase capabilityAdvanced / capabilityStandard as documented by the License API page', () => {
     expect(cls({ active: true, capabilitySet: 'capabilityAdvanced' }).state).toBe('LICENSED');
     expect(cls({ active: true, capabilitySet: 'capabilityStandard' }).state).toBe('LICENSED');

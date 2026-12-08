@@ -171,7 +171,7 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
     const issued = issueAuthContext({ tenantId, invocationId, actor, adminCheck, roles: [], capabilities: caps, issuedAtMs: nowMs }, sealer);
     if (!issued.ok) return { ok: false, env: denial(issued.reason) };
     const ckv = createCampaignKv(deps.kv);
-    const svc = createCampaignService({ kv: ckv, clock: deps.clock, verifier: { sealer, tenantId, invocationId }, sod: options.sod, identityPersistence: identityOn, decisions: options.decisions?.(deps) });
+    const svc = createCampaignService({ kv: ckv, clock: deps.clock, verifier: { sealer, tenantId, invocationId }, sod: options.sod, identityPersistence: identityOn, ...(deps.attribution ? (() => { const a = deps.attribution(tenantId); return a ? { attribution: a } : {}; })() : {}), decisions: options.decisions?.(deps) });
     const reader = options.evidence ? options.evidence(deps) : createCompositeEvidenceReader(deps.kv);
     return { ok: true, p: { persistable: call.attribution ? call.attribution.persistable === true : true, deps, payload, svc, ckv, ctx: issued.context, reader } };
   }

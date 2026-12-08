@@ -179,7 +179,7 @@ describe('actors: ActorRef only through an injected ActorHmac, behind ENTERPRISE
 
 describe('licence runtime: request.context.license ONLY, through the shared entitlement mapper, five states plus malformed', () => {
   const NOW = T0;
-  const stateOf = (name: LicenseName) => assessRequestLicense(requestContextLicenseSource, request({ license: LICENSE[name] }), NOW);
+  const stateOf = (name: LicenseName) => assessRequestLicense(requestContextLicenseSource, request({ license: LICENSE[name] }), NOW, 'FRESH');
   it('classifies the five states and the malformed shape (fail closed)', () => {
     expect(stateOf('active')).toMatchObject({ state: 'LICENSED', reason: 'ACTIVE_PAID', paidAllowed: true });
     expect(stateOf('trial')).toMatchObject({ state: 'TRIAL', reason: 'ACTIVE_EVALUATION', paidAllowed: true });
@@ -191,37 +191,37 @@ describe('licence runtime: request.context.license ONLY, through the shared enti
   it('payload, top-level and call.payload licence fields are never read', () => {
     const r = { context: {}, license: { active: true }, payload: { license: { active: true } }, call: { payload: { license: { active: true } } } };
     expect(requestContextLicenseSource.read(r)).toBeUndefined();
-    expect(assessRequestLicense(requestContextLicenseSource, r, NOW).paidAllowed).toBe(false);
+    expect(assessRequestLicense(requestContextLicenseSource, r, NOW, 'FRESH').paidAllowed).toBe(false);
     for (const bad of [null, undefined, 5, 'x', { context: null }, { context: 'x' }]) expect(requestContextLicenseSource.read(bad as never)).toBeUndefined();
   });
   it('every hostile licence value is UNKNOWN and never paid: arrays, strings, symbols, __proto__, extra fields, non-boolean active, bad dates', () => {
     for (const raw of [[], 'active', 7, null, { active: 1 }, { active: true, trialEndDate: 'tomorrow' }, JSON.parse('{"__proto__":{"active":true}}'), { [Symbol('x')]: 1 }, Object.create({ active: true })]) {
-      const a = assessRequestLicense({ read: () => raw }, request(), NOW);
+      const a = assessRequestLicense({ read: () => raw }, request(), NOW, 'FRESH');
       expect(a.paidAllowed, JSON.stringify(raw)).toBe(false);
     }
   });
   it('an injected LicenseSnapshot (tests) maps back to the same states; the injected source is not what production wires', () => {
     expect(snapshotToRawLicense({ present: false, active: null, isEvaluation: null, trialEndDate: null, subscriptionEndDate: null })).toBeUndefined();
     const s = (active: boolean | null, isEvaluation: boolean | null) => ({ present: true, active, isEvaluation, trialEndDate: null, subscriptionEndDate: null });
-    expect(assessRequestLicense(injectedLicenseSource(s(true, false)), request(), NOW).state).toBe('LICENSED');
-    expect(assessRequestLicense(injectedLicenseSource(s(true, true)), request(), NOW).state).toBe('TRIAL');
-    expect(assessRequestLicense(injectedLicenseSource(s(false, false)), request(), NOW).state).toBe('UNLICENSED');
-    expect(assessRequestLicense(injectedLicenseSource(s(null, null)), request(), NOW).state).toBe('UNKNOWN');
+    expect(assessRequestLicense(injectedLicenseSource(s(true, false)), request(), NOW, 'FRESH').state).toBe('LICENSED');
+    expect(assessRequestLicense(injectedLicenseSource(s(true, true)), request(), NOW, 'FRESH').state).toBe('TRIAL');
+    expect(assessRequestLicense(injectedLicenseSource(s(false, false)), request(), NOW, 'FRESH').state).toBe('UNLICENSED');
+    expect(assessRequestLicense(injectedLicenseSource(s(null, null)), request(), NOW, 'FRESH').state).toBe('UNKNOWN');
   });
   it('the scheduled gate has NO administrator input: unlicensed or absent => run false, zero Jira calls; licensed/trial => run', () => {
-    const gate = (name: LicenseName) => runtimeScheduledGate({ license: LICENSE[name] }, NOW, null, DEFAULT_LICENSING_CONFIG);
+    const gate = (name: LicenseName) => runtimeScheduledGate({ license: LICENSE[name] }, NOW, null, DEFAULT_LICENSING_CONFIG, 'FRESH');
     expect(gate('active')).toMatchObject({ run: true, ledger: null, jiraCallsAllowed: null });
     expect(gate('trial').run).toBe(true);
     for (const n of ['inactive', 'expired', 'undefined', 'malformed'] as const) expect(gate(n), n).toMatchObject({ run: false, ledger: 'SKIPPED_UNLICENSED', jiraCallsAllowed: 0 });
-    expect(runtimeScheduledGate(undefined, NOW, null, DEFAULT_LICENSING_CONFIG).run).toBe(false);
-    expect(runtimeScheduledGate(null, NOW, null, DEFAULT_LICENSING_CONFIG).run).toBe(false);
+    expect(runtimeScheduledGate(undefined, NOW, null, DEFAULT_LICENSING_CONFIG, 'FRESH').run).toBe(false);
+    expect(runtimeScheduledGate(null, NOW, null, DEFAULT_LICENSING_CONFIG, 'FRESH').run).toBe(false);
   });
   it('grace is as configured: default none; a recorded lapse inside the configured window keeps paid access (GRACE), outside it does not', () => {
     const lapsedAt = NOW - 2 * 86_400_000;
     const obs = { lastState: 'UNLICENSED', lastObservedAtMs: NOW - 1000, firstObservedAtMs: NOW - 90 * 86_400_000, lapsedSinceMs: lapsedAt };
-    expect(runtimeScheduledGate({ license: LICENSE.expired }, NOW, obs, DEFAULT_LICENSING_CONFIG).run).toBe(false);
-    expect(runtimeScheduledGate({ license: LICENSE.expired }, NOW, obs, { lapseGraceMs: 3 * 86_400_000, transitionNoticeMs: 0 })).toMatchObject({ run: true, paid: 'GRACE' });
-    expect(runtimeScheduledGate({ license: LICENSE.expired }, NOW, obs, { lapseGraceMs: 1 * 86_400_000, transitionNoticeMs: 0 }).run).toBe(false);
-    expect(runtimeScheduledGate({ license: LICENSE.undefined }, NOW, obs, { lapseGraceMs: 3 * 86_400_000, transitionNoticeMs: 0 }).run).toBe(false);   // never licensed: no grace
+    expect(runtimeScheduledGate({ license: LICENSE.expired }, NOW, obs, DEFAULT_LICENSING_CONFIG, 'FRESH').run).toBe(false);
+    expect(runtimeScheduledGate({ license: LICENSE.expired }, NOW, obs, { lapseGraceMs: 3 * 86_400_000, transitionNoticeMs: 0 }, 'FRESH')).toMatchObject({ run: true, paid: 'GRACE' });
+    expect(runtimeScheduledGate({ license: LICENSE.expired }, NOW, obs, { lapseGraceMs: 1 * 86_400_000, transitionNoticeMs: 0 }, 'FRESH').run).toBe(false);
+    expect(runtimeScheduledGate({ license: LICENSE.undefined }, NOW, obs, { lapseGraceMs: 3 * 86_400_000, transitionNoticeMs: 0 }, 'FRESH').run).toBe(false);   // never licensed: no grace
   });
 });

@@ -42,7 +42,7 @@ export function validateAssignee(a: unknown): a is AssigneeRef {
   return !!x && typeof x === 'object' && Object.keys(x).sort().join(',') === 'kind,ref' && ((x.kind === 'ACTOR' && typeof x.ref === 'string' && ACTOR_REF.test(x.ref)) || (x.kind === 'ROLE_SLOT' && typeof x.ref === 'string' && SLOT_REF.test(x.ref)));
 }
 
-export function planAssignment(input: { campaign: GovernanceRecord; item: GovernanceRecord; request: AssignmentRequest; nowUtc: string; assigner: ActorRef; decision: ItemDecisionSummary | null; sod?: SodConfig; identityPersistence?: boolean }): AssignmentPlan {
+export function planAssignment(input: { campaign: GovernanceRecord; item: GovernanceRecord; request: AssignmentRequest; nowUtc: string; assigner: ActorRef; decision: ItemDecisionSummary | null; sod?: SodConfig; identityPersistence?: boolean; /** resolved approver pseudonyms (v2: from the bound links; absent = the hashed v1 list) */ approvers?: readonly string[] }): AssignmentPlan {
   const { campaign, item, request: r, nowUtc, assigner, decision } = input;
   const sod = input.sod ?? DEFAULT_SOD_CONFIG;
   const c = campaignPayloadOf(campaign), it = itemPayloadOf(item);
@@ -64,7 +64,7 @@ export function planAssignment(input: { campaign: GovernanceRecord; item: Govern
   if ((last !== null && now < last) || (created !== null && now < created)) return refuse('CLOCK_REGRESSION');
   if (r.assignee.kind === 'ACTOR' && input.identityPersistence !== true) return refuse('IDENTITY_PERSISTENCE_NOT_APPROVED');
   let separation: SeparationFlag = 'NONE';
-  if (r.assignee.kind === 'ACTOR' && c.approvers.includes(r.assignee.ref)) {
+  if (r.assignee.kind === 'ACTOR' && (input.approvers ?? c.approvers ?? []).includes(r.assignee.ref)) {
     // The same actor in the reviewer slot and an approver slot is one actor (shared role-slot rule): refused by default, flagged only under the explicit opt-in.
     const a = parseActorRef({ kind: 'PSEUDONYM', ref: r.assignee.ref });
     if (!a.ok) return refuse('ASSIGNEE_INVALID');

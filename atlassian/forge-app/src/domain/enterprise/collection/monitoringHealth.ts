@@ -36,7 +36,24 @@ export interface MonitoringHealthInput {
   /** Run-ledger records seen. With none, a single missed slot (the slot that passed between opting in and the first pump) is not a failure: AWAITING_FIRST_RUN. */
   readonly ledgerRecordCount?: number;
 }
+/**
+ * HARDEN (R76g): the six facts that the single `state` summarises, reported SEPARATELY so none stands in for another. A licence value supplied to one scheduled invocation proves licence availability only: it is NOT a valid
+ * entitlement, NOT a configured monitor, NOT a completed collection and NOT fresh evidence.
+ */
+export interface MonitoringHealthDimensions {
+  /** Could the licence be established at all (a stale, malformed, missing or unavailable answer, or an unresolved LICENCE_UNKNOWN condition, is not AVAILABLE). */
+  readonly licenceAvailability: 'AVAILABLE' | 'STALE' | 'UNAVAILABLE';
+  /** Is a valid, active entitlement established (ENTITLED only). A known lapse is NOT_VALID; an unestablished licence is UNKNOWN. */
+  readonly entitlement: 'VALID' | 'NOT_VALID' | 'UNKNOWN';
+  readonly configuration: 'ENABLED' | 'DISABLED' | 'NEVER_OPTED_IN';
+  /** What the scheduler's run ledger says (not whether anything was collected). */
+  readonly schedulerExecution: 'NOT_APPLICABLE' | 'NOT_RUN_YET' | 'RUNNING_ON_TIME' | 'FAILING' | 'OVERDUE' | 'UNKNOWN';
+  /** Did the newest successful collection complete everything it planned. */
+  readonly collectionCompletion: 'NONE' | 'COMPLETE' | 'PARTIAL' | 'UNKNOWN';
+  readonly evidenceFreshness: 'CURRENT' | 'STALE' | 'UNKNOWN';
+}
 export interface MonitoringHealth {
+  readonly dimensions: MonitoringHealthDimensions;
   readonly state: MonitoringHealthState; readonly healthy: boolean;
   readonly lastSuccessfulCollectionAtUtc: string | null; readonly nextExpectedSlotUtc: string | null;
   readonly blockageCode: string | null; readonly blockageReason: string | null; readonly nextAction: string;
@@ -75,5 +92,12 @@ export function buildMonitoringHealth(i: MonitoringHealthInput): MonitoringHealt
   else if (s === null || s.state === 'NEVER_RUN' || s.state === 'DISABLED') { state = 'AWAITING_FIRST_RUN'; }
   else state = 'HEALTHY';
   const t = SENTENCES[state];
-  return { state, healthy: state === 'HEALTHY', lastSuccessfulCollectionAtUtc: s?.lastSuccessAtUtc ?? null, nextExpectedSlotUtc: s?.nextExpectedSlotUtc ?? null, blockageCode: code, blockageReason: t.reason, nextAction: t.action, conditions };
+  const configuration: MonitoringHealthDimensions['configuration'] = (!i.scheduleEnabled || !i.collectionEnabled) ? (i.everOptedIn || !i.collectionEnabled ? 'DISABLED' : 'NEVER_OPTED_IN') : 'ENABLED';
+  const licenceAvailability: MonitoringHealthDimensions['licenceAvailability'] = licenceUnknown ? 'UNAVAILABLE' : i.licence === 'STALE' ? 'STALE' : (i.licence === 'MALFORMED' || i.licence === 'UNAVAILABLE') ? 'UNAVAILABLE' : 'AVAILABLE';
+  const entitlement: MonitoringHealthDimensions['entitlement'] = licenceAvailability !== 'AVAILABLE' ? 'UNKNOWN' : i.licence === 'ENTITLED' ? 'VALID' : 'NOT_VALID';
+  const schedulerExecution: MonitoringHealthDimensions['schedulerExecution'] = configuration !== 'ENABLED' ? 'NOT_APPLICABLE' : s === null ? 'UNKNOWN' : (s.state === 'NEVER_RUN' || s.state === 'DISABLED') ? 'NOT_RUN_YET' : s.state === 'OVERDUE' ? 'OVERDUE' : (s.state === 'FAILING' || s.state === 'BREAKER_OPEN' || s.state === 'LEDGER_INVALID') ? 'FAILING' : (s.state === 'OK' || s.state === 'PARTIAL') ? 'RUNNING_ON_TIME' : 'UNKNOWN';
+  const collectionCompletion: MonitoringHealthDimensions['collectionCompletion'] = s === null || s.lastSuccessAtUtc === null ? 'NONE' : s.state === 'PARTIAL' ? 'PARTIAL' : s.state === 'OK' ? 'COMPLETE' : 'UNKNOWN';
+  const evidenceFreshness: MonitoringHealthDimensions['evidenceFreshness'] = i.evidenceStale || aged ? 'STALE' : Number.isFinite(lastMs) ? 'CURRENT' : 'UNKNOWN';
+  const dimensions: MonitoringHealthDimensions = Object.freeze({ licenceAvailability, entitlement, configuration, schedulerExecution, collectionCompletion, evidenceFreshness });
+  return { dimensions, state, healthy: state === 'HEALTHY', lastSuccessfulCollectionAtUtc: s?.lastSuccessAtUtc ?? null, nextExpectedSlotUtc: s?.nextExpectedSlotUtc ?? null, blockageCode: code, blockageReason: t.reason, nextAction: t.action, conditions };
 }

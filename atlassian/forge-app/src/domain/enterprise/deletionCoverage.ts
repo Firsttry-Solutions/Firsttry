@@ -71,9 +71,10 @@ export const SECRET_KEY_PREFIXES = Object.freeze({
   ACTOR_SECRET: 'ft:gov:v1:actsec:',       // R68 ID-1 per-install actor secret (generation 1)
   KEYED_REF: 'ft:gov:v1:refsec:',          // R76 keyed-reference master secret, one key per generation (rotation deletes the older generation)
   RECEIPT_SIGNING: 'ft:gov:v1:rcpsec:',    // R76 receipt signing key, one key per generation
+  BINDING_ROOT: 'ft:gov:v1:bindsec:',    // R76F attribution binding ROOT secret (per-subject keys are HKDF(root, per-subject salt); deleting the root makes every subject key unrecoverable)
 });
 /** Generations scanned per secret prefix (the keyed-reference provider allows 64 rotations; the actor secret has generation 1 only; the receipt key allows 16 rotations). */
-export const SECRET_GENERATIONS = Object.freeze({ ACTOR_SECRET: 1, KEYED_REF: 64, RECEIPT_SIGNING: 16 } as const);
+export const SECRET_GENERATIONS = Object.freeze({ ACTOR_SECRET: 1, KEYED_REF: 64, RECEIPT_SIGNING: 16, BINDING_ROOT: 1 } as const);
 export const secretKeysOf = (prefix: string, generations: number): string[] => Array.from({ length: generations }, (_v, i) => `${prefix}${i + 1}`);
 /** Every secret key the deletion must remove and then read back as absent. */
 export const ALL_SECRET_KEYS: readonly string[] = Object.freeze((Object.keys(SECRET_KEY_PREFIXES) as Array<keyof typeof SECRET_KEY_PREFIXES>).flatMap((k) => secretKeysOf(SECRET_KEY_PREFIXES[k], SECRET_GENERATIONS[k])));
@@ -95,6 +96,7 @@ export const STORAGE_REGISTRY: readonly RegistryItem[] = Object.freeze([
   { id: 'SECRET:actor', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.ACTOR_SECRET, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'per-install actor secret (derived secret: it could re-identify the records that are deleted)' },
   { id: 'SECRET:keyed-ref', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.KEYED_REF, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'keyed-reference master secret generations (derived secret: pseudonymous export references)' },
   { id: 'SECRET:receipt-signing', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.RECEIPT_SIGNING, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'receipt signing private key generations; loaded into memory, deleted and verified absent, THEN the receipt is signed from memory' },
+  { id: 'SECRET:binding-root', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.BINDING_ROOT, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'attribution binding root secret; per-subject salts (bindsec:s:<selector>) are not listable but are useless without the root, and a subject erasure deletes that subject salt' },
   { id: 'MEMO:pump-read-memo', store: 'IN_MEMORY', pattern: 'memoizeReads', disposition: 'NOT_STORED', verification: 'NONE', note: 'per-invocation read memo; never persisted' },
   { id: 'CACHE:licence', store: 'IN_MEMORY', pattern: 'licence state', disposition: 'NOT_STORED', verification: 'NONE', note: 'the licence state is read from the invocation context; the only reserved stored form is family ENTITLEMENT_OBSERVATION (covered above)' },
   { id: 'LEGACY:install-marker', store: 'KVS_KEY', pattern: 'ft:install:marker:v1', disposition: 'OUT_OF_SCOPE_BY_DECISION', verification: 'NONE', note: 'installation settings / first-run records are not touched by the deletion tool (documented earlier owner decision)' },

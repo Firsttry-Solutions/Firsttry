@@ -26,6 +26,9 @@ import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignment
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { AuditEvent, Clock } from '../../domain/enterprise/sharedContracts';
 import type { ActorLinkStore } from './actorLinkStore';
+import type { TransformPorts } from './identityTransformationService';
+import type { BindingKeyStore } from './attributionStore';
+import { IDENTITY_RECORD_CLASSES, type ErasureState as ClassErasureState } from '../../domain/enterprise/identityRecordClasses';
 
 export type SelfResolution = { status: 'OK'; ref: string } | { status: 'NO_SECRET' | 'UNAVAILABLE' | 'INVALID_ACCOUNT' };
 export interface ErasurePorts {
@@ -34,6 +37,10 @@ export interface ErasurePorts {
   readonly roles?: RoleAssignmentStore;
   /** G20: the delegated-auditor grant ledger (pseudonym of the auditor / granting administrator / revoker). Scanned with the role entries and scrubbed with them. Absent: not covered. */
   readonly auditors?: AuditorGrantStore;
+  /** R76F: lineage transformation (hashed v1 campaign / review-item references). Absent: those references are reported INCOMPLETE, never erased. */
+  readonly transform?: TransformPorts;
+  /** R76F: per-subject attribution binding keys: the subject's key is destroyed when the erasure completes (ALL: the root). */
+  readonly bindingKeys?: BindingKeyStore;
   /** Random bytes (confirmation token, job id). */
   readonly random: (n: number) => Uint8Array;
   /** Pages processed per invocation and wall-clock budget (defaults 20 pages, 12 s). */
@@ -41,17 +48,38 @@ export interface ErasurePorts {
   /** Test hook: runs after each persisted page (kill injection). Production: absent. */
   readonly afterPage?: () => Promise<void> | void;
 }
-export interface Counts { ledgerCells: number; records: number; recordsByKind: Record<string, number>; links: number; payloadReferences: number; roleEntries: number }
-const zeroCounts = (): Counts => ({ ledgerCells: 0, records: 0, recordsByKind: {}, links: 0, payloadReferences: 0, roleEntries: 0 });
+export interface Counts { ledgerCells: number; records: number; recordsByKind: Record<string, number>; links: number; payloadReferences: number; roleEntries: number; escalations: number; classes: Record<string, number> }
+const zeroCounts = (): Counts => ({ ledgerCells: 0, records: 0, recordsByKind: {}, links: 0, payloadReferences: 0, roleEntries: 0, escalations: 0, classes: {} });
 const addPop = (a: Counts, c: ActorPopulation['byRef'] extends Map<string, infer V> ? V : never): void => {
-  a.ledgerCells += c.ledgerCells; a.links += c.links; a.payloadReferences += c.payloadReferences; a.roleEntries += c.roleEntries;
+  a.ledgerCells += c.ledgerCells; a.links += c.links; a.payloadReferences += c.payloadReferences; a.roleEntries += c.roleEntries; a.escalations += c.escalations;
+  for (const [k, n] of Object.entries(c.classes)) a.classes[k] = (a.classes[k] ?? 0) + n;
   for (const [k, n] of Object.entries(c.records)) { a.records += n; a.recordsByKind[k] = (a.recordsByKind[k] ?? 0) + n; }
 };
 const countsFor = (pop: ActorPopulation, ref: string | null): Counts => { const t = zeroCounts(); if (ref === null) { for (const c of pop.byRef.values()) addPop(t, c); } else { const c = pop.byRef.get(ref); if (c) addPop(t, c); } return t; };
-const erasable = (c: Counts): number => c.ledgerCells + c.records + c.links + c.roleEntries;
+const erasable = (c: Counts): number => c.ledgerCells + c.records + c.links + c.roleEntries + c.escalations;
 
+/**
+ * R76F (C6.1): the per-class erasure state reported in the receipt. A class is ERASED only when a complete re-scan found none left; a class that is still stored is NEVER reported complete:
+ * hashed payload classes whose packs, briefings and views emit labels only are EXPORT_REDACTION (the identifying original is still stored); everything else still stored is NOT_PROTECTED.
+ * Free-text ownerSlot cannot be recognised as a person and is reported NOT_ASSESSED (never as clean). A PENDING migration certificate makes the transformed classes incomplete.
+ */
+export interface ClassStateRow { readonly classId: string; readonly state: ClassErasureState | 'NOT_PROTECTED' | 'NOT_ASSESSED'; readonly remaining: number | null; readonly complete: boolean | null }
+export function classStatesOf(rem: Counts | null, pendingMigrations: number): ClassStateRow[] {
+  const rows: ClassStateRow[] = [];
+  for (const c of IDENTITY_RECORD_CLASSES) {
+    if (c.erasure === 'BY_CONSTRUCTION' || !c.reported && c.erasure !== 'NOT_DETECTABLE') continue;
+    if (c.erasure === 'NOT_DETECTABLE') { if (c.id === 'REMEDIATION_OWNER_SLOT') rows.push({ classId: c.id, state: 'NOT_ASSESSED', remaining: null, complete: null }); continue; }
+    if (c.erasure === 'KEY_DELETE') continue;
+    const id = c.id === 'CAMPAIGN_CREATION_FINGERPRINT_V1' ? 'CAMPAIGN_APPROVERS_V1' : c.id;
+    const n = rem === null ? null : (rem.classes[id] ?? 0) + (c.id === 'ESCALATION_POLICY' || c.id === 'HUMAN_ESCALATION' ? 0 : 0);
+    const hashed = c.location === 'INSIDE_HASH';
+    const done = n === 0 && !(hashed && pendingMigrations > 0);
+    rows.push({ classId: c.id, state: done ? 'ERASED' : hashed ? 'EXPORT_REDACTION' : 'NOT_PROTECTED', remaining: n, complete: n === null ? null : done });
+  }
+  return rows;
+}
 export const NOT_COVERED: readonly string[] = Object.freeze([
-  'Pseudonyms inside hashed campaign payloads (assignee and approver references): erasing them would break the evidence chain. They are counted and reported, not erased.',
+  'Pseudonyms inside hashed campaign payloads are removed by an authorised, certified TRANSFORMATION of the record (the certificate, not the original signature, vouches for the new content). Where the transformation could not run (no signing key or attribution store) they are counted and reported, not erased. A free-text owner label (ownerSlot) cannot be recognised as a person and is not assessed.',
   'Backups, replicas and soft-deleted copies kept by the Atlassian platform, and evidence packs or receipts you already downloaded.',
   'Audit events already emitted to external log sinks.',
 ]);
@@ -176,7 +204,7 @@ async function runJob(p: ErasurePorts, start: OpenJob, startVersion: number, aud
     const v = await write(p, version, { ...c.state, job: next }); if (v === null) return false; version = v; job = next; return true;
   };
   const release = async (): Promise<void> => { await persist({ ...job, leaseUntilMs: 0 }); };
-  const eraseDeps = (): { store: GovernanceStore; kv: ErasureKv; links: ActorLinkStore; nowMs: number } => ({ store: p.store, kv: p.kv, links: p.links, nowMs: p.clock.nowMs() });
+  const eraseDeps = (): { store: GovernanceStore; kv: ErasureKv; links: ActorLinkStore; nowMs: number; transform?: TransformPorts } => ({ store: p.store, kv: p.kv, links: p.links, nowMs: p.clock.nowMs(), ...(p.transform ? { transform: p.transform } : {}) });
   while (pagesLeft > 0 && p.clock.nowMs() < deadline) {
     if (job.phase !== 'VERIFY') {
       let cur: ErasureCursor = { phase: job.phase, kindIndex: job.kindIndex, listCursor: job.listCursor };
@@ -184,6 +212,7 @@ async function runJob(p: ErasurePorts, start: OpenJob, startVersion: number, aud
       pagesLeft--; cur = r.cursor;
       let roleChanged = 0, roleConflicts = 0;
       if (cur.phase === 'DONE' && p.roles) { const rr = await scrubRoleLedger(p.roles, job.targetRef); roleChanged = rr.changed; roleConflicts = rr.conflicts; }
+      if (cur.phase === 'DONE' && p.bindingKeys) { try { if (job.targetRef === null) await p.bindingKeys.destroyRoot(); else await p.bindingKeys.destroy(job.targetRef); } catch { roleConflicts++; } }   // R76F: the subject's binding key material is destroyed with the mapping
       if (cur.phase === 'DONE' && p.auditors) { const ar = await scrubAuditorLedger(p.auditors, job.targetRef); roleChanged += ar.changed; roleConflicts += ar.conflicts; }   // G20: the auditor-grant ledger is one cell, scrubbed the same way (the role ledger is one cell: scrubbed once, when the paged phases are done)
       const next: OpenJob = { ...job, ...(cur.phase === 'DONE' ? { phase: 'VERIFY' as const, kindIndex: 0, listCursor: null } : { phase: cur.phase as JobPhase, kindIndex: cur.kindIndex, listCursor: cur.listCursor }),
         leaseUntilMs: p.clock.nowMs() + STEP_LEASE_MS, counters: addCounters(job.counters, { ledgerCellsScrubbed: r.report.ledgerCellsScrubbed, recordsUnattributed: r.report.recordsUnattributed + roleChanged, linksRemoved: r.report.linksRemoved, conflicts: r.report.conflicts + roleConflicts, steps: 1 }) };
@@ -205,6 +234,7 @@ async function runJob(p: ErasurePorts, start: OpenJob, startVersion: number, aud
     const receipt = buildIdentityErasureReceipt({
       results: [], tally: { UNATTRIBUTED: k.recordsUnattributed, LEDGER_CELL_SCRUBBED: k.ledgerCellsScrubbed, LINK_REMOVED: k.linksRemoved }, linksBefore: null,
       linksAfter: pop.complete ? rem.links : null, recordsStillAttributedAfter: pop.complete ? rem.records : null, ledgerCellsStillAttributedAfter: pop.complete ? rem.ledgerCells : null,
+      classStates: classStatesOf(pop.complete ? rem : null, pop.pendingMigrations),
       payloadReferencesAfter: pop.complete ? rem.payloadReferences : null, ...(p.roles ? { roleEntriesStillAttributedAfter: pop.complete ? rem.roleEntries : null } : {}), targetKind: job.targetKind, nowMs: p.clock.nowMs(),
     });
     return { ok: true, status: 'COMPLETED', outcome, counters: k, receipt, audit: [...auditOut, audit(p, 'IDENTITY_ERASURE_COMPLETED', outcome === 'VERIFIED' ? 'ALLOWED' : 'FAILED', job.jobId, outcome)] };

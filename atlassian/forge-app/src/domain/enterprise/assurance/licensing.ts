@@ -139,7 +139,7 @@ export function existingFreeInstallTransition(input: { hasPriorFreeData: boolean
 
 // ---- scheduled / asynchronous execution (no user context) ---------------------------------------------------------------------------------------------
 
-export interface ScheduledGateInput { serverContext: unknown; nowMs: number; observation: unknown; config: LicensingConfig; /** R76: STALE evidence is never active (classifyEntitlement): a NEW run is not authorised. Default FRESH. */ freshness?: LicenceEvidenceStatus }
+export interface ScheduledGateInput { serverContext: unknown; nowMs: number; observation: unknown; config: LicensingConfig; /** R76: STALE evidence is never active (classifyEntitlement): a NEW run is not authorised. REQUIRED (HARDEN R76g: it used to be optional and default to FRESH); a JS caller that omits it is UNAVAILABLE. */ freshness: LicenceEvidenceStatus }
 export interface ScheduledGateResult {
   readonly run: boolean;
   readonly ledger: 'SKIPPED_UNLICENSED' | null;
@@ -154,7 +154,7 @@ export interface ScheduledGateResult {
  * Whether scheduled and async contexts carry `license` is UNVERIFIED (U3): until proven, an absent value is unlicensed and the run is skipped.
  */
 export function scheduledRunGate(input: ScheduledGateInput): ScheduledGateResult {
-  const a = classifyEntitlement(readLicenseFromRequest({ context: input.serverContext }), input.nowMs, input.freshness ?? 'FRESH');
+  const a = classifyEntitlement(readLicenseFromRequest({ context: input.serverContext }), input.nowMs, (input.freshness ?? 'UNAVAILABLE'));
   const access = effectivePaidAccess(a, input.observation, input.nowMs, input.config);
   const run = access.paid === 'ALLOWED' || access.paid === 'GRACE';
   return { run, ledger: run ? null : 'SKIPPED_UNLICENSED', jiraCallsAllowed: run ? null : 0, reason: a.reason, paid: access.paid };

@@ -41,7 +41,7 @@ export const PLANNER_COVERAGE: Readonly<Record<KeyFamilyId, 'RUN_SCOPE' | 'INSTA
   // R66: templates, the (reserved) entitlement observation and the control records are installation-level; the entity job record is run-bound (job id = run id).
   TEMPLATE: 'INSTALLATION_SCOPE', ENTITLEMENT_OBSERVATION: 'INSTALLATION_SCOPE', JOB_ENTITY: 'RUN_SCOPE', CONTROL_RECORD: 'INSTALLATION_SCOPE',
   // R68 (ID-1): actor links are keyed by governance record id, not run id: installation scope (reached by delete-all and by the identity erasure path).
-  ACTOR_LINK: 'INSTALLATION_SCOPE',
+  ACTOR_LINK: 'INSTALLATION_SCOPE', TRANSFORM_CERT: 'INSTALLATION_SCOPE',
   // R72: the governance-by-exception ledger is one installation-level structure (buckets, manifests, outputs, human escalation records).
   EXCEPTION_LEDGER: 'INSTALLATION_SCOPE',
   REMEDIATION_LINK: 'INSTALLATION_SCOPE',

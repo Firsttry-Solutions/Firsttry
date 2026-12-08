@@ -12,6 +12,10 @@
  *   authorize    REAL   authContext.ts (central decision + sealed request-scoped context).
  * Still NOT provided here: the Custom Entity / governance storage adapters (other builders) and the real per-install actor secret.
  */
+import { identityErasureExtras } from './identityWiring';
+import { createAttributionWriter, createBindingKeyStore, createSlotLinkStore } from './attributionStore';
+import { installationScopeDigest } from '../../domain/enterprise/attributionBinding';
+import type { SecretPort } from './installSecret';
 import type { EnterpriseDeps } from '../../resolvers/enterprise/registry';
 import { forgeKvsAdapter } from './forgeKvs';
 import type { KvStore } from '../../domain/enterprise/kvPort';
@@ -64,6 +68,8 @@ export interface ForgePorts {
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** Per-install actor HMAC provider: NOT built (BLOCKED(identity approval)); tests inject a synthetic one. */
   readonly installActorSecret?: InstallActorSecretProvider | null;
+  /** R76F IDENT2: secret storage for the attribution binding keys (the same SecretPort pattern as the actor secret). Absent: v1 writes. */
+  readonly attributionSecrets?: SecretPort;
   /** Forge-secret sealing source: used only when the identity flag is ON. */
   readonly sealingSecret?: ForgeSecretSource | null;
   readonly licensing?: LicensingConfig;
@@ -98,6 +104,8 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   const probeOpts = { timeoutMs: forge.probeTimeoutMs, timers: forge.timers };
   const deps: EnterpriseDeps = {
     kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),   // forgeRuntime passes a lazy store
+    ...(forge.attributionSecrets ? { identityExtras: (installationId: string | null) => identityErasureExtras({ secrets: forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), installationId, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs() }) } : {}),
+    ...(forge.attributionSecrets ? { attribution: (installationId: string) => { try { const kv = forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith); return createAttributionWriter(installationScopeDigest(installationId), createSlotLinkStore(kv), createBindingKeyStore(forge.attributionSecrets as SecretPort, forge.random)); } catch { return null; } } } : {}),
     clock: forge.clock ?? { nowMs: () => Date.now() },
     sealer: () => createInvocationSealer(provider),
     license: createLicenceEvidenceSource({ build: forge.licenceBuild ?? LICENCE_FALLBACK_BUILD, clock: forge.clock ?? { nowMs: () => Date.now() }, kv: () => forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(forge.licenceRequest ? { requestAtlassian: forge.licenceRequest } : {}), ...(forge.licenceCoordinator ? { coordinator: forge.licenceCoordinator } : {}) }),

@@ -97,7 +97,7 @@ export class EntityStore<T extends { seq: number } = FtjobValue> {
 }
 
 export const JOB_INDEX = 'by-phase';
-const CONTROL_ENTITY_KEY: Readonly<Record<string, string>> = Object.freeze({ installation: 'control', flags: 'flags', roles: 'roles', identity: 'identity', auditors: 'auditors' });
+const CONTROL_ENTITY_KEY: Readonly<Record<string, string>> = Object.freeze({ installation: 'control', flags: 'flags', roles: 'roles', identity: 'identity', auditors: 'auditors', sigkeys: 'sigkeys' });
 /** Entity routing of a logical key, or null when the key is a plain KVS key. */
 export function entityKeyOf(logicalKey: string): { family: 'JOB_ENTITY' | 'CONTROL_RECORD'; entityKey: string } | null {
   const j = KEY_FAMILIES.JOB_ENTITY.prefix, c = KEY_FAMILIES.CONTROL_RECORD.prefix;

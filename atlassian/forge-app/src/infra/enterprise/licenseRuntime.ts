@@ -6,6 +6,7 @@
  */
 import type { LicenseSnapshot } from '../../domain/enterprise/sharedContracts';
 import { classifyEntitlement, paidFeaturesAllowed, readLicenseSnapshot, type EntitlementAssessment } from '../../domain/enterprise/entitlement';
+import type { LicenceEvidenceStatus } from '../../domain/enterprise/licenceFreshness';
 import { effectivePaidAccess, scheduledRunGate, type LicensingConfig, type ScheduledGateResult } from '../../domain/enterprise/assurance/licensing';
 
 export interface LicenseSource { read(request: unknown): unknown }
@@ -28,8 +29,8 @@ export function snapshotToRawLicense(s: LicenseSnapshot): unknown {
 export const injectedLicenseSource = (s: LicenseSnapshot): LicenseSource => Object.freeze({ read: () => snapshotToRawLicense(s) });
 
 export type RequestLicenseAssessment = EntitlementAssessment & { readonly paidAllowed: boolean };
-export function assessRequestLicense(source: LicenseSource, request: unknown, nowMs: number): RequestLicenseAssessment {
-  const a = classifyEntitlement(readLicenseSnapshot(source.read(request)), nowMs);
+export function assessRequestLicense(source: LicenseSource, request: unknown, nowMs: number, freshness: LicenceEvidenceStatus): RequestLicenseAssessment {
+  const a = classifyEntitlement(readLicenseSnapshot(source.read(request)), nowMs, freshness ?? 'UNAVAILABLE');
   return { ...a, paidAllowed: paidFeaturesAllowed(a) };
 }
 
@@ -37,7 +38,7 @@ export function assessRequestLicense(source: LicenseSource, request: unknown, no
 export const DEFAULT_LICENSING_CONFIG: LicensingConfig = Object.freeze({ lapseGraceMs: 0, transitionNoticeMs: 0 });
 
 /** Scheduled / queue gate: NO administrator input exists. `serverContext` is the server-side context of the invocation (licence presence there is UNVERIFIED hosted: absent = skipped). */
-export function runtimeScheduledGate(serverContext: unknown, nowMs: number, observation: unknown, config: LicensingConfig): ScheduledGateResult {
-  return scheduledRunGate({ serverContext, nowMs, observation, config });
+export function runtimeScheduledGate(serverContext: unknown, nowMs: number, observation: unknown, config: LicensingConfig, freshness: LicenceEvidenceStatus): ScheduledGateResult {
+  return scheduledRunGate({ serverContext, nowMs, observation, config, freshness });
 }
 export { effectivePaidAccess };

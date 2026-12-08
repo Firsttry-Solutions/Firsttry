@@ -10,7 +10,9 @@
   },
   "scripts": {
     "pretest": "node tools/gen_build_artifacts.mjs",
+    "pretype-check": "node tools/gen_build_artifacts.mjs",
     "type-check": "tsc --noEmit",
+    "prebuild:ts": "node tools/gen_build_artifacts.mjs",
     "build:ts": "tsc -p tsconfig.json",
     "verify:bridge-installed": "node tools/verify_forge_bridge_installed.js",
     "verify:ui:no-fatal-dist": "bash tools/verify_no_fatal_ui_bridge_in_dist.sh",
