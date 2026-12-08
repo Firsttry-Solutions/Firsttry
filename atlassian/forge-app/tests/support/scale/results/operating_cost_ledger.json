@@ -1,0 +1,713 @@
+{
+ "evidenceClass": "LOCAL_HARNESS",
+ "note": "FakeKvs, virtual time, injected evidence descriptor; not hosted; wall-clock fields excluded from comparison",
+ "cases": {
+  "findings999": {
+   "projects": 333,
+   "ledgerEntries": 999,
+   "pumpsToConverge": 5,
+   "pumps": [
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6",
+     "bDetail": "GENERATED brf-admin-i000000 skipped=0",
+     "virtualInvocationMs": 3880,
+     "kvsReads": 51,
+     "kvsWrites": 143,
+     "bytesRead": 19212,
+     "bytesWritten": 358141,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 31,
+      "query": 20,
+      "entitySet": 3,
+      "transact": 3,
+      "set": 137
+     },
+     "largestValueBytes": 15822,
+     "wallMs": 118
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 3260,
+     "kvsReads": 26,
+     "kvsWrites": 137,
+     "bytesRead": 31504,
+     "bytesWritten": 429275,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 18,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 133
+     },
+     "largestValueBytes": 31433,
+     "wallMs": 104
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 3260,
+     "kvsReads": 26,
+     "kvsWrites": 137,
+     "bytesRead": 47115,
+     "bytesWritten": 532263,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 18,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 133
+     },
+     "largestValueBytes": 47044,
+     "wallMs": 81
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "COMMITTED run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6a3",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 3160,
+     "kvsReads": 30,
+     "kvsWrites": 128,
+     "bytesRead": 136075,
+     "bytesWritten": 531959,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 22,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 123,
+      "delete": 1
+     },
+     "largestValueBytes": 73183,
+     "wallMs": 71
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "UP_TO_DATE run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6a",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 320,
+     "kvsReads": 14,
+     "kvsWrites": 2,
+     "bytesRead": 9035,
+     "bytesWritten": 139,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 8,
+      "query": 6,
+      "entitySet": 1,
+      "transact": 1
+     },
+     "largestValueBytes": 73183,
+     "wallMs": 2
+    }
+   ],
+   "steadyPump": {
+    "eStatus": "DONE",
+    "eDetail": "UP_TO_DATE run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6a",
+    "bDetail": "UP_TO_DATE UP_TO_DATE",
+    "virtualInvocationMs": 320,
+    "kvsReads": 14,
+    "kvsWrites": 2,
+    "bytesRead": 9035,
+    "bytesWritten": 139,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 8,
+     "query": 6,
+     "entitySet": 1,
+     "transact": 1
+    },
+    "largestValueBytes": 73183,
+    "wallMs": 4
+   },
+   "adminViewRead": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 5080,
+    "rows": null,
+    "responseBytes": 677305,
+    "kvsReads": 254,
+    "kvsWrites": 0,
+    "bytesRead": 697760,
+    "bytesWritten": 0,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 254
+    },
+    "largestValueBytes": 73183,
+    "wallMs": 10
+   },
+   "ledgerNamespaceBytes": 1284578,
+   "ledgerKeys": 508,
+   "weeklyBriefingPump": {
+    "eStatus": "DONE",
+    "eDetail": "UP_TO_DATE run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6a",
+    "bDetail": "GENERATED brf-admin-i000001 skipped=0",
+    "virtualInvocationMs": 5900,
+    "kvsReads": 288,
+    "kvsWrites": 7,
+    "bytesRead": 716784,
+    "bytesWritten": 21014,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 271,
+     "query": 17,
+     "entitySet": 2,
+     "transact": 2,
+     "set": 3
+    },
+    "largestValueBytes": 73183,
+    "wallMs": 20
+   },
+   "secondRunPumpsToConverge": 5,
+   "secondRunPumps": [
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=01e248b3b94df539e38423e8cf600a02c50200ae21e2",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 4320,
+     "kvsReads": 100,
+     "kvsWrites": 116,
+     "bytesRead": 272444,
+     "bytesWritten": 251248,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 92,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 112
+     },
+     "largestValueBytes": 73183,
+     "wallMs": 118
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=01e248b3b94df539e38423e8cf600a02c50200ae21e2",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 4460,
+     "kvsReads": 100,
+     "kvsWrites": 123,
+     "bytesRead": 287505,
+     "bytesWritten": 332107,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 92,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 119
+     },
+     "largestValueBytes": 73183,
+     "wallMs": 107
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=01e248b3b94df539e38423e8cf600a02c50200ae21e2",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 4460,
+     "kvsReads": 100,
+     "kvsWrites": 123,
+     "bytesRead": 316049,
+     "bytesWritten": 424162,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 92,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 119
+     },
+     "largestValueBytes": 73183,
+     "wallMs": 98
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "COMMITTED run=01e248b3b94df539e38423e8cf600a02c50200ae21e2df",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 14360,
+     "kvsReads": 401,
+     "kvsWrites": 317,
+     "bytesRead": 1027975,
+     "bytesWritten": 431613,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 93,
+      "query": 308,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 112,
+      "delete": 201
+     },
+     "largestValueBytes": 73183,
+     "wallMs": 149
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "UP_TO_DATE run=01e248b3b94df539e38423e8cf600a02c50200ae21e2d",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 340,
+     "kvsReads": 15,
+     "kvsWrites": 2,
+     "bytesRead": 32012,
+     "bytesWritten": 139,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 9,
+      "query": 6,
+      "entitySet": 1,
+      "transact": 1
+     },
+     "largestValueBytes": 73183,
+     "wallMs": 1
+    }
+   ],
+   "ledgerNamespaceBytesAfterSecondRun": 1682933
+  },
+  "findings19998": {
+   "projects": 6666,
+   "ledgerEntries": 19998,
+   "pumpsToConverge": 5,
+   "pumps": [
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=a725467b7f27b2a72be9338c66b9fca7f88659aafe1d",
+     "bDetail": "GENERATED brf-admin-i000000 skipped=0",
+     "virtualInvocationMs": 3880,
+     "kvsReads": 51,
+     "kvsWrites": 143,
+     "bytesRead": 19212,
+     "bytesWritten": 5650780,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 31,
+      "query": 20,
+      "entitySet": 3,
+      "transact": 3,
+      "set": 137
+     },
+     "largestValueBytes": 56238,
+     "wallMs": 1364
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=a725467b7f27b2a72be9338c66b9fca7f88659aafe1d",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 3260,
+     "kvsReads": 26,
+     "kvsWrites": 137,
+     "bytesRead": 31703,
+     "bytesWritten": 5888788,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 18,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 133
+     },
+     "largestValueBytes": 60245,
+     "wallMs": 1340
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=a725467b7f27b2a72be9338c66b9fca7f88659aafe1d",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 3260,
+     "kvsReads": 26,
+     "kvsWrites": 137,
+     "bytesRead": 47514,
+     "bytesWritten": 5786622,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 18,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 133
+     },
+     "largestValueBytes": 60245,
+     "wallMs": 1302
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "COMMITTED run=a725467b7f27b2a72be9338c66b9fca7f88659aafe1d79",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 3380,
+     "kvsReads": 30,
+     "kvsWrites": 139,
+     "bytesRead": 138924,
+     "bytesWritten": 6056065,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 22,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 134,
+      "delete": 1
+     },
+     "largestValueBytes": 75434,
+     "wallMs": 1368
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "UP_TO_DATE run=a725467b7f27b2a72be9338c66b9fca7f88659aafe1d7",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 320,
+     "kvsReads": 14,
+     "kvsWrites": 2,
+     "bytesRead": 9037,
+     "bytesWritten": 139,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 8,
+      "query": 6,
+      "entitySet": 1,
+      "transact": 1
+     },
+     "largestValueBytes": 75434,
+     "wallMs": 1
+    }
+   ],
+   "steadyPump": {
+    "eStatus": "DONE",
+    "eDetail": "UP_TO_DATE run=a725467b7f27b2a72be9338c66b9fca7f88659aafe1d7",
+    "bDetail": "UP_TO_DATE UP_TO_DATE",
+    "virtualInvocationMs": 320,
+    "kvsReads": 14,
+    "kvsWrites": 2,
+    "bytesRead": 9037,
+    "bytesWritten": 139,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 8,
+     "query": 6,
+     "entitySet": 1,
+     "transact": 1
+    },
+    "largestValueBytes": 75434,
+    "wallMs": 1
+   },
+   "adminViewRead": {
+    "status": "RESPONSE_TOO_LARGE",
+    "virtualInvocationMs": 5180,
+    "rows": null,
+    "responseBytes": null,
+    "kvsReads": 259,
+    "kvsWrites": 0,
+    "bytesRead": 11802572,
+    "bytesWritten": 0,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 259
+    },
+    "largestValueBytes": 75434,
+    "wallMs": 135
+   },
+   "ledgerNamespaceBytes": 22744580,
+   "ledgerKeys": 518,
+   "weeklyBriefingPump": {
+    "eStatus": "DONE",
+    "eDetail": "UP_TO_DATE run=a725467b7f27b2a72be9338c66b9fca7f88659aafe1d7",
+    "bDetail": "GENERATED brf-admin-i000001 skipped=0",
+    "virtualInvocationMs": 6000,
+    "kvsReads": 293,
+    "kvsWrites": 7,
+    "bytesRead": 11821596,
+    "bytesWritten": 21020,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 276,
+     "query": 17,
+     "entitySet": 2,
+     "transact": 2,
+     "set": 3
+    },
+    "largestValueBytes": 75434,
+    "wallMs": 195
+   },
+   "secondRunPumpsToConverge": 5,
+   "secondRunPumps": [
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=8572ca973ebebf3c026ede7311771672fb6b110d9fc0",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 4740,
+     "kvsReads": 100,
+     "kvsWrites": 137,
+     "bytesRead": 3012719,
+     "bytesWritten": 3689546,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 92,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 133
+     },
+     "largestValueBytes": 75434,
+     "wallMs": 1394
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=8572ca973ebebf3c026ede7311771672fb6b110d9fc0",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 4740,
+     "kvsReads": 100,
+     "kvsWrites": 137,
+     "bytesRead": 3113903,
+     "bytesWritten": 3890536,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 92,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 133
+     },
+     "largestValueBytes": 75434,
+     "wallMs": 1367
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "IN_PROGRESS run=8572ca973ebebf3c026ede7311771672fb6b110d9fc0",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 4740,
+     "kvsReads": 100,
+     "kvsWrites": 137,
+     "bytesRead": 3036275,
+     "bytesWritten": 3841536,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 92,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 133
+     },
+     "largestValueBytes": 75434,
+     "wallMs": 1491
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "COMMITTED run=8572ca973ebebf3c026ede7311771672fb6b110d9fc0cd",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 14900,
+     "kvsReads": 406,
+     "kvsWrites": 339,
+     "bytesRead": 12473925,
+     "bytesWritten": 4052019,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 98,
+      "query": 308,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 134,
+      "delete": 201
+     },
+     "largestValueBytes": 75711,
+     "wallMs": 1610
+    },
+    {
+     "eStatus": "DONE",
+     "eDetail": "UP_TO_DATE run=8572ca973ebebf3c026ede7311771672fb6b110d9fc0c",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 340,
+     "kvsReads": 15,
+     "kvsWrites": 2,
+     "bytesRead": 32020,
+     "bytesWritten": 139,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 9,
+      "query": 6,
+      "entitySet": 1,
+      "transact": 1
+     },
+     "largestValueBytes": 75711,
+     "wallMs": 2
+    }
+   ],
+   "ledgerNamespaceBytesAfterSecondRun": 28494773
+  },
+  "findings20001OverCap": {
+   "projects": 6667,
+   "ledgerEntries": 0,
+   "pumpsToConverge": -1,
+   "pumps": [
+    {
+     "eStatus": "FAILED",
+     "eDetail": "Error:LEDGER_INVALID:TOO_MANY_FINDINGS",
+     "bDetail": "GENERATED brf-admin-i000000 skipped=0",
+     "virtualInvocationMs": 1200,
+     "kvsReads": 50,
+     "kvsWrites": 10,
+     "bytesRead": 19212,
+     "bytesWritten": 5918,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 30,
+      "query": 20,
+      "entitySet": 3,
+      "transact": 3,
+      "set": 4
+     },
+     "largestValueBytes": 4264,
+     "wallMs": 850
+    }
+   ],
+   "steadyPump": {
+    "eStatus": "FAILED",
+    "eDetail": "Error:LEDGER_INVALID:TOO_MANY_FINDINGS",
+    "bDetail": "UP_TO_DATE UP_TO_DATE",
+    "virtualInvocationMs": 600,
+    "kvsReads": 25,
+    "kvsWrites": 5,
+    "bytesRead": 15716,
+    "bytesWritten": 1306,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 17,
+     "query": 8,
+     "entitySet": 2,
+     "transact": 2,
+     "set": 1
+    },
+    "largestValueBytes": 4264,
+    "wallMs": 715
+   },
+   "adminViewRead": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 40,
+    "rows": null,
+    "responseBytes": 624,
+    "kvsReads": 2,
+    "kvsWrites": 0,
+    "bytesRead": 0,
+    "bytesWritten": 0,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 2
+    },
+    "largestValueBytes": 4264,
+    "wallMs": 0
+   },
+   "ledgerNamespaceBytes": 5500,
+   "ledgerKeys": 4,
+   "weeklyBriefingPump": {
+    "eStatus": "FAILED",
+    "eDetail": "Error:LEDGER_INVALID:TOO_MANY_FINDINGS",
+    "bDetail": "GENERATED brf-admin-i000001 skipped=0",
+    "virtualInvocationMs": 980,
+    "kvsReads": 40,
+    "kvsWrites": 9,
+    "bytesRead": 19980,
+    "bytesWritten": 6203,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 21,
+     "query": 19,
+     "entitySet": 3,
+     "transact": 3,
+     "set": 3
+    },
+    "largestValueBytes": 4589,
+    "wallMs": 976
+   },
+   "secondRunPumpsToConverge": -1,
+   "secondRunPumps": [
+    {
+     "eStatus": "FAILED",
+     "eDetail": "Error:LEDGER_INVALID:TOO_MANY_FINDINGS",
+     "bDetail": "UP_TO_DATE UP_TO_DATE",
+     "virtualInvocationMs": 620,
+     "kvsReads": 26,
+     "kvsWrites": 5,
+     "bytesRead": 23708,
+     "bytesWritten": 1306,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "get": 18,
+      "query": 8,
+      "entitySet": 2,
+      "transact": 2,
+      "set": 1
+     },
+     "largestValueBytes": 4589,
+     "wallMs": 723
+    }
+   ],
+   "ledgerNamespaceBytesAfterSecondRun": 10258
+  }
+ }
+}
