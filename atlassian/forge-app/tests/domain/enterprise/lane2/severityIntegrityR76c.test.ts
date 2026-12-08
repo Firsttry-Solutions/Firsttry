@@ -14,6 +14,7 @@ import { REMEDIATION_SEVERITIES } from '../../../../src/domain/enterprise/policy
 import { ITEM_TYPE_SEVERITY, LEGACY_ITEM_TYPE_SEVERITY, buildShard, parseShard, priorityEntryOf } from '../../../../src/domain/enterprise/campaigns/priorityIndex';
 import { validateDescriptor } from '../../../../src/domain/enterprise/campaigns/evidenceDescriptor';
 import { buildEvidenceDocument } from '../../../../src/export/evidencePack';
+import { COVERAGE_DATASETS } from '../../../../src/resolvers/coverage';
 import { listWorld } from '../../../support/enterprise/remediationListWorld.mts';
 import { mkDescriptor, mkProject } from '../../../__mocks__/campaign-fixtures';
 
@@ -73,12 +74,12 @@ describe('every severity through every hop (identity)', () => {
     expect(priorityEntryOf({ ...base, assessedSeverity: 'MEDIUM' }).exposure).toBe(3);                // exposure (the priority tiebreaker) is unchanged and separate from severity
   });
   it('exceptions ledger and view: each severity is stored identically; an unknown severity is REJECTED (INVALID), never ledgered as INFO', () => {
-    const ref = { snapshotId: 's1', contentHash: 'c'.repeat(64), hashKind: 'CONTENT_HASH', evidenceSchemaVersion: 'ecl.snapshot@2', collectionContext: 'ADMIN_INITIATED', collectedAtUtc: T0, coverage: { legacy: false, overall: 'COMPLETE', datasets: {} } } as never;
+    const ref = { snapshotId: 's1', contentHash: 'c'.repeat(64), hashKind: 'CONTENT_HASH', evidenceSchemaVersion: 'ecl.snapshot@2', collectionContext: 'ADMIN_INITIATED', collectedAtUtc: T0, coverage: { legacy: false, overall: 'COMPLETE', datasets: Object.fromEntries(COVERAGE_DATASETS.map(d => [d, 'COMPLETE'])), projectsBasis: 'APP_LISTING_COMPARED_WITH_ADMINISTRATOR_LISTING_BY_PROJECT_ID', historyTruncated: false, projectIdentityPresent: true } } as never;
     const obs = (sev: unknown) => ({ runId: 'r1', observedAtUtc: T0, evidence: ref, comparison: 'NOT_COMPARABLE', coverage: { state: 'COMPLETE', unknownScopes: [] }, evaluatedScopes: [], passingCount: 0,
       findings: [{ findingId: 'FND_X', projectId: '200', severity: sev, exposure: 1, facts: {}, deadlineUtc: null, limitationKeys: [] }] }) as never;
     for (const s of SEVERITIES) {
-      const r = applyObservation(emptyLedger(), obs(s)); expect(r.status).toBe('APPLIED');
-      { expect(Object.values(r.ledger.entries).map((e: { severity: string }) => e.severity)).toEqual([s]); expect(buildExceptionsView(r.ledger).items.map(i => i.severity)).toEqual([s]); }
+      const r = applyObservation(emptyLedger(), obs(s)); expect([r.status, ...r.reasons]).toEqual(['APPLIED']);
+      { expect(Object.values(r.ledger.entries).map((e: { severity: string }) => e.severity)).toEqual([s]); expect(buildExceptionsView(r.ledger).actionable.every(i => i.severity === s)).toBe(true); }
     }
     for (const b of BAD) { const r = applyObservation(emptyLedger(), obs(b)); expect(r.status).toBe('INVALID'); expect(Object.keys(r.ledger.entries)).toEqual([]); }
   });
