@@ -169,11 +169,16 @@ describe('SYSTEM authority for scheduled workers (no asUser, no person)', () => 
     const clock = { nowMs: () => T0 };
     const base = { kv, clock, entitlement: 'LICENSED' as const, governance: {} as never, campaigns: {} as never };
     const denied = await runPumpMaintenance({ ...base, system: createSystemAuthority({ sealer: SEALER, tenantId: null, invocationId: INVOCATION, clock }) });
-    expect(denied.map((s) => [s.step, s.status])).toEqual([['A.reconcileDrafts', 'FAILED'], ['D.expireDueExceptions', 'FAILED'], ['D.reevaluateAfterCollection', 'FAILED'], ['C.advanceDueRecurrences', 'FAILED']]);
+    expect(denied.map((s) => [s.step, s.status])).toEqual([['A.reconcileDrafts', 'FAILED'], ['D.expireDueExceptions', 'FAILED'], ['D.reevaluateAfterCollection', 'FAILED'], ['E.evaluateExceptions', 'FAILED'], ['B.generateBriefings', 'FAILED'], ['C.advanceDueRecurrences', 'FAILED']]);
     expect(denied.every((s) => s.detail === 'SYSTEM_AUTHORITY_DENIED:TENANT_MISMATCH')).toBe(true);
     expect(touched).toBe(0);
     const sa = createSystemAuthority({ sealer: SEALER, tenantId: TENANT, invocationId: INVOCATION, clock });
     expect(sa.require('SYSTEM_EXPIRE_EXCEPTIONS')).toBeNull();
+    // R74: the two narrow capabilities are distinct; a context carrying one never grants the other
+    expect(SYSTEM_CAPABILITIES).toContain('SYSTEM_EVALUATE_EXCEPTIONS'); expect(SYSTEM_CAPABILITIES).toContain('SYSTEM_GENERATE_BRIEFINGS');
+    expect(authorizeSystem(sys(['SYSTEM_EVALUATE_EXCEPTIONS']), 'SYSTEM_GENERATE_BRIEFINGS', VERIFIER, T0)).toMatchObject({ allow: false, reason: 'ROLE_NOT_ASSIGNED' });
+    expect(authorizeSystem(sys(['SYSTEM_GENERATE_BRIEFINGS']), 'SYSTEM_EVALUATE_EXCEPTIONS', VERIFIER, T0)).toMatchObject({ allow: false, reason: 'ROLE_NOT_ASSIGNED' });
+    expect(createSystemAuthority({ sealer: SEALER, tenantId: TENANT, invocationId: INVOCATION, clock, capabilities: ['SYSTEM_EVALUATE_EXCEPTIONS'] }).require('SYSTEM_GENERATE_BRIEFINGS')).toBe('ROLE_NOT_ASSIGNED');
     expect(createSystemAuthority({ sealer: SEALER, tenantId: TENANT, invocationId: INVOCATION, clock: { nowMs: () => T0 } }).require('SYSTEM_REEVALUATE')).toBeNull();
   });
 });

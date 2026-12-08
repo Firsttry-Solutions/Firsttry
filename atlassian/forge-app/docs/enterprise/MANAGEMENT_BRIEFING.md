@@ -16,7 +16,7 @@ The briefing is created once per audience and period (`brf-<audience>-i<period>`
 `DeliverySurface` is an interface; the only implementation, `inProductSurface`, is a stored, permission-checked view: the viewer must hold every capability the briefing was made with, and the hash is verified before the record is returned. No email, webhook, remote or Jira notification exists. Options: `BRIEFING_DELIVERY_OPTIONS.md`.
 
 ## Schedule seam
-`briefingDue(rule, nowUtc, last)` wraps the campaign recurrence: missed periods give one current briefing and a skipped count. The pump is not wired: a scheduled run has no user, needs its own system capability (a shared-contract change) and the entitlement gate, so it is left to an owner decision.
+`briefingDue(rule, nowUtc, last)` wraps the campaign recurrence: missed periods give one current briefing and a skipped count. R74: wired into the pump as `B.generateBriefings` (SYSTEM_GENERATE_BRIEFINGS, paid, proposed not approved; SYSTEM_GOVERNANCE_PUMP.md). Original note: a scheduled run has no user, needs its own system capability (a shared-contract change) and the entitlement gate, so it is left to an owner decision.
 
 ## Limits
 Reader adapters for automatic actions, record verification and project visibility, and the production create-only store, do not exist yet. Reference hashes of decisions, exceptions and campaigns are the stored evidence keys of the existing row DTOs. Workload effect is unmeasured: only synthetic tests exist.
