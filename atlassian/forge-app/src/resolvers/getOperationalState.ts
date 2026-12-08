@@ -116,7 +116,7 @@ async function probeStorage(): Promise<{
     try {
       await storage.delete(probeKey);
     } catch (_) {
-      // Ignore cleanup errors
+      // AUDIT-ALLOW: probe-key cleanup only; the probe verdict above is already computed from the read-back and a leftover nonce key is harmless
     }
 
     return {

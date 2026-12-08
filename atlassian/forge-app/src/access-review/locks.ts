@@ -190,7 +190,7 @@ export async function withLock<T>(
       try {
         releaseLockUnsafe(buildLockKey(siteId, quarter));
       } catch {
-        // Ignore cleanup errors
+        // AUDIT-ALLOW: best-effort lock release inside the error path; the original error is still reported below and the lock expires by TTL
       }
     }
 

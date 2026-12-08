@@ -49,9 +49,12 @@ run_silent_failures() {
     # ── Pattern 1: catch handler without error propagation (syntax-tree analysis of the HANDLER only) ─────────────
     # The previous text heuristic looked at the 25 lines AFTER each `catch (` and so attributed unrelated `return null` / `return {}` further down the file to the handler
     # (false fail-grade findings). catch_scan.mjs analyses only the catch block / the function passed to .catch(); rules are unchanged (see its header).
+    # R76b: the pre-filter was `catch\s*\(`, which skipped every optional-catch-binding `catch {` (and files whose only risk is an async/promise form). It now selects any
+    # file with a catch clause or a promise/async construct the scanner classifies (catch_empty / catch_inert / catch_indirect_swallow / then_error_swallow / promise_catch_empty /
+    # allsettled_ignored / fire_and_forget); the scanner itself decides what is a finding.
     local catch_files
     catch_files=$(rg -l --glob '!**/node_modules/**' --glob '*.ts' \
-      'catch\s*\(' "$scan_path" 2>/dev/null || true)
+      '\bcatch\b|\ballSettled\b|\bvoid\b|\.then\b|\.finally\b|\basync\b' "$scan_path" 2>/dev/null || true)
     local scan_list=()
     for cf in $catch_files; do
       local skip=0

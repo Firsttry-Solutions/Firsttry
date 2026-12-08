@@ -30,7 +30,7 @@ describe('propagating or error-carrying handlers are not flagged (negative contr
     ['.catch rethrow', 'p.catch((e) => { seen.delete(k); throw e; });'],
     ['error-carrying return', 'function f(){ try { return a(); } catch (e) { return { ok: false, code: "X" }; } }'],
     ['structured error helper', 'try { a(); } catch (e) { emitResolverErrorLog(e); }'],
-    ['records the failure into an error variable', 'let readError; try { a(); } catch (e) { readError = String(e); console.error(e); }'],
+    ['records the failure into an error variable that is later read (R76b: a never-read variable is catch_inert)', 'let readError; try { a(); } catch (e) { readError = String(e); console.error(e); }\nreport(readError);'],
     ['explicit AUDIT-ALLOW comment with reason', 'try { a(); } catch (e) { // AUDIT-ALLOW: best effort, logged by code\n console.error("x"); }'],
     ['.catch cleanup on a derived promise (rejection still reaches the caller)', 'p.catch(() => seen.delete(key));'],
   ])('%s is not flagged', (_n, src) => { expect(hits(src)).toBe(0); });

@@ -1,0 +1,61 @@
+{
+ "_doc": "Reviewed per-site AUDIT-ALLOW exemptions (R76b). tests/audit_scanner fails on any `// AUDIT-ALLOW:` comment in src/** that is not listed here with the identical reason, and on any entry here without a matching site. Adding an entry requires a reviewed reason: a by-design documented contract or a failure that is recorded/propagated elsewhere. Never add an entry to silence a genuine swallow: fix the code.",
+ "entries": [
+  {
+   "file": "src/access-review/immutability.ts",
+   "reason": "Collect violations in report, don't fail-fast (returns chainValid=false in report)"
+  },
+  {
+   "file": "src/access-review/locks.ts",
+   "reason": "best-effort lock release inside the error path; the original error is still reported below and the lock expires by TTL"
+  },
+  {
+   "file": "src/evidence/evidenceVault.ts",
+   "reason": "documented contract of safeReadJson (see doc comment): any read or parse error yields null, callers treat null as \"bundle file absent/unreadable\""
+  },
+  {
+   "file": "src/evidence/evidenceVault.ts",
+   "reason": "documented contract of safeReadText (see doc comment): any read error yields null, callers treat null as \"file absent/unreadable\""
+  },
+  {
+   "file": "src/evidence/evidenceVault.ts",
+   "reason": "documented contract of sumDirBytesDeterministic: an unreadable directory (concurrent sandbox cleanup) counts as 0 bytes"
+  },
+  {
+   "file": "src/evidence/evidenceVault.ts",
+   "reason": "documented contract of sumDirBytesDeterministic: files that disappear during traversal are skipped (concurrent sandbox cleanup)"
+  },
+  {
+   "file": "src/evidence/evidenceVault.ts",
+   "reason": "documented contract of listProofBundles (see doc comment): returns [] on any top-level error, never throws"
+  },
+  {
+   "file": "src/resolvers/debugSnapshotState.ts",
+   "reason": "Returns structured error response with valid=false"
+  },
+  {
+   "file": "src/resolvers/enterprise/modules/decisions.ts",
+   "reason": "return error status (CHECK_FAILED) below"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "reason": "the resume cursor is an optimisation only; a missed write means the next run rescans the keys"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "reason": "progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "reason": "progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows"
+  },
+  {
+   "file": "src/resolvers/ft_runAccessIntelligence_v1.ts",
+   "reason": "confirmation revoke is best effort under the lock; the dataset fingerprint check still refuses a stale confirmation"
+  },
+  {
+   "file": "src/resolvers/getOperationalState.ts",
+   "reason": "probe-key cleanup only; the probe verdict above is already computed from the read-back and a leftover nonce key is harmless"
+  }
+ ]
+}
