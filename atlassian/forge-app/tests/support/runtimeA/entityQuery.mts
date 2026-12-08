@@ -15,7 +15,7 @@ export function withEntityQuery(fake: any): any {
               getMany: async () => {
                 const m: Map<string, { json: string }> = (fake as any).entities.get(name) ?? new Map();
                 let rows = [...m.entries()].map(([key, r]) => ({ key, value: JSON.parse(r.json) })).filter((r) => typeof r.value.phase === 'string' || typeof r.value.family === 'string').sort((a, b) => (a.key < b.key ? -1 : 1));
-                if (where?.condition === 'EQUAL_TO') rows = rows.filter((r) => r.value.phase === where.values[0]);
+                if (where?.condition === 'EQUAL_TO') rows = rows.filter((r) => (r.value.phase ?? r.value.family) === where.values[0]);
                 const start = cursor === undefined ? 0 : rows.findIndex((r) => r.key > cursor!) === -1 ? rows.length : rows.findIndex((r) => r.key > cursor!);
                 const page = rows.slice(start, start + limit);
                 return { results: page, nextCursor: start + limit < rows.length ? page[page.length - 1].key : undefined };

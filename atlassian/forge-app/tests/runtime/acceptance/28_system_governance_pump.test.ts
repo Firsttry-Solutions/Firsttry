@@ -130,7 +130,7 @@ describe('R74 system pump: governance-by-exception evaluation and briefing gener
     const p1 = await pump(a, h); expect(stepOf(p1, E).status).toBe('DONE'); const v1 = (await ledgerStatus(a.rt.kv)).version;
     // inactive: the pump gate stops before maintenance; nothing paid runs, nothing is read for it
     a.rt.state.license = LICENSE.inactive; await a.rt.world.advance(HOUR);
-    const w0 = a.rt.world.meter.kvs.writes; const p2 = await pump(a, h); expect(p2.outcome).toBe('UNLICENSED'); expect(p2.maintenance).toBeUndefined();
+    const w0 = a.rt.world.meter.kvs.writes; const p2 = await pump(a, h); expect(p2.outcome).toBe('UNLICENSED'); expect(p2.maintenance?.filter((m) => m.status === 'DONE' && /^[EBCV]\./.test(m.step))).toEqual([]);   // R76: free-floor steps may run on a lapse, no paid step does
     expect((await ledgerStatus(a.rt.kv)).version).toBe(v1); expect(a.rt.world.meter.kvs.writes - w0).toBeLessThanOrEqual(2);
     // the steps themselves are gated too (direct call with the state the pump would hand them)
     for (const ent of ['UNLICENSED', 'UNKNOWN']) { const r = await direct(a, { entitlement: ent, exposure: () => EXPOSED }); expect(st(r, E)).toMatchObject({ status: 'SKIPPED', detail: 'LICENCE_NOT_ACTIVE' }); expect(st(r, B)).toMatchObject({ status: 'SKIPPED', detail: 'LICENCE_NOT_ACTIVE' }); }
