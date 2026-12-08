@@ -18,6 +18,7 @@ import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
 import { createCampaignKv } from './campaignKv';
 import { FEATURE_POLICY } from '../../domain/enterprise/capabilityTiers';
+import { FEATURE_LAPSE_CLASS } from '../../domain/enterprise/licenceLapsePolicy';
 import { createRequestScopedProbe, type TimeoutPort } from './permissionProbe';
 import { createEphemeralSealingKeyProvider, createForgeSecretSealingKeyProvider, createInvocationSealer, selectSealingKeyProvider, type ForgeSecretSource, type RandomPort } from './sealer';
 import { createActorService, identityFlagsFromEnv, type InstallActorSecretProvider } from './actors';
@@ -89,7 +90,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     },
     actors,
     authorize: (capability, request, requirement) => runtimeAuthorize(deps)(capability, request, requirement),
-    authorizeFeature: (feature, request, requirement) => runtimeAuthorize(deps)(FEATURE_POLICY[feature].capability, request, { feature, attribution: 'NONE', separation: null, ...requirement }),
+    authorizeFeature: (feature, request, requirement) => runtimeAuthorize(deps)(FEATURE_POLICY[feature].capability, request, { feature, attribution: 'NONE', separation: null, workClass: FEATURE_LAPSE_CLASS[feature] ?? 'NEW_PAID_WORK', ...requirement }),
     ...(forge.governance ? { governance: forge.governance } : {}),
     campaigns: createCampaignKv(forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith)),
     ...(forge.roleStore ? { roles: forge.roleStore } : {}),

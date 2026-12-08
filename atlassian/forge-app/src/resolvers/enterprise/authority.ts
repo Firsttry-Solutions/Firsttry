@@ -6,6 +6,7 @@
  * so a stored copy cannot verify in any later invocation.
  */
 import type { ActorRef } from '../../domain/enterprise/actorRef';
+import type { LicenceDenialCode } from '../../domain/enterprise/licenceLapsePolicy';
 import type { AdminCheck, AuthContext, AuthDecision, AuthVerifier } from '../../domain/enterprise/sharedContracts';
 
 /**
@@ -38,6 +39,6 @@ export interface RefusalEnvelope {
 }
 
 /** A decision as the guard consumes it: the shared AuthDecision, plus (on an allow) the authority for the handler and an optional pre-handler refusal. */
-export type GuardedDecision = AuthDecision & { readonly authority?: Authority; readonly refusal?: RefusalEnvelope };
+export type GuardedDecision = AuthDecision & { readonly authority?: Authority; readonly refusal?: RefusalEnvelope; /** R76d: bounded licence reason of a LICENSE_REQUIRED denial (administrator-verified callers only). */ readonly licenceCode?: LicenceDenialCode };
 
 export type AttributionClass = 'NONE' | 'PERSON_ATTRIBUTED_WRITE';

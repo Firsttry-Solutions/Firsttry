@@ -18,6 +18,7 @@ import { CollectionExecutor, planForContext, type AdminGrantsPort, type AdminPro
 import { ForgeQueueAdapter, type QueuePort } from './queue';
 import { RunLedger, closeLedgerFor, previousCommittedRunId, type ScheduleDeps } from './scheduleRuntime';
 import { evaluateCommittedRun } from './collectionEvaluation';
+import { chunkBoundaryGate } from '../../domain/enterprise/assurance/licensing';
 
 export interface CollectionPorts {
   readonly kv: KvStore;
@@ -86,6 +87,12 @@ export async function handleWakeDelivery(rt: CollectionRuntime, event: unknown):
   if (typeof jobId === 'string' && /^[A-Za-z0-9._-]{8,64}$/.test(jobId)) {
     const insp = await rt.store.inspectJob(jobId);
     if (insp.status === 'OK' && insp.job && insp.job.contextKind !== 'SCHEDULED_APP') return { report: null, dropped: 'ADMIN_JOB_NOT_EXECUTABLE_IN_QUEUE', evaluation: null };
+  }
+  // R76d: AUTHORISED_CONTINUATION. The wake continues a job the pump admitted while entitled. An EXPLICIT lapse (a licence value present that is inactive/expired/malformed, fresh) stops it here: no Jira call, no write; the durable job
+  // is expired by the pump at its deadline and any interrupted publication is reconciled by the free-floor step. A STALE answer, or a context that carries no licence value (UNVERIFIED hosted), lets it finish.
+  if (rt.ports.licenseRaw !== undefined) {
+    const g = chunkBoundaryGate({ serverContext: { license: rt.ports.licenseRaw }, nowMs: rt.ports.clock.nowMs(), observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 }, freshness: rt.ports.licenceFreshness === 'STALE' ? 'STALE' : 'FRESH' });
+    if (!g.continue) return { report: null, dropped: 'LICENCE_NOT_ACTIVE_WAKE_DROPPED', evaluation: null };
   }
   const report = await rt.runner.handleWake(event);
   let evaluation: string | null = null;

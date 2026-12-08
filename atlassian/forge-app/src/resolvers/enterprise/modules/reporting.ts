@@ -100,9 +100,10 @@ function strictPayload(payload: unknown, allowed: readonly string[]): Record<str
 const reasonOf = (d: unknown): AuthDenialReason => (isObj(d) && d.allow === false && typeof d.reason === 'string' ? (d.reason as AuthDenialReason) : 'NO_IDENTITY');
 
 /** One central decision for `capability`. A throwing decision is the explicit PERMISSION_CHECK_FAILED denial; an allow for another capability is not an allow. */
-async function decide(deps: EnterpriseDeps, capability: Capability, request: unknown): Promise<AuthDecision> {
+async function decide(deps: EnterpriseDeps, capability: Capability, request: unknown, readOnly = false): Promise<AuthDecision> {
   let d: AuthDecision;
-  try { d = await deps.authorize(capability, request); } catch (e) { return { allow: false, capability, reason: 'PERMISSION_CHECK_FAILED' }; }
+  // R76d (M3): `readOnly` = the decision gates a READ of already stored paid-class records (dashboard sections, the risk list's exception data): licenceLapsePolicy EVIDENCE_ACCESS, so a lapse does not hide stored evidence.
+  try { d = await deps.authorize(capability, request, readOnly ? { attribution: 'NONE', separation: null, workClass: 'EVIDENCE_ACCESS' } : undefined); } catch (e) { return { allow: false, capability, reason: 'PERMISSION_CHECK_FAILED' }; }
   if (!isObj(d) || d.allow !== true) return { allow: false, capability, reason: reasonOf(d) };
   return d.capability === capability ? d : { allow: false, capability, reason: 'ROLE_NOT_ASSIGNED' };
 }
@@ -115,7 +116,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
   const dashboard: EnterpriseHandler = async (request, call) => {
     if (strictPayload(payloadOf(request), []) === null) return invalid();
     const ports = provider(call.deps);
-    const [campaigns, audit] = await Promise.all([decide(call.deps, 'VIEW_CAMPAIGNS', request), decide(call.deps, 'VIEW_AUDIT_HISTORY', request)]);
+    const [campaigns, audit] = await Promise.all([decide(call.deps, 'VIEW_CAMPAIGNS', request, true), decide(call.deps, 'VIEW_AUDIT_HISTORY', request, true)]);
     const built = await buildGovernanceDashboard(ports, { campaigns, audit }, gate, call.deps.clock.nowMs());
     return { ok: true, status: 'OK', data: built.data, generatedAtUtc: iso(call.deps) };
   };
@@ -123,7 +124,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
   const list = (kind: ListKind): EnterpriseHandler => async (request, call) => {
     const ports = provider(call.deps);
     // Exceptions are licensed data: the free risk list reads them only when the caller is also allowed VIEW_CAMPAIGNS (otherwise statuses are computed without them, never with a guess).
-    const effective: ReportingPorts = kind === 'risks' && !(await decide(call.deps, 'VIEW_CAMPAIGNS', request)).allow ? { ...ports, decisions: UNAVAILABLE_DECISIONS } : ports;
+    const effective: ReportingPorts = kind === 'risks' && !(await decide(call.deps, 'VIEW_CAMPAIGNS', request, true)).allow ? { ...ports, decisions: UNAVAILABLE_DECISIONS } : ports;
     const r = await listPage(effective, kind, payloadOf(request), call.deps.clock.nowMs());
     if (r.ok === true) return { ok: true, status: 'OK', data: { tiles: r.tiles, rowCount: r.rowCount, nextCursor: r.nextCursor, total: r.total }, generatedAtUtc: iso(call.deps) };
     if (r.code === 'NOT_AVAILABLE') return { ok: false, status: 'NOT_AVAILABLE', reason: r.text ?? 'NOT AVAILABLE', debugCode: 'NOT_AVAILABLE', retryable: false };

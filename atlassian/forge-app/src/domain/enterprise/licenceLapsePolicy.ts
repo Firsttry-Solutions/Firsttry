@@ -1,0 +1,180 @@
+/**
+ * R76d licence LAPSE POLICY: the ONE table that decides, per enterprise resolver key, what the entitlement state may do (owner directive R76 E: preserve essential privacy and existing-evidence
+ * capabilities; deny NEW paid operations on stale / expired / inactive / malformed / unavailable entitlement unless a separately authorised policy permits the specific operation).
+ * Pure: no I/O, no clock, no @forge import. Consumed by the central authorisation (`assurance/authorize.ts`, through the registry's per-key requirement) and enforced by `licenceWorkDecision`.
+ *
+ *   FREE_FLOOR / EVIDENCE_ACCESS / EVIDENCE_VERIFICATION / EVIDENCE_DELETION   never blocked by licence (free-tier keys, and PAID-class READS of already stored evidence: R76 M3)
+ *   EVIDENCE_EXPORT                    export of EXISTING stored evidence (including the verifiable pack format 5 and its remediation history: R76 M2) survives a lapse, a stale or unavailable
+ *                                      answer; refused only for an installation that was NEVER licensed (reason LICENSE_UNDEFINED)
+ *   CONTINUE_AUTHORISED_WORK           finishing or closing work already in flight (record a decision, approve, revoke, confirm a link): allowed inside the stale window, denied on a lapse
+ *   NEW_PAID_WORK                      starting something new (campaigns, exceptions, policy authoring, configuration, new discovery traversals): denied unless entitled and FRESH
+ * A key with no row here is denied as NEW_PAID_WORK (fail closed); the test enumerates every shipped key, so a new key without a decision fails CI.
+ */
+import type { FeatureId } from './capabilityTiers';
+import { LICENCE_WORK_CLASSES, type LicenceWorkClass } from './licenceFreshness';
+import type { EntitlementAssessment } from './entitlement';
+
+export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Object.freeze({
+  // storage
+  ft_storagePublishStatus_v1: 'EVIDENCE_ACCESS',
+  ft_storageRunRetention_v1: 'EVIDENCE_DELETION',
+  ft_storageDeleteRuns_v1: 'EVIDENCE_DELETION',
+  ft_storageReconcileDrafts_v1: 'FREE_FLOOR',
+  // collection
+  ft_startCollectionJob_v1: 'FREE_FLOOR',
+  ft_getCollectionJobStatus_v1: 'EVIDENCE_ACCESS',
+  ft_getCollectionStatus_v1: 'EVIDENCE_ACCESS',
+  ft_getCollectionPreflight_v1: 'EVIDENCE_ACCESS',
+  ft_getFirstRunGuide_v1: 'EVIDENCE_ACCESS',
+  ft_getSupportDetails_v1: 'EVIDENCE_ACCESS',
+  ft_setCollectionFlags_v1: 'NEW_PAID_WORK',
+  // campaigns
+  ft_campCreateTemplate_v1: 'NEW_PAID_WORK',
+  ft_campListTemplates_v1: 'EVIDENCE_ACCESS',
+  ft_campCreateCampaign_v1: 'NEW_PAID_WORK',
+  ft_campMaterialize_v1: 'NEW_PAID_WORK',
+  ft_campTransition_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_campAdvanceRecurrence_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_campAssign_v1: 'NEW_PAID_WORK',
+  ft_campRevise_v1: 'NEW_PAID_WORK',
+  ft_campGet_v1: 'EVIDENCE_ACCESS',
+  ft_campList_v1: 'EVIDENCE_ACCESS',
+  ft_campListItems_v1: 'EVIDENCE_ACCESS',
+  ft_campProgress_v1: 'EVIDENCE_ACCESS',
+  ft_campCompletion_v1: 'EVIDENCE_ACCESS',
+  ft_campVerifyIntegrity_v1: 'EVIDENCE_VERIFICATION',
+  // decisions
+  ft_assignRole_v1: 'NEW_PAID_WORK',
+  ft_revokeRole_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_recordDecision_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_recordApproval_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_createException_v1: 'NEW_PAID_WORK',
+  ft_renewException_v1: 'NEW_PAID_WORK',
+  ft_revokeException_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_saveRemediation_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_submitVerification_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_getExceptionRegister_v1: 'EVIDENCE_ACCESS',
+  ft_listRemediation_v1: 'EVIDENCE_ACCESS',
+  ft_getItemStatus_v1: 'EVIDENCE_ACCESS',
+  ft_queryHistory_v1: 'EVIDENCE_ACCESS',
+  ft_getOutcomeEvidenceRow_v1: 'EVIDENCE_ACCESS',
+  // reporting
+  ft_getGovernanceDashboard_v1: 'EVIDENCE_ACCESS',
+  ft_listGovernanceRisks_v1: 'EVIDENCE_ACCESS',
+  ft_listGovernanceCampaigns_v1: 'EVIDENCE_ACCESS',
+  ft_listGovernanceDecisions_v1: 'EVIDENCE_ACCESS',
+  ft_listGovernanceExceptions_v1: 'EVIDENCE_ACCESS',
+  ft_listGovernanceRemediation_v1: 'EVIDENCE_ACCESS',
+  ft_listGovernanceAudit_v1: 'EVIDENCE_ACCESS',
+  ft_exportOpen_v1: 'EVIDENCE_EXPORT',
+  ft_exportPage_v1: 'EVIDENCE_EXPORT',
+  // policy
+  ft_createPolicyVersion_v1: 'NEW_PAID_WORK',
+  ft_listPolicyVersions_v1: 'EVIDENCE_ACCESS',
+  ft_getControlEvidenceMap_v1: 'EVIDENCE_ACCESS',
+  ft_selectEvaluationPolicy_v1: 'NEW_PAID_WORK',
+  ft_getEvaluationPolicy_v1: 'EVIDENCE_ACCESS',
+  // inventory
+  ft_getEffectiveAccessReview_v1: 'EVIDENCE_ACCESS',
+  ft_getHygieneView_v1: 'EVIDENCE_ACCESS',
+  ft_collectInventory_v1: 'FREE_FLOOR',
+  ft_listInventorySnapshots_v1: 'EVIDENCE_ACCESS',
+  ft_getInventorySnapshot_v1: 'EVIDENCE_ACCESS',
+  ft_diffInventory_v1: 'EVIDENCE_ACCESS',
+  ft_getDependencyImpact_v1: 'EVIDENCE_ACCESS',
+  ft_getDriftMonitor_v1: 'EVIDENCE_ACCESS',
+  ft_getHealthQueue_v1: 'EVIDENCE_ACCESS',
+  ft_exportInventorySnapshot_v1: 'EVIDENCE_EXPORT',
+  ft_verifyInventoryDocument_v1: 'EVIDENCE_VERIFICATION',
+  ft_compareInventoryDocument_v1: 'EVIDENCE_VERIFICATION',
+  ft_getReviewViews_v1: 'EVIDENCE_ACCESS',
+  ft_saveReviewViews_v1: 'NEW_PAID_WORK',
+  ft_getBeforeAfter_v1: 'EVIDENCE_ACCESS',
+  ft_planChange_v1: 'EVIDENCE_ACCESS',
+  ft_getLicenceCandidates_v1: 'EVIDENCE_ACCESS',
+  ft_getSharingInventory_v1: 'EVIDENCE_ACCESS',
+  ft_getProjectReview_v1: 'EVIDENCE_ACCESS',
+  ft_getReviewReport_v1: 'EVIDENCE_EXPORT',
+  ft_getAppDisclosure_v1: 'EVIDENCE_ACCESS',
+  ft_getConfigDocumentation_v1: 'EVIDENCE_EXPORT',
+  ft_searchInventory_v1: 'EVIDENCE_ACCESS',
+  // remediation
+  ft_remDiscover_v1: 'NEW_PAID_WORK',
+  ft_remRefresh_v1: 'NEW_PAID_WORK',
+  ft_remConfirmLink_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_remRejectLink_v1: 'CONTINUE_AUTHORISED_WORK',
+  // privacy
+  ft_privacyEraseList_v1: 'EVIDENCE_DELETION',
+  ft_privacyErasePreview_v1: 'EVIDENCE_DELETION',
+  ft_privacyEraseConfirm_v1: 'EVIDENCE_DELETION',
+  ft_privacyEraseContinue_v1: 'EVIDENCE_DELETION',
+  ft_privacyEraseStatus_v1: 'EVIDENCE_DELETION',
+  // verification-policy
+  ft_getVerificationPolicy_v1: 'EVIDENCE_ACCESS',
+  ft_setVerificationPolicy_v1: 'NEW_PAID_WORK',
+  // policy-upgrade
+  ft_getPolicyUpgradeNotice_v1: 'EVIDENCE_ACCESS',
+  ft_getPolicyUpgradePreview_v1: 'EVIDENCE_ACCESS',
+  ft_acceptPolicyUpgrade_v1: 'NEW_PAID_WORK',
+  ft_declinePolicyUpgrade_v1: 'NEW_PAID_WORK',
+});
+
+/** The class of a NAMED feature when it is decided inside a handler (the export handler asks `authorizeFeature('EXPORT_PACK_V5')` itself); a feature without a row is NEW_PAID_WORK. */
+export const FEATURE_LAPSE_CLASS: Readonly<Partial<Record<FeatureId, LicenceWorkClass>>> = Object.freeze({
+  EXPORT_PACK_V5: 'EVIDENCE_EXPORT', COMPARISON_DRIFT: 'EVIDENCE_ACCESS', AUDIT_HISTORY: 'EVIDENCE_ACCESS',
+  REMEDIATION_TRACKING: 'CONTINUE_AUTHORISED_WORK', REMEDIATION_DISCOVERY: 'NEW_PAID_WORK', RETENTION_CONFIGURATION: 'NEW_PAID_WORK',
+  REVIEW_WORKFLOW: 'CONTINUE_AUTHORISED_WORK', APPROVAL_WORKFLOW: 'CONTINUE_AUTHORISED_WORK', EXCEPTION_WORKFLOW: 'NEW_PAID_WORK', COLLECT_SCHEDULED: 'NEW_PAID_WORK',
+});
+
+export const lapseClassOfKey = (key: string): LicenceWorkClass => (Object.prototype.hasOwnProperty.call(KEY_LAPSE_CLASS, key) ? KEY_LAPSE_CLASS[key] : 'NEW_PAID_WORK');
+const isWorkClass = (c: unknown): c is LicenceWorkClass => (LICENCE_WORK_CLASSES as readonly string[]).includes(c as string);
+export const isKnownWorkClass = isWorkClass;
+
+/** Bounded, non-leaky reason code shown to an ADMINISTRATOR who was refused for the licence (never to a non-administrator: the central decision reads the licence only after the administrator check). */
+export type LicenceDenialCode = 'LICENCE_STALE' | 'LICENCE_EXPIRED' | 'LICENCE_INACTIVE' | 'LICENCE_MALFORMED' | 'LICENCE_UNKNOWN' | 'LICENSE_REQUIRED';
+export function licenceDenialCode(a: Pick<EntitlementAssessment, 'reason'>): LicenceDenialCode {
+  switch (a.reason) {
+    case 'LICENCE_STALE': return 'LICENCE_STALE';
+    case 'EXPIRED': return 'LICENCE_EXPIRED';
+    case 'INACTIVE': return 'LICENCE_INACTIVE';
+    case 'MALFORMED_LICENSE': return 'LICENCE_MALFORMED';
+    case 'ACTIVE_FLAG_MISSING': return 'LICENCE_UNKNOWN';
+    default: return 'LICENSE_REQUIRED';
+  }
+}
+
+/**
+ * Customer-visible text and recovery code per licence denial (a refusal is NEVER an empty successful result: the envelope is ok:false with these fields). The gadget renders `licenceCode` distinctly
+ * (contract only, the gadget files belong to another agent): RETRY = nothing is wrong with the subscription as far as we can tell; CHECK_SUBSCRIPTION = an administrator acts in Jira Settings > Apps.
+ */
+export type LicenceRecovery = 'RETRY' | 'CHECK_SUBSCRIPTION';
+export const LICENCE_DENIAL_TEXT: Readonly<Record<LicenceDenialCode, { reason: string; nextStep: string; recovery: LicenceRecovery }>> = Object.freeze({
+  LICENCE_STALE: { reason: 'The licence status could not be refreshed, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'Try again in a few minutes. If it continues, ask a Jira administrator to check the app subscription (Settings > Apps > Manage apps) or contact support.', recovery: 'RETRY' },
+  LICENCE_UNKNOWN: { reason: 'The licence status could not be determined, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'Try again in a few minutes. If it continues, ask a Jira administrator to check the app subscription or contact support.', recovery: 'RETRY' },
+  LICENCE_MALFORMED: { reason: 'The licence status was not understood, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'Try again in a few minutes. If it continues, contact support with the time of the attempt.', recovery: 'RETRY' },
+  LICENCE_EXPIRED: { reason: 'The FirstTry subscription has expired, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'A Jira administrator can renew the subscription in Jira Settings > Apps > Manage apps.', recovery: 'CHECK_SUBSCRIPTION' },
+  LICENCE_INACTIVE: { reason: 'The FirstTry subscription is not active, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'A Jira administrator can reactivate the subscription in Jira Settings > Apps > Manage apps.', recovery: 'CHECK_SUBSCRIPTION' },
+  LICENSE_REQUIRED: { reason: 'This feature needs an active FirstTry subscription. Stored evidence, collection, export and deletion remain available.', nextStep: 'An administrator can check the app subscription in Jira Settings > Apps > Manage apps.', recovery: 'CHECK_SUBSCRIPTION' },
+});
+
+/** The nine policy classes of the owner directive, mapped onto the work classes the engine implements (one place, so the vocabulary cannot drift). */
+export const POLICY_CLASS_OF: Readonly<Record<LicenceWorkClass, string>> = Object.freeze({
+  FREE_FLOOR: 'FREE_FLOOR', EVIDENCE_ACCESS: 'FREE_FLOOR', NEW_PAID_WORK: 'NEW_PREMIUM_WORK', CONTINUE_AUTHORISED_WORK: 'AUTHORISED_CONTINUATION',
+  INTEGRITY_CRITICAL: 'ESSENTIAL_MAINTENANCE/RECOVERY', EVIDENCE_EXPORT: 'EXPORT', EVIDENCE_VERIFICATION: 'VERIFICATION', EVIDENCE_DELETION: 'PRIVACY/DELETION',
+});
+
+/** Every scheduled step of the pump (src/infra/enterprise/pumpMaintenance.ts PUMP_STEP_TIERS): the test pins this table to that one and to the manifest. */
+export const PUMP_STEP_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Object.freeze({
+  'R.sweepRetention': 'INTEGRITY_CRITICAL', 'A.reconcileDrafts': 'INTEGRITY_CRITICAL', 'D.expireDueExceptions': 'INTEGRITY_CRITICAL', 'H.reconcileRemediationHistory': 'INTEGRITY_CRITICAL',
+  'P.privacyMaintenance': 'EVIDENCE_DELETION', 'P.backfillPriorityIndex': 'INTEGRITY_CRITICAL',
+  'D.reevaluateAfterCollection': 'NEW_PAID_WORK', 'V.recordObservedVerification': 'NEW_PAID_WORK', 'E.evaluateExceptions': 'NEW_PAID_WORK', 'B.generateBriefings': 'NEW_PAID_WORK', 'C.advanceDueRecurrences': 'NEW_PAID_WORK',
+});
+/**
+ * Every manifest function / trigger / consumer and what the licence does to it. The pump ADMITS new collection only when entitled and FRESH (`scheduledRunGate`); the queue consumer is
+ * AUTHORISED_CONTINUATION of a job the pump admitted (it stops on an explicit lapse and carries on when the licence is merely stale or not carried; bounded by the job deadline, after which the pump EXPIRES it);
+ * the resolver function enforces KEY_LAPSE_CLASS per key.
+ */
+export const SURFACE_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Object.freeze({
+  'ft-collection-pump-fn': 'NEW_PAID_WORK', 'ft-collect-consumer-fn': 'CONTINUE_AUTHORISED_WORK',
+  'get-status-snapshot-fn': 'FREE_FLOOR',   // the gadget / admin-page resolver function: the per-key table KEY_LAPSE_CLASS applies inside it
+});

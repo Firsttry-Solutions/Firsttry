@@ -93,10 +93,12 @@ describe('hostile: identity persistence OFF (the default) refuses every person-a
   it('licence failure: UNLICENSED => every paid key is refused LICENSE_REQUIRED with zero writes, while reads of free data still work', async () => {
     const a = makeAcceptance({ identity: 'ON' });
     const w0 = a.rt.writes();
-    for (const key of ['ft_campCreateTemplate_v1', 'ft_recordDecision_v1', 'ft_setCollectionFlags_v1', 'ft_listGovernanceCampaigns_v1', 'ft_exportOpen_v1']) {
+    // R76d: NEW paid work and in-flight continuation are refused on a lapse; reads of stored paid-class records and export of existing evidence (pack v5) are NOT licence-gated any more (licenceLapsePolicy.ts, owner directive R76 E)
+    for (const key of ['ft_campCreateTemplate_v1', 'ft_recordDecision_v1', 'ft_setCollectionFlags_v1']) {
       const r = await a.call(key, {}, { accountId: 'SYN_admin_0001', license: { active: false } });
       expect(r, key).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED' });
     }
+    for (const key of ['ft_listGovernanceCampaigns_v1', 'ft_exportOpen_v1']) expect(await a.call(key, {}, { accountId: 'SYN_admin_0001', license: { active: false } }), key).not.toMatchObject({ status: 'LICENSE_REQUIRED' });
     expect(a.rt.writes() - w0).toBe(0);
     expect(await a.call('ft_campListTemplates_v1', {}, { accountId: 'SYN_admin_0001', license: { active: false } })).toMatchObject({ ok: true });
   });

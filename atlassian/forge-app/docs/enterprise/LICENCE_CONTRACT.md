@@ -31,3 +31,11 @@ Pages: A=https://developer.atlassian.com/platform/marketplace/app-editions-forge
 
 ## How the code treats it
 Only `active` is authority. `capabilitySet` is parsed strictly (null/absent/known OK; non-string malformed; unrecognised string -> UNKNOWN, paid denied) and grants nothing (no premium feature is edition-gated). `isActive` type-checked, never authority. Unknown extra fields: ignored, anomaly `LICENSE_UNKNOWN_FIELD_IGNORED`, never grant. Keys `__proto__`/`constructor`/`prototype`: malformed. Licence read only from server-side `request.context.license`.
+
+## Lapse behaviour on the resolver path (R76d)
+One table decides it per enterprise resolver key: `src/domain/enterprise/licenceLapsePolicy.ts` (KEY_LAPSE_CLASS, enumerated by `tests/domain/enterprise/runtime/licenceLapseGuardR76d.test.ts`; a key without a row fails CI and is denied at run time as NEW_PAID_WORK). The central decision (`assurance/authorize.ts`) applies `licenceWorkDecision` with that class and the licence freshness (server-side port only; STALE = fallback cache past TTL, none in production builds):
+- free floor, reads of stored evidence (including paid-class records), verification, deletion/erasure: never blocked by licence;
+- export of EXISTING evidence (verifiable pack format 5 with remediation history): allowed on lapse, stale, unknown and malformed; refused only for an installation that was never licensed (format 4 stays free);
+- in-flight work (record a decision, approve, confirm a link, revoke): allowed in the stale window, refused on a lapse;
+- new paid work (campaigns, exceptions, policy authoring, configuration, discovery traversals): refused unless entitled and FRESH.
+A refusal is `LICENSE_REQUIRED` with a bounded `licenceCode` (LICENCE_STALE, LICENCE_EXPIRED, LICENCE_INACTIVE, LICENCE_MALFORMED, LICENCE_UNKNOWN) shown only to a verified administrator. Scheduled context with no `license` (UNVERIFIED hosted): the pump report and the status record show LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT (`pumpStatus.ts`).

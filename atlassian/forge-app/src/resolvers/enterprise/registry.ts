@@ -31,6 +31,8 @@ import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
 import type { CampaignRecordReader } from '../../infra/enterprise/decisionPorts';
 import type { AdminCheck, EntitlementState } from '../../domain/enterprise/sharedContracts';
 import { classifyEntitlement, readLicenseSnapshot } from '../../domain/enterprise/entitlement';
+import type { LicenceFreshness, LicenceWorkClass } from '../../domain/enterprise/licenceFreshness';
+import { lapseClassOfKey } from '../../domain/enterprise/licenceLapsePolicy';
 export type { Authority, Attribution, AttributionClass, GuardedDecision } from './authority';
 
 export type EnterpriseClass = Extract<ResolverClass, 'ADMIN' | 'ADMIN_LICENSED'>;
@@ -51,7 +53,7 @@ export interface EnterpriseDeps {
   /** Provides the keyed-hash sealer for AuthContext sealing; called ONCE per invocation (a fresh per-invocation key); the secret stays behind this provider. */
   readonly sealer: () => AuthSealer;
   /** Reads the raw `context.license` value of the server-side request (the entitlement mapper classifies it; this port never decides). */
-  readonly license: { read(request: unknown): unknown };
+  readonly license: { read(request: unknown): unknown; /** R76d: freshness of the evidence `read` returns (STALE = a fallback-cache answer past its TTL). Absent = FRESH. Server-side only; a client value is never consulted. */ freshness?(request: unknown): LicenceFreshness };
   /** Asks Jira whether the INVOKING user holds ADMINISTER (api.asUser); tri-state, a failure is not a denial. `forRequest` returns a probe bound to one request (refuses without an invoking user). */
   readonly permissions: PermissionProbe & { forRequest?(request: unknown): PermissionProbe };
   /** Derives the opaque ActorRef from the server-side accountId (installation secret behind it). `resolve` adds the identity state and the ephemeral authorisation actor. */
@@ -73,7 +75,7 @@ export interface EnterpriseDeps {
   readonly platformInvocationId?: (request: unknown) => string | null;
 }
 export type SeparationHook = (input: { readonly request: unknown; readonly actor: ActorRef; readonly deps: EnterpriseDeps }) => Promise<SeparationOutcome> | SeparationOutcome;
-export interface AuthRequirement { readonly feature?: FeatureId; readonly attribution: AttributionClass; readonly separation: ((actor: ActorRef) => Promise<SeparationOutcome> | SeparationOutcome) | null }
+export interface AuthRequirement { readonly feature?: FeatureId; /** R76d: what this operation is for the licence lapse policy (licenceLapsePolicy.ts); absent = NEW_PAID_WORK. */ readonly workClass?: LicenceWorkClass; readonly attribution: AttributionClass; readonly separation: ((actor: ActorRef) => Promise<SeparationOutcome> | SeparationOutcome) | null }
 export interface EnterpriseCall {
   readonly deps: EnterpriseDeps; readonly key: string; readonly capability: Capability;
   /** Sealed request-scoped context after an ALLOW (null only with doubles that return no authority). Never persist it. */
@@ -174,7 +176,7 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
     const c = m.classification[key]; const handler = m.resolvers[key];
     const hook = m.separation?.[key];
     const requirementFor = (request: unknown): AuthRequirement => ({
-      feature: c.feature, attribution: c.attribution ?? 'PERSON_ATTRIBUTED_WRITE',
+      feature: c.feature, workClass: lapseClassOfKey(key), attribution: c.attribution ?? 'PERSON_ATTRIBUTED_WRITE',
       separation: hook ? (actor) => hook({ request, actor, deps }) : null,
     });
     const guardDeps: GuardDeps = { authorize: (capability, request) => deps.authorize(capability, request, requirementFor(request)), ...guardHooks };
