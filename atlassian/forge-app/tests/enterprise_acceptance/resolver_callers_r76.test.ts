@@ -13,6 +13,7 @@ import { join, relative } from 'node:path';
 import { ENTERPRISE_MODULES } from '../../src/resolvers/enterprise/modules';
 import { KEY_LAPSE_CLASS } from '../../src/domain/enterprise/licenceLapsePolicy';
 import { RESOLVER_CLASSIFICATION } from '../../src/domain/enterprise/assurance/resolverClassification';
+import { distUnavailable } from '../_helpers/distGate';
 
 const ROOT = process.cwd();
 const DOC = 'docs/enterprise/RESOLVER_CALLER_RECONCILIATION_R76.md';
@@ -173,10 +174,10 @@ describe('R76 resolver caller reconciliation (derived from source, fails in both
     expect(callersOf('ft_notARealKey_v1')).toEqual([]);
   });
 
-  it('a built gadget bundle, when present, invokes only registered keys and every source-invoked enterprise key', () => {
+  it('a built gadget bundle, when present, invokes only registered keys and every source-invoked enterprise key', (ctx) => {
     const dist = 'src/gadget-ui/dist';
     const js = existsSync(dist) ? walk(dist, (p) => /\.(js|mjs)$/.test(p) && statSync(p).size > 0) : [];
-    if (js.length === 0) { expect(js.length, 'no bundle built in this checkout: dist scan not applicable (CI build produces it)').toBe(0); return; }
+    if (js.length === 0) distUnavailable(ctx, 'no bundle built in this checkout (CI build produces it)');
     const text = js.map((f) => readFileSync(f, 'utf8')).join('\n');
     const inDist = new Set([...text.matchAll(/['"`](ft_[A-Za-z0-9]+_v\d+)['"`]/g)].map((m) => m[1]));
     expect([...inDist].filter((k) => !registry.includes(k))).toEqual([]);

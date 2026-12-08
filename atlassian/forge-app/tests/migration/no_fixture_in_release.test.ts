@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { distUnavailable } from '../_helpers/distGate';
 
 const ROOT = path.resolve(__dirname, '../..');
 const NEEDLES = [/ft_seedFixture/i, /seedFixture/i, /ft-seed-fixture/i, /STAGING FIXTURE/i, /synthetic collections/i];
@@ -22,9 +23,9 @@ describe('release artifact contains no fixture code', () => {
     const hits = files.filter((f) => NEEDLES.some((n) => n.test(fs.readFileSync(f, 'utf8'))));
     expect(hits.map((h) => path.relative(ROOT, h))).toEqual([]);
   });
-  it('the built UI bundle, when present, contains no fixture identifier', () => {
+  it('the built UI bundle, when present, contains no fixture identifier', (ctx) => {
     const dist = path.join(ROOT, 'src/gadget-ui/dist');
-    if (!fs.existsSync(dist)) return;
+    if (!fs.existsSync(dist) || !walk(dist).some((f) => /\.(js|mjs)$/.test(f))) distUnavailable(ctx, 'UI bundle not built');
     const hits = walk(dist).filter((f) => NEEDLES.some((n) => n.test(fs.readFileSync(f, 'utf8'))));
     expect(hits.map((h) => path.relative(ROOT, h))).toEqual([]);
   });
