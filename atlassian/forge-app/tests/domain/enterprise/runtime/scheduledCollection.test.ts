@@ -73,7 +73,7 @@ describe('administrator opt-in, kill switch, licence', () => {
   });
   for (const [name, lic] of [['no licence object', undefined], ['inactive', { active: false }], ['malformed', { active: 'yes' }]] as const) {
     it(`UNLICENSED (${name}) => zero Jira calls, no job, ONE ledger record per UTC day of at most 512 bytes`, async () => {
-      const rt = makeRuntime({ license: lic }); await optIn(rt);
+      const rt = makeRuntime(); await optIn(rt); rt.state.license = lic as never;   // R76f: opt-in (premium activation) needs a licence, so the installation opts in while licensed and the licence then lapses
       await rt.pump(); await rt.pump(); await rt.pump();
       expect(rt.world.meter.jira.calls).toBe(0); expect(rt.world.meter.queue.pushes).toBe(0);
       expect(rt.jobKeys()).toEqual([]);

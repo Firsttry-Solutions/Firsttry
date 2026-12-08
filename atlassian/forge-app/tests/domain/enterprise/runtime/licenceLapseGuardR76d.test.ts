@@ -76,11 +76,12 @@ describe('matrix: every key x every licence state, through the real registry and
 });
 
 describe('representative scenarios per class', () => {
-  const REP = { freeRead: 'ft_getCollectionStatus_v1', exportExisting: 'ft_exportOpen_v1', paidRead: 'ft_listGovernanceAudit_v1', newWork: 'ft_campCreateCampaign_v1', continueWork: 'ft_recordDecision_v1', adminConfig: 'ft_setCollectionFlags_v1', erasure: 'ft_privacyEraseConfirm_v1', deletion: 'ft_storageDeleteRuns_v1' };
+  const REP = { freeRead: 'ft_getCollectionStatus_v1', exportExisting: 'ft_exportOpen_v1', paidRead: 'ft_listGovernanceAudit_v1', newWork: 'ft_campCreateCampaign_v1', continueWork: 'ft_recordDecision_v1', adminConfig: 'ft_createPolicyVersion_v1', monitoringFlags: 'ft_setCollectionFlags_v1', erasure: 'ft_privacyEraseConfirm_v1', deletion: 'ft_storageDeleteRuns_v1' };
   it('expired: free read, export of existing evidence (pack v5), paid-class read, erasure and deletion are allowed; new work, in-flight continuation and configuration are refused', async () => {
     const w = world(); const ok = async (k: string) => (await w.call(k, LICENSE.expired)).ok === true;
     expect([await ok(REP.freeRead), await ok(REP.exportExisting), await ok(REP.paidRead), await ok(REP.erasure), await ok(REP.deletion)]).toEqual([true, true, true, true, true]);
     expect([await ok(REP.newWork), await ok(REP.continueWork), await ok(REP.adminConfig)]).toEqual([false, false, false]);
+    expect(await ok(REP.monitoringFlags), 'R76f: the monitoring flags key passes the licence gate on a lapse (reductions must work); the handler refuses premium ACTIVATION').toBe(true);
   });
   it('stale: continuation of in-flight work is allowed, NEW paid work is refused with LICENCE_STALE; export and reads continue', async () => {
     const w = world('STALE'); expect((await w.call(REP.continueWork, LICENSE.active)).ok).toBe(true); expect((await w.call(REP.exportExisting, LICENSE.active)).ok).toBe(true); expect((await w.call(REP.paidRead, LICENSE.active)).ok).toBe(true);

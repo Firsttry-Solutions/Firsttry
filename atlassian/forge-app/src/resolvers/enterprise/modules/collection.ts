@@ -34,7 +34,10 @@ import { buildCollectionRuntime, type CollectionPorts } from '../../../infra/ent
 import { RunLedger, SCHEDULE_KEY } from '../../../infra/enterprise/scheduleRuntime';
 import { coverageRecordsOfRun } from '../../../infra/enterprise/collectionEvaluation';
 import type { RunLedgerPayload } from '../../../domain/enterprise/collection/scheduling';
-import { monitoringView, readPumpStatus } from '../../../infra/enterprise/pumpStatus';
+import { healthConditionsOf, monitoringView, readPumpStatus } from '../../../infra/enterprise/pumpStatus';
+import { buildMonitoringHealth } from '../../../domain/enterprise/collection/monitoringHealth';
+import { licenceDenialCode } from '../../../domain/enterprise/licenceLapsePolicy';
+import { licenceStateClassOf } from '../../../domain/enterprise/collection/monitoringConfigPolicy';
 import { featuresOf } from '../../../domain/enterprise/collection/controlFlags';
 
 export type CollectionPortsProvider = (request: unknown, call: EnterpriseCall) => CollectionPorts;
@@ -43,6 +46,8 @@ const noWake: QueueAdapter = { push: async () => ({ eventIds: [] }) };
 const now = (c: EnterpriseCall): string => new Date(c.deps.clock.nowMs()).toISOString();
 const bad = (c: EnterpriseCall, code: string, message: string) => ({ ok: false as const, code, message, generatedAtUtc: now(c) });
 const good = <T,>(c: EnterpriseCall, data: T) => ({ ok: true as const, data, generatedAtUtc: now(c) });
+/** R76f: the invocation's entitlement assessment from the SERVER-SIDE licence port (the same evidence the central guard decided on), with its freshness. Never from the payload. */
+const assessmentOf = async (request: unknown, call: EnterpriseCall) => { const ev = await resolveLicenceEvidence(call.deps.license, request); return classifyEntitlement(readLicenseSnapshot(ev.raw), call.deps.clock.nowMs(), ev.status); };
 const input = (r: unknown): Record<string, unknown> => { const x = r !== null && typeof r === 'object' ? (r as { payload?: unknown }).payload : undefined; return x !== null && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {}; };
 
 export function createCollectionModule(provider: CollectionPortsProvider): EnterpriseResolverModule {
@@ -90,13 +95,17 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const records = await ledger.recent(nowMs, assignment, 12);
     const lastDone = records.filter((r) => (r.payload as unknown as RunLedgerPayload).status === 'COMPLETE').sort((a, b) => (a.createdAtUtc < b.createdAtUtc ? 1 : -1))[0];
     const lastRunId = lastDone ? ((lastDone.payload as unknown as RunLedgerPayload).jobId as string) : null;
-    const ev = await resolveLicenceEvidence(call.deps.license, request);   // R76f: the same evidence the guard decided on (value + freshness)
-    const entitlement = classifyEntitlement(readLicenseSnapshot(ev.raw), nowMs, ev.status).state;
+    const assessment = await assessmentOf(request, call);
+    const entitlement = assessment.state;
     const first = records.map((r) => Date.parse((r.payload as unknown as RunLedgerPayload).slotStartUtc)).sort((a, b) => a - b)[0];
     const health = flags.scheduleEnabled ? analyzeRunLedger({ records, config: { ...DEFAULT_SCHEDULE_CONFIG, enabled: true }, assignment, nowMs, enabledSinceMs: first ?? latestSlotStart(nowMs, assignment), entitlement, killSwitch: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }, startedStaleAfterMs: 78 * 3_600_000 }) : null;
     const view = collectionStatusView({ records: lastRunId ? await coverageRecordsOfRun(ports.kv, lastRunId) : [], rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs, scheduler: health, control });
     const active = (await rt.store.listActiveJobs(20)).map((j) => toJobStatus(j, nowMs));
-    return good(call, { view, scheduleKey: SCHEDULE_KEY, flags: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled, maxPointsPerHour: flags.maxPointsPerHour, version: flags.version, features: featuresOf(flags) }, monitoring: monitoringView(flags, await readPumpStatus(ports.kv), nowMs), lastSuccessAtUtc: health?.lastSuccessAtUtc ?? null, consecutiveFailures: health?.consecutiveFailures ?? 0, nextExpectedSlotUtc: health?.nextExpectedSlotUtc ?? null, schedulerState: health?.state ?? 'DISABLED', activeJobs: active, lastCommittedRunId: lastRunId });
+    const pumpStatus = await readPumpStatus(ports.kv);
+    // R76f: the explicit health state (never "healthy" while any condition is unresolved). "Ever opted in" is inferred from stored evidence (a recorded run or a non-essential pump step), as the flags record has no opt-in history.
+    const everOptedIn = flags.scheduleEnabled || records.length > 0 || Object.keys(pumpStatus.steps).length > 0;
+    const monHealth = buildMonitoringHealth({ nowMs, scheduleEnabled: flags.scheduleEnabled, collectionEnabled: flags.collectionEnabled, everOptedIn, licence: licenceStateClassOf(assessment), scheduler: view.scheduler, evidenceStale: view.indicators.includes('STALE'), ledgerRecordCount: records.length, conditions: healthConditionsOf(pumpStatus) });
+    return good(call, { view, scheduleKey: SCHEDULE_KEY, flags: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled, maxPointsPerHour: flags.maxPointsPerHour, version: flags.version, features: featuresOf(flags) }, monitoring: { ...monitoringView(flags, pumpStatus, nowMs), health: monHealth }, lastSuccessAtUtc: health?.lastSuccessAtUtc ?? null, consecutiveFailures: health?.consecutiveFailures ?? 0, nextExpectedSlotUtc: health?.nextExpectedSlotUtc ?? null, schedulerState: health?.state ?? 'DISABLED', activeJobs: active, lastCommittedRunId: lastRunId });
   };
 
   /** First-run preflight (UX-002): derived from the status this module already computes plus the central guard's verified facts; reads no Jira data. */
@@ -132,8 +141,14 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const ports = provider(request, call);
     const rt = buildCollectionRuntime(ports, { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
     const current = await rt.store.getFlags();
-    const r = changeFlags(input(request), { current, sizeClass: ports.sizeClass ? ports.sizeClass() : 'small', auth: { allow: true, capability: 'CONFIGURE' }, actor: NO_ACTOR, nowMs: call.deps.clock.nowMs() });
-    if (r.status === 'REJECTED') return { ...bad(call, r.errors.includes('VERSION_CONFLICT') ? 'VERSION_CONFLICT' : 'INVALID_INPUT', r.errors.join(',')), audit: r.audit };
+    // R76f: the licence assessment (with its freshness) decides only whether a change ACTIVATES premium monitoring; reductions are allowed in any state (monitoringConfigPolicy.ts).
+    const licence = await assessmentOf(request, call);
+    const r = changeFlags(input(request), { current, sizeClass: ports.sizeClass ? ports.sizeClass() : 'small', auth: { allow: true, capability: 'CONFIGURE' }, actor: NO_ACTOR, nowMs: call.deps.clock.nowMs(), licence });
+    if (r.status === 'REJECTED') {
+      if (r.audit && ports.emitAudit) await ports.emitAudit(r.audit);   // a denied activation / safeguard attempt is audited
+      const code = r.errors.includes('VERSION_CONFLICT') ? 'VERSION_CONFLICT' : r.errors.includes('PREMIUM_ACTIVATION_REQUIRES_ENTITLEMENT') ? 'LICENSE_REQUIRED' : r.errors.includes('MANDATORY_SAFEGUARD_CANNOT_BE_DISABLED') ? 'MANDATORY_SAFEGUARD' : 'INVALID_INPUT';
+      return { ...bad(call, code, code === 'LICENSE_REQUIRED' ? 'Turning scheduled monitoring or an optional feature ON needs an active, up-to-date licence. Switching things OFF is always allowed.' : r.errors.join(',')), ...(code === 'LICENSE_REQUIRED' ? { status: 'LICENSE_REQUIRED' as const, licenceCode: licenceDenialCode(licence) } : {}), audit: r.audit };
+    }
     const cas = await rt.store.casFlags(current.version, r.flags);
     if (!cas.ok) return bad(call, 'VERSION_CONFLICT', 'The flags changed meanwhile.');
     if (ports.emitAudit) await ports.emitAudit(r.audit);

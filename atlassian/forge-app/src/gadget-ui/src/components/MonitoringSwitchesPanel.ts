@@ -8,7 +8,15 @@ export interface MonitoringData {
   readonly masterEnabled: boolean; readonly masterDetail: string; readonly essentialNote: string;
   readonly features: ReadonlyArray<{ key: string; label: string; detail: string; enabled: boolean }>;
   readonly steps: ReadonlyArray<{ step: string; essential: boolean; state: string; code: string | null; failures: number; lastSuccessAtUtc: string | null; lastFailedAtUtc: string | null }>;
+  readonly health?: MonitoringHealthData;
 }
+/** R76f: the server-built health block (state, last successful collection, blockage reason, next action, unresolved conditions). Optional so an older server answer still renders. */
+export interface MonitoringHealthData {
+  readonly state: string; readonly healthy: boolean; readonly lastSuccessfulCollectionAtUtc: string | null; readonly nextExpectedSlotUtc: string | null; readonly blockageCode: string | null; readonly blockageReason: string | null; readonly nextAction: string;
+  readonly conditions: ReadonlyArray<{ step: string; code: string; count: number; firstSeenUtc: string | null; lastSeenUtc: string | null; essential: boolean }>;
+}
+const HEALTH_LABEL: Readonly<Record<string, string>> = Object.freeze({ DISABLED: 'Switched off', NEVER_OPTED_IN: 'Not switched on', UNLICENSED: 'Paused: licence not active', LICENCE_UNAVAILABLE: 'Paused: licence could not be confirmed', FAILING: 'Needs attention: failing', OVERDUE: 'Needs attention: overdue', STALE: 'Needs attention: results are stale', PARTIAL: 'Partly collected', AWAITING_FIRST_RUN: 'Waiting for the first run', HEALTHY: 'Healthy' });
+const isHealth = (h: unknown): h is MonitoringHealthData => !!h && typeof h === 'object' && typeof (h as MonitoringHealthData).state === 'string' && typeof (h as MonitoringHealthData).healthy === 'boolean' && Array.isArray((h as MonitoringHealthData).conditions);
 export interface MonitoringHandlers { onChange(patch: { scheduleEnabled?: boolean; features?: Record<string, boolean> }): void }
 const KEY = /^[A-Za-z]{3,40}$/;
 const CODE = /^[A-Z0-9_:.-]{1,60}$/;
@@ -23,6 +31,20 @@ export function renderMonitoringSwitches(data: unknown, h: MonitoringHandlers): 
   if (!isData(data)) return null;
   const root = el('section', { 'aria-labelledby': 'ft-mon-title', 'data-ft-monitoring': '1', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-mon-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Scheduled monitoring'));
+  if (isHealth(data.health)) {
+    const hh = data.health; const box = el('div', { 'data-ft-mon-health': hh.state, role: 'group', 'aria-label': 'Monitoring health', style: 'margin:6px 0 10px 0;padding:8px 10px;border-left:4px solid #8993a4;' });
+    box.appendChild(el('p', { style: 'margin:0;font-size:13px;font-weight:700;' }, `Monitoring status: ${HEALTH_LABEL[hh.state] ?? 'Unknown'}`));
+    if (hh.blockageReason) box.appendChild(el('p', { 'data-ft-mon-blockage': '1', style: 'margin:2px 0;font-size:12px;' }, `Why: ${str(hh.blockageReason, 400)}`));
+    box.appendChild(el('p', { style: 'margin:2px 0;font-size:12px;' }, `Last successful collection: ${hh.lastSuccessfulCollectionAtUtc ? str(hh.lastSuccessfulCollectionAtUtc, 40) : 'none recorded'}${hh.nextExpectedSlotUtc ? `; next expected: ${str(hh.nextExpectedSlotUtc, 40)}` : ''}`));
+    box.appendChild(el('p', { 'data-ft-mon-next': '1', style: 'margin:2px 0;font-size:12px;' }, `Next action: ${str(hh.nextAction, 400)}`));
+    if (hh.conditions.length > 0) {
+      box.appendChild(el('p', { style: 'margin:4px 0 0 0;font-size:12px;font-weight:600;' }, `Unresolved conditions: ${hh.conditions.length} (they stay listed until a recovery is recorded)`));
+      const cl = el('ul', { 'data-ft-mon-conditions': '1', style: 'font-size:12px;margin:0 0 0 18px;' });
+      for (const c of hh.conditions.slice(0, 24)) cl.appendChild(el('li', {}, `${str(c.step, 60)}: ${CODE.test(String(c.code)) ? String(c.code) : 'UNKNOWN'}; first seen ${c.firstSeenUtc ? str(c.firstSeenUtc, 40) : 'unknown'}, last seen ${c.lastSeenUtc ? str(c.lastSeenUtc, 40) : 'unknown'}, recorded ${Number.isInteger(c.count) ? c.count : 0} time(s).`));
+      box.appendChild(cl);
+    }
+    root.appendChild(box);
+  }
   const status = el('p', { role: 'status', 'aria-live': 'polite', 'data-ft-mon-status': '1', style: 'font-size:12px;margin:4px 0;' });
   const row = (id: string, label: string, detail: string, checked: boolean, onToggle: (v: boolean) => void): HTMLElement => {
     const box = el('div', { style: 'margin:8px 0;' });

@@ -28,11 +28,16 @@ describe('licence absent in the scheduled context', () => {
     const st: any = await a.call('ft_getCollectionStatus_v1', {}, who);
     expect(st.data.monitoring.steps.find((s: any) => s.step === LICENCE_CONTEXT_STEP)).toMatchObject({ state: 'FAILING', code: LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT, essential: false });
     await a.rt.world.advance(25 * HOUR); await absent(); expect((await status(a)).count).toBe(2);   // still failing a day later: the count shows how long
-    // a licence is seen again: the pump does no extra read or write for it; the entry stops being refreshed and the view stops showing it as failing after 2 days
-    expect((await pumpWith(a, { active: true, isEvaluation: false })()).outcome).toBe('RAN');
-    const shown = async () => ((await a.call('ft_getCollectionStatus_v1', {}, who)) as any).data.monitoring.steps.find((s: any) => s.step === LICENCE_CONTEXT_STEP);
-    expect(await shown()).toMatchObject({ state: 'FAILING' }); await a.rt.world.advance(49 * HOUR); expect(await shown()).toMatchObject({ state: 'OK', code: null, failures: 0 });
-    await a.rt.world.advance(HOUR); await absent(); expect(await status(a)).toMatchObject({ code: LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT, count: 1 });   // a returning absence restarts the count
+    // a licence is seen again: the pump RECOVERS the condition (one read, one write). Until then it is never aged out, however old (R76f: an error older than two days is NOT healthy).
+    const shown = async () => ((await a.call('ft_getCollectionStatus_v1', {}, who)) as any).data.monitoring;
+    await a.rt.world.advance(49 * HOUR); const stillOpen = await shown();
+    expect(stillOpen.steps.find((s: any) => s.step === LICENCE_CONTEXT_STEP)).toMatchObject({ state: 'FAILING', code: LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT, failures: 2 });
+    expect(stillOpen.health.state, 'an old unresolved condition is never healthy').not.toBe('HEALTHY'); expect(stillOpen.health.state).toBe('LICENCE_UNAVAILABLE'); expect(stillOpen.health.conditions[0]).toMatchObject({ code: LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT, unresolved: true, count: 2 });
+    const first = (await status(a)).firstFailedAtUtc;
+    await absent(); expect((await status(a)).firstFailedAtUtc, 'a later observation keeps firstSeen').toBe(first); expect((await status(a)).count).toBe(3);
+    const seen = await pumpWith(a, { active: true, isEvaluation: false })(); expect(seen.outcome).toBe('RAN'); expect((seen as any).licenceContextRecovery).toBe('RECOVERED');
+    expect(await status(a)).toMatchObject({ code: null, count: 0 }); expect((await shown()).steps.find((s: any) => s.step === LICENCE_CONTEXT_STEP)).toMatchObject({ state: 'OK', code: null });
+    await a.rt.world.advance(HOUR); await absent(); expect(await status(a)).toMatchObject({ code: LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT, count: 1 });   // a returning absence starts a new condition
   });
   it('an expired (present) licence is a normal lapse and records NO disclosure; an installation that never opted in records nothing at all', async () => {
     const a = fresh(); await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true }, who);

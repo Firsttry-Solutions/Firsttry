@@ -8,6 +8,7 @@ import { compileStrict, sha256Hex } from '../canonical';
 import { NO_ACTOR, type ActorRef } from '../actorRef';
 import type { AuditEvent, AuthDecision } from '../sharedContracts';
 import { SIZE_CLASS_POLICY, type SizeClassName } from './policy';
+import { changesBetween, decideFlagChange, isMandatorySafeguard, licenceStateClassOf } from './monitoringConfigPolicy';
 
 /**
  * R76 per-feature monitoring switches (administrator-controlled, same versioned record, same audit). They govern the OPTIONAL scheduled features that run AFTER the master opt-in `scheduleEnabled` (scheduled
@@ -32,7 +33,8 @@ const check = compileStrict({
 
 export type FlagChange = { readonly status: 'ACCEPTED'; readonly flags: FlagsRecord; readonly audit: AuditEvent } | { readonly status: 'REJECTED'; readonly errors: string[]; readonly audit: AuditEvent | null };
 
-export function changeFlags(input: unknown, ctx: { current: FlagsRecord; sizeClass: SizeClassName; auth: AuthDecision; actor: ActorRef; nowMs: number }): FlagChange {
+export function changeFlags(input: unknown, ctx: { current: FlagsRecord; sizeClass: SizeClassName; auth: AuthDecision; actor: ActorRef; nowMs: number;
+  /** R76f: the entitlement assessment (`{ state, reason }`) of the invocation. ABSENT = unavailable: reductions still apply, premium activation is refused (monitoringConfigPolicy.ts). */ licence?: { readonly state: string; readonly reason: string } | null }): FlagChange {
   const ev = (kind: string, outcome: AuditEvent['outcome'], reason: string | null): AuditEvent => ({
     eventId: `evt_${sha256Hex(`${kind}|${ctx.current.version}|${ctx.nowMs}|${outcome}|${reason ?? ''}`).slice(0, 32)}`, occurredAtUtc: new Date(ctx.nowMs).toISOString(), kind,
     actor: ctx.actor ?? NO_ACTOR, capability: 'CONFIGURE', outcome, subjectRef: 'collection-flags', evidenceContentHash: null, reasonCode: reason,
@@ -42,6 +44,9 @@ export function changeFlags(input: unknown, ctx: { current: FlagsRecord; sizeCla
     return { status: 'REJECTED', errors: ['UNAUTHORISED'], audit: ev('FLAGS_CHANGE_DENIED', 'DENIED', reason) };
   }
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { status: 'REJECTED', errors: ['FLAGS_INVALID_SHAPE'], audit: null };
+  // R76f: a request that names a mandatory safeguard (essential maintenance, audit trail, evidence integrity ...) is refused in EVERY licence state, before anything else is read, and the refusal is audited.
+  const named = [...Object.keys(input), ...(((input as { features?: unknown }).features && typeof (input as { features?: unknown }).features === 'object') ? Object.keys((input as { features: object }).features) : [])].filter(isMandatorySafeguard);
+  if (named.length > 0) return { status: 'REJECTED', errors: ['MANDATORY_SAFEGUARD_CANNOT_BE_DISABLED'], audit: ev('FLAGS_CHANGE_DENIED', 'DENIED', 'MANDATORY_SAFEGUARD_CANNOT_BE_DISABLED') };
   const errors = check(input);
   if (errors.length > 0) return { status: 'REJECTED', errors, audit: null };
   const i = input as { expectedVersion: number; collectionEnabled?: boolean; scheduleEnabled?: boolean; maxPointsPerHour?: number | null; features?: Partial<Record<FeatureSwitchName, boolean>> };
@@ -59,6 +64,10 @@ export function changeFlags(input: unknown, ctx: { current: FlagsRecord; sizeCla
     maxPointsPerHour: i.maxPointsPerHour === undefined ? ctx.current.maxPointsPerHour : i.maxPointsPerHour,
     ...(ctx.current.features !== undefined || featuresChanged.length > 0 ? { features: nextFeatures } : {}),
   });
+  // R76f: every changed flag is decided by the typed policy table. A REDUCING change is allowed in any licence state; a PREMIUM ACTIVATION needs a valid, fresh entitlement. The request is atomic: one denied part refuses all.
+  const licenceClass = licenceStateClassOf(ctx.licence);
+  const denied = changesBetween(ctx.current, curFeatures, next, nextFeatures).map((c) => ({ c, d: decideFlagChange(c.flag, c.direction, licenceClass) })).filter((x) => !x.d.allowed);
+  if (denied.length > 0) { const code = (denied[0].d as { code: string }).code; return { status: 'REJECTED', errors: [code], audit: ev('FLAGS_CHANGE_DENIED', 'DENIED', `${code}:${licenceClass}`.slice(0, 80)) }; }
   const changed = [...['collectionEnabled', 'scheduleEnabled', 'maxPointsPerHour'].filter(k => (next as unknown as Record<string, unknown>)[k] !== (ctx.current as unknown as Record<string, unknown>)[k]), ...featuresChanged.map((k) => `FEATURE_${k}`)].join('+') || 'NONE';
   return { status: 'ACCEPTED', flags: next, audit: ev('FLAGS_CHANGED', 'ALLOWED', changed.toUpperCase()) };
 }
