@@ -29,6 +29,8 @@
  * - [FT_PHASE2_CONFIG_SAVED]: Successful save
  * - [FT_PHASE2_CONFIG_REJECTED]: Rejected save with reason
  * - [FT_PHASE2_ADMIN_REQUIRED]: Authorization check failed
+ *
+ * @deprecated R76: no gadget caller invokes getMonitoringConfig / saveMonitoringConfig (src/ui/adminConfig.tsx is not mounted) and the manifest declares no external fetch, so webhooks cannot be delivered. See docs/enterprise/RESOLVER_CALLER_RECONCILIATION_R76.md.
  */
 
 import api from '@forge/api';
