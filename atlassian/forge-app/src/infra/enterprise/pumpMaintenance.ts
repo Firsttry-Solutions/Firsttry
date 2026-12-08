@@ -7,6 +7,7 @@
  *   D  reevaluateAfterCollection re-evaluate verified outcomes against the latest committed run (regression reopens remediation)
  *   E  evaluateExceptions        R74: stored committed evidence -> governance-by-exception ledger (SYSTEM_EVALUATE_EXCEPTIONS; paid; PROPOSED, NOT APPROVED)
  *   B  generateBriefings         R74: stored evidence + ledger -> management briefing for the ADMIN audience (SYSTEM_GENERATE_BRIEFINGS; paid; PROPOSED, NOT APPROVED)
+ *   V  recordObservedVerification R75: stored fresh evidence -> MACHINE_OBSERVED VERIFICATION (SYSTEM_RECORD_OBSERVED_VERIFICATION; paid; PROPOSED, NOT APPROVED); after D so a recurrence is handled first
  *   C  advanceDueRecurrences     materialise due next campaign instances (entitlement-gated, no actor)
  * R67 SYSTEM authority: each step requires its OWN system capability (SYSTEM_RECONCILE_DRAFTS, SYSTEM_EXPIRE_EXCEPTIONS, SYSTEM_REEVALUATE, SYSTEM_EVALUATE_EXCEPTIONS, SYSTEM_GENERATE_BRIEFINGS, SYSTEM_ADVANCE_RECURRENCE) from a sealed
  * SystemContext issued for this invocation (no user, no asUser, no administrator check, no human capability); a step without it is reported FAILED and does not run.
@@ -27,6 +28,7 @@ import { probeCommittedRun } from './reportingReaders';
 import { CAMPAIGN_HEAD_PREFIX } from '../../domain/enterprise/campaigns/service';
 import { createCompositeEvidenceReader, type EvidenceReader } from './campaignEvidence';
 import { advanceDueRecurrences } from '../../resolvers/enterprise/modules/campaigns';
+import { autoVerificationStep } from './autoVerificationStep';
 import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
 
 /** What the maintenance steps ask before they run. `require` returns null when the sealed system context of THIS invocation carries the capability, else the denial reason. */
@@ -43,6 +45,9 @@ export interface PumpMaintenancePorts {
   readonly kv: KvStore; readonly clock: Clock; readonly entitlement: EntitlementState; readonly system: SystemAuthority;
   readonly governance: GovernanceStore | null; readonly campaigns: CampaignRecordReader | null;
   readonly evidence?: EvidenceReader;
+  /** R75 optional policy / corrective-link ports of the machine-observed verification step (defaults: product defaults, no link ledger). */
+  readonly verificationPolicy?: () => Promise<import('../../domain/enterprise/decisions').DecisionConfig | null>;
+  readonly hasCorrectiveLink?: (reviewItemId: string) => Promise<boolean>;
   /** R74 optional per-feature monitoring opt-in (absent: the administrator's pump opt-in). */
   readonly monitoringOptIn?: () => Promise<boolean>;
   /** R74 replaceable evidence descriptor of a committed run (tests; default is the stored committed run). */
@@ -134,6 +139,7 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
       const run = await latestCommittedRun(p.kv); if (run === null) return null;
       const r = await reevaluateAfterCollection(rt, run); return `scanned=${r.scanned} applied=${r.applied.length} triggers=${r.triggers.length}`;
     }));
+    out.push(await step('V.recordObservedVerification', p.system, 'SYSTEM_RECORD_OBSERVED_VERIFICATION', () => autoVerificationStep({ ...rt, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), ...(p.verificationPolicy ? { policy: p.verificationPolicy } : {}), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.hasCorrectiveLink ? { hasCorrectiveLink: p.hasCorrectiveLink } : {}) })));
   } else out.push({ step: 'D.maintenance', status: 'SKIPPED', detail: 'GOVERNANCE_OR_CAMPAIGN_PORT_ABSENT' });
   // R74: independent of D (they need no governance or campaign port): each step has its own capability, gate and failure isolation; E before B so a briefing sees the ledger of the same pump.
   const gp: GovernanceStepPorts = { kv: p.kv, clock: p.clock, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), newestRunHint: () => newestCommittedRunHint(p.kv), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.describeRun ? { describeRun: p.describeRun } : {}) };

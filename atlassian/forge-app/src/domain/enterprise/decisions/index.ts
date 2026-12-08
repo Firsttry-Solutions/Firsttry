@@ -6,6 +6,7 @@ export * from './config';
 export * from './payloads';
 export * from './ports';
 export * from './derive';
+export * from './verificationMode';
 export * from './ledger';
 export * from './history';
 export * from './memoryStore';

@@ -5,6 +5,7 @@
  * recommended in the assurance matrix 3.2), a boolean `separationVerified`, and the permanent separation flag. Free-text justification is not part of any
  * DTO here (it stays in the customer record, internal-only classification, X10).
  */
+import { verificationModeOf, VERIFICATION_MODE_LABEL } from './verificationMode';
 import { isSameActor, type ActorRef } from '../actorRef';
 import { fail, type Validation } from '../canonical';
 import type { EffectiveRisk, StatusOptions } from '../exceptionStatus';
@@ -38,7 +39,7 @@ export function actorLabels(records: readonly GovernanceRecord[]): Map<string, s
 export interface HistoryEntryDto {
   sequence: number; recordId: string; kind: RecordKind; createdAtUtc: string; supersedesRecordId: string | null; contentHash: string; actorLabel: string;
   /** Outcome or status of the record (enum value), plus fixed reason codes where the record has them. */
-  summary: { outcome: string | null; status: string | null; reasonCodes: string[]; separation: SeparationFlag | null };
+  summary: { outcome: string | null; status: string | null; reasonCodes: string[]; separation: SeparationFlag | null; /** R75: only on VERIFICATION records. */ verificationMode?: string; verificationModeLabel?: string };
 }
 const CURSOR = /^c([0-9]{1,6})$/;
 export const encodeCursor = (offset: number): string => `c${offset}`;
@@ -49,7 +50,7 @@ export function summaryOf(r: GovernanceRecord): HistoryEntryDto['summary'] {
     case 'APPROVAL': { const p = payloadOf<ApprovalPayload>(r); return { outcome: p.outcome, status: null, reasonCodes: p.reasonCode ? [p.reasonCode] : [], separation: p.separation }; }
     case 'EXCEPTION': { const p = payloadOf<ExceptionPayload>(r); return { outcome: p.revoked ? 'REVOKED' : 'GRANTED', status: null, reasonCodes: p.revokeReasonCode ? [p.revokeReasonCode] : [], separation: p.separation }; }
     case 'REMEDIATION': return { outcome: null, status: payloadOf<RemediationPayload>(r).status, reasonCodes: [], separation: null };
-    case 'VERIFICATION': { const p = payloadOf<VerificationPayload>(r); return { outcome: p.outcome, status: null, reasonCodes: [...p.reasonCodes], separation: null }; }
+    case 'VERIFICATION': { const p = payloadOf<VerificationPayload>(r); return { outcome: p.outcome, status: null, reasonCodes: [...p.reasonCodes], separation: null, verificationMode: verificationModeOf(r), verificationModeLabel: VERIFICATION_MODE_LABEL[verificationModeOf(r)] }; }
     default: return { outcome: null, status: null, reasonCodes: [], separation: null };
   }
 }
@@ -81,7 +82,7 @@ export interface ItemStatusDto {
   decision: { recordId: string; outcome: string; state: DecisionState } | null;
   exception: { recordId: string; lifecycle: ExceptionLifecycle; startsAtUtc: string; expiresAtUtc: string; reviewByUtc: string } | null;
   remediation: { recordId: string; state: string; deadlineUtc: string; priority: string; ownerSlot: string; instructionsKey: string } | null;
-  verification: { recordId: string; outcome: string; reasonCodes: string[] } | null;
+  verification: { recordId: string; outcome: string; reasonCodes: string[]; /** R75: how it was established, with its display label (never confusable). */ mode: string; modeLabel: string } | null;
   recordCount: number;
 }
 
@@ -93,7 +94,7 @@ export function buildItemStatus(item: ReviewItemView, records: readonly Governan
     decision: dec ? { recordId: dec.recordId, outcome: payloadOf<DecisionPayload>(dec).outcome, state: decisionState(records, dec) } : null,
     exception: exc ? { recordId: exc.recordId, lifecycle: exceptionLifecycle(payloadOf<ExceptionPayload>(exc), nowMs), startsAtUtc: payloadOf<ExceptionPayload>(exc).startsAtUtc, expiresAtUtc: payloadOf<ExceptionPayload>(exc).expiresAtUtc, reviewByUtc: payloadOf<ExceptionPayload>(exc).reviewByUtc } : null,
     remediation: rem ? (() => { const p = payloadOf<RemediationPayload>(rem); return { recordId: rem.recordId, state: remediationDerivedState(p, nowMs), deadlineUtc: p.deadlineUtc, priority: p.priority, ownerSlot: p.ownerSlot, instructionsKey: p.instructionsKey }; })() : null,
-    verification: ver ? { recordId: ver.recordId, outcome: payloadOf<VerificationPayload>(ver).outcome, reasonCodes: [...payloadOf<VerificationPayload>(ver).reasonCodes] } : null,
+    verification: ver ? { recordId: ver.recordId, outcome: payloadOf<VerificationPayload>(ver).outcome, reasonCodes: [...payloadOf<VerificationPayload>(ver).reasonCodes], mode: verificationModeOf(ver), modeLabel: VERIFICATION_MODE_LABEL[verificationModeOf(ver)] } : null,
     recordCount: records.length,
   };
 }
