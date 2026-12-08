@@ -3,7 +3,7 @@
  * state (not opted in, first opted-in, after evidence, converging, steady idle, daily slot, weekly briefing). EVIDENCE CLASS: LOCAL HARNESS (FakeKvs / FakeJira doubles, virtual time, harness latency constants).
  * NOT hosted: no Forge invocation duration, memory, KVS billing metering or log volume is observed here. Artifact: tests/support/scale/results/operating_cost_pump.json
  * (written only with FT_WRITE_COST=1; otherwise the committed entries are compared with the fresh measurement; wall-clock fields are excluded from the comparison).
- * small and medium run always; large with FT_SCALE_FULL=1 (as capacity_integrated).
+ * small, medium and large run always (R76f: large measured 0.9 s locally).
  */
 import { describe, it, expect, vi } from 'vitest';
 const H = vi.hoisted(() => ({ world: null as any, pushes: 0 }));
@@ -86,7 +86,7 @@ async function measure(cls: Cls) {
 describe('R76d full-pump operating-cost measurement (LOCAL HARNESS)', () => {
   const results: Record<string, unknown> = {};
   for (const cls of CLASSES) {
-    ((FULL || cls !== 'large') ? it : it.skip)(`${cls}: pump invocation distribution through the shipped handler, collection and weekly briefing`, async () => {
+    it(`${cls}: pump invocation distribution through the shipped handler, collection and weekly briefing`, async () => {
       const r: any = await measure(cls); results[cls] = r;
       expect(r.collection1.state).toBe('COMMITTED'); expect(r.collection2.state).toBe('COMMITTED');
       expect(r.pumpNotOptedInSteady.kvsWrites).toBe(0); expect(r.pumpNotOptedInSteady.jiraCalls).toBe(0);

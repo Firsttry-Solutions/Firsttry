@@ -4,7 +4,7 @@
  *
  * Per class: (a) scheduled SHALLOW job (app context, opt-in, licensed) across pump invocations and quota windows to COMMITTED; (b) administrator job started through the registered
  * resolver (continued by repeating the same clientRequestId); (c) duplicate delivery; (d) one kill mid-run and recovery; (e) licence enforcement; (f) deletion of the run (pure planner).
- * small and medium run by default; large and xl run with FT_SCALE_FULL=1 (as the Lane 5 capacity harness does) and are recorded in the committed artifact.
+ * All four size classes run by default since R76f (large and xl measured 0.8-4.4 s locally); FT_SCALE_FULL=1 remains the switch for the other gated harness files.
  * The artifact tests/support/scale/results/capacity_integrated.json is written only with FT_WRITE_CAPACITY=1 and is compared with the fresh measurement otherwise (no wall clock in it).
  */
 import { describe, it, expect } from 'vitest';
@@ -85,7 +85,7 @@ async function measureAdminAndKill(cls: Cls) {
 describe('integrated capacity acceptance (MEASURED_IN_HARNESS)', () => {
   const results: Record<string, unknown> = {};
   for (const cls of CLASSES) {
-    const run = FULL || cls === 'small' || cls === 'medium';
+    const run = true;   // R76f: large and xl run by default; measured locally (no network) 0.8-4.4 s per case, so the former FT_SCALE_FULL gate saved nothing and hid two size classes from the default suite
     (run ? it : it.skip)(`${cls}: scheduled shallow job commits across invocations, stays inside 55 s / 300 s / 25 s and the 240 KiB value limit; duplicates add nothing; unlicensed does nothing; the run deletes with proof`, async () => {
       const r = await measure(cls); results[cls] = r;
       expect(r.scheduled.state).toBe('COMMITTED'); expect(r.scheduled.kvsRejected).toBe(0);

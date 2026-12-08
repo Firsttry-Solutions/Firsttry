@@ -1,6 +1,6 @@
 /**
  * R76d: operating-cost measurement, part 3: customer workflows per installation size. (a) collection as an async job, the dashboard read and the evidence-pack export through the shipped resolver (small / medium
- * always, large with FT_SCALE_FULL=1); (b) the remediation list (`ft_remDiscover_v1`) at 20 / 300 / 990 campaign items, first page, second page, and with 8 rows linked. Per workflow: storage reads and writes,
+ * always, large too since R76f: 0.6 s locally); (b) the remediation list (`ft_remDiscover_v1`) at 20 / 300 / 990 campaign items, first page, second page, and with 8 rows linked. Per workflow: storage reads and writes,
  * bytes read and written (storage value bytes), Jira calls and points, serialized response bytes, virtual invocation time (harness latency constants) and harness wall time (CPU of the simulation).
  * EVIDENCE CLASS: LOCAL HARNESS. NOT hosted. Artifact: tests/support/scale/results/operating_cost_workflows.json (FT_WRITE_COST=1 rewrites; otherwise compared, wall-clock fields excluded).
  */
@@ -53,7 +53,7 @@ async function measureList(n: number) {
 describe('R76d customer-workflow operating-cost measurement (LOCAL HARNESS)', () => {
   const results: Record<string, unknown> = {};
   for (const cls of ['small', 'medium', 'large'] as const) {
-    ((FULL || cls !== 'large') ? it : it.skip)(`${cls}: collection (async and UI), dashboard read, evidence-pack export`, async () => {
+    it(`${cls}: collection (async and UI), dashboard read, evidence-pack export`, async () => {
       const r: any = await measureProduct(cls); results[`product_${cls}`] = r;
       expect(r.collectionAsync900s.status).toBe('COMPLETED'); expect(r.dashboardRead.status).toBe('COMPLETED');
     });

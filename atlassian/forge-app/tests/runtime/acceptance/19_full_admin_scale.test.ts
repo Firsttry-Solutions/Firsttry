@@ -2,7 +2,7 @@
  * R68: administrator FULL collection at size (MEASURED_IN_HARNESS, virtual time). The administrator repeats ft_startCollectionJob_v1 with one client request id, waiting the reported quota time between calls.
  * Root cause found here: the administrator project-listing comparison was not resumable, so a quota wait inside it threw the progress away and the whole listing was read again every window (6,861
  * project/search calls for 3,000 projects, never finishing). It now keeps the ids read in scratch chunks. A FULL job of a large site is paced by the hourly point cap and needs days: such jobs keep
- * their checkpoint for 7 days and end PARTIAL (DEADLINE_EXCEEDED) honestly when that passes. Medium runs by default; large and xl run with FT_SCALE_FULL=1 and are recorded in the artifact.
+ * their checkpoint for 7 days and end PARTIAL (DEADLINE_EXCEEDED) honestly when that passes. Medium and large (9.5 s locally) run by default since R76f; xl (82 s locally) runs with FT_SCALE_FULL=1 and is recorded in the artifact.
  */
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -30,7 +30,7 @@ async function measure(cls: 'medium' | 'large' | 'xl') {
 }
 describe('administrator FULL collection at size', () => {
   for (const cls of ['medium', 'large', 'xl'] as const) {
-    ((cls === 'medium' || FULL) ? it : it.skip)(`${cls}: every invocation stays under 26 s; the job completes or ends PARTIAL honestly; the project listing is read once per window of work, not once per window of waiting`, async () => {
+    ((cls !== 'xl' || FULL) ? it : it.skip)(`${cls}: every invocation stays under 26 s; the job completes or ends PARTIAL honestly; the project listing is read once per window of work, not once per window of waiting`, async () => {
       const r = await measure(cls); results[cls] = r;
       expect(r.uiInvocationMaxMs).toBeLessThan(26_000);
       // Always COMMITTED as PARTIAL_COMMITTED or COMPLETE: an unfinished dataset at the deadline reserve is closed FAILED(DEADLINE_RESERVE) and the sealed ones are committed (never COMPLETE, never lost).
