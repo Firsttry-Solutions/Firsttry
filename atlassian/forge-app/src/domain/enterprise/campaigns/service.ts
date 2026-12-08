@@ -17,6 +17,7 @@ import { deriveRecordId, validateGovernanceRecord, type GovernanceRecord } from 
 import { lineageHeadKey, recordKey, templateKey, KEY_FAMILIES } from '../storageKeys';
 import { DEFAULT_SOD_CONFIG, type SodConfig } from '../policyDefaults';
 import { containsDirectIdentifier, NO_ACTOR, type ActorRef } from '../actorRef';
+import { FREE_TEXT_LIMITS, refuseLabel } from '../freeText';
 import type { AuditEvent, AuthVerifier, Clock, Page, PageRequest } from '../sharedContracts';
 import { MAX_PAGE_LIMIT } from '../sharedContracts';
 import { makeAuditEvent } from './audit';
@@ -184,6 +185,8 @@ export function createCampaignService(deps: ServiceDeps) {
 
   async function createTemplate(auth: AuthContext, templateInput: unknown): Promise<ServiceResult<{ templateId: string; version: number; templateHash: string }>> {
     const g = gate('CREATE_TEMPLATE', auth, null); if (g) return g;
+    const nm = (templateInput as { name?: unknown } | null)?.name; const nameRefusal = nm === undefined ? null : refuseLabel(nm, FREE_TEXT_LIMITS.TEMPLATE_NAME_MAX);   // R76 PRIV3: minimisation of a free-text label (shape guard; a person's name cannot be detected)
+    if (nameRefusal !== null) return failed('INPUT_INVALID', [audit({ kind: 'CAMPAIGN_TEMPLATE_CREATE', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'FAILED', subjectRef: null, reason: 'INPUT_INVALID' })], ['TEMPLATE_NAME_' + nameRefusal]);
     const rec = buildTemplateRecord(templateInput, nowUtc(), persisted(auth.actor));
     if (!rec.ok) return failed('INPUT_INVALID', [audit({ kind: 'CAMPAIGN_TEMPLATE_CREATE', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'FAILED', subjectRef: null, reason: 'INPUT_INVALID' })], rec.errors);
     const p = rec.value.payload as unknown as { template: CampaignTemplate; templateHash: string };

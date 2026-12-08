@@ -15,6 +15,7 @@
  */
 import { isSameActor, NO_ACTOR, type ActorRef } from '../actorRef';
 import { containsDirectIdentifier } from '../actorRef';
+import { refuseLabel } from '../freeText';
 import { HEX64, parseUtcIso, sha256Hex, canonicalJson } from '../canonical';
 import { isEvidenceSufficient, validateEvidenceRef } from '../evidenceRef';
 import { appendRecord, createGovernanceRecord, deriveRecordId, validateIdempotencyKey, validateGovernanceRecord, type GovernanceRecord, type RecordKind, type SupersedesPointer } from '../governanceRecord';
@@ -286,10 +287,11 @@ export class DecisionService {
     else if (!REMEDIATION_STATUSES.includes(status)) errors.push('REMEDIATION_STATUS_INVALID');
     else if (status === 'VERIFIED' || status === 'FAILED_VERIFICATION') errors.push('REMEDIATION_STATUS_ONLY_VIA_VERIFICATION');
     const ownerSlot = str(r, 'ownerSlot', OWNER_SLOT, 'OWNER_SLOT_INVALID', errors);
-    if (ownerSlot !== '' && containsDirectIdentifier(ownerSlot)) errors.push('OWNER_SLOT_INVALID');
+    if (ownerSlot !== '' && (containsDirectIdentifier(ownerSlot) || refuseLabel(ownerSlot, 41) !== null)) errors.push('OWNER_SLOT_INVALID');   // R76 PRIV3: + pseudonym shape
     const deadlineUtc = utcField(r, 'deadlineUtc', 'DEADLINE_INVALID', errors);
     const priority = r.priority as RemediationPriority; if (!REMEDIATION_PRIORITIES.includes(priority)) errors.push('PRIORITY_INVALID');
     const instructionsKey = str(r, 'instructionsKey', INSTRUCTIONS_KEY, 'INSTRUCTIONS_KEY_INVALID', errors);
+    if (instructionsKey !== '' && (containsDirectIdentifier(instructionsKey) || refuseLabel(instructionsKey, 81) !== null)) errors.push('INSTRUCTIONS_KEY_INVALID');
     const statusReasonCode = r.statusReasonCode === undefined || r.statusReasonCode === null ? null : (typeof r.statusReasonCode === 'string' && CODE.test(r.statusReasonCode) ? r.statusReasonCode : (errors.push('STATUS_REASON_CODE_INVALID'), null));
     return this.mutate({
       action: 'REMEDIATION_SAVE', capability: 'MANAGE_REMEDIATION', auth, subject: ITEM_ID.test(reviewItemId) ? { kind: 'ITEM', id: reviewItemId } : null, idempotencyKey: r.idempotencyKey, expectedHeadVersion: r.expectedHeadVersion,

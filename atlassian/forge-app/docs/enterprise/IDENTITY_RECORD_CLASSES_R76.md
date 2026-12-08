@@ -14,6 +14,10 @@ DISPLAY_REDACTION (readers hide) < EXPORT_REDACTION (packs omit) < STORAGE_RESTR
 | REVIEW_ITEM_ASSIGNEE_V1 | `rvw` (KVS) | `payload.assignment.assignee {ACTOR}` | inside | TRANSFORM_AND_DISPOSE | `ROLE_SLOT` assignees are labels, not identity |
 | REVIEW_ITEM_ASSIGNEE_V2 | `rvw` | `assignee {ACTOR_COMMITTED}` | inside | BY_CONSTRUCTION | |
 | REMEDIATION_OWNER_SLOT | `rem` (ftgov) | `payload.ownerSlot` | inside | NOT_DETECTABLE | administrator-typed slug; a slug naming a person is possible and cannot be recognised; reported as not assessed, never as clean |
+| DECISION_JUSTIFICATION_TEXT | `dec` (ftgov) | `payload.justification` | inside | NOT_DETECTABLE | free text typed by an administrator; direct-identifier shapes are refused, names are not detectable; reported as not assessed (see ERASURE_SCOPE_AND_LIMITS_R76.md) |
+| EXCEPTION_JUSTIFICATION_TEXT | `exc` (ftgov) | `payload.justification` | inside | NOT_DETECTABLE | as above |
+| APPROVAL_REJECTION_REASON_TEXT | `apr` (ftgov) | `payload.reason` (REJECTED only) | inside | NOT_DETECTABLE | as above |
+| CAMPAIGN_TEMPLATE_NAME_TEXT | `tpl` (KVS) | `payload.template.name` | inside | NOT_DETECTABLE | template display name; identifier shapes refused since this slice |
 | REMEDIATION_LINK_EVENT_COMMITMENT | `rem` | `attributionCommitment` | inside | BY_CONSTRUCTION | existing v2 pattern |
 | RECORD_ENVELOPE_ACTOR | all record families incl. `tpl` | `actor` | outside | ENVELOPE_UNATTRIBUTE | hash unchanged |
 | CAMPAIGN_AUDIT_EVENT_ACTOR | `cmp` AUDIT_EVENT | `actor` | outside | ENVELOPE_UNATTRIBUTE | AUDITLOG's `ftaud` records follow the same rule (link erased, commitment kept) |
