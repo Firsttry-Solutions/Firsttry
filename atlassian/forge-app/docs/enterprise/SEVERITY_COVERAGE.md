@@ -20,7 +20,7 @@ Status: ACTUAL CURRENT COVERAGE, proven by `tests/domain/enterprise/lane2/severi
 | GROUP_PROJECT_ADMINISTRATION | INFO | Administer Projects held by named groups | Unchanged. Group size and breadth are not collected, so "broad group" cannot be established from stored evidence: NOT rated higher. |
 | TEAM_MANAGED_INDICATIVE | INFO | Team-managed project (indicative) | Unchanged. |
 
-Existing installations that selected an explicit evaluation policy version keep evaluating the rules of that version until a new version is selected; the default policy includes the new rule (policy content hash changes accordingly).
+Existing installations that selected an explicit evaluation policy version keep evaluating the rules of that version until a new version is selected; the default policy includes the new rule (policy content hash changes accordingly). How those installations are told, preview the change and upgrade (and how a decline is remembered) is described in `POLICY_UPGRADE.md`.
 
 ## Not covered (no rule, by design until the evidence exists)
 
