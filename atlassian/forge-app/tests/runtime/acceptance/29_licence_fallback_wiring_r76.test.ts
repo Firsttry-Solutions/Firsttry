@@ -34,7 +34,7 @@ describe('production composition has no adapter (default OFF)', () => {
     expect(LICENCE_FALLBACK_BUILD.enabled).toBe(false); expect(Object.isFrozen(LICENCE_FALLBACK_BUILD)).toBe(true);
     const src = readFileSync(join(__dirname, '../../../src/infra/enterprise/licenceBuildConfig.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(src).not.toMatch(/process\.env|kvs|context|request|storage/);
-    expect(readFileSync(join(__dirname, '../../../src/enterprise/scheduled.ts'), 'utf8')).toMatch(/withLicenceFallback\(ports, context, LICENCE_FALLBACK_BUILD/);
+    expect(readFileSync(join(__dirname, '../../../src/enterprise/scheduled.ts'), 'utf8')).toMatch(/withLicenceFallback\(forgeCollectionPorts\(context\), context, LICENCE_FALLBACK_BUILD/);
   });
   it('real pump with the production build config: no request, no cache, no lease; absent licence stays UNLICENSED', async () => {
     const a = fresh(); await optIn(a); const r = rig(a, LICENCE_FALLBACK_BUILD, [ok({ active: true, isEvaluation: false })]);

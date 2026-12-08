@@ -81,7 +81,12 @@ export function parseRetryAfterMs(h: string | null | undefined): number {
 export function createLicenseApiAdapter(cfg: LicenseApiAdapterConfig): LicenceFallbackPort {
   const ttl = Math.min(Math.max(cfg.ttlMs ?? MAX_TTL_MS, MIN_REQUEST_INTERVAL_MS), MAX_TTL_MS);
   const staleLimit = Math.min(Math.max(cfg.staleWhileErrorMs ?? DEFAULT_STALE_WHILE_ERROR_MS, 0), LICENCE_STALE_WINDOW_MS);
-  const safeGet = async (): Promise<CacheEntry | undefined> => { try { return await cfg.cache.get(); } catch { return undefined; } };
+  const safeGet = async (): Promise<CacheEntry | undefined> => {
+    try { return await cfg.cache.get(); } catch {
+      // AUDIT-ALLOW: a cache read failure is a miss; the adapter then fails closed (reservation, UNKNOWN)
+      return undefined;
+    }
+  };
   const safeSet = async (e: CacheEntry): Promise<void> => { try { await cfg.cache.set(e); } catch { return; } };   // cache is best effort
   const freshnessOf = (c: CacheEntry | undefined, now: number) => (c === undefined ? null : licenceFreshnessOf(now - c.fetchedAtMs, ttl, staleLimit));
   return {
