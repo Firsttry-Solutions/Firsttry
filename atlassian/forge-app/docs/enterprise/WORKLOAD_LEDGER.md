@@ -18,7 +18,9 @@ OPEN: the customer-facing feature inventory is not yet generated from the resolv
 
 ## Entries
 
-No feature has a MEASURED entry yet. No workload or financial saving is claimed anywhere in the product or its documentation. Entries are added only with a measured basis
+R76 item 13 recorded SYNTHETIC_ONLY workflow entries (nine customer workflows, active human seconds, first-year and steady-state): see `WORKLOAD_MEASUREMENT_R76.md` and `tests/enterprise_acceptance/workload_measurement_r76.test.ts`. The gate over the real inventory still fails (most customer features have no entry; synthetic evidence can never pass). Nothing is claimable.
+
+No feature has a MEASURED (hosted or customer) entry yet. No workload or financial saving is claimed anywhere in the product or its documentation. Entries are added only with a measured basis
 (test world or hosted); estimates may be recorded as hypotheses but never reported as savings.
 
 | Feature | Basis | Net steps per period | Verdict |

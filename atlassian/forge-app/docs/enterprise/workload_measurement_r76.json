@@ -1,0 +1,1018 @@
+{
+ "schema": "firsttry.workload-measurement.r76/1",
+ "evidenceClass": "SYNTHETIC_ONLY",
+ "referenceSite": "REF-SITE-A (ASSUMED): 10 projects, 3 permission schemes, about 200 accounts, one Jira administrator. Not a measured site.",
+ "rules": "Every manual second is an AUTHOR_ESTIMATE. No customer or hosted measurement exists. Pain-point ids (P01..P13) cite documented qualitative pain in COMPETITOR_COVERAGE_R76.md only; they supply no timing.",
+ "workflows": [
+  {
+   "id": "W1",
+   "title": "Installation and initial authorised configuration",
+   "anchorFeature": "resolver:ft_startCollectionJob_v1",
+   "controlsSource": "DOM_CATALOGUE",
+   "pain": [
+    "P01",
+    "P13"
+   ],
+   "manual": [
+    {
+     "taskId": "w1-m-001",
+     "description": "Export users and group memberships; build a baseline sheet",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 1200,
+     "occurrences": 1,
+     "period": "ONCE",
+     "classification": "ONE_TIME_ONBOARDING",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     },
+     "controls": [
+      "account-types",
+      "administrator-groups",
+      "customer-account-affiliation"
+     ]
+    },
+    {
+     "taskId": "w1-m-002",
+     "description": "Read each of 3 permission schemes and note public (anyone) grants",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 1800,
+     "occurrences": 1,
+     "period": "ONCE",
+     "classification": "ONE_TIME_ONBOARDING",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     },
+     "controls": [
+      "permission-schemes",
+      "public-project-access"
+     ]
+    },
+    {
+     "taskId": "w1-m-003",
+     "description": "Map 10 projects to their permission schemes",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 600,
+     "occurrences": 1,
+     "period": "ONCE",
+     "classification": "ONE_TIME_ONBOARDING",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     },
+     "controls": [
+      "group-to-project-access"
+     ]
+    }
+   ],
+   "firsttry": [
+    {
+     "taskId": "w1-f-001",
+     "description": "Install from the Atlassian Marketplace and consent (platform step, not driven)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 90,
+     "occurrences": 1,
+     "period": "ONCE",
+     "classification": "ONE_TIME_ONBOARDING",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "PLATFORM"
+      }
+     ],
+     "realUserActions": 3,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "ASSUMED_PLATFORM",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    },
+    {
+     "taskId": "w1-f-002",
+     "description": "Add the gadget to a Jira dashboard (platform step, not driven)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 60,
+     "occurrences": 1,
+     "period": "ONCE",
+     "classification": "ONE_TIME_ONBOARDING",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "PLATFORM"
+      }
+     ],
+     "realUserActions": 3,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "ASSUMED_PLATFORM",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    },
+    {
+     "taskId": "w1-f-003",
+     "description": "Read the first-run guide and preflight",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 30,
+     "occurrences": 1,
+     "period": "ONCE",
+     "classification": "ONE_TIME_ONBOARDING",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_getFirstRunGuide_v1"
+      }
+     ],
+     "realUserActions": 0,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    },
+    {
+     "taskId": "w1-f-004",
+     "description": "Select Refresh now (first collection)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 5,
+     "occurrences": 1,
+     "period": "ONCE",
+     "classification": "ONE_TIME_ONBOARDING",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "DOM_CONTROL",
+       "id": "ft-first-run-collect-btn"
+      }
+     ],
+     "realUserActions": 1,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "DOM_DRIVEN",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    },
+    {
+     "taskId": "w1-a-001",
+     "description": "Collection runs by itself (wait, no human action)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 0,
+     "occurrences": 0,
+     "period": "ONCE",
+     "classification": "RECURRING_ADMINISTRATION",
+     "humanKind": "AUTOMATIC",
+     "requires": [],
+     "realUserActions": 0,
+     "secondsBasis": "NONE",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": null
+    },
+    {
+     "taskId": "w1-f-005",
+     "description": "Read the evidence summary",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 120,
+     "occurrences": 1,
+     "period": "ONCE",
+     "classification": "ONE_TIME_ONBOARDING",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "DOM_TEXT",
+       "text": "Evidence collected"
+      }
+     ],
+     "realUserActions": 0,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "DOM_DRIVEN",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    },
+    {
+     "taskId": "w1-f-006",
+     "description": "Opt in to scheduled monitoring (one switch)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 10,
+     "occurrences": 1,
+     "period": "ONCE",
+     "classification": "ONE_TIME_ONBOARDING",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_setCollectionFlags_v1"
+      }
+     ],
+     "realUserActions": 1,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    }
+   ]
+  },
+  {
+   "id": "W2",
+   "title": "Routine monitoring without login",
+   "anchorFeature": "scheduled:ft-collection-pump",
+   "controlsSource": "DOM_CATALOGUE",
+   "pain": [
+    "P07"
+   ],
+   "manual": [
+    {
+     "taskId": "w2-m-001",
+     "description": "Quarterly: re-export users/groups and diff against the baseline sheet",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 900,
+     "occurrences": 1,
+     "period": "QUARTER",
+     "classification": "RECURRING_ADMINISTRATION",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     },
+     "controls": [
+      "account-types",
+      "administrator-groups",
+      "customer-account-affiliation",
+      "drift-against-baseline"
+     ]
+    },
+    {
+     "taskId": "w2-m-002",
+     "description": "Quarterly: re-read permission schemes and note changes",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 1200,
+     "occurrences": 1,
+     "period": "QUARTER",
+     "classification": "RECURRING_ADMINISTRATION",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     },
+     "controls": [
+      "permission-schemes",
+      "public-project-access",
+      "group-to-project-access"
+     ]
+    },
+    {
+     "taskId": "w2-m-003",
+     "description": "Quarterly: write down the differences",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 300,
+     "occurrences": 1,
+     "period": "QUARTER",
+     "classification": "RECURRING_ADMINISTRATION",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     },
+     "controls": [
+      "drift-against-baseline"
+     ]
+    }
+   ],
+   "firsttry": [
+    {
+     "taskId": "w2-a-001",
+     "description": "Hourly pump collects and records evidence with no user context (human actions after opt-in: 0)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 0,
+     "occurrences": 0,
+     "period": "ONCE",
+     "classification": "RECURRING_ADMINISTRATION",
+     "humanKind": "AUTOMATIC",
+     "requires": [
+      {
+       "type": "MANIFEST_SCHEDULED_TRIGGER",
+       "key": "ft-collection-pump"
+      },
+      {
+       "type": "PUMP_STEP",
+       "step": "R.sweepRetention"
+      },
+      {
+       "type": "UI_KEY",
+       "key": "ft_setCollectionFlags_v1"
+      }
+     ],
+     "realUserActions": 0,
+     "secondsBasis": "NONE",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": null
+    },
+    {
+     "taskId": "w2-f-001",
+     "description": "Look at the monitoring panel for failing background steps (failures are shown only there; no notification channel)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 30,
+     "occurrences": 1,
+     "period": "MONTH",
+     "classification": "MAINTENANCE",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_getCollectionStatus_v1"
+      }
+     ],
+     "realUserActions": 1,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    }
+   ]
+  },
+  {
+   "id": "W3",
+   "title": "Existing corrective-task discovery",
+   "anchorFeature": "resolver:ft_remDiscover_v1",
+   "controlsSource": "LISTED",
+   "controls": {
+    "before": [
+     "corrective-task-lookup"
+    ],
+    "after": [
+     "corrective-task-lookup"
+    ]
+   },
+   "pain": [
+    "P05"
+   ],
+   "manual": [
+    {
+     "taskId": "w3-m-001",
+     "description": "Per finding: search Jira for an existing corrective task (12 findings per quarter, ASSUMED)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 180,
+     "occurrences": 12,
+     "period": "QUARTER",
+     "classification": "ALERT_INVESTIGATION",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     }
+    }
+   ],
+   "firsttry": [
+    {
+     "taskId": "w3-f-001",
+     "description": "Create the review campaign that scopes the findings (one-off)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 120,
+     "occurrences": 1,
+     "period": "ONCE",
+     "classification": "ONE_TIME_ONBOARDING",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_campCreateCampaign_v1"
+      }
+     ],
+     "realUserActions": 3,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    },
+    {
+     "taskId": "w3-a-001",
+     "description": "The findings list and candidate tasks load when the page opens (no click)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 0,
+     "occurrences": 0,
+     "period": "ONCE",
+     "classification": "RECURRING_ADMINISTRATION",
+     "humanKind": "AUTOMATIC",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_remDiscover_v1"
+      }
+     ],
+     "realUserActions": 0,
+     "secondsBasis": "NONE",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": null
+    },
+    {
+     "taskId": "w3-f-002",
+     "description": "Per finding: read the candidate and confirm it (12 per quarter, ASSUMED all need confirmation)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 15,
+     "occurrences": 12,
+     "period": "QUARTER",
+     "classification": "ALERT_INVESTIGATION",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_remConfirmLink_v1"
+      },
+      {
+       "type": "UI_KEY",
+       "key": "ft_remDiscover_v1"
+      }
+     ],
+     "realUserActions": 1,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    }
+   ]
+  },
+  {
+   "id": "W4",
+   "title": "Duplicate-work prevention",
+   "anchorFeature": "resolver:ft_remRefresh_v1",
+   "controlsSource": "LISTED",
+   "controls": {
+    "before": [
+     "duplicate-task-check"
+    ],
+    "after": [
+     "duplicate-task-check"
+    ]
+   },
+   "pain": [
+    "P08"
+   ],
+   "overlapNote": "Same resolver family as W3; counted as a separate manual task (re-search across projects before creating a NEW task); the two workflows must not be summed in any public statement.",
+   "manual": [
+    {
+     "taskId": "w4-m-001",
+     "description": "Before creating a new corrective task: search other projects for a duplicate (6 per quarter, ASSUMED)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 120,
+     "occurrences": 6,
+     "period": "QUARTER",
+     "classification": "RECURRING_ADMINISTRATION",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     }
+    }
+   ],
+   "firsttry": [
+    {
+     "taskId": "w4-f-001",
+     "description": "Create the review campaign (shared one-off with W3, NOT counted twice: no task here)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 0,
+     "occurrences": 0,
+     "period": "ONCE",
+     "classification": "ONE_TIME_ONBOARDING",
+     "humanKind": "SHARED_WITH_W3",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_campCreateCampaign_v1"
+      }
+     ],
+     "realUserActions": 0,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    },
+    {
+     "taskId": "w4-f-002",
+     "description": "Per new task: select Check this finding and read the candidates (6 per quarter, ASSUMED)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 15,
+     "occurrences": 6,
+     "period": "QUARTER",
+     "classification": "RECURRING_ADMINISTRATION",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_remDiscover_v1"
+      }
+     ],
+     "realUserActions": 1,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    }
+   ]
+  },
+  {
+   "id": "W5",
+   "title": "Automatic verification",
+   "anchorFeature": "resolver:ft_submitVerification_v1",
+   "controlsSource": "LISTED",
+   "controls": {
+    "before": [
+     "independent-reverification",
+     "recurrence-check"
+    ],
+    "after": [
+     "independent-reverification",
+     "recurrence-check"
+    ]
+   },
+   "pain": [
+    "P07"
+   ],
+   "manual": [
+    {
+     "taskId": "w5-m-001",
+     "description": "Per remediated finding: re-read the configuration to confirm the fix (12 per quarter, ASSUMED)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 300,
+     "occurrences": 12,
+     "period": "QUARTER",
+     "classification": "REVIEW",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     }
+    }
+   ],
+   "firsttry": [
+    {
+     "taskId": "w5-a-001",
+     "description": "Pump step V records machine-observed verification from fresh evidence",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 0,
+     "occurrences": 0,
+     "period": "ONCE",
+     "classification": "RECURRING_ADMINISTRATION",
+     "humanKind": "AUTOMATIC",
+     "requires": [
+      {
+       "type": "MANIFEST_SCHEDULED_TRIGGER",
+       "key": "ft-collection-pump"
+      },
+      {
+       "type": "PUMP_STEP",
+       "step": "V.recordObservedVerification"
+      },
+      {
+       "type": "UI_KEY",
+       "key": "ft_setCollectionFlags_v1"
+      }
+     ],
+     "realUserActions": 0,
+     "secondsBasis": "NONE",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": null
+    },
+    {
+     "taskId": "w5-f-001",
+     "description": "Items the machine cannot verify: record an independent human verification (4 per quarter, ASSUMED)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 20,
+     "occurrences": 4,
+     "period": "QUARTER",
+     "classification": "REVIEW",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_submitVerification_v1"
+      },
+      {
+       "type": "UI_KEY",
+       "key": "ft_campCreateCampaign_v1"
+      }
+     ],
+     "realUserActions": 1,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    }
+   ]
+  },
+  {
+   "id": "W6",
+   "title": "Necessary human decisions",
+   "anchorFeature": "resolver:ft_recordDecision_v1",
+   "controlsSource": "LISTED",
+   "controls": {
+    "before": [
+     "decision-with-justification",
+     "decision-audit-trail"
+    ],
+    "after": [
+     "decision-with-justification",
+     "decision-audit-trail"
+    ]
+   },
+   "pain": [
+    "P07"
+   ],
+   "honestyNote": "Policy requires a human to decide; FirstTry cannot remove that work, only relocate where it is recorded. Expected savings are small or negative.",
+   "manual": [
+    {
+     "taskId": "w6-m-001",
+     "description": "Per decision: record decision and justification in a ticket/sheet (12 per quarter, ASSUMED)",
+     "role": "SECURITY",
+     "activeSeconds": 240,
+     "occurrences": 12,
+     "period": "QUARTER",
+     "classification": "REVIEW",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     }
+    }
+   ],
+   "firsttry": [
+    {
+     "taskId": "w6-f-001",
+     "description": "Per decision: choose the outcome and enter the justification in FirstTry (12 per quarter, ASSUMED)",
+     "role": "SECURITY",
+     "activeSeconds": 150,
+     "occurrences": 12,
+     "period": "QUARTER",
+     "classification": "REVIEW",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_recordDecision_v1"
+      }
+     ],
+     "realUserActions": 3,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    },
+    {
+     "taskId": "w6-f-002",
+     "description": "Per decision: link or mention the decision in the Jira ticket as well (the ticket workflow is not replaced, ASSUMED)",
+     "role": "SECURITY",
+     "activeSeconds": 45,
+     "occurrences": 12,
+     "period": "QUARTER",
+     "classification": "REVIEW",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_recordDecision_v1"
+      }
+     ],
+     "realUserActions": 2,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    }
+   ]
+  },
+  {
+   "id": "W7",
+   "title": "Management reporting",
+   "anchorFeature": "resolver:ft_getReviewReport_v1",
+   "controlsSource": "LISTED",
+   "controls": {
+    "before": [
+     "management-summary"
+    ],
+    "after": [
+     "management-summary"
+    ]
+   },
+   "pain": [
+    "P07"
+   ],
+   "manual": [
+    {
+     "taskId": "w7-m-001",
+     "description": "Quarterly: compile an access/configuration status summary for management",
+     "role": "MANAGEMENT",
+     "activeSeconds": 1800,
+     "occurrences": 1,
+     "period": "QUARTER",
+     "classification": "EVIDENCE_ASSEMBLY",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     }
+    }
+   ],
+   "firsttry": [
+    {
+     "taskId": "w7-a-001",
+     "description": "Pump step B generates and stores a briefing",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 0,
+     "occurrences": 0,
+     "period": "ONCE",
+     "classification": "RECURRING_ADMINISTRATION",
+     "humanKind": "AUTOMATIC",
+     "requires": [
+      {
+       "type": "MANIFEST_SCHEDULED_TRIGGER",
+       "key": "ft-collection-pump"
+      },
+      {
+       "type": "PUMP_STEP",
+       "step": "B.generateBriefings"
+      },
+      {
+       "type": "UI_KEY",
+       "key": "ft_setCollectionFlags_v1"
+      }
+     ],
+     "realUserActions": 0,
+     "secondsBasis": "NONE",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": null
+    },
+    {
+     "taskId": "w7-f-001",
+     "description": "Open the stored briefing to read it",
+     "role": "MANAGEMENT",
+     "activeSeconds": 30,
+     "occurrences": 1,
+     "period": "QUARTER",
+     "classification": "EVIDENCE_ASSEMBLY",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "BRIEFING_READ_SURFACE"
+      }
+     ],
+     "realUserActions": 1,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    }
+   ]
+  },
+  {
+   "id": "W8",
+   "title": "Evidence-pack preparation",
+   "anchorFeature": "resolver:ft_exportOpen_v1",
+   "controlsSource": "DOM_CATALOGUE",
+   "pain": [
+    "P07",
+    "P04"
+   ],
+   "manual": [
+    {
+     "taskId": "w8-m-001",
+     "description": "Export user list and group memberships for the period",
+     "role": "AUDITOR",
+     "activeSeconds": 300,
+     "occurrences": 1,
+     "period": "QUARTER",
+     "classification": "EVIDENCE_ASSEMBLY",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     },
+     "controls": [
+      "account-types",
+      "administrator-groups",
+      "customer-account-affiliation"
+     ]
+    },
+    {
+     "taskId": "w8-m-002",
+     "description": "Screenshot or copy each permission scheme",
+     "role": "AUDITOR",
+     "activeSeconds": 900,
+     "occurrences": 1,
+     "period": "QUARTER",
+     "classification": "EVIDENCE_ASSEMBLY",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     },
+     "controls": [
+      "permission-schemes",
+      "public-project-access",
+      "group-to-project-access"
+     ]
+    },
+    {
+     "taskId": "w8-m-003",
+     "description": "Hash, organise and index the files",
+     "role": "AUDITOR",
+     "activeSeconds": 600,
+     "occurrences": 1,
+     "period": "QUARTER",
+     "classification": "EVIDENCE_ASSEMBLY",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     }
+    },
+    {
+     "taskId": "w8-m-004",
+     "description": "Write the period summary document",
+     "role": "AUDITOR",
+     "activeSeconds": 600,
+     "occurrences": 1,
+     "period": "QUARTER",
+     "classification": "EVIDENCE_ASSEMBLY",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     }
+    }
+   ],
+   "firsttry": [
+    {
+     "taskId": "w8-f-001",
+     "description": "Select Download pack for the snapshot of the period",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 5,
+     "occurrences": 1,
+     "period": "QUARTER",
+     "classification": "EVIDENCE_ASSEMBLY",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "DOM_CONTROL",
+       "selector": ".ft-history-export-btn"
+      }
+     ],
+     "realUserActions": 1,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "DOM_DRIVEN",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    },
+    {
+     "taskId": "w8-f-002",
+     "description": "Run the offline verifier on the downloaded pack (outside Jira, ASSUMED to include locating the file)",
+     "role": "AUDITOR",
+     "activeSeconds": 60,
+     "occurrences": 1,
+     "period": "QUARTER",
+     "classification": "EVIDENCE_ASSEMBLY",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "OFFLINE_VERIFIER"
+      }
+     ],
+     "realUserActions": 1,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "VERIFIER_DRIVEN",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    }
+   ]
+  },
+  {
+   "id": "W9",
+   "title": "Troubleshooting and recovery",
+   "anchorFeature": "resolver:ft_getSupportDetails_v1",
+   "controlsSource": "LISTED",
+   "controls": {
+    "before": [
+     "change-diff-against-last-known"
+    ],
+    "after": [
+     "change-diff-against-last-known"
+    ]
+   },
+   "pain": [
+    "P03",
+    "P06"
+   ],
+   "honestyNote": "FirstTry is read-only: it never restores Jira configuration, so the human restore step stays. Identity erasure is added administrator work that has no manual counterpart.",
+   "manual": [
+    {
+     "taskId": "w9-m-001",
+     "description": "Per incident: diff the current configuration against the last known state by hand (2 per year, ASSUMED)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 2400,
+     "occurrences": 2,
+     "period": "YEAR",
+     "classification": "TROUBLESHOOTING_RECOVERY",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Author estimate for a competent Jira administrator on REF-SITE-A; NOT measured, no external source."
+     }
+    }
+   ],
+   "firsttry": [
+    {
+     "taskId": "w9-f-001",
+     "description": "Per incident: open the change-between-collections view (select view, show) (2 per year, ASSUMED)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 30,
+     "occurrences": 2,
+     "period": "YEAR",
+     "classification": "TROUBLESHOOTING_RECOVERY",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_getDriftMonitor_v1"
+      },
+      {
+       "type": "UI_KEY",
+       "key": "ft_getReviewViews_v1"
+      }
+     ],
+     "realUserActions": 2,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    },
+    {
+     "taskId": "w9-f-002",
+     "description": "Per incident: download support details when asking for help (1 per year, ASSUMED)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 15,
+     "occurrences": 1,
+     "period": "YEAR",
+     "classification": "TROUBLESHOOTING_RECOVERY",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_getSupportDetails_v1"
+      }
+     ],
+     "realUserActions": 1,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "STATIC_SOURCE",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    },
+    {
+     "taskId": "w9-f-003",
+     "description": "ADDED WORK: identity erasure when a person requests it (list, target, preview, type ERASE, confirm; 1 per year, ASSUMED)",
+     "role": "ADMINISTRATOR",
+     "activeSeconds": 90,
+     "occurrences": 1,
+     "period": "YEAR",
+     "classification": "MAINTENANCE",
+     "humanKind": "ACTIVE_HUMAN",
+     "requires": [
+      {
+       "type": "DOM_CONTROL",
+       "id": "ft-erase-confirm-btn"
+      },
+      {
+       "type": "UI_KEY",
+       "key": "ft_privacyEraseConfirm_v1"
+      }
+     ],
+     "realUserActions": 5,
+     "secondsBasis": "ASSUMED",
+     "actionEvidence": "DOM_PRESENT",
+     "assumption": {
+      "kind": "AUTHOR_ESTIMATE",
+      "note": "Seconds per action are an author estimate (reading/typing/click time); the ACTION COUNT, where marked, comes from the shipped UI source or the DOM-driven harness."
+     }
+    }
+   ]
+  }
+ ]
+}
