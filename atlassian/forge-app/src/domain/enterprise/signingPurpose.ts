@@ -17,7 +17,7 @@ import { createPublicKey, sign as edSign, verify as edVerify } from 'node:crypto
 import { canonicalJson } from './canonical';
 import { SIGNATURE_ALG, privateKeyFromSeedHex, signingKeyInfo, fingerprintOfPublicKey, keyIdOfPublicKey } from './receiptSignature';
 
-export const SIGNING_PURPOSES = ['receipt-v1', 'pack-coverage-v1', 'redaction-v1'] as const;
+export const SIGNING_PURPOSES = ['receipt-v1', 'pack-coverage-v1', 'redaction-v1', 'scoped-extract-v1'] as const;
 export type SigningPurpose = typeof SIGNING_PURPOSES[number];
 export const SIGN_DOMAIN_PREFIX = 'ft.sign.v1\n' as const;
 const HEX64 = /^[0-9a-f]{64}$/; const HEX128 = /^[0-9a-f]{128}$/; const KEY_ID = /^rk_[0-9a-f]{16}$/;
@@ -71,3 +71,9 @@ export const signRedaction = (recordDigest: string, scopeDigest: string, seedHex
   signWithPurpose('redaction-v1', { formatVersion, scopeDigest, contentDigest: recordDigest }, seedHex, generation);
 export const verifyRedaction = (recordDigest: string, scopeDigest: string, sig: unknown, opts: { trustedFingerprints?: readonly string[]; formatVersion?: number } = {}): PurposeVerdict =>
   verifyWithPurpose('redaction-v1', { formatVersion: opts.formatVersion ?? 1, scopeDigest, contentDigest: recordDigest }, sig, opts);
+
+/** R76G: signs the FINAL filtered content of a delegated scoped extract (domain-separated from the owner pack: a scoped-extract signature never verifies as a pack-coverage signature and vice versa). */
+export const signScopedExtract = (filesDigest: string, scopeDigest: string, seedHex: string, generation: number, formatVersion = 1): PurposeSignature =>
+  signWithPurpose('scoped-extract-v1', { formatVersion, scopeDigest, contentDigest: filesDigest }, seedHex, generation);
+export const verifyScopedExtractSignature = (filesDigest: string, scopeDigest: string, sig: unknown, opts: { trustedFingerprints?: readonly string[]; formatVersion?: number } = {}): PurposeVerdict =>
+  verifyWithPurpose('scoped-extract-v1', { formatVersion: opts.formatVersion ?? 1, scopeDigest, contentDigest: filesDigest }, sig, opts);

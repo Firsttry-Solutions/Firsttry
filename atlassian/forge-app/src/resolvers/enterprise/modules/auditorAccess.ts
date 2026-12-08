@@ -22,6 +22,8 @@ import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseKeyCl
 import { AUDITOR_DISABLED, auditorEvent, auditorRefusalOf, emitAuditorEvent } from '../auditorGuard';
 import { createReportingModule, defaultReportingPorts, type ReportingModulePorts } from './reporting';
 import { scopeFromGrant, scopeRevisionOf } from '../../../domain/enterprise/exportScope';
+import { signScopedFiles } from '../../../domain/enterprise/reporting/scopedExtractSigning';
+import { signingKeyInfo } from '../../../domain/enterprise/receiptSignature';
 import { buildScopedExtract, planScopedExtract, type ScopedSources } from '../../../domain/enterprise/reporting/scopedExtract';
 import { EXPORT_MAX_PAGES, EXPORT_PAGE_SCHEMA } from '../../../domain/enterprise/reporting/exportPlan';
 import { createExportSource } from '../../../infra/enterprise/exportSource';
@@ -193,7 +195,15 @@ export function createAuditorAccessModule(): EnterpriseResolverModule {
     }
     const sources: ScopedSources = { decisions: gov ? gov.decisions : null, approvals: gov ? gov.approvals : null, exceptions: gov ? gov.exceptions : null, verifications: gov ? gov.verifications : null,
       remediation: gov ? gov.remediation : null, audit: gov ? gov.audit.events : null, snapshotEvidence, packInventory: { exportableRunRef: latest }, generatedAtUtc };
-    const extract = buildScopedExtract(scope, sources); const planned = planScopedExtract(extract);
+    let extract = buildScopedExtract(scope, sources);
+    // R76G: with the signing flag ON the delegated extract is signed over its FINAL filtered content (flag ON without a usable key: an explicit UNSIGNED signature file with the reason, never silent). Flag OFF: unchanged.
+    const cov = deps.packCoverage ? deps.packCoverage(grant.tenantId, scope) : undefined;
+    if (cov) {
+      let material: { seedHex: string; generation: number } | null = null; try { material = cov.signingMaterial ? await cov.signingMaterial() : null; } catch { material = null; }
+      extract = { ...extract, files: signScopedFiles(extract.files, extract.manifest.scopeDigest, { installationDigest: cov.installationDigest, material, unsignedReason: 'SIGNING_KEY_UNAVAILABLE' }) };
+      if (material && cov.onKeyUse) { try { await cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation)); } catch { /* best effort */ } }
+    }
+    const planned = planScopedExtract(extract);
     return planned.ok ? { extract, plan: planned.plan } : null;
   }
   /** Delivery-time reauthorisation: a FRESH ledger read AFTER the content was built. The grant must still be live, export-enabled, the SAME grant revision (a scope reduction creates a new grant id). */
