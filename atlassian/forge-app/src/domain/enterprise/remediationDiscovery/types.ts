@@ -66,7 +66,7 @@ export type IssueSearch =
   | { readonly outcome: 'UNAVAILABLE'; readonly code: string };
 export interface IssueDiscoveryPort {
   /** Search AS THE VIEWER (POST /rest/api/3/search/jql returns only issues the viewer may browse). */
-  search(q: { findingId: string; projectId: string; terms: readonly string[]; cursor: string | null; limit: number; source?: SearchSource; projectKey?: string | null; ids?: readonly string[] }): Promise<IssueSearch>;
+  search(q: { findingId: string; projectId: string; terms: readonly string[]; cursor: string | null; limit: number; source?: SearchSource; projectKey?: string | null; ids?: readonly string[]; /** Batched EXPLICIT search (list view): one query for several findings. */ findingIds?: readonly string[] }): Promise<IssueSearch>;
   /** Read one issue AS THE VIEWER. `light` skips the marker (remote link) read: used for visibility re-verification before display. */
   getIssue(issueId: string, opts?: { light?: boolean }): Promise<IssueRead>;
 }
@@ -76,7 +76,7 @@ export const PROGRESS_STATES = [
 ] as const;
 export type ProgressState = typeof PROGRESS_STATES[number];
 
-export const LIMITS = Object.freeze({ MAX_LINKS: 20, MAX_OBSERVATIONS: 40, MAX_EVENTS: 40, MAX_CANDIDATES_RETURNED: 10, DEFAULT_SEARCH_LIMIT: 50, MAX_SEARCH_PAGES: 4, MAX_CONTEXT_PAGES: 2, MAX_ANCHORS: 5, MAX_RELATED_IDS: 50, MAX_VERIFIED_CANDIDATES: 5, MAX_REJECTED: 20, MAX_VIEW_REQUESTS: 60 });
+export const LIMITS = Object.freeze({ MAX_LINKS: 20, MAX_OBSERVATIONS: 40, MAX_EVENTS: 40, MAX_CANDIDATES_RETURNED: 10, DEFAULT_SEARCH_LIMIT: 50, MAX_SEARCH_PAGES: 4, MAX_CONTEXT_PAGES: 2, MAX_ANCHORS: 5, MAX_RELATED_IDS: 50, MAX_VERIFIED_CANDIDATES: 5, MAX_REJECTED: 20, MAX_VIEW_REQUESTS: 60, LIST_PAGE_SIZE: 8, LIST_VIEW_REQUESTS: 40, LIST_DEEP_ITEMS: 2, LIST_MAX_SCAN: 300 });
 
 export interface TaskLink {
   /** Id only. The key, summary and status of the task are NEVER stored: they are shown only from a fresh read by the viewer. */
@@ -95,3 +95,7 @@ export interface LinkLedger {
   readonly rejected?: readonly string[];
   readonly observations: readonly Observation[]; readonly events: readonly ResolutionEvent[];
 }
+
+/** A finding of the current campaign as the list view sees it (server-side data only). */
+export interface ListedFinding { readonly item: import('../decisions/ports').ReviewItemView; readonly severity: string; readonly exposure: number; readonly decided: boolean }
+export interface FindingListPort { findings(): Promise<{ readonly campaignId: string | null; readonly findings: readonly ListedFinding[]; readonly truncated: boolean }> }

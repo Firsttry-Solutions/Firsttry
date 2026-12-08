@@ -90,6 +90,10 @@ export function viewerIssueReader(request: ViewerRequest, gov: Governed, opts: {
         const ids = (s.ids ?? []).filter(x => /^[0-9]{1,18}$/.test(x)).slice(0, LIMITS.MAX_RELATED_IDS);
         if (ids.length === 0) return { outcome: 'OK', issues: [], nextCursor: null };
         jql = `id in (${ids.join(',')}) ORDER BY updated DESC`;
+      } else if (s.findingIds && s.findingIds.length > 0) {
+        // list view: ONE query for the findings of a page (bounded), instead of one per finding
+        const ids = [...new Set(s.findingIds.map(q))].slice(0, LIMITS.LIST_PAGE_SIZE);
+        jql = `(labels in (${ids.map(i => DQ + DISCOVERY_CONVENTIONS.labelPrefix + i + DQ).join(',')}) OR ${ids.map(i => 'text ~ ' + DQ + BSL + DQ + i + BSL + DQ + DQ).join(' OR ')}) ORDER BY updated DESC`;
       } else jql = `(labels = "${DISCOVERY_CONVENTIONS.labelPrefix}${id}" OR text ~ "\\"${id}\\"") ORDER BY updated DESC`;
       const body = JSON.stringify({ jql, maxResults: Math.min(s.limit, 100), fields: FIELDS, properties: [DISCOVERY_CONVENTIONS.issuePropertyKey], ...(s.cursor ? { nextPageToken: s.cursor } : {}) });
       const o = await run('search/jql', () => request('/rest/api/3/search/jql', { method: 'POST', headers: H, body }));

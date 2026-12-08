@@ -9,17 +9,25 @@ import { ENTERPRISE_MODULES } from '../../../../src/resolvers/enterprise/modules
 const ITEM = `rvw_${'1'.repeat(32)}`;
 const base: FindingTaskView = { reviewItemId: ITEM, findingId: 'F', state: 'NO_LINK', confidence: 'AMBIGUOUS', requiresHumanConfirmation: true, task: null, candidates: [], hiddenTaskMayExist: false, reopenSignal: false, recurrenceOfIssueKey: null, reasons: ['MULTIPLE_PLAUSIBLE_MATCHES'], searchComplete: true, version: 0, linkSource: null, linkSignals: [] };
 const cand = (id: string, key: string, summary: string) => ({ issueId: id, issueKey: key, summary, statusCategory: 'TODO', resolved: false, confidence: 'AMBIGUOUS' as const, reasons: ['RESOURCE_TERM'], score: 4, evidenceHashMatches: null });
-const handlers = () => ({ onFind: vi.fn(), onRefresh: vi.fn(), onConfirm: vi.fn(), onReject: vi.fn() });
+const handlers = () => ({ onLoad: vi.fn(), onFind: vi.fn(), onRefresh: vi.fn(), onConfirm: vi.fn(), onReject: vi.fn() });
 beforeEach(() => { document.body.innerHTML = ''; });
 
 describe('RemediationSection', () => {
-  it('has a labelled region, a labelled input, native buttons and a polite status line; submitting a malformed id calls nothing', () => {
+  it('has a labelled region, a polite status line and NO review item id input; rows load on their own and pagination is a native button', () => {
     const h = handlers(); const s = renderRemediationSection(h); document.body.appendChild(s.root);
     expect(s.root.getAttribute('aria-labelledby')).toBe('ft-rem-title'); expect(s.root.querySelector('h3')!.textContent).toBe('Existing corrective tasks');
-    const input = s.root.querySelector('input')!; expect(s.root.querySelector(`label[for="${input.id}"]`)).not.toBeNull();
+    expect(s.root.querySelector('input')).toBeNull(); expect(s.root.querySelector('form')).toBeNull();
     expect(s.status.getAttribute('role')).toBe('status'); expect(s.status.getAttribute('aria-live')).toBe('polite');
-    input.value = 'not an id'; s.root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true })); expect(h.onFind).not.toHaveBeenCalled(); expect(s.status.textContent).toMatch(/review item id/i);
-    input.value = ITEM; s.root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true })); expect(h.onFind).toHaveBeenCalledWith(ITEM);
+    const row = (n: string, checked: string, extra: object = {}) => { const v = { ...base, reviewItemId: `rvw_${n.repeat(32)}` }; return { ...v, display: buildRemediationDisplay(v), severity: 'HIGH', projectId: '10001', checked, suggestionCount: 2, decisionNeeded: 'CONFIRM_TASK', evidenceRef: { snapshotId: '100', collectedAtUtc: 'T', contentHash: 'h' }, ...extra }; };
+    s.showList({ rows: [row('1', 'SUGGESTIONS'), row('2', 'FULL')], nextCursor: '2', total: 4 }, false);
+    expect(s.root.querySelectorAll('[data-item]')).toHaveLength(2); expect(s.root.textContent).toMatch(/2 possible task\(s\) found/); expect(s.root.textContent).toMatch(/A person should confirm/);
+    const check = [...s.root.querySelectorAll('button')].filter((b) => b.textContent === 'Check this finding'); expect(check).toHaveLength(1);
+    check[0].click(); expect(h.onFind).toHaveBeenCalledWith(`rvw_${'1'.repeat(32)}`);
+    [...s.root.querySelectorAll('button')].find((b) => b.textContent === 'Show more findings')!.click(); expect(h.onLoad).toHaveBeenCalledWith('2');
+    s.showList({ rows: [row('3', 'LINKED'), { ...row('1', 'FULL') }], nextCursor: null, total: 4 }, true);   // append: a duplicate row is never drawn twice
+    expect(s.root.querySelectorAll('[data-item]')).toHaveLength(3); expect(s.root.textContent).not.toMatch(/Show more findings/);
+    s.showList({ rows: [], nextCursor: null, total: 0 }, false); expect(s.status.textContent).toMatch(/No findings/);
+    s.showList({ nope: 1 }, false); expect(s.status.textContent).toMatch(/could not be listed/);
     expect([...s.root.querySelectorAll('button')].every((b) => b.getAttribute('type') !== null)).toBe(true);
   });
   it('draws the server display through the existing review panel and one Confirm button per suggested task; clicking confirms exactly that issue id', () => {
@@ -42,7 +50,7 @@ describe('RemediationSection', () => {
     const s = renderRemediationSection(handlers()); document.body.appendChild(s.root);
     const data = { ...base, state: 'TASK_NOT_VISIBLE' as const, hiddenTaskMayExist: true, confidence: 'NONE' as const, requiresHumanConfirmation: false };
     s.show({ ...data, display: buildRemediationDisplay(data) }, ITEM);
-    expect(s.root.textContent).toMatch(/A corrective task may exist that you cannot see/); expect([...s.root.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Find existing corrective tasks']);
+    expect(s.root.textContent).toMatch(/A corrective task may exist that you cannot see/); expect([...s.root.querySelectorAll('button')].map((b) => b.textContent)).toEqual([]);
   });
   it('an automatic link offers reject and a fresh-evidence check; a malformed display or malformed candidate renders nothing invented', () => {
     const h = handlers(); const s = renderRemediationSection(h); document.body.appendChild(s.root);
