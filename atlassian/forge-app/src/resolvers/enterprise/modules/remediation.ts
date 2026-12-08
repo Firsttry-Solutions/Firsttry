@@ -15,7 +15,7 @@
 import { attributionRefusal } from '../../../domain/enterprise/actionAttribution';
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { isoFromMs, loadLedger, currentDecision } from '../../../domain/enterprise/decisions';
-import { parseShard, priorityEntryOf, priorityShardKey, PRIORITY_SHARD_SIZE } from '../../../domain/enterprise/campaigns/priorityIndex';
+import { parseManifest, parseShard, priorityEntryOf, priorityManifestKey, priorityShardKey, PRIORITY_SHARD_SIZE } from '../../../domain/enterprise/campaigns/priorityIndex';
 import { LIMITS, RemediationDiscoveryService, ledgerKey, scopedSubjectKey, SECTION_DISPLAY_ORDER, SECTION_TEXT, buildRemediationDisplay, describeLimits, describeListCoverage, type FindingContext, type FindingTaskView, type IssueDiscoveryPort, type ListedFinding, type ListIndexEntry, type Outcome } from '../../../domain/enterprise/remediationDiscovery';
 import { createOutcomeEvidencePort, createReviewItemPort, loadItemRecord, type CampaignRecordReader, loadCampaignRecord, INDEX_KEY, SNAPSHOT_KEY } from '../../../infra/enterprise/decisionPorts';
 import { CAMPAIGN_HEAD_PREFIX } from '../../../domain/enterprise/campaigns/service';
@@ -31,6 +31,8 @@ import { createActorLinkStore } from '../../../infra/enterprise/actorLinkStore';
 import { readHumanVerificationList, type HumanVerificationItem } from '../../../infra/enterprise/autoVerificationStep';
 import { latestCommittedRun } from '../../../infra/enterprise/pumpMaintenance';
 import { currentVerificationPolicy } from '../../../infra/enterprise/verificationPolicy';
+import { resolveVerificationPolicy } from '../../../infra/enterprise/customerVerificationPolicy';
+import { policySummary } from '../../../domain/enterprise/verificationPolicy';
 import { findingScopeOf, resourceTermsOf, remediationSubjectOf } from '../../../infra/enterprise/remediationSubject';
 export { remediationSubjectOf };
 import { createCorrectiveLinkPort } from '../../../infra/enterprise/correctiveLinkPort';
@@ -123,8 +125,11 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
           const c = await currentCampaign(campaigns); if (!c) return { campaignId: null, entries: [], campaignItems: 0, unreadable: 0, truncated: false };
           const ids = c.itemRecordIds.slice(0, LIMITS.LIST_MAX_SCAN); const entries: ListIndexEntry[] = []; let unreadable = 0;
           // R76: the incrementally maintained priority index first (one read per 25 items); a chunk whose shard is absent, corrupt or for another item set (a campaign created before the index existed) falls back to its item records
-          const chunks = Math.ceil(ids.length / PRIORITY_SHARD_SIZE); const missing: string[] = [];
-          for (let k = 0; k < chunks; k += INDEX_CHUNK) {
+          // R76c: the index is used only once the campaign's manifest (written LAST, after every shard verified) is valid for this campaign, item set and item count; until then (a campaign created before the
+          // index, or backfill in progress or interrupted) every chunk is read from the item records. A campaign beyond the scan cap is never sealed for its tail, so it is read from the records too.
+          const sealed = ids.length === c.itemRecordIds.length && parseManifest(await campaigns.get(priorityManifestKey(c.rootRecordId)), c.rootRecordId, c.scopeResolution.itemSetHash, ids.length) !== null;
+          const chunks = Math.ceil(ids.length / PRIORITY_SHARD_SIZE); const missing: string[] = sealed ? [] : [...ids];
+          for (let k = 0; sealed && k < chunks; k += INDEX_CHUNK) {
             const part = await Promise.all(Array.from({ length: Math.min(INDEX_CHUNK, chunks - k) }, async (_, o) => {
               const chunk = k + o; const want = ids.slice(chunk * PRIORITY_SHARD_SIZE, (chunk + 1) * PRIORITY_SHARD_SIZE);
               return { want, got: parseShard(await campaigns.get(priorityShardKey(c.rootRecordId, chunk)), c.rootRecordId, c.scopeResolution.itemSetHash, chunk, want) };
@@ -180,9 +185,11 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
    * budget, is never listed and never counted (no restricted information leaves). Incomplete enumeration is stated. The action is the existing ft_submitVerification_v1 (authorised again by the server).
    */
   const HV_PROJECT_CHECKS = 20;
-  async function humanVerificationFor(d: EnterpriseDeps, request: unknown): Promise<Envelope> {
+  async function humanVerificationFor(d: EnterpriseDeps, request: unknown, call?: EnterpriseCall): Promise<Envelope> {
     const governance = d.governance ?? unwired('governance'); const campaigns = readThrough(d.campaigns ?? unwired('campaigns'));
-    const read = await readHumanVerificationList({ kv: d.kv, clock: d.clock, governance, campaigns, policy: currentVerificationPolicy, latestRun: () => latestCommittedRun(d.kv), hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
+    const viewer = call?.attribution?.persistable ? call.attribution.storedActor : undefined;   // R76b: THIS viewer's own independence is assessed; nobody else's identity is returned
+    const effective = await resolveVerificationPolicy(d.kv);
+    const read = await readHumanVerificationList({ kv: d.kv, clock: d.clock, governance, campaigns, ...(viewer ? { viewer } : {}), policy: () => currentVerificationPolicy(d.kv), latestRun: () => latestCommittedRun(d.kv), hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
     const reasons = new Set(read.incompleteReasons);
     const reader = provider(request, d, { maxRequests: HV_PROJECT_CHECKS + 2 }); const visible = new Map<string, boolean>(); let checks = 0;
     const canSee = async (projectId: string): Promise<boolean> => {
@@ -194,7 +201,7 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
     };
     const items: HumanVerificationItem[] = []; for (const it of read.items) if (await canSee(it.projectId)) items.push(it);
     const incomplete = reasons.size > 0;
-    return { heading: 'Decisions awaiting independent verification', items, shown: items.length, total: items.length, incomplete, incompleteReasons: [...reasons].sort(),
+    return { heading: 'Decisions awaiting independent verification', policy: { source: effective.source, version: effective.version, summary: policySummary(effective.source, effective.version), fallbackReason: effective.fallbackReason }, items, shown: items.length, total: items.length, incomplete, incompleteReasons: [...reasons].sort(),
       note: incomplete ? 'This list may be incomplete; the count is a lower bound.' : 'FirstTry observed these corrections in stored evidence. A machine observation is not an independent attestation: only the final decision is yours.' };
   }
   const discover: EnterpriseHandler = async (request, call) => {
@@ -204,7 +211,7 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
       if (p.reviewItemId !== undefined || p.cursor !== undefined || (p.page !== undefined && typeof p.page !== 'string')) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
       const b = build(d, request, call, { maxRequests: LIST_VIEW_REQUESTS });
       const env = envelope(d, await b.svc.list(b.auth, { cursor: typeof p.page === 'string' ? p.page : null }), 'campaign');
-      if (env.ok === true && p.page === undefined) { const dd = env.data as Record<string, unknown>; dd.humanVerification = await humanVerificationFor(d, request).catch(() => ({ heading: 'Decisions awaiting independent verification', items: [], shown: 0, total: 0, incomplete: true, incompleteReasons: ['LIST_UNAVAILABLE'], note: 'This list could not be read now.' })); }
+      if (env.ok === true && p.page === undefined) { const dd = env.data as Record<string, unknown>; dd.humanVerification = await humanVerificationFor(d, request, call).catch(() => ({ heading: 'Decisions awaiting independent verification', items: [], shown: 0, total: 0, incomplete: true, incompleteReasons: ['LIST_UNAVAILABLE'], note: 'This list could not be read now.' })); }
       return env;
     }
     if (p.list !== undefined || p.page !== undefined) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);

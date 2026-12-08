@@ -151,7 +151,7 @@ export async function dependencyIntel(kv: KvStore, query: { kind: ImpactKind; na
 }
 
 /** The deep descriptor of a run: the committed descriptor plus the evaluated projects' permission facts, so the EXISTING drift engine compares grants as well as projects and accounts. */
-async function deepDescriptor(kv: KvStore, runId: string, nowIso: string): Promise<CommittedEvidenceDescriptor | null> {
+export async function deepDescriptor(kv: KvStore, runId: string, nowIso: string): Promise<CommittedEvidenceDescriptor | null> {
   const base = await descriptorOfRun(kv, runId, nowIso); if (!base) return null;
   const snap = await materializeShardedSnapshot(kv, runId); if (snap.status !== 'OK') return null;
   const g = snap.snapshot.accessGrants as { projects: ProjectAccess[] };

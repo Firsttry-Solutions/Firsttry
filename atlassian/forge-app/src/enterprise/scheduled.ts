@@ -11,6 +11,7 @@ import { kvs, Filter, FilterConditions } from '@forge/kvs';
 import { randomBytes } from 'crypto';
 import { forgeCollectionPorts } from '../infra/enterprise/collectionForge';
 import { createForgeGovernanceStore } from '../infra/enterprise/governanceStore';
+import { fencedKvs } from '../infra/enterprise/deletionFence';
 import { createCampaignKv } from '../infra/enterprise/campaignKv';
 import { createEphemeralSealingKeyProvider, createInvocationSealer } from '../infra/enterprise/sealer';
 import { normalizeInstallation } from '../domain/enterprise/assurance/authorize';
@@ -18,6 +19,8 @@ import type { GovernanceStore } from '../domain/enterprise/decisions/ports';
 import { currentVerificationPolicy } from '../infra/enterprise/verificationPolicy';
 import { createCorrectiveLinkPort } from '../infra/enterprise/correctiveLinkPort';
 import { remediationSubjectOf } from '../infra/enterprise/remediationSubject';
+import { privacyMaintenanceStep } from '../infra/enterprise/privacyMaintenanceStep';
+import { createActorLinkStore } from '../infra/enterprise/actorLinkStore';
 import { withLicenceFallback } from '../infra/enterprise/licenceComposition';
 import { LICENCE_FALLBACK_BUILD } from '../infra/enterprise/licenceBuildConfig';
 import { forgeRequestAtlassian } from '../infra/enterprise/licenceForge';
@@ -44,9 +47,10 @@ export const composeMaintenance = (ports: CollectionPorts, context: unknown, gov
   const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));   // per-invocation CSPRNG key; nothing persisted
   const system = createSystemAuthority({ sealer, tenantId: normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext), invocationId: sealer.seal('invocation-id:v1').slice(0, 32), clock: ports.clock });
   const campaigns = createCampaignKv(ports.kv);
-  return runPumpMaintenance({ system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, ...(mode ? { mode } : {}), verificationPolicy: currentVerificationPolicy, hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
+  const privacy = () => privacyMaintenanceStep({ erasure: { store: governance, kv: ports.kv, links: createActorLinkStore(ports.kv), clock: ports.clock, random: (n: number) => Uint8Array.from(randomBytes(n)) } });   // R76 B: FREE_FLOOR resume of an interrupted identity erasure
+  return runPumpMaintenance({ privacy, system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, ...(mode ? { mode } : {}), verificationPolicy: () => currentVerificationPolicy(ports.kv), hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
 };
-const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
+const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
 
 /** R76: the licence fallback is attached here and only here, and only when the build switch is on (off in production: `withLicenceFallback` then returns the ports unchanged). It must run before the pump gate, so it wraps the ports, ahead of `composeMaintenance`. */
 export const composePorts = async (context: unknown): Promise<CollectionPorts> =>

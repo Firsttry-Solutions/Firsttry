@@ -92,7 +92,8 @@ export function harness(over: { config?: Partial<DecisionConfig>; item?: Partial
     plan(o = {}, auth = ctx(ACTOR_A)) {
       return h.call('saveRemediation', auth, { reviewItemId: ITEM_1, status: 'OPEN', ownerSlot: 'owner-platform', deadlineUtc: iso(clock.t + 30 * DAY), priority: 'HIGH', instructionsKey: 'remediation.anyone-browse.v1', ...o });
     },
-    verify(obs, o = {}, auth = ctx(ACTOR_A)) {
+    // R76b: the default attesting person is ACTOR_B (the planner/decider is ACTOR_A): a self-review is refused by the independence rule, so the default fixture attestation is independent
+    verify(obs, o = {}, auth = ctx(ACTOR_B)) {
       observations.push(obs);
       return h.call('submitVerification', auth, { reviewItemId: ITEM_1, candidateSnapshotId: '200', ...o });
     },

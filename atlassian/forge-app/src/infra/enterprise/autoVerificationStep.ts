@@ -25,10 +25,12 @@ import { sha256Hex, parseUtcIso } from '../../domain/enterprise/canonical';
 import { SYSTEM_JOB_ACTOR } from '../../domain/enterprise/actorRef';
 import { createGovernanceRecord, deriveRecordId, type GovernanceRecord } from '../../domain/enterprise/governanceRecord';
 import {
-  DEFAULT_DECISION_CONFIG, attestationRequirementOf, exceptionLifecycle, currentException, currentRemediation, evaluateVerification, isoFromMs, latestConclusiveVerification, latestVerification, loadLedger, payloadOf,
+  DEFAULT_DECISION_CONFIG, verificationRequirementOf, exceptionLifecycle, currentException, currentRemediation, evaluateVerification, isoFromMs, latestConclusiveVerification, latestVerification, loadLedger, payloadOf,
   remediationFingerprint, validateDecisionConfig, validatorOpts, verificationFingerprint,
   verificationModeOf, type DecisionConfig, type ExceptionPayload, type GovernanceStore, type RemediationPayload, type RemediationPriority, type VerificationPayload,
 } from '../../domain/enterprise/decisions';
+import { DEFAULT_POLICY_REF, assessIndependence, hasRiskAcceptance, involvedFromLedger, whyRequired, WHO_CANNOT_REVIEW, REVIEWER_TEXT, type Independence, type VerificationPolicyRef, type VerificationRequirement } from '../../domain/enterprise/verificationPolicy';
+import type { ActorRef } from '../../domain/enterprise/actorRef';
 import { CAMPAIGN_HEAD_PREFIX } from '../../domain/enterprise/campaigns/service';
 import { isAlreadyExists } from '../kvlock';
 import { appendWithRetry, type CommittedRunRef } from './decisionMaintenance';
@@ -77,6 +79,10 @@ export interface HumanVerificationItem {
   /** Prepared by FirstTry from stored evidence; never an attestation. */
   readonly preparedBy: 'MACHINE_OBSERVATION'; readonly markedAtUtc: string;
   readonly remainingDecision: string;
+  /** R76b: the requirement under the policy in force, WHY independent review is needed, who cannot review, and (for the viewing person only) whether THEY can. No identities. */
+  readonly requirement: { readonly humanRequired: boolean; readonly independenceRequired: boolean; readonly controlClass: string; readonly mandatory: boolean; readonly reasons: readonly string[] };
+  readonly whyIndependent: string; readonly whoCannotReview: string;
+  readonly reviewer: { readonly state: Independence | 'NOT_ASSESSED'; readonly text: string; /** Decided here: false when independent review is required and THIS viewer is not shown to be independent. */ readonly canAttest: boolean };
   /** Ledger head version read now: the existing submitVerification action needs it (optimistic concurrency); a change in between is a CONFLICT, never an overwrite. */
   readonly headVersion: number;
 }
@@ -96,7 +102,7 @@ const REMAINING_DECISION = 'FirstTry observed the finding absent in stored evide
  * requires a person, an accepted risk, a stale observation (state STALE_EVIDENCE, not approvable) and an unreadable ledger all change or remove the entry. Stored evidence and ledger only: NO Jira read.
  * Viewer authority (who may see which project) is applied by the caller; this function returns ids and machine evidence references only. Incomplete enumeration is disclosed, never silent.
  */
-export async function readHumanVerificationList(p: { kv: KvStore; governance: GovernanceStore; campaigns?: CampaignRecordReader; clock: Clock; policy?: () => Promise<DecisionConfig | null>; latestRun?: () => Promise<CommittedRunRef | null>; hasCorrectiveLink?: (reviewItemId: string) => Promise<boolean> }): Promise<HumanVerificationRead> {
+export async function readHumanVerificationList(p: { kv: KvStore; governance: GovernanceStore; campaigns?: CampaignRecordReader; clock: Clock; /** The viewing person's trusted actor ref (server-derived); absent = independence not assessed for a viewer. */ viewer?: ActorRef; policy?: () => Promise<DecisionConfig | null>; latestRun?: () => Promise<CommittedRunRef | null>; hasCorrectiveLink?: (reviewItemId: string) => Promise<boolean> }): Promise<HumanVerificationRead> {
   const dropped: Record<string, number> = {}; const drop = (k: string): void => { dropped[k] = (dropped[k] ?? 0) + 1; };
   const reasons = new Set<string>();
   const raw = p.policy ? await p.policy() : DEFAULT_DECISION_CONFIG;
@@ -125,7 +131,8 @@ export async function readHumanVerificationList(p: { kv: KvStore; governance: Go
       const exc = currentException(records); const excP = exc ? payloadOf<ExceptionPayload>(exc) : null;
       if (excP && !excP.revoked && ['ACTIVE', 'REVIEW_DUE'].includes(exceptionLifecycle(excP, nowMs))) { drop('ACCEPTED_RISK'); continue; }
       const priority = remP ? remP.priority : null; const findingId = need.findingId ?? '';
-      if (attestationRequirementOf(config, priority, findingId) !== 'HUMAN_REQUIRED') { drop('POLICY_NOW_MACHINE_ALLOWED'); continue; }   // the policy changed: the pump decides next run, never a person's click
+      const requirement = verificationRequirementOf(config, priority, findingId, hasRiskAcceptance(records));
+      if (!requirement.humanRequired) { drop('POLICY_NOW_MACHINE_ALLOWED'); continue; }   // the policy changed: the pump decides next run, never a person's click
       // recurrence: newer committed evidence than the marker's run is re-observed (stored evidence only); the finding present again is not "needed"
       let ev = need.evidence ?? null;
       if (run && evidence && items && run.runId !== need.runId) {
@@ -140,7 +147,10 @@ export async function readHumanVerificationList(p: { kv: KvStore; governance: Go
       const collected = ev ? parseUtcIso(ev.collectedAtUtc) : null;
       const fresh = collected !== null && Number.isFinite(collected) && collected <= nowMs && nowMs - collected <= config.verificationMaxAgeMs;
       valid++;
+      const viewerState: Independence | 'NOT_ASSESSED' = p.viewer ? assessIndependence(p.viewer, involvedFromLedger(records)).result : 'NOT_ASSESSED';
       if (out.length < HUMAN_LIST.MAX_ITEMS) out.push({ reviewItemId: need.reviewItemId, findingId, projectId: need.projectId ?? 'SITE', priority, state: fresh ? 'AWAITING_ATTESTATION' : 'STALE_EVIDENCE', evidence: ev, preparedBy: 'MACHINE_OBSERVATION', markedAtUtc: need.markedAtUtc, headVersion: l.ledger.version,
+        requirement: { humanRequired: requirement.humanRequired, independenceRequired: requirement.independenceRequired, controlClass: requirement.controlClass, mandatory: requirement.mandatory, reasons: requirement.reasons },
+        whyIndependent: whyRequired(requirement), whoCannotReview: requirement.independenceRequired ? WHO_CANNOT_REVIEW : '', reviewer: { state: requirement.independenceRequired ? viewerState : 'NOT_ASSESSED', text: requirement.independenceRequired ? REVIEWER_TEXT[viewerState] : '', canAttest: !requirement.independenceRequired || viewerState === 'INDEPENDENT' },
         remainingDecision: fresh ? REMAINING_DECISION : 'The prepared evidence is no longer fresh: it cannot be attested. The next collection prepares fresh evidence; nothing is asked of you now.' });
     }
   } while (cursor);
@@ -165,7 +175,7 @@ export async function autoVerificationStep(p: AutoVerificationPorts): Promise<St
   const raw = p.policy ? await p.policy() : DEFAULT_DECISION_CONFIG;
   if (raw === null) return { skip: 'POLICY_UNAVAILABLE' };
   const pol = validateDecisionConfig(raw); if (!pol.ok) return { skip: 'POLICY_INVALID' };
-  const config = pol.value;
+  const config = pol.value; const pref: VerificationPolicyRef = config.verificationAttestation?.policyRef ?? DEFAULT_POLICY_REF;
   if ((await p.campaigns.listKeys(CAMPAIGN_HEAD_PREFIX, null, 1)).keys.length === 0) return null;   // idle: no review item exists
   const run = await p.latestRun(); if (run === null) return { skip: 'NO_COMMITTED_EVIDENCE' };
   const nowMs = p.clock.nowMs(); const created = parseUtcIso(run.createdAtUtc) as number;
@@ -197,7 +207,8 @@ export async function autoVerificationStep(p: AutoVerificationPorts): Promise<St
       bump(t, verdict.outcome === 'STILL_PRESENT' || verdict.outcome === 'REGRESSED' ? 'STILL_PRESENT' : why.includes('EVIDENCE_STALE') ? 'UNVERIFIED_STALE' : why.some((c) => /^DATASET_NOT_COMPLETE|COVERAGE|EVIDENCE_(LEGACY|TRUNCATED)|PROJECT_IDENTITY|SCHEDULED_APP_INCOMPLETE/.test(c)) ? 'UNVERIFIED_INCOMPLETE' : 'UNVERIFIED');
       continue;
     }
-    if (attestationRequirementOf(config, remP ? remP.priority : null, item.findingId) === 'HUMAN_REQUIRED') {
+    const requirement = verificationRequirementOf(config, remP ? remP.priority : null, item.findingId, hasRiskAcceptance(records));
+    if (requirement.humanRequired) {
       const need: HumanVerificationNeed = { reviewItemId: itemId, runId: run.runId, candidateSnapshotId: run.snapshotId, markedAtUtc: isoFromMs(nowMs), findingId: item.findingId, projectId: item.projectId, priority: remP ? remP.priority : null,
         ...(verdict.evidence ? { evidence: { snapshotId: verdict.evidence.snapshotId, contentHash: verdict.evidence.contentHash, collectedAtUtc: verdict.evidence.collectedAtUtc } } : {}) };
       const have = await p.kv.get(needKey(itemId)) as HumanVerificationNeed | undefined;
@@ -216,6 +227,7 @@ export async function autoVerificationStep(p: AutoVerificationPorts): Promise<St
           observedIn: { snapshotId: item.observedIn.snapshotId, contentHash: item.observedIn.contentHash, collectedAtUtc: item.observedIn.collectedAtUtc }, evidence: verdict.evidence, policyVersion: item.policyVersion,
           priorVerification: lc ? { recordId: lc.recordId, contentHash: lc.contentHash } : null, remediation: remHead ? { recordId: remHead.recordId, contentHash: remHead.contentHash } : null,
           requestFingerprint: verificationFingerprint({ reviewItemId: itemId, candidateSnapshotId: run.snapshotId }), verificationMode: 'MACHINE_OBSERVED',
+          verificationPolicy: { source: pref.source, policyId: pref.policyId, version: pref.version, contentHash: pref.contentHash, humanRequired: requirement.humanRequired, independenceRequired: requirement.independenceRequired, controlClass: requirement.controlClass },   // R76b: historical policy attribution
         };
         const ver = createGovernanceRecord({ kind: 'VERIFICATION', idempotencyKey: baseKey, createdAtUtc: isoFromMs(nowMs), actor: SYSTEM_JOB_ACTOR, payload: vp as unknown as Record<string, unknown>, supersedes: lastVer ? { recordId: lastVer.recordId, contentHash: lastVer.contentHash } : null }, validatorOpts);
         if (!ver.ok) return { skip: 'RECORD_INVALID' };

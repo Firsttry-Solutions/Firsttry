@@ -72,15 +72,17 @@ describe('complete deletion receipt', () => {
     const t3 = JSON.parse(JSON.stringify(rc)); t3.limitations.push({ code: 'X' }); expect(verifyDeletionReceipt(t3).ok).toBe(false);
     expect(verifyDeletionReceipt({ ...rc, contentHash: 'zz' })).toEqual({ ok: false, code: 'RECEIPT_MALFORMED' }); expect(verifyDeletionReceipt(null)).toEqual({ ok: false, code: 'RECEIPT_MALFORMED' });
   });
-  it('CONCURRENT write after the deletion pass: not claimed as DELETED; receipt lists the family; a re-run converges to a clean receipt', async () => {
-    const { w } = await seeded('r76-late'); const api = w.kvs.kvs; const orig = api.delete; let fired = false;
-    api.delete = async (k: string, ...a: any[]) => { const x = await orig.call(api, k, ...a); if (k === 'ft:delete:job:v1' && !fired) { fired = true; w.kvs.rawSet('ft:gov:v1:policy:late:0000000001', { v: 1 }); } return x; };
-    const first: any = await runToEnd(w);
-    expect(first).toMatchObject({ ok: true, status: 'DELETED_IDENTIFIED', reasonCode: 'POST_DELETION_VERIFICATION_INCOMPLETE', completeness: 'IDENTIFIED_ONLY' });
-    expect(first.receipt.result).toBe('RECORDS_REMAIN_RERUN_REQUIRED');
-    expect(first.receipt.limitations).toEqual([expect.objectContaining({ code: 'RECORDS_REMAIN_OR_WRITTEN_DURING_DELETION_RERUN_REQUIRED', count: 1 })]);
-    const second: any = await runToEnd(w);
-    expect(second).toMatchObject({ status: 'DELETED' }); expect(second.receipt.result).toBe('ALL_ENUMERATED_FAMILIES_EMPTY'); expect(w.kvs.rawKeys('')).toEqual(TOMBSTONE);
+  it('CONCURRENT write DURING verification (R76 continuation A; replaces the earlier after-close injection, which can no longer happen before the job closes): detected by the second pass, deleted, the stage restarts, and the result converges to a clean COMPLETE receipt', async () => {
+    const { w } = await seeded('r76-late'); const api = w.kvs.kvs; const orig = api.set; let fired = false;
+    api.set = async (k: string, ...a: any[]) => { const x = await orig.call(api, k, ...a); if (k === 'ft:delete:verify:v1' && !fired) { fired = true; w.kvs.rawSet('ft:gov:v1:policy:late:0000000001', { v: 1 }); } return x; };
+    const p: any = (await w.runAsync(() => call({ action: 'PREVIEW' }))).value;
+    let r: any = (await w.runAsync(() => call({ action: 'CONFIRM', confirmationToken: p.confirmationToken, typedConfirmation: 'DELETE' }))).value;
+    const seen: any[] = [];
+    for (let i = 0; i < 80 && r.status === 'IN_PROGRESS'; i++) { seen.push(r); r = (await w.runAsync(() => call({ action: 'CONTINUE' }))).value; }
+    expect(seen.some((x) => x.reasonCode === 'RECORDS_WRITTEN_DURING_DELETION' && x.deletionState === 'PARTIAL_DELETION')).toBe(true);   // the late write was DETECTED and reported, not claimed away
+    expect(r).toMatchObject({ ok: true, status: 'DELETED', deletionState: 'COMPLETE_VERIFIED_DELETION' });
+    expect(r.receipt).toMatchObject({ result: 'ALL_ENUMERATED_FAMILIES_EMPTY', deletionState: 'COMPLETE_VERIFIED_DELETION', verification: { listingPasses: 2 } });
+    expect(w.kvs.rawHas('ft:gov:v1:policy:late:0000000001')).toBe(false); expect(w.kvs.rawKeys('')).toEqual(TOMBSTONE);
   });
   it('INTERRUPTION after each sampled write: resume converges to DELETED with a clean receipt that still carries the preview before-counts; the mid-state receipt is honest', async () => {
     const probe = await seeded('r76-kp'); const b = probe.w.meter.writeOps().length; await runToEnd(probe.w); const n = probe.w.meter.writeOps().length - b; expect(n).toBeGreaterThan(20);

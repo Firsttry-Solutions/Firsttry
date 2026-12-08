@@ -54,14 +54,14 @@ describe('A3 campaign -> scoped assignment -> decision -> independent approval -
     await w.a.rt.world.advance(2 * 3_600_000);
     const candMs = w.a.rt.ports.clock.nowMs() - 60_000;
     const fixed = seedSnapshot(w.a, withoutFinding(w.base, iso(candMs)), candMs);
-    const v = await w.gcall('ft_submitVerification_v1', 'remmgr', { reviewItemId: w.itemId, candidateSnapshotId: fixed });
+    const v = await w.gcall('ft_submitVerification_v1', 'verifier', { reviewItemId: w.itemId, candidateSnapshotId: fixed });
     expect(v, JSON.stringify(v).slice(0, 500)).toMatchObject({ ok: true });
     expect(JSON.stringify(v)).toMatch(/VERIFIED/);
     // regression: the finding is present again in the next collection
     await w.a.rt.world.advance(2 * 3_600_000);
     const again = w.a.rt.ports.clock.nowMs() - 60_000;
     const back = seedSnapshot(w.a, (() => { const s = JSON.parse(JSON.stringify(w.base)); s.collection.collectedAtUtc = iso(again); s.canonicalHash = ''; s.canonicalHash = createHash('sha256').update(canonicalizeToJSON({ ...s, canonicalHash: '' })).digest('hex'); return s; })(), again);
-    const r = await w.gcall('ft_submitVerification_v1', 'remmgr', { reviewItemId: w.itemId, candidateSnapshotId: back });
+    const r = await w.gcall('ft_submitVerification_v1', 'verifier', { reviewItemId: w.itemId, candidateSnapshotId: back });
     expect(JSON.stringify(r)).toMatch(/REGRESSED|STILL_PRESENT/);
   }, 120000);
 

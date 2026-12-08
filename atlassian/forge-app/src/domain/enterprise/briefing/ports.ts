@@ -21,8 +21,9 @@ export interface ProjectVisibility { visible(projectId: string): Promise<boolean
  * R76: corrections whose absence FirstTry already observed in stored evidence and that policy says a person must attest independently. Rows are REVALIDATED when read (recurrence, freshness, policy, attestation);
  * `evidence` is the committed snapshot reference the machine observation rests on. `total` is the number of valid items, `incomplete` discloses a capped or partial enumeration.
  */
-export interface HumanVerificationRow { readonly reviewItemId: string; readonly projectId: string; readonly state: 'AWAITING_ATTESTATION' | 'STALE_EVIDENCE'; readonly evidence: RecordRef; readonly collectedAtUtc: string }
-export interface HumanVerificationOutput { readonly rows: readonly HumanVerificationRow[]; readonly total: number; readonly incomplete: boolean; readonly incompleteReasons: readonly string[] }
+export interface HumanVerificationRow { readonly reviewItemId: string; readonly projectId: string; readonly state: 'AWAITING_ATTESTATION' | 'STALE_EVIDENCE'; readonly evidence: RecordRef; readonly collectedAtUtc: string;
+  /** R76b (optional): why independent review is required (the shared sentence) and whether it is required at all. The briefing names the rule, never a person. */ readonly independenceRequired?: boolean; readonly whyIndependent?: string }
+export interface HumanVerificationOutput { /** R76b (optional): the policy in force, one sentence (source DEFAULT / CUSTOMER version / FALLBACK_STRICTEST). */ readonly policySummary?: string; readonly rows: readonly HumanVerificationRow[]; readonly total: number; readonly incomplete: boolean; readonly incompleteReasons: readonly string[] }
 export interface HumanVerificationReader { needed(): Promise<Availability<HumanVerificationOutput>> }
 
 export interface BriefingReaders {

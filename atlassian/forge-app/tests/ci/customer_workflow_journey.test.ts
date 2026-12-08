@@ -35,11 +35,12 @@ const visibleText = () => { const c = document.body.cloneNode(true) as HTMLEleme
 async function boot(): Promise<string> {
   vi.resetModules(); document.head.innerHTML = ''; document.body.innerHTML = '<div id="root"></div>';
   await import('../../src/gadget-ui/src/main');
-  for (let i = 0; i < 120; i++) { await new Promise(r => setTimeout(r, 25)); if (visibleText().length > 120) break; }
+  // R76: the poll budget was a fixed 3 s, which the cold import of the (now much larger) resolver graph exceeds on a loaded runner (empty text => 6 false failures). Poll up to 60 s; it exits as soon as the page has rendered.
+  for (let i = 0; i < 2400; i++) { await new Promise(r => setTimeout(r, 25)); if (visibleText().length > 120) break; }
   await new Promise(r => setTimeout(r, 300));
   return visibleText();
 }
-const waitFor = async (cond: () => boolean, ms = 4000) => { for (let i = 0; i < ms / 25 && !cond(); i++) await new Promise(r => setTimeout(r, 25)); };
+const waitFor = async (cond: () => boolean, ms = 30000) => { for (let i = 0; i < ms / 25 && !cond(); i++) await new Promise(r => setTimeout(r, 25)); };
 let verify: (b: Buffer) => { ok: boolean; failures: string[] };
 
 beforeAll(async () => {
@@ -50,7 +51,7 @@ beforeAll(async () => {
   HTMLAnchorElement.prototype.click = function () { downloads.push({ name: (this as any).download, bytes: new Uint8Array() }); };
 });
 
-describe('minimum release workflow, end to end through the real UI and resolvers', () => {
+describe('minimum release workflow, end to end through the real UI and resolvers', { timeout: 150_000 }, () => {
   it('1. new installation: explained, with an accessible Refresh now button', async () => {
     const text = await boot();
     expect(text).toMatch(/No evidence|No snapshot|collected yet|Refresh now/i);

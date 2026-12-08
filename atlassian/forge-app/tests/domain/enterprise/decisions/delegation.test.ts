@@ -169,7 +169,7 @@ describe('SYSTEM authority for scheduled workers (no asUser, no person)', () => 
     const clock = { nowMs: () => T0 };
     const base = { kv, clock, entitlement: 'LICENSED' as const, governance: {} as never, campaigns: {} as never };
     const denied = await runPumpMaintenance({ ...base, system: createSystemAuthority({ sealer: SEALER, tenantId: null, invocationId: INVOCATION, clock }) });
-    expect(denied.map((s) => [s.step, s.status])).toEqual([['A.reconcileDrafts', 'FAILED'], ['D.expireDueExceptions', 'FAILED'], ['H.reconcileRemediationHistory', 'FAILED'], ['R.sweepRetention', 'FAILED'], ['D.reevaluateAfterCollection', 'FAILED'], ['V.recordObservedVerification', 'FAILED'], ['E.evaluateExceptions', 'FAILED'], ['B.generateBriefings', 'FAILED'], ['C.advanceDueRecurrences', 'FAILED']]);
+    expect(denied.map((s) => [s.step, s.status])).toEqual([['A.reconcileDrafts', 'FAILED'], ['D.expireDueExceptions', 'FAILED'], ['H.reconcileRemediationHistory', 'FAILED'], ['R.sweepRetention', 'FAILED'], ['P.backfillPriorityIndex', 'FAILED'], ['D.reevaluateAfterCollection', 'FAILED'], ['V.recordObservedVerification', 'FAILED'], ['E.evaluateExceptions', 'FAILED'], ['B.generateBriefings', 'FAILED'], ['C.advanceDueRecurrences', 'FAILED']]);
     expect(denied.every((s) => s.detail === 'SYSTEM_AUTHORITY_DENIED:TENANT_MISMATCH')).toBe(true);
     expect(touched).toBe(0);
     const sa = createSystemAuthority({ sealer: SEALER, tenantId: TENANT, invocationId: INVOCATION, clock });

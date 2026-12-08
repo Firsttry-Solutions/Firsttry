@@ -69,7 +69,7 @@ export async function writePumpStatus(kv: KvStore, rec: PumpStatusRecord): Promi
 
 // ---- administrator-facing view (server-built sentences: the gadget only renders) --------------------------------------------------------------------------------------------------------------------------
 /** Steps that maintain data the installation already holds: never switchable. (A test pins this list to the FREE_FLOOR rows of PUMP_STEP_TIERS.) */
-export const ESSENTIAL_STEP_NAMES = Object.freeze(['A.reconcileDrafts', 'D.expireDueExceptions', 'H.reconcileRemediationHistory', 'R.sweepRetention'] as const);
+export const ESSENTIAL_STEP_NAMES = Object.freeze(['A.reconcileDrafts', 'D.expireDueExceptions', 'H.reconcileRemediationHistory', 'R.sweepRetention', 'P.privacyMaintenance', 'P.backfillPriorityIndex'] as const);
 export const FEATURE_CATALOG: Readonly<Record<FeatureSwitchName, { label: string; detail: string }>> = Object.freeze({
   exceptionEvaluation: { label: 'Exception evaluation', detail: 'Turns stored collection results into a list of proposed findings for review. Reads only what FirstTry already stored; changes nothing in Jira.' },
   remediationVerification: { label: 'Automatic fix verification', detail: 'Records, as an automatic observation (not a person\'s approval), that a finding is no longer present in the newest stored collection.' },

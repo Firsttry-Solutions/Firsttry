@@ -20,6 +20,7 @@ import { enumerateRunKeys, planDeletion, MAX_TRANCHE_KEYS } from '../../domain/e
 import { listAllKeys, LIST_PAGE_SIZE, type KvStore } from '../../domain/enterprise/kvPort';
 import { sha256Hex } from '../../domain/enterprise/canonical';
 import { KEY_FAMILIES, DELETION_TOOL_WIRED_FAMILIES, type KeyFamilyId } from '../../domain/enterprise/storageKeys';
+import { ALL_SECRET_KEYS, SECRET_KEY_PREFIXES } from '../../domain/enterprise/deletionCoverage';
 
 export const MAX_RUNS_PER_AUTHORISATION = 200;
 const RUN_ID = /^[A-Za-z0-9._-]{8,64}$/;
@@ -29,7 +30,13 @@ export const WIRED_FAMILIES: readonly KeyFamilyId[] = DELETION_TOOL_WIRED_FAMILI
 
 export interface ForgeDeletionPorts { kvs: any; WhereConditions: { beginsWith(p: string): unknown }; MetadataField: { EXPIRE_TIME: unknown }; Filter: new () => { and(p: string, c: unknown): unknown }; FilterConditions: { equalTo(v: unknown): unknown } }
 /** R68 (ID-1): the per-install actor secret is deleted by the FULL deletion (Forge secret storage is not a listable key space). */
-export interface SecretEraser { eraseInstallSecret(): Promise<void>; installSecretPresent?(): Promise<boolean> }
+export interface SecretEraser {
+  eraseInstallSecret(): Promise<void>; installSecretPresent?(): Promise<boolean>;
+  /** R76: deletes EVERY secret key of the registry (actor secret, keyed-reference generations, receipt-signing key generations). Idempotent. */
+  eraseAllSecrets?(): Promise<void>;
+  /** R76: direct reads of every secret key of the registry: how many were checked and how many are still present. */
+  secretsPresent?(o?: { excludeSigningKey?: boolean }): Promise<{ checked: number; present: number }>;
+}
 export interface EnterpriseRuntime { kv: KvStoreWithMeta; entityListing: boolean; secrets?: SecretEraser }
 export function buildEnterpriseRuntime(p: ForgeDeletionPorts): EnterpriseRuntime {
   const probe = p.kvs.entity('ftjob');
@@ -40,7 +47,16 @@ export function buildEnterpriseRuntime(p: ForgeDeletionPorts): EnterpriseRuntime
     get: (k: string) => gov.get(k) as Promise<unknown>, delete: (k: string) => gov.delete(k),
     async listPage(cursor: string | null, n: number, family?: string) { const pg = await gov.queryByIndex('by-family', { limit: Math.min(n, 100), cursor, ...(family && typeof (p.WhereConditions as any).equalTo === 'function' ? { where: (p.WhereConditions as any).equalTo(family) } : {}) }); return { keys: pg.records.map((r) => r.key), nextCursor: pg.nextCursor }; },
   } : undefined;
-  const secrets: SecretEraser | undefined = typeof p.kvs.deleteSecret === 'function' ? { eraseInstallSecret: async () => { await p.kvs.deleteSecret(INSTALL_SECRET_KEY); }, ...(typeof p.kvs.getSecret === 'function' ? { installSecretPresent: async () => (await p.kvs.getSecret(INSTALL_SECRET_KEY)) !== undefined } : {}) } : undefined;
+  const inChunks = async <T>(keys: readonly string[], f: (k: string) => Promise<T>): Promise<T[]> => { const out: T[] = []; for (let i = 0; i < keys.length; i += 16) out.push(...(await Promise.all(keys.slice(i, i + 16).map(f)))); return out; };
+  const secrets: SecretEraser | undefined = typeof p.kvs.deleteSecret === 'function' ? {
+    eraseInstallSecret: async () => { await p.kvs.deleteSecret(INSTALL_SECRET_KEY); },
+    // every key is attempted even when one fails (a failure in an early chunk must not leave the later keys, such as the signing key, undeleted); the failure is rethrown afterwards
+    eraseAllSecrets: async () => { let failed = 0; for (let i = 0; i < ALL_SECRET_KEYS.length; i += 16) { const r = await Promise.allSettled(ALL_SECRET_KEYS.slice(i, i + 16).map((k) => p.kvs.deleteSecret(k))); failed += r.filter((x) => x.status === 'rejected').length; } if (failed > 0) throw new Error(`SECRET_DELETE_FAILED:${failed}`); },
+    ...(typeof p.kvs.getSecret === 'function' ? {
+      installSecretPresent: async () => (await p.kvs.getSecret(INSTALL_SECRET_KEY)) !== undefined,
+      secretsPresent: async (o) => { const keys = o?.excludeSigningKey ? ALL_SECRET_KEYS.filter((k) => !k.startsWith(SECRET_KEY_PREFIXES.RECEIPT_SIGNING)) : ALL_SECRET_KEYS; const r = await inChunks(keys, async (k) => (await p.kvs.getSecret(k)) !== undefined); return { checked: r.length, present: r.filter(Boolean).length }; },
+    } : {}),
+  } : undefined;
   return { kv: createForgeKvStore(p.kvs, p.WhereConditions.beginsWith, { entities: entityListing ? entities : undefined, governanceCells, metadataExpire: p.MetadataField.EXPIRE_TIME }), entityListing, ...(secrets ? { secrets } : {}) };
 }
 
@@ -80,21 +96,24 @@ export async function previewEnterprise(rt: EnterpriseRuntime, opts: { maxScanKe
 export interface EnterpriseStep { deleted: number; done: boolean; proven: boolean; remaining: string[] }
 
 /** One bounded unit of enterprise deletion (the tool holds the shared lock for the whole invocation; every call re-derives what is left from storage). */
-export async function deleteEnterpriseStep(rt: EnterpriseRuntime, auth: EnterpriseAuthorisation, opts: { maxKeys?: number } = {}): Promise<EnterpriseStep> {
+export interface KeyManifestPort { append(keys: readonly string[]): Promise<boolean> }
+export async function deleteEnterpriseStep(rt: EnterpriseRuntime, auth: EnterpriseAuthorisation, opts: { maxKeys?: number; /** Write-ahead record of every key about to be deleted (direct verification later). */ manifest?: KeyManifestPort; /** false: the caller erases the secrets itself after the final verification (the deletion tool). Default true (the earlier contract). */ eraseSecrets?: boolean } = {}): Promise<EnterpriseStep> {
   const maxKeys = Math.min(opts.maxKeys ?? 100, MAX_TRANCHE_KEYS);
   if (!auth || !Array.isArray(auth.runIds) || !auth.runIds.every((i) => RUN_ID.test(i)) || (auth.mode !== 'FULL' && auth.mode !== 'TRANCHE')) throw new Error('ENTERPRISE_AUTHORISATION_INVALID');
   const kv = rt.kv; let deleted = 0;
   if (auth.runIds.length > 0) {
     const plan = await planDeletion(auth.runIds, kv, { maxKeys });
     if (plan.status !== 'OK') throw new Error(`ENTERPRISE_PLAN_REFUSED:${plan.code}`);
+    if (opts.manifest) await opts.manifest.append(plan.tranche.map((t) => t.key));
     for (const t of plan.tranche) { await kv.delete(t.key); deleted++; }
     if (plan.hasMore || plan.tranche.length >= maxKeys) return { deleted, done: false, proven: false, remaining: plan.tranche.length > 0 ? ['MORE_RUN_KEYS'] : [] };
   }
   if (auth.mode === 'FULL') {
     const left = (await installationKeys(kv, auth.entityListing)).slice(0, Math.max(0, maxKeys - deleted));
+    if (opts.manifest) await opts.manifest.append(left);
     for (const k of left) { await kv.delete(k); deleted++; }
     const after = await installationKeys(kv, auth.entityListing);
-    if (after.length === 0 && rt.secrets) await rt.secrets.eraseInstallSecret();   // idempotent: the identity secret goes with the data it could re-identify
+    if (after.length === 0 && rt.secrets && opts.eraseSecrets !== false) await (rt.secrets.eraseAllSecrets ?? rt.secrets.eraseInstallSecret).call(rt.secrets);   // idempotent: the derived secrets go with the data they could re-identify
     return { deleted, done: after.length === 0, proven: after.length === 0 && auth.entityListing, remaining: after.slice(0, 20) };
   }
   let remaining: string[] = [];

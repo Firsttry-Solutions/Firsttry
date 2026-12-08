@@ -98,7 +98,12 @@ export function createFakeKvs(backing: () => Backing) {
   let tail: Promise<unknown> = Promise.resolve();
   const atomic = <T>(fn: () => Promise<T>): Promise<T> => { const run = tail.then(fn, fn); tail = run.catch(() => undefined); return run; };
 
+  // Secret storage (getSecret / setSecret / deleteSecret): a separate key space no query lists, as on the platform (R76).
+  const secrets = new Map<string, unknown>();
   const kvs: any = {
+    getSecret: async (k: string) => secrets.get(k),
+    setSecret: async (k: string, v: unknown, o?: any) => { if (o?.keyPolicy === 'FAIL_IF_EXISTS' && secrets.has(k)) throw existsError(); secrets.set(k, v); },
+    deleteSecret: async (k: string) => { secrets.delete(k); },
     get: async (k: string, o?: unknown) => {
       const v = await visible(k);
       if (v === undefined || v === null) return undefined;
@@ -195,6 +200,7 @@ export function createFakeKvs(backing: () => Backing) {
     setExpireTime: (k: string, iso: string) => { expire.set(k, iso); },
     expireOf: (k: string) => expire.get(k),
     forget: (k: string) => { keys.delete(k); expire.delete(k); },
-    reset: () => { transactHook = null; queryHides = () => false; queryGhosts.clear(); lag = 0; lagFor = () => true; hist.clear(); keys.clear(); expire.clear(); failDelete.clear(); calls.set.length = 0; calls.delete.length = 0; calls.batchDelete = 0; },
+    secretKeys: () => [...secrets.keys()], rawSecretSet: (k: string, v: unknown) => { secrets.set(k, v); },
+    reset: () => { secrets.clear(); transactHook = null; queryHides = () => false; queryGhosts.clear(); lag = 0; lagFor = () => true; hist.clear(); keys.clear(); expire.clear(); failDelete.clear(); calls.set.length = 0; calls.delete.length = 0; calls.batchDelete = 0; },
   };
 }

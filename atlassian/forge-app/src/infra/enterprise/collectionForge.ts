@@ -11,6 +11,7 @@ import api from '@forge/api';
 import { kvs, Filter, FilterConditions, WhereConditions, Sort, MetadataField } from '@forge/kvs';
 import type { ChainPort } from '../../domain/enterprise/kvPort';
 import { buildEnterpriseRuntime } from './deletionWiring';
+import { fencedKvs } from './deletionFence';
 import { createChainPort } from './chainAdapter';
 import { forgeJobEntityPort } from './jobEntityStore';
 import { createForgeQueuePort } from './queueForge';
@@ -47,8 +48,8 @@ export function forgeCollectionPorts(context: unknown): CollectionPorts {
   };
   return {
     appGrants, appReadability: APP_DEEP_READABILITY,
-    kv: buildEnterpriseRuntime({ kvs, WhereConditions, MetadataField, Filter, FilterConditions } as any).kv,
-    entity: forgeJobEntityPort({ kvs, Filter: Filter as any, FilterConditions: FilterConditions as any, WhereConditions: WhereConditions as any, Sort: Sort as any }),
+    kv: buildEnterpriseRuntime({ kvs: fencedKvs(kvs), WhereConditions, MetadataField, Filter, FilterConditions } as any).kv,   // R76: every enterprise write is fenced while a deletion job is open
+    entity: forgeJobEntityPort({ kvs: fencedKvs(kvs), Filter: Filter as any, FilterConditions: FilterConditions as any, WhereConditions: WhereConditions as any, Sort: Sort as any }),
     chain: createChainPort({ clock: { nowMs: () => Date.now() } }), jira, queue: createForgeQueuePort(), clock: { nowMs: () => Date.now() }, tenantSlot: tenantSlotOf(identity), newHolderId,
     sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms)), random: randomFloat,
     deletionInProgress: async () => (await kvs.get(DELETE_JOB_KEY)) !== undefined,

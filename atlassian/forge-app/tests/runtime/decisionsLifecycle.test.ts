@@ -80,7 +80,7 @@ describe('verified outcomes over the real stored snapshots', () => {
     expect((await w.call('ft_saveRemediation_v1', 'dave', { reviewItemId: id, status: 'OPEN', ownerSlot: 'owner-platform', deadlineUtc: iso(w.t.now + 30 * DAY), priority: 'HIGH', instructionsKey: 'remediation.public.v1' })).ok).toBe(true);
     return r;
   }
-  const verify = (w: DW, id: string, snap = candKey()) => w.call('ft_submitVerification_v1', 'dave', { reviewItemId: id, candidateSnapshotId: snap });
+  const verify = (w: DW, id: string, snap = candKey()) => w.call('ft_submitVerification_v1', 'erin', { reviewItemId: id, candidateSnapshotId: snap });
   const outcome = async (w: DW, id: string) => (await w.call('ft_queryHistory_v1', 'dave', { reviewItemId: id, limit: 100 })).data.items.filter((x: any) => x.kind === 'VERIFICATION').pop().summary;
   const cases: Array<[string, (w: DW) => void, string]> = [
     ['missing evidence', () => undefined, 'EVIDENCE_MISSING'],

@@ -17,6 +17,7 @@
  * R67 SYSTEM authority: each step requires its OWN system capability (SYSTEM_RECONCILE_DRAFTS, SYSTEM_EXPIRE_EXCEPTIONS, SYSTEM_REEVALUATE, SYSTEM_EVALUATE_EXCEPTIONS, SYSTEM_GENERATE_BRIEFINGS, SYSTEM_RECONCILE_REMEDIATION_HISTORY, SYSTEM_ADVANCE_RECURRENCE) from a sealed
  * SystemContext issued for this invocation (no user, no asUser, no administrator check, no human capability); a step without it is reported FAILED and does not run.
  */
+import { policySummary } from '../../domain/enterprise/verificationPolicy/text';
 import { LIST_PAGE_SIZE, type KvStore } from '../../domain/enterprise/kvPort';
 import type { AuthSealer, AuthVerifier, Clock, EntitlementState, SystemCapability } from '../../domain/enterprise/sharedContracts';
 import { SYSTEM_CAPABILITIES } from '../../domain/enterprise/sharedContracts';
@@ -34,6 +35,7 @@ import { CAMPAIGN_HEAD_PREFIX } from '../../domain/enterprise/campaigns/service'
 import { createCompositeEvidenceReader, type EvidenceReader } from './campaignEvidence';
 import { advanceDueRecurrences } from '../../resolvers/enterprise/modules/campaigns';
 import { reconcileHistoryStep } from './historyPumpStep';
+import { priorityIndexBackfillStep, memoizeCampaignListing } from './priorityIndexBackfillStep';
 import { autoVerificationStep, readHumanVerificationList } from './autoVerificationStep';
 import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
 import { DEFAULT_FEATURES, type FeatureSwitches, type FeatureSwitchName } from '../../domain/enterprise/collection/controlFlags';
@@ -54,6 +56,8 @@ export interface PumpMaintenancePorts {
   readonly kv: KvStore; readonly clock: Clock; readonly entitlement: EntitlementState; readonly system: SystemAuthority;
   readonly governance: GovernanceStore | null; readonly campaigns: CampaignRecordReader | null;
   readonly evidence?: EvidenceReader;
+  /** R76 B: the privacy maintenance step (resume of an interrupted identity erasure; default-off reporting). Absent: the step is not run. */
+  readonly privacy?: () => Promise<StepBody>;
   /** R75 optional policy / corrective-link ports of the machine-observed verification step (defaults: product defaults, no link ledger). */
   readonly verificationPolicy?: () => Promise<import('../../domain/enterprise/decisions').DecisionConfig | null>;
   readonly hasCorrectiveLink?: (reviewItemId: string) => Promise<boolean>;
@@ -70,6 +74,8 @@ export interface PumpMaintenancePorts {
   readonly mode?: { readonly optedIn: boolean; readonly features: FeatureSwitches };
   /** R76: wall-clock budget of the whole maintenance (default 40 s of the 55 s scheduled limit). Optional steps not started inside it are SKIPPED `TIME_BUDGET` and promoted first next pump. */
   readonly stepBudgetMs?: number;
+  /** R76c: asked before the priority-index backfill reads or writes anything and again before every write (absent: the step is skipped, fail closed). */
+  readonly deletionInProgress?: () => Promise<boolean>;
 }
 export type StepResult = { readonly step: string; readonly status: 'DONE' | 'SKIPPED' | 'FAILED'; readonly detail: string };
 
@@ -85,6 +91,8 @@ export const PUMP_STEP_TIERS = Object.freeze({
   'D.expireDueExceptions': Object.freeze({ capability: 'SYSTEM_EXPIRE_EXCEPTIONS', tier: 'FREE_FLOOR' }),                 // an expired exception must stop suppressing: consistency of existing records
   'D.reevaluateAfterCollection': Object.freeze({ capability: 'SYSTEM_REEVALUATE', tier: 'PAID', feature: 'reevaluation' }),                          // evaluation of verified outcomes against new evidence
   'H.reconcileRemediationHistory': Object.freeze({ capability: 'SYSTEM_RECONCILE_REMEDIATION_HISTORY', tier: 'FREE_FLOOR' }), // integrity healing of existing history, no Jira, no new judgement
+  'P.privacyMaintenance': Object.freeze({ capability: 'SYSTEM_PRIVACY_MAINTENANCE', tier: 'FREE_FLOOR' }),                 // R76 B: resume an interrupted identity erasure; default-off reporting poll. Never licence-gated
+  'P.backfillPriorityIndex': Object.freeze({ capability: 'SYSTEM_BACKFILL_PRIORITY_INDEX', tier: 'FREE_FLOOR' }),           // R76c: derives a cache of ordering facts from existing item records only: no Jira, no collection
   'V.recordObservedVerification': Object.freeze({ capability: 'SYSTEM_RECORD_OBSERVED_VERIFICATION', tier: 'PAID', feature: 'remediationVerification' }),
   'E.evaluateExceptions': Object.freeze({ capability: 'SYSTEM_EVALUATE_EXCEPTIONS', tier: 'PAID', feature: 'exceptionEvaluation' }),
   'B.generateBriefings': Object.freeze({ capability: 'SYSTEM_GENERATE_BRIEFINGS', tier: 'PAID', feature: 'briefingGeneration' }),
@@ -170,7 +178,7 @@ type Planned = { name: PumpStepName; run: () => Promise<StepBody> };
 const RETENTION_EVERY_MS = 86_400_000;
 
 export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<StepResult[]> {
-  const p: PumpMaintenancePorts = { ...p0, kv: memoizeReads(p0.kv) };
+  const p: PumpMaintenancePorts = { ...p0, kv: memoizeReads(p0.kv), campaigns: memoizeCampaignListing(p0.campaigns) };
   const started = p.clock.nowMs(); const budgetMs = p.stepBudgetMs ?? 40_000;
   const out: Array<StepResult & { code?: string }> = [];
   let status: PumpStatusRecord | null = null; const cursors: Record<string, string | null> = {};
@@ -208,6 +216,8 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
         return `deleted=${r.deleted} complete=${r.complete}`;
       } finally { await lease.release(); }
     } },
+    ...(p.privacy ? [{ name: 'P.privacyMaintenance' as const, run: () => p.privacy!() }] : []),   // R76 B: FREE_FLOOR resume of an interrupted identity erasure; before every paid step, runs on a lapse
+    ...(rt ? [{ name: 'P.backfillPriorityIndex' as const, run: () => priorityIndexBackfillStep({ kv: p.kv, clock: p.clock, governance: rt.governance, campaigns: rt.campaigns, ...(p.deletionInProgress ? { deletionInProgress: p.deletionInProgress } : {}) }) }] : []),   // R76c: FREE_FLOOR derived-cache maintenance from existing item records
   ];
   // ---- OPTIONAL (PAID): new analysis / verification / briefings / campaign instances; opt-in + switch + licence gated in step() -----------------------------------------------------------------
   const optional: Planned[] = [
@@ -251,9 +261,10 @@ function humanVerificationReader(i: { kv: KvStore; clock: Clock; governance: Gov
   return {
     async needed() {
       const r = await readHumanVerificationList({ kv: i.kv, clock: i.clock, governance: i.governance, campaigns: i.campaigns, latestRun: () => latestCommittedRun(i.kv), ...(i.policy ? { policy: i.policy } : {}), ...(i.hasCorrectiveLink ? { hasCorrectiveLink: i.hasCorrectiveLink } : {}) });
-      const rows = r.items.filter((x) => x.evidence !== null).map((x) => ({ reviewItemId: x.reviewItemId, projectId: x.projectId, state: x.state, evidence: { recordId: x.evidence!.snapshotId, contentHash: x.evidence!.contentHash }, collectedAtUtc: x.evidence!.collectedAtUtc }));
+      const rows = r.items.filter((x) => x.evidence !== null).map((x) => ({ reviewItemId: x.reviewItemId, projectId: x.projectId, state: x.state, evidence: { recordId: x.evidence!.snapshotId, contentHash: x.evidence!.contentHash }, collectedAtUtc: x.evidence!.collectedAtUtc, independenceRequired: x.requirement.independenceRequired, whyIndependent: x.whyIndependent }));
       const noEvidence = r.items.length - rows.length;
-      return { available: true as const, value: { rows, total: r.total, incomplete: r.incomplete || noEvidence > 0, incompleteReasons: noEvidence > 0 ? [...r.incompleteReasons, 'EVIDENCE_REFERENCE_MISSING'].sort() : r.incompleteReasons } };
+      const eff = i.policy ? await i.policy() : null; const pref = eff?.verificationAttestation?.policyRef;
+      return { available: true as const, value: { ...(pref ? { policySummary: policySummary(pref.source, pref.version) } : {}), rows, total: r.total, incomplete: r.incomplete || noEvidence > 0, incompleteReasons: noEvidence > 0 ? [...r.incompleteReasons, 'EVIDENCE_REFERENCE_MISSING'].sort() : r.incompleteReasons } };
     },
   };
 }

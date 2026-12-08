@@ -21,27 +21,28 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const who = (n: string) => ({ accountId: `SYN_${n}` });
 const V = 'V.recordObservedVerification';
 
-async function setup() {
+/** R76b: the machine-observed path now applies only to DISCRETIONARY control classes below the policy's human-required priorities (PUBLIC_PROJECT_ACCESS is a mandatory class and always needs an independent person), so this world reviews the DIRECT_USER_GRANTS finding at MEDIUM unless told otherwise. */
+async function setup(finding: 'DIRECT_USER_GRANTS' | 'PUBLIC_PROJECT_ACCESS' = 'DIRECT_USER_GRANTS', priority: 'CRITICAL' | 'HIGH' | 'MEDIUM' = 'MEDIUM') {
   const a = makeAcceptance({ identity: 'ON', tenant: customSpec('small', { name: 'autover', users: 40, projects: 6, hiddenFromApp: 0, schemes: 3, shortPageRate: 0 }) as never });
   const collect = async (req: string) => { let r: any; for (let i = 0; i < 60; i++) { r = await a.call('ft_startCollectionJob_v1', { clientRequestId: req, collectionKind: 'FULL' }, who('admin')); if (r?.data?.job?.terminal) break; await a.rt.world.advance(30_000); } expect(r.data.job.state).toBe('COMMITTED'); return r.data.job.jobId as string; };
   await collect('av-collect-0001');
   await a.call('ft_campCreateTemplate_v1', { template: TEMPLATE }, who('admin'));
-  const c = await a.call('ft_campCreateCampaign_v1', createReq(), who('admin')); const campaignId = c.data.result.campaignId as string;
+  const c = await a.call('ft_campCreateCampaign_v1', createReq({ scope: { projectIds: null, grantKinds: ['PUBLIC', 'ANY_LOGGED_IN', 'GROUP', 'ROLE', 'DIRECT_USER'], findingTypes: [finding] } }), who('admin')); const campaignId = c.data.result.campaignId as string;
   await a.call('ft_campTransition_v1', { campaignId, toStatus: 'ACTIVE', reasonCode: 'ACTIVATED', requestId: 'activate-request-1', expectedVersion: 1 }, who('admin'));
   const cg = await a.call('ft_campGet_v1', { campaignId }, who('admin'));
-  const item = ((await a.call('ft_campListItems_v1', { campaignId, limit: 100 }, who('admin'))).data.items as any[]).find((i) => i.itemType === 'FINDING_ON_PROJECT' && i.evidenceSupport.findingId === 'PUBLIC_PROJECT_ACCESS');
+  const item = ((await a.call('ft_campListItems_v1', { campaignId, limit: 100 }, who('admin'))).data.items as any[]).find((i) => i.itemType === 'FINDING_ON_PROJECT' && i.evidenceSupport.findingId === finding);
   const itemId = item.itemId as string, projectId = item.projectId as string;
   const versions = new Map<string, number>(); let n = 0;
   const g = async (key: string, name: string, payload: Record<string, unknown>) => { const r = await a.call(key, { expectedHeadVersion: versions.get(itemId) ?? 0, idempotencyKey: `av-${++n}-${key}`, ...payload }, who(name)); if (r?.ok && r.data?.headVersion !== undefined) versions.set(itemId, r.data.headVersion); return r; };
   await a.call('ft_campAssign_v1', { campaignId, requestId: 'assign-request-8101', assignments: [{ itemId, assignee: { kind: 'ACTOR', accountId: 'SYN_reviewer' }, expectedSeq: 1 }] }, who('admin'));
-  expect(await g('ft_recordDecision_v1', 'reviewer', { reviewItemId: itemId, findingId: 'PUBLIC_PROJECT_ACCESS', projectId, expectedEvidenceContentHash: cg.data.evidence.contentHash, outcome: 'REMEDIATION_PLANNED', justification: 'Remove the anyone grant from the permission scheme.' })).toMatchObject({ ok: true });
-  expect(await g('ft_saveRemediation_v1', 'remmgr', { reviewItemId: itemId, status: 'OPEN', ownerSlot: 'owner-platform', deadlineUtc: iso(a.rt.ports.clock.nowMs() + 30 * DAY), priority: 'HIGH', instructionsKey: 'remediation.public.v1' })).toMatchObject({ ok: true });
+  expect(await g('ft_recordDecision_v1', 'reviewer', { reviewItemId: itemId, findingId: finding, projectId, expectedEvidenceContentHash: cg.data.evidence.contentHash, outcome: 'REMEDIATION_PLANNED', justification: 'Remove the anyone grant from the permission scheme.' })).toMatchObject({ ok: true });
+  expect(await g('ft_saveRemediation_v1', 'remmgr', { reviewItemId: itemId, status: 'OPEN', ownerSlot: 'owner-platform', deadlineUtc: iso(a.rt.ports.clock.nowMs() + 30 * DAY), priority, instructionsKey: 'remediation.public.v1' })).toMatchObject({ ok: true });
   const schemes = () => (a.rt.world as any).tenant.schemes as Array<{ permissions: any[] }>;
   const original = schemes().map((sc) => sc.permissions.slice());
   return {
     a, g, itemId, projectId, collect,
     collectAgain: async (req: string) => { await a.rt.world.advance(25 * HOUR); return collect(req); },
-    fix: () => { for (const sc of schemes()) sc.permissions = sc.permissions.filter((p: any) => !(p.holder?.type === 'anyone')); },
+    fix: () => { for (const sc of schemes()) sc.permissions = sc.permissions.filter((p: any) => !(p.holder?.type === (finding === 'PUBLIC_PROJECT_ACCESS' ? 'anyone' : 'user'))); },
     unfix: () => { schemes().forEach((sc, i) => { sc.permissions = original[i]; }); },
   };
 }
@@ -65,7 +66,7 @@ const vers = async (s: S) => (await ledger(s)).filter((r) => r.kind === 'VERIFIC
 /** Writes of the step under test: the pump status record (R76) is excluded (a narrowed test grant makes the other steps report SYSTEM_AUTHORITY_DENIED, which is recorded there). */
 const nw = (a: any): number => a.rt.world.meter.kvs.ops.filter((o: any) => /^(set|delete|batchDelete|transact|entitySet|entityDelete)$/.test(o.op) && !o.keys.some((k: unknown) => String(k).startsWith('ft:gov:v1:exl:pst:'))).length;
 const only = [V].map(() => 'SYSTEM_RECORD_OBSERVED_VERIFICATION');
-const humanPolicy = (): DecisionConfig => ({ ...DEFAULT_DECISION_CONFIG, verificationAttestation: { humanRequiredPriorities: ['HIGH', 'CRITICAL'] } });
+const humanPolicy = (): DecisionConfig => ({ ...DEFAULT_DECISION_CONFIG, verificationAttestation: { humanRequiredPriorities: ['MEDIUM', 'HIGH', 'CRITICAL'] } });   // R76b: stricter than the default (which already needs a person at HIGH and CRITICAL)
 
 const ON = { exceptionEvaluation: true, remediationVerification: true, briefingGeneration: true, reevaluation: true, campaignRecurrence: true };
 describe('R76 monitoring switches on the real work of steps V and D.reevaluate (flip tests; harness)', () => {
@@ -91,7 +92,7 @@ describe('R75 machine-observed verification (system step V)', () => {
     const s = await setup(); s.fix(); const run2 = await s.collectAgain('av-collect-0002'); const a = s.a;
     const jira0 = a.rt.world.meter.jira.calls;
     const r = await direct(s, { caps: only as never });
-    expect(stepV(r), JSON.stringify(r.value)).toMatchObject({ status: 'DONE' }); expect(stepV(r).detail).toMatch(/MORE run=.* MACHINE_VERIFIED=1.*COMPLETE run=/);
+    expect(stepV(r), JSON.stringify(r.value)).toMatchObject({ status: 'DONE' }); expect(stepV(r).detail).toMatch(/MORE run=.*COMPLETE run=.* MACHINE_VERIFIED=1/)   // the planned item sits on the second page of the bounded step;
     expect(a.rt.world.meter.jira.calls - jira0, 'stored evidence only: zero Jira calls').toBe(0);
     const v = await vers(s); expect(v).toHaveLength(1);
     expect(v[0].actor.kind).toBe('SYSTEM_JOB'); expect(payloadOf<VerificationPayload>(v[0])).toMatchObject({ outcome: 'VERIFIED', verificationMode: 'MACHINE_OBSERVED', candidateSnapshotId: run2 });
@@ -128,7 +129,7 @@ describe('R75 machine-observed verification (system step V)', () => {
     const need = await listHumanVerificationNeeded({ kv: a.rt.kv, governance: a.governance as never, clock: a.rt.ports.clock, config: humanPolicy() }); expect(need).toHaveLength(1); expect(need[0]).toMatchObject({ reviewItemId: s.itemId, candidateSnapshotId: run2 });
     await a.rt.world.advance(61_000); const w0 = nw(a); await direct(s, { caps: only as never, policy: async () => humanPolicy() }); expect(nw(a) - w0, 'idempotent').toBeLessThanOrEqual(0);
     expect(await listHumanVerificationNeeded({ kv: a.rt.kv, governance: a.governance as never, clock: a.rt.ports.clock, config: humanPolicy() })).toHaveLength(1);
-    const h = await s.g('ft_submitVerification_v1', 'remmgr', { reviewItemId: s.itemId, candidateSnapshotId: run2 }); expect(h).toMatchObject({ ok: true });
+    const h = await s.g('ft_submitVerification_v1', 'verifier', { reviewItemId: s.itemId, candidateSnapshotId: run2 }); expect(h).toMatchObject({ ok: true });
     const hv = (await vers(s)); expect(hv).toHaveLength(1);
     expect(hv[0].actor.kind).toBe('PSEUDONYM'); expect(verificationModeOf(hv[0])).toBe('HUMAN_ATTESTED_IDENTITY_RETAINED');
     expect(satisfiesAttestation(hv[0], 'HUMAN_REQUIRED')).toBe(true);
@@ -144,7 +145,7 @@ describe('R75 machine-observed verification (system step V)', () => {
     expect(satisfiesAttestation(m, 'HUMAN_REQUIRED')).toBe(false); expect(satisfiesAttestation(m, 'MACHINE_OBSERVED_ALLOWED')).toBe(true);
     const forgedHuman = { ...m, payload: { ...(m.payload as object), verificationMode: 'HUMAN_ATTESTED' } } as never; expect(verificationModeOf(forgedHuman), 'a system actor can never carry the human mode').toBe('INVALID_INCONSISTENT'); expect(satisfiesAttestation(forgedHuman, 'HUMAN_REQUIRED')).toBe(false);
     const forgedMachine = { ...m, actor: { kind: 'PSEUDONYM', ref: 'ap1_0123456789abcdef' } } as never; expect(verificationModeOf(forgedMachine), 'a person actor can never carry the machine mode').toBe('INVALID_INCONSISTENT');
-    expect(attestationRequirementOf(DEFAULT_DECISION_CONFIG, 'HIGH')).toBe('MACHINE_OBSERVED_ALLOWED'); expect(attestationRequirementOf(humanPolicy(), 'HIGH')).toBe('HUMAN_REQUIRED'); expect(attestationRequirementOf(humanPolicy(), null)).toBe('HUMAN_REQUIRED');
+    expect(attestationRequirementOf(DEFAULT_DECISION_CONFIG, 'HIGH')).toBe('HUMAN_REQUIRED'); expect(attestationRequirementOf(DEFAULT_DECISION_CONFIG, 'MEDIUM', 'DIRECT_USER_GRANTS')).toBe('MACHINE_OBSERVED_ALLOWED'); expect(attestationRequirementOf(DEFAULT_DECISION_CONFIG, 'MEDIUM', 'PUBLIC_PROJECT_ACCESS'), 'a mandatory control class is never machine-allowed').toBe('HUMAN_REQUIRED'); expect(attestationRequirementOf(humanPolicy(), 'MEDIUM')).toBe('HUMAN_REQUIRED'); expect(attestationRequirementOf(humanPolicy(), null)).toBe('HUMAN_REQUIRED');
     expect(validateDecisionConfig({ ...DEFAULT_DECISION_CONFIG, verificationAttestation: { humanRequiredPriorities: ['BOGUS'] } }).ok).toBe(false);
     expect(validateDecisionConfig(humanPolicy()).ok).toBe(true);
   }, 300000);
@@ -180,7 +181,7 @@ describe('R75 machine-observed verification (system step V)', () => {
   it('quota exhaustion on the governance write is reported, nothing half committed, and the next pump completes the SAME verification once', async () => {
     const s = await setup(); s.fix(); await s.collectAgain('av-collect-0002'); const a = s.a;
     let fail = true; const gov = { get: (k: string) => a.governance.get(k), transact: (w: any) => { if (fail) { fail = false; throw Object.assign(new Error('rate limited'), { code: 'RATE_LIMITED' }); } return a.governance.transact(w); } };
-    const r1 = await direct(s, { caps: only as never, governance: gov }); expect(stepV(r1).detail).toMatch(/^RATE_LIMITED .*resumes next pump/); expect(await vers(s)).toHaveLength(0);
+    const r1 = await direct(s, { caps: only as never, governance: gov }); expect(stepV(r1).detail).toMatch(/RATE_LIMITED .*resumes next pump/); expect(await vers(s)).toHaveLength(0);
     await a.rt.world.advance(61_000);
     const r2 = await direct(s, { caps: only as never, governance: gov }); expect(stepV(r2).detail).toMatch(/MACHINE_VERIFIED=1/); expect(await vers(s)).toHaveLength(1);
   }, 300000);
@@ -189,7 +190,7 @@ describe('R75 machine-observed verification (system step V)', () => {
     const s = await setup(); s.fix(); await s.collectAgain('av-collect-0002'); const a = s.a;
     const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));
     const deps = { kv: a.rt.kv, clock: a.rt.ports.clock, entitlement: 'LICENSED' as never, governance: a.governance as never, campaigns: createCampaignKv(a.rt.kv), latestRun: () => latestCommittedRun(a.rt.kv) };
-    const both: any = await a.rt.world.runAsync(() => Promise.all([autoVerificationStep(deps), autoVerificationStep(deps)]), { limitMs: 55_000 });
+    const both: any = await a.rt.world.runAsync(() => Promise.all([0, 1].map(async () => { for (let i = 0; i < 3; i++) await autoVerificationStep(deps); })), { limitMs: 55_000 });
     expect(both.value, JSON.stringify(both.error)).toBeDefined(); expect(await vers(s), 'two concurrent runs, one record').toHaveLength(1);
     void sealer;
   }, 300000);

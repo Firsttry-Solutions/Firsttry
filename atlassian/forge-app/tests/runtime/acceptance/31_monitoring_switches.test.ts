@@ -66,7 +66,7 @@ const monitoring = async (a: any) => ((await a.call('ft_getCollectionStatus_v1',
 const exlKeys = (a: any) => a.rt.world.kvs.rawKeys('ft:gov:v1:exl:').filter((k: string) => !k.startsWith('ft:gov:v1:exl:pst:'));
 const exlState = (a: any, brf: boolean) => exlKeys(a).filter((k: string) => brf === k.includes(':brf:')).map((k: string) => `${k}=${JSON.stringify(a.rt.world.kvs.rawGet(k))}`);
 const FEATURE_STEP: Record<string, string> = { exceptionEvaluation: 'E.evaluateExceptions', remediationVerification: 'V.recordObservedVerification', briefingGeneration: 'B.generateBriefings', reevaluation: 'D.reevaluateAfterCollection', campaignRecurrence: 'C.advanceDueRecurrences' };
-const OPTIONAL = Object.values(FEATURE_STEP); const ESSENTIAL = ['A.reconcileDrafts', 'D.expireDueExceptions', 'H.reconcileRemediationHistory', 'R.sweepRetention'];
+const OPTIONAL = Object.values(FEATURE_STEP); const ESSENTIAL = ['A.reconcileDrafts', 'D.expireDueExceptions', 'H.reconcileRemediationHistory', 'R.sweepRetention', 'P.privacyMaintenance', 'P.backfillPriorityIndex'];
 
 describe('R76 switch model: administrator-controlled, versioned, audited, readable', () => {
   it('the registry classifies every step: FREE_FLOOR = essential (never switchable), PAID = optional with exactly one feature switch; the gadget status panel lists the same essential steps', () => {

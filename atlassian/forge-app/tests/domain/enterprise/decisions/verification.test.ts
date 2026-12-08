@@ -37,11 +37,12 @@ describe('VERIFIED', () => {
     expect(s.remediation!.state).toBe('VERIFIED');
     expect(s.verification).toMatchObject({ outcome: 'VERIFIED' });
   });
-  it('works with no remediation record (a verification alone)', async () => {
+  it('with no remediation record independence is UNDETERMINABLE under the default policy (R76b), so a verification alone is refused', async () => {
     const h = harness();
     await h.decide({ outcome: 'CONFIRM_ACCESS', proposedExpiresAtUtc: null }); h.clock.t += 1000;
     const r = await h.verify(resolvedObs());
-    expect(r.status).toBe('APPLIED'); expect(r.records).toHaveLength(1);
+    // R76b: the default policy needs an INDEPENDENT reviewer (priority unknown = safe side); with nobody on record as having acted, independence cannot be established, so it is refused, never counted
+    expect(r).toMatchObject({ status: 'REFUSED', code: 'INDEPENDENCE_UNDETERMINABLE', reasons: ['NO_INVOLVED_PERSON_ON_RECORD'] });
   });
   it('a manual remediation update after VERIFIED is refused', async () => {
     const h = harness(); await ready(h); await h.verify(resolvedObs());

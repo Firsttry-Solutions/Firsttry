@@ -161,6 +161,8 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   const now = msOf(d.clock);
   const flags = await d.store.getFlags();
   const features = featuresOf(flags);
+  // R76: a deletion in progress stops EVERYTHING that writes, including the licence-lapse ledger record and ALL maintenance (essential included), so it is checked before any of them.
+  if (await d.deletionInProgress()) return report('DELETION_IN_PROGRESS');
   const freshness = d.licenceFreshness === 'STALE' ? 'STALE' : 'FRESH';
   const assessment = classifyEntitlement(readLicenseFromRequest({ context: { license: d.licenseRaw } }), now, freshness);   // pure: no I/O
   // R76: an installation that never opted in (or whose collection kill switch is on) gets NO optional work: no collection, no Jira call, no job, no ledger record, no notification, no analysis. ESSENTIAL maintenance
@@ -180,7 +182,6 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
     const maintenance = d.maintenance ? await d.maintenance(assessment.state, { optedIn: true, features }) : undefined;
     return report('UNLICENSED', maintenance ? { maintenance } : {});
   }
-  if (await d.deletionInProgress()) return report('DELETION_IN_PROGRESS');
 
   const audit: AuditEvent[] = [];
   let queueBlocked = false;

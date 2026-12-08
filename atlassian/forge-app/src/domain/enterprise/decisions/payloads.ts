@@ -195,6 +195,10 @@ export interface VerificationPayload extends ItemBinding {
   priorVerification: RecordRef | null; remediation: RecordRef | null; requestFingerprint: string;
   /** R75/R76 (optional, additive, inside the content hash): the historical ACTION CLASS, independent of the erasable actor. MACHINE_OBSERVED = recorded by the system from stored evidence; HUMAN_ATTESTED = a person's attestation (also after identity erasure). Absent on records written before R76. */
   verificationMode?: VerificationMode;
+  /** R76b (optional, additive, inside the content hash): the verification policy this record was evaluated under and what it required of this finding (historical attribution; absent on older records). */
+  verificationPolicy?: { source: 'DEFAULT' | 'CUSTOMER' | 'FALLBACK_STRICTEST'; policyId: string; version: number | null; contentHash: string | null; humanRequired: boolean; independenceRequired: boolean; controlClass: string };
+  /** R76b (optional, hashed): reviewer independence as determined at attestation time from trusted identity refs; absent = NOT_ASSESSED. */
+  reviewerIndependence?: 'INDEPENDENT' | 'SELF_REVIEW' | 'UNDETERMINABLE';
 }
 export interface VerificationFingerprintFields { reviewItemId: string; candidateSnapshotId: string }
 export const verificationFingerprint = (f: VerificationFingerprintFields): string => contentHashOf({ k: 'VERIFICATION', reviewItemId: f.reviewItemId, candidateSnapshotId: f.candidateSnapshotId });
@@ -208,6 +212,10 @@ const checkVerification = compileStrict({
     observedIn: { type: 'object', additionalProperties: false, required: ['snapshotId', 'contentHash', 'collectedAtUtc'], properties: { snapshotId: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' }, contentHash: { type: 'string', pattern: HEX64.source }, collectedAtUtc: UTC } },
     evidence: { anyOf: [{ type: 'null' }, { type: 'object' }] }, policyVersion: POLICY_REF, priorVerification: { anyOf: [{ type: 'null' }, RECORD_REF] }, remediation: { anyOf: [{ type: 'null' }, RECORD_REF] },
     requestFingerprint: { type: 'string', pattern: HEX64.source }, verificationMode: { enum: [...VERIFICATION_MODES] },
+    reviewerIndependence: { enum: ['INDEPENDENT', 'SELF_REVIEW', 'UNDETERMINABLE'] },
+    verificationPolicy: { type: 'object', additionalProperties: false, required: ['source', 'policyId', 'version', 'contentHash', 'humanRequired', 'independenceRequired', 'controlClass'], properties: {
+      source: { enum: ['DEFAULT', 'CUSTOMER', 'FALLBACK_STRICTEST'] }, policyId: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }, version: { anyOf: [{ type: 'null' }, { type: 'integer', minimum: 1, maximum: 1000000 }] },
+      contentHash: { anyOf: [{ type: 'null' }, { type: 'string', pattern: HEX64.source }] }, humanRequired: { type: 'boolean' }, independenceRequired: { type: 'boolean' }, controlClass: { type: 'string', pattern: '^[A-Z_]{3,40}$' } } },
   },
 });
 export function validateVerificationPayload(p: Record<string, JsonValue>): string[] {

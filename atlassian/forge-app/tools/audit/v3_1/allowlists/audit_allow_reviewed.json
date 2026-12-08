@@ -10,6 +10,10 @@
    "reason": "best-effort lock release inside the error path; the original error is still reported below and the lock expires by TTL"
   },
   {
+   "file": "src/domain/enterprise/identityErasure.ts",
+   "reason": "not an error here, the caller reports the cell as ERASURE_STATE_UNREADABLE and refuses to start"
+  },
+  {
    "file": "src/evidence/evidenceVault.ts",
    "reason": "documented contract of listProofBundles (see doc comment): returns [] on any top-level error, never throws"
   },
@@ -40,10 +44,6 @@
   {
    "file": "src/resolvers/enterprise/modules/decisions.ts",
    "reason": "return error status (CHECK_FAILED) below"
-  },
-  {
-   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
-   "reason": "progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows"
   },
   {
    "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
