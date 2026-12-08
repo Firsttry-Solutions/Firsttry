@@ -19,7 +19,7 @@ Status of this document: an internal engineering artifact written by the author 
 
 | Component | What it is in this repository |
 |---|---|
-| RESOLVERS | The 26 resolver keys registered in src/gadget-resolver.ts (safeResolver and adminOnly wrappers); the only server entry point; invoked through the Forge bridge by any user who can open the app. |
+| RESOLVERS | The 26 literal resolver keys registered in src/gadget-resolver.ts plus the 80 keys of the enterprise modules registered through registerEnterpriseModules (safeResolver, adminOnly and licensedAdminOnly wrappers; classified in resolverClassification.ts); the only server entry point; invoked through the Forge bridge by any user who can open the app. |
 | KVS | Forge key-value storage per installation (legacy ft:snapshot:*, ft:chain:v2:* keys and the ft:gov:v1:* enterprise families). Platform-isolated per installation; 240 KiB per value. |
 | ENTITIES | Custom Entity Store: one entity (ftlock) holds the collection lease. Enterprise entities (review, control) are not created in this branch. |
 | QUEUE_SCHEDULE | Async events and scheduled triggers: NOT present in the manifest today. Designed by Lane 2; scheduled and queue invocations have no user context. |

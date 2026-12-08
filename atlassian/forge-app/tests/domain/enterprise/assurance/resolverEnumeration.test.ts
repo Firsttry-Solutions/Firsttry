@@ -192,7 +192,7 @@ describe('R66: enterprise modules are covered by the same gate automatically', (
     }
     expect(table.length).toBe(RESOLVER_CLASSIFICATION.length + rows.length);
   });
-  it('R67: the shipped key set is exactly the scanned set (enterprise keys are registered through registerEnterpriseModules, not scanned as resolver.define literals), and the six modules carry 48 keys', () => {
+  it('R67: the shipped key set is exactly the scanned set (enterprise keys are registered through registerEnterpriseModules, not scanned as resolver.define literals), and the enterprise modules carry 80 keys', () => {
     expect(enterpriseClassificationRows(ENTERPRISE_MODULES).length).toBe(80);   // R72: +4 remediation keys
     expect(combinedClassification([]).map((r) => r.key).sort()).toEqual(real.definitions.map((d) => d.key).sort());
   });

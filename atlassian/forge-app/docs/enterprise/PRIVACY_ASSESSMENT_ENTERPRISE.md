@@ -55,7 +55,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: DECISION, APPROVAL, EXCEPTION, REMEDIATION, VERIFICATION
 - Where stored: Inside the actor field of append-only governance records (Lane 1); NOT stored by this branch (the type and the derivation exist behind interfaces only).
 - Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families. Erasure of a single person is not possible without the reporting flow and an identity to recompute from; only whole-installation deletion or TTL expiry removes it (r64 section 3.2).
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Erasure of a single person is not possible without the reporting flow and an identity to recompute from; only whole-installation deletion or TTL expiry removes it (r64 section 3.2).
 - Export: Pack-local labels (Reviewer 1, Approver 1) plus a boolean separationVerified are recommended; the install-stable pseudonym is not exported (not linkable across packs). Not built.
 - Who can read: Jira administrators of the installation (and a delegated role holder only if the owner enables role delegation).
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -69,7 +69,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: DECISION
 - Where stored: Payload of a DECISION record. No justification field exists in this branch.
 - Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families. A record cannot be edited in place; correction is a new record, so erasure of one text needs a defined redaction rule (OPEN).
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. A record cannot be edited in place; correction is a new record, so erasure of one text needs a defined redaction rule (OPEN).
 - Export: In the pack only if included; opt-in recommended.
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -83,7 +83,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: EXCEPTION
 - Where stored: Payload of an EXCEPTION record; renewal is a new record that supersedes. Not stored by this branch.
 - Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.
 - Export: In the pack only if included.
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -97,7 +97,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: CAMPAIGN, REVIEW_ITEM
 - Where stored: Payload of CAMPAIGN and REVIEW_ITEM records. Not stored by this branch.
 - Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.
 - Export: Role labels in the pack; no pseudonym.
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -111,7 +111,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: none (not stored under an enterprise key family by this branch)
 - Where stored: Carried as governance record payloads (Lane 1). The authorisation module returns the event as a value; nothing in this branch persists it.
 - Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families. The deletion itself cannot append to the history it deletes (TM-R03).
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. The deletion itself cannot append to the history it deletes (TM-R03).
 - Export: Subset in the pack (period history) if the owner decides; not built.
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -125,7 +125,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: EVIDENCE_REF, LINEAGE_HEAD, DATASET_CHUNK, DATASET_MANIFEST, HISTORY_PAGE, HISTORY_INDEX, JOB_STATE, RUN_CHECKPOINT
 - Where stored: Existing snapshots (project inventory, up to 200 keys) and the enterprise evidence families.
 - Retention: Raw evidence class (90 days) for chunks and checkpoints; audit-period class for references, manifests, history and job records.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.
 - Export: In the pack (project inventory, findings).
 - Who can read: Jira administrators of the installation; the stored payload is admin-only.
 - Internal-only versus client-visible: CLIENT_VISIBLE_IN_PACK
@@ -153,7 +153,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: SCHEDULE_RUN
 - Where stored: SCHEDULE_RUN governance records (Lane 1). Not stored by this branch.
 - Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.
 - Export: Run ledger in the pack.
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -167,7 +167,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: POLICY_VERSION, POLICY_EVAL
 - Where stored: POLICY_VERSION keys and POLICY_EVAL records (evaluation of one version against one assessment). Not stored by this branch.
 - Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.
 - Export: In the pack with the evaluations that cite them.
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: CLIENT_VISIBLE_IN_PACK
@@ -209,7 +209,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: ENTITLEMENT_OBSERVATION
 - Where stored: Reserved key ft:gov:v1:entl:state (audit-period class). Not written by any code in this release (pure value returned to the caller).
 - Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.
 - Export: Not exported.
 - Who can read: Administrators (server-provided state text).
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -237,7 +237,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: RUN_MANIFEST
 - Where stored: RUN_MANIFEST keys (Lane 1 publication). Written last of the data of a publication, immutable once written; the job commit marker follows it. Not written by this branch.
 - Retention: Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.
 - Export: Run inventory and hashes in the pack so a verifier can recompute the chain of manifests.
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: CLIENT_VISIBLE_IN_PACK
@@ -251,7 +251,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: ACTOR_LINK
 - Where stored: KVS family ACTOR_LINK (ft:gov:v1:actlink:); the secret in Forge secret storage key ft:gov:v1:actsec:1 (never a KVS value).
 - Retention: Audit-period class (365 days at most); the secret is kept while any link or record depends on it and is deleted by the FULL delete-all.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.
 - Export: Never exported as a stable value.
 - Who can read: Server code only (separation of duties); no resolver returns it.
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -265,7 +265,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: JOB_ENTITY, CONTROL_RECORD, TEMPLATE
 - Where stored: The ftjob Custom Entity (job records and the control records, reached through the logical key families JOB_ENTITY and CONTROL_RECORD) and TEMPLATE keys. Not written by this branch.
 - Retention: Job records: raw class (90 days). Template versions: audit-period class. Control records and flags: never expire (an expiry would re-enable what an administrator disabled); removed only by delete-all.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.
 - Export: Not exported (run history appears in the pack as the run ledger, DE-08).
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -277,9 +277,9 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Personal data: UNRESOLVED_PSEUDONYM
 - Classification: MCB. Condition: Human escalation records carry an ActorRef: the DE-01 condition applies (no pseudonym is persisted until the owner decision). The ledger itself holds no personal data.
 - Key families: EXCEPTION_LEDGER
-- Where stored: KVS family EXCEPTION_LEDGER (ft:gov:v1:exl:). Not wired to the pump in this branch.
+- Where stored: Plain KVS family EXCEPTION_LEDGER (ft:gov:v1:exl:). The ledger store has no caller in the shipped runtime (not wired to the pump): the shipped app persists nothing in this family today.
 - Retention: Audit-period class (365 days at most); every commit rewrites the touched buckets, and resolved findings are pruned after a policy parameter (default 90 days).
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Nothing is persisted today because the store has no runtime writer.
 - Export: Not exported by this change.
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: ADMINISTRATOR
@@ -292,8 +292,8 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Classification: MCB. Condition: The pseudonym is written only for a human confirmation, which needs identity persistence (default OFF, owner approval required, as DE-17). Issue ids are not personal data. Residual disclosure: the existence of a link is shown to a viewer who cannot read the issue as "a corrective task may exist that you cannot see"; nothing else is shown to them.
 - Key families: REMEDIATION_LINK
 - Where stored: KVS family REMEDIATION_LINK (ft:gov:v1:rdl:<review item id>), versioned compare-and-set in the governance entity.
-- Retention: Audit-period class (365 days at most), removed by delete-all.
-- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Retention: Audit-period class (365 days at most) through the TTL of the entity cell. Delete-all does NOT reach it today (see Deletion).
+- Deletion: NOT COVERED TODAY: the cells are written through the governance store into the ftgov entity, but delete-all enumerates entity cells only for the decision, approval, exception, remediation, verification and lineage-head prefixes (GOVERNANCE_ENTITY_PREFIXES) and the rdl: prefix is not among them, so the family listing queries plain KVS only (characterised by tests/runtime/governanceDeletionR74.test.ts). The statement "all stored evidence is deleted" must not be made for this family until the prefix is added and proven; until then removal is by TTL expiry (365 days at most) or uninstall.
 - Export: Never exported: no export, briefing or other view reads it. Every display re-reads the issue with the viewing user's own Jira authority in the same request.
 - Who can read: Server code only; a person sees task content solely from a fresh read made as that person.
 - Internal-only versus client-visible: ADMINISTRATOR

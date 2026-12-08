@@ -11,7 +11,7 @@ Scope: key families, the `ftjob` Custom Entity and the persisted-or-injected dec
 | `JOB_ENTITY` | `ft:gov:v1:ejob:` | raw (90 d) | run | Collection job record (Lane 2 `JobRecord`), job id = run id. Logical key: the Forge KvStore adapter routes this prefix to the `ftjob` entity. |
 | `CONTROL_RECORD` | `ft:gov:v1:ectl:` | **never expires** | installation | `installation` (active-job slots, execution lease, quota window) and `flags` (kill switches). Never expires because an expiry would re-enable what an administrator disabled. |
 
-Every family has a PLANNER_COVERAGE scope and a DELETION_COVERAGE row with `coveredByPurePlanner: true`, `wiredInDeletionTool: false` (the real deletion tool is still unwired; until it is wired, "all stored evidence is deleted" must not be claimed for any enterprise family). A test seeds a key of every family and proves the pure installation enumeration reaches all of them.
+Every family has a PLANNER_COVERAGE scope and a DELETION_COVERAGE row with `coveredByPurePlanner: true`, `wiredInDeletionTool` (false when this note was written; R66 integration A then wired every registered family into the shipped tool, see deletionTool.test.ts; R74 finding: the REMEDIATION_LINK entity cells are the exception, see PRIVACY_ASSESSMENT_ENTERPRISE.md DE-19). A test seeds a key of every family and proves the pure installation enumeration reaches all of them.
 
 ## Decisions
 
