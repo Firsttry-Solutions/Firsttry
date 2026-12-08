@@ -546,7 +546,7 @@ async function runBatch(job: any): Promise<any> {
       const o = outcome as VerifiedOutcome & { secrets?: { checked: number; present: number } | null };
       const after: PopulationCounts = { families: { ...o.after.families }, coverage: { ...(o.after.coverage ?? {}) } };
       const secrets = (o as any).secrets as { checked: number; present: number } | null | undefined;
-      if (secrets) { after.families.SECRETS_DERIVED = secrets.present; after.coverage!.SECRETS_DERIVED = 'DIRECT_KEY_VERIFIED'; after.families.INSTALL_SECRET = secrets.present === 0 ? 0 : after.families.INSTALL_SECRET; after.coverage!.INSTALL_SECRET = 'DIRECT_KEY_VERIFIED'; }
+      if (secrets) { for (const label of ['SECRETS_DERIVED', 'INSTALL_SECRET']) { if (label === 'SECRETS_DERIVED' || secrets.present === 0) after.families[label] = secrets.present === 0 ? 0 : after.families[label]; after.coverage![label] = 'DIRECT_KEY_VERIFIED'; } }
       const verification: VerificationBlock = { ...o.verification, secretsChecked: secrets?.checked ?? 0, secretsPresent: secrets?.present ?? 0, signingKeyDeleted: secrets ? (o.signing ? secrets.present === 0 : null) : null };
       receipt = buildCompleteDeletionReceipt({ before, after, nowMs: Date.now(), scopeNotes: [...RECEIPT_SCOPE_NOTES, ...unsignedNote], verification, ...(o.legacyUnproven ? { extraLimitations: [{ code: 'LEGACY_RECORDS_NOT_PROVEN' }] } : {}) });
     }

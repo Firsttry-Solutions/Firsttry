@@ -44,7 +44,7 @@ describe('storage coverage registry', () => {
   it('the operational records of the tool itself are registered exactly (job, progress, verify, token, manifest) and the fence reads the job key', () => {
     for (const k of [DELETE_JOB_KEY, DELETE_PROGRESS_KEY, DELETE_VERIFY_KEY, DELETE_TOKEN_KEY]) expect(STORAGE_REGISTRY.some((r) => r.pattern === k), k).toBe(true);
     expect(STORAGE_REGISTRY.some((r) => r.pattern === MANIFEST_PREFIX)).toBe(true); expect(FENCE_JOB_KEY).toBe(DELETE_JOB_KEY);
-    expect(STORAGE_REGISTRY.filter((r) => r.disposition === 'MINIMAL_TOMBSTONE').map((r) => r.pattern).sort()).toEqual(['ft:delete:token:v1', 'ft:scan:lock:v2']);
+    expect(STORAGE_REGISTRY.filter((r) => r.disposition === 'MINIMAL_TOMBSTONE').map((r) => r.pattern).sort()).toEqual(['ft:delete:token:v1', 'ft:scan:lock:v2', 'ftlock:licrefresh']);
   });
   it('licence cache and read memo are declared NOT_STORED; out-of-scope legacy keys are explicit decisions, not omissions', () => {
     expect(STORAGE_REGISTRY.filter((r) => r.disposition === 'NOT_STORED').map((r) => r.id).sort()).toEqual(['CACHE:licence', 'MEMO:pump-read-memo']);
