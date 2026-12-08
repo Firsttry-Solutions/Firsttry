@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "e175041c6040a1e33041d7066cd2c47591f20473",
+  "asOfSha": "8735ed7acea9eb2c6cba24637fbfd8ea5b16cb23",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -301,10 +301,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 170,
+      "srcDomainFiles": 171,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 398,
+    "bundleSize": 399,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -11666,7 +11666,7 @@
       "competitor": [],
       "source": "R74/R75/R76 licence fallback",
       "state": "DEFAULT_OFF",
-      "stateReason": "Build-time switch LICENCE_FALLBACK_BUILD.enabled is false in every production build; the production manifest has no app.licensing.enabled; the adapter must not exist there.",
+      "stateReason": "The adapter switch is DERIVED FROM THE MANIFEST at build time (LICENCE_FALLBACK_BUILD.enabled = app.licensing.enabled of the manifest the bundle is built for); the production manifest has no app.licensing.enabled, so the adapter does not exist in the production bundle. A licensing-enabled manifest variant (staging only) would enable it.",
       "gates": [],
       "status139": "FORCED",
       "r64Status": null,

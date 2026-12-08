@@ -60,6 +60,9 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getOutcomeEvidenceRow_v1: 'EVIDENCE_ACCESS',
   // reporting
   ft_getGovernanceDashboard_v1: 'EVIDENCE_ACCESS',
+  ft_getExceptionsView_v1: 'EVIDENCE_ACCESS',      // R76d REACH: reads the stored exceptions ledger
+  ft_getBriefing_v1: 'EVIDENCE_ACCESS',            // R76d REACH: re-authorised view of a stored briefing
+  ft_downloadBriefing_v1: 'EVIDENCE_EXPORT',       // R76d REACH: download of an existing stored briefing (audited)
   ft_listGovernanceRisks_v1: 'EVIDENCE_ACCESS',
   ft_listGovernanceCampaigns_v1: 'EVIDENCE_ACCESS',
   ft_listGovernanceDecisions_v1: 'EVIDENCE_ACCESS',

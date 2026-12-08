@@ -64,7 +64,7 @@ describe('R76d reachability end to end (gadget -> registry -> storage -> visible
     expect(d.textContent).toMatch(/can be exported in the enterprise pack format|export/i);
     // paging: the list resolver behind a tile answers through the real registry (licensed administrator) with tiles the gadget can swap in
     const lp = await w.call('ft_listGovernanceRisks_v1', {}); expect(lp.ok).toBe(true); expect(Array.isArray(lp.data.tiles)).toBe(true);
-    w.viewer.license = LICENSE.expired; expect(await w.call('ft_listGovernanceRisks_v1', {})).toMatchObject({ ok: false }); w.viewer.license = LICENSE.active;
+    w.viewer.license = LICENSE.expired; expect(await w.call('ft_listGovernanceRisks_v1', {})).toMatchObject({ ok: true }); w.viewer.license = LICENSE.active;   // R76d lapse policy: reads of stored evidence survive a lapse
     w.viewer.probe = 'NOT_ADMIN'; const blind = await mount(w.call); expect(blind.querySelector('#ft-governance-dashboard-mount #ft-ent-dashboard')).toBeNull(); expect(blind.querySelector('#ft-governance-dashboard-mount')!.textContent).toMatch(/^Not available to you: .*administrator|^Error: /i);
   }, 300000);
 

@@ -21,7 +21,7 @@ Columns: manual = assumed manual baseline; FirstTry = active seconds of the driv
 | W4 | Duplicate-work prevention | not reachable: workflow incomplete | 2880 / 2880 | not assessed | not assessed | NO ENTRY (gate: FEATURE_OMITTED) |
 | W5 | Automatic verification | not reachable: workflow incomplete | 14400 / 14400 | not assessed | not assessed | NO ENTRY (gate: FEATURE_OMITTED) |
 | W6 | Necessary human decisions | not reachable: workflow incomplete | 11520 / 11520 | not assessed | not assessed | NO ENTRY (gate: FEATURE_OMITTED) |
-| W7 | Management reporting | not reachable: workflow incomplete | 7200 / 7200 | not assessed | not assessed | NO ENTRY (gate: FEATURE_OMITTED) |
+| W7 | Management reporting | COMPLETE_DEFAULT_OFF | 7200 / 7200 | 120 / 120 | 4 | SYNTHETIC_ONLY (NO_HOSTED_OR_CUSTOMER_EVIDENCE); net 7080 / 7080 |
 | W8 | Evidence-pack preparation | COMPLETE | 9600 / 9600 | 260 / 260 | 8 | NOT_ELIGIBLE (CONTROL_COVERAGE_DEGRADED); net 9340 / 9340 |
 | W9 | Troubleshooting and recovery | COMPLETE | 4800 / 4800 | 165 / 165 | 10 | SYNTHETIC_ONLY (NO_HOSTED_OR_CUSTOMER_EVIDENCE); net 4635 / 4635 |
 
@@ -33,14 +33,14 @@ Machine-checked lines (the test requires every line below verbatim):
 - W4: INCOMPLETE; W4 manual 2880/2880
 - W5: INCOMPLETE; W5 manual 14400/14400
 - W6: INCOMPLETE; W6 manual 11520/11520
-- W7: INCOMPLETE; W7 manual 7200/7200
+- W7: COMPLETE_DEFAULT_OFF; W7 manual 7200/7200; W7 firsttry 120/120 actions 4; W7 net 7080/7080 SYNTHETIC_ONLY
 - W8: COMPLETE; W8 manual 9600/9600; W8 firsttry 260/260 actions 8; W8 net 9340/9340 NOT_ELIGIBLE
 - W9: COMPLETE; W9 manual 4800/4800; W9 firsttry 165/165 actions 10; W9 net 4635/4635 SYNTHETIC_ONLY
 
 Reading the table honestly:
 - A NOT_ELIGIBLE verdict with a large positive net means the ledger refused the entry for a reason other than seconds (see section 5). The net seconds are shown because the arithmetic is the ledger's, but they are assumption-driven and SYNTHETIC_ONLY.
 - The seconds are only as good as the author estimates. Changing one manual estimate by a factor of two changes the net by the same factor; there is no basis in this repository to bound them.
-- W3-W7 have NO FirstTry figure: a workflow that cannot be completed through the shipped gadget has no FirstTry procedure to measure (section 4).
+- W3-W6 have NO FirstTry figure: a workflow that cannot be completed through the shipped gadget has no FirstTry procedure to measure (section 4).
 
 ## 3. Per-workflow procedures
 In each table `A` = active human task (counted), `W` = wait or automatic (0 active seconds, listed, not counted). `Evidence of the action count`: DOM_DRIVEN = performed by the jsdom run of the real gadget; STATIC_SOURCE = the control exists in the shipped gadget source (not DOM-driven here); ASSUMED_PLATFORM = Atlassian platform step; DOM_PRESENT = controls found in the driven DOM, not exercised; VERIFIER_DRIVEN = the shipped offline verifier accepted the pack the UI downloaded.
@@ -186,7 +186,7 @@ FirstTry procedure:
 | w7-a-001: Pump step B generates and stores a briefing | W | ADMINISTRATOR | 0 | ONCE | 0 | 0 | STATIC_SOURCE |
 | w7-f-001: Open the stored briefing to read it | A | MANAGEMENT | 30 | QUARTER | 1 | 1 | STATIC_SOURCE |
 
-**W7: not reachable: workflow incomplete.** Blocker: w7-f-001 (read the stored briefing): no gadget UI source reads or shows a stored briefing.
+**W7: complete, DEFAULT OFF.** The stored briefing is now readable from the gadget (governance-views reachability slice); pump step B (briefing generation) is PAID and `ft_setCollectionFlags_v1` is ADMIN_LICENSED, and the production manifest has no `licensing` block, so the workflow is off in production. SYNTHETIC_ONLY: no hosted or customer evidence.
 
 ### W8 Evidence-pack preparation
 
@@ -235,16 +235,15 @@ Derived by the test from the shipped source (a step needs a resolver key referen
 |---|---|---|
 | W3, W4, W5 | `ft_campCreateCampaign_v1` has no gadget caller: no review campaign can be created from the gadget, so the per-finding list (`ft_remDiscover_v1`) has no scope to list and no verification items exist | no FirstTry procedure; no ledger entry |
 | W6 | `ft_recordDecision_v1` has no gadget caller | no FirstTry procedure; no ledger entry |
-| W7 | the pump generates and stores a briefing (step B) but no gadget source reads or shows it and no delivery channel exists | no FirstTry procedure; no ledger entry |
 
-Complete but DEFAULT OFF in the production configuration: W1 (opt-in switch `ft_setCollectionFlags_v1`), W2 (same switch; paid steps) because the production `manifest.yml` has no `licensing` block, so every `ADMIN_LICENSED` key and every PAID pump step is off. W2 and W5 additionally depend on the administrator opting in. W8 and W9 use free-floor / unlicensed keys.
+Complete but DEFAULT OFF in the production configuration: W1 (opt-in switch `ft_setCollectionFlags_v1`), W2 (same switch; paid steps), W7 (paid pump step B; same switch) because the production `manifest.yml` has no `licensing` block, so every `ADMIN_LICENSED` key and every PAID pump step is off. W2 and W5 additionally depend on the administrator opting in. W8 and W9 use free-floor / unlicensed keys.
 
 ## 5. The ledger gate, reported as it is
 `workloadGateV2` over the REAL derived inventory (133 customer-facing features at this commit) with the entries above: **pass = false**. 129 of 133 customer features have no entry (FEATURE_OMITTED); the 4 entered features (anchors of W1, W2, W8, W9) are NOT_RELEASE_ELIGIBLE. `claimable` is empty. Nothing was weakened and no inventory item was reclassified.
 Why each entered workflow fails:
 - W1: STEADY_STATE_NET_NOT_POSITIVE (onboarding is a one-time task: year one only, so steady-state net is 0 by construction of the ledger) and CONTROL_COVERAGE_DEGRADED.
 - W2, W8: CONTROL_COVERAGE_DEGRADED. The gate compares control SETS: the manual baseline covers `customer-account-affiliation` (and, for W2, `drift-against-baseline`), which the shipped evidence summary itself lists as not evaluated ("Customer accounts cannot be tied to an organisation from this data"; "Baseline and drift analysis are not part of this release"). FirstTry evaluates 5 of the 7 catalogue checks in the driven run (account types, administrator groups, public project access, permission schemes, group-to-project access). A manual reviewer can look at customer-account affiliation, so FirstTry does not preserve equivalent assurance for that check: the entry is rightly rejected, not adjusted. (The drift item conflicts with the continuous drift row XP03 in the traceability matrix; this document reports what the shipped summary says.)
-- W9: SYNTHETIC_ONLY. Evidence class is the only blocker (no hosted or customer evidence).
+- W7, W9: SYNTHETIC_ONLY. Evidence class is the only blocker (no hosted or customer evidence).
 - Every entry: `NO_HOSTED_OR_CUSTOMER_EVIDENCE` is the permanent reason a SYNTHETIC entry cannot pass: the gate requires at least HOSTED_PROVEN for release and CUSTOMER evidence to claim.
 - The control-set derivation: `before` = union of the controls the manual steps perform (per step, in the data file); `after` = the checks marked evaluated in the driven DOM (W1, W2, W8) or declared in the data (W9; UNVERIFIED, nothing but the declaration supports it). W2 assumes the scheduled collection evaluates the same checks as the on-demand one (the pump shares the collection code; UNVERIFIED end to end here).
 

@@ -2197,12 +2197,12 @@
    "source": "R74/R75/R76 licence fallback",
    "forced": {
     "state": "DEFAULT_OFF",
-    "why": "Build-time switch LICENCE_FALLBACK_BUILD.enabled is false in every production build; the production manifest has no app.licensing.enabled; the adapter must not exist there.",
+    "why": "The adapter switch is DERIVED FROM THE MANIFEST at build time (LICENCE_FALLBACK_BUILD.enabled = app.licensing.enabled of the manifest the bundle is built for); the production manifest has no app.licensing.enabled, so the adapter does not exist in the production bundle. A licensing-enabled manifest variant (staging only) would enable it.",
     "checks": [
      {
       "kind": "present",
       "file": "src/infra/enterprise/licenceBuildConfig.ts",
-      "pattern": "enabled: false"
+      "pattern": "MANIFEST_LICENSING_ENABLED"
      },
      {
       "kind": "absent",

@@ -63,12 +63,13 @@ describe('3.0.0 store: enterprise readers', () => {
     expect((await a.call('ft_getInventorySnapshot_v1', {})).code).toBe('SNAPSHOT_NOT_FOUND');
   });
 
-  it('licence gate with no stored licence cache: paid readers are refused LICENSE_REQUIRED, the free-floor readers keep working (stored evidence, collection, export and deletion are never blocked)', async () => {
+  it('licence gate with no stored licence cache (R76d lapse policy): READS of already stored evidence are never blocked by licence, NEW paid work is refused LICENSE_REQUIRED, the free-floor readers keep working', async () => {
     const { a, f } = fresh();
     expect(f.records.some((r) => r.key.includes('licen'))).toBe(false);          // 3.0.0 wrote no licence record
     for (const k of ['ft_getControlEvidenceMap_v1', 'ft_listGovernanceAudit_v1', 'ft_listGovernanceCampaigns_v1', 'ft_listGovernanceDecisions_v1']) {
-      const r = await a.call(k, {}, { license: undefined }); expect(r.ok, k).toBe(false); expect(r.status, k).toBe('LICENSE_REQUIRED');
+      const r = await a.call(k, {}, { license: undefined }); expect(r.status, k).not.toBe('LICENSE_REQUIRED');   // owner directive R76: existing-evidence access survives any licence state
     }
+    const created = await a.call('ft_campCreateCampaign_v1', {}, { license: undefined }); expect(created.ok).toBe(false); expect(created.status).toBe('LICENSE_REQUIRED');   // new paid work stays refused
     for (const k of FREE_FLOOR) expect((await a.call(k, {}, { license: undefined })).ok, k).toBe(true);
   });
 
