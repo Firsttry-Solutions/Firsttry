@@ -360,6 +360,7 @@ import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
 import { renderCollectionPreflight } from './components/CollectionPreflightPanel';
 import { renderReview } from './components/ReviewPanel';
 import { renderReviewToolbar } from './components/ReviewToolbar';
+import { renderRemediationSection } from './components/RemediationSection';
 import { renderFirstRun } from './components/FirstRunPanel';
 import { runExport, webHasher } from './components/ExportAction';
 
@@ -3556,6 +3557,23 @@ async function proceedWithBoot() {
                         _snOut.textContent = 'The read is taking many steps. Press the button again to continue.';
                     })().catch(() => { _snOut.textContent = 'The snapshot could not be taken. Nothing was saved.'; }).finally(() => { _snBtn.disabled = false; });
                 });
+                // Existing corrective Jira tasks for one finding (read-only; every call is re-authorised and reads Jira as the viewer).
+                {
+                    const _remRun = async (key: string, payload: Record<string, unknown>, id: string): Promise<void> => {
+                        const r = await safeInvoke(key, payload, FT_UI_REQ_ID);
+                        if (r && r.ok && r.data && key !== 'ft_remRejectLink_v1' && key !== 'ft_remConfirmLink_v1') { _rem.show(r.data, id); return; }
+                        if (r && r.ok) { await _remRun('ft_remDiscover_v1', { reviewItemId: id }, id); return; }
+                        _rem.status.textContent = String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The request could not be completed.');
+                    };
+                    const _remKey = (): string => `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+                    const _rem = renderRemediationSection({
+                        onFind: (id) => { void _remRun('ft_remDiscover_v1', { reviewItemId: id }, id).catch(() => { _rem.status.textContent = 'The corrective tasks could not be read.'; }); },
+                        onRefresh: (id) => { void _remRun('ft_remRefresh_v1', { reviewItemId: id }, id).catch(() => { _rem.status.textContent = 'The progress check could not be completed.'; }); },
+                        onConfirm: (id, issueId) => { void _remRun('ft_remConfirmLink_v1', { reviewItemId: id, issueId, idempotencyKey: _remKey() }, id).catch(() => { _rem.status.textContent = 'The task could not be confirmed.'; }); },
+                        onReject: (id) => { void _remRun('ft_remRejectLink_v1', { reviewItemId: id, idempotencyKey: _remKey() }, id).catch(() => { _rem.status.textContent = 'The link could not be rejected.'; }); },
+                    });
+                    _rvHost.appendChild(_rem.root);
+                }
                 _rvHost.prepend(_snBtn, _snOut);
                 _takeSnapshot = () => { _snBtn.click(); };
                 _showAll = () => { void _showKeys(['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getLicenceCandidates_v1', 'ft_getSharingInventory_v1', 'ft_getAppDisclosure_v1', 'ft_getInventorySnapshot_v1', 'ft_getBeforeAfter_v1']).catch(() => _rvOut.replaceChildren()); };

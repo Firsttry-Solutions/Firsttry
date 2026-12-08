@@ -27,7 +27,7 @@ export const NO_EXPIRY_CLASS = 'CONTROL_NO_EXPIRY' as const;
 export type TtlClass = keyof typeof TTL_CLASSES | typeof NO_EXPIRY_CLASS;
 
 export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'RUN_MANIFEST' | 'JOB_STATE' | 'HISTORY_PAGE' | 'HISTORY_INDEX'
-  | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD' | 'ACTOR_LINK' | 'EXCEPTION_LEDGER';
+  | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD' | 'ACTOR_LINK' | 'EXCEPTION_LEDGER' | 'REMEDIATION_LINK';
 export interface KeyFamily { prefix: string; ttlClass: TtlClass; recordKind: RecordKind | null; description: string }
 
 const rec = (seg: string, kind: RecordKind, description: string): KeyFamily => ({ prefix: `${KEY_NAMESPACE}${seg}:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: kind, description });
@@ -58,6 +58,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
   JOB_ENTITY: { prefix: `${KEY_NAMESPACE}ejob:`, ttlClass: 'RAW_90D', recordKind: null, description: 'Collection job record of the collection plane (state, sequence number, lease, counters, cursors; control data, never evidence), stored in the ftjob Custom Entity; the job id equals the run id.' },
   ACTOR_LINK: { prefix: `${KEY_NAMESPACE}actlink:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R68 (ID-1): erasable actor link {recordId, actorRef, nonce} of one governance record; personal data by design; erased by delete-all, TTL or explicit erasure.' },
   EXCEPTION_LEDGER: { prefix: `${KEY_NAMESPACE}exl:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R72 governance-by-exception ledger: sharded finding-ledger buckets, run manifests (commit points), latest-run outputs, human escalation records; every key is rewritten or superseded per run, so the TTL restarts on each commit.' },
+  REMEDIATION_LINK: { prefix: `${KEY_NAMESPACE}rdl:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R72: remediation link ledger per review item (versioned compare-and-set): linked Jira issue ids, bounded status-category snapshots and resolution events. Ids and status snapshots only: never an issue key, summary or text; shown to a viewer only after a fresh viewer-authority read of the issue.' },
   CONTROL_RECORD: { prefix: `${KEY_NAMESPACE}ectl:`, ttlClass: NO_EXPIRY_CLASS, recordKind: null, description: 'Installation control records in the ftjob Custom Entity: `installation` (active-job slots, execution lease, quota window) and `flags` (kill switches) and `roles` (R67: the delegated role-assignment ledger: opaque actor pseudonyms, slots, grant and expiry instants). Never expire: an expiry would silently re-enable what an administrator disabled; removed only by delete-all.' },
 });
 
@@ -84,6 +85,7 @@ export function recordKey(kind: RecordKind, recordId: string): string {
   if (!id.startsWith(`${RECORD_ID_PREFIX[familyOfKind(kind)]}_`)) throw new Error('KEY_RECORD_ID_KIND_MISMATCH');
   return finish(`${KEY_FAMILIES[kind].prefix}${id}`);
 }
+export const remediationLinkKey = (reviewItemId: string): string => finish(`${KEY_FAMILIES.REMEDIATION_LINK.prefix}${part(reviewItemId)}`);
 export const actorLinkKey = (recordId: string): string => finish(`${KEY_FAMILIES.ACTOR_LINK.prefix}${part(recordId)}`);
 export const policyVersionKey = (policyId: string, version: number): string => finish(`${KEY_FAMILIES.POLICY_VERSION.prefix}${part(policyId)}:${pad(version)}`);
 export const evidenceRefKey = (snapshotId: string): string => finish(`${KEY_FAMILIES.EVIDENCE_REF.prefix}${part(snapshotId)}`);

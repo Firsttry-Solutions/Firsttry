@@ -21,7 +21,7 @@ export const CAPABILITY_TIER: Readonly<Record<Capability, Tier>> = Object.freeze
 
 export const FEATURE_IDS = [
   'COLLECT_MANUAL', 'COVERAGE_VIEW', 'RECHECK_LIFECYCLE', 'EXPORT_PACK_V4', 'DELETE_STORED_EVIDENCE', 'READ_STORED_EVIDENCE', 'EXPORT_STORED_EVIDENCE', 'OFFLINE_VERIFICATION',
-  'EXPORT_PACK_V5', 'COLLECT_SCHEDULED', 'COMPARISON_DRIFT', 'REVIEW_WORKFLOW', 'APPROVAL_WORKFLOW', 'EXCEPTION_WORKFLOW', 'REMEDIATION_TRACKING', 'AUDIT_HISTORY', 'RETENTION_CONFIGURATION',
+  'EXPORT_PACK_V5', 'COLLECT_SCHEDULED', 'COMPARISON_DRIFT', 'REVIEW_WORKFLOW', 'APPROVAL_WORKFLOW', 'EXCEPTION_WORKFLOW', 'REMEDIATION_TRACKING', 'AUDIT_HISTORY', 'RETENTION_CONFIGURATION', 'REMEDIATION_DISCOVERY',
 ] as const;
 export type FeatureId = typeof FEATURE_IDS[number];
 export interface FeaturePolicy { readonly capability: Capability | null; readonly tier: Tier; readonly description: string }
@@ -45,6 +45,7 @@ export const FEATURE_POLICY: Readonly<Record<FeatureId, FeaturePolicy>> = Object
   REMEDIATION_TRACKING: f('MANAGE_REMEDIATION', 'PAID', 'Remediation plans and verification records'),
   AUDIT_HISTORY: f('VIEW_AUDIT_HISTORY', 'PAID', 'Audit-period history of governed records'),
   RETENTION_CONFIGURATION: f('CONFIGURE', 'PAID', 'Audit-period retention and cadence configuration (bounded values)'),
+  REMEDIATION_DISCOVERY: f('VIEW_CAMPAIGNS', 'PAID', 'Read-only discovery and reuse of existing corrective Jira tasks for a finding (viewer-authority reads; confirmation and rejection use REMEDIATION_TRACKING)'),
 });
 
 /** The never-paywalled floor (r63 3.4). Derived from the table so the two cannot drift. */
