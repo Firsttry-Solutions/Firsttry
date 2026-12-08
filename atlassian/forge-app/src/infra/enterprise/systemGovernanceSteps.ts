@@ -64,6 +64,8 @@ export interface GovernanceStepPorts {
   readonly latestRun: () => Promise<CommittedRunRef | null>;
   /** Newest COMMITTED job record (no readability probe): the cheap idle check. */
   readonly newestRunHint: () => Promise<{ runId: string; createdAtUtc: string } | null>;
+  /** R76 optional: the revalidated list of items awaiting independent human verification (stored evidence + ledger; no Jira). Absent: the briefing section states NOT AVAILABLE. */
+  readonly humanVerification?: BriefingReaders['humanVerification'];
 }
 
 const BRF = (): string => `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}brf:`;
@@ -249,6 +251,7 @@ export async function generateBriefingsStep(p: GovernanceStepPorts): Promise<Ste
     // verifiable by this adapter, so their statements are dropped and counted (never asserted unverified).
     verifier: { verify: async (r: RecordRef) => { const lr = await ledger.refOf(); if (lr && r.recordId === lr.recordId && r.contentHash === lr.contentHash) return true; return (await snapshotRefs()).has(`${r.recordId}|${r.contentHash}`); } },
     ledger: ledger.reader,
+    ...(p.humanVerification ? { humanVerification: p.humanVerification } : {}),
   };
   const r = await generateIfDue({
     audience: { kind: 'ADMIN', roleSlot: null }, rule, clock: { nowUtc: () => iso(p.clock.nowMs()) }, periods: createKvPeriodStore(p.kv), briefings: createKvBriefingStore(p.kv),

@@ -35,8 +35,14 @@ export interface DecisionConfig {
   /** Freshness window for verification evidence, in ms (injected; nothing here reads a clock). */
   readonly verificationMaxAgeMs: number;
   /** R75 (optional): priorities whose verification needs a person's attestation. Absent or empty: a machine-observed verification is allowed for every priority. */
-  readonly verificationAttestation?: { readonly humanRequiredPriorities: readonly RemediationPriority[] };
+  readonly verificationAttestation?: { readonly humanRequiredPriorities: readonly RemediationPriority[]; /** R76 (optional): finding ids (controls) flagged as needing independent review: a person's attestation is required whatever the priority. */ readonly independentReviewFindingIds?: readonly string[] };
 }
+/**
+ * R76 PROPOSED DEFAULT (owner decision): machine evaluation of EVERY priority, but independent HUMAN attestation is required for CRITICAL corrections and for controls flagged as needing independent
+ * review (`independentReviewFindingIds`, empty until a customer or the owner names them). HIGH is risk/policy dependent: machine-allowed by default, human-required when a customer policy lists it.
+ * A machine observation is NEVER an independent human attestation (verificationMode.ts).
+ */
+export const DEFAULT_VERIFICATION_ATTESTATION: NonNullable<DecisionConfig['verificationAttestation']> = Object.freeze({ humanRequiredPriorities: Object.freeze(['CRITICAL'] as const) as readonly RemediationPriority[], independentReviewFindingIds: Object.freeze([]) as readonly string[] });
 export const DEFAULT_DECISION_CONFIG: DecisionConfig = Object.freeze({
   sod: DEFAULT_SOD_CONFIG,
   exceptionMaxDurationDays: PRODUCT_MAX_EXCEPTION_DAYS,
@@ -44,6 +50,7 @@ export const DEFAULT_DECISION_CONFIG: DecisionConfig = Object.freeze({
   remediationMaxDays: PRODUCT_MAX_REMEDIATION_DAYS,
   remediationDeadlineDaysBySeverity: Object.freeze({}),
   verificationMaxAgeMs: DEFAULT_VERIFICATION_FRESHNESS_MS,
+  verificationAttestation: DEFAULT_VERIFICATION_ATTESTATION,
 });
 
 const check = compileStrict({
@@ -55,7 +62,7 @@ const check = compileStrict({
     remediationMaxDays: { type: 'integer', minimum: 1, maximum: PRODUCT_MAX_REMEDIATION_DAYS },
     remediationDeadlineDaysBySeverity: { type: 'object', additionalProperties: false, properties: Object.fromEntries(REMEDIATION_PRIORITIES.map(p => [p, { type: 'integer', minimum: 1, maximum: PRODUCT_MAX_REMEDIATION_DAYS }])) },
     verificationMaxAgeMs: { type: 'integer', minimum: 60_000, maximum: 400 * 86_400_000 },
-    verificationAttestation: { type: 'object', additionalProperties: false, required: ['humanRequiredPriorities'], properties: { humanRequiredPriorities: { type: 'array', maxItems: 4, uniqueItems: true, items: { enum: [...REMEDIATION_PRIORITIES] } } } },
+    verificationAttestation: { type: 'object', additionalProperties: false, required: ['humanRequiredPriorities'], properties: { humanRequiredPriorities: { type: 'array', maxItems: 4, uniqueItems: true, items: { enum: [...REMEDIATION_PRIORITIES] } }, independentReviewFindingIds: { type: 'array', maxItems: 100, uniqueItems: true, items: { type: 'string', minLength: 1, maxLength: 120 } } } },
   },
 });
 export function validateDecisionConfig(input: unknown): Validation<DecisionConfig> {

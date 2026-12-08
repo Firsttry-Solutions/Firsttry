@@ -30,7 +30,7 @@ import { CAMPAIGN_HEAD_PREFIX } from '../../domain/enterprise/campaigns/service'
 import { createCompositeEvidenceReader, type EvidenceReader } from './campaignEvidence';
 import { advanceDueRecurrences } from '../../resolvers/enterprise/modules/campaigns';
 import { reconcileHistoryStep } from './historyPumpStep';
-import { autoVerificationStep } from './autoVerificationStep';
+import { autoVerificationStep, readHumanVerificationList } from './autoVerificationStep';
 import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
 
 /** What the maintenance steps ask before they run. `require` returns null when the sealed system context of THIS invocation carries the capability, else the denial reason. */
@@ -147,9 +147,23 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
     out.push(await step('V.recordObservedVerification', p.system, 'SYSTEM_RECORD_OBSERVED_VERIFICATION', () => autoVerificationStep({ ...rt, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), ...(p.verificationPolicy ? { policy: p.verificationPolicy } : {}), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.hasCorrectiveLink ? { hasCorrectiveLink: p.hasCorrectiveLink } : {}) })));
   } else { out.push({ step: 'D.maintenance', status: 'SKIPPED', detail: 'GOVERNANCE_OR_CAMPAIGN_PORT_ABSENT' }); await historyStep(); }
   // R74: independent of D (they need no governance or campaign port): each step has its own capability, gate and failure isolation; E before B so a briefing sees the ledger of the same pump.
-  const gp: GovernanceStepPorts = { kv: p.kv, clock: p.clock, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), newestRunHint: () => newestCommittedRunHint(p.kv), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.describeRun ? { describeRun: p.describeRun } : {}) };
+  const gp: GovernanceStepPorts = { kv: p.kv, clock: p.clock, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), newestRunHint: () => newestCommittedRunHint(p.kv), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.describeRun ? { describeRun: p.describeRun } : {}),
+    // R76: the briefing's "awaiting independent verification" section reads the SAME revalidated list as the gadget (stored evidence and ledger only)
+    ...(p.governance && p.campaigns ? { humanVerification: humanVerificationReader({ kv: p.kv, clock: p.clock, governance: p.governance, campaigns: p.campaigns, policy: p.verificationPolicy, hasCorrectiveLink: p.hasCorrectiveLink }) } : {}) };
   out.push(await step('E.evaluateExceptions', p.system, 'SYSTEM_EVALUATE_EXCEPTIONS', () => evaluateExceptionsStep(gp)));
   out.push(await step('B.generateBriefings', p.system, 'SYSTEM_GENERATE_BRIEFINGS', () => generateBriefingsStep(gp)));
   out.push(await step('C.advanceDueRecurrences', p.system, 'SYSTEM_ADVANCE_RECURRENCE', async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createCompositeEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; }));
   return out;
+}
+
+/** R76: adapts the revalidated human-verification list to the briefing reader (evidence reference per row; an item without prepared evidence is not a row). */
+function humanVerificationReader(i: { kv: KvStore; clock: Clock; governance: GovernanceStore; campaigns: CampaignRecordReader; policy: PumpMaintenancePorts['verificationPolicy']; hasCorrectiveLink: PumpMaintenancePorts['hasCorrectiveLink'] }): NonNullable<GovernanceStepPorts['humanVerification']> {
+  return {
+    async needed() {
+      const r = await readHumanVerificationList({ kv: i.kv, clock: i.clock, governance: i.governance, campaigns: i.campaigns, latestRun: () => latestCommittedRun(i.kv), ...(i.policy ? { policy: i.policy } : {}), ...(i.hasCorrectiveLink ? { hasCorrectiveLink: i.hasCorrectiveLink } : {}) });
+      const rows = r.items.filter((x) => x.evidence !== null).map((x) => ({ reviewItemId: x.reviewItemId, projectId: x.projectId, state: x.state, evidence: { recordId: x.evidence!.snapshotId, contentHash: x.evidence!.contentHash }, collectedAtUtc: x.evidence!.collectedAtUtc }));
+      const noEvidence = r.items.length - rows.length;
+      return { available: true as const, value: { rows, total: r.total, incomplete: r.incomplete || noEvidence > 0, incompleteReasons: noEvidence > 0 ? [...r.incompleteReasons, 'EVIDENCE_REFERENCE_MISSING'].sort() : r.incompleteReasons } };
+    },
+  };
 }

@@ -29,7 +29,9 @@ export function verificationModeOf(r: GovernanceRecord): ResolvedVerificationMod
 
 export type AttestationRequirement = 'MACHINE_OBSERVED_ALLOWED' | 'HUMAN_REQUIRED';
 /** Policy for one remediation priority (null = unknown priority: with any human-required priority configured it is treated as human-required, the safe side). */
-export function attestationRequirementOf(config: Pick<DecisionConfig, 'verificationAttestation'>, priority: RemediationPriority | null): AttestationRequirement {
+export function attestationRequirementOf(config: Pick<DecisionConfig, 'verificationAttestation'>, priority: RemediationPriority | null, findingId?: string): AttestationRequirement {
+  const flagged = findingId !== undefined && (config.verificationAttestation?.independentReviewFindingIds ?? []).includes(findingId);   // R76: a control flagged for independent review
+  if (flagged) return 'HUMAN_REQUIRED';
   const list = config.verificationAttestation?.humanRequiredPriorities ?? [];
   if (list.length === 0) return 'MACHINE_OBSERVED_ALLOWED';
   return priority === null || list.includes(priority) ? 'HUMAN_REQUIRED' : 'MACHINE_OBSERVED_ALLOWED';

@@ -27,7 +27,7 @@ import { createGovernanceRecord, deriveRecordId, type GovernanceRecord } from '.
 import {
   DEFAULT_DECISION_CONFIG, attestationRequirementOf, exceptionLifecycle, currentException, currentRemediation, evaluateVerification, isoFromMs, latestConclusiveVerification, latestVerification, loadLedger, payloadOf,
   remediationFingerprint, validateDecisionConfig, validatorOpts, verificationFingerprint,
-  type DecisionConfig, type ExceptionPayload, type GovernanceStore, type RemediationPayload, type VerificationPayload,
+  verificationModeOf, type DecisionConfig, type ExceptionPayload, type GovernanceStore, type RemediationPayload, type RemediationPriority, type VerificationPayload,
 } from '../../domain/enterprise/decisions';
 import { CAMPAIGN_HEAD_PREFIX } from '../../domain/enterprise/campaigns/service';
 import { isAlreadyExists } from '../kvlock';
@@ -59,22 +59,100 @@ async function createOnce(kv: KvStore, key: string, value: unknown): Promise<boo
   try { await kv.set(key, value, { ttl: ttlFor('EXCEPTION_LEDGER'), failIfExists: true }); return true; } catch (e) { if (isAlreadyExists(e)) return false; throw e; }
 }
 
-/** The one marker that says "a person must verify this item": written only when policy requires human attestation and fresh evidence shows the finding gone. No VERIFICATION record exists then. */
-export interface HumanVerificationNeed { readonly reviewItemId: string; readonly runId: string; readonly candidateSnapshotId: string; readonly markedAtUtc: string }
-/** Items still waiting for a person (one entry per item), re-checked against the ledger: a human attestation, a regression or a missing plan clears it. */
-export async function listHumanVerificationNeeded(p: { kv: KvStore; governance: GovernanceStore; config?: DecisionConfig }): Promise<HumanVerificationNeed[]> {
-  const out: HumanVerificationNeed[] = []; let cursor: string | null = null; let pages = 0;
-  do {
+/**
+ * The one marker that says "a person must verify this item": written only when policy requires human attestation and fresh evidence shows the finding gone. No VERIFICATION record exists then.
+ * R76: it carries the ALREADY PREPARED machine evidence (the observed absence: snapshot id, hash, collection time) so the person is asked only for the remaining decision.
+ */
+export interface HumanVerificationNeed {
+  readonly reviewItemId: string; readonly runId: string; readonly candidateSnapshotId: string; readonly markedAtUtc: string;
+  readonly findingId?: string; readonly projectId?: string; readonly priority?: RemediationPriority | null;
+  readonly evidence?: { readonly snapshotId: string; readonly contentHash: string; readonly collectedAtUtc: string };
+}
+export const HUMAN_LIST = Object.freeze({ MAX_MARKERS: 200, MAX_ITEMS: 50, MAX_REOBSERVE: 25 });
+export type HumanVerificationState = 'AWAITING_ATTESTATION' | 'STALE_EVIDENCE';
+/** One item of the list. Only ids, the finding id, the machine evidence reference and the single remaining decision: no Jira data, no text from the customer's Jira. */
+export interface HumanVerificationItem {
+  readonly reviewItemId: string; readonly findingId: string; readonly projectId: string; readonly priority: RemediationPriority | null; readonly state: HumanVerificationState;
+  readonly evidence: { readonly snapshotId: string; readonly contentHash: string; readonly collectedAtUtc: string } | null;
+  /** Prepared by FirstTry from stored evidence; never an attestation. */
+  readonly preparedBy: 'MACHINE_OBSERVATION'; readonly markedAtUtc: string;
+  readonly remainingDecision: string;
+  /** Ledger head version read now: the existing submitVerification action needs it (optimistic concurrency); a change in between is a CONFLICT, never an overwrite. */
+  readonly headVersion: number;
+}
+export interface HumanVerificationRead {
+  readonly items: readonly HumanVerificationItem[];
+  /** Items that are valid after revalidation (>= items.length when capped). */
+  readonly total: number;
+  /** True when the enumeration was not complete (marker scan cap, item cap, revalidation budget, unreadable ledgers, unavailable policy): the count is then a lower bound. */
+  readonly incomplete: boolean; readonly incompleteReasons: readonly string[];
+  /** Markers that were NOT listed after revalidation, by reason (counts only; no item references). */
+  readonly dropped: Readonly<Record<string, number>>;
+}
+const REMAINING_DECISION = 'FirstTry observed the finding absent in stored evidence (this is a machine observation, not an attestation). The remaining decision is yours: attest the correction as an independent person.';
+
+/**
+ * Items still waiting for a person, REVALIDATED NOW (nothing is trusted from the marker alone): a human attestation, a missing plan, a recurrence in newer stored evidence, a policy that no longer
+ * requires a person, an accepted risk, a stale observation (state STALE_EVIDENCE, not approvable) and an unreadable ledger all change or remove the entry. Stored evidence and ledger only: NO Jira read.
+ * Viewer authority (who may see which project) is applied by the caller; this function returns ids and machine evidence references only. Incomplete enumeration is disclosed, never silent.
+ */
+export async function readHumanVerificationList(p: { kv: KvStore; governance: GovernanceStore; campaigns?: CampaignRecordReader; clock: Clock; policy?: () => Promise<DecisionConfig | null>; latestRun?: () => Promise<CommittedRunRef | null>; hasCorrectiveLink?: (reviewItemId: string) => Promise<boolean> }): Promise<HumanVerificationRead> {
+  const dropped: Record<string, number> = {}; const drop = (k: string): void => { dropped[k] = (dropped[k] ?? 0) + 1; };
+  const reasons = new Set<string>();
+  const raw = p.policy ? await p.policy() : DEFAULT_DECISION_CONFIG;
+  const pol = raw === null ? null : validateDecisionConfig(raw);
+  if (!pol || !pol.ok) return { items: [], total: 0, incomplete: true, incompleteReasons: ['POLICY_UNAVAILABLE'], dropped };   // nothing is approvable without a valid policy
+  const config = pol.value; const nowMs = p.clock.nowMs();
+  const run = p.latestRun ? await p.latestRun() : null;
+  const evidence = run && p.campaigns ? createOutcomeEvidencePort({ kv: p.kv, clock: p.clock, contextOf: (sid) => (sid === run.snapshotId ? run.collectionContext : null) }) : null;
+  const items = p.campaigns ? createReviewItemPort(p.campaigns) : null;
+  const out: HumanVerificationItem[] = []; let valid = 0, scanned = 0, reobserved = 0; let cursor: string | null = null; let more = false;
+  scan: do {
     const page = await p.kv.list(`${VER()}need:`, cursor, 50); cursor = page.nextCursor;
     for (const k of page.keys) {
-      const need = await p.kv.get(k) as HumanVerificationNeed | undefined; if (!need || typeof need.reviewItemId !== 'string') continue;
-      const l = await loadLedger(p.governance, { kind: 'ITEM', id: need.reviewItemId }); if (l.status === 'INVALID') continue;
-      const conclusive = latestConclusiveVerification(l.ledger.records);
-      const humanDone = !!conclusive && payloadOf<VerificationPayload>(conclusive).outcome === 'VERIFIED' && conclusive.actor.kind === 'PSEUDONYM';
-      const rem = currentRemediation(l.ledger.records);
-      if (!humanDone && rem && payloadOf<RemediationPayload>(rem).status !== 'VERIFIED') out.push(need);
+      if (scanned++ >= HUMAN_LIST.MAX_MARKERS) { more = true; break scan; }
+      const need = await p.kv.get(k) as HumanVerificationNeed | undefined;
+      if (!need || typeof need.reviewItemId !== 'string') { drop('MARKER_UNREADABLE'); continue; }
+      const l = await loadLedger(p.governance, { kind: 'ITEM', id: need.reviewItemId });
+      if (l.status === 'INVALID') { drop('LEDGER_UNREADABLE'); reasons.add('LEDGER_UNREADABLE'); continue; }
+      const records = l.ledger.records;
+      const conclusive = latestConclusiveVerification(records); const cp = conclusive ? payloadOf<VerificationPayload>(conclusive) : null;
+      if (cp && cp.outcome === 'VERIFIED' && conclusive && verificationModeOf(conclusive) === 'HUMAN_ATTESTED') { drop('ALREADY_ATTESTED'); continue; }
+      if (cp && (cp.outcome === 'REGRESSED' || cp.outcome === 'STILL_PRESENT')) { drop('RECURRED'); continue; }
+      const rem = currentRemediation(records); const remP = rem ? payloadOf<RemediationPayload>(rem) : null;
+      if (!remP && !(p.hasCorrectiveLink && await p.hasCorrectiveLink(need.reviewItemId))) { drop('NO_CORRECTIVE_PLAN'); continue; }
+      if (remP && remP.status === 'VERIFIED') { drop('ALREADY_VERIFIED'); continue; }   // (a machine record under an older policy: the policy check below does not resurrect it)
+      const exc = currentException(records); const excP = exc ? payloadOf<ExceptionPayload>(exc) : null;
+      if (excP && !excP.revoked && ['ACTIVE', 'REVIEW_DUE'].includes(exceptionLifecycle(excP, nowMs))) { drop('ACCEPTED_RISK'); continue; }
+      const priority = remP ? remP.priority : null; const findingId = need.findingId ?? '';
+      if (attestationRequirementOf(config, priority, findingId) !== 'HUMAN_REQUIRED') { drop('POLICY_NOW_MACHINE_ALLOWED'); continue; }   // the policy changed: the pump decides next run, never a person's click
+      // recurrence: newer committed evidence than the marker's run is re-observed (stored evidence only); the finding present again is not "needed"
+      let ev = need.evidence ?? null;
+      if (run && evidence && items && run.runId !== need.runId) {
+        if (reobserved >= HUMAN_LIST.MAX_REOBSERVE) { drop('NOT_REVALIDATED'); reasons.add('REVALIDATION_BUDGET'); continue; }
+        reobserved++;
+        const item = await items.getReviewItem(need.reviewItemId); if (!item) { drop('ITEM_NOT_FOUND'); continue; }
+        const obs = await evidence.observe({ reviewItemId: need.reviewItemId, findingId: item.findingId, projectId: item.projectId, baselineSnapshotId: item.observedIn.snapshotId, candidateSnapshotId: run.snapshotId });
+        const v = evaluateVerification({ item, observation: obs, prior: null, nowMs, maxAgeMs: config.verificationMaxAgeMs });
+        if (v.outcome === 'STILL_PRESENT' || v.outcome === 'REGRESSED') { drop('RECURRED'); continue; }
+        if (v.outcome === 'VERIFIED' && v.evidence) ev = { snapshotId: v.evidence.snapshotId, contentHash: v.evidence.contentHash, collectedAtUtc: v.evidence.collectedAtUtc };   // newer fresh absence replaces the marker's
+      }
+      const collected = ev ? parseUtcIso(ev.collectedAtUtc) : null;
+      const fresh = collected !== null && Number.isFinite(collected) && collected <= nowMs && nowMs - collected <= config.verificationMaxAgeMs;
+      valid++;
+      if (out.length < HUMAN_LIST.MAX_ITEMS) out.push({ reviewItemId: need.reviewItemId, findingId, projectId: need.projectId ?? 'SITE', priority, state: fresh ? 'AWAITING_ATTESTATION' : 'STALE_EVIDENCE', evidence: ev, preparedBy: 'MACHINE_OBSERVATION', markedAtUtc: need.markedAtUtc, headVersion: l.ledger.version,
+        remainingDecision: fresh ? REMAINING_DECISION : 'The prepared evidence is no longer fresh: it cannot be attested. The next collection prepares fresh evidence; nothing is asked of you now.' });
     }
-  } while (cursor && ++pages < 20);
+  } while (cursor);
+  if (more) reasons.add('MARKER_SCAN_CAP');
+  if (valid > out.length) reasons.add('ITEM_CAP');
+  return { items: out, total: valid, incomplete: reasons.size > 0, incompleteReasons: [...reasons].sort(), dropped };
+}
+/** Items still waiting for a person (legacy shape; revalidated against the ledger, the default policy and stored evidence). */
+export async function listHumanVerificationNeeded(p: { kv: KvStore; governance: GovernanceStore; clock: Clock; config?: DecisionConfig }): Promise<HumanVerificationNeed[]> {
+  const r = await readHumanVerificationList({ kv: p.kv, governance: p.governance, clock: p.clock, ...(p.config ? { policy: async () => p.config as DecisionConfig } : {}) });
+  const ids = new Set(r.items.map((i) => i.reviewItemId)); const out: HumanVerificationNeed[] = [];
+  for (const i of r.items) if (ids.has(i.reviewItemId)) out.push({ reviewItemId: i.reviewItemId, runId: '', candidateSnapshotId: i.evidence?.snapshotId ?? '', markedAtUtc: i.markedAtUtc });
   return out;
 }
 
@@ -119,10 +197,11 @@ export async function autoVerificationStep(p: AutoVerificationPorts): Promise<St
       bump(t, verdict.outcome === 'STILL_PRESENT' || verdict.outcome === 'REGRESSED' ? 'STILL_PRESENT' : why.includes('EVIDENCE_STALE') ? 'UNVERIFIED_STALE' : why.some((c) => /^DATASET_NOT_COMPLETE|COVERAGE|EVIDENCE_(LEGACY|TRUNCATED)|PROJECT_IDENTITY|SCHEDULED_APP_INCOMPLETE/.test(c)) ? 'UNVERIFIED_INCOMPLETE' : 'UNVERIFIED');
       continue;
     }
-    if (attestationRequirementOf(config, remP ? remP.priority : null) === 'HUMAN_REQUIRED') {
-      const need: HumanVerificationNeed = { reviewItemId: itemId, runId: run.runId, candidateSnapshotId: run.snapshotId, markedAtUtc: isoFromMs(nowMs) };
+    if (attestationRequirementOf(config, remP ? remP.priority : null, item.findingId) === 'HUMAN_REQUIRED') {
+      const need: HumanVerificationNeed = { reviewItemId: itemId, runId: run.runId, candidateSnapshotId: run.snapshotId, markedAtUtc: isoFromMs(nowMs), findingId: item.findingId, projectId: item.projectId, priority: remP ? remP.priority : null,
+        ...(verdict.evidence ? { evidence: { snapshotId: verdict.evidence.snapshotId, contentHash: verdict.evidence.contentHash, collectedAtUtc: verdict.evidence.collectedAtUtc } } : {}) };
       const have = await p.kv.get(needKey(itemId)) as HumanVerificationNeed | undefined;
-      if (!have || have.candidateSnapshotId !== need.candidateSnapshotId) await p.kv.set(needKey(itemId), need, { ttl: ttlFor('EXCEPTION_LEDGER') });   // one marker per item, no record
+      if (!have || have.candidateSnapshotId !== need.candidateSnapshotId || have.evidence === undefined) await p.kv.set(needKey(itemId), need, { ttl: ttlFor('EXCEPTION_LEDGER') });   // one marker per item, no record
       bump(t, 'HUMAN_VERIFICATION_NEEDED'); continue;
     }
     let r;
