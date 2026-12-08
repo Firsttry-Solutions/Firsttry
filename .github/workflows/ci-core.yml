@@ -88,7 +88,7 @@ jobs:
           FT_REQUIRE_UI_GRAPH: "1"
         run: |
           set -euo pipefail
-          npx vitest run tests/ci/ui_graph_compile.test.ts
+          npx vitest run tests/ci/ui_graph_compile.test.ts tests/ci/packaged_assets.test.ts
 
       - name: Verify UI naming contract (enforce non-bypassable)
         working-directory: atlassian/forge-app
