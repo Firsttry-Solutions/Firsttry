@@ -27,7 +27,7 @@ export const SOURCE_COMPLETENESS = 'NOT_ESTABLISHED_BY_SIGNATURE' as const;
 
 export type SectionStatus = 'PRESENT' | 'ABSENT' | 'UNKNOWN';
 export interface SectionDeclaration { id: string; status: SectionStatus; reason: string; count: number; digest: string | null }
-export interface ScopeDeclaration { classes: readonly string[]; projectIds: readonly string[] | 'ALL'; campaignIds: readonly string[] | 'ALL'; viewerRestricted: boolean; delegationRef: string | null }
+export interface ScopeDeclaration { classes: readonly string[]; projectIds: readonly string[] | 'ALL'; campaignIds: readonly string[] | 'ALL'; viewerRestricted: boolean; delegationRef: unknown | null }
 export interface PinnedHead { ledger: string; head: string | null; count: number }
 export interface PendingCounts { auditPending: number | null; migrationPending: number | null }
 export interface CoverageSnapshot { pinnedHeads: readonly PinnedHead[]; pending: PendingCounts }
