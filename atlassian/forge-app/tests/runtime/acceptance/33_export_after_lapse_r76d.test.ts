@@ -7,7 +7,7 @@ import { makeAcceptance, LICENSE } from '../../support/runtime/acceptanceWorld.m
 import { webcrypto } from 'node:crypto';
 
 const hasher = { sha256Hex: async (b: Uint8Array) => Buffer.from(await webcrypto.subtle.digest('SHA-256', b)).toString('hex') };
-const STATES: Array<[string, unknown, boolean]> = [['active', LICENSE.active, true], ['trial', LICENSE.trial, true], ['expired', LICENSE.expired, true], ['cancelled/inactive', LICENSE.inactive, true], ['malformed', LICENSE.malformed, true], ['unknown (active flag missing)', { isEvaluation: false }, true], ['never licensed (absent)', undefined, false]];
+const STATES: Array<[string, unknown, boolean]> = [['active', LICENSE.active, true], ['trial', LICENSE.trial, true], ['expired', LICENSE.expired, true], ['cancelled/inactive', LICENSE.inactive, true], ['malformed', LICENSE.malformed, true], ['unknown (active flag missing)', { isEvaluation: false }, true], ['never licensed (absent)', undefined, true]];
 
 async function exportAll(a: any, runRef: string, license: unknown, who: Record<string, unknown> = {}) {
   const open = await a.call('ft_exportOpen_v1', { runRef }, { ...who, license });
@@ -18,7 +18,7 @@ async function exportAll(a: any, runRef: string, license: unknown, who: Record<s
 }
 
 describe('export of existing evidence after a lapse', () => {
-  it.each(STATES)('%s: the verifiable pack exports (or is refused only for a never-licensed install), verifies offline, and export performs ZERO Jira calls, queue pushes and writes', async (_n, lic, allowed) => {
+  it.each(STATES)('%s: the verifiable pack exports (free floor in EVERY state, never-licensed included: R76 final closure), verifies offline, and export performs ZERO Jira calls, queue pushes and writes', async (_n, lic, allowed) => {
     const a = makeAcceptance({ identity: 'ON' });
     const r = await a.call('ft_startCollectionJob_v1', { clientRequestId: 'acc-req-0102' }); const runRef = r.data.job.jobId;   // collected while licensed (free floor anyway)
     const jira0 = a.rt.world.meter.jira.calls, push0 = a.rt.world.meter.queue.pushes, w0 = a.rt.world.meter.writeOps().length;

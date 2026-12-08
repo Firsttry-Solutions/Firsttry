@@ -65,6 +65,13 @@ describe('matrix: every key x every licence state, through the real registry and
       expect(bad).toEqual([]);
     });
   }
+  it('R76 owner free-floor rule: every EVIDENCE_EXPORT key is FREE tier and is never LICENSE_REQUIRED in ANY licence state, including never licensed (negative control: a paid new-work key still is)', async () => {
+    const exportKeys = ROWS.filter((r) => KEY_LAPSE_CLASS[r.key] === 'EVIDENCE_EXPORT').map((r) => r.key);
+    for (const k of ['ft_exportOpen_v1', 'ft_exportPage_v1', 'ft_downloadBriefing_v1', 'ft_exportInventorySnapshot_v1', 'ft_getReviewReport_v1', 'ft_getConfigDocumentation_v1']) expect(exportKeys).toContain(k);
+    for (const r of ROWS.filter((x) => KEY_LAPSE_CLASS[x.key] === 'EVIDENCE_EXPORT')) expect(r.tier, r.key).toBe('FREE');
+    for (const [name, lic, fresh] of STATES) { const w = world(fresh); for (const k of exportKeys) expect((await w.call(k, lic))?.status, `${k} @ ${name}`).not.toBe('LICENSE_REQUIRED'); }
+    expect((await world('FRESH').call('ft_createPolicyVersion_v1', undefined))?.status).toBe('LICENSE_REQUIRED');
+  });
   it('denial reason codes are specific and bounded (administrator only)', async () => {
     const code = async (lic: unknown, fresh: Fresh = 'FRESH') => (await world(fresh).call('ft_createPolicyVersion_v1', lic)).licenceCode;
     expect(await code(LICENSE.expired)).toBe('LICENCE_EXPIRED'); expect(await code(LICENSE.inactive)).toBe('LICENCE_INACTIVE'); expect(await code(LICENSE.active, 'STALE')).toBe('LICENCE_STALE');

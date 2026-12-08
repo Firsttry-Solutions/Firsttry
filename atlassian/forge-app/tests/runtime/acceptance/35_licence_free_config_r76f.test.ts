@@ -14,7 +14,7 @@ describe('free configuration', () => {
     const deps = createForgeEnterpriseDeps({ ...fx.ports, licenceRequest: (async () => { calls++; throw new Error('must not be called'); }) as never });
     const r = fakeResolver(); registerEnterpriseModules(r, ENTERPRISE_MODULES.map(stub), deps);
     expect(await r.defs.ft_campCreateCampaign_v1(request({}))).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED', licenceCode: 'LICENSE_REQUIRED' });
-    expect((await r.defs.ft_startCollectionJob_v1(request({}))).ok).toBe(true); expect((await r.defs.ft_campList_v1(request({}))).ok).toBe(true); expect((await r.defs.ft_exportOpen_v1(request({}))).ok).toBe(false);   // never licensed: pack v5 is the paid variant
+    expect((await r.defs.ft_startCollectionJob_v1(request({}))).ok).toBe(true); expect((await r.defs.ft_campList_v1(request({}))).ok).toBe(true); expect((await r.defs.ft_exportOpen_v1(request({}))).ok).toBe(true);   // R76 owner decision (exportv5): export of existing evidence (pack v5) is FREE FLOOR even when never licensed; it starts no new collection
     expect((await r.defs.ft_campCreateCampaign_v1(request({ license: LICENSE.active }))).ok).toBe(true); expect(calls).toBe(0);
   });
 });

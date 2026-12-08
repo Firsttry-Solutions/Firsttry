@@ -36,7 +36,7 @@ export const FEATURE_POLICY: Readonly<Record<FeatureId, FeaturePolicy>> = Object
   READ_STORED_EVIDENCE: f('VIEW_EVIDENCE', 'FREE', 'Reading evidence already stored, including paid-class records after a lapse'),
   EXPORT_STORED_EVIDENCE: f('EXPORT_EVIDENCE', 'FREE', 'Exporting evidence already stored, including paid-class records after a lapse'),
   OFFLINE_VERIFICATION: f(null, 'FREE', 'Offline verification: a standalone file, no server call, no capability'),
-  EXPORT_PACK_V5: f('EXPORT_EVIDENCE', 'PAID', 'Enterprise evidence pack format 5'),
+  EXPORT_PACK_V5: f('EXPORT_EVIDENCE', 'FREE', 'Enterprise evidence pack format 5: export of EXISTING stored evidence is free floor in every licence state (R76 final closure); it never starts collection, analysis or governance work'),
   COLLECT_SCHEDULED: f('COLLECT', 'PAID', 'Scheduled / continuous collection (no user context; gated on entitlement only)'),
   COMPARISON_DRIFT: f('VIEW_EVIDENCE', 'PAID', 'Comparison and drift detection across snapshots'),
   REVIEW_WORKFLOW: f('REVIEW', 'PAID', 'Access review campaigns and review decisions'),

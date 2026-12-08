@@ -73,8 +73,8 @@ Enterprise keys with no gadget caller: **14**.
 | `ft_diffInventory_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | none | - | READ_NEEDED | `get-status-snapshot-fn` |
 | `ft_downloadBriefing_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_EXPORT | `governanceSections.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_exportInventorySnapshot_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | EVIDENCE_EXPORT | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_exportOpen_v1` | ENTERPRISE | ADMIN_LICENSED/EXPORT_EVIDENCE+EXPORT_PACK_V5/NONE | EVIDENCE_EXPORT | `components/ExportAction.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_exportPage_v1` | ENTERPRISE | ADMIN_LICENSED/EXPORT_EVIDENCE+EXPORT_PACK_V5/NONE | EVIDENCE_EXPORT | `components/ExportAction.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_exportOpen_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | EVIDENCE_EXPORT | `components/ExportAction.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_exportPage_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | EVIDENCE_EXPORT | `components/ExportAction.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getAppDisclosure_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getBeforeAfter_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getBriefing_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governanceSections.ts` | - | UI_CALLED | `get-status-snapshot-fn` |

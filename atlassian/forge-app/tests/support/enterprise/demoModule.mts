@@ -34,7 +34,7 @@ export function makeDemoModule(effects: DemoEffects, separation: 'DIFFERENT_ACTO
       ft_demoDelete_v1: { class: 'ADMIN', capability: 'DELETE_EVIDENCE', feature: 'DELETE_STORED_EVIDENCE', attribution: 'NONE' },
       ft_demoReadStored_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE', feature: 'READ_STORED_EVIDENCE', attribution: 'NONE' },
       ft_demoExportStored_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE', feature: 'EXPORT_STORED_EVIDENCE', attribution: 'NONE' },
-      ft_demoExportV5_v1: { class: 'ADMIN_LICENSED', capability: 'EXPORT_EVIDENCE', feature: 'EXPORT_PACK_V5', attribution: 'NONE' },
+      ft_demoExportV5_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE', feature: 'EXPORT_PACK_V5', attribution: 'NONE' },
       ft_demoCampaignRead_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS', attribution: 'NONE' },
       ft_demoCampaignWrite_v1: { class: 'ADMIN_LICENSED', capability: 'MANAGE_CAMPAIGNS', attribution: 'PERSON_ATTRIBUTED_WRITE' },
       ft_demoConfigure_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE', attribution: 'NONE' },
@@ -47,5 +47,5 @@ export function makeDemoModule(effects: DemoEffects, separation: 'DIFFERENT_ACTO
     },
   };
 }
-export const DEMO_FREE_KEYS = ['ft_demoCollectNow_v1', 'ft_demoCoverage_v1', 'ft_demoRecheck_v1', 'ft_demoExportV4_v1', 'ft_demoDelete_v1', 'ft_demoReadStored_v1', 'ft_demoExportStored_v1'] as const;
-export const DEMO_PAID_KEYS = ['ft_demoExportV5_v1', 'ft_demoCampaignRead_v1', 'ft_demoCampaignWrite_v1', 'ft_demoConfigure_v1', 'ft_demoApprove_v1', 'ft_demoAudit_v1', 'ft_demoDrift_v1'] as const;
+export const DEMO_FREE_KEYS = ['ft_demoCollectNow_v1', 'ft_demoCoverage_v1', 'ft_demoRecheck_v1', 'ft_demoExportV4_v1', 'ft_demoDelete_v1', 'ft_demoReadStored_v1', 'ft_demoExportStored_v1', 'ft_demoExportV5_v1'] as const;
+export const DEMO_PAID_KEYS = ['ft_demoCampaignRead_v1', 'ft_demoCampaignWrite_v1', 'ft_demoConfigure_v1', 'ft_demoApprove_v1', 'ft_demoAudit_v1', 'ft_demoDrift_v1'] as const;

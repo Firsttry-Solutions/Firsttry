@@ -114,17 +114,17 @@ describe('policy table: free floor versus paid, derived from the shared capabili
     for (const c of CAPABILITIES) expect(['FREE', 'PAID']).toContain(CAPABILITY_TIER[c]);
     expect(Object.keys(CAPABILITY_TIER).sort()).toEqual([...CAPABILITIES].sort());
   });
-  it('the free floor lists collection, coverage, recheck, format-4 export, deletion, reading and exporting stored evidence and offline verification', () => {
+  it('the free floor lists collection, coverage, recheck, format-4 and format-5 export (R76 final closure), deletion, reading and exporting stored evidence and offline verification', () => {
     expect([...FREE_FLOOR_FEATURES].sort()).toEqual([
-      'COLLECT_MANUAL', 'COVERAGE_VIEW', 'DELETE_STORED_EVIDENCE', 'EXPORT_PACK_V4', 'EXPORT_STORED_EVIDENCE', 'OFFLINE_VERIFICATION', 'READ_STORED_EVIDENCE', 'RECHECK_LIFECYCLE',
+      'COLLECT_MANUAL', 'COVERAGE_VIEW', 'DELETE_STORED_EVIDENCE', 'EXPORT_PACK_V4', 'EXPORT_PACK_V5', 'EXPORT_STORED_EVIDENCE', 'OFFLINE_VERIFICATION', 'READ_STORED_EVIDENCE', 'RECHECK_LIFECYCLE',
     ]);
   });
   it('every free-floor feature is FREE in the table and every paid feature is not in the floor', () => {
     for (const f of FREE_FLOOR_FEATURES) { expect(FEATURE_POLICY[f].tier).toBe('FREE'); expect(isFreeFloorFeature(f)).toBe(true); }
     for (const [f, p] of Object.entries(FEATURE_POLICY)) if (p.tier === 'PAID') expect(isFreeFloorFeature(f as any)).toBe(false);
   });
-  it('format 5 export, scheduled collection, review workflow, approvals, exceptions and audit history are PAID', () => {
-    for (const f of ['EXPORT_PACK_V5', 'COLLECT_SCHEDULED', 'REVIEW_WORKFLOW', 'APPROVAL_WORKFLOW', 'EXCEPTION_WORKFLOW', 'REMEDIATION_TRACKING', 'AUDIT_HISTORY', 'RETENTION_CONFIGURATION', 'COMPARISON_DRIFT'] as const) expect(FEATURE_POLICY[f].tier).toBe('PAID');
+  it('scheduled collection, review workflow, approvals, exceptions and audit history are PAID', () => {
+    for (const f of ['COLLECT_SCHEDULED', 'REVIEW_WORKFLOW', 'APPROVAL_WORKFLOW', 'EXCEPTION_WORKFLOW', 'REMEDIATION_TRACKING', 'AUDIT_HISTORY', 'RETENTION_CONFIGURATION', 'COMPARISON_DRIFT'] as const) expect(FEATURE_POLICY[f].tier).toBe('PAID');
   });
   it('after a lapse (UNLICENSED, EXPIRED, UNKNOWN) every free-floor feature is still available and no paid feature is', () => {
     for (const raw of [undefined, { active: false }, { active: false, subscriptionEndDate: '2026-01-01T00:00:00.000Z' }, { active: 'x' }]) {

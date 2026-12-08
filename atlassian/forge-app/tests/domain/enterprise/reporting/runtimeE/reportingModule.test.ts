@@ -277,18 +277,23 @@ describe('export resolvers: reachable end to end through the registry', () => {
     expect(r.log.kvWrites).toBe(0);
     expect(r.log.featureCalls.every(f => f === 'EXPORT_PACK_V5')).toBe(true);
   }, 60000);
-  it('the format 5 export is a PAID feature: an unlicensed administrator is LICENSE_REQUIRED on open and on every page, with no source read', async () => {
-    const r = await exportRig(); const before = r.log.kvReads;
-    const o = await call(r, 'ft_exportOpen_v1', { runRef: JOB }, { license: 'inactive' });
-    expect(o).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED' }); expect(r.log.kvReads).toBe(before);
-    const p = await call(r, 'ft_exportPage_v1', { runRef: JOB, planHash: 'a'.repeat(64), pageIndex: 0 }, { license: 'expired' });
-    expect(p).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED' }); expect(r.log.kvReads).toBe(before);
-  });
-  it('without a feature gate in the deps the paid export FAILS CLOSED (NOT_AVAILABLE, FEATURE_GATE_NOT_WIRED); the module also picks the gate up from deps.authorizeFeature when Integration F adds it', async () => {
-    const r = await exportRig({ feature: false }); const before = r.log.kvReads;
-    expect(await call(r, 'ft_exportOpen_v1', { runRef: JOB })).toMatchObject({ ok: false, status: 'NOT_AVAILABLE', debugCode: 'FEATURE_GATE_NOT_WIRED', retryable: false });
-    expect(r.log.kvReads).toBe(before);
-    const viaDeps = makeRig((deps) => { (deps as any).authorizeFeature = (f: any, q: unknown) => authorizeFeature(f, { actor: null as never } as never).catch(() => ({ allow: false, capability: 'EXPORT_EVIDENCE', reason: 'NO_IDENTITY' })); return [reportingModule]; }, {});
+  it('R76 final closure: the format 5 export of EXISTING evidence is free floor: an unlicensed / expired administrator exports (open and every page); a non-administrator is still refused; nothing is written', async () => {
+    const r = await exportRig();
+    for (const license of ['inactive', 'expired', 'undefined', 'malformed'] as const) {
+      const o: any = await call(r, 'ft_exportOpen_v1', { runRef: JOB }, { license });
+      expect(o, license).toMatchObject({ ok: true, data: { packFormat: 5 } });
+      const out = await assembleExport({ plan: o.data, fetchPage: fetcher(r, JOB, { license }), hasher });
+      expect(out.status, license).toBe('COMPLETE'); expect(verify(Buffer.from((out as { zip: Uint8Array }).zip)).failures, license).toEqual([]);
+    }
+    expect(r.log.kvWrites).toBe(0);
+    const na = await exportRig({ probe: 'DENIED' }); const kv0 = na.log.kvReads;
+    for (const license of ['inactive', 'undefined', 'active'] as const) expect(await call(na, 'ft_exportOpen_v1', { runRef: JOB }, { license }), license).toMatchObject({ ok: false, status: 'FORBIDDEN' });
+    expect(na.log.kvReads).toBe(kv0);
+  }, 120000);
+  it('without a feature gate in the deps the export is NOT failed closed on the licence: it falls back to the central EXPORT_EVIDENCE decision (free floor); a feature gate in deps is still consulted when present', async () => {
+    const r = await exportRig({ feature: false });
+    expect(await call(r, 'ft_exportOpen_v1', { runRef: JOB })).toMatchObject({ ok: true, data: { packFormat: 5 } });
+    const viaDeps = makeRig((deps) => { (deps as any).authorizeFeature = () => Promise.resolve({ allow: false, capability: 'EXPORT_EVIDENCE', reason: 'NO_IDENTITY' }); return [reportingModule]; }, {});
     const res = await viaDeps.call('ft_exportOpen_v1', request({ payload: { runRef: JOB } }));
     expect(res).toMatchObject({ ok: false }); expect(res.debugCode).not.toBe('FEATURE_GATE_NOT_WIRED');
   });

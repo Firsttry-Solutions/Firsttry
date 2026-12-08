@@ -18,9 +18,8 @@
  *    client hint: the request payload is only ever parsed as data (strict whitelist, no unknown key is ignored).
  *  - The dashboard asks the central decision for VIEW_CAMPAIGNS and VIEW_AUDIT_HISTORY itself and gives the section gates to the service, which checks them BEFORE it calls
  *    a licensed reader (an unlicensed administrator causes zero licensed reads).
- *  - The format 5 export is a PAID feature (FEATURE_POLICY EXPORT_PACK_V5) whose capability EXPORT_EVIDENCE is FREE: it registers as ADMIN, and the feature gate runs
- *    inside the handler through `authorizeFeature` (ports.authorizeFeature, or `deps.authorizeFeature` once Integration F adds it to EnterpriseDeps). With no gate the
- *    paid export FAILS CLOSED (NOT_AVAILABLE, FEATURE_GATE_NOT_WIRED); a free-floor export of format 4 is the shipped resolver and is untouched.
+ *  - The format 5 export of EXISTING evidence is FREE FLOOR in every licence state (FEATURE_POLICY EXPORT_PACK_V5 FREE, capability EXPORT_EVIDENCE FREE): it registers as ADMIN and the
+ *    handler asks the feature gate (or, without one, the central EXPORT_EVIDENCE decision). Authority = administrator permission + installation isolation + existing evidence; no licence read.
  *  - Every export response carries an audit event; it is handed to `ports.onAudit` BEFORE the response is returned. A sink that fails fails the call (nothing leaves
  *    the server unrecorded) and the guard reports the failure through its onError hook.
  *  - No resolver here writes storage.
@@ -135,9 +134,9 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
   /** The paid-feature decision for the format 5 export; resolves to the ALLOW for EXPORT_EVIDENCE or the envelope to return. */
   async function exportAuth(request: unknown, call: EnterpriseCall, ports: ReportingModulePorts): Promise<{ auth: AuthDecision; envelope?: undefined } | { auth?: undefined; envelope: unknown }> {
     const gateFn = ports.authorizeFeature ?? (call.deps as unknown as { authorizeFeature?: ReportingModulePorts['authorizeFeature'] }).authorizeFeature;
-    if (typeof gateFn !== 'function') return { envelope: { ok: false, status: 'NOT_AVAILABLE', reason: 'The enterprise export is not available on this site.', debugCode: 'FEATURE_GATE_NOT_WIRED', retryable: false } };
     let d: AuthDecision;
-    try { d = await gateFn('EXPORT_PACK_V5', request); } catch (e) { d = { allow: false, capability: 'EXPORT_EVIDENCE', reason: 'PERMISSION_CHECK_FAILED' }; }
+    // R76 final closure: export of EXISTING evidence is free floor (FEATURE_POLICY EXPORT_PACK_V5 FREE). Authority = requester permission + installation isolation; the licence is never read. A missing feature gate falls back to the central EXPORT_EVIDENCE decision (never fail-closed on licence).
+    try { d = typeof gateFn === 'function' ? await gateFn('EXPORT_PACK_V5', request) : await call.deps.authorize('EXPORT_EVIDENCE', request, { attribution: 'NONE', separation: null, workClass: 'EVIDENCE_EXPORT' }); } catch (e) { d = { allow: false, capability: 'EXPORT_EVIDENCE', reason: 'PERMISSION_CHECK_FAILED' }; }
     if (!d || typeof d !== 'object' || d.allow !== true || d.capability !== 'EXPORT_EVIDENCE') return { envelope: denialEnvelope(reasonOf(d)) };
     return { auth: d };
   }

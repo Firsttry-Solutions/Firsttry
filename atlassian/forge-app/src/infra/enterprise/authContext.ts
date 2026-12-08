@@ -113,7 +113,7 @@ export async function buildAuthContext(request: unknown, deps: EnterpriseDeps, c
   for (const c of CAPABILITIES) {
     const slot = DELEGATED_CAPABILITY_ROLE[c];
     const eligible = adminCheck === 'VERIFIED_ADMIN' || (slot !== undefined && stored.includes(slot));
-    if (eligible && (c === capability || (await decide(c, inputs)).allow)) granted.push(c);
+    if (eligible && (c === capability || (await decide(c, inputs).then((d) => d.allow, () => false)))) granted.push(c);   // R76 final closure: an unreadable licence only drops the OTHER (paid) capabilities of the sealed context; it never fails a free-floor decision (export of existing evidence)
   }
   // roles of the context: the stored slots of the delegate; a VERIFIED administrator additionally holds every delegated slot implicitly (separation still depends on the actors being different).
   const roles: AuthRoleSlot[] = [...new Set([...stored, ...(adminCheck === 'VERIFIED_ADMIN' ? ADMIN_IMPLIED_ROLES : [])])].sort() as AuthRoleSlot[];
