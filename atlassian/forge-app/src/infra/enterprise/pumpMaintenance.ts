@@ -5,8 +5,10 @@
  *   A  reconcileDrafts           finish or abandon publication drafts older than the lease window (under the shared ftlock lease fence)
  *   D  expireDueExceptions       append the system EXPIRED record for exceptions past their expiry
  *   D  reevaluateAfterCollection re-evaluate verified outcomes against the latest committed run (regression reopens remediation)
+ *   E  evaluateExceptions        R74: stored committed evidence -> governance-by-exception ledger (SYSTEM_EVALUATE_EXCEPTIONS; paid; PROPOSED, NOT APPROVED)
+ *   B  generateBriefings         R74: stored evidence + ledger -> management briefing for the ADMIN audience (SYSTEM_GENERATE_BRIEFINGS; paid; PROPOSED, NOT APPROVED)
  *   C  advanceDueRecurrences     materialise due next campaign instances (entitlement-gated, no actor)
- * R67 SYSTEM authority: each step requires its OWN system capability (SYSTEM_RECONCILE_DRAFTS, SYSTEM_EXPIRE_EXCEPTIONS, SYSTEM_REEVALUATE, SYSTEM_ADVANCE_RECURRENCE) from a sealed
+ * R67 SYSTEM authority: each step requires its OWN system capability (SYSTEM_RECONCILE_DRAFTS, SYSTEM_EXPIRE_EXCEPTIONS, SYSTEM_REEVALUATE, SYSTEM_EVALUATE_EXCEPTIONS, SYSTEM_GENERATE_BRIEFINGS, SYSTEM_ADVANCE_RECURRENCE) from a sealed
  * SystemContext issued for this invocation (no user, no asUser, no administrator check, no human capability); a step without it is reported FAILED and does not run.
  */
 import type { KvStore } from '../../domain/enterprise/kvPort';
@@ -25,13 +27,14 @@ import { probeCommittedRun } from './reportingReaders';
 import { CAMPAIGN_HEAD_PREFIX } from '../../domain/enterprise/campaigns/service';
 import { createCompositeEvidenceReader, type EvidenceReader } from './campaignEvidence';
 import { advanceDueRecurrences } from '../../resolvers/enterprise/modules/campaigns';
+import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
 
 /** What the maintenance steps ask before they run. `require` returns null when the sealed system context of THIS invocation carries the capability, else the denial reason. */
 export interface SystemAuthority { require(capability: SystemCapability): string | null }
 /** Issue the per-invocation SystemContext (all system capabilities of the scheduled worker) and bind a verifier to the same invocation; every `require` re-verifies seal, tenant, invocation and lifetime. */
-export function createSystemAuthority(i: { sealer: AuthSealer; tenantId: string | null; invocationId: string; clock: Clock }): SystemAuthority {
+export function createSystemAuthority(i: { sealer: AuthSealer; tenantId: string | null; invocationId: string; clock: Clock; /** Narrower grant (default: all system capabilities of the scheduled worker). */ capabilities?: readonly SystemCapability[] }): SystemAuthority {
   if (i.tenantId === null) return { require: () => 'TENANT_MISMATCH' };
-  const ctx = issueSystemContext({ tenantId: i.tenantId, invocationId: i.invocationId, capabilities: [...SYSTEM_CAPABILITIES], issuedAtMs: i.clock.nowMs() }, i.sealer);
+  const ctx = issueSystemContext({ tenantId: i.tenantId, invocationId: i.invocationId, capabilities: [...(i.capabilities ?? SYSTEM_CAPABILITIES)], issuedAtMs: i.clock.nowMs() }, i.sealer);
   const verifier: AuthVerifier = { sealer: i.sealer, tenantId: i.tenantId, invocationId: i.invocationId };
   return { require: (cap) => { const r = authorizeSystem(ctx, cap, verifier, i.clock.nowMs()); return r.allow ? null : (r as { reason: string }).reason; } };
 }
@@ -40,15 +43,19 @@ export interface PumpMaintenancePorts {
   readonly kv: KvStore; readonly clock: Clock; readonly entitlement: EntitlementState; readonly system: SystemAuthority;
   readonly governance: GovernanceStore | null; readonly campaigns: CampaignRecordReader | null;
   readonly evidence?: EvidenceReader;
+  /** R74 optional per-feature monitoring opt-in (absent: the administrator's pump opt-in). */
+  readonly monitoringOptIn?: () => Promise<boolean>;
+  /** R74 replaceable evidence descriptor of a committed run (tests; default is the stored committed run). */
+  readonly describeRun?: GovernanceStepPorts['describeRun'];
   /** Lease window after which a DRAFT publication is reconciled (default 10 minutes). */
   readonly leaseWindowMs?: number;
 }
 export type StepResult = { readonly step: string; readonly status: 'DONE' | 'SKIPPED' | 'FAILED'; readonly detail: string };
 
-async function step(name: string, system: SystemAuthority, capability: SystemCapability, f: () => Promise<string | null>): Promise<StepResult> {
+async function step(name: string, system: SystemAuthority, capability: SystemCapability, f: () => Promise<StepBody>): Promise<StepResult> {
   const denied = system.require(capability);
   if (denied !== null) return { step: name, status: 'FAILED', detail: `SYSTEM_AUTHORITY_DENIED:${denied}` };
-  try { const r = await f(); return r === null ? { step: name, status: 'SKIPPED', detail: 'NOT_APPLICABLE' } : { step: name, status: 'DONE', detail: r }; }
+  try { const r = await f(); return r === null ? { step: name, status: 'SKIPPED', detail: 'NOT_APPLICABLE' } : typeof r === 'object' ? { step: name, status: 'SKIPPED', detail: r.skip } : { step: name, status: 'DONE', detail: r }; }
   catch (e) { return { step: name, status: 'FAILED', detail: e instanceof Error ? `${e.name}:${e.message.slice(0, 120)}` : 'UNKNOWN' }; }   // reported in the summary, not swallowed
 }
 
@@ -57,6 +64,17 @@ async function step(name: string, system: SystemAuthority, capability: SystemCap
  * (id `ft:snapshot:governance:<ms>`), whichever was created later. R68: the sharded side was missing, so scheduled re-evaluation (regression) never saw a sharded collection.
  */
 export async function latestCommittedRun(kv: KvStore, maxKeys = 200): Promise<CommittedRunRef | null> {
+  const { legacy, sharded } = await scanCommittedJobs(kv, maxKeys);
+  return pickNewest(kv, legacy, sharded);
+}
+/** The newest COMMITTED job record (legacy or sharded) WITHOUT the readability probe: the cheap "is there anything new" check of the R74 evaluation step. */
+export async function newestCommittedRunHint(kv: KvStore, maxKeys = 200): Promise<{ runId: string; createdAtUtc: string } | null> {
+  const { legacy, sharded } = await scanCommittedJobs(kv, maxKeys);
+  const s = [...sharded].sort((x, y) => (x.createdAtUtc < y.createdAtUtc ? 1 : x.createdAtUtc > y.createdAtUtc ? -1 : x.runId < y.runId ? 1 : -1))[0];
+  if (s === undefined) return legacy === null ? null : { runId: legacy.runId, createdAtUtc: legacy.createdAtUtc };
+  return legacy !== null && legacy.createdAtUtc > s.createdAtUtc ? { runId: legacy.runId, createdAtUtc: legacy.createdAtUtc } : s;
+}
+async function scanCommittedJobs(kv: KvStore, maxKeys: number): Promise<{ legacy: CommittedRunRef | null; sharded: Array<{ runId: string; createdAtUtc: string }> }> {
   // ONE scan of the job family: the job records are read once; the newest legacy job and the newest sharded runs are chosen from them, and sharded runs are probed newest first and only until one is readable.
   const prefix = KEY_FAMILIES.JOB_STATE.prefix; let legacy: CommittedRunRef | null = null; const sharded: Array<{ runId: string; createdAtUtc: string }> = []; let seen = 0; let cursor: string | null = null;
   scan: do {
@@ -69,6 +87,9 @@ export async function latestCommittedRun(kv: KvStore, maxKeys = 200): Promise<Co
       else sharded.push({ runId: rec.runId, createdAtUtc: rec.job.createdAtUtc });
     }
   } while (cursor);
+  return { legacy, sharded };
+}
+async function pickNewest(kv: KvStore, legacy: CommittedRunRef | null, sharded: Array<{ runId: string; createdAtUtc: string }>): Promise<CommittedRunRef | null> {
   sharded.sort((x, y) => (x.createdAtUtc < y.createdAtUtc ? 1 : x.createdAtUtc > y.createdAtUtc ? -1 : x.runId < y.runId ? 1 : -1));
   let newest: CommittedRunRef | null = null;
   for (const c of sharded) {   // newest first until one is readable: a run whose manifests are gone must not hide an older readable one
@@ -79,7 +100,24 @@ export async function latestCommittedRun(kv: KvStore, maxKeys = 200): Promise<Co
   return legacy !== null && legacy.createdAtUtc > newest.createdAtUtc ? legacy : newest;
 }
 
-export async function runPumpMaintenance(p: PumpMaintenancePorts): Promise<StepResult[]> {
+/**
+ * Per-invocation read memo (R74): steps A, D and E all scan the same job family; within ONE pump invocation they share the result. Any write or delete through this wrapper drops the whole memo, values are
+ * cloned on every read, a failed read is not memoised, and nothing outlives the invocation (the next pump reads fresh).
+ */
+export function memoizeReads(kv: KvStore): KvStore {
+  const gets = new Map<string, Promise<unknown>>(); const lists = new Map<string, Promise<Awaited<ReturnType<KvStore['list']>>>>();
+  const clear = (): void => { gets.clear(); lists.clear(); };
+  const once = <T>(m: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> => { let q = m.get(key); if (q === undefined) { q = load(); m.set(key, q); q.catch(() => { if (m.get(key) === q) m.delete(key); }); } return q; };
+  return {
+    get: async (k) => { const v = await once(gets, k, () => kv.get(k)); return v === undefined ? v : structuredClone(v); },
+    list: async (prefix, cursor, limit) => { const r = await once(lists, JSON.stringify([prefix, cursor, limit]), () => kv.list(prefix, cursor, limit)); return { keys: [...r.keys], nextCursor: r.nextCursor }; },
+    set: async (k, v, o) => { clear(); try { await kv.set(k, v, o); } finally { clear(); } },
+    delete: async (k) => { clear(); try { await kv.delete(k); } finally { clear(); } },
+  };
+}
+
+export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<StepResult[]> {
+  const p: PumpMaintenancePorts = { ...p0, kv: memoizeReads(p0.kv) };
   const out: StepResult[] = [];
   out.push(await step('A.reconcileDrafts', p.system, 'SYSTEM_RECONCILE_DRAFTS', async () => {
     const lease = await acquireLeaseFence('pump-reconcile', p.clock);
@@ -97,6 +135,10 @@ export async function runPumpMaintenance(p: PumpMaintenancePorts): Promise<StepR
       const r = await reevaluateAfterCollection(rt, run); return `scanned=${r.scanned} applied=${r.applied.length} triggers=${r.triggers.length}`;
     }));
   } else out.push({ step: 'D.maintenance', status: 'SKIPPED', detail: 'GOVERNANCE_OR_CAMPAIGN_PORT_ABSENT' });
+  // R74: independent of D (they need no governance or campaign port): each step has its own capability, gate and failure isolation; E before B so a briefing sees the ledger of the same pump.
+  const gp: GovernanceStepPorts = { kv: p.kv, clock: p.clock, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), newestRunHint: () => newestCommittedRunHint(p.kv), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.describeRun ? { describeRun: p.describeRun } : {}) };
+  out.push(await step('E.evaluateExceptions', p.system, 'SYSTEM_EVALUATE_EXCEPTIONS', () => evaluateExceptionsStep(gp)));
+  out.push(await step('B.generateBriefings', p.system, 'SYSTEM_GENERATE_BRIEFINGS', () => generateBriefingsStep(gp)));
   out.push(await step('C.advanceDueRecurrences', p.system, 'SYSTEM_ADVANCE_RECURRENCE', async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createCompositeEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; }));
   return out;
 }

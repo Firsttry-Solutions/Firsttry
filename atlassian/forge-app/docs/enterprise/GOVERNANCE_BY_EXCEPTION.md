@@ -20,7 +20,7 @@ One candidate per TRANSITION (state or fingerprint change), so an unchanged repe
 ## Operations
 Refused: clock regression, duplicate identities, invalid ids/facts, > 50,000 ledger entries or > 20,000 findings per run (never silently dropped). Same runId = idempotent replay (stored candidates returned, stable ids). Optimistic version on save. 20,000 findings x 2 runs ran in well under a second in test.
 
-## Seam (not wired, deliberately)
+## Seam (WIRED in R74, see SYSTEM_GOVERNANCE_PUMP.md; text below is the original seam description)
 `evaluateAndPersist(deps, observation)` (ledgerStore.ts) is the pump-callable unit; `recordObservation` (single record, in-memory port) remains for tests only. Wiring as a pump step needs a new `SYSTEM_*` capability in `sharedContracts` (and its issue list) and a step in `pumpMaintenance.ts` after step D that builds the Observation from the latest committed run (`assessRisks` findings, drift gate, coverage). Port: `LedgerDeps { kv: KvStore; ctx: EvalContext; fence?: Fence; policy? }` (all injected; no Forge import). `ctx.policy` comes from `loadEscalationPolicy`, `ctx.humanEscalations` from `loadHumanEscalations`. Call order for the pump: `ledgerStatus(kv)` (2 small reads) -> skip when `runId` equals the newest committed run; else `evaluateAndPersist` repeatedly (same observation) until `COMMITTED`; when idle `collectGarbage(kv)`. Decided here (was open): retention (policy parameter, default 90 days) and who sets escalation (nobody by assertion: derived, see below).
 
 
