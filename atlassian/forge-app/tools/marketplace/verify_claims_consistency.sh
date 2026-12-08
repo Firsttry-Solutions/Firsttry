@@ -71,8 +71,8 @@ echo "  [1/10] Checking no-egress claims..."
 if [[ "$NO_EGRESS_SEC" != "null" ]] || [[ "$NO_EGRESS_PERM" != "null" ]]; then
   if [[ "$EXTERNAL_URL_COUNT" -gt 0 ]]; then
     FAIL_COUNT=$((FAIL_COUNT + 1))
-    FAILURES+=("FAIL: Docs claim no external egress, but code contains $EXTERNAL_URL_COUNT external URLs")
-    echo "    ❌ FAIL: Documentation claims no egress but code has external URLs"
+    FAILURES+=("FAIL: Docs claim no external egress, but the scan found $EXTERNAL_URL_COUNT reachable external network call(s) or manifest egress entries (see egress_evidence in product_facts.json)")
+    echo "    ❌ FAIL: Documentation claims no egress but code or manifest has external network communication"
   else
     PASS_COUNT=$((PASS_COUNT + 1))
     echo "    ✅ PASS: No-egress claim consistent with code"

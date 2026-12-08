@@ -49,30 +49,23 @@ if [[ -f "$MANIFEST_PATH" ]]; then
   fi
 fi
 
-# 3. External egress detection
-EXTERNAL_URLS=()
-EXTERNAL_REFS=()
-
-echo "  Scanning for external egress..."
-
-# Search for fetch/axios/request/https patterns in src/ (limit to first 100 matches)
-if [[ -d "src" ]]; then
-  while IFS= read -r match; do
-    EXTERNAL_REFS+=("$match")
-    # Extract URL if possible
-    URL=$(echo "$match" | grep -oP 'https?://[^\s"'\'']+' || true)
-    [[ -n "$URL" ]] && EXTERNAL_URLS+=("$URL")
-  done < <(grep -rn --include="*.ts" --include="*.js" -E '(fetch|axios|request|https?://)' src/ 2>/dev/null | head -100 || true)
+# 3. External egress evidence (deterministic, complete, fail closed). A URL literal is not communication: the scanner separates
+#    manifest egress, syntax-tree network call sites, URL literals and scanner errors (see tools/marketplace/egress_scan.mjs).
+echo "  Scanning for external egress (syntax-tree scan, no truncation)..."
+EGRESS_JSON_FILE="$(mktemp)"
+if ! node "$SCRIPT_DIR/egress_scan.mjs" --app-root "$REPO_ROOT" > "$EGRESS_JSON_FILE"; then
+  echo "FAIL: egress scanner error (input missing or source could not be analysed); refusing to produce facts" >&2
+  cat "$EGRESS_JSON_FILE" 2>/dev/null | head -c 2000 >&2 || true
+  rm -f "$EGRESS_JSON_FILE"
+  exit 1
 fi
-
-# Deduplicate URLs
-if [[ ${#EXTERNAL_URLS[@]} -gt 0 ]]; then
-  UNIQUE_URLS=($(printf '%s\n' "${EXTERNAL_URLS[@]}" | sort -u 2>/dev/null || true))
-else
-  UNIQUE_URLS=()
-fi
-
-echo "  External URL references: ${#UNIQUE_URLS[@]}"
+EXTERNAL_NETWORK_CALLS=$(jq -r '.reachable_external_network_calls' "$EGRESS_JSON_FILE")
+URL_LITERAL_COUNT=$(jq -r '.url_literal_count' "$EGRESS_JSON_FILE")
+EGRESS_DETAIL=$(jq -c '{manifest_egress, network_call_site_counts, external_call_sites: [.network_call_sites[] | select(.target=="external-literal" or .target=="dynamic-unclassified")], files_scanned, policy}' "$EGRESS_JSON_FILE")
+rm -f "$EGRESS_JSON_FILE"
+echo "  Reachable external network calls (incl. manifest egress): ${EXTERNAL_NETWORK_CALLS}"
+echo "  URL literals (informational, not communication): ${URL_LITERAL_COUNT}"
+UNIQUE_URLS=()
 
 # 4. Storage usage inventory
 echo "  Scanning for storage API usage..."
@@ -109,17 +102,11 @@ fi
   echo "  \"has_webtrigger\": $HAS_WEBTRIGGER,"
   echo "  \"has_scheduled\": $HAS_SCHEDULED,"
   
-  # External URLs array
-  echo "  \"external_urls\": ["
-  if [[ ${#UNIQUE_URLS[@]} -gt 0 ]]; then
-    for i in "${!UNIQUE_URLS[@]}"; do
-      echo -n "    \"${UNIQUE_URLS[$i]}\""
-      [[ $i -lt $((${#UNIQUE_URLS[@]} - 1)) ]] && echo "," || echo ""
-    done
-  fi
-  echo "  ],"
-  
-  echo "  \"external_url_count\": ${#UNIQUE_URLS[@]},"
+  # External communication evidence (counts reachable external network calls and manifest egress; NOT URL literals)
+  echo "  \"external_urls\": [],"
+  echo "  \"external_url_count\": ${EXTERNAL_NETWORK_CALLS},"
+  echo "  \"url_literal_count\": ${URL_LITERAL_COUNT},"
+  echo "  \"egress_evidence\": ${EGRESS_DETAIL},"
   echo "  \"storage_usage_count\": ${#STORAGE_REFS[@]},"
   echo "  \"has_audit_hooks\": $HAS_AUDIT_HOOKS"
   echo "}"
