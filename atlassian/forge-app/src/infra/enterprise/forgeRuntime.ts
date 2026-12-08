@@ -11,6 +11,7 @@ import { createForgeGovernanceStore } from './governanceStore';
 import { createInstallSecretProvider, forgeSecretPort } from './installSecret';
 import { createEntityRoleStore } from './roleAssignmentStore';
 import { createEntityConsentStore } from './identityConsentStore';
+import { createEntityAuditorStore } from './auditorGrantStore';
 import { EntityStore } from './entityStore';
 import { randomBytes } from 'crypto';
 import { lazy, type ForgePorts } from './deps';
@@ -25,6 +26,7 @@ export function forgePorts(): ForgePorts {
     governance: lazy(() => createForgeGovernanceStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any })),
     roleStore: lazy(() => createEntityRoleStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     identityConsent: lazy(() => createEntityConsentStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
+    auditorStore: lazy(() => createEntityAuditorStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     installActorSecret: createInstallSecretProvider(forgeSecretPort(fencedKvs(kvs) as any), { bytes: (length: number) => Uint8Array.from(randomBytes(length)) }),   // consulted only when the customer has given identity-persistence consent (default OFF) or the pilot flag is ON
     beginsWith: (prefix: string) => WhereConditions.beginsWith(prefix),
     requestMyPermissionsAsUser: () => (api as any).asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, { headers: { Accept: 'application/json' } }),

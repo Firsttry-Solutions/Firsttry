@@ -58,7 +58,7 @@ describe('matrix: every key x every licence state, through the real registry and
     it(`${name}`, async () => {
       const w = world(fresh); const bad: string[] = [];
       for (const r of ROWS) {
-        const out = await w.call(r.key, lic); const allowed = out?.ok === true || out?.status === 'SELF_APPROVAL_PROHIBITED';   // the approval key passes the licence and then needs a different actor (separation of duties)
+        const out = await w.call(r.key, lic); const allowed = out?.ok === true || out?.status === 'SELF_APPROVAL_PROHIBITED' || (r.key.startsWith('ft_auditor') && out?.status !== 'LICENSE_REQUIRED');   // G20: the auditor keys are free floor and perform NO licence read; with the feature switch OFF / no grant in this world their handler refuses for its own reason (NOT_AVAILABLE / FORBIDDEN), which is not a licence denial (their grant/lapse behaviour: tests/runtime/acceptance/34_delegated_auditor_g20.test.ts)   // the approval key passes the licence and then needs a different actor (separation of duties)
         if (allowed !== expected(KEY_LAPSE_CLASS[r.key], r.tier, name)) bad.push(`${r.key}[${KEY_LAPSE_CLASS[r.key]}/${r.tier}] got ${allowed ? 'ALLOW' : JSON.stringify(out?.status)}`);
         if (!allowed) { expect(out).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED', retryable: false }); expect(Object.keys(out).sort()).toEqual(['debugCode', 'licenceCode', 'nextStep', 'ok', 'reason', 'recoveryCode', 'retryable', 'status'].sort()); }
       }

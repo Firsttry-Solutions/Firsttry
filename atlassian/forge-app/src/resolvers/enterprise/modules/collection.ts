@@ -147,7 +147,7 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     if (r.status === 'REJECTED') {
       if (r.audit && ports.emitAudit) await ports.emitAudit(r.audit);   // a denied activation / safeguard attempt is audited
       const code = r.errors.includes('VERSION_CONFLICT') ? 'VERSION_CONFLICT' : r.errors.includes('PREMIUM_ACTIVATION_REQUIRES_ENTITLEMENT') ? 'LICENSE_REQUIRED' : r.errors.includes('MANDATORY_SAFEGUARD_CANNOT_BE_DISABLED') ? 'MANDATORY_SAFEGUARD' : 'INVALID_INPUT';
-      return { ...bad(call, code, code === 'LICENSE_REQUIRED' ? 'Turning scheduled monitoring or an optional feature ON needs an active, up-to-date licence. Switching things OFF is always allowed.' : r.errors.join(',')), ...(code === 'LICENSE_REQUIRED' ? { status: 'LICENSE_REQUIRED' as const, licenceCode: licenceDenialCode(licence) } : {}), audit: r.audit };
+      return { ...bad(call, code, code === 'LICENSE_REQUIRED' ? 'Turning scheduled monitoring or an optional feature ON needs an active, up-to-date licence. Switching things OFF is always allowed.' : r.errors.join(',')), ...(code === 'LICENSE_REQUIRED' ? { status: 'LICENSE_REQUIRED' as const, licenceCode: licenceDenialCode(licence), nextStep: 'An administrator can check the app subscription in Jira Settings > Apps > Manage apps. Switching monitoring or optional features OFF works without a licence.' } : {}), audit: r.audit };
     }
     const cas = await rt.store.casFlags(current.version, r.flags);
     if (!cas.ok) return bad(call, 'VERSION_CONFLICT', 'The flags changed meanwhile.');

@@ -45,7 +45,7 @@ export function createPrivacyModule(ports?: PrivacyPorts): EnterpriseResolverMod
     const d = call.deps;
     if (!d.governance) throw new Error('ENTERPRISE_ADAPTER_NOT_WIRED:governance');
     return {
-      store: d.governance, kv: d.kv, links: createActorLinkStore(d.kv), clock: d.clock, ...(d.roles ? { roles: d.roles } : {}), random: (n) => Uint8Array.from(randomBytes(n)),
+      store: d.governance, kv: d.kv, links: createActorLinkStore(d.kv), clock: d.clock, ...(d.roles ? { roles: d.roles } : {}), ...(d.auditors ? { auditors: d.auditors } : {}), random: (n) => Uint8Array.from(randomBytes(n)),
       adminId: ctxAccount,
       self: async (request) => { const a = ctxAccount(request); if (a === null || !d.actors.deriveForErasure) return { status: 'UNAVAILABLE' }; const r = await d.actors.deriveForErasure(a); return r.status === 'OK' ? (r.actor.kind === 'PSEUDONYM' ? { status: 'OK', ref: r.actor.ref } : { status: 'UNAVAILABLE' }) : { status: r.status }; },
     };

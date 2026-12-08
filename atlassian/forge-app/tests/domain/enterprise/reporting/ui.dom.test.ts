@@ -196,7 +196,7 @@ describe('the components are inert, not wired, and contain no logic', () => {
     const root = join(__dirname, '../../../../src/gadget-ui');
     const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? (e.name === 'node_modules' || e.name === 'dist' || e.name === 'enterprise' ? [] : walk(join(d, e.name))) : /\.(ts|tsx|js|mjs|html)$/.test(e.name) ? [join(d, e.name)] : []));
     // R76d: exactly one deliberate wiring file (governanceSections.ts) imports GovernanceDashboard; nothing else may.
-    for (const f of [...walk(join(root, 'src')), join(root, 'index.html'), join(root, 'vite.config.ts')].filter((x) => !x.endsWith('/governanceSections.ts'))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/['"`][./]*\/?enterprise\/(GovernanceDashboard|ExportStatus|dom|index)['"`]|from ['"]\.\/enterprise['"]/);
+    for (const f of [...walk(join(root, 'src')), join(root, 'index.html'), join(root, 'vite.config.ts')].filter((x) => !x.endsWith('/governanceSections.ts') && !x.endsWith('/governance/auditorAccess.ts'))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/['"`][./]*\/?enterprise\/(GovernanceDashboard|ExportStatus|dom|index)['"`]|from ['"]\.\/enterprise['"]/);
     expect(readFileSync(join(root, 'src/main.ts'), 'utf8')).not.toMatch(/enterprise\//);
     expect(readFileSync(join(root, 'src/governanceSections.ts'), 'utf8').match(/from '\.\/enterprise\/[A-Za-z]+'/g)).toEqual(["from './enterprise/GovernanceDashboard'"]);
   });

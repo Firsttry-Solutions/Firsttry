@@ -6,6 +6,7 @@
 import { renderExceptionsView } from './components/GovernanceExceptionsPanel';
 import { renderBriefing } from './components/BriefingPanel';
 import { renderGovernanceDashboard } from './enterprise/GovernanceDashboard';
+import { mountAuditorAccess } from './governance/auditorAccess';
 import { renderVerificationPolicy, type PolicyParams } from './components/VerificationPolicyPanel';
 
 export type GovInvoke = (key: string, payload: Record<string, unknown>) => Promise<any>;
@@ -93,6 +94,8 @@ export function mountGovernanceSections(host: HTMLElement, invoke: GovInvoke, do
     if (message) v.status.textContent = message;
     vpHost.replaceChildren(v.root);
   };
+  // G20: delegated auditor access (grant management for an administrator, the read-only workspace for a grant holder); both sections hide themselves when the server refuses.
+  mountAuditorAccess(host, invoke, doc);
   for (const h of [dbHost, exHost, brHost, vpHost]) note(h, 'Loading...', 'LOADING');
   void loadDashboard().catch(() => note(dbHost, 'The governance dashboard could not be loaded.', 'ERROR', () => { void loadDashboard(); }));
   void loadExceptions().catch(() => note(exHost, 'The exceptions view could not be loaded.', 'ERROR', () => { void loadExceptions(); }));

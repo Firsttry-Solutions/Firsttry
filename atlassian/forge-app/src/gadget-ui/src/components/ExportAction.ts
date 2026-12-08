@@ -11,17 +11,20 @@ export type ExportOutcome = { ok: true; bytes: Uint8Array; filename: string; sha
 export const webHasher = (subtle: SubtleCrypto): Hasher => ({ sha256Hex: async (b: Uint8Array) => Array.from(new Uint8Array(await subtle.digest('SHA-256', b as unknown as ArrayBuffer))).map((x) => x.toString(16).padStart(2, '0')).join('') });
 const say = (r: any, fallback: string): string => String((r && (r.nextStep ? `${String(r.reason ?? fallback)} ${String(r.nextStep)}` : r.reason ?? r.message)) || fallback).slice(0, 300);
 
-export async function runExport(i: { invoke: InvokeFn; runRef: string; hasher: Hasher; onProgress?: (text: string) => void }): Promise<ExportOutcome> {
+/** `keys` (G20): the resolver keys of the paged export; default the administrator keys. The delegated auditor passes its own two keys (ft_auditorExportOpen_v1 / ft_auditorExportPage_v1): same protocol, same assembler, same verification. */
+export const ADMIN_EXPORT_KEYS = Object.freeze({ open: 'ft_exportOpen_v1', page: 'ft_exportPage_v1' });
+export async function runExport(i: { invoke: InvokeFn; runRef: string; hasher: Hasher; onProgress?: (text: string) => void; keys?: { open: string; page: string } }): Promise<ExportOutcome> {
+  const keys = i.keys ?? ADMIN_EXPORT_KEYS;
   if (typeof i.runRef !== 'string' || !/^[A-Za-z0-9._-]{8,64}$/.test(i.runRef)) return { ok: false, message: 'There is no committed collection to export.', retryable: false };
   i.onProgress?.('Preparing the export plan...');
-  const open = await i.invoke('ft_exportOpen_v1', { runRef: i.runRef });
+  const open = await i.invoke(keys.open, { runRef: i.runRef });
   if (!open || !open.ok) return { ok: false, message: say(open, 'The export could not be opened.'), retryable: !!(open && open.retryable) };
   const plan = open.data.plan ?? open.data;
   const out = await assembleExport({
     plan, hasher: i.hasher, maxAttemptsPerPage: 3,
     onProgress: (p) => i.onProgress?.(`Fetched and verified page ${p.fetchedPages} of ${p.totalPages}.`),
     fetchPage: async (q): Promise<PageFetchResult> => {
-      const r = await i.invoke('ft_exportPage_v1', { runRef: i.runRef, planHash: q.planHash, pageIndex: q.pageIndex });
+      const r = await i.invoke(keys.page, { runRef: i.runRef, planHash: q.planHash, pageIndex: q.pageIndex });
       return r && r.ok ? { ok: true, data: r.data } : { ok: false, code: String((r && (r.code ?? r.status)) ?? 'EXPORT_PAGE_FAILED'), message: r && r.nextStep ? String(r.nextStep) : undefined };
     },
   });

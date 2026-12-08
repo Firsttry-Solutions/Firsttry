@@ -95,7 +95,7 @@ describe('hostile: identity persistence OFF (the default) refuses every person-a
     const w0 = a.rt.writes();
     // R76d: NEW paid work and in-flight continuation are refused on a lapse; reads of stored paid-class records and export of existing evidence (pack v5) are NOT licence-gated any more (licenceLapsePolicy.ts, owner directive R76 E)
     for (const key of ['ft_campCreateTemplate_v1', 'ft_recordDecision_v1', 'ft_setCollectionFlags_v1']) {
-      const r = await a.call(key, {}, { accountId: 'SYN_admin_0001', license: { active: false } });
+      const r = await a.call(key, key === 'ft_setCollectionFlags_v1' ? { expectedVersion: 0, scheduleEnabled: true } : {}, { accountId: 'SYN_admin_0001', license: { active: false } });   // R76f: the flags key is free floor at the gate; it refuses an ACTIVATION (scheduled monitoring ON) without a licence, reductions stay open
       expect(r, key).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED' });
     }
     for (const key of ['ft_listGovernanceCampaigns_v1', 'ft_exportOpen_v1']) expect(await a.call(key, {}, { accountId: 'SYN_admin_0001', license: { active: false } }), key).not.toMatchObject({ status: 'LICENSE_REQUIRED' });

@@ -80,9 +80,9 @@ describe('kill-switch flags (administrator only, audited, versioned)', () => {
     expect(r.status).toBe('ACCEPTED');
     expect(r.flags).toMatchObject({ version: 1, collectionEnabled: false, scheduleEnabled: false });
     expect(r.audit).toMatchObject({ kind: 'FLAGS_CHANGED', outcome: 'ALLOWED', capability: 'CONFIGURE', reasonCode: 'COLLECTIONENABLED' });
-    const r2 = changeFlags({ expectedVersion: 1, scheduleEnabled: true, maxPointsPerHour: 800 }, ctx({ current: r.flags })) as any;
+    const r2 = changeFlags({ expectedVersion: 1, scheduleEnabled: true, maxPointsPerHour: 800 }, ctx({ current: r.flags, licence: { state: 'LICENSED', reason: 'ACTIVE_PAID' } })) as any;
     expect(r2.flags).toMatchObject({ version: 2, collectionEnabled: false, scheduleEnabled: true, maxPointsPerHour: 800 });
-    expect(changeFlags({ expectedVersion: 2, maxPointsPerHour: null }, ctx({ current: r2.flags })).status).toBe('ACCEPTED');
+    expect(changeFlags({ expectedVersion: 2, maxPointsPerHour: null }, ctx({ current: r2.flags, licence: { state: 'LICENSED', reason: 'ACTIVE_PAID' } })).status).toBe('ACCEPTED');
   });
   it('authorisation first (DENIED audit, input not examined); stale version, no-op, cap above the class cap or below the floor, unknown fields and wrong types are rejected', () => {
     for (const auth of [{ allow: false, capability: 'CONFIGURE', reason: 'NOT_ADMINISTRATOR' }, { allow: true, capability: 'COLLECT' }, null, undefined]) {

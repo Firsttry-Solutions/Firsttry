@@ -94,7 +94,7 @@ describe('wiring (mountGovernanceSections)', () => {
   it('calls only registered resolver keys, loads once with no timers, shows a refusal in the server words for a non-administrator, and malformed answers render nothing', async () => {
     const calls: string[] = []; const host = document.createElement('div'); document.body.appendChild(host);
     mountGovernanceSections(host, async (k) => { calls.push(k); return { ok: false, status: 'FORBIDDEN', reason: 'Jira administrator permission is required for this action.', nextStep: 'Ask a Jira administrator.' }; }); await flush();
-    expect(calls.sort()).toEqual(['ft_getBriefing_v1', 'ft_getExceptionsView_v1', 'ft_getGovernanceDashboard_v1', 'ft_getVerificationPolicy_v1']);
+    expect(calls.sort()).toEqual(['ft_auditorGrantList_v1', 'ft_auditorMyAccess_v1', 'ft_getBriefing_v1', 'ft_getExceptionsView_v1', 'ft_getGovernanceDashboard_v1', 'ft_getVerificationPolicy_v1']);   // G20: the two self-hiding auditor sections load once each
     for (const id of ['ft-governance-dashboard-mount', 'ft-exceptions-mount', 'ft-briefing-mount', 'ft-verification-policy-mount']) { const t = document.getElementById(id)!.textContent; expect(t).toMatch(/Jira administrator permission is required/); expect(document.getElementById(id)!.querySelector('[role=alert]')).not.toBeNull(); }
     const host2 = document.createElement('div'); mountGovernanceSections(host2, async () => ({ ok: true, data: { nonsense: 1 } })); await flush(); expect(host2.textContent).toMatch(/answer was not understood/);
     const host3 = document.createElement('div'); mountGovernanceSections(host3, async () => { throw new Error('network'); }); await flush(); expect(host3.textContent).toMatch(/could not be loaded/);

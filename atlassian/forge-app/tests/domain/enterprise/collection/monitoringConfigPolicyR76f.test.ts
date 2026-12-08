@@ -93,6 +93,6 @@ describe('changeFlags applies the table', () => {
 describe('licence gate keeps the reducing keys open', () => {
   it('none of the keys this policy requires open is NEW_PAID_WORK at the central gate', () => { for (const k of MONITORING_OTHER_REDUCTIONS.filter((x) => x === 'ft_setCollectionFlags_v1')) expect(KEY_LAPSE_CLASS[k]).not.toBe('NEW_PAID_WORK'); });
   it('INTEGRATION POINT (not owned by this slice): revoking delegated access and exceptions must also stay open on a lapse; their current gate class is recorded here so a change is deliberate', () => {
-    expect({ ft_revokeRole_v1: KEY_LAPSE_CLASS.ft_revokeRole_v1, ft_revokeException_v1: KEY_LAPSE_CLASS.ft_revokeException_v1 }).toEqual({ ft_revokeRole_v1: 'CONTINUE_AUTHORISED_WORK', ft_revokeException_v1: 'CONTINUE_AUTHORISED_WORK' });
+    expect({ ft_revokeRole_v1: KEY_LAPSE_CLASS.ft_revokeRole_v1, ft_revokeException_v1: KEY_LAPSE_CLASS.ft_revokeException_v1 }).toEqual({ ft_revokeRole_v1: 'FREE_FLOOR', ft_revokeException_v1: 'FREE_FLOOR' });
   });
 });

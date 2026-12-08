@@ -113,6 +113,18 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_privacyEraseConfirm_v1: 'EVIDENCE_DELETION',
   ft_privacyEraseContinue_v1: 'EVIDENCE_DELETION',
   ft_privacyEraseStatus_v1: 'EVIDENCE_DELETION',
+  // G20 delegated auditor access: read-only access to EXISTING evidence and export of it are free-floor in every licence state (auditor path performs no licence read; installation isolation and server-side reauthorisation apply)
+  ft_auditorAudit_v1: 'FREE_FLOOR',
+  ft_auditorDecisions_v1: 'FREE_FLOOR',
+  ft_auditorExportOpen_v1: 'FREE_FLOOR',
+  ft_auditorExportPage_v1: 'FREE_FLOOR',
+  ft_auditorGrantList_v1: 'FREE_FLOOR',
+  ft_auditorGrant_v1: 'FREE_FLOOR',
+  ft_auditorMyAccess_v1: 'FREE_FLOOR',
+  ft_auditorPacks_v1: 'FREE_FLOOR',
+  ft_auditorRemediation_v1: 'FREE_FLOOR',
+  ft_auditorRevoke_v1: 'FREE_FLOOR',
+  ft_auditorSnapshots_v1: 'FREE_FLOOR',
   ft_identityConsentGet_v1: 'FREE_FLOOR',   // R76 IDENT: the customer's privacy setting is readable and withdrawable in EVERY licence state
   ft_identityConsentSet_v1: 'FREE_FLOOR',
   // verification-policy
