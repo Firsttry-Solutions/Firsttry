@@ -361,6 +361,7 @@ import { renderCollectionPreflight } from './components/CollectionPreflightPanel
 import { renderReview } from './components/ReviewPanel';
 import { renderReviewToolbar } from './components/ReviewToolbar';
 import { renderRemediationSection } from './components/RemediationSection';
+import { wirePrivacyErasure } from './privacyErasure';
 import { renderFirstRun } from './components/FirstRunPanel';
 import { runExport, webHasher } from './components/ExportAction';
 
@@ -3375,6 +3376,7 @@ async function proceedWithBoot() {
         const firstRunBtn = document.getElementById('ft-first-run-collect-btn') as HTMLButtonElement | null;
         if (firstRunBtn) firstRunBtn.addEventListener('click', () => { void collectFirstEvidence(firstRunBtn, document.getElementById('ft-first-run-status')); });
         wireDeleteStoredEvidence();
+        wirePrivacyErasure((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 B: privacy section next to the deletion UI
         document.querySelectorAll<HTMLButtonElement>('.ft-history-export-btn').forEach(b => b.addEventListener('click', () => { void downloadEvidencePack(b.getAttribute('data-snapshot-id') || '', b, document.getElementById('ft-history-export-status')); }));
 
 
