@@ -73,8 +73,9 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
           { key: auditMarkerKey(eventId), expectVersion: null, value: JSON.stringify({ seq: entry.seq }) },
           { key: auditHeadKey(), expectVersion: h.version, value: JSON.stringify(next) },
         ];
+        let unattributed = false; void unattributed;
         const actor = input.attribution && input.attribution.kind === 'PSEUDONYM' ? input.attribution.ref : null;
-        if (actor !== null && p.binder) { try { const l = bindAttribution({ scopeDigest: entry.scope, eventId, entryHash: entry.entryHash, actorRef: actor, nonceHex: hex(random(16)) }, p.binder); if (l) writes.push({ key: auditLinkKey(eventId), expectVersion: null, value: JSON.stringify(l) }); } catch { /* binding key unavailable: the event is recorded UNATTRIBUTED (never a failed audit, never an unbound link) */ } }
+        if (actor !== null && p.binder) { try { const l = bindAttribution({ scopeDigest: entry.scope, eventId, entryHash: entry.entryHash, actorRef: actor, nonceHex: hex(random(16)) }, p.binder); if (l) writes.push({ key: auditLinkKey(eventId), expectVersion: null, value: JSON.stringify(l) }); } catch { unattributed = true; /* binding key unavailable: the event is recorded UNATTRIBUTED (never a failed audit, never an unbound link) */ } }
         if (p.beforeCommit) await p.beforeCommit();
         const t = await p.store.transact(writes);
         if (t.status === 'COMMITTED') return { status: 'APPENDED', eventId, seq: entry.seq, entryHash: entry.entryHash };
@@ -135,7 +136,7 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
         return (await p.store.get(auditPendingKey(eventId))) !== null || (await p.store.get(auditMarkerKey(eventId))) !== null ? { ok: true } : { ok: false, code: 'INTENT_CONFLICT' };   // replay of the same operation
       } catch { return { ok: false, code: 'STORAGE_ERROR' }; }
     },
-    async clearIntent(i) { try { await p.kv.delete(auditPendingKey(auditEventId(i.class, i.kind, i.operationId))); } catch { /* reconcile removes a leftover intent whose event exists */ } },
+    async clearIntent(i) { try { await p.kv.delete(auditPendingKey(auditEventId(i.class, i.kind, i.operationId))); } catch { return; /* reconcile removes a leftover intent whose event exists */ } },
     async pendingCount() { return (await countPending()) ?? 0; },
     async reconcile(tenantId) {
       const r = { appended: 0, cleared: 0, trimmed: 0, pending: 0, failed: 0 };

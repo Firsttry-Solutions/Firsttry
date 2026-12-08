@@ -21,6 +21,7 @@ import { privacyModule } from '../../../src/resolvers/enterprise/modules/privacy
 import { createInMemoryAuditorStore } from '../../../src/infra/enterprise/auditorGrantStore';
 import { createAuditorAccessModule } from '../../../src/resolvers/enterprise/modules/auditorAccess';
 import { InMemoryGovernanceStore } from '../../../src/domain/enterprise/decisions';
+import { AuditCapableGovernanceStore } from './auditCapableStore.mts';
 import { counterRandom, scriptedTransport, syntheticInstallSecret, request, LICENSE, CLOUD_A, type ProbeScript } from '../enterprise/runtime.mts';
 import { syntheticInstallSecret as synSecret } from '../enterprise/syntheticActors.mts';
 import { WhereConditions } from '@forge/kvs';
@@ -33,7 +34,7 @@ export interface AcceptanceOptions extends RigOptions { identity?: 'ON' | 'OFF';
 export function makeAcceptance(o: AcceptanceOptions = {}) {
   const rt = makeRuntime(o);
   const transport = scriptedTransport(o.probe ?? 'ADMIN');
-  const governance = new InMemoryGovernanceStore();
+  const governance: InMemoryGovernanceStore = new AuditCapableGovernanceStore();
   const roles = createInMemoryRoleStore();
   const consentStore = o.consent === undefined || o.consent === false ? undefined : o.consent === true ? createInMemoryConsentStore() : o.consent;
   const auditors = createInMemoryAuditorStore();
