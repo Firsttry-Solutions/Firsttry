@@ -15,6 +15,7 @@ import type { GovernanceStore, OutcomeEvidencePort, ReviewItemPort, ReviewItemVi
 import { correlate, type Candidate, type Correlation } from './correlate';
 import { correlateContext, relatedIds } from './context';
 import { activeLink, deriveProgress, recordObservation, type Progress } from './progress';
+import { attributionRefusal } from '../actionAttribution';
 import { planAppend, TX_MAX_OPS, type Attestor, type DeriveHint } from '../remediationHistory/history';
 import { LIMITS, type Confidence, type FindingContext, type FindingListIndex, type FindingListPort, type FindingRef, type IssueDiscoveryPort, type IssueRead, type IssueView, type LinkLedger, type ListedFinding, type ListIndexEntry, type TaskLink } from './types';
 import { classifyFinding, evidenceGapReasons, REMEDIATION_SECTIONS, type Classified, type Coverage, type RemediationSection } from './classify';
@@ -93,6 +94,8 @@ export class RemediationDiscoveryService {
   constructor(private readonly d: DiscoveryDeps) {
     if (!d || !d.store || !d.clock || !d.auth || !d.reviewItems || !d.evidence || !d.issues || typeof d.findingTitle !== 'function') throw new Error('DISCOVERY_DEPENDENCY_MISSING');
   }
+  /** DE-01/DE-17: absent dependency = persisted (pre-R76 callers); the resolver always supplies it. */
+  private persisted(): boolean { return this.d.identityPersisted ? this.d.identityPersisted() : true; }
   private audit(a: { actor: unknown }, kind: string, cap: 'VIEW_CAMPAIGNS' | 'MANAGE_REMEDIATION', outcome: AuditEvent['outcome'], subject: string | null, code: string | null): AuditEvent {
     const at = this.d.clock.nowMs();
     return { eventId: `rd-${kind}-${at}-${subject ?? 'none'}`.slice(0, 120), occurredAtUtc: new Date(at).toISOString(), kind, actor: a.actor as AuditEvent['actor'], capability: cap, outcome, subjectRef: subject, evidenceContentHash: null, reasonCode: code };
@@ -344,6 +347,8 @@ export class RemediationDiscoveryService {
     if (!req || typeof req.reviewItemId !== 'string' || !ITEM.test(req.reviewItemId)) return bad('REVIEW_ITEM_ID_INVALID');
     if (typeof req.issueId !== 'string' || !ISSUE_ID.test(req.issueId)) return bad('ISSUE_ID_INVALID');
     if (typeof req.idempotencyKey !== 'string' || !IDEM.test(req.idempotencyKey)) return bad('IDEMPOTENCY_KEY_INVALID');
+    const gate = attributionRefusal('CONFIRM_LINK', this.persisted());   // R76: a material confirmation needs an accountable person; never stored unattributed
+    if (gate) return bad(gate);
     if (actor.kind !== 'PSEUDONYM' || !actor.ref) return bad('HUMAN_ACTOR_REQUIRED');
     const item = await this.d.reviewItems.getReviewItem(req.reviewItemId);
     if (!item) return bad('REVIEW_ITEM_NOT_FOUND');
@@ -410,6 +415,8 @@ export class RemediationDiscoveryService {
     const bad = (code: string) => this.refuse<{ version: number }>(code, actor, 'REMEDIATION_LINK_REJECT', 'MANAGE_REMEDIATION', req && typeof req.reviewItemId === 'string' && ITEM.test(req.reviewItemId) ? req.reviewItemId : null);
     if (!req || typeof req.reviewItemId !== 'string' || !ITEM.test(req.reviewItemId)) return bad('REVIEW_ITEM_ID_INVALID');
     if (typeof req.idempotencyKey !== 'string' || !IDEM.test(req.idempotencyKey)) return bad('IDEMPOTENCY_KEY_INVALID');
+    const gate = attributionRefusal('REJECT_LINK', this.persisted());
+    if (gate) return bad(gate);
     if (actor.kind !== 'PSEUDONYM' || !actor.ref) return bad('HUMAN_ACTOR_REQUIRED');
     const item = await this.d.reviewItems.getReviewItem(req.reviewItemId);
     if (!item) return bad('REVIEW_ITEM_NOT_FOUND');
