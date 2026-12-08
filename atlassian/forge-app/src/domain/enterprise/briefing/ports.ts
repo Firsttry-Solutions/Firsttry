@@ -17,9 +17,17 @@ export interface ExceptionsLedgerReader { exceptions(): Promise<Availability<Led
 /** Which projects the audience may see. Absent: project-bearing rows are shown to an ADMIN audience only. */
 export interface ProjectVisibility { visible(projectId: string): Promise<boolean> }
 
+/**
+ * R76: corrections whose absence FirstTry already observed in stored evidence and that policy says a person must attest independently. Rows are REVALIDATED when read (recurrence, freshness, policy, attestation);
+ * `evidence` is the committed snapshot reference the machine observation rests on. `total` is the number of valid items, `incomplete` discloses a capped or partial enumeration.
+ */
+export interface HumanVerificationRow { readonly reviewItemId: string; readonly projectId: string; readonly state: 'AWAITING_ATTESTATION' | 'STALE_EVIDENCE'; readonly evidence: RecordRef; readonly collectedAtUtc: string }
+export interface HumanVerificationOutput { readonly rows: readonly HumanVerificationRow[]; readonly total: number; readonly incomplete: boolean; readonly incompleteReasons: readonly string[] }
+export interface HumanVerificationReader { needed(): Promise<Availability<HumanVerificationOutput>> }
+
 export interface BriefingReaders {
   readonly evidence: EvidenceReader; readonly campaigns: CampaignReader; readonly decisions: DecisionReader;
-  readonly automatic: AutomaticActionReader; readonly verifier: RecordVerifier; readonly projects?: ProjectVisibility; readonly ledger?: ExceptionsLedgerReader;
+  readonly automatic: AutomaticActionReader; readonly verifier: RecordVerifier; readonly projects?: ProjectVisibility; readonly ledger?: ExceptionsLedgerReader; readonly humanVerification?: HumanVerificationReader;
 }
 /** Create-only storage. `create` of an existing id with the same hash is EXISTS (idempotent); a different hash is CONFLICT and nothing is overwritten. */
 export interface BriefingStore {

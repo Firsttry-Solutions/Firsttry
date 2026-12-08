@@ -9,6 +9,8 @@ import { renderReview } from './ReviewPanel';
 
 export interface RemediationHandlers {
   onLoad(page: string | null): void; onFind(reviewItemId: string): void; onRefresh(reviewItemId: string): void; onConfirm(reviewItemId: string, issueId: string): void; onReject(reviewItemId: string): void;
+  /** R76: attest one correction whose absence FirstTry already observed (existing submitVerification action; the server re-authorises and re-validates). */
+  onVerify?(reviewItemId: string, candidateSnapshotId: string, headVersion: number): void;
 }
 interface Cand { issueId: string; issueKey: string }
 const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
@@ -29,7 +31,12 @@ export function renderRemediationSection(h: RemediationHandlers): { root: HTMLEl
   const status = el('p', { role: 'status', 'aria-live': 'polite', style: 'font-size:12px;margin:4px 0;' }, 'Reading Jira as you…');
   const coverage = el('p', { 'data-ft-coverage': '1', style: 'font-size:12px;margin:4px 0;' });
   const list = el('div', { 'aria-live': 'polite' }); const more = el('div');
-  root.append(status, coverage, list, more);
+  // R76: decisions awaiting independent verification (rendered from the server's revalidated, viewer-filtered list; no logic here)
+  const hv = el('section', { 'aria-labelledby': 'ft-hv-title', 'data-ft-human-verification': '1', style: 'margin:8px 0;' });
+  hv.appendChild(el('h4', { id: 'ft-hv-title', style: 'margin:0 0 2px 0;font-size:14px;' }, 'Decisions awaiting independent verification'));
+  const hvNote = el('p', { 'data-ft-hv-note': '1', 'aria-live': 'polite', style: 'margin:0 0 4px 0;font-size:12px;' }); const hvList = el('div', { 'data-ft-hv-list': '1' });
+  hv.append(hvNote, hvList); hv.hidden = true;
+  root.append(status, coverage, hv, list, more);
   let catalog: Sec[] = [];   // the server's sections, in the server's order (headings and sentences are decided there)
   const rowOf = (id: string): HTMLElement | null => (ITEM.test(id) ? list.querySelector<HTMLElement>(`[data-item="${id}"]`) : null);
   /** The container of one section, created in the server's order; its rows are appended in the order the server sent them. */
@@ -65,6 +72,29 @@ export function renderRemediationSection(h: RemediationHandlers): { root: HTMLEl
     if (old) old.replaceWith(detail); else row.appendChild(detail);
     return true;
   };
+  const SNAP = /^[A-Za-z0-9:._-]{1,200}$/;
+  const showHv = (data: unknown): void => {
+    const d = data && typeof data === 'object' ? (data as { items?: unknown; total?: unknown; incomplete?: unknown; note?: unknown; heading?: unknown }) : null;
+    hvList.replaceChildren();
+    if (!d || !Array.isArray(d.items)) { hv.hidden = true; return; }
+    const rows = (d.items as Array<Record<string, unknown>>).filter((r) => ITEM.test(str(r.reviewItemId)));
+    if (rows.length === 0 && d.incomplete !== true) { hv.hidden = true; hvNote.textContent = ''; return; }
+    hv.hidden = false;
+    const n = Number(d.total); const count = Number.isFinite(n) ? Math.max(0, Math.min(n, 9999)) : rows.length;
+    hvNote.textContent = `${count}${d.incomplete === true ? ' or more' : ''} item(s) await independent verification. ${typeof d.note === 'string' ? d.note.slice(0, 400) : ''}${d.incomplete === true ? ' This list may be incomplete.' : ''}`;
+    for (const r of rows) {
+      const id = str(r.reviewItemId); const ev = r.evidence && typeof r.evidence === 'object' ? (r.evidence as Record<string, unknown>) : null; const stale = r.state === 'STALE_EVIDENCE';
+      const row = el('div', { 'data-item': id, 'data-hv-state': stale ? 'STALE_EVIDENCE' : 'AWAITING_ATTESTATION', style: 'margin:6px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
+      row.appendChild(el('h5', { style: 'margin:0 0 4px 0;font-size:13px;' }, `${str(r.priority) || 'Unprioritised'} · ${str(r.findingId)} · project ${str(r.projectId)}`));
+      row.appendChild(el('p', { style: 'margin:0 0 4px 0;font-size:12px;' }, `${stale ? 'Stale evidence. ' : ''}${ev ? `Prepared evidence: snapshot ${str(ev.snapshotId)}, collected ${str(ev.collectedAtUtc)}. ` : ''}${str(r.remainingDecision)}`));
+      const head = Number(r.headVersion);
+      if (!stale && h.onVerify && ev && SNAP.test(str(ev.snapshotId)) && Number.isInteger(head) && head >= 0) {
+        const b = el('button', { type: 'button', style: BTN }, 'Record my independent verification'); const snap = str(ev.snapshotId);
+        b.addEventListener('click', () => { b.disabled = true; h.onVerify!(id, snap, head); }); row.appendChild(b);
+      }
+      hvList.appendChild(row);
+    }
+  };
   return {
     root, status,
     show(data, id) {
@@ -75,7 +105,7 @@ export function renderRemediationSection(h: RemediationHandlers): { root: HTMLEl
     showList(data, append) {
       const d = data && typeof data === 'object' ? (data as { rows?: unknown; nextCursor?: unknown; total?: unknown; sections?: unknown; coverageNote?: unknown }) : null;
       if (!d || !Array.isArray(d.rows)) { status.textContent = 'The findings could not be listed.'; return; }
-      if (!append) list.replaceChildren();
+      if (!append) { list.replaceChildren(); showHv(d && (data as { humanVerification?: unknown }).humanVerification); }
       more.replaceChildren();
       if (Array.isArray(d.sections)) catalog = d.sections.filter(isSec);
       coverage.textContent = typeof d.coverageNote === 'string' ? d.coverageNote.slice(0, 600) : '';

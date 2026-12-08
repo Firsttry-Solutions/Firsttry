@@ -7,6 +7,20 @@ import { runScheduledPump } from '../infra/enterprise/scheduleRuntime';
 import type { CollectionPorts } from '../infra/enterprise/collectionRuntime';
 import type { EntitlementState } from '../domain/enterprise/sharedContracts';
 import { createSystemAuthority, runPumpMaintenance } from '../infra/enterprise/pumpMaintenance';
+import { kvs, Filter, FilterConditions } from '@forge/kvs';
+import { randomBytes } from 'crypto';
+import { forgeCollectionPorts } from '../infra/enterprise/collectionForge';
+import { createForgeGovernanceStore } from '../infra/enterprise/governanceStore';
+import { createCampaignKv } from '../infra/enterprise/campaignKv';
+import { createEphemeralSealingKeyProvider, createInvocationSealer } from '../infra/enterprise/sealer';
+import { normalizeInstallation } from '../domain/enterprise/assurance/authorize';
+import type { GovernanceStore } from '../domain/enterprise/decisions/ports';
+import { currentVerificationPolicy } from '../infra/enterprise/verificationPolicy';
+import { createCorrectiveLinkPort } from '../infra/enterprise/correctiveLinkPort';
+import { remediationSubjectOf } from '../infra/enterprise/remediationSubject';
+import { withLicenceFallback } from '../infra/enterprise/licenceComposition';
+import { LICENCE_FALLBACK_BUILD } from '../infra/enterprise/licenceBuildConfig';
+import { forgeRequestAtlassian } from '../infra/enterprise/licenceForge';
 
 export function createScheduledHandler(portsFor: (context: unknown) => CollectionPorts | Promise<CollectionPorts>, maintenanceFor?: (ports: CollectionPorts, context: unknown) => ((entitlement: EntitlementState) => Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>)) {
   return async (_event: unknown, context: unknown) => {
@@ -17,25 +31,24 @@ export function createScheduledHandler(portsFor: (context: unknown) => Collectio
   };
 }
 
-/** Production maintenance: governance cells over the entity transactions, campaign records over the entity-routed KvStore (R67). */
-const productionMaintenance = (ports: CollectionPorts, context: unknown) => (entitlement: EntitlementState) => {
-  const { kvs, Filter, FilterConditions } = require('@forge/kvs') as typeof import('@forge/kvs');
-  const { createForgeGovernanceStore } = require('../infra/enterprise/governanceStore') as typeof import('../infra/enterprise/governanceStore');
-  const { createCampaignKv } = require('../infra/enterprise/campaignKv') as typeof import('../infra/enterprise/campaignKv');
-  const { createEphemeralSealingKeyProvider, createInvocationSealer } = require('../infra/enterprise/sealer') as typeof import('../infra/enterprise/sealer');
-  const { normalizeInstallation } = require('../domain/enterprise/assurance/authorize') as typeof import('../domain/enterprise/assurance/authorize');
-  const { randomBytes } = require('crypto') as typeof import('crypto');
+/**
+ * Production maintenance: governance cells over the entity transactions, campaign records over the entity-routed KvStore (R67). R76: the modules are bound with static imports (was lazy `require`) so the
+ * shipped `handler` export can be entered by tests with `@forge/kvs` / `@forge/api` replaced (the lazy require bypassed the module graph and could not be exercised outside the Forge bundler).
+ */
+/**
+ * R76: `composeMaintenance` is the ONE place the pump's ports are composed (sealed per-invocation system authority, verification policy seam, read-only corrective-link port over the stored remediation
+ * ledger); the shipped entry supplies the Forge-bound governance store, tests may supply the harness store.
+ */
+export const composeMaintenance = (ports: CollectionPorts, context: unknown, governance: GovernanceStore) => (entitlement: EntitlementState) => {
   const c = (context ?? {}) as { cloudId?: unknown; installContext?: unknown };
   const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));   // per-invocation CSPRNG key; nothing persisted
   const system = createSystemAuthority({ sealer, tenantId: normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext), invocationId: sealer.seal('invocation-id:v1').slice(0, 32), clock: ports.clock });
-  return runPumpMaintenance({ system, kv: ports.kv, clock: ports.clock, entitlement, governance: createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }), campaigns: createCampaignKv(ports.kv) });
+  const campaigns = createCampaignKv(ports.kv);
+  return runPumpMaintenance({ system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, verificationPolicy: currentVerificationPolicy, hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
 };
+const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
 
-/** R76: the licence fallback is attached here and only here, and only when the build switch is on (it is off in production: `withLicenceFallback` then returns the ports unchanged). */
-export const composePorts = async (context: unknown): Promise<CollectionPorts> => {
-  const ports = (require('../infra/enterprise/collectionForge') as typeof import('../infra/enterprise/collectionForge')).forgeCollectionPorts(context);
-  const { LICENCE_FALLBACK_BUILD } = require('../infra/enterprise/licenceBuildConfig') as typeof import('../infra/enterprise/licenceBuildConfig');
-  const { withLicenceFallback } = require('../infra/enterprise/licenceComposition') as typeof import('../infra/enterprise/licenceComposition');
-  return withLicenceFallback(ports, context, LICENCE_FALLBACK_BUILD, () => ({ requestAtlassian: (require('../infra/enterprise/licenceForge') as typeof import('../infra/enterprise/licenceForge')).forgeRequestAtlassian }));
-};
+/** R76: the licence fallback is attached here and only here, and only when the build switch is on (off in production: `withLicenceFallback` then returns the ports unchanged). It must run before the pump gate, so it wraps the ports, ahead of `composeMaintenance`. */
+export const composePorts = async (context: unknown): Promise<CollectionPorts> =>
+  withLicenceFallback(forgeCollectionPorts(context), context, LICENCE_FALLBACK_BUILD, () => ({ requestAtlassian: forgeRequestAtlassian }));
 export const handler = createScheduledHandler(composePorts, productionMaintenance);

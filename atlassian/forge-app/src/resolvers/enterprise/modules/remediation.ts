@@ -12,6 +12,7 @@
  * or queue entries. Stored data holds ids and status snapshots only; every display re-reads the issue as the CURRENT viewer (see remediationDiscovery/service.ts).
  * Ports not wired (`governance`, `campaigns`) make a handler throw ENTERPRISE_ADAPTER_NOT_WIRED:<port> (the guard turns it into the error envelope).
  */
+import { attributionRefusal } from '../../../domain/enterprise/actionAttribution';
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { isoFromMs, loadLedger, currentDecision } from '../../../domain/enterprise/decisions';
 import { LIMITS, RemediationDiscoveryService, ledgerKey, scopedSubjectKey, SECTION_DISPLAY_ORDER, SECTION_TEXT, buildRemediationDisplay, describeLimits, describeListCoverage, type FindingContext, type FindingTaskView, type IssueDiscoveryPort, type ListedFinding, type ListIndexEntry, type Outcome } from '../../../domain/enterprise/remediationDiscovery';
@@ -26,11 +27,16 @@ import { actorLogLabel } from '../../../domain/enterprise/actorRef';
 import type { Attestor } from '../../../domain/enterprise/remediationHistory';
 import { buildActorLink } from '../../../domain/enterprise/actorLink';
 import { createActorLinkStore } from '../../../infra/enterprise/actorLinkStore';
+import { readHumanVerificationList, type HumanVerificationItem } from '../../../infra/enterprise/autoVerificationStep';
+import { latestCommittedRun } from '../../../infra/enterprise/pumpMaintenance';
+import { currentVerificationPolicy } from '../../../infra/enterprise/verificationPolicy';
+import { findingScopeOf, resourceTermsOf, remediationSubjectOf } from '../../../infra/enterprise/remediationSubject';
+export { remediationSubjectOf };
+import { createCorrectiveLinkPort } from '../../../infra/enterprise/correctiveLinkPort';
 
 type Envelope = Record<string, unknown>;
 const plain = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v)) ? (v as Record<string, unknown>) : null);
 const unwired = (port: string): never => { throw new Error(`ENTERPRISE_ADAPTER_NOT_WIRED:${port}`); };
-const WITHHELD = /^\[label withheld/;
 const LIST_VIEW_REQUESTS = LIMITS.LIST_VIEW_REQUESTS;
 /**
  * Request-scoped read-through memo of campaign/item record READS (one invocation): the index, the review item port, the finding context and the scope all read the same few records, and each
@@ -55,21 +61,6 @@ export function forgeRemediationJira(): RemediationJiraProvider {
   };
 }
 
-/** Stable resource scope of a finding (item type + permission + affected resource names), from the stored item evidence; null when the item record is unreadable. */
-async function findingScopeOf(campaigns: NonNullable<EnterpriseDeps['campaigns']>, reviewItemId: string): Promise<string | null> {
-  const rec = await loadItemRecord(campaigns, reviewItemId); if (!rec) return null; const ip = itemPayloadOf(rec); const sup = ip.evidenceSupport as { [k: string]: unknown };
-  return `${ip.itemType}:${typeof sup.permission === 'string' ? sup.permission : ''}:${resourceTermsOf(sup).map((t) => t.toLowerCase()).sort().join('|')}`;
-}
-/** The authoritative remediation state (subject) of a review item, for readers outside the service (the evidence-pack history reader). Same derivation as the service. */
-export function remediationSubjectOf(campaigns: NonNullable<EnterpriseDeps['campaigns']>): (reviewItemId: string) => Promise<{ subjectId: string; key: string }> {
-  const items = createReviewItemPort(campaigns);
-  return async (id) => {
-    const item = await items.getReviewItem(id); const sc = item ? await findingScopeOf(campaigns, id) : null;
-    if (!item || sc === null) return { subjectId: id, key: ledgerKey(id) };
-    return scopedSubjectKey(item, sc);
-  };
-}
-
 /** Binds a person's pseudonym to a history event: the erasable actor link (create-only, written BEFORE the event so a crash leaves an orphan link, never an unbound event) and its secret nonce. */
 function actorAttestor(d: EnterpriseDeps): Attestor {
   return {
@@ -81,15 +72,6 @@ function actorAttestor(d: EnterpriseDeps): Attestor {
       return cur && cur.actorRef === actor.ref ? cur.nonce : null;
     },
   };
-}
-
-/** Names of the affected resources the item concerns (group, role, via), from the stored item evidence: never withheld labels, never user identifiers. */
-function resourceTermsOf(support: { [k: string]: unknown }): string[] {
-  const out: string[] = [];
-  const add = (v: unknown): void => { if (typeof v === 'string' && !WITHHELD.test(v)) out.push(v.replace(/^(role|scheme|group):/i, '')); };
-  for (const k of ['groupLabel', 'roleLabel', 'via', 'schemeName', 'permissionSchemeId', 'permissionSchemeName']) add(support[k]);
-  for (const k of ['actorGroupLabels', 'groupLabels']) { const a = support[k]; if (Array.isArray(a)) a.slice(0, 5).forEach(add); }
-  return out;
 }
 
 export function createRemediationModule(provider: RemediationJiraProvider = (r, d, o) => forgeRemediationJira()(r, d, o), opts: { emitAudit?: (events: readonly AuditEvent[]) => void; onReevaluation?: (triggers: readonly string[], itemId: string) => void } = {}): EnterpriseResolverModule {
@@ -187,13 +169,38 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
   };
   const strict = (request: unknown, allowed: string[]): Record<string, unknown> | null => { const p = plain(plain(request)?.payload); return p && Object.keys(p).every((k) => allowed.includes(k)) ? p : null; };
 
+  /**
+   * R76 "Decisions awaiting independent verification" for the CURRENT viewer: the revalidated list (stored evidence and ledger only: recurrence, freshness, policy, attestation, plan) filtered by what THIS viewer
+   * may see now. The viewer's project visibility is a viewer-authority Jira read (asUser, the same reader as the list); a project the viewer cannot see, or whose visibility could not be checked within the
+   * budget, is never listed and never counted (no restricted information leaves). Incomplete enumeration is stated. The action is the existing ft_submitVerification_v1 (authorised again by the server).
+   */
+  const HV_PROJECT_CHECKS = 20;
+  async function humanVerificationFor(d: EnterpriseDeps, request: unknown): Promise<Envelope> {
+    const governance = d.governance ?? unwired('governance'); const campaigns = readThrough(d.campaigns ?? unwired('campaigns'));
+    const read = await readHumanVerificationList({ kv: d.kv, clock: d.clock, governance, campaigns, policy: currentVerificationPolicy, latestRun: () => latestCommittedRun(d.kv), hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
+    const reasons = new Set(read.incompleteReasons);
+    const reader = provider(request, d, { maxRequests: HV_PROJECT_CHECKS + 2 }); const visible = new Map<string, boolean>(); let checks = 0;
+    const canSee = async (projectId: string): Promise<boolean> => {
+      if (projectId === 'SITE') return true;   // not project-bound: the central decision already allowed this viewer the capability
+      const have = visible.get(projectId); if (have !== undefined) return have;
+      if (checks >= HV_PROJECT_CHECKS) { reasons.add('VIEWER_VISIBILITY_NOT_CHECKED'); return false; }
+      checks++; let ok = false; try { ok = (await reader.projectKey(projectId)) !== null; } catch { ok = false; reasons.add('VIEWER_VISIBILITY_NOT_CHECKED'); }
+      visible.set(projectId, ok); return ok;
+    };
+    const items: HumanVerificationItem[] = []; for (const it of read.items) if (await canSee(it.projectId)) items.push(it);
+    const incomplete = reasons.size > 0;
+    return { heading: 'Decisions awaiting independent verification', items, shown: items.length, total: items.length, incomplete, incompleteReasons: [...reasons].sort(),
+      note: incomplete ? 'This list may be incomplete; the count is a lower bound.' : 'FirstTry observed these corrections in stored evidence. A machine observation is not an independent attestation: only the final decision is yours.' };
+  }
   const discover: EnterpriseHandler = async (request, call) => {
     const d = call.deps; const p = strict(request, ['reviewItemId', 'cursor', 'list', 'page']);
     if (!p) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
     if (p.list === true) {   // per-finding list of the current campaign: no review item id from the customer; bounded request budget
       if (p.reviewItemId !== undefined || p.cursor !== undefined || (p.page !== undefined && typeof p.page !== 'string')) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
       const b = build(d, request, call, { maxRequests: LIST_VIEW_REQUESTS });
-      return envelope(d, await b.svc.list(b.auth, { cursor: typeof p.page === 'string' ? p.page : null }), 'campaign');
+      const env = envelope(d, await b.svc.list(b.auth, { cursor: typeof p.page === 'string' ? p.page : null }), 'campaign');
+      if (env.ok === true && p.page === undefined) { const dd = env.data as Record<string, unknown>; dd.humanVerification = await humanVerificationFor(d, request).catch(() => ({ heading: 'Decisions awaiting independent verification', items: [], shown: 0, total: 0, incomplete: true, incompleteReasons: ['LIST_UNAVAILABLE'], note: 'This list could not be read now.' })); }
+      return env;
     }
     if (p.list !== undefined || p.page !== undefined) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
     const { svc, auth } = build(d, request, call);
@@ -217,14 +224,16 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
   const confirm: EnterpriseHandler = async (request, call) => {
     const d = call.deps; const p = strict(request, ['reviewItemId', 'issueId', 'idempotencyKey']);
     if (!p) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
-    if (!call.attribution || !call.attribution.persistable) return refuse(d, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
+    const gate = attributionRefusal('CONFIRM_LINK', !!call.attribution && call.attribution.persistable);   // R76 table: material, needs an accountable person
+    if (gate) return refuse(d, gate);
     const { svc, auth } = build(d, request, call);
     return envelope(d, await svc.confirmLink(auth, { reviewItemId: p.reviewItemId as string, issueId: p.issueId as string, idempotencyKey: p.idempotencyKey as string }), String(p.reviewItemId));
   };
   const reject: EnterpriseHandler = async (request, call) => {
     const d = call.deps; const p = strict(request, ['reviewItemId', 'idempotencyKey']);
     if (!p) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
-    if (!call.attribution || !call.attribution.persistable) return refuse(d, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
+    const gate = attributionRefusal('REJECT_LINK', !!call.attribution && call.attribution.persistable);
+    if (gate) return refuse(d, gate);
     const { svc, auth } = build(d, request, call);
     return envelope(d, await svc.rejectLink(auth, { reviewItemId: p.reviewItemId as string, idempotencyKey: p.idempotencyKey as string }), String(p.reviewItemId));
   };

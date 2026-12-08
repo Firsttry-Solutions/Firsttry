@@ -3577,6 +3577,15 @@ async function proceedWithBoot() {
                         onRefresh: (id) => { void _remRun('ft_remRefresh_v1', { reviewItemId: id }, id).catch(() => { _rem.status.textContent = 'The progress check could not be completed.'; }); },
                         onConfirm: (id, issueId) => { void _remRun('ft_remConfirmLink_v1', { reviewItemId: id, issueId, idempotencyKey: _remKey() }, id).catch(() => { _rem.status.textContent = 'The task could not be confirmed.'; }); },
                         onReject: (id) => { void _remRun('ft_remRejectLink_v1', { reviewItemId: id, idempotencyKey: _remKey() }, id).catch(() => { _rem.status.textContent = 'The link could not be rejected.'; }); },
+                        // R76: the existing verification action; the server re-authorises, re-reads the evidence and refuses a stale, recurred or already-decided item. The list is then reloaded.
+                        onVerify: (id, candidateSnapshotId, headVersion) => {
+                            void (async () => {
+                                const r = await safeInvoke('ft_submitVerification_v1', { reviewItemId: id, candidateSnapshotId, expectedHeadVersion: headVersion, idempotencyKey: _remKey() }, FT_UI_REQ_ID);
+                                const msg = r && r.ok ? 'Your verification was submitted.' : String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The verification could not be submitted.');
+                                await _remList(null);   // reload first: the server revalidates every item
+                                _rem.status.textContent = msg;
+                            })().catch(() => { _rem.status.textContent = 'The verification could not be submitted.'; });
+                        },
                     });
                     _rvHost.appendChild(_rem.root);
                     void _remList(null).catch(() => { _rem.status.textContent = 'The findings could not be listed.'; });

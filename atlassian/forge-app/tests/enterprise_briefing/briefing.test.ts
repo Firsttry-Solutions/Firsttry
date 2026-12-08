@@ -30,10 +30,10 @@ const none: Authorizer = (c) => ({ allow: false, capability: c, reason: 'NOT_ADM
 const gen = (o: Partial<Parameters<typeof generateBriefing>[0]> = {}) => generateBriefing({ audience: { kind: 'ADMIN', roleSlot: null }, authorize: admin, readers: readers(), store: memoryBriefingStore(), periodIndex: 0, nowUtc: NOW, ...o });
 
 describe('management briefing', () => {
-  it('builds five sections, each statement with evidence and each section with a not-covered list; exceptions come first', async () => {
+  it('builds six sections, each statement with evidence and each section with a not-covered list; exceptions come first', async () => {
     const r = await gen(); expect(r.status).toBe('GENERATED'); if (r.status !== 'GENERATED') return;
     const b = r.briefing;
-    expect(b.sections.map(s => s.id)).toHaveLength(5);
+    expect(b.sections.map(s => s.id)).toHaveLength(6);   // R76: the sixth is AWAITING_INDEPENDENT_VERIFICATION
     for (const s of b.sections) { expect(s.notCovered.length).toBeGreaterThan(0); for (const t of s.statements) expect(t.evidence.length).toBeGreaterThan(0); }
     expect(b.sections[1].statements[0].text).toMatch(/exception e1 has expired/);
     expect(b.sections[4].statements.some(t => t.roleSlot === 'APPROVER')).toBe(true);

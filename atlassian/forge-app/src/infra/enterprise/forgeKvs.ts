@@ -26,7 +26,7 @@ export class KvPolicyError extends Error { constructor(readonly code: 'KV_KEY_NO
 
 export interface KvStoreWithMeta extends KvStore { getWithMeta(key: string): Promise<{ value: unknown; expireAtMs: number | null } | undefined> }
 /** Access to the `ftgov` governance cells for get, delete and listing (R68). Writes belong to the GovernanceStore. */
-export interface GovernanceCellPort { get(key: string): Promise<unknown>; delete(key: string): Promise<void>; listPage(cursor: string | null, n: number): Promise<{ keys: string[]; nextCursor: string | null }> }
+export interface GovernanceCellPort { get(key: string): Promise<unknown>; delete(key: string): Promise<void>; /** `family` (R76): when given, only the cells of that key family (the `by-family` index narrowed by equality) so a listing of ONE family does not page through every governance cell. */ listPage(cursor: string | null, n: number, family?: string): Promise<{ keys: string[]; nextCursor: string | null }> }
 export interface ForgeKvStoreOptions { entities?: EntityStore; governanceCells?: GovernanceCellPort; metadataExpire: unknown; valueLimitBytes?: number; allowKey?: (key: string) => boolean }
 
 const CHAIN_PREFIX = 'ft:chain:v2:';
@@ -69,7 +69,10 @@ export function createForgeKvStore(kvs: any, beginsWith: (prefix: string) => unk
   const govCells = opts.governanceCells;
   const govList = async (prefix: string, cursor: string | null, n: number): Promise<KvPage> => {
     if (!govCells) throw new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', prefix);
-    const page = await guard(() => govCells.listPage(cursor, n));
+    // R76 ROOT CAUSE FIX: the cell listing used to page the WHOLE governance index and filter by prefix afterwards, so a page of `n` cells could hold no key of the requested family (an empty page WITH a cursor).
+    // A caller that probes with limit 1 (the history pump's idle check) then concluded "no ledgers" and never ran. The family is derived from the prefix exactly as the writer derives it (familyForKey).
+    const fam = familyForKey(`${prefix}0`) ?? undefined;
+    const page = await guard(() => govCells.listPage(cursor, n, fam));
     return { keys: page.keys.filter((k) => k.startsWith(prefix)), nextCursor: page.nextCursor };
   };
   const govTouches = (prefix: string) => GOVERNANCE_ENTITY_PREFIXES.some((g) => g.startsWith(prefix) || prefix.startsWith(g));

@@ -6,7 +6,7 @@ import type { Capability } from '../sharedContracts';
 import type { RoleSlot } from '../assurance/authorize';
 
 export const BRIEFING_SCHEMA = 'firsttry-briefing/1';
-export const SECTION_IDS = ['WHAT_CHANGED', 'WHAT_MATTERS_NOW', 'HANDLED_AUTOMATICALLY', 'UNRESOLVED', 'NEEDS_HUMAN_AUTHORITY'] as const;
+export const SECTION_IDS = ['WHAT_CHANGED', 'WHAT_MATTERS_NOW', 'HANDLED_AUTOMATICALLY', 'UNRESOLVED', 'NEEDS_HUMAN_AUTHORITY', 'AWAITING_INDEPENDENT_VERIFICATION'] as const;
 export type SectionId = typeof SECTION_IDS[number];
 export type SectionStatus = 'OK' | 'NOT_AVAILABLE' | 'NOT_INCLUDED_FOR_AUDIENCE';
 

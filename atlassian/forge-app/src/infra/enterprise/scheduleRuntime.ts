@@ -163,9 +163,16 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   const freshness = d.licenceFreshness === 'STALE' ? 'STALE' : 'FRESH';
   const assessment = classifyEntitlement(readLicenseFromRequest({ context: { license: d.licenseRaw } }), now, freshness);
   const gate = scheduledRunGate({ serverContext: { license: d.licenseRaw }, nowMs: now, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 }, freshness });
-  // R76: a stale-but-active licence (reason LICENCE_STALE) may continue previously authorised work but never starts new paid work (licenceFreshness.ts).
+  // R76: a stale-but-active licence (reason LICENCE_STALE) may continue previously authorised work but never starts new paid work (licenceFreshness.ts): the pump carries on below with
+  // no new admission, and maintenance receives state UNKNOWN so every PAID step is skipped while the free-floor steps still run.
   const staleContinuation = !gate.run && assessment.reason === 'LICENCE_STALE';
-  if (!gate.run && !staleContinuation) { await writeSkippedUnlicensed(d.kv, now); return report('UNLICENSED'); }
+  if (!gate.run && !staleContinuation) {
+    await writeSkippedUnlicensed(d.kv, now);
+    // R76: licence lapse stops PAID work only. The free-floor integrity steps (history reconciliation, draft recovery, exception expiry) still run: runPumpMaintenance skips every PAID step on this state.
+    // No collection is admitted, no job is woken, no Jira call is made on this path.
+    const maintenance = d.maintenance ? await d.maintenance(assessment.state) : undefined;
+    return report('UNLICENSED', maintenance ? { maintenance } : {});
+  }
   if (await d.deletionInProgress()) return report('DELETION_IN_PROGRESS');
 
   const audit: AuditEvent[] = [];
