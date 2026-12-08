@@ -41,7 +41,7 @@ import { remediationSubjectOf } from './remediation';
 import { EXPORT_DELEGATION_ENABLED } from '../../../domain/enterprise/reporting/exportDelegation';
 import type { KeyedRefProvider } from '../../../infra/enterprise/keyedRefProvider';
 import { createRemediationHistoryReader } from '../../../infra/enterprise/remediationHistoryReader';
-import { createExportSource, type EvidenceDocumentPort } from '../../../infra/enterprise/exportSource';
+import { createExportSource, type EvidenceDocumentPort, type PackCoverageDeps } from '../../../infra/enterprise/exportSource';
 import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../../../build/buildIdentityBackend.gen';
 
 export const REPORTING_KEYS: readonly string[] = Object.freeze(Object.values(GOVERNANCE_RESOLVERS));
@@ -54,6 +54,8 @@ export interface ReportingModulePorts extends ReportingPorts {
   readonly authorizeFeature?: (feature: FeatureId, request: unknown) => Promise<AuthDecision>;
   /** Receives the audit event of every export response before it is returned. */
   readonly onAudit?: (event: AuditEvent) => Promise<void> | void;
+  /** R76 format 6: signed coverage manifest dependencies (key, installation digest, scope, pinned heads, chain segment). Absent: format 5 (unsigned) packs, exactly as before. The scope is supplied by the export authorisation (AUDITOR2) AFTER filtering. */
+  readonly packCoverage?: PackCoverageDeps | ((call: EnterpriseCall, request: unknown) => PackCoverageDeps | undefined);
   /** R75: the history subset in the pack. `port` defaults to the governance-store reader. `keyed` is the per-install keyed hash (absent: pack-local ordinals instead of keyed references). `canReadIssue` is a FRESH viewer-authorised Jira read for the exporter (never the app); absent: issue ids are never disclosed. `projects`: project visibility of the exporter. */
   readonly remediationHistory?: { readonly port?: RemediationHistoryReadPort; readonly keyed?: KeyedHash | null; readonly canReadIssue?: (issueId: string, request: unknown) => Promise<boolean>; readonly projects?: ExporterAuthority['projects'];
     /** R76: installation-isolated keyed provider (purposes issue-ref / source-head-ref). Default OFF (absent): `keyed` or pack-local ordinals. If prepare() fails the export falls back to ordinals (never fails, never leaks the cause). */
@@ -141,8 +143,9 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     return { auth: d };
   }
   const exportDeps = (call: EnterpriseCall, ports: ReportingModulePorts, auth: AuthDecision, request: unknown): ExportDeps => ({
-    source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build, ...historyOf(call, ports, request) }), clock: call.deps.clock, auth,
+    source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build, ...historyOf(call, ports, request), ...coverageOf(call, ports, request) }), clock: call.deps.clock, auth,
   });
+  const coverageOf = (call: EnterpriseCall, ports: ReportingModulePorts, request: unknown): { coverage?: PackCoverageDeps } => { const c = typeof ports.packCoverage === 'function' ? ports.packCoverage(call, request) : ports.packCoverage; return c ? { coverage: c } : {}; };
   /** R75: every authority question is asked of the CURRENT request now (fresh decision per call, never cached, never taken from an earlier export). */
   const historyOf = (call: EnterpriseCall, ports: ReportingModulePorts, request: unknown) => {
     const h = ports.remediationHistory; if (h === null || (h === undefined && !call.deps.governance)) return {};

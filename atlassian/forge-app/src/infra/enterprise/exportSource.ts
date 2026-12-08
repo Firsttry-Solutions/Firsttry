@@ -25,6 +25,10 @@ import type { EnterpriseInputs } from '../../domain/enterprise/reporting/packFor
 import type { GovernanceExportReader } from '../../domain/enterprise/reporting/readerPorts';
 import type { RemediationHistoryInput } from '../../domain/enterprise/reporting/remediationHistoryExport';
 import { presentChunkIndexes, probeCommittedRun } from './reportingReaders';
+import { signPackCoverage } from '../../domain/enterprise/signingPurpose';
+import { signingKeyInfo, type SigningKeyInfo } from '../../domain/enterprise/receiptSignature';
+import { canonicalJson } from '../../domain/enterprise/canonical';
+import type { ChainSegmentInput, PackCoverageInput, PendingCounts, PinnedHead, ScopeDeclaration, SectionOverride } from '../../domain/enterprise/reporting/packCoverage';
 
 const LEGACY_RUN = /^ft:snapshot:governance:\d+$/;
 const RUN_ID = /^[A-Za-z0-9._-]{8,64}$/;
@@ -39,7 +43,23 @@ export const NO_GOVERNANCE_STATEMENT = 'No governance records were collected for
 export interface EvidenceDocumentPort {
   evidenceDocument(run: { runId: string; snapshotId: string; manifests: readonly ChunkManifest[]; collectedAtUtc: string }, ctx: { generatedAtUtc: string; appVersion: string; buildSha: string }): Promise<unknown | null>;
 }
+/**
+ * Format 6 (signed coverage manifest) dependencies. All optional parts degrade EXPLICITLY (never silently): no key => the pack declares itself UNSIGNED with a reason; no chain reader => the chainSegment
+ * section is declared ABSENT with a reason. The build set is read ONCE; the pinned ledger heads are read before AND after it and the export is retried (max 3) or fails with
+ * CONCURRENT_CHANGE_DURING_EXPORT when they differ, so the manifest always describes exactly the delivered bytes (C6.5). No key material is ever returned: only the closure `sign` holds it.
+ */
+export interface PackCoverageDeps {
+  readonly installationDigest: string;
+  readonly scope: ScopeDeclaration;
+  readonly signingMaterial?: () => Promise<{ seedHex: string; generation: number } | null>;
+  readonly heads?: () => Promise<{ pinnedHeads: readonly PinnedHead[]; pending: PendingCounts }>;
+  readonly chainSegment?: (link: { chainIndex: number; entryHash: string }) => Promise<ChainSegmentInput | null>;
+  readonly overrides?: Readonly<Record<string, SectionOverride>>;
+  /** Called with PUBLIC key info when a key signs (feeds the key-history record). Failures are ignored. */
+  readonly onKeyUse?: (info: SigningKeyInfo) => Promise<void>;
+}
 export interface ExportSourceDeps {
+  readonly coverage?: PackCoverageDeps;
   readonly kv: KvStore;
   readonly clock: Clock;
   readonly evidence: EvidenceDocumentPort;
@@ -99,18 +119,42 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       const ctx = { generatedAtUtc: decidedAtUtc, appVersion: deps.build.appVersion, buildSha: deps.build.buildSha };
       const evidence = await deps.evidence.evidenceDocument({ runId: p.rec.runId, snapshotId: p.rec.snapshotId, manifests: p.manifests, collectedAtUtc: p.run.createdAtUtc }, ctx);
       if (evidence === null || evidence === undefined) return unavailable('EVIDENCE_DOCUMENT_UNAVAILABLE');
-      const supplied = await deps.governance.enterpriseInputs(p.rec.runId);
-      const empty: EnterpriseInputs = {
+      const readSet = async (): Promise<EnterpriseInputs> => {
+        const supplied = await deps.governance.enterpriseInputs(p.rec.runId);
+        const empty: EnterpriseInputs = {
         reviewScope: { periodStartUtc: p.run.createdAtUtc, periodEndUtc: decidedAtUtc, campaignRecordIds: [], statement: NO_GOVERNANCE_STATEMENT },
         policies: [], decisions: [], approvals: [], exceptions: [], remediation: [], verifications: [],
         audit: { events: [], totalInPeriod: null, truncated: false, periodStartUtc: p.run.createdAtUtc, periodEndUtc: decidedAtUtc },
         chainLink: null,
       };
-      const base = supplied ?? empty;
-      // The chain registration of the run manifest is a stored fact of the committed job: it is the pack's chain link unless the governance reader supplied one.
-      const withHistory: EnterpriseInputs = deps.history ? { ...base, remediationHistory: await deps.history.assemble(p.rec.runId) } : base;
-      const enterprise: EnterpriseInputs = withHistory.chainLink !== null ? withHistory : { ...withHistory, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
-      return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise } };
+        const base = supplied ?? empty;
+        // The chain registration of the run manifest is a stored fact of the committed job: it is the pack's chain link unless the governance reader supplied one.
+        const withHistory: EnterpriseInputs = deps.history ? { ...base, remediationHistory: await deps.history.assemble(p.rec.runId) } : base;
+        const enterprise: EnterpriseInputs = withHistory.chainLink !== null ? withHistory : { ...withHistory, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
+        return enterprise;
+      };
+      const cov = deps.coverage;
+      if (!cov) return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: await readSet() } };
+      if (typeof cov.installationDigest !== 'string' || !/^[0-9a-f]{64}$/.test(cov.installationDigest) || !cov.scope) return unavailable('COVERAGE_DEPS_INVALID');
+      // Pinned heads before and after the single read of the build set: equal => nothing changed while it was read.
+      let enterprise: EnterpriseInputs | null = null; let snapshot: { pinnedHeads: readonly PinnedHead[]; pending: PendingCounts } = { pinnedHeads: [], pending: { auditPending: null, migrationPending: null } };
+      for (let attempt = 0; attempt < 3 && enterprise === null; attempt++) {
+        const pre = cov.heads ? await cov.heads() : snapshot;
+        const set = await readSet();
+        const post = cov.heads ? await cov.heads() : pre;
+        if (canonicalJson(pre) === canonicalJson(post)) { enterprise = set; snapshot = pre; }
+      }
+      if (enterprise === null) return unavailable('CONCURRENT_CHANGE_DURING_EXPORT');
+      const overrides: Record<string, SectionOverride> = { ...(cov.overrides ?? {}) };
+      let withSeg = enterprise;
+      if (enterprise.chainLink && cov.chainSegment && !overrides.chainSegment) { const seg = await cov.chainSegment(enterprise.chainLink); if (seg) withSeg = { ...enterprise, chainSegment: seg }; else overrides.chainSegment = { status: 'ABSENT', reason: 'CHAIN_SEGMENT_NOT_AVAILABLE' }; }
+      else if (!withSeg.chainSegment && !overrides.chainSegment) overrides.chainSegment = { status: 'ABSENT', reason: 'CHAIN_SEGMENT_NOT_AVAILABLE' };
+      let material: { seedHex: string; generation: number } | null = null;
+      try { material = cov.signingMaterial ? await cov.signingMaterial() : null; } catch { material = null; }
+      if (material && cov.onKeyUse) { try { await cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation)); } catch { /* history is best effort; the signature itself stays valid */ } }
+      const m = material;
+      const coverage: PackCoverageInput = { installationDigest: cov.installationDigest, scope: cov.scope, snapshot: { pinnedHeads: snapshot.pinnedHeads, pending: snapshot.pending }, overrides, sign: m ? (md, sd) => signPackCoverage(md, sd, m.seedHex, m.generation) : null, unsignedReason: 'SIGNING_KEY_UNAVAILABLE' };
+      return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: withSeg, coverage } };
     },
   };
 }
