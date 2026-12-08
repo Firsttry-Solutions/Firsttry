@@ -18,7 +18,7 @@ export interface ListWorld {
   call(page?: string | null): Promise<{ result: any; counts: Counts; bytes: number; ms: number }>;
   /** Per-finding discovery (links the unique marker task as the invoking viewer). */
   discover(reviewItemId: string): Promise<any>;
-  campaignItems: number; campaignId: string; itemOrder: Array<{ reviewItemId: string; findingId: string }>; issues: IssueView[]; jira: { unavailable: boolean; hidden: Set<string> };
+  kv: { tamper(key: string, value: string): void; kv: { listByPrefix(p: string): string[]; get(k: string): string | null } }; campaignItems: number; campaignId: string; itemOrder: Array<{ reviewItemId: string; findingId: string }>; issues: IssueView[]; jira: { unavailable: boolean; hidden: Set<string> };
   governance: InMemoryGovernanceStore; counts: Counts; reset(): void;
 }
 
@@ -66,7 +66,7 @@ export async function listWorld(n: number, severityOf: (findingId: string) => st
   const itemOrder: Array<{ reviewItemId: string; findingId: string }> = [];
   for (const rid of ids) { const ir = itemPayloadOf((await loadItemRecord(w.kv, rid))!); itemOrder.push({ reviewItemId: rid, findingId: findingIdOfItem(ir.itemKey, ir.itemType, ir.evidenceSupport) }); }
   return {
-    campaignItems: ids.length, campaignId: id, itemOrder, issues, jira, governance: inner, counts,
+    kv: w.kv as never, campaignItems: ids.length, campaignId: id, itemOrder, issues, jira, governance: inner, counts,
     reset() { Object.assign(counts, zero()); },
     async discover(reviewItemId: string) {
       const call = { deps, key: 'ft_remDiscover_v1', capability: 'VIEW_CAMPAIGNS', auth: ctx(ACTOR_A, ['AUDITOR'], { capabilities: ['VIEW_CAMPAIGNS'] }), verifier: VERIFIER, attribution: null } as never;

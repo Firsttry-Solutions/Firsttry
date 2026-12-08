@@ -25,7 +25,7 @@ export const GRANT_KIND_ITEM_TYPE: Readonly<Record<GrantKind, ReviewItemType>> =
   DIRECT_USER: 'PROJECT_DIRECT_USER_GRANTS', SITE_ADMIN_GROUPS: 'SITE_ADMIN_GROUPS',
 });
 /** Finding types the access-intelligence collector emits today (accessGrants.ts AccessFinding.type). */
-export const FINDING_TYPES = ['PUBLIC_PROJECT_ACCESS', 'ANY_LOGGED_IN_BROWSE', 'GROUP_PROJECT_ADMINISTRATION', 'DIRECT_USER_GRANTS', 'TEAM_MANAGED_INDICATIVE'] as const;
+export const FINDING_TYPES = ['PUBLIC_PROJECT_ACCESS', 'ANY_LOGGED_IN_BROWSE', 'GROUP_PROJECT_ADMINISTRATION', 'OPEN_PROJECT_ADMINISTRATION', 'DIRECT_USER_GRANTS', 'TEAM_MANAGED_INDICATIVE'] as const;
 export type FindingType = typeof FINDING_TYPES[number];
 
 /** Role slots are DATA supplied by the caller after server-side verification (never a client claim). */

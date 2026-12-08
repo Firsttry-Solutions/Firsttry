@@ -61,7 +61,7 @@ const checkShape = compileStrict({
     } },
     findings: { type: 'array', maxItems: 500, items: {
       type: 'object', additionalProperties: false, required: ['findingId', 'type', 'severity', 'projectIds'],
-      properties: { findingId: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{1,63}$' }, type: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{1,63}$' }, severity: { enum: ['HIGH', 'MEDIUM', 'LOW', 'INFO'] }, projectIds: { type: 'array', maxItems: MAX_DESCRIPTOR_PROJECTS, items: { type: 'string', pattern: '^[0-9]{1,20}$' } } },
+      properties: { findingId: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{1,63}$' }, type: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{1,63}$' }, severity: { enum: ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] }, projectIds: { type: 'array', maxItems: MAX_DESCRIPTOR_PROJECTS, items: { type: 'string', pattern: '^[0-9]{1,20}$' } } },
     } },
     siteAdministrators: { anyOf: [{ type: 'null' }, { type: 'object', additionalProperties: false, required: ['status', 'memberCount', 'matchedGroupNames'], properties: { status: { enum: ['EVALUATED_BY_GROUP_NAME', 'NOT_EVALUATED'] }, memberCount: { type: 'integer', minimum: 0, maximum: 10_000_000 }, matchedGroupNames: { type: 'array', maxItems: MAX_LABELS, items: str(255) } } }] },
     excludedProjectRows: { type: 'array', maxItems: 20, items: { type: 'object', additionalProperties: false, required: ['reason', 'count'], properties: { reason: { type: 'string', pattern: '^[A-Z_]{1,64}$' }, count: { type: 'integer', minimum: 0, maximum: 10_000_000 } } } },

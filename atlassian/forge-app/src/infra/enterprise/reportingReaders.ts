@@ -50,7 +50,7 @@ export const MAX_JOB_KEYS = 200;
 export const RECENT_RUNS_SHOWN = 5;
 export const LEGACY_SCHEMA_VERSION = 'firsttry-snapshot@legacy';
 const LEGACY_KEY = /^ft:snapshot:governance:(\d+)$/;
-const SEVERITIES: readonly string[] = ['HIGH', 'MEDIUM', 'LOW'];
+const SEVERITIES: readonly string[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 
 export interface ReaderDeps {
   readonly kv: KvStore;

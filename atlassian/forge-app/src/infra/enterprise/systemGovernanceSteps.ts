@@ -72,7 +72,7 @@ const BRF = (): string => `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}brf:`;
 const POL = (): string => `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}pol:`;
 const iso = (ms: number): string => new Date(ms).toISOString();
 const sortStr = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-const sevOf = (s: string): Severity => (s === 'HIGH' || s === 'MEDIUM' || s === 'LOW' || s === 'INFO' ? s : 'INFO');
+const sevOf = (s: string): Severity => (s === 'CRITICAL' || s === 'HIGH' || s === 'MEDIUM' || s === 'LOW' || s === 'INFO' ? s : 'INFO');
 
 async function gate(p: GovernanceStepPorts): Promise<{ skip: string } | null> {
   if (!paidFeaturesAllowed({ state: p.entitlement } as never)) return { skip: 'LICENCE_NOT_ACTIVE' };

@@ -72,7 +72,7 @@ const TITLES: Record<TileId, string> = {
   EXCEPTIONS: 'Exceptions and expiry', REMEDIATION: 'Remediation progress', COLLECTION_HEALTH: 'Scheduled collection', AUDIT_EVIDENCE: 'Audit evidence availability',
 };
 const DATASET_LABEL: Record<DatasetName, string> = { accounts: 'Accounts', projects: 'Projects', projectSchemeMapping: 'Project-to-scheme mapping', projectRoles: 'Project roles', permissionSchemes: 'Permission schemes' };
-const SEVERITY_LABEL: Record<Severity, string> = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low', INFO: 'Informational' };
+const SEVERITY_LABEL: Record<Severity, string> = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low', INFO: 'Informational' };
 const RISK_LABEL = (s: RiskStatus, evidenceId: string): string => s === 'RISK_OPEN' ? 'Open' : s === 'RISK_ACCEPTED_ACTIVE' ? 'Accepted until expiry' : s === 'RISK_ACCEPTED_EXPIRED_OPEN' ? 'Acceptance expired: open again' : s === 'RESOLVED_VERIFIED' ? `Resolved (checked against evidence ${evidenceId}; coverage limits apply)` : s === 'NOT_VERIFIABLE' ? 'Cannot be verified' : 'Unknown status';
 
 // ---- helpers ---------------------------------------------------------------------------------------------------------------------------------------

@@ -5,26 +5,45 @@
  * treated as expired when its age is negative (clock went backwards), never as fresh.
  *
  * Rules (official page, retrieved 2026-12-08): 1 request / 5 min / installation, 10 / min / tenant, honour Retry-After on 429, cache about hourly.
+ *
+ * R76 hardening: (1) FRESHNESS: <= TTL fresh; TTL..TTL+30 min a STALE answer (reported stale, never as active: licenceFreshness.ts / classifyEntitlement); beyond that nothing is served.
+ * (2) COORDINATION: the adapter makes NO request without winning a RESERVATION from the injected `RefreshCoordinator` (production: an expiring lease record in the existing ftlock
+ * entity, infra/enterprise/licenceCoordination.ts). The reservation lasts one 5-minute interval and is NOT released: it IS the shared cooldown (a 429 extends it to Retry-After). N
+ * parallel invocations after a shared cache expiry make exactly one request; the others serve the cache (stale) or UNKNOWN. A reserving invocation that dies leaves a reservation that
+ * simply expires. (3) MINIMISATION: only `active`, `isEvaluation`, `trialEndDate`, `subscriptionEndDate` are cached or returned (the fields the entitlement engine reads); no id,
+ * entitlement number, edition or type is retained. (4) There is NO override: nothing in this module reads an environment variable, flag or config that can produce an active licence.
  */
 import { readLicenseSnapshot } from '../../domain/enterprise/entitlement';
 import type { LicenceFallbackPort, LicenceFallbackResult } from '../../domain/enterprise/licenceFallback';
+import { LICENCE_STALE_WINDOW_MS, LICENCE_TTL_MS, licenceFreshnessOf } from '../../domain/enterprise/licenceFreshness';
 
 export const LICENCE_PATH = '/forge/app/v1/license';
-export const MAX_TTL_MS = 3_600_000;
+export const MAX_TTL_MS = LICENCE_TTL_MS;
 export const MIN_REQUEST_INTERVAL_MS = 300_000;
 export const MAX_RETRY_AFTER_MS = 3_600_000;
-export const DEFAULT_STALE_WHILE_ERROR_MS = 1_800_000;
+export const DEFAULT_STALE_WHILE_ERROR_MS = LICENCE_STALE_WINDOW_MS;
 
 export interface LicenceResponseLike { readonly status: number; readonly headers?: { get(name: string): string | null }; json(): Promise<unknown> }
 export type RequestAtlassianFn = (path: string, init: { method: 'GET'; headers: Record<string, string> }) => Promise<LicenceResponseLike>;
-export interface CacheEntry { readonly fetchedAtMs: number; readonly outcome: 'OK' | 'NOT_FOUND' | 'NONE'; readonly raw: unknown | undefined; readonly nextAllowedAtMs: number }
+/** The only licence fields kept: exactly what `readLicenseSnapshot` turns into a LicenseSnapshot. */
+export interface MinimalLicence { readonly active?: boolean; readonly isEvaluation?: boolean; readonly trialEndDate?: string; readonly subscriptionEndDate?: string }
+export interface CacheEntry { readonly fetchedAtMs: number; readonly outcome: 'OK' | 'NOT_FOUND'; readonly raw: MinimalLicence | undefined }
 export interface LicenceCacheStore { get(): Promise<CacheEntry | undefined>; set(e: CacheEntry): Promise<void> }
+export type Reservation = { readonly ok: true; readonly token: string } | { readonly ok: false };
+export interface RefreshCoordinator {
+  /** Atomically reserve the single refresh slot of this installation for `windowMs`. Of any number of concurrent callers exactly one gets ok; an unreachable store is `ok: false`. */
+  reserve(nowMs: number, windowMs: number): Promise<Reservation>;
+  /** Move the end of the holder's reservation (the shared cooldown) to `untilMs`. Best effort; never shortens. */
+  extend(token: string, untilMs: number): Promise<void>;
+}
 export interface LicenseApiAdapterConfig {
   /** Must be false unless the deployed manifest sets licensing.enabled. Default false. */
   readonly enabled: boolean;
   readonly requestAtlassian: RequestAtlassianFn;
   readonly clock: { nowMs(): number };
   readonly cache: LicenceCacheStore;
+  /** REQUIRED: without a reservation the adapter never calls the API. */
+  readonly coordinator: RefreshCoordinator;
   readonly ttlMs?: number;
   readonly staleWhileErrorMs?: number;
   /** Optional own app id (self-query): when set, a result entry for any other appId is rejected. */
@@ -35,6 +54,12 @@ const r = (outcome: LicenceFallbackResult['outcome'], reason: string, raw?: unkn
   ({ source: 'FALLBACK_API', outcome, raw, fromCache: false, stale: false, reason, ...extra });
 
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** Keep only what the engine reads. Call after `readLicenseSnapshot` accepted the value (so every kept field is already validated). */
+export function minimiseLicence(raw: unknown): MinimalLicence {
+  const o = raw as Record<string, unknown>;
+  return { ...(typeof o.active === 'boolean' ? { active: o.active } : {}), ...(typeof o.isEvaluation === 'boolean' ? { isEvaluation: o.isEvaluation } : {}), ...(typeof o.trialEndDate === 'string' ? { trialEndDate: o.trialEndDate } : {}), ...(typeof o.subscriptionEndDate === 'string' ? { subscriptionEndDate: o.subscriptionEndDate } : {}) };
+}
 
 /** Map a 200 body to a normalised outcome. Only `data == {}` and error.type NOT_FOUND mean "no licence"; everything else unclean is ERROR. */
 export function interpretLicenceBody(body: unknown, expectedAppId?: string): { outcome: 'OK' | 'NOT_FOUND' | 'ERROR'; raw?: unknown; reason: string } {
@@ -55,32 +80,44 @@ export function parseRetryAfterMs(h: string | null | undefined): number {
 
 export function createLicenseApiAdapter(cfg: LicenseApiAdapterConfig): LicenceFallbackPort {
   const ttl = Math.min(Math.max(cfg.ttlMs ?? MAX_TTL_MS, MIN_REQUEST_INTERVAL_MS), MAX_TTL_MS);
-  const staleLimit = Math.min(Math.max(cfg.staleWhileErrorMs ?? DEFAULT_STALE_WHILE_ERROR_MS, 0), MAX_TTL_MS);
-  const safeGet = async (): Promise<CacheEntry | undefined> => { try { return await cfg.cache.get(); } catch { return undefined; } };
-  const safeSet = async (e: CacheEntry): Promise<void> => { try { await cfg.cache.set(e); } catch { /* cache is best effort */ } };
+  const staleLimit = Math.min(Math.max(cfg.staleWhileErrorMs ?? DEFAULT_STALE_WHILE_ERROR_MS, 0), LICENCE_STALE_WINDOW_MS);
+  const safeGet = async (): Promise<CacheEntry | undefined> => {
+    try { return await cfg.cache.get(); } catch {
+      // AUDIT-ALLOW: a cache read failure is a miss; the adapter then fails closed (reservation, UNKNOWN)
+      return undefined;
+    }
+  };
+  const safeSet = async (e: CacheEntry): Promise<void> => { try { await cfg.cache.set(e); } catch { return; } };   // cache is best effort
+  const freshnessOf = (c: CacheEntry | undefined, now: number) => (c === undefined ? null : licenceFreshnessOf(now - c.fetchedAtMs, ttl, staleLimit));
   return {
     async fetchLicense(): Promise<LicenceFallbackResult> {
       if (cfg.enabled !== true) return r('UNAVAILABLE', 'ADAPTER_DISABLED');
       const now = cfg.clock.nowMs();
-      const c = await safeGet();   // outcome NONE = cooldown marker only (no authority)
-      const age = c === undefined || c.outcome === 'NONE' ? -1 : now - c.fetchedAtMs;
-      if (c !== undefined && c.outcome !== 'NONE' && age >= 0 && age < ttl) return r(c.outcome, 'CACHE_FRESH', c.raw, { fromCache: true });
-      const blocked = c !== undefined && c.nextAllowedAtMs > now && c.nextAllowedAtMs - now <= MAX_RETRY_AFTER_MS;
+      const c = await safeGet();
+      const f = freshnessOf(c, now);
+      if (c !== undefined && f === 'FRESH') return r(c.outcome, 'CACHE_FRESH', c.raw, { fromCache: true });
+      // Only an OK answer is ever served stale (and then flagged stale); a stale NOT_FOUND or an expired entry is nothing.
       const stale = (why: string, failure: LicenceFallbackResult['outcome']): LicenceFallbackResult =>
-        c !== undefined && c.outcome === 'OK' && age >= 0 && age < ttl + staleLimit ? r('OK', `${why}_STALE`, c.raw, { fromCache: true, stale: true }) : r(failure, why);
-      if (blocked) return stale('COOLDOWN', 'RATE_LIMITED');
-      const hold = (nextAllowedAtMs: number): Promise<void> => safeSet(c === undefined ? { fetchedAtMs: now, outcome: 'NONE', raw: undefined, nextAllowedAtMs } : { ...c, nextAllowedAtMs });
+        c !== undefined && c.outcome === 'OK' && f === 'STALE' ? r('OK', `${why}_STALE`, c.raw, { fromCache: true, stale: true }) : r(failure, why);
+      let res: Reservation;
+      try { res = await cfg.coordinator.reserve(now, MIN_REQUEST_INTERVAL_MS); } catch { res = { ok: false }; }
+      if (!res.ok) return stale('COOLDOWN_OR_RESERVED', 'RATE_LIMITED');
+      // Another invocation may have refreshed between our cache read and our reservation.
+      const again = await safeGet();
+      if (again !== undefined && freshnessOf(again, now) === 'FRESH') return r(again.outcome, 'CACHE_FRESH', again.raw, { fromCache: true });
+      const hold = async (ms: number): Promise<void> => { try { await cfg.coordinator.extend(res.token, now + ms); } catch { return; } };   // the reservation itself already holds one interval
       try {
-        const res = await cfg.requestAtlassian(LICENCE_PATH, { method: 'GET', headers: { 'Content-Type': 'application/json' } });
-        if (res.status === 429) { await hold(now + parseRetryAfterMs(res.headers?.get('Retry-After'))); return stale('HTTP_429', 'RATE_LIMITED'); }
-        if (res.status !== 200) { await hold(now + MIN_REQUEST_INTERVAL_MS); return stale(`HTTP_${res.status}`, 'ERROR'); }
-        const i = interpretLicenceBody(await res.json(), cfg.expectedAppId);
-        if (i.outcome === 'ERROR') { await hold(now + MIN_REQUEST_INTERVAL_MS); return stale(i.reason, 'ERROR'); }
+        const resp = await cfg.requestAtlassian(LICENCE_PATH, { method: 'GET', headers: { 'Content-Type': 'application/json' } });
+        if (resp.status === 429) { await hold(parseRetryAfterMs(resp.headers?.get('Retry-After'))); return stale('HTTP_429', 'RATE_LIMITED'); }
+        if (resp.status !== 200) return stale(`HTTP_${resp.status}`, 'ERROR');
+        const i = interpretLicenceBody(await resp.json(), cfg.expectedAppId);
+        if (i.outcome === 'ERROR') return stale(i.reason, 'ERROR');
         // Normalise through the existing engine's parser: a malformed OK value is rejected here so a bad answer is never cached as authority.
-        if (i.outcome === 'OK' && readLicenseSnapshot(i.raw).malformed) { await hold(now + MIN_REQUEST_INTERVAL_MS); return stale('MALFORMED_DATA', 'ERROR'); }
-        await safeSet({ fetchedAtMs: now, outcome: i.outcome, raw: i.raw, nextAllowedAtMs: now + MIN_REQUEST_INTERVAL_MS });
-        return r(i.outcome, i.reason, i.raw);
-      } catch { await hold(now + MIN_REQUEST_INTERVAL_MS); return stale('REQUEST_THREW', 'ERROR'); }
+        if (i.outcome === 'OK' && readLicenseSnapshot(i.raw).malformed) return stale('MALFORMED_DATA', 'ERROR');
+        const minimal = i.outcome === 'OK' ? minimiseLicence(i.raw) : undefined;
+        await safeSet({ fetchedAtMs: now, outcome: i.outcome, raw: minimal });
+        return r(i.outcome, i.reason, minimal);
+      } catch { return stale('REQUEST_THREW', 'ERROR'); }
     },
   };
 }

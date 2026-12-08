@@ -35,6 +35,9 @@ export interface CollectionPorts {
   random(): number;
   deletionInProgress(): Promise<boolean>;
   readonly licenseRaw?: unknown;
+  /** R76: STALE when the licence came from the fallback cache past its TTL (never reported as active). Absent = FRESH. */
+  readonly licenceFreshness?: 'FRESH' | 'STALE';
+  readonly licenceAnomalies?: readonly string[];
   readonly adminListing?: AdminProjectPort;
   readonly adminGrants?: AdminGrantsPort;
   /** App-identity grant reads for the scheduled path and the app read access proven for them (hosted evidence only). Absent or empty: the scheduled path never attempts mapping or roles. */
@@ -67,7 +70,7 @@ export function buildCollectionRuntime(p: CollectionPorts, opts: { budgetKind: B
   };
   const runner = new CollectionRunner(runnerDeps);
   const admission = (planKind: 'SCHEDULED_APP' | 'ADMIN_INITIATED'): AdmissionDeps => ({ store, clock: p.clock, tenantSlot: p.tenantSlot, flags: flagsOf, deletionInProgress: p.deletionInProgress, planFor: (c, k) => planForContext(c ?? planKind, k, (c ?? planKind) === 'SCHEDULED_APP' ? p.appReadability : undefined), sizeClass });
-  const scheduleDeps = (): ScheduleDeps => ({ store, kv: p.kv, clock: p.clock, queue, limits: COLLECTION_PLATFORM_LIMITS, tenantSlot: p.tenantSlot, licenseRaw: p.licenseRaw, sizeClass, scheduleCollectionKind: p.scheduleCollectionKind, deletionInProgress: p.deletionInProgress, planFor: (c, k) => planForContext(c, k, c === 'SCHEDULED_APP' ? p.appReadability : undefined), emitAudit: p.emitAudit });
+  const scheduleDeps = (): ScheduleDeps => ({ store, kv: p.kv, clock: p.clock, queue, limits: COLLECTION_PLATFORM_LIMITS, tenantSlot: p.tenantSlot, licenseRaw: p.licenseRaw, licenceFreshness: p.licenceFreshness, sizeClass, scheduleCollectionKind: p.scheduleCollectionKind, deletionInProgress: p.deletionInProgress, planFor: (c, k) => planForContext(c, k, c === 'SCHEDULED_APP' ? p.appReadability : undefined), emitAudit: p.emitAudit });
   return { store, queue, executor, runner, runnerDeps, admission, scheduleDeps, ports: p };
 }
 export type CollectionRuntime = ReturnType<typeof buildCollectionRuntime>;

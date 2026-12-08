@@ -65,11 +65,8 @@ export interface ReviewItemPortOptions {
   /** When set (recordDecision only), the item is REVIEWABLE only if this actor is the item's ACTOR assignee. A ROLE_SLOT assignee never matches (no persisted role assignment exists). */
   readonly enforceAssignee?: ActorRef;
 }
-/** Finding identity of a review item: the finding id for FINDING_ON_PROJECT, otherwise the item key with ':' replaced by '.' (unique, ID_PART-safe). */
-export function findingIdOfItem(itemKey: string, itemType: string, support: { [k: string]: unknown }): string {
-  if (itemType === 'FINDING_ON_PROJECT' && typeof support.findingId === 'string') return support.findingId;
-  return itemKey.replace(/:/g, '.').slice(0, 64);
-}
+export { findingIdOfItem } from '../../domain/enterprise/campaigns/priorityIndex';
+import { findingIdOfItem } from '../../domain/enterprise/campaigns/priorityIndex';
 
 export function createReviewItemPort(reader: CampaignRecordReader, opts: ReviewItemPortOptions = {}): ReviewItemPort {
   return {
