@@ -568,7 +568,7 @@ export function createCampaignService(deps: ServiceDeps) {
       const dto = projectItemForViewer(auth, {
         itemId: id, campaignId: c.rootRecordId, itemType: ip.itemType, projectId: ip.projectId, status, isOverdue: isItemOverdue(c.status, status, effectiveDueUtc(li.record, cur.record), now),
         reviewable: ip.reviewable, notReviewableReasons: ip.notReviewableReasons, indicative: ip.indicative, evidenceSupport: ip.evidenceSupport, dueAtUtc: ip.assignment ? ip.assignment.dueAtUtc : c.period.dueAtUtc,
-        assignee: ip.assignment?.assignee ?? null, separation: ip.assignment?.separation ?? 'NONE',
+        assignee: ip.assignment?.assignee ?? null, separation: ip.assignment?.separation ?? 'NONE', seq: ip.seq,
       }, heldSlotIds);
       if (dto) out.push(dto);
     }

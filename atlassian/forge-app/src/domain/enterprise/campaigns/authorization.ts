@@ -86,6 +86,8 @@ export interface ItemViewFacts {
   readonly itemId: string; readonly campaignId: string; readonly itemType: ReviewItemType; readonly projectId: string | null; readonly status: ReviewItemStatus; readonly isOverdue: boolean;
   readonly reviewable: boolean; readonly notReviewableReasons: readonly string[]; readonly indicative: boolean; readonly evidenceSupport: { readonly [k: string]: JsonValue };
   readonly dueAtUtc: string | null; readonly assignee: AssigneeRef | null; readonly separation: SeparationFlag;
+  /** R76f: the assignment revision a reassignment must expect (FULL tier only). Optional so existing fact builders stay valid. */
+  readonly seq?: number;
 }
 export interface ItemFullDto extends ItemViewFacts { readonly tier: 'FULL' }
 export interface ItemLimitedDto { readonly tier: 'LIMITED'; readonly itemId: string; readonly campaignId: string; readonly itemType: ReviewItemType; readonly projectId: string | null; readonly status: ReviewItemStatus; readonly isOverdue: boolean; readonly reviewable: boolean; readonly dueAtUtc: string | null }

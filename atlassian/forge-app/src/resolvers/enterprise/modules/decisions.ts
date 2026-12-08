@@ -186,6 +186,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     if (r.status !== 'OK' || !r.data) return refuse(d, r.code ?? 'READ_REFUSED', r.reasons);
     // overlay: a system-expired exception is EXPIRED and its risk stays RISK_ACCEPTED_EXPIRED_OPEN
     const l = await loadLedger(s.gov.governance, { kind: 'ITEM', id: id as string });
+    if (l.status === 'OK') r.data.headVersion = l.ledger.version;   // R76f: the version a following write must expect (the gadget sends it back; a stale value is refused as a conflict)
     if (l.status === 'OK') {
       const exc = currentException(l.ledger.records);
       if (exc && isSystemExpiry(payloadOf<ExceptionPayload>(exc)) && r.data.exception) {
