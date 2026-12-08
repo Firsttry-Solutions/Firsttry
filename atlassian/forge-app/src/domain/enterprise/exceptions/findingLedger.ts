@@ -27,8 +27,9 @@ import type { DriftResult } from '../drift/driftEngine';
 import { deriveEscalation, escalationWorsened, type EscalationPolicy, type EscalationRatchet, type HumanEscalation } from './escalation';
 import { materialFactsHash, materialityRuleFor, validateFacts, type MaterialityRule } from './materiality';
 
-export const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
-export type Severity = typeof SEVERITIES[number];
+import { SEVERITIES, isSeverity, severityOrderIndex, type Severity } from '../severity';
+export { SEVERITIES };
+export type { Severity };
 export const SEVERITY_ORDER: Readonly<Record<Severity, number>> = Object.freeze({ CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3, INFO: 4 });
 export const isCriticalClass = (s: Severity): boolean => s === 'CRITICAL' || s === 'HIGH';
 export const LEDGER_STATES = ['NEW', 'UNCHANGED', 'WORSENED', 'IMPROVED', 'RESOLVED_OBSERVED', 'RECURRED', 'EXCEPTION_ACCEPTED', 'EXCEPTION_EXPIRED_OPEN', 'NOT_EVALUATED'] as const;
@@ -137,7 +138,7 @@ export function validateObservation(o: Observation, ctx?: EvalContext): string |
   const seen = new Set<string>();
   for (const f of o.findings) {
     if (f && typeof f === 'object' && CLIENT_ESCALATION_FIELDS.some(k => Object.prototype.hasOwnProperty.call(f, k))) return 'ESCALATION_FIELD_REFUSED';
-    if (!f || !ID_RE.test(f.findingId) || !ID_RE.test(f.projectId) || !(f.severity in SEVERITY_ORDER) || !Number.isInteger(f.exposure) || f.exposure < 0) return 'FINDING_INVALID';
+    if (!f || !ID_RE.test(f.findingId) || !ID_RE.test(f.projectId) || !isSeverity(f.severity) || !Number.isInteger(f.exposure) || f.exposure < 0) return 'FINDING_INVALID';
     const k = findingIdentityOf(f.findingId, f.projectId);
     if (seen.has(k)) return 'FINDING_DUPLICATE_IDENTITY';
     seen.add(k);
@@ -261,7 +262,7 @@ export function applyObservation(ledger: Ledger, obs: Observation, ctx?: EvalCon
   if (degraded) emit(covKey, 'COVERAGE_DEGRADED');
   else if (!(obs.coverage.state === 'COMPLETE' && before.state === 'COMPLETE')) suppress(covKey, 'COVERAGE_DEGRADED', 'COVERAGE_UNCHANGED_SHOWN_IN_VIEW', { state: 'IMPROVED', critical: false, escalation: false, transition: false, sameStateAndFingerprintAsBefore: true });
 
-  const rank = (c: NotificationCandidate): number => (c.escalation || c.kind === 'ESCALATION' ? 0 : c.severity === null ? 1 : 2 + SEVERITY_ORDER[c.severity]);
+  const rank = (c: NotificationCandidate): number => (c.escalation || c.kind === 'ESCALATION' ? 0 : c.severity === null ? 1 : 2 + severityOrderIndex(c.severity));
   candidates.sort((a, b) => rank(a) - rank(b) || sortStr(a.id, b.id));
   suppressed.sort((a, b) => sortStr(a.identityKey, b.identityKey));
   return { status: 'APPLIED', reasons: [], candidates, suppressed, ledger: { schemaVersion: 1, version: ledger.version + 1, lastRunId: obs.runId, lastObservedAtUtc: obs.observedAtUtc, coverage: { state: obs.coverage.state, unknownScopes: unknown }, passingCount: obs.passingCount, entries } };

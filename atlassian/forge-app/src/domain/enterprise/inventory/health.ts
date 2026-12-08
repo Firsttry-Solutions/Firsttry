@@ -3,6 +3,7 @@
  * saying what it rests on (OBSERVED) and what is not known (UNKNOWN). Dependencies cover ONLY the tracked permissions (browse and administer) of the collected projects: workflows, screens, filters,
  * boards, notification schemes, automation and apps are not read, so "not listed here" never means "not used". Savings are never computed (licence and price data are not read).
  */
+import { isSeverity } from '../severity';
 import type { ProjectAccess } from '../grantAnalysis';
 
 export const DEPENDENCY_STATEMENT = 'Dependencies cover only the browse and administer permissions of the collected projects, from the permission schemes and project roles that were read. Workflows, screens, filters, boards, notifications, automation and apps are not read: an object that is not listed here may still be in use.';
@@ -61,6 +62,9 @@ export function healthQueue(i: HealthInput): HealthItem[] {
   const f = i.findingsBySeverity ?? {};
   const sev: Array<[string, Priority]> = [['CRITICAL', 'P1'], ['HIGH', 'P1'], ['MEDIUM', 'P2'], ['LOW', 'P3']];
   for (const [s, p] of sev) if ((f[s] ?? 0) > 0) q.push({ priority: p, category: 'ACCESS', basis: 'OBSERVED', title: `${f[s]} ${s.toLowerCase()}-severity access finding(s)`, why: 'Observed in permission schemes and project roles of the collected projects.', nextStep: 'Open the effective access review; review each finding with its owner.' });
+  // R76c: a finding with an UNKNOWN severity is never dropped or read as INFO: it is a data-quality item at the conservative (MEDIUM) priority.
+  const unrecognised = Object.entries(f).filter(([s, n]) => !isSeverity(s) && typeof n === 'number' && n > 0).reduce((a, [, n]) => a + n, 0);
+  if (unrecognised > 0) q.push({ priority: 'P2', category: 'ACCESS', basis: 'OBSERVED', title: `${unrecognised} access finding(s) with an unrecognised severity`, why: 'The severity value is not one of CRITICAL, HIGH, MEDIUM, LOW, INFO, so it cannot be ranked; it is shown at medium priority and is never treated as informational.', nextStep: 'Collect again; if it persists, report the finding id to support.' });
   for (const s of i.sharedSchemes.filter((x) => x.projectCount >= SHARED_SCHEME_MIN_PROJECTS).slice(0, 5)) q.push({ priority: 'P3', category: 'CONFIGURATION', basis: 'OBSERVED', title: `Scheme "${s.name}" is shared by ${s.projectCount} projects`, why: 'A change to this scheme affects all of them.', nextStep: 'Check the impact view before changing it.' });
   if (i.accounts) {
     if (i.accounts.inactive > 0) q.push({ priority: 'P3', category: 'ACCOUNTS', basis: 'OBSERVED', title: `${i.accounts.inactive} of ${i.accounts.total} accounts are inactive (account state)${i.accounts.state && i.accounts.state !== 'COMPLETE' ? ', partial list' : ''}`, why: `Candidates for a licence review. Last activity is not read, and savings are UNKNOWN.${i.accounts.state && i.accounts.state !== 'COMPLETE' ? ' The account list is not complete, so the real numbers may be higher.' : ''}`, nextStep: 'Check these accounts in Jira user management before any action.' });

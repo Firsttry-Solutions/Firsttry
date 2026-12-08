@@ -6,6 +6,7 @@
  * PRIVACY: issue content (key, summary, status) reaches a response ONLY from a read made as the viewing user in this very request. A stored link whose issue the
  * viewer cannot read yields `hiddenTaskMayExist: true` and NO content, NO stored history. Visibility is never inferred from stored data or from another user's read.
  */
+import { isUnknownSeverity, severityRank } from '../severity';
 import { canonicalJson, sha256Hex } from '../canonical';
 import { remediationLinkKey } from '../storageKeys';
 import type { AuditEvent, Clock } from '../sharedContracts';
@@ -61,7 +62,6 @@ const ID = /^[A-Za-z0-9_.-]{1,64}$/, ITEM = /^rvw_[0-9a-f]{32}$/, IDEM = /^[A-Za
 export const scopedSubjectId = (item: { findingId: string; projectId: string }, scope: string): string => `fsc_${sha256Hex(`${item.findingId}|${item.projectId}|${scope}`).slice(0, 32)}`;
 export const scopedSubjectKey = (item: { findingId: string; projectId: string }, scope: string): { subjectId: string; key: string } => { const subjectId = scopedSubjectId(item, scope); return { subjectId, key: remediationLinkKey(subjectId) }; };
 export const ledgerKey = (reviewItemId: string): string => remediationLinkKey(reviewItemId);
-const SEVERITY_RANK: Readonly<Record<string, number>> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
 export interface FindingRow extends FindingTaskView {
   projectId: string; severity: string; exposure: number;
   /** FULL: discovered in depth this view. LINKED: the linked task was read. SUGGESTIONS: batched search found possible tasks (content only after a per-row check). NOT_CHECKED: over the per-view budget. */
@@ -71,11 +71,11 @@ export interface FindingRow extends FindingTaskView {
   section: RemediationSection; humanDecisionRequired: boolean; coverage: Coverage; recovery: Classified['recovery'];
 }
 /** List-level coverage (R75): never hides an incomplete list. `complete` is false when any item was not listed (scan cap), unreadable, or vanished on the page. */
-export interface ListCoverage { campaignItems: number; listed: number; unreadable: number; vanishedOnPage: number; nonReviewable: number; rowsOnPage: number; rowsWithLimitedCoverage: number; complete: boolean }
+export interface ListCoverage { campaignItems: number; listed: number; unreadable: number; vanishedOnPage: number; nonReviewable: number; rowsOnPage: number; rowsWithLimitedCoverage: number; /** R76c: entries whose severity is not one of the five (data-quality); they are listed, ordered as MEDIUM, never as INFO. */ unknownSeverity?: number; complete: boolean }
 export interface FindingPage { campaignId: string | null; rows: FindingRow[]; nextCursor: string | null; total: number; truncated: boolean; coverage: ListCoverage; sectionCounts: Record<RemediationSection, number>; requestBudget: { deepItems: number } }
 type ListKey = readonly [number, number, string, string];
 const cmpStr = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-const listKey = (e: ListIndexEntry): ListKey => [-(SEVERITY_RANK[e.severity] ?? 0), -e.exposure, e.findingId, e.reviewItemId];
+const listKey = (e: ListIndexEntry): ListKey => [-severityRank(e.severity), -e.exposure, e.findingId, e.reviewItemId];
 const cmpKey = (a: ListKey, b: ListKey): number => a[0] - b[0] || a[1] - b[1] || cmpStr(a[2], b[2]) || cmpStr(a[3], b[3]);
 /** Index of the first entry strictly after `key` (binary search over the sorted entries). */
 function firstAfter(sorted: readonly ListIndexEntry[], key: ListKey): number { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (cmpKey(listKey(sorted[m]), key) <= 0) lo = m + 1; else hi = m; } return lo; }
@@ -334,7 +334,7 @@ export class RemediationDiscoveryService {
     const more = !!last && from + slice.length < sorted.length;
     const sectionCounts = Object.fromEntries(REMEDIATION_SECTIONS.map((k) => [k, rows.filter((r) => r.section === k).length])) as Record<RemediationSection, number>;
     const coverage: ListCoverage = { campaignItems: idx.campaignItems, listed: sorted.length, unreadable: idx.unreadable, vanishedOnPage: vanished, nonReviewable: sorted.filter((e) => evidenceGapReasons(e.notReviewableReasons).length > 0).length, rowsWithLimitedCoverage: rows.filter((r) => r.coverage.level === 'LIMITED').length, rowsOnPage: rows.length,
-      complete: !idx.truncated && idx.unreadable === 0 && vanished === 0 };
+      unknownSeverity: sorted.filter((e) => isUnknownSeverity(e.severity)).length, complete: !idx.truncated && idx.unreadable === 0 && vanished === 0 && !sorted.some((e) => isUnknownSeverity(e.severity)) };
     return { status: 'OK', data: { campaignId: idx.campaignId, rows, nextCursor: more ? encodeListCursor(idx.campaignId, listKey(last)) : null, total: sorted.length, truncated: idx.truncated, coverage, sectionCounts, requestBudget: { deepItems: deep } }, audit: [], reevaluationTriggers: trig };
   }
 
