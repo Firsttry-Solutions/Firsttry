@@ -148,6 +148,7 @@ function declScope(name, fromNode, env) {
   for (let n = fromNode; n; n = n.parent) { const m = env.scopes.get(n); if (m && m.has(name)) return m; }
   return null;
 }
+const importCache = new Map();
 function resolveName(name, useNode, env, depth) {
   if (depth > 40) return U;
   const m = declScope(name, useNode.parent ? useNode.parent : useNode, env);
@@ -178,8 +179,16 @@ function buildEnv(sf, abs) {
     const spec = node.moduleSpecifier.text; if (!spec.startsWith('.') || !node.importClause) return;
     const base = path.resolve(path.dirname(abs), spec.replace(/\.(js|mjs|cjs)$/, ''));
     const target = [base + '.ts', base + '.tsx', path.join(base, 'index.ts')].find((c) => fs.existsSync(c)); if (!target) return;
-    const tsf = ts.createSourceFile(target, fs.readFileSync(target, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-    const tenv = buildEnv(tsf, target, true);
+    // Each imported module is parsed and evaluated ONCE (memoised by path). Without this the walk re-parsed every shared import per importer (exponential time) and recursed
+    // as deep as the longest import chain (RangeError: Maximum call stack size exceeded once the enterprise modules deepened the graph). A cycle reads the partial environment.
+    let hit = importCache.get(target);
+    if (!hit) {
+      const tsf0 = ts.createSourceFile(target, fs.readFileSync(target, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+      hit = { tsf: tsf0, tenv: null }; importCache.set(target, hit);
+      hit.tenv = buildEnv(tsf0, target, true);
+    }
+    const tsf = hit.tsf; const tenv = hit.tenv;
+    if (!tenv) return;
     const top = tenv.scopes.get(tsf) || new Map();
     const exported = new Set();
     const exportAs = new Map(); // exported name -> local name (for `export { a as b }`)
