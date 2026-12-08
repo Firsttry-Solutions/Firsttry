@@ -30,6 +30,8 @@ import { acquireLock, releaseLock, isAlreadyExists, DELETE_JOB_KEY } from '../in
 import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY, HASH_CHAIN_STORAGE_KEY, chainEntryKey } from '../governance/hashChain';
 import { buildEnterpriseRuntime, deleteEnterpriseStep, previewEnterprise, type EnterpriseAuthorisation, type EnterprisePreview } from '../infra/enterprise/deletionWiring';
 import { KEY_FAMILIES } from '../domain/enterprise/storageKeys';
+import { enumeratePopulation, countAuthorisedRunKeys, RECEIPT_SCOPE_NOTES } from '../infra/enterprise/deletionVerification';
+import { buildCompleteDeletionReceipt, buildSelectiveDeletionReceipt, type PopulationCounts } from '../domain/enterprise/deletionReceipt';
 
 /** R66: the enterprise key families (every registered governance family plus the ftjob entity) are deleted by ONE extra stage (infra/enterprise/deletionWiring.ts) after the legacy keys; the legacy protocol and responses are unchanged when no enterprise data exists. */
 const ENTERPRISE_BATCH_KEYS = 100;
@@ -242,7 +244,7 @@ async function deleteIfAuthorised(key: string, authorisedHash: string | null | u
  *    record, pointer, head and legacy record reads back as absent AND no record outside the authorisation remains; otherwise the result is
  *    IN_PROGRESS, PARTIAL or RECORDS_OUTSIDE_AUTHORISATION, never a claim that everything was deleted.
  */
-async function runBatch(job: any): Promise<any> {
+async function runBatchCore(job: any): Promise<any> {
   const deadline = Date.now() + BUDGET_MS;
   const keys: string[] = job.keys;
   const hashes: string[] = job.hashes;
@@ -368,6 +370,33 @@ async function runBatch(job: any): Promise<any> {
   return { ok: true, status: 'DELETED', deleted: total + edel, remaining: 0, completeness: 'PROVEN', ...(job.enterprise ? { enterprise: { deleted: edel, done: true } } : {}), note: PLATFORM_NOTE };
 }
 
+/**
+ * R76 deletion receipt. After a TERMINAL result (the job record is already closed) the storage population is re-enumerated independently and a privacy-safe receipt (counts only,
+ * content-hashed) is RETURNED to the authorised caller; it is never stored. DELETED is only claimed when the re-enumeration finds every family empty: otherwise the result is
+ * downgraded to DELETED_IDENTIFIED with the reason, and the receipt lists the families that remain or could not be enumerated. The before-counts travel in the confirmation and job
+ * records (counts only, no keys), which already exist and are deleted when the job closes.
+ */
+async function runBatch(job: any): Promise<any> {
+  const r = await runBatchCore(job);
+  if (!r || r.ok !== true || !['DELETED', 'DELETED_IDENTIFIED', 'TRANCHE_DELETED'].includes(r.status)) return r;
+  const tranche = r.status === 'TRANCHE_DELETED';
+  if (tranche && !job.enterprise) return r;   // a legacy-only tranche authorises individual legacy keys: no population-level receipt is offered for it
+  try {
+    const rt = enterpriseRuntime();
+    const before: PopulationCounts = { families: job.receiptBefore && typeof job.receiptBefore === 'object' ? job.receiptBefore : {} };
+    const after = await enumeratePopulation(rt);
+    const receipt = tranche
+      ? buildSelectiveDeletionReceipt({ before, after, authorisedRunCount: job.enterprise.runIds.length, runsStillToDelete: Number(job.enterprise.moreRuns) || 0, authorisedKeysRemaining: await countAuthorisedRunKeys(rt, job.enterprise), nowMs: Date.now(), scopeNotes: [...RECEIPT_SCOPE_NOTES] })
+      : buildCompleteDeletionReceipt({ before, after, nowMs: Date.now(), scopeNotes: [...RECEIPT_SCOPE_NOTES] });
+    if (!tranche && receipt.result !== 'ALL_ENUMERATED_FAMILIES_EMPTY' && r.status === 'DELETED') {
+      return { ...r, status: 'DELETED_IDENTIFIED', reasonCode: 'POST_DELETION_VERIFICATION_INCOMPLETE', completeness: 'IDENTIFIED_ONLY', receipt, reason: 'The authorised evidence was deleted, but the independent check afterwards found records that remain, were written during the deletion, or could not be listed (see the receipt). Review again and delete the rest; complete deletion is not claimed.' };
+    }
+    return { ...r, receipt };
+  } catch {
+    return r.status === 'DELETED' ? { ...r, status: 'DELETED_IDENTIFIED', reasonCode: 'POST_DELETION_VERIFICATION_UNAVAILABLE', completeness: 'IDENTIFIED_ONLY', reason: 'The authorised evidence was deleted, but the independent check afterwards could not run, so complete deletion is not claimed. Review again to confirm.' } : r;
+  }
+}
+
 export const handler = async (request: any): Promise<any> => {
   const p = request?.payload ?? request ?? {};
   const action = p.action;
@@ -395,7 +424,8 @@ export const handler = async (request: any): Promise<any> => {
       const d = await buildDataset();
       if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be enumerated completely enough to authorise a deletion, so none is offered. Try again shortly; nothing was changed.'));
       const token = newToken();
-      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: bindHash(token, adminId), issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.keys, hashes: d.hashes, ptr: d.ptr, legacy: d.legacy, mode: d.mode, completeness: d.completeness, range: d.range, ...(d.enterprise ? { enterprise: d.enterprise.auth } : {}) }, { ttl: { unit: 'MINUTES', value: 10 } });
+      const receiptBefore = (await enumeratePopulation(enterpriseRuntime())).families;
+      await kvs.set(DELETE_TOKEN_KEY, { receiptBefore, tokenHash: bindHash(token, adminId), issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.keys, hashes: d.hashes, ptr: d.ptr, legacy: d.legacy, mode: d.mode, completeness: d.completeness, range: d.range, ...(d.enterprise ? { enterprise: d.enterprise.auth } : {}) }, { ttl: { unit: 'MINUTES', value: 10 } });
       return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, mode: d.mode, completeness: d.completeness, moreCollections: d.moreCollections, ...(d.enterprise ? { enterprise: { runCount: d.enterprise.runCount, keyCount: d.enterprise.keyCount, moreRuns: d.enterprise.moreRuns, mode: d.enterprise.auth.mode } } : {}), confirmationToken: token, expiresInMinutes: 10 }, { snapshots: d.snapshotCount, tokenRef: bindHash(token, adminId).slice(0, 8), fingerprintRef: d.fingerprint.slice(0, 8) });
     }
 
@@ -440,7 +470,7 @@ export const handler = async (request: any): Promise<any> => {
 
     if (!Array.isArray(rec.keys) || !rec.keys.every((k: unknown) => typeof k === 'string') || !Array.isArray(rec.hashes) || rec.hashes.length !== rec.keys.length) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation is not valid. Start again.'));
     // The authorised key list is the one the administrator was shown, and it must equal what is stored now (the fingerprint covers both).
-    const job = { jobId: newToken(), startedAtMs: nowMs, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys, hashes: rec.hashes, ptr: rec.ptr ?? {}, legacy: rec.legacy ?? null, mode: rec.mode === 'TRANCHE' ? 'TRANCHE' : 'FULL', completeness: rec.completeness === 'PROVEN' ? 'PROVEN' : 'IDENTIFIED_ONLY', range: rec.range ?? null, ...(rec.enterprise && Array.isArray(rec.enterprise.runIds) ? { enterprise: rec.enterprise } : {}) };
+    const job = { jobId: newToken(), startedAtMs: nowMs, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys, hashes: rec.hashes, ptr: rec.ptr ?? {}, legacy: rec.legacy ?? null, mode: rec.mode === 'TRANCHE' ? 'TRANCHE' : 'FULL', completeness: rec.completeness === 'PROVEN' ? 'PROVEN' : 'IDENTIFIED_ONLY', range: rec.range ?? null, ...(rec.receiptBefore && typeof rec.receiptBefore === 'object' ? { receiptBefore: rec.receiptBefore } : {}), ...(rec.enterprise && Array.isArray(rec.enterprise.runIds) ? { enterprise: rec.enterprise } : {}) };
     try {
       await kvs.set(DELETE_JOB_KEY, job, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'DAYS', value: 90 } });
     } catch (e: any) {
