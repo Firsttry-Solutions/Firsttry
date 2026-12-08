@@ -38,7 +38,7 @@ describe('runtime URL allowlist gate', () => {
     const r = run(APP, ALLOW);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('reviewed non-network identifiers');
-  });
+  }, 60_000);   // spawns the scanner over the whole src tree. Measured 4.8-5.2 s alone (3 runs, R76f QA); 13.3 s in the full suite under load (default 10 s budget exceeded, a timeout, not an assertion failure)
   it('passes when the only URL is an exact reviewed entry', () => {
     const r = run(tree({ 'src/a.ts': 'const p = "https://hooks.slack.com/";\n' }), allowFile([GOOD]));
     expect(r.status).toBe(0);

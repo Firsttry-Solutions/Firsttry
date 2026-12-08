@@ -58,7 +58,7 @@ describe('fresh campaigns are sealed by the materialiser; legacy campaigns conve
     expect(runs).toBe(Math.ceil(Math.ceil(n / 25) / BACKFILL_LIMITS.BUILDS));
     for (const [k, v] of reference) expect(w.kv.kv.get(k), k).toBe(v);   // byte-identical to what the writer produces (deterministic derivation)
     expect(await walk(w)).toEqual(truth);
-  }, 90_000);   // builds and hashes up to 990 item records in-process; CPU-bound, no I/O: the default 10 s budget is not a property of the code under test
+  }, 90_000);   // R76f QA measurement (priorityBackfillR76c, 990 items; 5 runs alone: 11.8-13.4 s; 4 files in parallel on 4 cores: 17.2-17.9 s). The time is NOT the product step: per run of the 990 case world construction ~1.3 s, the 5 backfill invocations together ~0.13 s (41 KV sets, 2156 KV reads), and the two test-oracle walks of the list resolver (124 pages each) ~7 s each. The same numbers hold at 126aacb1, 8735ed7a and 51d35618 (no regression). 10 s default is below the unloaded wall time of this case; 90 s is ~5x headroom over the loaded time
   it('idempotent: a second run over a converged campaign writes nothing; the cursor rests after a clean lap and the rest costs one governance read', async () => {
     const w = await listWorld(60, sevOf); wipe(w); const h = hooks(); await converge(w, h);
     const before = h.writes.length; const r2 = await priorityIndexBackfillStep(ports(w, h)); expect(h.writes.length).toBe(before);
@@ -177,5 +177,5 @@ describe('isolation, fairness, ordering property', () => {
       expect(viaIndex, `n=${n}`).toEqual(viaRecords); expect(new Set(viaIndex).size).toBe(n);
       const ks = idxKeys(w).filter((k) => !k.endsWith(':manifest')); wipe(w, (k) => k === ks[Math.floor(rnd() * ks.length)]); const h = hooks(); await converge(w, h); expect(await walk(w)).toEqual(viaRecords);
     }
-  });
+  }, 60_000);   // R76f QA measurement: 6.3-7.2 s alone (5 runs), 9.0-10.2 s with 4 files in parallel (one run hit the 10 s default); it is list-resolver walks (3 per campaign), not the backfill step
 });

@@ -18,7 +18,7 @@
  */
 
 import * as crypto from "crypto";
-import { ReviewError, ReviewErrorCode } from "./types";
+import { ReviewError } from "./types";
 
 // ============================================================================
 // Error Handling
@@ -26,9 +26,8 @@ import { ReviewError, ReviewErrorCode } from "./types";
 
 export class ImmutabilityError extends ReviewError {
   constructor(message: string, public reason: string) {
-    super(message);
+    super("IMMUTABILITY_VIOLATION", message);
     this.name = "ImmutabilityError";
-    this.code = "IMMUTABILITY_VIOLATION" as ReviewErrorCode;
   }
 }
 

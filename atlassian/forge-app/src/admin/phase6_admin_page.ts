@@ -124,7 +124,8 @@ async function handleCreateSnapshot(
   try {
     // Create Phase 6 governance snapshot (type='daily' explicit)
     const capturer = new SnapshotCapturer(tenantId, cloudId, 'daily');
-    const { run, snapshot } = await capturer.capture();
+    const startedAtISO = new Date().toISOString(); // capture() takes explicit ISO timestamps (clock-injection contract); wall clock here is non-canonical run metadata
+    const { run, snapshot } = await capturer.capture(startedAtISO, startedAtISO, startedAtISO, new Date().toISOString());
 
     if (!snapshot) {
       return {

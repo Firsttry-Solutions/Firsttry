@@ -94,6 +94,13 @@ jobs:
           set -euo pipefail
           npm run verify:backbone:l0
 
+      - name: TypeScript type-check (tsc --noEmit; strict flags unchanged, zero errors required)
+        working-directory: atlassian/forge-app
+        run: |
+          set -euo pipefail
+          node tools/gen_build_artifacts.mjs
+          npm run type-check
+
       - name: Run tests (forge-app)
         working-directory: atlassian/forge-app
         run: |
