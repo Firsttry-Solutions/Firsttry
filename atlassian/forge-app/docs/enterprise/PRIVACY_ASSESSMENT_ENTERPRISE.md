@@ -292,8 +292,8 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Classification: MCB. Condition: The pseudonym is written only for a human confirmation, which needs identity persistence (default OFF, owner approval required, as DE-17). Issue ids are not personal data. Residual disclosure: the existence of a link is shown to a viewer who cannot read the issue as "a corrective task may exist that you cannot see"; nothing else is shown to them.
 - Key families: REMEDIATION_LINK
 - Where stored: KVS family REMEDIATION_LINK (ft:gov:v1:rdl:<review item id>), versioned compare-and-set in the governance entity.
-- Retention: Audit-period class (365 days at most) through the TTL of the entity cell. Delete-all does NOT reach it today (see Deletion).
-- Deletion: NOT COVERED TODAY: the cells are written through the governance store into the ftgov entity, but delete-all enumerates entity cells only for the decision, approval, exception, remediation, verification and lineage-head prefixes (GOVERNANCE_ENTITY_PREFIXES) and the rdl: prefix is not among them, so the family listing queries plain KVS only (characterised by tests/runtime/governanceDeletionR74.test.ts). The statement "all stored evidence is deleted" must not be made for this family until the prefix is added and proven; until then removal is by TTL expiry (365 days at most) or uninstall.
+- Retention: Audit-period class (365 days at most) through the TTL of the entity cell. Removed by delete-all (see Deletion).
+- Deletion: Covered by delete-all: the cells live in the ftgov entity and REMEDIATION_LINK is in GOVERNANCE_ENTITY_PREFIXES, so the deletion tool enumerates and removes them (proven with test doubles in tests/runtime/governanceDeletionR74.test.ts; NOT yet proven on a hosted installation, so no hosted-deletion claim may be made).
 - Export: Never exported: no export, briefing or other view reads it. Every display re-reads the issue with the viewing user's own Jira authority in the same request.
 - Who can read: Server code only; a person sees task content solely from a fresh read made as that person.
 - Internal-only versus client-visible: ADMINISTRATOR

@@ -182,7 +182,7 @@ const existing = (pattern: string, match: 'PREFIX' | 'EXACT'): DeletionCoverageR
  * Campaign records and heads (CAMPAIGN, REVIEW_ITEM, TEMPLATE) stay in plain KVS.
  */
 export const GOVERNANCE_ENTITY_PREFIXES: readonly string[] = Object.freeze([
-  ...(['DECISION', 'APPROVAL', 'EXCEPTION', 'REMEDIATION', 'VERIFICATION'] as const).map((f) => KEY_FAMILIES[f].prefix),
+  ...(['DECISION', 'APPROVAL', 'EXCEPTION', 'REMEDIATION', 'VERIFICATION', 'REMEDIATION_LINK'] as const).map((f) => KEY_FAMILIES[f].prefix),
   `${KEY_FAMILIES.LINEAGE_HEAD.prefix}decision:`, `${KEY_FAMILIES.LINEAGE_HEAD.prefix}approval:`,
 ]);
 export const isGovernanceCellKey = (key: string): boolean => typeof key === 'string' && GOVERNANCE_ENTITY_PREFIXES.some((p) => key.startsWith(p) && key.length > p.length);

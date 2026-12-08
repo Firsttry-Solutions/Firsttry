@@ -29,7 +29,7 @@ describe('R74: remediation link cell and delete-all', () => {
   it('characterisation: the cell is written to the ftgov entity (not plain KVS)', async () => {
     const { world } = await run(); expect(world.kvs.rawGet(RDL)).toBeUndefined();
   });
-  it.fails('delete-all removes the remediation link entity cell', async () => {
+  it('delete-all removes the remediation link entity cell', async () => {
     const { world } = await run(); expect(world.kvs.entityRaw('ftgov', RDL)).toBeUndefined();
   }, 60000);
 });

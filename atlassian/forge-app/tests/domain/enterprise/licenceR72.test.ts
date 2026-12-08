@@ -22,7 +22,7 @@ describe('documented capabilitySet', () => {
     expect(paidFeaturesAllowed(cls({ active: false, capabilitySet: 'capabilityadvanced' }))).toBe(false);
     expect(paidFeaturesAllowed(cls({ capabilitySet: 'capabilityadvanced' }))).toBe(false);
   });
-  it.each([['premium'], ['CAPABILITYADVANCED'], [''], ['capabilityenterprise']])('unrecognised value %j fails closed to UNKNOWN (no paid)', (v) => {
+  it.each([['premium'], ['capabilityplatinum'], [''], ['capabilityenterprise']])('unrecognised value %j fails closed to UNKNOWN (no paid)', (v) => {
     const a = cls({ active: true, capabilitySet: v });
     expect(a.state).toBe('UNKNOWN'); expect(paidFeaturesAllowed(a)).toBe(false);
     expect(a.anomalies).toContain('LICENSE_CAPABILITYSET_UNRECOGNISED');

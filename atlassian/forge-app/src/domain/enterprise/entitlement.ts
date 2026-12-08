@@ -55,7 +55,7 @@ export function readLicenseSnapshot(raw: unknown): LicenseRead {
   const caps = raw.capabilitySet;
   if (caps !== undefined && caps !== null) {
     if (typeof caps !== 'string') problems.push('LICENSE_CAPABILITYSET_NOT_STRING');
-    else if (!(KNOWN_CAPABILITY_SETS as readonly string[]).includes(caps.trim())) problems.push('LICENSE_CAPABILITYSET_UNRECOGNISED');
+    else if (!(KNOWN_CAPABILITY_SETS as readonly string[]).includes(caps.trim().toLowerCase())) problems.push('LICENSE_CAPABILITYSET_UNRECOGNISED');
   }
   if (raw.isActive !== undefined && raw.isActive !== null && typeof raw.isActive !== 'boolean') problems.push('LICENSE_ACTIVE_NOT_BOOLEAN');
   const active = raw.active;

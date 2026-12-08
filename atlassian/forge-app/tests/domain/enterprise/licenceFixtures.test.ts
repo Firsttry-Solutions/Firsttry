@@ -50,7 +50,7 @@ describe('KNOWN DEFECT (R74): capabilitySet casing differs between official page
   // The License API page example shows "capabilityAdvanced" (camelCase); the editions page shows lower-case. The parser compares case-sensitively after trim(),
   // so a genuine active licence from the License API would be classified UNKNOWN (fail-closed, but a paying customer would be denied). Fix: compare caps.trim().toLowerCase().
   // it.fails: passes while the defect exists; when the parser is fixed this test FAILS and must be converted to a normal `it`.
-  it.fails('accepts camelCase capabilityAdvanced / capabilityStandard as documented by the License API page', () => {
+  it('accepts camelCase capabilityAdvanced / capabilityStandard as documented by the License API page', () => {
     expect(cls({ active: true, capabilitySet: 'capabilityAdvanced' }).state).toBe('LICENSED');
     expect(cls({ active: true, capabilitySet: 'capabilityStandard' }).state).toBe('LICENSED');
   });
