@@ -124,3 +124,14 @@ Sources: [P] https://developer.atlassian.com/platform/forge/forge-platform-prici
 
 ## 12. UNVERIFIED (corrections)
 Write metering basis, entity-store and index billing, retry compute, log volume, hosted pump duration, by-family index and history chain growth, whether the allowance is shared across installations, and the whole monthly table remain unverified. The machine-readable inputs for the economics model are in `docs/enterprise/operating_cost_measurements_r76.json` (derived by arithmetic from the four result artifacts; LOCAL HARNESS).
+
+## R76F IDENT2 additions (write amplification, counted from the code paths; not measured at scale, no cost figure invented)
+| Operation | Extra storage operations versus the v1 path |
+|---|---|
+| Campaign created with N named approvers (v2) | per approver: 1 create-only link write + 1 seal overwrite (2 writes, ACTOR_LINK family) and up to 2 secret-store creates the first time that person is attributed (salt; the root once per installation) |
+| Item assigned to a named person (v2) | 1 link put + 1 seal (2 writes) + 1 secret read per verification of that slot |
+| Reading an item or campaign with v2 slots | 1 link read per slot + 1 secret read per distinct person (resolved per request) |
+| Erasure of one person, per transformed lineage of L records of which R change | R record overwrites + 1 head slot append + 2 certificate writes (PENDING, COMPLETE) + links of kept persons (2 writes each); bounded per invocation by the existing page budget |
+| Erasure LEDGER phase | 3 additional prefix walks (escalation policy, escalation, revocation cells) |
+| Per-subject binding key | 1 secret delete (salt) per erased person; the root once on erase-ALL / delete-all |
+Retention: family TRANSFORM_CERT (365 days max, same class as the records it certifies; one cell per transformed lineage, hashes and codes only). Secret-storage prefix `bindsec:` is registered for delete-all (root key; salts are unlistable and useless without the root).
