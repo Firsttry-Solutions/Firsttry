@@ -63,9 +63,10 @@ export function createAuditRetentionModule(): EnterpriseResolverModule {
     if (!cas.ok) return bad(call, 'STALE_VIEW', MESSAGES.STALE_VIEW, { status: 'CONFLICT', headVersion: cas.current.seq });
     // a reduction is enforced now, bounded (the maintenance step finishes it); no audit event is emitted by the trim (the change itself is audited by the hook)
     const tenant = call.auth ? normalizeInstallation(call.auth.tenantId) ?? call.auth.tenantId : null;
-    if (change === 'REDUCTION' && tenant) await call.deps.audit.reconcile(tenant).catch(() => null);
+    let trim: 'APPLIED_NOW' | 'DEFERRED_TO_MAINTENANCE' = 'DEFERRED_TO_MAINTENANCE';   // stated, never assumed: the maintenance step finishes whatever this bounded run leaves
+    if (change === 'REDUCTION' && tenant) { try { const rec = await call.deps.audit.reconcile(tenant); trim = rec.failed === 0 ? 'APPLIED_NOW' : 'DEFERRED_TO_MAINTENANCE'; } catch (e) { trim = 'DEFERRED_TO_MAINTENANCE'; void e; } }
     const after = await call.deps.audit.retentionStatus();
-    return ok(call, { status: 'APPLIED', change, settings: v.value, seq: next.seq, changedAtUtc: next.changedAtUtc, bounds: BOUNDS, retention: 'status' in after ? status : after, cost });
+    return ok(call, { status: 'APPLIED', change, settings: v.value, seq: next.seq, changedAtUtc: next.changedAtUtc, bounds: BOUNDS, retention: 'status' in after ? status : after, cost, ...(change === 'REDUCTION' ? { trim } : {}) });
   }
   const cls = { class: 'ADMIN' as const, capability: 'DELETE_EVIDENCE' as const };
   return { name: 'audit-retention', resolvers: { ft_auditRetention_v1: handler }, classification: { ft_auditRetention_v1: cls } };

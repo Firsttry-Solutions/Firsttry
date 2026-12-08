@@ -121,10 +121,12 @@ function arm(w: World) {
   wrapAll(ports.jira, 'jira'); wrapAll(ports.queue, 'queue'); wrapAll(ports.adminListing, 'adminListing'); wrapAll(ports.adminGrants, 'adminGrants');
   const emit = ports.emitAudit; ports.emitAudit = async (e: unknown) => { calls.audit++; return emit(e); }; restore.push(() => { ports.emitAudit = emit; });
   const tx = vi.spyOn(a.governance, 'transact'); restore.push(() => tx.mockRestore());
-  const snapGov = JSON.stringify((a.governance as any).snapshot()); const writes0 = a.rt.world.meter.writeOps().length; const jira0 = a.rt.world.meter.jira.calls; const push0 = a.rt.world.meter.queue.pushes;
+  // R76 AUDIT3: opening a privileged export is itself a MANDATORY audit event (an audit-family write). The invariant of this test is NO governance RECORD write, so audit-family cells are measured separately (and must show exactly the export-open event).
+  const isAud = (k: string) => k.includes(':aud:'); const govState = () => JSON.stringify(Object.fromEntries(Object.entries((a.governance as any).snapshot()).filter(([k]) => !isAud(k)))); const audEvents = () => Object.entries((a.governance as any).snapshot()).filter(([k, v]) => k.includes(':aud:e:')).map(([, v]: any) => JSON.parse(v.value).kind);
+  const snapGov = govState(); const audBefore = audEvents().length; const writes0 = a.rt.world.meter.writeOps().length; const jira0 = a.rt.world.meter.jira.calls; const push0 = a.rt.world.meter.queue.pushes;
   return {
     calls,
-    done() { const r = { govTransactCalls: tx.mock.calls.length, govSnapshotUnchanged: JSON.stringify((a.governance as any).snapshot()) === snapGov, kvWrites: a.rt.world.meter.writeOps().length - writes0, jiraMeter: a.rt.world.meter.jira.calls - jira0, queueMeter: a.rt.world.meter.queue.pushes - push0, ...calls }; restore.forEach((f) => f()); return r; },
+    done() { const r = { govTransactCalls: tx.mock.calls.filter((c: any) => !(c[0] as Array<{ key: string }>).every((w) => isAud(w.key))).length, govSnapshotUnchanged: govState() === snapGov, auditEventsAdded: audEvents().slice(audBefore), kvWrites: a.rt.world.meter.writeOps().length - writes0, jiraMeter: a.rt.world.meter.jira.calls - jira0, queueMeter: a.rt.world.meter.queue.pushes - push0, ...calls }; restore.forEach((f) => f()); return r; },
   };
 }
 
@@ -157,6 +159,7 @@ describe('export of existing evidence is free floor in every licence state: real
     // identical evidence to what was exported while licensed: the licence state changes NOTHING about the content
     expect(entOf(zip!)).toEqual(entOf(baseline)); expect(Object.keys(filesOf(zip!)).sort()).toEqual(Object.keys(filesOf(baseline)).sort());
     expect(filesOf(zip!)['evidence.json'].equals(filesOf(baseline)['evidence.json'])).toBe(true);
+    expect(s.auditEventsAdded).toEqual(['EVIDENCE_EXPORT_OPENED']);   // the privileged export is recorded, in every licence state
     expect(s).toMatchObject({ govTransactCalls: 0, govSnapshotUnchanged: true, kvWrites: 0, jiraMeter: 0, queueMeter: 0, jira: 0, queue: 0, adminListing: 0, adminGrants: 0, audit: 0 });
   }, 120_000);
 

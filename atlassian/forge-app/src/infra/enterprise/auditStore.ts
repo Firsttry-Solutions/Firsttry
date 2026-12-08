@@ -12,7 +12,7 @@ import {
 } from '../../domain/enterprise/auditEvent';
 import { bindAttribution, isTombstone, parseAttributionCell, verifyAttribution, type AttributionBinder } from '../../domain/enterprise/auditAttribution';
 import { AUDIT_LINK_PREFIX, AUDIT_PENDING_PREFIX, auditEventKey, auditHeadKey, auditLinkKey, auditMarkerKey, auditPendingKey, auditStatsKey } from '../../domain/enterprise/storageKeys';
-import { AUDIT_RETENTION_DEFAULTS, AUDIT_TTL_DEFAULT_DAYS, DAY_MS, parseRetentionStats, retentionView, trimAgeDays, validateRetentionSettings, type AuditRetentionSettings, type RetentionView } from '../../domain/enterprise/auditRetention';
+import { AUDIT_CAP_MIN, AUDIT_RETENTION_DEFAULTS, AUDIT_TTL_DEFAULT_DAYS, AUDIT_TTL_MIN_DAYS, DAY_MS, parseRetentionStats, retentionView, trimAgeDays, validateRetentionSettings, type AuditRetentionSettings, type RetentionView } from '../../domain/enterprise/auditRetention';
 import { parseUtcIso } from '../../domain/enterprise/canonical';
 
 export interface AuditStorePorts {
@@ -186,10 +186,13 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
       // bounded retention (cap AND age): trim the oldest events; the head (truncation flag, new base) and the dropped-event counters are committed FIRST in ONE transaction, the deletions follow and are idempotent.
       // Up to AUDIT_TRIM_ROUNDS rounds per run, so a customer-lowered limit takes effect within one maintenance run for realistic volumes. The age limit is trimAgeDays(ttl), always before the platform expiry.
       try {
-        const { ttlDays, cap: capNow } = await settings();
+        let cfg: AuditRetentionSettings | null = null;
         for (let round = 0; round < AUDIT_TRIM_ROUNDS; round++) {
           const h = await readHead();
           if (h === 'UNREADABLE' || h.version === null || h.head.count === 0) break;
+          // IDLE COST: the setting is read only when a trim is POSSIBLE under some valid setting (more events than the smallest cap, or an oldest event older than the shortest age limit); otherwise nothing is read beyond the head.
+          if (p.maxRecords === undefined && h.head.count <= AUDIT_CAP_MIN && Date.parse(h.head.firstAtUtc) >= p.nowMs() - trimAgeDays(AUDIT_TTL_MIN_DAYS) * DAY_MS) break;
+          cfg = cfg ?? await settings(); const { ttlDays, cap: capNow } = cfg;
           const cutoff = p.nowMs() - trimAgeDays(ttlDays) * DAY_MS;
           const overCap = Math.max(0, h.head.count - capNow);
           const aged = Date.parse(h.head.firstAtUtc) < cutoff;   // the oldest retained event is past the age limit (no read needed: the head carries its instant)

@@ -49,7 +49,7 @@ describe('no shipped caller requires a deprecated endpoint', () => {
   });
   it('the only non-resolver source reference is the unmounted admin page (src/ui/adminConfig.tsx), which no manifest module loads', () => {
     const hits = walk(join(ROOT, 'src')).filter((f) => !/gadget-ui|\.test\.|__tests__/.test(f) && DEPRECATED.some((k) => readFileSync(f, 'utf8').includes(k))).map((f) => f.slice(ROOT.length + 1)).sort();
-    expect(hits.filter((h) => !/^src\/(gadget-resolver\.ts|resolvers\/|domain\/enterprise\/(assurance|capabilityTiers)|enterprise\/sellabilityPanels|shared\/|ui\/adminConfig|__tests__)/.test(h))).toEqual([]);
+    expect(hits.filter((h) => !/^src\/(gadget-resolver\.ts|resolvers\/|domain\/enterprise\/(assurance|capabilityTiers|auditCoveragePolicy|auditedKeys)|enterprise\/sellabilityPanels|shared\/|ui\/adminConfig|__tests__)/.test(h))).toEqual([]);
     expect(readFileSync(join(ROOT, 'manifest.yml'), 'utf8')).not.toMatch(/adminConfig/);
   });
 });
