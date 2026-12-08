@@ -61,7 +61,7 @@ describe('malformed license values fail closed (UNKNOWN, paid features refused)'
     ['trialEndDate NaN date', { active: true, isEvaluation: true, trialEndDate: 'not-a-date' }],
     ['trialEndDate number', { active: true, trialEndDate: 12345 }],
     ['subscriptionEndDate empty', { active: false, subscriptionEndDate: '' }],
-    ['unknown extra field', { active: true, plan: 'enterprise' }],
+    // 'unknown extra field' moved out: additive schema evolution must not deny a valid licence (r72, see licenceR72.test.ts)
     ['extra field __proto__', JSON.parse('{"active":true,"__proto__":{"active":true}}')],
     ['license is a string', 'active'],
     ['license is a number', 1],
@@ -83,7 +83,7 @@ describe('malformed license values fail closed (UNKNOWN, paid features refused)'
     for (const [, raw] of bad) expect(readLicenseSnapshot(raw).snapshot.active).not.toBe(true);
   });
   it('the documented field list is exactly the platform LicenseDetails fields (extension is a conscious data change)', () => {
-    expect([...DOCUMENTED_LICENSE_FIELDS].sort()).toEqual(['active', 'billingPeriod', 'ccpEntitlementId', 'ccpEntitlementSlug', 'isEvaluation', 'subscriptionEndDate', 'supportEntitlementNumber', 'trialEndDate', 'type']);
+    expect([...DOCUMENTED_LICENSE_FIELDS].sort()).toEqual(['active', 'billingPeriod', 'capabilitySet', 'ccpEntitlementId', 'ccpEntitlementSlug', 'isActive', 'isEvaluation', 'subscriptionEndDate', 'supportEntitlementNumber', 'trialEndDate', 'type']);
     expect(state({ active: true, billingPeriod: 'MONTHLY', type: 'COMMERCIAL', ccpEntitlementId: 'x', ccpEntitlementSlug: 'y', supportEntitlementNumber: 'SEN-1' }).state).toBe('LICENSED');
   });
   it('documented fields with the wrong type are malformed too', () => {

@@ -56,7 +56,7 @@ describe('genuine administrator', () => {
     }
   });
   it('a malformed license value fails closed for paid capabilities and never for the free floor', async () => {
-    for (const lic of [{ active: 'true' }, 'active', null, { active: true, extra: 1 }, []]) {
+    for (const lic of [{ active: 'true' }, 'active', null, { active: true, capabilitySet: 'bogus' }, []]) {
       expect(await authorize('REVIEW', ctx({ license: lic }))).toMatchObject({ allow: false, reason: 'LICENSE_REQUIRED' });
       expect((await authorize('COLLECT', ctx({ license: lic }))).allow).toBe(true);
     }
