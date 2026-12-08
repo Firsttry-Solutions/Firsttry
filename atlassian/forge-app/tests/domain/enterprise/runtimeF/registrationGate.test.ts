@@ -39,7 +39,7 @@ describe('classification gate', () => {
     ['an unclassified key', { classification: {} }, 'KEY_UNCLASSIFIED'],
     ['VIEW_PUBLIC_STATUS under an enterprise class (would bypass the administrator check)', { resolvers: { ft_pub_v1: async () => 1 }, classification: { ft_pub_v1: { class: 'ADMIN', capability: 'VIEW_PUBLIC_STATUS' } }, separation: undefined }, 'CAPABILITY_PUBLIC_NOT_ALLOWED'],
     ['a feature of another capability', { resolvers: { ft_f_v1: async () => 1 }, classification: { ft_f_v1: { class: 'ADMIN', capability: 'COLLECT', feature: 'EXPORT_PACK_V4' } }, separation: undefined }, 'FEATURE_INVALID'],
-    ['a paid feature under the free class', { resolvers: { ft_f_v1: async () => 1 }, classification: { ft_f_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE', feature: 'EXPORT_PACK_V5' } }, separation: undefined }, 'PAID_CAPABILITY_WITHOUT_LICENCE_GATE'],
+    ['a paid feature under the free class', { resolvers: { ft_f_v1: async () => 1 }, classification: { ft_f_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE', feature: 'COMPARISON_DRIFT' } }, separation: undefined }, 'PAID_CAPABILITY_WITHOUT_LICENCE_GATE'],
     ['an unknown attribution class', { resolvers: { ft_f_v1: async () => 1 }, classification: { ft_f_v1: { class: 'ADMIN', capability: 'COLLECT', attribution: 'MAYBE' as never } }, separation: undefined }, 'ATTRIBUTION_INVALID'],
     ['a separation hook for a key that does not exist', { separation: { ft_ghost_v1: () => 'DIFFERENT_ACTOR' } }, 'SEPARATION_HOOK_INVALID'],
   ];

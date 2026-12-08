@@ -183,7 +183,7 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
     const guard = c.class === 'ADMIN_LICENSED' ? createLicensedAdminOnly(guardDeps) : createCapabilityGuard(guardDeps);
     const bound: ResolverHandler = (request, authority) => handler(request, {
       deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,
-      ...(authority ? { authz: { adminCheck: authority.adminCheck, entitlement: classifyEntitlement(readLicenseSnapshot(deps.license.read(request)), deps.clock.nowMs()).state } } : {}),
+      ...(authority ? { authz: { adminCheck: authority.adminCheck, entitlement: classifyEntitlement(readLicenseSnapshot(((): unknown => { try { return deps.license.read(request); } catch { return undefined; } })()), deps.clock.nowMs()).state } } : {}),
     });
     resolver.define(key, guard(key, c.capability, bound, c.feature ? { feature: c.feature } : {}));
     defined.push(key);

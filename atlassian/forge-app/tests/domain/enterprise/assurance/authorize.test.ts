@@ -61,10 +61,10 @@ describe('genuine administrator', () => {
       expect((await authorize('COLLECT', ctx({ license: lic }))).allow).toBe(true);
     }
   });
-  it('features can only RAISE the tier: format-5 export needs a license, format-4 export does not', async () => {
+  it('features can only RAISE the tier: scheduled collection needs a license; format-4 AND (R76 final closure) format-5 export of existing evidence do not', async () => {
     const unl = ctx({ license: undefined });
     expect((await authorizeFeature('EXPORT_PACK_V4', unl)).allow).toBe(true);
-    expect(await authorizeFeature('EXPORT_PACK_V5', unl)).toEqual({ allow: false, capability: 'EXPORT_EVIDENCE', reason: 'LICENSE_REQUIRED' });
+    expect(await authorizeFeature('EXPORT_PACK_V5', unl)).toEqual({ allow: true, capability: 'EXPORT_EVIDENCE' });
     expect((await authorizeFeature('EXPORT_PACK_V5', ctx())).allow).toBe(true);
     expect(await authorizeFeature('COLLECT_SCHEDULED', unl)).toMatchObject({ allow: false, reason: 'LICENSE_REQUIRED' });
   });

@@ -45,7 +45,7 @@ describe('every licence state against every demo key (free floor and paid)', () 
 
 describe('existing free customers keep the FREE floor, also after a lapse', () => {
   it('the floor features are exactly the FREE rows and none needs a licence; offline verification has no server capability at all', () => {
-    expect([...FREE_FLOOR_FEATURES].sort()).toEqual(['COLLECT_MANUAL', 'COVERAGE_VIEW', 'DELETE_STORED_EVIDENCE', 'EXPORT_PACK_V4', 'EXPORT_STORED_EVIDENCE', 'OFFLINE_VERIFICATION', 'READ_STORED_EVIDENCE', 'RECHECK_LIFECYCLE']);
+    expect([...FREE_FLOOR_FEATURES].sort()).toEqual(['COLLECT_MANUAL', 'COVERAGE_VIEW', 'DELETE_STORED_EVIDENCE', 'EXPORT_PACK_V4', 'EXPORT_PACK_V5', 'EXPORT_STORED_EVIDENCE', 'OFFLINE_VERIFICATION', 'READ_STORED_EVIDENCE', 'RECHECK_LIFECYCLE']);
     expect(FEATURE_POLICY.OFFLINE_VERIFICATION.capability).toBeNull();
   });
   it('after a lapse (expired, inactive, absent, malformed): collection, coverage, recheck, format-4 export, deletion, reading and exporting stored evidence all still work', async () => {
@@ -58,10 +58,11 @@ describe('existing free customers keep the FREE floor, also after a lapse', () =
     const { r } = setup({ env: {}, installSecret: null });
     for (const k of DEMO_FREE_KEYS) expect(await r.defs[k](licensedRequest('undefined')), k).toMatchObject({ ok: true });
   });
-  it('a paid feature on a free capability (format 5) is licence-gated by FEATURE_POLICY while format 4 on the same capability is not', async () => {
+  it('R76 final closure: the format 5 export of EXISTING evidence is free floor like format 4 (never licence-gated); a genuinely paid feature on a free capability (drift) is still gated', async () => {
     const { r } = setup();
     expect(await r.defs.ft_demoExportV4_v1(licensedRequest('inactive'))).toMatchObject({ ok: true });
-    expect(await r.defs.ft_demoExportV5_v1(licensedRequest('inactive'))).toMatchObject({ status: 'LICENSE_REQUIRED' });
+    expect(await r.defs.ft_demoExportV5_v1(licensedRequest('inactive'))).toMatchObject({ ok: true });
+    expect(await r.defs.ft_demoExportV5_v1(licensedRequest('undefined'))).toMatchObject({ ok: true });
     expect(await r.defs.ft_demoDrift_v1(licensedRequest('inactive'))).toMatchObject({ status: 'LICENSE_REQUIRED' });
   });
 });

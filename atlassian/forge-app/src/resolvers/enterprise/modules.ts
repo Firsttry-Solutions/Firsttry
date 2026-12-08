@@ -29,7 +29,7 @@ const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
 ]);
 /** Paid variants of free capabilities. The class becomes ADMIN_LICENSED (the registry refuses a PAID tier under the free class). */
 const FEATURE_OF_KEY: Readonly<Record<string, FeatureId>> = Object.freeze({
-  ft_exportOpen_v1: 'EXPORT_PACK_V5', ft_exportPage_v1: 'EXPORT_PACK_V5', ft_listGovernanceRisks_v1: 'COMPARISON_DRIFT',
+  ft_listGovernanceRisks_v1: 'COMPARISON_DRIFT',   // R76 final closure: ft_exportOpen_v1 / ft_exportPage_v1 (format 5 export of EXISTING evidence) are FREE FLOOR, so they are deliberately NOT mapped here and stay class ADMIN with no paid feature
 });
 const plainPayload = (request: unknown): unknown => (request !== null && typeof request === 'object' ? (request as { payload?: unknown }).payload : undefined);
 const SEPARATION: Readonly<Record<string, SeparationHook>> = Object.freeze({
