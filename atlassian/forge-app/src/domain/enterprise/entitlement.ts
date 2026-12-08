@@ -115,9 +115,8 @@ export interface EntitlementAssessment {
  * reported as active: a stale answer that would be LICENSED or TRIAL is reported as state UNKNOWN, reason LICENCE_STALE (callers distinguish it through the reason and
  * the LICENCE_STALE anomaly; `licenceWorkDecision` says what it may still do). Stale evidence of a lapse stays a lapse (restrictive is safe).
  */
-export function classifyEntitlement(read: LicenseRead, nowMs: number, freshness: LicenceEvidenceStatus = 'FRESH'): EntitlementAssessment {
-  // R76f: the default FRESH exists only for the pure mapping of a value whose provenance the caller has already established (a test, or the trusted platform context). Every production decision point
-  // passes the status of a `LicenceEvidence` explicitly (a test pins this). MISSING and UNAVAILABLE evidence is UNKNOWN whatever value came with it; an unrecognised status is UNAVAILABLE.
+export function classifyEntitlement(read: LicenseRead, nowMs: number, freshness: LicenceEvidenceStatus): EntitlementAssessment {
+  // HARDEN R76g: NO DEFAULT. The status is required; a caller that omits it (JS, cast) gets UNAVAILABLE, never FRESH. Every decision point passes the status of a `LicenceEvidence` explicitly (a static guard pins this). MISSING and UNAVAILABLE evidence is UNKNOWN whatever value came with it; an unrecognised status is UNAVAILABLE.
   if (freshness === 'MISSING' || freshness === 'UNAVAILABLE' || (freshness !== 'FRESH' && freshness !== 'STALE')) {
     const reason = freshness === 'MISSING' ? 'LICENCE_MISSING' : 'LICENCE_UNAVAILABLE';
     return { state: 'UNKNOWN', reason, lapse: 'NONE', displayTrialEndDate: null, displaySubscriptionEndDate: null, anomalies: [reason] };
