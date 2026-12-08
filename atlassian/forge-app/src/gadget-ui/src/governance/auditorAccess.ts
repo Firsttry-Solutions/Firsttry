@@ -98,6 +98,7 @@ export function renderAuditorWorkspace(data: unknown, h: WorkspaceHandlers, doc:
   for (const l of LISTS) if (classes.has(l.cls)) { const b = el(doc, 'button', { type: 'button', 'data-ft-auw-key': l.key, style: BTN }, l.label); b.addEventListener('click', () => { status.textContent = 'Loading...'; h.onOpen(l.key); }); root.appendChild(b); }
   if (classes.has('PACKS')) { const b = el(doc, 'button', { type: 'button', 'data-ft-auw-key': 'ft_auditorPacks_v1', style: BTN }, 'Open evidence pack inventory'); b.addEventListener('click', () => { status.textContent = 'Loading...'; h.onOpen('ft_auditorPacks_v1'); }); root.appendChild(b); }
   if (canExport) { const b = el(doc, 'button', { type: 'button', 'data-ft-auw-export': '1', style: BTN }, 'Download evidence pack'); b.addEventListener('click', () => { status.textContent = 'Preparing the evidence pack...'; h.onExport(); }); root.appendChild(b); }
+  const rb = el(doc, 'button', { type: 'button', 'data-ft-auw-reload': '1', style: BTN }, 'Refresh my access'); rb.addEventListener('click', () => { status.textContent = 'Checking your access...'; h.onReload(); }); root.appendChild(rb);
   root.append(out, status);
   return { root, status, out };
 }
@@ -118,24 +119,31 @@ export function mountAuditorAccess(host: HTMLElement, invoke: InvokeFn, doc: Doc
     gHost.replaceChildren(v.root);
   };
   const fail = (t: string): void => { const st = gHost.querySelector<HTMLElement>('[data-ft-aud-status]'); if (st) st.textContent = t; gHost.querySelectorAll('button').forEach((b) => { (b as HTMLButtonElement).disabled = false; }); };
+  void loadGrants().catch(() => gHost.replaceChildren());
+  mountAuditorWorkspace(wHost, invoke, doc);
+}
+
+/** The auditor workspace section alone (also the whole body of the auditor page). `onRefused` receives the server's refusal when there is no live grant; without it the section just stays empty. */
+export function mountAuditorWorkspace(wHost: HTMLElement, invoke: InvokeFn, doc: Document = document, onRefused?: (refusal: any) => void): void {
   const loadWorkspace = async (): Promise<void> => {
     const r = await invoke('ft_auditorMyAccess_v1', {});
-    if (!r || r.ok !== true) { wHost.replaceChildren(); return; }   // no live grant (or the feature is off): nothing is shown
+    if (!r || r.ok !== true) { if (onRefused) onRefused(r); else wHost.replaceChildren(); return; }   // no live grant (or the feature is off): the admin gadget shows nothing; the auditor page shows the server's reason
     let w: ReturnType<typeof renderAuditorWorkspace> = null;
+    const refusedAfter = (s: any): void => { if (s && s.ok === false && ['AUDITOR_GRANT_EXPIRED', 'AUDITOR_GRANT_REVOKED', 'AUDITOR_ACCESS_REQUIRED', 'AUDITOR_ACCESS_DISABLED'].includes(String(s.debugCode))) void loadWorkspace(); };   // the grant is gone: re-ask the server so the page shows the true state
     w = renderAuditorWorkspace(r.data, {
       onReload: () => { void loadWorkspace(); },
       onOpen: (key) => { void (async () => {
         const s = await invoke(key, {});
-        if (!(s && s.ok && s.data)) { w!.status.textContent = say(s, 'This could not be loaded.'); return; }
+        if (!(s && s.ok && s.data)) { w!.status.textContent = say(s, 'This could not be loaded.'); refusedAfter(s); return; }
         if (Array.isArray(s.data.tiles)) { w!.out.replaceChildren(renderGovernanceDashboard({ asOfUtc: str(s.generatedAtUtc, 40), banner: 'Read-only view of stored evidence.', tiles: s.data.tiles }, {}, { syntheticFixture: false })); w!.status.textContent = 'Shown below.'; }
         else { const p = el(doc, 'p', { 'data-ft-auw-pack': '1', style: 'font-size:13px;' }, s.data.exportableRunRef ? `A committed evidence pack is available (run ${str(s.data.exportableRunRef, 64)}).${s.data.exportAllowed ? '' : ' Your access is read-only: downloading it needs separate authorisation from a Jira administrator.'}` : 'No committed evidence pack exists yet.'); w!.out.replaceChildren(p); w!.status.textContent = 'Shown below.'; }
       })().catch(() => { w!.status.textContent = 'This could not be loaded.'; }); },
       onExport: () => { void (async () => {
         const inv = await invoke('ft_auditorPacks_v1', {});
         const runRef = inv && inv.ok && inv.data ? inv.data.exportableRunRef : null;
-        if (typeof runRef !== 'string') { w!.status.textContent = say(inv && inv.ok === false ? inv : { reason: 'There is no committed evidence pack to download.' }, 'There is no committed evidence pack to download.'); return; }
+        if (typeof runRef !== 'string') { w!.status.textContent = say(inv && inv.ok === false ? inv : { reason: 'There is no committed evidence pack to download.' }, 'There is no committed evidence pack to download.'); refusedAfter(inv); return; }
         const o = await runExport({ invoke, runRef, hasher: webHasher((globalThis as any).crypto.subtle), keys: { open: 'ft_auditorExportOpen_v1', page: 'ft_auditorExportPage_v1' }, onProgress: (t) => { w!.status.textContent = t; } });
-        if (!o.ok) { w!.status.textContent = o.message; return; }
+        if (!o.ok) { w!.status.textContent = o.message; void invoke('ft_auditorMyAccess_v1', {}).then((m) => { if (!m || m.ok !== true) void loadWorkspace(); }); return; }   // an aborted export (revoked, expired or narrowed mid-way): re-ask the server so the page shows the true state
         const url = URL.createObjectURL(new Blob([o.bytes as unknown as BlobPart], { type: 'application/zip' }));
         const a = el(doc, 'a', { href: url, download: o.filename }); doc.body.appendChild(a); a.click(); doc.body.removeChild(a); URL.revokeObjectURL(url);
         w!.status.textContent = `Evidence pack downloaded (${o.filename}, SHA-256 ${o.sha256.slice(0, 16)}...). It can be verified offline with the FirstTry verifier.`;
@@ -143,6 +151,5 @@ export function mountAuditorAccess(host: HTMLElement, invoke: InvokeFn, doc: Doc
     }, doc);
     if (w) wHost.replaceChildren(w.root); else wHost.replaceChildren();
   };
-  void loadGrants().catch(() => gHost.replaceChildren());
-  void loadWorkspace().catch(() => wHost.replaceChildren());
+  void loadWorkspace().catch(() => { if (onRefused) onRefused(null); else wHost.replaceChildren(); });
 }
