@@ -12,7 +12,7 @@ import type { TransformPorts } from './identityTransformationService';
 import type { SecretPort } from './installSecret';
 import type { RandomPort } from './sealer';
 
-export interface IdentityExtras { readonly transform?: TransformPorts; readonly bindingKeys?: BindingKeyStore }
+export interface IdentityExtras { readonly transform?: TransformPorts; readonly bindingKeys?: BindingKeyStore; /** installation scope digest of the bound links (R76 PRIV3: the attribution migration binds to it) */ readonly scopeDigest?: string }
 export function identityErasureExtras(a: { secrets: SecretPort | undefined; random: RandomPort; kv: KvStore; installationId: string | null; nowMs: () => number }): IdentityExtras {
   if (!a.secrets || a.installationId === null) return {};
   let scope: string; try { scope = installationScopeDigest(a.installationId); } catch { return {}; }
@@ -20,5 +20,5 @@ export function identityErasureExtras(a: { secrets: SecretPort | undefined; rand
   const writer = createAttributionWriter(scope, createSlotLinkStore(a.kv), keys);
   const receiptKeys = createReceiptKeyStore(a.secrets, a.random);
   const signer = async () => { try { await receiptKeys.prepare(); const m = await receiptKeys.load(); return m ? (d: string) => signRedaction(d, scope, m.seedHex, m.generation) : null; } catch { return null; } };
-  return { bindingKeys: keys, transform: { kv: a.kv, ckv: createCampaignKv(a.kv), nowMs: a.nowMs, writer, signer } };
+  return { bindingKeys: keys, scopeDigest: scope, transform: { kv: a.kv, ckv: createCampaignKv(a.kv), nowMs: a.nowMs, writer, signer } };
 }

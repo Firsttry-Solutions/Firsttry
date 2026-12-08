@@ -41,6 +41,8 @@ export interface ErasurePorts {
   readonly transform?: TransformPorts;
   /** R76F: per-subject attribution binding keys: the subject's key is destroyed when the erasure completes (ALL: the root). */
   readonly bindingKeys?: BindingKeyStore;
+  /** R76 PRIV3: installation scope digest (identityWiring); with bindingKeys it enables the attribution-binding migration in the maintenance step. */
+  readonly scopeDigest?: string;
   /** Random bytes (confirmation token, job id). */
   readonly random: (n: number) => Uint8Array;
   /** Pages processed per invocation and wall-clock budget (defaults 20 pages, 12 s). */
