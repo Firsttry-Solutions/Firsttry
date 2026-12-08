@@ -47,6 +47,8 @@ export interface ExportSourceDeps {
   readonly build: { readonly appVersion: string; readonly buildSha: string };
   /** R75: the authorised remediation-history subset. Built per call from the exporter's CURRENT authority (the module constructs this source per request); absent: the pack has no remediationHistory section. */
   readonly history?: { assemble(runId: string): Promise<RemediationHistoryInput> };
+  /** R76 AUDITLOG: the persisted audit trail of the period with its coverage statement (stored events only; free floor). Absent: the excerpt stays empty AND is declared not complete by the pack coverage. */
+  readonly auditExcerpt?: (period: { startUtc: string; endUtc: string }) => Promise<import('../../domain/enterprise/auditEvent').AuditExcerptWithCoverage>;
 }
 
 const unavailable = (...detail: string[]): SourceLoad => ({ ok: false, code: 'EXPORT_SOURCE_UNAVAILABLE', detail });
@@ -108,7 +110,8 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       };
       const base = supplied ?? empty;
       // The chain registration of the run manifest is a stored fact of the committed job: it is the pack's chain link unless the governance reader supplied one.
-      const withHistory: EnterpriseInputs = deps.history ? { ...base, remediationHistory: await deps.history.assemble(p.rec.runId) } : base;
+      const withAudit: EnterpriseInputs = deps.auditExcerpt ? { ...base, audit: await deps.auditExcerpt({ startUtc: base.audit.periodStartUtc, endUtc: base.audit.periodEndUtc }) } : base;   // R76 AUDITLOG: persisted events + coverage statement replace the hard-coded empty excerpt
+      const withHistory: EnterpriseInputs = deps.history ? { ...withAudit, remediationHistory: await deps.history.assemble(p.rec.runId) } : withAudit;
       const enterprise: EnterpriseInputs = withHistory.chainLink !== null ? withHistory : { ...withHistory, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
       return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise } };
     },

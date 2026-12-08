@@ -16,6 +16,9 @@
  * Dependencies are PORTS injected by the caller (an object, or a provider function evaluated only when a module exists, so an empty list never constructs an adapter) (gadget-resolver.ts builds them with the Forge adapters in src/infra/enterprise): kv, clock, sealer provider,
  * licence reader, permission probe, actor deriver. A handler receives them as `call.deps`; none is imported from Forge here.
  */
+import { createHash } from 'node:crypto';
+import { MANDATORY_AUDIT_KEYS, UNATTRIBUTED_AUDIT_KEYS } from '../../domain/enterprise/auditedKeys';
+import { withMandatoryAudit } from '../../infra/enterprise/auditCallSite';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import type { IdentityConsentStore } from '../../infra/enterprise/identityConsentStore';
 import type { AuditorDecision, AuditorGrantEntry, AuditorGrantStore, AuditorNeed } from '../../domain/enterprise/auditorGrants';
@@ -86,6 +89,8 @@ export interface EnterpriseDeps {
   readonly roles?: RoleAssignmentStore;
   /** R76 IDENT: the customer's identity-persistence consent record (control record `identity`, compare-and-set). Absent = consent can never be given (persistence stays OFF unless the pilot flag is set). */
   readonly identityConsent?: IdentityConsentStore;
+  /** R76 AUDITLOG: the persisted audit trail. Present: every key of MANDATORY_AUDIT_KEYS runs under the intent-first audit helper (fail closed before the mutation; COMPLETED_AUDIT_PENDING is never success). Absent: no persisted audit (doubles). */
+  readonly audit?: import('../../infra/enterprise/auditStore').AuditStore;
   /** G20: the delegated-auditor grant ledger store (fresh read per call) and the feature switch (default OFF: ENTERPRISE_AUDITOR_ACCESS exactly 'ON'). Absent store or switch = every auditor key refuses. */
   readonly auditors?: AuditorGrantStore;
   readonly auditorAccessEnabled?: () => boolean;
@@ -205,6 +210,29 @@ export function stripUiEnvelope<T>(request: T): T {
 }
 
 /** Validates every module, then defines every key through the shared guard. With an empty list it defines nothing and touches nothing (the shipped behaviour). */
+/**
+ * R76 AUDITLOG: the ONE persistence hook at the mutation points. `run` is the existing handler call; this wraps it for the MANDATORY keys only. operationId = the request's own idempotency key when it has one
+ * (a replay maps to the same event), else the invocation id. The outcome is the handler's: ok -> ALLOWED, a refusal changed nothing (no event, intent cleared); a THROWING handler records FAILED (state unknown). A pending audit is returned as an explicit NON-success
+ * envelope (COMPLETED_AUDIT_PENDING, completed: true) so the gadget cannot render it as plain success.
+ */
+export async function runWithMandatoryAudit(deps: EnterpriseDeps, key: string, tenantId: string | null, invocationId: string | null, actor: ActorRef | null, request: unknown, run: () => Promise<unknown>): Promise<unknown> {
+  const kind = MANDATORY_AUDIT_KEYS[key];
+  if (!kind || !deps.audit || !tenantId) return run();
+  const payload = request && typeof request === 'object' ? (request as { payload?: unknown }).payload : undefined;
+  const p = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+  const idem = [p.idempotencyKey, p.requestId].find((v) => typeof v === 'string' && v.length > 0) as string | undefined;
+  const operationId = `op:${createHash('sha256').update(`${key}\n${idem ?? invocationId ?? ''}`).digest('hex').slice(0, 40)}`;
+  if (!idem && !invocationId) return run();
+  const now = new Date(deps.clock.nowMs()).toISOString();
+  const r = await withMandatoryAudit(deps.audit, { tenantId, kind, subjectRef: null, operationId, occurredAtUtc: now, attribution: UNATTRIBUTED_AUDIT_KEYS.has(key) ? null : actor }, async () => {
+    const value = await run() as { ok?: unknown; code?: unknown } | null;
+    return value && value.ok === true ? { outcome: 'ALLOWED' as const, value, reasonCode: null } : { outcome: 'NOT_APPLIED' as const, value, reasonCode: null };   // a clean refusal changed nothing: no event
+  });
+  if (r.status === 'COMPLETED') return r.value;
+  if (r.status === 'REFUSED_AUDIT_UNAVAILABLE') return { ok: false, code: 'AUDIT_UNAVAILABLE', message: 'The audit trail is unavailable, so nothing was changed. Try again shortly.', retryable: true, generatedAtUtc: now };
+  return { ok: false, code: 'COMPLETED_AUDIT_PENDING', completed: true, message: 'The change was applied, but its audit record is pending and will be completed automatically. Do not repeat the change.', nextAction: r.nextAction, data: (r.value as { data?: unknown } | null)?.data ?? null, generatedAtUtc: now };
+}
+
 export function registerEnterpriseModules(resolver: ResolverLike, modules: readonly EnterpriseResolverModule[], depsOrProvider: EnterpriseDeps | (() => EnterpriseDeps), guardHooks: Pick<GuardDeps, 'audit' | 'onError'> = {}): string[] {
   const problems = validateEnterpriseModules(modules);
   if (problems.length > 0) throw new EnterpriseRegistrationError('ENTERPRISE_MODULES_INVALID', problems);
@@ -224,17 +252,17 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
     const guardDeps: GuardDeps = { authorize: (capability, request) => deps.authorize(capability, request, requirementFor(request)), ...guardHooks };
     if (c.audience === 'GRANTED_AUDITOR') {
       const auditorGuard = createAuditorGuard({ deps, key, need: c.auditorNeed as NonNullable<EnterpriseKeyClassification['auditorNeed']>, onError: guardHooks.onError });
-      resolver.define(key, (request) => auditorGuard(request, (auditor) => handler(request, { deps, key, capability: c.capability, auth: null, verifier: null, attribution: null, auditor })));
+      resolver.define(key, (request) => auditorGuard(request, (auditor) => runWithMandatoryAudit(deps, key, auditor.tenantId, null, auditor.actorRef, request, () => handler(request, { deps, key, capability: c.capability, auth: null, verifier: null, attribution: null, auditor }))));
       defined.push(key);
       continue;
     }
     const guard = c.class === 'ADMIN_LICENSED' ? createLicensedAdminOnly(guardDeps) : createCapabilityGuard(guardDeps);
     const bound: ResolverHandler = async (request, authority) => {
       const ev = authority ? await resolveLicenceEvidence(deps.license, request) : null;   // R76f: the display entitlement comes from the same evidence the decision used (a memo-less second read is bounded by the adapter cache and lease)
-      return handler(request, {
+      return runWithMandatoryAudit(deps, key, authority?.context.tenantId ?? null, authority?.context.invocationId ?? null, authority?.attribution?.storedActor ?? null, request, () => handler(request, {
         deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,
         ...(authority && ev ? { authz: { adminCheck: authority.adminCheck, entitlement: classifyEntitlement(readLicenseSnapshot(ev.raw), deps.clock.nowMs(), ev.status).state } } : {}),
-      });
+      }));
     };
     const guarded = guard(key, c.capability, bound, c.feature ? { feature: c.feature } : {});
     resolver.define(key, ((request: unknown, ...rest: unknown[]) => (guarded as (...a: unknown[]) => unknown)(stripUiEnvelope(request), ...rest)) as never);

@@ -32,5 +32,11 @@ export class InMemoryGovernanceStore implements GovernanceStore {
   }
   /** Test support: a stable copy of every stored cell, for before/after comparison ("the loser writes nothing"). */
   snapshot(): Record<string, StoredCell> { return Object.fromEntries([...this.cells.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, { ...v }])); }
+  /** R76 AUDITLOG: listing and deletion over the same cells, so the audit store (which lists and removes through a KvStore-shaped port) sees one consistent backing in tests, like the entity-routed KvStore in production. */
+  async list(prefix: string, cursor: string | null, limit: number): Promise<{ keys: string[]; nextCursor: string | null }> {
+    await Promise.resolve(); const ks = this.keys().filter((k) => k.startsWith(prefix)); const i = cursor ? Number(cursor) : 0;
+    return { keys: ks.slice(i, i + limit), nextCursor: i + limit < ks.length ? String(i + limit) : null };
+  }
+  async delete(key: string): Promise<void> { await Promise.resolve(); this.cells.delete(key); }
   keys(): string[] { return [...this.cells.keys()].sort(); }
 }

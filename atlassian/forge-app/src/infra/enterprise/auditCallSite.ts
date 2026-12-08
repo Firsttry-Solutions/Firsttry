@@ -16,7 +16,8 @@ export type AuditedResult<T> =
   | { status: 'COMPLETED'; value: T }
   | { status: 'COMPLETED_AUDIT_PENDING'; value: T; nextAction: 'AUDIT_RECONCILIATION_RUNS_AUTOMATICALLY' }
   | { status: 'REFUSED_AUDIT_UNAVAILABLE'; code: string };
-export type MutationOutcome<T> = { outcome: 'ALLOWED' | 'DENIED' | 'FAILED'; value: T; reasonCode?: string | null };
+/** NOT_APPLIED: the operation was refused or invalid and changed nothing (no event is persisted; only the transient intent is cleared). */
+export type MutationOutcome<T> = { outcome: 'ALLOWED' | 'DENIED' | 'FAILED' | 'NOT_APPLIED'; value: T; reasonCode?: string | null };
 export type MandatoryInput = Omit<AuditAppendInput, 'class' | 'outcome' | 'reasonCode'>;
 
 export async function withMandatoryAudit<T>(audit: Pick<AuditStore, 'append' | 'beginIntent' | 'clearIntent'>, input: MandatoryInput, mutate: () => Promise<MutationOutcome<T>>): Promise<AuditedResult<T>> {
@@ -29,6 +30,7 @@ export async function withMandatoryAudit<T>(audit: Pick<AuditStore, 'append' | '
     await audit.clearIntent(base);
     throw e;
   }
+  if (r.outcome === 'NOT_APPLIED') { await audit.clearIntent(base); return { status: 'COMPLETED', value: r.value }; }
   const res = await audit.append({ ...base, outcome: r.outcome, reasonCode: r.reasonCode ?? null }).catch(() => ({ status: 'UNAVAILABLE' as const, code: 'THREW' }));
   if (res.status === 'APPENDED' || res.status === 'REPLAY') { await audit.clearIntent(base); return { status: 'COMPLETED', value: r.value }; }
   return { status: 'COMPLETED_AUDIT_PENDING', value: r.value, nextAction: 'AUDIT_RECONCILIATION_RUNS_AUTOMATICALLY' };

@@ -44,6 +44,8 @@ export interface AuditStore extends AuditPort, AuditReader {
   /** Identity erasure: tombstones attribution links (and clears pending intents' actor) for one pseudonym (null = all). Emits exactly one non-identifying event when anything changed. */
   scrubAttribution(tenantId: string, ref: string | null, operationId: string): Promise<{ links: number; pending: number; conflicts: number }>;
   countAttribution(ref: string | null): Promise<{ links: number; pending: number; unreadable: number }>;
+  /** Population scan of the erasure path: pseudonym -> number of audit attribution links and pending intents naming it (counts only). */
+  attributionPopulation(): Promise<{ byRef: Map<string, number>; unreadable: number; complete: boolean }>;
 }
 
 export function createAuditStore(p: AuditStorePorts): AuditStore {
@@ -72,7 +74,7 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
           { key: auditHeadKey(), expectVersion: h.version, value: JSON.stringify(next) },
         ];
         const actor = input.attribution && input.attribution.kind === 'PSEUDONYM' ? input.attribution.ref : null;
-        if (actor !== null && p.binder) { const l = bindAttribution({ scopeDigest: entry.scope, eventId, entryHash: entry.entryHash, actorRef: actor, nonceHex: hex(random(16)) }, p.binder); if (l) writes.push({ key: auditLinkKey(eventId), expectVersion: null, value: JSON.stringify(l) }); }
+        if (actor !== null && p.binder) { try { const l = bindAttribution({ scopeDigest: entry.scope, eventId, entryHash: entry.entryHash, actorRef: actor, nonceHex: hex(random(16)) }, p.binder); if (l) writes.push({ key: auditLinkKey(eventId), expectVersion: null, value: JSON.stringify(l) }); } catch { /* binding key unavailable: the event is recorded UNATTRIBUTED (never a failed audit, never an unbound link) */ } }
         if (p.beforeCommit) await p.beforeCommit();
         const t = await p.store.transact(writes);
         if (t.status === 'COMMITTED') return { status: 'APPENDED', eventId, seq: entry.seq, entryHash: entry.entryHash };
@@ -170,6 +172,13 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
       await listAll(AUDIT_LINK_PREFIX, async (k) => { const c = await p.store.get(k); if (!c) return; let o: unknown = null; try { o = JSON.parse(c.value); } catch { out.unreadable++; return; } const l = parseAttributionCell(o); if (!l) { out.unreadable++; return; } if (!isTombstone(l) && (ref === null || l.actorRef === ref)) out.links++; });
       await listAll(AUDIT_PENDING_PREFIX, async (k) => { const c = await p.store.get(k); const it = c ? parsePending(c.value) : null; if (c && !it) { out.unreadable++; return; } if (it && it.actorRef !== null && (ref === null || it.actorRef === ref)) out.pending++; });
       return out;
+    },
+    async attributionPopulation() {
+      const byRef = new Map<string, number>(); let unreadable = 0;
+      const bump = (r: string) => byRef.set(r, (byRef.get(r) ?? 0) + 1);
+      const c1 = await listAll(AUDIT_LINK_PREFIX, async (k) => { const c = await p.store.get(k); if (!c) return; let o: unknown = null; try { o = JSON.parse(c.value); } catch { unreadable++; return; } const l = parseAttributionCell(o); if (!l) { unreadable++; return; } if (!isTombstone(l)) bump(l.actorRef); });
+      const c2 = await listAll(AUDIT_PENDING_PREFIX, async (k) => { const c = await p.store.get(k); const it = c ? parsePending(c.value) : null; if (c && !it) { unreadable++; return; } if (it && it.actorRef !== null) bump(it.actorRef); });
+      return { byRef, unreadable, complete: c1 && c2 && unreadable === 0 };
     },
     async scrubAttribution(tenantId, ref, operationId) {
       const out = { links: 0, pending: 0, conflicts: 0 };

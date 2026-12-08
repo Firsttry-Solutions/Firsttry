@@ -41,6 +41,7 @@ import { remediationSubjectOf } from './remediation';
 import { EXPORT_DELEGATION_ENABLED } from '../../../domain/enterprise/reporting/exportDelegation';
 import type { KeyedRefProvider } from '../../../infra/enterprise/keyedRefProvider';
 import { createRemediationHistoryReader } from '../../../infra/enterprise/remediationHistoryReader';
+import { auditExcerptInput } from '../../../infra/enterprise/auditCallSite';
 import { createExportSource, type EvidenceDocumentPort } from '../../../infra/enterprise/exportSource';
 import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../../../build/buildIdentityBackend.gen';
 
@@ -141,7 +142,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     return { auth: d };
   }
   const exportDeps = (call: EnterpriseCall, ports: ReportingModulePorts, auth: AuthDecision, request: unknown): ExportDeps => ({
-    source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build, ...historyOf(call, ports, request) }), clock: call.deps.clock, auth,
+    source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build, ...historyOf(call, ports, request), ...(call.deps.audit && call.auth ? { auditExcerpt: (period: { startUtc: string; endUtc: string }) => auditExcerptInput(call.deps.audit as NonNullable<typeof call.deps.audit>, (call.auth as NonNullable<typeof call.auth>).tenantId, period) } : {}) }), clock: call.deps.clock, auth,
   });
   /** R75: every authority question is asked of the CURRENT request now (fresh decision per call, never cached, never taken from an earlier export). */
   const historyOf = (call: EnterpriseCall, ports: ReportingModulePorts, request: unknown) => {

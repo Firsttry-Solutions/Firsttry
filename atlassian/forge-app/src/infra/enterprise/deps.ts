@@ -28,6 +28,7 @@ import type { RefreshCoordinator, RequestAtlassianFn } from './licenseApiAdapter
 import { createRoleSlotsProvider } from './roleAssignmentStore';
 import type { AuditorGrantStore } from '../../domain/enterprise/auditorGrants';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
+import { createAuditStore } from './auditStore';
 import type { IdentityConsentStore } from './identityConsentStore';
 import { runtimeAuthorize } from './authContext';
 import type { MyPermissionsResponseLike } from '../../domain/enterprise/assurance/authorize';
@@ -110,6 +111,9 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     authorizeFeature: (feature, request, requirement) => runtimeAuthorize(deps)(FEATURE_POLICY[feature].capability, request, { feature, attribution: 'NONE', separation: null, workClass: FEATURE_LAPSE_CLASS[feature] ?? 'NEW_PAID_WORK', ...requirement }),
     ...(forge.governance ? { governance: forge.governance } : {}),
     campaigns: createCampaignKv(forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith)),
+    ...(forge.governance ? { audit: createAuditStore({ store: forge.governance, kv: (typeof (forge.governance as { list?: unknown }).list === 'function' && typeof (forge.governance as { delete?: unknown }).delete === 'function' ? forge.governance : (forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith))) as never, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(),
+      binder: forge.installActorSecret ? { mac: (m: string) => (forge.installActorSecret as NonNullable<typeof forge.installActorSecret>).actorHmac().hmacSha256Hex(`ft-audbind:v1:${m}`) } : null,
+      random: (n: number) => forge.random.bytes(n) }) } : {}),   // R76 AUDITLOG: persisted audit trail; attribution is bound with the per-install secret only when persistence is on
     ...(forge.roleStore ? { roles: forge.roleStore } : {}),
     ...(forge.identityConsent ? { identityConsent: forge.identityConsent } : {}),
     ...(forge.auditorStore ? { auditors: forge.auditorStore } : {}),
