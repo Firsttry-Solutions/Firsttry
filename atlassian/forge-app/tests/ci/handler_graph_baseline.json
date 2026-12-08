@@ -24,7 +24,6 @@
     "src/gadget-ui/src/main.ts TS2304: Cannot find name 'a'.",
     "src/gadget-ui/src/main.ts TS2304: Cannot find name 'localProbeNonce'.",
     "src/gadget-ui/src/main.ts TS2304: Cannot find name 'localUiReqId'.",
-    "src/gadget-ui/src/main.ts TS2305: Module '\"./build/buildIdentity.gen\"' has no exported member 'formatBuildIdentity'.",
     "src/gadget-ui/src/main.ts TS2322: Type '\"ERROR\" | \"OK\"' is not assignable to type '\"UNKNOWN\" | \"EMPTY\" | \"NONEMPTY\"'.   Type '\"ERROR\"' is not assignable to type '\"UNKNOWN\" | \"EMPTY\" | \"NONEMPTY\"",
     "src/gadget-ui/src/main.ts TS2339: Property 'appId' does not exist on type 'GovernanceStatusV1'.",
     "src/gadget-ui/src/main.ts TS2339: Property 'app_version' does not exist on type 'GovernanceStatusV1'.",
