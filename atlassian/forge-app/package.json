@@ -9,7 +9,7 @@
     "npm": ">=10.8.2"
   },
   "scripts": {
-    "pretest": "node tools/build_meta.mjs",
+    "pretest": "node tools/gen_build_artifacts.mjs",
     "type-check": "tsc --noEmit",
     "build:ts": "tsc -p tsconfig.json",
     "verify:bridge-installed": "node tools/verify_forge_bridge_installed.js",
