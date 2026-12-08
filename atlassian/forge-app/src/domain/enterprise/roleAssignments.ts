@@ -127,6 +127,28 @@ export function activeSlots(ledger: RoleLedger, actor: ActorRef, nowMs: number, 
 // ---- storage port (the contract; implementations live in infra) ---------------------------------------------------------------------------------------
 
 export type RoleCas = { ok: true } | { ok: false; current: RoleLedger };
+/**
+ * R76 B identity erasure: the pseudonym an erased entry carries. It matches the stored pattern but is never derived for a person (probability 2^-64), so an erased entry grants nothing to anyone and is never
+ * "the same actor" as another entry. The entry itself (slot, instants, request ids) stays as history; only the three pseudonym fields are replaced. Pure.
+ */
+export const ERASED_ACTOR_REF = 'ap1_0000000000000000';
+export function eraseActorFromRoleLedger(l: RoleLedger, ref: string | null): { ledger: RoleLedger; changed: number } {
+  const hit = (v: string | null): boolean => v !== null && v !== ERASED_ACTOR_REF && (ref === null || v === ref);
+  let changed = 0;
+  const entries = l.entries.map((e) => {
+    if (!(hit(e.actor) || hit(e.grantedBy) || hit(e.revokedBy))) return e;
+    changed++;
+    return { ...e, actor: hit(e.actor) ? ERASED_ACTOR_REF : e.actor, grantedBy: hit(e.grantedBy) ? ERASED_ACTOR_REF : e.grantedBy, revokedBy: e.revokedBy !== null && hit(e.revokedBy) ? ERASED_ACTOR_REF : e.revokedBy };
+  });
+  return { ledger: changed === 0 ? l : { version: l.version + 1, entries }, changed };
+}
+/** Pseudonyms named by the ledger (actor, grantedBy, revokedBy), per pseudonym: number of ENTRIES naming it. */
+export function roleLedgerRefCounts(l: RoleLedger): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const e of l.entries) for (const r of new Set([e.actor, e.grantedBy, e.revokedBy])) if (r !== null && r !== ERASED_ACTOR_REF) m.set(r, (m.get(r) ?? 0) + 1);
+  return m;
+}
+
 /** Port of the ledger store. Defined HERE (domain) so the resolver registry and the infra implementation depend on the domain only (no import cycle between them). */
 export interface RoleAssignmentStore {
   /** Always a fresh read: authority is never served from a cache. A stored ledger that fails validation THROWS (fail closed: the caller turns it into PERMISSION_CHECK_FAILED). */

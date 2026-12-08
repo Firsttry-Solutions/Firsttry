@@ -12,7 +12,7 @@ import {
 } from '../../../../src/domain/enterprise/runKeys';
 import { publishDatasets } from '../../../../src/domain/enterprise/publication';
 import {
-  KEY_FAMILIES, DELETION_COVERAGE, recordKey, runCheckpointKey, historyIndexKey, historyPageKey, evidenceRefKey, lineageHeadKey, policyVersionKey, actorLinkKey, exlHeadKey, remediationLinkKey, chunkKey, jobKey, jobEntityKey, manifestKey, ttlOrNull, templateKey, entitlementObservationKey, licenceCacheKey, controlRecordKey,
+  KEY_FAMILIES, DELETION_COVERAGE, recordKey, runCheckpointKey, historyIndexKey, historyPageKey, evidenceRefKey, lineageHeadKey, policyVersionKey, actorLinkKey, erasureJobKey, exlHeadKey, remediationLinkKey, chunkKey, jobKey, jobEntityKey, manifestKey, ttlOrNull, templateKey, entitlementObservationKey, licenceCacheKey, controlRecordKey,
   type KeyFamilyId,
 } from '../../../../src/domain/enterprise/storageKeys';
 import { RECORD_KINDS, createGovernanceRecord } from '../../../../src/domain/enterprise/governanceRecord';
@@ -50,6 +50,7 @@ async function populated(w = mkWorld()) {
     await kv.set(actorLinkKey('dec_' + 'a'.repeat(32)), { stub: 'actor link' }, ttl);
     await kv.set(exlHeadKey(), { stub: 'exception ledger head' }, ttl);
     await kv.set(remediationLinkKey('rvw_' + 'a'.repeat(32)), { stub: 'remediation link ledger' }, ttl);
+    await kv.set(erasureJobKey(), { stub: 'identity erasure control cell' }, { ttl: { unit: 'DAYS', value: 90 } });
     await kv.set(priorityShardKey('cmp_' + 'a'.repeat(32), 0), { stub: 'campaign priority index shard' }, ttl);   // R76
     await kv.set(entitlementObservationKey(), { stub: 'lapse memory (reserved family)' }, ttl);
     await kv.set(licenceCacheKey(), { stub: 'licence fallback cache (R76)' }, { ttl: { unit: 'DAYS', value: 1 } });

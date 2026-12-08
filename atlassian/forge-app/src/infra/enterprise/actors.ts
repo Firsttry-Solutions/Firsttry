@@ -21,7 +21,7 @@ export function identityFlagsFromEnv(env: Readonly<Record<string, string | undef
 }
 
 /** Per-install secret provider (NOT BUILT: BLOCKED(identity approval)). */
-export interface InstallActorSecretProvider { actorHmac(): ActorHmac; /** R68: loads (or creates) the secret for THIS invocation; absent for synthetic providers. */ prepare?(): Promise<void> }
+export interface InstallActorSecretProvider { actorHmac(): ActorHmac; /** R76: read-only load of an existing secret for ERASURE (independent of the identity flag); false = none exists. Absent for synthetic providers. */ prepareExisting?(): Promise<boolean>; /** R68: loads (or creates) the secret for THIS invocation; absent for synthetic providers. */ prepare?(): Promise<void> }
 
 export interface ActorResolution { readonly state: ActorState; readonly authActor: ActorRef; readonly storedActor: ActorRef; readonly persistable: boolean }
 export interface ActorService {
@@ -31,6 +31,11 @@ export interface ActorService {
   prepare(): Promise<void>;
   /** `ephemeral` is the per-invocation HMAC used for authorisation when nothing may be persisted. */
   resolve(accountId: unknown, ephemeral: ActorHmac): ActorResolution;
+  /**
+   * R76 privacy: the stored pseudonym of an account for ERASURE, independent of the identity flag (privacy capabilities never depend on a switch or a licence). Loads an EXISTING install secret only
+   * (never creates one). NO_SECRET = none exists, so no pseudonym of any account was ever stored; UNAVAILABLE = the secret could not be read (never reported as "nothing to erase").
+   */
+  deriveForErasure(accountId: unknown): Promise<{ status: 'OK'; actor: ActorRef } | { status: 'NO_SECRET' | 'UNAVAILABLE' | 'INVALID_ACCOUNT' }>;
 }
 
 const ACCOUNT_INPUT = /^[A-Za-z0-9:_.-]{1,128}$/;
@@ -43,6 +48,15 @@ export function createActorService(deps: { flags: IdentityFlags; installSecret: 
   };
   return Object.freeze({
     prepare: async (): Promise<void> => { if (!deps.flags.identityPersistenceEnabled() || deps.installSecret === null || typeof deps.installSecret.prepare !== 'function') return; try { await deps.installSecret.prepare(); } catch { /* reported as SECRET_UNAVAILABLE by resolve(): actorHmac() refuses until a prepare succeeded */ } },
+    deriveForErasure: async (accountId: unknown) => {
+      if (typeof accountId !== 'string' || accountId === 'unknown' || !ACCOUNT_INPUT.test(accountId)) return { status: 'INVALID_ACCOUNT' as const };
+      const p = deps.installSecret; if (p === null) return { status: 'NO_SECRET' as const };
+      try {
+        if (typeof p.prepareExisting === 'function') { if (!(await p.prepareExisting())) return { status: 'NO_SECRET' as const }; }
+        else if (typeof p.prepare === 'function') await p.prepare();
+        return { status: 'OK' as const, actor: derivePseudonym(accountId, p.actorHmac()) };
+      } catch { return { status: 'UNAVAILABLE' as const }; }
+    },
     derive: (accountId: string): ActorRef => (typeof accountId === 'string' && ACCOUNT_INPUT.test(accountId) ? (stable(accountId) ?? NO_ACTOR) : NO_ACTOR),
     resolve: (accountId: unknown, ephemeral: ActorHmac): ActorResolution => {
       if (typeof accountId !== 'string' || accountId === 'unknown' || !ACCOUNT_INPUT.test(accountId)) return none('NO_VERIFIED_IDENTITY');
