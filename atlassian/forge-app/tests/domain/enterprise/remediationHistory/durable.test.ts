@@ -143,9 +143,12 @@ describe('C: attribution from the sealed context, bound separately from the chai
     expect((await reconcileHistory(r.store, { subjectId: SUBJ, reviewItemId: ITEM_1, findingId: FINDING, projectId: '10001', observedIn: { snapshotId: '1', contentHash: 'a'.repeat(64) } }, await r.state(), T0)).status).toBe('UNCHANGED');   // erased events are not re-created
   });
   it('identity persistence OFF: human actions are recorded NOT_PERSISTED with no actor and no link (nothing invented); legacy pump events with no binding are NOT_RECORDED', async () => {
-    const r = rig({ identityPersisted: () => false }); await confirm(r, ITEM_1, '11', 'confirm-key-0001');
-    const l = await loadHistory(r.store, SUBJ); if (l.status !== 'OK') throw new Error();
-    expect(l.history.records[0].actor.kind).toBe('NONE'); expect((l.history.records[0].payload as any).attribution).toBe('NOT_PERSISTED'); expect(r.kv.map.size).toBe(0);
+    // R76 (changed assertions): a material confirmation with persistence OFF is now REFUSED and writes nothing (it used to be recorded NOT_PERSISTED); the planner still records a human event NOT_PERSISTED (legacy state / defence in depth)
+    const r = rig({ identityPersisted: () => false }); expect(await confirm(r, ITEM_1, '11', 'confirm-key-0001')).toMatchObject({ status: 'REFUSED', code: 'IDENTITY_PERSISTENCE_NOT_APPROVED' }); expect((r.store as InMemoryGovernanceStore).keys()).toEqual([]);
+    const human: LinkLedger = { v: 1, reviewItemId: ITEM_1, findingId: FINDING, projectId: '10001', observations: [], events: [], links: [{ issueId: '11', source: 'HUMAN_CONFIRMED', confidenceAtLink: 'PROBABLE', linkedAtMs: T0, confirmedByRef: ACTOR_A.ref as string, idempotencyKey: 'confirm-key-0001', retired: false, retiredReason: null }] };
+    const s0 = new InMemoryGovernanceStore(); const kv0 = memKv(); await reconcileHistory(s0, { subjectId: SUBJ, reviewItemId: ITEM_1, findingId: FINDING, projectId: '10001', observedIn: { snapshotId: '100', contentHash: 'a'.repeat(64) } }, human, T0, { attest: attestorOver(kv0), identityPersisted: false });
+    const l = await loadHistory(s0, SUBJ); if (l.status !== 'OK') throw new Error();
+    expect(l.history.records[0].actor.kind).toBe('NONE'); expect((l.history.records[0].payload as any).attribution).toBe('NOT_PERSISTED'); expect(kv0.map.size).toBe(0);
     const r2 = rig({ attest: null }); await confirm(r2, ITEM_1, '11', 'confirm-key-0001');
     const l2 = await loadHistory(r2.store, SUBJ); if (l2.status !== 'OK') throw new Error(); expect(l2.history.records[0].actor.kind).toBe('NONE'); expect((l2.history.records[0].payload as any).attribution).toBe('NOT_RECORDED');
   });

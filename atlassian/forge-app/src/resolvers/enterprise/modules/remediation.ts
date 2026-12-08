@@ -12,6 +12,7 @@
  * or queue entries. Stored data holds ids and status snapshots only; every display re-reads the issue as the CURRENT viewer (see remediationDiscovery/service.ts).
  * Ports not wired (`governance`, `campaigns`) make a handler throw ENTERPRISE_ADAPTER_NOT_WIRED:<port> (the guard turns it into the error envelope).
  */
+import { attributionRefusal } from '../../../domain/enterprise/actionAttribution';
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { isoFromMs, loadLedger, currentDecision } from '../../../domain/enterprise/decisions';
 import { LIMITS, RemediationDiscoveryService, ledgerKey, scopedSubjectKey, SECTION_DISPLAY_ORDER, SECTION_TEXT, buildRemediationDisplay, describeLimits, describeListCoverage, type FindingContext, type FindingTaskView, type IssueDiscoveryPort, type ListedFinding, type ListIndexEntry, type Outcome } from '../../../domain/enterprise/remediationDiscovery';
@@ -217,14 +218,16 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
   const confirm: EnterpriseHandler = async (request, call) => {
     const d = call.deps; const p = strict(request, ['reviewItemId', 'issueId', 'idempotencyKey']);
     if (!p) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
-    if (!call.attribution || !call.attribution.persistable) return refuse(d, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
+    const gate = attributionRefusal('CONFIRM_LINK', !!call.attribution && call.attribution.persistable);   // R76 table: material, needs an accountable person
+    if (gate) return refuse(d, gate);
     const { svc, auth } = build(d, request, call);
     return envelope(d, await svc.confirmLink(auth, { reviewItemId: p.reviewItemId as string, issueId: p.issueId as string, idempotencyKey: p.idempotencyKey as string }), String(p.reviewItemId));
   };
   const reject: EnterpriseHandler = async (request, call) => {
     const d = call.deps; const p = strict(request, ['reviewItemId', 'idempotencyKey']);
     if (!p) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
-    if (!call.attribution || !call.attribution.persistable) return refuse(d, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
+    const gate = attributionRefusal('REJECT_LINK', !!call.attribution && call.attribution.persistable);
+    if (gate) return refuse(d, gate);
     const { svc, auth } = build(d, request, call);
     return envelope(d, await svc.rejectLink(auth, { reviewItemId: p.reviewItemId as string, idempotencyKey: p.idempotencyKey as string }), String(p.reviewItemId));
   };

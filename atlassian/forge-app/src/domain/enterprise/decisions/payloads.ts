@@ -193,7 +193,7 @@ export interface VerificationPayload extends ItemBinding {
   payloadVersion: 1; candidateSnapshotId: string; outcome: VerificationOutcome; reasonCodes: string[]; lifecycleState: typeof LIFECYCLE_STATES[number] | null;
   observedIn: { snapshotId: string; contentHash: string; collectedAtUtc: string }; evidence: EvidenceRef | null; policyVersion: PolicyRef;
   priorVerification: RecordRef | null; remediation: RecordRef | null; requestFingerprint: string;
-  /** R75 (optional, additive): MACHINE_OBSERVED = recorded by the system from stored evidence, never a person's attestation. */
+  /** R75/R76 (optional, additive, inside the content hash): the historical ACTION CLASS, independent of the erasable actor. MACHINE_OBSERVED = recorded by the system from stored evidence; HUMAN_ATTESTED = a person's attestation (also after identity erasure). Absent on records written before R76. */
   verificationMode?: VerificationMode;
 }
 export interface VerificationFingerprintFields { reviewItemId: string; candidateSnapshotId: string }

@@ -349,7 +349,7 @@ export class DecisionService {
           payloadVersion: PAYLOAD_VERSION, reviewItemId, findingId: item.item.findingId, projectId: item.item.projectId, candidateSnapshotId, outcome: verdict.outcome, reasonCodes: verdict.reasonCodes, lifecycleState: verdict.lifecycleState,
           observedIn: { snapshotId: item.item.observedIn.snapshotId, contentHash: item.item.observedIn.contentHash, collectedAtUtc: item.item.observedIn.collectedAtUtc },
           evidence: verdict.evidence, policyVersion: item.item.policyVersion, priorVerification: priorRec ? { recordId: priorRec.recordId, contentHash: priorRec.contentHash } : null, remediation: remRef,
-          requestFingerprint: verificationFingerprint({ reviewItemId, candidateSnapshotId }),
+          requestFingerprint: verificationFingerprint({ reviewItemId, candidateSnapshotId }), verificationMode: 'HUMAN_ATTESTED',   // R76: hashed, erasure-safe action class
         });
         const steps: Array<(created: GovernanceRecord[]) => StepSpec> = [() => ({ kind: 'VERIFICATION', idempotencyKey: baseKey, payload: verPayload(remHead ? { recordId: remHead.recordId, contentHash: remHead.contentHash } : null) as unknown as Record<string, unknown>, supersedes: lastVer ? { recordId: lastVer.recordId, contentHash: lastVer.contentHash } : null })];
         const triggers = [`VERIFICATION_${verdict.outcome}`];
