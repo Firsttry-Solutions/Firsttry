@@ -32,6 +32,7 @@ only and claims nothing (`fields` and `statuses` are `null` in the JSON).
 | POLICY_VERSION_HASHES | 5 | policy version content hashes and previous-version links |
 | AUDIT_EXCERPT_DIGEST | 5 | excerpt count, digest, order; truncation marked |
 | REQUIRED_LIMITATIONS_PRESENT | 5 | the coverage limitations the evidence requires are present with text |
+| REMEDIATION_HISTORY_SUBSET | 5 | only when the pack carries remediationHistory (R75): declared redacted subset, own digest, typed gap counts, counts, order and pack references |
 | CHAIN_ENTRY_RECOMPUTED | 5 | only when the pack records the anchor entry (below) |
 
 Failure codes for the format 5 checks: `SIGNOFF_TARGET_MALFORMED`, `SIGNOFF_TARGET_NOT_IN_PACK`, `SIGNOFF_TARGET_HASH_MISMATCH`, `SIGNOFF_ITEM_MISMATCH`,
@@ -55,6 +56,7 @@ Failure codes for the format 5 checks: `SIGNOFF_TARGET_MALFORMED`, `SIGNOFF_TARG
 | RECORD_PAYLOAD_SEMANTICS | request fingerprints, evidence references (snapshots are not in the pack), policy references, justification text, outcome validity |
 | POLICY_RULE_EVALUATION | only policy version hashes and links are recomputed |
 | AUDIT_EXCERPT_COMPLETENESS_AND_ORIGIN | only the excerpt's own digest, count and order are recomputed |
+| REMEDIATION_HISTORY_COMPLETENESS | only when remediationHistory is present: that it shows every remediation event that exists; it is a subset, omissions are only counted |
 | DATASET_CONTENT_ACCURACY | only chunk hashes, counts and sizes are recomputed |
 | CHAIN_LINK_ENTRY, CHAIN_HISTORY | see below |
 | DRIFT | see below |

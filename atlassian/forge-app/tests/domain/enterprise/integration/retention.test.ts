@@ -147,10 +147,10 @@ describe('verifyManifest results map onto the classifier inputs', () => {
 });
 
 describe('already downloaded complete packs stay verifiable: the offline verifier does not depend on R66 storage or retention', () => {
-  // Re-pinned by runtime E2 (verifier ZIP hardening, sign-off references, verified/not verified fields): the verifier file is pinned so that any further change is deliberate.
+  // Re-pinned by runtime E2 (verifier ZIP hardening, sign-off references, verified/not verified fields) and by R75 (optional remediationHistory subset checks): the verifier file is pinned so that any further change is deliberate.
   it('the verifier file is the pinned revision (SHA-256) and does not import the storage or retention modules', () => {
     const src = readFileSync(join(__dirname, '..', '..', '..', '..', 'tools', 'verify_evidence_pack.mjs'));
-    expect(createHash('sha256').update(src).digest('hex')).toBe('f77e749870f595ffb3f4d3f0fdaba3b520cb05f88e06e7d2fe440435b96a0e70');
+    expect(createHash('sha256').update(src).digest('hex')).toBe('b183e2e48a87d987fb1fcc365dd7e68e5861b09bb4f9583c1aac603b7bff5988');
     expect(src.toString('utf8')).not.toMatch(/retention|storageKeys|@forge/);
   });
 });
