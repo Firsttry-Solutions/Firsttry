@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-21 elements. Classification: MCB 11, NON_BLOCKING 10.
+22 elements. Classification: MCB 12, NON_BLOCKING 10.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -49,6 +49,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-19 | Remediation link ledger (R72): Jira issue ids linked to a finding, bounded status-category snapshots, resolution events | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-20 | Deletion receipt (R76): counts-only, content-hashed record of what a deletion or erasure did | NOT_STORED | NON_BLOCKING | ADMINISTRATOR |
 | DE-21 | Identity-erasure control cell (R76 B): pending confirmation, open erasure job, last-job tombstone | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
+| DE-22 | Persisted audit trail (R76): installation-wide hash-chained events of material operations, with an erasable attribution link | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
 
@@ -343,4 +344,18 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Who can read: Server code only; the administrator sees counts, labels ("Actor N") and opaque selectors, never a pseudonym.
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.
+
+## DE-22 Persisted audit trail (R76): installation-wide hash-chained events of material operations, with an erasable attribution link
+
+- What it is: Per event: sequence, event id derived from the operation id, UTC time, class, kind code, outcome, a non-identifying subject reference, a reason code and the chain hashes. The hashed event never contains an actor. Who acted is held ONLY in a separate attribution link {event id, per-install pseudonym, nonce, keyed binding} that is bound to the event hash while it exists and is replaced by a non-identifying tombstone on erasure; a pending-intent record of a mandatory operation may carry the pseudonym until the event is appended.
+- Personal data: UNRESOLVED_PSEUDONYM
+- Classification: MCB. Condition: The pseudonym is written only when identity persistence is enabled (flag OFF by default; customer consent, DE-01 condition). With persistence off every event is unattributed and the family holds no personal data.
+- Key families: AUDIT_EVENT
+- Where stored: ftgov entity family AUDIT_EVENT (ft:gov:v1:aud:): events e:, idempotency markers o:, head h, attribution links l:, pending intents p:.
+- Retention: Storage TTL 365 days (audit-period class) AND a hard cap of 5000 events: older events, their markers and links are trimmed by maintenance and the head records the truncation (coverage truncatedByRetention). Events written before the feature was enabled do not exist (declared historical gap).
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Identity erasure tombstones the attribution links and clears the pseudonym of pending intents; the events and the chain stay valid. One non-identifying AUDIT_ATTRIBUTION_ERASED event is recorded.
+- Export: The events (never the links, markers or intents) are exported as the audit excerpt with the coverage statement; actors are not exported.
+- Who can read: Jira administrators of the installation and an explicitly delegated auditor within the delegated scope.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Only inside a pack the administrator or an authorised delegate downloads.
 
