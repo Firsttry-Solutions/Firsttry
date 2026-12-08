@@ -45,7 +45,7 @@ function describeWith(exposure: () => Exposure | null) {
 interface Opts { caps?: string[]; optIn?: () => Promise<boolean>; exposure?: () => Exposure | null }
 function handlerOf(a: any, o: Opts = {}) {
   const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));
-  return createScheduledHandler(() => a.rt.ports, (ports, ctx) => (entitlement) => runPumpMaintenance({ system: createSystemAuthority({ sealer, tenantId: normalizeInstallation((ctx as { cloudId?: unknown }).cloudId), invocationId: sealer.seal('invocation:sysgov') as never, clock: ports.clock, ...(o.caps ? { capabilities: o.caps as never } : {}) } as never), kv: ports.kv, clock: ports.clock, governance: a.governance as never, campaigns: createCampaignKv(ports.kv), entitlement, ...(o.optIn ? { monitoringOptIn: o.optIn } : {}), ...(o.exposure ? { describeRun: describeWith(o.exposure) as never } : {}) } as never) as never);
+  return createScheduledHandler(() => a.rt.ports, (ports, ctx) => (entitlement, mode) => runPumpMaintenance({ ...(mode ? { mode } : {}), system: createSystemAuthority({ sealer, tenantId: normalizeInstallation((ctx as { cloudId?: unknown }).cloudId), invocationId: sealer.seal('invocation:sysgov') as never, clock: ports.clock, ...(o.caps ? { capabilities: o.caps as never } : {}) } as never), kv: ports.kv, clock: ports.clock, governance: a.governance as never, campaigns: createCampaignKv(ports.kv), entitlement, ...(o.optIn ? { monitoringOptIn: o.optIn } : {}), ...(o.exposure ? { describeRun: describeWith(o.exposure) as never } : {}) } as never) as never);
 }
 const pump = async (a: any, h: any) => { const out: any = await a.rt.world.runAsync(() => h({}, { cloudId: CLOUD }), { limitMs: 55_000 }); if (out.value === undefined) throw new Error(`pump ${out.status}: ${out.error && (out.error.message ?? JSON.stringify(out.error))}`); return out.value as { outcome: string; maintenance?: Array<{ step: string; status: string; detail: string }> }; };
 const stepOf = (p: any, name: string) => (p.maintenance ?? []).find((m: any) => m.step === name);
@@ -87,11 +87,12 @@ describe('R74 system pump: governance-by-exception evaluation and briefing gener
     expect(txt).toMatch(/PUBLIC_PROJECT_ACCESS is NEW with severity HIGH|Finding PUBLIC_PROJECT_ACCESS/);
     // duplicate execution: the same pump again changes nothing (idempotent per run id and period)
     await a.rt.world.advance(61_000);
-    const w0 = a.rt.world.meter.kvs.writes; const p2r = await direct(a, { exposure: () => EXPOSED, caps: ['SYSTEM_EVALUATE_EXCEPTIONS', 'SYSTEM_GENERATE_BRIEFINGS'] }); const p2 = { maintenance: p2r };
+    const ops0 = a.rt.world.meter.kvs.ops.length; const p2r = await direct(a, { exposure: () => EXPOSED, caps: ['SYSTEM_EVALUATE_EXCEPTIONS', 'SYSTEM_GENERATE_BRIEFINGS'] }); const p2 = { maintenance: p2r };
     expect(stepOf(p2, E).detail).toMatch(/^UP_TO_DATE/); expect(stepOf(p2, B).detail).toBe('UP_TO_DATE UP_TO_DATE');
     expect((await readLatestCandidates(a.rt.kv)).map((c) => c.id).sort(), 'no duplicate candidates').toEqual(cands.map((c) => c.id).sort());
     expect((await briefings(a)).length, 'no duplicate briefing').toBe(1); expect((await markers(a)).length).toBe(1);
-    expect(a.rt.world.meter.kvs.writes - w0, 'the two new steps wrote nothing on a repeat').toBe(0);
+    const wrote = a.rt.world.meter.kvs.ops.slice(ops0).filter((o: any) => /^(set|delete|batchDelete|transact|entitySet|entityDelete)$/.test(o.op)).flatMap((o: any) => o.keys.map(String)).filter((k: string) => !k.startsWith('ft:gov:v1:exl:pst:'));
+    expect(wrote, 'the two new steps wrote nothing on a repeat (the pump status record of this narrowed grant is the only other write)').toEqual([]);
   }, 300000);
 
   it('policy: none = evaluate but never escalate; an authorised policy version escalates the next run once; escalation is derived, never asserted', async () => {
@@ -122,7 +123,7 @@ describe('R74 system pump: governance-by-exception evaluation and briefing gener
     const a = fresh(); await optIn(a); await collect(a, 'sg-collect-0005'); await a.rt.world.advance(HOUR);
     const w = a.rt.world.meter.kvs.writes; const r = await direct(a, { optIn: async () => false });
     expect(st(r, E)).toMatchObject({ status: 'SKIPPED', detail: 'MONITORING_NOT_OPTED_IN' }); expect(st(r, B)).toMatchObject({ status: 'SKIPPED', detail: 'MONITORING_NOT_OPTED_IN' });
-    expect((await ledgerStatus(a.rt.kv)).version).toBe(0); expect(await briefings(a)).toEqual([]); expect(a.rt.world.meter.kvs.writes - w).toBeLessThanOrEqual(2);
+    expect((await ledgerStatus(a.rt.kv)).version).toBe(0); expect(await briefings(a)).toEqual([]); expect(a.rt.world.meter.kvs.writes - w).toBeLessThanOrEqual(8);   // R76: only essential housekeeping writes (retention lease/sweep, status record); neither optional step wrote
   }, 300000);
 
   it('licence: active -> inactive -> reactivated and expiry: paid steps stop and resume, the free floor (stored ledger, briefing view of evidence) stays', async () => {

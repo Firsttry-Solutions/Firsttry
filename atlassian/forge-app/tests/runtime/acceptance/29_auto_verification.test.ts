@@ -46,7 +46,7 @@ async function setup() {
   };
 }
 type S = Awaited<ReturnType<typeof setup>>;
-interface DOpts { caps?: string[]; entitlement?: string; policy?: () => Promise<DecisionConfig | null>; governance?: any; optIn?: () => Promise<boolean> }
+interface DOpts { mode?: { optedIn: boolean; features: Record<string, boolean> }; caps?: string[]; entitlement?: string; policy?: () => Promise<DecisionConfig | null>; governance?: any; optIn?: () => Promise<boolean> }
 async function direct(s: S, o: DOpts = {}) {
   // the step is bounded (ITEMS_PER_PUMP): a campaign larger than one page needs several pumps; the details of all passes are joined
   const details: string[] = []; let last: any;
@@ -56,14 +56,35 @@ async function direct(s: S, o: DOpts = {}) {
 }
 async function direct1(s: S, o: DOpts = {}) {
   const a = s.a; const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));
-  const out: any = await a.rt.world.runAsync(() => runPumpMaintenance({ system: createSystemAuthority({ sealer, tenantId: normalizeInstallation(CLOUD), invocationId: sealer.seal('invocation:av' + Math.random()) as never, clock: a.rt.ports.clock, ...(o.caps ? { capabilities: o.caps as never } : {}) } as never), kv: a.rt.kv, clock: a.rt.ports.clock, governance: (o.governance ?? a.governance) as never, campaigns: createCampaignKv(a.rt.kv), entitlement: (o.entitlement ?? 'LICENSED') as never, ...(o.policy ? { verificationPolicy: o.policy } : {}), ...(o.optIn ? { monitoringOptIn: o.optIn } : {}) } as never), { limitMs: 55_000 });
+  const out: any = await a.rt.world.runAsync(() => runPumpMaintenance({ system: createSystemAuthority({ sealer, tenantId: normalizeInstallation(CLOUD), invocationId: sealer.seal('invocation:av' + Math.random()) as never, clock: a.rt.ports.clock, ...(o.caps ? { capabilities: o.caps as never } : {}) } as never), kv: a.rt.kv, clock: a.rt.ports.clock, governance: (o.governance ?? a.governance) as never, campaigns: createCampaignKv(a.rt.kv), entitlement: (o.entitlement ?? 'LICENSED') as never, ...(o.policy ? { verificationPolicy: o.policy } : {}), ...(o.optIn ? { monitoringOptIn: o.optIn } : {}), ...(o.mode ? { mode: o.mode } : {}) } as never), { limitMs: 55_000 });
   return out as { status: string; value?: Array<{ step: string; status: string; detail: string }> };
 }
 const stepV = (r: any) => { if (!r.value) throw new Error(`pump ${r.status}`); return r.value.find((x: any) => x.step === V) as { status: string; detail: string }; };
 const ledger = async (s: S) => { const l = await loadLedger(s.a.governance as never, { kind: 'ITEM', id: s.itemId }); if (l.status !== 'OK') throw new Error(l.code); return l.ledger.records; };
 const vers = async (s: S) => (await ledger(s)).filter((r) => r.kind === 'VERIFICATION');
+/** Writes of the step under test: the pump status record (R76) is excluded (a narrowed test grant makes the other steps report SYSTEM_AUTHORITY_DENIED, which is recorded there). */
+const nw = (a: any): number => a.rt.world.meter.kvs.ops.filter((o: any) => /^(set|delete|batchDelete|transact|entitySet|entityDelete)$/.test(o.op) && !o.keys.some((k: unknown) => String(k).startsWith('ft:gov:v1:exl:pst:'))).length;
 const only = [V].map(() => 'SYSTEM_RECORD_OBSERVED_VERIFICATION');
 const humanPolicy = (): DecisionConfig => ({ ...DEFAULT_DECISION_CONFIG, verificationAttestation: { humanRequiredPriorities: ['HIGH', 'CRITICAL'] } });
+
+const ON = { exceptionEvaluation: true, remediationVerification: true, briefingGeneration: true, reevaluation: true, campaignRecurrence: true };
+describe('R76 monitoring switches on the real work of steps V and D.reevaluate (flip tests; harness)', () => {
+  it('remediationVerification: not opted in and switch OFF write NOTHING; ON records the verification; OFF again stops further execution', async () => {
+    const s = await setup(); s.fix(); await s.collectAgain('av-collect-0002');
+    const nop = await direct1(s, { caps: only as never, mode: { optedIn: false, features: ON } }); expect(stepV(nop)).toMatchObject({ status: 'SKIPPED', detail: 'NOT_OPTED_IN' }); expect(await vers(s)).toHaveLength(0);
+    const off = await direct1(s, { caps: only as never, mode: { optedIn: true, features: { ...ON, remediationVerification: false } } }); expect(stepV(off)).toMatchObject({ status: 'SKIPPED', detail: 'FEATURE_OFF:remediationVerification' }); expect(await vers(s)).toHaveLength(0);
+    const on = await direct(s, { caps: only as never, mode: { optedIn: true, features: ON } }); expect(stepV(on).status).toBe('DONE'); expect(await vers(s)).toHaveLength(1);
+    expect(payloadOf<RemediationPayload>(currentRemediation(await ledger(s))!).status).toBe('VERIFIED');
+  }, 300000);
+  it('reevaluation: with the switch OFF a recurrence is NOT re-evaluated (remediation stays VERIFIED); ON regresses it', async () => {
+    const s = await setup(); s.fix(); await s.collectAgain('av-collect-0002'); await direct(s, { caps: only as never }); expect(await vers(s)).toHaveLength(1);
+    s.unfix(); await s.collectAgain('av-collect-0003');
+    const off = await direct1(s, { mode: { optedIn: true, features: { ...ON, reevaluation: false } } }); expect(off.value!.find((x) => x.step === 'D.reevaluateAfterCollection')).toMatchObject({ status: 'SKIPPED', detail: 'FEATURE_OFF:reevaluation' });
+    expect(payloadOf<RemediationPayload>(currentRemediation(await ledger(s))!).status).toBe('VERIFIED');
+    const on = await direct1(s, { mode: { optedIn: true, features: ON } }); expect(on.value!.find((x) => x.step === 'D.reevaluateAfterCollection')!.detail).toMatch(/applied=1/);
+    expect(payloadOf<RemediationPayload>(currentRemediation(await ledger(s))!).status).toBe('OPEN');
+  }, 300000);
+});
 
 describe('R75 machine-observed verification (system step V)', () => {
   it('fresh comparable evidence with the finding gone records ONE machine-observed verification (SYSTEM_JOB actor, mode, label, remediation VERIFIED), no Jira call; a rerun writes nothing', async () => {
@@ -81,9 +102,9 @@ describe('R75 machine-observed verification (system step V)', () => {
     const row = (await a.call('ft_getOutcomeEvidenceRow_v1', { reviewItemId: s.itemId }, who('admin'))).data; expect(row.verification.outcome).toBe('VERIFIED');
     const hist = await a.call('ft_queryHistory_v1', { reviewItemId: s.itemId, limit: 50 }, who('admin')); expect(JSON.stringify(hist.data?.items ?? hist)).toMatch(/"verificationMode":"MACHINE_OBSERVED"/);
     // idempotent: same run again writes no KV key, no governance record
-    await a.rt.world.advance(61_000); const w0 = a.rt.world.meter.kvs.writes; const n0 = (await ledger(s)).length;
+    await a.rt.world.advance(61_000); const w0 = nw(a); const n0 = (await ledger(s)).length;
     const r2 = await direct(s, { caps: only as never }); expect(stepV(r2).detail).toMatch(/^UP_TO_DATE/);   // a finished run is a one-read no-op
-    expect(a.rt.world.meter.kvs.writes - w0).toBe(0); expect((await ledger(s)).length).toBe(n0);
+    expect(nw(a) - w0).toBe(0); expect((await ledger(s)).length).toBe(n0);
     expect(SYSTEM_CAPABILITIES).toContain('SYSTEM_RECORD_OBSERVED_VERIFICATION'); expect(SYSTEM_VERIFICATION_TIER.SYSTEM_RECORD_OBSERVED_VERIFICATION).toMatchObject({ tier: 'PAID', approval: 'PROPOSED_NOT_APPROVED' });
   }, 300000);
 
@@ -105,7 +126,7 @@ describe('R75 machine-observed verification (system step V)', () => {
     expect(stepV(r).detail).toMatch(/HUMAN_VERIFICATION_NEEDED=1/); expect(await vers(s), 'nothing recorded for a policy that requires a person').toHaveLength(0);
     expect(currentRemediation(await ledger(s)) && payloadOf<RemediationPayload>(currentRemediation(await ledger(s))!).status).toBe('OPEN');
     const need = await listHumanVerificationNeeded({ kv: a.rt.kv, governance: a.governance as never, clock: a.rt.ports.clock, config: humanPolicy() }); expect(need).toHaveLength(1); expect(need[0]).toMatchObject({ reviewItemId: s.itemId, candidateSnapshotId: run2 });
-    await a.rt.world.advance(61_000); const w0 = a.rt.world.meter.kvs.writes; await direct(s, { caps: only as never, policy: async () => humanPolicy() }); expect(a.rt.world.meter.kvs.writes - w0, 'idempotent').toBeLessThanOrEqual(0);
+    await a.rt.world.advance(61_000); const w0 = nw(a); await direct(s, { caps: only as never, policy: async () => humanPolicy() }); expect(nw(a) - w0, 'idempotent').toBeLessThanOrEqual(0);
     expect(await listHumanVerificationNeeded({ kv: a.rt.kv, governance: a.governance as never, clock: a.rt.ports.clock, config: humanPolicy() })).toHaveLength(1);
     const h = await s.g('ft_submitVerification_v1', 'remmgr', { reviewItemId: s.itemId, candidateSnapshotId: run2 }); expect(h).toMatchObject({ ok: true });
     const hv = (await vers(s)); expect(hv).toHaveLength(1);
@@ -143,12 +164,12 @@ describe('R75 machine-observed verification (system step V)', () => {
   }, 300000);
 
   it('gates: licence lapsed/unknown stops it; revoked/invalid policy and missing opt-in record nothing; a missing capability is FAILED and the other steps still run; one failing step does not stop the rest', async () => {
-    const s = await setup(); s.fix(); await s.collectAgain('av-collect-0002'); const a = s.a; const w0 = a.rt.world.meter.kvs.writes;
+    const s = await setup(); s.fix(); await s.collectAgain('av-collect-0002'); const a = s.a; const w0 = nw(a);
     for (const ent of ['UNLICENSED', 'UNKNOWN']) expect(stepV(await direct(s, { caps: only as never, entitlement: ent }))).toMatchObject({ status: 'SKIPPED', detail: 'LICENCE_NOT_ACTIVE' });
     expect(stepV(await direct(s, { caps: only as never, policy: async () => null }))).toMatchObject({ status: 'SKIPPED', detail: 'POLICY_UNAVAILABLE' });
     expect(stepV(await direct(s, { caps: only as never, policy: async () => ({ junk: 1 }) as never }))).toMatchObject({ status: 'SKIPPED', detail: 'POLICY_INVALID' });
     expect(stepV(await direct(s, { caps: only as never, optIn: async () => false }))).toMatchObject({ status: 'SKIPPED', detail: 'MONITORING_NOT_OPTED_IN' });
-    expect(a.rt.world.meter.kvs.writes - w0, 'gated: nothing written').toBe(0); expect(await vers(s)).toHaveLength(0);
+    expect(nw(a) - w0, 'gated: nothing written').toBe(0); expect(await vers(s)).toHaveLength(0);
     const noV = await direct(s, { caps: SYSTEM_CAPABILITIES.filter((c) => c !== 'SYSTEM_RECORD_OBSERVED_VERIFICATION') as never });
     expect(stepV(noV)).toMatchObject({ status: 'FAILED', detail: expect.stringMatching(/^SYSTEM_AUTHORITY_DENIED/) }); expect(noV.value!.find((x) => x.step === 'D.expireDueExceptions')!.status).toBe('DONE'); expect(await vers(s)).toHaveLength(0);
     const onlyOther = await direct(s, { caps: ['SYSTEM_EXPIRE_EXCEPTIONS'] }); expect(stepV(onlyOther).status, 'no other capability grants this one').toBe('FAILED');

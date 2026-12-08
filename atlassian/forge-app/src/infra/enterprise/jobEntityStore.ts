@@ -20,7 +20,7 @@ import { validateJobRecord, isTerminalState, type JobRecord } from '../../domain
 import { initialControl, validateControl, type InstallationControl } from '../../domain/enterprise/collection/installationControl';
 import type { CasControlResult, CasJobResult, CreateResult, InspectResult, JobStore } from '../../domain/enterprise/collection/jobStore';
 import { COLLECTION_POLICY } from '../../domain/enterprise/collection/policy';
-import { DEFAULT_FLAGS, MIN_POINTS_PER_HOUR, type FlagsRecord } from '../../domain/enterprise/collection/controlFlags';
+import { DEFAULT_FLAGS, FEATURE_SWITCHES, MIN_POINTS_PER_HOUR, type FlagsRecord } from '../../domain/enterprise/collection/controlFlags';
 import { controlRecordKey, jobEntityKey, ttlOrNull } from '../../domain/enterprise/storageKeys';
 import { isAlreadyExists } from '../kvlock';
 
@@ -72,7 +72,8 @@ export function validateFlagsRecord(input: unknown): { ok: true; value: FlagsRec
   const f = input as Record<string, unknown>;
   const keys = Object.keys(f).sort().join(',');
   const errors: string[] = [];
-  if (keys !== 'collectionEnabled,maxPointsPerHour,scheduleEnabled,schemaVersion,version') errors.push('FLAGS_INVALID_FIELDS');
+  if (keys !== 'collectionEnabled,maxPointsPerHour,scheduleEnabled,schemaVersion,version' && keys !== 'collectionEnabled,features,maxPointsPerHour,scheduleEnabled,schemaVersion,version') errors.push('FLAGS_INVALID_FIELDS');
+  if (f.features !== undefined) { const ft = f.features as Record<string, unknown>; if (!ft || typeof ft !== 'object' || Array.isArray(ft) || Object.keys(ft).sort().join(',') !== [...FEATURE_SWITCHES].sort().join(',') || FEATURE_SWITCHES.some((k) => typeof ft[k] !== 'boolean')) errors.push('FLAGS_FEATURES'); }
   if (f.schemaVersion !== 1) errors.push('FLAGS_SCHEMA_VERSION');
   if (!Number.isInteger(f.version) || (f.version as number) < 0) errors.push('FLAGS_VERSION');
   if (typeof f.collectionEnabled !== 'boolean' || typeof f.scheduleEnabled !== 'boolean') errors.push('FLAGS_BOOLEANS');

@@ -4,8 +4,8 @@
  * call and holds NO administrator authority (a scheduled invocation has no user).
  *
  * Order (each step pinned by a test):
- *   1. flags (one entity read). `collectionEnabled` false => KILL_SWITCH. `scheduleEnabled` false (the DEFAULT: an administrator opt-in) => NOT_OPTED_IN. Both return before
- *      anything else is read or written, so merging the trigger changes no customer behaviour by default.
+ *   1. flags (one entity read). `collectionEnabled` false => KILL_SWITCH. `scheduleEnabled` false (the DEFAULT: an administrator opt-in) => NOT_OPTED_IN. Both return before any
+ *      collection, job, ledger record, Jira call or optional feature (R76: only ESSENTIAL maintenance of data the installation already holds runs, see pumpMaintenance.ts).
  *   2. licence through the shared mapper (`scheduledRunGate`, server context only). UNLICENSED or UNKNOWN => zero Jira calls, zero jobs, and ONE SCHEDULE_RUN ledger record per UTC
  *      day (idempotent key: a second pump of the day collides create-only), <= 512 bytes. Whether a scheduled invocation carries `license` is UNVERIFIED: absent means unlicensed.
  *   3. deletion in progress => skip. 4. job upkeep: wake due or stalled scheduled jobs, expire jobs past their deadline, heal control claims (Lane 2 `planPump`).
@@ -33,6 +33,7 @@ import { healControl } from '../../domain/enterprise/collection/runner';
 import { isTerminalState, type JobRecord } from '../../domain/enterprise/collection/jobModel';
 import type { EntityJobStore } from './jobEntityStore';
 import { isAlreadyExists } from '../kvlock';
+import { featuresOf, type FeatureSwitches } from '../../domain/enterprise/collection/controlFlags';
 
 export const SCHEDULE_KEY = 'collect-v1';
 const LOOKBACK_SLOTS = 12;
@@ -57,8 +58,10 @@ export interface ScheduleDeps {
   planFor(contextKind: 'ADMIN_INITIATED' | 'SCHEDULED_APP', kind: 'SHALLOW' | 'FULL'): DatasetPlanLite;
   emitAudit?(e: AuditEvent): Promise<void>;
   /** R67: system maintenance run after job upkeep (publication drafts, exception expiry, re-evaluation, recurrences). Receives the entitlement the pump established. */
-  maintenance?(entitlement: EntitlementState): Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>;
+  maintenance?(entitlement: EntitlementState, mode?: MaintenanceMode): Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>;
 }
+/** R76: what the administrator allowed this invocation. `optedIn: false` = the installation never opted in to scheduled monitoring (or the collection kill switch is on): ONLY essential maintenance may run. */
+export interface MaintenanceMode { readonly optedIn: boolean; readonly features: FeatureSwitches }
 
 export type PumpOutcomeName = 'KILL_SWITCH' | 'NOT_OPTED_IN' | 'UNLICENSED' | 'DELETION_IN_PROGRESS' | 'RAN';
 export interface SchedulePumpReport {
@@ -157,11 +160,15 @@ export async function previousCommittedRunId(ledger: RunLedger, nowMs: number, t
 export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpReport> {
   const now = msOf(d.clock);
   const flags = await d.store.getFlags();
-  if (!flags.collectionEnabled) return report('KILL_SWITCH');
-  if (!flags.scheduleEnabled) return report('NOT_OPTED_IN');
-
+  const features = featuresOf(flags);
   const freshness = d.licenceFreshness === 'STALE' ? 'STALE' : 'FRESH';
-  const assessment = classifyEntitlement(readLicenseFromRequest({ context: { license: d.licenseRaw } }), now, freshness);
+  const assessment = classifyEntitlement(readLicenseFromRequest({ context: { license: d.licenseRaw } }), now, freshness);   // pure: no I/O
+  // R76: an installation that never opted in (or whose collection kill switch is on) gets NO optional work: no collection, no Jira call, no job, no ledger record, no notification, no analysis. ESSENTIAL maintenance
+  // (retention, recovery of interrupted publications, exception expiry, history anchoring: data it already holds) still runs, behind cheap idle probes, so stored evidence keeps being looked after.
+  const essentialOnly = async (outcome: PumpOutcomeName): Promise<SchedulePumpReport> => { const maintenance = d.maintenance ? await d.maintenance(assessment.state, { optedIn: false, features }) : undefined; return report(outcome, maintenance ? { maintenance } : {}); };
+  if (!flags.collectionEnabled) return essentialOnly('KILL_SWITCH');
+  if (!flags.scheduleEnabled) return essentialOnly('NOT_OPTED_IN');
+
   const gate = scheduledRunGate({ serverContext: { license: d.licenseRaw }, nowMs: now, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 }, freshness });
   // R76: a stale-but-active licence (reason LICENCE_STALE) may continue previously authorised work but never starts new paid work (licenceFreshness.ts): the pump carries on below with
   // no new admission, and maintenance receives state UNKNOWN so every PAID step is skipped while the free-floor steps still run.
@@ -170,7 +177,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
     await writeSkippedUnlicensed(d.kv, now);
     // R76: licence lapse stops PAID work only. The free-floor integrity steps (history reconciliation, draft recovery, exception expiry) still run: runPumpMaintenance skips every PAID step on this state.
     // No collection is admitted, no job is woken, no Jira call is made on this path.
-    const maintenance = d.maintenance ? await d.maintenance(assessment.state) : undefined;
+    const maintenance = d.maintenance ? await d.maintenance(assessment.state, { optedIn: true, features }) : undefined;
     return report('UNLICENSED', maintenance ? { maintenance } : {});
   }
   if (await d.deletionInProgress()) return report('DELETION_IN_PROGRESS');
@@ -199,7 +206,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   }
   await push(events);
   await healControl(d.store);
-  const maintenance = d.maintenance ? await d.maintenance(assessment.state) : undefined;
+  const maintenance = d.maintenance ? await d.maintenance(assessment.state, { optedIn: true, features }) : undefined;
 
   // 5/6. ledger upkeep, health, slot admission
   const ledger = new RunLedger(d.kv, d.clock);

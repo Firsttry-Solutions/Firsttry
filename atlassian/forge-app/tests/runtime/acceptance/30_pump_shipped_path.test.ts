@@ -65,13 +65,13 @@ describe('R76 pump: shipped scheduler path', () => {
     expect(fn.handler).toBe('enterprise/scheduled.handler'); expect(m.modules.scheduledTrigger).toHaveLength(1); expect(typeof handler).toBe('function');
   });
 
-  it('every step A, D, H, V, E, B, C is reached through the REAL handler with the production composition, and each one is capability-checked against its own system capability', async () => {
+  it('every step A, D, H, R, V, E, B, C is reached through the REAL handler with the production composition, and each one is capability-checked against its own system capability', async () => {
     const a = fresh(); await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true }, who); await collect(a, 'sp-collect-0001'); await a.rt.world.advance(2 * HOUR);
     await seedLedger(realGov(), subj(1), 5);   // the real governance store: gives H and D work to see
     H.caps.length = 0; const o = must(await shipped(a));
     expect(o.outcome).toBe('RAN');
     const names = (o.maintenance ?? []).map((m) => m.step);
-    expect(names).toEqual(['A.reconcileDrafts', 'D.expireDueExceptions', 'D.reevaluateAfterCollection', 'H.reconcileRemediationHistory', 'V.recordObservedVerification', 'E.evaluateExceptions', 'B.generateBriefings', 'C.advanceDueRecurrences']);
+    expect(names).toEqual(['A.reconcileDrafts', 'D.expireDueExceptions', 'H.reconcileRemediationHistory', 'R.enforceRetention', 'D.reevaluateAfterCollection', 'V.recordObservedVerification', 'E.evaluateExceptions', 'B.generateBriefings', 'C.advanceDueRecurrences']);
     expect(Object.keys(PUMP_STEP_TIERS).sort()).toEqual([...names].sort());
     for (const m of o.maintenance ?? []) expect(m.detail, m.step).not.toMatch(/SYSTEM_AUTHORITY_DENIED/);
     expect((o.maintenance ?? []).filter((m) => m.status === 'FAILED'), JSON.stringify(o.maintenance)).toEqual([]);
@@ -106,8 +106,8 @@ describe('R76 pump: shipped scheduler path', () => {
     const act = must(await shipped(a, LICENSE.active)); expect(act.outcome).toBe('RAN'); expect(stepOf(act, 'E.evaluateExceptions').status).toBe('DONE');
   }, 300000);
 
-  it('not opted in / kill switch behave as before: the free floor does not widen the opt-in (documented decision); deletion in progress still stops everything', async () => {
-    const a = fresh(); const o = must(await shipped(a)); expect(o.outcome).toBe('NOT_OPTED_IN'); expect(o.maintenance).toBeUndefined();
+  it('not opted in: no optional step runs (R76: essential maintenance does); deletion in progress still stops everything', async () => {
+    const a = fresh(); const o = must(await shipped(a)); expect(o.outcome).toBe('NOT_OPTED_IN'); expect((o.maintenance ?? []).filter((m) => m.status === 'DONE' && /^[VEBC]\./.test(m.step))).toEqual([]);   // R76: essential maintenance only; see 31_monitoring_switches
   });
 });
 

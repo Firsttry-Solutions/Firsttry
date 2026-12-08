@@ -26,7 +26,7 @@ const fresh = () => makeAcceptance({ identity: 'ON', tenant: customSpec('small',
 async function collect(a: any, req: string): Promise<string> { let r: any; for (let i = 0; i < 60; i++) { r = await a.call('ft_startCollectionJob_v1', { clientRequestId: req, collectionKind: 'FULL' }, who('admin')); if (r?.data?.job?.terminal) break; await a.rt.world.advance(30_000); } expect(r.data.job.state).toBe('COMMITTED'); return r.data.job.jobId as string; }
 function handlerOf(a: any) {
   const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));
-  return createScheduledHandler(() => a.rt.ports, (ports, ctx) => (entitlement) => runPumpMaintenance({ system: createSystemAuthority({ sealer, tenantId: normalizeInstallation((ctx as { cloudId?: unknown }).cloudId), invocationId: sealer.seal('invocation:pumpcache') as never, clock: ports.clock } as never), kv: ports.kv, clock: ports.clock, governance: a.governance as never, campaigns: createCampaignKv(ports.kv), entitlement } as never) as never);
+  return createScheduledHandler(() => a.rt.ports, (ports, ctx) => (entitlement, mode) => runPumpMaintenance({ ...(mode ? { mode } : {}), system: createSystemAuthority({ sealer, tenantId: normalizeInstallation((ctx as { cloudId?: unknown }).cloudId), invocationId: sealer.seal('invocation:pumpcache') as never, clock: ports.clock } as never), kv: ports.kv, clock: ports.clock, governance: a.governance as never, campaigns: createCampaignKv(ports.kv), entitlement } as never) as never);
 }
 const pump = async (a: any, h: any) => { const out: any = await a.rt.world.runAsync(() => h({}, { cloudId: CLOUD }), { limitMs: 55_000 }); return out.value as { outcome: string; maintenance?: Array<{ step: string; status: string; detail: string }> }; };
 const step = (r: any, name: string) => (r.maintenance ?? []).find((m: any) => m.step === name);
@@ -106,10 +106,10 @@ describe('idle-pump early exits do not skip real work', () => {
 
   it('gating is decided before the maintenance: opted out or kill switch gives no maintenance; opting in again runs it', async () => {
     const a = fresh(); const h = handlerOf(a);
-    expect(await pump(a, h)).toMatchObject({ outcome: 'NOT_OPTED_IN' });
+    const never = await pump(a, h); expect(never).toMatchObject({ outcome: 'NOT_OPTED_IN' }); for (const m of never.maintenance ?? []) { if (/^[VEBC]\./.test(m.step) || m.step === 'D.reevaluateAfterCollection') expect(m, m.step).toMatchObject({ status: 'SKIPPED', detail: 'NOT_OPTED_IN' }); }   // R76: only essential maintenance for an installation that never opted in
     await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true }, who('admin'));
     const on = await pump(a, h); expect(on.outcome).toBe('RAN'); expect((on.maintenance ?? []).length).toBeGreaterThan(0);
     const fl: any = await a.call('ft_setCollectionFlags_v1', { expectedVersion: 1, collectionEnabled: false }, who('admin'));
-    const off = await pump(a, h); expect(fl.ok, JSON.stringify(fl).slice(0, 200)).toBe(true); expect(off.outcome).toBe('KILL_SWITCH'); expect(off.maintenance).toBeUndefined();
+    const off = await pump(a, h); expect(fl.ok, JSON.stringify(fl).slice(0, 200)).toBe(true); expect(off.outcome).toBe('KILL_SWITCH'); for (const m of off.maintenance ?? []) { if (/^[DVEBC]\.(reevaluate|record|evaluate|generate|advance)/.test(m.step)) expect(m, m.step).toMatchObject({ status: 'SKIPPED', detail: 'NOT_OPTED_IN' }); }   // R76: the kill switch stops every OPTIONAL step; essential maintenance still runs
   }, 120000);
 });

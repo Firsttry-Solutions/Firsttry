@@ -10,10 +10,14 @@
  *   H  reconcileRemediationHistory R75: stored remediation link ledgers -> formal history anchoring (SYSTEM_RECONCILE_REMEDIATION_HISTORY; bounded page + cursor; heals divergence, no Jira)
  *   V  recordObservedVerification R75: stored fresh evidence -> MACHINE_OBSERVED VERIFICATION (SYSTEM_RECORD_OBSERVED_VERIFICATION; paid; PROPOSED, NOT APPROVED); after D so a recurrence is handled first
  *   C  advanceDueRecurrences     materialise due next campaign instances (entitlement-gated, no actor)
+ *   R  enforceRetention          R76: bounded, fenced retention sweep of expired evidence (SYSTEM_ENFORCE_RETENTION; FREE FLOOR; at most once per day; no Jira)
+ * R76 ESSENTIAL versus OPTIONAL: the FREE_FLOOR steps (A, D.expire, H, R) maintain data the installation ALREADY holds and run for every installation, opted in or not, licensed or lapsed, switch on or off.
+ * The PAID steps (D.reevaluate, V, E, B, C) create NEW analysis, verification, briefings or campaign instances: they run only when the administrator opted in to scheduled monitoring (flags.scheduleEnabled),
+ * the feature's own switch is on (flags.features), and the licence is active. Order: essential steps first, then optional ones (a step deferred by the time budget is promoted first next pump).
  * R67 SYSTEM authority: each step requires its OWN system capability (SYSTEM_RECONCILE_DRAFTS, SYSTEM_EXPIRE_EXCEPTIONS, SYSTEM_REEVALUATE, SYSTEM_EVALUATE_EXCEPTIONS, SYSTEM_GENERATE_BRIEFINGS, SYSTEM_RECONCILE_REMEDIATION_HISTORY, SYSTEM_ADVANCE_RECURRENCE) from a sealed
  * SystemContext issued for this invocation (no user, no asUser, no administrator check, no human capability); a step without it is reported FAILED and does not run.
  */
-import type { KvStore } from '../../domain/enterprise/kvPort';
+import { LIST_PAGE_SIZE, type KvStore } from '../../domain/enterprise/kvPort';
 import type { AuthSealer, AuthVerifier, Clock, EntitlementState, SystemCapability } from '../../domain/enterprise/sharedContracts';
 import { SYSTEM_CAPABILITIES } from '../../domain/enterprise/sharedContracts';
 import { authorizeSystem, issueSystemContext } from '../../domain/enterprise/decisions/authz';
@@ -32,6 +36,9 @@ import { advanceDueRecurrences } from '../../resolvers/enterprise/modules/campai
 import { reconcileHistoryStep } from './historyPumpStep';
 import { autoVerificationStep, readHumanVerificationList } from './autoVerificationStep';
 import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
+import { DEFAULT_FEATURES, type FeatureSwitches, type FeatureSwitchName } from '../../domain/enterprise/collection/controlFlags';
+import { executeRetentionSweep } from './retentionSweep';
+import { failureCodeOf, foldStatus, readPumpStatus, writePumpStatus, type PumpStatusRecord } from './pumpStatus';
 
 /** What the maintenance steps ask before they run. `require` returns null when the sealed system context of THIS invocation carries the capability, else the denial reason. */
 export interface SystemAuthority { require(capability: SystemCapability): string | null }
@@ -56,6 +63,13 @@ export interface PumpMaintenancePorts {
   readonly describeRun?: GovernanceStepPorts['describeRun'];
   /** Lease window after which a DRAFT publication is reconciled (default 10 minutes). */
   readonly leaseWindowMs?: number;
+  /**
+   * R76: what the administrator allowed for THIS invocation (from the stored flags the pump already read). Absent = opted in with every switch on (direct callers and older harnesses). `optedIn: false`
+   * (the installation never opted in to scheduled monitoring, or the collection kill switch is on): only ESSENTIAL (FREE_FLOOR) steps run; every optional step is SKIPPED before it reads anything.
+   */
+  readonly mode?: { readonly optedIn: boolean; readonly features: FeatureSwitches };
+  /** R76: wall-clock budget of the whole maintenance (default 40 s of the 55 s scheduled limit). Optional steps not started inside it are SKIPPED `TIME_BUDGET` and promoted first next pump. */
+  readonly stepBudgetMs?: number;
 }
 export type StepResult = { readonly step: string; readonly status: 'DONE' | 'SKIPPED' | 'FAILED'; readonly detail: string };
 
@@ -66,25 +80,33 @@ export type StepResult = { readonly step: string; readonly status: 'DONE' | 'SKI
  */
 export type PumpStepTier = 'FREE_FLOOR' | 'PAID';
 export const PUMP_STEP_TIERS = Object.freeze({
+  'R.enforceRetention': Object.freeze({ capability: 'SYSTEM_ENFORCE_RETENTION', tier: 'FREE_FLOOR' }),                     // R76: expiry of evidence past the audit period; the platform TTL is primary, this removes what it does not reach
   'A.reconcileDrafts': Object.freeze({ capability: 'SYSTEM_RECONCILE_DRAFTS', tier: 'FREE_FLOOR' }),                       // finish/abandon interrupted publication drafts of existing evidence
   'D.expireDueExceptions': Object.freeze({ capability: 'SYSTEM_EXPIRE_EXCEPTIONS', tier: 'FREE_FLOOR' }),                 // an expired exception must stop suppressing: consistency of existing records
-  'D.reevaluateAfterCollection': Object.freeze({ capability: 'SYSTEM_REEVALUATE', tier: 'PAID' }),                          // evaluation of verified outcomes against new evidence
+  'D.reevaluateAfterCollection': Object.freeze({ capability: 'SYSTEM_REEVALUATE', tier: 'PAID', feature: 'reevaluation' }),                          // evaluation of verified outcomes against new evidence
   'H.reconcileRemediationHistory': Object.freeze({ capability: 'SYSTEM_RECONCILE_REMEDIATION_HISTORY', tier: 'FREE_FLOOR' }), // integrity healing of existing history, no Jira, no new judgement
-  'V.recordObservedVerification': Object.freeze({ capability: 'SYSTEM_RECORD_OBSERVED_VERIFICATION', tier: 'PAID' }),
-  'E.evaluateExceptions': Object.freeze({ capability: 'SYSTEM_EVALUATE_EXCEPTIONS', tier: 'PAID' }),
-  'B.generateBriefings': Object.freeze({ capability: 'SYSTEM_GENERATE_BRIEFINGS', tier: 'PAID' }),
-  'C.advanceDueRecurrences': Object.freeze({ capability: 'SYSTEM_ADVANCE_RECURRENCE', tier: 'PAID' }),
-} as const satisfies Record<string, { capability: SystemCapability; tier: PumpStepTier }>);
+  'V.recordObservedVerification': Object.freeze({ capability: 'SYSTEM_RECORD_OBSERVED_VERIFICATION', tier: 'PAID', feature: 'remediationVerification' }),
+  'E.evaluateExceptions': Object.freeze({ capability: 'SYSTEM_EVALUATE_EXCEPTIONS', tier: 'PAID', feature: 'exceptionEvaluation' }),
+  'B.generateBriefings': Object.freeze({ capability: 'SYSTEM_GENERATE_BRIEFINGS', tier: 'PAID', feature: 'briefingGeneration' }),
+  'C.advanceDueRecurrences': Object.freeze({ capability: 'SYSTEM_ADVANCE_RECURRENCE', tier: 'PAID', feature: 'campaignRecurrence' }),
+} as const satisfies Record<string, { capability: SystemCapability; tier: PumpStepTier; feature?: FeatureSwitchName }>);
+/** ESSENTIAL = maintains data the installation already holds (FREE_FLOOR); OPTIONAL = creates new analysis or work (PAID). A PAID step with a `feature` is also gated by that administrator switch. */
+export const isEssentialStep = (name: PumpStepName): boolean => PUMP_STEP_TIERS[name].tier === 'FREE_FLOOR';
 type PumpStepName = keyof typeof PUMP_STEP_TIERS;
 const paidAllowed = (e: EntitlementState): boolean => e === 'LICENSED' || e === 'TRIAL';
 
-async function step(name: PumpStepName, p: { system: SystemAuthority; entitlement: EntitlementState }, f: () => Promise<StepBody>): Promise<StepResult> {
-  const { capability, tier } = PUMP_STEP_TIERS[name];
-  const denied = p.system.require(capability);
-  if (denied !== null) return { step: name, status: 'FAILED', detail: `SYSTEM_AUTHORITY_DENIED:${denied}` };
-  if (tier === 'PAID' && !paidAllowed(p.entitlement)) return { step: name, status: 'SKIPPED', detail: 'LICENCE_NOT_ACTIVE' };   // paid step after a lapse: nothing read, nothing written
-  try { const r = await f(); return r === null ? { step: name, status: 'SKIPPED', detail: 'NOT_APPLICABLE' } : typeof r === 'object' ? { step: name, status: 'SKIPPED', detail: r.skip } : { step: name, status: 'DONE', detail: r }; }
-  catch (e) { return { step: name, status: 'FAILED', detail: e instanceof Error ? `${e.name}:${e.message.slice(0, 120)}` : 'UNKNOWN' }; }   // reported in the summary, not swallowed
+async function step(name: PumpStepName, p: { system: SystemAuthority; entitlement: EntitlementState; mode?: PumpMaintenancePorts['mode'] }, f: () => Promise<StepBody>, before?: () => Promise<void>): Promise<StepResult & { code?: string }> {
+  const row = PUMP_STEP_TIERS[name] as { capability: SystemCapability; tier: PumpStepTier; feature?: FeatureSwitchName };
+  const denied = p.system.require(row.capability);
+  if (denied !== null) return { step: name, status: 'FAILED', detail: `SYSTEM_AUTHORITY_DENIED:${denied}`, code: 'SYSTEM_AUTHORITY_DENIED' };
+  if (row.tier === 'PAID') {   // optional work: never for an installation that did not opt in, never with its switch off, never after a lapse; nothing read, nothing written
+    const mode = p.mode ?? { optedIn: true, features: DEFAULT_FEATURES };
+    if (!mode.optedIn) return { step: name, status: 'SKIPPED', detail: 'NOT_OPTED_IN' };
+    if (row.feature !== undefined && mode.features[row.feature] !== true) return { step: name, status: 'SKIPPED', detail: `FEATURE_OFF:${row.feature}` };
+    if (!paidAllowed(p.entitlement)) return { step: name, status: 'SKIPPED', detail: 'LICENCE_NOT_ACTIVE' };
+  }
+  try { if (before) await before(); const r = await f(); return r === null ? { step: name, status: 'SKIPPED', detail: 'NOT_APPLICABLE' } : typeof r === 'object' ? { step: name, status: 'SKIPPED', detail: r.skip } : { step: name, status: 'DONE', detail: r }; }
+  catch (e) { return { step: name, status: 'FAILED', detail: e instanceof Error ? `${e.name}:${e.message.slice(0, 120)}` : 'UNKNOWN', code: failureCodeOf(e) }; }   // reported in the summary and in the status record, not swallowed
 }
 
 /**
@@ -144,37 +166,84 @@ export function memoizeReads(kv: KvStore): KvStore {
   };
 }
 
+type Planned = { name: PumpStepName; run: () => Promise<StepBody> };
+const RETENTION_EVERY_MS = 86_400_000;
+
 export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<StepResult[]> {
   const p: PumpMaintenancePorts = { ...p0, kv: memoizeReads(p0.kv) };
-  const out: StepResult[] = [];
-  out.push(await step('A.reconcileDrafts', p, async () => {
-    const lease = await acquireLeaseFence('pump-reconcile', p.clock);
-    if (!lease.acquired) return null;
-    try { const r = await reconcileDrafts({ kv: p.kv, fence: lease.fence, chain: createChainPort({ clock: p.clock }), clock: p.clock }, { leaseWindowMs: p.leaseWindowMs ?? 600_000 }); return `scanned=${r.scanned} finished=${r.finished} abandoned=${r.abandoned}`; }
-    finally { await lease.release(); }
-  }));
-  // order: A, D (exceptions, re-evaluation), H (history anchoring, needs only governance), V (auto verification), E, B, C
-  const historyStep = async (): Promise<void> => { if (p.governance) { const g = p.governance; out.push(await step('H.reconcileRemediationHistory', p, () => reconcileHistoryStep({ kv: p.kv, governance: g, clock: p.clock }))); } };
-  if (p.governance && p.campaigns) {
-    const rt = { kv: p.kv, clock: p.clock, governance: p.governance, campaigns: p.campaigns };
-    out.push(await step('D.expireDueExceptions', p, async () => { const r = await expireDueExceptions(rt, p.clock.nowMs()); return `scanned=${r.scanned} applied=${r.applied.length}`; }));
-    out.push(await step('D.reevaluateAfterCollection', p, async () => {
-      // Idle path: with no campaign there is no review item to re-evaluate, so the job family is not even scanned.
-      if ((await p.campaigns.listKeys(CAMPAIGN_HEAD_PREFIX, null, 1)).keys.length === 0) return null;
-      const run = await latestCommittedRun(p.kv); if (run === null) return null;
-      const r = await reevaluateAfterCollection(rt, run); return `scanned=${r.scanned} applied=${r.applied.length} triggers=${r.triggers.length}`;
-    }));
-    await historyStep();
-    out.push(await step('V.recordObservedVerification', p, () => autoVerificationStep({ ...rt, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), ...(p.verificationPolicy ? { policy: p.verificationPolicy } : {}), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.hasCorrectiveLink ? { hasCorrectiveLink: p.hasCorrectiveLink } : {}) })));
-  } else { out.push({ step: 'D.maintenance', status: 'SKIPPED', detail: 'GOVERNANCE_OR_CAMPAIGN_PORT_ABSENT' }); await historyStep(); }
-  // R74: independent of D (they need no governance or campaign port): each step has its own capability, gate and failure isolation; E before B so a briefing sees the ledger of the same pump.
-  const gp: GovernanceStepPorts = { kv: p.kv, clock: p.clock, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), newestRunHint: () => newestCommittedRunHint(p.kv), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.describeRun ? { describeRun: p.describeRun } : {}),
-    // R76: the briefing's "awaiting independent verification" section reads the SAME revalidated list as the gadget (stored evidence and ledger only)
-    ...(p.governance && p.campaigns ? { humanVerification: humanVerificationReader({ kv: p.kv, clock: p.clock, governance: p.governance, campaigns: p.campaigns, policy: p.verificationPolicy, hasCorrectiveLink: p.hasCorrectiveLink }) } : {}) };
-  out.push(await step('E.evaluateExceptions', p, () => evaluateExceptionsStep(gp)));
-  out.push(await step('B.generateBriefings', p, () => generateBriefingsStep(gp)));
-  out.push(await step('C.advanceDueRecurrences', p, async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createCompositeEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; }));
-  return out;
+  const started = p.clock.nowMs(); const budgetMs = p.stepBudgetMs ?? 40_000;
+  const out: Array<StepResult & { code?: string }> = [];
+  let status: PumpStatusRecord | null = null; const cursors: Record<string, string | null> = {};
+  // The status record is read lazily, by the first step that passed its authority and gates: with no established tenant, or for an installation with nothing to run, nothing extra is touched.
+  let statusRead = false; const loadStatus = async (): Promise<void> => { if (statusRead) return; statusRead = true; try { status = await readPumpStatus(p.kv); } catch (e) { out.push({ step: 'S.pumpStatus', status: 'FAILED', detail: `READ:${failureCodeOf(e)}`, code: failureCodeOf(e) }); } };
+  const gov = p.governance; const camp = p.campaigns;
+  const rt = gov && camp ? { kv: p.kv, clock: p.clock, governance: gov, campaigns: camp } : null;
+
+  // ---- ESSENTIAL (FREE_FLOOR): maintain what the installation already holds; run whatever the opt-in, switches or licence say --------------------------------------------------------------
+  const essential: Planned[] = [
+    { name: 'A.reconcileDrafts', run: async () => {
+      // Idle probe: no job record at all = nothing to reconcile, no lease taken. The scan is paged: the next-page cursor is PERSISTED (status record) so a draft behind many committed runs is reached, not re-skipped every pump.
+      const from = status?.steps['A.reconcileDrafts']?.cursor ?? null;
+      if (from === null && (await p.kv.list(KEY_FAMILIES.JOB_STATE.prefix, null, LIST_PAGE_SIZE)).keys.length === 0) { cursors['A.reconcileDrafts'] = null; return null; }   // same page the reconciliation reads: the per-invocation memo serves it once
+      const lease = await acquireLeaseFence('pump-reconcile', p.clock);
+      if (!lease.acquired) return { skip: 'LEASE_HELD' };
+      try {
+        const r = await reconcileDrafts({ kv: p.kv, fence: lease.fence, chain: createChainPort({ clock: p.clock }), clock: p.clock }, { leaseWindowMs: p.leaseWindowMs ?? 600_000, maxJobs: LIST_PAGE_SIZE,   // one listing page per pump (the resume cursor of reconcileDrafts is page-aligned)
+           ...(from !== null ? { cursor: from } : {}) });
+        cursors['A.reconcileDrafts'] = r.stoppedBy === 'DONE' ? null : r.nextCursor;
+        if (r.stoppedBy === 'RATE_LIMITED') throw Object.assign(new Error('RATE_LIMITED'), { code: 'RATE_LIMITED' });
+        return `scanned=${r.scanned} finished=${r.finished} abandoned=${r.abandoned}${r.stoppedBy === 'BUDGET' ? ' more=true' : ''}`;
+      } finally { await lease.release(); }
+    } },
+    ...(rt ? [{ name: 'D.expireDueExceptions' as const, run: async () => { const r = await expireDueExceptions(rt, p.clock.nowMs()); return `scanned=${r.scanned} applied=${r.applied.length}`; } }] : []),
+    ...(gov ? [{ name: 'H.reconcileRemediationHistory' as const, run: () => reconcileHistoryStep({ kv: p.kv, governance: gov, clock: p.clock }) }] : []),
+    { name: 'R.enforceRetention', run: async () => {
+      // At most once a day (the platform TTL is primary): the due time is the last success in the status record, so an idle installation reads nothing else.
+      const last = status?.steps['R.enforceRetention']?.lastSuccessAtUtc; if (last && p.clock.nowMs() - Date.parse(last) < RETENTION_EVERY_MS) return { skip: 'NOT_DUE' };
+      const lease = await acquireLeaseFence('pump-retention', p.clock); if (!lease.acquired) return { skip: 'LEASE_HELD' };
+      try {
+        const r = await executeRetentionSweep(p.kv, { fence: lease.fence, clock: p.clock }, {}, { maxKeys: 200 });
+        if (r.status === 'RATE_LIMITED') throw Object.assign(new Error('RATE_LIMITED'), { code: 'RATE_LIMITED' });
+        if (r.status === 'REFUSED') { if (r.code === 'DELETION_IN_PROGRESS') return { skip: 'DELETION_IN_PROGRESS' }; throw new Error(`RETENTION_REFUSED:${r.code}`); }
+        return `deleted=${r.deleted} complete=${r.complete}`;
+      } finally { await lease.release(); }
+    } },
+  ];
+  // ---- OPTIONAL (PAID): new analysis / verification / briefings / campaign instances; opt-in + switch + licence gated in step() -----------------------------------------------------------------
+  const optional: Planned[] = [
+    ...(rt ? [
+      { name: 'D.reevaluateAfterCollection' as const, run: async () => {
+        // Idle path: with no campaign there is no review item to re-evaluate, so the job family is not even scanned.
+        if ((await rt.campaigns.listKeys(CAMPAIGN_HEAD_PREFIX, null, 1)).keys.length === 0) return null;
+        const run = await latestCommittedRun(p.kv); if (run === null) return null;
+        const r = await reevaluateAfterCollection(rt, run); return `scanned=${r.scanned} applied=${r.applied.length} triggers=${r.triggers.length}`;
+      } },
+      { name: 'V.recordObservedVerification' as const, run: () => autoVerificationStep({ ...rt, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), ...(p.verificationPolicy ? { policy: p.verificationPolicy } : {}), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.hasCorrectiveLink ? { hasCorrectiveLink: p.hasCorrectiveLink } : {}) }) },
+    ] : []),
+    // R74: independent of D (they need no governance or campaign port): each step has its own capability, gate and failure isolation; E before B so a briefing sees the ledger of the same pump.
+    { name: 'E.evaluateExceptions', run: () => evaluateExceptionsStep(gp()) },
+    { name: 'B.generateBriefings', run: () => generateBriefingsStep(gp()) },
+    { name: 'C.advanceDueRecurrences', run: async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createCompositeEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; } },
+  ];
+  function gp(): GovernanceStepPorts {
+    return { kv: p.kv, clock: p.clock, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), newestRunHint: () => newestCommittedRunHint(p.kv), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.describeRun ? { describeRun: p.describeRun } : {}),
+      // R76: the briefing's "awaiting independent verification" section reads the SAME revalidated list as the gadget (stored evidence and ledger only)
+      ...(gov && camp ? { humanVerification: humanVerificationReader({ kv: p.kv, clock: p.clock, governance: gov, campaigns: camp, policy: p.verificationPolicy, hasCorrectiveLink: p.hasCorrectiveLink }) } : {}) };
+  }
+
+  for (const s of essential) { out.push(await step(s.name, p, s.run, loadStatus)); if (s.name === 'A.reconcileDrafts' && !rt) out.push({ step: 'D.maintenance', status: 'SKIPPED', detail: 'GOVERNANCE_OR_CAMPAIGN_PORT_ABSENT' }); }
+  // Fairness across steps: an optional step that the time budget cut off last pump goes first this pump (registry order inside each group, so D precedes V and E precedes B).
+  const deferredBefore = new Set(status?.deferred ?? []); const order = [...optional.filter((s) => deferredBefore.has(s.name)), ...optional.filter((s) => !deferredBefore.has(s.name))];
+  const deferred: string[] = [];
+  for (const s of order) {
+    if ((p.mode?.optedIn ?? true) && p.clock.nowMs() - started > budgetMs) { deferred.push(s.name); out.push({ step: s.name, status: 'SKIPPED', detail: 'TIME_BUDGET' }); continue; }
+    out.push(await step(s.name, p, s.run, loadStatus));
+  }
+  if (status !== null) {
+    try { const { next, changed } = foldStatus(status, out, new Date(p.clock.nowMs()).toISOString(), cursors, deferred); if (changed) await writePumpStatus(p.kv, next); }
+    catch (e) { out.push({ step: 'S.pumpStatus', status: 'FAILED', detail: `WRITE:${failureCodeOf(e)}`, code: failureCodeOf(e) }); }   // the visibility record itself failing is reported, never hidden
+  }
+  return out.map(({ step: st, status: sx, detail }) => ({ step: st, status: sx, detail }));
 }
 
 /** R76: adapts the revalidated human-verification list to the briefing reader (evidence reference per row; an item without prepared evidence is not a row). */

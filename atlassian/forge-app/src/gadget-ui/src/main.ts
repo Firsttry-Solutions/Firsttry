@@ -358,6 +358,7 @@ import './snapshot_ui/snapshot_ui.css';
 import { renderEnterpriseGovernancePanel as EnterpriseGovernancePanel } from './components/EnterpriseGovernancePanel';
 import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
 import { renderCollectionPreflight } from './components/CollectionPreflightPanel';
+import { renderMonitoringSwitches } from './components/MonitoringSwitchesPanel';
 import { renderReview } from './components/ReviewPanel';
 import { renderReviewToolbar } from './components/ReviewToolbar';
 import { renderRemediationSection } from './components/RemediationSection';
@@ -3415,7 +3416,7 @@ async function proceedWithBoot() {
                 const _cgHost = document.createElement('div');
                 _cgHost.id = 'ft-collection-guidance-mount';
                 _ftEclMount.appendChild(_cgHost);
-                let _frStatus: HTMLElement | null = null;
+                let _frStatus: HTMLElement | null = null; let _monMsg = '';
                 let _showAll: (() => void) | null = null; let _takeSnapshot: (() => void) | null = null;
                 const _cgLoad = async (): Promise<void> => {
                     const r = await safeInvoke('ft_getCollectionStatus_v1', {}, FT_UI_REQ_ID);
@@ -3450,7 +3451,15 @@ async function proceedWithBoot() {
                         })().catch(() => { if (_frStatus) _frStatus.textContent = 'The export could not be completed. Nothing was downloaded.'; }); },
                     }) : null;
                     _frStatus = guide ? guide.status : null;
-                    _cgHost.replaceChildren(...(guide ? [guide.root] : []), ...(node ? [node] : []));
+                    // Monitoring switches (R76): the server's switch catalogue and the pump's failure status; a change goes to the server, which authorises, audits and applies it.
+                    const _monVersion = r && r.ok && r.data && r.data.flags ? r.data.flags.version : null;
+                    const _mon = r && r.ok && r.data && _monVersion !== null ? renderMonitoringSwitches(r.data.monitoring, { onChange: (patch) => { void (async () => {
+                        const res = await safeInvoke('ft_setCollectionFlags_v1', { expectedVersion: _monVersion, ...patch }, FT_UI_REQ_ID);
+                        _monMsg = res && res.ok ? 'Saved. The change applies from the next scheduled run.' : String((res && (res.nextStep || res.reason || res.message)) || 'The change could not be saved.');
+                        await _cgLoad();
+                    })().catch(() => { _monMsg = 'The change could not be saved.'; void _cgLoad(); }); } }) : null;
+                    if (_mon && _monMsg) { _mon.status.textContent = _monMsg; _monMsg = ''; }
+                    _cgHost.replaceChildren(...(guide ? [guide.root] : []), ...(_mon ? [_mon.root] : []), ...(node ? [node] : []));
                 };
                 void _cgLoad().catch(() => { _cgHost.replaceChildren(); });
                 // Administrator reviews: a view picker, saved views, the inventory file, the before/after report and a file comparison. On request only; every display is server-built.

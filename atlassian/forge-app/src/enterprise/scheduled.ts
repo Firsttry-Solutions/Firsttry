@@ -3,7 +3,7 @@
  * installation is licensed; it makes no Jira call and has no administrator authority. See infra/enterprise/scheduleRuntime.ts for the order of steps.
  */
 import { buildCollectionRuntime } from '../infra/enterprise/collectionRuntime';
-import { runScheduledPump } from '../infra/enterprise/scheduleRuntime';
+import { runScheduledPump, type MaintenanceMode } from '../infra/enterprise/scheduleRuntime';
 import type { CollectionPorts } from '../infra/enterprise/collectionRuntime';
 import type { EntitlementState } from '../domain/enterprise/sharedContracts';
 import { createSystemAuthority, runPumpMaintenance } from '../infra/enterprise/pumpMaintenance';
@@ -22,7 +22,7 @@ import { withLicenceFallback } from '../infra/enterprise/licenceComposition';
 import { LICENCE_FALLBACK_BUILD } from '../infra/enterprise/licenceBuildConfig';
 import { forgeRequestAtlassian } from '../infra/enterprise/licenceForge';
 
-export function createScheduledHandler(portsFor: (context: unknown) => CollectionPorts | Promise<CollectionPorts>, maintenanceFor?: (ports: CollectionPorts, context: unknown) => ((entitlement: EntitlementState) => Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>)) {
+export function createScheduledHandler(portsFor: (context: unknown) => CollectionPorts | Promise<CollectionPorts>, maintenanceFor?: (ports: CollectionPorts, context: unknown) => ((entitlement: EntitlementState, mode?: MaintenanceMode) => Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>)) {
   return async (_event: unknown, context: unknown) => {
     const ports = await portsFor(context);
     const rt = buildCollectionRuntime(ports, { budgetKind: 'PUMP', contextKind: 'SCHEDULED_APP' });
@@ -39,12 +39,12 @@ export function createScheduledHandler(portsFor: (context: unknown) => Collectio
  * R76: `composeMaintenance` is the ONE place the pump's ports are composed (sealed per-invocation system authority, verification policy seam, read-only corrective-link port over the stored remediation
  * ledger); the shipped entry supplies the Forge-bound governance store, tests may supply the harness store.
  */
-export const composeMaintenance = (ports: CollectionPorts, context: unknown, governance: GovernanceStore) => (entitlement: EntitlementState) => {
+export const composeMaintenance = (ports: CollectionPorts, context: unknown, governance: GovernanceStore) => (entitlement: EntitlementState, mode?: MaintenanceMode) => {
   const c = (context ?? {}) as { cloudId?: unknown; installContext?: unknown };
   const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));   // per-invocation CSPRNG key; nothing persisted
   const system = createSystemAuthority({ sealer, tenantId: normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext), invocationId: sealer.seal('invocation-id:v1').slice(0, 32), clock: ports.clock });
   const campaigns = createCampaignKv(ports.kv);
-  return runPumpMaintenance({ system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, verificationPolicy: currentVerificationPolicy, hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
+  return runPumpMaintenance({ system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, ...(mode ? { mode } : {}), verificationPolicy: currentVerificationPolicy, hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
 };
 const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
 

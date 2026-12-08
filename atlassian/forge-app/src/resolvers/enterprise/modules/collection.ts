@@ -8,7 +8,8 @@
  *   ft_getCollectionJobStatus_v1   ADMIN         VIEW_EVIDENCE   state, progress per dataset, resume time, points, last error code of one job.
  *   ft_getCollectionStatus_v1      ADMIN         VIEW_EVIDENCE   per-dataset coverage and freshness of the last committed scheduled run, scheduler health (last success, failures, next expected run),
  *                                                          quota wait, flags, indicators. A stale or partial state never reads as complete.
- *   ft_setCollectionFlags_v1       ADMIN_LICENSED CONFIGURE kill switches and the schedule opt-in (default OFF), version compare-and-set, audited.
+ *   ft_setCollectionFlags_v1       ADMIN_LICENSED CONFIGURE kill switches, the schedule opt-in (default OFF) and (R76) the per-feature monitoring switches `features`, version compare-and-set, audited.
+ *                                                          ft_getCollectionStatus_v1 also returns `monitoring` (server-built switch catalogue and the pump's per-step failure status).
  * Actors are NONE in every audit event: persisting an identity is not approved (the job record carries no actor either).
  */
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
@@ -32,6 +33,8 @@ import { buildCollectionRuntime, type CollectionPorts } from '../../../infra/ent
 import { RunLedger, SCHEDULE_KEY } from '../../../infra/enterprise/scheduleRuntime';
 import { coverageRecordsOfRun } from '../../../infra/enterprise/collectionEvaluation';
 import type { RunLedgerPayload } from '../../../domain/enterprise/collection/scheduling';
+import { monitoringView, readPumpStatus } from '../../../infra/enterprise/pumpStatus';
+import { featuresOf } from '../../../domain/enterprise/collection/controlFlags';
 
 export type CollectionPortsProvider = (request: unknown, call: EnterpriseCall) => CollectionPorts;
 /** An administrator job is driven in this invocation; nothing may wake the (app-only) consumer for it. */
@@ -91,7 +94,7 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const health = flags.scheduleEnabled ? analyzeRunLedger({ records, config: { ...DEFAULT_SCHEDULE_CONFIG, enabled: true }, assignment, nowMs, enabledSinceMs: first ?? latestSlotStart(nowMs, assignment), entitlement, killSwitch: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }, startedStaleAfterMs: 78 * 3_600_000 }) : null;
     const view = collectionStatusView({ records: lastRunId ? await coverageRecordsOfRun(ports.kv, lastRunId) : [], rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs, scheduler: health, control });
     const active = (await rt.store.listActiveJobs(20)).map((j) => toJobStatus(j, nowMs));
-    return good(call, { view, scheduleKey: SCHEDULE_KEY, flags: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled, maxPointsPerHour: flags.maxPointsPerHour, version: flags.version }, lastSuccessAtUtc: health?.lastSuccessAtUtc ?? null, consecutiveFailures: health?.consecutiveFailures ?? 0, nextExpectedSlotUtc: health?.nextExpectedSlotUtc ?? null, schedulerState: health?.state ?? 'DISABLED', activeJobs: active, lastCommittedRunId: lastRunId });
+    return good(call, { view, scheduleKey: SCHEDULE_KEY, flags: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled, maxPointsPerHour: flags.maxPointsPerHour, version: flags.version, features: featuresOf(flags) }, monitoring: monitoringView(flags, await readPumpStatus(ports.kv)), lastSuccessAtUtc: health?.lastSuccessAtUtc ?? null, consecutiveFailures: health?.consecutiveFailures ?? 0, nextExpectedSlotUtc: health?.nextExpectedSlotUtc ?? null, schedulerState: health?.state ?? 'DISABLED', activeJobs: active, lastCommittedRunId: lastRunId });
   };
 
   /** First-run preflight (UX-002): derived from the status this module already computes plus the central guard's verified facts; reads no Jira data. */

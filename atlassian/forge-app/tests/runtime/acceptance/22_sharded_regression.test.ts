@@ -153,9 +153,9 @@ describe('sharded verification, regression and run comparison', () => {
     expect(await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true }, who('admin'))).toMatchObject({ ok: true });
     const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));
     const CLOUD = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
-    const handler = createScheduledHandler(() => a.rt.ports, (ports, ctx) => (entitlement) => {
+    const handler = createScheduledHandler(() => a.rt.ports, (ports, ctx) => (entitlement, mode) => {
       const system = createSystemAuthority({ sealer, tenantId: normalizeInstallation((ctx as { cloudId?: unknown }).cloudId), invocationId: sealer.seal('invocation-id:v1').slice(0, 32), clock: ports.clock });
-      return runPumpMaintenance({ system, kv: ports.kv, clock: ports.clock, entitlement, governance: a.governance as never, campaigns: createCampaignKv(ports.kv) });
+      return runPumpMaintenance({ ...(mode ? { mode } : {}), system, kv: ports.kv, clock: ports.clock, entitlement, governance: a.governance as never, campaigns: createCampaignKv(ports.kv) });
     });
     const pump = async () => ((await a.rt.world.runAsync(() => handler({}, { cloudId: CLOUD }), { limitMs: 55_000 })) as any).value;
     const first = await pump(); expect(first.outcome).toBe('RAN');
