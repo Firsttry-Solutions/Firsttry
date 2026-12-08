@@ -30,12 +30,16 @@ const ATTEMPTS = 8;
 const hex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 const GENESIS: AuditHead = Object.freeze({ v: 1, seq: 0, headHash: GENESIS_HASH, firstSeq: 1, baseHash: GENESIS_HASH, firstAtUtc: '1970-01-01T00:00:00.000Z', truncated: false, count: 0 });
 
-export interface PendingIntent { v: 1; class: 'MANDATORY'; kind: string; subjectRef: string | null; operationId: string; reasonCode: string | null; intentAtUtc: string; actorRef: string | null }
-const parsePending = (text: string): PendingIntent | null => { try { const o = JSON.parse(text); return o && o.v === 1 && o.class === 'MANDATORY' && typeof o.kind === 'string' && typeof o.operationId === 'string' && typeof o.intentAtUtc === 'string' && parseUtcIso(o.intentAtUtc) !== null && (o.actorRef === null || typeof o.actorRef === 'string') ? o as PendingIntent : null; } catch { return null; } };
+export interface PendingIntent { v: 1; class: 'MANDATORY'; kind: string; subjectRef: string | null; operationId: string; reasonCode: string | null; intentAtUtc: string; actorRef: string | null;
+  /** OUTBOX: the mutation is KNOWN to have completed with this outcome (a system step whose append failed): reconcile appends it as is, with no grace window and never as INTERRUPTED. */
+  done?: 'ALLOWED' | 'FAILED' }
+const parsePending = (text: string): PendingIntent | null => { try { const o = JSON.parse(text); return o && o.v === 1 && o.class === 'MANDATORY' && typeof o.kind === 'string' && typeof o.operationId === 'string' && typeof o.intentAtUtc === 'string' && parseUtcIso(o.intentAtUtc) !== null && (o.actorRef === null || typeof o.actorRef === 'string') && (o.done === undefined || o.done === 'ALLOWED' || o.done === 'FAILED') ? o as PendingIntent : null; } catch { return null; } };
 
 export interface AuditStore extends AuditPort, AuditReader {
   /** Records the intent of a MANDATORY operation BEFORE its mutation. Failure = the caller must refuse the operation (fail closed). Idempotent per operation. */
   beginIntent(input: AuditAppendInput): Promise<{ ok: true } | { ok: false; code: string }>;
+  /** OUTBOX for an operation that has ALREADY completed (system steps): persists the known outcome so the maintenance appends it idempotently. Not intent-first: use only where the mutation is itself a durable record. */
+  outbox(input: AuditAppendInput): Promise<{ ok: true } | { ok: false; code: string }>;
   /** Removes the intent after a successful append (best effort: a leftover intent whose event exists is cleaned by reconcile). */
   clearIntent(input: AuditAppendInput): Promise<void>;
   /** Maintenance: appends events for stale intents (outcome INTERRUPTED, completion unknown), removes satisfied intents, trims beyond the retention cap. Idempotent, bounded. */
@@ -136,6 +140,17 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
         return (await p.store.get(auditPendingKey(eventId))) !== null || (await p.store.get(auditMarkerKey(eventId))) !== null ? { ok: true } : { ok: false, code: 'INTENT_CONFLICT' };   // replay of the same operation
       } catch { return { ok: false, code: 'STORAGE_ERROR' }; }
     },
+    async outbox(i) {
+      const bad = validateAuditInput(i); if (bad) return { ok: false, code: bad };
+      if (i.class !== 'MANDATORY' || (i.outcome !== 'ALLOWED' && i.outcome !== 'FAILED')) return { ok: false, code: 'CLASS_INVALID' };
+      const eventId = auditEventId(i.class, i.kind, i.operationId);
+      const v: PendingIntent = { v: 1, class: 'MANDATORY', kind: i.kind, subjectRef: i.subjectRef, operationId: i.operationId, reasonCode: i.reasonCode ?? null, intentAtUtc: i.occurredAtUtc, actorRef: null, done: i.outcome };
+      try {
+        const t = await p.store.transact([{ key: auditPendingKey(eventId), expectVersion: null, value: JSON.stringify(v) }]);
+        if (t.status === 'COMMITTED') return { ok: true };
+        return (await p.store.get(auditPendingKey(eventId))) !== null || (await p.store.get(auditMarkerKey(eventId))) !== null ? { ok: true } : { ok: false, code: 'INTENT_CONFLICT' };
+      } catch { return { ok: false, code: 'STORAGE_ERROR' }; }
+    },
     async clearIntent(i) { try { await p.kv.delete(auditPendingKey(auditEventId(i.class, i.kind, i.operationId))); } catch { return; /* reconcile removes a leftover intent whose event exists */ } },
     async pendingCount() { return (await countPending()) ?? 0; },
     async reconcile(tenantId) {
@@ -147,8 +162,8 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
           const it = parsePending(c.value); const eventId = key.slice(AUDIT_PENDING_PREFIX.length);
           if (it === null) { r.failed++; continue; }
           if ((await p.store.get(auditMarkerKey(eventId))) !== null) { await p.kv.delete(key); r.cleared++; continue; }
-          if (p.nowMs() - (parseUtcIso(it.intentAtUtc) as number) < AUDIT_PENDING_GRACE_MS) { r.pending++; continue; }   // the owning invocation may still be running
-          const res = await append({ tenantId, class: 'MANDATORY', kind: it.kind, outcome: 'INTERRUPTED', subjectRef: it.subjectRef, operationId: it.operationId, reasonCode: 'COMPLETION_UNKNOWN', occurredAtUtc: it.intentAtUtc,
+          if (!it.done && p.nowMs() - (parseUtcIso(it.intentAtUtc) as number) < AUDIT_PENDING_GRACE_MS) { r.pending++; continue; }   // the owning invocation may still be running
+          const res = await append({ tenantId, class: 'MANDATORY', kind: it.kind, outcome: it.done ?? 'INTERRUPTED', subjectRef: it.subjectRef, operationId: it.operationId, reasonCode: it.done ? 'RECONCILED_FROM_OUTBOX' : 'COMPLETION_UNKNOWN', occurredAtUtc: it.intentAtUtc,
             attribution: it.actorRef ? ({ kind: 'PSEUDONYM', ref: it.actorRef } as never) : null });
           if (res.status === 'APPENDED' || res.status === 'REPLAY') { await p.kv.delete(key); if (res.status === 'APPENDED') r.appended++; else r.cleared++; } else { r.failed++; r.pending++; }
         } catch { r.failed++; }

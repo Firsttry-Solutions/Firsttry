@@ -81,7 +81,9 @@ import { SCHEDULE_ENABLED_KEY, SCHEDULE_STATUS_KEY, V565_SCHEMA_VERSION } from '
 import { enqueueSnapshotMaster } from './jobs/v565/snapshotMasterEnqueueAdapter';
 
 import { isJiraAdmin, forbiddenResult, ADMIN_REQUIRED_MESSAGE } from './security/requireJiraAdmin';
-import { registerEnterpriseModules } from './resolvers/enterprise/registry';
+import { registerEnterpriseModules, runWithMandatoryAudit } from './resolvers/enterprise/registry';
+import { normalizeInstallation } from './domain/enterprise/assurance/authorize';
+import { randomUUID } from 'node:crypto';
 import { ENTERPRISE_MODULES } from './resolvers/enterprise/modules';
 import { createForgeEnterpriseDeps } from './infra/enterprise/deps';
 import { forgePorts } from './infra/enterprise/forgeRuntime';
@@ -133,6 +135,19 @@ function adminOnly(name: string, handler: (req: any) => Promise<any>): (req: any
     }
     return handler(req);
   });
+}
+
+/**
+ * R76 AUDIT3: the legacy (non-registry) privileged resolvers go through the SAME audit hook as the registry keys (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md): MANDATORY or BEST_EFFORT is decided by
+ * auditedKeys.ts. The legacy path has no attributed actor, so the event is unattributed (never a guess). Absent audit wiring or tenant: the handler runs unchanged (the shipped behaviour).
+ */
+function legacyAudited(key: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
+  return async (req: any) => {
+    let deps: ReturnType<typeof createForgeEnterpriseDeps>;
+    try { deps = createForgeEnterpriseDeps(forgePorts()); } catch { return handler(req); }
+    const tenant = normalizeInstallation(req?.context?.cloudId) ?? normalizeInstallation(req?.context?.installContext) ?? null;
+    return runWithMandatoryAudit(deps, key, tenant, randomUUID().replace(/-/g, ''), null, req, () => handler(req));
+  };
 }
 
 // ============================================================================
@@ -197,8 +212,8 @@ function dedupeSnapshotsById(arr: any[]): any[] {
 resolver.define('getStatusSnapshot', safeResolver('getStatusSnapshot', getStatusSnapshot_resolver));
 resolver.define('getBuildInfo', safeResolver('getBuildInfo', getBuildInfo_resolver));
 resolver.define('getBackendBuildIdentity', safeResolver('getBackendBuildIdentity', getBackendBuildIdentity_resolver));
-resolver.define('refreshNow', adminOnly('refreshNow', refreshNow_resolver));
-resolver.define('exportTrustSnapshot', adminOnly('exportTrustSnapshot', exportTrustSnapshot));
+resolver.define('refreshNow', adminOnly('refreshNow', legacyAudited('refreshNow', refreshNow_resolver)));
+resolver.define('exportTrustSnapshot', adminOnly('exportTrustSnapshot', legacyAudited('exportTrustSnapshot', exportTrustSnapshot)));
 resolver.define('debugSnapshotState', adminOnly('debugSnapshotState', debugSnapshotState_resolver));
 resolver.define('getSnapshotDebug', adminOnly('getSnapshotDebug', getSnapshotDebug_resolver));
 resolver.define('getSnapshotVariant', safeResolver('getSnapshotVariant', getSnapshotVariant_resolver));
@@ -278,7 +293,7 @@ resolver.define('getMonitoringConfig', adminOnly('getMonitoringConfig', async ()
     return { ok: false, status: 'ERROR', reason: 'Unable to load monitoring configuration. Please try again.', debugCode };
   }
 }));
-resolver.define('saveMonitoringConfig', adminOnly('saveMonitoringConfig', async (req: any) => {
+resolver.define('saveMonitoringConfig', adminOnly('saveMonitoringConfig', legacyAudited('saveMonitoringConfig', async (req: any) => {
   try {
     await saveMonitoringConfig(req);
     return { ok: true };
@@ -287,7 +302,7 @@ resolver.define('saveMonitoringConfig', adminOnly('saveMonitoringConfig', async 
     console.log(`[FT_PROOF] RESOLVER_FAIL_saveMonitoringConfig=1 code=${debugCode}`);
     return { ok: false, status: 'ERROR', reason: 'Unable to save monitoring configuration. Please try again.', debugCode };
   }
-}));
+})));
 
 // PHASE 5.1.8: Enterprise Sellability Panels (FT_PROOF_ENTERPRISE_SELLABILITY_PANELS_WIRED_v1)
 resolver.define('ft_getEnterpriseSellabilityPanels_v1', safeResolver('ft_getEnterpriseSellabilityPanels_v1', async (request: any) => {

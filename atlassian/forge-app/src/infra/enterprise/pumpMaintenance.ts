@@ -40,6 +40,7 @@ import { autoVerificationStep, readHumanVerificationList } from './autoVerificat
 import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
 import { DEFAULT_FEATURES, type FeatureSwitches, type FeatureSwitchName } from '../../domain/enterprise/collection/controlFlags';
 import { executeRetentionSweep } from './retentionSweep';
+import { SYSTEM_AUDIT_POLICY } from '../../domain/enterprise/auditCoveragePolicy';
 import { failureCodeOf, foldStatus, readPumpStatus, writePumpStatus, type PumpStatusRecord } from './pumpStatus';
 
 /** What the maintenance steps ask before they run. `require` returns null when the sealed system context of THIS invocation carries the capability, else the denial reason. */
@@ -59,6 +60,8 @@ export interface PumpMaintenancePorts {
   /** R76 B: the privacy maintenance step (resume of an interrupted identity erasure; default-off reporting). Absent: the step is not run. */
   readonly privacy?: () => Promise<StepBody>;
   /** R76 AUDITLOG: reconciles pending audit intents and trims the audit trail to its retention cap (idempotent, bounded; runs inside the existing H step, no new step; emits no audit events). */
+  /** R76 AUDIT3: records the MANDATORY system mutations of the coverage policy (SYSTEM_AUDIT_POLICY). PENDING = applied but not yet durably audited (the step reports it as not complete). Absent: not recorded (direct callers and older harnesses). */
+  readonly systemAudit?: (e: { kind: string; operationId: string; count: number }) => Promise<'RECORDED' | 'PENDING'>;
   readonly auditReconcile?: () => Promise<{ appended: number; cleared: number; trimmed: number; pending: number; failed: number }>;
   /** R75 optional policy / corrective-link ports of the machine-observed verification step (defaults: product defaults, no link ledger). */
   readonly verificationPolicy?: () => Promise<import('../../domain/enterprise/decisions').DecisionConfig | null>;
@@ -255,13 +258,22 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
       ...(gov && camp ? { humanVerification: humanVerificationReader({ kv: p.kv, clock: p.clock, governance: gov, campaigns: camp, policy: p.verificationPolicy, hasCorrectiveLink: p.hasCorrectiveLink }) } : {}) };
   }
 
-  for (const s of essential) { out.push(await step(s.name, p, s.run, loadStatus)); if (s.name === 'A.reconcileDrafts' && !rt) out.push({ step: 'D.maintenance', status: 'SKIPPED', detail: 'GOVERNANCE_OR_CAMPAIGN_PORT_ABSENT' }); }
+  // R76 AUDIT3: a step that reports governance mutations (counts in its detail) records ONE MANDATORY system event per run; an unrecorded one is a FAILED step (COMPLETED_AUDIT_PENDING), never DONE.
+  const audited = (s: Planned): (() => Promise<StepBody>) => async () => {
+    const body = await s.run(); const row = SYSTEM_AUDIT_POLICY.find((r) => r.key === s.name);
+    if (!p.systemAudit || !row || row.cls !== 'MANDATORY' || !row.counter || row.kind === null || typeof body !== 'string') return body;
+    const m = row.counter.exec(body); const count = m ? Number(m[1]) : 0; if (!(count > 0)) return body;
+    const res = await p.systemAudit({ kind: row.kind, operationId: `sys:${s.name}:${new Date(started).toISOString()}`, count }).catch(() => 'PENDING' as const);
+    if (res !== 'RECORDED') throw Object.assign(new Error(`COMPLETED_AUDIT_PENDING:${body}`), { code: 'COMPLETED_AUDIT_PENDING' });
+    return body;
+  };
+  for (const s of essential) { out.push(await step(s.name, p, audited(s), loadStatus)); if (s.name === 'A.reconcileDrafts' && !rt) out.push({ step: 'D.maintenance', status: 'SKIPPED', detail: 'GOVERNANCE_OR_CAMPAIGN_PORT_ABSENT' }); }
   // Fairness across steps: an optional step that the time budget cut off last pump goes first this pump (registry order inside each group, so D precedes V and E precedes B).
   const deferredBefore = new Set(status?.deferred ?? []); const order = [...optional.filter((s) => deferredBefore.has(s.name)), ...optional.filter((s) => !deferredBefore.has(s.name))];
   const deferred: string[] = [];
   for (const s of order) {
     if ((p.mode?.optedIn ?? true) && p.clock.nowMs() - started > budgetMs) { deferred.push(s.name); out.push({ step: s.name, status: 'SKIPPED', detail: 'TIME_BUDGET' }); continue; }
-    out.push(await step(s.name, p, s.run, loadStatus));
+    out.push(await step(s.name, p, audited(s), loadStatus));
   }
   if (status !== null) {
     try { const { next, changed } = foldStatus(status, out, new Date(p.clock.nowMs()).toISOString(), cursors, deferred); if (changed) await writePumpStatus(p.kv, next); }

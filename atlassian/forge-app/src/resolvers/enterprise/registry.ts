@@ -17,8 +17,8 @@
  * licence reader, permission probe, actor deriver. A handler receives them as `call.deps`; none is imported from Forge here.
  */
 import { createHash } from 'node:crypto';
-import { MANDATORY_AUDIT_KEYS, UNATTRIBUTED_AUDIT_KEYS } from '../../domain/enterprise/auditedKeys';
-import { withMandatoryAudit } from '../../infra/enterprise/auditCallSite';
+import { AUDIT_ONLY_WHEN, BEST_EFFORT_AUDIT_KEYS, HOURLY_BUCKET_AUDIT_KEYS, MANDATORY_AUDIT_KEYS, UNATTRIBUTED_AUDIT_KEYS } from '../../domain/enterprise/auditedKeys';
+import { bestEffortAudit, withMandatoryAudit } from '../../infra/enterprise/auditCallSite';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import type { IdentityConsentStore } from '../../infra/enterprise/identityConsentStore';
 import type { AuditorDecision, AuditorGrantEntry, AuditorGrantStore, AuditorNeed } from '../../domain/enterprise/auditorGrants';
@@ -220,21 +220,39 @@ export function stripUiEnvelope<T>(request: T): T {
  * envelope (COMPLETED_AUDIT_PENDING, completed: true) so the gadget cannot render it as plain success.
  */
 export async function runWithMandatoryAudit(deps: EnterpriseDeps, key: string, tenantId: string | null, invocationId: string | null, actor: ActorRef | null, request: unknown, run: () => Promise<unknown>): Promise<unknown> {
-  const kind = MANDATORY_AUDIT_KEYS[key];
+  const mandatoryKind = MANDATORY_AUDIT_KEYS[key]; const bestKind = BEST_EFFORT_AUDIT_KEYS[key]; const kind = mandatoryKind ?? bestKind;
   if (!kind || !deps.audit || !tenantId) return run();
   const payload = request && typeof request === 'object' ? (request as { payload?: unknown }).payload : undefined;
   const p = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+  const when = AUDIT_ONLY_WHEN[key]; if (when && !when(p)) return run();   // a PLAN/PREVIEW/GET mode changes nothing and records nothing
   const idem = [p.idempotencyKey, p.requestId].find((v) => typeof v === 'string' && v.length > 0) as string | undefined;
-  const operationId = `op:${createHash('sha256').update(`${key}\n${idem ?? invocationId ?? ''}`).digest('hex').slice(0, 40)}`;
-  if (!idem && !invocationId) return run();
   const now = new Date(deps.clock.nowMs()).toISOString();
-  const r = await withMandatoryAudit(deps.audit, { tenantId, kind, subjectRef: null, operationId, occurredAtUtc: now, attribution: UNATTRIBUTED_AUDIT_KEYS.has(key) ? null : actor }, async () => {
+  const bucket = HOURLY_BUCKET_AUDIT_KEYS.has(key) ? now.slice(0, 13) : null;   // delegated reads: at most one event per key per hour
+  const operationId = `op:${createHash('sha256').update(`${key}\n${bucket ?? idem ?? invocationId ?? ''}`).digest('hex').slice(0, 40)}`;
+  if (!idem && !invocationId && bucket === null) return run();
+  const attribution = UNATTRIBUTED_AUDIT_KEYS.has(key) ? null : actor;
+  if (mandatoryKind === undefined) {   // BEST_EFFORT: the operation's outcome is the handler's; a failed append is counted (returns false) and never changes it
+    const value = await run() as { ok?: unknown } | null;
+    if (value && value.ok === true) await bestEffortAudit(deps.audit, { tenantId, kind, subjectRef: null, operationId, occurredAtUtc: now, attribution, outcome: 'ALLOWED' });
+    return value;
+  }
+  const r = await withMandatoryAudit(deps.audit, { tenantId, kind, subjectRef: null, operationId, occurredAtUtc: now, attribution }, async () => {
     const value = await run() as { ok?: unknown; code?: unknown } | null;
     return value && value.ok === true ? { outcome: 'ALLOWED' as const, value, reasonCode: null } : { outcome: 'NOT_APPLIED' as const, value, reasonCode: null };   // a clean refusal changed nothing: no event
   });
   if (r.status === 'COMPLETED') return r.value;
   if (r.status === 'REFUSED_AUDIT_UNAVAILABLE') return { ok: false, code: 'AUDIT_UNAVAILABLE', message: 'The audit trail is unavailable, so nothing was changed. Try again shortly.', retryable: true, generatedAtUtc: now };
-  return { ok: false, code: 'COMPLETED_AUDIT_PENDING', completed: true, message: 'The change was applied, but its audit record is pending and will be completed automatically. Do not repeat the change.', nextAction: r.nextAction, data: (r.value as { data?: unknown } | null)?.data ?? null, generatedAtUtc: now };
+  return pendingAuditEnvelope(r.value, r.nextAction, now);
+}
+
+/**
+ * C6.7: the ONE shape of "applied, audit pending". NEVER success: ok false and `assuranceComplete: false` at the envelope and inside `data`, so no surface renders it as done and no consumer may count it as complete or verified
+ * (`isAssuranceSuccess` in auditCoveragePolicy.ts is the one predicate). The handler's data is kept (a one-time artefact such as a receipt is not lost) but is marked not-assurance-complete. The reconciliation step completes the record.
+ */
+export function pendingAuditEnvelope(value: unknown, nextAction: string, now: string): Record<string, unknown> {
+  const data = (value as { data?: unknown } | null)?.data ?? null;
+  const marked = data && typeof data === 'object' && !Array.isArray(data) ? { ...(data as Record<string, unknown>), assuranceComplete: false, auditPending: true } : null;
+  return { ok: false, code: 'COMPLETED_AUDIT_PENDING', completed: true, assuranceComplete: false, message: 'The change was applied, but its audit record is pending and will be completed automatically. Do not repeat the change. It is not yet complete for assurance.', nextAction, data: marked, generatedAtUtc: now };
 }
 
 export function registerEnterpriseModules(resolver: ResolverLike, modules: readonly EnterpriseResolverModule[], depsOrProvider: EnterpriseDeps | (() => EnterpriseDeps), guardHooks: Pick<GuardDeps, 'audit' | 'onError'> = {}): string[] {
