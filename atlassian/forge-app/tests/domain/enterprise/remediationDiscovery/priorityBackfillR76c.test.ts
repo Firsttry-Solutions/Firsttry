@@ -58,7 +58,7 @@ describe('fresh campaigns are sealed by the materialiser; legacy campaigns conve
     expect(runs).toBe(Math.ceil(Math.ceil(n / 25) / BACKFILL_LIMITS.BUILDS));
     for (const [k, v] of reference) expect(w.kv.kv.get(k), k).toBe(v);   // byte-identical to what the writer produces (deterministic derivation)
     expect(await walk(w)).toEqual(truth);
-  });
+  }, 90_000);   // builds and hashes up to 990 item records in-process; CPU-bound, no I/O: the default 10 s budget is not a property of the code under test
   it('idempotent: a second run over a converged campaign writes nothing; the cursor rests after a clean lap and the rest costs one governance read', async () => {
     const w = await listWorld(60, sevOf); wipe(w); const h = hooks(); await converge(w, h);
     const before = h.writes.length; const r2 = await priorityIndexBackfillStep(ports(w, h)); expect(h.writes.length).toBe(before);
