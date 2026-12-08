@@ -23,6 +23,7 @@ import { DEFAULT_DECISION_CONFIG } from '../../../domain/enterprise/decisions';
 import type { ViewerIssueReader } from '../../../infra/enterprise/remediationIssueReader';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
 import { actorLogLabel } from '../../../domain/enterprise/actorRef';
+import { reconcileHistory } from '../../../domain/enterprise/remediationHistory';
 
 type Envelope = Record<string, unknown>;
 const plain = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v)) ? (v as Record<string, unknown>) : null);
@@ -90,6 +91,8 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
       store: governance, clock: d.clock, auth: call.verifier, reviewItems: items, evidence: createOutcomeEvidencePort({ kv: d.kv, clock: d.clock }),
       issues: reader as IssueDiscoveryPort, findingTitle: (id) => id.replace(/[_.-]+/g, ' ').toLowerCase(), verificationMaxAgeMs: DEFAULT_DECISION_CONFIG.verificationMaxAgeMs,
       findingContext: (item) => ctxOf(item),
+      // R74: material link events (link, reject, recurrence) are anchored in the formal REMEDIATION lineage; unchanged polls write nothing (best-effort, healed on the next load)
+      onLedger: (it, l) => reconcileHistory(governance, it, l, d.clock.nowMs()),
       // continuity: the affected resources (never the project key or a withheld label) scope the finding across campaigns
       findingScope: async (item) => { const rec = await loadItemRecord(campaigns, item.reviewItemId); return rec ? resourceTermsOf(itemPayloadOf(rec).evidenceSupport as { [k: string]: unknown }).map((t) => t.toLowerCase()).sort().join('|') : null; },
       findingList: {

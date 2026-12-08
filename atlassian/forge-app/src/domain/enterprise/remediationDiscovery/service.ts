@@ -34,6 +34,8 @@ export interface DiscoveryDeps {
   findingScope?(item: ReviewItemView): Promise<string | null>;
   /** R74 list view: the findings of the current campaign (server-side; permission is the guard's VIEW_CAMPAIGNS). */
   findingList?: FindingListPort;
+  /** R74 seam (optional): called with each stored ledger as it is loaded, to anchor material events in the formal remediation history (remediationHistory.reconcileHistory). Best-effort: a failure never affects the poll; the next load retries. */
+  onLedger?(item: ReviewItemView, ledger: LinkLedger): Promise<unknown>;
 }
 export interface TaskDto { issueKey: string; summary: string; statusCategory: string; resolved: boolean }
 export interface CandidateDto extends TaskDto { issueId: string; confidence: Confidence; reasons: readonly string[]; score: number; evidenceHashMatches: boolean | null }
@@ -89,6 +91,7 @@ export class RemediationDiscoveryService {
     if (!cell) return { ledger: { v: 1, reviewItemId: itemId, findingId: item.findingId, projectId: item.projectId, links: [], observations: [], events: [] }, version: 0 };
     const l = JSON.parse(cell.value) as LinkLedger;   // our own writes only; a malformed cell throws (never silently reset)
     if (l.v !== 1 || l.reviewItemId !== itemId || l.findingId !== item.findingId || l.projectId !== item.projectId) throw new Error('DISCOVERY_LEDGER_INVALID');
+    try { await this.d.onLedger?.(item, l); } catch { /* anchoring is retried by the next load */ }
     return { ledger: l, version: cell.version };
   }
   private async save(l: LinkLedger, version: number, item: ReviewItemView): Promise<boolean> {

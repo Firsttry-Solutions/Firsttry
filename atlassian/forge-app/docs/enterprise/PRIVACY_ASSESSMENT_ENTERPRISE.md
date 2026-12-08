@@ -290,9 +290,9 @@ This is an engineering classification. It is not legal advice and not a data pro
 - What it is: One versioned record per review item: the ids of the Jira issues linked to the finding (explicit marker, automatic strong match, or human confirmation), the signal CODES of an automatic link, rejected issue ids, bounded status-category and resolved-flag snapshots, resolution events with an evidence hash, and for a human confirmation the per-install actor pseudonym. It never stores an issue key, summary, status name, description or any Jira text.
 - Personal data: UNRESOLVED_PSEUDONYM
 - Classification: MCB. Condition: The pseudonym is written only for a human confirmation, which needs identity persistence (default OFF, owner approval required, as DE-17). Issue ids are not personal data. Residual disclosure: the existence of a link is shown to a viewer who cannot read the issue as "a corrective task may exist that you cannot see"; nothing else is shown to them.
-- Key families: REMEDIATION_LINK
-- Where stored: KVS family REMEDIATION_LINK (ft:gov:v1:rdl:<review item id>), versioned compare-and-set in the governance entity.
-- Retention: Audit-period class (365 days at most) through the TTL of the entity cell. Removed by delete-all (see Deletion).
+- Key families: REMEDIATION_LINK, REMEDIATION, LINEAGE_HEAD
+- Where stored: KVS family REMEDIATION_LINK (ft:gov:v1:rdl:<review item id>), versioned compare-and-set in the governance entity; R74 history: REMEDIATION records and the remediation LINEAGE_HEAD in the governance entity, written in one conditional transaction.
+- Retention: Audit-period class (365 days at most) through the TTL of the entity cell. Removed by delete-all (see Deletion). History records are bounded to 200 events per review item; beyond that new events are refused, never truncated.
 - Deletion: Covered by delete-all: the cells live in the ftgov entity and REMEDIATION_LINK is in GOVERNANCE_ENTITY_PREFIXES, so the deletion tool enumerates and removes them (proven with test doubles in tests/runtime/governanceDeletionR74.test.ts; NOT yet proven on a hosted installation, so no hosted-deletion claim may be made).
 - Export: Never exported: no export, briefing or other view reads it. Every display re-reads the issue with the viewing user's own Jira authority in the same request.
 - Who can read: Server code only; a person sees task content solely from a fresh read made as that person.

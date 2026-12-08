@@ -184,6 +184,7 @@ const existing = (pattern: string, match: 'PREFIX' | 'EXACT'): DeletionCoverageR
 export const GOVERNANCE_ENTITY_PREFIXES: readonly string[] = Object.freeze([
   ...(['DECISION', 'APPROVAL', 'EXCEPTION', 'REMEDIATION', 'VERIFICATION', 'REMEDIATION_LINK'] as const).map((f) => KEY_FAMILIES[f].prefix),
   `${KEY_FAMILIES.LINEAGE_HEAD.prefix}decision:`, `${KEY_FAMILIES.LINEAGE_HEAD.prefix}approval:`,
+  `${KEY_FAMILIES.LINEAGE_HEAD.prefix}remediation:`,   // R74: remediation link history head, committed in ONE entity transaction with its REMEDIATION records
 ]);
 export const isGovernanceCellKey = (key: string): boolean => typeof key === 'string' && GOVERNANCE_ENTITY_PREFIXES.some((p) => key.startsWith(p) && key.length > p.length);
 
