@@ -8,9 +8,9 @@ import type { CollectionPorts } from '../infra/enterprise/collectionRuntime';
 import type { EntitlementState } from '../domain/enterprise/sharedContracts';
 import { createSystemAuthority, runPumpMaintenance } from '../infra/enterprise/pumpMaintenance';
 
-export function createScheduledHandler(portsFor: (context: unknown) => CollectionPorts, maintenanceFor?: (ports: CollectionPorts, context: unknown) => ((entitlement: EntitlementState) => Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>)) {
+export function createScheduledHandler(portsFor: (context: unknown) => CollectionPorts | Promise<CollectionPorts>, maintenanceFor?: (ports: CollectionPorts, context: unknown) => ((entitlement: EntitlementState) => Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>)) {
   return async (_event: unknown, context: unknown) => {
-    const ports = portsFor(context);
+    const ports = await portsFor(context);
     const rt = buildCollectionRuntime(ports, { budgetKind: 'PUMP', contextKind: 'SCHEDULED_APP' });
     const deps = rt.scheduleDeps();
     return runScheduledPump(maintenanceFor ? { ...deps, maintenance: maintenanceFor(ports, context) } : deps);
@@ -31,4 +31,11 @@ const productionMaintenance = (ports: CollectionPorts, context: unknown) => (ent
   return runPumpMaintenance({ system, kv: ports.kv, clock: ports.clock, entitlement, governance: createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }), campaigns: createCampaignKv(ports.kv) });
 };
 
-export const handler = createScheduledHandler((context) => (require('../infra/enterprise/collectionForge') as typeof import('../infra/enterprise/collectionForge')).forgeCollectionPorts(context), productionMaintenance);
+/** R76: the licence fallback is attached here and only here, and only when the build switch is on (it is off in production: `withLicenceFallback` then returns the ports unchanged). */
+export const composePorts = async (context: unknown): Promise<CollectionPorts> => {
+  const ports = (require('../infra/enterprise/collectionForge') as typeof import('../infra/enterprise/collectionForge')).forgeCollectionPorts(context);
+  const { LICENCE_FALLBACK_BUILD } = require('../infra/enterprise/licenceBuildConfig') as typeof import('../infra/enterprise/licenceBuildConfig');
+  const { withLicenceFallback } = require('../infra/enterprise/licenceComposition') as typeof import('../infra/enterprise/licenceComposition');
+  return withLicenceFallback(ports, context, LICENCE_FALLBACK_BUILD, () => ({ requestAtlassian: (require('../infra/enterprise/licenceForge') as typeof import('../infra/enterprise/licenceForge')).forgeRequestAtlassian }));
+};
+export const handler = createScheduledHandler(composePorts, productionMaintenance);

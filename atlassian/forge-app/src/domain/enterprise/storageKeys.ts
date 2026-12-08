@@ -21,13 +21,15 @@ export const MAX_KVS_TTL_DAYS = 365;
 export const TTL_CLASSES = Object.freeze({
   RAW_90D: Object.freeze({ unit: 'DAYS' as const, value: 90 }),
   AUDIT_PERIOD_MAX_365D: Object.freeze({ unit: 'DAYS' as const, value: MAX_KVS_TTL_DAYS }),
+  /** R76: the licence fallback cache. The adapter treats an entry as expired after 90 minutes (1 h TTL + 30 min stale window); the storage TTL only bounds how long a forgotten entry can stay. */
+  SHORT_1D: Object.freeze({ unit: 'DAYS' as const, value: 1 }),
 });
 /** R66: control data that must NEVER expire silently (the kill-switch flags and the installation control record: an expiry would re-enable what an administrator switched off). Written without a TTL; removed only by delete-all / uninstall. */
 export const NO_EXPIRY_CLASS = 'CONTROL_NO_EXPIRY' as const;
 export type TtlClass = keyof typeof TTL_CLASSES | typeof NO_EXPIRY_CLASS;
 
 export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'RUN_MANIFEST' | 'JOB_STATE' | 'HISTORY_PAGE' | 'HISTORY_INDEX'
-  | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD' | 'ACTOR_LINK' | 'EXCEPTION_LEDGER' | 'REMEDIATION_LINK';
+  | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD' | 'ACTOR_LINK' | 'EXCEPTION_LEDGER' | 'REMEDIATION_LINK' | 'LICENCE_CACHE';
 export interface KeyFamily { prefix: string; ttlClass: TtlClass; recordKind: RecordKind | null; description: string }
 
 const rec = (seg: string, kind: RecordKind, description: string): KeyFamily => ({ prefix: `${KEY_NAMESPACE}${seg}:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: kind, description });
@@ -59,6 +61,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
   ACTOR_LINK: { prefix: `${KEY_NAMESPACE}actlink:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R68 (ID-1): erasable actor link {recordId, actorRef, nonce} of one governance record; personal data by design; erased by delete-all, TTL or explicit erasure.' },
   EXCEPTION_LEDGER: { prefix: `${KEY_NAMESPACE}exl:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R72 governance-by-exception ledger: sharded finding-ledger buckets, run manifests (commit points), latest-run outputs, human escalation records; every key is rewritten or superseded per run, so the TTL restarts on each commit.' },
   REMEDIATION_LINK: { prefix: `${KEY_NAMESPACE}rdl:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R72: remediation link ledger per review item (versioned compare-and-set): linked Jira issue ids, bounded status-category snapshots and resolution events. Ids and status snapshots only: never an issue key, summary or text; shown to a viewer only after a fresh viewer-authority read of the issue.' },
+  LICENCE_CACHE: { prefix: `${KEY_NAMESPACE}lic:`, ttlClass: 'SHORT_1D', recordKind: null, description: 'R76: the Forge License API fallback cache (non-production wiring only; nothing is written while the adapter is off): fetchedAt, outcome and the four licence fields the entitlement engine reads (active, isEvaluation, trialEndDate, subscriptionEndDate). No identifier, entitlement number or edition. 1-day storage TTL; the adapter itself treats an entry older than 90 minutes as unusable.' },
   CONTROL_RECORD: { prefix: `${KEY_NAMESPACE}ectl:`, ttlClass: NO_EXPIRY_CLASS, recordKind: null, description: 'Installation control records in the ftjob Custom Entity: `installation` (active-job slots, execution lease, quota window) and `flags` (kill switches) and `roles` (R67: the delegated role-assignment ledger: opaque actor pseudonyms, slots, grant and expiry instants). Never expire: an expiry would silently re-enable what an administrator disabled; removed only by delete-all.' },
 });
 
@@ -85,6 +88,8 @@ export function recordKey(kind: RecordKind, recordId: string): string {
   if (!id.startsWith(`${RECORD_ID_PREFIX[familyOfKind(kind)]}_`)) throw new Error('KEY_RECORD_ID_KIND_MISMATCH');
   return finish(`${KEY_FAMILIES[kind].prefix}${id}`);
 }
+/** The single licence-cache key of an installation (family LICENCE_CACHE). */
+export const licenceCacheKey = (): string => finish(`${KEY_FAMILIES.LICENCE_CACHE.prefix}cache`);
 export const remediationLinkKey = (reviewItemId: string): string => finish(`${KEY_FAMILIES.REMEDIATION_LINK.prefix}${part(reviewItemId)}`);
 export const actorLinkKey = (recordId: string): string => finish(`${KEY_FAMILIES.ACTOR_LINK.prefix}${part(recordId)}`);
 export const policyVersionKey = (policyId: string, version: number): string => finish(`${KEY_FAMILIES.POLICY_VERSION.prefix}${part(policyId)}:${pad(version)}`);

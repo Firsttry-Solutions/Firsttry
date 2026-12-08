@@ -9,6 +9,7 @@
  *  - Unlicensed means FREE FEATURES ONLY, never a broken app (see capabilityTiers.ts for the explicit FREE / PAID table).
  */
 import type { EntitlementState, LicenseSnapshot } from './sharedContracts';
+import type { LicenceFreshness } from './licenceFreshness';
 
 // ---- reading the license ------------------------------------------------------------------------------------------------------------------------------
 
@@ -97,7 +98,7 @@ export function readLicenseFromRequest(request: unknown): LicenseRead {
 
 // ---- classification ------------------------------------------------------------------------------------------------------------------------------------
 
-export type EntitlementReason = 'ACTIVE_PAID' | 'ACTIVE_EVALUATION' | 'INACTIVE' | 'EXPIRED' | 'LICENSE_UNDEFINED' | 'ACTIVE_FLAG_MISSING' | 'MALFORMED_LICENSE';
+export type EntitlementReason = 'ACTIVE_PAID' | 'ACTIVE_EVALUATION' | 'INACTIVE' | 'EXPIRED' | 'LICENSE_UNDEFINED' | 'ACTIVE_FLAG_MISSING' | 'MALFORMED_LICENSE' | 'LICENCE_STALE';
 export type LapseKind = 'NONE' | 'INACTIVE' | 'EXPIRED';
 export interface EntitlementAssessment {
   readonly state: EntitlementState;
@@ -109,7 +110,17 @@ export interface EntitlementAssessment {
   readonly anomalies: readonly string[];
 }
 
-export function classifyEntitlement(read: LicenseRead, nowMs: number): EntitlementAssessment {
+/**
+ * `freshness` (R76, default FRESH) says how old the evidence is. STALE evidence (the licence fallback cache past its TTL, inside the stale window) can never be
+ * reported as active: a stale answer that would be LICENSED or TRIAL is reported as state UNKNOWN, reason LICENCE_STALE (callers distinguish it through the reason and
+ * the LICENCE_STALE anomaly; `licenceWorkDecision` says what it may still do). Stale evidence of a lapse stays a lapse (restrictive is safe).
+ */
+export function classifyEntitlement(read: LicenseRead, nowMs: number, freshness: LicenceFreshness = 'FRESH'): EntitlementAssessment {
+  const a = classifyFresh(read, nowMs);
+  if (freshness === 'STALE' && (a.state === 'LICENSED' || a.state === 'TRIAL')) return { ...a, state: 'UNKNOWN', reason: 'LICENCE_STALE', anomalies: ['LICENCE_STALE', ...a.anomalies] };
+  return a;
+}
+function classifyFresh(read: LicenseRead, nowMs: number): EntitlementAssessment {
   const none = { displayTrialEndDate: null, displaySubscriptionEndDate: null, anomalies: [] as string[] };
   if (read.malformed) return { state: 'UNKNOWN', reason: 'MALFORMED_LICENSE', lapse: 'NONE', ...none, anomalies: [...read.problems] };
   const s = read.snapshot;
