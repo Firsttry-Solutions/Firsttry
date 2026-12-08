@@ -30,6 +30,7 @@ import {
 import { planGrant, planRevoke, type RoleAssignmentEntry } from '../../../domain/enterprise/roleAssignments';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import { buildActorLink } from '../../../domain/enterprise/actorLink';
+import { persistenceStillAllowed } from '../../../infra/enterprise/identityConsentStore';
 import { createActorLinkStore } from '../../../infra/enterprise/actorLinkStore';
 import { MAX_PAGE_LIMIT } from '../../../domain/enterprise/sharedContracts';
 import type { GovernanceRecord } from '../../../domain/enterprise/governanceRecord';
@@ -139,7 +140,11 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
   }
   /** Written BEFORE the ledger commit by DecisionService (order proof: tests/runtime/attributionAtomicity.test.ts). A failure is logged by code and surfaces as ACTOR_LINK_WRITE_FAILED. */
   function attributionPort(d: DecisionsDeps): AttributionPort {
-    return { async bind(records) { try { await putLinks(d, records); return true; } catch { console.error(JSON.stringify({ marker: '[FT_ACTOR_LINK_WRITE_FAILED]', errorCode: ACTOR_LINK_WRITE_FAILED })); return false; } } };
+    return { async bind(records) {
+      // R76 IDENT: the customer consent is re-read at the LAST moment before the commit. A withdrawal that landed after this invocation was authorised refuses the write (nothing committed, no link written).
+      if (records.some((r) => r.actor.kind === 'PSEUDONYM') && !(await persistenceStillAllowed(d))) return 'PERSISTENCE_NOT_APPROVED';
+      try { await putLinks(d, records); return true; } catch { console.error(JSON.stringify({ marker: '[FT_ACTOR_LINK_WRITE_FAILED]', errorCode: ACTOR_LINK_WRITE_FAILED })); return false; }
+    } };
   }
   const linkFailureEnvelope = (d: DecisionsDeps): Envelope => ({ ok: false, code: ACTOR_LINK_WRITE_FAILED, message: 'Not recorded: the link to the accountable person could not be saved, so nothing was changed. Please try again.', reasons: [], status: 'REFUSED', retryable: true, generatedAtUtc: stamp(d) });
   function mutationEnvelope(d: DecisionsDeps, r: MutationResult, itemId: string): Envelope {
@@ -165,7 +170,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     const result = await (s.svc[method] as (a: unknown, b: unknown) => Promise<MutationResult>)(s.auth, body);
     // R76b: a REPLAY of a record whose person link is missing (committed before the link-first ordering, or after a TTL lapse) heals it here, idempotently. An ERASED record has actor NONE and is skipped, so an
     // erased identity is never recreated; a failed heal is a REFUSED retryable result, not a success.
-    if (result.status === 'REPLAY' && result.primary) { try { await putLinks(d, [result.primary]); } catch { console.error(JSON.stringify({ marker: '[FT_ACTOR_LINK_WRITE_FAILED]', errorCode: ACTOR_LINK_WRITE_FAILED })); return linkFailureEnvelope(d); } }
+    if (result.status === 'REPLAY' && result.primary && await persistenceStillAllowed(d)) { try { await putLinks(d, [result.primary]); } catch { console.error(JSON.stringify({ marker: '[FT_ACTOR_LINK_WRITE_FAILED]', errorCode: ACTOR_LINK_WRITE_FAILED })); return linkFailureEnvelope(d); } }
     return mutationEnvelope(d, result, itemOf(payload, idField));
   };
 
@@ -256,7 +261,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     if (!d.roles) return refuse(d, 'ROLE_STORE_UNAVAILABLE');
     if (!call.attribution || !call.attribution.persistable) return refuse(d, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
     const by = call.attribution.storedActor;
-    const target = d.actors.derive(payload.accountId);
+    const target = d.actors.derive(payload.accountId, true);   // call.attribution.persistable was verified above
     const sod = (await configOf(d)).sod;
     for (let attempt = 0; attempt < 3; attempt++) {
       const ledger = await d.roles.read();

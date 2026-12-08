@@ -7,7 +7,7 @@
  *  - UNDETERMINABLE  identity of the reviewer or of an involved person is not persisted or erased, or no involved person is on record: independence cannot be established and NEVER counts as independent.
  * LIMIT (stated): the Jira assignee/executor of the corrective task is not persisted by FirstTry, so "executed" is covered only where that person also made a FirstTry record.
  */
-import type { ActorRef } from '../actorRef';
+import { ACTOR_REF_PATTERN, type ActorRef } from '../actorRef';
 import type { GovernanceRecord } from '../governanceRecord';
 import { payloadOf } from '../decisions/derive';
 import type { DecisionPayload } from '../decisions/payloads';
@@ -18,8 +18,11 @@ export type InvolvedRole = 'CORRECTIVE_ACTION' | 'RISK_ACCEPTANCE';
 export interface Involved { readonly role: InvolvedRole; readonly actor: ActorRef }
 export interface IndependenceAssessment { readonly result: Independence; readonly reasons: readonly string[] }
 
+/** R76 IDENT: an identifiable person is a PSEUDONYM with a well-formed reference. A malformed or unknown value (no ref, `unknown`, a wrong shape) is NOT a person and can never establish independence. */
+const isIdentifiable = (a: ActorRef | null | undefined): boolean => !!a && a.kind === 'PSEUDONYM' && typeof a.ref === 'string' && ACTOR_REF_PATTERN.test(a.ref);
 export function assessIndependence(reviewer: ActorRef, involved: readonly Involved[]): IndependenceAssessment {
-  if (!reviewer || reviewer.kind !== 'PSEUDONYM') return { result: 'UNDETERMINABLE', reasons: ['REVIEWER_NOT_IDENTIFIABLE'] };
+  if (!isIdentifiable(reviewer)) return { result: 'UNDETERMINABLE', reasons: ['REVIEWER_NOT_IDENTIFIABLE'] };
+  if (involved.some((i) => !i || !i.actor || (i.actor.kind === 'PSEUDONYM' && !isIdentifiable(i.actor)))) return { result: 'UNDETERMINABLE', reasons: ['INVOLVED_PERSON_NOT_IDENTIFIABLE'] };
   const persons = involved.filter((i) => i.actor.kind === 'PSEUDONYM');
   if (persons.some((i) => i.actor.ref === reviewer.ref)) return { result: 'SELF_REVIEW', reasons: [...new Set(persons.filter((i) => i.actor.ref === reviewer.ref).map((i) => `SAME_PERSON_AS_${i.role}`))].sort() };
   if (involved.some((i) => i.actor.kind === 'NONE')) return { result: 'UNDETERMINABLE', reasons: ['INVOLVED_PERSON_NOT_IDENTIFIABLE'] };

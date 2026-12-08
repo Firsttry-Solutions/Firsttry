@@ -17,6 +17,7 @@ import { buildActorLink } from '../../../domain/enterprise/actorLink';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
 import { createActorLinkStore } from '../../../infra/enterprise/actorLinkStore';
+import { persistenceStillAllowed } from '../../../infra/enterprise/identityConsentStore';
 import { decideUpgrade, noticeView, previewView, readUpgradeState, type DecideResult } from '../../../infra/enterprise/policyUpgradeService';
 import { ADVISORY_LABEL } from '../../../domain/enterprise/policyUpgrade';
 import { MAX_SELECTIONS } from '../../../domain/enterprise/policySelection';
@@ -66,6 +67,7 @@ async function decide(decision: 'ACCEPT' | 'DECLINE', request: unknown, call: En
   const parsed = parse(request, call); if ('ok' in parsed) return parsed;
   const persistable = !!call.attribution && call.attribution.persistable;
   if (decision === 'ACCEPT') { const gate = attributionRefusal('POLICY_CHANGE', persistable); if (gate) return bad(call, gate); }   // MATERIAL: an accountable person, or nothing happens
+  if (persistable && !(await persistenceStillAllowed(call.deps))) return bad(call, 'IDENTITY_PERSISTENCE_NOT_APPROVED');   // R76 IDENT: consent withdrawn after authorisation
   const actor = persistable ? (call.attribution as NonNullable<EnterpriseCall['attribution']>).storedActor : NO_ACTOR;
   const links = createActorLinkStore(call.deps.kv); const sealer = call.deps.sealer();
   const r: DecideResult = await decideUpgrade({

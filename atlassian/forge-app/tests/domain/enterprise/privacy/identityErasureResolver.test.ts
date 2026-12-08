@@ -84,9 +84,10 @@ describe('registration: free floor, administrator only', () => {
   it('five keys, class ADMIN on DELETE_EVIDENCE (a FREE capability), attribution NONE: never licence- or flag-gated', async () => {
     const { privacyModule } = await import('../../../../src/resolvers/enterprise/modules/privacy');
     const { ENTERPRISE_MODULES } = await import('../../../../src/resolvers/enterprise/modules');
-    expect(Object.keys(privacyModule.resolvers).sort()).toEqual([...KEYS].sort());
+    const CONSENT_KEYS = ['ft_identityConsentGet_v1', 'ft_identityConsentSet_v1'];   // R76 IDENT: the customer identity-persistence consent is served by the same free-floor module
+    expect(Object.keys(privacyModule.resolvers).sort()).toEqual([...KEYS, ...CONSENT_KEYS].sort());
     const m = ENTERPRISE_MODULES.find((x) => x.name === 'privacy')!;
-    for (const k of KEYS) expect(m.classification[k]).toMatchObject({ class: 'ADMIN', capability: 'DELETE_EVIDENCE', attribution: 'NONE' });
+    for (const k of [...KEYS, ...CONSENT_KEYS]) expect(m.classification[k]).toMatchObject({ class: 'ADMIN', capability: 'DELETE_EVIDENCE', attribution: 'NONE' });
   });
 });
 

@@ -47,7 +47,9 @@ export interface DecisionServiceDeps {
   /** R76b: person-made records REQUIRE their erasable actor link. Called BEFORE the ledger commit (never after): true = every needed link exists; false / throw = the mutation is REFUSED with ACTOR_LINK_WRITE_FAILED and nothing is committed (a crash after this call leaves an orphan link, never a record without one). Absent = no linking (domain tests only). */
   attribution?: AttributionPort;
 }
-export interface AttributionPort { bind(records: readonly GovernanceRecord[]): Promise<boolean> }
+/** `true` = every needed link exists; `false` = the link could not be written (retryable); `'PERSISTENCE_NOT_APPROVED'` (R76 IDENT) = the customer consent for storing a person reference is not (or no longer) in force: nothing is written and the mutation is refused with IDENTITY_PERSISTENCE_NOT_APPROVED. */
+export type AttributionBindResult = boolean | 'PERSISTENCE_NOT_APPROVED';
+export interface AttributionPort { bind(records: readonly GovernanceRecord[]): Promise<AttributionBindResult> }
 export const ACTOR_LINK_WRITE_FAILED = 'ACTOR_LINK_WRITE_FAILED';
 export type MutationStatus = 'APPLIED' | 'REPLAY' | 'CONFLICT' | 'REFUSED';
 export interface MutationResult {
@@ -492,8 +494,9 @@ export class DecisionService {
     }
     // 9b R76b: the actor link is written BEFORE the commit. Its failure refuses the whole mutation (nothing committed, retryable); it is never a success with a missing link.
     if (this.d.attribution) {
-      let linked = false;
+      let linked: AttributionBindResult = false;
       try { linked = await this.d.attribution.bind(created); } catch { linked = false; }
+      if (linked === 'PERSISTENCE_NOT_APPROVED') return refuse('IDENTITY_PERSISTENCE_NOT_APPROVED', [], 'FAILED', s.subject.id, prepared.evidenceContentHash);
       if (linked !== true) return refuse(ACTOR_LINK_WRITE_FAILED, [], 'FAILED', s.subject.id, prepared.evidenceContentHash);
     }
     // 10 one conditional transaction

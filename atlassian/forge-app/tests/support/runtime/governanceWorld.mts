@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { makeAcceptance, type Acceptance } from './acceptanceWorld.mts';
 import { legacySnapshot, TEMPLATE, createReq } from '../../domain/enterprise/runtimeC/harness.mts';
 import { canonicalizeToJSON } from '../../../src/canonicalize';
+import { createInMemoryConsentStore } from '../../../src/infra/enterprise/identityConsentStore';
+import { CONSENT_TEXT_HASH, CONSENT_TEXT_VERSION } from '../../../src/domain/enterprise/identityConsent';
 
 const DAY = 86_400_000;
 export function seedSnapshot(a: Acceptance, snap: Record<string, any>, atMs: number): string {
@@ -19,8 +21,8 @@ export function withoutFinding(snap: Record<string, any>, collectedAtUtc: string
   s.canonicalHash = createHash('sha256').update(canonicalizeToJSON({ ...s, canonicalHash: '' })).digest('hex'); return s;
 }
 
-export async function world(opts: { identity?: 'ON' | 'OFF' } = { identity: 'ON' }) {
-  const a = makeAcceptance({ identity: opts.identity ?? 'ON' });
+export async function world(opts: { identity?: 'ON' | 'OFF'; consent?: boolean | 'ENABLED' } = { identity: 'ON' }) {
+  const a = makeAcceptance({ identity: opts.identity ?? 'ON', ...(opts.consent === 'ENABLED' ? { consent: createInMemoryConsentStore({ v: 1, seq: 1, state: 'ENABLED', textVersion: CONSENT_TEXT_VERSION, textHash: CONSENT_TEXT_HASH, changedAtMs: 1, enabledAtMs: 1 }) } : opts.consent ? { consent: true } : {}) });
   const baseMs = a.rt.ports.clock.nowMs() - DAY;
   const base = legacySnapshot();
   seedSnapshot(a, base, baseMs);

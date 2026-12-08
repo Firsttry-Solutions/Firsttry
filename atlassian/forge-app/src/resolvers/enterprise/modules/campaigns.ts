@@ -143,7 +143,7 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
   const failEnv = (deps: EnterpriseDeps, code: string, detail: string[] = [], extra: Partial<Extract<Env, { ok: false }>> = {}): Env => ({ ok: false, code, message: 'The request was refused.', generatedAtUtc: now(deps), ...(detail.length ? { detail } : {}), ...extra });
   const denial = (r: AuthDenialReason): unknown => denialEnvelope(r);
 
-  type Prepared = { deps: EnterpriseDeps; payload: Record<string, unknown>; svc: ReturnType<typeof createCampaignService>; ckv: ReturnType<typeof createCampaignKv>; ctx: any; reader: EvidenceReader };
+  type Prepared = { /** R76 IDENT: this invocation may store a person reference (customer consent or pilot flag, decided by the central guard; true when the module runs without the guard, in its own tests only). */ persistable: boolean; deps: EnterpriseDeps; payload: Record<string, unknown>; svc: ReturnType<typeof createCampaignService>; ckv: ReturnType<typeof createCampaignKv>; ctx: any; reader: EvidenceReader };
 
   /** Request -> sealed context + service. A non-administrator or failed check mints nothing (the denial/retryable envelope of the shared guard vocabulary). */
   async function prepare(request: unknown, call: EnterpriseCall, allowed: readonly string[]): Promise<{ ok: true; p: Prepared } | { ok: false; env: unknown }> {
@@ -173,7 +173,7 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
     const ckv = createCampaignKv(deps.kv);
     const svc = createCampaignService({ kv: ckv, clock: deps.clock, verifier: { sealer, tenantId, invocationId }, sod: options.sod, identityPersistence: identityOn, decisions: options.decisions?.(deps) });
     const reader = options.evidence ? options.evidence(deps) : createCompositeEvidenceReader(deps.kv);
-    return { ok: true, p: { deps, payload, svc, ckv, ctx: issued.context, reader } };
+    return { ok: true, p: { persistable: call.attribution ? call.attribution.persistable === true : true, deps, payload, svc, ckv, ctx: issued.context, reader } };
   }
 
   /** Service result to envelope; mutations persist their audit events first. */
@@ -232,14 +232,15 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
       const pl = p.payload;
       const approvers = pl.approvers === undefined ? [] : pl.approvers;
       if (!Array.isArray(approvers) || approvers.length > 20 || approvers.some(a => typeof a !== 'string' || !ACCOUNT_INPUT.test(a))) return bad(p, 'APPROVERS_INVALID');
-      if (approvers.length > 0 && !identityOn) return failEnv(p.deps, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
+      if (approvers.length > 0 && (!identityOn || !p.persistable)) return failEnv(p.deps, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
       const period = pl.period;
       if (period !== undefined) {
         const s = plain(period) ? Date.parse(String(period.startUtc)) : NaN, e = plain(period) ? Date.parse(String(period.endUtc)) : NaN;
         if (Number.isFinite(s) && Number.isFinite(e) && e - s > MAX_PERIOD_MS) return failEnv(p.deps, 'PERIOD_EXCEEDS_RETENTION', ['maximum 330 days']);
       }
       const ev = await readEvidence(p, pl.descriptorSnapshotId); if (ev.ok === false) return ev.env;
-      const refs = identityOn ? approvers.map(a => p.deps.actors.derive(a as string).ref as string) : [];
+      const refs = identityOn ? approvers.map(a => p.deps.actors.derive(a as string, p.persistable).ref as string) : [];
+      if (refs.some(r => typeof r !== 'string')) return failEnv(p.deps, 'IDENTITY_PERSISTENCE_NOT_APPROVED', ['APPROVER_REFERENCE_UNAVAILABLE']);   // never a null reference inside a hashed payload
       const created = await p.svc.createCampaign(p.ctx, { campaignKey: pl.campaignKey as string, template: pl.template as any, scope: pl.scope, descriptor: (ev as { descriptor: unknown }).descriptor, period: pl.period as any, series: pl.series as any, approvers: refs, requestId: pl.requestId as string, expectedEvidenceHash: pl.expectedEvidenceHash as string | undefined });
       const audit: AuditEvent[] = [...created.audit];
       if (!created.ok) return finish(p, created, true);
@@ -295,8 +296,10 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
         let assignee: { kind: 'ACTOR' | 'ROLE_SLOT'; ref: string };
         if (a.assignee.kind === 'ROLE_SLOT' && typeof a.assignee.slot === 'string') assignee = { kind: 'ROLE_SLOT', ref: a.assignee.slot };
         else if (a.assignee.kind === 'ACTOR' && typeof a.assignee.accountId === 'string' && ACCOUNT_INPUT.test(a.assignee.accountId)) {
-          if (!identityOn) { results.push({ itemId, ok: false, code: 'IDENTITY_PERSISTENCE_NOT_APPROVED' }); continue; }
-          assignee = { kind: 'ACTOR', ref: p.deps.actors.derive(a.assignee.accountId).ref as string };
+          if (!identityOn || !p.persistable) { results.push({ itemId, ok: false, code: 'IDENTITY_PERSISTENCE_NOT_APPROVED' }); continue; }
+          const ref = p.deps.actors.derive(a.assignee.accountId, p.persistable).ref;
+          if (typeof ref !== 'string') { results.push({ itemId, ok: false, code: 'IDENTITY_PERSISTENCE_NOT_APPROVED' }); continue; }   // never a null reference inside a hashed payload
+          assignee = { kind: 'ACTOR', ref };
         } else { results.push({ itemId, ok: false, code: 'INPUT_INVALID' }); continue; }
         const r = await p.svc.assignItem(p.ctx, id, itemId, { requestId: `a-${sha256Hex(`${rid}|${itemId}`).slice(0, 40)}`, assignee, expectedSeq: a.expectedSeq, reasonCode: a.reasonCode, dueAtUtc: a.dueAtUtc, dueChangeReason: a.dueChangeReason });
         audit.push(...r.audit);

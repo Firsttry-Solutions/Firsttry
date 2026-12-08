@@ -22,6 +22,8 @@ import { onceProbe } from './permissionProbe';
 import { classifyEntitlement, readLicenseSnapshot } from '../../domain/enterprise/entitlement';
 import { licenceDenialCode, type LicenceDenialCode } from '../../domain/enterprise/licenceLapsePolicy';
 import { NO_ACTOR } from '../../domain/enterprise/actorRef';
+import { effectiveConsent } from '../../domain/enterprise/identityConsent';
+import { readConsentSafe } from './identityConsentStore';
 
 const deny = (capability: Capability, reason: AuthDenialReason, licenceCode?: LicenceDenialCode): GuardedDecision => Object.freeze({ allow: false as const, capability, reason, ...(licenceCode ? { licenceCode } : {}) });
 const TOKEN = /^[A-Za-z0-9][A-Za-z0-9:._-]{7,127}$/;
@@ -45,10 +47,12 @@ export async function buildAuthContext(request: unknown, deps: EnterpriseDeps, c
   const ctx = request !== null && typeof request === 'object' ? (request as { context?: unknown }).context : undefined;
   const accountId = ctx !== null && typeof ctx === 'object' ? (ctx as { accountId?: unknown }).accountId : undefined;
   const ephemeral = { hmacSha256Hex: (m: string) => sealer.seal(`actor-ephemeral:v1|${m}`) };
-  if (deps.actors.prepare) await deps.actors.prepare();   // R68: loads the per-install secret for this invocation (flag ON only)
+  // R76 IDENT: the customer's consent is read FRESH on every invocation (no cache: a withdrawal bites on the very next call). A failed, corrupt or superseded record is OFF (fail closed).
+  const consented = effectiveConsent(await readConsentSafe(deps.identityConsent)).enabled;
+  if (deps.actors.prepare) await deps.actors.prepare(consented);   // R68: loads the per-install secret for this invocation (pilot flag ON, or the customer consent)
   const resolution = deps.actors.resolve
-    ? deps.actors.resolve(accountId, ephemeral)
-    : (() => { const a = typeof accountId === 'string' ? deps.actors.derive(accountId) : NO_ACTOR; return { state: a.kind === 'PSEUDONYM' ? 'PERSISTABLE' as const : 'NO_VERIFIED_IDENTITY' as const, authActor: a, storedActor: a, persistable: a.kind === 'PSEUDONYM' }; })();
+    ? deps.actors.resolve(accountId, ephemeral, consented)
+    : (() => { const a = typeof accountId === 'string' ? deps.actors.derive(accountId, consented) : NO_ACTOR; return { state: a.kind === 'PSEUDONYM' ? 'PERSISTABLE' as const : 'NO_VERIFIED_IDENTITY' as const, authActor: a, storedActor: a, persistable: a.kind === 'PSEUDONYM' }; })();
   const persistenceGate = requirement.attribution === 'PERSON_ATTRIBUTED_WRITE' && !resolution.persistable;
   const probe = onceProbe(deps.permissions.forRequest ? deps.permissions.forRequest(request) : deps.permissions);
   const separation = persistenceGate ? () => 'DIFFERENT_ACTOR' as const : requirement.separation;   // when the persistence gate will refuse anyway, do not report a separation error instead

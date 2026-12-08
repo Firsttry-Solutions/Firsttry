@@ -11,7 +11,7 @@
  *  The receipt (deletionReceipt.ts IDENTITY_ERASURE) is built and returned in the response of the call that closes the job; it is NOT persisted.
  */
 import { timingSafeEqual } from 'node:crypto';
-import { ERASURE_START, eraseActorStep, scanActorPopulation, scrubRoleLedger, type ActorPopulation, type ErasureCursor } from './remediationActorErasure';
+import { ERASURE_START, eraseActorStep, scanActorPopulation, scrubRoleLedger, type ActorPopulation, type ErasureCursor, type ErasureKv } from './remediationActorErasure';
 import { erasureJobKey } from '../../domain/enterprise/storageKeys';
 import { sha256Hex } from '../../domain/enterprise/canonical';
 import { NO_ACTOR } from '../../domain/enterprise/actorRef';
@@ -28,7 +28,7 @@ import type { ActorLinkStore } from './actorLinkStore';
 
 export type SelfResolution = { status: 'OK'; ref: string } | { status: 'NO_SECRET' | 'UNAVAILABLE' | 'INVALID_ACCOUNT' };
 export interface ErasurePorts {
-  readonly store: GovernanceStore; readonly kv: Pick<KvStore, 'list'>; readonly links: ActorLinkStore; readonly clock: Clock;
+  readonly store: GovernanceStore; readonly kv: ErasureKv; readonly links: ActorLinkStore; readonly clock: Clock;
   /** The delegated role-assignment ledger (pseudonyms of assignee / granting administrator). Absent: not scanned and not scrubbed, and the receipt says so. */
   readonly roles?: RoleAssignmentStore;
   /** Random bytes (confirmation token, job id). */
@@ -173,7 +173,7 @@ async function runJob(p: ErasurePorts, start: OpenJob, startVersion: number, aud
     const v = await write(p, version, { ...c.state, job: next }); if (v === null) return false; version = v; job = next; return true;
   };
   const release = async (): Promise<void> => { await persist({ ...job, leaseUntilMs: 0 }); };
-  const eraseDeps = (): { store: GovernanceStore; kv: Pick<KvStore, 'list'>; links: ActorLinkStore; nowMs: number } => ({ store: p.store, kv: p.kv, links: p.links, nowMs: p.clock.nowMs() });
+  const eraseDeps = (): { store: GovernanceStore; kv: ErasureKv; links: ActorLinkStore; nowMs: number } => ({ store: p.store, kv: p.kv, links: p.links, nowMs: p.clock.nowMs() });
   while (pagesLeft > 0 && p.clock.nowMs() < deadline) {
     if (job.phase !== 'VERIFY') {
       let cur: ErasureCursor = { phase: job.phase, kindIndex: job.kindIndex, listCursor: job.listCursor };

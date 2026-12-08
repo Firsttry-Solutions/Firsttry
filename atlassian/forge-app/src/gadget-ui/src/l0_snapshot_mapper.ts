@@ -1746,6 +1746,49 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   priv.appendChild(privStatus);
   container.appendChild(priv);
 
+  // Privacy: customer-controlled identity-persistence CONSENT (R76 IDENT). Default OFF; a Jira administrator turns it on after reading the purpose and consequences served by the server (never composed here),
+  // and may turn it off at any time in any licence state. Presentation only: the resolver decides, validates and audits. Handlers are attached by main.ts (governance/identityConsent.ts); this module only builds DOM.
+  const idc = document.createElement("details");
+  idc.className = "l0-identity-consent";
+  idc.style.cssText = "margin-top:16px;font-size:13px;";
+  const idcSummary = document.createElement("summary");
+  idcSummary.textContent = "Privacy: record who performed an action";
+  idc.appendChild(idcSummary);
+  const idcState = document.createElement("p");
+  idcState.id = "ft-idc-state"; idcState.textContent = "Loading the current setting...";
+  idc.appendChild(idcState);
+  const idcPurpose = document.createElement("p");
+  idcPurpose.id = "ft-idc-purpose"; idcPurpose.hidden = true;
+  idc.appendChild(idcPurpose);
+  const idcConsequences = document.createElement("ul");
+  idcConsequences.id = "ft-idc-consequences"; idcConsequences.hidden = true;
+  idc.appendChild(idcConsequences);
+  const idcEnableBox = document.createElement("div");
+  idcEnableBox.id = "ft-idc-enable-box"; idcEnableBox.hidden = true;
+  for (const [id, label] of [["ft-idc-ack-purpose", "I have read the purpose."], ["ft-idc-ack-consequences", "I have read the consequences."]]) {
+    const row = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox"; box.id = id;
+    row.appendChild(box); row.appendChild(document.createTextNode(" " + label));
+    idcEnableBox.appendChild(row);
+  }
+  const idcConfirm = document.createElement("input");
+  idcConfirm.type = "text"; idcConfirm.id = "ft-idc-confirm"; idcConfirm.setAttribute("aria-label", "Type ENABLE to confirm"); idcConfirm.placeholder = "Type ENABLE"; idcConfirm.autocomplete = "off";
+  idcEnableBox.appendChild(idcConfirm);
+  const idcEnable = document.createElement("button");
+  idcEnable.type = "button"; idcEnable.id = "ft-idc-enable-btn"; idcEnable.textContent = "Turn on";
+  idcEnableBox.appendChild(idcEnable);
+  idc.appendChild(idcEnableBox);
+  const idcDisable = document.createElement("button");
+  idcDisable.type = "button"; idcDisable.id = "ft-idc-disable-btn"; idcDisable.textContent = "Turn off"; idcDisable.hidden = true;
+  idc.appendChild(idcDisable);
+  const idcStatus = document.createElement("p");
+  idcStatus.id = "ft-idc-status";
+  idcStatus.setAttribute("role", "status");
+  idcStatus.setAttribute("aria-live", "polite");
+  idc.appendChild(idcStatus);
+  container.appendChild(idc);
+
   // Support footer - always visible in all states
   const footer = document.createElement("div");
   footer.className = "l0-dashboard-footer";
