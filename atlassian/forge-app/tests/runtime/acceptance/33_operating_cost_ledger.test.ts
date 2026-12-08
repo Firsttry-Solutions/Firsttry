@@ -19,7 +19,7 @@ import { normalizeInstallation } from '../../../src/domain/enterprise/assurance/
 import { createCampaignKv } from '../../../src/infra/enterprise/campaignKv';
 import { descriptorOfRun } from '../../../src/infra/enterprise/collectionEvaluation';
 import { validateEvidenceRef } from '../../../src/domain/enterprise/evidenceRef';
-import { ledgerStatus, readExceptionsView } from '../../../src/domain/enterprise/exceptions/ledgerStore';
+import { ledgerStatus, readExceptionsView, readFullLedger } from '../../../src/domain/enterprise/exceptions/ledgerStore';
 
 vi.setConfig({ testTimeout: 900_000, hookTimeout: 900_000 });
 const CLOUD = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'; const HOUR = 3_600_000; const who = { accountId: 'SYN_admin' };
@@ -58,9 +58,10 @@ async function measure(projects: number, maxPumps = 40) {
   for (let i = 1; i <= maxPumps; i++) {
     const p = await pumpWith(a, describeRun); pumps.push(p); await a.rt.world.advance(HOUR);
     if (/UP_TO_DATE/.test(p.eDetail) && i > 1) { converged = i; break; }
-    if (/^Error/.test(p.eDetail)) break;   // a permanent refusal repeats identically every hour: recorded once
+    if (/^Error/.test(p.eDetail)) break;
   }
   const st = await ledgerStatus(a.rt.kv);
+  const full = await readFullLedger(a.rt.kv); const ledgerCoverage = full ? { state: full.coverage.state, unknownScopes: [...full.coverage.unknownScopes].filter((x: string) => x.startsWith('FINDINGS_TRUNCATED')), resolvedEntries: Object.values(full.entries).filter((e: any) => /RESOLVED/.test(String(e.state ?? e.status ?? ''))).length } : null;
   const steady = await pumpWith(a, describeRun);
   // the administrator view reader (today only the briefing step calls it) as a 25 s UI invocation: documents the 5 MB response limit at this size
   const doneView = probe(a.rt.world);
@@ -75,17 +76,17 @@ async function measure(projects: number, maxPumps = 40) {
   const secondRun: unknown[] = []; let secondConverged = -1;
   for (let i = 1; i <= maxPumps; i++) { const p = await pumpWith(a, describeRun); secondRun.push(p); await a.rt.world.advance(HOUR); if (/UP_TO_DATE/.test(p.eDetail)) { secondConverged = i; break; } if (/^Error/.test(p.eDetail)) break; }
   const w2 = a.rt.world; const ledgerBytesAfterSecond = w2.kvs.rawKeys('ft:gov:v1:exl:').reduce((s: number, k: string) => s + Buffer.byteLength(JSON.stringify(w2.kvs.rawGet(k)), 'utf8'), 0);
-  return { projects, ledgerEntries: st.entryCount, pumpsToConverge: converged, pumps, steadyPump: steady, adminViewRead: { status: viewRun.status, virtualInvocationMs: viewRun.elapsedMs, rows: Array.isArray(view?.items) ? view.items.length : null, responseBytes: viewRun.value === undefined ? null : Buffer.byteLength(JSON.stringify(view), 'utf8'), ...viewDelta }, ledgerNamespaceBytes: ledgerBytes, ledgerKeys, weeklyBriefingPump: briefingPump, secondRunPumpsToConverge: secondConverged, secondRunPumps: secondRun, ledgerNamespaceBytesAfterSecondRun: ledgerBytesAfterSecond };
+  return { projects, ledgerCoverage, ledgerEntries: st.entryCount, pumpsToConverge: converged, pumps, steadyPump: steady, adminViewRead: { status: viewRun.status, virtualInvocationMs: viewRun.elapsedMs, rows: Array.isArray(view?.items) ? view.items.length : null, responseBytes: viewRun.value === undefined ? null : Buffer.byteLength(JSON.stringify(view), 'utf8'), ...viewDelta }, ledgerNamespaceBytes: ledgerBytes, ledgerKeys, weeklyBriefingPump: briefingPump, secondRunPumpsToConverge: secondConverged, secondRunPumps: secondRun, ledgerNamespaceBytesAfterSecondRun: ledgerBytesAfterSecond };
 }
 
 describe('R76d exception-ledger operating-cost measurement (LOCAL HARNESS)', () => {
   const results: Record<string, unknown> = {};
   // every project carries 3 findings (the 'anyone' exposure yields two rules, any-logged-in one more); the measured ledger entry count is recorded. MAX_OBSERVED_FINDINGS = 20,000 per observation.
-  const CASES = [{ name: 'findings999', projects: 333, big: false, capped: false }, { name: 'findings19998', projects: 6_666, big: true, capped: false }, { name: 'findings20001OverCap', projects: 6_667, big: true, capped: true }] as const;
+  const CASES = [{ name: 'findings999', projects: 333, big: false, capped: false }, { name: 'findings19998', projects: 6_666, big: true, capped: false }, { name: 'findings20001Degraded', projects: 6_667, big: true, capped: true }] as const;
   for (const c of CASES) {
     ((FULL || !c.big) ? it : it.skip)(`${c.name}: pumps to converge, bytes per pump, steady state and the administrator view`, async () => {
       const r: any = await measure(c.projects); results[c.name] = r;
-      if (c.capped) { expect(r.pumps[0].eDetail).toMatch(/TOO_MANY_FINDINGS/); expect(r.ledgerEntries).toBe(0); return; }
+      if (c.capped) { expect(r.ledgerEntries, 'degraded mode keeps the top 20,000').toBe(20_000); expect(r.ledgerCoverage).toMatchObject({ state: 'PARTIAL', unknownScopes: ['FINDINGS_TRUNCATED:1'], resolvedEntries: 0 }); }
       expect(r.pumpsToConverge, 'the ledger converges').toBeGreaterThan(0);
       for (const p of r.pumps) expect(p.virtualInvocationMs).toBeLessThanOrEqual(55_000);
       expect(r.steadyPump.kvsWrites).toBeLessThanOrEqual(2);

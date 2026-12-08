@@ -26,7 +26,504 @@
      "set": 1
     },
     "largestValueBytes": 378,
+    "wallMs": 26
+   },
+   "pumpNotOptedInSteady": {
+    "outcome": "NOT_OPTED_IN",
+    "activeSteps": [
+     "D.expireDueExceptions:DONE"
+    ],
+    "virtualInvocationMs": 140,
+    "kvsReads": 7,
+    "kvsWrites": 0,
+    "bytesRead": 378,
+    "bytesWritten": 0,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 2,
+     "get": 2,
+     "query": 3
+    },
+    "largestValueBytes": 378,
+    "wallMs": 2
+   },
+   "pumpOptedInFirstNoEvidence": {
+    "outcome": "RAN",
+    "activeSteps": [
+     "D.expireDueExceptions:DONE",
+     "B.generateBriefings:DONE",
+     "C.advanceDueRecurrences:DONE"
+    ],
+    "virtualInvocationMs": 740,
+    "kvsReads": 29,
+    "kvsWrites": 8,
+    "bytesRead": 674,
+    "bytesWritten": 8941,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 6,
+     "get": 11,
+     "query": 12,
+     "set": 6,
+     "entitySet": 2
+    },
+    "largestValueBytes": 4128,
+    "wallMs": 32
+   },
+   "collection1": {
+    "state": "COMMITTED",
+    "resolverCalls": 1,
+    "invocations": 1,
+    "longestInvocationVirtualMs": 2220,
+    "kvsReads": 49,
+    "kvsWrites": 23,
+    "bytesRead": 61496,
+    "bytesWritten": 29388,
+    "jiraCalls": 4,
+    "jiraPoints": 163,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 25,
+     "transact": 12,
+     "entitySet": 1,
+     "set": 9,
+     "get": 23,
+     "delete": 1,
+     "query": 1
+    },
+    "largestValueBytes": 4128,
+    "wallMs": 51
+   },
+   "pumpsAfterFirstEvidence": [
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 860,
+     "kvsReads": 36,
+     "kvsWrites": 7,
+     "bytesRead": 22769,
+     "bytesWritten": 2598,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 5,
+      "get": 21,
+      "query": 10,
+      "entitySet": 1,
+      "set": 4,
+      "delete": 1,
+      "transact": 1
+     },
+     "largestValueBytes": 4128,
+     "wallMs": 23
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 440,
+     "kvsReads": 22,
+     "kvsWrites": 0,
+     "bytesRead": 15137,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 5,
+      "get": 9,
+      "query": 8
+     },
+     "largestValueBytes": 4128,
+     "wallMs": 12
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 520,
+     "kvsReads": 26,
+     "kvsWrites": 0,
+     "bytesRead": 18346,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 10,
+      "query": 8
+     },
+     "largestValueBytes": 4128,
+     "wallMs": 5
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 520,
+     "kvsReads": 26,
+     "kvsWrites": 0,
+     "bytesRead": 18346,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 10,
+      "query": 8
+     },
+     "largestValueBytes": 4128,
+     "wallMs": 10
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 520,
+     "kvsReads": 26,
+     "kvsWrites": 0,
+     "bytesRead": 18346,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 10,
+      "query": 8
+     },
+     "largestValueBytes": 4128,
+     "wallMs": 5
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 560,
+     "kvsReads": 28,
+     "kvsWrites": 0,
+     "bytesRead": 19003,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 12,
+      "query": 8
+     },
+     "largestValueBytes": 4128,
+     "wallMs": 5
+    }
+   ],
+   "pumpIdleSteady": {
+    "outcome": "RAN",
+    "activeSteps": [
+     "A.reconcileDrafts:DONE",
+     "D.expireDueExceptions:DONE",
+     "E.evaluateExceptions:DONE",
+     "B.generateBriefings:DONE",
+     "C.advanceDueRecurrences:DONE"
+    ],
+    "virtualInvocationMs": 520,
+    "kvsReads": 26,
+    "kvsWrites": 0,
+    "bytesRead": 18346,
+    "bytesWritten": 0,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 8,
+     "get": 10,
+     "query": 8
+    },
+    "largestValueBytes": 4128,
+    "wallMs": 3
+   },
+   "pumpDailyDueAfter25h": {
+    "outcome": "RAN",
+    "activeSteps": [
+     "A.reconcileDrafts:DONE",
+     "D.expireDueExceptions:DONE",
+     "R.sweepRetention:DONE",
+     "E.evaluateExceptions:DONE",
+     "B.generateBriefings:DONE",
+     "C.advanceDueRecurrences:DONE"
+    ],
+    "virtualInvocationMs": 900,
+    "kvsReads": 40,
+    "kvsWrites": 5,
+    "bytesRead": 19526,
+    "bytesWritten": 1801,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 8,
+     "get": 14,
+     "query": 18,
+     "entitySet": 1,
+     "transact": 1,
+     "set": 3
+    },
+    "largestValueBytes": 4128,
+    "wallMs": 5
+   },
+   "collection2": {
+    "state": "COMMITTED",
+    "resolverCalls": 1,
+    "invocations": 1,
+    "longestInvocationVirtualMs": 2240,
+    "kvsReads": 50,
+    "kvsWrites": 23,
+    "bytesRead": 62492,
+    "bytesWritten": 29434,
+    "jiraCalls": 4,
+    "jiraPoints": 163,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 25,
+     "transact": 12,
+     "entitySet": 1,
+     "set": 9,
+     "get": 24,
+     "delete": 1,
+     "query": 1
+    },
+    "largestValueBytes": 4128,
     "wallMs": 18
+   },
+   "pumpsAfterSecondEvidence": [
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 1200,
+     "kvsReads": 52,
+     "kvsWrites": 8,
+     "bytesRead": 38926,
+     "bytesWritten": 1325,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 33,
+      "query": 11,
+      "entitySet": 1,
+      "set": 3,
+      "delete": 3,
+      "transact": 1
+     },
+     "largestValueBytes": 4128,
+     "wallMs": 9
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 580,
+     "kvsReads": 29,
+     "kvsWrites": 0,
+     "bytesRead": 21565,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 13,
+      "query": 8
+     },
+     "largestValueBytes": 4128,
+     "wallMs": 4
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 580,
+     "kvsReads": 29,
+     "kvsWrites": 0,
+     "bytesRead": 21565,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 13,
+      "query": 8
+     },
+     "largestValueBytes": 4128,
+     "wallMs": 3
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 640,
+     "kvsReads": 32,
+     "kvsWrites": 0,
+     "bytesRead": 22244,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 16,
+      "query": 8
+     },
+     "largestValueBytes": 4128,
+     "wallMs": 3
+    }
+   ],
+   "pumpWeeklyBriefingDue": {
+    "outcome": "RAN",
+    "activeSteps": [
+     "A.reconcileDrafts:DONE",
+     "D.expireDueExceptions:DONE",
+     "R.sweepRetention:DONE",
+     "E.evaluateExceptions:DONE",
+     "B.generateBriefings:DONE",
+     "C.advanceDueRecurrences:DONE"
+    ],
+    "virtualInvocationMs": 1820,
+    "kvsReads": 64,
+    "kvsWrites": 27,
+    "bytesRead": 38210,
+    "bytesWritten": 16799,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 6,
+     "get": 37,
+     "transact": 3,
+     "query": 21,
+     "entitySet": 1,
+     "set": 23
+    },
+    "largestValueBytes": 5449,
+    "wallMs": 14
+   },
+   "pumpAfterBriefing": {
+    "outcome": "RAN",
+    "activeSteps": [
+     "A.reconcileDrafts:DONE",
+     "D.expireDueExceptions:DONE",
+     "E.evaluateExceptions:DONE",
+     "B.generateBriefings:DONE",
+     "C.advanceDueRecurrences:DONE"
+    ],
+    "virtualInvocationMs": 840,
+    "kvsReads": 42,
+    "kvsWrites": 0,
+    "bytesRead": 26358,
+    "bytesWritten": 0,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 3,
+     "get": 31,
+     "query": 8
+    },
+    "largestValueBytes": 5449,
+    "wallMs": 6
+   },
+   "footprintAfterTwoRuns": {
+    "govKeys": 44,
+    "govBytes": 37240,
+    "snapshotKeys": 0,
+    "entityBytes": 11157
+   }
+  },
+  "medium": {
+   "pumpNotOptedInFirst": {
+    "outcome": "NOT_OPTED_IN",
+    "activeSteps": [
+     "D.expireDueExceptions:DONE",
+     "R.sweepRetention:DONE"
+    ],
+    "virtualInvocationMs": 460,
+    "kvsReads": 20,
+    "kvsWrites": 3,
+    "bytesRead": 0,
+    "bytesWritten": 517,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 2,
+     "get": 5,
+     "query": 13,
+     "entitySet": 1,
+     "transact": 1,
+     "set": 1
+    },
+    "largestValueBytes": 378,
+    "wallMs": 1
    },
    "pumpNotOptedInSteady": {
     "outcome": "NOT_OPTED_IN",
@@ -72,31 +569,31 @@
      "entitySet": 2
     },
     "largestValueBytes": 4128,
-    "wallMs": 23
+    "wallMs": 7
    },
    "collection1": {
     "state": "COMMITTED",
-    "resolverCalls": 1,
-    "invocations": 1,
-    "longestInvocationVirtualMs": 2220,
-    "kvsReads": 49,
-    "kvsWrites": 23,
-    "bytesRead": 61496,
-    "bytesWritten": 29388,
-    "jiraCalls": 4,
-    "jiraPoints": 163,
+    "resolverCalls": 2,
+    "invocations": 2,
+    "longestInvocationVirtualMs": 7561,
+    "kvsReads": 106,
+    "kvsWrites": 56,
+    "bytesRead": 356772,
+    "bytesWritten": 135918,
+    "jiraCalls": 34,
+    "jiraPoints": 2628,
     "queuePushes": 0,
     "opsByKind": {
-     "entityGet": 25,
-     "transact": 12,
+     "entityGet": 62,
+     "transact": 38,
      "entitySet": 1,
-     "set": 9,
-     "get": 23,
-     "delete": 1,
+     "set": 15,
+     "get": 43,
+     "delete": 2,
      "query": 1
     },
-    "largestValueBytes": 4128,
-    "wallMs": 30
+    "largestValueBytes": 17684,
+    "wallMs": 43
    },
    "pumpsAfterFirstEvidence": [
     {
@@ -108,25 +605,25 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 940,
-     "kvsReads": 38,
-     "kvsWrites": 9,
-     "bytesRead": 22769,
-     "bytesWritten": 2737,
+     "virtualInvocationMs": 960,
+     "kvsReads": 41,
+     "kvsWrites": 7,
+     "bytesRead": 86867,
+     "bytesWritten": 2599,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 5,
-      "get": 23,
+      "get": 26,
       "query": 10,
-      "entitySet": 2,
-      "transact": 2,
+      "entitySet": 1,
       "set": 4,
-      "delete": 1
+      "delete": 1,
+      "transact": 1
      },
-     "largestValueBytes": 4128,
-     "wallMs": 16
+     "largestValueBytes": 17684,
+     "wallMs": 12
     },
     {
      "outcome": "RAN",
@@ -138,102 +635,19 @@
       "C.advanceDueRecurrences:DONE"
      ],
      "virtualInvocationMs": 520,
-     "kvsReads": 24,
-     "kvsWrites": 2,
-     "bytesRead": 15137,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 5,
-      "get": 11,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 4128,
-     "wallMs": 4
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 600,
-     "kvsReads": 28,
-     "kvsWrites": 2,
-     "bytesRead": 18346,
-     "bytesWritten": 139,
+     "kvsReads": 26,
+     "kvsWrites": 0,
+     "bytesRead": 18404,
+     "bytesWritten": 0,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 12,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
+      "get": 10,
+      "query": 8
      },
-     "largestValueBytes": 4128,
-     "wallMs": 6
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 600,
-     "kvsReads": 28,
-     "kvsWrites": 2,
-     "bytesRead": 18346,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 12,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 4128,
-     "wallMs": 5
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 600,
-     "kvsReads": 28,
-     "kvsWrites": 2,
-     "bytesRead": 18346,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 12,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 4128,
+     "largestValueBytes": 17684,
      "wallMs": 3
     },
     {
@@ -245,23 +659,96 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 640,
-     "kvsReads": 30,
-     "kvsWrites": 2,
-     "bytesRead": 19003,
-     "bytesWritten": 139,
+     "virtualInvocationMs": 520,
+     "kvsReads": 26,
+     "kvsWrites": 0,
+     "bytesRead": 18404,
+     "bytesWritten": 0,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 14,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
+      "get": 10,
+      "query": 8
      },
-     "largestValueBytes": 4128,
+     "largestValueBytes": 17684,
+     "wallMs": 3
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 520,
+     "kvsReads": 26,
+     "kvsWrites": 0,
+     "bytesRead": 18404,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 10,
+      "query": 8
+     },
+     "largestValueBytes": 17684,
+     "wallMs": 3
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 560,
+     "kvsReads": 28,
+     "kvsWrites": 0,
+     "bytesRead": 19062,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 12,
+      "query": 8
+     },
+     "largestValueBytes": 17684,
      "wallMs": 4
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 520,
+     "kvsReads": 26,
+     "kvsWrites": 0,
+     "bytesRead": 18404,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 10,
+      "query": 8
+     },
+     "largestValueBytes": 17684,
+     "wallMs": 2
     }
    ],
    "pumpIdleSteady": {
@@ -273,22 +760,20 @@
      "B.generateBriefings:DONE",
      "C.advanceDueRecurrences:DONE"
     ],
-    "virtualInvocationMs": 600,
-    "kvsReads": 28,
-    "kvsWrites": 2,
-    "bytesRead": 18346,
-    "bytesWritten": 139,
+    "virtualInvocationMs": 520,
+    "kvsReads": 26,
+    "kvsWrites": 0,
+    "bytesRead": 18404,
+    "bytesWritten": 0,
     "jiraCalls": 0,
     "jiraPoints": 0,
     "queuePushes": 0,
     "opsByKind": {
      "entityGet": 8,
-     "get": 12,
-     "query": 8,
-     "entitySet": 1,
-     "transact": 1
+     "get": 10,
+     "query": 8
     },
-    "largestValueBytes": 4128,
+    "largestValueBytes": 17684,
     "wallMs": 3
    },
    "pumpDailyDueAfter25h": {
@@ -301,48 +786,48 @@
      "B.generateBriefings:DONE",
      "C.advanceDueRecurrences:DONE"
     ],
-    "virtualInvocationMs": 960,
-    "kvsReads": 41,
-    "kvsWrites": 7,
-    "bytesRead": 19526,
-    "bytesWritten": 1940,
+    "virtualInvocationMs": 900,
+    "kvsReads": 40,
+    "kvsWrites": 5,
+    "bytesRead": 19584,
+    "bytesWritten": 1801,
     "jiraCalls": 0,
     "jiraPoints": 0,
     "queuePushes": 0,
     "opsByKind": {
      "entityGet": 8,
-     "get": 15,
+     "get": 14,
      "query": 18,
-     "entitySet": 2,
-     "transact": 2,
+     "entitySet": 1,
+     "transact": 1,
      "set": 3
     },
-    "largestValueBytes": 4128,
+    "largestValueBytes": 17684,
     "wallMs": 4
    },
    "collection2": {
     "state": "COMMITTED",
-    "resolverCalls": 1,
-    "invocations": 1,
-    "longestInvocationVirtualMs": 2240,
-    "kvsReads": 50,
-    "kvsWrites": 23,
-    "bytesRead": 62492,
-    "bytesWritten": 29434,
-    "jiraCalls": 4,
-    "jiraPoints": 163,
+    "resolverCalls": 2,
+    "invocations": 2,
+    "longestInvocationVirtualMs": 7561,
+    "kvsReads": 107,
+    "kvsWrites": 56,
+    "bytesRead": 358282,
+    "bytesWritten": 136418,
+    "jiraCalls": 34,
+    "jiraPoints": 2628,
     "queuePushes": 0,
     "opsByKind": {
-     "entityGet": 25,
-     "transact": 12,
+     "entityGet": 62,
+     "transact": 38,
      "entitySet": 1,
-     "set": 9,
-     "get": 24,
-     "delete": 1,
+     "set": 15,
+     "get": 44,
+     "delete": 2,
      "query": 1
     },
-    "largestValueBytes": 4128,
-    "wallMs": 11
+    "largestValueBytes": 17684,
+    "wallMs": 36
    },
    "pumpsAfterSecondEvidence": [
     {
@@ -354,25 +839,25 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 1280,
-     "kvsReads": 54,
-     "kvsWrites": 10,
-     "bytesRead": 38926,
-     "bytesWritten": 1464,
+     "virtualInvocationMs": 1400,
+     "kvsReads": 62,
+     "kvsWrites": 8,
+     "bytesRead": 167119,
+     "bytesWritten": 1326,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 35,
+      "get": 43,
       "query": 11,
-      "entitySet": 2,
-      "transact": 2,
+      "entitySet": 1,
       "set": 3,
-      "delete": 3
+      "delete": 3,
+      "transact": 1
      },
-     "largestValueBytes": 4128,
-     "wallMs": 10
+     "largestValueBytes": 17684,
+     "wallMs": 17
     },
     {
      "outcome": "RAN",
@@ -383,22 +868,20 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 660,
-     "kvsReads": 31,
-     "kvsWrites": 2,
-     "bytesRead": 21565,
-     "bytesWritten": 139,
+     "virtualInvocationMs": 640,
+     "kvsReads": 32,
+     "kvsWrites": 0,
+     "bytesRead": 22299,
+     "bytesWritten": 0,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 15,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
+      "get": 16,
+      "query": 8
      },
-     "largestValueBytes": 4128,
+     "largestValueBytes": 17684,
      "wallMs": 3
     },
     {
@@ -410,23 +893,21 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 660,
-     "kvsReads": 31,
-     "kvsWrites": 2,
-     "bytesRead": 21565,
-     "bytesWritten": 139,
+     "virtualInvocationMs": 580,
+     "kvsReads": 29,
+     "kvsWrites": 0,
+     "bytesRead": 21619,
+     "bytesWritten": 0,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 15,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
+      "get": 13,
+      "query": 8
      },
-     "largestValueBytes": 4128,
-     "wallMs": 3
+     "largestValueBytes": 17684,
+     "wallMs": 4
     },
     {
      "outcome": "RAN",
@@ -437,22 +918,20 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 720,
-     "kvsReads": 34,
-     "kvsWrites": 2,
-     "bytesRead": 22244,
-     "bytesWritten": 139,
+     "virtualInvocationMs": 580,
+     "kvsReads": 29,
+     "kvsWrites": 0,
+     "bytesRead": 21619,
+     "bytesWritten": 0,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 18,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
+      "get": 13,
+      "query": 8
      },
-     "largestValueBytes": 4128,
+     "largestValueBytes": 17684,
      "wallMs": 4
     }
    ],
@@ -466,24 +945,24 @@
      "B.generateBriefings:DONE",
      "C.advanceDueRecurrences:DONE"
     ],
-    "virtualInvocationMs": 1880,
-    "kvsReads": 65,
-    "kvsWrites": 29,
-    "bytesRead": 38210,
-    "bytesWritten": 16938,
+    "virtualInvocationMs": 1820,
+    "kvsReads": 64,
+    "kvsWrites": 27,
+    "bytesRead": 86135,
+    "bytesWritten": 16826,
     "jiraCalls": 0,
     "jiraPoints": 0,
     "queuePushes": 0,
     "opsByKind": {
      "entityGet": 6,
-     "get": 38,
-     "transact": 4,
+     "get": 37,
+     "transact": 3,
      "query": 21,
-     "entitySet": 2,
+     "entitySet": 1,
      "set": 23
     },
-    "largestValueBytes": 5449,
-    "wallMs": 12
+    "largestValueBytes": 17684,
+    "wallMs": 10
    },
    "pumpAfterBriefing": {
     "outcome": "RAN",
@@ -494,32 +973,30 @@
      "B.generateBriefings:DONE",
      "C.advanceDueRecurrences:DONE"
     ],
-    "virtualInvocationMs": 920,
-    "kvsReads": 44,
-    "kvsWrites": 2,
-    "bytesRead": 26358,
-    "bytesWritten": 139,
+    "virtualInvocationMs": 840,
+    "kvsReads": 42,
+    "kvsWrites": 0,
+    "bytesRead": 26385,
+    "bytesWritten": 0,
     "jiraCalls": 0,
     "jiraPoints": 0,
     "queuePushes": 0,
     "opsByKind": {
      "entityGet": 3,
-     "get": 33,
-     "query": 8,
-     "entitySet": 1,
-     "transact": 1
+     "get": 31,
+     "query": 8
     },
-    "largestValueBytes": 5449,
-    "wallMs": 4
+    "largestValueBytes": 17684,
+    "wallMs": 7
    },
    "footprintAfterTwoRuns": {
-    "govKeys": 44,
-    "govBytes": 37240,
+    "govKeys": 54,
+    "govBytes": 165377,
     "snapshotKeys": 0,
-    "entityBytes": 11157
+    "entityBytes": 11942
    }
   },
-  "medium": {
+  "large": {
    "pumpNotOptedInFirst": {
     "outcome": "NOT_OPTED_IN",
     "activeSteps": [
@@ -564,7 +1041,7 @@
      "query": 3
     },
     "largestValueBytes": 378,
-    "wallMs": 6
+    "wallMs": 0
    },
    "pumpOptedInFirstNoEvidence": {
     "outcome": "RAN",
@@ -589,524 +1066,7 @@
      "entitySet": 2
     },
     "largestValueBytes": 4128,
-    "wallMs": 4
-   },
-   "collection1": {
-    "state": "COMMITTED",
-    "resolverCalls": 2,
-    "invocations": 2,
-    "longestInvocationVirtualMs": 7561,
-    "kvsReads": 106,
-    "kvsWrites": 56,
-    "bytesRead": 356772,
-    "bytesWritten": 135918,
-    "jiraCalls": 34,
-    "jiraPoints": 2628,
-    "queuePushes": 0,
-    "opsByKind": {
-     "entityGet": 62,
-     "transact": 38,
-     "entitySet": 1,
-     "set": 15,
-     "get": 43,
-     "delete": 2,
-     "query": 1
-    },
-    "largestValueBytes": 17684,
-    "wallMs": 42
-   },
-   "pumpsAfterFirstEvidence": [
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 1040,
-     "kvsReads": 43,
-     "kvsWrites": 9,
-     "bytesRead": 86867,
-     "bytesWritten": 2738,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 5,
-      "get": 28,
-      "query": 10,
-      "entitySet": 2,
-      "transact": 2,
-      "set": 4,
-      "delete": 1
-     },
-     "largestValueBytes": 17684,
-     "wallMs": 9
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 600,
-     "kvsReads": 28,
-     "kvsWrites": 2,
-     "bytesRead": 18404,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 12,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 17684,
-     "wallMs": 3
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 600,
-     "kvsReads": 28,
-     "kvsWrites": 2,
-     "bytesRead": 18404,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 12,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 17684,
-     "wallMs": 3
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 600,
-     "kvsReads": 28,
-     "kvsWrites": 2,
-     "bytesRead": 18404,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 12,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 17684,
-     "wallMs": 3
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 640,
-     "kvsReads": 30,
-     "kvsWrites": 2,
-     "bytesRead": 19062,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 14,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 17684,
-     "wallMs": 4
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 600,
-     "kvsReads": 28,
-     "kvsWrites": 2,
-     "bytesRead": 18404,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 12,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 17684,
-     "wallMs": 3
-    }
-   ],
-   "pumpIdleSteady": {
-    "outcome": "RAN",
-    "activeSteps": [
-     "A.reconcileDrafts:DONE",
-     "D.expireDueExceptions:DONE",
-     "E.evaluateExceptions:DONE",
-     "B.generateBriefings:DONE",
-     "C.advanceDueRecurrences:DONE"
-    ],
-    "virtualInvocationMs": 600,
-    "kvsReads": 28,
-    "kvsWrites": 2,
-    "bytesRead": 18404,
-    "bytesWritten": 139,
-    "jiraCalls": 0,
-    "jiraPoints": 0,
-    "queuePushes": 0,
-    "opsByKind": {
-     "entityGet": 8,
-     "get": 12,
-     "query": 8,
-     "entitySet": 1,
-     "transact": 1
-    },
-    "largestValueBytes": 17684,
-    "wallMs": 3
-   },
-   "pumpDailyDueAfter25h": {
-    "outcome": "RAN",
-    "activeSteps": [
-     "A.reconcileDrafts:DONE",
-     "D.expireDueExceptions:DONE",
-     "R.sweepRetention:DONE",
-     "E.evaluateExceptions:DONE",
-     "B.generateBriefings:DONE",
-     "C.advanceDueRecurrences:DONE"
-    ],
-    "virtualInvocationMs": 960,
-    "kvsReads": 41,
-    "kvsWrites": 7,
-    "bytesRead": 19584,
-    "bytesWritten": 1940,
-    "jiraCalls": 0,
-    "jiraPoints": 0,
-    "queuePushes": 0,
-    "opsByKind": {
-     "entityGet": 8,
-     "get": 15,
-     "query": 18,
-     "entitySet": 2,
-     "transact": 2,
-     "set": 3
-    },
-    "largestValueBytes": 17684,
-    "wallMs": 5
-   },
-   "collection2": {
-    "state": "COMMITTED",
-    "resolverCalls": 2,
-    "invocations": 2,
-    "longestInvocationVirtualMs": 7561,
-    "kvsReads": 107,
-    "kvsWrites": 56,
-    "bytesRead": 358282,
-    "bytesWritten": 136418,
-    "jiraCalls": 34,
-    "jiraPoints": 2628,
-    "queuePushes": 0,
-    "opsByKind": {
-     "entityGet": 62,
-     "transact": 38,
-     "entitySet": 1,
-     "set": 15,
-     "get": 44,
-     "delete": 2,
-     "query": 1
-    },
-    "largestValueBytes": 17684,
-    "wallMs": 35
-   },
-   "pumpsAfterSecondEvidence": [
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 1480,
-     "kvsReads": 64,
-     "kvsWrites": 10,
-     "bytesRead": 167119,
-     "bytesWritten": 1465,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 45,
-      "query": 11,
-      "entitySet": 2,
-      "transact": 2,
-      "set": 3,
-      "delete": 3
-     },
-     "largestValueBytes": 17684,
-     "wallMs": 15
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 720,
-     "kvsReads": 34,
-     "kvsWrites": 2,
-     "bytesRead": 22299,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 18,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 17684,
-     "wallMs": 3
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 660,
-     "kvsReads": 31,
-     "kvsWrites": 2,
-     "bytesRead": 21619,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 15,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 17684,
-     "wallMs": 3
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 660,
-     "kvsReads": 31,
-     "kvsWrites": 2,
-     "bytesRead": 21619,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 15,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 17684,
-     "wallMs": 3
-    }
-   ],
-   "pumpWeeklyBriefingDue": {
-    "outcome": "RAN",
-    "activeSteps": [
-     "A.reconcileDrafts:DONE",
-     "D.expireDueExceptions:DONE",
-     "R.sweepRetention:DONE",
-     "E.evaluateExceptions:DONE",
-     "B.generateBriefings:DONE",
-     "C.advanceDueRecurrences:DONE"
-    ],
-    "virtualInvocationMs": 1880,
-    "kvsReads": 65,
-    "kvsWrites": 29,
-    "bytesRead": 86135,
-    "bytesWritten": 16965,
-    "jiraCalls": 0,
-    "jiraPoints": 0,
-    "queuePushes": 0,
-    "opsByKind": {
-     "entityGet": 6,
-     "get": 38,
-     "transact": 4,
-     "query": 21,
-     "entitySet": 2,
-     "set": 23
-    },
-    "largestValueBytes": 17684,
-    "wallMs": 9
-   },
-   "pumpAfterBriefing": {
-    "outcome": "RAN",
-    "activeSteps": [
-     "A.reconcileDrafts:DONE",
-     "D.expireDueExceptions:DONE",
-     "E.evaluateExceptions:DONE",
-     "B.generateBriefings:DONE",
-     "C.advanceDueRecurrences:DONE"
-    ],
-    "virtualInvocationMs": 920,
-    "kvsReads": 44,
-    "kvsWrites": 2,
-    "bytesRead": 26385,
-    "bytesWritten": 139,
-    "jiraCalls": 0,
-    "jiraPoints": 0,
-    "queuePushes": 0,
-    "opsByKind": {
-     "entityGet": 3,
-     "get": 33,
-     "query": 8,
-     "entitySet": 1,
-     "transact": 1
-    },
-    "largestValueBytes": 17684,
-    "wallMs": 4
-   },
-   "footprintAfterTwoRuns": {
-    "govKeys": 54,
-    "govBytes": 165377,
-    "snapshotKeys": 0,
-    "entityBytes": 11942
-   }
-  },
-  "large": {
-   "pumpNotOptedInFirst": {
-    "outcome": "NOT_OPTED_IN",
-    "activeSteps": [
-     "D.expireDueExceptions:DONE",
-     "R.sweepRetention:DONE"
-    ],
-    "virtualInvocationMs": 460,
-    "kvsReads": 20,
-    "kvsWrites": 3,
-    "bytesRead": 0,
-    "bytesWritten": 517,
-    "jiraCalls": 0,
-    "jiraPoints": 0,
-    "queuePushes": 0,
-    "opsByKind": {
-     "entityGet": 2,
-     "get": 5,
-     "query": 13,
-     "entitySet": 1,
-     "transact": 1,
-     "set": 1
-    },
-    "largestValueBytes": 378,
-    "wallMs": 4
-   },
-   "pumpNotOptedInSteady": {
-    "outcome": "NOT_OPTED_IN",
-    "activeSteps": [
-     "D.expireDueExceptions:DONE"
-    ],
-    "virtualInvocationMs": 140,
-    "kvsReads": 7,
-    "kvsWrites": 0,
-    "bytesRead": 378,
-    "bytesWritten": 0,
-    "jiraCalls": 0,
-    "jiraPoints": 0,
-    "queuePushes": 0,
-    "opsByKind": {
-     "entityGet": 2,
-     "get": 2,
-     "query": 3
-    },
-    "largestValueBytes": 378,
-    "wallMs": 1
-   },
-   "pumpOptedInFirstNoEvidence": {
-    "outcome": "RAN",
-    "activeSteps": [
-     "D.expireDueExceptions:DONE",
-     "B.generateBriefings:DONE",
-     "C.advanceDueRecurrences:DONE"
-    ],
-    "virtualInvocationMs": 740,
-    "kvsReads": 29,
-    "kvsWrites": 8,
-    "bytesRead": 674,
-    "bytesWritten": 8941,
-    "jiraCalls": 0,
-    "jiraPoints": 0,
-    "queuePushes": 0,
-    "opsByKind": {
-     "entityGet": 6,
-     "get": 11,
-     "query": 12,
-     "set": 6,
-     "entitySet": 2
-    },
-    "largestValueBytes": 4128,
-    "wallMs": 3
+    "wallMs": 12
    },
    "collection1": {
     "state": "COMMITTED",
@@ -1130,7 +1090,7 @@
      "query": 1
     },
     "largestValueBytes": 17760,
-    "wallMs": 251
+    "wallMs": 307
    },
    "pumpsAfterFirstEvidence": [
     {
@@ -1142,25 +1102,25 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 2360,
-     "kvsReads": 109,
-     "kvsWrites": 9,
+     "virtualInvocationMs": 2280,
+     "kvsReads": 107,
+     "kvsWrites": 7,
      "bytesRead": 712772,
-     "bytesWritten": 2739,
+     "bytesWritten": 2600,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 91,
+      "get": 89,
       "query": 10,
-      "entitySet": 2,
-      "transact": 2,
+      "entitySet": 1,
       "set": 4,
-      "delete": 1
+      "delete": 1,
+      "transact": 1
      },
      "largestValueBytes": 17760,
-     "wallMs": 50
+     "wallMs": 57
     },
     {
      "outcome": "RAN",
@@ -1171,20 +1131,18 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 600,
-     "kvsReads": 28,
-     "kvsWrites": 2,
+     "virtualInvocationMs": 520,
+     "kvsReads": 26,
+     "kvsWrites": 0,
      "bytesRead": 18412,
-     "bytesWritten": 139,
+     "bytesWritten": 0,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 12,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
+      "get": 10,
+      "query": 8
      },
      "largestValueBytes": 17760,
      "wallMs": 3
@@ -1198,20 +1156,18 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 600,
-     "kvsReads": 28,
-     "kvsWrites": 2,
+     "virtualInvocationMs": 520,
+     "kvsReads": 26,
+     "kvsWrites": 0,
      "bytesRead": 18412,
-     "bytesWritten": 139,
+     "bytesWritten": 0,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 12,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
+      "get": 10,
+      "query": 8
      },
      "largestValueBytes": 17760,
      "wallMs": 3
@@ -1225,20 +1181,18 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 640,
-     "kvsReads": 30,
-     "kvsWrites": 2,
+     "virtualInvocationMs": 560,
+     "kvsReads": 28,
+     "kvsWrites": 0,
      "bytesRead": 19071,
-     "bytesWritten": 139,
+     "bytesWritten": 0,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 14,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
+      "get": 12,
+      "query": 8
      },
      "largestValueBytes": 17760,
      "wallMs": 3
@@ -1252,23 +1206,21 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 600,
-     "kvsReads": 28,
-     "kvsWrites": 2,
+     "virtualInvocationMs": 520,
+     "kvsReads": 26,
+     "kvsWrites": 0,
      "bytesRead": 18412,
-     "bytesWritten": 139,
+     "bytesWritten": 0,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 12,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
+      "get": 10,
+      "query": 8
      },
      "largestValueBytes": 17760,
-     "wallMs": 4
+     "wallMs": 5
     },
     {
      "outcome": "RAN",
@@ -1279,20 +1231,18 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 600,
-     "kvsReads": 28,
-     "kvsWrites": 2,
+     "virtualInvocationMs": 520,
+     "kvsReads": 26,
+     "kvsWrites": 0,
      "bytesRead": 18412,
-     "bytesWritten": 139,
+     "bytesWritten": 0,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 12,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
+      "get": 10,
+      "query": 8
      },
      "largestValueBytes": 17760,
      "wallMs": 3
@@ -1307,20 +1257,18 @@
      "B.generateBriefings:DONE",
      "C.advanceDueRecurrences:DONE"
     ],
-    "virtualInvocationMs": 600,
-    "kvsReads": 28,
-    "kvsWrites": 2,
+    "virtualInvocationMs": 520,
+    "kvsReads": 26,
+    "kvsWrites": 0,
     "bytesRead": 18412,
-    "bytesWritten": 139,
+    "bytesWritten": 0,
     "jiraCalls": 0,
     "jiraPoints": 0,
     "queuePushes": 0,
     "opsByKind": {
      "entityGet": 8,
-     "get": 12,
-     "query": 8,
-     "entitySet": 1,
-     "transact": 1
+     "get": 10,
+     "query": 8
     },
     "largestValueBytes": 17760,
     "wallMs": 3
@@ -1335,20 +1283,20 @@
      "B.generateBriefings:DONE",
      "C.advanceDueRecurrences:DONE"
     ],
-    "virtualInvocationMs": 960,
-    "kvsReads": 41,
-    "kvsWrites": 7,
+    "virtualInvocationMs": 900,
+    "kvsReads": 40,
+    "kvsWrites": 5,
     "bytesRead": 19592,
-    "bytesWritten": 1940,
+    "bytesWritten": 1801,
     "jiraCalls": 0,
     "jiraPoints": 0,
     "queuePushes": 0,
     "opsByKind": {
      "entityGet": 8,
-     "get": 15,
+     "get": 14,
      "query": 18,
-     "entitySet": 2,
-     "transact": 2,
+     "entitySet": 1,
+     "transact": 1,
      "set": 3
     },
     "largestValueBytes": 17760,
@@ -1376,7 +1324,7 @@
      "query": 1
     },
     "largestValueBytes": 17760,
-    "wallMs": 380
+    "wallMs": 241
    },
    "pumpsAfterSecondEvidence": [
     {
@@ -1388,25 +1336,25 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 3960,
-     "kvsReads": 188,
-     "kvsWrites": 10,
+     "virtualInvocationMs": 3880,
+     "kvsReads": 186,
+     "kvsWrites": 8,
      "bytesRead": 1412450,
-     "bytesWritten": 1466,
+     "bytesWritten": 1327,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
-      "get": 169,
+      "get": 167,
       "query": 11,
-      "entitySet": 2,
-      "transact": 2,
+      "entitySet": 1,
       "set": 3,
-      "delete": 3
+      "delete": 3,
+      "transact": 1
      },
      "largestValueBytes": 17760,
-     "wallMs": 124
+     "wallMs": 107
     },
     {
      "outcome": "RAN",
@@ -1417,78 +1365,72 @@
       "B.generateBriefings:DONE",
       "C.advanceDueRecurrences:DONE"
      ],
-     "virtualInvocationMs": 660,
-     "kvsReads": 31,
+     "virtualInvocationMs": 580,
+     "kvsReads": 29,
+     "kvsWrites": 0,
+     "bytesRead": 21631,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 13,
+      "query": 8
+     },
+     "largestValueBytes": 17760,
+     "wallMs": 5
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 640,
+     "kvsReads": 30,
      "kvsWrites": 2,
      "bytesRead": 21631,
-     "bytesWritten": 139,
+     "bytesWritten": 669,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 8,
+      "get": 14,
+      "query": 8,
+      "set": 2
+     },
+     "largestValueBytes": 17760,
+     "wallMs": 3
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 620,
+     "kvsReads": 31,
+     "kvsWrites": 0,
+     "bytesRead": 22432,
+     "bytesWritten": 0,
      "jiraCalls": 0,
      "jiraPoints": 0,
      "queuePushes": 0,
      "opsByKind": {
       "entityGet": 8,
       "get": 15,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
+      "query": 8
      },
      "largestValueBytes": 17760,
-     "wallMs": 8
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 720,
-     "kvsReads": 32,
-     "kvsWrites": 4,
-     "bytesRead": 21631,
-     "bytesWritten": 808,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 16,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1,
-      "set": 2
-     },
-     "largestValueBytes": 17760,
-     "wallMs": 4
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 700,
-     "kvsReads": 33,
-     "kvsWrites": 2,
-     "bytesRead": 22432,
-     "bytesWritten": 139,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 8,
-      "get": 17,
-      "query": 8,
-      "entitySet": 1,
-      "transact": 1
-     },
-     "largestValueBytes": 17760,
-     "wallMs": 6
+     "wallMs": 3
     }
    ],
    "pumpWeeklyBriefingDue": {
@@ -1501,24 +1443,24 @@
      "B.generateBriefings:DONE",
      "C.advanceDueRecurrences:DONE"
     ],
-    "virtualInvocationMs": 2460,
-    "kvsReads": 96,
-    "kvsWrites": 27,
+    "virtualInvocationMs": 2400,
+    "kvsReads": 95,
+    "kvsWrites": 25,
     "bytesRead": 571049,
-    "bytesWritten": 16300,
+    "bytesWritten": 16161,
     "jiraCalls": 0,
     "jiraPoints": 0,
     "queuePushes": 0,
     "opsByKind": {
      "entityGet": 6,
-     "get": 69,
-     "transact": 4,
+     "get": 68,
+     "transact": 3,
      "query": 21,
-     "entitySet": 2,
+     "entitySet": 1,
      "set": 21
     },
     "largestValueBytes": 17760,
-    "wallMs": 19
+    "wallMs": 14
    },
    "pumpAfterBriefing": {
     "outcome": "RAN",
@@ -1529,24 +1471,24 @@
      "B.generateBriefings:DONE",
      "C.advanceDueRecurrences:DONE"
     ],
-    "virtualInvocationMs": 1120,
-    "kvsReads": 50,
-    "kvsWrites": 6,
+    "virtualInvocationMs": 1040,
+    "kvsReads": 48,
+    "kvsWrites": 4,
     "bytesRead": 27271,
-    "bytesWritten": 4103,
+    "bytesWritten": 3964,
     "jiraCalls": 0,
     "jiraPoints": 0,
     "queuePushes": 0,
     "opsByKind": {
      "entityGet": 6,
-     "get": 36,
+     "get": 34,
      "query": 8,
-     "entitySet": 2,
-     "transact": 2,
+     "transact": 1,
+     "entitySet": 1,
      "set": 2
     },
     "largestValueBytes": 17760,
-    "wallMs": 8
+    "wallMs": 5
    },
    "footprintAfterTwoRuns": {
     "govKeys": 180,

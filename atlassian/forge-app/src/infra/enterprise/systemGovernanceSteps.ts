@@ -36,7 +36,7 @@ import { computeDrift } from '../../domain/enterprise/drift/driftEngine';
 import type { CommittedEvidenceDescriptor } from '../../domain/enterprise/drift/comparableSubset';
 import { collectGarbage, evaluateAndPersist, ledgerStatus, readExceptionsView, type LedgerStatus } from '../../domain/enterprise/exceptions/ledgerStore';
 import { loadEscalationPolicy, loadHumanEscalations, type EscalationPolicy } from '../../domain/enterprise/exceptions/escalation';
-import { comparisonOf, widenedProjectIds, type Observation, type ObservedFinding, type Severity } from '../../domain/enterprise/exceptions/findingLedger';
+import { comparisonOf, widenedProjectIds, MAX_OBSERVED_FINDINGS, type Observation, type ObservedFinding, type Severity } from '../../domain/enterprise/exceptions/findingLedger';
 import { briefingDue, defaultBriefingRule } from '../../domain/enterprise/briefing/due';
 import { generateIfDue, staticSystemAuthority, type PeriodMarker, type PeriodStore } from '../../domain/enterprise/briefing/scheduled';
 import { createEvidenceReader } from './reportingReaders';
@@ -108,13 +108,23 @@ export async function buildObservation(i: { kv: KvStore; clock: Clock; run: { ru
     if (prev && prev.ref.collectionContext === cur.ref.collectionContext) { const d = computeDrift(prev, cur); comparison = comparisonOf(d); widened = widenedProjectIds(d); }
   }
   const evaluatedRules = risk.evaluation.results.filter((r) => r.outcome !== 'NOT_EVALUATED').map((r) => r.ruleId).filter((r) => (RISK_RULE_IDS as readonly string[]).includes(r));
-  const scopes = evaluatedRules.flatMap((rule) => risk.evaluatedProjectIds.map((pid) => findingIdentityOf(rule, pid))).sort(sortStr);
-  const findings: ObservedFinding[] = risk.findings.map((f) => ({ findingId: f.ruleId, projectId: f.projectId, severity: sevOf(f.severity), exposure: f.detail.length, facts: { detail: [...f.detail], indicative: f.indicative }, deadlineUtc: null, limitationKeys: [...f.limitationKeys] }));
+  let scopes = evaluatedRules.flatMap((rule) => risk.evaluatedProjectIds.map((pid) => findingIdentityOf(rule, pid))).sort(sortStr);
+  let findings: ObservedFinding[] = risk.findings.map((f) => ({ findingId: f.ruleId, projectId: f.projectId, severity: sevOf(f.severity), exposure: f.detail.length, facts: { detail: [...f.detail], indicative: f.indicative }, deadlineUtc: null, limitationKeys: [...f.limitationKeys] }));
+  // R76d degraded mode: more findings than one observation may carry (MAX_OBSERVED_FINDINGS) are NOT refused any more. The highest-severity, highest-exposure findings (ties by identity) are evaluated; the scope of every
+  // finding left out is removed from the evaluated scopes (it can therefore never be ledgered as resolved or passing) and the observation is disclosed as PARTIAL with the bounded limitation FINDINGS_TRUNCATED:<omitted>.
+  let omitted = 0;
+  if (findings.length > MAX_OBSERVED_FINDINGS) {
+    const rank: Record<string, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0 };
+    const ordered = [...findings].sort((x, y) => (rank[y.severity] ?? 0) - (rank[x.severity] ?? 0) || y.exposure - x.exposure || sortStr(findingIdentityOf(x.findingId, x.projectId), findingIdentityOf(y.findingId, y.projectId)));
+    const dropped = new Set(ordered.slice(MAX_OBSERVED_FINDINGS).map((f) => findingIdentityOf(f.findingId, f.projectId)));
+    omitted = dropped.size; findings = ordered.slice(0, MAX_OBSERVED_FINDINGS); scopes = scopes.filter((x) => !dropped.has(x));
+  }
   const passing = Math.max(0, scopes.length - findings.length);
   const overall = cur.ref.coverage.overall;
   let level: 'COMPLETE' | 'PARTIAL' | 'UNKNOWN' = overall === 'COMPLETE' ? 'COMPLETE' : overall === 'PARTIAL' ? 'PARTIAL' : 'UNKNOWN';
   const unknown: string[] = risk.notEvaluated.map((n) => `rule:${n.ruleId}`);
   if (risk.projectsNotEvaluated.length > 0) unknown.push(`projects:${risk.projectsNotEvaluated.length}`);
+  if (omitted > 0) { unknown.push(`FINDINGS_TRUNCATED:${omitted}`); if (level === 'COMPLETE') level = 'PARTIAL'; }
   if (evaluatedRules.length === 0) level = 'UNKNOWN';                                   // nothing could be evaluated: never "all clear"
   else if (unknown.length > 0 && level === 'COMPLETE') level = 'PARTIAL';
   if (stale) { level = 'UNKNOWN'; unknown.push('STALE_EVIDENCE'); }
