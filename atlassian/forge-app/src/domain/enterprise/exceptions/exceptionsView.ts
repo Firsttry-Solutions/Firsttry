@@ -9,7 +9,7 @@ import { SEVERITY_ORDER, isCriticalClass, type Ledger, type LedgerEntry, type Le
 
 export const EVIDENCE_NOT_COVERED = 'Covers only the Jira permission data FirstTry could read in the collection run: workflows, screens, automation and apps are not read, and who changed something is not known.';
 export interface ViewItem {
-  readonly identityKey: string; readonly findingId: string; readonly projectId: string; readonly state: LedgerState; readonly severity: Severity; readonly group: number; readonly escalation: boolean;
+  readonly identityKey: string; readonly findingId: string; readonly projectId: string; readonly state: LedgerState; readonly severity: Severity; readonly group: number; readonly escalation: boolean; /** Why it escalates (derived reasons; empty in the legacy mode). The item stays listed on every run while the condition lasts, whatever notification was sent. */ readonly escalationReasons: readonly string[];
   readonly explanation: string;
   readonly changedSince: { readonly kind: 'NEW' | 'CHANGED' | 'NO_CHANGE'; readonly from: { readonly state: LedgerState; readonly severity: Severity; readonly exposure: number } | null; readonly sinceUtc: string };
   readonly notCovered: readonly string[]; readonly occurrences: number; readonly firstSeenUtc: string;
@@ -41,7 +41,7 @@ export function buildExceptionsView(ledger: Ledger): ExceptionsView {
     if (g < 0) { if (e.state === 'UNCHANGED') quiet.unchangedNonCritical++; else if (e.state === 'IMPROVED') quiet.improved++; else if (e.state === 'EXCEPTION_ACCEPTED') quiet.exceptionAccepted++; else quiet.resolvedObserved++; continue; }
     const notCovered = [EVIDENCE_NOT_COVERED, ...e.limitationKeys, ...(e.state === 'NOT_EVALUATED' ? ['NOT_EVALUATED_IN_LATEST_RUN'] : []), ...ledger.coverage.unknownScopes.map(s => `COVERAGE_UNKNOWN:${s}`)];
     items.push({
-      identityKey: e.identityKey, findingId: e.findingId, projectId: e.projectId, state: e.state, severity: e.severity, group: g, escalation: e.escalation,
+      identityKey: e.identityKey, findingId: e.findingId, projectId: e.projectId, state: e.state, severity: e.severity, group: g, escalation: e.escalation, escalationReasons: e.escalationState?.reasons ?? [],
       explanation: `${e.findingId} on project ${e.projectId}, severity ${e.severity}: ${TEXT[e.state]}`,
       changedSince: e.lastChangedUtc === e.firstSeenUtc && !e.previous ? { kind: 'NEW', from: null, sinceUtc: e.lastChangedUtc } : e.previous && e.lastChangedUtc === e.lastObservedUtc ? { kind: 'CHANGED', from: { state: e.previous.state, severity: e.previous.severity, exposure: e.previous.exposure }, sinceUtc: e.lastChangedUtc } : { kind: 'NO_CHANGE', from: e.previous ? { state: e.previous.state, severity: e.previous.severity, exposure: e.previous.exposure } : null, sinceUtc: e.lastChangedUtc },
       notCovered, occurrences: e.occurrences, firstSeenUtc: e.firstSeenUtc,
