@@ -33,9 +33,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Install ripgrep (required by repository gates, e.g. tests/gates/build_fingerprint_required.test.ts)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ripgrep
+          rg --version
+
       - uses: actions/setup-node@v4
         with:
-          node-version: "18"
+          node-version: "20.20.0"
           cache: "npm"
           cache-dependency-path: "atlassian/forge-app/package-lock.json"
 
