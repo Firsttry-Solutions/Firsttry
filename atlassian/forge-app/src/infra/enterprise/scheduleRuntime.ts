@@ -157,6 +157,8 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   const flags = await d.store.getFlags();
   if (!flags.collectionEnabled) return report('KILL_SWITCH');
   if (!flags.scheduleEnabled) return report('NOT_OPTED_IN');
+  // R76: a deletion in progress stops EVERYTHING that writes, including the licence-lapse ledger record and the free-floor maintenance below (they used to run before the check further down).
+  if (await d.deletionInProgress()) return report('DELETION_IN_PROGRESS');
 
   const assessment = classifyEntitlement(readLicenseFromRequest({ context: { license: d.licenseRaw } }), now);
   const gate = scheduledRunGate({ serverContext: { license: d.licenseRaw }, nowMs: now, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 } });

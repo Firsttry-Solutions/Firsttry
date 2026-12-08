@@ -17,7 +17,7 @@ import type { KvPage, KvStore, SetOptions } from '../../domain/enterprise/kvPort
 import { PLATFORM_LIMITS } from '../../domain/enterprise/platformLimits';
 import { GOVERNANCE_ENTITY_PREFIXES, KEY_FAMILIES, MAX_KVS_TTL_DAYS, familyForKey, isGovernanceCellKey } from '../../domain/enterprise/storageKeys';
 import { ttlAssignment } from '../../domain/enterprise/runKeys';
-import { CONTROL_LOGICAL_KEYS, JOB_INDEX, entityKeyOf, logicalKeyOfJobEntity, type EntityStore } from './entityStore';
+import { CONTROL_LOGICAL_KEYS, JOB_INDEX, entityKeyOf, entityKeysOf, logicalKeyOfEntityKey, type EntityStore } from './entityStore';
 
 export { forgeKvsAdapter };
 
@@ -56,11 +56,11 @@ export function createForgeKvStore(kvs: any, beginsWith: (prefix: string) => unk
     const wantsCtl = ctlPrefix.startsWith(prefix) || prefix.startsWith(ctlPrefix);
     if (!entities) { if (wantsJobs || wantsCtl) throw new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', prefix); return { keys: [], nextCursor: null }; }
     const out: string[] = [];
-    if (wantsCtl && !cursor) for (const k of CONTROL_LOGICAL_KEYS) if (k.startsWith(prefix)) { const e = entityKeyOf(k); if (e && (await guard(() => entities.get(e.entityKey))) !== undefined) out.push(k); }
+    if (wantsCtl && !cursor) for (const k of CONTROL_LOGICAL_KEYS) if (k.startsWith(prefix)) { for (const ek of entityKeysOf(k)) { if ((await guard(() => entities.get(ek))) !== undefined) { out.push(k); break; } } }
     let next: string | null = null;
     if (wantsJobs) {
       const page = await guard(() => entities.queryByIndex(JOB_INDEX, { limit: n, cursor }));
-      for (const r of page.records) { const l = logicalKeyOfJobEntity(r.key); if (l && l.startsWith(prefix)) out.push(l); }
+      for (const r of page.records) { const l = logicalKeyOfEntityKey(r.key); if (l && l.startsWith(prefix) && !out.includes(l)) out.push(l); }
       next = page.nextCursor;
     }
     return { keys: out, nextCursor: next };
@@ -80,7 +80,11 @@ export function createForgeKvStore(kvs: any, beginsWith: (prefix: string) => unk
   return {
     async get(key) {
       if (isGovernanceCellKey(key) && govCells) { const c: any = await guard(() => govCells.get(key)); if (c !== undefined && c !== null) return typeof c.value === 'string' ? JSON.parse(c.value) : c.value; }   // the cell, else a plain key of the same name
-      const e = entityKeyOf(key); return guard(() => (e ? (entities ? entities.get(e.entityKey) : Promise.reject(new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', key))) : kvs.get(key))); },
+      const e = entityKeyOf(key);
+      if (!e) return guard(() => kvs.get(key));
+      if (!entities) throw new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', key);
+      for (const ek of entityKeysOf(key)) { const v = await guard(() => entities.get(ek)); if (v !== undefined) return v; }   // both layouts (see entityStore.entityKeysOf)
+      return undefined; },
     async getWithMeta(key) {
       if (entityKeyOf(key)) { const v = await this.get(key); return v === undefined ? undefined : { value: v, expireAtMs: null }; }
       const r: any = await guard<any>(() => kvs.get(key, { metadataFields: [opts.metadataExpire] }));
@@ -103,7 +107,7 @@ export function createForgeKvStore(kvs: any, beginsWith: (prefix: string) => unk
     async delete(key) {
       if (isGovernanceCellKey(key) && govCells) await guard(() => govCells.delete(key));   // and the plain key of the same name below (idempotent): delete-all must leave neither
       const e = entityKeyOf(key);
-      if (e) { if (!entities) throw new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', key); await guard(() => entities.delete(e.entityKey)); return; }
+      if (e) { if (!entities) throw new KvPolicyError('ENTITY_LISTING_NOT_CONFIGURED', key); for (const ek of entityKeysOf(key)) await guard(() => entities.delete(ek)); return; }
       await guard(() => kvs.delete(key));
     },
     async list(prefix, cursor, n) {

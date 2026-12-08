@@ -11,6 +11,7 @@ import { kvs, Filter, FilterConditions } from '@forge/kvs';
 import { randomBytes } from 'crypto';
 import { forgeCollectionPorts } from '../infra/enterprise/collectionForge';
 import { createForgeGovernanceStore } from '../infra/enterprise/governanceStore';
+import { fencedKvs } from '../infra/enterprise/deletionFence';
 import { createCampaignKv } from '../infra/enterprise/campaignKv';
 import { createEphemeralSealingKeyProvider, createInvocationSealer } from '../infra/enterprise/sealer';
 import { normalizeInstallation } from '../domain/enterprise/assurance/authorize';
@@ -43,6 +44,6 @@ export const composeMaintenance = (ports: CollectionPorts, context: unknown, gov
   const campaigns = createCampaignKv(ports.kv);
   return runPumpMaintenance({ system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, verificationPolicy: currentVerificationPolicy, hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
 };
-const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
+const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
 
 export const handler = createScheduledHandler(forgeCollectionPorts, productionMaintenance);

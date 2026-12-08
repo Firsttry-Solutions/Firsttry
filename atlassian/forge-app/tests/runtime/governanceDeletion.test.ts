@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
+import { ALL_SECRET_KEYS } from '../../src/domain/enterprise/deletionCoverage';
 import { createWorld, kvsModuleOf } from '../support/scale/index.mts';
 import { withEntityQuery } from '../support/runtimeA/entityQuery.mts';
 import { createForgeGovernanceStore } from '../../src/infra/enterprise/governanceStore';
@@ -50,6 +51,6 @@ describe('governance cells: ftgov entity, enumeration and delete-all', () => {
     world.kvs.rawSet('ft:gov:v1:actlink:dec_' + 'a'.repeat(32), { recordId: 'dec_' + 'a'.repeat(32), actorRef: 'ap1_0123456789abcdef', nonce: 'c'.repeat(32) });
     const done = await world.runAsync(async () => { const pv = await previewEnterprise(rt); if (!pv) throw new Error('no preview'); let st = await deleteEnterpriseStep(rt, pv.auth, { maxKeys: 100 }); for (let i = 0; i < 5 && !st.done; i++) st = await deleteEnterpriseStep(rt, pv.auth, { maxKeys: 100 }); return st; });
     expect(done.value).toMatchObject({ done: true, proven: true });
-    expect(world.kvs.rawKeys('ft:gov:v1:actlink:')).toEqual([]); expect(deleted).toEqual(['ft:gov:v1:actsec:1']); expect(secrets.size).toBe(0);
+    expect(world.kvs.rawKeys('ft:gov:v1:actlink:')).toEqual([]); expect(deleted).toEqual([...ALL_SECRET_KEYS]);   // R76: ALL derived secrets are deleted (actor secret, 64 keyed-reference and 16 receipt-signing generations; idempotent), not only the actor secret expect(secrets.size).toBe(0);
   }, 60000);
 });

@@ -6,6 +6,7 @@
 import api from '@forge/api';
 import { kvs, WhereConditions, MetadataField, Filter, FilterConditions } from '@forge/kvs';
 import { buildEnterpriseRuntime } from './deletionWiring';
+import { fencedKvs } from './deletionFence';
 import { createForgeGovernanceStore } from './governanceStore';
 import { createInstallSecretProvider, forgeSecretPort } from './installSecret';
 import { createEntityRoleStore } from './roleAssignmentStore';
@@ -18,10 +19,10 @@ const { route } = require('@forge/api') as typeof import('@forge/api');
 export function forgePorts(): ForgePorts {
   return {
     kvs,
-    kvStore: lazy(() => buildEnterpriseRuntime({ kvs, WhereConditions, MetadataField, Filter, FilterConditions } as any).kv),
-    governance: lazy(() => createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any })),
-    roleStore: lazy(() => createEntityRoleStore(new EntityStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
-    installActorSecret: createInstallSecretProvider(forgeSecretPort(kvs as any), { bytes: (length: number) => Uint8Array.from(randomBytes(length)) }),   // consulted only when ENTERPRISE_IDENTITY_PERSISTENCE is ON (default OFF)
+    kvStore: lazy(() => buildEnterpriseRuntime({ kvs: fencedKvs(kvs), WhereConditions, MetadataField, Filter, FilterConditions } as any).kv),
+    governance: lazy(() => createForgeGovernanceStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any })),
+    roleStore: lazy(() => createEntityRoleStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
+    installActorSecret: createInstallSecretProvider(forgeSecretPort(fencedKvs(kvs) as any), { bytes: (length: number) => Uint8Array.from(randomBytes(length)) }),   // consulted only when ENTERPRISE_IDENTITY_PERSISTENCE is ON (default OFF)
     beginsWith: (prefix: string) => WhereConditions.beginsWith(prefix),
     requestMyPermissionsAsUser: () => (api as any).asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, { headers: { Accept: 'application/json' } }),
     random: { bytes: (length: number) => Uint8Array.from(randomBytes(length)) },

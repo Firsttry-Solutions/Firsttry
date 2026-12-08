@@ -83,6 +83,21 @@ export class FakeKvs {
   private readonly minute = new Map<number, { reads: number; writes: number }>();
   private readonly second = new Map<number, number>();
   private readonly failDeleteKeys = new Set<string>();
+  /** Secret storage (`getSecret`/`setSecret`/`deleteSecret`): a separate key space that no query lists, as on the platform. */
+  private readonly secretStore = new Map<string, unknown>();
+  private readonly failDeleteSecrets = new Set<string>();
+  /**
+   * EVENTUAL-CONSISTENCY fault injection for QUERIES only (a point `get` stays strongly consistent, as documented for the platform). `fn(scope, trueKeys)` returns the keys the query LISTS: scope is
+   * 'kvs' (plain keys) or `entity:<name>`. Examples: `() => []` (stale-empty listing right after deletes), `(_s, ks) => ks.filter(k => !k.includes('late'))` (late-visible writes / keys missing from a
+   * listing), `(_s, ks) => [...ks, 'ft:gov:v1:policy:ghost']` (a deleted key still listed). A listed key that does not exist comes back with a null value. Reset with `setQueryView(null)`.
+   */
+  queryView: ((scope: string, keys: string[]) => string[]) | null = null;
+  setQueryView(fn: ((scope: string, keys: string[]) => string[]) | null): void { this.queryView = fn; }
+  rawSecretKeys(prefix = ''): string[] { return [...this.secretStore.keys()].filter((k) => k.startsWith(prefix)).sort(); }
+  rawSecretSet(key: string, value: unknown): void { this.secretStore.set(key, value); }
+  failDeleteOfSecrets(keys: string[]): void { keys.forEach((k) => this.failDeleteSecrets.add(k)); }
+  clearSecretFaults(): void { this.failDeleteSecrets.clear(); }
+  rawSecretGet(key: string): unknown { return this.secretStore.get(key); }
   /** The API object the product code receives as `kvs` from '@forge/kvs'. */
   readonly kvs: any;
 
@@ -97,6 +112,9 @@ export class FakeKvs {
   rawKeys(prefix = ''): string[] { return [...this.store.keys()].filter((k) => k.startsWith(prefix)).sort(); }
   rawExpire(key: string): number | null { return this.store.get(key)?.expireAtMs ?? null; }
   entityRaw<T = any>(name: string, key: string): T | undefined { const r = this.entities.get(name)?.get(key); return r ? (JSON.parse(r.json) as T) : undefined; }
+  /** Seeds an entity record directly (no limits, no counting). */
+  entityRawSet(name: string, key: string, value: unknown): void { const json = JSON.stringify(value); this.entity(name).set(key, { json, bytes: utf8(json), expireAtMs: null, ttlSetAtMs: this.ctx.clock.now() }); }
+  entityRawKeys(name: string): string[] { return [...(this.entities.get(name)?.keys() ?? [])].sort(); }
   /** Seeds a record directly (for example a legacy record written by an earlier version). */
   rawSet(key: string, value: unknown, opts: { ttlMs?: number } = {}): void {
     const json = JSON.stringify(value);
@@ -278,17 +296,21 @@ export class FakeKvs {
             const size = lim ?? self.ctx.limits.kvsQueryDefaultPageSize;
             if (!(size >= 1) || size > self.ctx.limits.kvsQueryMaxPageSize) throw new KvsError('QUERY_PAGE_SIZE', `Query page size ${size} outside 1..${self.ctx.limits.kvsQueryMaxPageSize}`, 400);
             return self.read('query', [prefix], () => {
-              const keys = [...self.store.keys()].filter((k) => k.startsWith(prefix)).sort();
+              const trueKeys = [...self.store.keys()].filter((k) => k.startsWith(prefix)).sort();
+              const keys = self.queryView ? self.queryView('kvs', trueKeys).filter((k) => k.startsWith(prefix)).sort() : trueKeys;
               const start = after === undefined ? 0 : keys.findIndex((k) => k > after!) === -1 ? keys.length : keys.findIndex((k) => k > after!);
               const page = keys.slice(start, start + size);
               let bytes = 0;
-              const results = page.map((key) => { const r = self.store.get(key)!; bytes += r.bytes; return { key, value: JSON.parse(r.json), ...(qo?.metadataFields ? { expireTime: self.expireIso(r) } : {}) }; });
+              const results = page.map((key) => { const r = self.store.get(key); if (!r) return { key, value: null }; bytes += r.bytes; return { key, value: JSON.parse(r.json), ...(qo?.metadataFields ? { expireTime: self.expireIso(r) } : {}) }; });
               return { value: { results, nextCursor: start + size < keys.length ? page[page.length - 1] : undefined }, bytes };
             });
           },
         };
         return q;
       },
+      getSecret: async (key: string) => self.secretStore.get(key),
+      setSecret: async (key: string, value: unknown, o?: any) => { if (o?.keyPolicy === 'FAIL_IF_EXISTS' && self.secretStore.has(key)) throw new KvsError('KEY_ALREADY_EXISTS', 'Key already exists', 409); self.secretStore.set(key, value); },
+      deleteSecret: async (key: string) => { if (self.failDeleteSecrets.has(key)) throw new KvsError('DELETE_FAILED', 'secret delete failed', 500); self.secretStore.delete(key); },
       entity: (name: string) => ({
         get: (key: string) => self.read('entityGet', [`entity:${name}:${key}`], () => {
           const r = self.entity(name).get(key);
