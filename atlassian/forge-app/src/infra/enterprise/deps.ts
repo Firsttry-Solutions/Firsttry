@@ -27,6 +27,7 @@ import { LICENCE_FALLBACK_BUILD } from './licenceBuildConfig';
 import type { RefreshCoordinator, RequestAtlassianFn } from './licenseApiAdapter';
 import { createRoleSlotsProvider } from './roleAssignmentStore';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
+import type { IdentityConsentStore } from './identityConsentStore';
 import { runtimeAuthorize } from './authContext';
 import type { MyPermissionsResponseLike } from '../../domain/enterprise/assurance/authorize';
 import type { LicensingConfig } from '../../domain/enterprise/assurance/licensing';
@@ -74,6 +75,8 @@ export interface ForgePorts {
   readonly roleSlots?: EnterpriseDeps['roleSlots'];
   /** R67: the role-assignment ledger store (lazy in production); `roleSlots` defaults to the provider over it. */
   readonly roleStore?: RoleAssignmentStore;
+  /** R76 IDENT: the identity-persistence consent store (lazy in production). Absent: persistence can only be enabled by the deployment pilot flag. */
+  readonly identityConsent?: IdentityConsentStore;
   readonly platformInvocationId?: (request: unknown) => string | null;
 }
 
@@ -101,6 +104,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     ...(forge.governance ? { governance: forge.governance } : {}),
     campaigns: createCampaignKv(forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith)),
     ...(forge.roleStore ? { roles: forge.roleStore } : {}),
+    ...(forge.identityConsent ? { identityConsent: forge.identityConsent } : {}),
     ...(forge.roleSlots ? { roleSlots: forge.roleSlots } : forge.roleStore ? { roleSlots: createRoleSlotsProvider(forge.roleStore, forge.clock ?? { nowMs: () => Date.now() }) } : {}),
     ...(forge.licensing ? { licensing: { config: forge.licensing, ...(forge.loadLicenseObservation ? { loadObservation: forge.loadLicenseObservation } : {}) } } : {}),
     ...(forge.platformInvocationId ? { platformInvocationId: forge.platformInvocationId } : {}),

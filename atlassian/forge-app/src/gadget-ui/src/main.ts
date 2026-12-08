@@ -363,6 +363,7 @@ import { renderReview } from './components/ReviewPanel';
 import { renderReviewToolbar } from './components/ReviewToolbar';
 import { renderRemediationSection } from './components/RemediationSection';
 import { wirePrivacyErasure } from './privacyErasure';
+import { wireIdentityConsent } from './governance/identityConsent';
 import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
 import { mountGovernanceSections } from './governanceSections';
 import { downloadJson, receiptFingerprintText } from './receiptDisplay';
@@ -3381,6 +3382,7 @@ async function proceedWithBoot() {
         if (firstRunBtn) firstRunBtn.addEventListener('click', () => { void collectFirstEvidence(firstRunBtn, document.getElementById('ft-first-run-status')); });
         wireDeleteStoredEvidence();
         wirePrivacyErasure((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 B: privacy section next to the deletion UI
+        wireIdentityConsent((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 IDENT: customer-controlled identity-persistence consent card
         document.querySelectorAll<HTMLButtonElement>('.ft-history-export-btn').forEach(b => b.addEventListener('click', () => { void downloadEvidencePack(b.getAttribute('data-snapshot-id') || '', b, document.getElementById('ft-history-export-status')); }));
 
 

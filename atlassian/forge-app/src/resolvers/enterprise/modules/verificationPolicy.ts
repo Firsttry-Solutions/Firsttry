@@ -16,6 +16,7 @@ import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
 import { CONTROL_CLASSES, CONTROL_CLASSIFICATION, PRODUCT_DEFAULT_POLICY, STRICTEST_POLICY, policySummary } from '../../../domain/enterprise/verificationPolicy';
 import { changeAttributionOf, proposeVerificationPolicy, resolveVerificationPolicy } from '../../../infra/enterprise/customerVerificationPolicy';
+import { persistenceStillAllowed } from '../../../infra/enterprise/identityConsentStore';
 
 type Json = Record<string, unknown>;
 const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
@@ -43,6 +44,7 @@ const set: EnterpriseHandler = async (request, call) => {
   if (!Number.isInteger(p.expectedVersion) || (p.expectedVersion as number) < 0 || (p.expectedVersion as number) > 1_000_000) return bad(call, 'REQUEST_INVALID', ['EXPECTED_VERSION_INVALID']);
   const refusal = attributionRefusal('POLICY_CHANGE', !!call.attribution && call.attribution.persistable);   // material: needs an accountable person
   if (refusal) return bad(call, refusal);
+  if (!(await persistenceStillAllowed(call.deps))) return bad(call, 'IDENTITY_PERSISTENCE_NOT_APPROVED');   // R76 IDENT: consent withdrawn after authorisation
   if (call.authz && call.authz.adminCheck !== 'VERIFIED_ADMIN') return bad(call, 'ADMINISTRATOR_REQUIRED');   // a delegate never changes the policy
   const actor = (call.attribution as NonNullable<EnterpriseCall['attribution']>).storedActor;
   const nonce = sha256Hex(call.deps.sealer().seal(`vpolicy-link-nonce:v1|${p.expectedVersion as number}|${canonicalJson(p.params as never)}`)).slice(0, 32);

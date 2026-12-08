@@ -113,6 +113,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_privacyEraseConfirm_v1: 'EVIDENCE_DELETION',
   ft_privacyEraseContinue_v1: 'EVIDENCE_DELETION',
   ft_privacyEraseStatus_v1: 'EVIDENCE_DELETION',
+  ft_identityConsentGet_v1: 'FREE_FLOOR',   // R76 IDENT: the customer's privacy setting is readable and withdrawable in EVERY licence state
+  ft_identityConsentSet_v1: 'FREE_FLOOR',
   // verification-policy
   ft_getVerificationPolicy_v1: 'EVIDENCE_ACCESS',
   ft_setVerificationPolicy_v1: 'NEW_PAID_WORK',

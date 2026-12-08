@@ -28,6 +28,7 @@ import { actorLogLabel } from '../../../domain/enterprise/actorRef';
 import type { Attestor } from '../../../domain/enterprise/remediationHistory';
 import { buildActorLink } from '../../../domain/enterprise/actorLink';
 import { createActorLinkStore } from '../../../infra/enterprise/actorLinkStore';
+import { persistenceStillAllowed } from '../../../infra/enterprise/identityConsentStore';
 import { readHumanVerificationList, type HumanVerificationItem } from '../../../infra/enterprise/autoVerificationStep';
 import { latestCommittedRun } from '../../../infra/enterprise/pumpMaintenance';
 import { currentVerificationPolicy } from '../../../infra/enterprise/verificationPolicy';
@@ -69,6 +70,7 @@ function actorAttestor(d: EnterpriseDeps): Attestor {
   return {
     async bind(recordId, actor) {
       if (actor.kind !== 'PSEUDONYM' || actor.ref === null) return null;
+      if (!(await persistenceStillAllowed(d))) return null;   // R76 IDENT: consent withdrawn after authorisation: no link is written, the event is refused (nothing recorded)
       const links = createActorLinkStore(d.kv); const l = buildActorLink(recordId, actor, d.sealer().seal(`actlink-nonce:v1|${recordId}`).slice(0, 32)); if (!l) return null;
       if ((await links.put(l)) === 'CREATED') return l.nonce;
       const cur = await links.get(recordId);   // a retry after a crash: the first link (and its nonce) stands, but only for the same pseudonym

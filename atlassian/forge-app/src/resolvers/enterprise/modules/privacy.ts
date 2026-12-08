@@ -8,6 +8,9 @@
  *  ft_privacyEraseConfirm_v1   {confirmationToken, typedConfirmation:'ERASE'}   opens the job (one at a time per installation) and runs a bounded step; replay is idempotent
  *  ft_privacyEraseContinue_v1  {}                                         resumes the open job (lease + compare-and-set); returns the receipt when verification closes it
  *  ft_privacyEraseStatus_v1    {}                                         job / confirmation state, counts only
+ *  ft_identityConsentGet_v1    {}                                         the customer's identity-persistence consent: effective state, reason, the consent TEXT (purpose, consequences, safeguards) and its hash
+ *  ft_identityConsentSet_v1    {action:'ENABLE'|'DISABLE', ...}           ENABLE needs the text hash, purpose + consequence acknowledgements and the typed word ENABLE; DISABLE needs nothing and is never refused
+ *                                                                         (R76 IDENT: default OFF, licence never sets it, any licence state may disable, audited, no identity stored in the record)
  * The target is NEVER typed identity: SELF is derived server-side from the trusted context, LISTED is an opaque selector re-resolved server-side, ALL needs no identity. No handler reads an account
  * id or pseudonym from the payload. Receipt: counts only, returned in the response, not stored.
  */
@@ -16,6 +19,11 @@ import type { EnterpriseCall, EnterpriseResolverModule } from '../registry';
 import { createActorLinkStore } from '../../../infra/enterprise/actorLinkStore';
 import { confirmErasure, continueErasure, erasureStatus, listActors, previewErasure, type ErasurePorts, type SelfResolution } from '../../../infra/enterprise/identityErasureService';
 import { SELECTOR_RE, TARGET_KINDS, type TargetKind } from '../../../domain/enterprise/identityErasure';
+import { CONSENT_CONFIRM_WORD, CONSENT_TEXT, CONSENT_TEXT_HASH, CONSENT_TEXT_VERSION, effectiveConsent, planConsentChange, type ConsentRequest, type IdentityConsentRecord } from '../../../domain/enterprise/identityConsent';
+import { readConsentSafe } from '../../../infra/enterprise/identityConsentStore';
+import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
+import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
+import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
 
 export interface PrivacyRuntime extends ErasurePorts { self(request: unknown): Promise<SelfResolution>; adminId(request: unknown): string | null }
 export interface PrivacyPorts { runtime(call: EnterpriseCall): PrivacyRuntime }
@@ -69,11 +77,52 @@ export function createPrivacyModule(ports?: PrivacyPorts): EnterpriseResolverMod
     if (noExtra(payloadOf(request), []).length > 0) return bad(call, 'INVALID_INPUT', 'No input is accepted.');
     return fromService(call, await erasureStatus(runtimeOf(call)) as never);
   }
+  // ---- identity-persistence consent (R76 IDENT) --------------------------------------------------------------------------------------------------------
+  const CONSENT_MESSAGES: Readonly<Record<string, string>> = Object.freeze({
+    ACTION_INVALID: 'Choose ENABLE or DISABLE.', CONSENT_TEXT_MISMATCH: 'The consent text changed or was not the one shown. Reload and read it again; nothing was changed.',
+    PURPOSE_NOT_ACKNOWLEDGED: 'Confirm that you have read the purpose. Nothing was changed.', CONSEQUENCES_NOT_ACKNOWLEDGED: 'Confirm that you have read the consequences. Nothing was changed.',
+    CONFIRMATION_REQUIRED: `Type ${CONSENT_CONFIRM_WORD} to confirm. Nothing was changed.`, CONSENT_STORE_UNAVAILABLE: 'The consent setting cannot be stored in this deployment, so it stays OFF.',
+    CONSENT_STATE_UNREADABLE: 'The stored consent setting could not be read, so it is treated as OFF. Try again shortly.', CONCURRENT_OPERATION: 'The setting was changed at the same moment. Reload and review it again.',
+  });
+  const consentView = (call: EnterpriseCall, rec: IdentityConsentRecord | null) => {
+    const eff = effectiveConsent(rec);
+    return { enabled: eff.enabled, reason: eff.reason, seq: rec?.seq ?? 0, changedAtUtc: rec && rec.changedAtMs > 0 ? new Date(rec.changedAtMs).toISOString() : null,
+      textVersion: CONSENT_TEXT_VERSION, textHash: CONSENT_TEXT_HASH, consentedTextVersion: rec?.textVersion ?? null, text: CONSENT_TEXT, confirmWord: CONSENT_CONFIRM_WORD,
+      licenceIndependent: true, pilotFlagOn: call.deps.actors.legacyEnabled?.() === true };
+  };
+  const consentAudit = (call: EnterpriseCall, kind: string, outcome: AuditEvent['outcome'], reason: string, seq: number): AuditEvent => {
+    const occurredAtUtc = new Date(call.deps.clock.nowMs()).toISOString(); const body = { kind, occurredAtUtc, outcome, reason, seq };
+    const e: AuditEvent = { eventId: sha256Hex(canonicalJson(body)).slice(0, 32), occurredAtUtc, kind, actor: NO_ACTOR, capability: 'DELETE_EVIDENCE', outcome, subjectRef: null, evidenceContentHash: null, reasonCode: reason };
+    console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+    return e;
+  };
+  async function consentGet(request: unknown, call: EnterpriseCall) {
+    if (noExtra(payloadOf(request), []).length > 0) return bad(call, 'INVALID_INPUT', 'No input is accepted.');
+    return ok(call, consentView(call, await readConsentSafe(call.deps.identityConsent)));
+  }
+  async function consentSet(request: unknown, call: EnterpriseCall) {
+    const p = payloadOf(request);
+    if (noExtra(p, ['action', 'acknowledgedTextHash', 'acknowledgePurpose', 'acknowledgeConsequences', 'typedConfirmation']).length > 0) return bad(call, 'INVALID_INPUT', 'Unsupported request.');
+    const store = call.deps.identityConsent;
+    if (!store) return bad(call, 'CONSENT_STORE_UNAVAILABLE', CONSENT_MESSAGES.CONSENT_STORE_UNAVAILABLE);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const cur = await readConsentSafe(store);
+      if (cur === null) return bad(call, 'CONSENT_STATE_UNREADABLE', CONSENT_MESSAGES.CONSENT_STATE_UNREADABLE, { retryable: true });
+      const plan = planConsentChange(cur, p as unknown as ConsentRequest, call.deps.clock.nowMs());
+      if (plan.status === 'REFUSED') { const audit = consentAudit(call, 'IDENTITY_CONSENT_REFUSED', 'DENIED', plan.code, cur.seq); return bad(call, plan.code, CONSENT_MESSAGES[plan.code] ?? plan.code, { auditEventId: audit.eventId }); }
+      if (plan.status === 'UNCHANGED') return ok(call, { status: 'UNCHANGED', ...consentView(call, plan.record) });
+      let cas; try { cas = await store.compareAndSet(cur.seq, plan.record); } catch { return bad(call, 'CONSENT_STATE_UNREADABLE', CONSENT_MESSAGES.CONSENT_STATE_UNREADABLE, { retryable: true }); }
+      if (!cas.ok) continue;   // lost the race: re-read and re-plan (an identical change already applied becomes UNCHANGED)
+      const audit = consentAudit(call, plan.auditKind, 'ALLOWED', plan.record.state, plan.record.seq);
+      return ok(call, { status: 'APPLIED', ...consentView(call, plan.record), auditEventIds: [audit.eventId] });
+    }
+    return bad(call, 'CONCURRENT_OPERATION', CONSENT_MESSAGES.CONCURRENT_OPERATION, { retryable: true });
+  }
   const cls = { class: 'ADMIN' as const, capability: 'DELETE_EVIDENCE' as const };
   return {
     name: 'privacy',
-    resolvers: { ft_privacyEraseList_v1: list, ft_privacyErasePreview_v1: preview, ft_privacyEraseConfirm_v1: confirm, ft_privacyEraseContinue_v1: cont, ft_privacyEraseStatus_v1: status },
-    classification: { ft_privacyEraseList_v1: cls, ft_privacyErasePreview_v1: cls, ft_privacyEraseConfirm_v1: cls, ft_privacyEraseContinue_v1: cls, ft_privacyEraseStatus_v1: cls },
+    resolvers: { ft_privacyEraseList_v1: list, ft_privacyErasePreview_v1: preview, ft_privacyEraseConfirm_v1: confirm, ft_privacyEraseContinue_v1: cont, ft_privacyEraseStatus_v1: status, ft_identityConsentGet_v1: consentGet, ft_identityConsentSet_v1: consentSet },
+    classification: { ft_privacyEraseList_v1: cls, ft_privacyErasePreview_v1: cls, ft_privacyEraseConfirm_v1: cls, ft_privacyEraseContinue_v1: cls, ft_privacyEraseStatus_v1: cls, ft_identityConsentGet_v1: cls, ft_identityConsentSet_v1: cls },
   };
 }
 export const privacyModule: EnterpriseResolverModule = createPrivacyModule();

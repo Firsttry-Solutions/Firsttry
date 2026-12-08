@@ -17,6 +17,7 @@
  * licence reader, permission probe, actor deriver. A handler receives them as `call.deps`; none is imported from Forge here.
  */
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
+import type { IdentityConsentStore } from '../../infra/enterprise/identityConsentStore';
 import type { AuthContext, AuthRoleSlot, AuthSealer, AuthVerifier, Capability, Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { PermissionProbe, SeparationOutcome } from '../../domain/enterprise/assurance/authorize';
@@ -62,7 +63,7 @@ export interface EnterpriseDeps {
   /** Asks Jira whether the INVOKING user holds ADMINISTER (api.asUser); tri-state, a failure is not a denial. `forRequest` returns a probe bound to one request (refuses without an invoking user). */
   readonly permissions: PermissionProbe & { forRequest?(request: unknown): PermissionProbe };
   /** Derives the opaque ActorRef from the server-side accountId (installation secret behind it). `resolve` adds the identity state and the ephemeral authorisation actor. */
-  readonly actors: { derive(accountId: string): ActorRef; /** R76 privacy: the stored pseudonym for ERASURE, independent of the identity flag (existing secret only). */ deriveForErasure?(accountId: unknown): Promise<{ status: 'OK'; actor: ActorRef } | { status: 'NO_SECRET' | 'UNAVAILABLE' | 'INVALID_ACCOUNT' }>; prepare?(): Promise<void>; resolve?(accountId: unknown, ephemeral: { hmacSha256Hex(message: string): string }): { readonly state: ActorState; readonly authActor: ActorRef; readonly storedActor: ActorRef; readonly persistable: boolean } };
+  readonly actors: { derive(accountId: string, consented?: boolean): ActorRef; /** R76 IDENT: deployment-level pilot flag only (customer consent is separate). */ legacyEnabled?(): boolean; /** R76 privacy: the stored pseudonym for ERASURE, independent of the identity flag (existing secret only). */ deriveForErasure?(accountId: unknown): Promise<{ status: 'OK'; actor: ActorRef } | { status: 'NO_SECRET' | 'UNAVAILABLE' | 'INVALID_ACCOUNT' }>; prepare?(consented?: boolean): Promise<void>; resolve?(accountId: unknown, ephemeral: { hmacSha256Hex(message: string): string }, consented?: boolean): { readonly state: ActorState; readonly authActor: ActorRef; readonly storedActor: ActorRef; readonly persistable: boolean } };
   /** The central decision (Lane 5 `authorize` bound to inputs built from the request). The third argument carries the per-key requirement. */
   readonly authorize: (capability: Capability, request: unknown, requirement?: AuthRequirement) => Promise<GuardedDecision>;
   /** R67: the authorisation of a NAMED feature (format 5 export, scheduled collection, drift): the same central decision with the feature's capability and tier. */
@@ -74,6 +75,8 @@ export interface EnterpriseDeps {
   readonly roleSlots?: (input: RoleSlotInput) => Promise<readonly AuthRoleSlot[]> | readonly AuthRoleSlot[];
   /** R67: the role-assignment ledger store (grant, revoke); `roleSlots` is derived from the same store in production (createRoleSlotsProvider). */
   readonly roles?: RoleAssignmentStore;
+  /** R76 IDENT: the customer's identity-persistence consent record (control record `identity`, compare-and-set). Absent = consent can never be given (persistence stays OFF unless the pilot flag is set). */
+  readonly identityConsent?: IdentityConsentStore;
   /** Licensing configuration (grace, transition) and the remembered lapse observation loader (read lazily, only for paid capabilities after an administrator is verified). */
   readonly licensing?: { readonly config: LicensingConfig; readonly loadObservation?: () => Promise<unknown> | unknown };
   /** Platform invocation id when the platform exposes one (UNVERIFIED); otherwise the authoriser derives a per-invocation id from the invocation sealer. */

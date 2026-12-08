@@ -16,6 +16,8 @@ import { policyUpgradeModule } from '../../../src/resolvers/enterprise/modules/p
 import { reportingModule } from '../../../src/resolvers/enterprise/modules/reporting';
 import { createStorageModule } from '../../../src/resolvers/enterprise/modules/storage';
 import { createInMemoryRoleStore } from '../../../src/infra/enterprise/roleAssignmentStore';
+import { createInMemoryConsentStore, type IdentityConsentStore } from '../../../src/infra/enterprise/identityConsentStore';
+import { privacyModule } from '../../../src/resolvers/enterprise/modules/privacy';
 import { InMemoryGovernanceStore } from '../../../src/domain/enterprise/decisions';
 import { counterRandom, scriptedTransport, syntheticInstallSecret, request, LICENSE, CLOUD_A, type ProbeScript } from '../enterprise/runtime.mts';
 import { syntheticInstallSecret as synSecret } from '../enterprise/syntheticActors.mts';
@@ -23,21 +25,24 @@ import { WhereConditions } from '@forge/kvs';
 import { createInventoryModule } from '../../../src/resolvers/enterprise/modules/inventory';
 
 export { TINY, LICENSE, CLOUD_A };
-export interface AcceptanceOptions extends RigOptions { identity?: 'ON' | 'OFF'; probe?: ProbeScript }
+export interface AcceptanceOptions extends RigOptions { identity?: 'ON' | 'OFF'; probe?: ProbeScript; /** R76 IDENT: give the installation the customer consent store (pilot flag stays OFF) and the privacy module that serves it. */ consent?: boolean | IdentityConsentStore }
 
 export function makeAcceptance(o: AcceptanceOptions = {}) {
   const rt = makeRuntime(o);
   const transport = scriptedTransport(o.probe ?? 'ADMIN');
   const governance = new InMemoryGovernanceStore();
   const roles = createInMemoryRoleStore();
+  const consentStore = o.consent === undefined || o.consent === false ? undefined : o.consent === true ? createInMemoryConsentStore() : o.consent;
   const deps: EnterpriseDeps = createForgeEnterpriseDeps({
     kvs: (rt.world.kvs as any).kvs, kvStore: rt.kv, governance: governance as any, roleStore: roles, beginsWith: (p: string) => WhereConditions.beginsWith(p),
     requestMyPermissionsAsUser: () => transport.run(), random: counterRandom('acceptance'), clock: rt.ports.clock,
     env: { ENTERPRISE_IDENTITY_PERSISTENCE: (o.identity ?? 'OFF') === 'ON' ? 'ON' : undefined },
-    installActorSecret: (o.identity ?? 'OFF') === 'ON' ? (synSecret ?? syntheticInstallSecret)('synthetic-install-secret-acceptance') : undefined,
+    ...(consentStore ? { identityConsent: consentStore } : {}),
+    installActorSecret: (o.identity ?? 'OFF') === 'ON' || consentStore ? (synSecret ?? syntheticInstallSecret)('synthetic-install-secret-acceptance') : undefined,
   });
   const storage = createStorageModule();
   const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, policyUpgradeModule, createInventoryModule(() => ({ fields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search?startAt=${a}&maxResults=${m}&expand=lastUsed,screensCount,contextsCount`) as any, trashedFields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search/trashed?startAt=${a}&maxResults=${m}`) as any, groups: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/group/bulk?startAt=${a}&maxResults=${m}`) as any, issueTypes: () => rt.world.jira.asUser().requestJira('/rest/api/3/issuetype') as any, filters: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/filter/search?startAt=${a}&maxResults=${m}&expand=sharePermissions`) as any, dashboards: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/dashboard/search?startAt=${a}&maxResults=${m}`) as any }))].map(declareWiring);
+  if (consentStore) modules.push(declareWiring(privacyModule));
   const defs: Record<string, (r: unknown) => Promise<any>> = {};
   const errors: Array<{ key: string; stage: string; error: unknown }> = [];
   const keys = registerEnterpriseModules({ define: (k, f) => { defs[k] = f as never; } }, modules, deps, { onError: (key: string, stage: string, error: unknown) => { errors.push({ key, stage, error }); } } as never);
@@ -48,6 +53,6 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
     if (r.status !== 'COMPLETED') throw new Error(`INVOCATION_${r.status}`);
     return r.value;
   };
-  return { rt, deps, defs, keys, call, transport, governance, roles, modules, errors };
+  return { rt, deps, defs, keys, call, transport, governance, roles, modules, errors, consentStore };
 }
 export type Acceptance = ReturnType<typeof makeAcceptance>;
