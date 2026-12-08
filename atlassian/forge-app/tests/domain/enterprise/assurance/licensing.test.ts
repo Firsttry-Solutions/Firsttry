@@ -249,31 +249,31 @@ describe('subscription lifecycle as pure state functions (no storage, no clock)'
 describe('scheduled / asynchronous execution has no user: gate on entitlement only (filter.appIsLicensed equivalent)', () => {
   const lic = (raw: unknown) => ({ license: raw });
   it('runs for LICENSED and TRIAL, skips for UNLICENSED, UNKNOWN and undefined', () => {
-    expect(scheduledRunGate({ serverContext: lic({ active: true }), nowMs: NOW, observation: null, config: cfg }).run).toBe(true);
-    expect(scheduledRunGate({ serverContext: lic({ active: true, isEvaluation: true }), nowMs: NOW, observation: null, config: cfg }).run).toBe(true);
+    expect(scheduledRunGate({ serverContext: lic({ active: true }), nowMs: NOW, observation: null, config: cfg, freshness: 'FRESH' }).run).toBe(true);
+    expect(scheduledRunGate({ serverContext: lic({ active: true, isEvaluation: true }), nowMs: NOW, observation: null, config: cfg, freshness: 'FRESH' }).run).toBe(true);
     for (const raw of [undefined, { active: false }, { active: 'true' }, null]) {
-      const g = scheduledRunGate({ serverContext: lic(raw), nowMs: NOW, observation: null, config: cfg });
+      const g = scheduledRunGate({ serverContext: lic(raw), nowMs: NOW, observation: null, config: cfg, freshness: 'FRESH' });
       expect(g.run).toBe(false);
       expect(g.ledger).toBe('SKIPPED_UNLICENSED');
       expect(g.jiraCallsAllowed).toBe(0);
     }
   });
   it('a missing or non-object server context is not licensed', () => {
-    for (const ctx of [undefined, null, 4, 'x']) expect(scheduledRunGate({ serverContext: ctx, nowMs: NOW, observation: null, config: cfg }).run).toBe(false);
+    for (const ctx of [undefined, null, 4, 'x']) expect(scheduledRunGate({ serverContext: ctx, nowMs: NOW, observation: null, config: cfg, freshness: 'FRESH' }).run).toBe(false);
   });
   it('the gate has no administrator input at all (there is no user in a scheduled invocation)', () => {
-    const g = scheduledRunGate({ serverContext: lic({ active: true }), nowMs: NOW, observation: null, config: cfg } as any);
+    const g = scheduledRunGate({ serverContext: lic({ active: true }), nowMs: NOW, observation: null, config: cfg, freshness: 'FRESH' } as any);
     expect(Object.keys(g)).not.toContain('administrator');
   });
   it('grace keeps scheduled runs going until it ends, then stops them', () => {
     const o: EntitlementObservation = { lastState: 'UNLICENSED', lastObservedAtMs: NOW - DAY, firstObservedAtMs: NOW - 90 * DAY, lapsedSinceMs: NOW - DAY };
-    expect(scheduledRunGate({ serverContext: lic({ active: false }), nowMs: NOW, observation: o, config: cfg }).run).toBe(true);
-    expect(scheduledRunGate({ serverContext: lic({ active: false }), nowMs: NOW + 7 * DAY, observation: o, config: cfg }).run).toBe(false);
+    expect(scheduledRunGate({ serverContext: lic({ active: false }), nowMs: NOW, observation: o, config: cfg, freshness: 'FRESH' }).run).toBe(true);
+    expect(scheduledRunGate({ serverContext: lic({ active: false }), nowMs: NOW + 7 * DAY, observation: o, config: cfg, freshness: 'FRESH' }).run).toBe(false);
   });
   it('mid-run flip: the next chunk boundary stops with ABORTED_LICENSE and permits no further Jira call', () => {
-    const stop = chunkBoundaryGate({ serverContext: lic({ active: false }), nowMs: NOW, observation: null, config: cfg });
+    const stop = chunkBoundaryGate({ serverContext: lic({ active: false }), nowMs: NOW, observation: null, config: cfg, freshness: 'FRESH' });
     expect(stop).toMatchObject({ continue: false, runState: 'ABORTED_LICENSE', jiraCallsAllowed: 0 });
-    const go = chunkBoundaryGate({ serverContext: lic({ active: true }), nowMs: NOW, observation: null, config: cfg });
+    const go = chunkBoundaryGate({ serverContext: lic({ active: true }), nowMs: NOW, observation: null, config: cfg, freshness: 'FRESH' });
     expect(go.continue).toBe(true);
   });
   it('the skipped-run ledger entry is one per UTC day, at most 300 bytes, deterministic, and carries no identifiers', () => {

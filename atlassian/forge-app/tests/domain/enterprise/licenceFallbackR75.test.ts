@@ -105,7 +105,7 @@ describe('conflict and source rules', () => {
   });
   it('a throwing port -> UNKNOWN', async () => { const r = await resolveScheduledLicence(undefined, { fetchLicense: async () => { throw new Error('x'); } }); expect(classifyEntitlement(readLicenseSnapshot(r.raw), T0).state).toBe('UNKNOWN'); });
   it('feeds the unchanged scheduled gate: fallback active runs, UNKNOWN and absent skip', async () => {
-    const gate = (raw: unknown) => scheduledRunGate({ serverContext: { license: raw }, nowMs: T0, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 } }).run;
+    const gate = (raw: unknown) => scheduledRunGate({ serverContext: { license: raw }, nowMs: T0, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 }, freshness: 'FRESH' }).run;
     expect(gate((await resolveScheduledLicence(undefined, rig([ok({ active: true, isEvaluation: false })]).port)).raw)).toBe(true);
     expect(gate((await resolveScheduledLicence(undefined, rig([http(500)]).port)).raw)).toBe(false);
     expect(gate((await resolveScheduledLicence(undefined, rig([ok({})]).port)).raw)).toBe(false);

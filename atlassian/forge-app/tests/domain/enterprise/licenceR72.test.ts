@@ -94,11 +94,11 @@ describe('contexts', () => {
   it('scheduled/consumer context without a licence object skips the run (fail closed, UNVERIFIED hosted)', () => {
     const cfg = { lapseGraceMs: 0, transitionNoticeMs: 0 };
     for (const serverContext of [{}, undefined, null, { license: undefined }]) {
-      const g = scheduledRunGate({ serverContext, nowMs: NOW, observation: null, config: cfg });
+      const g = scheduledRunGate({ serverContext, nowMs: NOW, observation: null, config: cfg, freshness: 'FRESH' });
       expect(g.run).toBe(false); expect(g.jiraCallsAllowed).toBe(0);
     }
-    expect(scheduledRunGate({ serverContext: { license: { active: true, capabilitySet: 'capabilityadvanced', x: 1 } }, nowMs: NOW, observation: null, config: cfg }).run).toBe(true);
-    expect(scheduledRunGate({ serverContext: { license: { active: true, capabilitySet: 'bogus' } }, nowMs: NOW, observation: null, config: cfg }).run).toBe(false);
+    expect(scheduledRunGate({ serverContext: { license: { active: true, capabilitySet: 'capabilityadvanced', x: 1 } }, nowMs: NOW, observation: null, config: cfg, freshness: 'FRESH' }).run).toBe(true);
+    expect(scheduledRunGate({ serverContext: { license: { active: true, capabilitySet: 'bogus' } }, nowMs: NOW, observation: null, config: cfg, freshness: 'FRESH' }).run).toBe(false);
   });
 });
 
