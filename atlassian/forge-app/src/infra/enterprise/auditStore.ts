@@ -1,0 +1,205 @@
+/**
+ * Persistent audit store (R76 C1) over the ftgov governance store (conditional transactions) and the KvStore (listing and deletion only). No Forge import.
+ * Design and decisions: docs/enterprise/AUDIT_PERSISTENCE_R76.md. Append = ONE transaction {event create-only, idempotency marker create-only, head compare-and-set [, attribution link create-only]}.
+ * Appending, reading, reconciling and trimming emit NO audit events (no recursion); counters are returned for status only.
+ */
+import { randomBytes } from 'node:crypto';
+import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
+import type { KvStore } from '../../domain/enterprise/kvPort';
+import {
+  AUDIT_MAX_RECORDS, GENESIS_HASH, MAX_PAGE, auditEventId, buildEntry, coverageOf, parseEntry, parseHead, scopeDigestOf, validateAuditInput, verifyAuditChain,
+  type AuditAppendInput, type AuditAppendResult, type AuditHead, type AuditPage, type AuditPort, type AuditReader, type AuditRecordView, type ChainProblem,
+} from '../../domain/enterprise/auditEvent';
+import { bindAttribution, isTombstone, parseAttributionCell, verifyAttribution, type AttributionBinder } from '../../domain/enterprise/auditAttribution';
+import { AUDIT_LINK_PREFIX, AUDIT_PENDING_PREFIX, auditEventKey, auditHeadKey, auditLinkKey, auditMarkerKey, auditPendingKey } from '../../domain/enterprise/storageKeys';
+import { parseUtcIso } from '../../domain/enterprise/canonical';
+
+export interface AuditStorePorts {
+  readonly store: GovernanceStore; readonly kv: Pick<KvStore, 'list' | 'delete'>; readonly binder: AttributionBinder | null;
+  /** Random bytes for attribution nonces (injected; no ambient randomness). */
+  readonly random?: (n: number) => Uint8Array; readonly nowMs: () => number;
+  /** Hard cap of retained events (default AUDIT_MAX_RECORDS; tests lower it). */
+  readonly maxRecords?: number;
+  /** Test hook: runs inside append after the head was read and before the transaction (concurrency injection). Production: absent. */
+  readonly beforeCommit?: () => Promise<void> | void;
+}
+export const AUDIT_PENDING_GRACE_MS = 15 * 60_000;
+export const AUDIT_TRIM_BATCH = 50;
+export const AUDIT_RECONCILE_BATCH = 25;
+const ATTEMPTS = 8;
+const hex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+const GENESIS: AuditHead = Object.freeze({ v: 1, seq: 0, headHash: GENESIS_HASH, firstSeq: 1, baseHash: GENESIS_HASH, firstAtUtc: '1970-01-01T00:00:00.000Z', truncated: false, count: 0 });
+
+export interface PendingIntent { v: 1; class: 'MANDATORY'; kind: string; subjectRef: string | null; operationId: string; reasonCode: string | null; intentAtUtc: string; actorRef: string | null }
+const parsePending = (text: string): PendingIntent | null => { try { const o = JSON.parse(text); return o && o.v === 1 && o.class === 'MANDATORY' && typeof o.kind === 'string' && typeof o.operationId === 'string' && typeof o.intentAtUtc === 'string' && parseUtcIso(o.intentAtUtc) !== null && (o.actorRef === null || typeof o.actorRef === 'string') ? o as PendingIntent : null; } catch { return null; } };
+
+export interface AuditStore extends AuditPort, AuditReader {
+  /** Records the intent of a MANDATORY operation BEFORE its mutation. Failure = the caller must refuse the operation (fail closed). Idempotent per operation. */
+  beginIntent(input: AuditAppendInput): Promise<{ ok: true } | { ok: false; code: string }>;
+  /** Removes the intent after a successful append (best effort: a leftover intent whose event exists is cleaned by reconcile). */
+  clearIntent(input: AuditAppendInput): Promise<void>;
+  /** Maintenance: appends events for stale intents (outcome INTERRUPTED, completion unknown), removes satisfied intents, trims beyond the retention cap. Idempotent, bounded. */
+  reconcile(tenantId: string): Promise<{ appended: number; cleared: number; trimmed: number; pending: number; failed: number }>;
+  pendingCount(): Promise<number>;
+  /** Identity erasure: tombstones attribution links (and clears pending intents' actor) for one pseudonym (null = all). Emits exactly one non-identifying event when anything changed. */
+  scrubAttribution(tenantId: string, ref: string | null, operationId: string): Promise<{ links: number; pending: number; conflicts: number }>;
+  countAttribution(ref: string | null): Promise<{ links: number; pending: number; unreadable: number }>;
+  /** Population scan of the erasure path: pseudonym -> number of audit attribution links and pending intents naming it (counts only). */
+  attributionPopulation(): Promise<{ byRef: Map<string, number>; unreadable: number; complete: boolean }>;
+}
+
+export function createAuditStore(p: AuditStorePorts): AuditStore {
+  const cap = p.maxRecords ?? AUDIT_MAX_RECORDS;
+  const random = p.random ?? ((n: number) => new Uint8Array(randomBytes(n)));
+  const readHead = async (): Promise<{ head: AuditHead; version: number | null } | 'UNREADABLE'> => {
+    const c = await p.store.get(auditHeadKey()); if (c === null) return { head: GENESIS, version: null };
+    let o: unknown; try { o = JSON.parse(c.value); } catch { return 'UNREADABLE'; }
+    const h = parseHead(o); return h === null ? 'UNREADABLE' : { head: h, version: c.version };
+  };
+  const readEntry = async (seq: number) => { const c = await p.store.get(auditEventKey(seq)); if (c === null) return null; try { return parseEntry(JSON.parse(c.value)); } catch { return null; } };
+
+  async function append(input: AuditAppendInput): Promise<AuditAppendResult> {
+    const bad = validateAuditInput(input); if (bad) return { status: 'REFUSED', code: bad };
+    const eventId = auditEventId(input.class, input.kind, input.operationId);
+    try {
+      for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+        const m = await p.store.get(auditMarkerKey(eventId));
+        if (m !== null) { const seq = (JSON.parse(m.value) as { seq: number }).seq; const e = await readEntry(seq); return e ? { status: 'REPLAY', eventId, seq, entryHash: e.entryHash } : { status: 'UNAVAILABLE', code: 'MARKER_WITHOUT_EVENT' }; }
+        const h = await readHead(); if (h === 'UNREADABLE') return { status: 'UNAVAILABLE', code: 'HEAD_UNREADABLE' };   // never fork a chain we cannot read
+        const entry = buildEntry(input, { seq: h.head.seq, hash: h.head.headHash });
+        const next: AuditHead = { v: 1, seq: entry.seq, headHash: entry.entryHash, firstSeq: h.head.firstSeq, baseHash: h.head.baseHash, firstAtUtc: h.version === null ? entry.occurredAtUtc : h.head.firstAtUtc, truncated: h.head.truncated, count: h.head.count + 1 };
+        const writes = [
+          { key: auditEventKey(entry.seq), expectVersion: null, value: JSON.stringify(entry) },
+          { key: auditMarkerKey(eventId), expectVersion: null, value: JSON.stringify({ seq: entry.seq }) },
+          { key: auditHeadKey(), expectVersion: h.version, value: JSON.stringify(next) },
+        ];
+        let unattributed = false; void unattributed;
+        const actor = input.attribution && input.attribution.kind === 'PSEUDONYM' ? input.attribution.ref : null;
+        if (actor !== null && p.binder) { try { const l = bindAttribution({ scopeDigest: entry.scope, eventId, entryHash: entry.entryHash, actorRef: actor, nonceHex: hex(random(16)) }, p.binder); if (l) writes.push({ key: auditLinkKey(eventId), expectVersion: null, value: JSON.stringify(l) }); } catch { unattributed = true; /* binding key unavailable: the event is recorded UNATTRIBUTED (never a failed audit, never an unbound link) */ } }
+        if (p.beforeCommit) await p.beforeCommit();
+        const t = await p.store.transact(writes);
+        if (t.status === 'COMMITTED') return { status: 'APPENDED', eventId, seq: entry.seq, entryHash: entry.entryHash };
+      }
+      return { status: 'UNAVAILABLE', code: 'CONFLICT_EXHAUSTED' };
+    } catch { return { status: 'UNAVAILABLE', code: 'STORAGE_ERROR' }; }
+  }
+
+  async function page(q: { tenantId: string; cursor?: string | null; limit?: number; fromUtc?: string; toUtc?: string }): Promise<AuditPage | { status: 'UNAVAILABLE'; code: string }> {
+    if (typeof q?.tenantId !== 'string' || q.tenantId === '') return { status: 'UNAVAILABLE', code: 'SCOPE_INVALID' };
+    const limit = Math.min(Math.max(Number.isInteger(q.limit) ? (q.limit as number) : 50, 1), MAX_PAGE);
+    try {
+      const h = await readHead(); if (h === 'UNREADABLE') return { status: 'UNAVAILABLE', code: 'HEAD_UNREADABLE' };
+      const pending = await countPending();
+      const scope = scopeDigestOf(q.tenantId);
+      const cov = coverageOf(h.version === null ? null : h.head, pending);
+      if (h.version === null) return { records: [], nextCursor: null, coverage: cov, chain: { verified: true, problems: [] } };
+      const start = q.cursor ? Number(q.cursor) : h.head.firstSeq;
+      if (!Number.isInteger(start) || start < h.head.firstSeq || start > h.head.seq + 1) return { status: 'UNAVAILABLE', code: 'CURSOR_INVALID' };
+      let anchor = { seq: h.head.firstSeq - 1, hash: h.head.baseHash };
+      if (start > h.head.firstSeq) { const prev = await readEntry(start - 1); if (!prev) return { records: [], nextCursor: null, coverage: cov, chain: { verified: false, problems: ['OMISSION'] } }; anchor = { seq: prev.seq, hash: prev.entryHash }; }
+      const raws: unknown[] = []; const end = Math.min(h.head.seq, start + limit - 1); const problems = new Set<ChainProblem>();
+      for (let s = start; s <= end; s++) { const c = await p.store.get(auditEventKey(s)); if (c === null) { problems.add('OMISSION'); break; } try { raws.push(JSON.parse(c.value)); } catch { problems.add('ENTRY_INVALID'); break; } }
+      const full = start === h.head.firstSeq && end === h.head.seq;
+      const v = verifyAuditChain(raws, anchor, scope, full ? h.head : null);
+      v.problems.forEach((x) => problems.add(x));
+      const records: AuditRecordView[] = [];
+      for (const r of raws.slice(0, v.verified)) {
+        const e = parseEntry(r) as NonNullable<ReturnType<typeof parseEntry>>;
+        if ((q.fromUtc && e.occurredAtUtc < q.fromUtc) || (q.toUtc && e.occurredAtUtc > q.toUtc)) continue;
+        const cell = await p.store.get(auditLinkKey(e.eventId));
+        let attribution: AuditRecordView['attribution'] = 'NONE';
+        if (cell !== null) { let o: unknown = null; try { o = JSON.parse(cell.value); } catch { o = 'x'; } attribution = p.binder ? verifyAttribution(o, e, scope, p.binder) : (parseAttributionCell(o) && isTombstone(parseAttributionCell(o) as never) ? 'ERASED' : 'UNVERIFIED'); }
+        records.push({ ...e, attribution });
+      }
+      return { records, nextCursor: end < h.head.seq ? String(end + 1) : null, coverage: cov, chain: { verified: problems.size === 0, problems: [...problems].sort() } };
+    } catch { return { status: 'UNAVAILABLE', code: 'STORAGE_ERROR' }; }
+  }
+
+  async function listAll(prefix: string, f: (key: string) => Promise<void>, max = 2000): Promise<boolean> {
+    let cursor: string | null = null, n = 0;
+    do { const pg = await p.kv.list(prefix, cursor, 50); for (const k of pg.keys) { if (++n > max) return false; await f(k); } cursor = pg.nextCursor; } while (cursor !== null);
+    return true;
+  }
+  async function countPending(): Promise<number | null> { try { let n = 0; await listAll(AUDIT_PENDING_PREFIX, async () => { n++; }); return n; } catch { return null; } }
+
+  return {
+    append, page,
+    async beginIntent(i) {
+      const bad = validateAuditInput(i); if (bad) return { ok: false, code: bad };
+      if (i.class !== 'MANDATORY') return { ok: false, code: 'CLASS_INVALID' };
+      const eventId = auditEventId(i.class, i.kind, i.operationId);
+      const actor = i.attribution && i.attribution.kind === 'PSEUDONYM' ? i.attribution.ref : null;
+      const v: PendingIntent = { v: 1, class: 'MANDATORY', kind: i.kind, subjectRef: i.subjectRef, operationId: i.operationId, reasonCode: i.reasonCode ?? null, intentAtUtc: i.occurredAtUtc, actorRef: actor };
+      try {
+        const t = await p.store.transact([{ key: auditPendingKey(eventId), expectVersion: null, value: JSON.stringify(v) }]);
+        if (t.status === 'COMMITTED') return { ok: true };
+        return (await p.store.get(auditPendingKey(eventId))) !== null || (await p.store.get(auditMarkerKey(eventId))) !== null ? { ok: true } : { ok: false, code: 'INTENT_CONFLICT' };   // replay of the same operation
+      } catch { return { ok: false, code: 'STORAGE_ERROR' }; }
+    },
+    async clearIntent(i) { try { await p.kv.delete(auditPendingKey(auditEventId(i.class, i.kind, i.operationId))); } catch { return; /* reconcile removes a leftover intent whose event exists */ } },
+    async pendingCount() { return (await countPending()) ?? 0; },
+    async reconcile(tenantId) {
+      const r = { appended: 0, cleared: 0, trimmed: 0, pending: 0, failed: 0 };
+      const keys: string[] = []; try { const pg = await p.kv.list(AUDIT_PENDING_PREFIX, null, AUDIT_RECONCILE_BATCH); keys.push(...pg.keys); } catch { r.failed++; return r; }
+      for (const key of keys) {
+        try {
+          const c = await p.store.get(key); if (c === null) continue;
+          const it = parsePending(c.value); const eventId = key.slice(AUDIT_PENDING_PREFIX.length);
+          if (it === null) { r.failed++; continue; }
+          if ((await p.store.get(auditMarkerKey(eventId))) !== null) { await p.kv.delete(key); r.cleared++; continue; }
+          if (p.nowMs() - (parseUtcIso(it.intentAtUtc) as number) < AUDIT_PENDING_GRACE_MS) { r.pending++; continue; }   // the owning invocation may still be running
+          const res = await append({ tenantId, class: 'MANDATORY', kind: it.kind, outcome: 'INTERRUPTED', subjectRef: it.subjectRef, operationId: it.operationId, reasonCode: 'COMPLETION_UNKNOWN', occurredAtUtc: it.intentAtUtc,
+            attribution: it.actorRef ? ({ kind: 'PSEUDONYM', ref: it.actorRef } as never) : null });
+          if (res.status === 'APPENDED' || res.status === 'REPLAY') { await p.kv.delete(key); if (res.status === 'APPENDED') r.appended++; else r.cleared++; } else { r.failed++; r.pending++; }
+        } catch { r.failed++; }
+      }
+      // bounded retention: trim the oldest events beyond the hard cap; the head (truncation flag, new base) is committed FIRST, the deletions follow and are idempotent.
+      try {
+        const h = await readHead();
+        if (h !== 'UNREADABLE' && h.version !== null && h.head.count > cap) {
+          const n = Math.min(AUDIT_TRIM_BATCH, h.head.count - cap); const doomed = [] as NonNullable<Awaited<ReturnType<typeof readEntry>>>[];
+          for (let s = h.head.firstSeq; s < h.head.firstSeq + n; s++) { const e = await readEntry(s); if (!e) { r.failed++; return r; } doomed.push(e); }
+          const nextFirst = await readEntry(h.head.firstSeq + n); if (!nextFirst) { r.failed++; return r; }
+          const next: AuditHead = { ...h.head, firstSeq: h.head.firstSeq + n, baseHash: doomed[doomed.length - 1].entryHash, firstAtUtc: nextFirst.occurredAtUtc, truncated: true, count: h.head.count - n };
+          const t = await p.store.transact([{ key: auditHeadKey(), expectVersion: h.version, value: JSON.stringify(next) }]);
+          if (t.status === 'COMMITTED') { for (const e of doomed) { await p.kv.delete(auditEventKey(e.seq)); await p.kv.delete(auditMarkerKey(e.eventId)); await p.kv.delete(auditLinkKey(e.eventId)); } r.trimmed = n; }
+        }
+      } catch { r.failed++; }
+      r.pending = Math.max(r.pending, 0);
+      return r;
+    },
+    async countAttribution(ref) {
+      const out = { links: 0, pending: 0, unreadable: 0 };
+      await listAll(AUDIT_LINK_PREFIX, async (k) => { const c = await p.store.get(k); if (!c) return; let o: unknown = null; try { o = JSON.parse(c.value); } catch { out.unreadable++; return; } const l = parseAttributionCell(o); if (!l) { out.unreadable++; return; } if (!isTombstone(l) && (ref === null || l.actorRef === ref)) out.links++; });
+      await listAll(AUDIT_PENDING_PREFIX, async (k) => { const c = await p.store.get(k); const it = c ? parsePending(c.value) : null; if (c && !it) { out.unreadable++; return; } if (it && it.actorRef !== null && (ref === null || it.actorRef === ref)) out.pending++; });
+      return out;
+    },
+    async attributionPopulation() {
+      const byRef = new Map<string, number>(); let unreadable = 0;
+      const bump = (r: string) => byRef.set(r, (byRef.get(r) ?? 0) + 1);
+      const c1 = await listAll(AUDIT_LINK_PREFIX, async (k) => { const c = await p.store.get(k); if (!c) return; let o: unknown = null; try { o = JSON.parse(c.value); } catch { unreadable++; return; } const l = parseAttributionCell(o); if (!l) { unreadable++; return; } if (!isTombstone(l)) bump(l.actorRef); });
+      const c2 = await listAll(AUDIT_PENDING_PREFIX, async (k) => { const c = await p.store.get(k); const it = c ? parsePending(c.value) : null; if (c && !it) { unreadable++; return; } if (it && it.actorRef !== null) bump(it.actorRef); });
+      return { byRef, unreadable, complete: c1 && c2 && unreadable === 0 };
+    },
+    async scrubAttribution(tenantId, ref, operationId) {
+      const out = { links: 0, pending: 0, conflicts: 0 };
+      await listAll(AUDIT_LINK_PREFIX, async (k) => {
+        for (let a = 0; a < ATTEMPTS; a++) {
+          const c = await p.store.get(k); if (!c) return; let o: unknown = null; try { o = JSON.parse(c.value); } catch { return; }
+          const l = parseAttributionCell(o); if (!l || isTombstone(l) || (ref !== null && l.actorRef !== ref)) return;
+          const t = await p.store.transact([{ key: k, expectVersion: c.version, value: JSON.stringify({ eventId: l.eventId, erased: true }) }]);
+          if (t.status === 'COMMITTED') { out.links++; return; } if (a === ATTEMPTS - 1) out.conflicts++;
+        }
+      });
+      await listAll(AUDIT_PENDING_PREFIX, async (k) => {
+        for (let a = 0; a < ATTEMPTS; a++) {
+          const c = await p.store.get(k); if (!c) return; const it = parsePending(c.value); if (!it || it.actorRef === null || (ref !== null && it.actorRef !== ref)) return;
+          const t = await p.store.transact([{ key: k, expectVersion: c.version, value: JSON.stringify({ ...it, actorRef: null }) }]);
+          if (t.status === 'COMMITTED') { out.pending++; return; } if (a === ATTEMPTS - 1) out.conflicts++;
+        }
+      });
+      if (out.links + out.pending > 0) await append({ tenantId, class: 'MANDATORY', kind: 'AUDIT_ATTRIBUTION_ERASED', outcome: 'ALLOWED', subjectRef: null, operationId, reasonCode: ref === null ? 'ALL' : 'ONE', occurredAtUtc: new Date(p.nowMs()).toISOString() });
+      return out;
+    },
+  };
+}

@@ -29,7 +29,7 @@ export const NO_EXPIRY_CLASS = 'CONTROL_NO_EXPIRY' as const;
 export type TtlClass = keyof typeof TTL_CLASSES | typeof NO_EXPIRY_CLASS;
 
 export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'RUN_MANIFEST' | 'JOB_STATE' | 'HISTORY_PAGE' | 'HISTORY_INDEX'
-  | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD' | 'ACTOR_LINK' | 'EXCEPTION_LEDGER' | 'REMEDIATION_LINK' | 'CAMPAIGN_PRIORITY_INDEX' | 'LICENCE_CACHE' | 'ERASURE_JOB' | 'TRANSFORM_CERT';
+  | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD' | 'ACTOR_LINK' | 'EXCEPTION_LEDGER' | 'REMEDIATION_LINK' | 'CAMPAIGN_PRIORITY_INDEX' | 'LICENCE_CACHE' | 'ERASURE_JOB' | 'TRANSFORM_CERT' | 'AUDIT_EVENT';
 export interface KeyFamily { prefix: string; ttlClass: TtlClass; recordKind: RecordKind | null; description: string }
 
 const rec = (seg: string, kind: RecordKind, description: string): KeyFamily => ({ prefix: `${KEY_NAMESPACE}${seg}:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: kind, description });
@@ -65,6 +65,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
   TRANSFORM_CERT: { prefix: `${KEY_NAMESPACE}rdx:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R76F (ftrdx): signed (purpose redaction-v1) TRANSFORMATION CERTIFICATE per erased record lineage {transformedFrom hashes, new hashes, state PENDING|COMPLETE, disposition}. Holds hashes and codes only, never an identity. A PENDING certificate is MIGRATION_PENDING, never success; retained with the transformed records (365 days max).' },
   CAMPAIGN_PRIORITY_INDEX: { prefix: `${KEY_NAMESPACE}cpx:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R76: create-only priority index shards of a campaign (per 25 items: item id, finding id, project id, severity, exposure, reviewability) written when the items are materialised, so the remediation list can order a campaign without reading every item record. A cache of ordering facts with an integrity hash: no actor, no label, no issue content; an absent or mismatching shard falls back to the item records.' },
   LICENCE_CACHE: { prefix: `${KEY_NAMESPACE}lic:`, ttlClass: 'SHORT_1D', recordKind: null, description: 'R76: the Forge License API fallback cache (non-production wiring only; nothing is written while the adapter is off): fetchedAt, outcome and the four licence fields the entitlement engine reads (active, isEvaluation, trialEndDate, subscriptionEndDate). No identifier, entitlement number or edition. 1-day storage TTL; the adapter itself treats an entry older than 90 minutes as unusable.' },
+  AUDIT_EVENT: { prefix: `${KEY_NAMESPACE}aud:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R76 persisted audit trail (ftgov entity, one per-installation hash chain): events `e:<seq>`, idempotency markers `o:<eventId>`, the chain head `h`, erasable attribution links `l:<eventId>` (personal data by design; tombstoned on erasure) and pending-audit intents `p:<eventId>`. The hashed event body never contains an actor. Bounded by TTL (365 d) and a hard record cap; trimmed by maintenance with a truthful truncation flag.' },
   CONTROL_RECORD: { prefix: `${KEY_NAMESPACE}ectl:`, ttlClass: NO_EXPIRY_CLASS, recordKind: null, description: 'Installation control records in the ftjob Custom Entity: `installation` (active-job slots, execution lease, quota window) and `flags` (kill switches) and `roles` (R67: the delegated role-assignment ledger: opaque actor pseudonyms, slots, grant and expiry instants) and `identity` (R76 IDENT: the customer identity-persistence consent: state, consent text version and hash, instants; no identity) and `auditors` (G20: the delegated auditor grant ledger: pseudonym, evidence classes, optional campaign ids, export flag, grant and expiry instants). Never expire: an expiry would silently re-enable what an administrator disabled; removed only by delete-all.' },
 });
 
@@ -126,6 +127,16 @@ export const exlOutputKey = (runKey: string, bucket: string, page: number): stri
 export const exlPolicyKey = (version: number): string => exl('pol', pad(version));
 export const exlEscalationKey = (recordId: string): string => exl('esc', part(recordId));
 export const exlEscalationRevokedKey = (recordId: string): string => exl('escx', part(recordId));
+/** R76 audit trail keys (family AUDIT_EVENT). Sequence is zero-padded so a prefix listing returns events in order. */
+const aud = (...parts: string[]): string => finish(`${KEY_FAMILIES.AUDIT_EVENT.prefix}${parts.join(':')}`);
+export const auditEventKey = (seq: number): string => aud('e', pad(seq));
+export const auditMarkerKey = (eventId: string): string => aud('o', part(eventId));
+export const auditHeadKey = (): string => aud('h');
+export const auditLinkKey = (eventId: string): string => aud('l', part(eventId));
+export const auditPendingKey = (eventId: string): string => aud('p', part(eventId));
+export const AUDIT_EVENT_PREFIX = `${KEY_FAMILIES.AUDIT_EVENT.prefix}e:`;
+export const AUDIT_LINK_PREFIX = `${KEY_FAMILIES.AUDIT_EVENT.prefix}l:`;
+export const AUDIT_PENDING_PREFIX = `${KEY_FAMILIES.AUDIT_EVENT.prefix}p:`;
 export const runCheckpointKey = (runId: string): string => finish(`${KEY_FAMILIES.RUN_CHECKPOINT.prefix}${part(runId)}`);
 
 /** The family a key belongs to, or null (foreign key, or the bare prefix). */
@@ -193,7 +204,7 @@ const existing = (pattern: string, match: 'PREFIX' | 'EXACT'): DeletionCoverageR
  * Campaign records and heads (CAMPAIGN, REVIEW_ITEM, TEMPLATE) stay in plain KVS.
  */
 export const GOVERNANCE_ENTITY_PREFIXES: readonly string[] = Object.freeze([
-  ...(['DECISION', 'APPROVAL', 'EXCEPTION', 'REMEDIATION', 'VERIFICATION', 'REMEDIATION_LINK', 'ERASURE_JOB'] as const).map((f) => KEY_FAMILIES[f].prefix),
+  ...(['DECISION', 'APPROVAL', 'EXCEPTION', 'REMEDIATION', 'VERIFICATION', 'REMEDIATION_LINK', 'ERASURE_JOB', 'AUDIT_EVENT'] as const).map((f) => KEY_FAMILIES[f].prefix),
   `${KEY_FAMILIES.LINEAGE_HEAD.prefix}decision:`, `${KEY_FAMILIES.LINEAGE_HEAD.prefix}approval:`,
   `${KEY_FAMILIES.LINEAGE_HEAD.prefix}remediation:`,   // R74: remediation link history head, committed in ONE entity transaction with its REMEDIATION records
 ]);

@@ -41,6 +41,8 @@ export interface ErasurePorts {
   readonly transform?: TransformPorts;
   /** R76F: per-subject attribution binding keys: the subject's key is destroyed when the erasure completes (ALL: the root). */
   readonly bindingKeys?: BindingKeyStore;
+  /** R76 AUDITLOG: the persisted audit trail: its attribution links are tombstoned (one non-identifying event) and its pending intents lose their actor. `tenantId` is the server-context installation. Absent: not covered, and the audit trail keeps its links. */
+  readonly audit?: { readonly store: Pick<import('./auditStore').AuditStore, 'scrubAttribution' | 'attributionPopulation'>; readonly tenantId: string };
   /** Random bytes (confirmation token, job id). */
   readonly random: (n: number) => Uint8Array;
   /** Pages processed per invocation and wall-clock budget (defaults 20 pages, 12 s). */
@@ -213,9 +215,11 @@ async function runJob(p: ErasurePorts, start: OpenJob, startVersion: number, aud
       let roleChanged = 0, roleConflicts = 0;
       if (cur.phase === 'DONE' && p.roles) { const rr = await scrubRoleLedger(p.roles, job.targetRef); roleChanged = rr.changed; roleConflicts = rr.conflicts; }
       if (cur.phase === 'DONE' && p.bindingKeys) { try { if (job.targetRef === null) await p.bindingKeys.destroyRoot(); else await p.bindingKeys.destroy(job.targetRef); } catch { roleConflicts++; } }   // R76F: the subject's binding key material is destroyed with the mapping
+      let auditLinks = 0, auditConflicts = 0;
+      if (cur.phase === 'DONE' && p.audit) { const ar = await p.audit.store.scrubAttribution(p.audit.tenantId, job.targetRef, `erasure-${job.jobId}`); auditLinks = ar.links + ar.pending; auditConflicts = ar.conflicts; }   // R76 AUDITLOG
       if (cur.phase === 'DONE' && p.auditors) { const ar = await scrubAuditorLedger(p.auditors, job.targetRef); roleChanged += ar.changed; roleConflicts += ar.conflicts; }   // G20: the auditor-grant ledger is one cell, scrubbed the same way (the role ledger is one cell: scrubbed once, when the paged phases are done)
       const next: OpenJob = { ...job, ...(cur.phase === 'DONE' ? { phase: 'VERIFY' as const, kindIndex: 0, listCursor: null } : { phase: cur.phase as JobPhase, kindIndex: cur.kindIndex, listCursor: cur.listCursor }),
-        leaseUntilMs: p.clock.nowMs() + STEP_LEASE_MS, counters: addCounters(job.counters, { ledgerCellsScrubbed: r.report.ledgerCellsScrubbed, recordsUnattributed: r.report.recordsUnattributed + roleChanged, linksRemoved: r.report.linksRemoved, conflicts: r.report.conflicts + roleConflicts, steps: 1 }) };
+        leaseUntilMs: p.clock.nowMs() + STEP_LEASE_MS, counters: addCounters(job.counters, { ledgerCellsScrubbed: r.report.ledgerCellsScrubbed, recordsUnattributed: r.report.recordsUnattributed + roleChanged, linksRemoved: r.report.linksRemoved + auditLinks, conflicts: r.report.conflicts + roleConflicts + auditConflicts, steps: 1 }) };
       if (!(await persist(next))) return fail('STEP_IN_PROGRESS', 'Another request took over this erasure. Check its status.', true);
       if (p.afterPage) await p.afterPage();
       continue;
