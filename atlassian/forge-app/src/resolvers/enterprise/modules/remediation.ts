@@ -1,0 +1,137 @@
+/**
+ * Enterprise resolver module `remediation` (R72): read-only discovery and reuse of EXISTING corrective Jira tasks for a finding, made reachable.
+ *
+ *   ft_remDiscover_v1     VIEW_CAMPAIGNS    (ADMIN_LICENSED, feature REMEDIATION_DISCOVERY)  candidates, linked task, progress     administrator or a delegated AUDITOR
+ *   ft_remRefresh_v1      VIEW_CAMPAIGNS    (ADMIN_LICENSED, feature REMEDIATION_DISCOVERY)  progress + fresh comparable evidence    administrator or a delegated AUDITOR
+ *   ft_remConfirmLink_v1  MANAGE_REMEDIATION (ADMIN_LICENSED, feature REMEDIATION_TRACKING) a human confirms a suggested task       administrator or a delegated REMEDIATION_MANAGER
+ *   ft_remRejectLink_v1   MANAGE_REMEDIATION (ADMIN_LICENSED, feature REMEDIATION_TRACKING) a human rejects the current link        administrator or a delegated REMEDIATION_MANAGER
+ *
+ * Authority is exactly the decisions module's: the ONE sealed AuthContext the central guard issued for this invocation (call.auth / call.verifier; administrator or a delegate holding
+ * the role slot); the handler never probes again and the payload carries no actor, role, capability or licence (strict readers refuse unknown fields).
+ * Jira is read ONLY as the invoking user (`asUser`, read:jira-work): there is no asApp path and no write call. The Forge binding is loaded lazily and is not reachable from the scheduled
+ * or queue entries. Stored data holds ids and status snapshots only; every display re-reads the issue as the CURRENT viewer (see remediationDiscovery/service.ts).
+ * Ports not wired (`governance`, `campaigns`) make a handler throw ENTERPRISE_ADAPTER_NOT_WIRED:<port> (the guard turns it into the error envelope).
+ */
+import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
+import { isoFromMs } from '../../../domain/enterprise/decisions';
+import { RemediationDiscoveryService, buildRemediationDisplay, type FindingContext, type FindingTaskView, type IssueDiscoveryPort, type Outcome } from '../../../domain/enterprise/remediationDiscovery';
+import { createOutcomeEvidencePort, createReviewItemPort, loadItemRecord, INDEX_KEY, SNAPSHOT_KEY } from '../../../infra/enterprise/decisionPorts';
+import { itemPayloadOf } from '../../../domain/enterprise/campaigns/payloads';
+import { DEFAULT_DECISION_CONFIG } from '../../../domain/enterprise/decisions';
+import type { ViewerIssueReader } from '../../../infra/enterprise/remediationIssueReader';
+import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
+import { actorLogLabel } from '../../../domain/enterprise/actorRef';
+
+type Envelope = Record<string, unknown>;
+const plain = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v)) ? (v as Record<string, unknown>) : null);
+const unwired = (port: string): never => { throw new Error(`ENTERPRISE_ADAPTER_NOT_WIRED:${port}`); };
+const WITHHELD = /^\[label withheld/;
+
+/** Production provider for the viewer-authority Jira reader of ONE invocation (a fresh governor and request budget per call). Tests inject a fake. */
+export type RemediationJiraProvider = (request: unknown, deps: EnterpriseDeps) => ViewerIssueReader;
+export function forgeRemediationJira(): RemediationJiraProvider {
+  return (_request, deps) => {
+    // loaded lazily: the module file itself imports nothing from Forge, and the scheduled / queue entries never reach this
+    const r = require('../../../infra/enterprise/remediationIssueReader') as typeof import('../../../infra/enterprise/remediationIssueReader');
+    const q = require('../../../domain/enterprise/collection/quotaGovernor') as typeof import('../../../domain/enterprise/collection/quotaGovernor');
+    const gov = new q.QuotaGovernor({ clock: deps.clock, sleep: (ms) => new Promise((res) => setTimeout(res, Math.min(ms, 2_000))), random: Math.random, installationKey: 'remediation-view', hourlyPointCap: 150 });
+    return r.viewerIssueReader(r.forgeViewerRequest(), gov);
+  };
+}
+
+/** Names of the affected resources the item concerns (group, role, via), from the stored item evidence: never withheld labels, never user identifiers. */
+function resourceTermsOf(support: { [k: string]: unknown }): string[] {
+  const out: string[] = [];
+  const add = (v: unknown): void => { if (typeof v === 'string' && !WITHHELD.test(v)) out.push(v.replace(/^(role|scheme|group):/i, '')); };
+  for (const k of ['groupLabel', 'roleLabel', 'via', 'schemeName', 'permissionSchemeId', 'permissionSchemeName']) add(support[k]);
+  for (const k of ['actorGroupLabels', 'groupLabels']) { const a = support[k]; if (Array.isArray(a)) a.slice(0, 5).forEach(add); }
+  return out;
+}
+
+export function createRemediationModule(provider: RemediationJiraProvider = (r, d) => forgeRemediationJira()(r, d), opts: { emitAudit?: (events: readonly AuditEvent[]) => void; onReevaluation?: (triggers: readonly string[], itemId: string) => void } = {}): EnterpriseResolverModule {
+  const emit = opts.emitAudit ?? ((events: readonly AuditEvent[]) => { for (const e of events) console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef, actor: actorLogLabel(e.actor) })); });
+  const stamp = (d: EnterpriseDeps) => isoFromMs(d.clock.nowMs());
+  const refuse = (d: EnterpriseDeps, code: string, reasons: string[] = []): Envelope => ({ ok: false, code, message: code, reasons, generatedAtUtc: stamp(d) });
+
+  function build(d: EnterpriseDeps, request: unknown, call: EnterpriseCall) {
+    if (!call.auth || !call.verifier) throw new Error('ENTERPRISE_AUTHORITY_MISSING');   // never mint an own context: only the central guard issues authority
+    const governance = d.governance ?? unwired('governance'); const campaigns = d.campaigns ?? unwired('campaigns');
+    const reader = provider(request, d);
+    const items = createReviewItemPort(campaigns);
+    const ctxOf = async (item: { reviewItemId: string; projectId: string; observedIn: { collectedAtUtc: string } }): Promise<FindingContext> => {
+      const key = await reader.projectKey(item.projectId);
+      let terms: string[] = key ? [key] : [];
+      const rec = await loadItemRecord(campaigns, item.reviewItemId);
+      if (rec) terms = [...terms, ...resourceTermsOf(itemPayloadOf(rec).evidenceSupport as { [k: string]: unknown })];
+      const at = Date.parse(item.observedIn.collectedAtUtc);
+      return { projectKey: key, resourceTerms: terms, observedAtMs: Number.isFinite(at) ? at : null };
+    };
+    const svc = new RemediationDiscoveryService({
+      store: governance, clock: d.clock, auth: call.verifier, reviewItems: items, evidence: createOutcomeEvidencePort({ kv: d.kv, clock: d.clock }),
+      issues: reader as IssueDiscoveryPort, findingTitle: (id) => id.replace(/[_.-]+/g, ' ').toLowerCase(), verificationMaxAgeMs: DEFAULT_DECISION_CONFIG.verificationMaxAgeMs,
+      findingContext: (item) => ctxOf(item),
+    });
+    return { svc, items, auth: call.auth };
+  }
+  const envelope = <T>(d: EnterpriseDeps, r: Outcome<T>, itemId: string): Envelope => {
+    if (r.audit.length > 0) emit(r.audit);
+    if (r.status === 'OK' || r.status === 'REPLAY') {
+      if (r.reevaluationTriggers.length > 0 && opts.onReevaluation) opts.onReevaluation(r.reevaluationTriggers, itemId);
+      const data = r.data as unknown as Partial<FindingTaskView> | null;
+      // the display is built here from the service's viewer-authority view; the gadget only draws it
+      const display = data && typeof data.state === 'string' ? buildRemediationDisplay(data as FindingTaskView) : undefined;
+      return { ok: true, generatedAtUtc: stamp(d), data: { ...(r.data as object), ...(display ? { display } : {}), status: r.status, reevaluationTriggers: r.reevaluationTriggers } };
+    }
+    return { ok: false, code: r.code, message: r.code, reasons: [], status: r.status, retryable: r.status === 'CONFLICT', generatedAtUtc: stamp(d) };
+  };
+  const strict = (request: unknown, allowed: string[]): Record<string, unknown> | null => { const p = plain(plain(request)?.payload); return p && Object.keys(p).every((k) => allowed.includes(k)) ? p : null; };
+
+  const discover: EnterpriseHandler = async (request, call) => {
+    const d = call.deps; const p = strict(request, ['reviewItemId', 'cursor']);
+    if (!p) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
+    const { svc, auth } = build(d, request, call);
+    return envelope(d, await svc.discover(auth, { reviewItemId: p.reviewItemId as string, cursor: typeof p.cursor === 'string' ? p.cursor : null }), String(p.reviewItemId));
+  };
+  const refresh: EnterpriseHandler = async (request, call) => {
+    const d = call.deps; const p = strict(request, ['reviewItemId', 'candidateSnapshotId']);
+    if (!p) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
+    const { svc, items, auth } = build(d, request, call);
+    const item = typeof p.reviewItemId === 'string' ? await items.getReviewItem(p.reviewItemId) : null;
+    if (!item) return refuse(d, 'REVIEW_ITEM_NOT_FOUND');
+    let candidate = typeof p.candidateSnapshotId === 'string' ? p.candidateSnapshotId : null;
+    if (candidate === null) {   // default: the newest stored legacy snapshot after the baseline (UNVERIFIED for sharded runs: those need an explicit id)
+      const idx = await d.kv.get(INDEX_KEY) as { entries?: Array<{ snapshotId?: unknown }> } | undefined;
+      const ids = (Array.isArray(idx?.entries) ? idx!.entries! : []).map((e) => e?.snapshotId).filter((x): x is string => typeof x === 'string' && SNAPSHOT_KEY.test(x)).sort();
+      candidate = ids.length > 0 ? ids[ids.length - 1] : null;
+    }
+    if (candidate === null) return refuse(d, 'NO_CANDIDATE_SNAPSHOT');
+    return envelope(d, await svc.refresh(auth, { reviewItemId: item.reviewItemId, baselineSnapshotId: item.observedIn.snapshotId, candidateSnapshotId: candidate }), item.reviewItemId);
+  };
+  const confirm: EnterpriseHandler = async (request, call) => {
+    const d = call.deps; const p = strict(request, ['reviewItemId', 'issueId', 'idempotencyKey']);
+    if (!p) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
+    if (!call.attribution || !call.attribution.persistable) return refuse(d, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
+    const { svc, auth } = build(d, request, call);
+    return envelope(d, await svc.confirmLink(auth, { reviewItemId: p.reviewItemId as string, issueId: p.issueId as string, idempotencyKey: p.idempotencyKey as string }), String(p.reviewItemId));
+  };
+  const reject: EnterpriseHandler = async (request, call) => {
+    const d = call.deps; const p = strict(request, ['reviewItemId', 'idempotencyKey']);
+    if (!p) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
+    if (!call.attribution || !call.attribution.persistable) return refuse(d, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
+    const { svc, auth } = build(d, request, call);
+    return envelope(d, await svc.rejectLink(auth, { reviewItemId: p.reviewItemId as string, idempotencyKey: p.idempotencyKey as string }), String(p.reviewItemId));
+  };
+
+  return {
+    name: 'remediation',
+    resolvers: { ft_remDiscover_v1: discover, ft_remRefresh_v1: refresh, ft_remConfirmLink_v1: confirm, ft_remRejectLink_v1: reject },
+    classification: {
+      ft_remDiscover_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS', feature: 'REMEDIATION_DISCOVERY' },
+      ft_remRefresh_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS', feature: 'REMEDIATION_DISCOVERY' },
+      ft_remConfirmLink_v1: { class: 'ADMIN_LICENSED', capability: 'MANAGE_REMEDIATION', feature: 'REMEDIATION_TRACKING' },
+      ft_remRejectLink_v1: { class: 'ADMIN_LICENSED', capability: 'MANAGE_REMEDIATION', feature: 'REMEDIATION_TRACKING' },
+    },
+  };
+}
+
+export const remediationModule: EnterpriseResolverModule = createRemediationModule();

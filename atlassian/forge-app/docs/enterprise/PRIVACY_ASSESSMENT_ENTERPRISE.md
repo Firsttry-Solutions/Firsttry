@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-16 elements. Classification: MCB 8, NON_BLOCKING 8.
+17 elements. Classification: MCB 9, NON_BLOCKING 8.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -44,6 +44,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-14 | Run manifest (inventory of the dataset manifests of one publication job) | NOT_PERSONAL | NON_BLOCKING | CLIENT_VISIBLE_IN_PACK |
 | DE-17 | Actor link (erasable): {recordId, actorRef, nonce} (R68, ID-1 controlled identity pilot) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-15 | Collection control data (job records, installation control record, kill-switch flags) and campaign template versions | POSSIBLY_PERSONAL_CUSTOMER_TEXT | NON_BLOCKING | ADMINISTRATOR |
+| DE-18 | Remediation link ledger (R72): Jira issue ids linked to a finding, bounded status-category snapshots, resolution events | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
 
@@ -266,6 +267,20 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
 - Export: Not exported (run history appears in the pack as the run ledger, DE-08).
 - Who can read: Jira administrators of the installation.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
+
+## DE-18 Remediation link ledger (R72): Jira issue ids linked to a finding, bounded status-category snapshots, resolution events
+
+- What it is: One versioned record per review item: the ids of the Jira issues linked to the finding (explicit marker, automatic strong match, or human confirmation), the signal CODES of an automatic link, rejected issue ids, bounded status-category and resolved-flag snapshots, resolution events with an evidence hash, and for a human confirmation the per-install actor pseudonym. It never stores an issue key, summary, status name, description or any Jira text.
+- Personal data: UNRESOLVED_PSEUDONYM
+- Classification: MCB. Condition: The pseudonym is written only for a human confirmation, which needs identity persistence (default OFF, owner approval required, as DE-17). Issue ids are not personal data. Residual disclosure: the existence of a link is shown to a viewer who cannot read the issue as "a corrective task may exist that you cannot see"; nothing else is shown to them.
+- Key families: REMEDIATION_LINK
+- Where stored: KVS family REMEDIATION_LINK (ft:gov:v1:rdl:<review item id>), versioned compare-and-set in the governance entity.
+- Retention: Audit-period class (365 days at most), removed by delete-all.
+- Deletion: Covered by "delete all stored evidence" once the family is wired into the deletion tool (DELETION_COVERAGE marks each family not wired yet); until then the statement "all stored evidence is deleted" must not be made for these families.
+- Export: Never exported: no export, briefing or other view reads it. Every display re-reads the issue with the viewing user's own Jira authority in the same request.
+- Who can read: Server code only; a person sees task content solely from a fresh read made as that person.
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.
 

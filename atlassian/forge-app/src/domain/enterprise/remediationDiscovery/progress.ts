@@ -32,13 +32,14 @@ export function deriveProgress(i: ProgressInput): Progress {
 }
 
 /** Append-only bounded history updates. Returns the same ledger when nothing changed (no write needed). */
-export function recordObservation(l: LinkLedger, o: Observation, p: Progress, issueId: string | null, evidenceHash: string): LinkLedger {
+/** `o` is null when the viewer could not read the task: nothing about the task is recorded then (a viewer's blindness is not an observation of the task); `at` stamps events. */
+export function recordObservation(l: LinkLedger, o: Observation | null, p: Progress, issueId: string | null, evidenceHash: string, at: number): LinkLedger {
   const prev = l.observations[l.observations.length - 1];
   let observations = l.observations;
-  if (!prev || prev.task !== o.task || prev.statusCategory !== o.statusCategory || prev.resolved !== o.resolved) observations = [...observations, o].slice(-LIMITS.MAX_OBSERVATIONS);
+  if (o !== null && (!prev || prev.task !== o.task || prev.statusCategory !== o.statusCategory || prev.resolved !== o.resolved)) observations = [...observations, o].slice(-LIMITS.MAX_OBSERVATIONS);
   let events = l.events;
   const kind = p.state === 'CONFIRMED_RESOLVED' || p.state === 'DONE_BUT_STILL_PRESENT' || p.state === 'RECURRED' ? p.state : null;
   const last = events[events.length - 1];
-  if (kind && issueId && !(last && last.kind === kind && last.evidenceHash === evidenceHash)) events = [...events, { atMs: o.atMs, kind, issueId: kind === 'RECURRED' ? (p.recurrenceOfIssueId ?? issueId) : issueId, evidenceHash }].slice(-LIMITS.MAX_EVENTS);
+  if (kind && issueId && !(last && last.kind === kind && last.evidenceHash === evidenceHash)) events = [...events, { atMs: at, kind, issueId: kind === 'RECURRED' ? (p.recurrenceOfIssueId ?? issueId) : issueId, evidenceHash }].slice(-LIMITS.MAX_EVENTS);
   return observations === l.observations && events === l.events ? l : { ...l, observations, events };
 }
