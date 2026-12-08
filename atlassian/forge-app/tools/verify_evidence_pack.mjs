@@ -313,6 +313,13 @@ function verifyRemediationHistory(ent, fail, out) {
     labels.add(it.item); counts.set(it.item, 0);
     for (const r of it.packRecordRefs) if (!isObj(r) || packRecs.get(r.list + ':' + r.recordId) !== r.contentHash) fail('LEDGER_REF_NOT_IN_PACK', `remediation history ${it.item}: reference does not resolve to a record in the pack with the same content hash`);
   }
+  if (isObj(h.authority) && !['ADMINISTRATOR', 'PROJECT_SCOPED', 'NONE'].includes(h.authority.audience)) bad('remediation history audience is not a declared class');
+  const scoped = isObj(h.authority) && h.authority.audience === 'PROJECT_SCOPED';
+  if (scoped) {   // R76: a delegated subset is constant-shape: no countable omission, no source head reference, no observation hash, every event carries the issue the viewer was freshly allowed to read
+    if (Array.isArray(h.gaps) && h.gaps.some((g) => isObj(g) && (g.items !== null || g.events !== null))) bad('delegated remediation history reveals an omission count');
+    if ((isObj(h.source) && (h.source.sourceItemCount !== null || h.source.setRef !== null)) || h.items.some((it) => isObj(it) && it.sourceHeadRef !== null)) bad('delegated remediation history carries a source reference');
+    if (h.events.some((e) => isObj(e) && (e.observationHash !== null || !('issueId' in e)))) bad('delegated remediation history event is not in the delegated shape');
+  }
   const last = new Map(); let prev = '';
   for (const e of h.events) {
     if (!isObj(e) || !labels.has(e.item) || Object.keys(e).some(k => HISTORY_FORBIDDEN.test(k)) || !['LINKED', 'LINK_REJECTED', 'RECURRED'].includes(e.type) || !isUtc(e.atUtc) || !isObj(e.evidence) || !HEX64.test(String(e.evidence.contentHash))) { bad('a remediation history event is malformed or carries a restricted field'); continue; }

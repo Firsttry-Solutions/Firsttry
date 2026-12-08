@@ -49,7 +49,13 @@ export interface ExporterAuthority {
   /** Fresh viewer-authorised read of one issue (api.asUser). Absent: issue ids are never disclosed. */
   canReadIssue?(issueId: string): Promise<boolean>;
 }
-export interface HistoryExportDeps { readonly port: RemediationHistoryReadPort; readonly authority: ExporterAuthority; readonly keyed: KeyedHash | null; readonly runId: string }
+export interface HistoryExportDeps {
+  readonly port: RemediationHistoryReadPort; readonly authority: ExporterAuthority; readonly keyed: KeyedHash | null; readonly runId: string;
+  /** R76: separate key for the source-head reference (purpose separation: a different subkey from `keyed`). Absent: `keyed` is used (R75 behaviour). */
+  readonly keyedHead?: KeyedHash | null;
+  /** R76: delegated (non-administrator) export. Default (absent/false) = ADMINISTRATOR ONLY: a non-administrator exporter is DENIED here even if the central decision allowed EXPORT_EVIDENCE (defence in depth). See exportDelegation.ts. */
+  readonly delegation?: boolean;
+}
 
 export interface InputEvent { sequence: number; atUtc: string; event: LinkEventKind; source: string | null; confidence: string | null; humanAction: boolean; actor: ActorRef; issueRef: string; issueId: string | null; evidence: { snapshotId: string; contentHash: string }; observationHash: string | null }
 export interface InputItem { reviewItemId: string; findingId: string; projectId: string; sourceHeadRef: string | null; events: InputEvent[] }
@@ -59,6 +65,8 @@ export interface RemediationHistoryInput {
   items: InputItem[]; gaps: Record<GapCode, { items: number | null; events: number | null }>;
 }
 const emptyGaps = (): RemediationHistoryInput['gaps'] => Object.fromEntries(GAP_CODES.map(c => [c, { items: 0, events: 0 }])) as RemediationHistoryInput['gaps'];
+/** R76: a delegated exporter learns NOTHING countable about what it may not see: every gap is UNKNOWN (null), constant regardless of what exists. */
+const neutralGaps = (): RemediationHistoryInput['gaps'] => Object.fromEntries(GAP_CODES.map(c => [c, { items: null, events: null }])) as RemediationHistoryInput['gaps'];
 const allowed = async (a: ExporterAuthority, c: Capability): Promise<boolean> => { try { const d = await a.authorize(c); return !!d && d.allow === true && d.capability === c; } catch { return false; } };
 
 /** Decide, now, what this exporter may see, and reduce the source to exactly that. Reads nothing when the exporter is not authorised. */
@@ -69,15 +77,20 @@ export async function assembleHistoryInput(deps: HistoryExportDeps): Promise<Rem
     return { authority: { decision: 'DENIED', audience: 'NONE', issueIdsDisclosed: false }, pseudonymMode: 'PACK_LOCAL_ORDINAL', sourceSetRef: null, sourceItemCount: null, items: [], gaps };
   }
   const admin = await allowed(deps.authority, 'VIEW_EVIDENCE');
+  if (!admin && deps.delegation !== true) {
+    gaps.OMITTED_NOT_AUTHORISED = { items: null, events: null };
+    return { authority: { decision: 'DENIED', audience: 'NONE', issueIdsDisclosed: false }, pseudonymMode: 'PACK_LOCAL_ORDINAL', sourceSetRef: null, sourceItemCount: null, items: [], gaps };
+  }
   const load = await deps.port.load(MAX_HISTORY_EVENTS);
-  if (load.status !== 'OK') { gaps.UNAVAILABLE = { items: null, events: null }; return { authority: { decision: 'ALLOW', audience: admin ? 'ADMINISTRATOR' : 'PROJECT_SCOPED', issueIdsDisclosed: false }, pseudonymMode: deps.keyed ? 'KEYED_HASH' : 'PACK_LOCAL_ORDINAL', sourceSetRef: null, sourceItemCount: null, items: [], gaps }; }
+  if (load.status !== 'OK') { gaps.UNAVAILABLE = { items: null, events: null }; return { authority: { decision: 'ALLOW', audience: admin ? 'ADMINISTRATOR' : 'PROJECT_SCOPED', issueIdsDisclosed: false }, pseudonymMode: deps.keyed ? 'KEYED_HASH' : 'PACK_LOCAL_ORDINAL', sourceSetRef: null, sourceItemCount: null, items: [], gaps: admin ? gaps : neutralGaps() }; }
   const visible = new Map<string, boolean>();
   const canProject = async (p: string): Promise<boolean> => {
     if (admin) return true; if (!deps.authority.projects) return false;
     if (!visible.has(p)) { let ok = false; try { ok = (await deps.authority.projects.visible(p)) === true; } catch { ok = false; } visible.set(p, ok); }
     return visible.get(p) as boolean;
   };
-  const headRef = (it: HistorySourceItem): string | null => (deps.keyed && it.headHash ? `hr1_${deps.keyed.hmacSha256Hex(`ft-remhist-head:v1:${deps.runId}:${it.reviewItemId}:${it.headHash}`).slice(0, 32)}` : null);
+  const headKey = deps.keyedHead === undefined ? deps.keyed : deps.keyedHead;
+  const headRef = (it: HistorySourceItem): string | null => (admin && headKey && it.headHash ? `hr1_${headKey.hmacSha256Hex(`ft-remhist-head:v1:${deps.runId}:${it.reviewItemId}:${it.headHash}`).slice(0, 32)}` : null);
   const ordinal = new Map<string, string>();   // fallback without an installation secret: pack-local labels by first appearance in time order (linkage inside this pack only)
   const issueRef = (id: string): string => (deps.keyed ? `ir1_${deps.keyed.hmacSha256Hex(`ft-remhist-issue:v1:${deps.runId}:${id}`).slice(0, 24)}` : (ordinal.get(id) as string));
   const readable = new Map<string, boolean>(); let checks = 0;
@@ -86,14 +99,29 @@ export async function assembleHistoryInput(deps: HistoryExportDeps): Promise<Rem
     if (!readable.has(id)) { if (checks >= MAX_ISSUE_READ_CHECKS) return false; checks++; let ok = false; try { ok = (await deps.authority.canReadIssue(id)) === true; } catch { ok = false; } readable.set(id, ok); }
     return readable.get(id) as boolean;
   };
+  // Delegated exporter (R76): an event is shown ONLY if THIS viewer may read its issue right now (fresh asUser read); project visibility alone never exposes restricted issue information.
+  // Everything else is dropped silently (no count, no gap, no sequence hole, no ordinal hole): sequences are renumbered pack-locally and ordinals are assigned over the kept events only.
+  const keptOf = new Map<string, EventView[]>();
+  for (const s of load.items) {
+    if (s.state !== 'OK' || s.projectId === null) continue;
+    if (admin) { keptOf.set(s.reviewItemId, [...s.events]); continue; }
+    if (!(await canProject(s.projectId))) continue;
+    const k: EventView[] = []; for (const e of s.events) if (await mayReadIssue(e.issueId)) k.push(e);
+    keptOf.set(s.reviewItemId, k);
+  }
   if (!deps.keyed) {
     const evs: Array<{ at: string; item: string; seq: number; id: string }> = [];
-    for (const s of load.items) if (s.state === 'OK') for (const e of s.events) evs.push({ at: e.atUtc, item: s.reviewItemId, seq: e.sequence, id: e.issueId });
+    for (const s of load.items) for (const e of keptOf.get(s.reviewItemId) ?? []) evs.push({ at: e.atUtc, item: s.reviewItemId, seq: e.sequence, id: e.issueId });
     for (const e of evs.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.item < b.item ? -1 : a.item > b.item ? 1 : a.seq - b.seq))) if (!ordinal.has(e.id)) ordinal.set(e.id, `Issue ${ordinal.size + 1}`);
   }
   const items: InputItem[] = []; const refs: string[] = []; let disclosed = false;
   const add = (c: GapCode, events: number | null) => { const g = gaps[c]; g.items = (g.items ?? 0) + 1; g.events = g.events === null || events === null ? null : g.events + events; };
   for (const s of [...load.items].sort((a, b) => (a.reviewItemId < b.reviewItemId ? -1 : 1))) {
+    if (!admin) {
+      const k = keptOf.get(s.reviewItemId); if (!k || k.length === 0) continue;   // not visible, not OK, or nothing this viewer may read: absent and uncounted
+      const events: InputEvent[] = k.map((e, i) => ({ sequence: i + 1, atUtc: e.atUtc, event: e.event, source: e.source, confidence: e.confidence, humanAction: e.humanAction, actor: e.actor, issueRef: issueRef(e.issueId), issueId: e.issueId, evidence: { snapshotId: e.evidence.snapshotId, contentHash: e.evidence.contentHash }, observationHash: null }));
+      disclosed = true; items.push({ reviewItemId: s.reviewItemId, findingId: s.findingId, projectId: s.projectId as string, sourceHeadRef: null, events }); continue;
+    }
     const hr = headRef(s); if (hr) refs.push(hr);
     if (s.projectId !== null && !(await canProject(s.projectId))) { add('OMITTED_PROJECT_NOT_VISIBLE', s.eventCount === null ? null : s.eventCount + s.pending); continue; }
     if (s.projectId === null && s.state === 'OK') { add('UNAVAILABLE', s.eventCount); continue; }
@@ -110,6 +138,7 @@ export async function assembleHistoryInput(deps: HistoryExportDeps): Promise<Rem
     }
     items.push({ reviewItemId: s.reviewItemId, findingId: s.findingId, projectId: s.projectId as string, sourceHeadRef: hr, events });
   }
+  if (!admin) return { authority: { decision: 'ALLOW', audience: 'PROJECT_SCOPED', issueIdsDisclosed: disclosed }, pseudonymMode: deps.keyed ? 'KEYED_HASH' : 'PACK_LOCAL_ORDINAL', sourceSetRef: null, sourceItemCount: null, items, gaps: neutralGaps() };
   const setRef = deps.keyed && refs.length === load.items.length ? contentHashOf({ k: 'ft-remhist-set', refs: [...refs].sort() }) : null;
   return { authority: { decision: 'ALLOW', audience: admin ? 'ADMINISTRATOR' : 'PROJECT_SCOPED', issueIdsDisclosed: disclosed }, pseudonymMode: deps.keyed ? 'KEYED_HASH' : 'PACK_LOCAL_ORDINAL', sourceSetRef: setRef, sourceItemCount: load.items.length, items, gaps };
 }
@@ -159,6 +188,14 @@ export function verifyHistorySection(s: unknown, packRecords?: ReadonlyMap<strin
     if (!isObj(it) || typeof it.item !== 'string' || labels.has(it.item) || !ID_PART.test(String(it.findingId)) || !ID_PART.test(String(it.projectId)) || !(it.sourceHeadRef === null || HEAD_REF.test(String(it.sourceHeadRef))) || !Array.isArray(it.packRecordRefs)) { bad.push('HISTORY_ITEM'); continue; }
     labels.add(it.item); counts.set(it.item, 0);
     for (const r of it.packRecordRefs) if (!isObj(r) || !['decisions', 'remediation', 'verificationOutcomes'].includes(r.list) || !HEX64.test(String(r.contentHash)) || (packRecords && packRecords.get(`${r.list}:${r.recordId}`) !== r.contentHash)) bad.push('HISTORY_PACK_REF');
+  }
+  const scoped = isObj(s.authority) && s.authority.audience === 'PROJECT_SCOPED';
+  if (isObj(s.authority) && !['ADMINISTRATOR', 'PROJECT_SCOPED', 'NONE'].includes(s.authority.audience as string)) bad.push('HISTORY_AUTHORITY');
+  if (scoped) {   // R76: the delegated subset is constant-shape: nothing countable about what the viewer may not see
+    if (Array.isArray(s.gaps) && s.gaps.some((g: any) => isObj(g) && (g.items !== null || g.events !== null))) bad.push('HISTORY_SCOPED_GAP_COUNT');
+    if (isObj(s.source) && (s.source.sourceItemCount !== null || s.source.setRef !== null)) bad.push('HISTORY_SCOPED_SOURCE');
+    if (s.items.some((it: any) => isObj(it) && it.sourceHeadRef !== null)) bad.push('HISTORY_SCOPED_SOURCE');
+    if (s.events.some((e: any) => isObj(e) && (e.observationHash !== null || !('issueId' in e)))) bad.push('HISTORY_SCOPED_EVENT');
   }
   const last = new Map<string, number>(); let prev = '';
   for (const e of s.events) {
