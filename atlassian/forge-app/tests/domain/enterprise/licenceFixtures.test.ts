@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { readLicenseSnapshot, classifyEntitlement, paidFeaturesAllowed } from '../../../src/domain/enterprise/entitlement';
 
 const NOW = Date.UTC(2026, 11, 8, 12);
-const cls = (raw: unknown) => classifyEntitlement(readLicenseSnapshot(raw), NOW);
+const cls = (raw: unknown) => classifyEntitlement(readLicenseSnapshot(raw), NOW, 'FRESH');
 
 describe('official schema fixtures: editions page capabilitySet union', () => {
   it.each(['capabilitystandard ', 'capabilityadvanced', null])('capabilitySet %j with active=true is LICENSED', (cs) => {

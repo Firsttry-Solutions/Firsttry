@@ -10,7 +10,6 @@ import { renderReview } from './ReviewPanel';
 export interface RemediationHandlers {
   onLoad(page: string | null): void; onFind(reviewItemId: string): void; onRefresh(reviewItemId: string): void; onConfirm(reviewItemId: string, issueId: string): void; onReject(reviewItemId: string): void;
   /** R76: attest one correction whose absence FirstTry already observed (existing submitVerification action; the server re-authorises and re-validates). */
-  onVerify?(reviewItemId: string, candidateSnapshotId: string, headVersion: number): void;
 }
 interface Cand { issueId: string; issueKey: string }
 const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
@@ -93,11 +92,8 @@ export function renderRemediationSection(h: RemediationHandlers): { root: HTMLEl
       if (why) row.appendChild(el('p', { 'data-ft-hv-why': '1', style: 'margin:0 0 4px 0;font-size:12px;' }, why.slice(0, 500)));
       if (who) row.appendChild(el('p', { 'data-ft-hv-who': '1', style: 'margin:0 0 4px 0;font-size:12px;' }, who.slice(0, 300)));
       if (mine) row.appendChild(el('p', { 'data-ft-hv-you': '1', 'data-hv-reviewer': str(rv && rv.state), style: 'margin:0 0 4px 0;font-size:12px;font-weight:600;' }, mine.slice(0, 400)));
-      const head = Number(r.headVersion);
-      if (!stale && h.onVerify && ev && SNAP.test(str(ev.snapshotId)) && Number.isInteger(head) && head >= 0 && !(rv && rv.canAttest === false)) {
-        const b = el('button', { type: 'button', style: BTN }, 'Record my independent verification'); const snap = str(ev.snapshotId);
-        b.addEventListener('click', () => { b.disabled = true; h.onVerify!(id, snap, head); }); row.appendChild(b);
-      }
+      // HARDEN R76g: the verification ACTION lives only in the Independent verification workflow panel (governance/verificationView.ts: confirmation, idempotency key, stale/independence handling). This older list is read-only.
+      if (!stale && !(rv && rv.canAttest === false) && ev) row.appendChild(el('p', { 'data-ft-hv-pointer': '1', style: 'margin:0;font-size:12px;' }, 'Record your verification in the "Independent verification" panel.'));
       hvList.appendChild(row);
     }
   };

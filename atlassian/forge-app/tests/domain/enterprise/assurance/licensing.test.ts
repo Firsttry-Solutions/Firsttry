@@ -15,7 +15,7 @@ import { CAPABILITIES } from '../../../../src/domain/enterprise/sharedContracts'
 const NOW = Date.UTC(2026, 11, 6, 12, 0, 0);
 const DAY = 86_400_000;
 const cfg: LicensingConfig = { lapseGraceMs: 7 * DAY, transitionNoticeMs: 30 * DAY };
-const state = (raw: unknown, now = NOW) => classifyEntitlement(readLicenseSnapshot(raw), now);
+const state = (raw: unknown, now = NOW) => classifyEntitlement(readLicenseSnapshot(raw), now, 'FRESH');
 
 describe('classification of the five documented license contexts', () => {
   it('active paid license is LICENSED', () => {
@@ -75,7 +75,7 @@ describe('malformed license values fail closed (UNKNOWN, paid features refused)'
   ];
   it.each(bad)('%s -> UNKNOWN and paid features are not allowed', (_name, raw) => {
     const r = readLicenseSnapshot(raw);
-    const a = classifyEntitlement(r, NOW);
+    const a = classifyEntitlement(r, NOW, 'FRESH');
     expect(a.state).toBe('UNKNOWN');
     expect(paidFeaturesAllowed(a)).toBe(false);
   });
@@ -93,18 +93,18 @@ describe('malformed license values fail closed (UNKNOWN, paid features refused)'
 
 describe('the license is read ONLY from the server-side context, never from payload or browser hints', () => {
   it('reads request.context.license', () => {
-    expect(classifyEntitlement(readLicenseFromRequest({ context: { license: { active: true } } }), NOW).state).toBe('LICENSED');
+    expect(classifyEntitlement(readLicenseFromRequest({ context: { license: { active: true } } }), NOW, 'FRESH').state).toBe('LICENSED');
   });
   it('ignores a forged license in every client-controlled location', () => {
     const forged = { active: true };
     const req = { call: { functionKey: 'k', payload: { license: forged, context: { license: forged } } }, license: forged, payload: { license: forged }, isLicensed: true, entitlement: 'LICENSED', context: { accountId: 'a' } };
     const r = readLicenseFromRequest(req);
     expect(r.snapshot.present).toBe(false);
-    expect(classifyEntitlement(r, NOW).state).toBe('UNLICENSED');
+    expect(classifyEntitlement(r, NOW, 'FRESH').state).toBe('UNLICENSED');
   });
   it('a request with no context, a non-object request or a non-object context never throws and is not licensed', () => {
     for (const req of [undefined, null, 5, 'x', [], { context: null }, { context: 7 }, {}]) {
-      expect(classifyEntitlement(readLicenseFromRequest(req), NOW).state).not.toBe('LICENSED');
+      expect(classifyEntitlement(readLicenseFromRequest(req), NOW, 'FRESH').state).not.toBe('LICENSED');
     }
   });
 });

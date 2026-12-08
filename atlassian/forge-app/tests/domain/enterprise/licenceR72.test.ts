@@ -7,7 +7,7 @@ import { FEATURE_POLICY, FREE_FLOOR_FEATURES, FEATURE_IDS } from '../../../src/d
 const NOW = Date.UTC(2026, 11, 8, 12);
 const DAY = 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString();
-const cls = (raw: unknown, now = NOW) => classifyEntitlement(readLicenseSnapshot(raw), now);
+const cls = (raw: unknown, now = NOW) => classifyEntitlement(readLicenseSnapshot(raw), now, 'FRESH');
 
 describe('documented capabilitySet', () => {
   it.each(['capabilitystandard', 'capabilityadvanced', 'capabilityadvanced '])('accepts %j without changing the active authority', (v) => {

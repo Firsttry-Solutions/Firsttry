@@ -105,7 +105,7 @@ describe('licensing: one mapper and one FREE / PAID table', () => {
   });
   it('the mapper is behaviour-preserving: undefined is UNLICENSED, active is LICENSED, evaluation is TRIAL, malformed is UNKNOWN and never allows paid features', () => {
     const now = Date.parse('2026-12-06T00:00:00Z');
-    const a = (raw: unknown) => entitlement.classifyEntitlement(entitlement.readLicenseSnapshot(raw), now);
+    const a = (raw: unknown) => entitlement.classifyEntitlement(entitlement.readLicenseSnapshot(raw), now, 'FRESH');
     expect(a(undefined).state).toBe('UNLICENSED'); expect(a({ active: true }).state).toBe('LICENSED'); expect(a({ active: true, isEvaluation: true }).state).toBe('TRIAL');
     expect(a({ active: 'yes' }).state).toBe('UNKNOWN'); expect(entitlement.paidFeaturesAllowed(a({ active: 'yes' }))).toBe(false);
   });
