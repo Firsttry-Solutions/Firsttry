@@ -55,7 +55,7 @@ describe('requirement derivation', () => {
   });
   it('mandatory classes need an independent human at EVERY priority, whatever the policy says (even a hand-crafted weaker stored policy): the floor is applied in the evaluator', () => {
     const weakest = { humanRequiredPriorities: [], independentPriorities: [], independentFindingIds: [], machineAllowedControlClasses: ['PRIVILEGED_ACCESS', 'SECURITY_EXPOSURE', 'ACCESS_HYGIENE'] } as never;
-    for (const f of ['PUBLIC_PROJECT_ACCESS', 'ANY_LOGGED_IN_BROWSE', 'GROUP_PROJECT_ADMINISTRATION', 'sag.site', 'pgg.1.x.y']) for (const p of ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', null] as const)
+    for (const f of ['PUBLIC_PROJECT_ACCESS', 'ANY_LOGGED_IN_BROWSE', 'GROUP_PROJECT_ADMINISTRATION', 'OPEN_PROJECT_ADMINISTRATION', 'sag.site', 'pgg.1.x.y']) for (const p of ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', null] as const)
       expect(requirementOf(weakest, { priority: p, findingId: f }), `${f}/${p}`).toMatchObject({ humanRequired: true, independenceRequired: true, mandatory: true });
     expect(requirementOf(weakest, { priority: 'CRITICAL', findingId: 'DIRECT_USER_GRANTS' }), 'CRITICAL floor').toMatchObject({ humanRequired: true, independenceRequired: true });
     expect(requirementOf(weakest, { priority: 'MEDIUM', findingId: 'DIRECT_USER_GRANTS' })).toMatchObject({ humanRequired: false });

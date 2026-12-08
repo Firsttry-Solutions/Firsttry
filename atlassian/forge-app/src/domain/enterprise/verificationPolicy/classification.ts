@@ -22,7 +22,7 @@ export const MANDATORY_CONTROL_CLASSES: readonly ControlClass[] = Object.freeze(
 export const DISCRETIONARY_CONTROL_CLASSES: readonly ControlClass[] = Object.freeze(CONTROL_CLASSES.filter((c) => CONTROL_CLASSIFICATION[c] === 'DISCRETIONARY'));
 /** Rule ids of policy/riskRules RISK_RULE_IDS (kept literal here so this table stays free of imports; the test pins equality). */
 export const FINDING_CLASS: Readonly<Record<string, ControlClass>> = Object.freeze({
-  PUBLIC_PROJECT_ACCESS: 'SECURITY_EXPOSURE', ANY_LOGGED_IN_BROWSE: 'SECURITY_EXPOSURE', GROUP_PROJECT_ADMINISTRATION: 'PRIVILEGED_ACCESS', DIRECT_USER_GRANTS: 'ACCESS_HYGIENE', TEAM_MANAGED_INDICATIVE: 'INDICATIVE_FINDING',
+  PUBLIC_PROJECT_ACCESS: 'SECURITY_EXPOSURE', ANY_LOGGED_IN_BROWSE: 'SECURITY_EXPOSURE', GROUP_PROJECT_ADMINISTRATION: 'PRIVILEGED_ACCESS', OPEN_PROJECT_ADMINISTRATION: 'PRIVILEGED_ACCESS', DIRECT_USER_GRANTS: 'ACCESS_HYGIENE', TEAM_MANAGED_INDICATIVE: 'INDICATIVE_FINDING',
 });
 const PREFIX_CLASS: ReadonlyArray<readonly [string, ControlClass]> = Object.freeze([['ppb.', 'SECURITY_EXPOSURE'], ['alb.', 'SECURITY_EXPOSURE'], ['pgg.', 'PRIVILEGED_ACCESS'], ['prg.', 'PRIVILEGED_ACCESS'], ['sag.', 'PRIVILEGED_ACCESS'], ['pdu.', 'ACCESS_HYGIENE']]);
 /** The control class of a finding id, or null (UNCLASSIFIED). */
