@@ -271,12 +271,21 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     return ok(call, { ...v, display: licenceDisplay(v) });
   };
 
-  const sharing: EnterpriseHandler = async (request, call) => {
+  /** The live read itself (no entitlement decision: the callers decide first). */
+  const sharingRead: EnterpriseHandler = async (request, call) => {
     if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
     const t0 = call.deps.clock.nowMs();
     const v = await sharingInventory(portOf(), () => call.deps.clock.nowMs() - t0 > FIELD_TIME_BUDGET_MS);
     const display = sharingDisplay(v);
     return ok(call, { ...v, display, text: displayToText(display) });
+  };
+  const sharing: EnterpriseHandler = async (request, call) => {
+    if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+    // HARDEN R76g: this key reads filters and dashboards LIVE from Jira (there is no stored version), so it is NEW ANALYSIS: it needs a valid, fresh entitlement even though the key is on the free-tier evidence capability (the stored review report is the free part).
+    // A throwing, missing or refusing decision is a denial. Zero Jira calls are made before the decision.
+    let live = false; try { const d = await call.deps.authorize('VIEW_CAMPAIGNS', request, { attribution: 'NONE', separation: null, workClass: 'NEW_PAID_WORK' }); live = !!d && (d as { allow?: unknown }).allow === true; } catch { live = false; }
+    if (!live) return bad(call, 'LICENSE_REQUIRED', ['LIVE_ANALYSIS_NEEDS_ENTITLEMENT', 'The stored review report and the stored inventory stay available.']);
+    return sharingRead(request, call);
   };
   const projectRev: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
@@ -298,9 +307,13 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
       if (r.data.status === 'NOT_AVAILABLE') return { id, title, status: 'NOT_AVAILABLE', display: r.data.display as never, reason: String(r.data.reason ?? 'NOT_AVAILABLE') };
       return { id, title, status: 'INCLUDED', display: r.data.display as never, reason: null };
     };
+    let liveAllowed = false;   // entitlement probe for NEW live analysis (NEW_PAID_WORK): a throwing or missing decision is a denial, never an allow
+    try { const d = await call.deps.authorize('VIEW_CAMPAIGNS', request, { attribution: 'NONE', separation: null, workClass: 'NEW_PAID_WORK' }); liveAllowed = !!d && (d as { allow?: unknown }).allow === true; } catch { liveAllowed = false; }
     const sections: ReportSection[] = [
       await via('access', 'Effective access review', access, {}), await via('hygiene', 'Group and account hygiene', hygiene, {}),
-      await via('inventory', 'Field inventory (newest saved version)', getOne, {}), await via('sharing', 'Filters and dashboards', sharing, {}),
+      await via('inventory', 'Field inventory (newest saved version)', getOne, {}),
+      // R76G split: the stored report (access, hygiene, inventory, project reviews) is free floor in every licence state; the filters-and-dashboards section is a LIVE Jira analysis (new work) and is generated only for an entitled, fresh licence.
+      liveAllowed ? await via('sharing', 'Filters and dashboards', sharingRead, {}) : { id: 'sharing', title: 'Filters and dashboards', status: 'NOT_AVAILABLE' as const, display: null, reason: 'LIVE_ANALYSIS_NOT_PART_OF_STORED_EXPORT' },
       ...(await Promise.all(((keys as string[] | undefined) ?? []).map((k) => via(`project-${k}`, `Project ${k}`, projectRev, { payload: { key: k } })))),
     ];
     const r = buildReviewReport(at(call), sections);

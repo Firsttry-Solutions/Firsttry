@@ -86,9 +86,9 @@ describe('boundary conditions', () => {
     expect(licenceFreshnessOf(LICENCE_TTL_MS + LICENCE_STALE_WINDOW_MS)).toBeNull(); expect(licenceFreshnessOf(0)).toBe('FRESH'); expect(licenceFreshnessOf(-1)).toBeNull(); expect(licenceFreshnessOf(Number.NaN)).toBeNull();
   });
   it('an end date exactly at "now" is already a lapse for an inactive licence; one ms before is INACTIVE (still the same lapse family); the active flag alone is authority', () => {
-    const at = classifyEntitlement(readLicenseSnapshot({ active: false, subscriptionEndDate: new Date(NOW).toISOString() }), NOW); expect(at.reason).toBe('EXPIRED');
-    const after = classifyEntitlement(readLicenseSnapshot({ active: false, subscriptionEndDate: new Date(NOW + 1).toISOString() }), NOW); expect(after.reason).toBe('INACTIVE');
-    expect(classifyEntitlement(readLicenseSnapshot({ active: true, subscriptionEndDate: new Date(NOW - 1).toISOString() }), NOW).state).toBe('LICENSED');
+    const at = classifyEntitlement(readLicenseSnapshot({ active: false, subscriptionEndDate: new Date(NOW).toISOString() }), NOW, 'FRESH'); expect(at.reason).toBe('EXPIRED');
+    const after = classifyEntitlement(readLicenseSnapshot({ active: false, subscriptionEndDate: new Date(NOW + 1).toISOString() }), NOW, 'FRESH'); expect(after.reason).toBe('INACTIVE');
+    expect(classifyEntitlement(readLicenseSnapshot({ active: true, subscriptionEndDate: new Date(NOW - 1).toISOString() }), NOW, 'FRESH').state).toBe('LICENSED');
   });
 });
 

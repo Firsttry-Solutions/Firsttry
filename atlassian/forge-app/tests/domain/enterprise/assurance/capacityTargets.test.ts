@@ -157,7 +157,7 @@ async function measureLicense(): Promise<LicenseMeasured> {
   const writesBefore = w.meter.kvs.writes;
   for (let h = 0; h < 72; h++) {
     const now = w.clock.now();
-    const g = scheduledRunGate({ serverContext: { license: undefined }, nowMs: now, observation: null, config: cfg });
+    const g = scheduledRunGate({ serverContext: { license: undefined }, nowMs: now, observation: null, config: cfg, freshness: 'FRESH' });
     if (!g.run) {
       const entry = skippedUnlicensedLedgerEntry(now);
       const rec = createGovernanceRecord({ kind: entry.kind, idempotencyKey: entry.idempotencyKey, createdAtUtc: new Date(now).toISOString(), actor: NO_ACTOR, payload: entry.payload });
@@ -173,7 +173,7 @@ async function measureLicense(): Promise<LicenseMeasured> {
   let licensed = true;
   let chunksRun = 0; let chunksAfterFlip = 0; let state = 'CONTINUE';
   for (let c = 0; c < 10; c++) {
-    const g = chunkBoundaryGate({ serverContext: { license: licensed ? { active: true } : { active: false } }, nowMs: w.clock.now(), observation: null, config: cfg });
+    const g = chunkBoundaryGate({ serverContext: { license: licensed ? { active: true } : { active: false } }, nowMs: w.clock.now(), observation: null, config: cfg, freshness: 'FRESH' });
     if (!g.continue) { state = g.runState; break; }
     chunksRun++; if (!licensed) chunksAfterFlip++;
     if (c === 2) licensed = false;

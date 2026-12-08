@@ -11,7 +11,9 @@ export interface MonitoringData {
   readonly health?: MonitoringHealthData;
 }
 /** R76f: the server-built health block (state, last successful collection, blockage reason, next action, unresolved conditions). Optional so an older server answer still renders. */
+export interface MonitoringHealthDimensionsData { readonly licenceAvailability: string; readonly entitlement: string; readonly configuration: string; readonly schedulerExecution: string; readonly collectionCompletion: string; readonly evidenceFreshness: string }
 export interface MonitoringHealthData {
+  readonly dimensions?: MonitoringHealthDimensionsData;
   readonly state: string; readonly healthy: boolean; readonly lastSuccessfulCollectionAtUtc: string | null; readonly nextExpectedSlotUtc: string | null; readonly blockageCode: string | null; readonly blockageReason: string | null; readonly nextAction: string;
   readonly conditions: ReadonlyArray<{ step: string; code: string; count: number; firstSeenUtc: string | null; lastSeenUtc: string | null; essential: boolean }>;
 }
@@ -36,6 +38,12 @@ export function renderMonitoringSwitches(data: unknown, h: MonitoringHandlers): 
     box.appendChild(el('p', { style: 'margin:0;font-size:13px;font-weight:700;' }, `Monitoring status: ${HEALTH_LABEL[hh.state] ?? 'Unknown'}`));
     if (hh.blockageReason) box.appendChild(el('p', { 'data-ft-mon-blockage': '1', style: 'margin:2px 0;font-size:12px;' }, `Why: ${str(hh.blockageReason, 400)}`));
     box.appendChild(el('p', { style: 'margin:2px 0;font-size:12px;' }, `Last successful collection: ${hh.lastSuccessfulCollectionAtUtc ? str(hh.lastSuccessfulCollectionAtUtc, 40) : 'none recorded'}${hh.nextExpectedSlotUtc ? `; next expected: ${str(hh.nextExpectedSlotUtc, 40)}` : ''}`));
+    if (hh.dimensions && typeof hh.dimensions === 'object') {
+      const d = hh.dimensions; const dl = el('ul', { 'data-ft-mon-dimensions': '1', 'aria-label': 'Monitoring health facts, each reported separately', style: 'font-size:12px;margin:2px 0 2px 18px;' });
+      const word = (v: unknown): string => (typeof v === 'string' && /^[A-Z_]{1,30}$/.test(v) ? v.toLowerCase().replace(/_/g, ' ') : 'unknown');
+      for (const [k, label] of [['licenceAvailability', 'Licence information'], ['entitlement', 'Entitlement'], ['configuration', 'Monitoring set up'], ['schedulerExecution', 'Scheduler runs'], ['collectionCompletion', 'Newest collection'], ['evidenceFreshness', 'Evidence freshness']] as const) dl.appendChild(el('li', { 'data-ft-mon-dim': k }, `${label}: ${word((d as unknown as Record<string, unknown>)[k])}`));
+      box.appendChild(dl);
+    }
     box.appendChild(el('p', { 'data-ft-mon-next': '1', style: 'margin:2px 0;font-size:12px;' }, `Next action: ${str(hh.nextAction, 400)}`));
     if (hh.conditions.length > 0) {
       box.appendChild(el('p', { style: 'margin:4px 0 0 0;font-size:12px;font-weight:600;' }, `Unresolved conditions: ${hh.conditions.length} (they stay listed until a recovery is recorded)`));

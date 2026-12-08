@@ -67,7 +67,7 @@ describe('matrix: every key x every licence state, through the real registry and
   }
   it('R76 owner free-floor rule: every EVIDENCE_EXPORT key is FREE tier and is never LICENSE_REQUIRED in ANY licence state, including never licensed (negative control: a paid new-work key still is)', async () => {
     const exportKeys = ROWS.filter((r) => KEY_LAPSE_CLASS[r.key] === 'EVIDENCE_EXPORT').map((r) => r.key);
-    for (const k of ['ft_exportOpen_v1', 'ft_exportPage_v1', 'ft_downloadBriefing_v1', 'ft_exportInventorySnapshot_v1', 'ft_getReviewReport_v1', 'ft_getConfigDocumentation_v1']) expect(exportKeys).toContain(k);
+    for (const k of ['ft_exportOpen_v1', 'ft_exportPage_v1']) expect(exportKeys).toContain(k);   // R76G: the four other export keys are FREE_FLOOR (never-licensed included); proven in tests/runtime/acceptance/35_export_keys_free_floor_r76g.test.ts
     for (const r of ROWS.filter((x) => KEY_LAPSE_CLASS[x.key] === 'EVIDENCE_EXPORT')) expect(r.tier, r.key).toBe('FREE');
     for (const [name, lic, fresh] of STATES) { const w = world(fresh); for (const k of exportKeys) expect((await w.call(k, lic))?.status, `${k} @ ${name}`).not.toBe('LICENSE_REQUIRED'); }
     expect((await world('FRESH').call('ft_createPolicyVersion_v1', undefined))?.status).toBe('LICENSE_REQUIRED');

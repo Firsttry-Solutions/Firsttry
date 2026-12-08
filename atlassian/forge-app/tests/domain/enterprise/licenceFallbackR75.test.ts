@@ -26,7 +26,7 @@ function rig(responses: Array<LicenceResponseLike | Error>, opts: { enabled?: bo
     cache: { get: async () => { if (opts.cacheThrows) throw new Error('x'); return entry; }, set: async (e) => { if (opts.cacheThrows) throw new Error('x'); entry = e; } } });
   return { port, advance: (ms: number) => { now += ms; }, calls: () => calls, entry: () => entry };
 }
-const state = async (port: ReturnType<typeof rig>['port'], nowMs: number) => { const r = await resolveScheduledLicence(undefined, port); return { r, a: classifyEntitlement(readLicenseSnapshot(r.raw), nowMs) }; };
+const state = async (port: ReturnType<typeof rig>['port'], nowMs: number) => { const r = await resolveScheduledLicence(undefined, port); return { r, a: classifyEntitlement(readLicenseSnapshot(r.raw), nowMs, 'FRESH') }; };
 
 describe('states through the existing engine', () => {
   it('active -> LICENSED paid allowed', async () => { const { a } = await state(rig([ok({ active: true, isEvaluation: false, type: 'commercial', capabilitySet: 'capabilityAdvanced' })]).port, T0); expect(a.state).toBe('LICENSED'); expect(paidFeaturesAllowed(a)).toBe(true); });
@@ -95,17 +95,17 @@ describe('rate limit and cache', () => {
 describe('conflict and source rules', () => {
   it('context present wins; the port is never consulted', async () => {
     const h = rig([ok({ active: false })]); const r = await resolveScheduledLicence({ active: true, isEvaluation: false }, h.port);
-    expect(r.source).toBe('CONTEXT'); expect(h.calls()).toBe(0); expect(classifyEntitlement(readLicenseSnapshot(r.raw), T0).state).toBe('LICENSED');
+    expect(r.source).toBe('CONTEXT'); expect(h.calls()).toBe(0); expect(classifyEntitlement(readLicenseSnapshot(r.raw), T0, 'FRESH').state).toBe('LICENSED');
   });
-  it('context UNLICENSED-like inactive is never upgraded by the API', async () => { const h = rig([ok({ active: true })]); const r = await resolveScheduledLicence({ active: false }, h.port); expect(classifyEntitlement(readLicenseSnapshot(r.raw), T0).state).toBe('UNLICENSED'); });
+  it('context UNLICENSED-like inactive is never upgraded by the API', async () => { const h = rig([ok({ active: true })]); const r = await resolveScheduledLicence({ active: false }, h.port); expect(classifyEntitlement(readLicenseSnapshot(r.raw), T0, 'FRESH').state).toBe('UNLICENSED'); });
   it('both present and contradictory -> UNKNOWN + anomaly; agreeing -> context', () => {
     const f = { source: 'FALLBACK_API', outcome: 'OK', raw: { active: true }, fromCache: false, stale: false, reason: 'OK' } as const;
-    const c = reconcileLicence({ active: false }, f); expect(c.anomalies).toContain('LICENCE_SOURCE_CONFLICT'); expect(classifyEntitlement(readLicenseSnapshot(c.raw), T0).state).toBe('UNKNOWN');
+    const c = reconcileLicence({ active: false }, f); expect(c.anomalies).toContain('LICENCE_SOURCE_CONFLICT'); expect(classifyEntitlement(readLicenseSnapshot(c.raw), T0, 'FRESH').state).toBe('UNKNOWN');
     expect(reconcileLicence({ active: true }, f).source).toBe('CONTEXT');
   });
-  it('a throwing port -> UNKNOWN', async () => { const r = await resolveScheduledLicence(undefined, { fetchLicense: async () => { throw new Error('x'); } }); expect(classifyEntitlement(readLicenseSnapshot(r.raw), T0).state).toBe('UNKNOWN'); });
+  it('a throwing port -> UNKNOWN', async () => { const r = await resolveScheduledLicence(undefined, { fetchLicense: async () => { throw new Error('x'); } }); expect(classifyEntitlement(readLicenseSnapshot(r.raw), T0, 'FRESH').state).toBe('UNKNOWN'); });
   it('feeds the unchanged scheduled gate: fallback active runs, UNKNOWN and absent skip', async () => {
-    const gate = (raw: unknown) => scheduledRunGate({ serverContext: { license: raw }, nowMs: T0, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 } }).run;
+    const gate = (raw: unknown) => scheduledRunGate({ serverContext: { license: raw }, nowMs: T0, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 }, freshness: 'FRESH' }).run;
     expect(gate((await resolveScheduledLicence(undefined, rig([ok({ active: true, isEvaluation: false })]).port)).raw)).toBe(true);
     expect(gate((await resolveScheduledLicence(undefined, rig([http(500)]).port)).raw)).toBe(false);
     expect(gate((await resolveScheduledLicence(undefined, rig([ok({})]).port)).raw)).toBe(false);
@@ -113,16 +113,16 @@ describe('conflict and source rules', () => {
 });
 
 describe('off by default and hostile', () => {
-  it('no port: behaviour identical to today (absent -> UNLICENSED), nothing consulted', async () => { const r = await resolveScheduledLicence(undefined, undefined); expect(r.raw).toBeUndefined(); expect(classifyEntitlement(readLicenseSnapshot(r.raw), T0).reason).toBe('LICENSE_UNDEFINED'); });
+  it('no port: behaviour identical to today (absent -> UNLICENSED), nothing consulted', async () => { const r = await resolveScheduledLicence(undefined, undefined); expect(r.raw).toBeUndefined(); expect(classifyEntitlement(readLicenseSnapshot(r.raw), T0, 'FRESH').reason).toBe('LICENSE_UNDEFINED'); });
   it('adapter constructed with enabled=false makes no request and grants nothing', async () => {
     const h = rig([ok({ active: true })], { enabled: false }); const r = await resolveScheduledLicence(undefined, h.port);
-    expect(h.calls()).toBe(0); expect(paidFeaturesAllowed(classifyEntitlement(readLicenseSnapshot(r.raw), T0))).toBe(false);
+    expect(h.calls()).toBe(0); expect(paidFeaturesAllowed(classifyEntitlement(readLicenseSnapshot(r.raw), T0, 'FRESH'))).toBe(false);
   });
   it('enabled must be exactly true (truthy string does not enable)', async () => { const h = rig([ok({ active: true })], { enabled: 'true' as unknown as boolean }); await h.port.fetchLicense(); expect(h.calls()).toBe(0); });
   it('client-supplied licence payload is never consulted by the resolver or the adapter', async () => {
     const h = rig([http(500)]); const hostile = { payload: { license: { active: true } }, license: { active: true }, context: { license: undefined } };
     void hostile; const r = await resolveScheduledLicence((hostile.context as { license?: unknown }).license, h.port);
-    expect(classifyEntitlement(readLicenseSnapshot(r.raw), T0).state).toBe('UNKNOWN');
+    expect(classifyEntitlement(readLicenseSnapshot(r.raw), T0, 'FRESH').state).toBe('UNKNOWN');
   });
   it('the shipped handlers do not construct the adapter (production default)', () => {
     const forge = readFileSync(join(__dirname, '../../../src/infra/enterprise/collectionForge.ts'), 'utf8');
