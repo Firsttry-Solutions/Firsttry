@@ -19,7 +19,8 @@ import { findingIdentityOf } from '../projectIdentity';
 import { validateComparableSubset, type CommittedEvidenceDescriptor, type ComparableSubset, type SubsetProject, type SubsetProjectAccess } from '../drift/comparableSubset';
 import type { Validation } from '../canonical';
 
-export type RiskSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+import { severityOrderIndex, type Severity } from '../severity';
+export type RiskSeverity = Severity;
 export const SEVERITY_RANK: Readonly<Record<RiskSeverity, number>> = Object.freeze({ CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3, INFO: 4 });
 export const RISK_RULE_IDS = ['ANY_LOGGED_IN_BROWSE', 'DIRECT_USER_GRANTS', 'GROUP_PROJECT_ADMINISTRATION', 'OPEN_PROJECT_ADMINISTRATION', 'PUBLIC_PROJECT_ACCESS', 'TEAM_MANAGED_INDICATIVE'] as const;
 export type RiskRuleId = typeof RISK_RULE_IDS[number];
@@ -66,7 +67,7 @@ export const RISK_RULES: Readonly<Record<RiskRuleId, RiskRuleDefinition>> = Obje
   },
   OPEN_PROJECT_ADMINISTRATION: {
     ruleId: 'OPEN_PROJECT_ADMINISTRATION', severity: 'CRITICAL', indicative: false, evidenceEndpoints: ['GET /rest/api/3/permissionscheme?expand=all', 'GET /rest/api/3/project/{key}/permissionscheme'],
-    limitationKeys: ['risk.limit.anonymous_site_setting_not_read'], guidanceKey: 'risk.open_project_administration.guidance', titleKey: 'risk.open_project_administration.title',
+    limitationKeys: ['risk.limit.anonymous_site_setting_not_read', 'risk.limit.stored_grant_not_effective_access'], guidanceKey: 'risk.open_project_administration.guidance', titleKey: 'risk.open_project_administration.title',
     detect: s => hits(s, a => (a.administer.anyone || a.administer.anyLoggedIn ? [`ADMINISTER_PROJECTS:${a.administer.anyone ? 'anyone' : 'any_logged_in'}`] : null)),
   },
   GROUP_PROJECT_ADMINISTRATION: {
@@ -95,7 +96,7 @@ export const RISK_TEXT: Readonly<Record<string, string>> = Object.freeze({
   'risk.public_project_access.guidance': 'Jira settings > Issues > Permission schemes: open the scheme and review the Browse Projects grant; confirm the exposure is intended.',
   'risk.any_logged_in_browse.title': 'Project any signed-in user can browse',
   'risk.any_logged_in_browse.guidance': 'Jira settings > Issues > Permission schemes: confirm that every licensed user should see this project.',
-  'risk.open_project_administration.title': 'Project any user can administer',
+  'risk.open_project_administration.title': 'Project permission scheme grants Administer Projects to everyone or to all signed-in users',
   'risk.open_project_administration.guidance': 'Jira settings > Issues > Permission schemes: open the scheme and review the Administer Projects grant; replace it with a specific group or project role.',
   'risk.group_project_administration.title': 'Groups with project administration rights',
   'risk.group_project_administration.guidance': 'Jira project settings > People, and Jira settings > User management > Groups: confirm each group is expected to administer this project.',
@@ -103,6 +104,7 @@ export const RISK_TEXT: Readonly<Record<string, string>> = Object.freeze({
   'risk.direct_user_grants.guidance': 'Jira settings > Issues > Permission schemes: replace individual grants with a group or role where possible.',
   'risk.team_managed_indicative.title': 'Team-managed project: indicative only',
   'risk.team_managed_indicative.guidance': 'Open the project: Project settings > Access, and confirm its access level.',
+  'risk.limit.stored_grant_not_effective_access': 'This is a stored permission-scheme grant. It is not an effective-access result: which individual users hold it, their product access, and whether it has been used are not established. Administer Projects is project-scoped and does not include Administer Jira.',
   'risk.limit.anonymous_site_setting_not_read': 'Anonymous access also depends on the site-level "Allow anonymous access" setting, which is not read here.',
   'risk.limit.customer_accounts_not_necessarily_covered': 'Customer and portal accounts are not necessarily covered by this grant.',
   'risk.limit.nested_groups_not_expanded': 'Nested groups are not expanded.',
@@ -214,7 +216,7 @@ export function assessRisks(policy: PolicyVersion, assessment: Assessment): Risk
 /** Priority order (G13): severity, then the caller's first-seen time (older first, when supplied), then fingerprint. A pure ordering, NOT a score. */
 export function prioritise(findings: readonly RiskFinding[], firstSeenAtUtc?: ReadonlyMap<string, string>): RiskFinding[] {
   return [...findings].sort((a, b) => {
-    const s = SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
+    const s = severityOrderIndex(a.severity) - severityOrderIndex(b.severity);
     if (s !== 0) return s;
     const fa = firstSeenAtUtc?.get(a.fingerprint), fb = firstSeenAtUtc?.get(b.fingerprint);
     if (fa !== undefined && fb !== undefined && fa !== fb) return fa < fb ? -1 : 1;

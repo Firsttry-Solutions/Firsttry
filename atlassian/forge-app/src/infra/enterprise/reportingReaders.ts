@@ -21,6 +21,7 @@
  *    so the dashboard section becomes an explicit ERROR. Nothing is swallowed or defaulted.
  *  - Time comes from the injected clock.
  */
+import { isSeverity } from '../../domain/enterprise/severity';
 import { HEX64, parseUtcIso } from '../../domain/enterprise/canonical';
 import { validateEvidenceRef, summarizeCoverage, type EvidenceRef } from '../../domain/enterprise/evidenceRef';
 import { COVERAGE_DATASETS, hasCoverage, legacyCoverage, overallState, type CoverageState } from '../../resolvers/coverage';
@@ -50,7 +51,8 @@ export const MAX_JOB_KEYS = 200;
 export const RECENT_RUNS_SHOWN = 5;
 export const LEGACY_SCHEMA_VERSION = 'firsttry-snapshot@legacy';
 const LEGACY_KEY = /^ft:snapshot:governance:(\d+)$/;
-const SEVERITIES: readonly string[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
+/** Severities that are risks in this view (INFO is informational and excluded by design). */
+const isRiskSeverity = (s: unknown): boolean => isSeverity(s) && s !== 'INFO';
 
 export interface ReaderDeps {
   readonly kv: KvStore;
@@ -161,11 +163,13 @@ function legacyView(entry: Record<string, unknown>, payload: unknown): EvidenceS
     for (const [k, v] of Object.entries(fromIndex)) if (typeof v === 'string' && v !== '' && !idByKey.has(k)) idByKey.set(k, v);
     const out: Array<{ findingId: string; projectId: string; severity: Severity }> = [];
     for (const f of grants.findings as Array<Record<string, unknown>>) {
-      if (!isObj(f) || typeof f.id !== 'string' || !SEVERITIES.includes(String(f.severity)) || !Array.isArray(f.appliesTo)) continue;   // INFO and malformed rows are not risks here
+      if (!isObj(f) || typeof f.id !== 'string' || !Array.isArray(f.appliesTo)) { findingsTruncated = true; continue; }   // a malformed row is a data-quality gap: counts become lower bounds (never silently complete)
+      if (f.severity === 'INFO') continue;                                                                           // INFO is informational, not a risk here
+      if (!isRiskSeverity(f.severity)) { findingsTruncated = true; continue; }                                        // R76c: an UNKNOWN severity is never dropped silently or read as INFO: the list is flagged incomplete
       for (const key of f.appliesTo) {
         const projectId = idByKey.get(String(key));
         if (projectId === undefined) { findingsTruncated = true; continue; }
-        out.push({ findingId: f.id, projectId, severity: f.severity as Severity });
+        out.push({ findingId: f.id, projectId, severity: f.severity as Severity });   // validated by isRiskSeverity above
       }
     }
     findings = out;

@@ -4,6 +4,7 @@
  * (id, hash) pair the verifier confirms, else it is dropped and counted; (4) statements pass claimsGuard, else dropped and counted; (5) hash. No clock reads, no
  * randomness: identical inputs give identical bytes.
  */
+import { severityOrderIndex } from '../severity';
 import { canonicalJson, contentHashOf } from '../canonical';
 import { PLATFORM_LIMITS } from '../platformLimits';
 import type { Capability } from '../sharedContracts';
@@ -12,7 +13,7 @@ import type { RoleSlot } from '../assurance/authorize';
 import { findProhibitedClaims } from '../reporting/claimsGuard';
 import { WHO_CANNOT_REVIEW } from '../verificationPolicy/text';
 import { NOT_AVAILABLE_TEXT, type Availability } from '../reporting/readerPorts';
-import { SEVERITY_ORDER, EXCEPTION_SPEC } from '../reporting/pagination';
+import { EXCEPTION_SPEC } from '../reporting/pagination';
 import type { EvidenceSnapshotView } from '../reporting/readerPorts';
 import type { PageKind } from '../reporting/pagination';
 import type { Authorizer } from './authorizer';
@@ -176,7 +177,7 @@ export async function generateBriefing(i: GenerateInput): Promise<GenerateResult
       ...cap(CG, excItems('EXPIRED').map(x => ({ ...x, rank: [0, ...x.rank] }))), ...cap(CG, excItems('EXPIRING').map(x => ({ ...x, rank: [1, ...x.rank] }))),
       ...cap(CG, campRows.filter(c => c.state === 'ACTIVE' && Date.parse(c.dueAtUtc) < nowMs).map(c => ({ rank: [2, c.dueAtUtc], text: `Review campaign ${c.campaignId} is past its due date with ${c.itemsTotal - c.itemsDecided} item(s) undecided.`, roleSlot: DELEGATED_CAPABILITY_ROLE.REVIEW ?? null, ev: [{ recordId: c.campaignId, contentHash: c.evidence.contentHash }], page: 'CAMPAIGNS' as PageKind }))),
       ...cap(CE, led ? led.items.filter(x => x.group <= 3).map(x => lrow(x, `Finding ${x.findingId} is ${x.state} with severity ${x.severity}${x.escalation ? ' and needs escalation' : ''}.`, [3, x.group, x.findingId])) : []),
-      ...cap(CE, newestFindings ? newestFindings.findings.filter(f => f.severity !== 'INFO').map(f => ({ rank: [4, SEVERITY_ORDER.indexOf(f.severity), f.findingId], text: `Finding ${f.findingId} (severity ${f.severity}) is present in the newest committed snapshot.`, roleSlot: null, ev: [{ recordId: newestFindings.ref.snapshotId, contentHash: newestFindings.ref.contentHash }], projectId: f.projectId, page: 'RISKS' as PageKind })) : []),
+      ...cap(CE, newestFindings ? newestFindings.findings.filter(f => f.severity !== 'INFO').map(f => ({ rank: [4, severityOrderIndex(f.severity), f.findingId], text: `Finding ${f.findingId} (severity ${f.severity}) is present in the newest committed snapshot.`, roleSlot: null, ev: [{ recordId: newestFindings.ref.snapshotId, contentHash: newestFindings.ref.contentHash }], projectId: f.projectId, page: 'RISKS' as PageKind })) : []),
     ];
     const cover = ['Only records the app has collected and stored are considered.', 'A finding that is absent was not seen in the stored snapshot; that is not proof it does not exist.'];
     if (snaps.state === 'OK' && !newestSnap) cover.push('No committed evidence snapshot exists, so no evidence age can be stated.');

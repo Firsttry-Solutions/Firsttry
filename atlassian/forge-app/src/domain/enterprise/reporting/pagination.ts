@@ -79,8 +79,9 @@ export function paginate<T>(all: readonly T[], req: RequestedPage, spec: ListSpe
 // ---- row DTOs and list functions ------------------------------------------------------------------------------------------------------------------
 
 export interface EvidenceKey { snapshotId: string; contentHash: string }
-export type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
-export const SEVERITY_ORDER: readonly Severity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'];
+import { SEVERITIES, severityOrderIndex, type Severity } from '../severity';
+export type { Severity };
+export const SEVERITY_ORDER: readonly Severity[] = SEVERITIES;
 
 export interface RiskRowDto { riskId: string; findingId: string; projectId: string; severity: Severity; status: RiskStatus; firstSeenUtc: string; lastSeenUtc: string; snapshotsPresent: number; evidence: EvidenceKey }
 export type CampaignState = 'PLANNED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
@@ -93,7 +94,7 @@ export interface RemediationRowDto { remediationId: string; findingId: string; p
 export interface AuditRowDto { eventId: string; occurredAtUtc: string; kind: string; outcome: 'ALLOWED' | 'DENIED' | 'FAILED'; actorLabel: string | null; capability: string | null; subjectRef: string | null; reasonCode: string | null }
 
 const CAMPAIGN_RANK: Record<CampaignState, number> = { ACTIVE: 0, PLANNED: 1, COMPLETED: 2, CANCELLED: 3 };
-export const RISK_SPEC: ListSpec<RiskRowDto> = { kind: 'RISKS', key: r => [SEVERITY_ORDER.indexOf(r.severity), r.lastSeenUtc], directions: ['asc', 'desc'], id: r => r.riskId };
+export const RISK_SPEC: ListSpec<RiskRowDto> = { kind: 'RISKS', key: r => [severityOrderIndex(r.severity), r.lastSeenUtc], directions: ['asc', 'desc'], id: r => r.riskId };
 export const CAMPAIGN_SPEC: ListSpec<CampaignRowDto> = { kind: 'CAMPAIGNS', key: c => [CAMPAIGN_RANK[c.state], c.dueAtUtc], directions: ['asc', 'asc'], id: c => c.campaignId };
 export const DECISION_SPEC: ListSpec<DecisionRowDto> = { kind: 'DECISIONS', key: d => [d.decidedAtUtc], directions: ['desc'], id: d => d.recordId };
 export const EXCEPTION_SPEC: ListSpec<ExceptionRowDto> = { kind: 'EXCEPTIONS', key: e => [e.expiresAtUtc], directions: ['asc'], id: e => e.exceptionId };

@@ -27,7 +27,8 @@ const HOUR_MS = 3_600_000;
 
 export const SOD_MODES = ['SEPARATION_REQUIRED', 'SINGLE_ADMIN_ALLOWED'] as const;
 export type SodMode = typeof SOD_MODES[number];
-export const REMEDIATION_SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
+import { SEVERITIES } from './severity';
+export const REMEDIATION_SEVERITIES = SEVERITIES;
 export type RemediationSeverity = typeof REMEDIATION_SEVERITIES[number];
 
 export const POLICY_DEFAULTS = Object.freeze({

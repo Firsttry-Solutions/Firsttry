@@ -5,7 +5,8 @@
  *   5 NEW/RECURRED other    6 NOT_EVALUATED other
  * Quiet (counted, not listed): UNCHANGED/IMPROVED non-critical, EXCEPTION_ACCEPTED not worsened, RESOLVED_OBSERVED. Passing controls are a count with a coverage statement only.
  */
-import { SEVERITY_ORDER, isCriticalClass, type Ledger, type LedgerEntry, type LedgerState, type Severity } from './findingLedger';
+import { severityOrderIndex } from '../severity';
+import { isCriticalClass, type Ledger, type LedgerEntry, type LedgerState, type Severity } from './findingLedger';
 
 export const EVIDENCE_NOT_COVERED = 'Covers only the Jira permission data FirstTry could read in the collection run: workflows, screens, automation and apps are not read, and who changed something is not known.';
 export interface ViewItem {
@@ -47,7 +48,7 @@ export function buildExceptionsView(ledger: Ledger): ExceptionsView {
       notCovered, occurrences: e.occurrences, firstSeenUtc: e.firstSeenUtc,
     });
   }
-  items.sort((a, b) => a.group - b.group || SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || (a.firstSeenUtc < b.firstSeenUtc ? -1 : a.firstSeenUtc > b.firstSeenUtc ? 1 : 0) || (a.identityKey < b.identityKey ? -1 : a.identityKey > b.identityKey ? 1 : 0));
+  items.sort((a, b) => a.group - b.group || severityOrderIndex(a.severity) - severityOrderIndex(b.severity) || (a.firstSeenUtc < b.firstSeenUtc ? -1 : a.firstSeenUtc > b.firstSeenUtc ? 1 : 0) || (a.identityKey < b.identityKey ? -1 : a.identityKey > b.identityKey ? 1 : 0));
   const u = ledger.coverage.unknownScopes.length;
   return {
     actionable: items, quiet,

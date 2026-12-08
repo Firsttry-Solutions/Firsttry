@@ -7,6 +7,7 @@
  *  - Risk trends use comparable snapshots only (isEvidencePairComparable); persistence is established only against an earlier comparable snapshot.
  *  - No composite score exists anywhere in the output (viewModels.ts pins that).
  */
+import { isSeverity, UNKNOWN_SEVERITY_ORDERED_AS } from '../severity';
 import { isEvidencePairComparable, type EvidenceRef } from '../evidenceRef';
 import { effectiveRiskStatus, type ExceptionTerm, type RiskStatus } from '../exceptionStatus';
 import type { AuthDecision, AuthDenialReason } from '../sharedContracts';
@@ -76,7 +77,7 @@ export function risksDto(i: RiskInputs, topRisks: RisksDto['topRisks']): RisksDt
     for (const f of s.findings) {
       const st = effectiveRiskStatus({ findingId: f.findingId, projectId: f.projectId, observedIn: s.ref }, terms, s.ref.collectedAtUtc, null).status;
       if (st === 'NOT_VERIFIABLE') notVerifiable++;
-      if (isOpenStatus(st)) { open++; by[f.severity]++; if (prevIds.has(idOf(f))) persistent++; }
+      if (isOpenStatus(st)) { open++; by[isSeverity(f.severity) ? f.severity : UNKNOWN_SEVERITY_ORDERED_AS]++; if (prevIds.has(idOf(f))) persistent++; }
     }
     return { evidence: s.ref, open, persistent, notVerifiable, bySeverity: by };
   });

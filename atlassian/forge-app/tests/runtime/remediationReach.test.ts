@@ -115,6 +115,7 @@ describe('remediation module reachability', () => {
     expect(s.seen.every((x) => x.viewer === 'SYN_admin')).toBe(true);
     for (const bad of [{ list: true, reviewItemId: s.w.itemId }, { list: true, page: 5 }, { list: 'yes' }, { page: '1' }, { list: true, cursor: 'x' }, { list: true, extra: 1 }]) expect(await s.call('ft_remDiscover_v1', bad as never, 'admin')).toMatchObject({ ok: false, code: 'REQUEST_INVALID' });
     expect(await s.call('ft_remDiscover_v1', { list: true }, 'nobody', { probe: 'NOT_ADMIN' })).toMatchObject({ ok: false });
-    expect(JSON.stringify(r)).not.toMatch(/contractors|K10001/);
+    // R76c: the ordering change (ANY_LOGGED_IN now MEDIUM) moves the linked finding inside the deep-discovery budget; the Jira task text read AS THE VIEWER (task, display) is the viewer's own Jira data, so the server-built fields are what must not carry it
+    expect(JSON.stringify(r, (k, v) => (k === 'task' || k === 'display' ? undefined : v))).not.toMatch(/contractors|K10001/);
   });
 });

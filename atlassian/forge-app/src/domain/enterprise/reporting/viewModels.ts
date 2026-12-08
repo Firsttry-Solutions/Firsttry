@@ -13,6 +13,7 @@
  *  - Display states: LOADING, DENIED, ERROR, EMPTY, PARTIAL, STALE, READY. Status is carried by a text label AND a symbol, never by colour alone.
  * The UI components (src/gadget-ui/src/enterprise) render these models and decide nothing.
  */
+import { isSeverity } from '../severity';
 import { COVERAGE_DATASETS, LEGACY_STATEMENT, type CoverageState } from '../../../resolvers/coverage';
 import type { AuthDenialReason, Page } from '../sharedContracts';
 import type { JobStateName } from '../sharedContracts';
@@ -189,7 +190,7 @@ function riskTile(d: RisksDto, asOf: number): TileViewModel {
     else pairs.push({ id: `${o.evidence.snapshotId}>${n.evidence.snapshotId}`, label, comparable: false, change: 'Not compared', detail: `Not comparable: ${[...new Set(cmp.reasons.map(r => PAIR_REASON[r.code] ?? r.code))].join('; ')}.` });
   }
   const dist = SEVERITY_ORDER.map(s => `${SEVERITY_LABEL[s]} ${isCount(latest.bySeverity[s]) ? latest.bySeverity[s] : 0}`).join(', ');
-  const rows = (Array.isArray(d.topRisks?.items) ? d.topRisks.items : []).filter(r => r && isStr(r.riskId) && SEVERITY_ORDER.includes(r.severity));
+  const rows = (Array.isArray(d.topRisks?.items) ? d.topRisks.items : []).filter(r => r && isStr(r.riskId));   // R76c: a row with an unknown severity is shown (labelled), never dropped
   const noneSummary = latest.open === 0 ? (partial ? 'No open risks were found in the parts that were read; this says nothing about the parts that were not read.' : 'No open risks among the checks that were evaluated.') : `${plural(latest.open, 'open risk')} in the latest evidence${partial ? ', which does not cover every part of the site' : ''}.`;
   const trendCites = snaps.slice(-12).map(s => cite(s.evidence));
   return tile('RISKS', state, {
@@ -202,7 +203,7 @@ function riskTile(d: RisksDto, asOf: number): TileViewModel {
       metric('trend', 'Trend over comparable snapshots', pairs.length === 0 ? 'No earlier snapshot to compare' : `${plural(comparableCount, 'comparable comparison')} of ${pairs.length}`, { evidence: trendCites, limitations: ['Only snapshots with sufficient coverage, the same collection context and the same schema are compared. Across a break nothing is claimed.'] }),
     ],
     trend: pairs.length > 0 ? { caption: 'Change in open risks between consecutive snapshots', rows: pairs } : null,
-    table: { caption: 'Highest-severity risks on this page', columns: ['Severity', 'Finding', 'Project ID', 'Status', 'Last seen'], rows: rows.map(r => ({ id: r.riskId, cells: [SEVERITY_LABEL[r.severity], r.findingId, r.projectId, RISK_LABEL(r.status, r.evidence?.snapshotId ?? 'unknown'), dayOf(r.lastSeenUtc)], statusLabel: RISK_LABEL(r.status, r.evidence?.snapshotId ?? 'unknown'), statusKind: r.status === 'RISK_OPEN' || r.status === 'RISK_ACCEPTED_EXPIRED_OPEN' ? 'attention' : r.status === 'RESOLVED_VERIFIED' ? 'ok' : r.status === 'NOT_VERIFIABLE' ? 'unknown' : 'info' })) },
+    table: { caption: 'Highest-severity risks on this page', columns: ['Severity', 'Finding', 'Project ID', 'Status', 'Last seen'], rows: rows.map(r => ({ id: r.riskId, cells: [isSeverity(r.severity) ? SEVERITY_LABEL[r.severity] : 'Unknown severity', r.findingId, r.projectId, RISK_LABEL(r.status, r.evidence?.snapshotId ?? 'unknown'), dayOf(r.lastSeenUtc)], statusLabel: RISK_LABEL(r.status, r.evidence?.snapshotId ?? 'unknown'), statusKind: r.status === 'RISK_OPEN' || r.status === 'RISK_ACCEPTED_EXPIRED_OPEN' ? 'attention' : r.status === 'RESOLVED_VERIFIED' ? 'ok' : r.status === 'NOT_VERIFIABLE' ? 'unknown' : 'info' })) },
     pager: d.topRisks ? { kind: 'RISKS', nextCursor: d.topRisks.nextCursor ?? null, total: isCount(d.topRisks.total) ? d.topRisks.total : null, shown: rows.length } : null,
     evidence: cites,
     limitations: d.topRisks?.nextCursor ? [...lim, `Showing one page of ${d.topRisks.total ?? 'more'} risks; use the page control for the next page.`] : lim,
