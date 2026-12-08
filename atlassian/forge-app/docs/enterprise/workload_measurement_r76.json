@@ -371,9 +371,9 @@
    "firsttry": [
     {
      "taskId": "w3-f-001",
-     "description": "Create the review campaign that scopes the findings (one-off)",
+     "description": "Create the review campaign that scopes the findings (one-off): first-time template (2 fields, create, confirm), campaign (name, 2 dates, create, confirm), activate (click, confirm)",
      "role": "ADMINISTRATOR",
-     "activeSeconds": 120,
+     "activeSeconds": 160,
      "occurrences": 1,
      "period": "ONCE",
      "classification": "ONE_TIME_ONBOARDING",
@@ -384,7 +384,7 @@
        "key": "ft_campCreateCampaign_v1"
       }
      ],
-     "realUserActions": 3,
+     "realUserActions": 11,
      "secondsBasis": "ASSUMED",
      "actionEvidence": "STATIC_SOURCE",
      "assumption": {
@@ -588,7 +588,7 @@
      "taskId": "w5-f-001",
      "description": "Items the machine cannot verify: record an independent human verification (4 per quarter, ASSUMED)",
      "role": "ADMINISTRATOR",
-     "activeSeconds": 20,
+     "activeSeconds": 25,
      "occurrences": 4,
      "period": "QUARTER",
      "classification": "REVIEW",
@@ -603,7 +603,7 @@
        "key": "ft_campCreateCampaign_v1"
       }
      ],
-     "realUserActions": 1,
+     "realUserActions": 2,
      "secondsBasis": "ASSUMED",
      "actionEvidence": "STATIC_SOURCE",
      "assumption": {
@@ -652,7 +652,7 @@
      "taskId": "w6-f-001",
      "description": "Per decision: choose the outcome and enter the justification in FirstTry (12 per quarter, ASSUMED)",
      "role": "SECURITY",
-     "activeSeconds": 150,
+     "activeSeconds": 155,
      "occurrences": 12,
      "period": "QUARTER",
      "classification": "REVIEW",
@@ -663,7 +663,7 @@
        "key": "ft_recordDecision_v1"
       }
      ],
-     "realUserActions": 3,
+     "realUserActions": 4,
      "secondsBasis": "ASSUMED",
      "actionEvidence": "STATIC_SOURCE",
      "assumption": {

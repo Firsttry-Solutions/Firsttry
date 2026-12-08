@@ -17,10 +17,10 @@ Columns: manual = assumed manual baseline; FirstTry = active seconds of the driv
 |---|---|---|---|---|---|---|
 | W1 | Installation and initial authorised configuration | COMPLETE_DEFAULT_OFF | 3600 / 0 | 315 / 0 | 8 | NOT_ELIGIBLE (STEADY_STATE_NET_NOT_POSITIVE; CONTROL_COVERAGE_DEGRADED); net 3285 / 0 |
 | W2 | Routine monitoring without login | COMPLETE_DEFAULT_OFF | 9600 / 9600 | 360 / 360 | 12 | NOT_ELIGIBLE (CONTROL_COVERAGE_DEGRADED); net 9240 / 9240 |
-| W3 | Existing corrective-task discovery | not reachable: workflow incomplete | 8640 / 8640 | not assessed | not assessed | NO ENTRY (gate: FEATURE_OMITTED) |
-| W4 | Duplicate-work prevention | not reachable: workflow incomplete | 2880 / 2880 | not assessed | not assessed | NO ENTRY (gate: FEATURE_OMITTED) |
-| W5 | Automatic verification | not reachable: workflow incomplete | 14400 / 14400 | not assessed | not assessed | NO ENTRY (gate: FEATURE_OMITTED) |
-| W6 | Necessary human decisions | not reachable: workflow incomplete | 11520 / 11520 | not assessed | not assessed | NO ENTRY (gate: FEATURE_OMITTED) |
+| W3 | Existing corrective-task discovery | COMPLETE_DEFAULT_OFF | 8640 / 8640 | 880 / 720 | 59 | SYNTHETIC_ONLY (NO_HOSTED_OR_CUSTOMER_EVIDENCE); net 7760 / 7920 |
+| W4 | Duplicate-work prevention | COMPLETE_DEFAULT_OFF | 2880 / 2880 | 360 / 360 | 24 | SYNTHETIC_ONLY (NO_HOSTED_OR_CUSTOMER_EVIDENCE); net 2520 / 2520 |
+| W5 | Automatic verification | COMPLETE_DEFAULT_OFF | 14400 / 14400 | 400 / 400 | 32 | SYNTHETIC_ONLY (NO_HOSTED_OR_CUSTOMER_EVIDENCE); net 14000 / 14000 |
+| W6 | Necessary human decisions | COMPLETE_DEFAULT_OFF | 11520 / 11520 | 9600 / 9600 | 288 | SYNTHETIC_ONLY (NO_HOSTED_OR_CUSTOMER_EVIDENCE); net 1920 / 1920 |
 | W7 | Management reporting | COMPLETE_DEFAULT_OFF | 7200 / 7200 | 120 / 120 | 4 | SYNTHETIC_ONLY (NO_HOSTED_OR_CUSTOMER_EVIDENCE); net 7080 / 7080 |
 | W8 | Evidence-pack preparation | COMPLETE | 9600 / 9600 | 260 / 260 | 8 | NOT_ELIGIBLE (CONTROL_COVERAGE_DEGRADED); net 9340 / 9340 |
 | W9 | Troubleshooting and recovery | COMPLETE | 4800 / 4800 | 165 / 165 | 10 | SYNTHETIC_ONLY (NO_HOSTED_OR_CUSTOMER_EVIDENCE); net 4635 / 4635 |
@@ -29,10 +29,10 @@ Machine-checked lines (the test requires every line below verbatim):
 
 - W1: COMPLETE_DEFAULT_OFF; W1 manual 3600/0; W1 firsttry 315/0 actions 8; W1 net 3285/0 NOT_ELIGIBLE
 - W2: COMPLETE_DEFAULT_OFF; W2 manual 9600/9600; W2 firsttry 360/360 actions 12; W2 net 9240/9240 NOT_ELIGIBLE
-- W3: INCOMPLETE; W3 manual 8640/8640
-- W4: INCOMPLETE; W4 manual 2880/2880
-- W5: INCOMPLETE; W5 manual 14400/14400
-- W6: INCOMPLETE; W6 manual 11520/11520
+- W3: COMPLETE_DEFAULT_OFF; W3 manual 8640/8640; W3 firsttry 880/720 actions 59; W3 net 7760/7920 SYNTHETIC_ONLY
+- W4: COMPLETE_DEFAULT_OFF; W4 manual 2880/2880; W4 firsttry 360/360 actions 24; W4 net 2520/2520 SYNTHETIC_ONLY
+- W5: COMPLETE_DEFAULT_OFF; W5 manual 14400/14400; W5 firsttry 400/400 actions 32; W5 net 14000/14000 SYNTHETIC_ONLY
+- W6: COMPLETE_DEFAULT_OFF; W6 manual 11520/11520; W6 firsttry 9600/9600 actions 288; W6 net 1920/1920 SYNTHETIC_ONLY
 - W7: COMPLETE_DEFAULT_OFF; W7 manual 7200/7200; W7 firsttry 120/120 actions 4; W7 net 7080/7080 SYNTHETIC_ONLY
 - W8: COMPLETE; W8 manual 9600/9600; W8 firsttry 260/260 actions 8; W8 net 9340/9340 NOT_ELIGIBLE
 - W9: COMPLETE; W9 manual 4800/4800; W9 firsttry 165/165 actions 10; W9 net 4635/4635 SYNTHETIC_ONLY
@@ -40,7 +40,7 @@ Machine-checked lines (the test requires every line below verbatim):
 Reading the table honestly:
 - A NOT_ELIGIBLE verdict with a large positive net means the ledger refused the entry for a reason other than seconds (see section 5). The net seconds are shown because the arithmetic is the ledger's, but they are assumption-driven and SYNTHETIC_ONLY.
 - The seconds are only as good as the author estimates. Changing one manual estimate by a factor of two changes the net by the same factor; there is no basis in this repository to bound them.
-- W3-W6 have NO FirstTry figure: a workflow that cannot be completed through the shipped gadget has no FirstTry procedure to measure (section 4).
+- W3-W6 are now reachable through the shipped gadget (R76f: `src/gadget-ui/src/governance/*`, section 4). Their action counts come from the shipped UI source and were cross-checked against the DOM-driven acceptance test `tests/runtime/acceptance/36_governance_workflows_r76f.test.ts` (it performs exactly: template 4, campaign 5, activate 2 = 11 actions for W3's one-off step; select outcome, type justification, submit, confirm = 4 for one W6 decision; click and confirm = 2 for one W5 verification); the seconds remain AUTHOR_ESTIMATE. R76f changed three FirstTry-side estimates because the shipped UI added confirmation clicks: w3-f-001 120 s / 3 actions to 160 s / 11 actions, w5-f-001 20 s / 1 action to 25 s / 2 actions, w6-f-001 150 s / 3 actions to 155 s / 4 actions (each added click costed at the 5 s the data already uses for one click, w1-f-004). The manual baselines are unchanged.
 
 ## 3. Per-workflow procedures
 In each table `A` = active human task (counted), `W` = wait or automatic (0 active seconds, listed, not counted). `Evidence of the action count`: DOM_DRIVEN = performed by the jsdom run of the real gadget; STATIC_SOURCE = the control exists in the shipped gadget source (not DOM-driven here); ASSUMED_PLATFORM = Atlassian platform step; DOM_PRESENT = controls found in the driven DOM, not exercised; VERIFIER_DRIVEN = the shipped offline verifier accepted the pack the UI downloaded.
@@ -102,11 +102,11 @@ FirstTry procedure:
 
 | Step | A/W | Role | Active s | Per | Occurrences | Real user actions | Evidence of the action count |
 |---|---|---|---|---|---|---|---|
-| w3-f-001: Create the review campaign that scopes the findings (one-off) | A | ADMINISTRATOR | 120 | ONCE | 1 | 3 | STATIC_SOURCE |
+| w3-f-001: Create the review campaign that scopes the findings (one-off): first-time template (2 fields, create, confirm), campaign (name, 2 dates, create, confirm), activate (click, confirm) | A | ADMINISTRATOR | 160 | ONCE | 1 | 11 | STATIC_SOURCE |
 | w3-a-001: The findings list and candidate tasks load when the page opens (no click) | W | ADMINISTRATOR | 0 | ONCE | 0 | 0 | STATIC_SOURCE |
 | w3-f-002: Per finding: read the candidate and confirm it (12 per quarter, ASSUMED all need confirmation) | A | ADMINISTRATOR | 15 | QUARTER | 12 | 1 | STATIC_SOURCE |
 
-**W3: not reachable: workflow incomplete.** Blocker: w3-f-001 (create the review campaign): ft_campCreateCampaign_v1 is not referenced by any gadget UI source.
+**W3: complete, DEFAULT OFF.** `ft_campCreateCampaign_v1` is now called by the gadget (campaign creation with template, scope, period and approver selection; confirmation; idempotent submit). The campaign, decision, approval, exception and verification views (`src/gadget-ui/src/governance/*`) are reachable in the gadget; every key is `ADMIN_LICENSED` and the production `manifest.yml` has no `licensing` block, so the workflow is DEFAULT OFF in the production configuration. Not hosted: harness proof only (LOCALLY_REACHABLE).
 
 ### W4 Duplicate-work prevention
 
@@ -125,7 +125,7 @@ FirstTry procedure:
 | w4-f-001: Create the review campaign (shared one-off with W3, NOT counted twice: no task here) | shared | ADMINISTRATOR | 0 | ONCE | 0 | 0 | STATIC_SOURCE |
 | w4-f-002: Per new task: select Check this finding and read the candidates (6 per quarter, ASSUMED) | A | ADMINISTRATOR | 15 | QUARTER | 6 | 1 | STATIC_SOURCE |
 
-**W4: not reachable: workflow incomplete.** Blocker: w4-f-001 (shared campaign): ft_campCreateCampaign_v1 is not referenced by any gadget UI source.
+**W4: complete, DEFAULT OFF.** The shared campaign step is reachable (see W3). The campaign, decision, approval, exception and verification views (`src/gadget-ui/src/governance/*`) are reachable in the gadget; every key is `ADMIN_LICENSED` and the production `manifest.yml` has no `licensing` block, so the workflow is DEFAULT OFF in the production configuration. Not hosted: harness proof only (LOCALLY_REACHABLE).
 
 Overlap warning: Same resolver family as W3; counted as a separate manual task (re-search across projects before creating a NEW task); the two workflows must not be summed in any public statement.
 
@@ -144,9 +144,9 @@ FirstTry procedure:
 | Step | A/W | Role | Active s | Per | Occurrences | Real user actions | Evidence of the action count |
 |---|---|---|---|---|---|---|---|
 | w5-a-001: Pump step V records machine-observed verification from fresh evidence | W | ADMINISTRATOR | 0 | ONCE | 0 | 0 | STATIC_SOURCE |
-| w5-f-001: Items the machine cannot verify: record an independent human verification (4 per quarter, ASSUMED) | A | ADMINISTRATOR | 20 | QUARTER | 4 | 1 | STATIC_SOURCE |
+| w5-f-001: Items the machine cannot verify: record an independent human verification (4 per quarter, ASSUMED) | A | ADMINISTRATOR | 25 | QUARTER | 4 | 2 | STATIC_SOURCE |
 
-**W5: not reachable: workflow incomplete.** Blocker: w5-f-001 (human verification needs a campaign scope): ft_campCreateCampaign_v1 is not referenced by any gadget UI source.
+**W5: complete, DEFAULT OFF.** Campaigns can be created from the gadget and the independent-verification panel submits `ft_submitVerification_v1` after a confirmation; the server refuses when identity persistence is disabled or the viewer is not independent. The campaign, decision, approval, exception and verification views (`src/gadget-ui/src/governance/*`) are reachable in the gadget; every key is `ADMIN_LICENSED` and the production `manifest.yml` has no `licensing` block, so the workflow is DEFAULT OFF in the production configuration. Not hosted: harness proof only (LOCALLY_REACHABLE). Pump step V is PAID.
 
 ### W6 Necessary human decisions
 
@@ -162,10 +162,10 @@ FirstTry procedure:
 
 | Step | A/W | Role | Active s | Per | Occurrences | Real user actions | Evidence of the action count |
 |---|---|---|---|---|---|---|---|
-| w6-f-001: Per decision: choose the outcome and enter the justification in FirstTry (12 per quarter, ASSUMED) | A | SECURITY | 150 | QUARTER | 12 | 3 | STATIC_SOURCE |
+| w6-f-001: Per decision: choose the outcome and enter the justification in FirstTry (12 per quarter, ASSUMED) | A | SECURITY | 155 | QUARTER | 12 | 4 | STATIC_SOURCE |
 | w6-f-002: Per decision: link or mention the decision in the Jira ticket as well (the ticket workflow is not replaced, ASSUMED) | A | SECURITY | 45 | QUARTER | 12 | 2 | STATIC_SOURCE |
 
-**W6: not reachable: workflow incomplete.** Blocker: w6-f-001 and w6-f-002 (record a decision): ft_recordDecision_v1 is not referenced by any gadget UI source.
+**W6: complete, DEFAULT OFF.** `ft_recordDecision_v1` is now called by the gadget (decision with justification, approval, exception request / renew / revoke, exception register). The campaign, decision, approval, exception and verification views (`src/gadget-ui/src/governance/*`) are reachable in the gadget; every key is `ADMIN_LICENSED` and the production `manifest.yml` has no `licensing` block, so the workflow is DEFAULT OFF in the production configuration. Not hosted: harness proof only (LOCALLY_REACHABLE).
 
 Note: Policy requires a human to decide; FirstTry cannot remove that work, only relocate where it is recorded. Expected savings are small or negative.
 
@@ -231,15 +231,12 @@ Note: FirstTry is read-only: it never restores Jira configuration, so the human 
 ## 4. Reachability: workflows that cannot be completed through the shipped gadget
 Derived by the test from the shipped source (a step needs a resolver key referenced by the gadget UI, a pump step plus the manifest trigger, a DOM control, or a read surface), at the commit above. Agent REACH adds entry points concurrently: the test re-derives this on every run and the document must be refreshed when the result changes.
 
-| Workflow | Blocker | Consequence |
-|---|---|---|
-| W3, W4, W5 | `ft_campCreateCampaign_v1` has no gadget caller: no review campaign can be created from the gadget, so the per-finding list (`ft_remDiscover_v1`) has no scope to list and no verification items exist | no FirstTry procedure; no ledger entry |
-| W6 | `ft_recordDecision_v1` has no gadget caller | no FirstTry procedure; no ledger entry |
+The rule stays in force: a workflow with a step whose resolver key no gadget UI source references is reported as `not reachable: workflow incomplete`, has no FirstTry procedure and no ledger entry. No workflow is blocked by a missing gadget caller at this commit. W3-W6 were blocked by `ft_campCreateCampaign_v1` and `ft_recordDecision_v1` having no gadget caller; R76f added the callers (campaign, decision, approval, exception and verification views), so the test now derives them as reachable.
 
-Complete but DEFAULT OFF in the production configuration: W1 (opt-in switch `ft_setCollectionFlags_v1`), W2 (same switch; paid steps), W7 (paid pump step B; same switch) because the production `manifest.yml` has no `licensing` block, so every `ADMIN_LICENSED` key and every PAID pump step is off. W2 and W5 additionally depend on the administrator opting in. W8 and W9 use free-floor / unlicensed keys.
+Complete but DEFAULT OFF in the production configuration: W1 (opt-in switch `ft_setCollectionFlags_v1`), W2 (same switch; paid steps), W3, W4, W5, W6 (every campaign, decision, remediation-discovery and verification key is `ADMIN_LICENSED`; W5 also pump step V), W7 (paid pump step B; same switch) because the production `manifest.yml` has no `licensing` block, so every `ADMIN_LICENSED` key and every PAID pump step is off. W2 and W5 additionally depend on the administrator opting in. W8 and W9 use free-floor / unlicensed keys.
 
 ## 5. The ledger gate, reported as it is
-`workloadGateV2` over the REAL derived inventory (133 customer-facing features at this commit) with the entries above: **pass = false**. 129 of 133 customer features have no entry (FEATURE_OMITTED); the 4 entered features (anchors of W1, W2, W8, W9) are NOT_RELEASE_ELIGIBLE. `claimable` is empty. Nothing was weakened and no inventory item was reclassified.
+`workloadGateV2` over the REAL derived inventory (155 customer-facing features at this commit) with the entries above: **pass = false**. 146 of 155 customer features have no entry (FEATURE_OMITTED); the 9 entered features (anchors of W1 to W9) are NOT_RELEASE_ELIGIBLE. `claimable` is empty. Nothing was weakened and no inventory item was reclassified.
 Why each entered workflow fails:
 - W1: STEADY_STATE_NET_NOT_POSITIVE (onboarding is a one-time task: year one only, so steady-state net is 0 by construction of the ledger) and CONTROL_COVERAGE_DEGRADED.
 - W2, W8: CONTROL_COVERAGE_DEGRADED. The gate compares control SETS: the manual baseline covers `customer-account-affiliation` (and, for W2, `drift-against-baseline`), which the shipped evidence summary itself lists as not evaluated ("Customer accounts cannot be tied to an organisation from this data"; "Baseline and drift analysis are not part of this release"). FirstTry evaluates 5 of the 7 catalogue checks in the driven run (account types, administrator groups, public project access, permission schemes, group-to-project access). A manual reviewer can look at customer-account affiliation, so FirstTry does not preserve equivalent assurance for that check: the entry is rightly rejected, not adjusted. (The drift item conflicts with the continuous drift row XP03 in the traceability matrix; this document reports what the shipped summary says.)
@@ -248,9 +245,9 @@ Why each entered workflow fails:
 - The control-set derivation: `before` = union of the controls the manual steps perform (per step, in the data file); `after` = the checks marked evaluated in the driven DOM (W1, W2, W8) or declared in the data (W9; UNVERIFIED, nothing but the declaration supports it). W2 assumes the scheduled collection evaluates the same checks as the on-demand one (the pump shares the collection code; UNVERIFIED end to end here).
 
 ## 6. First year versus steady state, and where FirstTry ADDS work
-- First year includes ONCE tasks (W1 onboarding both sides; W3 campaign creation if it were reachable). Steady state excludes them. W1 is the only workflow whose benefit is entirely first-year; its steady-state net is 0.
+- First year includes ONCE tasks (W1 onboarding both sides; W3 campaign creation). Steady state excludes them. W1 is the only workflow whose benefit is entirely first-year; its steady-state net is 0.
 - Added human work (not offset by any manual counterpart): W2 monthly check of the monitoring panel (30 s x 12 = 360 s per year; failures are shown only there, no notification channel exists); W9 identity-erasure administration (90 s per request, ASSUMED 1 per year; 5 actions: list, target, preview, type ERASE, confirm; the manual world stores no attribution so it has no such task); W1 opt-in switch (10 s once); W8 offline verification (60 s per period, a new step the manual process does not have, performed by the auditor role).
-- W6 (decisions) would have been the clearest case where FirstTry adds work: a policy requires a human decision, and FirstTry records it in a second place (the Jira ticket workflow is not replaced). Its data models 195 s per decision against 240 s manual, i.e. near-zero saving, and it is not reachable anyway.
+- W6 (decisions) would have been the clearest case where FirstTry adds work: a policy requires a human decision, and FirstTry records it in a second place (the Jira ticket workflow is not replaced). Its data models 200 s per decision (155 s to record plus 45 s to mention it in the ticket) against 240 s manual: a computed net of only 1920 s per year (about 17 percent of the manual baseline) on assumed figures, the weakest case in the set, and the only one where a small change to an estimate turns the net negative. It is reachable now.
 - Negative or zero net must be reported as such. Today the only computed zero is W1 steady state (0). No negative net is computed, but only because the FirstTry-side estimates for W2/W8/W9 are small author estimates; they are not evidence that no workflow adds work.
 - Not counted anywhere (UNKNOWN, never zero): time spent understanding results, handling findings, false positives, support contact, upgrades, and re-collection after a failure.
 
