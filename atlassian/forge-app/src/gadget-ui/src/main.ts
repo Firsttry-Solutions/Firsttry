@@ -365,6 +365,7 @@ import { renderRemediationSection } from './components/RemediationSection';
 import { wirePrivacyErasure } from './privacyErasure';
 import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
 import { mountGovernanceSections } from './governanceSections';
+import { mountGovernanceAdmin } from './governance';
 import { downloadJson, receiptFingerprintText } from './receiptDisplay';
 import { renderFirstRun } from './components/FirstRunPanel';
 import { runExport, webHasher } from './components/ExportAction';
@@ -3552,6 +3553,8 @@ async function proceedWithBoot() {
                 _ftEclMount.appendChild(_rvHost);
                 // R76d: exceptions view, management briefing reader and verification policy (render only; every call is re-authorised by the server).
                 mountGovernanceSections(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
+                // R76 final closure (GOVB): role management, remediation plans, evaluation policy and governance records (render + wiring; the server re-authorises every call).
+                mountGovernanceAdmin(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
                 // R76c: evaluation-policy update notice for administrators (render only; the server decides whether a notice exists, what is missing, who may confirm). Hidden when there is nothing to say.
                 try {
                     const _puText = (r: any, fallback: string): string => String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.message && r.message !== r.code ? r.message : (r.reasons && r.reasons[0]) || r.code))) || fallback);

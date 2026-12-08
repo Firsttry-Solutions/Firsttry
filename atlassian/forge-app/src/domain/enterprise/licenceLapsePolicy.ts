@@ -45,7 +45,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_campVerifyIntegrity_v1: 'EVIDENCE_VERIFICATION',
   // decisions
   ft_assignRole_v1: 'NEW_PAID_WORK',
-  ft_revokeRole_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_revokeRole_v1: 'FREE_FLOOR',   // R76 final closure (owner decision): revoking delegated access reduces authority, so it is available in ANY licence state (expired, inactive, stale, unknown, malformed, never licensed); only an administrator may do it
+
   ft_recordDecision_v1: 'CONTINUE_AUTHORISED_WORK',
   ft_recordApproval_v1: 'CONTINUE_AUTHORISED_WORK',
   ft_createException_v1: 'NEW_PAID_WORK',
@@ -54,6 +55,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_saveRemediation_v1: 'CONTINUE_AUTHORISED_WORK',
   ft_submitVerification_v1: 'CONTINUE_AUTHORISED_WORK',
   ft_getExceptionRegister_v1: 'EVIDENCE_ACCESS',
+  ft_listRoles_v1: 'EVIDENCE_ACCESS',
   ft_listRemediation_v1: 'EVIDENCE_ACCESS',
   ft_getItemStatus_v1: 'EVIDENCE_ACCESS',
   ft_queryHistory_v1: 'EVIDENCE_ACCESS',

@@ -129,7 +129,11 @@ function reachOf(req: Record<string, string>, dom: Drive): { r: Reach; why: stri
     case 'MANIFEST_SCHEDULED_TRIGGER': return (manifest.modules.scheduledTrigger ?? []).some((t: { key: string }) => t.key === req.key) ? { r: 'REACHABLE', why: `manifest scheduledTrigger ${req.key}` } : { r: 'NOT_REACHABLE', why: `no scheduledTrigger ${req.key}` };
     case 'DOM_CONTROL': { const k = req.id ?? req.selector; return dom.controls[k] ? { r: 'REACHABLE', why: `control ${k} present in the driven DOM` } : { r: 'NOT_REACHABLE', why: `control ${k} not present in the driven DOM` }; }
     case 'DOM_TEXT': return dom.hasText.includes(req.text) ? { r: 'REACHABLE', why: `text "${req.text}" rendered` } : { r: 'NOT_REACHABLE', why: `text "${req.text}" not rendered` };
-    case 'BRIEFING_READ_SURFACE': return /briefing/i.test(uiText) ? { r: 'REACHABLE', why: 'gadget UI source mentions a briefing surface' } : { r: 'NOT_REACHABLE', why: 'no gadget UI source reads or shows a stored briefing' };
+    case 'BRIEFING_READ_SURFACE': {   // R76 final closure: not a word search. The gadget must INVOKE the briefing resolver, IMPORT the renderer that shows its sections, and MOUNT it from the governance sections that main.ts mounts.
+      const mounts = uiSources.some((f) => /governanceSections\.ts$/.test(f) && /ft_getBriefing_v1/.test(readFileSync(f, 'utf8')) && /from '\.\/components\/BriefingPanel'/.test(readFileSync(f, 'utf8')));
+      const mainMounts = /mountGovernanceSections\(/.test(readFileSync(join(ROOT, 'src/gadget-ui/src/main.ts'), 'utf8'));
+      return mounts && mainMounts ? { r: 'REACHABLE', why: 'main.ts mounts the governance sections, which invoke ft_getBriefing_v1 and render it with BriefingPanel' } : { r: 'NOT_REACHABLE', why: 'the gadget does not invoke ft_getBriefing_v1 through a mounted BriefingPanel' };
+    }
     case 'OFFLINE_VERIFIER': return dom.packOk ? { r: 'REACHABLE', why: 'tools/verify_evidence_pack.mjs accepted the pack downloaded through the UI' } : { r: 'NOT_REACHABLE', why: `verifier rejected the pack: ${dom.packFailures.join(';')}` };
     default: return { r: 'NOT_REACHABLE', why: `unknown requirement ${req.type}` };
   }

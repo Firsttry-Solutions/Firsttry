@@ -1,0 +1,18 @@
+/**
+ * Governance administration surface owned by GOVB (R76 final closure): role management, remediation plans, evaluation policy and the governance records reads. One mount point so the gadget adds ONE call.
+ * Every panel is render + wiring only; the server re-authorises every call. A failure of one panel never blocks another (each owns its own host).
+ */
+import { mountRolesPanel } from './rolesPanel';
+import { mountRemediationPlanPanel } from './remediationPlanPanel';
+import { mountPolicyPanel } from './policyPanel';
+import { mountEvidencePanel } from './evidencePanel';
+import type { GovInvoke } from './common';
+
+export type { GovInvoke } from './common';
+export function mountGovernanceAdmin(host: HTMLElement, invoke: GovInvoke, doc: Document = document): void {
+  const mk = (id: string): HTMLElement => { const d = doc.createElement('div'); d.id = id; host.appendChild(d); return d; };
+  const mounts: Array<[string, (h: HTMLElement, i: GovInvoke, d: Document) => unknown]> = [
+    ['ft-roles-mount', mountRolesPanel], ['ft-remediation-plans-mount', mountRemediationPlanPanel], ['ft-eval-policy-mount', mountPolicyPanel], ['ft-governance-records-mount', mountEvidencePanel],
+  ];
+  for (const [id, fn] of mounts) { try { fn(mk(id), invoke, doc); } catch { const h = doc.getElementById(id); if (h) { const p = doc.createElement('p'); p.setAttribute('role', 'alert'); p.setAttribute('data-ft-state', 'ERROR'); p.textContent = 'Error: this section could not be shown. Reload the page.'; h.replaceChildren(p); } } }
+}

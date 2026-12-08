@@ -699,7 +699,7 @@
   {
    "id": "W7",
    "title": "Management reporting",
-   "anchorFeature": "resolver:ft_getReviewReport_v1",
+   "anchorFeature": "resolver:ft_getBriefing_v1",
    "controlsSource": "LISTED",
    "controls": {
     "before": [
@@ -766,6 +766,10 @@
      "classification": "EVIDENCE_ASSEMBLY",
      "humanKind": "ACTIVE_HUMAN",
      "requires": [
+      {
+       "type": "UI_KEY",
+       "key": "ft_getBriefing_v1"
+      },
       {
        "type": "BRIEFING_READ_SURFACE"
       }

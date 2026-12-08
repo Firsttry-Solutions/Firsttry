@@ -10,17 +10,13 @@
     "pattern": "row\\('debugSnapshotState', 'ADMIN', 'adminOnly', null, null, 'Diagnostic read"
    }
   },
-  "ft_assignRole_v1": {
-   "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Granting a delegated reviewer/approver role slot. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
-  },
   "ft_campAdvanceRecurrence_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Advancing a recurring campaign to its next period. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Advancing a recurring campaign to its next period. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_campAssign_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Assigning campaign items to reviewers. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Assigning campaign items to reviewers. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_campCompletion_v1": {
    "classification": "READ_NEEDED",
@@ -28,11 +24,11 @@
   },
   "ft_campCreateCampaign_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Creating a review campaign from a template (scope, reviewers, period): the entry of workflows W3-W7. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Creating a review campaign from a template (scope, reviewers, period): the entry of workflows W3-W7. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_campCreateTemplate_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Authoring a review-campaign template (controls, cadence, scope rules). PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Authoring a review-campaign template (controls, cadence, scope rules). PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_campGet_v1": {
    "classification": "READ_NEEDED",
@@ -52,7 +48,7 @@
   },
   "ft_campMaterialize_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Materialising campaign items from stored evidence. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Materialising campaign items from stored evidence. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_campProgress_v1": {
    "classification": "READ_NEEDED",
@@ -60,11 +56,11 @@
   },
   "ft_campRevise_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Revising a campaign scope with a new version. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Revising a campaign scope with a new version. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_campTransition_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Moving a campaign between lifecycle states (activate, close). PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Moving a campaign between lifecycle states (activate, close). PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_campVerifyIntegrity_v1": {
    "classification": "READ_NEEDED",
@@ -80,11 +76,7 @@
   },
   "ft_createException_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Creating an accepted-risk exception with an expiry. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
-  },
-  "ft_createPolicyVersion_v1": {
-   "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Authoring an evaluation-policy version. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Creating an accepted-risk exception with an expiry. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_diffInventory_v1": {
    "classification": "READ_NEEDED",
@@ -98,10 +90,6 @@
     "pattern": "activeJobs"
    }
   },
-  "ft_getControlEvidenceMap_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Compliance control mapping (PAID). Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
-  },
   "ft_getEnterpriseSellabilityPanels_v1": {
    "classification": "DEPRECATED",
    "justification": "Phase 5.1.8 sellability-panel builder: no gadget source invokes it (the governance panel uses ft_getEnterpriseGovernanceState_v1). The source marks it deprecated; it stays registered for an older cached bundle and no control is added.",
@@ -110,14 +98,6 @@
     "pattern": "@deprecated R76: no gadget caller"
    }
   },
-  "ft_getEvaluationPolicy_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Reads the evaluation policy in force. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
-  },
-  "ft_getExceptionRegister_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Exception register (accepted risks with expiry). Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
-  },
   "ft_getInstallMarker_v1": {
    "classification": "DIAGNOSTIC",
    "justification": "Reads the install marker from storage for support and release verification (administrator-only). No control is added.",
@@ -125,14 +105,6 @@
     "file": "src/domain/enterprise/assurance/resolverClassification.ts",
     "pattern": "row\\('ft_getInstallMarker_v1', 'ADMIN', 'adminOnly', null, null, 'Reads the install marker"
    }
-  },
-  "ft_getItemStatus_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Status of one review item. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
-  },
-  "ft_getOutcomeEvidenceRow_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Evidence row of one outcome. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
   },
   "ft_getRuntimeProof_v1": {
    "classification": "DIAGNOSTIC",
@@ -154,45 +126,21 @@
    "classification": "READ_NEEDED",
    "justification": "Lists stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
   },
-  "ft_listPolicyVersions_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Lists evaluation-policy versions. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
-  },
-  "ft_listRemediation_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Lists remediation plan records. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
-  },
-  "ft_queryHistory_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Queries the evidence chain history. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
-  },
   "ft_recordApproval_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Second-person approval of a decision (separation of duties). PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Second-person approval of a decision (separation of duties). PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_recordDecision_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Recording a review decision (accept risk, plan remediation, false positive, defer) with a bounded justification. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Recording a review decision (accept risk, plan remediation, false positive, defer) with a bounded justification. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_renewException_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Renewing an exception before expiry. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Renewing an exception before expiry. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_revokeException_v1": {
    "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Revoking an exception. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
-  },
-  "ft_revokeRole_v1": {
-   "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Revoking a delegated role slot. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
-  },
-  "ft_saveRemediation_v1": {
-   "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Saving a remediation plan record for a finding. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
-  },
-  "ft_selectEvaluationPolicy_v1": {
-   "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Selecting the evaluation-policy version used by scheduled evaluation. PAID, person-attributed write: needs a guided form with validation and an identity-persistence decision, not a bare button; not built (owner decision on scope and exposure)."
+   "justification": "Revoking an exception. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
   },
   "ft_setUiBuildSha_v1": {
    "classification": "INTERNAL_MAINTENANCE",

@@ -162,6 +162,24 @@ export function enterpriseClassificationRows(modules: readonly EnterpriseResolve
   return rows;
 }
 
+/**
+ * UI transport envelope. The gadget's invoke wrapper adds `ui_req_id` and `correlation_id` to EVERY payload (log correlation only; they carry no request content, no authority and no identity). Most enterprise
+ * handlers read their payload STRICTLY (an unknown field is refused so that a smuggled `actor`, `roles` or `license` is never ignored), so without this step every strict key refuses every real gadget call.
+ * The four envelope names are removed once, here, for every key, and ONLY when the value is a short string; anything else (another field, an envelope name carrying an object or a long string) reaches the
+ * strict reader unchanged and is refused there. The stripped request is what the guard, the central authorisation and the handler all see.
+ */
+export const UI_ENVELOPE_FIELDS: readonly string[] = Object.freeze(['ui_req_id', 'correlation_id', 'uiReqId', 'correlationId']);
+export function stripUiEnvelope<T>(request: T): T {
+  const r = request as { payload?: unknown } | null | undefined;
+  const p = r && typeof r === 'object' ? r.payload : undefined;
+  if (!p || typeof p !== 'object' || Array.isArray(p) || ![Object.prototype, null].includes(Object.getPrototypeOf(p))) return request;
+  const src = p as Record<string, unknown>;
+  if (!UI_ENVELOPE_FIELDS.some((k) => Object.prototype.hasOwnProperty.call(src, k) && typeof src[k] === 'string' && (src[k] as string).length <= 128)) return request;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(src)) if (!(UI_ENVELOPE_FIELDS.includes(k) && typeof src[k] === 'string' && (src[k] as string).length <= 128)) out[k] = src[k];
+  return { ...(r as object), payload: out } as T;
+}
+
 /** Validates every module, then defines every key through the shared guard. With an empty list it defines nothing and touches nothing (the shipped behaviour). */
 export function registerEnterpriseModules(resolver: ResolverLike, modules: readonly EnterpriseResolverModule[], depsOrProvider: EnterpriseDeps | (() => EnterpriseDeps), guardHooks: Pick<GuardDeps, 'audit' | 'onError'> = {}): string[] {
   const problems = validateEnterpriseModules(modules);
@@ -185,7 +203,8 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
       deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,
       ...(authority ? { authz: { adminCheck: authority.adminCheck, entitlement: classifyEntitlement(readLicenseSnapshot(deps.license.read(request)), deps.clock.nowMs()).state } } : {}),
     });
-    resolver.define(key, guard(key, c.capability, bound, c.feature ? { feature: c.feature } : {}));
+    const guarded = guard(key, c.capability, bound, c.feature ? { feature: c.feature } : {});
+    resolver.define(key, ((request: unknown, ...rest: unknown[]) => (guarded as (...a: unknown[]) => unknown)(stripUiEnvelope(request), ...rest)) as never);
     defined.push(key);
   }
   return defined;
