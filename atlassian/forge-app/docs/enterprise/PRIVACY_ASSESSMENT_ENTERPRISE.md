@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-18 elements. Classification: MCB 10, NON_BLOCKING 8.
+19 elements. Classification: MCB 10, NON_BLOCKING 9.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -46,6 +46,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-15 | Collection control data (job records, installation control record, kill-switch flags) and campaign template versions | POSSIBLY_PERSONAL_CUSTOMER_TEXT | NON_BLOCKING | ADMINISTRATOR |
 | DE-18 | Governance-by-exception ledger (R72): finding ledger buckets, run manifests, latest-run outputs, human escalation records | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-19 | Remediation link ledger (R72): Jira issue ids linked to a finding, bounded status-category snapshots, resolution events | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
+| DE-20 | Deletion receipt (R76): counts-only, content-hashed record of what a deletion or erasure did | NOT_STORED | NON_BLOCKING | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
 
@@ -247,7 +248,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 - What it is: One record per person-made governance record: the record id, the per-install pseudonym (HMAC-SHA256 under a per-install secret in Forge secret storage, first 16 hex) and a random nonce. No raw account id, name, e-mail or avatar is stored anywhere. Written only when ENTERPRISE_IDENTITY_PERSISTENCE is ON (default OFF; hosted use only on owner-controlled staging accounts).
 - Personal data: UNRESOLVED_PSEUDONYM
-- Classification: MCB. Condition: Treated as personal data (the app holds the key and can re-identify). Real use stays blocked until the owner approves a staging candidate at an exact SHA; no production persistence, no customer data, no public claim. Limit: governance records still carry the pseudonym in their actor field, so erasing a link does not yet unattribute a record.
+- Classification: MCB. Condition: Treated as personal data (the app holds the key and can re-identify). Real use stays blocked until the owner approves a staging candidate at an exact SHA; no production persistence, no customer data, no public claim. R76 erasure (src/infra/enterprise/remediationActorErasure.ts, tests/domain/enterprise/remediationHistory/erasure.test.ts) removes one pseudonym, or all, from the links, from the actor field of every governance record (the actor is outside the content hash, so hashes and chains stay valid) and from the remediation ledger. Limits: the pseudonym inside a hashed payload (campaign assignee and approver refs) is NOT erased by it; audit events already emitted, platform logs and backups are outside the app; proven on in-memory doubles only, not on a hosted installation.
 - Key families: ACTOR_LINK
 - Where stored: KVS family ACTOR_LINK (ft:gov:v1:actlink:); the secret in Forge secret storage key ft:gov:v1:actsec:1 (never a KVS value).
 - Retention: Audit-period class (365 days at most); the secret is kept while any link or record depends on it and is deleted by the FULL delete-all.
@@ -289,7 +290,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 - What it is: One versioned record per review item: the ids of the Jira issues linked to the finding (explicit marker, automatic strong match, or human confirmation), the signal CODES of an automatic link, rejected issue ids, bounded status-category and resolved-flag snapshots, resolution events with an evidence hash, and for a human confirmation the per-install actor pseudonym. It never stores an issue key, summary, status name, description or any Jira text.
 - Personal data: UNRESOLVED_PSEUDONYM
-- Classification: MCB. Condition: The pseudonym is written only for a human confirmation, which needs identity persistence (default OFF, owner approval required, as DE-17). Issue ids are not personal data. Residual disclosure: the existence of a link is shown to a viewer who cannot read the issue as "a corrective task may exist that you cannot see"; nothing else is shown to them.
+- Classification: MCB. Condition: The pseudonym is written only for a human confirmation, which needs identity persistence (default OFF, owner approval required, as DE-17). Issue ids are not personal data. R76: the pseudonym of the confirming person is erased from every ledger cell (per-item, shared finding-scope, seed and pending cells) by the erasure tool, so it cannot be re-seeded or re-anchored; the history events keep only an irreversible commitment once the link is gone. Residual disclosure: the existence of a link is shown to a viewer who cannot read the issue as "a corrective task may exist that you cannot see"; nothing else is shown to them.
 - Key families: REMEDIATION_LINK, REMEDIATION, LINEAGE_HEAD
 - Where stored: KVS family REMEDIATION_LINK (ft:gov:v1:rdl:<review item id>), versioned compare-and-set in the governance entity; R74 history: REMEDIATION records and the remediation LINEAGE_HEAD in the governance entity, written in one conditional transaction.
 - Retention: Audit-period class (365 days at most) through the TTL of the entity cell. Removed by delete-all (see Deletion). History records are bounded to 200 events per review item; beyond that new events are refused, never truncated.
@@ -298,4 +299,18 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Who can read: Server code only; a person sees task content solely from a fresh read made as that person.
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.
+
+## DE-20 Deletion receipt (R76): counts-only, content-hashed record of what a deletion or erasure did
+
+- What it is: Operation kind, scope (authorised run count), per-family record COUNTS before and after, a verdict per family, unresolved limitations, fixed statements, a UTC time and a SHA-256 content hash of the body. No key, record id, run id, value, actor reference or account id.
+- Personal data: NOT_STORED
+- Classification: NON_BLOCKING. Condition: None: it is built from counts and static family names only (tests/runtime/deletionReceiptR76.test.ts scans the serialised receipt for every seeded identifier). Decision: for COMPLETE deletion the receipt is RETURNED to the authorised administrator as a downloadable document and is NOT persisted, because a stored receipt after complete deletion would itself be a new stored record. Only the before-counts (a small map of family name to integer) travel inside the existing confirmation record (10 minutes) and deletion job record (deleted when the job closes); no new key family exists.
+- Key families: none (not stored under an enterprise key family by this branch)
+- Where stored: Not stored by the app. Held by the administrator who downloads it. The before-counts sit only in the existing temporary confirmation and job records.
+- Retention: Outside the app after download; the app cannot reissue a lost receipt (a repeated deletion run yields a fresh receipt whose before-counts reflect the then-current, possibly empty, storage).
+- Deletion: Not applicable inside the app (nothing stored). The administrator controls the downloaded file.
+- Export: Returned in the deletion response; not part of the evidence pack.
+- Who can read: The authorised administrator who ran the deletion.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Only as the file the administrator downloads. The content hash detects later alteration; it is not a signature and does not prove platform-level deletion.
 

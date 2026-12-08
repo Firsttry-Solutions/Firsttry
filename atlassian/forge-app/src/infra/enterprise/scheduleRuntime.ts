@@ -160,7 +160,13 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
 
   const assessment = classifyEntitlement(readLicenseFromRequest({ context: { license: d.licenseRaw } }), now);
   const gate = scheduledRunGate({ serverContext: { license: d.licenseRaw }, nowMs: now, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 } });
-  if (!gate.run) { await writeSkippedUnlicensed(d.kv, now); return report('UNLICENSED'); }
+  if (!gate.run) {
+    await writeSkippedUnlicensed(d.kv, now);
+    // R76: licence lapse stops PAID work only. The free-floor integrity steps (history reconciliation, draft recovery, exception expiry) still run: runPumpMaintenance skips every PAID step on this state.
+    // No collection is admitted, no job is woken, no Jira call is made on this path.
+    const maintenance = d.maintenance ? await d.maintenance(assessment.state) : undefined;
+    return report('UNLICENSED', maintenance ? { maintenance } : {});
+  }
   if (await d.deletionInProgress()) return report('DELETION_IN_PROGRESS');
 
   const audit: AuditEvent[] = [];

@@ -7,6 +7,13 @@ import { runScheduledPump } from '../infra/enterprise/scheduleRuntime';
 import type { CollectionPorts } from '../infra/enterprise/collectionRuntime';
 import type { EntitlementState } from '../domain/enterprise/sharedContracts';
 import { createSystemAuthority, runPumpMaintenance } from '../infra/enterprise/pumpMaintenance';
+import { kvs, Filter, FilterConditions } from '@forge/kvs';
+import { randomBytes } from 'crypto';
+import { forgeCollectionPorts } from '../infra/enterprise/collectionForge';
+import { createForgeGovernanceStore } from '../infra/enterprise/governanceStore';
+import { createCampaignKv } from '../infra/enterprise/campaignKv';
+import { createEphemeralSealingKeyProvider, createInvocationSealer } from '../infra/enterprise/sealer';
+import { normalizeInstallation } from '../domain/enterprise/assurance/authorize';
 
 export function createScheduledHandler(portsFor: (context: unknown) => CollectionPorts, maintenanceFor?: (ports: CollectionPorts, context: unknown) => ((entitlement: EntitlementState) => Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>)) {
   return async (_event: unknown, context: unknown) => {
@@ -17,18 +24,15 @@ export function createScheduledHandler(portsFor: (context: unknown) => Collectio
   };
 }
 
-/** Production maintenance: governance cells over the entity transactions, campaign records over the entity-routed KvStore (R67). */
+/**
+ * Production maintenance: governance cells over the entity transactions, campaign records over the entity-routed KvStore (R67). R76: the modules are bound with static imports (was lazy `require`) so the
+ * shipped `handler` export can be entered by tests with `@forge/kvs` / `@forge/api` replaced (the lazy require bypassed the module graph and could not be exercised outside the Forge bundler).
+ */
 const productionMaintenance = (ports: CollectionPorts, context: unknown) => (entitlement: EntitlementState) => {
-  const { kvs, Filter, FilterConditions } = require('@forge/kvs') as typeof import('@forge/kvs');
-  const { createForgeGovernanceStore } = require('../infra/enterprise/governanceStore') as typeof import('../infra/enterprise/governanceStore');
-  const { createCampaignKv } = require('../infra/enterprise/campaignKv') as typeof import('../infra/enterprise/campaignKv');
-  const { createEphemeralSealingKeyProvider, createInvocationSealer } = require('../infra/enterprise/sealer') as typeof import('../infra/enterprise/sealer');
-  const { normalizeInstallation } = require('../domain/enterprise/assurance/authorize') as typeof import('../domain/enterprise/assurance/authorize');
-  const { randomBytes } = require('crypto') as typeof import('crypto');
   const c = (context ?? {}) as { cloudId?: unknown; installContext?: unknown };
   const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));   // per-invocation CSPRNG key; nothing persisted
   const system = createSystemAuthority({ sealer, tenantId: normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext), invocationId: sealer.seal('invocation-id:v1').slice(0, 32), clock: ports.clock });
   return runPumpMaintenance({ system, kv: ports.kv, clock: ports.clock, entitlement, governance: createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }), campaigns: createCampaignKv(ports.kv) });
 };
 
-export const handler = createScheduledHandler((context) => (require('../infra/enterprise/collectionForge') as typeof import('../infra/enterprise/collectionForge')).forgeCollectionPorts(context), productionMaintenance);
+export const handler = createScheduledHandler(forgeCollectionPorts, productionMaintenance);

@@ -1,4 +1,4 @@
-# Hosted persistence and complete-deletion test plan (R74; NOT executed)
+# Hosted persistence and complete-deletion test plan (R74; NOT executed; R76 receipt added)
 
 Status: plan only. Authorised environment: Forge STAGING with a synthetic test site. Needs exact-SHA owner approval naming environment, SHA, site and product. No production deploy, billing, scope, manifest or spend change. Facts about what deletion covers today: see PRIVACY_ASSESSMENT_ENTERPRISE.md (DE-18, DE-19) and tests/runtime/governanceDeletionR74.test.ts.
 
@@ -25,3 +25,14 @@ Every family and entity cell present in step 3 is absent in step 7, or each surv
 
 ## Safety
 Staging only; synthetic data; no customer data; no secrets or identifiers in logs; no code change during the run; stop and report on any unexpected write outside the plan.
+
+## Deletion receipt (R76, implemented; proven with test doubles only)
+What exists: after a terminal result the shipped tool re-enumerates the storage population (every `KEY_FAMILIES` prefix, the `ftgov` cell prefixes of `GOVERNANCE_ENTITY_PREFIXES`, the `ftjob` entity families, the legacy evidence keys of `DELETION_COVERAGE`, the per-install secret) through the real KvStore adapter and RETURNS a receipt (`receipt` field of the response): operation, scope, per-family COUNTS before and after, verdict, unresolved limitations, UTC time, SHA-256 content hash. Source: `src/domain/enterprise/deletionReceipt.ts`, `src/infra/enterprise/deletionVerification.ts`, wrapper `runBatch` in `src/resolvers/ft_deleteSnapshots_v1.ts`. Identity erasure uses `buildIdentityErasureReceipt` (accepts erasure result summaries; `actorErasure.ts` is unchanged and not yet wired to a resolver, so no hosted erasure receipt is issued today).
+Persistence decision: the receipt is NOT persisted. A stored receipt after complete deletion would be a new stored record. Selective deletion also persists nothing. The only stored addition is a counts-only before-map in the existing confirmation (10 min) and job records. Consequence: a lost receipt cannot be reissued; a repeat run produces a fresh receipt with before-counts that reflect the then-current storage.
+Behaviour: `DELETED` is only returned when every enumerated family is empty after the pass. Records that remain or were written during the deletion, or a family that cannot be listed, downgrade the result to `DELETED_IDENTIFIED` (`POST_DELETION_VERIFICATION_INCOMPLETE`) and are listed in the receipt (re-run required). `ftlock` (lease, no evidence) is not enumerated and keys outside every registered prefix cannot be discovered: both are stated in `scopeNotes`. A legacy-only selective tranche gets no receipt.
+Hash: detects later alteration of the document. It is not a signature, does not authenticate the issuer and does not prove the platform removed the data.
+Hosted step to add to the procedure above (NOT executed): in step 6 save the returned `receipt`; in step 7 compare its per-family counts with the independent enumeration; require `result: ALL_ENUMERATED_FAMILIES_EMPTY`, and verify the hash with `verifyDeletionReceipt`.
+
+### Public claims
+ALLOWED now (each is true of the code and test doubles): the deletion tool returns a downloadable, tamper-evident, counts-only receipt stating scope, per-family counts before and after, and unresolved limitations; it contains no stored keys, identifiers or personal data; the app does not keep a copy; complete deletion is reported only after an independent re-listing finds the registered storage families empty (including the remediation link ledger cells, now covered by `GOVERNANCE_ENTITY_PREFIXES`).
+NOT allowed until the hosted run above passes: any statement that deletion was verified on a real Forge installation; "all stored evidence is deleted" or "complete deletion guaranteed"; that the receipt proves deletion at platform level or is a signed/certified attestation; that platform backups or replicas are deleted; that identity erasure is available to customers with a receipt (no resolver exposes it); anything about uninstall data removal (Atlassian-controlled, unverified).
