@@ -139,7 +139,7 @@
     "chunks": 69,
     "datasetManifests": 2,
     "runManifests": 1,
-    "storedBytes": 697941,
+    "storedBytes": 698129,
     "maxInvocationMs": 12742,
     "invocations": 38
    },
@@ -199,7 +199,7 @@
     "chunks": 317,
     "datasetManifests": 2,
     "runManifests": 1,
-    "storedBytes": 3028836,
+    "storedBytes": 3029024,
     "maxInvocationMs": 16002,
     "invocations": 168
    },
