@@ -104,15 +104,15 @@ describe('R75 machine-observed verification (system step V)', () => {
     const r = await direct(s, { caps: only as never, policy: async () => humanPolicy() });
     expect(stepV(r).detail).toMatch(/HUMAN_VERIFICATION_NEEDED=1/); expect(await vers(s), 'nothing recorded for a policy that requires a person').toHaveLength(0);
     expect(currentRemediation(await ledger(s)) && payloadOf<RemediationPayload>(currentRemediation(await ledger(s))!).status).toBe('OPEN');
-    const need = await listHumanVerificationNeeded({ kv: a.rt.kv, governance: a.governance as never }); expect(need).toHaveLength(1); expect(need[0]).toMatchObject({ reviewItemId: s.itemId, candidateSnapshotId: run2 });
+    const need = await listHumanVerificationNeeded({ kv: a.rt.kv, governance: a.governance as never, clock: a.rt.ports.clock, config: humanPolicy() }); expect(need).toHaveLength(1); expect(need[0]).toMatchObject({ reviewItemId: s.itemId, candidateSnapshotId: run2 });
     await a.rt.world.advance(61_000); const w0 = a.rt.world.meter.kvs.writes; await direct(s, { caps: only as never, policy: async () => humanPolicy() }); expect(a.rt.world.meter.kvs.writes - w0, 'idempotent').toBeLessThanOrEqual(0);
-    expect(await listHumanVerificationNeeded({ kv: a.rt.kv, governance: a.governance as never })).toHaveLength(1);
+    expect(await listHumanVerificationNeeded({ kv: a.rt.kv, governance: a.governance as never, clock: a.rt.ports.clock, config: humanPolicy() })).toHaveLength(1);
     const h = await s.g('ft_submitVerification_v1', 'remmgr', { reviewItemId: s.itemId, candidateSnapshotId: run2 }); expect(h).toMatchObject({ ok: true });
     const hv = (await vers(s)); expect(hv).toHaveLength(1);
-    expect(hv[0].actor.kind).toBe('PSEUDONYM'); expect(verificationModeOf(hv[0])).toBe('HUMAN_ATTESTED');
+    expect(hv[0].actor.kind).toBe('PSEUDONYM'); expect(verificationModeOf(hv[0])).toBe('HUMAN_ATTESTED_IDENTITY_RETAINED');
     expect(satisfiesAttestation(hv[0], 'HUMAN_REQUIRED')).toBe(true);
-    expect(await listHumanVerificationNeeded({ kv: a.rt.kv, governance: a.governance as never }), 'a person decided: no longer needed').toHaveLength(0);
-    const st = (await a.call('ft_getItemStatus_v1', { reviewItemId: s.itemId }, who('admin'))).data; expect(st.verification).toMatchObject({ mode: 'HUMAN_ATTESTED', modeLabel: 'Verified by a person' });
+    expect(await listHumanVerificationNeeded({ kv: a.rt.kv, governance: a.governance as never, clock: a.rt.ports.clock, config: humanPolicy() }), 'a person decided: no longer needed').toHaveLength(0);
+    const st = (await a.call('ft_getItemStatus_v1', { reviewItemId: s.itemId }, who('admin'))).data; expect(st.verification).toMatchObject({ mode: 'HUMAN_ATTESTED_IDENTITY_RETAINED', modeLabel: 'Verified by a person' });
     // the step never overwrites a human attestation with a machine record, not even on a later run that again shows the finding gone
     await s.collectAgain('av-collect-0003'); const r2 = await direct(s, { caps: only as never }); expect(stepV(r2).detail).toMatch(/ALREADY_VERIFIED=1/); expect(await vers(s)).toHaveLength(1);
   }, 300000);
@@ -121,8 +121,8 @@ describe('R75 machine-observed verification (system step V)', () => {
     const s = await setup(); s.fix(); await s.collectAgain('av-collect-0002'); await direct(s, { caps: only as never });
     const [m] = await vers(s); expect(verificationModeOf(m)).toBe('MACHINE_OBSERVED');
     expect(satisfiesAttestation(m, 'HUMAN_REQUIRED')).toBe(false); expect(satisfiesAttestation(m, 'MACHINE_OBSERVED_ALLOWED')).toBe(true);
-    const forgedHuman = { ...m, payload: { ...(m.payload as object), verificationMode: 'HUMAN_ATTESTED' } } as never; expect(verificationModeOf(forgedHuman), 'a system actor can never carry the human mode').toBe('INCONSISTENT'); expect(satisfiesAttestation(forgedHuman, 'HUMAN_REQUIRED')).toBe(false);
-    const forgedMachine = { ...m, actor: { kind: 'PSEUDONYM', ref: 'ap1_0123456789abcdef' } } as never; expect(verificationModeOf(forgedMachine), 'a person actor can never carry the machine mode').toBe('INCONSISTENT');
+    const forgedHuman = { ...m, payload: { ...(m.payload as object), verificationMode: 'HUMAN_ATTESTED' } } as never; expect(verificationModeOf(forgedHuman), 'a system actor can never carry the human mode').toBe('INVALID_INCONSISTENT'); expect(satisfiesAttestation(forgedHuman, 'HUMAN_REQUIRED')).toBe(false);
+    const forgedMachine = { ...m, actor: { kind: 'PSEUDONYM', ref: 'ap1_0123456789abcdef' } } as never; expect(verificationModeOf(forgedMachine), 'a person actor can never carry the machine mode').toBe('INVALID_INCONSISTENT');
     expect(attestationRequirementOf(DEFAULT_DECISION_CONFIG, 'HIGH')).toBe('MACHINE_OBSERVED_ALLOWED'); expect(attestationRequirementOf(humanPolicy(), 'HIGH')).toBe('HUMAN_REQUIRED'); expect(attestationRequirementOf(humanPolicy(), null)).toBe('HUMAN_REQUIRED');
     expect(validateDecisionConfig({ ...DEFAULT_DECISION_CONFIG, verificationAttestation: { humanRequiredPriorities: ['BOGUS'] } }).ok).toBe(false);
     expect(validateDecisionConfig(humanPolicy()).ok).toBe(true);

@@ -88,6 +88,8 @@ export function createFakeKvs(backing: () => Backing) {
     for (const e of a) if (e.t <= cutoff) seen = e;
     return seen ? (seen.exists ? seen.value : undefined) : undefined;
   };
+  const entityKeys = new Map<string, Set<string>>();   // R76: entity listing (query), like the real @forge/kvs; lets the deletion tool enumerate and verify entity families
+  const trackE = (full: string, present: boolean) => { const m = /^__entity__:([^:]+):(.*)$/s.exec(full); if (!m) return; const set = entityKeys.get(m[1]) ?? new Set<string>(); entityKeys.set(m[1], set); if (present) set.add(m[2]); else set.delete(m[2]); };
   const calls = { set: [] as Array<{ key: string; options?: any }>, delete: [] as string[], batchDelete: 0 };
   const exists = async (k: string) => { const v = await backing().get(k); return v !== undefined && v !== null; };
   const existsError = () => Object.assign(new Error('Key already exists'), { code: 'KEY_ALREADY_EXISTS', responseDetails: { status: 409 } });
@@ -133,9 +135,17 @@ export function createFakeKvs(backing: () => Backing) {
           validateEntityValue(name, value);
           calls.set.push({ key: k(key), options: o });
           if (o?.keyPolicy === 'FAIL_IF_EXISTS' && (await exists(k(key)))) throw existsError();
-          await backing().set(k(key), value); await record(k(key));
+          await backing().set(k(key), value); await record(k(key)); trackE(k(key), true);
         }),
-        delete: (key: string) => atomic(async () => { await backing().delete(k(key)); await record(k(key)); }),
+        delete: (key: string) => atomic(async () => { await backing().delete(k(key)); await record(k(key)); trackE(k(key), false); }),
+        query: () => {
+          let limit = 10; let cursor: string | undefined;
+          const q: any = { index: () => q, where: () => q, sort: () => q, limit: (n: number) => { limit = n; return q; }, cursor: (c: string) => { cursor = c; return q; },
+            getMany: async () => { const all = [...(entityKeys.get(name) ?? [])].sort(); const rows = cursor === undefined ? all : all.filter((x) => x > cursor!); const page = rows.slice(0, limit); const out = [];
+              for (const key of page) { const value = await backing().get(k(key)); if (value !== undefined && value !== null && typeof value === 'object') out.push({ key, value }); }
+              return { results: out, nextCursor: rows.length > limit ? page[page.length - 1] : undefined }; } };
+          return q;
+        },
       };
     },
     transact: () => {
@@ -151,8 +161,8 @@ export function createFakeKvs(backing: () => Backing) {
           for (const c of checks) { const cur = await backing().get(name(c.entity, c.key)); if (cur === undefined || cur === null || !holds(cur, c.entity.conditions)) throw fail(); }
           for (const x of [...sets, ...deletes]) { if (x.entity?.conditions) { const cur = await backing().get(name(x.entity, x.key)); if (!holds(cur, x.entity.conditions)) throw fail(); } }
           if (sets.length + deletes.length + checks.length > 25) throw Object.assign(new Error('Too many operations'), { code: 'TOO_MANY_OPERATIONS' });
-          for (const x of sets) { validateEntityValue(x.entity?.entityName, x.value); const n = name(x.entity, x.key); calls.set.push({ key: n, options: x.options }); await backing().set(n, x.value); await record(n); if (!x.entity) { keys.add(n); if (x.options?.ttl) expire.set(n, new Date(Date.now() + x.options.ttl.value * UNIT[x.options.ttl.unit]).toISOString()); else expire.delete(n); } }
-          for (const x of deletes) { const n = name(x.entity, x.key); calls.delete.push(n); await backing().delete(n); await record(n); keys.delete(n); expire.delete(n); }
+          for (const x of sets) { validateEntityValue(x.entity?.entityName, x.value); const n = name(x.entity, x.key); calls.set.push({ key: n, options: x.options }); await backing().set(n, x.value); await record(n); trackE(n, true); if (!x.entity) { keys.add(n); if (x.options?.ttl) expire.set(n, new Date(Date.now() + x.options.ttl.value * UNIT[x.options.ttl.unit]).toISOString()); else expire.delete(n); } }
+          for (const x of deletes) { const n = name(x.entity, x.key); calls.delete.push(n); await backing().delete(n); await record(n); trackE(n, false); keys.delete(n); expire.delete(n); }
         }),
       };
       return b;

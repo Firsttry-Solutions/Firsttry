@@ -299,6 +299,21 @@ export class FakeKvs {
           return self.write('entitySet', 'entitySet', [`entity:${name}:${key}`], self.bytesOf(value), () => { pre = setRecord(self.entity(name), key, value, o, name); }, () => { self.entity(name).set(key, pre!.next); });
         },
         delete: (key: string) => self.write('entityDelete', 'entityDelete', [`entity:${name}:${key}`], 0, () => undefined, () => { self.entity(name).delete(key); }),
+        // R76: entity listing (like the real @forge/kvs entity query). The index/where clauses are accepted and ignored (all keys of the entity, key-ordered, paged by cursor): the
+        // product adapter filters by prefix afterwards. Lets the deletion tool enumerate and verify entity families, as it can on a real installation.
+        query: () => {
+          let lim = 10; let after: string | undefined;
+          const q: any = {
+            index: () => q, where: () => q, sort: () => q,
+            limit: (n: number) => { lim = n; return q; }, cursor: (c: string) => { after = c; return q; },
+            getMany: async () => self.read('query', [`entity:${name}:`], () => {
+              const keys = [...self.entity(name).keys()].sort(); const rows = after === undefined ? keys : keys.filter((k) => k > after!); const page = rows.slice(0, lim);
+              const results = page.map((key) => ({ key, value: JSON.parse(self.entity(name).get(key)!.json) }));
+              return { value: { results, nextCursor: rows.length > lim ? page[page.length - 1] : undefined }, bytes: 0 };
+            }),
+          };
+          return q;
+        },
       }),
       transact: () => {
         const sets: Array<{ key: string; value: unknown; entity?: any; options?: any }> = [];

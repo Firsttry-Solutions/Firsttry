@@ -41,7 +41,7 @@ const DAY = 86_400_000;
 export const SOURCE_CAPABILITY = { EVIDENCE: 'VIEW_EVIDENCE', GOVERNANCE: 'VIEW_CAMPAIGNS', AUDIT: 'VIEW_AUDIT_HISTORY' } as const satisfies Record<string, Capability>;
 const TITLES: Record<SectionId, string> = {
   WHAT_CHANGED: 'What changed since the previous briefing', WHAT_MATTERS_NOW: 'What matters now', HANDLED_AUTOMATICALLY: 'What was handled automatically',
-  UNRESOLVED: 'What remains unresolved', NEEDS_HUMAN_AUTHORITY: 'Decisions that need human authority',
+  UNRESOLVED: 'What remains unresolved', NEEDS_HUMAN_AUTHORITY: 'Decisions that need human authority', AWAITING_INDEPENDENT_VERIFICATION: 'Decisions awaiting independent verification',
 };
 
 export interface GenerateInput {
@@ -91,6 +91,7 @@ export async function generateBriefing(i: GenerateInput): Promise<GenerateResult
   const rems = await read(has('VIEW_CAMPAIGNS'), () => r.decisions.remediation());
   const autos = await read(has('VIEW_AUDIT_HISTORY'), () => r.automatic.actions(since));
   const ledger = await read(has('VIEW_EVIDENCE') && !!r.ledger, () => r.ledger!.exceptions());
+  const hver = await read(has('VIEW_CAMPAIGNS'), async () => (r.humanVerification ? r.humanVerification.needed() : { available: false as const, reason: 'READER_NOT_WIRED' as const }));
 
   const projectOk = async (projectId: string): Promise<boolean> => {
     if (i.audience.kind === 'ADMIN') return true;
@@ -211,6 +212,17 @@ export async function generateBriefing(i: GenerateInput): Promise<GenerateResult
     ];
     const s = await finish('NEEDS_HUMAN_AUTHORITY', [decs, excs, rems, camps, ...L()], items, ['The briefing names the role slot that holds each authority; it does not assign work or notify anyone.']);
     sections.push({ ...s, notCovered: [...s.notCovered, ...tail()] });
+  }
+  // AWAITING_INDEPENDENT_VERIFICATION (R76): the prepared machine evidence and only the remaining decision; a machine observation is never counted as an attestation. Counts and references only; per-viewer filtering at view time.
+  {
+    const hv = hver.state === 'OK' ? hver.value : null;
+    const items: Item[] = hv ? cap(CG, hv.rows.map(x => ({ rank: [x.state === 'AWAITING_ATTESTATION' ? 0 : 1, x.reviewItemId], text: x.state === 'AWAITING_ATTESTATION'
+      ? `Item ${x.reviewItemId} awaits independent human verification: FirstTry observed the finding absent in snapshot ${x.evidence.recordId} (collected ${x.collectedAtUtc}); the remaining decision is a person's attestation.`
+      : `Item ${x.reviewItemId} needs independent human verification but its prepared evidence (snapshot ${x.evidence.recordId}, collected ${x.collectedAtUtc}) is no longer fresh; it cannot be attested until fresh evidence is collected.`, roleSlot: DELEGATED_CAPABILITY_ROLE.MANAGE_REMEDIATION ?? null, ev: [x.evidence], projectId: x.projectId, page: 'REMEDIATION' as PageKind }))) : [];
+    const cover = ['A machine observation of an absent finding is not an independent human attestation and is never counted as one.', 'Each entry was revalidated when the briefing was made (recurrence, freshness, policy, attestation); later changes appear in the next briefing and in the live list.'];
+    if (hv) { cover.push(`${hv.total} item(s) await independent verification at generation time.`); if (hv.incomplete) cover.push(`The enumeration was incomplete (${hv.incompleteReasons.join(', ')}); the count is a lower bound.`); }
+    if (hver.state === 'NOT_AVAILABLE') cover.push('The list of items awaiting independent verification could not be read for this briefing.');
+    const s = await finish('AWAITING_INDEPENDENT_VERIFICATION', [hver], items, cover); sections.push({ ...s, notCovered: [...s.notCovered, ...tail()] });
   }
   const fitted = fitToBudget(sections);
 
