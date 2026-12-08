@@ -31,6 +31,7 @@ import { CAMPAIGN_HEAD_PREFIX } from '../../domain/enterprise/campaigns/service'
 import { createCompositeEvidenceReader, type EvidenceReader } from './campaignEvidence';
 import { advanceDueRecurrences } from '../../resolvers/enterprise/modules/campaigns';
 import { reconcileHistoryStep } from './historyPumpStep';
+import { priorityIndexBackfillStep, memoizeCampaignListing } from './priorityIndexBackfillStep';
 import { autoVerificationStep, readHumanVerificationList } from './autoVerificationStep';
 import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
 
@@ -59,6 +60,8 @@ export interface PumpMaintenancePorts {
   readonly describeRun?: GovernanceStepPorts['describeRun'];
   /** Lease window after which a DRAFT publication is reconciled (default 10 minutes). */
   readonly leaseWindowMs?: number;
+  /** R76c: asked before the priority-index backfill reads or writes anything and again before every write (absent: the step is skipped, fail closed). */
+  readonly deletionInProgress?: () => Promise<boolean>;
 }
 export type StepResult = { readonly step: string; readonly status: 'DONE' | 'SKIPPED' | 'FAILED'; readonly detail: string };
 
@@ -74,6 +77,7 @@ export const PUMP_STEP_TIERS = Object.freeze({
   'D.reevaluateAfterCollection': Object.freeze({ capability: 'SYSTEM_REEVALUATE', tier: 'PAID' }),                          // evaluation of verified outcomes against new evidence
   'H.reconcileRemediationHistory': Object.freeze({ capability: 'SYSTEM_RECONCILE_REMEDIATION_HISTORY', tier: 'FREE_FLOOR' }), // integrity healing of existing history, no Jira, no new judgement
   'P.privacyMaintenance': Object.freeze({ capability: 'SYSTEM_PRIVACY_MAINTENANCE', tier: 'FREE_FLOOR' }),                 // R76 B: resume an interrupted identity erasure; default-off reporting poll. Never licence-gated
+  'P.backfillPriorityIndex': Object.freeze({ capability: 'SYSTEM_BACKFILL_PRIORITY_INDEX', tier: 'FREE_FLOOR' }),           // R76c: derives a cache of ordering facts from existing item records only: no Jira, no collection
   'V.recordObservedVerification': Object.freeze({ capability: 'SYSTEM_RECORD_OBSERVED_VERIFICATION', tier: 'PAID' }),
   'E.evaluateExceptions': Object.freeze({ capability: 'SYSTEM_EVALUATE_EXCEPTIONS', tier: 'PAID' }),
   'B.generateBriefings': Object.freeze({ capability: 'SYSTEM_GENERATE_BRIEFINGS', tier: 'PAID' }),
@@ -149,7 +153,7 @@ export function memoizeReads(kv: KvStore): KvStore {
 }
 
 export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<StepResult[]> {
-  const p: PumpMaintenancePorts = { ...p0, kv: memoizeReads(p0.kv) };
+  const p: PumpMaintenancePorts = { ...p0, kv: memoizeReads(p0.kv), campaigns: memoizeCampaignListing(p0.campaigns) };
   const out: StepResult[] = [];
   out.push(await step('A.reconcileDrafts', p, async () => {
     const lease = await acquireLeaseFence('pump-reconcile', p.clock);
@@ -170,6 +174,7 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
       const r = await reevaluateAfterCollection(rt, run); return `scanned=${r.scanned} applied=${r.applied.length} triggers=${r.triggers.length}`;
     }));
     await historyStep();
+    out.push(await step('P.backfillPriorityIndex', p, () => priorityIndexBackfillStep({ kv: p.kv, clock: p.clock, governance: p.governance!, campaigns: p.campaigns!, ...(p.deletionInProgress ? { deletionInProgress: p.deletionInProgress } : {}) })));
     out.push(await step('V.recordObservedVerification', p, () => autoVerificationStep({ ...rt, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), ...(p.verificationPolicy ? { policy: p.verificationPolicy } : {}), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.hasCorrectiveLink ? { hasCorrectiveLink: p.hasCorrectiveLink } : {}) })));
   } else { out.push({ step: 'D.maintenance', status: 'SKIPPED', detail: 'GOVERNANCE_OR_CAMPAIGN_PORT_ABSENT' }); await historyStep(); }
   // R74: independent of D (they need no governance or campaign port): each step has its own capability, gate and failure isolation; E before B so a briefing sees the ledger of the same pump.

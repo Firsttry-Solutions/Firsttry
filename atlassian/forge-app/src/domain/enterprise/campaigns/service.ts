@@ -27,7 +27,7 @@ import {
   itemRootId, campaignRootId, type CampaignInstancePayload, type CampaignPeriod,
 } from './payloads';
 import { MAX_APPROVERS } from './payloads';
-import { buildShard, chunkOfIndex, priorityEntryOf, priorityShardKey, PRIORITY_SHARD_SIZE } from './priorityIndex';
+import { buildShard, chunkOfIndex, priorityEntryOf, priorityShardKey, reconcileCampaignIndex, PRIORITY_SHARD_SIZE } from './priorityIndex';
 import { resolveScope, validateScope, type ScopeResolution } from './scope';
 import { computeProgress, effectiveDueUtc, isItemOverdue, itemStatusOf, planTransition, type CampaignProgress, type TransitionRequest } from './stateMachine';
 import { instanceWindow, nextInstanceToCreate, seriesCampaignKey } from './recurrence';
@@ -325,6 +325,8 @@ export function createCampaignService(deps: ServiceDeps) {
     }
     // R76: the priority index shard of a FULL aligned chunk, written with the items it describes (create-only; a replay writes the same bytes, an existing shard is left as it is)
     if (from % PRIORITY_SHARD_SIZE === 0 && to - from === Math.min(PRIORITY_SHARD_SIZE, total - from)) await deps.kv.createIfAbsent(priorityShardKey(c.rootRecordId, chunkOfIndex(from)), buildShard(c.rootRecordId, c.scopeResolution.itemSetHash, chunkOfIndex(from), shardEntries));
+    // R76c: the final batch seals the index (manifest written LAST, only when every shard verifies; verify-and-seal only, never a rebuild here: a campaign materialised in small batches is finished by the pump backfill)
+    if (to === total) await reconcileCampaignIndex({ read: (k) => deps.kv.get(k), write: (k, t) => deps.kv.createIfAbsent(k, t), entryOf: async () => null, mayWrite: async () => true }, { campaignId: c.rootRecordId, itemSetHash: c.scopeResolution.itemSetHash, itemRecordIds: c.itemRecordIds }, { builds: 0, reads: 1000, overwrite: false });
     const advanced = await deps.kv.compareAndSet(lineageHeadKey('CAMPAIGN', c.rootRecordId), cur.headText, headText({ ...cur.head, materialized: to }));
     if (!advanced) return fail1('CONFLICT');
     return done({ materialized: to, total, complete: to === total }, [audit({ kind: 'CAMPAIGN_ITEMS_MATERIALIZED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: `campaign:${c.rootRecordId}`, evidence: c.evidence.contentHash, reason: null, discriminator: `upto-${to}` })]);
