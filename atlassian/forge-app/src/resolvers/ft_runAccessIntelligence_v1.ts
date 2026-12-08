@@ -93,7 +93,7 @@ export const handler = async (request: any): Promise<any> => {
   }
   const lockOwner = lock.owner;
   if (await deletionInProgress()) {
-    try { await revokeDeletionConfirmation(); } catch { /* the dataset changed under the lock; the fingerprint check still refuses a stale confirmation */ }
+    try { await revokeDeletionConfirmation(); } catch { /* AUDIT-ALLOW: confirmation revoke is best effort under the lock; the dataset fingerprint check still refuses a stale confirmation */ }
     await releaseLock(lockOwner);
     return { ok: false, status: 'FAILED', reasonCode: 'DELETION_IN_PROGRESS', reason: 'A stored-evidence deletion is in progress. Finish it before collecting new evidence.' };
   }
