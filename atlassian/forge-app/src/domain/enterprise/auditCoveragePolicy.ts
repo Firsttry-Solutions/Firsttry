@@ -23,20 +23,23 @@ const NOT_AUDITED_BASIS: Readonly<Record<string, string>> = Object.freeze({
   ft_planChange_v1: 'PLANNING_ONLY: computes a change plan; applies nothing',
 });
 const ROUTINE_READ_KEYS: readonly string[] = Object.freeze([
+  'ft_auditorAudit_v1', 'ft_auditorExportPage_v1', 'ft_auditorGrantList_v1', 'ft_auditorMyAccess_v1',
   'ft_campCompletion_v1', 'ft_campGet_v1', 'ft_campListItems_v1', 'ft_campListTemplates_v1',
   'ft_campList_v1', 'ft_campProgress_v1', 'ft_campVerifyIntegrity_v1', 'ft_compareInventoryDocument_v1',
-  'ft_diffInventory_v1', 'ft_getAppDisclosure_v1', 'ft_getBeforeAfter_v1', 'ft_getBriefing_v1',
-  'ft_getCollectionJobStatus_v1', 'ft_getCollectionPreflight_v1', 'ft_getCollectionStatus_v1', 'ft_getControlEvidenceMap_v1',
-  'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getEvaluationPolicy_v1',
-  'ft_getExceptionRegister_v1', 'ft_getExceptionsView_v1', 'ft_getFirstRunGuide_v1', 'ft_getGovernanceDashboard_v1',
-  'ft_getHealthQueue_v1', 'ft_getHygieneView_v1', 'ft_getInventorySnapshot_v1', 'ft_getItemStatus_v1',
-  'ft_getLicenceCandidates_v1', 'ft_getOutcomeEvidenceRow_v1', 'ft_getPolicyUpgradeNotice_v1', 'ft_getPolicyUpgradePreview_v1',
-  'ft_getProjectReview_v1', 'ft_getReviewViews_v1', 'ft_getSharingInventory_v1', 'ft_getSupportDetails_v1',
-  'ft_getVerificationPolicy_v1', 'ft_identityConsentGet_v1', 'ft_listGovernanceCampaigns_v1', 'ft_listGovernanceDecisions_v1',
-  'ft_listGovernanceExceptions_v1', 'ft_listGovernanceRemediation_v1', 'ft_listGovernanceRisks_v1', 'ft_listInventorySnapshots_v1',
-  'ft_listPolicyVersions_v1', 'ft_listRemediation_v1', 'ft_listRoles_v1', 'ft_privacyEraseList_v1',
-  'ft_privacyErasePreview_v1', 'ft_privacyEraseStatus_v1', 'ft_queryHistory_v1', 'ft_searchInventory_v1',
-  'ft_storagePublishStatus_v1', 'ft_verifyInventoryDocument_v1',
+  'ft_diffInventory_v1', 'ft_exportPage_v1', 'ft_getAppDisclosure_v1', 'ft_getBeforeAfter_v1',
+  'ft_getBriefing_v1', 'ft_getCollectionJobStatus_v1', 'ft_getCollectionPreflight_v1', 'ft_getCollectionStatus_v1',
+  'ft_getControlEvidenceMap_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getEffectiveAccessReview_v1',
+  'ft_getEvaluationPolicy_v1', 'ft_getExceptionRegister_v1', 'ft_getExceptionsView_v1', 'ft_getFirstRunGuide_v1',
+  'ft_getGovernanceDashboard_v1', 'ft_getHealthQueue_v1', 'ft_getHygieneView_v1', 'ft_getInventorySnapshot_v1',
+  'ft_getItemStatus_v1', 'ft_getLicenceCandidates_v1', 'ft_getOutcomeEvidenceRow_v1', 'ft_getPolicyUpgradeNotice_v1',
+  'ft_getPolicyUpgradePreview_v1', 'ft_getProjectReview_v1', 'ft_getReviewViews_v1', 'ft_getSharingInventory_v1',
+  'ft_getSupportDetails_v1', 'ft_getVerificationPolicy_v1', 'ft_identityConsentGet_v1', 'ft_listGovernanceAudit_v1',
+  'ft_listGovernanceCampaigns_v1', 'ft_listGovernanceDecisions_v1', 'ft_listGovernanceExceptions_v1', 'ft_listGovernanceRemediation_v1',
+  'ft_listGovernanceRisks_v1', 'ft_listInventorySnapshots_v1', 'ft_listPolicyVersions_v1', 'ft_listRemediation_v1',
+  'ft_listRoles_v1', 'ft_planChange_v1', 'ft_privacyEraseContinue_v1', 'ft_privacyEraseList_v1',
+  'ft_privacyErasePreview_v1', 'ft_privacyEraseStatus_v1', 'ft_queryHistory_v1', 'ft_remDiscover_v1',
+  'ft_remRefresh_v1', 'ft_searchInventory_v1', 'ft_storagePublishStatus_v1', 'ft_storageReconcileDrafts_v1',
+  'ft_verifyInventoryDocument_v1'
 ]);
 /** Legacy resolvers of src/gadget-resolver.ts (outside the enterprise registry). */
 const LEGACY_NOT_AUDITED: readonly string[] = Object.freeze([

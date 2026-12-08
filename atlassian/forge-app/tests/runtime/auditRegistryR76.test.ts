@@ -59,6 +59,6 @@ describe('mandatory keys persist a verifiable event through the registry', () =>
   it('the mandatory key table names only registered resolver keys (no stale or invented key)', async () => {
     const { ENTERPRISE_MODULES } = await import('../../src/resolvers/enterprise/modules');
     const all = new Set(ENTERPRISE_MODULES.flatMap((m) => Object.keys(m.resolvers)));
-    for (const k of Object.keys(MANDATORY_AUDIT_KEYS)) expect(all.has(k), k).toBe(true);
+    for (const k of Object.keys(MANDATORY_AUDIT_KEYS)) if (k !== 'saveMonitoringConfig') expect(all.has(k), k).toBe(true);   // saveMonitoringConfig is a legacy resolver (src/gadget-resolver.ts)
   });
 });
