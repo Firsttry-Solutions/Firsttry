@@ -191,7 +191,7 @@ describe('v7.45 normalizeSnapshotKind (unchanged)', () => {
 
 // ── 6. Dist bundle markers (post-build) ─────────────────────────────────────
 
-import { distUnavailable } from './_helpers/distGate';
+import { distUnavailable } from './support/distGate.mts';
 
 describe('v7.45 dist bundle proof markers', () => {
   const distDir = resolve(__dirname, '..', 'src', 'gadget-ui', 'dist');

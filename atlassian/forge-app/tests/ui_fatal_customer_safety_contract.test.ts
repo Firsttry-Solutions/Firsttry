@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
-import { distUnavailable } from './_helpers/distGate';
+import { distUnavailable } from './support/distGate.mts';
 
 /**
  * Contract: UI fatal handling must be customer-safe and must not leak raw JS errors.

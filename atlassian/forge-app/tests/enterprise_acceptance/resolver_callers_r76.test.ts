@@ -13,7 +13,7 @@ import { join, relative } from 'node:path';
 import { ENTERPRISE_MODULES } from '../../src/resolvers/enterprise/modules';
 import { KEY_LAPSE_CLASS } from '../../src/domain/enterprise/licenceLapsePolicy';
 import { RESOLVER_CLASSIFICATION } from '../../src/domain/enterprise/assurance/resolverClassification';
-import { distUnavailable } from '../_helpers/distGate';
+import { distUnavailable } from '../support/distGate.mts';
 
 const ROOT = process.cwd();
 const DOC = 'docs/enterprise/RESOLVER_CALLER_RECONCILIATION_R76.md';
