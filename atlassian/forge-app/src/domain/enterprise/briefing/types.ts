@@ -11,12 +11,17 @@ export type SectionId = typeof SECTION_IDS[number];
 export type SectionStatus = 'OK' | 'NOT_AVAILABLE' | 'NOT_INCLUDED_FOR_AUDIENCE';
 
 export interface RecordRef { readonly recordId: string; readonly contentHash: string }
-export interface Statement { readonly id: string; readonly text: string; readonly roleSlot: RoleSlot | null; readonly evidence: readonly RecordRef[] }
+/** The scope a statement needs from a VIEWER: the capability that governs its source and the project it concerns (null: not project-bound). Checked again at every view and download. */
+export interface StatementScope { readonly capability: Capability; readonly projectId: string | null }
+export interface Statement { readonly id: string; readonly text: string; readonly roleSlot: RoleSlot | null; readonly evidence: readonly RecordRef[]; readonly scope: StatementScope }
 export interface BriefingSection {
   readonly id: SectionId; readonly title: string; readonly status: SectionStatus;
   /** Present only for NOT_AVAILABLE: never zero, never an all-clear. */
   readonly notAvailableText: string | null;
   readonly statements: readonly Statement[];
+  /** Items that exist but are not listed (cap or size bound); never silent. `pagedExports` names the paged export lists that hold them by record id. */
+  readonly notShown: number;
+  readonly pagedExports: readonly string[];
   /** What the evidence behind this section does NOT cover (always non-empty). */
   readonly notCovered: readonly string[];
 }

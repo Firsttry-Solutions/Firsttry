@@ -7,12 +7,19 @@ export interface AutoActionRow { readonly recordId: string; readonly contentHash
 export interface AutomaticActionReader { actions(sinceUtc: string | null): Promise<Availability<AutoActionRow[]>> }
 /** Confirms that a (record id, content hash) pair matches the committed record. A briefing statement is made only from a verified pair. */
 export interface RecordVerifier { verify(ref: RecordRef): Promise<boolean> }
+/**
+ * Port to the governance-by-exception finding ledger (its view outputs; that module is not imported here). Rows carry ids, state and severity only: never summaries,
+ * issue titles or issue identities. `group` is the exceptions view order group (0 escalation .. 6); `quietTotal` counts findings that were not raised.
+ */
+export interface LedgerItem { readonly findingId: string; readonly projectId: string; readonly state: string; readonly severity: string; readonly group: number; readonly escalation: boolean; readonly changed: boolean; readonly evidence: RecordRef }
+export interface LedgerOutput { readonly items: readonly LedgerItem[]; readonly quietTotal: number; readonly coverageState: string; readonly unknownScopeCount: number; readonly ledgerRef: RecordRef }
+export interface ExceptionsLedgerReader { exceptions(): Promise<Availability<LedgerOutput>> }
 /** Which projects the audience may see. Absent: project-bearing rows are shown to an ADMIN audience only. */
 export interface ProjectVisibility { visible(projectId: string): Promise<boolean> }
 
 export interface BriefingReaders {
   readonly evidence: EvidenceReader; readonly campaigns: CampaignReader; readonly decisions: DecisionReader;
-  readonly automatic: AutomaticActionReader; readonly verifier: RecordVerifier; readonly projects?: ProjectVisibility;
+  readonly automatic: AutomaticActionReader; readonly verifier: RecordVerifier; readonly projects?: ProjectVisibility; readonly ledger?: ExceptionsLedgerReader;
 }
 /** Create-only storage. `create` of an existing id with the same hash is EXISTS (idempotent); a different hash is CONFLICT and nothing is overwritten. */
 export interface BriefingStore {
