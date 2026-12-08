@@ -24,9 +24,10 @@ import { authorizeCampaignAction, isAdministratorContext, projectItemForViewer, 
 import { planAssignment, type AssignmentRequest } from './assignment';
 import {
   buildCampaignNextVersion, buildCampaignV1, buildItemNextRevision, buildItemV1, buildTemplateRecord, campaignPayloadOf, campaignPayloadValidators, itemPayloadOf, templateIdempotencyKey, verifyCampaignIntegrity,
-  itemRootId, campaignRootId, type CampaignInstancePayload, type CampaignPeriod,
+  itemRootId, campaignRootId, itemIdempotencyKey, type CampaignInstancePayload, type CampaignPeriod,
 } from './payloads';
-import { MAX_APPROVERS } from './payloads';
+import { MAX_APPROVERS, immutableCoreHashOf, type StoredItemAssignment } from './payloads';
+import { ASSIGNEE_PURPOSE, ASSIGNEE_SLOT, APPROVER_PURPOSE, resolveApprovers, viewItemRecord, type AttributionWriter } from './attributionView';
 import { buildShard, chunkOfIndex, priorityEntryOf, priorityShardKey, reconcileCampaignIndex, PRIORITY_SHARD_SIZE } from './priorityIndex';
 import { resolveScope, validateScope, type ScopeResolution } from './scope';
 import { computeProgress, effectiveDueUtc, isItemOverdue, itemStatusOf, planTransition, type CampaignProgress, type TransitionRequest } from './stateMachine';
@@ -56,6 +57,8 @@ export interface ServiceDeps {
   sod?: SodConfig;
   /** Feature flag, default OFF: real (pseudonymous) actor identity is persisted only when on. OFF: records and audit events carry NONE and person-attributed assignment is refused. */
   identityPersistence?: boolean;
+  /** R76F IDENT2: when present, NEW person references are written as payload v2 (commitment inside the hash, bound erasable link outside it). Absent: legacy v1 writes (the identity is hashed into the record). Production composition injects it. */
+  attribution?: AttributionWriter;
 }
 
 export interface ServiceResult<T> { ok: boolean; data?: T; code?: string; detail?: string[]; replay?: boolean; audit: AuditEvent[] }
@@ -130,7 +133,7 @@ export function createCampaignService(deps: ServiceDeps) {
     if (campaignPayloadOf(record).rootRecordId !== rootId) return { error: 'STORAGE_CORRUPT:CAMPAIGN_ROOT_MISMATCH' };
     return { head, headText: ht, record };
   }
-  async function loadItem(rootId: string): Promise<{ head: ItemHead; headText: string; record: GovernanceRecord } | { error: string }> {
+  async function loadItem(rootId: string): Promise<{ head: ItemHead; headText: string; record: GovernanceRecord; view: GovernanceRecord } | { error: string }> {
     const ht = await deps.kv.get(lineageHeadKey('REVIEW_ITEM', rootId));
     if (ht === null) return { error: 'ITEM_NOT_FOUND' };
     const head = parseHead<ItemHead>(ht);
@@ -139,7 +142,7 @@ export function createCampaignService(deps: ServiceDeps) {
     const record = parseRecord(rt);
     if (!record) return { error: rt === null ? 'STORAGE_INCONSISTENT:ITEM_HEAD_WITHOUT_RECORD' : 'STORAGE_CORRUPT:ITEM_RECORD' };
     if (record.contentHash !== head.contentHash) return { error: 'STORAGE_CORRUPT:ITEM_HEAD_HASH_MISMATCH' };
-    return { head, headText: ht, record };
+    return { head, headText: ht, record, view: await viewItemRecord(record, deps.attribution ?? null) };
   }
 
   /**
@@ -171,9 +174,9 @@ export function createCampaignService(deps: ServiceDeps) {
     return deps.decisions ? deps.decisions.summariesFor(ids) : [];
   }
 
-  async function readAllItems(c: CampaignInstancePayload): Promise<{ items: GovernanceRecord[]; missing: number }> {
+  async function readAllItems(c: CampaignInstancePayload, asView = false): Promise<{ items: GovernanceRecord[]; missing: number }> {
     const items: GovernanceRecord[] = []; let missing = 0;
-    for (const id of c.itemRecordIds) { const l = await loadItem(id); if ('error' in l) missing++; else items.push(l.record); }
+    for (const id of c.itemRecordIds) { const l = await loadItem(id); if ('error' in l) missing++; else items.push(asView ? l.view : l.record); }
     return { items, missing };
   }
 
@@ -253,8 +256,19 @@ export function createCampaignService(deps: ServiceDeps) {
     if (revision > 1 && !input.rebasedFrom) return fail1('INPUT_INVALID', ['REVISION_REQUIRES_REBASED_FROM']);
     const res = resolveScope(d.value, sc.value); if (!res.ok) return fail1('INPUT_INVALID', res.errors);
     if (res.value.zeroItems) return fail1('SCOPE_RESOLVES_TO_ZERO_ITEMS', [`excluded:${res.value.excluded.length}`, `unknownProjectIds:${res.value.unknownProjectIds.length}`]);
+    let approverSlots: { slotId: string; commitment: string | null }[] | undefined;
+    const sortedApprovers = [...approvers].sort(cmp);
+    const rootId = campaignRootId(campaignKey, revision);
+    if (deps.attribution && sortedApprovers.length > 0) {
+      approverSlots = [];
+      for (let i = 0; i < sortedApprovers.length; i++) {
+        const pr = await deps.attribution.prepare({ recordId: rootId, slotId: `apv-${i}`, purpose: APPROVER_PURPOSE }, sortedApprovers[i]).catch(() => null);
+        if (pr === null) return fail1('ATTRIBUTION_STORE_UNAVAILABLE');
+        approverSlots.push({ slotId: `apv-${i}`, commitment: pr.commitment });
+      }
+    }
     const built = buildCampaignV1({
-      campaignKey, revision, rebasedFrom: input.rebasedFrom ?? null, template: tpl.template, evidence: d.value.evidenceRef, scope: sc.value, resolution: res.value, period, series, approvers,
+      campaignKey, revision, rebasedFrom: input.rebasedFrom ?? null, template: tpl.template, evidence: d.value.evidenceRef, scope: sc.value, resolution: res.value, period, series, approvers, ...(approverSlots ? { approverSlots } : {}),
       requestId: input.requestId, createdAtUtc: now, actor: persisted(auth.actor),
     });
     if (!built.ok) return fail1('INPUT_INVALID', built.errors);
@@ -271,6 +285,13 @@ export function createCampaignService(deps: ServiceDeps) {
     }
     // After a crash between the record write and the head write the STORED record is authoritative: a rebuilt record has a new createdAt and so a new content hash.
     const stored = isReplay ? (parseRecord(await deps.kv.get(recordKey('CAMPAIGN', rec.recordId))) ?? rec) : rec;
+    if (approverSlots && deps.attribution) {
+      const bound = immutableCoreHashOf(campaignPayloadOf(stored));
+      for (let i = 0; i < sortedApprovers.length; i++) {
+        const sealed = await deps.attribution.seal({ recordId: rootId, slotId: `apv-${i}`, purpose: APPROVER_PURPOSE }, bound, sortedApprovers[i]).catch(() => 'REFUSED' as const);
+        if (sealed === 'REFUSED') return fail1('ATTRIBUTION_PENDING', ['repeat the same request to seal the attribution']);
+      }
+    }
     const headCreated = await deps.kv.createIfAbsent(lineageHeadKey('CAMPAIGN', rec.recordId), headText({ recordId: stored.recordId, contentHash: stored.contentHash, version: 1, materialized: 0 }));
     if (!headCreated && !isReplay) return fail1('STORAGE_INCONSISTENT:HEAD_EXISTS_WITHOUT_RECORD');
     if (isReplay) {
@@ -336,7 +357,7 @@ export function createCampaignService(deps: ServiceDeps) {
 
   async function loadProgressOf(cur: { record: GovernanceRecord }): Promise<{ progress: CampaignProgress; missing: number }> {
     const c = campaignPayloadOf(cur.record);
-    const { items, missing } = await readAllItems(c);
+    const { items, missing } = await readAllItems(c, true);
     const decisions = await readDecisions(c.itemRecordIds);
     return { progress: computeProgress(cur.record, items, decisions, nowUtc()), missing };
   }
@@ -376,18 +397,32 @@ export function createCampaignService(deps: ServiceDeps) {
     const fail1 = (code: string, ev: string | null = null) => failed<never>(code, [audit({ kind: 'ITEM_ASSIGN', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'FAILED', subjectRef: subject, evidence: ev, reason: code.slice(0, 60).replace(/[^A-Z0-9_]/g, '_'), discriminator: String(request?.requestId) })]);
     const camp = await loadCampaign(campaignId); if ('error' in camp) return fail1(camp.error);
     const item = await loadItem(itemId); if ('error' in item) return fail1(item.error);
-    const c = campaignPayloadOf(camp.record), ip = itemPayloadOf(item.record);
+    const c = campaignPayloadOf(camp.record), ip = itemPayloadOf(item.view);
     const dec = (await readDecisions([itemId])).filter(d => d.itemRecordId === itemId).sort((a, b) => cmp(b.decidedAtUtc, a.decidedAtUtc))[0] ?? null;
-    const plan = planAssignment({ campaign: camp.record, item: item.record, request, nowUtc: nowUtc(), assigner: auth.actor, decision: dec, sod, identityPersistence: identityOn });
+    const approverRefs = (await resolveApprovers(camp.record, deps.attribution ?? null)).refs;
+    const plan = planAssignment({ campaign: camp.record, item: item.view, request, nowUtc: nowUtc(), assigner: auth.actor, decision: dec, sod, identityPersistence: identityOn, approvers: approverRefs });
     if (plan.status === 'REFUSED') return fail1(plan.code, c.evidence.contentHash);
     const assignEvent = (kind: string, reason: string | null) => audit({ kind, actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: subject, evidence: c.evidence.contentHash, reason, discriminator: request.requestId });
     if (plan.status === 'REPLAY') return done({ itemId, seq: ip.seq }, [assignEvent(ip.seq > 2 ? 'ITEM_REASSIGNED' : 'ITEM_ASSIGNED', ip.assignment ? ip.assignment.reasonCode : null)], true);
-    const built = buildItemNextRevision(item.record, plan.assignment, nowUtc(), persisted(auth.actor));
+    // v2 (R76F): a named person is committed inside the hash; the identity goes to a bound, erasable link written FIRST (unsealed) and sealed after the record exists.
+    let stored: StoredItemAssignment = plan.assignment; let slot: { recordId: string; ref: string } | null = null;
+    if (plan.assignment.assignee.kind === 'ACTOR' && deps.attribution) {
+      const nextId = deriveRecordId('REVIEW_ITEM', itemIdempotencyKey(ip.campaign.recordId, ip.itemKey, ip.seq + 1));
+      const pr = await deps.attribution.prepare({ recordId: nextId, slotId: ASSIGNEE_SLOT, purpose: ASSIGNEE_PURPOSE }, plan.assignment.assignee.ref).catch(() => null);
+      if (pr === null) return fail1('ATTRIBUTION_STORE_UNAVAILABLE', c.evidence.contentHash);   // fail closed: never fall back to hashing the identity
+      stored = { ...plan.assignment, assignee: { kind: 'ACTOR_COMMITTED', ref: pr.commitment } }; slot = { recordId: nextId, ref: plan.assignment.assignee.ref };
+    }
+    const built = buildItemNextRevision(item.record, stored, nowUtc(), persisted(auth.actor));
     if (!built.ok) return fail1('INPUT_INVALID');
     const r = await commitNext('REVIEW_ITEM', lineageHeadKey('REVIEW_ITEM', itemId), item.headText, item.record, built.value, rec => ({ recordId: rec.recordId, contentHash: rec.contentHash, seq: itemPayloadOf(rec).seq }),
       rec => itemPayloadOf(rec).assignment?.requestId === request.requestId);
     if (r.status === 'FAILED') return fail1(r.code as string);
     if (r.status === 'CONFLICT') return fail1('ITEM_SEQUENCE_CONFLICT', c.evidence.contentHash);
+    if (slot !== null && deps.attribution) {
+      const landed = parseRecord(await deps.kv.get(recordKey('REVIEW_ITEM', slot.recordId)));
+      const sealed = landed ? await deps.attribution.seal({ recordId: slot.recordId, slotId: ASSIGNEE_SLOT, purpose: ASSIGNEE_PURPOSE }, landed.contentHash, slot.ref).catch(() => 'REFUSED' as const) : 'REFUSED' as const;
+      if (sealed === 'REFUSED') return failed('ATTRIBUTION_PENDING', [audit({ kind: 'ITEM_ASSIGN', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'FAILED', subjectRef: subject, reason: 'ATTRIBUTION_PENDING', discriminator: request.requestId })], ['repeat the same request to seal the attribution']);
+    }
     return done({ itemId, seq: ip.seq + 1 }, [assignEvent(ip.assignment ? 'ITEM_REASSIGNED' : 'ITEM_ASSIGNED', plan.assignment.reasonCode)], r.status === 'ADOPTED_SAME_REQUEST');
   }
 
@@ -412,7 +447,7 @@ export function createCampaignService(deps: ServiceDeps) {
     if (p.status !== 'CANCELLED') {
       const created = await createCampaign(auth, {
         campaignKey: p.campaignKey, template: { templateId: p.template.templateId, version: p.template.version }, scope: p.scope, descriptor: d.value, period: p.series ? undefined : { startUtc: p.period.startUtc, endUtc: p.period.endUtc },
-        series: p.series ?? undefined, approvers: p.approvers, requestId: input.requestId, expectedEvidenceHash: input.expectedEvidenceHash, revision, rebasedFrom: { recordId: p.rootRecordId, evidenceContentHash: p.evidence.contentHash },
+        series: p.series ?? undefined, approvers: (await resolveApprovers(prior.record, deps.attribution ?? null)).refs, requestId: input.requestId, expectedEvidenceHash: input.expectedEvidenceHash, revision, rebasedFrom: { recordId: p.rootRecordId, evidenceContentHash: p.evidence.contentHash },
       });
       if (!created.ok) return { ok: false, code: created.code, detail: created.detail, audit: created.audit };
       const cancel = await transitionCampaign(auth, p.rootRecordId, { toStatus: 'CANCELLED', reasonCode: 'SUPERSEDED_BY_NEWER_EVIDENCE', requestId: `rev:${(created.data as { campaignId: string }).campaignId}`.slice(0, 128), expectedVersion: p.version });
@@ -474,7 +509,7 @@ export function createCampaignService(deps: ServiceDeps) {
     const index = next.instance.index;
     const created = await createCampaignAs(actor, {
       template: { templateId: p.template.templateId, version: p.template.version }, scope: p.scope, descriptor, series: { seriesId: p.series.seriesId, index },
-      approvers: p.approvers, requestId: `adv:${p.series.seriesId}:${index}`.slice(0, 128),
+      approvers: (await resolveApprovers(cur.record, deps.attribution ?? null)).refs, requestId: `adv:${p.series.seriesId}:${index}`.slice(0, 128),
     }, reason);
     if (!created.ok) return { ok: false, code: created.code, detail: created.detail, audit: created.audit };
     return done({ status: 'CREATED', campaignId: (created.data as CreateOut).campaignId, index, skipped: next.skipped, skippedCount: next.skippedCount }, created.audit, created.replay === true);
@@ -502,7 +537,7 @@ export function createCampaignService(deps: ServiceDeps) {
   async function campaignSignoffView(campaignId: string): Promise<CampaignSignoffView | null> {
     const cur = await loadCampaign(campaignId); if ('error' in cur) return null;
     const c = campaignPayloadOf(cur.record);
-    const { items, missing } = await readAllItems(c);
+    const { items, missing } = await readAllItems(c, true);
     if (missing > 0) return null;
     const refs = new Set<string>();
     for (const it of items) { const a = itemPayloadOf(it).assignment?.assignee; if (a && a.kind === 'ACTOR') refs.add(a.ref); }
@@ -562,7 +597,7 @@ export function createCampaignService(deps: ServiceDeps) {
     while (i < c.itemRecordIds.length && out.length < lim && scanned < MAX_SCAN_PER_PAGE) {
       const id = c.itemRecordIds[i]; i++; scanned++;
       const li = await loadItem(id); if ('error' in li) return failed(li.error, []);
-      const ip = itemPayloadOf(li.record);
+      const ip = itemPayloadOf(li.view);
       if (viewTierForItem(auth, ip.assignment?.assignee ?? null, heldSlotIds) === null) continue;   // a reviewer never learns that other items exist beyond the aggregate counts
       const status = itemStatusOf(li.record, dmap.get(id) ?? null, c.template);
       const dto = projectItemForViewer(auth, {
