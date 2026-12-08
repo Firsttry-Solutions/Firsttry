@@ -16,7 +16,8 @@ import { correlate, type Candidate, type Correlation } from './correlate';
 import { correlateContext, relatedIds } from './context';
 import { activeLink, deriveProgress, recordObservation, type Progress } from './progress';
 import { planAppend, TX_MAX_OPS, type Attestor, type DeriveHint } from '../remediationHistory/history';
-import { LIMITS, type Confidence, type FindingContext, type FindingListPort, type FindingRef, type IssueDiscoveryPort, type IssueRead, type IssueView, type LinkLedger, type TaskLink } from './types';
+import { LIMITS, type Confidence, type FindingContext, type FindingListIndex, type FindingListPort, type FindingRef, type IssueDiscoveryPort, type IssueRead, type IssueView, type LinkLedger, type ListedFinding, type ListIndexEntry, type TaskLink } from './types';
+import { classifyFinding, evidenceGapReasons, REMEDIATION_SECTIONS, type Classified, type Coverage, type RemediationSection } from './classify';
 
 export interface DiscoveryDeps {
   store: GovernanceStore; clock: Clock; auth: AuthVerifier; reviewItems: ReviewItemPort; evidence: OutcomeEvidencePort; issues: IssueDiscoveryPort;
@@ -55,6 +56,9 @@ export interface FindingTaskView {
 export type Outcome<T> = { status: 'OK'; data: T; audit: AuditEvent[]; reevaluationTriggers: string[] } | { status: 'REFUSED' | 'CONFLICT' | 'REPLAY'; code: string; data: T | null; audit: AuditEvent[]; reevaluationTriggers: string[] };
 
 const ID = /^[A-Za-z0-9_.-]{1,64}$/, ITEM = /^rvw_[0-9a-f]{32}$/, IDEM = /^[A-Za-z0-9_.:-]{8,120}$/, ISSUE_ID = /^[0-9]{1,18}$/;
+/** Id of the authoritative state of a finding with a known resource scope (shared by the service and the evidence-pack reader). */
+export const scopedSubjectId = (item: { findingId: string; projectId: string }, scope: string): string => `fsc_${sha256Hex(`${item.findingId}|${item.projectId}|${scope}`).slice(0, 32)}`;
+export const scopedSubjectKey = (item: { findingId: string; projectId: string }, scope: string): { subjectId: string; key: string } => { const subjectId = scopedSubjectId(item, scope); return { subjectId, key: remediationLinkKey(subjectId) }; };
 export const ledgerKey = (reviewItemId: string): string => remediationLinkKey(reviewItemId);
 const SEVERITY_RANK: Readonly<Record<string, number>> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
 export interface FindingRow extends FindingTaskView {
@@ -62,8 +66,27 @@ export interface FindingRow extends FindingTaskView {
   /** FULL: discovered in depth this view. LINKED: the linked task was read. SUGGESTIONS: batched search found possible tasks (content only after a per-row check). NOT_CHECKED: over the per-view budget. */
   checked: 'FULL' | 'LINKED' | 'SUGGESTIONS' | 'NOT_CHECKED'; suggestionCount: number; decisionNeeded: 'DECISION_REQUIRED' | 'CONFIRM_TASK' | 'REOPEN_REVIEW' | null;
   evidenceRef: { snapshotId: string; contentHash: string; collectedAtUtc: string };
+  /** R75: exactly one section; whether a person must act; the per-finding coverage limitations; and what the app tries on its own (never a Jira write). */
+  section: RemediationSection; humanDecisionRequired: boolean; coverage: Coverage; recovery: Classified['recovery'];
 }
-export interface FindingPage { campaignId: string | null; rows: FindingRow[]; nextCursor: string | null; total: number; truncated: boolean; requestBudget: { deepItems: number } }
+/** List-level coverage (R75): never hides an incomplete list. `complete` is false when any item was not listed (scan cap), unreadable, or vanished on the page. */
+export interface ListCoverage { campaignItems: number; listed: number; unreadable: number; vanishedOnPage: number; nonReviewable: number; rowsOnPage: number; rowsWithLimitedCoverage: number; complete: boolean }
+export interface FindingPage { campaignId: string | null; rows: FindingRow[]; nextCursor: string | null; total: number; truncated: boolean; coverage: ListCoverage; sectionCounts: Record<RemediationSection, number>; requestBudget: { deepItems: number } }
+type ListKey = readonly [number, number, string, string];
+const cmpStr = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const listKey = (e: ListIndexEntry): ListKey => [-(SEVERITY_RANK[e.severity] ?? 0), -e.exposure, e.findingId, e.reviewItemId];
+const cmpKey = (a: ListKey, b: ListKey): number => a[0] - b[0] || a[1] - b[1] || cmpStr(a[2], b[2]) || cmpStr(a[3], b[3]);
+/** Index of the first entry strictly after `key` (binary search over the sorted entries). */
+function firstAfter(sorted: readonly ListIndexEntry[], key: ListKey): number { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (cmpKey(listKey(sorted[m]), key) <= 0) lo = m + 1; else hi = m; } return lo; }
+const encodeListCursor = (campaignId: string | null, k: ListKey): string => Buffer.from(JSON.stringify([1, campaignId, ...k]), 'utf8').toString('base64url');
+function decodeListCursor(c: unknown): { campaignId: string | null; key: ListKey } | null {
+  if (typeof c !== 'string' || c.length === 0 || c.length > 400 || !/^[A-Za-z0-9_-]+$/.test(c)) return null;
+  try {
+    const a = JSON.parse(Buffer.from(c, 'base64url').toString('utf8')) as unknown[];
+    if (!Array.isArray(a) || a.length !== 6 || a[0] !== 1 || !(a[1] === null || (typeof a[1] === 'string' && a[1].length <= 80)) || typeof a[2] !== 'number' || typeof a[3] !== 'number' || !Number.isInteger(a[2]) || !Number.isInteger(a[3]) || typeof a[4] !== 'string' || typeof a[5] !== 'string' || a[4].length > 80 || a[5].length > 80) return null;
+    return { campaignId: a[1] as string | null, key: [a[2], a[3], a[4], a[5]] };
+  } catch { return null; }
+}
 const dto = (i: IssueView): TaskDto => ({ issueKey: i.key, summary: i.summary.slice(0, 200), statusCategory: i.statusCategory, resolved: i.resolved });
 
 export class RemediationDiscoveryService {
@@ -81,7 +104,7 @@ export class RemediationDiscoveryService {
   private async subject(item: ReviewItemView): Promise<{ subjectId: string; key: string; scoped: boolean }> {
     const sc = this.d.findingScope ? await this.d.findingScope(item) : null;
     if (sc === null) return { subjectId: item.reviewItemId, key: ledgerKey(item.reviewItemId), scoped: false };
-    const id = `fsc_${sha256Hex(`${item.findingId}|${item.projectId}|${sc}`).slice(0, 32)}`;
+    const id = scopedSubjectId(item, sc);
     return { subjectId: id, key: remediationLinkKey(id), scoped: true };
   }
   private async load(itemId: string, item: ReviewItemView): Promise<{ ledger: LinkLedger; version: number }> {
@@ -188,11 +211,13 @@ export class RemediationDiscoveryService {
     const link = activeLink(ledger);
     const triggers: string[] = [];
     const top = corr.candidates[0];
-    // R74: an exclusive automatic relationship needs a COMPLETE search (no competing match can remain undiscovered). The one exception for a marker is a direct anchor: the issue is an
-    // earlier task of this very finding (ledger) and the viewer's own direct read shows a property or label marker for it.
-    const anchored = !!top && g.anchors.some(a => a.issueId === top.issue.issueId) && (fresh.get(top.issue.issueId)?.markers ?? []).some(m => m.findingId === f.findingId && m.source !== 'REMOTE_LINK');
-    const autoOk = !link && !!top && !gone.has(top.issue.issueId) && fresh.has(top.issue.issueId) && (corr.confidence === 'LINKED_EXPLICIT' ? g.complete || anchored : (corr.confidence === 'STRONG_AUTHORISED' && g.complete));
-    const withheld = !link && !autoOk && corr.confidence === 'LINKED_EXPLICIT' && !g.complete;
+    // R75 auto-link policy. A NEW exclusive automatic relationship needs ALL of: a viewer-verified candidate, sufficient evidence (a marker whose evidence hash names different evidence is NOT sufficient),
+    // no unresolved conflict (corr is LINKED_EXPLICIT/STRONG_AUTHORISED only when unique and unrejected), and a COMPLETE search (no competing match can remain undiscovered). There is NO exception for an
+    // "anchor" (an earlier task of this finding carrying a label/property): under an incomplete search it stays a SUGGESTION. An EXISTING active link is never re-decided here (it is re-read as the viewer each display).
+    const hashMismatch = !!top && corr.confidence === 'LINKED_EXPLICIT' && top.evidenceHashMatches === false;
+    const autoOk = !link && !!top && !gone.has(top.issue.issueId) && fresh.has(top.issue.issueId) && g.complete && !hashMismatch && (corr.confidence === 'LINKED_EXPLICIT' || corr.confidence === 'STRONG_AUTHORISED');
+    const withheld = !link && !autoOk && corr.confidence === 'LINKED_EXPLICIT' && (!g.complete || hashMismatch);
+    if (hashMismatch && !link) corr = { ...corr, reasons: [...corr.reasons, 'MARKER_EVIDENCE_HASH_MISMATCH'] };
     if (autoOk) {
       const strong = corr.confidence === 'STRONG_AUTHORISED';
       const nl: TaskLink = { issueId: top.issue.issueId, source: strong ? 'AUTO_STRONG' : 'EXPLICIT', confidenceAtLink: strong ? 'STRONG_AUTHORISED' : 'LINKED_EXPLICIT', ...(strong ? { signals: top.reasons } : {}), linkedAtMs: this.d.clock.nowMs(), confirmedByRef: null, idempotencyKey: null, retired: false, retiredReason: null };
@@ -221,36 +246,59 @@ export class RemediationDiscoveryService {
   }
 
   /**
-   * R74 per-finding list of the CURRENT campaign. Customers never type a review item id. Priority: unresolved without a task first, then severity, then exposure (stable ties).
-   * Bounded Jira use per view (the reader's own request budget is the hard cap): linked rows cost one direct viewer read each; the first LIST_DEEP_ITEMS unlinked rows get the full
-   * discovery (which may auto-link under the documented rules); every other unlinked row shares ONE batched search and shows only a suggestion COUNT (no content, no link) until its
-   * per-row check. Ledgers and campaign data are read from storage (no Jira call). A row whose Jira read fails shows NOT_CHECKED, never an error text or a pass.
+   * R74/R75 per-finding list of the CURRENT campaign. Customers never type a review item id.
+   *
+   * ORDER (R75): severity, then exposure, then finding id, then review item id: a total order computed from the cheap INDEX (item records only) BEFORE any ledger, review-item or Jira work, so a CRITICAL
+   * finding is on page 1 whatever its position in the campaign. Linked/resolved findings are NOT demoted globally (that would need every ledger on every view); the gadget groups the page's rows by section.
+   *
+   * PAGINATION (R75): keyset cursor = (campaign id, severity rank, exposure, finding id, review item id) of the last row; the next page is every entry strictly AFTER that key. Never an offset, so a change
+   * between pages cannot shift rows into a duplicate or skip: an item REMOVED just disappears; an item INSERTED sorts into its place (not shown if before the cursor: a fresh first page shows it); an item
+   * whose severity/exposure CHANGED is shown where its new key falls (it may then repeat a row already seen, or be missed until the next fresh first page, never silently corrupt a page). A cursor for another
+   * campaign is refused (CURSOR_STALE: restart from the first page). `total` and `truncated` describe the scan honestly: truncated is true only when the campaign has more items than LIST_MAX_SCAN.
+   *
+   * COST: ledgers, review items and Jira are touched for the PAGE'S rows only. Linked rows cost one direct viewer read each (one bounded retry for a transient failure); the first LIST_DEEP_ITEMS unlinked rows
+   * get the full discovery; every other unlinked row shares ONE batched search and shows only a suggestion COUNT. A row whose Jira read fails is NOT_CHECKED/TEMPORARY_FAILURE, never an error text or a pass.
    */
   async list(auth: unknown, req: { cursor?: string | null }): Promise<Outcome<FindingPage>> {
     const dec = authorize(auth, 'VIEW_CAMPAIGNS', this.d.auth, this.d.clock.nowMs());
     if (dec.allow === false) return this.refuse(dec.reason);
     const actor = (auth as { actor: unknown }).actor;
     const cur = req?.cursor ?? null;
-    if (cur !== null && !/^[0-9]{1,6}$/.test(String(cur))) return this.refuse('CURSOR_INVALID', actor);
-    if (!this.d.findingList) return this.refuse('LIST_NOT_AVAILABLE', actor);
-    const src = await this.d.findingList.findings();
-    const all = await Promise.all(src.findings.slice(0, LIMITS.LIST_MAX_SCAN).map(async lf => { const { ledger, version } = await this.load(lf.item.reviewItemId, lf.item); return { lf, ledger, version, link: activeLink(ledger) }; }));
-    const resolved = (e: typeof all[number]): boolean => !!e.link && e.ledger.events[e.ledger.events.length - 1]?.kind === 'CONFIRMED_RESOLVED';
-    const group = (e: typeof all[number]): number => (!e.link ? 0 : resolved(e) ? 2 : 1);
-    const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-    all.sort((a, b) => group(a) - group(b) || (SEVERITY_RANK[b.lf.severity] ?? 0) - (SEVERITY_RANK[a.lf.severity] ?? 0) || b.lf.exposure - a.lf.exposure || cmp(a.lf.item.findingId, b.lf.item.findingId) || cmp(a.lf.item.reviewItemId, b.lf.item.reviewItemId));
-    const start = cur === null ? 0 : Number(cur);
-    if (start > all.length) return this.refuse('CURSOR_INVALID', actor);
-    const page = all.slice(start, start + LIMITS.LIST_PAGE_SIZE);
-    const rows: FindingRow[] = []; let deep = 0; const trig: string[] = [];
-    const pending: Array<{ e: typeof all[number]; at: number }> = [];
-    const wrap = (e: typeof all[number], v: FindingTaskView, checked: FindingRow['checked'], n: number): FindingRow => {
-      const it = e.lf.item; const reopen = v.reopenSignal || v.state === 'RECURRED' || v.state === 'DONE_BUT_STILL_PRESENT';
-      return { ...v, projectId: it.projectId, severity: e.lf.severity, exposure: e.lf.exposure, checked, suggestionCount: n,
-        decisionNeeded: reopen ? 'REOPEN_REVIEW' : v.requiresHumanConfirmation || n > 0 ? 'CONFIRM_TASK' : !e.lf.decided ? 'DECISION_REQUIRED' : null,
+    const after = cur === null ? null : decodeListCursor(cur);
+    if (cur !== null && after === null) return this.refuse('CURSOR_INVALID', actor);
+    const port = this.d.findingList;
+    if (!port || !(port.index || port.findings)) return this.refuse('LIST_NOT_AVAILABLE', actor);
+    let idx: FindingListIndex; let preloaded: Map<string, ListedFinding> | null = null;
+    if (port.index) idx = await port.index();
+    else {
+      const src = await port.findings!(); const kept = src.findings.slice(0, LIMITS.LIST_MAX_SCAN); preloaded = new Map(kept.map((lf) => [lf.item.reviewItemId, lf]));
+      idx = { campaignId: src.campaignId, entries: kept.map((lf) => ({ reviewItemId: lf.item.reviewItemId, findingId: lf.item.findingId, projectId: lf.item.projectId, severity: lf.severity, exposure: lf.exposure, reviewable: lf.item.state === 'REVIEWABLE', notReviewableReasons: lf.item.notReviewableReasons })), campaignItems: src.findings.length, unreadable: 0, truncated: src.truncated || src.findings.length > LIMITS.LIST_MAX_SCAN };
+    }
+    if (after && after.campaignId !== idx.campaignId) return this.refuse('CURSOR_STALE', actor);
+    const sorted = [...idx.entries].sort((a, b) => cmpKey(listKey(a), listKey(b)));
+    const from = after ? firstAfter(sorted, after.key) : 0;
+    const slice = sorted.slice(from, from + LIMITS.LIST_PAGE_SIZE);
+    const hydrated = preloaded ?? (slice.length > 0 && port.hydrate ? await port.hydrate(slice.map((e) => e.reviewItemId)) : new Map<string, ListedFinding>());
+    // a finding that vanished between the index and the page read is reported (coverage), never silently dropped
+    const page: Array<{ lf: ListedFinding; ledger: LinkLedger; version: number; link: TaskLink | null }> = []; let vanished = 0;
+    for (const en of slice) {
+      const lf = hydrated.get(en.reviewItemId); if (!lf) { vanished++; continue; }
+      const { ledger, version } = await this.load(lf.item.reviewItemId, lf.item); page.push({ lf, ledger, version, link: activeLink(ledger) });
+    }
+    type PageEntry = typeof page[number];
+    const rows: FindingRow[] = []; let deep = 0; let retries = 0; const trig: string[] = [];
+    const pending: Array<{ e: PageEntry; at: number }> = [];
+    const wrap = (e: PageEntry, v: FindingTaskView, checked: FindingRow['checked'], n: number): FindingRow => {
+      const it = e.lf.item; const lastEv = e.ledger.events[e.ledger.events.length - 1];
+      // the list derives no fresh verdict, so a recurrence / Done-but-present recorded by an earlier refresh (the ledger's latest event for the active task) is what asks for a reopen decision
+      const reopen = v.reopenSignal || v.state === 'RECURRED' || v.state === 'DONE_BUT_STILL_PRESENT' || (!!e.link && !!lastEv && (lastEv.kind === 'RECURRED' || lastEv.kind === 'DONE_BUT_STILL_PRESENT') && lastEv.issueId === e.link.issueId);
+      const decisionNeeded: FindingRow['decisionNeeded'] = reopen ? 'REOPEN_REVIEW' : v.requiresHumanConfirmation || n > 0 ? 'CONFIRM_TASK' : !e.lf.decided && evidenceGapReasons(it.notReviewableReasons).length === 0 ? 'DECISION_REQUIRED' : null;
+      const cl = classifyFinding({ notReviewableReasons: it.notReviewableReasons, state: v.state, hiddenTaskMayExist: v.hiddenTaskMayExist, hasVisibleTask: v.task !== null, checked, suggestionCount: n, decisionNeeded,
+        reasons: v.reasons, searchComplete: v.searchComplete, ledgerResolved: !!e.link && lastEv?.kind === 'CONFIRMED_RESOLVED' });
+      return { ...v, projectId: it.projectId, severity: e.lf.severity, exposure: e.lf.exposure, checked, suggestionCount: n, decisionNeeded, section: cl.section, humanDecisionRequired: cl.humanDecisionRequired, coverage: cl.coverage, recovery: cl.recovery,
         evidenceRef: { snapshotId: it.observedIn.snapshotId, contentHash: it.observedIn.contentHash, collectedAtUtc: it.observedIn.collectedAtUtc } };
     };
-    const plain = (e: typeof all[number], task: IssueRead | null, extra: string[] = []): FindingTaskView => {
+    const plain = (e: PageEntry, task: IssueRead | null, extra: string[] = []): FindingTaskView => {
       const it = e.lf.item; const prog = deriveProgress({ ledger: e.ledger, task, verdict: null }); const hidden = !!e.link && task?.outcome === 'NOT_VISIBLE_OR_GONE';
       const vis = task?.outcome === 'VISIBLE' && e.link ? task.issue : null;
       return { reviewItemId: it.reviewItemId, findingId: it.findingId, state: prog.state, confidence: hidden || !e.link ? 'NONE' : e.link.source === 'EXPLICIT' ? 'LINKED_EXPLICIT' : e.link.confidenceAtLink, requiresHumanConfirmation: false,
@@ -259,10 +307,14 @@ export class RemediationDiscoveryService {
     };
     for (const e of page) {
       try {
-        if (e.link) { rows.push(wrap(e, plain(e, await this.readTask(e.link.issueId, true)), 'LINKED', 0)); continue; }
+        if (e.link) {
+          let t = await this.readTask(e.link.issueId, true);
+          if (t.outcome === 'UNAVAILABLE' && retries < LIMITS.LIST_RETRY_READS) { retries++; t = await this.readTask(e.link.issueId, true); }   // authorised automatic recovery: one bounded retry of a transient read
+          rows.push(wrap(e, plain(e, t), 'LINKED', 0)); continue;
+        }
         if (deep < LIMITS.LIST_DEEP_ITEMS) { deep++; const r = await this.discover(auth, { reviewItemId: e.lf.item.reviewItemId }); if (r.status === 'OK') { trig.push(...r.reevaluationTriggers); rows.push(wrap(e, r.data, 'FULL', r.data.candidates.length)); continue; } }
       } catch (x) { if (x instanceof Error && x.message === 'DISCOVERY_AUTHORITY_NOT_PROVEN') throw x; rows.push(wrap(e, plain(e, null, ['SEARCH_UNAVAILABLE_READ_FAILED']), 'NOT_CHECKED', 0)); continue; }
-      pending.push({ e, at: rows.length }); rows.push(wrap(e, plain(e, null), 'NOT_CHECKED', 0));
+      pending.push({ e, at: rows.length }); rows.push(wrap(e, plain(e, null, ['SEARCH_UNAVAILABLE_NOT_CHECKED']), 'NOT_CHECKED', 0));
     }
     if (pending.length > 0) {
       try {
@@ -270,13 +322,17 @@ export class RemediationDiscoveryService {
         const r = await this.d.issues.search({ findingId: ids[0], projectId: pending[0].e.lf.item.projectId, terms: [], cursor: null, limit: LIMITS.DEFAULT_SEARCH_LIMIT, source: 'EXPLICIT', findingIds: ids });
         if (r.outcome === 'OK') {
           for (const i of r.issues) if (i.authority !== 'VIEWER') throw new Error('DISCOVERY_AUTHORITY_NOT_PROVEN');
-          const rejected = (e: typeof all[number]): Set<string> => new Set(e.ledger.rejected ?? []);
+          const rejected = (e: PageEntry): Set<string> => new Set(e.ledger.rejected ?? []);
           for (const p of pending) { const rj = rejected(p.e); const n = correlate(this.finding(p.e.lf.item), r.issues.filter(i => !rj.has(i.issueId))).candidates.length; rows[p.at] = wrap(p.e, plain(p.e, null, r.nextCursor === null ? [] : ['SEARCH_INCOMPLETE']), 'SUGGESTIONS', n); }
-        }
+        } else for (const p of pending) rows[p.at] = wrap(p.e, plain(p.e, null, [`SEARCH_UNAVAILABLE_${r.code}`]), 'NOT_CHECKED', 0);
       } catch (x) { if (x instanceof Error && x.message === 'DISCOVERY_AUTHORITY_NOT_PROVEN') throw x; }
     }
-    const more = start + page.length < all.length;
-    return { status: 'OK', data: { campaignId: src.campaignId, rows, nextCursor: more ? String(start + page.length) : null, total: all.length, truncated: src.truncated || src.findings.length > LIMITS.LIST_MAX_SCAN, requestBudget: { deepItems: deep } }, audit: [], reevaluationTriggers: trig };
+    const last = slice[slice.length - 1];
+    const more = !!last && from + slice.length < sorted.length;
+    const sectionCounts = Object.fromEntries(REMEDIATION_SECTIONS.map((k) => [k, rows.filter((r) => r.section === k).length])) as Record<RemediationSection, number>;
+    const coverage: ListCoverage = { campaignItems: idx.campaignItems, listed: sorted.length, unreadable: idx.unreadable, vanishedOnPage: vanished, nonReviewable: sorted.filter((e) => evidenceGapReasons(e.notReviewableReasons).length > 0).length, rowsWithLimitedCoverage: rows.filter((r) => r.coverage.level === 'LIMITED').length, rowsOnPage: rows.length,
+      complete: !idx.truncated && idx.unreadable === 0 && vanished === 0 };
+    return { status: 'OK', data: { campaignId: idx.campaignId, rows, nextCursor: more ? encodeListCursor(idx.campaignId, listKey(last)) : null, total: sorted.length, truncated: idx.truncated, coverage, sectionCounts, requestBudget: { deepItems: deep } }, audit: [], reevaluationTriggers: trig };
   }
 
   /** A HUMAN confirms a task for the finding. Requires MANAGE_REMEDIATION, a task the confirming user can read, and refuses a second confirmed link (unless the finding RECURRED). */

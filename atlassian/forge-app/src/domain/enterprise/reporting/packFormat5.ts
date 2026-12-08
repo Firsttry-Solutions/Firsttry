@@ -27,6 +27,7 @@ import {
 } from '../shardedEvidence';
 import type { AuditEvent } from '../sharedContracts';
 import { COVERAGE_DATASETS } from '../../../resolvers/coverage';
+import { HISTORY_LIMITATION_ID, buildHistorySection, type PackRecordRef, type RemediationHistoryInput } from './remediationHistoryExport';
 import { PACK_FORMAT, buildCsvFiles, canonicalJson as packCanonicalJson, renderReport, sha256, type PackContext } from '../../../export/evidencePack';
 import { makeDeterministicZip } from '../../../zip/deterministicZip';
 import { VERIFIER_SOURCE } from '../../../export/verifierSource.generated';
@@ -71,6 +72,8 @@ export interface EnterpriseInputs {
   verifications: readonly GovernanceRecord[];
   audit: AuditExcerptInput;
   chainLink: ChainLinkInput | null;
+  /** R75: the authorised remediation-history subset (already reduced to what the CURRENT exporter may see). Absent: the pack carries no remediationHistory section. */
+  remediationHistory?: RemediationHistoryInput;
 }
 export interface PackV5Input {
   ctx: PackContext;
@@ -214,13 +217,14 @@ function exportPolicies(list: readonly PolicyVersion[], errors: string[]): unkno
 }
 
 /** Limitations that MUST be present, derived from the evidence itself. The verifier recomputes this set; a pack that omits one fails verification. */
-export function requiredLimitationIds(datasets: ReadonlyArray<{ kind: string; coverageState: string }>, auditTruncated: boolean): string[] {
+export function requiredLimitationIds(datasets: ReadonlyArray<{ kind: string; coverageState: string }>, auditTruncated: boolean, historyIncluded = false): string[] {
   const ids: string[] = [LIMITATION_IDS.INTEGRITY_NOT_AUTHENTICITY, LIMITATION_IDS.RECORD_SET_NOT_PROVEN_COMPLETE, LIMITATION_IDS.CHAIN_NOT_RECOMPUTED_IN_PACK];
   const included = new Set(datasets.map(d => d.kind));
   for (const d of datasets) if (d.coverageState !== 'COMPLETE') ids.push(LIMITATION_IDS.datasetNotComplete(d.kind));
   if (datasets.some(d => d.coverageState !== 'COMPLETE')) ids.push(LIMITATION_IDS.COVERAGE_NOT_COMPLETE);
   for (const k of COVERAGE_DATASETS) if (!included.has(k)) ids.push(LIMITATION_IDS.datasetNotIncluded(k));
   if (auditTruncated) ids.push(LIMITATION_IDS.AUDIT_EXCERPT_TRUNCATED);
+  if (historyIncluded) ids.push(HISTORY_LIMITATION_ID);
   return [...new Set(ids)].sort();
 }
 
@@ -229,10 +233,18 @@ function limitationText(id: string, ms: ChunkManifest[]): string {
   if (id === LIMITATION_IDS.RECORD_SET_NOT_PROVEN_COMPLETE) return 'Decisions, approvals, exceptions, remediation and verification records are the records the app supplied at export time. The pack does not prove that no other records exist.';
   if (id === LIMITATION_IDS.CHAIN_NOT_RECOMPUTED_IN_PACK) return 'Hash-chain links are not recomputed from this pack. A chain link, when present, is compared with the run content hash only.';
   if (id === LIMITATION_IDS.COVERAGE_NOT_COMPLETE) return 'Coverage is not complete for at least one dataset. Absence of findings or records says nothing about the parts that were not read.';
+  if (id === HISTORY_LIMITATION_ID) return 'The remediation history in this pack is a REDACTED_SUBSET limited to what the exporter was authorised to see at export time. Omitted, expired, deleted, unavailable and pending records are counted by type, not shown. Jira issue identifiers are pseudonymous references unless the exporter was individually authorised to read the issue.';
   if (id === LIMITATION_IDS.AUDIT_EXCERPT_TRUNCATED) return 'The audit history in this pack is an excerpt: more events exist in the period than are included.';
   if (id.startsWith('DATASET_NOT_COMPLETE:')) { const m = ms.find(x => x.dataset.datasetKind === id.split(':')[1]); return `Dataset ${id.split(':')[1]} has coverage state ${m?.coverage.state ?? 'UNKNOWN'}${m?.coverage.reason ? ` (${m.coverage.reason})` : ''}: parts of it were not read or could not be confirmed as read.`; }
   if (id.startsWith('DATASET_NOT_INCLUDED:')) return `Dataset ${id.split(':')[1]} is not part of this pack. Nothing is stated about it.`;
   return id;
+}
+
+/** Records of the pack's own decision / remediation / verification lists that belong to one review item (the corrective decisions and verified corrections the history section points to). */
+function packRefsOf(exported: Record<string, unknown[]>, reviewItemId: string): PackRecordRef[] {
+  const out: PackRecordRef[] = [];
+  for (const list of ['decisions', 'remediation', 'verificationOutcomes'] as const) for (const r of exported[list] as any[]) if (r?.payload?.reviewItemId === reviewItemId) out.push({ list, recordId: r.recordId, contentHash: r.contentHash });
+  return out;
 }
 
 export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManifest[]): Validation<any> {
@@ -245,6 +257,7 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
   const exported: Record<string, unknown[]> = {};
   const preOrder: Array<{ t: string; id: string; actor: ActorRef | null }> = [];
   for (const { items } of lists) for (const r of items) { const v = validateGovernanceRecord(r); if (v.ok) preOrder.push({ t: v.value.createdAtUtc, id: v.value.recordId, actor: v.value.actor }); }
+  for (const it of e.remediationHistory?.items ?? []) for (const ev of it.events) preOrder.push({ t: ev.atUtc, id: `${it.reviewItemId}:${ev.sequence}`, actor: ev.actor });
   for (const ev of Array.isArray(e.audit?.events) ? e.audit.events : []) { const a = parseActorRef(ev?.actor); if (a.ok) preOrder.push({ t: String(ev.occurredAtUtc), id: String(ev.eventId), actor: a.value }); }
   for (const p of preOrder.sort(byTime(x => x.t, x => x.id))) if (p.actor) labelOf(p.actor);
   for (const { l, items } of lists) exported[l.out] = exportRecords(items, l.kind, l.out, labelOf, errors);
@@ -262,7 +275,8 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
     kind: m.dataset.datasetKind, datasetId: m.dataset.datasetId, schemaVersion: m.dataset.schemaVersion, manifestPath: datasetManifestPath(m.dataset.datasetKind), manifestHash: m.manifestHash, datasetHash: m.datasetHash,
     chunkCount: m.chunkCount, totalCount: m.totalCount, totalBytes: m.totalBytes, coverage: cloneJson(m.coverage),
   })).sort((a, b) => (a.kind < b.kind ? -1 : 1));
-  const ids = requiredLimitationIds(datasets.map(d => ({ kind: d.kind, coverageState: d.coverage.state })), !!audit?.truncated);
+  const ids = requiredLimitationIds(datasets.map(d => ({ kind: d.kind, coverageState: d.coverage.state })), !!audit?.truncated, !!e.remediationHistory);
+  const history = e.remediationHistory ? buildHistorySection(e.remediationHistory, labelOf, (itemId) => packRefsOf(exported, itemId)) : null;
   const first = manifests[0];
   const section = {
     schema: ENTERPRISE_SCHEMA,
@@ -272,6 +286,7 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
     reviewScope: { periodStartUtc: rs.periodStartUtc, periodEndUtc: rs.periodEndUtc, datasetKinds: kinds, campaignRecordIds: [...rs.campaignRecordIds].sort(), statement: rs.statement },
     policyVersions: policies,
     decisions: exported.decisions, approvals: exported.approvals, exceptions: exported.exceptions, remediation: exported.remediation, verificationOutcomes: exported.verificationOutcomes,
+    ...(history ? { remediationHistory: history } : {}),
     auditExcerpt: audit,
     coverageLimitations: ids.map(id => ({ id, text: limitationText(id, manifests) })),
     chainLink: e.chainLink === null ? null : { chainIndex: e.chainLink.chainIndex, entryHash: e.chainLink.entryHash, runContentSha256: runContentHashOf(datasets) },
@@ -316,6 +331,7 @@ export function readmeTextV5(): string {
     '  POLICY_VERSION_HASHES          policy version hashes and previous-version links',
     '  AUDIT_EXCERPT_DIGEST           audit excerpt count, digest and order; truncation is marked',
     '  REQUIRED_LIMITATIONS_PRESENT   the coverage limitations the evidence requires are present',
+    '  REMEDIATION_HISTORY_SUBSET     only when the pack carries remediationHistory: it declares itself a redacted subset; its digest, typed gap counts, counts, order and pack references are recomputed; no restricted field or undeclared issue id',
     '  CHAIN_ENTRY_RECOMPUTED         only when the pack records the chain anchor entry; reported otherwise as ANCHOR_NOT_IN_PACK or CHAIN_NOT_RECOMPUTED_IN_PACK',
     '',
     'Not verified fields (not recomputed; nothing is claimed for them):',
@@ -329,6 +345,7 @@ export function readmeTextV5(): string {
     '  RECORD_PAYLOAD_SEMANTICS       payload fields beyond the references and sequences above (fingerprints, evidence references, justification text)',
     '  POLICY_RULE_EVALUATION         only policy version hashes and links are recomputed',
     '  AUDIT_EXCERPT_COMPLETENESS_AND_ORIGIN  that the excerpt holds every audit event, or matches the application audit log',
+    '  REMEDIATION_HISTORY_COMPLETENESS  only when the pack carries remediationHistory: that it shows every remediation event that exists (it is a subset limited by the exporter authority; omissions are only counted)',
     '  DATASET_CONTENT_ACCURACY       that dataset items are what Jira held; only hashes, counts and sizes are recomputed',
     '  CHAIN_LINK_ENTRY, CHAIN_HISTORY  the chain link is compared with the run content hash; entries before the linked one are never in the pack',
     '  DRIFT                          NOT_RECOMPUTABLE (NO_DRIFT_RESULT_IN_PACK, DRIFT_DESCRIPTOR_NOT_IN_PACK or DRIFT_ENGINE_NOT_EMBEDDED); never reported as verified',

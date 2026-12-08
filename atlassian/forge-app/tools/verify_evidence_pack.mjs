@@ -287,6 +287,45 @@ function driftStatus(ent, manifest, fail) {
   return { status: 'NOT_RECOMPUTABLE', reason: 'DRIFT_ENGINE_NOT_EMBEDDED' };
 }
 
+// ---- remediation history subset (R75) -------------------------------------------------------------------------------------------------------------
+// The section is OPTIONAL. When present it must declare itself a REDACTED_SUBSET, hash to its own contentSha256, carry the fixed typed gap list, name no restricted field and
+// resolve every pack reference. A pack never claims the complete internal history; what is recomputed is the subset and that it says so.
+const HISTORY_SCHEMA = 'firsttry-remediation-history/1';
+const HISTORY_GAPS = ['DELETED', 'EXPIRED_RETENTION', 'ISSUE_ID_WITHHELD', 'OMITTED_NOT_AUTHORISED', 'OMITTED_PROJECT_NOT_VISIBLE', 'OMITTED_SIZE_LIMIT', 'PENDING_NOT_ANCHORED', 'UNAVAILABLE'];
+const HISTORY_FORBIDDEN = /^(issueKey|key|summary|description|title|status|statusName|assignee|reporter|actor|actorRef|recordId|idempotencyKey)$/;
+function verifyRemediationHistory(ent, fail, out) {
+  const h = ent.remediationHistory;
+  if (h === undefined) return;
+  const bad = (m) => fail('REMEDIATION_HISTORY_INVALID', m);
+  if (!isObj(h) || h.schema !== HISTORY_SCHEMA) { bad('remediation history section is malformed or of an unsupported schema'); return; }
+  if (h.completeness !== 'REDACTED_SUBSET' || h.claimsComplete !== false) bad('remediation history does not declare itself a redacted subset');
+  const { contentSha256, ...rest } = h;
+  if (!HEX64.test(String(contentSha256)) || chash(rest) !== contentSha256) bad('remediation history digest differs');
+  if (!isObj(h.authority) || h.authority.capability !== 'EXPORT_EVIDENCE' || !['ALLOW', 'DENIED'].includes(h.authority.decision) || typeof h.authority.issueIdsDisclosed !== 'boolean') bad('remediation history authority declaration is malformed');
+  if (!Array.isArray(h.gaps) || h.gaps.length !== HISTORY_GAPS.length || h.gaps.some((g, i) => !isObj(g) || g.code !== HISTORY_GAPS[i] || !(g.items === null || (Number.isInteger(g.items) && g.items >= 0)) || !(g.events === null || (Number.isInteger(g.events) && g.events >= 0)))) bad('remediation history gaps are missing, untyped or not counted');
+  if (!Array.isArray(h.items) || !Array.isArray(h.events)) { bad('remediation history items or events are not lists'); return; }
+  const disclosed = isObj(h.authority) && h.authority.issueIdsDisclosed === true;
+  const packRecs = new Map();
+  for (const list of ['decisions', 'remediation', 'verificationOutcomes']) if (Array.isArray(ent[list])) for (const r of ent[list]) if (isObj(r)) packRecs.set(list + ':' + r.recordId, r.contentHash);
+  const counts = new Map(), labels = new Set();
+  for (const it of h.items) {
+    if (!isObj(it) || typeof it.item !== 'string' || labels.has(it.item) || !Array.isArray(it.packRecordRefs) || !Number.isInteger(it.eventCount)) { bad('a remediation history item is malformed or duplicated'); continue; }
+    labels.add(it.item); counts.set(it.item, 0);
+    for (const r of it.packRecordRefs) if (!isObj(r) || packRecs.get(r.list + ':' + r.recordId) !== r.contentHash) fail('LEDGER_REF_NOT_IN_PACK', `remediation history ${it.item}: reference does not resolve to a record in the pack with the same content hash`);
+  }
+  const last = new Map(); let prev = '';
+  for (const e of h.events) {
+    if (!isObj(e) || !labels.has(e.item) || Object.keys(e).some(k => HISTORY_FORBIDDEN.test(k)) || !['LINKED', 'LINK_REJECTED', 'RECURRED'].includes(e.type) || !isUtc(e.atUtc) || !isObj(e.evidence) || !HEX64.test(String(e.evidence.contentHash))) { bad('a remediation history event is malformed or carries a restricted field'); continue; }
+    if (e.sequence !== (last.get(e.item) || 0) + 1) bad('remediation history sequence numbers are not contiguous per item');
+    last.set(e.item, e.sequence); counts.set(e.item, counts.get(e.item) + 1);
+    if (!/^(ir1_[0-9a-f]{24}|Issue [1-9][0-9]{0,4})$/.test(String(e.issueRef))) bad('remediation history issue reference is malformed');
+    if ('issueId' in e && (!disclosed || !/^[0-9]{1,18}$/.test(String(e.issueId)))) bad('remediation history carries an issue id the declared authority does not cover');
+    if (e.atUtc < prev) bad('remediation history events are not in time order'); prev = e.atUtc;
+  }
+  for (const it of h.items) if (isObj(it) && counts.get(it.item) !== it.eventCount) bad('remediation history event count differs from its items');
+  if (!isObj(h.totals) || h.totals.items !== h.items.length || h.totals.events !== h.events.length) bad('remediation history totals differ');
+  out.remediationHistory = true;
+}
 function verifyEnterprise(entries, manifest, ev, ent, fail, out) {
   try { verifyEnterpriseChecks(entries, manifest, ev, ent, fail, out); } catch (e) { fail('INVALID_ENTERPRISE', 'enterprise section could not be processed (' + (e && e.name ? e.name : 'error') + ')'); }
 }
@@ -325,6 +364,7 @@ function verifyEnterpriseChecks(entries, manifest, ev, ent, fail, out) {
   // records, policies
   for (const [name, kind] of Object.entries(RECORD_LISTS)) verifyRecords(ent[name], kind, name, bad);
   verifyGovernanceLinks(ent, fail, out);
+  verifyRemediationHistory(ent, fail, out);
   if (!Array.isArray(ent.policyVersions)) bad('policyVersions is not a list');
   else {
     const seen = new Map();
@@ -361,6 +401,7 @@ function verifyEnterpriseChecks(entries, manifest, ev, ent, fail, out) {
   if (coverageStates.some(c => c.state !== 'COMPLETE')) need.add('COVERAGE_NOT_COMPLETE');
   for (const k of COVERAGE_DATASETS) if (!kinds.has(k)) need.add('DATASET_NOT_INCLUDED:' + k);
   if (truncated) need.add('AUDIT_EXCERPT_TRUNCATED');
+  if (ent.remediationHistory !== undefined) need.add('REMEDIATION_HISTORY_REDACTED_SUBSET');
   const have = new Set(Array.isArray(ent.coverageLimitations) ? ent.coverageLimitations.filter(l => isObj(l) && typeof l.text === 'string' && l.text.trim() !== '').map(l => l.id) : []);
   for (const id of need) if (!have.has(id)) fail('COVERAGE_NOTICE_MISSING', id);
   // integrity metadata
@@ -500,6 +541,7 @@ export const VERIFIED_FIELDS = Object.freeze([
   ['POLICY_VERSION_HASHES', 5, 'Policy version content hashes and previous-version links are recomputed.'],
   ['AUDIT_EXCERPT_DIGEST', 5, 'The audit excerpt count, digest and ordering are recomputed and a truncated excerpt is marked truncated.'],
   ['REQUIRED_LIMITATIONS_PRESENT', 5, 'The coverage limitations that the evidence requires are present with text.'],
+  ['REMEDIATION_HISTORY_SUBSET', 5, 'Only when the pack carries remediationHistory: it declares itself a redacted subset, its own digest, typed gap counts, item and event counts, ordering and pack references are recomputed, and no restricted field or undeclared issue id is present.'],
   ['CHAIN_ENTRY_RECOMPUTED', 5, 'The chain entry named by the chain link was recomputed from the anchor recorded in the pack and bound to the run content hash.'],
 ]);
 export const NOT_VERIFIED_FIELDS = Object.freeze([
@@ -514,11 +556,12 @@ export const NOT_VERIFIED_FIELDS = Object.freeze([
   ['RECORD_PAYLOAD_SEMANTICS', 5, 'Payload fields other than those named under the verified fields: request fingerprints, evidence references (their snapshots are not in the pack), policy references, justification text and outcome validity.'],
   ['POLICY_RULE_EVALUATION', 5, 'Whether the policy rules were applied correctly; only the policy version hashes and links are recomputed.'],
   ['AUDIT_EXCERPT_COMPLETENESS_AND_ORIGIN', 5, 'That the audit excerpt holds every audit event of the period or matches the application audit log; only its own digest, count and order are recomputed.'],
+  ['REMEDIATION_HISTORY_COMPLETENESS', 5, 'Only when the pack carries remediationHistory: that it shows every remediation event that exists. It is a subset limited by the exporter authority at export time; omitted, expired, deleted, unavailable and pending records are only counted, and the internal chain is not in the pack.'],
   ['DATASET_CONTENT_ACCURACY', 5, 'That the items inside dataset chunks are what Jira held; only their hashes, counts and sizes are recomputed.'],
 ]);
 const fieldsFor = (version, enterpriseOut) => {
-  const v = VERIFIED_FIELDS.filter(([id, from]) => from <= version && (id !== 'CHAIN_ENTRY_RECOMPUTED' || (enterpriseOut.chain && enterpriseOut.chain.status === 'ANCHOR_ENTRY_RECOMPUTED'))).map(([id, , text]) => ({ id, text }));
-  const nv = NOT_VERIFIED_FIELDS.filter(([id, from]) => from <= version && (id !== 'COMPLETENESS_ASSERTED_BY_PRODUCER' || version <= 3)).map(([id, , text]) => ({ id, text }));
+  const v = VERIFIED_FIELDS.filter(([id, from]) => from <= version && (id !== 'CHAIN_ENTRY_RECOMPUTED' || (enterpriseOut.chain && enterpriseOut.chain.status === 'ANCHOR_ENTRY_RECOMPUTED')) && (id !== 'REMEDIATION_HISTORY_SUBSET' || enterpriseOut.remediationHistory === true)).map(([id, , text]) => ({ id, text }));
+  const nv = NOT_VERIFIED_FIELDS.filter(([id, from]) => from <= version && (id !== 'COMPLETENESS_ASSERTED_BY_PRODUCER' || version <= 3) && (id !== 'REMEDIATION_HISTORY_COMPLETENESS' || enterpriseOut.remediationHistory === true)).map(([id, , text]) => ({ id, text }));
   if (version === 5) {
     const c = enterpriseOut.chain || { status: 'CHAIN_NOT_RECOMPUTED_IN_PACK', reason: 'no chain data' }, d = enterpriseOut.drift || { status: 'NOT_RECOMPUTABLE', reason: 'NO_DRIFT_RESULT_IN_PACK' };
     if (c.status !== 'ANCHOR_ENTRY_RECOMPUTED') nv.push({ id: 'CHAIN_LINK_ENTRY', code: c.status, text: 'Chain link: ' + c.reason + '.' });

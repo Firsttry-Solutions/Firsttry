@@ -185,11 +185,16 @@ export function validateRemediationPayload(p: Record<string, JsonValue>): string
 
 // ---- VERIFICATION --------------------------------------------------------------------------------------------------------------------------------
 
+/** R75: how a verification was established. Optional on stored records (absent = derived from the record's actor, see verificationMode.ts); MACHINE_OBSERVED is only valid with the SYSTEM_JOB actor. */
+export const VERIFICATION_MODES = ['MACHINE_OBSERVED', 'HUMAN_ATTESTED'] as const;
+export type VerificationMode = typeof VERIFICATION_MODES[number];
 export const LIFECYCLE_STATES = ['RISK_REMAINS', 'RESOLVED_VERIFIED', 'NOT_VISIBLE', 'COVERAGE_INCOMPLETE', 'VERIFICATION_FAILED'] as const;
 export interface VerificationPayload extends ItemBinding {
   payloadVersion: 1; candidateSnapshotId: string; outcome: VerificationOutcome; reasonCodes: string[]; lifecycleState: typeof LIFECYCLE_STATES[number] | null;
   observedIn: { snapshotId: string; contentHash: string; collectedAtUtc: string }; evidence: EvidenceRef | null; policyVersion: PolicyRef;
   priorVerification: RecordRef | null; remediation: RecordRef | null; requestFingerprint: string;
+  /** R75 (optional, additive): MACHINE_OBSERVED = recorded by the system from stored evidence, never a person's attestation. */
+  verificationMode?: VerificationMode;
 }
 export interface VerificationFingerprintFields { reviewItemId: string; candidateSnapshotId: string }
 export const verificationFingerprint = (f: VerificationFingerprintFields): string => contentHashOf({ k: 'VERIFICATION', reviewItemId: f.reviewItemId, candidateSnapshotId: f.candidateSnapshotId });
@@ -202,7 +207,7 @@ const checkVerification = compileStrict({
     lifecycleState: { anyOf: [{ type: 'null' }, { enum: [...LIFECYCLE_STATES] }] },
     observedIn: { type: 'object', additionalProperties: false, required: ['snapshotId', 'contentHash', 'collectedAtUtc'], properties: { snapshotId: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' }, contentHash: { type: 'string', pattern: HEX64.source }, collectedAtUtc: UTC } },
     evidence: { anyOf: [{ type: 'null' }, { type: 'object' }] }, policyVersion: POLICY_REF, priorVerification: { anyOf: [{ type: 'null' }, RECORD_REF] }, remediation: { anyOf: [{ type: 'null' }, RECORD_REF] },
-    requestFingerprint: { type: 'string', pattern: HEX64.source },
+    requestFingerprint: { type: 'string', pattern: HEX64.source }, verificationMode: { enum: [...VERIFICATION_MODES] },
   },
 });
 export function validateVerificationPayload(p: Record<string, JsonValue>): string[] {

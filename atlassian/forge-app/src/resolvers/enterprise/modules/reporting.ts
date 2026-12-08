@@ -37,6 +37,9 @@ import { NO_GOVERNANCE_EXPORT, UNAVAILABLE_CAMPAIGNS, UNAVAILABLE_DECISIONS, typ
 import { createCollectionStatusReader, createEvidenceReader } from '../../../infra/enterprise/reportingReaders';
 import { createCampaignReader, createDecisionReader, createGovernanceExportReader } from '../../../infra/enterprise/governanceReaders';
 import { createShardedEvidenceDocumentPort } from '../../../infra/enterprise/shardedEvidenceDocument';
+import { assembleHistoryInput, type ExporterAuthority, type KeyedHash, type RemediationHistoryReadPort } from '../../../domain/enterprise/reporting/remediationHistoryExport';
+import { remediationSubjectOf } from './remediation';
+import { createRemediationHistoryReader } from '../../../infra/enterprise/remediationHistoryReader';
 import { createExportSource, type EvidenceDocumentPort } from '../../../infra/enterprise/exportSource';
 import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../../../build/buildIdentityBackend.gen';
 
@@ -50,6 +53,8 @@ export interface ReportingModulePorts extends ReportingPorts {
   readonly authorizeFeature?: (feature: FeatureId, request: unknown) => Promise<AuthDecision>;
   /** Receives the audit event of every export response before it is returned. */
   readonly onAudit?: (event: AuditEvent) => Promise<void> | void;
+  /** R75: the history subset in the pack. `port` defaults to the governance-store reader. `keyed` is the per-install keyed hash (absent: pack-local ordinals instead of keyed references). `canReadIssue` is a FRESH viewer-authorised Jira read for the exporter (never the app); absent: issue ids are never disclosed. `projects`: project visibility of the exporter. */
+  readonly remediationHistory?: { readonly port?: RemediationHistoryReadPort; readonly keyed?: KeyedHash | null; readonly canReadIssue?: (issueId: string, request: unknown) => Promise<boolean>; readonly projects?: ExporterAuthority['projects'] } | null;
 }
 export type ReportingPortsProvider = (deps: EnterpriseDeps) => ReportingModulePorts;
 
@@ -129,9 +134,16 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     if (!d || typeof d !== 'object' || d.allow !== true || d.capability !== 'EXPORT_EVIDENCE') return { envelope: denialEnvelope(reasonOf(d)) };
     return { auth: d };
   }
-  const exportDeps = (call: EnterpriseCall, ports: ReportingModulePorts, auth: AuthDecision): ExportDeps => ({
-    source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build }), clock: call.deps.clock, auth,
+  const exportDeps = (call: EnterpriseCall, ports: ReportingModulePorts, auth: AuthDecision, request: unknown): ExportDeps => ({
+    source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build, ...historyOf(call, ports, request) }), clock: call.deps.clock, auth,
   });
+  /** R75: every authority question is asked of the CURRENT request now (fresh decision per call, never cached, never taken from an earlier export). */
+  const historyOf = (call: EnterpriseCall, ports: ReportingModulePorts, request: unknown) => {
+    const h = ports.remediationHistory; if (h === null || (h === undefined && !call.deps.governance)) return {};
+    const port = h?.port ?? createRemediationHistoryReader({ governance: call.deps.governance, campaigns: call.deps.campaigns, nowMs: () => call.deps.clock.nowMs(), ...(call.deps.campaigns ? { subjectOf: remediationSubjectOf(call.deps.campaigns) } : {}) });
+    const authority: ExporterAuthority = { authorize: (c) => decide(call.deps, c, request), ...(h?.projects ? { projects: h.projects } : {}), ...(h?.canReadIssue ? { canReadIssue: (id: string) => h.canReadIssue!(id, request) } : {}) };
+    return { history: { assemble: (runId: string) => assembleHistoryInput({ port, authority, keyed: h?.keyed ?? null, runId }) } };
+  };
   async function emit<T extends { audit?: AuditEvent }>(ports: ReportingModulePorts, result: T): Promise<T> {
     if (result.audit && ports.onAudit) await ports.onAudit(result.audit);
     return result;
@@ -143,7 +155,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     const ports = provider(call.deps);
     const a = await exportAuth(request, call, ports);
     if (a.envelope) return a.envelope;
-    return emit(ports, await exportOpen(exportDeps(call, ports, a.auth as AuthDecision), { runRef: p.runRef }));
+    return emit(ports, await exportOpen(exportDeps(call, ports, a.auth as AuthDecision, request), { runRef: p.runRef }));
   };
   const page: EnterpriseHandler = async (request, call) => {
     const p = strictPayload(payloadOf(request), ['runRef', 'planHash', 'pageIndex']);
@@ -152,7 +164,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     const ports = provider(call.deps);
     const a = await exportAuth(request, call, ports);
     if (a.envelope) return a.envelope;
-    return emit(ports, await exportPage(exportDeps(call, ports, a.auth as AuthDecision), { runRef: p.runRef, planHash: p.planHash, pageIndex: p.pageIndex }));
+    return emit(ports, await exportPage(exportDeps(call, ports, a.auth as AuthDecision, request), { runRef: p.runRef, planHash: p.planHash, pageIndex: p.pageIndex }));
   };
   return { dashboard, list, open, page };
 };

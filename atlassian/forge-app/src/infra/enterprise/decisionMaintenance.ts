@@ -49,7 +49,7 @@ const audit = (kind: string, outcome: AuditEvent['outcome'], subjectRef: string,
 };
 
 /** Append `build(ledger)` records for one item with bounded retries on a head conflict. `build` returns null when nothing is to be done for the CURRENT ledger. */
-async function appendWithRetry(deps: DecisionRuntimeDeps, itemId: string, nowMs: number, build: (l: Ledger) => { records: GovernanceRecord[] } | { skip: string } | null): Promise<{ status: 'APPLIED'; ids: string[] } | { status: 'UNCHANGED' } | { status: 'SKIPPED'; code: string }> {
+export async function appendWithRetry(deps: DecisionRuntimeDeps, itemId: string, nowMs: number, build: (l: Ledger) => { records: GovernanceRecord[] } | { skip: string } | null): Promise<{ status: 'APPLIED'; ids: string[] } | { status: 'UNCHANGED' } | { status: 'SKIPPED'; code: string }> {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const loaded = await loadLedger(deps.governance, { kind: 'ITEM', id: itemId });
     if (loaded.status === 'INVALID') return { status: 'SKIPPED', code: loaded.code };

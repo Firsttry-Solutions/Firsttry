@@ -18,15 +18,32 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 };
 const isCand = (c: unknown): c is Cand => !!c && typeof c === 'object' && typeof (c as Cand).issueId === 'string' && /^[0-9]{1,18}$/.test((c as Cand).issueId) && typeof (c as Cand).issueKey === 'string';
 const str = (v: unknown): string => (typeof v === 'string' ? v.slice(0, 200) : '');
-const NEED: Readonly<Record<string, string>> = { DECISION_REQUIRED: 'Decision needed', CONFIRM_TASK: 'A person should confirm the corrective task', REOPEN_REVIEW: 'Review should be reopened' };
+const NEED: Readonly<Record<string, string>> = { DECISION_REQUIRED: 'No review decision is recorded yet', CONFIRM_TASK: 'A person should confirm the corrective task', REOPEN_REVIEW: 'Review should be reopened' };
+const SECTION_ID = /^[A-Z_]{3,40}$/;
+interface Sec { id: string; heading: string; detail: string }
+const isSec = (s: unknown): s is Sec => !!s && typeof s === 'object' && SECTION_ID.test(String((s as Sec).id)) && typeof (s as Sec).heading === 'string' && typeof (s as Sec).detail === 'string';
 
 export function renderRemediationSection(h: RemediationHandlers): { root: HTMLElement; status: HTMLElement; show(data: unknown, reviewItemId: string): void; showList(data: unknown, append: boolean): void } {
   const root = el('section', { 'aria-labelledby': 'ft-rem-title', 'data-ft-remediation': '1', style: 'margin:12px 0;' });
   root.appendChild(el('h3', { id: 'ft-rem-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Existing corrective tasks'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', style: 'font-size:12px;margin:4px 0;' }, 'Reading Jira as you…');
+  const coverage = el('p', { 'data-ft-coverage': '1', style: 'font-size:12px;margin:4px 0;' });
   const list = el('div', { 'aria-live': 'polite' }); const more = el('div');
-  root.append(status, list, more);
-  const rowOf = (id: string): HTMLElement | null => [...list.children].find((c) => c.getAttribute('data-item') === id) as HTMLElement | undefined ?? null;
+  root.append(status, coverage, list, more);
+  let catalog: Sec[] = [];   // the server's sections, in the server's order (headings and sentences are decided there)
+  const rowOf = (id: string): HTMLElement | null => (ITEM.test(id) ? list.querySelector<HTMLElement>(`[data-item="${id}"]`) : null);
+  /** The container of one section, created in the server's order; its rows are appended in the order the server sent them. */
+  const holderOf = (sid: string): HTMLElement => {
+    const have = list.querySelector<HTMLElement>(`[data-section="${sid}"]`); if (have) return have.querySelector<HTMLElement>('[data-rows]') as HTMLElement;
+    const info = catalog.find((c) => c.id === sid);
+    const box = el('div', { 'data-section': sid, role: 'group', style: 'margin:12px 0;' }); const hid = `ft-rem-sec-${sid}`; box.setAttribute('aria-labelledby', hid);
+    box.appendChild(el('h4', { id: hid, style: 'margin:0 0 2px 0;font-size:14px;' }, info ? info.heading : 'Findings'));
+    if (info) box.appendChild(el('p', { style: 'margin:0 0 4px 0;font-size:12px;' }, info.detail));
+    const rowsEl = el('div', { 'data-rows': '1' }); box.appendChild(rowsEl);
+    const at = (x: Element): number => catalog.findIndex((c) => c.id === x.getAttribute('data-section'));
+    const mine = catalog.findIndex((c) => c.id === sid); const next = mine < 0 ? null : [...list.children].find((c) => at(c) > mine) ?? null;
+    list.insertBefore(box, next); return rowsEl;
+  };
   const actionsOf = (d: { candidates?: unknown[]; task?: unknown; linkSource?: unknown }, id: string, checked: boolean): HTMLElement => {
     const actions = el('div', { role: 'group', 'aria-label': 'Corrective task actions' });
     if (!checked) { const c = el('button', { type: 'button', style: BTN }, 'Check this finding'); c.addEventListener('click', () => h.onFind(id)); actions.appendChild(c); }
@@ -56,17 +73,21 @@ export function renderRemediationSection(h: RemediationHandlers): { root: HTMLEl
       status.textContent = '';
     },
     showList(data, append) {
-      const d = data && typeof data === 'object' ? (data as { rows?: unknown; nextCursor?: unknown; total?: unknown }) : null;
+      const d = data && typeof data === 'object' ? (data as { rows?: unknown; nextCursor?: unknown; total?: unknown; sections?: unknown; coverageNote?: unknown }) : null;
       if (!d || !Array.isArray(d.rows)) { status.textContent = 'The findings could not be listed.'; return; }
       if (!append) list.replaceChildren();
       more.replaceChildren();
+      if (Array.isArray(d.sections)) catalog = d.sections.filter(isSec);
+      coverage.textContent = typeof d.coverageNote === 'string' ? d.coverageNote.slice(0, 600) : '';
       for (const r of d.rows as Array<Record<string, unknown>>) {
         const id = str(r.reviewItemId); if (!ITEM.test(id) || rowOf(id)) continue;
         const row = el('div', { 'data-item': id, style: 'margin:8px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
-        row.appendChild(el('h4', { style: 'margin:0 0 4px 0;font-size:13px;' }, `${str(r.severity)} · ${str(r.findingId)} · project ${str(r.projectId)}`));
+        row.appendChild(el('h5', { style: 'margin:0 0 4px 0;font-size:13px;' }, `${str(r.severity)} · ${str(r.findingId)} · project ${str(r.projectId)}`));
         const ev = r.evidenceRef && typeof r.evidenceRef === 'object' ? (r.evidenceRef as Record<string, unknown>) : {};
         row.appendChild(el('p', { style: 'margin:0 0 4px 0;font-size:12px;' }, `Evidence: snapshot ${str(ev.snapshotId)}, collected ${str(ev.collectedAtUtc)}${typeof r.decisionNeeded === 'string' && NEED[r.decisionNeeded] ? `. ${NEED[r.decisionNeeded]}.` : '.'}${Number(r.suggestionCount) > 0 && !r.task ? ` ${String(Math.min(Number(r.suggestionCount), 99))} possible task(s) found: check this finding to review them.` : ''}`));
-        list.appendChild(row);
+        const notes = (Array.isArray(r.coverageNotes) ? r.coverageNotes : []).filter((n): n is string => typeof n === 'string').slice(0, 8);
+        if (notes.length > 0) row.appendChild(el('p', { 'data-ft-limits': '1', style: 'margin:0 0 4px 0;font-size:12px;' }, `Coverage limit: ${notes.map((n) => n.slice(0, 200)).join(' ')}`));
+        holderOf(SECTION_ID.test(str(r.section)) ? str(r.section) : 'UNSORTED').appendChild(row);
         if (!fill(row, r, id, r.checked === 'FULL' || r.checked === 'LINKED')) row.appendChild(el('p', { style: 'font-size:12px;' }, 'This finding could not be shown.'));
       }
       if (typeof d.nextCursor === 'string') { const b = el('button', { type: 'button', style: BTN }, 'Show more findings'); const c = d.nextCursor; b.addEventListener('click', () => h.onLoad(c)); more.appendChild(b); }

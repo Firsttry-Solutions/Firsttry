@@ -46,14 +46,14 @@ function rig(findings: () => ListedFinding[], issues: IssueView[], o: { scope?: 
 const many = (n: number) => Array.from({ length: n }, (_, i) => lf(i + 1));
 
 describe('list: no review item id, priority, pagination, bounded', () => {
-  it('lists the current campaign with no review item id; unresolved-without-task first, then severity, exposure; stable ties', async () => {
+  it('lists the current campaign with no review item id; severity, then exposure, then id (R75: no global linked-demotion); stable ties', async () => {
     const fs = [lf(1, { severity: 'LOW', exposure: 9 }), lf(2, { severity: 'HIGH', exposure: 1 }), lf(3, { severity: 'HIGH', exposure: 4 }), lf(4, { severity: 'CRITICAL', exposure: 0 }), lf(5, { severity: 'CRITICAL', exposure: 0 })];
     const r = rig(() => fs, [mk('77', 'fix', { markers: [lab(fid(4))] })]);
-    // finding 4 gets a confirmed link first: it is no longer "without a task" and sorts after the unlinked ones
+    // finding 4 gets a confirmed link: R75 orders by severity from the cheap index (no ledger read for the whole campaign), so it stays in severity position and is shown as LINKED
     await r.svc().confirmLink(r.who(), { reviewItemId: rid(4), issueId: '77', idempotencyKey: 'confirm-key-0001' });
     const out = await r.svc().list(r.who(), {});
     expect(out.status).toBe('OK');
-    expect(out.data!.rows.map(x => x.findingId)).toEqual([fid(5), fid(3), fid(2), fid(1), fid(4)]);
+    expect(out.data!.rows.map(x => x.findingId)).toEqual([fid(4), fid(5), fid(3), fid(2), fid(1)]);
     expect(out.data!.rows.find(x => x.findingId === fid(4))).toMatchObject({ checked: 'LINKED', task: { issueKey: 'SEC-77' } });
     expect(out.data!.rows[0].evidenceRef).toMatchObject({ snapshotId: expect.any(String), contentHash: expect.any(String) });
   });
@@ -139,16 +139,17 @@ describe('automatic linking: incomplete search never creates an exclusive automa
     const r = rig(() => many(1), marked); r.j.st.incomplete = true; await r.svc().discover(r.who(), { reviewItemId: rid(1) });
     r.j.st.incomplete = false; expect((await r.svc().discover(r.who(), { reviewItemId: rid(1) })).data).toMatchObject({ linkSource: 'EXPLICIT' });
   });
-  it('direct anchor exception: an earlier task of THIS finding (ledger) whose own direct read shows a property/label marker may re-link while search is incomplete; a stranger may not', async () => {
-    const withCtx = (st: ReturnType<typeof rig>) => new RemediationDiscoveryService({ store: st.store, clock: { nowMs: () => T0 }, auth: VERIFIER, reviewItems: { getReviewItem: async () => many(1)[0].item }, evidence: { observe: async () => resolvedObs() as never }, issues: st.j.port, findingTitle: () => 'x', verificationMaxAgeMs: 14 * DAY, findingContext: async () => ({ projectKey: 'SEC', resourceTerms: [], observedAtMs: T0 }), findingScope: async () => 'res' });
-    const r = rig(() => many(1), [mk('1', 'old', { markers: [lab(fid(1))] }), mk('2', 'new', { markers: [lab(fid(1))] })]);
+  it('R75: the direct-anchor exception is REMOVED: an earlier task of THIS finding carrying a label/property marker is only a SUGGESTION under an incomplete search; a stranger likewise', async () => {
+    const withCtx = (st: ReturnType<typeof rig>) => new RemediationDiscoveryService({ store: st.store, clock: { nowMs: () => T0 }, auth: VERIFIER, reviewItems: { getReviewItem: async () => many(1)[0].item }, evidence: { observe: async () => resolvedObs() as never }, issues: st.j.port, findingTitle: () => 'x', verificationMaxAgeMs: DAY, findingContext: async () => ({ projectKey: 'SEC', resourceTerms: ['group-a'], observedAtMs: 0 }) , findingScope: async () => 'res' });
+    const r = rig(() => many(1), [mk('1', 'old', { markers: [lab(fid(1))] })]);
     await r.svc().confirmLink(r.who(), { reviewItemId: rid(1), issueId: '1', idempotencyKey: 'confirm-key-0003' });
-    // retire it as a RECURRED predecessor (a replacement confirmed), then retire the replacement by rejecting? keep it simple: mark '1' retired in the ledger directly
-    const sKey = remediationLinkKey(`fsc_${sha256Hex(`${fid(1)}|10001|res`).slice(0, 32)}`);   // R75: the authoritative state is the finding-scope cell
+    const sKey = remediationLinkKey(`fsc_${sha256Hex(`${fid(1)}|10001|res`).slice(0, 32)}`);   // R75: authoritative state is the scope cell
     const cell = (await r.store.get(sKey))!; const led = JSON.parse(cell.value); led.links[0].retired = true; led.links[0].retiredReason = 'RECURRED';
     await r.store.transact([{ key: sKey, expectVersion: cell.version, value: JSON.stringify(led) }]);
-    r.j.st.issues = [mk('1', 'old', { markers: [lab(fid(1))] })]; r.j.st.incomplete = true;
-    expect((await withCtx(r).discover(r.who(), { reviewItemId: rid(1) })).data).toMatchObject({ linkSource: 'EXPLICIT', task: { issueKey: 'SEC-1' } });
+    r.j.st.incomplete = true;
+    const o = await withCtx(r).discover(r.who(), { reviewItemId: rid(1) });
+    expect(o.data).toMatchObject({ task: null, linkSource: null, requiresHumanConfirmation: true, searchComplete: false }); expect(o.reevaluationTriggers).toEqual([]);
+    expect(JSON.parse((await r.store.get(sKey))!.value).links.filter((l: { retired: boolean }) => !l.retired)).toHaveLength(0);
     const r2 = rig(() => many(1), [mk('2', 'stranger', { markers: [lab(fid(1))] })]); r2.j.st.incomplete = true;
     expect((await withCtx(r2).discover(r2.who(), { reviewItemId: rid(1) })).data).toMatchObject({ task: null, requiresHumanConfirmation: true });
   });

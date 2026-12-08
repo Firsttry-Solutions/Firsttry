@@ -37,7 +37,7 @@ describe('idle pump storage budget', () => {
     await a.rt.world.advance(30 * 60_000); await measure(a, h);
     const idle3 = await measure(a, h);
     expect(idle3.outcome).toBe('RAN'); expect(idle3.writes).toBe(0); expect(idle3.jira).toBe(0); expect(idle3.pushes).toBe(0);
-    expect(idle3.reads, JSON.stringify(idle3.fam)).toBeLessThanOrEqual(30); expect(idle3.bytesRead, 'no evidence chunk or manifest set is read when nothing is due').toBeLessThanOrEqual(25_000);
+    expect(idle3.reads, JSON.stringify(idle3.fam)).toBeLessThanOrEqual(31); /* R75: +1 = the history step's single listing of the ledger family (nothing else when idle) */ expect(idle3.bytesRead, 'no evidence chunk or manifest set is read when nothing is due').toBeLessThanOrEqual(25_000);
     expect(idle3.maintenance).toContain('D.reevaluateAfterCollection:SKIPPED');   // no campaign: no review item to re-evaluate
     expect(Object.keys(idle3.fam).filter((k) => /manifest|rman|chunk/.test(k))).toEqual([]);
     for (let i = 4; i <= 6; i++) { await a.rt.world.advance(25 * 3_600_000); await collect(a, `idle-collect-000${i}`); }

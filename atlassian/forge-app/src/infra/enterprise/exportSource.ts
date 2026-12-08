@@ -23,6 +23,7 @@ import { classifyRetention, resolveRetentionPolicy } from '../../domain/enterpri
 import type { ExportSource, MissingWhy, SourceLoad } from '../../domain/enterprise/reporting/exportProtocol';
 import type { EnterpriseInputs } from '../../domain/enterprise/reporting/packFormat5';
 import type { GovernanceExportReader } from '../../domain/enterprise/reporting/readerPorts';
+import type { RemediationHistoryInput } from '../../domain/enterprise/reporting/remediationHistoryExport';
 import { presentChunkIndexes, probeCommittedRun } from './reportingReaders';
 
 const LEGACY_RUN = /^ft:snapshot:governance:\d+$/;
@@ -44,6 +45,8 @@ export interface ExportSourceDeps {
   readonly evidence: EvidenceDocumentPort;
   readonly governance: GovernanceExportReader;
   readonly build: { readonly appVersion: string; readonly buildSha: string };
+  /** R75: the authorised remediation-history subset. Built per call from the exporter's CURRENT authority (the module constructs this source per request); absent: the pack has no remediationHistory section. */
+  readonly history?: { assemble(runId: string): Promise<RemediationHistoryInput> };
 }
 
 const unavailable = (...detail: string[]): SourceLoad => ({ ok: false, code: 'EXPORT_SOURCE_UNAVAILABLE', detail });
@@ -105,7 +108,8 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       };
       const base = supplied ?? empty;
       // The chain registration of the run manifest is a stored fact of the committed job: it is the pack's chain link unless the governance reader supplied one.
-      const enterprise: EnterpriseInputs = base.chainLink !== null ? base : { ...base, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
+      const withHistory: EnterpriseInputs = deps.history ? { ...base, remediationHistory: await deps.history.assemble(p.rec.runId) } : base;
+      const enterprise: EnterpriseInputs = withHistory.chainLink !== null ? withHistory : { ...withHistory, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
       return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise } };
     },
   };

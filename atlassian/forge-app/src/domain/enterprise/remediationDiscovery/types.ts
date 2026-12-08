@@ -76,7 +76,7 @@ export const PROGRESS_STATES = [
 ] as const;
 export type ProgressState = typeof PROGRESS_STATES[number];
 
-export const LIMITS = Object.freeze({ MAX_LINKS: 20, MAX_OBSERVATIONS: 40, MAX_EVENTS: 40, MAX_CANDIDATES_RETURNED: 10, DEFAULT_SEARCH_LIMIT: 50, MAX_SEARCH_PAGES: 4, MAX_CONTEXT_PAGES: 2, MAX_ANCHORS: 5, MAX_RELATED_IDS: 50, MAX_VERIFIED_CANDIDATES: 5, MAX_REJECTED: 20, MAX_VIEW_REQUESTS: 60, LIST_PAGE_SIZE: 8, LIST_VIEW_REQUESTS: 40, LIST_DEEP_ITEMS: 2, LIST_MAX_SCAN: 300 });
+export const LIMITS = Object.freeze({ MAX_LINKS: 20, MAX_OBSERVATIONS: 40, MAX_EVENTS: 40, MAX_CANDIDATES_RETURNED: 10, DEFAULT_SEARCH_LIMIT: 50, MAX_SEARCH_PAGES: 4, MAX_CONTEXT_PAGES: 2, MAX_ANCHORS: 5, MAX_RELATED_IDS: 50, MAX_VERIFIED_CANDIDATES: 5, MAX_REJECTED: 20, MAX_VIEW_REQUESTS: 60, LIST_PAGE_SIZE: 8, LIST_VIEW_REQUESTS: 40, LIST_DEEP_ITEMS: 2, LIST_MAX_SCAN: 1000, LIST_RETRY_READS: 2 });
 
 export interface TaskLink {
   /** Id only. The key, summary and status of the task are NEVER stored: they are shown only from a fresh read by the viewer. */
@@ -101,4 +101,22 @@ export interface LinkLedger {
 
 /** A finding of the current campaign as the list view sees it (server-side data only). */
 export interface ListedFinding { readonly item: import('../decisions/ports').ReviewItemView; readonly severity: string; readonly exposure: number; readonly decided: boolean }
-export interface FindingListPort { findings(): Promise<{ readonly campaignId: string | null; readonly findings: readonly ListedFinding[]; readonly truncated: boolean }> }
+/**
+ * R75 cheap index entry: everything needed to ORDER the list comes from the item record alone (no campaign record, no ledger, no Jira). Pure data.
+ * PROVISIONAL defaults (owner R75, subject to measurement): LIMITS.LIST_PAGE_SIZE rows per page and LIMITS.LIST_DEEP_ITEMS full discoveries per page.
+ */
+export interface ListIndexEntry { readonly reviewItemId: string; readonly findingId: string; readonly projectId: string; readonly severity: string; readonly exposure: number; readonly reviewable: boolean; readonly notReviewableReasons: readonly string[] }
+export interface FindingListIndex {
+  readonly campaignId: string | null; readonly entries: readonly ListIndexEntry[];
+  /** Items the campaign record declares, items whose record could not be read (skipped, never silently), and whether the scan stopped at LIMITS.LIST_MAX_SCAN. */
+  readonly campaignItems: number; readonly unreadable: number; readonly truncated: boolean;
+}
+/**
+ * `index` + `hydrate` (R75): the index is ordered and paginated BEFORE any ledger, review-item or Jira work; `hydrate` loads the full row data for ONE page only.
+ * `findings` (legacy, eager) remains for ports that already hold full rows; the service derives the index from it.
+ */
+export interface FindingListPort {
+  index?(): Promise<FindingListIndex>;
+  hydrate?(ids: readonly string[]): Promise<ReadonlyMap<string, ListedFinding>>;
+  findings?(): Promise<{ readonly campaignId: string | null; readonly findings: readonly ListedFinding[]; readonly truncated: boolean }>;
+}

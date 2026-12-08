@@ -20,6 +20,7 @@ const SUBJECT = /^(rvw|fsc)_[0-9a-f]{32}$/;
 
 export async function reconcileHistoryStep(p: { kv: KvStore; governance: GovernanceStore; clock: Clock }): Promise<StepBody> {
   const prefix = KEY_FAMILIES.REMEDIATION_LINK.prefix;
+  if ((await p.kv.list(prefix, null, 1)).keys.length === 0) return null;   // idle: no ledger, one listing, nothing else
   const cur = await p.governance.get(cursorKey); let cursor: string | null = null;
   if (cur) { try { const c = (JSON.parse(cur.value) as { cursor?: unknown }).cursor; cursor = typeof c === 'string' ? c : null; } catch { cursor = null; } }
   const page = await p.kv.list(prefix, cursor, HISTORY_PUMP.PAGE);

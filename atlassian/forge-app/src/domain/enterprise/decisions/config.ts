@@ -34,6 +34,8 @@ export interface DecisionConfig {
   readonly remediationDeadlineDaysBySeverity: Readonly<Partial<Record<RemediationPriority, number>>>;
   /** Freshness window for verification evidence, in ms (injected; nothing here reads a clock). */
   readonly verificationMaxAgeMs: number;
+  /** R75 (optional): priorities whose verification needs a person's attestation. Absent or empty: a machine-observed verification is allowed for every priority. */
+  readonly verificationAttestation?: { readonly humanRequiredPriorities: readonly RemediationPriority[] };
 }
 export const DEFAULT_DECISION_CONFIG: DecisionConfig = Object.freeze({
   sod: DEFAULT_SOD_CONFIG,
@@ -53,6 +55,7 @@ const check = compileStrict({
     remediationMaxDays: { type: 'integer', minimum: 1, maximum: PRODUCT_MAX_REMEDIATION_DAYS },
     remediationDeadlineDaysBySeverity: { type: 'object', additionalProperties: false, properties: Object.fromEntries(REMEDIATION_PRIORITIES.map(p => [p, { type: 'integer', minimum: 1, maximum: PRODUCT_MAX_REMEDIATION_DAYS }])) },
     verificationMaxAgeMs: { type: 'integer', minimum: 60_000, maximum: 400 * 86_400_000 },
+    verificationAttestation: { type: 'object', additionalProperties: false, required: ['humanRequiredPriorities'], properties: { humanRequiredPriorities: { type: 'array', maxItems: 4, uniqueItems: true, items: { enum: [...REMEDIATION_PRIORITIES] } } } },
   },
 });
 export function validateDecisionConfig(input: unknown): Validation<DecisionConfig> {
