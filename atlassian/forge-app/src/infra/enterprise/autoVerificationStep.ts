@@ -117,7 +117,7 @@ export async function readHumanVerificationList(p: { kv: KvStore; governance: Go
       if (l.status === 'INVALID') { drop('LEDGER_UNREADABLE'); reasons.add('LEDGER_UNREADABLE'); continue; }
       const records = l.ledger.records;
       const conclusive = latestConclusiveVerification(records); const cp = conclusive ? payloadOf<VerificationPayload>(conclusive) : null;
-      if (cp && cp.outcome === 'VERIFIED' && conclusive && verificationModeOf(conclusive) === 'HUMAN_ATTESTED') { drop('ALREADY_ATTESTED'); continue; }
+      if (cp && cp.outcome === 'VERIFIED' && conclusive && verificationModeOf(conclusive).startsWith('HUMAN_ATTESTED')) { drop('ALREADY_ATTESTED'); continue; }
       if (cp && (cp.outcome === 'REGRESSED' || cp.outcome === 'STILL_PRESENT')) { drop('RECURRED'); continue; }
       const rem = currentRemediation(records); const remP = rem ? payloadOf<RemediationPayload>(rem) : null;
       if (!remP && !(p.hasCorrectiveLink && await p.hasCorrectiveLink(need.reviewItemId))) { drop('NO_CORRECTIVE_PLAN'); continue; }

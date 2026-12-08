@@ -29,7 +29,7 @@ export const WIRED_FAMILIES: readonly KeyFamilyId[] = DELETION_TOOL_WIRED_FAMILI
 
 export interface ForgeDeletionPorts { kvs: any; WhereConditions: { beginsWith(p: string): unknown }; MetadataField: { EXPIRE_TIME: unknown }; Filter: new () => { and(p: string, c: unknown): unknown }; FilterConditions: { equalTo(v: unknown): unknown } }
 /** R68 (ID-1): the per-install actor secret is deleted by the FULL deletion (Forge secret storage is not a listable key space). */
-export interface SecretEraser { eraseInstallSecret(): Promise<void> }
+export interface SecretEraser { eraseInstallSecret(): Promise<void>; installSecretPresent?(): Promise<boolean> }
 export interface EnterpriseRuntime { kv: KvStoreWithMeta; entityListing: boolean; secrets?: SecretEraser }
 export function buildEnterpriseRuntime(p: ForgeDeletionPorts): EnterpriseRuntime {
   const probe = p.kvs.entity('ftjob');
@@ -38,9 +38,9 @@ export function buildEnterpriseRuntime(p: ForgeDeletionPorts): EnterpriseRuntime
   const gov = new EntityStore({ kvs: p.kvs, Filter: p.Filter, FilterConditions: p.FilterConditions }, 'ftgov', () => []);
   const governanceCells = entityListing ? {
     get: (k: string) => gov.get(k) as Promise<unknown>, delete: (k: string) => gov.delete(k),
-    async listPage(cursor: string | null, n: number) { const pg = await gov.queryByIndex('by-family', { limit: Math.min(n, 100), cursor }); return { keys: pg.records.map((r) => r.key), nextCursor: pg.nextCursor }; },
+    async listPage(cursor: string | null, n: number, family?: string) { const pg = await gov.queryByIndex('by-family', { limit: Math.min(n, 100), cursor, ...(family && typeof (p.WhereConditions as any).equalTo === 'function' ? { where: (p.WhereConditions as any).equalTo(family) } : {}) }); return { keys: pg.records.map((r) => r.key), nextCursor: pg.nextCursor }; },
   } : undefined;
-  const secrets: SecretEraser | undefined = typeof p.kvs.deleteSecret === 'function' ? { eraseInstallSecret: async () => { await p.kvs.deleteSecret(INSTALL_SECRET_KEY); } } : undefined;
+  const secrets: SecretEraser | undefined = typeof p.kvs.deleteSecret === 'function' ? { eraseInstallSecret: async () => { await p.kvs.deleteSecret(INSTALL_SECRET_KEY); }, ...(typeof p.kvs.getSecret === 'function' ? { installSecretPresent: async () => (await p.kvs.getSecret(INSTALL_SECRET_KEY)) !== undefined } : {}) } : undefined;
   return { kv: createForgeKvStore(p.kvs, p.WhereConditions.beginsWith, { entities: entityListing ? entities : undefined, governanceCells, metadataExpire: p.MetadataField.EXPIRE_TIME }), entityListing, ...(secrets ? { secrets } : {}) };
 }
 

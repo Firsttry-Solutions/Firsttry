@@ -127,7 +127,7 @@ describe('R76 the list revalidates at read time', () => {
   it('attestation by a person clears the item; a person attesting records HUMAN_ATTESTED (the machine observation never did)', async () => {
     const s = await setup(); s.fix(); const run2 = await s.collectAgain('hv-collect-0002'); await shippedPump(s);
     const l = await read(s); const h = await s.g('ft_submitVerification_v1', 'remmgr', { reviewItemId: s.itemId, candidateSnapshotId: l.items[0].evidence!.snapshotId }); expect(h).toMatchObject({ ok: true });
-    const v = await vers(s); expect(v).toHaveLength(1); expect(verificationModeOf(v[0])).toBe('HUMAN_ATTESTED'); expect(payloadOf<VerificationPayload>(v[0]).candidateSnapshotId).toBe(run2);
+    const v = await vers(s); expect(v).toHaveLength(1); expect(verificationModeOf(v[0])).toBe('HUMAN_ATTESTED_IDENTITY_RETAINED'); expect(payloadOf<VerificationPayload>(v[0]).candidateSnapshotId).toBe(run2);
     const after = await read(s); expect(after.items).toHaveLength(0); expect(after.dropped.ALREADY_ATTESTED).toBe(1);
   }, 300000);
   it('retention: an expired or deleted marker is not listed; an item without a plan or link is not listed', async () => {

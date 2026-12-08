@@ -124,18 +124,19 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
 
   const recordsDto = (rs: readonly GovernanceRecord[]) => rs.map((r) => ({ recordId: r.recordId, kind: r.kind, contentHash: r.contentHash, createdAtUtc: r.createdAtUtc, supersedesRecordId: r.supersedes ? r.supersedes.recordId : null }));
   /** R68 (ID-1): one erasable link per person-made record (create-only, so a replay writes nothing new). Best effort after the commit: a failure is logged by code and never blocks or fakes the result. */
-  async function linkActors(d: DecisionsDeps, r: MutationResult): Promise<void> {
-    if (r.status !== 'APPLIED') return;
+  async function linkActors(d: DecisionsDeps, r: MutationResult): Promise<boolean> {
+    if (r.status !== 'APPLIED') return true;
     try {
       const store = createActorLinkStore(d.kv); const sealer = d.sealer();
       for (const rec of r.records) { const l = buildActorLink(rec.recordId, rec.actor, sealer.seal(`actlink-nonce:v1|${rec.recordId}`).slice(0, 32)); if (l) await store.put(l); }
-    } catch { console.error(JSON.stringify({ marker: '[FT_ACTOR_LINK_WRITE_FAILED]' })); }
+      return true;
+    } catch { console.error(JSON.stringify({ marker: '[FT_ACTOR_LINK_WRITE_FAILED]', errorCode: 'ACTOR_LINK_WRITE_FAILED' })); return false; }   // disclosed to the caller as attributionLinked:false (R76), not only logged
   }
-  function mutationEnvelope(d: DecisionsDeps, r: MutationResult, itemId: string): Envelope {
+  function mutationEnvelope(d: DecisionsDeps, r: MutationResult, itemId: string, attributionLinked = true): Envelope {
     if (r.audit.length > 0) emit(r.audit);
     if (r.status === 'APPLIED' || r.status === 'REPLAY') {
       if (r.reevaluationTriggers.length > 0 && opts.onReevaluation) opts.onReevaluation(r.reevaluationTriggers, itemId);
-      return { ok: true, generatedAtUtc: stamp(d), data: { status: r.status, primaryRecordId: r.primary ? r.primary.recordId : null, primaryContentHash: r.primary ? r.primary.contentHash : null, records: recordsDto(r.records), headVersion: r.headVersion, warnings: r.warnings, reevaluationTriggers: r.reevaluationTriggers, auditEventIds: r.audit.map((a) => a.eventId) } };
+      return { ok: true, generatedAtUtc: stamp(d), data: { status: r.status, primaryRecordId: r.primary ? r.primary.recordId : null, primaryContentHash: r.primary ? r.primary.contentHash : null, records: recordsDto(r.records), headVersion: r.headVersion, warnings: r.warnings, reevaluationTriggers: r.reevaluationTriggers, auditEventIds: r.audit.map((a) => a.eventId), ...(attributionLinked ? {} : { attributionLinked: false }) } };
     }
     return { ok: false, code: r.code ?? r.status, message: r.code ?? r.status, reasons: r.reasons, status: r.status, headVersion: r.headVersion, retryable: r.status === 'CONFLICT', generatedAtUtc: stamp(d) };
   }
@@ -151,8 +152,8 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     let body = payload;
     if (prepare) { const p = prepare(payload); if (typeof p === 'string') return refuse(d, 'REQUEST_INVALID', [p]); body = p; }
     const result = await (s.svc[method] as (a: unknown, b: unknown) => Promise<MutationResult>)(s.auth, body);
-    await linkActors(d, result);
-    return mutationEnvelope(d, result, itemOf(payload, idField));
+    const linked = await linkActors(d, result);
+    return mutationEnvelope(d, result, itemOf(payload, idField), linked);
   };
 
   // ---- reads --------------------------------------------------------------------------------------------------------------------------------------

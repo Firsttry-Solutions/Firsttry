@@ -1,9 +1,14 @@
 /**
- * R75: MACHINE-OBSERVED verification versus independent HUMAN attestation. They are different things and must never be confusable:
- *  - mode MACHINE_OBSERVED: recorded by the system (actor SYSTEM_JOB) from stored, fresh, comparable evidence showing the finding gone. It is an observation, never "approved by a person".
- *  - mode HUMAN_ATTESTED: recorded by an authorised person (a person actor). Records written before R75 carry no mode field: the mode is derived from the actor.
- * The mode is derived from the record's ACTOR and, when present, must agree with the payload's verificationMode; any disagreement is INCONSISTENT and satisfies nothing.
- * A machine record can never satisfy a policy that requires human attestation; a human record never carries the machine label.
+ * R75/R76: MACHINE-OBSERVED verification versus independent HUMAN attestation, kept distinct from whether the person is still identifiable.
+ * The HISTORICAL ACTION CLASS is the hashed payload field `verificationMode` (MACHINE_OBSERVED | HUMAN_ATTESTED, written at record time, independent of the erasable actor ref).
+ * The CURRENT actor availability is the record's actor field (outside the content hash; identity erasure rewrites PSEUDONYM -> NONE). Five distinct states:
+ *  - MACHINE_OBSERVED                  system actor, machine class: observed by FirstTry, never "approved by a person".
+ *  - HUMAN_ATTESTED_IDENTITY_RETAINED  human class, person actor still present: satisfies a policy that needs an identifiable individual.
+ *  - HUMAN_ATTESTED_IDENTITY_ERASED    human class, actor erased (NONE): the attestation HAPPENED and stays valid as a human attestation; the person is no longer identifiable.
+ *  - UNATTRIBUTED_ACTION               no hashed action class (record written before R76) and no actor: whether a person or the system acted is unknowable, so it satisfies nothing.
+ *  - INVALID_INCONSISTENT              class and actor contradict each other (machine class with a person actor, human class with the system actor, ...): satisfies nothing.
+ * Records written before R76 carry no class: it is derived from the actor while the actor is present (SYSTEM_JOB = machine, person = human).
+ * A machine record never satisfies HUMAN_REQUIRED. An erased or unattributed record never satisfies a policy requiring identifiable individual attribution (satisfiesIdentifiableAttribution).
  */
 import type { GovernanceRecord } from '../governanceRecord';
 import type { DecisionConfig } from './config';
@@ -11,20 +16,23 @@ import type { RemediationPriority } from './constants';
 import type { VerificationMode, VerificationPayload } from './payloads';
 import { payloadOf } from './derive';
 
-export type ResolvedVerificationMode = VerificationMode | 'INCONSISTENT';
+export const RESOLVED_VERIFICATION_MODES = ['HUMAN_ATTESTED_IDENTITY_RETAINED', 'HUMAN_ATTESTED_IDENTITY_ERASED', 'UNATTRIBUTED_ACTION', 'MACHINE_OBSERVED', 'INVALID_INCONSISTENT'] as const;
+export type ResolvedVerificationMode = typeof RESOLVED_VERIFICATION_MODES[number];
 export const VERIFICATION_MODE_LABEL: Readonly<Record<ResolvedVerificationMode, string>> = Object.freeze({
   MACHINE_OBSERVED: 'Observed by FirstTry (automatic; not approved by a person)',
-  HUMAN_ATTESTED: 'Verified by a person',
-  INCONSISTENT: 'Verification source unclear (not counted)',
+  HUMAN_ATTESTED_IDENTITY_RETAINED: 'Verified by a person',
+  HUMAN_ATTESTED_IDENTITY_ERASED: 'Verified by a person (identity erased)',
+  UNATTRIBUTED_ACTION: 'Unattributed action (not counted as an attestation)',
+  INVALID_INCONSISTENT: 'Verification source unclear (not counted)',
 });
 
 export function verificationModeOf(r: GovernanceRecord): ResolvedVerificationMode {
-  if (r.kind !== 'VERIFICATION') return 'INCONSISTENT';
-  const declared = payloadOf<VerificationPayload>(r).verificationMode;
-  const byActor: VerificationMode | null = r.actor.kind === 'SYSTEM_JOB' ? 'MACHINE_OBSERVED' : r.actor.kind === 'PSEUDONYM' ? 'HUMAN_ATTESTED' : null;
-  if (byActor === null) return 'INCONSISTENT';
-  if (declared !== undefined && declared !== byActor) return 'INCONSISTENT';
-  return byActor;
+  if (r.kind !== 'VERIFICATION') return 'INVALID_INCONSISTENT';
+  const declared: VerificationMode | undefined = payloadOf<VerificationPayload>(r).verificationMode;
+  const k = r.actor.kind;
+  if (declared === undefined) return k === 'SYSTEM_JOB' ? 'MACHINE_OBSERVED' : k === 'PSEUDONYM' ? 'HUMAN_ATTESTED_IDENTITY_RETAINED' : 'UNATTRIBUTED_ACTION';
+  if (declared === 'MACHINE_OBSERVED') return k === 'SYSTEM_JOB' ? 'MACHINE_OBSERVED' : 'INVALID_INCONSISTENT';
+  return k === 'PSEUDONYM' ? 'HUMAN_ATTESTED_IDENTITY_RETAINED' : k === 'NONE' ? 'HUMAN_ATTESTED_IDENTITY_ERASED' : 'INVALID_INCONSISTENT';
 }
 
 export type AttestationRequirement = 'MACHINE_OBSERVED_ALLOWED' | 'HUMAN_REQUIRED';
@@ -36,8 +44,11 @@ export function attestationRequirementOf(config: Pick<DecisionConfig, 'verificat
   if (list.length === 0) return 'MACHINE_OBSERVED_ALLOWED';
   return priority === null || list.includes(priority) ? 'HUMAN_REQUIRED' : 'MACHINE_OBSERVED_ALLOWED';
 }
-/** Whether a VERIFICATION record satisfies the requirement. A machine record NEVER satisfies HUMAN_REQUIRED; a human record satisfies either. */
+/** Whether a VERIFICATION record satisfies the requirement. A machine record NEVER satisfies HUMAN_REQUIRED; a human attestation satisfies either, with or without the person's identity (erasure keeps the action class). */
 export function satisfiesAttestation(r: GovernanceRecord, req: AttestationRequirement): boolean {
   const m = verificationModeOf(r);
-  return req === 'HUMAN_REQUIRED' ? m === 'HUMAN_ATTESTED' : m === 'HUMAN_ATTESTED' || m === 'MACHINE_OBSERVED';
+  const human = m === 'HUMAN_ATTESTED_IDENTITY_RETAINED' || m === 'HUMAN_ATTESTED_IDENTITY_ERASED';
+  return req === 'HUMAN_REQUIRED' ? human : human || m === 'MACHINE_OBSERVED';
 }
+/** Policy predicate "an identifiable individual attested": ONLY a human attestation whose person is still attributable. Erased, unattributed, machine and inconsistent records never satisfy it. */
+export const satisfiesIdentifiableAttribution = (r: GovernanceRecord): boolean => verificationModeOf(r) === 'HUMAN_ATTESTED_IDENTITY_RETAINED';
