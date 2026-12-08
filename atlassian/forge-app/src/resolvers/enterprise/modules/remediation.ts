@@ -14,8 +14,8 @@
  */
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { isoFromMs, loadLedger, currentDecision } from '../../../domain/enterprise/decisions';
-import { LIMITS, RemediationDiscoveryService, buildRemediationDisplay, type FindingContext, type FindingTaskView, type IssueDiscoveryPort, type Outcome } from '../../../domain/enterprise/remediationDiscovery';
-import { createOutcomeEvidencePort, createReviewItemPort, loadItemRecord, loadCampaignRecord, INDEX_KEY, SNAPSHOT_KEY } from '../../../infra/enterprise/decisionPorts';
+import { LIMITS, RemediationDiscoveryService, SECTION_DISPLAY_ORDER, SECTION_TEXT, buildRemediationDisplay, describeLimits, describeListCoverage, type FindingContext, type FindingTaskView, type IssueDiscoveryPort, type ListedFinding, type ListIndexEntry, type Outcome } from '../../../domain/enterprise/remediationDiscovery';
+import { createOutcomeEvidencePort, createReviewItemPort, findingIdOfItem, loadItemRecord, type CampaignRecordReader, loadCampaignRecord, INDEX_KEY, SNAPSHOT_KEY } from '../../../infra/enterprise/decisionPorts';
 import { CAMPAIGN_HEAD_PREFIX } from '../../../domain/enterprise/campaigns/service';
 import { campaignPayloadOf } from '../../../domain/enterprise/campaigns/payloads';
 import { itemPayloadOf } from '../../../domain/enterprise/campaigns/payloads';
@@ -30,6 +30,16 @@ const plain = (v: unknown): Record<string, unknown> | null => (v && typeof v ===
 const unwired = (port: string): never => { throw new Error(`ENTERPRISE_ADAPTER_NOT_WIRED:${port}`); };
 const WITHHELD = /^\[label withheld/;
 const LIST_VIEW_REQUESTS = LIMITS.LIST_VIEW_REQUESTS;
+/**
+ * Request-scoped read-through memo of campaign/item record READS (one invocation): the index, the review item port, the finding context and the scope all read the same few records, and each
+ * key is fetched from storage once. Never shared across invocations; writes do not go through this reader (the campaign reader is read-only).
+ */
+function readThrough(r: CampaignRecordReader): CampaignRecordReader {
+  const seen = new Map<string, Promise<string | null>>();
+  return { get: (key) => { let p = seen.get(key); if (!p) { p = r.get(key); seen.set(key, p); p.catch(() => seen.delete(key)); } return p; }, listKeys: (prefix, cursor, limit) => r.listKeys(prefix, cursor, limit) };
+}
+/** Item records read in parallel while building the cheap index (bounded fan-out). */
+const INDEX_CHUNK = 25;
 
 /** Production provider for the viewer-authority Jira reader of ONE invocation (a fresh governor and request budget per call). Tests inject a fake. */
 export type RemediationJiraProvider = (request: unknown, deps: EnterpriseDeps, opts?: { maxRequests?: number }) => ViewerIssueReader;
@@ -76,9 +86,10 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
   }
   function build(d: EnterpriseDeps, request: unknown, call: EnterpriseCall, opts: { maxRequests?: number } = {}) {
     if (!call.auth || !call.verifier) throw new Error('ENTERPRISE_AUTHORITY_MISSING');   // never mint an own context: only the central guard issues authority
-    const governance = d.governance ?? unwired('governance'); const campaigns = d.campaigns ?? unwired('campaigns');
+    const governance = d.governance ?? unwired('governance'); const campaigns = readThrough(d.campaigns ?? unwired('campaigns'));
     const reader = provider(request, d, opts);
     const items = createReviewItemPort(campaigns);
+    const hints = new Map<string, ListIndexEntry>();   // ordering data from this request's index, reused by hydrate (no second item-record read)
     const ctxOf = async (item: { reviewItemId: string; projectId: string; observedIn: { collectedAtUtc: string } }): Promise<FindingContext> => {
       const key = await reader.projectKey(item.projectId);
       let terms: string[] = key ? [key] : [];
@@ -95,17 +106,31 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
       onLedger: (it, l) => reconcileHistory(governance, it, l, d.clock.nowMs()),
       // continuity: the affected resources (never the project key or a withheld label) scope the finding across campaigns
       findingScope: async (item) => { const rec = await loadItemRecord(campaigns, item.reviewItemId); return rec ? resourceTermsOf(itemPayloadOf(rec).evidenceSupport as { [k: string]: unknown }).map((t) => t.toLowerCase()).sort().join('|') : null; },
+      // R75: a CHEAP index (item records only: no campaign record, ledger or Jira) is ordered and paginated by the service; `hydrate` loads review item + decision state for ONE page's rows.
       findingList: {
-        async findings() {
-          const c = await currentCampaign(campaigns); if (!c) return { campaignId: null, findings: [], truncated: false };
-          const out = []; 
-          for (const id of c.itemRecordIds) {
-            const item = await items.getReviewItem(id); if (!item) continue;   // every finding item is listed: a corrective task does not depend on whether the item is decision-ready
-            const rec = await loadItemRecord(campaigns, id); if (!rec) continue; const ip = itemPayloadOf(rec);
-            const l = await loadLedger(governance, { kind: 'ITEM', id }); if (l.status === 'INVALID') throw new Error(`DISCOVERY_DECISION_LEDGER_${l.code}`);
-            out.push({ item, severity: typeof ip.evidenceSupport.severity === 'string' ? ip.evidenceSupport.severity : TYPE_SEVERITY[ip.itemType] ?? 'MEDIUM', exposure: EXPOSURE[ip.itemType] ?? 0, decided: currentDecision(l.ledger.records) !== null });
+        async index() {
+          const c = await currentCampaign(campaigns); if (!c) return { campaignId: null, entries: [], campaignItems: 0, unreadable: 0, truncated: false };
+          const ids = c.itemRecordIds.slice(0, LIMITS.LIST_MAX_SCAN); const entries: ListIndexEntry[] = []; let unreadable = 0;
+          for (let i = 0; i < ids.length; i += INDEX_CHUNK) {
+            const recs = await Promise.all(ids.slice(i, i + INDEX_CHUNK).map((id) => loadItemRecord(campaigns, id)));   // a corrupt record throws (fail loud); a missing one is counted, never hidden
+            for (const rec of recs) {
+              if (!rec) { unreadable++; continue; }
+              const ip = itemPayloadOf(rec); const severity = typeof ip.evidenceSupport.severity === 'string' ? ip.evidenceSupport.severity : TYPE_SEVERITY[ip.itemType] ?? 'MEDIUM';
+              const e = { reviewItemId: ip.rootRecordId, findingId: findingIdOfItem(ip.itemKey, ip.itemType, ip.evidenceSupport), projectId: ip.projectId ?? 'SITE', severity, exposure: EXPOSURE[ip.itemType] ?? 0, reviewable: ip.reviewable, notReviewableReasons: [...ip.notReviewableReasons] };
+              entries.push(e); hints.set(e.reviewItemId, e);
+            }
           }
-          return { campaignId: c.rootRecordId, findings: out, truncated: false };
+          return { campaignId: c.rootRecordId, entries, campaignItems: c.itemRecordIds.length, unreadable, truncated: c.itemRecordIds.length > LIMITS.LIST_MAX_SCAN };
+        },
+        async hydrate(ids: readonly string[]) {
+          const out = new Map<string, ListedFinding>();
+          for (const id of ids) {
+            const item = await items.getReviewItem(id); if (!item) continue;   // every finding item is listed: a corrective task does not depend on whether the item is decision-ready
+            const h = hints.get(id); if (!h) continue;
+            const l = await loadLedger(governance, { kind: 'ITEM', id }); if (l.status === 'INVALID') throw new Error(`DISCOVERY_DECISION_LEDGER_${l.code}`);
+            out.set(id, { item, severity: h.severity, exposure: h.exposure, decided: currentDecision(l.ledger.records) !== null });
+          }
+          return out;
         },
       },
     });
@@ -119,7 +144,12 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
       // the display is built here from the service's viewer-authority view; the gadget only draws it
       const display = data && typeof data.state === 'string' ? buildRemediationDisplay(data as FindingTaskView) : undefined;
       const rows = data && Array.isArray((data as { rows?: unknown }).rows) ? ((data as { rows: FindingTaskView[] }).rows) : null;
-      if (rows) return { ok: true, generatedAtUtc: stamp(d), data: { ...(r.data as object), rows: rows.map((x) => ({ ...x, display: buildRemediationDisplay(x) })), status: r.status, reevaluationTriggers: r.reevaluationTriggers } };
+      if (rows) {
+        // R75: sentences are decided here (sections, per-finding coverage limits, list coverage); the gadget only draws them
+        const page = r.data as unknown as { coverage?: Parameters<typeof describeListCoverage>[0] };
+        return { ok: true, generatedAtUtc: stamp(d), data: { ...(r.data as object), rows: rows.map((x) => ({ ...x, display: buildRemediationDisplay(x), coverageNotes: describeLimits((x as unknown as { coverage?: { limits?: string[] } }).coverage?.limits ?? []) })),
+          sections: SECTION_DISPLAY_ORDER.map((id) => ({ id, ...SECTION_TEXT[id] })), ...(page.coverage ? { coverageNote: describeListCoverage(page.coverage) } : {}), status: r.status, reevaluationTriggers: r.reevaluationTriggers } };
+      }
       return { ok: true, generatedAtUtc: stamp(d), data: { ...(r.data as object), ...(display ? { display } : {}), status: r.status, reevaluationTriggers: r.reevaluationTriggers } };
     }
     return { ok: false, code: r.code, message: r.code, reasons: [], status: r.status, retryable: r.status === 'CONFLICT', generatedAtUtc: stamp(d) };
