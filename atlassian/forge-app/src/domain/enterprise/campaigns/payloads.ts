@@ -8,6 +8,7 @@
  * item list, period, series, approvers, rebasedFrom, creation fingerprint. Only `version`, `status` and `lastTransition` change between versions.
  * Derived values (overdue, item status, progress) are never stored.
  */
+import { assessedSeverityOfNewItem } from './priorityIndex';
 import { HEX64, UTC_ISO_PATTERN, compileStrict, contentHashOf, fail, parseUtcIso, type JsonValue, type Validation } from '../canonical';
 import { createGovernanceRecord, deriveIdempotencyKey, deriveRecordId, validateGovernanceRecord, verifyLineage, type GovernanceRecord, type PayloadValidators } from '../governanceRecord';
 import { NO_ACTOR, type ActorRef } from '../actorRef';
@@ -58,6 +59,8 @@ export interface ReviewItemPayload {
   readonly evidenceContentHash: string; readonly evidenceSupport: { readonly [k: string]: JsonValue };
   readonly reviewable: boolean; readonly notReviewableReasons: readonly string[];
   readonly seq: number; readonly assignment: ItemAssignment | null; readonly creationFingerprint: string;
+  /** R76c: the catalogue severity assessed when the item was created (grant-derived types only). Absent on items created earlier: they keep the frozen legacy classification. Outside creationFingerprint and the item-set hash. */
+  readonly assessedSeverity?: string;
 }
 
 // ---- schemas -------------------------------------------------------------------------------------------------------------------------------------
@@ -104,7 +107,7 @@ const itemSchema = compileStrict({
     rootRecordId: { type: 'string', pattern: ID }, itemKey: { type: 'string', minLength: 3, maxLength: 200 }, itemType: { enum: [...REVIEW_ITEM_TYPES] },
     projectId: { anyOf: [{ type: 'null' }, { type: 'string', pattern: '^[0-9]{1,20}$' }] }, indicative: { type: 'boolean' }, evidenceContentHash: { type: 'string', pattern: HEX64.source }, evidenceSupport: { type: 'object' },
     reviewable: { type: 'boolean' }, notReviewableReasons: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 100 } },
-    seq: { type: 'integer', minimum: 1, maximum: 9999 }, assignment: { anyOf: [{ type: 'null' }, assignmentSchema] }, creationFingerprint: { type: 'string', pattern: HEX64.source },
+    seq: { type: 'integer', minimum: 1, maximum: 9999 }, assignment: { anyOf: [{ type: 'null' }, assignmentSchema] }, creationFingerprint: { type: 'string', pattern: HEX64.source }, assessedSeverity: { enum: ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] },
   },
 });
 
@@ -208,6 +211,7 @@ export function buildItemV1(campaign: GovernanceRecord, r: ScopeResolution['item
     campaign: { recordId: c.rootRecordId, campaignKey: c.campaignKey, revision: c.revision }, rootRecordId: root, itemKey: r.itemKey, itemType: r.type, projectId: r.projectId, indicative: r.indicative,
     evidenceContentHash: c.evidence.contentHash, evidenceSupport: r.evidenceSupport, reviewable: r.reviewable, notReviewableReasons: [...r.notReviewableReasons], seq: 1, assignment: null,
     creationFingerprint: contentHashOf({ campaign: c.rootRecordId, item: r }),
+    ...(assessedSeverityOfNewItem(r.type) !== undefined ? { assessedSeverity: assessedSeverityOfNewItem(r.type) as string } : {}),
   };
   return createGovernanceRecord({ kind: 'REVIEW_ITEM', idempotencyKey: itemIdempotencyKey(c.rootRecordId, r.itemKey, 1), createdAtUtc, actor, payload: obj(payload) }, { payloadValidators: campaignPayloadValidators });
 }

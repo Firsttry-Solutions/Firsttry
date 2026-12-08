@@ -14,6 +14,7 @@
  * and writes the manifest last. Re-running on a sealed campaign writes nothing.
  */
 import { canonicalJson, sha256Hex } from '../canonical';
+import { classifySeverity, isSeverity, UNKNOWN_SEVERITY } from '../severity';
 import { KEY_FAMILIES } from '../storageKeys';
 import type { ListIndexEntry } from '../remediationDiscovery/types';
 
@@ -22,8 +23,16 @@ export const PRIORITY_SHARD_SCHEMA = 1 as const;
 
 /** Exposure rank by item type (ordering hint only, never a risk claim). */
 export const ITEM_EXPOSURE: Readonly<Record<string, number>> = Object.freeze({ PROJECT_PUBLIC_BROWSE: 4, PROJECT_ANY_LOGGED_IN_BROWSE: 3, SITE_ADMIN_GROUPS: 3, PROJECT_DIRECT_USER_GRANTS: 2, PROJECT_GROUP_GRANT: 1, PROJECT_ROLE_GRANT: 1 });
-/** Severity hint for grant-derived item types that carry no stored severity (a FINDING_ON_PROJECT item carries the stored evidence severity). */
-export const ITEM_TYPE_SEVERITY: Readonly<Record<string, string>> = Object.freeze({ PROJECT_PUBLIC_BROWSE: 'HIGH', PROJECT_ANY_LOGGED_IN_BROWSE: 'HIGH', SITE_ADMIN_GROUPS: 'HIGH' });
+/**
+ * R76c. Severity of grant-derived item types (a FINDING_ON_PROJECT item carries the stored evidence severity). CURRENT classification, aligned with the rule catalogue
+ * (PUBLIC_PROJECT_ACCESS HIGH, ANY_LOGGED_IN_BROWSE MEDIUM; see docs/enterprise/SEVERITY_COVERAGE.md). It is STAMPED into every NEW item (`assessedSeverity`), so later edits of this table never change a stored item.
+ * Remediation ORDER is a separate concern: (severity rank, exposure rank, finding id, item id); the exposure rank (ITEM_EXPOSURE) is the priority tiebreaker, severity is not overloaded.
+ */
+export const ITEM_TYPE_SEVERITY: Readonly<Record<string, string>> = Object.freeze({ PROJECT_PUBLIC_BROWSE: 'HIGH', PROJECT_ANY_LOGGED_IN_BROWSE: 'MEDIUM', SITE_ADMIN_GROUPS: 'HIGH' });
+/** FROZEN. Items created before R76c carry no stored severity and keep the classification they were assessed with (ANY_LOGGED_IN was HIGH). Never edit. */
+export const LEGACY_ITEM_TYPE_SEVERITY: Readonly<Record<string, string>> = Object.freeze({ PROJECT_PUBLIC_BROWSE: 'HIGH', PROJECT_ANY_LOGGED_IN_BROWSE: 'HIGH', SITE_ADMIN_GROUPS: 'HIGH' });
+/** The severity to stamp on a NEW item of this type (undefined: the item type has no catalogue severity; FINDING_ON_PROJECT carries its own in evidenceSupport). */
+export const assessedSeverityOfNewItem = (itemType: string): string | undefined => ITEM_TYPE_SEVERITY[itemType];
 
 /** Finding identity of a review item: the finding id for FINDING_ON_PROJECT, otherwise the item key with ':' replaced by '.' (unique, ID-safe). */
 export function findingIdOfItem(itemKey: string, itemType: string, support: { [k: string]: unknown }): string {
@@ -31,9 +40,12 @@ export function findingIdOfItem(itemKey: string, itemType: string, support: { [k
   return itemKey.replace(/:/g, '.').slice(0, 64);
 }
 
-export interface PriorityItemFacts { readonly rootRecordId: string; readonly itemKey: string; readonly itemType: string; readonly projectId: string | null; readonly reviewable: boolean; readonly notReviewableReasons: readonly string[]; readonly evidenceSupport: { readonly [k: string]: unknown } }
+export interface PriorityItemFacts { readonly rootRecordId: string; readonly itemKey: string; readonly itemType: string; readonly projectId: string | null; readonly reviewable: boolean; readonly notReviewableReasons: readonly string[]; readonly evidenceSupport: { readonly [k: string]: unknown }; readonly assessedSeverity?: string }
 export function priorityEntryOf(ip: PriorityItemFacts): ListIndexEntry {
-  const severity = typeof ip.evidenceSupport.severity === 'string' ? ip.evidenceSupport.severity : ITEM_TYPE_SEVERITY[ip.itemType] ?? 'MEDIUM';
+  // stored finding severity, else the severity stamped on the item, else the FROZEN legacy table (pre-R76c items), else the legacy MEDIUM default (an ordering default, not an assessment).
+  // A present but invalid value is the explicit UNKNOWN_SEVERITY marker (never INFO, never silently replaced).
+  const stored = ip.evidenceSupport.severity !== undefined ? ip.evidenceSupport.severity : ip.assessedSeverity !== undefined ? ip.assessedSeverity : (LEGACY_ITEM_TYPE_SEVERITY[ip.itemType] ?? 'MEDIUM');
+  const severity: string = classifySeverity(stored);
   return { reviewItemId: ip.rootRecordId, findingId: findingIdOfItem(ip.itemKey, ip.itemType, ip.evidenceSupport), projectId: ip.projectId ?? 'SITE', severity, exposure: ITEM_EXPOSURE[ip.itemType] ?? 0, reviewable: ip.reviewable, notReviewableReasons: [...ip.notReviewableReasons] };
 }
 
@@ -67,7 +79,7 @@ export function verifyShard(text: string | null, campaignId: string, itemSetHash
     const out: ListIndexEntry[] = [];
     for (let i = 0; i < expectedIds.length; i++) {
       const r = o.e[i] as unknown[];
-      if (!Array.isArray(r) || r.length !== 7 || r[0] !== expectedIds[i] || typeof r[1] !== 'string' || typeof r[2] !== 'string' || typeof r[3] !== 'string' || !Number.isInteger(r[4]) || (r[5] !== 0 && r[5] !== 1) || !Array.isArray(r[6]) || !r[6].every((x) => typeof x === 'string')) return null;
+      if (!Array.isArray(r) || r.length !== 7 || r[0] !== expectedIds[i] || typeof r[1] !== 'string' || typeof r[2] !== 'string' || !(isSeverity(r[3]) || r[3] === UNKNOWN_SEVERITY) || !Number.isInteger(r[4]) || (r[5] !== 0 && r[5] !== 1) || !Array.isArray(r[6]) || !r[6].every((x) => typeof x === 'string')) return null;
       out.push({ reviewItemId: r[0], findingId: r[1], projectId: r[2], severity: r[3], exposure: r[4] as number, reviewable: r[5] === 1, notReviewableReasons: r[6] as string[] });
     }
     return { entries: out, hash: o.h };

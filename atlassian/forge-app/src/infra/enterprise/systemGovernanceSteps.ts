@@ -19,6 +19,7 @@
  *  - BOUNDED, IDEMPOTENT, RESUMABLE. One evaluateAndPersist call per pump (its own per-invocation bucket bound; KVS rate: pumps are >= 1 minute apart), the same observation is rebuilt
  *    deterministically on the next pump until COMMITTED; the ledger status check makes an already-applied run a 2-read no-op. The step runs under the shared ftlock lease fence.
  */
+import { requireSeverity } from '../../domain/enterprise/severity';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { Clock, EntitlementState, SystemCapability } from '../../domain/enterprise/sharedContracts';
 import { paidFeaturesAllowed } from '../../domain/enterprise/entitlement';
@@ -72,7 +73,8 @@ const BRF = (): string => `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}brf:`;
 const POL = (): string => `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}pol:`;
 const iso = (ms: number): string => new Date(ms).toISOString();
 const sortStr = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-const sevOf = (s: string): Severity => (s === 'CRITICAL' || s === 'HIGH' || s === 'MEDIUM' || s === 'LOW' || s === 'INFO' ? s : 'INFO');
+/** R76c: an unknown or malformed severity is REJECTED (bounded SEVERITY_INVALID: the observation is not committed, so nothing is ledgered as resolved or as INFO), never coerced. */
+const sevOf = (s: unknown): Severity => requireSeverity(s);
 
 async function gate(p: GovernanceStepPorts): Promise<{ skip: string } | null> {
   if (!paidFeaturesAllowed({ state: p.entitlement } as never)) return { skip: 'LICENCE_NOT_ACTIVE' };
