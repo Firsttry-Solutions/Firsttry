@@ -27,7 +27,10 @@ describe('packaged gadget UI compile gate', () => {
     const program = ts.createProgram({ rootNames: roots, options: { ...cfg!.options, noEmit: true } });
     const diags = ts.getPreEmitDiagnostics(program).filter((d) => d.file === undefined || (!d.file.fileName.includes('/node_modules/') && !isTest(d.file.fileName)));
     const msgs = diags.map((d) => `${d.file ? d.file.fileName.slice(ROOT.length + 1) : '(global)'} TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ').slice(0, 160)}`);
-    const found = [...new Set(msgs)].sort();
+    // Diagnostics about the build-generated modules (./build/*.gen, ui_build_meta) depend on which generator step has run (pretest vs
+    // build:gadget) and are covered by the build identity gates; they are not source type debt, so they are excluded here.
+    const generated = (m: string) => /["'.\/]build\/[A-Za-z_.]*(gen|backend_build|ui_build_meta)/.test(m);
+    const found = [...new Set(msgs.filter((m) => !generated(m)))].sort();
     // Same ratchet as the handler graph: known historical UI diagnostics are recorded; none may be added; the list may only shrink.
     const baseline: string[] = JSON.parse(readFileSync(join(__dirname, 'handler_graph_baseline.json'), 'utf8')).known_historical_ui_diagnostics;
     expect(found.filter((k) => !baseline.includes(k)), 'new diagnostics in the packaged UI sources').toEqual([]);
