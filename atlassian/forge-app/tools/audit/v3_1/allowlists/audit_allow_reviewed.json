@@ -34,6 +34,10 @@
    "reason": "documented contract of sumDirBytesDeterministic: files that disappear during traversal are skipped (concurrent sandbox cleanup)"
   },
   {
+   "file": "src/infra/enterprise/identityConsentStore.ts",
+   "reason": "an unreadable consent is reported as RECORD_UNREADABLE (persistence OFF), never as consent"
+  },
+  {
    "file": "src/infra/enterprise/licenseApiAdapter.ts",
    "reason": "a cache read failure is a miss; the adapter then fails closed (reservation, UNKNOWN)"
   },

@@ -72,12 +72,13 @@ describe('R76F no production entitlement override in shipped source', () => {
     const bad = lic.filter((f) => { const t = readFileSync(f, 'utf8'); return /process\.env(?!\.(VITEST|NODE_ENV|FT_ALLOW_TEST_PLAN_ASSIGNMENT)\b)/.test(t) || /determinism\/clock/.test(t); });
     expect(bad.map((f) => relative(APP, f))).toEqual([]);
   });
-  it('setPlan test hook is hard-gated and not called from shipped code; no shipped file other than scheduled.ts consumes the build switch', () => {
+  it('setPlan test hook is hard-gated and not called from shipped code; only the three reviewed licence-evidence entry points (scheduled, consumer, resolver deps) consume the build switch', () => {
     const callers = files.filter((f) => /\bsetTenantPlan\(/.test(readFileSync(f, 'utf8')) && !f.endsWith('entitlement_engine.ts'));
     expect(callers.map((f) => relative(APP, f))).toEqual([]);
     expect(readFileSync(join(APP, 'src/entitlements/entitlement_engine.ts'), 'utf8')).toContain("throw new Error('ENTITLEMENT_SET_PLAN_TEST_ONLY");
     const users = files.filter((f) => /LICENCE_FALLBACK_BUILD|MANIFEST_LICENSING_ENABLED/.test(readFileSync(f, 'utf8'))).map((f) => relative(APP, f)).sort();
-    expect(users.every((u) => ['src/build/licenceBuild.gen.ts', 'src/enterprise/scheduled.ts', 'src/infra/enterprise/licenceBuildConfig.ts', 'src/infra/enterprise/licenceForge.ts'].includes(u))).toBe(true);
+    // R76f: reviewed consumers of the manifest-generated switch = the three licence-evidence entry points (scheduled, consumer, resolver deps) via licenceBuildConfig; no other file may read it
+    expect(users.every((u) => ['src/build/licenceBuild.gen.ts', 'src/enterprise/scheduled.ts', 'src/enterprise/consumer.ts', 'src/infra/enterprise/deps.ts', 'src/infra/enterprise/licenceBuildConfig.ts', 'src/infra/enterprise/licenceForge.ts'].includes(u))).toBe(true);
   });
   it('negative control: the scanner would catch an injected override name', () => { expect(/LICEN[CS]E[_A-Z]*OVERRIDE/i.test('const x = process.env.LICENSE_OVERRIDE')).toBe(true); });
 });

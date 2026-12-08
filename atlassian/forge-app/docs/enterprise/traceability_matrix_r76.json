@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "8735ed7acea9eb2c6cba24637fbfd8ea5b16cb23",
+  "asOfSha": "917a4f7c4b9ad67083956d088ad5faea8e3368ef",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -20,9 +20,9 @@
   "summary": {
     "totalRows": 183,
     "byState": {
-      "SHIPPED_REACHABLE": 84,
-      "IMPLEMENTED_UNREACHABLE": 17,
-      "DEFAULT_OFF": 30,
+      "SHIPPED_REACHABLE": 92,
+      "IMPLEMENTED_UNREACHABLE": 6,
+      "DEFAULT_OFF": 33,
       "DESIGN_ONLY": 3,
       "PLANNED": 3,
       "NOT_STARTED": 11,
@@ -43,13 +43,13 @@
       "XP": 23
     },
     "byTier": {
-      "FREE_FLOOR": 75,
+      "FREE_FLOOR": 85,
       "FREE_FLOOR + FREE_FLOOR+PAID (per step)": 1,
-      "FREE_FLOOR + PAID": 6,
+      "FREE_FLOOR + PAID": 5,
       "FREE_FLOOR+PAID (per step)": 5,
       "FREE_FLOOR+PAID (per step) + PAID": 1,
-      "PAID": 37,
-      "PAID + FREE_FLOOR": 2,
+      "PAID": 29,
+      "PAID + FREE_FLOOR": 1,
       "PROPOSED: FREE_FLOOR": 1,
       "PROPOSED: PAID": 13,
       "n/a": 42
@@ -92,7 +92,7 @@
       },
       {
         "name": "privacy",
-        "keyCount": 5
+        "keyCount": 7
       },
       {
         "name": "verification-policy",
@@ -107,11 +107,15 @@
         "keyCount": 3
       },
       {
+        "name": "auditor-access",
+        "keyCount": 11
+      },
+      {
         "name": "roleadmin",
         "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 95,
+    "enterpriseKeyCount": 108,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -189,8 +193,28 @@
     "gadgetInvokedEnterpriseKeys": [
       "ft_acceptPolicyUpgrade_v1",
       "ft_assignRole_v1",
+      "ft_auditorAudit_v1",
+      "ft_auditorDecisions_v1",
+      "ft_auditorExportOpen_v1",
+      "ft_auditorExportPage_v1",
+      "ft_auditorGrantList_v1",
+      "ft_auditorGrant_v1",
+      "ft_auditorMyAccess_v1",
+      "ft_auditorPacks_v1",
+      "ft_auditorRemediation_v1",
+      "ft_auditorRevoke_v1",
+      "ft_auditorSnapshots_v1",
+      "ft_campAssign_v1",
+      "ft_campCreateCampaign_v1",
+      "ft_campCreateTemplate_v1",
+      "ft_campListItems_v1",
+      "ft_campListTemplates_v1",
+      "ft_campList_v1",
+      "ft_campMaterialize_v1",
+      "ft_campTransition_v1",
       "ft_collectInventory_v1",
       "ft_compareInventoryDocument_v1",
+      "ft_createException_v1",
       "ft_createPolicyVersion_v1",
       "ft_declinePolicyUpgrade_v1",
       "ft_downloadBriefing_v1",
@@ -226,6 +250,8 @@
       "ft_getSharingInventory_v1",
       "ft_getSupportDetails_v1",
       "ft_getVerificationPolicy_v1",
+      "ft_identityConsentGet_v1",
+      "ft_identityConsentSet_v1",
       "ft_listGovernanceAudit_v1",
       "ft_listGovernanceCampaigns_v1",
       "ft_listGovernanceDecisions_v1",
@@ -242,10 +268,14 @@
       "ft_privacyErasePreview_v1",
       "ft_privacyEraseStatus_v1",
       "ft_queryHistory_v1",
+      "ft_recordApproval_v1",
+      "ft_recordDecision_v1",
       "ft_remConfirmLink_v1",
       "ft_remDiscover_v1",
       "ft_remRefresh_v1",
       "ft_remRejectLink_v1",
+      "ft_renewException_v1",
+      "ft_revokeException_v1",
       "ft_revokeRole_v1",
       "ft_saveRemediation_v1",
       "ft_saveReviewViews_v1",
@@ -258,27 +288,14 @@
     ],
     "gadgetUncalledEnterpriseKeys": [
       "ft_campAdvanceRecurrence_v1",
-      "ft_campAssign_v1",
       "ft_campCompletion_v1",
-      "ft_campCreateCampaign_v1",
-      "ft_campCreateTemplate_v1",
       "ft_campGet_v1",
-      "ft_campListItems_v1",
-      "ft_campListTemplates_v1",
-      "ft_campList_v1",
-      "ft_campMaterialize_v1",
       "ft_campProgress_v1",
       "ft_campRevise_v1",
-      "ft_campTransition_v1",
       "ft_campVerifyIntegrity_v1",
-      "ft_createException_v1",
       "ft_diffInventory_v1",
       "ft_getCollectionJobStatus_v1",
       "ft_listInventorySnapshots_v1",
-      "ft_recordApproval_v1",
-      "ft_recordDecision_v1",
-      "ft_renewException_v1",
-      "ft_revokeException_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
@@ -306,10 +323,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 171,
+      "srcDomainFiles": 176,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 406,
+    "bundleSize": 422,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -330,6 +347,7 @@
       "COVERAGE_VIEW",
       "DELETE_STORED_EVIDENCE",
       "EXPORT_PACK_V4",
+      "EXPORT_PACK_V5",
       "EXPORT_STORED_EVIDENCE",
       "OFFLINE_VERIFICATION",
       "READ_STORED_EVIDENCE",
@@ -341,7 +359,6 @@
       "COLLECT_SCHEDULED",
       "COMPARISON_DRIFT",
       "EXCEPTION_WORKFLOW",
-      "EXPORT_PACK_V5",
       "REMEDIATION_DISCOVERY",
       "REMEDIATION_TRACKING",
       "RETENTION_CONFIGURATION",
@@ -349,15 +366,15 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 10,
+        "CUSTOMER_FACING": 7,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
-        "PRIVILEGED_ADMIN": 13
+        "PRIVILEGED_ADMIN": 3
       },
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 22
+        "WORKFLOW_PENDING": 9
       }
     }
   },
@@ -457,8 +474,7 @@
       "keysInE01E16Doc": "12 `ft_camp*` keys (templates, create, materialize, transition, assign, revise, advance recurrence, progress, completion, integrity, lists)",
       "memberRows": 4,
       "derivedStates": {
-        "DEFAULT_OFF": 1,
-        "IMPLEMENTED_UNREACHABLE": 1,
+        "DEFAULT_OFF": 2,
         "NOT_STARTED": 2
       }
     },
@@ -471,8 +487,7 @@
       "keysInE01E16Doc": "`ft_recordDecision_v1`, `ft_recordApproval_v1`, `ft_queryHistory_v1`, `ft_getItemStatus_v1`, `ft_getOutcomeEvidenceRow_v1`; **delegated roles `ft_assignRole_v1`, `ft_revokeRole_v1`**",
       "memberRows": 16,
       "derivedStates": {
-        "DEFAULT_OFF": 3,
-        "IMPLEMENTED_UNREACHABLE": 8,
+        "DEFAULT_OFF": 11,
         "NOT_A_CUSTOMER_FEATURE": 1,
         "SHIPPED_REACHABLE": 4
       }
@@ -486,8 +501,7 @@
       "keysInE01E16Doc": "the approval separation hook, `checkRoleSlotSeparation`, role-slot grant refusal",
       "memberRows": 2,
       "derivedStates": {
-        "DEFAULT_OFF": 1,
-        "IMPLEMENTED_UNREACHABLE": 1
+        "DEFAULT_OFF": 2
       }
     },
     {
@@ -499,7 +513,7 @@
       "keysInE01E16Doc": "`ft_createException_v1`, `ft_renewException_v1`, `ft_revokeException_v1`, `ft_getExceptionRegister_v1`; pump step expire-due",
       "memberRows": 3,
       "derivedStates": {
-        "IMPLEMENTED_UNREACHABLE": 1,
+        "DEFAULT_OFF": 1,
         "SHIPPED_REACHABLE": 2
       }
     },
@@ -539,11 +553,11 @@
       "keysInE01E16Doc": "`ft_exportOpen_v1`, `ft_exportPage_v1` (paid, format 5), `ft_storageDeleteRuns_v1`, `ft_storageRunRetention_v1`, offline verifier",
       "memberRows": 31,
       "derivedStates": {
-        "DEFAULT_OFF": 10,
+        "DEFAULT_OFF": 2,
         "IMPLEMENTED_UNREACHABLE": 3,
         "NOT_A_CUSTOMER_FEATURE": 1,
         "NOT_STARTED": 1,
-        "SHIPPED_REACHABLE": 16
+        "SHIPPED_REACHABLE": 24
       }
     },
     {
@@ -2199,7 +2213,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_submitVerification_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_submitVerification_v1",
@@ -2207,6 +2221,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/verificationView.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN_LICENSED",
@@ -4670,7 +4685,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_remDiscover_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_remDiscover_v1 <- gadget verificationView.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_remDiscover_v1",
@@ -4678,6 +4693,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/verificationView.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN_LICENSED",
@@ -4893,7 +4909,7 @@
       ],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
       "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_createPolicyVersion_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
+      "stateReason": "Customer entry point exists (ft_createPolicyVersion_v1, ft_campCreateCampaign_v1, ft_recordDecision_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -4907,7 +4923,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_createPolicyVersion_v1 <- gadget policyPanel.ts; resolver ft_campCreateCampaign_v1 (no gadget caller); resolver ft_recordDecision_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_createPolicyVersion_v1 <- gadget policyPanel.ts; resolver ft_campCreateCampaign_v1 <- gadget campaignsView.ts; resolver ft_recordDecision_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_createPolicyVersion_v1",
@@ -4929,8 +4945,10 @@
           "spec": "r:ft_campCreateCampaign_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/campaignsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "MANAGE_CAMPAIGNS",
           "tier": "PAID",
@@ -4944,8 +4962,10 @@
           "spec": "r:ft_recordDecision_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
@@ -5120,8 +5140,8 @@
         "ACCESS_APPS"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_campCreateCampaign_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_campCreateCampaign_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -5136,14 +5156,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_campCreateCampaign_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_campCreateCampaign_v1 <- gadget campaignsView.ts",
       "entries": [
         {
           "spec": "r:ft_campCreateCampaign_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/campaignsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "MANAGE_CAMPAIGNS",
           "tier": "PAID",
@@ -5354,8 +5376,8 @@
         "ACCESS_APPS"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_recordDecision_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_recordDecision_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -5369,14 +5391,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_recordDecision_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_recordDecision_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_recordDecision_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
@@ -5429,8 +5453,8 @@
         "ACCESS_APPS"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_recordApproval_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_recordApproval_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -5443,14 +5467,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_recordApproval_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_recordApproval_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_recordApproval_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "APPROVE",
           "tier": "PAID",
@@ -5679,8 +5705,8 @@
       "primaryEpic": "E08",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_recordDecision_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_recordDecision_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -5694,14 +5720,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_recordDecision_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_recordDecision_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_recordDecision_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
@@ -5858,8 +5886,8 @@
       "primaryEpic": "E08",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_recordDecision_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_recordDecision_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -5870,14 +5898,16 @@
       "implementation": [],
       "implInShippedBundle": "n/a",
       "docs": [],
-      "entryPoint": "resolver ft_recordDecision_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_recordDecision_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_recordDecision_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
@@ -5926,8 +5956,8 @@
       "primaryEpic": "E08",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_recordDecision_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_recordDecision_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -5940,14 +5970,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_recordDecision_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_recordDecision_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_recordDecision_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
@@ -5995,8 +6027,8 @@
       "primaryEpic": "E08",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_recordDecision_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_recordDecision_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -6009,14 +6041,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_recordDecision_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_recordDecision_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_recordDecision_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
@@ -6064,8 +6098,8 @@
       "primaryEpic": "E08",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_recordDecision_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_recordDecision_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -6076,14 +6110,16 @@
       "implementation": [],
       "implInShippedBundle": "n/a",
       "docs": [],
-      "entryPoint": "resolver ft_recordDecision_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_recordDecision_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_recordDecision_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
@@ -6133,8 +6169,8 @@
       "primaryEpic": "E08",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_recordDecision_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_recordDecision_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -6147,14 +6183,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_recordDecision_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_recordDecision_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_recordDecision_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
@@ -6399,7 +6437,7 @@
       "competitor": [],
       "source": "R76b link-first attribution",
       "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_remConfirmLink_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "stateReason": "Customer entry point exists (ft_remConfirmLink_v1, ft_recordDecision_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -6414,7 +6452,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_remConfirmLink_v1 <- gadget main.ts; resolver ft_recordDecision_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_remConfirmLink_v1 <- gadget main.ts; resolver ft_recordDecision_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_remConfirmLink_v1",
@@ -6437,8 +6475,10 @@
           "spec": "r:ft_recordDecision_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
@@ -6561,8 +6601,8 @@
       "primaryEpic": "E09",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_recordApproval_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_recordApproval_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -6573,14 +6613,16 @@
       "implementation": [],
       "implInShippedBundle": "n/a",
       "docs": [],
-      "entryPoint": "resolver ft_recordApproval_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_recordApproval_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_recordApproval_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "APPROVE",
           "tier": "PAID",
@@ -6631,8 +6673,8 @@
         "P07"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_createException_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_createException_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -6646,14 +6688,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_createException_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_createException_v1 <- gadget decisionsView.ts",
       "entries": [
         {
           "spec": "r:ft_createException_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/decisionsView.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "MANAGE_EXCEPTIONS",
           "tier": "PAID",
@@ -6713,7 +6757,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getExceptionRegister_v1 <- gadget evidencePanel.ts",
+      "entryPoint": "resolver ft_getExceptionRegister_v1 <- gadget evidencePanel.ts, exceptionsView.ts",
       "entries": [
         {
           "spec": "r:ft_getExceptionRegister_v1",
@@ -6721,7 +6765,8 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
-            "src/gadget-ui/src/governance/evidencePanel.ts"
+            "src/gadget-ui/src/governance/evidencePanel.ts",
+            "src/gadget-ui/src/governance/exceptionsView.ts"
           ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
@@ -6950,7 +6995,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_submitVerification_v1 <- gadget main.ts; resolver ft_remDiscover_v1 <- gadget main.ts; resolver ft_saveRemediation_v1 <- gadget remediationPlanPanel.ts",
+      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts, main.ts; resolver ft_remDiscover_v1 <- gadget verificationView.ts, main.ts; resolver ft_saveRemediation_v1 <- gadget remediationPlanPanel.ts",
       "entries": [
         {
           "spec": "r:ft_submitVerification_v1",
@@ -6958,6 +7003,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/verificationView.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN_LICENSED",
@@ -6975,6 +7021,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/verificationView.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN_LICENSED",
@@ -7235,7 +7282,7 @@
         "docs/enterprise/REMEDIATION_DISCOVERY.md",
         "docs/enterprise/REMEDIATION_LIST_MEASUREMENTS.md"
       ],
-      "entryPoint": "resolver ft_remDiscover_v1 <- gadget main.ts; resolver ft_remRefresh_v1 <- gadget main.ts; resolver ft_remConfirmLink_v1 <- gadget main.ts; resolver ft_remRejectLink_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_remDiscover_v1 <- gadget verificationView.ts, main.ts; resolver ft_remRefresh_v1 <- gadget main.ts; resolver ft_remConfirmLink_v1 <- gadget main.ts; resolver ft_remRejectLink_v1 <- gadget main.ts",
       "entries": [
         {
           "spec": "r:ft_remDiscover_v1",
@@ -7243,6 +7290,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/verificationView.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN_LICENSED",
@@ -7358,7 +7406,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_submitVerification_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_submitVerification_v1",
@@ -7366,6 +7414,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/verificationView.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN_LICENSED",
@@ -7496,7 +7545,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_submitVerification_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_submitVerification_v1",
@@ -7504,6 +7553,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/verificationView.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN_LICENSED",
@@ -7572,7 +7622,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_remDiscover_v1 <- gadget main.ts; resolver ft_submitVerification_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_remDiscover_v1 <- gadget verificationView.ts, main.ts; resolver ft_submitVerification_v1 <- gadget verificationView.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_remDiscover_v1",
@@ -7580,6 +7630,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/verificationView.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN_LICENSED",
@@ -7596,6 +7647,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/verificationView.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN_LICENSED",
@@ -7873,10 +7925,8 @@
       ],
       "source": "TRACEABILITY_139_ROWS.md",
       "state": "SHIPPED_REACHABLE",
-      "stateReason": "Customer entry point resolves and is not gated: exportTrustSnapshot, ft_getDashboardState_v1.",
-      "gates": [
-        "LICENCE_NOT_ENABLED"
-      ],
+      "stateReason": "Customer entry point resolves and is not gated: exportTrustSnapshot, ft_exportOpen_v1, ft_getDashboardState_v1.",
+      "gates": [],
       "status139": "CI_PROVEN",
       "r64Status": "DONE-in-candidate (format 4); DONE-in-3.0.0 (format 3)",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -7910,13 +7960,11 @@
           "callers": [
             "src/gadget-ui/src/components/ExportAction.ts"
           ],
-          "class": "ADMIN_LICENSED",
+          "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
-          "tier": "PAID",
+          "tier": "FREE_FLOOR",
           "attribution": "NONE",
-          "gates": [
-            "LICENCE_NOT_ENABLED"
-          ]
+          "gates": []
         },
         {
           "spec": "r:ft_getDashboardState_v1",
@@ -7934,12 +7982,12 @@
         }
       ],
       "authorisation": {
-        "tier": "FREE_FLOOR + PAID",
+        "tier": "FREE_FLOOR",
         "capabilities": [
           "EXPORT_EVIDENCE"
         ],
         "classes": [
-          "ADMIN_LICENSED",
+          "ADMIN",
           "SHIPPED"
         ],
         "attribution": [
@@ -7956,7 +8004,7 @@
       "missingFiles": [],
       "knownLimitations": "Hosted export of a large pack not run (hosted checklist area export_pack).",
       "remainingWork": "Hosted export of a large pack not run (hosted checklist area export_pack).",
-      "commercialRelevance": "FREE_FLOOR + PREMIUM_CANDIDATE"
+      "commercialRelevance": "FREE_FLOOR"
     },
     {
       "id": "F10",
@@ -8375,11 +8423,9 @@
         "P07"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_exportOpen_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
-      "gates": [
-        "LICENCE_NOT_ENABLED"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_exportOpen_v1.",
+      "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "NOT STARTED",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -8399,22 +8445,20 @@
           "callers": [
             "src/gadget-ui/src/components/ExportAction.ts"
           ],
-          "class": "ADMIN_LICENSED",
+          "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
-          "tier": "PAID",
+          "tier": "FREE_FLOOR",
           "attribution": "NONE",
-          "gates": [
-            "LICENCE_NOT_ENABLED"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
-        "tier": "PAID",
+        "tier": "FREE_FLOOR",
         "capabilities": [
           "EXPORT_EVIDENCE"
         ],
         "classes": [
-          "ADMIN_LICENSED"
+          "ADMIN"
         ],
         "attribution": [
           "NONE"
@@ -8430,7 +8474,7 @@
       "missingFiles": [],
       "knownLimitations": "Hosted export not run.",
       "remainingWork": "Hosted export not run.",
-      "commercialRelevance": "PREMIUM_CANDIDATE"
+      "commercialRelevance": "FREE_FLOOR"
     },
     {
       "id": "P02",
@@ -8447,11 +8491,9 @@
         "P04"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_exportOpen_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
-      "gates": [
-        "LICENCE_NOT_ENABLED"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_exportOpen_v1.",
+      "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "NOT STARTED (2/3/4 DONE-in-candidate)",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -8468,22 +8510,20 @@
           "callers": [
             "src/gadget-ui/src/components/ExportAction.ts"
           ],
-          "class": "ADMIN_LICENSED",
+          "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
-          "tier": "PAID",
+          "tier": "FREE_FLOOR",
           "attribution": "NONE",
-          "gates": [
-            "LICENCE_NOT_ENABLED"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
-        "tier": "PAID",
+        "tier": "FREE_FLOOR",
         "capabilities": [
           "EXPORT_EVIDENCE"
         ],
         "classes": [
-          "ADMIN_LICENSED"
+          "ADMIN"
         ],
         "attribution": [
           "NONE"
@@ -8500,7 +8540,7 @@
       "missingFiles": [],
       "knownLimitations": "None locally.",
       "remainingWork": "None locally.",
-      "commercialRelevance": "PREMIUM_CANDIDATE"
+      "commercialRelevance": "FREE_FLOOR"
     },
     {
       "id": "P03",
@@ -8515,11 +8555,9 @@
       "primaryEpic": "E13",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_exportOpen_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
-      "gates": [
-        "LICENCE_NOT_ENABLED"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_exportOpen_v1.",
+      "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "NOT STARTED",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -8538,22 +8576,20 @@
           "callers": [
             "src/gadget-ui/src/components/ExportAction.ts"
           ],
-          "class": "ADMIN_LICENSED",
+          "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
-          "tier": "PAID",
+          "tier": "FREE_FLOOR",
           "attribution": "NONE",
-          "gates": [
-            "LICENCE_NOT_ENABLED"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
-        "tier": "PAID",
+        "tier": "FREE_FLOOR",
         "capabilities": [
           "EXPORT_EVIDENCE"
         ],
         "classes": [
-          "ADMIN_LICENSED"
+          "ADMIN"
         ],
         "attribution": [
           "NONE"
@@ -8569,7 +8605,7 @@
       "missingFiles": [],
       "knownLimitations": "None locally.",
       "remainingWork": "None locally.",
-      "commercialRelevance": "PREMIUM_CANDIDATE"
+      "commercialRelevance": "FREE_FLOOR"
     },
     {
       "id": "P04",
@@ -8586,11 +8622,9 @@
         "P04"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_exportPage_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
-      "gates": [
-        "LICENCE_NOT_ENABLED"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_exportPage_v1.",
+      "gates": [],
       "status139": "HOSTED_UNVERIFIED",
       "r64Status": "NOT STARTED",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -8610,22 +8644,20 @@
           "callers": [
             "src/gadget-ui/src/components/ExportAction.ts"
           ],
-          "class": "ADMIN_LICENSED",
+          "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
-          "tier": "PAID",
+          "tier": "FREE_FLOOR",
           "attribution": "NONE",
-          "gates": [
-            "LICENCE_NOT_ENABLED"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
-        "tier": "PAID",
+        "tier": "FREE_FLOOR",
         "capabilities": [
           "EXPORT_EVIDENCE"
         ],
         "classes": [
-          "ADMIN_LICENSED"
+          "ADMIN"
         ],
         "attribution": [
           "NONE"
@@ -8642,7 +8674,7 @@
       "missingFiles": [],
       "knownLimitations": "Real response and value limits not observed hosted (area export_pack).",
       "remainingWork": "Real response and value limits not observed hosted (area export_pack).",
-      "commercialRelevance": "PREMIUM_CANDIDATE"
+      "commercialRelevance": "FREE_FLOOR"
     },
     {
       "id": "P05",
@@ -8849,11 +8881,9 @@
       "primaryEpic": "E13",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_exportOpen_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
-      "gates": [
-        "LICENCE_NOT_ENABLED"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_exportOpen_v1.",
+      "gates": [],
       "status139": "PARTIAL",
       "r64Status": "NOT STARTED",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -8872,22 +8902,20 @@
           "callers": [
             "src/gadget-ui/src/components/ExportAction.ts"
           ],
-          "class": "ADMIN_LICENSED",
+          "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
-          "tier": "PAID",
+          "tier": "FREE_FLOOR",
           "attribution": "NONE",
-          "gates": [
-            "LICENCE_NOT_ENABLED"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
-        "tier": "PAID",
+        "tier": "FREE_FLOOR",
         "capabilities": [
           "EXPORT_EVIDENCE"
         ],
         "classes": [
-          "ADMIN_LICENSED"
+          "ADMIN"
         ],
         "attribution": [
           "NONE"
@@ -8902,7 +8930,7 @@
       "missingFiles": [],
       "knownLimitations": "Ledger links verified; a full period coverage statement with cadence gaps is not confirmed.",
       "remainingWork": "Ledger links verified; a full period coverage statement with cadence gaps is not confirmed.",
-      "commercialRelevance": "ENTERPRISE (premium candidate)"
+      "commercialRelevance": "FREE_FLOOR"
     },
     {
       "id": "P09",
@@ -9085,11 +9113,9 @@
       "primaryEpic": "E13",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_exportOpen_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
-      "gates": [
-        "LICENCE_NOT_ENABLED"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_exportOpen_v1.",
+      "gates": [],
       "status139": "PARTIAL",
       "r64Status": "PARTIAL",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -9108,22 +9134,20 @@
           "callers": [
             "src/gadget-ui/src/components/ExportAction.ts"
           ],
-          "class": "ADMIN_LICENSED",
+          "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
-          "tier": "PAID",
+          "tier": "FREE_FLOOR",
           "attribution": "NONE",
-          "gates": [
-            "LICENCE_NOT_ENABLED"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
-        "tier": "PAID",
+        "tier": "FREE_FLOOR",
         "capabilities": [
           "EXPORT_EVIDENCE"
         ],
         "classes": [
-          "ADMIN_LICENSED"
+          "ADMIN"
         ],
         "attribution": [
           "NONE"
@@ -9138,7 +9162,7 @@
       "missingFiles": [],
       "knownLimitations": "Claims are guarded; full report and README coverage of decisions and sign-offs is not confirmed.",
       "remainingWork": "Claims are guarded; full report and README coverage of decisions and sign-offs is not confirmed.",
-      "commercialRelevance": "ENTERPRISE (premium candidate)"
+      "commercialRelevance": "FREE_FLOOR"
     },
     {
       "id": "M07",
@@ -9201,11 +9225,9 @@
       "primaryEpic": "E13",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_exportOpen_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
-      "gates": [
-        "LICENCE_NOT_ENABLED"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_exportOpen_v1.",
+      "gates": [],
       "status139": "PARTIAL",
       "r64Status": "NOT STARTED",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -9224,22 +9246,20 @@
           "callers": [
             "src/gadget-ui/src/components/ExportAction.ts"
           ],
-          "class": "ADMIN_LICENSED",
+          "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
-          "tier": "PAID",
+          "tier": "FREE_FLOOR",
           "attribution": "NONE",
-          "gates": [
-            "LICENCE_NOT_ENABLED"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
-        "tier": "PAID",
+        "tier": "FREE_FLOOR",
         "capabilities": [
           "EXPORT_EVIDENCE"
         ],
         "classes": [
-          "ADMIN_LICENSED"
+          "ADMIN"
         ],
         "attribution": [
           "NONE"
@@ -9254,7 +9274,7 @@
       "missingFiles": [],
       "knownLimitations": "Pack contents classified in the assessment; per-record classification is not a code-level field everywhere.",
       "remainingWork": "Pack contents classified in the assessment; per-record classification is not a code-level field everywhere.",
-      "commercialRelevance": "ENTERPRISE (premium candidate)"
+      "commercialRelevance": "FREE_FLOOR"
     },
     {
       "id": "X11",
@@ -9549,10 +9569,8 @@
       ],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
       "state": "SHIPPED_REACHABLE",
-      "stateReason": "Customer entry point resolves and is not gated: ft_getReviewReport_v1.",
-      "gates": [
-        "LICENCE_NOT_ENABLED"
-      ],
+      "stateReason": "Customer entry point resolves and is not gated: ft_exportOpen_v1, ft_getReviewReport_v1.",
+      "gates": [],
       "status139": "PARTIAL",
       "r64Status": null,
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -9573,13 +9591,11 @@
           "callers": [
             "src/gadget-ui/src/components/ExportAction.ts"
           ],
-          "class": "ADMIN_LICENSED",
+          "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
-          "tier": "PAID",
+          "tier": "FREE_FLOOR",
           "attribution": "NONE",
-          "gates": [
-            "LICENCE_NOT_ENABLED"
-          ]
+          "gates": []
         },
         {
           "spec": "r:ft_getReviewReport_v1",
@@ -9597,13 +9613,12 @@
         }
       ],
       "authorisation": {
-        "tier": "PAID + FREE_FLOOR",
+        "tier": "FREE_FLOOR",
         "capabilities": [
           "EXPORT_EVIDENCE"
         ],
         "classes": [
-          "ADMIN",
-          "ADMIN_LICENSED"
+          "ADMIN"
         ],
         "attribution": [
           "NONE"
@@ -9620,7 +9635,7 @@
       "missingFiles": [],
       "knownLimitations": "PARTIAL: LOCAL_PROVEN export from the gadget (existing keys and assembler; tested end to end with offline verification); hosted UNVERIFIED Round 3: `ft_getReviewReport_v1` downloads one access and configuration review (text or JSON) combining access, hygien...",
       "remainingWork": "See the status text; hosted evaluation outstanding for every XP row.",
-      "commercialRelevance": "FREE_FLOOR + PREMIUM_CANDIDATE"
+      "commercialRelevance": "FREE_FLOOR"
     },
     {
       "id": "R76-01",
@@ -9806,11 +9821,9 @@
         "P07"
       ],
       "source": "R74/R75 remediation history",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_exportOpen_v1, ft_exportPage_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
-      "gates": [
-        "LICENCE_NOT_ENABLED"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_exportOpen_v1, ft_exportPage_v1.",
+      "gates": [],
       "status139": "NEW",
       "r64Status": null,
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -9833,13 +9846,11 @@
           "callers": [
             "src/gadget-ui/src/components/ExportAction.ts"
           ],
-          "class": "ADMIN_LICENSED",
+          "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
-          "tier": "PAID",
+          "tier": "FREE_FLOOR",
           "attribution": "NONE",
-          "gates": [
-            "LICENCE_NOT_ENABLED"
-          ]
+          "gates": []
         },
         {
           "spec": "r:ft_exportPage_v1",
@@ -9849,22 +9860,20 @@
           "callers": [
             "src/gadget-ui/src/components/ExportAction.ts"
           ],
-          "class": "ADMIN_LICENSED",
+          "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
-          "tier": "PAID",
+          "tier": "FREE_FLOOR",
           "attribution": "NONE",
-          "gates": [
-            "LICENCE_NOT_ENABLED"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
-        "tier": "PAID",
+        "tier": "FREE_FLOOR",
         "capabilities": [
           "EXPORT_EVIDENCE"
         ],
         "classes": [
-          "ADMIN_LICENSED"
+          "ADMIN"
         ],
         "attribution": [
           "NONE"
@@ -9881,7 +9890,7 @@
       "missingFiles": [],
       "knownLimitations": "Format 5 export is PAID (EXPORT_PACK_V5); history is empty while identity persistence is OFF for person-made links. Hosted export not run.",
       "remainingWork": "Hosted large-pack export; owner licensing activation.",
-      "commercialRelevance": "ENTERPRISE (premium candidate)"
+      "commercialRelevance": "FREE_FLOOR"
     },
     {
       "id": "M01",
@@ -11715,7 +11724,7 @@
         "src/infra/enterprise/licenceBuildConfig.ts",
         "src/infra/enterprise/licenceForge.ts"
       ],
-      "implInShippedBundle": "ALL",
+      "implInShippedBundle": "SOME",
       "docs": [
         "docs/enterprise/LICENCE_API_FALLBACK.md",
         "docs/enterprise/LICENCE_CONTRACT.md",
