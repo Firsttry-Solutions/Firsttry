@@ -10,7 +10,7 @@ app:
   id: ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc
   description: FirstTry Governance - Atlassian Dual-Layer Integration
   runtime:
-    name: nodejs20.x
+    name: nodejs22.x
 
 modules:
   # Dashboard Gadget (Custom UI for Jira dashboards)
