@@ -57,9 +57,9 @@ describe('stored-evidence export keys are free floor in every licence state, wit
     expect(r.data?.status ?? 'NOT_FOUND').not.toBe('GENERATED');
   }, 120000);
 
-  it('every one of the four keys is classified EVIDENCE_EXPORT and none can reach collection/queue/generation code', async () => {
+  it('every one of the four keys is classified FREE_FLOOR (never-licensed included) and none can reach collection/queue/generation code', async () => {
     const { KEY_LAPSE_CLASS } = await import('../../../src/domain/enterprise/licenceLapsePolicy');
-    for (const k of ['ft_downloadBriefing_v1', 'ft_exportInventorySnapshot_v1', 'ft_getReviewReport_v1', 'ft_getConfigDocumentation_v1']) expect(KEY_LAPSE_CLASS[k]).toBe('EVIDENCE_EXPORT');
+    for (const k of ['ft_downloadBriefing_v1', 'ft_exportInventorySnapshot_v1', 'ft_getReviewReport_v1', 'ft_getConfigDocumentation_v1']) expect(KEY_LAPSE_CLASS[k]).toBe('FREE_FLOOR');
     const { readFileSync } = await import('node:fs');
     const gv = readFileSync('src/resolvers/enterprise/modules/governanceViews.ts', 'utf8');
     expect(gv).not.toMatch(/generateBriefing|enqueue|queue\.|startCollection|collectInventory/);

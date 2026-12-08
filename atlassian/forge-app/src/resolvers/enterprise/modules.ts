@@ -31,6 +31,7 @@ const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
 ]);
 /** Paid variants of free capabilities. The class becomes ADMIN_LICENSED (the registry refuses a PAID tier under the free class). */
 const FEATURE_OF_KEY: Readonly<Record<string, FeatureId>> = Object.freeze({
+  ft_auditorGrant_v1: 'AUDIT_HISTORY',   // R76G: a NEW delegated-access grant is premium (valid entitlement required); revoke and scope REDUCTION are never mapped here (free floor)
   ft_listGovernanceRisks_v1: 'COMPARISON_DRIFT',   // R76 final closure: ft_exportOpen_v1 / ft_exportPage_v1 (format 5 export of EXISTING evidence) are FREE FLOOR, so they are deliberately NOT mapped here and stay class ADMIN with no paid feature
 });
 const plainPayload = (request: unknown): unknown => (request !== null && typeof request === 'object' ? (request as { payload?: unknown }).payload : undefined);

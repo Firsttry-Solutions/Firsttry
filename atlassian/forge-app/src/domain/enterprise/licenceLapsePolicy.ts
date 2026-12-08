@@ -64,7 +64,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getGovernanceDashboard_v1: 'EVIDENCE_ACCESS',
   ft_getExceptionsView_v1: 'EVIDENCE_ACCESS',      // R76d REACH: reads the stored exceptions ledger
   ft_getBriefing_v1: 'EVIDENCE_ACCESS',            // R76d REACH: re-authorised view of a stored briefing
-  ft_downloadBriefing_v1: 'EVIDENCE_EXPORT',       // R76d REACH: download of an existing stored briefing (audited)
+  ft_downloadBriefing_v1: 'FREE_FLOOR',       // R76d REACH: download of an existing stored briefing (audited)
   ft_listGovernanceRisks_v1: 'EVIDENCE_ACCESS',
   ft_listGovernanceCampaigns_v1: 'EVIDENCE_ACCESS',
   ft_listGovernanceDecisions_v1: 'EVIDENCE_ACCESS',
@@ -89,7 +89,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getDependencyImpact_v1: 'EVIDENCE_ACCESS',
   ft_getDriftMonitor_v1: 'EVIDENCE_ACCESS',
   ft_getHealthQueue_v1: 'EVIDENCE_ACCESS',
-  ft_exportInventorySnapshot_v1: 'EVIDENCE_EXPORT',
+  ft_exportInventorySnapshot_v1: 'FREE_FLOOR',
   ft_verifyInventoryDocument_v1: 'EVIDENCE_VERIFICATION',
   ft_compareInventoryDocument_v1: 'EVIDENCE_VERIFICATION',
   ft_getReviewViews_v1: 'EVIDENCE_ACCESS',
@@ -99,9 +99,9 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getLicenceCandidates_v1: 'EVIDENCE_ACCESS',
   ft_getSharingInventory_v1: 'EVIDENCE_ACCESS',
   ft_getProjectReview_v1: 'EVIDENCE_ACCESS',
-  ft_getReviewReport_v1: 'EVIDENCE_EXPORT',
+  ft_getReviewReport_v1: 'FREE_FLOOR',
   ft_getAppDisclosure_v1: 'EVIDENCE_ACCESS',
-  ft_getConfigDocumentation_v1: 'EVIDENCE_EXPORT',
+  ft_getConfigDocumentation_v1: 'FREE_FLOOR',
   ft_searchInventory_v1: 'EVIDENCE_ACCESS',
   // remediation
   ft_remDiscover_v1: 'NEW_PAID_WORK',
@@ -114,19 +114,16 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_privacyEraseConfirm_v1: 'EVIDENCE_DELETION',
   ft_privacyEraseContinue_v1: 'EVIDENCE_DELETION',
   ft_privacyEraseStatus_v1: 'EVIDENCE_DELETION',
-  // G20 delegated auditor access: read-only access to EXISTING evidence and export of it are free-floor in every licence state (auditor path performs no licence read; installation isolation and server-side reauthorisation apply)
-  ft_auditorAudit_v1: 'FREE_FLOOR',
-  ft_auditorDecisions_v1: 'FREE_FLOOR',
-  ft_auditorExportOpen_v1: 'FREE_FLOOR',
+  // G20 delegated auditor access (R76G, reviewed key by key; docs/enterprise/G20_DELEGATED_AUDITOR_ACCESS.md section 5). After a lapse: existing evidence access, verification, export, revocation and scope REDUCTION stay available;
+  // NEW grants (and, by construction, scope expansion and grant extension, which are only possible as a new grant) need a valid entitlement. The auditor guard performs no licence read at all.
+  ft_auditorGrant_v1: 'NEW_PAID_WORK',        // creates new delegated access: entitlement required (registry feature AUDIT_HISTORY)
+  ft_auditorRevoke_v1: 'FREE_FLOOR',          // reduces access
+  ft_auditorScopeReduce_v1: 'FREE_FLOOR',     // narrows access only (atomic revoke + narrower grant, same expiry): never a paid action
+  ft_auditorGrantList_v1: 'EVIDENCE_ACCESS',  // lists stored grants
+  ft_auditorMyAccess_v1: 'EVIDENCE_ACCESS',
+  ft_auditorSnapshots_v1: 'EVIDENCE_ACCESS', ft_auditorPacks_v1: 'EVIDENCE_ACCESS', ft_auditorAudit_v1: 'EVIDENCE_ACCESS', ft_auditorDecisions_v1: 'EVIDENCE_ACCESS', ft_auditorRemediation_v1: 'EVIDENCE_ACCESS',
+  ft_auditorExportOpen_v1: 'FREE_FLOOR',      // export of stored evidence: any licence state including never licensed (EVIDENCE_EXPORT would refuse LICENSE_UNDEFINED)
   ft_auditorExportPage_v1: 'FREE_FLOOR',
-  ft_auditorGrantList_v1: 'FREE_FLOOR',
-  ft_auditorGrant_v1: 'FREE_FLOOR',
-  ft_auditorMyAccess_v1: 'FREE_FLOOR',
-  ft_auditorPacks_v1: 'FREE_FLOOR',
-  ft_auditorRemediation_v1: 'FREE_FLOOR',
-  ft_auditorRevoke_v1: 'FREE_FLOOR',
-  ft_auditorScopeReduce_v1: 'FREE_FLOOR',   // narrows access only (atomic revoke + narrower grant, same expiry): never a paid action
-  ft_auditorSnapshots_v1: 'FREE_FLOOR',
   ft_identityConsentGet_v1: 'FREE_FLOOR',   // R76 IDENT: the customer's privacy setting is readable and withdrawable in EVERY licence state
   ft_identityConsentSet_v1: 'FREE_FLOOR',
   // verification-policy

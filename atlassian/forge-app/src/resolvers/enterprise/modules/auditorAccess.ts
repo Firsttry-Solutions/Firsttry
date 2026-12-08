@@ -244,7 +244,7 @@ export function createAuditorAccessModule(): EnterpriseResolverModule {
       ft_auditorExportOpen_v1: scopedOpen, ft_auditorExportPage_v1: scopedPage, ft_auditorScopeReduce_v1: reduce,
     }),
     classification: Object.freeze({
-      ft_auditorGrant_v1: ADM('EXPORT_EVIDENCE'), ft_auditorRevoke_v1: ADM('EXPORT_EVIDENCE'), ft_auditorScopeReduce_v1: ADM('EXPORT_EVIDENCE'), ft_auditorGrantList_v1: ADM('VIEW_EVIDENCE'),
+      ft_auditorGrant_v1: ADM('VIEW_AUDIT_HISTORY'), ft_auditorRevoke_v1: ADM('EXPORT_EVIDENCE'), ft_auditorScopeReduce_v1: ADM('EXPORT_EVIDENCE'), ft_auditorGrantList_v1: ADM('VIEW_EVIDENCE'),
       ft_auditorMyAccess_v1: AUD('ANY'), ft_auditorSnapshots_v1: AUD('SNAPSHOTS'), ft_auditorPacks_v1: AUD('PACKS'), ft_auditorAudit_v1: AUD('AUDIT_HISTORY'),
       ft_auditorDecisions_v1: AUD('AUDIT_HISTORY', { campaignDeferred: true }), ft_auditorRemediation_v1: AUD('REMEDIATION_HISTORY'),
       ft_auditorExportOpen_v1: AUD('PACKS', { export: true }, 'EXPORT_EVIDENCE'), ft_auditorExportPage_v1: AUD('PACKS', { export: true }, 'EXPORT_EVIDENCE'),

@@ -49,7 +49,7 @@ describe('G20 grant management is administrator-only and bounded', () => {
       ['ft_auditorGrant_v1', { requestId: rid('esc'), accountId: 'SYN_other', classes: ['SNAPSHOTS'], expiresAtUtc: iso(s.now() + DAY) }],
       ['ft_auditorRevoke_v1', { requestId: rid('esc'), grantId: 'ag_1' }],
       ['ft_auditorGrantList_v1', {}],
-    ] as Array<[string, Record<string, unknown>]>) expect(await s.asAuditor(key, payload), key).toMatchObject({ ok: false, status: 'FORBIDDEN', debugCode: 'NOT_ADMINISTRATOR' });
+    ] as Array<[string, Record<string, unknown>]>) { const r = await s.asAuditor(key, payload); expect(r, key).toMatchObject({ ok: false, status: 'FORBIDDEN' }); expect(['NOT_ADMINISTRATOR', 'ROLE_NOT_ASSIGNED'], key).toContain(r.debugCode); }
     expect(s.a.rt.writes() - w0).toBe(0);
     // the existing delegated-role escalation keys stay administrator-only for him too
     for (const key of ['ft_assignRole_v1', 'ft_revokeRole_v1', 'ft_campCreateTemplate_v1', 'ft_setCollectionFlags_v1', 'ft_exportOpen_v1', 'ft_exportPage_v1', 'ft_getGovernanceDashboard_v1', 'ft_storageDeleteRuns_v1']) {

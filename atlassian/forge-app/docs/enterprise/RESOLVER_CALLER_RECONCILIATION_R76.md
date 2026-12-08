@@ -38,18 +38,18 @@ Enterprise keys with no gadget caller: **14**.
 | `exportTrustSnapshot` | SHIPPED | ADMIN | n/a (shipped) | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_acceptPolicyUpgrade_v1` | ENTERPRISE | ADMIN_LICENSED/CONFIGURE/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_assignRole_v1` | ENTERPRISE | ADMIN_LICENSED/CONFIGURE/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/rolesPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_auditorAudit_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_auditorDecisions_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_auditorAudit_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_auditorDecisions_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_auditorExportOpen_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_auditorExportPage_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_auditorGrantList_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_auditorGrant_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/PERSON_ATTRIBUTED_WRITE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_auditorMyAccess_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_auditorPacks_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_auditorRemediation_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_auditorGrantList_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_auditorGrant_v1` | ENTERPRISE | ADMIN_LICENSED/VIEW_AUDIT_HISTORY+AUDIT_HISTORY/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_auditorMyAccess_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_auditorPacks_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_auditorRemediation_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_auditorRevoke_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/PERSON_ATTRIBUTED_WRITE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_auditorScopeReduce_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/PERSON_ATTRIBUTED_WRITE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_auditorSnapshots_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_auditorSnapshots_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_campAdvanceRecurrence_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_CAMPAIGNS/NONE | CONTINUE_AUTHORISED_WORK | none | - | WRITE_WORKFLOW_NEEDED | `get-status-snapshot-fn` |
 | `ft_campAssign_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_CAMPAIGNS/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/campaignsView.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_campCompletion_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | none | - | READ_NEEDED | `get-status-snapshot-fn` |
@@ -72,8 +72,8 @@ Enterprise keys with no gadget caller: **14**.
 | `ft_declinePolicyUpgrade_v1` | ENTERPRISE | ADMIN_LICENSED/CONFIGURE/NONE | NEW_PAID_WORK | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_deleteSnapshots_v1` | SHIPPED | ADMIN | n/a (shipped) | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_diffInventory_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | none | - | READ_NEEDED | `get-status-snapshot-fn` |
-| `ft_downloadBriefing_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_EXPORT | `governanceSections.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_exportInventorySnapshot_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | EVIDENCE_EXPORT | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_downloadBriefing_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governanceSections.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_exportInventorySnapshot_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | FREE_FLOOR | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_exportOpen_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | EVIDENCE_EXPORT | `components/ExportAction.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_exportPage_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | EVIDENCE_EXPORT | `components/ExportAction.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getAppDisclosure_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
@@ -82,7 +82,7 @@ Enterprise keys with no gadget caller: **14**.
 | `ft_getCollectionJobStatus_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | none | `src/resolvers/enterprise/modules/collection.ts#activeJobs` | DIAGNOSTIC | `get-status-snapshot-fn` |
 | `ft_getCollectionPreflight_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getCollectionStatus_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_getConfigDocumentation_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | EVIDENCE_EXPORT | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_getConfigDocumentation_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | FREE_FLOOR | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getControlEvidenceMap_v1` | ENTERPRISE | ADMIN_LICENSED/VIEW_AUDIT_HISTORY/NONE | EVIDENCE_ACCESS | `governance/evidencePanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getDashboardState_v1` | SHIPPED | PUBLIC_NON_SENSITIVE | n/a (shipped) | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getDependencyImpact_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
@@ -105,7 +105,7 @@ Enterprise keys with no gadget caller: **14**.
 | `ft_getPolicyUpgradeNotice_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getPolicyUpgradePreview_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getProjectReview_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_getReviewReport_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | EVIDENCE_EXPORT | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_getReviewReport_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | FREE_FLOOR | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getReviewViews_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getRuntimeProof_v1` | SHIPPED | PUBLIC_NON_SENSITIVE | n/a (shipped) | none | `src/domain/enterprise/assurance/resolverClassification.ts#row\('ft_getRuntimeProof_v1', 'PUBLIC_NON_SENSITIVE'` | DIAGNOSTIC | `get-status-snapshot-fn` |
 | `ft_getSharingInventory_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
