@@ -58,7 +58,7 @@ export interface AuditCostProjection {
   readonly trimDeletesPerDay: number | null;
 }
 /** Measured by tests/runtime/auditRetentionEconomicsR76.test.ts (bytes of the stored cells of one event; cell reads/writes of one append and one trim). */
-export const AUDIT_COST_PER_EVENT = Object.freeze({ bytesStored: 560, writesPerEvent: 3, readsPerEvent: 3, trimDeletesPerEvent: 3, trimReadsPerEvent: 1 });
+export const AUDIT_COST_PER_EVENT = Object.freeze({ bytesStored: 600, writesPerEvent: 3, readsPerEvent: 2, trimDeletesPerEvent: 3, trimReadsPerEvent: 1 });
 export function projectCost(s: AuditRetentionSettings, eventsPerDay: number | null): AuditCostProjection {
   const retained = eventsPerDay === null ? s.cap : Math.min(s.cap, Math.ceil(eventsPerDay * trimAgeDays(s.ttlDays)));
   const c = AUDIT_COST_PER_EVENT;

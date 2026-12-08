@@ -46,7 +46,7 @@ describe('domain: bounds, the effective-retention formula and the warning', () =
   });
   it('the cost control states projected storage and writes; an unknown rate gives the worst case (cap full), never a guess', () => {
     expect(projectCost({ ttlDays: 365, cap: 5000 }, null)).toMatchObject({ basis: 'WORST_CASE_CAP_FULL', retainedEventsMax: 5000, kvsWritesPerDay: null });
-    const c = projectCost({ ttlDays: 100, cap: 20000 }, 50); expect(c).toMatchObject({ basis: 'OBSERVED_RATE', retainedEventsMax: 5000, kvsWritesPerDay: 150 }); expect(c.storedBytesMax).toBe(5000 * 560);
+    const c = projectCost({ ttlDays: 100, cap: 20000 }, 50); expect(c).toMatchObject({ basis: 'OBSERVED_RATE', retainedEventsMax: 5000, kvsWritesPerDay: 150 }); expect(c.storedBytesMax).toBe(5000 * 600);
   });
 });
 
