@@ -36,6 +36,12 @@ jobs:
         working-directory: atlassian/forge-app
         run: npm ci
 
+      - name: Install ripgrep (required by repository gates)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ripgrep
+          rg --version
+
       - name: Build application
         working-directory: atlassian/forge-app
         run: npm run build
@@ -45,12 +51,6 @@ jobs:
         # Fail-closed: a failing test run must fail the job. (Previously the trailing
         # `|| echo` turned any double failure into success.) package.json defines `test`.
         run: npm test
-
-      - name: Install ripgrep (required by repository gates)
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ripgrep
-          rg --version
 
       - name: Run marketplace readiness audit
         run: |
