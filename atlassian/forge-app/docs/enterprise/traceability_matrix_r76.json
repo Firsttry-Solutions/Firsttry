@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "a9ab21806a2ac6f7d715d5b7555d9ef2fb422d08",
+  "asOfSha": "17c323f520d55a7abf428846a49f30fa0ebce1bc",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -89,9 +89,21 @@
       {
         "name": "remediation",
         "keyCount": 4
+      },
+      {
+        "name": "privacy",
+        "keyCount": 5
+      },
+      {
+        "name": "verification-policy",
+        "keyCount": 2
+      },
+      {
+        "name": "policy-upgrade",
+        "keyCount": 4
       }
     ],
-    "enterpriseKeyCount": 80,
+    "enterpriseKeyCount": 91,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -137,6 +149,14 @@
         "capability": "SYSTEM_RECONCILE_REMEDIATION_HISTORY",
         "tier": "FREE_FLOOR"
       },
+      "P.privacyMaintenance": {
+        "capability": "SYSTEM_PRIVACY_MAINTENANCE",
+        "tier": "FREE_FLOOR"
+      },
+      "P.backfillPriorityIndex": {
+        "capability": "SYSTEM_BACKFILL_PRIORITY_INDEX",
+        "tier": "FREE_FLOOR"
+      },
       "V.recordObservedVerification": {
         "capability": "SYSTEM_RECORD_OBSERVED_VERIFICATION",
         "tier": "PAID"
@@ -155,8 +175,10 @@
       }
     },
     "gadgetInvokedEnterpriseKeys": [
+      "ft_acceptPolicyUpgrade_v1",
       "ft_collectInventory_v1",
       "ft_compareInventoryDocument_v1",
+      "ft_declinePolicyUpgrade_v1",
       "ft_exportInventorySnapshot_v1",
       "ft_exportOpen_v1",
       "ft_exportPage_v1",
@@ -173,12 +195,19 @@
       "ft_getHygieneView_v1",
       "ft_getInventorySnapshot_v1",
       "ft_getLicenceCandidates_v1",
+      "ft_getPolicyUpgradeNotice_v1",
+      "ft_getPolicyUpgradePreview_v1",
       "ft_getProjectReview_v1",
       "ft_getReviewReport_v1",
       "ft_getReviewViews_v1",
       "ft_getSharingInventory_v1",
       "ft_getSupportDetails_v1",
       "ft_planChange_v1",
+      "ft_privacyEraseConfirm_v1",
+      "ft_privacyEraseContinue_v1",
+      "ft_privacyEraseList_v1",
+      "ft_privacyErasePreview_v1",
+      "ft_privacyEraseStatus_v1",
       "ft_remConfirmLink_v1",
       "ft_remDiscover_v1",
       "ft_remRefresh_v1",
@@ -214,6 +243,7 @@
       "ft_getGovernanceDashboard_v1",
       "ft_getItemStatus_v1",
       "ft_getOutcomeEvidenceRow_v1",
+      "ft_getVerificationPolicy_v1",
       "ft_listGovernanceAudit_v1",
       "ft_listGovernanceCampaigns_v1",
       "ft_listGovernanceDecisions_v1",
@@ -232,6 +262,7 @@
       "ft_saveRemediation_v1",
       "ft_selectEvaluationPolicy_v1",
       "ft_setCollectionFlags_v1",
+      "ft_setVerificationPolicy_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
@@ -259,10 +290,10 @@
     "pumpOptInHasGadgetCaller": false,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 157,
+      "srcDomainFiles": 170,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 357,
+    "bundleSize": 386,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -6219,7 +6250,7 @@
         "src/infra/enterprise/actorLinkStore.ts",
         "src/domain/enterprise/actorLink.ts"
       ],
-      "implInShippedBundle": "SOME",
+      "implInShippedBundle": "ALL",
       "docs": [],
       "entryPoint": "none",
       "entries": [],
