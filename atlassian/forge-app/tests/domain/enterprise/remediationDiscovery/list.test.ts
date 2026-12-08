@@ -140,12 +140,13 @@ describe('automatic linking: incomplete search never creates an exclusive automa
     r.j.st.incomplete = false; expect((await r.svc().discover(r.who(), { reviewItemId: rid(1) })).data).toMatchObject({ linkSource: 'EXPLICIT' });
   });
   it('direct anchor exception: an earlier task of THIS finding (ledger) whose own direct read shows a property/label marker may re-link while search is incomplete; a stranger may not', async () => {
-    const withCtx = (st: ReturnType<typeof rig>) => new RemediationDiscoveryService({ store: st.store, clock: { nowMs: () => T0 }, auth: VERIFIER, reviewItems: { getReviewItem: async () => many(1)[0].item }, evidence: { observe: async () => resolvedObs() as never }, issues: st.j.port, findingTitle: () => 'x', verificationMaxAgeMs: 14 * DAY, findingContext: async () => ({ projectKey: 'SEC', resourceTerms: [], observedAtMs: T0 }) });
+    const withCtx = (st: ReturnType<typeof rig>) => new RemediationDiscoveryService({ store: st.store, clock: { nowMs: () => T0 }, auth: VERIFIER, reviewItems: { getReviewItem: async () => many(1)[0].item }, evidence: { observe: async () => resolvedObs() as never }, issues: st.j.port, findingTitle: () => 'x', verificationMaxAgeMs: 14 * DAY, findingContext: async () => ({ projectKey: 'SEC', resourceTerms: [], observedAtMs: T0 }), findingScope: async () => 'res' });
     const r = rig(() => many(1), [mk('1', 'old', { markers: [lab(fid(1))] }), mk('2', 'new', { markers: [lab(fid(1))] })]);
     await r.svc().confirmLink(r.who(), { reviewItemId: rid(1), issueId: '1', idempotencyKey: 'confirm-key-0003' });
     // retire it as a RECURRED predecessor (a replacement confirmed), then retire the replacement by rejecting? keep it simple: mark '1' retired in the ledger directly
-    const cell = (await r.store.get(ledgerKey(rid(1))))!; const led = JSON.parse(cell.value); led.links[0].retired = true; led.links[0].retiredReason = 'RECURRED';
-    await r.store.transact([{ key: ledgerKey(rid(1)), expectVersion: cell.version, value: JSON.stringify(led) }]);
+    const sKey = remediationLinkKey(`fsc_${sha256Hex(`${fid(1)}|10001|res`).slice(0, 32)}`);   // R75: the authoritative state is the finding-scope cell
+    const cell = (await r.store.get(sKey))!; const led = JSON.parse(cell.value); led.links[0].retired = true; led.links[0].retiredReason = 'RECURRED';
+    await r.store.transact([{ key: sKey, expectVersion: cell.version, value: JSON.stringify(led) }]);
     r.j.st.issues = [mk('1', 'old', { markers: [lab(fid(1))] })]; r.j.st.incomplete = true;
     expect((await withCtx(r).discover(r.who(), { reviewItemId: rid(1) })).data).toMatchObject({ linkSource: 'EXPLICIT', task: { issueKey: 'SEC-1' } });
     const r2 = rig(() => many(1), [mk('2', 'stranger', { markers: [lab(fid(1))] })]); r2.j.st.incomplete = true;

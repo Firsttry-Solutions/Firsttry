@@ -10,6 +10,7 @@ import { registerEnterpriseModules, enterpriseClassificationRows, enterpriseGaps
 import { declareWiring } from '../../src/resolvers/enterprise/modules';
 import { createRemediationModule, remediationModule } from '../../src/resolvers/enterprise/modules/remediation';
 import { ledgerKey } from '../../src/domain/enterprise/remediationDiscovery';
+import { KEY_FAMILIES } from '../../src/domain/enterprise/storageKeys';
 import { familyForKey, ttlOrNull } from '../../src/domain/enterprise/storageKeys';
 import type { IssueView } from '../../src/domain/enterprise/remediationDiscovery';
 
@@ -36,7 +37,8 @@ async function setup(visible: (viewer: string, id: string) => boolean = () => tr
   };
   const asAdmin = (key: string, payload: Record<string, unknown>) => { w.a.transport.script = 'ADMIN'; return w.a.call(key, payload, w.who('admin')); };
   const grant = (name: string, slot: string) => asAdmin('ft_assignRole_v1', { requestId: rid('grant'), accountId: `SYN_${name}`, slot });
-  const ledger = async () => { const c = await w.a.governance.get(ledgerKey(w.itemId)); return c ? c.value : null; };
+  // R75: the authoritative state is the finding-scope cell (rdl:fsc_...), not the review item's
+  const ledger = async () => { const snap = (w.a.governance as unknown as { snapshot(): Record<string, { value: string }> }).snapshot(); const k = Object.keys(snap).find((x) => x.startsWith(KEY_FAMILIES.REMEDIATION_LINK.prefix)); return k ? snap[k].value : null; };
   return { w, defs, keys, call, grant, seen, ledger, module };
 }
 

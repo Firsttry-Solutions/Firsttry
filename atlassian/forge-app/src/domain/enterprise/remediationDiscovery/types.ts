@@ -85,6 +85,7 @@ export interface TaskLink {
   readonly signals?: readonly string[];
   readonly linkedAtMs: number; /** Actor pseudonym ref (never an account id); null for EXPLICIT. */ readonly confirmedByRef: string | null; readonly idempotencyKey: string | null;
   readonly retired: boolean; readonly retiredReason: string | null;
+  /** R75: actual time the link was retired (rejection / replacement); absent on legacy links. */ readonly retiredAtMs?: number | null;
 }
 export interface Observation { readonly atMs: number; readonly task: 'VISIBLE' | 'NOT_VISIBLE_OR_GONE' | 'UNAVAILABLE'; readonly statusCategory: StatusCategory | null; readonly resolved: boolean | null }
 export interface ResolutionEvent { readonly atMs: number; readonly kind: 'CONFIRMED_RESOLVED' | 'DONE_BUT_STILL_PRESENT' | 'RECURRED'; readonly issueId: string; readonly evidenceHash: string }
@@ -94,6 +95,8 @@ export interface LinkLedger {
   /** Issue ids a human rejected as the corrective task: never auto-linked again (ids only). */
   readonly rejected?: readonly string[];
   readonly observations: readonly Observation[]; readonly events: readonly ResolutionEvent[];
+  /** R75: evidence reference of the item through which the state was last written; lets the system pump anchor history without a review item. */
+  readonly evidenceRef?: { readonly snapshotId: string; readonly contentHash: string };
 }
 
 /** A finding of the current campaign as the list view sees it (server-side data only). */

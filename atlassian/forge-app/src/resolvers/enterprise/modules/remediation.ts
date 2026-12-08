@@ -23,7 +23,9 @@ import { DEFAULT_DECISION_CONFIG } from '../../../domain/enterprise/decisions';
 import type { ViewerIssueReader } from '../../../infra/enterprise/remediationIssueReader';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
 import { actorLogLabel } from '../../../domain/enterprise/actorRef';
-import { reconcileHistory } from '../../../domain/enterprise/remediationHistory';
+import type { Attestor } from '../../../domain/enterprise/remediationHistory';
+import { buildActorLink } from '../../../domain/enterprise/actorLink';
+import { createActorLinkStore } from '../../../infra/enterprise/actorLinkStore';
 
 type Envelope = Record<string, unknown>;
 const plain = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v)) ? (v as Record<string, unknown>) : null);
@@ -40,6 +42,19 @@ export function forgeRemediationJira(): RemediationJiraProvider {
     const q = require('../../../domain/enterprise/collection/quotaGovernor') as typeof import('../../../domain/enterprise/collection/quotaGovernor');
     const gov = new q.QuotaGovernor({ clock: deps.clock, sleep: (ms) => new Promise((res) => setTimeout(res, Math.min(ms, 2_000))), random: Math.random, installationKey: 'remediation-view', hourlyPointCap: 150 });
     return r.viewerIssueReader(r.forgeViewerRequest(), gov, opts);
+  };
+}
+
+/** Binds a person's pseudonym to a history event: the erasable actor link (create-only, written BEFORE the event so a crash leaves an orphan link, never an unbound event) and its secret nonce. */
+function actorAttestor(d: EnterpriseDeps): Attestor {
+  return {
+    async bind(recordId, actor) {
+      if (actor.kind !== 'PSEUDONYM' || actor.ref === null) return null;
+      const links = createActorLinkStore(d.kv); const l = buildActorLink(recordId, actor, d.sealer().seal(`actlink-nonce:v1|${recordId}`).slice(0, 32)); if (!l) return null;
+      if ((await links.put(l)) === 'CREATED') return l.nonce;
+      const cur = await links.get(recordId);   // a retry after a crash: the first link (and its nonce) stands, but only for the same pseudonym
+      return cur && cur.actorRef === actor.ref ? cur.nonce : null;
+    },
   };
 }
 
@@ -91,10 +106,11 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
       store: governance, clock: d.clock, auth: call.verifier, reviewItems: items, evidence: createOutcomeEvidencePort({ kv: d.kv, clock: d.clock }),
       issues: reader as IssueDiscoveryPort, findingTitle: (id) => id.replace(/[_.-]+/g, ' ').toLowerCase(), verificationMaxAgeMs: DEFAULT_DECISION_CONFIG.verificationMaxAgeMs,
       findingContext: (item) => ctxOf(item),
-      // R74: material link events (link, reject, recurrence) are anchored in the formal REMEDIATION lineage; unchanged polls write nothing (best-effort, healed on the next load)
-      onLedger: (it, l) => reconcileHistory(governance, it, l, d.clock.nowMs()),
+      // R75: material link events (link, reject, recurrence) are anchored in the formal REMEDIATION lineage in the SAME transaction as the state; the pump heals any divergence
+      attest: actorAttestor(d), identityPersisted: () => !!call.attribution && call.attribution.persistable,
       // continuity: the affected resources (never the project key or a withheld label) scope the finding across campaigns
-      findingScope: async (item) => { const rec = await loadItemRecord(campaigns, item.reviewItemId); return rec ? resourceTermsOf(itemPayloadOf(rec).evidenceSupport as { [k: string]: unknown }).map((t) => t.toLowerCase()).sort().join('|') : null; },
+      // LIMIT (stated): the stored evidence holds resource NAMES only (no group/role ids), so a renamed group or role is a different scope; item type and permission are part of the identity.
+      findingScope: async (item) => { const rec = await loadItemRecord(campaigns, item.reviewItemId); if (!rec) return null; const ip = itemPayloadOf(rec); const sup = ip.evidenceSupport as { [k: string]: unknown }; return `${ip.itemType}:${typeof sup.permission === 'string' ? sup.permission : ''}:${resourceTermsOf(sup).map((t) => t.toLowerCase()).sort().join('|')}`; },
       findingList: {
         async findings() {
           const c = await currentCampaign(campaigns); if (!c) return { campaignId: null, findings: [], truncated: false };

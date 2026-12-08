@@ -7,8 +7,9 @@
  *   D  reevaluateAfterCollection re-evaluate verified outcomes against the latest committed run (regression reopens remediation)
  *   E  evaluateExceptions        R74: stored committed evidence -> governance-by-exception ledger (SYSTEM_EVALUATE_EXCEPTIONS; paid; PROPOSED, NOT APPROVED)
  *   B  generateBriefings         R74: stored evidence + ledger -> management briefing for the ADMIN audience (SYSTEM_GENERATE_BRIEFINGS; paid; PROPOSED, NOT APPROVED)
+ *   H  reconcileRemediationHistory R75: stored remediation link ledgers -> formal history anchoring (SYSTEM_RECONCILE_REMEDIATION_HISTORY; bounded page + cursor; heals divergence, no Jira)
  *   C  advanceDueRecurrences     materialise due next campaign instances (entitlement-gated, no actor)
- * R67 SYSTEM authority: each step requires its OWN system capability (SYSTEM_RECONCILE_DRAFTS, SYSTEM_EXPIRE_EXCEPTIONS, SYSTEM_REEVALUATE, SYSTEM_EVALUATE_EXCEPTIONS, SYSTEM_GENERATE_BRIEFINGS, SYSTEM_ADVANCE_RECURRENCE) from a sealed
+ * R67 SYSTEM authority: each step requires its OWN system capability (SYSTEM_RECONCILE_DRAFTS, SYSTEM_EXPIRE_EXCEPTIONS, SYSTEM_REEVALUATE, SYSTEM_EVALUATE_EXCEPTIONS, SYSTEM_GENERATE_BRIEFINGS, SYSTEM_RECONCILE_REMEDIATION_HISTORY, SYSTEM_ADVANCE_RECURRENCE) from a sealed
  * SystemContext issued for this invocation (no user, no asUser, no administrator check, no human capability); a step without it is reported FAILED and does not run.
  */
 import type { KvStore } from '../../domain/enterprise/kvPort';
@@ -27,6 +28,7 @@ import { probeCommittedRun } from './reportingReaders';
 import { CAMPAIGN_HEAD_PREFIX } from '../../domain/enterprise/campaigns/service';
 import { createCompositeEvidenceReader, type EvidenceReader } from './campaignEvidence';
 import { advanceDueRecurrences } from '../../resolvers/enterprise/modules/campaigns';
+import { reconcileHistoryStep } from './historyPumpStep';
 import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
 
 /** What the maintenance steps ask before they run. `require` returns null when the sealed system context of THIS invocation carries the capability, else the denial reason. */
@@ -139,6 +141,7 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
   const gp: GovernanceStepPorts = { kv: p.kv, clock: p.clock, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), newestRunHint: () => newestCommittedRunHint(p.kv), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.describeRun ? { describeRun: p.describeRun } : {}) };
   out.push(await step('E.evaluateExceptions', p.system, 'SYSTEM_EVALUATE_EXCEPTIONS', () => evaluateExceptionsStep(gp)));
   out.push(await step('B.generateBriefings', p.system, 'SYSTEM_GENERATE_BRIEFINGS', () => generateBriefingsStep(gp)));
+  if (p.governance) { const g = p.governance; out.push(await step('H.reconcileRemediationHistory', p.system, 'SYSTEM_RECONCILE_REMEDIATION_HISTORY', () => reconcileHistoryStep({ kv: p.kv, governance: g, clock: p.clock }))); }
   out.push(await step('C.advanceDueRecurrences', p.system, 'SYSTEM_ADVANCE_RECURRENCE', async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createCompositeEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; }));
   return out;
 }
