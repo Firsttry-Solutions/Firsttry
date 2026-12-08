@@ -2,6 +2,8 @@
 
 **SYNTHETIC-FIXTURE-DRIVEN. NOT WIRED. This is not a delivered product feature.**
 
+Exception (R76d): `GovernanceDashboard.ts` is wired by `src/gadget-ui/src/governanceSections.ts` with the server-built view model; the hosted accessibility review is still outstanding.
+
 These files render the governance dashboard view model and the export status view model as semantic HTML. They exist so the accessibility and "render only"
 properties can be tested before any decision to wire them. They are not imported by `main.ts`, they are not part of the shipped gadget bundle, nothing in the
 app or the listing uses them, and no customer can see them. Do not describe them, in any document or listing, as a feature of the product.

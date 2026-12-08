@@ -857,7 +857,18 @@
    "type": "CAPABILITY",
    "entries": [
     "r:ft_getGovernanceDashboard_v1"
-   ]
+   ],
+   "forced": {
+    "state": "IMPLEMENTED_UNREACHABLE",
+    "why": "The governance dashboard is reachable only by a Jira administrator (class ADMIN); the row requires read-only auditor access WITHOUT Administer, and no general auditor role exists (delegated view capabilities exist for synthetic actors only).",
+    "checks": [
+     {
+      "kind": "present",
+      "file": "src/resolvers/enterprise/modules/reporting.ts",
+      "pattern": "GOVERNANCE_RESOLVERS\\.dashboard\\]: \\{ class: 'ADMIN'"
+     }
+    ]
+   }
   },
   "P01": {
    "epics": [
@@ -1958,11 +1969,13 @@
     "src/domain/enterprise/deletionReceipt.ts",
     "src/infra/enterprise/deletionVerification.ts",
     "src/infra/enterprise/deletionWiring.ts",
-    "src/resolvers/ft_deleteSnapshots_v1.ts"
+    "src/resolvers/ft_deleteSnapshots_v1.ts",
+    "src/gadget-ui/src/receiptDisplay.ts"
    ],
    "tests": [
     "tests/runtime/deletionReceiptR76.test.ts",
-    "tests/runtime/governanceDeletionR74.test.ts"
+    "tests/runtime/governanceDeletionR74.test.ts",
+    "tests/retention/ui_deletion_receipt.test.ts"
    ],
    "entries": [
     "r:ft_deleteSnapshots_v1"
@@ -1971,7 +1984,7 @@
     "docs/enterprise/HOSTED_PERSISTENCE_AND_DELETION_TEST_PLAN.md"
    ],
    "type": "CAPABILITY",
-   "limitations": "Hosted delete-all not run (HOSTED_PERSISTENCE_AND_DELETION_TEST_PLAN.md); receipt content limits as stated in the domain module.",
+   "limitations": "The terminal answer of the deletion section offers the signed receipt for download and shows the signing key fingerprint for out-of-band comparison (an unsigned receipt says so). Hosted delete-all not run (HOSTED_PERSISTENCE_AND_DELETION_TEST_PLAN.md); receipt content limits as stated in the domain module.",
    "remaining": "Hosted deletion proof; wording check of the receipt for customer-facing claims.",
    "source": "R76 owner directive (deletion receipts); DELETE_STORED_EVIDENCE is a free-floor feature (capabilityTiers.ts)",
    "tierProposed": "FREE_FLOOR",
@@ -1996,30 +2009,35 @@
     "src/infra/enterprise/actorErasure.ts",
     "src/infra/enterprise/remediationActorErasure.ts",
     "src/infra/enterprise/actorLinkStore.ts",
-    "src/domain/enterprise/actorLink.ts"
+    "src/domain/enterprise/actorLink.ts",
+    "src/resolvers/enterprise/modules/privacy.ts",
+    "src/infra/enterprise/identityErasureService.ts",
+    "src/gadget-ui/src/privacyErasure.ts"
    ],
    "tests": [
     "tests/runtime/identityErasure.test.ts",
     "tests/domain/enterprise/remediationHistory/erasure.test.ts",
-    "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+    "tests/domain/enterprise/decisions/verificationModeErasure.test.ts",
+    "tests/domain/enterprise/privacy/privacySection.dom.test.ts"
    ],
-   "entries": [],
+   "entries": [
+    "r:ft_privacyEraseList_v1",
+    "r:ft_privacyErasePreview_v1",
+    "r:ft_privacyEraseConfirm_v1",
+    "r:ft_privacyEraseContinue_v1",
+    "r:ft_privacyEraseStatus_v1"
+   ],
    "docs": [],
    "type": "CAPABILITY",
-   "limitations": "No customer-invokable erasure entry point was found by the generator (see implInShippedBundle). Identity persistence is OFF by default, so actor links are not created in the shipped configuration.",
-   "remaining": "Decide and build the customer entry point (or confirm erasure is only performed inside delete-all); hosted proof.",
+   "limitations": "Administrator-only privacy section in the gadget (free floor, independent of the licence and of the identity flag); the receipt is counts only and is offered for download (the app keeps no copy). Identity persistence is OFF by default, so actor links exist only where an installation enabled it. Hosted proof not run.",
+   "remaining": "Hosted proof; wording check of the receipt for customer-facing claims.",
    "source": "R76 / ID-1 gap closure (TRACEABILITY_E01_E16.md R68 delta)",
    "tierProposed": "FREE_FLOOR",
    "checks": [
     {
-     "kind": "absent",
-     "pattern": "eraseActorAttribution|actorErasure|remediationActorErasure",
-     "paths": [
-      "src/resolvers",
-      "src/gadget-resolver.ts",
-      "src/enterprise",
-      "src/gadget-ui/src"
-     ]
+     "kind": "present",
+     "file": "src/gadget-ui/src/privacyErasure.ts",
+     "pattern": "ft_privacyErasePreview_v1"
     }
    ]
   },
@@ -2448,38 +2466,28 @@
    "impl": [
     "src/domain/enterprise/exceptions/findingLedger.ts",
     "src/domain/enterprise/exceptions/escalation.ts",
-    "src/infra/enterprise/systemGovernanceSteps.ts"
+    "src/infra/enterprise/systemGovernanceSteps.ts",
+    "src/resolvers/enterprise/modules/governanceViews.ts",
+    "src/gadget-ui/src/components/GovernanceExceptionsPanel.ts"
    ],
    "tests": [
     "tests/domain/enterprise/exceptions/governanceByException.test.ts",
     "tests/domain/enterprise/exceptions/ledgerPersistence.test.ts",
-    "tests/runtime/acceptance/28_system_governance_pump.test.ts"
+    "tests/runtime/acceptance/28_system_governance_pump.test.ts",
+    "tests/runtime/acceptance/32_governance_views_reach.test.ts",
+    "tests/domain/enterprise/governanceSections.dom.test.ts"
    ],
    "entries": [
+    "r:ft_getExceptionsView_v1",
     "p:E.evaluateExceptions"
    ],
    "docs": [
     "docs/enterprise/GOVERNANCE_BY_EXCEPTION.md"
    ],
    "type": "CAPABILITY",
-   "limitations": "No read surface for customers; output PROPOSED, NOT APPROVED.",
-   "remaining": "Read surface (resolver and gadget) and owner decision.",
+   "limitations": "Read surface (ft_getExceptionsView_v1, free-floor stored read) and gadget section exist; the ledger itself is written only by the opt-in PAID pump step, so a site that never enabled it sees \"no ledger stored yet\". List capped at 200 (rest counted). No acknowledgement/notification delivery channel: delivery state is shown, not sent. Output PROPOSED, NOT APPROVED.",
+   "remaining": "Owner decision on the output; delivery channel (BRIEFING_DELIVERY_OPTIONS.md); hosted rendering in a real Jira iframe (UNVERIFIED).",
    "source": "R71/R72/R74 governance by exception",
-   "forced": {
-    "state": "IMPLEMENTED_UNREACHABLE",
-    "why": "Written only by the opt-in paid pump step; no resolver key or gadget component reads or shows the ledger (proof: the checks).",
-    "checks": [
-     {
-      "kind": "absent",
-      "pattern": "exceptionsView|findingLedger|readExceptionsView",
-      "paths": [
-       "src/resolvers",
-       "src/gadget-ui/src",
-       "src/gadget-resolver.ts"
-      ]
-     }
-    ]
-   },
    "tierProposed": "PAID"
   },
   {
@@ -2493,14 +2501,20 @@
    "impl": [
     "src/domain/enterprise/briefing/generate.ts",
     "src/domain/enterprise/briefing/scheduled.ts",
-    "src/infra/enterprise/systemGovernanceSteps.ts"
+    "src/infra/enterprise/systemGovernanceSteps.ts",
+    "src/resolvers/enterprise/modules/governanceViews.ts",
+    "src/gadget-ui/src/components/BriefingPanel.ts"
    ],
    "tests": [
     "tests/enterprise_briefing/briefing.test.ts",
     "tests/enterprise_briefing/hardening.test.ts",
-    "tests/runtime/acceptance/28_system_governance_pump.test.ts"
+    "tests/runtime/acceptance/28_system_governance_pump.test.ts",
+    "tests/runtime/acceptance/32_governance_views_reach.test.ts",
+    "tests/domain/enterprise/governanceSections.dom.test.ts"
    ],
    "entries": [
+    "r:ft_getBriefing_v1",
+    "r:ft_downloadBriefing_v1",
     "p:B.generateBriefings"
    ],
    "docs": [
@@ -2508,24 +2522,9 @@
     "docs/enterprise/BRIEFING_DELIVERY_OPTIONS.md"
    ],
    "type": "CAPABILITY",
-   "limitations": "Delivery is undecided (BRIEFING_DELIVERY_OPTIONS.md); no egress.",
-   "remaining": "Delivery decision (owner); read surface.",
+   "limitations": "Reader (ft_getBriefing_v1) and portable download (ft_downloadBriefing_v1) exist and re-authorise the current viewer at view and download time; briefings are generated only by the opt-in PAID pump step (a site that never enabled it sees \"no briefing generated yet\"). Delivery (e-mail, Slack) is undecided; no egress.",
+   "remaining": "Delivery decision (owner); hosted rendering in a real Jira iframe (UNVERIFIED).",
    "source": "R74 management briefing",
-   "forced": {
-    "state": "IMPLEMENTED_UNREACHABLE",
-    "why": "Generated and stored only by the opt-in paid pump step; no resolver key, gadget component or delivery channel exists (proof: the checks).",
-    "checks": [
-     {
-      "kind": "absent",
-      "pattern": "briefing",
-      "paths": [
-       "src/resolvers",
-       "src/gadget-ui/src",
-       "src/gadget-resolver.ts"
-      ]
-     }
-    ]
-   },
    "tierProposed": "PAID"
   },
   {
@@ -2624,6 +2623,44 @@
    "limitations": "Register lives outside the repository (firsttry-private/r70/aec_gap_register.md); desk research only; no application, form, spend or outreach.",
    "remaining": "Owner decision on pursuing AEC; pen test and bug bounty are external actions.",
    "source": "R70 AEC gap register"
+  },
+  {
+   "id": "R76-21",
+   "title": "Customer verification policy: who must verify a correction (view free, edit paid, mandatory floors)",
+   "epics": [
+    "E12",
+    "E08"
+   ],
+   "problem": "An organisation cannot see or tune which corrections need a person and an independent reviewer, so the rule that decides when a machine observation is enough is hidden.",
+   "impl": [
+    "src/domain/enterprise/verificationPolicy/policy.ts",
+    "src/infra/enterprise/customerVerificationPolicy.ts",
+    "src/resolvers/enterprise/modules/verificationPolicy.ts",
+    "src/gadget-ui/src/components/VerificationPolicyPanel.ts",
+    "src/gadget-ui/src/governanceSections.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/governanceSections.dom.test.ts",
+    "tests/runtime/acceptance/32_governance_views_reach.test.ts",
+    "tests/runtime/acceptance/31_customer_policy_store.test.ts"
+   ],
+   "entries": [
+    "r:ft_getVerificationPolicy_v1",
+    "r:ft_setVerificationPolicy_v1"
+   ],
+   "docs": [],
+   "type": "CAPABILITY",
+   "limitations": "Reading the policy in force (DEFAULT / CUSTOMER version / FALLBACK_STRICTEST with the reason) is the free floor. Editing is PAID (CONFIGURE), administrator only and person-attributed (refused while identity persistence is OFF); CRITICAL and the mandatory control classes can never be weakened. Not a certification.",
+   "remaining": "Hosted rendering in a real Jira iframe (UNVERIFIED); owner decision on edit exposure.",
+   "source": "R76b customer verification policy; R76d reachability",
+   "tierProposed": "FREE_FLOOR + PAID",
+   "checks": [
+    {
+     "kind": "present",
+     "file": "src/gadget-ui/src/governanceSections.ts",
+     "pattern": "ft_setVerificationPolicy_v1"
+    }
+   ]
   }
  ],
  "competitors": [

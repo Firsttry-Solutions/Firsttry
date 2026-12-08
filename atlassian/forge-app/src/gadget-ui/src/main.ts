@@ -364,6 +364,8 @@ import { renderReviewToolbar } from './components/ReviewToolbar';
 import { renderRemediationSection } from './components/RemediationSection';
 import { wirePrivacyErasure } from './privacyErasure';
 import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
+import { mountGovernanceSections } from './governanceSections';
+import { downloadJson, receiptFingerprintText } from './receiptDisplay';
 import { renderFirstRun } from './components/FirstRunPanel';
 import { runExport, webHasher } from './components/ExportAction';
 
@@ -3548,6 +3550,8 @@ async function proceedWithBoot() {
                 };
                 _rvHost.appendChild(_rvOut);
                 _ftEclMount.appendChild(_rvHost);
+                // R76d: exceptions view, management briefing reader and verification policy (render only; every call is re-authorised by the server).
+                mountGovernanceSections(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
                 // R76c: evaluation-policy update notice for administrators (render only; the server decides whether a notice exists, what is missing, who may confirm). Hidden when there is nothing to say.
                 try {
                     const _puText = (r: any, fallback: string): string => String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.message && r.message !== r.code ? r.message : (r.reasons && r.reasons[0]) || r.code))) || fallback);
@@ -5112,8 +5116,13 @@ function wireDeleteStoredEvidence(): void {
     return r;
   };
   /** Reports the outcome accurately and shows "Resume deletion" whenever a job may still be open. */
+  // R76d: a terminal answer carries the signed receipt (counts only); the app keeps no copy, so it is offered for download here together with the signing key fingerprint to compare out of band.
+  const receiptBtn = document.getElementById('ft-delete-receipt-btn') as HTMLButtonElement | null; const fpEl = document.getElementById('ft-delete-fingerprint');
+  let _delReceipt: unknown = null;
+  receiptBtn?.addEventListener('click', () => { if (_delReceipt !== null) downloadJson(document, 'firsttry-deletion-receipt.json', _delReceipt); });
   const show = (r: any, startedHere: boolean) => {
     resumeBtn.hidden = true;
+    if (r && typeof r === 'object' && r.receipt && typeof r.receipt === 'object' && receiptBtn && fpEl) { _delReceipt = r.receipt; receiptBtn.hidden = false; fpEl.textContent = receiptFingerprintText(r.receipt); fpEl.hidden = false; }
     if (r?.status === 'DELETED') { say(`${String(r.note || 'Stored evidence deleted.')} Reload this page to refresh the dashboard.`); return; }
     if (r?.status === 'DELETED_IDENTIFIED') { say(`${String(r.reason || 'The identified records were deleted. It cannot be proven that nothing older remains.')} Reload this page to refresh the dashboard.`); return; }
     if (r?.status === 'TRANCHE_DELETED') { say(String(r.reason || 'The oldest part of the stored evidence was deleted. More remains.') + REVIEW_AGAIN); return; }

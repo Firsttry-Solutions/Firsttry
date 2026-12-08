@@ -188,15 +188,17 @@ describe('the components are inert, not wired, and contain no logic', () => {
   const files = readdirSync(UI_DIR).filter(f => f.endsWith('.ts'));
   const src = (f: string) => readFileSync(join(UI_DIR, f), 'utf8');
   it('every component states in its header that it is synthetic-fixture-driven, not wired and not a delivered feature; the README says the same', () => {
-    for (const f of files) expect(src(f).slice(0, 400), f).toMatch(/SYNTHETIC-FIXTURE-DRIVEN\. NOT WIRED\. NOT A DELIVERED PRODUCT FEATURE/);
+    for (const f of files) expect(src(f).slice(0, 700), f).toMatch(/SYNTHETIC-FIXTURE-DRIVEN\. NOT WIRED\. NOT A DELIVERED PRODUCT FEATURE/);   // R76d: GovernanceDashboard.ts says it is wired only by governanceSections.ts and still carries the sentence for the rest
     expect(readFileSync(join(UI_DIR, 'README.md'), 'utf8')).toMatch(/NOT WIRED/);
     expect(readFileSync(join(UI_DIR, 'README.md'), 'utf8')).toMatch(/not a delivered product feature/i);
   });
   it('nothing outside the enterprise folder imports it, main.ts included, and the bundle entry files do not mention it', () => {
     const root = join(__dirname, '../../../../src/gadget-ui');
     const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? (e.name === 'node_modules' || e.name === 'dist' || e.name === 'enterprise' ? [] : walk(join(d, e.name))) : /\.(ts|tsx|js|mjs|html)$/.test(e.name) ? [join(d, e.name)] : []));
-    for (const f of [...walk(join(root, 'src')), join(root, 'index.html'), join(root, 'vite.config.ts')]) expect(readFileSync(f, 'utf8'), f).not.toMatch(/['"`][./]*\/?enterprise\/(GovernanceDashboard|ExportStatus|dom|index)['"`]|from ['"]\.\/enterprise['"]/);
+    // R76d: exactly one deliberate wiring file (governanceSections.ts) imports GovernanceDashboard; nothing else may.
+    for (const f of [...walk(join(root, 'src')), join(root, 'index.html'), join(root, 'vite.config.ts')].filter((x) => !x.endsWith('/governanceSections.ts'))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/['"`][./]*\/?enterprise\/(GovernanceDashboard|ExportStatus|dom|index)['"`]|from ['"]\.\/enterprise['"]/);
     expect(readFileSync(join(root, 'src/main.ts'), 'utf8')).not.toMatch(/enterprise\//);
+    expect(readFileSync(join(root, 'src/governanceSections.ts'), 'utf8').match(/from '\.\/enterprise\/[A-Za-z]+'/g)).toEqual(["from './enterprise/GovernanceDashboard'"]);
   });
   it('no business, permission, state-transition, time or I/O logic and no HTML injection in the components', () => {
     for (const f of files.filter(x => x !== 'index.ts')) {
