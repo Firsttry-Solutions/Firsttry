@@ -144,7 +144,7 @@ describe('W3/W4 entry: campaign creation through the gadget', () => {
 describe('W6: decisions, approvals and exceptions through the gadget', () => {
   // KNOWN DEFECT (reported, not fixed here: licence-lapse policy is outside this slice): licenceLapsePolicy classifies ft_getItemStatus_v1 / ft_getOutcomeEvidenceRow_v1 / ft_queryHistory_v1 as EVIDENCE_ACCESS (stored reads stay free after a
   // lapse) but the decisions module authorises them with the PAID capability VIEW_AUDIT_HISTORY, so an administrator is refused AUTH_DENIED / ROLE_NOT_ASSIGNED after a lapse. This test states the policy; it is expected to FAIL until that is fixed.
-  it.fails('KNOWN DEFECT: stored item status stays readable for an administrator after a licence lapse (licenceLapsePolicy EVIDENCE_ACCESS)', async () => {
+  it('stored item status stays readable for an administrator after a licence lapse (licenceLapsePolicy EVIDENCE_ACCESS)', async () => {
     const w = await govWorld(); H.world = w.a.rt.world;
     for (const k of ['ft_getItemStatus_v1', 'ft_getOutcomeEvidenceRow_v1']) expect(await w.a.call(k, { reviewItemId: w.itemId }, { accountId: 'SYN_admin', license: LICENSE.expired }), k).toMatchObject({ ok: true });
   }, 120000);
@@ -199,9 +199,9 @@ describe('W6: decisions, approvals and exceptions through the gadget', () => {
     await until(() => /Exception renewed\./.test(text(ws())), 'exception renewed'); expect((await status()).exception).toMatchObject({ lifecycle: 'ACTIVE' });
     await a.rt.world.advance(25 * DAY); q<HTMLButtonElement>(xr(), 'button:not([data-ft-manage-exception])').click(); await until(() => !!xr().querySelector('[data-ft-exception-state="ACCEPTED_EXPIRED_OPEN"]'), 'register: expired, risk open again');
     expect(text(xr())).toMatch(/Expired: the risk is open again/);
-    // expired licence: the register (stored evidence) and the campaign list still read; the item workspace shows the server's refusal and offers no form (see the KNOWN DEFECT test below: the server refuses this read although the lapse policy says it stays free)
+    // expired licence: the register (stored evidence) and the campaign list still read; the item workspace still reads the stored status (LICFRESH fixed the post-lapse read; the lapse policy keeps it free); new work is refused when submitted
     u.viewer.account = 'SYN_admin'; u.viewer.license = LICENSE.expired; q<HTMLButtonElement>(xr(), 'button:not([data-ft-manage-exception])').click(); await until(() => !!xr().querySelector('[data-ft-exception-state="ACCEPTED_EXPIRED_OPEN"]'), 'register still reads under a lapsed licence');
-    q<HTMLButtonElement>(host, `[data-item="${itemId}"] [data-ft-review-item]`).click(); await until(() => /Not available to you: /.test(text(ws())), 'workspace refusal under lapse'); expect(ws().querySelector('[data-ft-ws-form]')).toBeNull(); u.viewer.license = LICENSE.active;
+    q<HTMLButtonElement>(host, `[data-item="${itemId}"] [data-ft-review-item]`).click(); await until(() => /Approval: APPROVED/.test(text(ws())) && !!ws().querySelector('[data-ft-ws-form]'), 'workspace still reads under lapse'); expect(text(ws())).not.toMatch(/Not available to you: /); u.viewer.license = LICENSE.active;
     u.viewer.account = 'SYN_admin'; u.viewer.probe = 'NOT_ADMIN'; q<HTMLButtonElement>(host, `[data-item="${itemId}"] [data-ft-review-item]`).click(); await until(() => /Not available to you: /.test(text(ws())), 'unauthorised workspace'); expect(ws().querySelector('[data-ft-ws-form]')).toBeNull();
   }, 300000);
 
