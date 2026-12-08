@@ -29,7 +29,7 @@ const RUN_ID = /^[A-Za-z0-9._-]{8,64}$/;
 const LEGACY_KEY = /^ft:snapshot:governance:(\d+)$/;
 export const LEGACY_SNAPSHOT_PREFIX = 'ft:snapshot:governance:';
 export const LEGACY_CHAIN_PREFIX = 'ft:chain:v2:e:';
-export const LEGACY_POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', 'ft:chain:v2:head'] as const;
+export const LEGACY_POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', 'ft:chain:v2:head', 'phase2.config.webhooks'] as const;
 export const DEFAULT_MAX_SCAN_KEYS = 50_000;
 export const MAX_TRANCHE_KEYS = 500;
 

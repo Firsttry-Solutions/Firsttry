@@ -33,7 +33,6 @@ describe('planAuditorGrant: refusals', () => {
     ['no classes', { classes: [] }, 'CLASSES_INVALID'],
     ['unknown class', { classes: ['EVERYTHING'] }, 'CLASSES_INVALID'],
     ['duplicate class', { classes: ['SNAPSHOTS', 'SNAPSHOTS'] }, 'CLASSES_INVALID'],
-    ['export without the full scope', { classes: ['SNAPSHOTS'], exportAllowed: true }, 'EXPORT_REQUIRES_FULL_SCOPE'],
     ['export with a campaign restriction', { classes: ALL, campaigns: ['camp_one'], exportAllowed: true }, 'CAMPAIGN_SCOPE_ONLY_WITH_AUDIT_HISTORY'],
     ['campaigns with another class', { classes: ['SNAPSHOTS'], campaigns: ['camp_one'] }, 'CAMPAIGN_SCOPE_ONLY_WITH_AUDIT_HISTORY'],
     ['export flag not boolean', { exportAllowed: 'yes' }, 'EXPORT_FLAG_INVALID'],
@@ -43,6 +42,10 @@ describe('planAuditorGrant: refusals', () => {
     ['bad tenant', { tenantId: '' }, 'TENANT_INVALID'],
   ])('%s is refused (%s)', (_n, over, code) => {
     expect(planAuditorGrant(EMPTY_AUDITOR_LEDGER, req(over) as never, ADMIN, NOW)).toEqual({ status: 'REFUSED', code });
+  });
+  it('AUDITOR2 rule: an export grant may be scoped to fewer classes (the old EXPORT_REQUIRES_FULL_SCOPE refusal was removed on purpose; the export is filtered to the granted scope and signed over the final content); the campaign restriction still needs the audit-history class', () => {
+    expect(planAuditorGrant(EMPTY_AUDITOR_LEDGER, req({ classes: ['SNAPSHOTS'], exportAllowed: true }) as never, ADMIN, NOW)).toMatchObject({ status: 'PLANNED', entry: { exportAllowed: true, classes: ['SNAPSHOTS'] } });
+    expect(planAuditorGrant(EMPTY_AUDITOR_LEDGER, req({ classes: ['SNAPSHOTS'], campaigns: ['camp_one'], exportAllowed: true }) as never, ADMIN, NOW)).toEqual({ status: 'REFUSED', code: 'CAMPAIGN_SCOPE_ONLY_WITH_AUDIT_HISTORY' });
   });
   it('an ungrounded grantor (no pseudonym) is refused', () => {
     expect(planAuditorGrant(EMPTY_AUDITOR_LEDGER, req() as never, { kind: 'NONE', ref: null } as never, NOW)).toEqual({ status: 'REFUSED', code: 'GRANTOR_NOT_ATTRIBUTED' });

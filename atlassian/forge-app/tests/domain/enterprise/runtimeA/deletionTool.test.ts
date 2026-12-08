@@ -68,6 +68,13 @@ describe('every enterprise family is deleted by the shipped tool', () => {
     expect(entityHas(w, 'flags')).toBe(false);
     for (const row of DELETION_COVERAGE.filter((x) => x.source === 'LANE1_GOVERNANCE')) expect(row.wiredInDeletionTool, row.pattern).toBe(WIRED_FAMILIES.includes(row.familyId as KeyFamilyId));
   });
+  it('HARDEN: the legacy monitoring config (customer-entered webhook URLs, key phase2.config.webhooks) is deleted by delete-all and proven; negative control: an unrelated key survives', async () => {
+    const { w } = await seeded();
+    w.kvs.rawSet('phase2.config.webhooks', { slackWebhookUrl: 'https://hooks.slack.com/services/T000/B000/SECRETSECRET' }); w.kvs.rawSet('unrelated.customer.key', { v: 1 });
+    const { r } = await deleteAll(w);
+    expect(r).toMatchObject({ ok: true, status: 'DELETED' });
+    expect(w.kvs.rawHas('phase2.config.webhooks')).toBe(false); expect(w.kvs.rawHas('unrelated.customer.key')).toBe(true);
+  });
   it('legacy-only installations see exactly the legacy response contract (no enterprise field)', async () => {
     const w = mkRtWorld(vi, 'rtA-leg'); H.world = w;
     for (const [k, v] of Object.entries(FX)) w.kvs.rawSet(k, v);

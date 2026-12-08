@@ -53,7 +53,7 @@ export const DELETE_VERIFY_KEY = 'ft:delete:verify:v1';
 const settleMs = (): number => { const v = Number(process.env.FT_DELETION_SETTLE_MS); return Number.isFinite(v) && v >= 0 ? v : DEFAULT_SETTLE_MS; };
 export { DELETE_JOB_KEY };
 const TOKEN_MS = 10 * 60_000;
-export const POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1'] as const;
+export const POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', 'phase2.config.webhooks'] as const;
 const PREFIXES = [SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX] as const;
 export const BATCH_KEYS = 100;       // at most this many records are deleted per invocation
 const PAGE = 25;                      // records per delete batch

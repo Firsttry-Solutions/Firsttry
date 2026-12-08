@@ -154,7 +154,7 @@ Enterprise keys with no gadget caller: **14**.
 | `ft_storagePublishStatus_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | none | `src/domain/enterprise/reporting/dashboardService.ts#retentionOfLatestRun` | DIAGNOSTIC | `get-status-snapshot-fn` |
 | `ft_storageReconcileDrafts_v1` | ENTERPRISE | ADMIN/COLLECT/NONE | FREE_FLOOR | none | `src/infra/enterprise/pumpMaintenance.ts#reconcileDrafts` | INTERNAL_MAINTENANCE | `get-status-snapshot-fn` |
 | `ft_storageRunRetention_v1` | ENTERPRISE | ADMIN/DELETE_EVIDENCE/NONE | EVIDENCE_DELETION | none | `src/infra/enterprise/pumpMaintenance.ts#executeRetentionSweep` | INTERNAL_MAINTENANCE | `get-status-snapshot-fn` |
-| `ft_submitVerification_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/verificationView.ts`, `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_submitVerification_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/verificationView.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_uiLogRelay_v1` | SHIPPED | PUBLIC_NON_SENSITIVE | n/a (shipped) | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_verifyInventoryDocument_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_VERIFICATION | none | - | READ_NEEDED | `get-status-snapshot-fn` |
 | `getBackendBuildIdentity` | SHIPPED | PUBLIC_NON_SENSITIVE | n/a (shipped) | none | `src/domain/enterprise/assurance/resolverClassification.ts#row\('getBackendBuildIdentity', 'PUBLIC_NON_SENSITIVE'` | DIAGNOSTIC | `get-status-snapshot-fn` |
