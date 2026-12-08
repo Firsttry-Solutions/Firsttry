@@ -182,6 +182,19 @@ export function memoizeReads(kv: KvStore): KvStore {
 type Planned = { name: PumpStepName; run: () => Promise<StepBody> };
 const RETENTION_EVERY_MS = 86_400_000;
 
+/**
+ * R76 AUDIT3: a step that reports governance mutations (counts in its detail, per SYSTEM_AUDIT_POLICY) records ONE MANDATORY system event per run. An unrecorded event makes the step FAILED with
+ * COMPLETED_AUDIT_PENDING (the mutation is applied; the maintenance outbox completes the record), never DONE. A step that is not MANDATORY, reports no mutation or runs without a port is unchanged.
+ */
+export async function auditedStepBody(p: Pick<PumpMaintenancePorts, 'systemAudit'>, name: string, startedMs: number, run: () => Promise<StepBody>): Promise<StepBody> {
+  const body = await run(); const row = SYSTEM_AUDIT_POLICY.find((r) => r.key === name);
+  if (!p.systemAudit || !row || row.cls !== 'MANDATORY' || !row.counter || row.kind === null || typeof body !== 'string') return body;
+  const m = row.counter.exec(body); const count = m ? Number(m[1]) : 0; if (!(count > 0)) return body;
+  const res = await p.systemAudit({ kind: row.kind, operationId: `sys:${name}:${new Date(startedMs).toISOString()}`, count }).catch(() => 'PENDING' as const);
+  if (res !== 'RECORDED') throw Object.assign(new Error(`COMPLETED_AUDIT_PENDING:${body}`), { code: 'COMPLETED_AUDIT_PENDING' });
+  return body;
+}
+
 export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<StepResult[]> {
   const p: PumpMaintenancePorts = { ...p0, kv: memoizeReads(p0.kv), campaigns: memoizeCampaignListing(p0.campaigns) };
   const started = p.clock.nowMs(); const budgetMs = p.stepBudgetMs ?? 40_000;
@@ -258,15 +271,7 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
       ...(gov && camp ? { humanVerification: humanVerificationReader({ kv: p.kv, clock: p.clock, governance: gov, campaigns: camp, policy: p.verificationPolicy, hasCorrectiveLink: p.hasCorrectiveLink }) } : {}) };
   }
 
-  // R76 AUDIT3: a step that reports governance mutations (counts in its detail) records ONE MANDATORY system event per run; an unrecorded one is a FAILED step (COMPLETED_AUDIT_PENDING), never DONE.
-  const audited = (s: Planned): (() => Promise<StepBody>) => async () => {
-    const body = await s.run(); const row = SYSTEM_AUDIT_POLICY.find((r) => r.key === s.name);
-    if (!p.systemAudit || !row || row.cls !== 'MANDATORY' || !row.counter || row.kind === null || typeof body !== 'string') return body;
-    const m = row.counter.exec(body); const count = m ? Number(m[1]) : 0; if (!(count > 0)) return body;
-    const res = await p.systemAudit({ kind: row.kind, operationId: `sys:${s.name}:${new Date(started).toISOString()}`, count }).catch(() => 'PENDING' as const);
-    if (res !== 'RECORDED') throw Object.assign(new Error(`COMPLETED_AUDIT_PENDING:${body}`), { code: 'COMPLETED_AUDIT_PENDING' });
-    return body;
-  };
+  const audited = (s: Planned): (() => Promise<StepBody>) => () => auditedStepBody(p, s.name, started, s.run);
   for (const s of essential) { out.push(await step(s.name, p, audited(s), loadStatus)); if (s.name === 'A.reconcileDrafts' && !rt) out.push({ step: 'D.maintenance', status: 'SKIPPED', detail: 'GOVERNANCE_OR_CAMPAIGN_PORT_ABSENT' }); }
   // Fairness across steps: an optional step that the time budget cut off last pump goes first this pump (registry order inside each group, so D precedes V and E precedes B).
   const deferredBefore = new Set(status?.deferred ?? []); const order = [...optional.filter((s) => deferredBefore.has(s.name)), ...optional.filter((s) => !deferredBefore.has(s.name))];
