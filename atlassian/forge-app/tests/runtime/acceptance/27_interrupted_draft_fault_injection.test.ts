@@ -7,7 +7,11 @@
  *   - the installation then collects a NEW run successfully (the interruption does not block later work).
  * A fault that never fires fails the test (faults.unfired()).
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+// The lease fence (infra/leaseFence.ts) and the collection lock (infra/kvlock.ts) use the global `@forge/kvs` entity store. Without this binding the test runs them against the unbacked
+// platform module (an entity set that is never stored), so every fence.check() fails and step A refuses with STALE_FENCE; with it they use the SAME simulated installation as the run.
+const H = vi.hoisted(() => ({ world: null as any }));
+vi.mock('@forge/kvs', async () => (await import('../../support/scale/index.mts')).forgeKvsMock(() => H.world));
 import { randomBytes } from 'node:crypto';
 import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';
 import { customSpec } from '../../support/scale/index.mts';
@@ -20,7 +24,7 @@ import { readPublicationState } from '../../../src/domain/enterprise/publication
 
 const MIN = 60_000;
 const CLOUD = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
-const fresh = () => makeAcceptance({ identity: 'ON', tenant: customSpec('small', { name: 'faultdraft', users: 20, projects: 3, hiddenFromApp: 0, schemes: 2, shortPageRate: 0 }) as never });
+const fresh = () => { const a = makeAcceptance({ identity: 'ON', tenant: customSpec('small', { name: 'faultdraft', users: 20, projects: 3, hiddenFromApp: 0, schemes: 2, shortPageRate: 0 }) as never }); H.world = a.rt.world; return a; };
 function handlerOf(a: any) {
   const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));
   return createScheduledHandler(() => a.rt.ports, (ports, ctx) => (entitlement) => runPumpMaintenance({ system: createSystemAuthority({ sealer, tenantId: normalizeInstallation((ctx as { cloudId?: unknown }).cloudId), invocationId: sealer.seal('invocation:faultdraft') as never, clock: ports.clock } as never), kv: ports.kv, clock: ports.clock, governance: a.governance as never, campaigns: createCampaignKv(ports.kv), entitlement } as never) as never);
