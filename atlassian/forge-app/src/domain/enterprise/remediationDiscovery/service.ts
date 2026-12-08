@@ -6,7 +6,7 @@
  * PRIVACY: issue content (key, summary, status) reaches a response ONLY from a read made as the viewing user in this very request. A stored link whose issue the
  * viewer cannot read yields `hiddenTaskMayExist: true` and NO content, NO stored history. Visibility is never inferred from stored data or from another user's read.
  */
-import { canonicalJson } from '../canonical';
+import { canonicalJson, sha256Hex } from '../canonical';
 import { remediationLinkKey } from '../storageKeys';
 import type { AuditEvent, Clock } from '../sharedContracts';
 import { authorize, type AuthVerifier } from '../decisions/authz';
@@ -15,7 +15,7 @@ import type { GovernanceStore, OutcomeEvidencePort, ReviewItemPort, ReviewItemVi
 import { correlate, type Candidate, type Correlation } from './correlate';
 import { correlateContext, relatedIds } from './context';
 import { activeLink, deriveProgress, recordObservation, type Progress } from './progress';
-import { LIMITS, type Confidence, type FindingContext, type FindingRef, type IssueDiscoveryPort, type IssueRead, type IssueView, type LinkLedger, type TaskLink } from './types';
+import { LIMITS, type Confidence, type FindingContext, type FindingListPort, type FindingRef, type IssueDiscoveryPort, type IssueRead, type IssueView, type LinkLedger, type TaskLink } from './types';
 
 export interface DiscoveryDeps {
   store: GovernanceStore; clock: Clock; auth: AuthVerifier; reviewItems: ReviewItemPort; evidence: OutcomeEvidencePort; issues: IssueDiscoveryPort;
@@ -27,6 +27,13 @@ export interface DiscoveryDeps {
    * (explicit markers and literal/lexical matching only). It never comes from the request.
    */
   findingContext?(item: ReviewItemView): Promise<FindingContext>;
+  /**
+   * R74 continuity: server-side resource scope of the finding (stable text derived from stored evidence, never from the request). With it, a link, an explicit-marker link or a
+   * REJECTED association is carried to the same finding (findingId + project + scope) in later campaigns. Absent: the per-review-item ledger only (R72 behaviour).
+   */
+  findingScope?(item: ReviewItemView): Promise<string | null>;
+  /** R74 list view: the findings of the current campaign (server-side; permission is the guard's VIEW_CAMPAIGNS). */
+  findingList?: FindingListPort;
 }
 export interface TaskDto { issueKey: string; summary: string; statusCategory: string; resolved: boolean }
 export interface CandidateDto extends TaskDto { issueId: string; confidence: Confidence; reasons: readonly string[]; score: number; evidenceHashMatches: boolean | null }
@@ -43,6 +50,14 @@ export type Outcome<T> = { status: 'OK'; data: T; audit: AuditEvent[]; reevaluat
 
 const ID = /^[A-Za-z0-9_.-]{1,64}$/, ITEM = /^rvw_[0-9a-f]{32}$/, IDEM = /^[A-Za-z0-9_.:-]{8,120}$/, ISSUE_ID = /^[0-9]{1,18}$/;
 export const ledgerKey = (reviewItemId: string): string => remediationLinkKey(reviewItemId);
+const SEVERITY_RANK: Readonly<Record<string, number>> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+export interface FindingRow extends FindingTaskView {
+  projectId: string; severity: string; exposure: number;
+  /** FULL: discovered in depth this view. LINKED: the linked task was read. SUGGESTIONS: batched search found possible tasks (content only after a per-row check). NOT_CHECKED: over the per-view budget. */
+  checked: 'FULL' | 'LINKED' | 'SUGGESTIONS' | 'NOT_CHECKED'; suggestionCount: number; decisionNeeded: 'DECISION_REQUIRED' | 'CONFIRM_TASK' | 'REOPEN_REVIEW' | null;
+  evidenceRef: { snapshotId: string; contentHash: string; collectedAtUtc: string };
+}
+export interface FindingPage { campaignId: string | null; rows: FindingRow[]; nextCursor: string | null; total: number; truncated: boolean; requestBudget: { deepItems: number } }
 const dto = (i: IssueView): TaskDto => ({ issueKey: i.key, summary: i.summary.slice(0, 200), statusCategory: i.statusCategory, resolved: i.resolved });
 
 export class RemediationDiscoveryService {
@@ -56,15 +71,30 @@ export class RemediationDiscoveryService {
   private refuse<T>(code: string, actor: unknown = { kind: 'NONE', ref: null }, kind = 'REMEDIATION_DISCOVERY', cap: 'VIEW_CAMPAIGNS' | 'MANAGE_REMEDIATION' = 'VIEW_CAMPAIGNS', subject: string | null = null): Outcome<T> {
     return { status: 'REFUSED', code, data: null, audit: [this.audit({ actor }, kind, cap, 'DENIED', subject, code)], reevaluationTriggers: [] };
   }
+  private async scopeKey(item: ReviewItemView): Promise<string | null> {
+    const sc = this.d.findingScope ? await this.d.findingScope(item) : null;
+    return sc === null ? null : remediationLinkKey(`fsc_${sha256Hex(`${item.findingId}|${item.projectId}|${sc}`).slice(0, 32)}`);
+  }
   private async load(itemId: string, item: ReviewItemView): Promise<{ ledger: LinkLedger; version: number }> {
     const cell = await this.d.store.get(ledgerKey(itemId));
+    if (!cell) {
+      // continuity: the same finding in an earlier campaign (ids only; shown to a viewer only after a fresh viewer read)
+      const sk = await this.scopeKey(item); const sc = sk ? await this.d.store.get(sk) : null;
+      if (sc) {
+        const l = JSON.parse(sc.value) as LinkLedger;
+        if (l.v !== 1 || l.findingId !== item.findingId || l.projectId !== item.projectId) throw new Error('DISCOVERY_LEDGER_INVALID');
+        return { ledger: { ...l, reviewItemId: itemId }, version: 0 };
+      }
+    }
     if (!cell) return { ledger: { v: 1, reviewItemId: itemId, findingId: item.findingId, projectId: item.projectId, links: [], observations: [], events: [] }, version: 0 };
     const l = JSON.parse(cell.value) as LinkLedger;   // our own writes only; a malformed cell throws (never silently reset)
     if (l.v !== 1 || l.reviewItemId !== itemId || l.findingId !== item.findingId || l.projectId !== item.projectId) throw new Error('DISCOVERY_LEDGER_INVALID');
     return { ledger: l, version: cell.version };
   }
-  private async save(l: LinkLedger, version: number): Promise<boolean> {
-    const r = await this.d.store.transact([{ key: ledgerKey(l.reviewItemId), expectVersion: version === 0 ? null : version, value: canonicalJson(l) }]);
+  private async save(l: LinkLedger, version: number, item: ReviewItemView): Promise<boolean> {
+    const value = canonicalJson(l); const sk = await this.scopeKey(item);
+    const sv = sk ? (await this.d.store.get(sk))?.version ?? null : null;
+    const r = await this.d.store.transact([{ key: ledgerKey(l.reviewItemId), expectVersion: version === 0 ? null : version, value }, ...(sk ? [{ key: sk, expectVersion: sv, value }] : [])]);
     return r.status === 'COMMITTED';
   }
   private finding(item: ReviewItemView): FindingRef { return { findingId: item.findingId, projectId: item.projectId, title: this.d.findingTitle(item.findingId), evidenceHash: item.observedIn.contentHash }; }
@@ -142,12 +172,16 @@ export class RemediationDiscoveryService {
     const link = activeLink(ledger);
     const triggers: string[] = [];
     const top = corr.candidates[0];
-    const autoOk = !link && !!top && !gone.has(top.issue.issueId) && fresh.has(top.issue.issueId) && (corr.confidence === 'LINKED_EXPLICIT' || (corr.confidence === 'STRONG_AUTHORISED' && g.complete));
+    // R74: an exclusive automatic relationship needs a COMPLETE search (no competing match can remain undiscovered). The one exception for a marker is a direct anchor: the issue is an
+    // earlier task of this very finding (ledger) and the viewer's own direct read shows a property or label marker for it.
+    const anchored = !!top && g.anchors.some(a => a.issueId === top.issue.issueId) && (fresh.get(top.issue.issueId)?.markers ?? []).some(m => m.findingId === f.findingId && m.source !== 'REMOTE_LINK');
+    const autoOk = !link && !!top && !gone.has(top.issue.issueId) && fresh.has(top.issue.issueId) && (corr.confidence === 'LINKED_EXPLICIT' ? g.complete || anchored : (corr.confidence === 'STRONG_AUTHORISED' && g.complete));
+    const withheld = !link && !autoOk && corr.confidence === 'LINKED_EXPLICIT' && !g.complete;
     if (autoOk) {
       const strong = corr.confidence === 'STRONG_AUTHORISED';
       const nl: TaskLink = { issueId: top.issue.issueId, source: strong ? 'AUTO_STRONG' : 'EXPLICIT', confidenceAtLink: strong ? 'STRONG_AUTHORISED' : 'LINKED_EXPLICIT', ...(strong ? { signals: top.reasons } : {}), linkedAtMs: this.d.clock.nowMs(), confirmedByRef: null, idempotencyKey: null, retired: false, retiredReason: null };
       const next: LinkLedger = { ...ledger, links: [...ledger.links, nl].slice(-LIMITS.MAX_LINKS) };
-      if (await this.save(next, version)) { ledger = next; version += 1; triggers.push(strong ? 'REMEDIATION_TASK_LINKED_AUTO' : 'REMEDIATION_TASK_LINKED_EXPLICIT'); }
+      if (await this.save(next, version, item)) { ledger = next; version += 1; triggers.push(strong ? 'REMEDIATION_TASK_LINKED_AUTO' : 'REMEDIATION_TASK_LINKED_EXPLICIT'); }
     } else if (link && corr.candidates.some(c => c.issue.issueId !== link.issueId && c.reasons.some(x => x.startsWith('MARKER_')))) {
       corr = { confidence: 'AMBIGUOUS', candidates: corr.candidates, reasons: [...corr.reasons, 'EXPLICIT_MARKER_CONFLICTS_WITH_CURRENT_LINK'] };
     }
@@ -157,10 +191,10 @@ export class RemediationDiscoveryService {
     const prog = deriveProgress({ ledger, task, verdict: null });
     // A viewer who cannot read the linked task learns ONLY that one may exist: no state, class, source, signal or candidate derived from it.
     const shown = hidden ? [] : corr.candidates.filter(c => fresh.has(c.issue.issueId) && (!cur || c.issue.issueId !== cur.issueId)).slice(0, LIMITS.MAX_VERIFIED_CANDIDATES);
-    const confidence: Confidence = hidden ? 'NONE' : cur ? (cur.source === 'EXPLICIT' ? 'LINKED_EXPLICIT' : cur.confidenceAtLink) : corr.confidence;
+    const confidence: Confidence = hidden ? 'NONE' : cur ? (cur.source === 'EXPLICIT' ? 'LINKED_EXPLICIT' : cur.confidenceAtLink) : withheld ? 'PROBABLE' : corr.confidence;
     const view: FindingTaskView = {
       reviewItemId: item.reviewItemId, findingId: item.findingId, state: prog.state, confidence,
-      requiresHumanConfirmation: !cur && (corr.confidence === 'PROBABLE' || corr.confidence === 'AMBIGUOUS') && shown.length > 0,
+      requiresHumanConfirmation: !cur && (corr.confidence === 'PROBABLE' || corr.confidence === 'AMBIGUOUS' || withheld) && shown.length > 0,
       task: task?.outcome === 'VISIBLE' ? dto(task.issue) : null,
       candidates: shown.map((c: Candidate) => ({ ...dto(fresh.get(c.issue.issueId) as IssueView), issueId: c.issue.issueId, confidence: c.confidence, reasons: c.reasons, score: c.score, evidenceHashMatches: c.evidenceHashMatches })),
       hiddenTaskMayExist: hidden, reopenSignal: false, recurrenceOfIssueKey: null,
@@ -168,6 +202,65 @@ export class RemediationDiscoveryService {
       linkSource: task?.outcome === 'VISIBLE' && cur ? cur.source : null, linkSignals: task?.outcome === 'VISIBLE' && cur?.source === 'AUTO_STRONG' ? cur.signals ?? [] : [],
     };
     return { status: 'OK', data: view, audit: [], reevaluationTriggers: triggers };
+  }
+
+  /**
+   * R74 per-finding list of the CURRENT campaign. Customers never type a review item id. Priority: unresolved without a task first, then severity, then exposure (stable ties).
+   * Bounded Jira use per view (the reader's own request budget is the hard cap): linked rows cost one direct viewer read each; the first LIST_DEEP_ITEMS unlinked rows get the full
+   * discovery (which may auto-link under the documented rules); every other unlinked row shares ONE batched search and shows only a suggestion COUNT (no content, no link) until its
+   * per-row check. Ledgers and campaign data are read from storage (no Jira call). A row whose Jira read fails shows NOT_CHECKED, never an error text or a pass.
+   */
+  async list(auth: unknown, req: { cursor?: string | null }): Promise<Outcome<FindingPage>> {
+    const dec = authorize(auth, 'VIEW_CAMPAIGNS', this.d.auth, this.d.clock.nowMs());
+    if (dec.allow === false) return this.refuse(dec.reason);
+    const actor = (auth as { actor: unknown }).actor;
+    const cur = req?.cursor ?? null;
+    if (cur !== null && !/^[0-9]{1,6}$/.test(String(cur))) return this.refuse('CURSOR_INVALID', actor);
+    if (!this.d.findingList) return this.refuse('LIST_NOT_AVAILABLE', actor);
+    const src = await this.d.findingList.findings();
+    const all = await Promise.all(src.findings.slice(0, LIMITS.LIST_MAX_SCAN).map(async lf => { const { ledger, version } = await this.load(lf.item.reviewItemId, lf.item); return { lf, ledger, version, link: activeLink(ledger) }; }));
+    const resolved = (e: typeof all[number]): boolean => !!e.link && e.ledger.events[e.ledger.events.length - 1]?.kind === 'CONFIRMED_RESOLVED';
+    const group = (e: typeof all[number]): number => (!e.link ? 0 : resolved(e) ? 2 : 1);
+    const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+    all.sort((a, b) => group(a) - group(b) || (SEVERITY_RANK[b.lf.severity] ?? 0) - (SEVERITY_RANK[a.lf.severity] ?? 0) || b.lf.exposure - a.lf.exposure || cmp(a.lf.item.findingId, b.lf.item.findingId) || cmp(a.lf.item.reviewItemId, b.lf.item.reviewItemId));
+    const start = cur === null ? 0 : Number(cur);
+    if (start > all.length) return this.refuse('CURSOR_INVALID', actor);
+    const page = all.slice(start, start + LIMITS.LIST_PAGE_SIZE);
+    const rows: FindingRow[] = []; let deep = 0; const trig: string[] = [];
+    const pending: Array<{ e: typeof all[number]; at: number }> = [];
+    const wrap = (e: typeof all[number], v: FindingTaskView, checked: FindingRow['checked'], n: number): FindingRow => {
+      const it = e.lf.item; const reopen = v.reopenSignal || v.state === 'RECURRED' || v.state === 'DONE_BUT_STILL_PRESENT';
+      return { ...v, projectId: it.projectId, severity: e.lf.severity, exposure: e.lf.exposure, checked, suggestionCount: n,
+        decisionNeeded: reopen ? 'REOPEN_REVIEW' : v.requiresHumanConfirmation || n > 0 ? 'CONFIRM_TASK' : !e.lf.decided ? 'DECISION_REQUIRED' : null,
+        evidenceRef: { snapshotId: it.observedIn.snapshotId, contentHash: it.observedIn.contentHash, collectedAtUtc: it.observedIn.collectedAtUtc } };
+    };
+    const plain = (e: typeof all[number], task: IssueRead | null, extra: string[] = []): FindingTaskView => {
+      const it = e.lf.item; const prog = deriveProgress({ ledger: e.ledger, task, verdict: null }); const hidden = !!e.link && task?.outcome === 'NOT_VISIBLE_OR_GONE';
+      const vis = task?.outcome === 'VISIBLE' && e.link ? task.issue : null;
+      return { reviewItemId: it.reviewItemId, findingId: it.findingId, state: prog.state, confidence: hidden || !e.link ? 'NONE' : e.link.source === 'EXPLICIT' ? 'LINKED_EXPLICIT' : e.link.confidenceAtLink, requiresHumanConfirmation: false,
+        task: vis ? dto(vis) : null, candidates: [], hiddenTaskMayExist: hidden, reopenSignal: prog.reopenSignal, recurrenceOfIssueKey: null, reasons: [...new Set([...(hidden ? [] : prog.reasons), ...extra])].sort(), searchComplete: true, version: e.version,
+        linkSource: vis && e.link ? e.link.source : null, linkSignals: vis && e.link?.source === 'AUTO_STRONG' ? e.link.signals ?? [] : [] };
+    };
+    for (const e of page) {
+      try {
+        if (e.link) { rows.push(wrap(e, plain(e, await this.readTask(e.link.issueId, true)), 'LINKED', 0)); continue; }
+        if (deep < LIMITS.LIST_DEEP_ITEMS) { deep++; const r = await this.discover(auth, { reviewItemId: e.lf.item.reviewItemId }); if (r.status === 'OK') { trig.push(...r.reevaluationTriggers); rows.push(wrap(e, r.data, 'FULL', r.data.candidates.length)); continue; } }
+      } catch (x) { if (x instanceof Error && x.message === 'DISCOVERY_AUTHORITY_NOT_PROVEN') throw x; rows.push(wrap(e, plain(e, null, ['SEARCH_UNAVAILABLE_READ_FAILED']), 'NOT_CHECKED', 0)); continue; }
+      pending.push({ e, at: rows.length }); rows.push(wrap(e, plain(e, null), 'NOT_CHECKED', 0));
+    }
+    if (pending.length > 0) {
+      try {
+        const ids = [...new Set(pending.map(p => p.e.lf.item.findingId))];
+        const r = await this.d.issues.search({ findingId: ids[0], projectId: pending[0].e.lf.item.projectId, terms: [], cursor: null, limit: LIMITS.DEFAULT_SEARCH_LIMIT, source: 'EXPLICIT', findingIds: ids });
+        if (r.outcome === 'OK') {
+          for (const i of r.issues) if (i.authority !== 'VIEWER') throw new Error('DISCOVERY_AUTHORITY_NOT_PROVEN');
+          const rejected = (e: typeof all[number]): Set<string> => new Set(e.ledger.rejected ?? []);
+          for (const p of pending) { const rj = rejected(p.e); const n = correlate(this.finding(p.e.lf.item), r.issues.filter(i => !rj.has(i.issueId))).candidates.length; rows[p.at] = wrap(p.e, plain(p.e, null, r.nextCursor === null ? [] : ['SEARCH_INCOMPLETE']), 'SUGGESTIONS', n); }
+        }
+      } catch (x) { if (x instanceof Error && x.message === 'DISCOVERY_AUTHORITY_NOT_PROVEN') throw x; }
+    }
+    const more = start + page.length < all.length;
+    return { status: 'OK', data: { campaignId: src.campaignId, rows, nextCursor: more ? String(start + page.length) : null, total: all.length, truncated: src.truncated || src.findings.length > LIMITS.LIST_MAX_SCAN, requestBudget: { deepItems: deep } }, audit: [], reevaluationTriggers: trig };
   }
 
   /** A HUMAN confirms a task for the finding. Requires MANAGE_REMEDIATION, a task the confirming user can read, and refuses a second confirmed link (unless the finding RECURRED). */
@@ -198,7 +291,7 @@ export class RemediationDiscoveryService {
     const conf = (ctx ? correlateContext(this.finding(item), ctx, [read.issue]) : correlate(this.finding(item), [read.issue])).confidence;
     const link: TaskLink = { issueId: read.issue.issueId, source: 'HUMAN_CONFIRMED', confidenceAtLink: conf, linkedAtMs: this.d.clock.nowMs(), confirmedByRef: actor.ref, idempotencyKey: req.idempotencyKey, retired: false, retiredReason: null };
     const links = [...ledger.links.map(l => (cur && l.issueId === cur.issueId && !l.retired ? { ...l, retired: true, retiredReason: 'RECURRED' } : l)), link].slice(-LIMITS.MAX_LINKS);
-    if (!(await this.save({ ...ledger, links }, version))) return { status: 'CONFLICT', code: 'VERSION_CONFLICT', data: null, audit: [this.audit({ actor }, 'REMEDIATION_LINK_CONFIRM', 'MANAGE_REMEDIATION', 'FAILED', item.reviewItemId, 'VERSION_CONFLICT')], reevaluationTriggers: [] };
+    if (!(await this.save({ ...ledger, links }, version, item))) return { status: 'CONFLICT', code: 'VERSION_CONFLICT', data: null, audit: [this.audit({ actor }, 'REMEDIATION_LINK_CONFIRM', 'MANAGE_REMEDIATION', 'FAILED', item.reviewItemId, 'VERSION_CONFLICT')], reevaluationTriggers: [] };
     return { status: 'OK', data: { issueKey: read.issue.key, confidence: conf, version: version + 1 }, audit: [this.audit({ actor }, 'REMEDIATION_LINK_CONFIRM', 'MANAGE_REMEDIATION', 'ALLOWED', item.reviewItemId, null)], reevaluationTriggers: ['REMEDIATION_TASK_LINKED'] };
   }
 
@@ -222,7 +315,7 @@ export class RemediationDiscoveryService {
     // A viewer who cannot read the task records NO observation of it (his blindness is not a fact about the task); evidence-derived events are still recorded.
     const next = !link ? ledger : recordObservation(ledger, task?.outcome === 'VISIBLE' ? { atMs: now, task: 'VISIBLE', statusCategory: task.issue.statusCategory, resolved: task.issue.resolved } : hidden ? null : { atMs: now, task: task ? task.outcome : 'UNAVAILABLE', statusCategory: null, resolved: null }, prog, link ? link.issueId : null, evHash, now);
     let v = version;
-    if (next !== ledger) { if (!(await this.save(next, version))) return { status: 'CONFLICT', code: 'VERSION_CONFLICT', data: null, audit: [], reevaluationTriggers: [] }; v += 1; }
+    if (next !== ledger) { if (!(await this.save(next, version, item))) return { status: 'CONFLICT', code: 'VERSION_CONFLICT', data: null, audit: [], reevaluationTriggers: [] }; v += 1; }
     const view: FindingTaskView = {
       reviewItemId: item.reviewItemId, findingId: item.findingId, state: prog.state, confidence: hidden ? 'NONE' : link ? (link.source === 'EXPLICIT' ? 'LINKED_EXPLICIT' : link.confidenceAtLink) : 'NONE', requiresHumanConfirmation: false,
       task: task?.outcome === 'VISIBLE' ? dto(task.issue) : null, candidates: [], hiddenTaskMayExist: hidden, reopenSignal: prog.reopenSignal,
@@ -253,7 +346,7 @@ export class RemediationDiscoveryService {
     if (!cur) return bad('NO_ACTIVE_LINK');
     const links = ledger.links.map(l => (l.issueId === cur.issueId && !l.retired ? { ...l, retired: true, retiredReason: `REJECTED:${req.idempotencyKey}` } : l));
     const rejected = [...new Set([...(ledger.rejected ?? []), cur.issueId])].slice(-LIMITS.MAX_REJECTED);
-    if (!(await this.save({ ...ledger, links, rejected }, version))) return { status: 'CONFLICT', code: 'VERSION_CONFLICT', data: null, audit: [this.audit({ actor }, 'REMEDIATION_LINK_REJECT', 'MANAGE_REMEDIATION', 'FAILED', item.reviewItemId, 'VERSION_CONFLICT')], reevaluationTriggers: [] };
+    if (!(await this.save({ ...ledger, links, rejected }, version, item))) return { status: 'CONFLICT', code: 'VERSION_CONFLICT', data: null, audit: [this.audit({ actor }, 'REMEDIATION_LINK_REJECT', 'MANAGE_REMEDIATION', 'FAILED', item.reviewItemId, 'VERSION_CONFLICT')], reevaluationTriggers: [] };
     return { status: 'OK', data: { version: version + 1 }, audit: [this.audit({ actor }, 'REMEDIATION_LINK_REJECT', 'MANAGE_REMEDIATION', 'ALLOWED', item.reviewItemId, null)], reevaluationTriggers: ['REMEDIATION_TASK_LINK_REJECTED'] };
   }
 }

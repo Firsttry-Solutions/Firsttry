@@ -3565,14 +3565,21 @@ async function proceedWithBoot() {
                         if (r && r.ok) { await _remRun('ft_remDiscover_v1', { reviewItemId: id }, id); return; }
                         _rem.status.textContent = String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The request could not be completed.');
                     };
+                    const _remList = async (page: string | null): Promise<void> => {
+                        const r = await safeInvoke('ft_remDiscover_v1', page ? { list: true, page } : { list: true }, FT_UI_REQ_ID);
+                        if (r && r.ok && r.data) { _rem.showList(r.data, page !== null); return; }
+                        _rem.status.textContent = String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The findings could not be listed.');
+                    };
                     const _remKey = (): string => `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
                     const _rem = renderRemediationSection({
+                        onLoad: (page) => { void _remList(page).catch(() => { _rem.status.textContent = 'The findings could not be listed.'; }); },
                         onFind: (id) => { void _remRun('ft_remDiscover_v1', { reviewItemId: id }, id).catch(() => { _rem.status.textContent = 'The corrective tasks could not be read.'; }); },
                         onRefresh: (id) => { void _remRun('ft_remRefresh_v1', { reviewItemId: id }, id).catch(() => { _rem.status.textContent = 'The progress check could not be completed.'; }); },
                         onConfirm: (id, issueId) => { void _remRun('ft_remConfirmLink_v1', { reviewItemId: id, issueId, idempotencyKey: _remKey() }, id).catch(() => { _rem.status.textContent = 'The task could not be confirmed.'; }); },
                         onReject: (id) => { void _remRun('ft_remRejectLink_v1', { reviewItemId: id, idempotencyKey: _remKey() }, id).catch(() => { _rem.status.textContent = 'The link could not be rejected.'; }); },
                     });
                     _rvHost.appendChild(_rem.root);
+                    void _remList(null).catch(() => { _rem.status.textContent = 'The findings could not be listed.'; });
                 }
                 _rvHost.prepend(_snBtn, _snOut);
                 _takeSnapshot = () => { _snBtn.click(); };

@@ -105,4 +105,14 @@ describe('remediation module reachability', () => {
     const b = await s.call('ft_remDiscover_v1', { reviewItemId: s.w.itemId }, 'admin');
     expect(b.data).toMatchObject({ task: null, hiddenTaskMayExist: true }); expect(JSON.stringify(b)).not.toMatch(/SEC-501|Restricted/);
   });
+  it('R74 list mode through the registry: no review item id, the current campaign finding appears with its server-built display, Jira is read only as the viewer, a malformed list payload is refused', async () => {
+    const s = await setup();
+    const r = await s.call('ft_remDiscover_v1', { list: true }, 'admin');
+    expect(r, JSON.stringify(r).slice(0, 500)).toMatchObject({ ok: true, data: { status: 'OK', rows: expect.arrayContaining([expect.objectContaining({ display: expect.objectContaining({ id: 'remediation' }), evidenceRef: { snapshotId: expect.any(String), contentHash: expect.any(String), collectedAtUtc: expect.any(String) } })]) } });
+    expect(r.data.rows.length).toBeLessThanOrEqual(8); expect(r.data.total).toBeGreaterThanOrEqual(r.data.rows.length);
+    expect(s.seen.every((x) => x.viewer === 'SYN_admin')).toBe(true);
+    for (const bad of [{ list: true, reviewItemId: s.w.itemId }, { list: true, page: 5 }, { list: 'yes' }, { page: '1' }, { list: true, cursor: 'x' }, { list: true, extra: 1 }]) expect(await s.call('ft_remDiscover_v1', bad as never, 'admin')).toMatchObject({ ok: false, code: 'REQUEST_INVALID' });
+    expect(await s.call('ft_remDiscover_v1', { list: true }, 'nobody', { probe: 'NOT_ADMIN' })).toMatchObject({ ok: false });
+    expect(JSON.stringify(r)).not.toMatch(/contractors|K10001/);
+  });
 });
