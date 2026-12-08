@@ -11,6 +11,10 @@
   },
   {
    "file": "src/evidence/evidenceVault.ts",
+   "reason": "documented contract of listProofBundles (see doc comment): returns [] on any top-level error, never throws"
+  },
+  {
+   "file": "src/evidence/evidenceVault.ts",
    "reason": "documented contract of safeReadJson (see doc comment): any read or parse error yields null, callers treat null as \"bundle file absent/unreadable\""
   },
   {
@@ -26,8 +30,8 @@
    "reason": "documented contract of sumDirBytesDeterministic: files that disappear during traversal are skipped (concurrent sandbox cleanup)"
   },
   {
-   "file": "src/evidence/evidenceVault.ts",
-   "reason": "documented contract of listProofBundles (see doc comment): returns [] on any top-level error, never throws"
+   "file": "src/infra/enterprise/licenseApiAdapter.ts",
+   "reason": "a cache read failure is a miss; the adapter then fails closed (reservation, UNKNOWN)"
   },
   {
    "file": "src/resolvers/debugSnapshotState.ts",
@@ -39,15 +43,15 @@
   },
   {
    "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "reason": "progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "reason": "progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
    "reason": "the resume cursor is an optimisation only; a missed write means the next run rescans the keys"
-  },
-  {
-   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
-   "reason": "progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows"
-  },
-  {
-   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
-   "reason": "progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows"
   },
   {
    "file": "src/resolvers/ft_runAccessIntelligence_v1.ts",
