@@ -60,7 +60,7 @@ describe('erasure completeness: campaign, review-item and template records (root
       expect(rec.actor, k).toEqual({ kind: 'NONE', ref: null });
       expect(validateGovernanceRecord(rec, { payloadValidators: campaignPayloadValidators }).ok, k).toBe(true);
     }
-    expect(e.refKeys(after).every((k) => k.includes(':rvw:'))).toBe(true);                      // residual: ONLY the item payload that names the assignee
+    expect(e.refKeys(after).filter((k) => !k.includes(":rvw:")), "residual keys").toEqual([]);                      // residual: ONLY the item payload that names the assignee
     expect(e.refKeys(after)).toHaveLength(1);
   }, 120000);
 });

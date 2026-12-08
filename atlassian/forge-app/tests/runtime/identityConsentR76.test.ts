@@ -145,9 +145,9 @@ describe('enforcement with the consent in force', () => {
   it('WITHDRAWAL in any licence state: new attributed actions are refused with the explicit reason and write nothing; reads, status and the earlier valid record are preserved', async () => {
     const s = await consented();
     const d = await s.asDelegate('ft_recordDecision_v1', 'reviewer', s.body()); expect(d.ok).toBe(true);
-    const linksBefore = s.links().length; const before = await s.everything();
     const off = await s.a.call('ft_identityConsentSet_v1', { action: 'DISABLE' }, { ...s.w.who('admin'), license: LICENSE.expired });
     expect(off).toMatchObject({ ok: true, data: { enabled: false } });
+    const linksBefore = s.links().length; const before = await s.everything();   // R76 AUDITLOG: the withdrawal itself is a recorded privacy operation, so the snapshot is taken after it
     // identifiable material actions: decision, approval, role grant (an accountable person is stored)
     const again = await s.asDelegate('ft_recordDecision_v1', 'reviewer', s.body({ justification: 'A second, different justification text for the same item.' }));
     // a delegate's stored role slot is read only for a persistable actor, so authorisation (ROLE_NOT_ASSIGNED) is decided BEFORE the persistence reason: still refused, never recorded

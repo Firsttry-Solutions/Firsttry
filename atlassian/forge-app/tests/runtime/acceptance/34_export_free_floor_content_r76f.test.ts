@@ -216,8 +216,10 @@ describe('what the lapsed pack actually contains (compared with the seeded store
     expect(recordCount(A.a, 'ft:')).toBeGreaterThan(0);
   });
 
-  it('audit excerpt and chain references: the audit excerpt is present, digest-verified and honest (no persisted audit-event source: totalInPeriod is UNKNOWN null, never 0); the chain link equals the committed run registration; the verifier checks hashes, lineage and ledger references', async () => {
-    expect(ent.auditExcerpt).toMatchObject({ includedCount: 0, totalInPeriod: null, truncated: false, entries: [] }); expect(ent.auditExcerpt.entriesSha256).toMatch(/^[0-9a-f]{64}$/);
+  it('audit excerpt and chain references: the audit excerpt is present, digest-verified and honest (persisted audit events since R76 AUDITLOG); the chain link equals the committed run registration; the verifier checks hashes, lineage and ledger references', async () => {
+    // R76 AUDITLOG: the excerpt is now the PERSISTED trail written by the real workflows above (no longer a hard-coded empty list)
+    expect(ent.auditExcerpt.entries.map((e: any) => e.kind)).toEqual(expect.arrayContaining(['DECISION_RECORDED', 'APPROVAL_RECORDED', 'EXCEPTION_CREATED', 'REMEDIATION_SAVED', 'VERIFICATION_SUBMITTED']));
+    expect(ent.auditExcerpt.includedCount).toBeGreaterThanOrEqual(5); expect(ent.auditExcerpt.truncated).toBe(false); expect(JSON.stringify(ent.auditExcerpt)).not.toMatch(/ap1_/); expect(ent.auditExcerpt.entriesSha256).toMatch(/^[0-9a-f]{64}$/);
     const { probeCommittedRun } = await import('../../../src/infra/enterprise/reportingReaders');
     const p: any = await probeCommittedRun(A.a.rt.kv as never, A.runRef); expect(p.rec.chain).toBeTruthy();
     expect(ent.chainLink).toMatchObject({ chainIndex: p.rec.chain.chainIndex, entryHash: p.rec.chain.chainHash, runContentSha256: expect.stringMatching(/^[0-9a-f]{64}$/) });

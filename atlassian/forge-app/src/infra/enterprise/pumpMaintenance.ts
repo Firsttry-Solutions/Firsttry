@@ -58,6 +58,8 @@ export interface PumpMaintenancePorts {
   readonly evidence?: EvidenceReader;
   /** R76 B: the privacy maintenance step (resume of an interrupted identity erasure; default-off reporting). Absent: the step is not run. */
   readonly privacy?: () => Promise<StepBody>;
+  /** R76 AUDITLOG: reconciles pending audit intents and trims the audit trail to its retention cap (idempotent, bounded; runs inside the existing H step, no new step; emits no audit events). */
+  readonly auditReconcile?: () => Promise<{ appended: number; cleared: number; trimmed: number; pending: number; failed: number }>;
   /** R75 optional policy / corrective-link ports of the machine-observed verification step (defaults: product defaults, no link ledger). */
   readonly verificationPolicy?: () => Promise<import('../../domain/enterprise/decisions').DecisionConfig | null>;
   readonly hasCorrectiveLink?: (reviewItemId: string) => Promise<boolean>;
@@ -208,7 +210,15 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
       } finally { await lease.release(); }
     } },
     ...(rt ? [{ name: 'D.expireDueExceptions' as const, run: async () => { const r = await expireDueExceptions(rt, p.clock.nowMs()); return `scanned=${r.scanned} applied=${r.applied.length}`; } }] : []),
-    ...(gov ? [{ name: 'H.reconcileRemediationHistory' as const, run: () => reconcileHistoryStep({ kv: p.kv, governance: gov, clock: p.clock }) }] : []),
+    ...(gov || p.auditReconcile ? [{ name: 'H.reconcileRemediationHistory' as const, run: async (): Promise<StepBody> => {
+      let history: StepBody = null, historyError: unknown = null;
+      if (gov) { try { history = await reconcileHistoryStep({ kv: p.kv, governance: gov, clock: p.clock }); } catch (e) { historyError = e; } }
+      let auditDetail: string | null = null;
+      if (p.auditReconcile) { const a = await p.auditReconcile(); if (a.appended + a.cleared + a.trimmed + a.pending + a.failed > 0) auditDetail = `audit appended=${a.appended} cleared=${a.cleared} trimmed=${a.trimmed} pending=${a.pending}`; if (a.failed > 0 && historyError === null) throw new Error(`AUDIT_RECONCILE_FAILED:${a.failed}`); }
+      if (historyError !== null) throw historyError;
+      const h = typeof history === 'string' ? history : null;
+      return h && auditDetail ? `${h} ${auditDetail}` : h ?? auditDetail;
+    } }] : []),   // R75 history + R76 audit-trail reconciliation (FREE_FLOOR integrity healing of stored data)
     { name: 'R.sweepRetention', run: async () => {
       // At most once a day (the platform TTL is primary): the due time is the last success in the status record, so an idle installation reads nothing else.
       const last = status?.steps['R.sweepRetention']?.lastSuccessAtUtc; if (last && p.clock.nowMs() - Date.parse(last) < RETENTION_EVERY_MS) return { skip: 'NOT_DUE' };

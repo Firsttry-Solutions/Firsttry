@@ -48,6 +48,7 @@ export const PLANNER_COVERAGE: Readonly<Record<KeyFamilyId, 'RUN_SCOPE' | 'INSTA
   ERASURE_JOB: 'INSTALLATION_SCOPE',
   CAMPAIGN_PRIORITY_INDEX: 'INSTALLATION_SCOPE',
   LICENCE_CACHE: 'INSTALLATION_SCOPE',
+  AUDIT_EVENT: 'INSTALLATION_SCOPE',
 });
 
 /** History id of a run's history (deterministic, within the 64-character id limit). */

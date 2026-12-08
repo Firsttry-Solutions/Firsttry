@@ -21,6 +21,7 @@ import type { GovernanceStore } from '../domain/enterprise/decisions/ports';
 import { currentVerificationPolicy } from '../infra/enterprise/verificationPolicy';
 import { createCorrectiveLinkPort } from '../infra/enterprise/correctiveLinkPort';
 import { remediationSubjectOf } from '../infra/enterprise/remediationSubject';
+import { createAuditStore } from '../infra/enterprise/auditStore';
 import { privacyMaintenanceStep } from '../infra/enterprise/privacyMaintenanceStep';
 import { createActorLinkStore } from '../infra/enterprise/actorLinkStore';
 import { withLicenceFallback } from '../infra/enterprise/licenceComposition';
@@ -49,8 +50,11 @@ export const composeMaintenance = (ports: CollectionPorts, context: unknown, gov
   const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));   // per-invocation CSPRNG key; nothing persisted
   const system = createSystemAuthority({ sealer, tenantId: normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext), invocationId: sealer.seal('invocation-id:v1').slice(0, 32), clock: ports.clock });
   const campaigns = createCampaignKv(ports.kv);
-  const privacy = () => privacyMaintenanceStep({ erasure: { store: governance, kv: ports.kv, links: createActorLinkStore(ports.kv), clock: ports.clock, random: (n: number) => Uint8Array.from(randomBytes(n)), ...identityErasureExtras({ secrets: forgeSecretPort(fencedKvs(kvs) as any), random: { bytes: (n: number) => Uint8Array.from(randomBytes(n)) }, kv: ports.kv, installationId: normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext), nowMs: () => ports.clock.nowMs() }) } });   // R76 B: FREE_FLOOR resume of an interrupted identity erasure
-  return runPumpMaintenance({ privacy, system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, ...(mode ? { mode } : {}), verificationPolicy: () => currentVerificationPolicy(ports.kv), hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
+  const auditTenant = normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext);
+  const auditStore = createAuditStore({ store: governance, kv: ports.kv, binder: null, nowMs: () => ports.clock.nowMs() });
+  const privacy = () => privacyMaintenanceStep({ erasure: { store: governance, ...(auditTenant ? { audit: { store: auditStore, tenantId: auditTenant } } : {}), kv: ports.kv, links: createActorLinkStore(ports.kv), clock: ports.clock, random: (n: number) => Uint8Array.from(randomBytes(n)), ...identityErasureExtras({ secrets: forgeSecretPort(fencedKvs(kvs) as any), random: { bytes: (n: number) => Uint8Array.from(randomBytes(n)) }, kv: ports.kv, installationId: normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext), nowMs: () => ports.clock.nowMs() }) } });   // R76 B: FREE_FLOOR resume of an interrupted identity erasure
+  const auditReconcile = auditTenant === null ? undefined : () => auditStore.reconcile(auditTenant);   // R76 AUDITLOG: pending-audit reconciliation and retention trim (no attribution is bound by the system)
+  return runPumpMaintenance({ privacy, ...(auditReconcile ? { auditReconcile } : {}), system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, ...(mode ? { mode } : {}), verificationPolicy: () => currentVerificationPolicy(ports.kv), hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
 };
 const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
 

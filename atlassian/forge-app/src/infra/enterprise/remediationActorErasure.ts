@@ -245,7 +245,7 @@ const slot = (m: Map<string, ActorLocationCounts>, ref: string): ActorLocationCo
  * Read-only scan of the WHOLE intended population (every ledger cell, every formal record family, every actor link). `payloadReferences` counts occurrences of a pseudonym inside a record OUTSIDE its `actor` field
  * (campaign assignee / approver refs inside hashed payloads: not erasable without breaking the chain, docs/enterprise/IDENTITY_IN_HASHED_PAYLOADS.md); they are reported, never hidden and never counted as erased.
  */
-export async function scanActorPopulation(deps: { store: GovernanceStore; kv: ErasureKv; links: ActorLinkStore; roles?: RoleAssignmentStore; auditors?: AuditorGrantStore }, opts: { maxKeys?: number } = {}): Promise<ActorPopulation> {
+export async function scanActorPopulation(deps: { store: GovernanceStore; kv: ErasureKv; links: ActorLinkStore; roles?: RoleAssignmentStore; auditors?: AuditorGrantStore; /** R76 AUDITLOG: the persisted audit trail's attribution links and pending intents are counted as links (an incomplete scan is NOT clean). */ audit?: { readonly store: Pick<import('./auditStore').AuditStore, 'attributionPopulation'> } }, opts: { maxKeys?: number } = {}): Promise<ActorPopulation> {
   const max = opts.maxKeys ?? 20_000; const byRef = new Map<string, ActorLocationCounts>(); let complete = true, unreadable = 0, scanned = 0;
   const each = async (prefix: string, f: (key: string) => Promise<void>): Promise<void> => {
     let cursor: string | null = null;
@@ -294,6 +294,7 @@ export async function scanActorPopulation(deps: { store: GovernanceStore; kv: Er
   });
   let pendingMigrations = 0;
   await each(KEY_FAMILIES.TRANSFORM_CERT.prefix, async (key) => { const raw = typeof deps.kv.get === 'function' ? await deps.kv.get(key) : undefined; const o = typeof raw === 'string' ? safeParse(raw) : raw; if (!o || (o as { state?: string }).state !== 'COMPLETE') pendingMigrations++; });
+  if (deps.audit) { try { const a = await deps.audit.store.attributionPopulation(); for (const [ref, n] of a.byRef) { const c = slot(byRef, ref); c.links += n; bump(c, 'AUDIT_ATTRIBUTION_LINK', n); } unreadable += a.unreadable; if (!a.complete && a.unreadable === 0) complete = false; } catch { unreadable++; } }   // R76 AUDITLOG
   if (deps.auditors) { try { for (const [ref, n] of auditorLedgerRefCounts(await deps.auditors.read())) { const c = slot(byRef, ref); c.roleEntries += n; bump(c, 'AUDITOR_GRANT_LEDGER', n); } } catch { unreadable++; } }   // G20: auditor grants are counted with the delegated role entries; unreadable is NOT clean
   if (deps.roles) { try { for (const [ref, n] of roleLedgerRefCounts(await deps.roles.read())) { const c = slot(byRef, ref); c.roleEntries += n; bump(c, 'ROLE_ASSIGNMENT_LEDGER', n); } } catch { unreadable++; } }   // an unreadable role ledger is NOT clean
   return { byRef, complete: complete && unreadable === 0, unreadableCells: unreadable, scannedKeys: scanned, pendingMigrations };
