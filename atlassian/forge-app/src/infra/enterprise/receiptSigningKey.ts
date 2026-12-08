@@ -29,11 +29,14 @@ export interface ReceiptKeyStore {
   /** Public info of the current key without creating one (null = none). */
   info(): Promise<SigningKeyInfo | null>;
   rotate(): Promise<SigningKeyInfo>;
+  /** RECEIPT_KEY_UNREADABLE when the last load/info could not read the key (then null was returned), else null. */
+  readError(): string | null;
   /** Deletes every generation; returns how many keys read back as present afterwards (0 = verified absent by direct reads). */
   erase(): Promise<{ stillPresent: number }>;
 }
 
 export function createReceiptKeyStore(port: SecretPort, random: RandomPort): ReceiptKeyStore {
+  let keyReadError: unknown = null;
   const fresh = (): string => { const b = random.bytes(32); if (!(b instanceof Uint8Array) || b.length !== 32) throw new Error('RECEIPT_KEY_UNAVAILABLE'); return Buffer.from(b).toString('hex'); };
   async function locate(): Promise<SigningMaterial | null> {
     let found: SigningMaterial | null = null;
@@ -55,12 +58,9 @@ export function createReceiptKeyStore(port: SecretPort, random: RandomPort): Rec
         return infoOf(m);
       } catch { throw new Error('RECEIPT_KEY_UNAVAILABLE'); }   // never the underlying error (it could carry key material or storage detail)
     },
-    async load() { try { return await locate(); } catch {
-      return null;   // AUDIT-ALLOW: an unreadable key is 'no key': the receipt is issued unsigned and says so; nothing is regenerated here
-    } },
-    async info() { try { const m = await locate(); return m ? infoOf(m) : null; } catch {
-      return null;   // AUDIT-ALLOW: informational only
-    } },
+    async load() { try { return await locate(); } catch (e) { keyReadError = e; return null; } },   // an unreadable key is 'no key': the receipt is issued unsigned and says so; nothing is regenerated here
+    async info() { try { const m = await locate(); return m ? infoOf(m) : null; } catch (e) { keyReadError = e; return null; } },
+    readError: () => (keyReadError === null ? null : 'RECEIPT_KEY_UNREADABLE'),
     async rotate() {
       try {
         const cur = await locate(); const next = (cur?.generation ?? 0) + 1;

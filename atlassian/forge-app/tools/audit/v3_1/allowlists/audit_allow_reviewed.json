@@ -47,10 +47,6 @@
   },
   {
    "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
-   "reason": "progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows"
-  },
-  {
-   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
    "reason": "the resume cursor is an optimisation only; a missed write means the next run rescans the keys"
   },
   {

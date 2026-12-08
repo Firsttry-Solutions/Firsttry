@@ -37,8 +37,8 @@ async function count(kv: KvStore, prefix: string, max: number, verifyListed: boo
 /** Number of secret keys (of every secret family) that still read back as present (direct point reads; secret storage is not listable). null = a read failed. */
 export async function countSecretsPresent(rt: Pick<EnterpriseRuntime, 'secrets'>, o: { excludeSigningKey?: boolean } = {}): Promise<{ checked: number; present: number } | null> {
   const f = rt.secrets?.secretsPresent; if (typeof f !== 'function') return null;
-  try { return await f.call(rt.secrets, o); } catch {
-    return null;   // AUDIT-ALLOW: null is NOT 'zero present': the caller reports the secrets as not verifiable
+  try { return await f.call(rt.secrets, o); } catch (secretsReadError) {
+    void secretsReadError; return null;   // null is NOT 'zero present': the caller reports the secrets as not verifiable (SECRETS_NOT_VERIFIED)
   }
 }
 
@@ -69,8 +69,8 @@ export async function enumeratePopulation(rt: Pick<EnterpriseRuntime, 'kv' | 'en
 
 /** Number of keys still present for the runs a selective deletion authorised (null = not enumerable). */
 export async function countAuthorisedRunKeys(rt: Pick<EnterpriseRuntime, 'kv'>, auth: Pick<EnterpriseAuthorisation, 'runIds'>): Promise<number | null> {
-  try { let n = 0; for (const id of auth.runIds) n += (await enumerateRunKeys(id, rt.kv)).keys.length; return n; } catch {
-    return null;   // AUDIT-ALLOW: null = not enumerable (never read as zero); the receipt lists it as a limitation
+  try { let n = 0; for (const id of auth.runIds) n += (await enumerateRunKeys(id, rt.kv)).keys.length; return n; } catch (enumerationError) {
+    void enumerationError; return null;   // null = not enumerable (never read as zero); the receipt lists it as a limitation
   }
 }
 
