@@ -48,6 +48,8 @@ export interface ScheduleDeps {
   readonly tenantSlot: string;
   /** The `license` value of the server-side invocation context (UNVERIFIED that a scheduled context carries it). */
   readonly licenseRaw: unknown;
+  /** R76: STALE = the licence came from the fallback cache past its TTL (reported LICENCE_STALE, never active). Only continuation and upkeep run; no new run is admitted and no paid maintenance runs. */
+  readonly licenceFreshness?: 'FRESH' | 'STALE';
   sizeClass(): SizeClassName;
   /** Kind of the scheduled job. Default SHALLOW (the shipped behaviour). FULL is for the harness proof of an unattended deep collection and is not wired in production. */
   readonly scheduleCollectionKind?: 'SHALLOW' | 'FULL';
@@ -158,9 +160,13 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   if (!flags.collectionEnabled) return report('KILL_SWITCH');
   if (!flags.scheduleEnabled) return report('NOT_OPTED_IN');
 
-  const assessment = classifyEntitlement(readLicenseFromRequest({ context: { license: d.licenseRaw } }), now);
-  const gate = scheduledRunGate({ serverContext: { license: d.licenseRaw }, nowMs: now, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 } });
-  if (!gate.run) {
+  const freshness = d.licenceFreshness === 'STALE' ? 'STALE' : 'FRESH';
+  const assessment = classifyEntitlement(readLicenseFromRequest({ context: { license: d.licenseRaw } }), now, freshness);
+  const gate = scheduledRunGate({ serverContext: { license: d.licenseRaw }, nowMs: now, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 }, freshness });
+  // R76: a stale-but-active licence (reason LICENCE_STALE) may continue previously authorised work but never starts new paid work (licenceFreshness.ts): the pump carries on below with
+  // no new admission, and maintenance receives state UNKNOWN so every PAID step is skipped while the free-floor steps still run.
+  const staleContinuation = !gate.run && assessment.reason === 'LICENCE_STALE';
+  if (!gate.run && !staleContinuation) {
     await writeSkippedUnlicensed(d.kv, now);
     // R76: licence lapse stops PAID work only. The free-floor integrity steps (history reconciliation, draft recovery, exception expiry) still run: runPumpMaintenance skips every PAID step on this state.
     // No collection is admitted, no job is woken, no Jira call is made on this path.
@@ -218,7 +224,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   const health = analyzeRunLedger({ records, config, assignment, nowMs: now, enabledSinceMs, entitlement: assessment.state, killSwitch: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }, startedStaleAfterMs: STARTED_STALE_AFTER_MS });
 
   let admission: string | null = null; let slot: string | null = null;
-  if (health.state !== 'BREAKER_OPEN' && health.state !== 'LEDGER_INVALID') {
+  if (!staleContinuation && health.state !== 'BREAKER_OPEN' && health.state !== 'LEDGER_INVALID') {   // stale licence: no new run is admitted
     const heads = ledgerHeads(records).heads;
     const due = isSlotDue({ nowMs: now, assignment, heads, enabledSinceMs });
     slot = due.slotStartUtc;

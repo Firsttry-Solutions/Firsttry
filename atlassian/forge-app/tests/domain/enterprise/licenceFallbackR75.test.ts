@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { createLicenseApiAdapter, parseRetryAfterMs, MAX_TTL_MS, type CacheEntry, type LicenceResponseLike, type RequestAtlassianFn } from '../../../src/infra/enterprise/licenseApiAdapter';
+import { createLicenseApiAdapter, parseRetryAfterMs, MAX_TTL_MS, type CacheEntry, type LicenceResponseLike, type RefreshCoordinator, type RequestAtlassianFn } from '../../../src/infra/enterprise/licenseApiAdapter';
 import { resolveScheduledLicence, reconcileLicence } from '../../../src/domain/enterprise/licenceFallback';
 import { classifyEntitlement, readLicenseSnapshot, paidFeaturesAllowed } from '../../../src/domain/enterprise/entitlement';
 import { scheduledRunGate } from '../../../src/domain/enterprise/assurance/licensing';
@@ -11,10 +11,18 @@ const T0 = Date.UTC(2026, 11, 8, 12);
 const MIN = 60_000;
 const ok = (data: unknown, appId = 'a1'): LicenceResponseLike => ({ status: 200, json: async () => ({ results: [{ appId, data }] }) });
 const http = (status: number, ra?: string): LicenceResponseLike => ({ status, headers: { get: (n) => (n === 'Retry-After' ? ra ?? null : null) }, json: async () => ({ code: status, message: 'x' }) });
+/** In-memory model of the reservation lease (same rule as the real one: held while expiresAt > now; extend only by the holder, never shortens). */
+export function memCoordinator(now: () => number): RefreshCoordinator & { rec: { token: string; until: number } | null } {
+  let n = 0; const c: RefreshCoordinator & { rec: { token: string; until: number } | null } = { rec: null,
+    async reserve(t, w) { if (c.rec !== null && c.rec.until > t) return { ok: false }; c.rec = { token: `t${++n}`, until: t + w }; return { ok: true, token: c.rec.token }; },
+    async extend(tok, until) { if (c.rec !== null && c.rec.token === tok && until > c.rec.until) c.rec.until = until; } };
+  void now; return c;
+}
 function rig(responses: Array<LicenceResponseLike | Error>, opts: { enabled?: boolean; expectedAppId?: string; cacheThrows?: boolean } = {}) {
   let now = T0; let calls = 0; let entry: CacheEntry | undefined;
   const requestAtlassian: RequestAtlassianFn = async () => { calls++; const x = responses[Math.min(calls - 1, responses.length - 1)]; if (x instanceof Error) throw x; return x; };
-  const port = createLicenseApiAdapter({ enabled: opts.enabled ?? true, requestAtlassian, clock: { nowMs: () => now }, expectedAppId: opts.expectedAppId,
+  const coordinator = memCoordinator(() => now);
+  const port = createLicenseApiAdapter({ enabled: opts.enabled ?? true, requestAtlassian, coordinator, clock: { nowMs: () => now }, expectedAppId: opts.expectedAppId,
     cache: { get: async () => { if (opts.cacheThrows) throw new Error('x'); return entry; }, set: async (e) => { if (opts.cacheThrows) throw new Error('x'); entry = e; } } });
   return { port, advance: (ms: number) => { now += ms; }, calls: () => calls, entry: () => entry };
 }

@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-19 elements. Classification: MCB 10, NON_BLOCKING 9.
+20 elements. Classification: MCB 10, NON_BLOCKING 10.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -42,6 +42,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-12 | Entitlement observation record (first observed, last state, lapse time) | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
 | DE-13 | Consumption guard state and kill-switch configuration | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
 | DE-14 | Run manifest (inventory of the dataset manifests of one publication job) | NOT_PERSONAL | NON_BLOCKING | CLIENT_VISIBLE_IN_PACK |
+| DE-16 | Licence fallback cache and refresh reservation (R76; non-production build only) | NOT_PERSONAL | NON_BLOCKING | ADMINISTRATOR |
 | DE-17 | Actor link (erasable): {recordId, actorRef, nonce} (R68, ID-1 controlled identity pilot) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-15 | Collection control data (job records, installation control record, kill-switch flags) and campaign template versions | POSSIBLY_PERSONAL_CUSTOMER_TEXT | NON_BLOCKING | ADMINISTRATOR |
 | DE-18 | Governance-by-exception ledger (R72): finding ledger buckets, run manifests, latest-run outputs, human escalation records | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
@@ -243,6 +244,20 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: CLIENT_VISIBLE_IN_PACK
 - Leaves Forge: Only inside a pack.
+
+## DE-16 Licence fallback cache and refresh reservation (R76; non-production build only)
+
+- What it is: When the Forge License API fallback is switched on (a non-production build; OFF in every production build), the answer is cached: a fetch time, an outcome (OK or NOT_FOUND) and exactly the four licence fields the entitlement engine reads (active, isEvaluation, trialEndDate, subscriptionEndDate). A separate lease record (random owner token, generation, two timestamps, a purpose label) reserves the one refresh slot and holds the shared cooldown. No entitlement id, support entitlement number, edition, billing period or type is stored.
+- Personal data: NOT_PERSONAL
+- Classification: NON_BLOCKING. Condition: None while the switch is off: nothing is written in production. With the switch on, the cache is an installation-level licence state, not data about a person.
+- Key families: LICENCE_CACHE
+- Where stored: KVS family LICENCE_CACHE (ft:gov:v1:lic:cache, plain KVS, 1-day storage TTL); the reservation is the record `licrefresh` in the existing ftlock lease entity.
+- Retention: Short: 1-day storage TTL and a 90-minute logical expiry in the adapter (1 h TTL + 30 min stale window; an older entry is never served). The lease record has no TTL (entity record); it is overwritten in place and removed on uninstall.
+- Deletion: The cache key is in KEY_FAMILIES and DELETION_COVERAGE (deleted by the delete-all tool by prefix, like every family). The ftlock lease record holds no licence or personal data and is not enumerated by delete-all (stated limitation; not proven on a hosted installation).
+- Export: Never exported.
+- Who can read: Server code only; administrators see only the entitlement state text.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
 
 ## DE-17 Actor link (erasable): {recordId, actorRef, nonce} (R68, ID-1 controlled identity pilot)
 
