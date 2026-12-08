@@ -5,14 +5,14 @@
 // Format 5 is additive over format 4 (same files and checks) and adds enterprise.json plus chunked dataset files, verified as described in verifyEnterprise().
 // Verifies INTEGRITY and INTERNAL CONSISTENCY only (files present, listed, unmodified, mutually consistent). It does not prove authorship, authenticity or origin, and it is not a regulatory or compliance certification.
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey, verify as edVerify } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 
 const EXPECTED_V2 = ['README.txt', 'evidence.json', 'manifest.json', 'report.pdf', 'verify.mjs'];
 const EXPECTED_V3 = ['README.txt', 'evidence.json', 'findings.csv', 'group_project_access.csv', 'manifest.json', 'project_access.csv', 'report.pdf', 'verify.mjs'];
 const EXPECTED_V4 = [...EXPECTED_V3, 'coverage.csv'].sort();
 const EXPECTED_V5_BASE = [...EXPECTED_V4, 'enterprise.json'].sort();
-const SCHEMA = { 2: 'firsttry-evidence/2', 3: 'firsttry-evidence/3', 4: 'firsttry-evidence/4', 5: 'firsttry-evidence/5' };
+const SCHEMA = { 2: 'firsttry-evidence/2', 3: 'firsttry-evidence/3', 4: 'firsttry-evidence/4', 5: 'firsttry-evidence/5', 6: 'firsttry-evidence/5' };
 const COVERAGE_STATES = ['COMPLETE', 'PARTIAL', 'UNKNOWN', 'FAILED'];
 const COVERAGE_RANK = { COMPLETE: 0, PARTIAL: 1, UNKNOWN: 2, FAILED: 3 };
 const COVERAGE_DATASETS = ['accounts', 'projects', 'projectSchemeMapping', 'projectRoles', 'permissionSchemes'];
@@ -75,6 +75,11 @@ function coverageProblems(ev, manifest) {
 const ENTERPRISE_SCHEMA = 'firsttry-enterprise/1';
 const RUN_CONTENT_DOMAIN = 'ft.run-content@1';
 const INTEGRITY_STATEMENT = 'Integrity and internal consistency only. This pack is unsigned. It does not prove who produced it, that FirstTry produced it, that Jira data is unchanged since collection, or any regulatory or compliance status.';
+const INTEGRITY_STATEMENT_V6 = 'Integrity and internal consistency, plus a signed coverage manifest whose authenticity depends on an independently obtained key fingerprint. A signature does not prove source completeness, Jira data accuracy, or any regulatory or compliance status.';
+const MANIFEST_NOTE_V6 = 'Signed coverage manifest (see coverage-signature.json). Authenticity requires an independently trusted key fingerprint; completeness of the source collection is not established by the signature.';
+const COVERAGE_FILES = ['coverage-manifest.json', 'coverage-signature.json'];
+const REQUIRED_SECTION_IDS = ['evidence', 'reviewScope', 'policyVersions', 'decisions', 'approvals', 'exceptions', 'remediation', 'verificationOutcomes', 'remediationHistory', 'auditExcerpt', 'chainLink', 'chainSegment'];
+const GENESIS = '0'.repeat(64);
 const MANIFEST_INTEGRITY_NOTE = 'Unsigned. Verifies integrity and internal consistency only; does not prove origin.';
 const COLLECTION_CONTEXTS = ['ADMIN_INITIATED', 'SCHEDULED_APP'];
 const RECORD_LISTS = { decisions: 'DECISION', approvals: 'APPROVAL', exceptions: 'EXCEPTION', remediation: 'REMEDIATION', verificationOutcomes: 'VERIFICATION' };
@@ -94,8 +99,8 @@ const parseEntry = (entries, name) => {
   if (b) { try { v = JSON.parse(b.toString('utf8')); } catch { v = null; } }
   return v;
 };
-function expectedV5(ent) {
-  const names = [...EXPECTED_V5_BASE];
+function expectedV5(ent, v6) {
+  const names = [...EXPECTED_V5_BASE, ...(v6 ? COVERAGE_FILES : [])];
   if (isObj(ent) && Array.isArray(ent.datasets)) for (const d of ent.datasets) if (isObj(d) && COVERAGE_DATASETS.includes(d.kind) && Number.isInteger(d.chunkCount) && d.chunkCount >= 0 && d.chunkCount <= 1000) { names.push(manifestPath(d.kind)); for (let i = 0; i < d.chunkCount; i++) names.push(chunkPath(d.kind, i)); }
   return [...new Set(names)].sort();
 }
@@ -278,6 +283,36 @@ function chainStatus(ent, runHash, fail) {
 }
 // Drift: a drift result cites two evidence descriptors by hash. Recomputing it needs BOTH descriptors in the pack and the drift engine; a format 5 pack carries the
 // descriptor of its own run only (evidence.json), and this verifier does not embed the drift engine. A drift result is therefore never reported as verified.
+// Chain SEGMENT (optional, hash-only except where a payload is carried): predecessor links, contiguous sequence, no duplicates, declared head/count/root, and the chain link must be inside it.
+// An entry without its payload is linked but its entry hash is not recomputable (counted, never claimed). Every failure code starts with CHAIN_.
+function verifyChainSegment(ent, fail) {
+  const seg = ent.chainSegment;
+  if (seg === undefined || seg === null) return { status: 'NOT_IN_PACK' };
+  const bad = (c, d) => fail(c, d);
+  if (!sameKeys(seg, ['entries', 'declaredHeadIndex', 'declaredHeadHash', 'declaredCount', 'startsAtGenesis', 'genesisPreviousHash']) || !Array.isArray(seg.entries) || seg.entries.length === 0 || !Number.isInteger(seg.declaredHeadIndex) || !HEX64.test(String(seg.declaredHeadHash)) || !Number.isInteger(seg.declaredCount) || typeof seg.startsAtGenesis !== 'boolean' || seg.genesisPreviousHash !== GENESIS) { bad('CHAIN_SEGMENT_INVALID', 'chain segment is malformed'); return { status: 'FAILED' }; }
+  const E = seg.entries; let recomputed = 0, linkOnly = 0; const idx = new Set(), hashes = new Set();
+  for (let i = 0; i < E.length; i++) {
+    const e = E[i];
+    if (!isObj(e) || !Number.isInteger(e.chainIndex) || e.chainIndex < 0 || !HEX64.test(String(e.previousHash)) || !HEX64.test(String(e.snapshotHash)) || !HEX64.test(String(e.chainHash)) || Object.keys(e).some((k) => !['chainIndex', 'previousHash', 'snapshotHash', 'chainHash', 'snapshotPayload'].includes(k))) { bad('CHAIN_SEGMENT_INVALID', 'entry ' + i + ' is malformed'); return { status: 'FAILED' }; }
+    if (idx.has(e.chainIndex) || hashes.has(e.chainHash)) bad('CHAIN_SEGMENT_DUPLICATE', 'entry ' + e.chainIndex + ' appears twice');
+    idx.add(e.chainIndex); hashes.add(e.chainHash);
+    if (i > 0) {
+      if (e.chainIndex !== E[i - 1].chainIndex + 1) bad('CHAIN_SEGMENT_SEQUENCE', 'index ' + e.chainIndex + ' does not follow ' + E[i - 1].chainIndex + ' (gap, reorder or omitted entry)');
+      if (e.previousHash !== E[i - 1].chainHash) bad('CHAIN_SEGMENT_LINK_BROKEN', 'entry ' + e.chainIndex + ' does not reference the hash of its predecessor (substituted or modified entry)');
+    }
+    if (e.snapshotPayload !== undefined) {
+      if (chash(e.snapshotPayload) !== e.snapshotHash || chash({ previousHash: e.previousHash, snapshotPayload: e.snapshotPayload }) !== e.chainHash) bad('CHAIN_ENTRY_HASH_MISMATCH', 'entry ' + e.chainIndex + ' hash is not derived from its previous hash and payload');
+      else recomputed++;
+    } else linkOnly++;
+  }
+  const first = E[0], last = E[E.length - 1];
+  if (last.chainIndex !== seg.declaredHeadIndex || last.chainHash !== seg.declaredHeadHash) bad('CHAIN_SEGMENT_HEAD_MISMATCH', 'segment ends before or differs from the declared head (truncated or substituted tail)');
+  if (seg.declaredCount !== E.length) bad('CHAIN_SEGMENT_COUNT_MISMATCH', 'declared count ' + seg.declaredCount + ' differs from ' + E.length + ' entries');
+  if (seg.startsAtGenesis && (first.chainIndex !== 0 || first.previousHash !== GENESIS)) bad('CHAIN_SEGMENT_ROOT_MISMATCH', 'segment declares the genesis root but does not start there (truncated head of chain)');
+  const cl = ent.chainLink;
+  if (cl && !E.some((e) => e.chainIndex === cl.chainIndex && e.chainHash === cl.entryHash)) bad('CHAIN_LINK_NOT_IN_SEGMENT', 'the chain link entry is not an entry of the segment');
+  return { status: 'SEGMENT_LINKS_VERIFIED', entries: E.length, entryHashesRecomputed: recomputed, entriesLinkOnly: linkOnly, boundary: seg.startsAtGenesis ? 'FROM_GENESIS' : 'TRUNCATED_BEFORE_FIRST_ENTRY', headIndex: seg.declaredHeadIndex, headHash: seg.declaredHeadHash };
+}
 function driftStatus(ent, manifest, fail) {
   const d = ent.driftResults;
   if (d === undefined) return { status: 'NOT_RECOMPUTABLE', reason: 'NO_DRIFT_RESULT_IN_PACK' };
@@ -342,7 +377,7 @@ function verifyEnterpriseChecks(entries, manifest, ev, ent, fail, out) {
   // Every field of the format 5 manifest is bound to something: unknown fields, a different generation time or schema, or a different note fail.
   if (!sameKeys(manifest, ['format', 'formatVersion', 'generatedAtUtc', 'evidenceSchema', 'coverageOverall', 'evidenceCanonicalSha256', 'enterpriseSchema', 'enterpriseCanonicalSha256', 'runContentSha256', 'datasets', 'files', 'integrityNote'])) fail('MALFORMED_MANIFEST', 'format 5 manifest has missing or unexpected fields');
   if (manifest.generatedAtUtc !== ev.generatedAtUtc || manifest.evidenceSchema !== ev.schema) bad('manifest generation time or evidence schema differs from evidence.json');
-  if (manifest.integrityNote !== MANIFEST_INTEGRITY_NOTE) bad('manifest integrity note differs');
+  if (manifest.integrityNote !== (manifest.formatVersion === 6 ? MANIFEST_NOTE_V6 : MANIFEST_INTEGRITY_NOTE)) bad('manifest integrity note differs');
   if (Array.isArray(manifest.files) && manifest.files.some(f => !sameKeys(f, ['path', 'bytes', 'sha256']))) fail('MALFORMED_MANIFEST', 'file entry has unexpected fields');
   if (!HEX64.test(String(manifest.enterpriseCanonicalSha256)) || sha256(canonicalJson(ent)) !== manifest.enterpriseCanonicalSha256) fail('ENTERPRISE_HASH_MISMATCH', 'canonical hash of enterprise.json differs from the manifest');
   if (manifest.enterpriseSchema !== ENTERPRISE_SCHEMA) bad('manifest enterpriseSchema differs');
@@ -401,6 +436,7 @@ function verifyEnterpriseChecks(entries, manifest, ev, ent, fail, out) {
   // chain link: compared with the run content hash; the chain entry is recomputed only when the pack carries its anchor (see chainStatus)
   if (ent.chainLink !== null && (!sameKeys(ent.chainLink, ['chainIndex', 'entryHash', 'runContentSha256']) || ent.chainLink.runContentSha256 !== runHash || !HEX64.test(String(ent.chainLink.entryHash)))) fail('CHAIN_LINK_MISMATCH', 'chain link does not name this run content hash');
   out.chain = chainStatus(ent, runHash, fail);
+  out.segment = verifyChainSegment(ent, fail);
   out.drift = driftStatus(ent, manifest, fail);
   // coverage limitations: the notices the evidence REQUIRES must be present (a pack cannot omit them)
   const need = new Set(['INTEGRITY_NOT_AUTHENTICITY', 'RECORD_SET_NOT_PROVEN_COMPLETE', 'CHAIN_NOT_RECOMPUTED_IN_PACK']);
@@ -413,7 +449,7 @@ function verifyEnterpriseChecks(entries, manifest, ev, ent, fail, out) {
   for (const id of need) if (!have.has(id)) fail('COVERAGE_NOTICE_MISSING', id);
   // integrity metadata
   const ig = ent.integrity;
-  if (!isObj(ig) || ig.authorship !== 'NOT_ATTESTED' || ig.claims !== 'INTEGRITY_AND_INTERNAL_CONSISTENCY_ONLY' || ig.statement !== INTEGRITY_STATEMENT) bad('integrity metadata is missing or claims more than integrity');
+  if (!isObj(ig) || ig.authorship !== 'NOT_ATTESTED' || ig.claims !== 'INTEGRITY_AND_INTERNAL_CONSISTENCY_ONLY' || ig.statement !== (manifest.formatVersion === 6 ? INTEGRITY_STATEMENT_V6 : INTEGRITY_STATEMENT)) bad('integrity metadata is missing or claims more than integrity');
   // report binds the enterprise hash
   const pdf = entries.get('report.pdf');
   if (pdf) { const t = pdf.toString('latin1'); if (!t.includes(manifest.enterpriseCanonicalSha256.slice(0, 32)) || !t.includes(manifest.enterpriseCanonicalSha256.slice(32))) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf does not state the enterprise section hash'); }
@@ -569,7 +605,7 @@ export const NOT_VERIFIED_FIELDS = Object.freeze([
 const fieldsFor = (version, enterpriseOut) => {
   const v = VERIFIED_FIELDS.filter(([id, from]) => from <= version && (id !== 'CHAIN_ENTRY_RECOMPUTED' || (enterpriseOut.chain && enterpriseOut.chain.status === 'ANCHOR_ENTRY_RECOMPUTED')) && (id !== 'REMEDIATION_HISTORY_SUBSET' || enterpriseOut.remediationHistory === true)).map(([id, , text]) => ({ id, text }));
   const nv = NOT_VERIFIED_FIELDS.filter(([id, from]) => from <= version && (id !== 'COMPLETENESS_ASSERTED_BY_PRODUCER' || version <= 3) && (id !== 'REMEDIATION_HISTORY_COMPLETENESS' || enterpriseOut.remediationHistory === true)).map(([id, , text]) => ({ id, text }));
-  if (version === 5) {
+  if (version >= 5) {
     const c = enterpriseOut.chain || { status: 'CHAIN_NOT_RECOMPUTED_IN_PACK', reason: 'no chain data' }, d = enterpriseOut.drift || { status: 'NOT_RECOMPUTABLE', reason: 'NO_DRIFT_RESULT_IN_PACK' };
     if (c.status !== 'ANCHOR_ENTRY_RECOMPUTED') nv.push({ id: 'CHAIN_LINK_ENTRY', code: c.status, text: 'Chain link: ' + c.reason + '.' });
     nv.push({ id: 'CHAIN_HISTORY', code: 'CHAIN_NOT_RECOMPUTED_IN_PACK', text: 'The hash chain as a whole: entries before the linked one are not in the pack and are not recomputed.' });
@@ -579,7 +615,100 @@ const fieldsFor = (version, enterpriseOut) => {
   return { verified: v, notVerified: nv };
 };
 
-export function verifyPack(buf) {
+// ---- format 6: signed coverage manifest (DECLARED_COVERAGE) and signature (AUTHENTICITY) ---------------------------------------------------------------------
+// Failure code families: DECLCOV_* (declared coverage), AUTH_* (signature/key), CHAIN_* (chain). Everything else is FILE_INTEGRITY.
+// The signed bytes are 'ft.sign.v1\n' + canonicalJson({purpose, formatVersion, scopeDigest, contentDigest, keyId}) (src/domain/enterprise/signingPurpose.ts).
+const SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
+const parseJsonEntry = (entries, name) => { try { const v = JSON.parse(entries.get(name).toString('utf8')); return isObj(v) ? v : null; } catch { return null; } };
+function verifyCoverage(entries, manifest, ev, ent, out, fail) {
+  const cm = parseJsonEntry(entries, 'coverage-manifest.json');
+  const bad = (c, d) => fail('DECLCOV_' + c, d);
+  out.coverageManifest = cm;
+  if (!cm || cm.schema !== 'ft.pack-coverage/1' || cm.formatVersion !== 6 || !sameKeys(cm, ['schema', 'formatVersion', 'generatedAtUtc', 'scope', 'scopeDigest', 'bindings', 'sections', 'pending', 'pinnedHeads', 'sourceCompleteness']) || !isObj(cm.scope) || !isObj(cm.bindings) || !Array.isArray(cm.sections) || !Array.isArray(cm.pinnedHeads) || !isObj(cm.pending)) { bad('MANIFEST_INVALID', 'coverage-manifest.json is missing or malformed'); return; }
+  if (cm.sourceCompleteness !== 'NOT_ESTABLISHED_BY_SIGNATURE') bad('MANIFEST_INVALID', 'sourceCompleteness statement differs');
+  if (cm.generatedAtUtc !== manifest.generatedAtUtc) bad('BINDING', 'generation instant differs from manifest.json');
+  if (!sameKeys(cm.scope, ['installationDigest', 'declaration']) || !HEX64.test(String(cm.scope.installationDigest)) || chash({ kind: 'ft.pack-scope/1', installationDigest: cm.scope.installationDigest, scope: cm.scope.declaration }) !== cm.scopeDigest) bad('SCOPE', 'scope declaration does not match its digest');
+  const b = cm.bindings, runHash = ent.run && ent.run.contentHash;
+  if (b.evidenceCanonicalSha256 !== manifest.evidenceCanonicalSha256 || b.enterpriseCanonicalSha256 !== manifest.enterpriseCanonicalSha256 || b.runContentSha256 !== runHash) bad('BINDING', 'coverage bindings differ from evidence/enterprise/run hashes');
+  const fd = chash({ kind: 'ft.pack-files/1', files: manifest.files.filter((f) => !COVERAGE_FILES.includes(f.path) && f.path !== 'manifest.json').map((f) => ({ path: f.path, bytes: f.bytes, sha256: f.sha256 })).sort((x, y) => (x.path < y.path ? -1 : 1)) });
+  if (b.filesDigest !== fd) bad('BINDING', 'a file of the pack differs from the set the signer declared (file replaced, added or removed)');
+  const ids = new Set();
+  for (const sct of cm.sections) {
+    if (!sameKeys(sct, ['id', 'status', 'reason', 'count', 'digest']) || typeof sct.id !== 'string' || !['PRESENT', 'ABSENT', 'UNKNOWN'].includes(sct.status) || typeof sct.reason !== 'string' || !Number.isInteger(sct.count)) { bad('MANIFEST_INVALID', 'a section declaration is malformed'); continue; }
+    if (ids.has(sct.id)) bad('MANIFEST_INVALID', 'duplicate section ' + sct.id);
+    ids.add(sct.id);
+    const ds = sct.id.startsWith('datasets.') ? (ent.datasets || []).find((d) => d.kind === sct.id.slice(9)) : null;
+    const actual = sct.id === 'evidence' ? { v: ev, h: manifest.evidenceCanonicalSha256, n: 1 } : ds ? { v: ds, h: ds.datasetHash, n: ds.totalCount } : (() => { const v = ent[sct.id]; return v === undefined || v === null ? { v: null } : { v, h: chash(v), n: Array.isArray(v) ? v.length : sct.id === 'auditExcerpt' || sct.id === 'chainSegment' ? (v.entries || []).length : sct.id === 'remediationHistory' ? (v.totals && v.totals.items) : sct.id === 'reviewScope' ? (v.campaignRecordIds || []).length : 1 }; })();
+    if (sct.status === 'PRESENT') {
+      if (actual.v === null || actual.v === undefined) bad('SECTION_LOST', 'declared section ' + sct.id + ' is PRESENT in the signed manifest but missing from the pack (removed after signing)');
+      else if (actual.h !== sct.digest || actual.n !== sct.count) bad('SECTION_MODIFIED', 'section ' + sct.id + ' differs from its declared digest or count');
+    } else if (actual.v !== null && actual.v !== undefined) bad('SECTION_CONTRADICTED', 'section ' + sct.id + ' is declared ' + sct.status + ' but content is present');
+  }
+  for (const id of REQUIRED_SECTION_IDS) if (!ids.has(id)) bad('SECTION_UNDECLARED', 'required section ' + id + ' is not declared');
+  for (const d of ent.datasets || []) if (!ids.has('datasets.' + d.kind)) bad('SECTION_UNDECLARED', 'dataset ' + d.kind + ' is not declared');
+  for (const id of ids) if (id.startsWith('datasets.') && !(ent.datasets || []).some((d) => 'datasets.' + d.kind === id)) bad('SECTION_LOST', 'declared dataset ' + id + ' is missing');
+  const seg = ent.chainSegment, ch = cm.pinnedHeads.find((h) => h && h.ledger === 'CHAIN');
+  if (seg && ch && (ch.head !== seg.declaredHeadHash || ch.count !== seg.declaredHeadIndex + 1)) bad('HEAD_MISMATCH', 'chain segment head differs from the pinned head in the signed manifest');
+  if (ch && !seg) bad('SECTION_LOST', 'a pinned chain head is declared but the chain segment is missing');
+  for (const h of cm.pinnedHeads) if (!isObj(h) || typeof h.ledger !== 'string' || !(h.head === null || HEX64.test(String(h.head))) || !Number.isInteger(h.count)) bad('MANIFEST_INVALID', 'a pinned head is malformed');
+  const pc = cm.pending;
+  if (!sameKeys(pc, ['auditPending', 'migrationPending']) || [pc.auditPending, pc.migrationPending].some((x) => !(x === null || (Number.isInteger(x) && x >= 0)))) bad('MANIFEST_INVALID', 'pending counts are malformed');
+  if (out.expectInstallation && cm.scope.installationDigest !== out.expectInstallation) bad('WRONG_INSTALLATION', 'the pack was issued for a different installation than expected');
+}
+const normFp = (x) => String(x).replace(/\s+/g, '').toLowerCase();
+function verifyAuthenticity(entries, manifest, cm, opts, fail) {
+  const sf = parseJsonEntry(entries, 'coverage-signature.json');
+  if (!sf || sf.schema !== 'ft.pack-coverage-signature/1') { fail('AUTH_SIGNATURE_FILE_INVALID', 'coverage-signature.json is missing or malformed'); return { status: 'SIGNATURE_INVALID' }; }
+  if (sf.status === 'UNSIGNED') return { status: 'NOT_SIGNED', reason: String(sf.reason) };
+  const bad = (st, d) => { fail('AUTH_' + st, d); return { status: st }; };
+  const sig = sf.signature;
+  if (sf.status !== 'SIGNED' || sf.purpose !== 'pack-coverage-v1' || sf.formatVersion !== 6 || !isObj(sig) || sig.purpose !== 'pack-coverage-v1' || sig.alg !== 'Ed25519' || !HEX64.test(String(sig.publicKey)) || !/^[0-9a-f]{128}$/.test(String(sig.value)) || !/^rk_[0-9a-f]{16}$/.test(String(sig.keyId)) || !HEX64.test(String(sig.fingerprint))) return bad('SIGNATURE_INVALID', 'signature record is malformed or for another purpose');
+  if (!cm) return bad('SIGNATURE_INVALID', 'no coverage manifest to authenticate');
+  if (sf.manifestDigest !== chash(cm)) return bad('SIGNATURE_INVALID', 'the coverage manifest is not the one that was signed (manifest replaced)');
+  if (sf.scopeDigest !== cm.scopeDigest) return bad('SIGNATURE_INVALID', 'signature scope digest differs from the manifest');
+  const fp = sha256(Buffer.from(sig.publicKey, 'hex'));
+  if (fp !== sig.fingerprint || sig.keyId !== 'rk_' + fp.slice(0, 16)) return bad('SIGNATURE_INVALID', 'key id or fingerprint does not derive from the embedded public key');
+  let good = false;
+  try { good = edVerify(null, Buffer.from('ft.sign.v1\n' + canonicalJson({ purpose: 'pack-coverage-v1', formatVersion: 6, scopeDigest: sf.scopeDigest, contentDigest: sf.manifestDigest, keyId: sig.keyId }), 'utf8'), createPublicKey({ key: Buffer.concat([SPKI_PREFIX, Buffer.from(sig.publicKey, 'hex')]), format: 'der', type: 'spki' }), Buffer.from(sig.value, 'hex')); } catch { good = false; }
+  if (!good) return bad('SIGNATURE_INVALID', 'signature does not verify (wrong purpose, substituted key or modified content)');
+  const base = { keyId: sig.keyId, fingerprint: fp, signedAtUtc: cm.generatedAtUtc };
+  const trusted = opts.trustedFingerprints || [];
+  if (trusted.length > 0 && !trusted.some((t) => { const n = normFp(t); return /^[0-9a-f]+$/.test(n) && n.length >= 32 && fp.startsWith(n); })) { fail('AUTH_KEY_NOT_TRUSTED', 'the signing key is not in the trusted fingerprint set'); return { status: 'KEY_NOT_TRUSTED', ...base }; }
+  const hist = Array.isArray(opts.keyHistory) ? opts.keyHistory : null;
+  let standing = 'KEY_NOT_REVOKED', revokedAtUtc = null;
+  if (hist) {
+    const e = hist.find((h) => h && h.keyId === sig.keyId);
+    if (!e) standing = 'KEY_UNKNOWN_IN_HISTORY';
+    else if (e.revokedAtUtc) { const at = Date.parse(e.revokedAtUtc), t = Date.parse(cm.generatedAtUtc); revokedAtUtc = e.revokedAtUtc; standing = e.revocationStrict || !Number.isFinite(t) || t >= at ? 'KEY_REVOKED' : 'VERIFIED_BUT_KEY_LATER_REVOKED'; }
+  }
+  if (standing === 'KEY_REVOKED') { fail('AUTH_KEY_REVOKED', 'the signing key was revoked at ' + revokedAtUtc + ' and the pack was signed at or after that instant (or the revocation is strict)'); return { status: 'KEY_REVOKED', ...base, revokedAtUtc }; }
+  if (trusted.length === 0) return { status: 'UNVERIFIED_KEY_PROVENANCE', ...base, note: 'signature is valid for the embedded key, but that key proves nothing about the issuer until its fingerprint is compared with an independently published value', keyStanding: standing, revokedAtUtc };
+  return { status: standing === 'VERIFIED_BUT_KEY_LATER_REVOKED' ? 'VERIFIED_BUT_KEY_LATER_REVOKED' : 'VERIFIED', ...base, keyStanding: standing, revokedAtUtc };
+}
+const DIM_RE = { CHAIN_INTEGRITY: /^CHAIN_/, DECLARED_COVERAGE: /^DECLCOV_/, AUTHENTICITY: /^AUTH_/ };
+function dimensionsOf(version, failures, out, opts, manifest) {
+  const has = (re) => failures.some((f) => re.test(f));
+  const fileFail = failures.some((f) => !Object.values(DIM_RE).some((re) => re.test(f)) && !/^STALE_PACK/.test(f));
+  const cm = out.coverageManifest;
+  const seg = out.segment || { status: 'NOT_IN_PACK' };
+  const chain = out.chain || { status: 'CHAIN_NOT_RECOMPUTED_IN_PACK' };
+  const ver = typeof version === 'number' ? version : null;
+  const authentic = ver === 6 ? out.authenticity : { status: 'NOT_SIGNED', reason: 'format ' + ver + ' packs are unsigned' };
+  const age = (() => { if (!manifest || !Number.isFinite(Date.parse(manifest.generatedAtUtc))) return { status: 'NOT_ASSESSED' }; const now = opts.now !== undefined ? Date.parse(opts.now) : Date.now(); const d = (now - Date.parse(manifest.generatedAtUtc)) / 86400000; const st = opts.maxAgeDays !== undefined && d > opts.maxAgeDays ? 'STALE' : 'AGE_REPORTED'; return { status: st, generatedAtUtc: manifest.generatedAtUtc, ageDays: Math.floor(d * 100) / 100, pinnedHeads: cm ? cm.pinnedHeads : null }; })();
+  const historical = ver !== null && ver < 6 ? 'Format ' + ver + ' pack: no signed coverage manifest; completeness of declared sections and authenticity cannot be checked (weaker guarantee, verified under the rules of its own version).' : null;
+  return {
+    FILE_INTEGRITY: { status: fileFail ? 'FAILED' : 'VERIFIED' },
+    CHAIN_INTEGRITY: { status: has(DIM_RE.CHAIN_INTEGRITY) ? 'FAILED' : seg.status === 'SEGMENT_LINKS_VERIFIED' ? 'SEGMENT_LINKS_VERIFIED' : chain.status, segment: seg, link: chain },
+    AUTHENTICITY: { ...authentic, ...(has(DIM_RE.AUTHENTICITY) && !String(authentic.status).match(/^(KEY_|SIGNATURE_)/) ? { status: 'FAILED' } : {}) },
+    DECLARED_COVERAGE: ver === 6 ? { status: has(DIM_RE.DECLARED_COVERAGE) ? 'FAILED' : 'VERIFIED', pending: cm ? cm.pending : null, scope: cm && cm.scope ? cm.scope.declaration : null } : { status: 'NOT_DECLARED', reason: historical },
+    SOURCE_COMPLETENESS: { status: 'NOT_ESTABLISHED_BY_SIGNATURE', note: 'Neither a hash nor a signature shows that every source record was collected.' },
+    ATTRIBUTION: { status: 'NOT_ESTABLISHED', note: 'Actors are pack-local labels; identity and entitlement are not attested.' },
+    FRESHNESS: age,
+    ...(historical ? { WEAKER_GUARANTEE: historical } : {}),
+  };
+}
+
+export function verifyPack(buf, opts = {}) {
   const { entries, failures } = readZip(buf);
   const fail = (code, detail) => failures.push(detail ? `${code}: ${detail}` : code);
   const enterpriseOut = {};
@@ -588,15 +717,15 @@ export function verifyPack(buf) {
     try { manifest = JSON.parse(entries.get('manifest.json').toString('utf8')); } catch { fail('MALFORMED_MANIFEST', 'manifest.json is not valid JSON'); }
   }
   const version = manifest && typeof manifest === 'object' && manifest !== null ? manifest.formatVersion : undefined;
-  const entObj = version === 5 ? parseEntry(entries, 'enterprise.json') : null;
-  const EXPECTED = version === 2 ? EXPECTED_V2 : version === 4 ? EXPECTED_V4 : version === 5 ? expectedV5(entObj) : EXPECTED_V3;
+  const entObj = version >= 5 ? parseEntry(entries, 'enterprise.json') : null;
+  const EXPECTED = version === 2 ? EXPECTED_V2 : version === 4 ? EXPECTED_V4 : version >= 5 ? expectedV5(entObj, version === 6) : EXPECTED_V3;
   for (const name of EXPECTED) if (!entries.has(name)) fail('MISSING_FILE', name);
   for (const name of entries.keys()) if (!EXPECTED.includes(name)) fail('UNEXPECTED_FILE', name);
   if (manifest) {
     if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) { fail('MALFORMED_MANIFEST', 'manifest is not an object'); manifest = null; }
   }
   if (manifest) {
-    if (manifest.format !== 'firsttry-evidence-pack' || (manifest.formatVersion !== 2 && manifest.formatVersion !== 3 && manifest.formatVersion !== 4 && manifest.formatVersion !== 5)) { fail('UNSUPPORTED_FORMAT', `${manifest.format} v${manifest.formatVersion}`); manifest = null; }
+    if (manifest.format !== 'firsttry-evidence-pack' || (manifest.formatVersion !== 2 && manifest.formatVersion !== 3 && manifest.formatVersion !== 4 && manifest.formatVersion !== 5 && manifest.formatVersion !== 6)) { fail('UNSUPPORTED_FORMAT', `${manifest.format} v${manifest.formatVersion}`); manifest = null; }
   }
   if (manifest) {
     if (!Array.isArray(manifest.files) || typeof manifest.evidenceCanonicalSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(manifest.evidenceCanonicalSha256)) { fail('MALFORMED_MANIFEST', 'files/evidenceCanonicalSha256 invalid'); manifest = null; }
@@ -657,25 +786,49 @@ export function verifyPack(buf) {
             else if (!t.includes(`${ev.accounts.total} accounts`) || !t.includes(`${ev.projects.total} projects.`)) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf figures differ from evidence.json');
             else if (version >= 4 && !(ev.collection.coverage && t.includes(`Coverage state: ${ev.collection.coverage.overall}`))) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf does not state the coverage state of evidence.json');
           }
-          if (version === 5) verifyEnterprise(entries, manifest, ev, entObj, fail, enterpriseOut);
+          if (version >= 5) verifyEnterprise(entries, manifest, ev, entObj, fail, enterpriseOut);
+          if (version === 6 && isObj(entObj)) { enterpriseOut.expectInstallation = opts.expectInstallation; try { verifyCoverage(entries, manifest, ev, entObj, enterpriseOut, fail); } catch { fail('DECLCOV_MANIFEST_INVALID', 'coverage could not be processed'); } enterpriseOut.authenticity = verifyAuthenticity(entries, manifest, enterpriseOut.coverageManifest, opts, fail); }
         }
       }
     }
   }
+  if (opts.requireSigned || (opts.trustedFingerprints || []).length > 0) { const st = version === 6 && enterpriseOut.authenticity ? enterpriseOut.authenticity.status : 'NOT_SIGNED'; if (st === 'NOT_SIGNED') fail('AUTH_REQUIRED_BUT_UNSIGNED', 'a signature or trusted key was demanded but this pack carries no signature (unsigned or historical format)'); }
+  if (opts.maxAgeDays !== undefined && manifest && Number.isFinite(Date.parse(manifest.generatedAtUtc)) && ((opts.now !== undefined ? Date.parse(opts.now) : Date.now()) - Date.parse(manifest.generatedAtUtc)) / 86400000 > opts.maxAgeDays) fail('STALE_PACK', 'pack is older than the allowed age');
   const ok = failures.length === 0 && manifest !== null && typeof version === 'number';
   // Fields are reported only for a pack that passed every check: a failed run claims nothing.
   return {
     ok: failures.length === 0, failures, evidenceSha256: manifest ? manifest.evidenceCanonicalSha256 : null, formatVersion: typeof version === 'number' ? version : null, integrityClaim: INTEGRITY_CLAIM,
-    fields: ok ? fieldsFor(version, enterpriseOut) : null, statuses: ok && version === 5 ? { drift: enterpriseOut.drift, chain: enterpriseOut.chain } : null,
+    dimensions: dimensionsOf(version, failures, enterpriseOut, opts, manifest), fields: ok ? fieldsFor(version, enterpriseOut) : null, statuses: ok && version >= 5 ? { drift: enterpriseOut.drift, chain: enterpriseOut.chain } : null,
   };
 }
 
 const isMain = process.argv[1] && import.meta.url === new URL(process.argv[1], 'file://').href || (process.argv[1] && process.argv[1].endsWith('verify.mjs'));
 if (isMain && !process.env.FT_VERIFY_NO_MAIN) {
-  const args = process.argv.slice(2), json = args.includes('--json'), path = args.find((a) => !a.startsWith('--'));
-  if (!path || args.some((a) => a.startsWith('--') && a !== '--json')) { console.error('Usage: node verify.mjs [--json] <evidence-pack.zip>'); process.exit(2); }
+  const args = process.argv.slice(2), json = args.includes('--json');
+  const VALUE = ['--trusted-key-fingerprint', '--trusted-keys', '--key-history', '--expect-installation', '--max-age-days', '--now'], FLAGS = ['--json', '--require-signed', '--require-authentic'];
+  const opts = { trustedFingerprints: [] }; let path = null; let usage = false; let requireAuthentic = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (VALUE.includes(a)) {
+      const v = args[++i]; if (v === undefined) { usage = true; break; }
+      try {
+        if (a === '--trusted-key-fingerprint') opts.trustedFingerprints.push(v);
+        else if (a === '--trusted-keys') { const j = JSON.parse(readFileSync(v, 'utf8')); const l = Array.isArray(j) ? j : j && j.fingerprints; if (!Array.isArray(l)) throw new Error('trusted keys file must be a JSON array of fingerprints or {"fingerprints":[...]}'); for (const f of l) opts.trustedFingerprints.push(typeof f === 'string' ? f : f && f.fingerprint); }
+        else if (a === '--key-history') { const j = JSON.parse(readFileSync(v, 'utf8')); opts.keyHistory = Array.isArray(j) ? j : j && j.keys; if (!Array.isArray(opts.keyHistory)) throw new Error('key history must be a JSON array or {"keys":[...]}'); }
+        else if (a === '--expect-installation') opts.expectInstallation = v;
+        else if (a === '--max-age-days') { opts.maxAgeDays = Number(v); if (!Number.isFinite(opts.maxAgeDays) || opts.maxAgeDays < 0) throw new Error('bad --max-age-days'); }
+        else if (a === '--now') { if (!Number.isFinite(Date.parse(v))) throw new Error('bad --now'); opts.now = v; }
+      } catch (e) { console.error('CANNOT_READ_OPTION: ' + a + ': ' + e.message); process.exit(2); }
+    } else if (a === '--require-signed') opts.requireSigned = true;
+    else if (a === '--require-authentic') { requireAuthentic = true; opts.requireSigned = true; }
+    else if (a.startsWith('--') && !FLAGS.includes(a)) { usage = true; break; }
+    else if (path === null) path = a; else usage = true;
+  }
+  if (!path || usage) { console.error('Usage: node verify.mjs [--json] [--trusted-key-fingerprint <hex>]... [--trusted-keys <file>] [--key-history <file>] [--expect-installation <digest>] [--require-signed] [--require-authentic] [--max-age-days <n>] [--now <iso>] <evidence-pack.zip>'); process.exit(2); }
   let buf; try { buf = readFileSync(path); } catch (e) { console.error('CANNOT_READ: ' + e.message); process.exit(2); }
-  const r = verifyPack(buf);
+  const r = verifyPack(buf, opts);
+  const authOk = !requireAuthentic || (r.dimensions && /^VERIFIED/.test(String(r.dimensions.AUTHENTICITY.status)));
+  if (!authOk && r.ok) { r.ok = false; r.failures.push('AUTH_NOT_VERIFIED: --require-authentic was given and AUTHENTICITY is ' + r.dimensions.AUTHENTICITY.status); }
   if (json) { console.log(JSON.stringify({ result: r.ok ? 'INTEGRITY_VERIFIED' : 'VERIFICATION_FAILED', ...r }, null, 2)); process.exit(r.ok ? 0 : 1); }
   if (r.ok) {
     console.log('INTEGRITY_VERIFIED');
@@ -688,10 +841,12 @@ if (isMain && !process.env.FT_VERIFY_NO_MAIN) {
     console.log('Not verified fields (not recomputed; nothing is claimed for them):');
     for (const f of r.fields.notVerified) console.log(' - ' + f.id + (f.code ? ' [' + f.code + ']' : '') + ': ' + f.text);
     console.log('');
+    if (r.dimensions) { console.log('Verification dimensions (reported separately):'); for (const [k, v] of Object.entries(r.dimensions)) console.log(' * ' + k + ': ' + (typeof v === 'string' ? v : v.status + (v.reason ? ' (' + v.reason + ')' : ''))); console.log(''); }
     console.log('Note: this verifies integrity and internal consistency only (files unmodified and mutually consistent). It does not prove who created the pack, that Jira data is unchanged, or any compliance status.');
     process.exit(0);
   }
   console.log('VERIFICATION_FAILED');
   for (const f of r.failures) console.log(' - ' + f);
+  if (r.dimensions) for (const [k, v] of Object.entries(r.dimensions)) console.log(' * ' + k + ': ' + (typeof v === 'string' ? v : v.status));
   process.exit(1);
 }
