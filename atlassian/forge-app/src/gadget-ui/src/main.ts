@@ -5060,7 +5060,7 @@ function wireDeleteStoredEvidence(): void {
   /** Keeps asking the server to continue while it reports bounded progress. */
   const settle = async (first: any): Promise<any> => {
     let r = first;
-    for (let i = 0; r?.status === 'IN_PROGRESS' && i < 60; i++) {
+    for (let i = 0; r?.status === 'IN_PROGRESS' && r?.phase !== 'AWAITING_SETTLE' && i < 60; i++) {   // R76: while storage listings settle the server asks the caller to WAIT; looping would only burn the read quota
       say(`Deleting… ${Number(r.deleted) || 0} removed so far.`);
       r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONTINUE' }, FT_UI_REQ_ID) as any;
     }
@@ -5072,6 +5072,7 @@ function wireDeleteStoredEvidence(): void {
     if (r?.status === 'DELETED') { say(`${String(r.note || 'Stored evidence deleted.')} Reload this page to refresh the dashboard.`); return; }
     if (r?.status === 'DELETED_IDENTIFIED') { say(`${String(r.reason || 'The identified records were deleted. It cannot be proven that nothing older remains.')} Reload this page to refresh the dashboard.`); return; }
     if (r?.status === 'TRANCHE_DELETED') { say(String(r.reason || 'The oldest part of the stored evidence was deleted. More remains.') + REVIEW_AGAIN); return; }
+    if (r?.status === 'IN_PROGRESS' && r?.phase === 'AWAITING_SETTLE') { say(String(r.reason || 'Deletion finished; waiting for storage listings to settle before the verification.')); resumeBtn.hidden = false; return; }
     if (r?.status === 'IN_PROGRESS') { say(`Deletion is still in progress (${Number(r.deleted) || 0} removed so far). Select "Resume deletion" to continue.`); resumeBtn.hidden = false; return; }
     if (r?.reasonCode === 'RECORDS_OUTSIDE_AUTHORISATION') { resumeBtn.hidden = true; say(`${String(r.reason || 'Some stored records were not part of what you authorised and were kept.')}${REVIEW_AGAIN}`); return; }
     if (r?.status === 'PARTIAL') { say(`${String(r.reason || 'Some stored evidence could not be deleted.')} Select "Resume deletion" to try again.`); resumeBtn.hidden = false; return; }

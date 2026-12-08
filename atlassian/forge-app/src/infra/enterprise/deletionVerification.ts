@@ -5,48 +5,90 @@
  * secret. Counts only. A family whose listing throws (or whose entity listing is unavailable) is reported as null = NOT ENUMERABLE, never as zero.
  * The `ftlock` entity is not enumerated: it holds only the coordination lease (no evidence) and is held by the operation itself while it runs (stated as a scope note).
  */
-import { listAllKeys, type KvStore } from '../../domain/enterprise/kvPort';
-import { DELETION_COVERAGE, GOVERNANCE_ENTITY_PREFIXES, KEY_FAMILIES, familyForKey, type KeyFamilyId } from '../../domain/enterprise/storageKeys';
+import { LIST_PAGE_SIZE, type KvStore } from '../../domain/enterprise/kvPort';
+import { DELETION_COVERAGE, GOVERNANCE_ENTITY_PREFIXES, KEY_FAMILIES, familyForKey, controlRecordKey, CONTROL_RECORD_NAMES, entitlementObservationKey, exlHeadKey, exlProgressKey, type KeyFamilyId } from '../../domain/enterprise/storageKeys';
 import { enumerateRunKeys } from '../../domain/enterprise/runKeys';
 import type { PopulationCounts } from '../../domain/enterprise/deletionReceipt';
+import { ALL_SECRET_KEYS, type EnumerationCoverage } from '../../domain/enterprise/deletionCoverage';
 import type { EnterpriseAuthorisation, EnterpriseRuntime } from './deletionWiring';
 
 const ENTITY_FAMILIES: ReadonlySet<KeyFamilyId> = new Set(['JOB_ENTITY', 'CONTROL_RECORD']);
 export const RECEIPT_SCOPE_NOTES: readonly string[] = Object.freeze([
   'ftlock (coordination lease entity) is not enumerated: it holds no evidence and is held by the deletion itself while it runs.',
   'Keys outside every registered family and legacy pattern cannot be discovered by prefix and are not covered.',
+  'Legacy status-ledger, first-run and installation-marker keys are outside the deletion tool by an earlier decision (see the storage registry).',
 ]);
 
 /** Point-read at most this many listed keys per family in the AFTER pass: a listing is eventually consistent and may report a key that no longer exists (a ghost); a key whose strict read is absent is not counted. Above the bound the raw listing count is used. */
 const GHOST_CHECK_MAX = 200;
-async function count(kv: KvStore, prefix: string, max: number, verifyListed: boolean): Promise<number | null> {
+export interface Counted { n: number | null; coverage: EnumerationCoverage }
+/** Lists `prefix` to exhaustion (every cursor followed). Stops at `max` keys and reports ENUMERATED_PAGE_LIMIT (a LOWER bound, never an empty family); a throwing listing is NOT_ENUMERABLE. */
+async function count(kv: KvStore, prefix: string, max: number, verifyListed: boolean): Promise<Counted> {
   try {
-    const keys = await listAllKeys(kv, prefix, max);
-    if (!verifyListed || keys.length === 0 || keys.length > GHOST_CHECK_MAX) return keys.length;
+    const keys: string[] = []; let cursor: string | null = null; let limited = false;
+    do { const p = await kv.list(prefix, cursor, LIST_PAGE_SIZE); keys.push(...p.keys); cursor = p.nextCursor; if (keys.length >= max && cursor) { limited = true; break; } } while (cursor);
+    if (limited) return { n: keys.length, coverage: 'ENUMERATED_PAGE_LIMIT' };
+    if (!verifyListed || keys.length === 0 || keys.length > GHOST_CHECK_MAX) return { n: keys.length, coverage: 'ENUMERATED_COMPLETE' };
     let present = 0; for (const k of keys) { try { if ((await kv.get(k)) !== undefined) present++; } catch { present++; } }
-    return present;
-  } catch { return null; }
+    return { n: present, coverage: 'ENUMERATED_COMPLETE' };
+  } catch { return { n: null, coverage: 'NOT_ENUMERABLE' }; }
+}
+
+/** Number of secret keys (of every secret family) that still read back as present (direct point reads; secret storage is not listable). null = a read failed. */
+export async function countSecretsPresent(rt: Pick<EnterpriseRuntime, 'secrets'>, o: { excludeSigningKey?: boolean } = {}): Promise<{ checked: number; present: number } | null> {
+  const f = rt.secrets?.secretsPresent; if (typeof f !== 'function') return null;
+  try { return await f.call(rt.secrets, o); } catch (secretsReadError) {
+    void secretsReadError; return null;   // null is NOT 'zero present': the caller reports the secrets as not verifiable (SECRETS_NOT_VERIFIED)
+  }
 }
 
 export async function enumeratePopulation(rt: Pick<EnterpriseRuntime, 'kv' | 'entityListing' | 'secrets'>, opts: { max?: number; verifyListed?: boolean } = {}): Promise<PopulationCounts> {
-  const max = opts.max ?? 50_000; const vl = opts.verifyListed === true; const families: Record<string, number | null> = {};
-  for (const f of Object.keys(KEY_FAMILIES) as KeyFamilyId[]) families[f] = ENTITY_FAMILIES.has(f) && !rt.entityListing ? null : await count(rt.kv, KEY_FAMILIES[f].prefix, max, vl);
+  const max = opts.max ?? 50_000; const vl = opts.verifyListed === true; const families: Record<string, number | null> = {}; const coverage: Record<string, EnumerationCoverage> = {};
+  const put = (label: string, c: Counted) => { families[label] = c.n; coverage[label] = c.coverage; };
+  for (const f of Object.keys(KEY_FAMILIES) as KeyFamilyId[]) put(f, ENTITY_FAMILIES.has(f) && !rt.entityListing ? { n: null, coverage: 'NOT_ENUMERABLE' } : await count(rt.kv, KEY_FAMILIES[f].prefix, max, vl));
   const used = new Map<string, number>();
   for (const p of GOVERNANCE_ENTITY_PREFIXES) {
     const base = `FTGOV_CELLS:${familyForKey(`${p}x`) ?? 'UNREGISTERED'}`; const n = (used.get(base) ?? 0) + 1; used.set(base, n);
-    families[n === 1 ? base : `${base}#${n}`] = rt.entityListing ? await count(rt.kv, p, max, vl) : null;
+    put(n === 1 ? base : `${base}#${n}`, rt.entityListing ? await count(rt.kv, p, max, vl) : { n: null, coverage: 'NOT_ENUMERABLE' });
   }
   for (const row of DELETION_COVERAGE) {
     if (row.source !== 'EXISTING_EVIDENCE') continue;
     const label = `LEGACY:${row.pattern}`;
-    if (row.match === 'PREFIX') families[label] = await count(rt.kv, row.pattern, max, vl);
-    else { try { families[label] = (await rt.kv.get(row.pattern)) === undefined ? 0 : 1; } catch { families[label] = null; } }
+    if (row.match === 'PREFIX') put(label, await count(rt.kv, row.pattern, max, vl));
+    else { try { families[label] = (await rt.kv.get(row.pattern)) === undefined ? 0 : 1; coverage[label] = 'DIRECT_KEY_VERIFIED'; } catch { families[label] = null; coverage[label] = 'NOT_ENUMERABLE'; } }
   }
-  if (rt.secrets) { const p = rt.secrets.installSecretPresent; families.INSTALL_SECRET = typeof p === 'function' ? await p().then((b) => (b ? 1 : 0), () => null) : null; }
-  return { families };
+  if (rt.secrets) {
+    const p = rt.secrets.installSecretPresent;
+    families.INSTALL_SECRET = typeof p === 'function' ? await p().then((b) => (b ? 1 : 0), () => null) : null; coverage.INSTALL_SECRET = typeof p === 'function' && families.INSTALL_SECRET !== null ? 'DIRECT_KEY_VERIFIED' : 'NOT_ENUMERABLE';
+    // Derived secrets only (actor secret, keyed-reference generations): the receipt signing key is created BY the operation, so counting it would read as growth; it is verified separately (VerificationBlock).
+    const sp = await countSecretsPresent({ secrets: rt.secrets }, { excludeSigningKey: true });
+    families.SECRETS_DERIVED = sp === null ? null : sp.present; coverage.SECRETS_DERIVED = sp === null ? 'NOT_ENUMERABLE' : 'DIRECT_KEY_VERIFIED';
+  }
+  return { families, coverage };
 }
 
 /** Number of keys still present for the runs a selective deletion authorised (null = not enumerable). */
 export async function countAuthorisedRunKeys(rt: Pick<EnterpriseRuntime, 'kv'>, auth: Pick<EnterpriseAuthorisation, 'runIds'>): Promise<number | null> {
-  try { let n = 0; for (const id of auth.runIds) n += (await enumerateRunKeys(id, rt.kv)).keys.length; return n; } catch { return null; }
+  try { let n = 0; for (const id of auth.runIds) n += (await enumerateRunKeys(id, rt.kv)).keys.length; return n; } catch (enumerationError) {
+    void enumerationError; return null;   // null = not enumerable (never read as zero); the receipt lists it as a limitation
+  }
 }
+
+/** Deterministic singleton keys of the registered families (derived, never listed): the control records, the exception-ledger head and progress, the entitlement observation. Read directly; absent after deletion. */
+export const fixedKnownKeys = (): string[] => [...CONTROL_RECORD_NAMES.map((n) => controlRecordKey(n)), exlHeadKey(), exlProgressKey(), entitlementObservationKey()];
+
+/**
+ * DIRECT VERIFICATION: point-reads (strongly consistent) every key in `keys` from `from`, within the deadline, in parallel chunks. A listing may omit a key or lag; a `get` cannot. Returns the keys
+ * that are STILL PRESENT, how many were checked and the next index (== keys.length when finished). A read that throws counts as present (never as absent).
+ */
+export async function directVerifyKeys(kv: Pick<KvStore, 'get'>, keys: readonly string[], opts: { from?: number; deadlineMs?: number; chunk?: number; /** At most this many reads in this call (the platform limits requests per second; the caller resumes from `next`). */ maxKeys?: number } = {}): Promise<{ checked: number; present: string[]; next: number }> {
+  const chunk = opts.chunk ?? 50; const deadline = opts.deadlineMs ?? Number.POSITIVE_INFINITY; let i = opts.from ?? 0; const present: string[] = []; let checked = 0;
+  const stop = opts.maxKeys === undefined ? keys.length : Math.min(keys.length, i + opts.maxKeys);
+  while (i < stop && Date.now() <= deadline) {
+    const slice = keys.slice(i, Math.min(i + chunk, stop));
+    const vals = await Promise.all(slice.map(async (k) => { try { return (await kv.get(k)) !== undefined; } catch { return true; } }));
+    slice.forEach((k, j) => { if (vals[j]) present.push(k); }); checked += slice.length; i += slice.length;
+  }
+  return { checked, present, next: i };
+}
+void ALL_SECRET_KEYS;

@@ -45,7 +45,11 @@ async function deleteAll(w: any, maxCalls = 80) {
   const p: any = (await w.runAsync(() => call({ action: 'PREVIEW' }))).value;
   expect(p.status).toBe('PREVIEW');
   let r: any = (await w.runAsync(() => call({ action: 'CONFIRM', confirmationToken: p.confirmationToken, typedConfirmation: 'DELETE' }))).value;
-  for (let i = 0; r.status === 'IN_PROGRESS' && i < maxCalls; i++) r = (await w.runAsync(() => call({ action: 'CONTINUE' }))).value;
+  // R76: verification re-reads every deleted key (direct reads), so a very large deletion can reach the per-minute read quota (the platform error is thrown by the storage layer, as before): the administrator waits a minute and resumes.
+  for (let i = 0; (r === undefined || r.status === 'IN_PROGRESS' || r.reasonCode === 'LOCK_UNAVAILABLE') && i < maxCalls; i++) {
+    if (r === undefined || r.reasonCode === 'LOCK_UNAVAILABLE' || r.retryAfterSeconds === 60) await w.runAsync(() => w.clock.sleep(61_000));
+    r = (await w.runAsync(() => call({ action: 'CONTINUE' }))).value;
+  }
   return { p, r };
 }
 const entityHas = (w: any, k: string) => w.kvs.entityRaw('ftjob', k) !== undefined;

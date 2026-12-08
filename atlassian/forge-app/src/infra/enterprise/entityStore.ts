@@ -106,4 +106,15 @@ export function entityKeyOf(logicalKey: string): { family: 'JOB_ENTITY' | 'CONTR
   return null;
 }
 export const logicalKeyOfJobEntity = (entityKey: string): string | null => (entityKey.startsWith('job:') ? `${KEY_FAMILIES.JOB_ENTITY.prefix}${entityKey.slice(4)}` : null);
+/**
+ * R76 ROOT-CAUSE FIX (found while proving that scheduled processing cannot recreate deleted data). The `ftjob` entity holds records under TWO key layouts: the EntityStore layout above (`job:<id>`, `control` / `flags` /
+ * `roles`; role store) and the Lane 2 `EntityJobStore` layout, which stores each record under its LOGICAL key (`ft:gov:v1:ejob:<id>`, `ft:gov:v1:ectl:installation`, `ft:gov:v1:ectl:flags`). The deletion tool and the
+ * verification only knew the first layout, so after "complete deletion" the collection jobs and the kill-switch / schedule opt-in flags of a real installation SURVIVED (the opt-in stayed ON) while the receipt
+ * counted the families as empty. Every entity key a logical key may be stored under; get tries them in order, delete removes all, listing maps both back to the logical key.
+ */
+export function entityKeysOf(logicalKey: string): string[] { const e = entityKeyOf(logicalKey); return e ? [e.entityKey, logicalKey] : []; }
+export function logicalKeyOfEntityKey(entityKey: string): string | null {
+  const j = KEY_FAMILIES.JOB_ENTITY.prefix, c = KEY_FAMILIES.CONTROL_RECORD.prefix;
+  return logicalKeyOfJobEntity(entityKey) ?? ((entityKey.startsWith(j) && entityKey.length > j.length) || (entityKey.startsWith(c) && entityKey.length > c.length) ? entityKey : null);
+}
 export const CONTROL_LOGICAL_KEYS: readonly string[] = Object.freeze(Object.keys(CONTROL_ENTITY_KEY).map((n) => `${KEY_FAMILIES.CONTROL_RECORD.prefix}${n}`));

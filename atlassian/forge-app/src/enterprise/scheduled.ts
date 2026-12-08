@@ -11,6 +11,7 @@ import { kvs, Filter, FilterConditions } from '@forge/kvs';
 import { randomBytes } from 'crypto';
 import { forgeCollectionPorts } from '../infra/enterprise/collectionForge';
 import { createForgeGovernanceStore } from '../infra/enterprise/governanceStore';
+import { fencedKvs } from '../infra/enterprise/deletionFence';
 import { createCampaignKv } from '../infra/enterprise/campaignKv';
 import { createEphemeralSealingKeyProvider, createInvocationSealer } from '../infra/enterprise/sealer';
 import { normalizeInstallation } from '../domain/enterprise/assurance/authorize';
@@ -49,7 +50,7 @@ export const composeMaintenance = (ports: CollectionPorts, context: unknown, gov
   const privacy = () => privacyMaintenanceStep({ erasure: { store: governance, kv: ports.kv, links: createActorLinkStore(ports.kv), clock: ports.clock, random: (n: number) => Uint8Array.from(randomBytes(n)) } });   // R76 B: FREE_FLOOR resume of an interrupted identity erasure
   return runPumpMaintenance({ privacy, system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, verificationPolicy: currentVerificationPolicy, hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
 };
-const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
+const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
 
 /** R76: the licence fallback is attached here and only here, and only when the build switch is on (off in production: `withLicenceFallback` then returns the ports unchanged). It must run before the pump gate, so it wraps the ports, ahead of `composeMaintenance`. */
 export const composePorts = async (context: unknown): Promise<CollectionPorts> =>
