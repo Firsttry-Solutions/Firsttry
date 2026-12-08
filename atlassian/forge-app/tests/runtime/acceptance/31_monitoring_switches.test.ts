@@ -79,7 +79,9 @@ describe('R76 switch model: administrator-controlled, versioned, audited, readab
     const na = makeAcceptance({ probe: 'NOT_ADMIN' } as never); const w0 = na.rt.writes();   // unauthorised: not an administrator, no identity, or licence inactive -> refused before any effect
     expect(await na.call('ft_setCollectionFlags_v1', { expectedVersion: 0, features: { briefingGeneration: false } })).toMatchObject({ ok: false, status: 'FORBIDDEN' });
     expect(await na.call('ft_setCollectionFlags_v1', { expectedVersion: 0, features: { briefingGeneration: false } }, { accountId: null })).toMatchObject({ ok: false }); expect(na.rt.writes() - w0, 'nothing written by a refused change').toBe(0);
-    const a = fresh(); expect(await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, features: { briefingGeneration: false } }, { license: LICENSE.inactive })).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED' });
+    // R76f: an inactive licence cannot ACTIVATE premium monitoring (refused, nothing changed) but may REDUCE it (see the dedicated licence-state test in monitoringConfigR76f.test.ts)
+    const lic = fresh(); expect(await lic.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true }, { license: LICENSE.inactive })).toMatchObject({ ok: false, code: 'LICENSE_REQUIRED' });
+    const a = fresh();
     expect((await monitoring(a)).features.every((f: any) => f.enabled), 'a refused change did not alter any switch').toBe(true);
     let m = await monitoring(a); expect(m.masterEnabled).toBe(false); expect(m.features.map((f: any) => [f.key, f.enabled])).toEqual(FEATURE_SWITCHES.map((k) => [k, true])); expect(m.features.every((f: any) => f.label && f.detail)).toBe(true);
     const r = await flagSet(a, { features: { briefingGeneration: false } });
@@ -179,7 +181,8 @@ describe('R76 failure visibility, quota, pagination, fairness, backlog, concurre
     let m = await monitoring(a); let h = m.steps.find((s: any) => s.step === 'H.reconcileRemediationHistory');
     expect(h).toMatchObject({ state: 'FAILING', code: 'HISTORY_RECONCILE_FAILED', failures: 1, essential: true }); expect(h.lastSuccessAtUtc, 'last success of the earlier pump is kept').toBeTruthy();
     expect(JSON.stringify(m.steps)).not.toMatch(/not json|rvw_|fsc_/);   // codes only, no data
-    await a.rt.world.advance(HOUR); must(await shipped(a)); m = await monitoring(a); h = m.steps.find((s: any) => s.step === 'H.reconcileRemediationHistory'); expect(h.failures).toBe(2);
+    await a.rt.world.advance(HOUR); must(await shipped(a)); m = await monitoring(a); h = m.steps.find((s: any) => s.step === 'H.reconcileRemediationHistory'); expect(h.failures, 'R76f: a repeat of the same failure inside the coalescing window is not rewritten but stays visible').toBe(1);
+    await a.rt.world.advance(7 * HOUR); must(await shipped(a)); m = await monitoring(a); h = m.steps.find((s: any) => s.step === 'H.reconcileRemediationHistory'); expect(h.failures, 'a later recorded observation raises the count; firstFailed is kept').toBe(2);
     // repaired: the next pump clears it
     await gov.transact([{ key: remediationLinkKey(subj(9)), expectVersion: 1, value: canonicalJson(ev(0, 1, subj(9))) }]);
     await a.rt.world.advance(HOUR); const fixed = must(await shipped(a)); expect(stepOf(fixed, 'H.reconcileRemediationHistory').status).not.toBe('FAILED');

@@ -23,7 +23,7 @@ import { sha256Hex } from '../../domain/enterprise/canonical';
 import type { AuditEvent, Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { classifyEntitlement, readLicenseFromRequest } from '../../domain/enterprise/entitlement';
-import { noteLicenceContext } from './pumpStatus';
+import { clearLicenceContext, noteLicenceContext } from './pumpStatus';
 import { scheduledRunGate, skippedUnlicensedLedgerEntry } from '../../domain/enterprise/assurance/licensing';
 import { requestCollection, releaseActiveSlot, type AdmissionDeps, type DatasetPlanLite } from '../../domain/enterprise/collection/admission';
 import { buildRunLedgerRecord, assignSlot, analyzeRunLedger, ledgerHeads, isSlotDue, latestSlotStart, slotIdOf, DEFAULT_SCHEDULE_CONFIG, LEDGER_VALIDATORS, type RunLedgerPayload, type SchedulerHealth } from '../../domain/enterprise/collection/scheduling';
@@ -78,6 +78,8 @@ export interface SchedulePumpReport {
   readonly maintenance?: ReadonlyArray<{ step: string; status: string; detail: string }>;
   /** R76d: the scheduled context carried no licence value; paid scheduled work was skipped and the status record shows LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT (RECORD_FAILED = the disclosure itself could not be written; never hidden). */
   readonly licenceContext?: 'ABSENT_RECORDED' | 'ABSENT_UNCHANGED' | 'ABSENT_RECORD_FAILED';
+  /** R76f: a licence value was seen in the scheduled context: the recorded condition was RECOVERED (cleared), or the recovery write failed (the condition stays visible and is retried next pump). */
+  readonly licenceContextRecovery?: 'RECOVERED' | 'RECOVERY_FAILED';
 }
 const report = (o: PumpOutcomeName, extra: Partial<SchedulePumpReport> = {}): SchedulePumpReport => ({ outcome: o, woken: 0, expired: 0, admission: null, slot: null, health: null, ledgerRecords: 0, queueBlocked: false, audit: [], ...extra });
 const iso = (ms: number): string => new Date(ms).toISOString();
@@ -174,6 +176,9 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   if (!flags.collectionEnabled) return essentialOnly('KILL_SWITCH');
   if (!flags.scheduleEnabled) return essentialOnly('NOT_OPTED_IN');
 
+  // R76f: a licence value in the scheduled context (any state) is the RECOVERY of LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT: one status read, a write only when the condition is recorded. A failure here leaves the condition visible.
+  let recovery: SchedulePumpReport['licenceContextRecovery'];
+  if (d.licenseRaw !== undefined) { try { recovery = (await clearLicenceContext(d.kv, now)) === 'RECOVERED' ? 'RECOVERED' : undefined; } catch { recovery = 'RECOVERY_FAILED'; } }   // the condition then simply stays unresolved and visible
   const gate = scheduledRunGate({ serverContext: { license: d.licenseRaw }, nowMs: now, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 }, freshness });
   // R76: a stale-but-active licence (reason LICENCE_STALE) may continue previously authorised work but never starts new paid work (licenceFreshness.ts): the pump carries on below with
   // no new admission, and maintenance receives state UNKNOWN so every PAID step is skipped while the free-floor steps still run.
@@ -185,7 +190,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
     // R76: licence lapse stops PAID work only. The free-floor integrity steps (history reconciliation, draft recovery, exception expiry) still run: runPumpMaintenance skips every PAID step on this state.
     // No collection is admitted, no job is woken, no Jira call is made on this path.
     const maintenance = d.maintenance ? await d.maintenance(assessment.state, { optedIn: true, features }) : undefined;
-    return report('UNLICENSED', { ...(maintenance ? { maintenance } : {}), ...(licenceContext ? { licenceContext } : {}) });
+    return report('UNLICENSED', { ...(maintenance ? { maintenance } : {}), ...(licenceContext ? { licenceContext } : {}), ...(recovery ? { licenceContextRecovery: recovery } : {}) });
   }
 
   const audit: AuditEvent[] = [];
@@ -255,5 +260,5 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   }
   // Recommended ledger records (INTERRUPTED, MISSED_SLOT) are applied AFTER admission and never for the slot admitted now: a first run after opt-in must not be pre-empted by a MISSED record.
   for (const r of health.recommended) if (r.slotStartUtc !== slot && (await ledger.append(r.slotStartUtc, r.status, { reason: r.reason }))) ledgerRecords++;
-  return report('RAN', { woken: events.length, expired, admission, slot, health, ledgerRecords, queueBlocked, audit, ...(maintenance ? { maintenance } : {}) });
+  return report('RAN', { woken: events.length, expired, admission, slot, health, ledgerRecords, queueBlocked, audit, ...(maintenance ? { maintenance } : {}), ...(recovery ? { licenceContextRecovery: recovery } : {}) });
 }
