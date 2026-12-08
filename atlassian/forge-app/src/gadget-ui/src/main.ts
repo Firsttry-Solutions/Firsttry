@@ -362,6 +362,7 @@ import { renderReview } from './components/ReviewPanel';
 import { renderReviewToolbar } from './components/ReviewToolbar';
 import { renderRemediationSection } from './components/RemediationSection';
 import { wirePrivacyErasure } from './privacyErasure';
+import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
 import { renderFirstRun } from './components/FirstRunPanel';
 import { runExport, webHasher } from './components/ExportAction';
 
@@ -3538,6 +3539,41 @@ async function proceedWithBoot() {
                 };
                 _rvHost.appendChild(_rvOut);
                 _ftEclMount.appendChild(_rvHost);
+                // R76c: evaluation-policy update notice for administrators (render only; the server decides whether a notice exists, what is missing, who may confirm). Hidden when there is nothing to say.
+                try {
+                    const _puText = (r: any, fallback: string): string => String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.message && r.message !== r.code ? r.message : (r.reasons && r.reasons[0]) || r.code))) || fallback);
+                    const _puLoad = async (preview: boolean) => {
+                        const n = await safeInvoke('ft_getPolicyUpgradeNotice_v1', {}, FT_UI_REQ_ID);
+                        if (!(n && n.ok && n.data)) { _pu.showNotice(null); return; }
+                        _pu.showNotice(n.data);
+                        if (preview || (n.data as any).noticeState === 'AVAILABLE') { const p = await safeInvoke('ft_getPolicyUpgradePreview_v1', {}, FT_UI_REQ_ID); _pu.showPreview(p && p.ok ? p.data : null); }
+                    };
+                    const _pu = renderPolicyUpgradePanel({
+                        onPreview: () => { void _puLoad(true).catch(() => { _pu.showOutcome('The policy update could not be read.'); }); },
+                        onAccept: (expectedSelection, offeredPolicyHash) => {
+                            void (async () => {
+                                const r = await safeInvoke('ft_acceptPolicyUpgrade_v1', { expectedSelection, offeredPolicyHash }, FT_UI_REQ_ID);
+                                if (r && r.ok && r.data) {
+                                    const ra = (r.data as any).reassessment; const p = (r.data as any).policy;
+                                    const re = ra && ra.status === 'RECORDED' ? ` The stored collection was re-assessed as a new assessment: ${Number(ra.findings) || 0} finding(s).` : ' The next collection is assessed under the new version.';
+                                    _pu.showOutcome(`Evaluation policy upgraded to version ${p ? Number(p.version) : ''}. Earlier assessments are unchanged.${re}`);
+                                } else _pu.showOutcome(_puText(r, 'The upgrade could not be completed. Nothing was changed.'));
+                                await _puLoad(false);
+                            })().catch(() => { _pu.showOutcome('The upgrade could not be completed. Nothing was changed.'); });
+                        },
+                        onDecline: (expectedSelection, offeredPolicyHash) => {
+                            void (async () => {
+                                const r = await safeInvoke('ft_declinePolicyUpgrade_v1', { expectedSelection, offeredPolicyHash }, FT_UI_REQ_ID);
+                                _pu.showOutcome(r && r.ok ? 'Your selected policy is kept. This update is not announced again until a newer FirstTry policy is available.' : _puText(r, 'The decision could not be recorded.'));
+                                await _puLoad(false);
+                            })().catch(() => { _pu.showOutcome('The decision could not be recorded.'); });
+                        },
+                    });
+                    _ftEclMount.insertBefore(_pu.root, _rvHost);
+                    void _puLoad(false).catch(() => { _pu.showNotice(null); });
+                } catch (puErr: any) {
+                    console.info('[FT_PROOF] UI_POLICY_UPGRADE_NOT_RENDERED=1');
+                }
                 void _loadToolbar().catch(() => { _rvHost.replaceChildren(_rvOut); });
                 // The snapshot control (resumable read): pressing it again continues a paused read.
                 const _snBtn = document.createElement('button');

@@ -99,7 +99,7 @@ export async function evaluateCommittedRun(i: { kv: KvStore; clock: Clock; runId
   const risk = assessRisks(resolved.policy, assessmentOf(cur));
   const pol = createGovernanceRecord({
     kind: 'POLICY_EVAL', idempotencyKey: deriveIdempotencyKey('POLICY_EVAL', ['run', i.runId]), createdAtUtc: nowIso, actor: NO_ACTOR,
-    payload: { event: 'POLICY_EVALUATION', runId: i.runId, context: cur.ref.collectionContext, policyId: risk.evaluation.policyId, policyVersion: risk.evaluation.policyVersion, policySource: resolved.source, policySelectionSeq: resolved.selectionSeq, policySelectionHash: resolved.selectionHash, policyFallbackReason: resolved.fallbackReason, evaluationHash: risk.evaluation.evaluationHash,
+    payload: { event: 'POLICY_EVALUATION', runId: i.runId, context: cur.ref.collectionContext, policyId: risk.evaluation.policyId, policyVersion: risk.evaluation.policyVersion, policyHash: risk.evaluation.policyHash, policySource: resolved.source, policySelectionSeq: resolved.selectionSeq, policySelectionHash: resolved.selectionHash, policyFallbackReason: resolved.fallbackReason, evaluationHash: risk.evaluation.evaluationHash,
       ruleStatuses: risk.evaluation.results.map((r) => ({ ruleId: r.ruleId, outcome: r.outcome, reason: r.reason })), findings: risk.findings.length, notEvaluated: risk.notEvaluated.length, projectsNotEvaluated: risk.projectsNotEvaluated.length } as never,
   });
   if (!pol.ok) throw new Error(`EVALUATION_RECORD_INVALID:${pol.errors[0]}`);

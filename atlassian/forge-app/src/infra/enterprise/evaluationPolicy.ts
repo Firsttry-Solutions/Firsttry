@@ -27,13 +27,18 @@ export async function readCurrentSelection(kv: KvStore): Promise<SelectionRead> 
   return { status: 'OK', selection: v.value };
 }
 
+/** The latest default policy of THIS build: every rule of the current catalogue at its current version (fixed creation time, so its digest changes only when the rule set does). */
+export function latestDefaultPolicy(): PolicyVersion {
+  const p = createRiskPolicy({ policyId: DEFAULT_EVALUATION_POLICY_ID, createdAtUtc: '2026-12-01T00:00:00.000Z' }, null);
+  if (!p.ok) throw new Error('EVALUATION_POLICY_INVALID');
+  return p.value;
+}
+
 export interface ResolvedEvaluationPolicy { policy: PolicyVersion; source: 'DEFAULT' | 'AUTHORED'; selectionSeq: number | null; selectionHash: string | null; fallbackReason: string | null }
 
 export async function resolveEvaluationPolicy(kv: KvStore): Promise<ResolvedEvaluationPolicy> {
   const def = (reason: string | null): ResolvedEvaluationPolicy => {
-    const p = createRiskPolicy({ policyId: DEFAULT_EVALUATION_POLICY_ID, createdAtUtc: '2026-12-01T00:00:00.000Z' }, null);
-    if (!p.ok) throw new Error('EVALUATION_POLICY_INVALID');
-    return { policy: p.value, source: 'DEFAULT', selectionSeq: null, selectionHash: null, fallbackReason: reason };
+    return { policy: latestDefaultPolicy(), source: 'DEFAULT', selectionSeq: null, selectionHash: null, fallbackReason: reason };
   };
   let cur: SelectionRead;
   try { cur = await readCurrentSelection(kv); } catch { return def('SELECTION_UNREADABLE'); }

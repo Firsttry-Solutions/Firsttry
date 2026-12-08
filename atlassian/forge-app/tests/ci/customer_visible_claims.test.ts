@@ -26,9 +26,10 @@ export function claimsIn(text: string): string[] {
   return out;
 }
 const FILES = [
-  ...readdirSync(join(ROOT, 'src/gadget-ui/src/components')).filter((n) => /^(ReviewPanel|ReviewToolbar|FirstRunPanel|CollectionPreflightPanel|CollectionGuidancePanel|ExportAction|EnterpriseGovernancePanel)\.ts$/.test(n)).map((n) => `src/gadget-ui/src/components/${n}`),
+  ...readdirSync(join(ROOT, 'src/gadget-ui/src/components')).filter((n) => /^(ReviewPanel|ReviewToolbar|FirstRunPanel|CollectionPreflightPanel|CollectionGuidancePanel|ExportAction|EnterpriseGovernancePanel|PolicyUpgradePanel)\.ts$/.test(n)).map((n) => `src/gadget-ui/src/components/${n}`),
   ...readdirSync(join(ROOT, 'src/domain/enterprise/inventory')).filter((n) => /\.ts$/.test(n)).map((n) => `src/domain/enterprise/inventory/${n}`),
   ...['firstRun', 'preflight', 'jobGuidance', 'supportDetails'].map((n) => `src/domain/enterprise/collection/${n}.ts`),
+  'src/domain/enterprise/policyUpgrade.ts',
 ];
 const literals = (src: string): string[] => [...src.matchAll(/'((?:[^'\\\n]|\\.){12,})'|"((?:[^"\\\n]|\\.){12,})"|`((?:[^`\\]|\\.){12,})`/g)].map((m) => m[1] ?? m[2] ?? m[3]).filter((s) => /\s/.test(s) && !/^(\.\.?\/|[a-z-]+\/)/.test(s) && !s.includes('${') && !/&&|===|=>|\?\.|\s\?\s/.test(s) && !/[{};=]/.test(s.slice(0, 3)));
 
