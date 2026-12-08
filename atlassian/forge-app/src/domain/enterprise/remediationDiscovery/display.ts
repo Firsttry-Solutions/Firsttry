@@ -22,6 +22,7 @@ const STATE: Readonly<Record<string, string>> = {
 const NOTE: Readonly<Record<string, string>> = {
   SEARCH_INCOMPLETE: 'The search did not finish, so other tasks may exist. Nothing was linked on incomplete results.', STRONG_THRESHOLD_NOT_MET: 'One task looks likely but not certain, so a person must confirm it.',
   MULTIPLE_PLAUSIBLE_MATCHES: 'Several tasks could fit, so none was chosen for you.', ONLY_WEAK_MATCHES: 'Only weak matches were found, so none was chosen for you.', MULTIPLE_EXPLICIT_MARKERS: 'Several tasks name this finding, so none was chosen for you.',
+  MARKER_EVIDENCE_HASH_MISMATCH: 'A task names this finding, but against different evidence, so it was not linked automatically. Check that it is the right one.',
   EXPLICIT_MARKER_CONFLICTS_WITH_CURRENT_LINK: 'Another task names this finding. Check which one is right.',
 };
 const signals = (codes: readonly string[]): string => { const t = codes.map((c) => SIGNAL[c]).filter((x): x is string => !!x); return t.length > 0 ? t.join(', ') : 'no detail'; };

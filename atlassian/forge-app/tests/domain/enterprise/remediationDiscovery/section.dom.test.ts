@@ -61,6 +61,20 @@ describe('RemediationSection', () => {
     s.show({ display: { id: 'remediation' } }, ITEM); expect(s.root.querySelector('[data-ft-review]')).toBeNull(); expect(s.status.textContent).toMatch(/could not be shown/);
     s.show({ display: buildRemediationDisplay(base), candidates: [{ issueId: "1'; x", issueKey: 'K' }, { nope: 1 }] }, ITEM); expect([...s.root.querySelectorAll('button')].filter((b) => /^Confirm/.test(b.textContent ?? ''))).toHaveLength(0);
   });
+  it('R75: rows are drawn under the SERVER-supplied sections in the server order, appended across pages, with the list coverage sentence and per-finding coverage limits; sentences are text, never markup', () => {
+    const s = renderRemediationSection(handlers()); document.body.appendChild(s.root);
+    const sections = [{ id: 'HUMAN_DECISION_NEEDED', heading: 'Needs your decision', detail: 'A person must choose.' }, { id: 'ACTIONABLE_DEFICIENCY', heading: 'Needs corrective work', detail: 'Start corrective work.' }, { id: 'INSUFFICIENT_EVIDENCE', heading: '<b>Not enough evidence</b>', detail: 'No decision is needed from you.' }];
+    const row = (n: string, section: string, extra: object = {}) => { const v = { ...base, reviewItemId: `rvw_${n.repeat(32)}` }; return { ...v, display: buildRemediationDisplay(v), severity: 'HIGH', projectId: '10001', checked: 'FULL', suggestionCount: 0, decisionNeeded: null, evidenceRef: { snapshotId: '1', contentHash: 'h', collectedAtUtc: 'x' }, section, coverageNotes: [], ...extra }; };
+    s.showList({ rows: [row('1', 'INSUFFICIENT_EVIDENCE', { coverageNotes: ['The evidence comes from an older collection format.'] }), row('2', 'HUMAN_DECISION_NEEDED')], sections, coverageNote: '2 of 2 findings in this campaign are listed.', nextCursor: 'abc' }, false);
+    const heads = [...s.root.querySelectorAll('[data-section] > h4')].map((h) => h.textContent); expect(heads).toEqual(['Needs your decision', '<b>Not enough evidence</b>']); expect(s.root.querySelector('b')).toBeNull();
+    expect(s.root.querySelector('[data-ft-coverage]')!.textContent).toBe('2 of 2 findings in this campaign are listed.'); expect(s.root.textContent).toMatch(/Coverage limit: The evidence comes from an older collection format\./);
+    expect(s.root.querySelector('[data-section="INSUFFICIENT_EVIDENCE"] [data-item]')).not.toBeNull(); expect(s.root.querySelector('[data-section="HUMAN_DECISION_NEEDED"]')!.getAttribute('aria-labelledby')).toBeTruthy();
+    s.showList({ rows: [row('3', 'ACTIONABLE_DEFICIENCY'), row('4', 'HUMAN_DECISION_NEEDED')], sections, coverageNote: 'x', nextCursor: null }, true);   // append: a missing section is inserted in the server order; an existing one grows
+    expect([...s.root.querySelectorAll('[data-section]')].map((x) => x.getAttribute('data-section'))).toEqual(['HUMAN_DECISION_NEEDED', 'ACTIONABLE_DEFICIENCY', 'INSUFFICIENT_EVIDENCE']);
+    expect(s.root.querySelectorAll('[data-section="HUMAN_DECISION_NEEDED"] [data-item]')).toHaveLength(2);
+    s.showList({ rows: [row('5', 'not a section')], sections, nextCursor: null }, true); expect(s.root.querySelector('[data-section="UNSORTED"] > h4')!.textContent).toBe('Findings'); expect(s.root.querySelectorAll('[data-item]')).toHaveLength(5);   // never dropped
+    expect(s.status.getAttribute('aria-live')).toBe('polite');
+  });
   it('wired into the existing reviews area through the four registered keys; the component holds no permission or matching logic', () => {
     const ui = readFileSync('src/gadget-ui/src/main.ts', 'utf8'); const comp = readFileSync('src/gadget-ui/src/components/RemediationSection.ts', 'utf8');
     const keys = Object.keys(ENTERPRISE_MODULES.find((m) => m.name === 'remediation')!.resolvers).sort();
