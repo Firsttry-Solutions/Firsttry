@@ -5,8 +5,8 @@
 
 import { TRUST_DOC_PATHS } from "./trustDocs";
 import { EXPECTED_PROOF_MARKERS } from "./proofMarkers";
-import { SCOPE_ALLOWLIST } from "../security/scopeAllowlist";
-import { SCOPE_RATIONALE } from "../security/scopeRationale";
+import { SCOPE_ALLOWLIST } from "../../security/scopeAllowlist";
+import { SCOPE_RATIONALE } from "../../security/scopeRationale";
 
 export function initializeTrustPanel(): void {
   // Log trust panel initialization

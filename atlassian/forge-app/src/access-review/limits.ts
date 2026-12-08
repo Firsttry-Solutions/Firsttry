@@ -11,7 +11,7 @@
  * - Marker: [FT_LIMITS_ABUSE_CONTROLS_COMPLETE]
  */
 
-import { ReviewError, ReviewErrorCode } from "./types";
+import { ReviewError } from "./types";
 import * as crypto from "crypto";
 
 // ============================================================================
@@ -25,9 +25,8 @@ export class LimitExceededError extends ReviewError {
     public current: number,
     public limit: number
   ) {
-    super(message);
+    super("LIMIT_EXCEEDED", message);
     this.name = "LimitExceededError";
-    this.code = "LIMIT_EXCEEDED" as ReviewErrorCode;
   }
 }
 

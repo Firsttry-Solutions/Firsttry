@@ -572,7 +572,9 @@ export async function getMostRecentCoverageMatrix(org: string): Promise<Coverage
 
   // Most recent is last in index
   const snapshotId = index[index.length - 1];
-  // Use colons instead of slashes to comply with Forge storage key pattern    // AUDIT-ALLOWLIST FT-ALW-05-038  const storageKey = `coverage:${snapshotId}`;
+  // Use colons instead of slashes to comply with Forge storage key pattern
+  // AUDIT-ALLOWLIST FT-ALW-05-038
+  const storageKey = `coverage:${snapshotId}`;
   const snapshot = await storage.get(storageKey);
 
   return snapshot || null;
@@ -590,7 +592,9 @@ export async function listCoverageMatrices(org: string, limit: number = 100): Pr
   const recentIds = index.slice(-limit).reverse();
 
   const snapshotPromises = recentIds.map(async (id) => {
-    // Use colons instead of slashes to comply with Forge storage key pattern      // AUDIT-ALLOWLIST FT-ALW-05-040    const storageKey = `coverage:${id}`;
+    // Use colons instead of slashes to comply with Forge storage key pattern
+    // AUDIT-ALLOWLIST FT-ALW-05-040
+    const storageKey = `coverage:${id}`;
     return await storage.get(storageKey);
   });
 
