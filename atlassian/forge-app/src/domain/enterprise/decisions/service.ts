@@ -44,7 +44,11 @@ import {
 
 export interface DecisionServiceDeps {
   store: GovernanceStore; clock: Clock; /** Per-invocation verifier: sealer, expected tenant and invocation id (supplied by the caller; no module-level registry). */ auth: AuthVerifier; reviewItems: ReviewItemPort; campaigns: CampaignSignoffPort; evidence: OutcomeEvidencePort; config: DecisionConfig;
+  /** R76b: person-made records REQUIRE their erasable actor link. Called BEFORE the ledger commit (never after): true = every needed link exists; false / throw = the mutation is REFUSED with ACTOR_LINK_WRITE_FAILED and nothing is committed (a crash after this call leaves an orphan link, never a record without one). Absent = no linking (domain tests only). */
+  attribution?: AttributionPort;
 }
+export interface AttributionPort { bind(records: readonly GovernanceRecord[]): Promise<boolean> }
+export const ACTOR_LINK_WRITE_FAILED = 'ACTOR_LINK_WRITE_FAILED';
 export type MutationStatus = 'APPLIED' | 'REPLAY' | 'CONFLICT' | 'REFUSED';
 export interface MutationResult {
   status: MutationStatus;
@@ -485,6 +489,12 @@ export class DecisionService {
       const ap = appendRecord([...ledger.records, ...created], rec.value, validatorOpts);
       if (ap.status !== 'APPENDED') return refuse(ap.status === 'REPLAY' ? 'IDEMPOTENCY_KEY_CONFLICT' : `APPEND_${ap.code}`, [], 'FAILED', s.subject.id, prepared.evidenceContentHash);
       created.push(ap.record);
+    }
+    // 9b R76b: the actor link is written BEFORE the commit. Its failure refuses the whole mutation (nothing committed, retryable); it is never a success with a missing link.
+    if (this.d.attribution) {
+      let linked = false;
+      try { linked = await this.d.attribution.bind(created); } catch { linked = false; }
+      if (linked !== true) return refuse(ACTOR_LINK_WRITE_FAILED, [], 'FAILED', s.subject.id, prepared.evidenceContentHash);
     }
     // 10 one conditional transaction
     const commit = await commitLedger(this.d.store, ledger, created, nowIso);

@@ -56,31 +56,34 @@ async function legacyLockLive(nowMs: number): Promise<boolean> {
   return !Number.isFinite(at) || nowMs < at + LOCK_LEASE_MS;
 }
 
-export async function acquireLock(purpose: string, nowMs: number = Date.now()): Promise<AcquireResult> {
+/** R76: a SECOND logical lease in the same entity (same conditional-transaction protocol, own record id and length), used by the licence refresh reservation. The default is the scan lease, unchanged. */
+export interface LeaseOptions { readonly id?: string; readonly leaseMs?: number }
+export async function acquireLock(purpose: string, nowMs: number = Date.now(), opts: LeaseOptions = {}): Promise<AcquireResult> {
+  const id = opts.id ?? SCAN_LOCK_ID, leaseMs = opts.leaseMs ?? LOCK_LEASE_MS;
   try {
-    if (await legacyLockLive(nowMs)) return { acquired: false, reason: 'HELD' };
+    if (id === SCAN_LOCK_ID && await legacyLockLive(nowMs)) return { acquired: false, reason: 'HELD' };
     const owner = newOwner();
-    const mine = (generation: number): LockRecord => ({ owner, generation, acquiredAt: nowMs, expiresAt: nowMs + LOCK_LEASE_MS, purpose });
+    const mine = (generation: number): LockRecord => ({ owner, generation, acquiredAt: nowMs, expiresAt: nowMs + leaseMs, purpose });
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        await entity().set(SCAN_LOCK_ID, mine(1), { keyPolicy: 'FAIL_IF_EXISTS' });
+        await entity().set(id, mine(1), { keyPolicy: 'FAIL_IF_EXISTS' });
         return { acquired: true, owner, generation: 1 };
       } catch (e: any) {
         if (!isAlreadyExists(e)) return { acquired: false, reason: 'UNAVAILABLE' };
       }
-      const cur = await entity().get(SCAN_LOCK_ID);
+      const cur = await entity().get(id);
       if (!cur) continue;                                         // released between the create and the read: try to create again
       if (typeof cur.expiresAt !== 'number' || typeof cur.generation !== 'number' || cur.expiresAt > nowMs) return { acquired: false, reason: 'HELD' };
       // The lease has expired: take it over with one conditional transaction (same generation, still expired).
       const next = mine(cur.generation + 1);
       try {
         await kvs.transact()
-          .set(SCAN_LOCK_ID, next, { entityName: SCAN_LOCK_ENTITY, conditions: new Filter<LockRecord>().and('generation', FilterConditions.equalTo(cur.generation)).and('expiresAt', FilterConditions.lessThan(nowMs)) })
+          .set(id, next, { entityName: SCAN_LOCK_ENTITY, conditions: new Filter<LockRecord>().and('generation', FilterConditions.equalTo(cur.generation)).and('expiresAt', FilterConditions.lessThan(nowMs)) })
           .execute();
         return { acquired: true, owner, generation: next.generation };
       } catch {
         // Lost the race (or the response was lost): the record tells which.
-        const after = await entity().get(SCAN_LOCK_ID).catch(() => undefined);
+        const after = await entity().get(id).catch(() => undefined);
         if (after && after.owner === owner) return { acquired: true, owner, generation: after.generation };
         return { acquired: false, reason: 'HELD' };
       }
@@ -95,6 +98,19 @@ export async function acquireLock(purpose: string, nowMs: number = Date.now()): 
 export async function releaseLock(owner: string): Promise<boolean> {
   try {
     await kvs.transact().delete(SCAN_LOCK_ID, { entityName: SCAN_LOCK_ENTITY, conditions: new Filter<LockRecord>().and('owner', FilterConditions.equalTo(owner)) }).execute();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** R76: moves the expiry of a lease this `owner` still holds to `untilMs` (a shared cooldown: the lease is deliberately NOT released). One conditional transaction (same owner and generation); never throws. */
+export async function extendLock(owner: string, untilMs: number, opts: LeaseOptions = {}): Promise<boolean> {
+  const id = opts.id ?? SCAN_LOCK_ID;
+  try {
+    const cur = await entity().get(id);
+    if (!cur || cur.owner !== owner || typeof cur.generation !== 'number' || untilMs <= cur.expiresAt) return !!cur && cur.owner === owner;
+    await kvs.transact().set(id, { ...cur, expiresAt: untilMs }, { entityName: SCAN_LOCK_ENTITY, conditions: new Filter<LockRecord>().and('owner', FilterConditions.equalTo(owner)).and('generation', FilterConditions.equalTo(cur.generation)) }).execute();
     return true;
   } catch {
     return false;

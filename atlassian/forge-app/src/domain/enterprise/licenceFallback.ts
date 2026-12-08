@@ -3,6 +3,7 @@
  * (GET /forge/app/v1/license, docs/enterprise/LICENCE_API_FALLBACK.md). It feeds the SAME entitlement engine (`readLicenseSnapshot` / `classifyEntitlement`), never a second one.
  * Fail closed: anything that is not a clean answer becomes UNKNOWN, and UNKNOWN never allows a paid feature (the free floor is untouched).
  */
+import type { LicenceFreshness } from './licenceFreshness';
 export type FallbackOutcome = 'OK' | 'NOT_FOUND' | 'RATE_LIMITED' | 'ERROR' | 'UNAVAILABLE';
 export interface LicenceFallbackResult {
   readonly source: 'FALLBACK_API';
@@ -18,7 +19,11 @@ export interface LicenceFallbackPort { fetchLicense(): Promise<LicenceFallbackRe
 /** `null` is not a plain object, so readLicenseSnapshot classifies it malformed -> UNKNOWN (fail closed). */
 export const UNKNOWN_LICENCE_VALUE: unknown = null;
 
-export interface ResolvedLicence { readonly raw: unknown; readonly source: 'CONTEXT' | 'FALLBACK_API' | 'NONE'; readonly anomalies: readonly string[] }
+export interface ResolvedLicence {
+  readonly raw: unknown; readonly source: 'CONTEXT' | 'FALLBACK_API' | 'NONE'; readonly anomalies: readonly string[];
+  /** STALE only for an answer served from the fallback cache past its TTL: pass it to `classifyEntitlement` so it is never reported as active (R76 policy, licenceFreshness.ts). */
+  readonly freshness: LicenceFreshness;
+}
 
 const activeOf = (v: unknown): boolean | null | 'BAD' => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (typeof (v as { active?: unknown }).active === 'boolean' ? (v as { active: boolean }).active : null) : 'BAD');
 
@@ -32,14 +37,14 @@ export function reconcileLicence(contextRaw: unknown, fallback: LicenceFallbackR
   if (contextRaw !== undefined) {
     if (fallback !== null && fallback.outcome === 'OK') {
       const c = activeOf(contextRaw), f = activeOf(fallback.raw);
-      if (c !== f) return { raw: UNKNOWN_LICENCE_VALUE, source: 'NONE', anomalies: ['LICENCE_SOURCE_CONFLICT'] };
+      if (c !== f) return { raw: UNKNOWN_LICENCE_VALUE, source: 'NONE', anomalies: ['LICENCE_SOURCE_CONFLICT'], freshness: 'FRESH' };
     }
-    return { raw: contextRaw, source: 'CONTEXT', anomalies: [] };
+    return { raw: contextRaw, source: 'CONTEXT', anomalies: [], freshness: 'FRESH' };
   }
-  if (fallback === null) return { raw: undefined, source: 'NONE', anomalies: [] };
-  if (fallback.outcome === 'OK') return { raw: fallback.raw, source: 'FALLBACK_API', anomalies: fallback.stale ? ['LICENCE_FALLBACK_STALE'] : [] };
-  if (fallback.outcome === 'NOT_FOUND') return { raw: undefined, source: 'FALLBACK_API', anomalies: [] };
-  return { raw: UNKNOWN_LICENCE_VALUE, source: 'NONE', anomalies: [`LICENCE_FALLBACK_${fallback.outcome}`] };
+  if (fallback === null) return { raw: undefined, source: 'NONE', anomalies: [], freshness: 'FRESH' };
+  if (fallback.outcome === 'OK') return { raw: fallback.raw, source: 'FALLBACK_API', anomalies: fallback.stale ? ['LICENCE_FALLBACK_STALE'] : [], freshness: fallback.stale ? 'STALE' : 'FRESH' };
+  if (fallback.outcome === 'NOT_FOUND') return { raw: undefined, source: 'FALLBACK_API', anomalies: [], freshness: 'FRESH' };
+  return { raw: UNKNOWN_LICENCE_VALUE, source: 'NONE', anomalies: [`LICENCE_FALLBACK_${fallback.outcome}`], freshness: 'FRESH' };
 }
 
 /**
@@ -49,5 +54,5 @@ export function reconcileLicence(contextRaw: unknown, fallback: LicenceFallbackR
 export async function resolveScheduledLicence(contextRaw: unknown, port: LicenceFallbackPort | undefined): Promise<ResolvedLicence> {
   if (contextRaw !== undefined || port === undefined) return reconcileLicence(contextRaw, null);
   try { return reconcileLicence(undefined, await port.fetchLicense()); }
-  catch { return { raw: UNKNOWN_LICENCE_VALUE, source: 'NONE', anomalies: ['LICENCE_FALLBACK_ERROR'] }; }
+  catch { return { raw: UNKNOWN_LICENCE_VALUE, source: 'NONE', anomalies: ['LICENCE_FALLBACK_ERROR'], freshness: 'FRESH' }; }
 }

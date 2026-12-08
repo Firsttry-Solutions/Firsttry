@@ -27,7 +27,7 @@ describe('A4 policy and drift evaluation of committed evidence', () => {
     expect(pev.filter((p) => p.event === 'POLICY_EVALUATION').length).toBeGreaterThanOrEqual(1);
     expect(pev.filter((p) => p.event === 'DRIFT')[0]).toMatchObject({ status: 'NOT_COMPARABLE', context: 'SCHEDULED_APP' });
     // what is not evidenced is NOT_EVALUATED, never "no finding"
-    expect(pev.find((p) => p.event === 'POLICY_EVALUATION')).toMatchObject({ findings: 0, notEvaluated: 5 });
+    expect(pev.find((p) => p.event === 'POLICY_EVALUATION')).toMatchObject({ findings: 0, notEvaluated: 6 });
   }, 120000);
   it('the dashboard reads the committed run through the real evidence reader and states coverage, not a score', async () => {
     const a = makeAcceptance({ identity: 'ON' });

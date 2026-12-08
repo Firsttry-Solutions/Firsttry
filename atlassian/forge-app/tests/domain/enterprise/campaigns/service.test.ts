@@ -534,7 +534,7 @@ describe('storage and privacy invariants', () => {
     const w = newWorld(); const s = await seedCampaign(w); await activate(w, s.id); const list = await items(w, s.id);
     await w.svc.assignItem(adminCtx(), s.id, list[0].itemId, assignReq(REV1.ref as string, 1));
     const keys = w.kv.kv.keys();
-    for (const k of keys) expect(['CAMPAIGN', 'REVIEW_ITEM', 'LINEAGE_HEAD', 'TEMPLATE']).toContain(familyForKey(k));
+    for (const k of keys) expect(['CAMPAIGN', 'REVIEW_ITEM', 'LINEAGE_HEAD', 'TEMPLATE', 'CAMPAIGN_PRIORITY_INDEX']).toContain(familyForKey(k));
     const creates = w.kv.log.filter(l => l.startsWith('C ')).map(l => l.slice(2));
     expect(new Set(creates).size).toBe(creates.length);   // create-only: no key created twice
     expect(lineageHeadKey('CAMPAIGN', s.id).startsWith(CAMPAIGN_HEAD_PREFIX)).toBe(true);

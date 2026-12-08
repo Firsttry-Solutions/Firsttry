@@ -66,11 +66,11 @@ const policyV1 = () => { const r = createRiskPolicy({ policyId: 'risk-default', 
 
 describe('rule catalogue is the existing finding catalogue', () => {
   it('the rule ids and severities are exactly those of accessGrants deriveFindings', () => {
-    expect([...RISK_RULE_IDS].sort()).toEqual(['ANY_LOGGED_IN_BROWSE', 'DIRECT_USER_GRANTS', 'GROUP_PROJECT_ADMINISTRATION', 'PUBLIC_PROJECT_ACCESS', 'TEAM_MANAGED_INDICATIVE']);
+    expect([...RISK_RULE_IDS].sort()).toEqual(['ANY_LOGGED_IN_BROWSE', 'DIRECT_USER_GRANTS', 'GROUP_PROJECT_ADMINISTRATION', 'OPEN_PROJECT_ADMINISTRATION', 'PUBLIC_PROJECT_ACCESS', 'TEAM_MANAGED_INDICATIVE']);
     const { legacyFindings } = collect();
     for (const f of legacyFindings) { expect(RISK_RULES[f.id as keyof typeof RISK_RULES], f.id).toBeDefined(); expect(RISK_RULES[f.id as keyof typeof RISK_RULES].severity).toBe(f.severity); }
-    expect(legacyFindings.map(f => f.id).sort()).toEqual([...RISK_RULE_IDS]);
-    expect(Object.fromEntries(RISK_RULE_IDS.map(i => [i, RISK_RULES[i].severity]))).toEqual({ PUBLIC_PROJECT_ACCESS: 'HIGH', ANY_LOGGED_IN_BROWSE: 'MEDIUM', DIRECT_USER_GRANTS: 'LOW', GROUP_PROJECT_ADMINISTRATION: 'INFO', TEAM_MANAGED_INDICATIVE: 'INFO' });
+    expect(legacyFindings.map(f => f.id).sort()).toEqual([...RISK_RULE_IDS].filter(i => i !== 'OPEN_PROJECT_ADMINISTRATION'));   // R76 rule: absent here because no fixture scheme grants Administer Projects to everyone (tests/.../severityR76.test.ts)
+    expect(Object.fromEntries(RISK_RULE_IDS.map(i => [i, RISK_RULES[i].severity]))).toEqual({ OPEN_PROJECT_ADMINISTRATION: 'CRITICAL', PUBLIC_PROJECT_ACCESS: 'HIGH', ANY_LOGGED_IN_BROWSE: 'MEDIUM', DIRECT_USER_GRANTS: 'LOW', GROUP_PROJECT_ADMINISTRATION: 'INFO', TEAM_MANAGED_INDICATIVE: 'INFO' });
     expect(RISK_RULES.TEAM_MANAGED_INDICATIVE.indicative).toBe(true);
   });
   it('CONSISTENCY: on the same data the rules and the shipped deriveFindings affect exactly the same projects, for every rule', async () => {
@@ -113,7 +113,7 @@ describe('policy versions: reproducible, hashed, immutable', () => {
     const assessment = assessmentOf(descriptor(toSubset(access)));
     const v1 = policyV1();
     const ev = evaluateAgainstPolicy(v1, assessment, buildRiskEvaluators());
-    expect(ev.results.map(r => r.outcome)).toEqual(['FAIL', 'FAIL', 'FAIL', 'FAIL', 'FAIL']);
+    expect(ev.results.map(r => r.outcome)).toEqual(['FAIL', 'FAIL', 'FAIL', 'PASS', 'FAIL', 'FAIL']);   // R76: OPEN_PROJECT_ADMINISTRATION (4th by id) PASSES here: no fixture scheme grants Administer Projects to everyone
     expect(verifyEvaluationReproducible(ev, v1, assessment, buildRiskEvaluators())).toEqual({ reproducible: true, reasons: [] });
     const v2 = createRiskPolicy({ policyId: 'risk-default', createdAtUtc: '2026-12-07T10:00:00.000Z', parameters: { DIRECT_USER_GRANTS: { minDirectGrants: 3 } } }, v1).value as any;
     expect(verifyEvaluationReproducible(ev, v2, assessment, buildRiskEvaluators())).toEqual({ reproducible: false, reasons: ['POLICY_MISMATCH'] });
@@ -143,7 +143,7 @@ describe('NOT_EVALUATED, never PASS and never a finding, when evidence is not co
     expect(called).toBe(0);
     const a = assessRisks(policyV1(), assessmentOf(descriptor(sub, { datasets: { ...ALL, projectRoles: { state: 'PARTIAL', freshness: 'FRESH', readAtUtc: T0 } } })));
     expect(a.findings).toEqual([]);                                                                       // not "no findings": findings are withheld and the rules say why
-    expect(a.notEvaluated.length).toBe(5);
+    expect(a.notEvaluated.length).toBe(RISK_RULE_IDS.length);   // R76: was 5; the rule catalogue now has 6 rules
     expect(a.notEvaluated.every(n => n.reason === 'DATASET_NOT_COMPLETE:projectRoles')).toBe(true);
   });
   it('a scheduled-context run (projects UNKNOWN on the app listing, grants not read) evaluates nothing; legacy evidence evaluates nothing', () => {
@@ -152,7 +152,7 @@ describe('NOT_EVALUATED, never PASS and never a finding, when evidence is not co
     const sched = { ...ALL, projects: { state: 'UNKNOWN', freshness: 'FRESH', readAtUtc: T0 }, permissionSchemes: { state: 'UNKNOWN', freshness: 'UNAVAILABLE', readAtUtc: null }, projectSchemeMapping: { state: 'UNKNOWN', freshness: 'UNAVAILABLE', readAtUtc: null }, projectRoles: { state: 'UNKNOWN', freshness: 'UNAVAILABLE', readAtUtc: null } };
     const a = assessRisks(policyV1(), assessmentOf(descriptor(sub, { datasets: sched, context: 'SCHEDULED_APP' })));
     expect(a.findings).toEqual([]);
-    expect(a.notEvaluated.length).toBe(5);
+    expect(a.notEvaluated.length).toBe(RISK_RULE_IDS.length);   // R76: was 5; the rule catalogue now has 6 rules
     const legacy = assessRisks(policyV1(), assessmentOf(descriptor(sub, { legacy: true, datasets: Object.fromEntries(COVERAGE_DATASETS.map(d => [d, { state: 'UNKNOWN', freshness: 'FRESH', readAtUtc: null }])) })));
     expect(legacy.findings).toEqual([]);
     expect(legacy.notEvaluated.every(n => n.reason === 'LEGACY_EVIDENCE')).toBe(true);
@@ -243,7 +243,7 @@ describe('persistent risk lifecycle input for Lane 3B', () => {
     const i1 = buildRiskLifecycleInput(a, asm), i2 = buildRiskLifecycleInput(assessRisks(policyV1(), asm), asm);
     expect(i1.inputHash).toBe(i2.inputHash);
     expect(i1.present.map(p => p.fingerprint)).toEqual(a.findings.map(f => f.fingerprint));
-    expect(i1.ruleStatuses.length).toBe(5);
+    expect(i1.ruleStatuses.length).toBe(RISK_RULE_IDS.length);   // R76: was 5
     expect(i1.evaluatedProjectIds.length).toBe(8);
     expect(i1).toMatchObject({ schemaVersion: 1, evaluatedProjectIdsTruncated: false, policy: { policyId: 'risk-default', version: 1 } });
     expect(JSON.stringify(i1)).not.toMatch(/accountId|@[a-z]/i);

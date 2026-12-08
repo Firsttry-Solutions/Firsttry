@@ -29,7 +29,7 @@ const DAY_MS = 86_400_000;
 
 // ---- policy data -------------------------------------------------------------------------------------------------------------------------------------
 
-export const RETENTION_CLASSES = ['RAW_EVIDENCE_CHUNKS', 'MANIFESTS', 'GOVERNANCE_RECORDS', 'AUDIT_EVENTS', 'ACTOR_REFERENCES', 'WORKING_STATE', 'CONTROL_DATA'] as const;
+export const RETENTION_CLASSES = ['LICENCE_CACHE', 'RAW_EVIDENCE_CHUNKS', 'MANIFESTS', 'GOVERNANCE_RECORDS', 'AUDIT_EVENTS', 'ACTOR_REFERENCES', 'WORKING_STATE', 'CONTROL_DATA'] as const;
 export type RetentionClassId = typeof RETENTION_CLASSES[number];
 
 export interface RetentionClassPolicy {
@@ -53,12 +53,14 @@ const cls = (c: RetentionClassPolicy): RetentionClassPolicy => Object.freeze({ .
 const DELETE_WITH_INSTALLATION = 'Deleted with the installation data on request ("delete all stored evidence"); deleted by the enterprise stage of the shipped deletion tool (DELETION_COVERAGE).';
 
 export const RETENTION_POLICY: Readonly<Record<RetentionClassId, RetentionClassPolicy>> = Object.freeze({
+  LICENCE_CACHE: cls({ id: 'LICENCE_CACHE', description: 'R76: the licence fallback cache (four entitlement fields, a fetch time and an outcome; no identifier). Short-lived: 1-day storage TTL, 90-minute logical expiry in the adapter.', defaultDays: 1, maxDays: 1, configurableWithinAuditPeriod: false,
+    keyFamilies: ['LICENCE_CACHE'], personalData: 'NONE', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
   RAW_EVIDENCE_CHUNKS: cls({ id: 'RAW_EVIDENCE_CHUNKS', description: 'Raw evidence: dataset chunks, collection checkpoints and legacy single-value snapshots.', defaultDays: 90, maxDays: 90, configurableWithinAuditPeriod: false,
     keyFamilies: ['DATASET_CHUNK', 'RUN_CHECKPOINT'], personalData: 'NONE', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
   MANIFESTS: cls({ id: 'MANIFESTS', description: 'Chunk manifests, run manifests, evidence references and the publication job record (the derivation anchor of a run, so it lives as long as the run manifest): the inventory and hashes that outlive the raw chunks.', defaultDays: MAX_KVS_TTL_DAYS, maxDays: MAX_KVS_TTL_DAYS, configurableWithinAuditPeriod: true,
     keyFamilies: ['DATASET_MANIFEST', 'RUN_MANIFEST', 'EVIDENCE_REF', 'JOB_STATE'], personalData: 'NONE', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
   GOVERNANCE_RECORDS: cls({ id: 'GOVERNANCE_RECORDS', description: 'Campaigns, review items, templates, decisions, approvals, exceptions, remediation, verification records, policy versions and evaluations, lineage heads, the governance-by-exception ledger (R72).', defaultDays: MAX_KVS_TTL_DAYS, maxDays: MAX_KVS_TTL_DAYS, configurableWithinAuditPeriod: true,
-    keyFamilies: ['CAMPAIGN', 'REVIEW_ITEM', 'TEMPLATE', 'DECISION', 'APPROVAL', 'EXCEPTION', 'REMEDIATION', 'VERIFICATION', 'POLICY_VERSION', 'POLICY_EVAL', 'LINEAGE_HEAD', 'EXCEPTION_LEDGER', 'REMEDIATION_LINK'], personalData: 'PSEUDONYM_INSIDE_RECORDS', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
+    keyFamilies: ['CAMPAIGN', 'REVIEW_ITEM', 'TEMPLATE', 'DECISION', 'APPROVAL', 'EXCEPTION', 'REMEDIATION', 'VERIFICATION', 'POLICY_VERSION', 'POLICY_EVAL', 'LINEAGE_HEAD', 'EXCEPTION_LEDGER', 'REMEDIATION_LINK', 'CAMPAIGN_PRIORITY_INDEX'], personalData: 'PSEUDONYM_INSIDE_RECORDS', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
   AUDIT_EVENTS: cls({ id: 'AUDIT_EVENTS', description: 'Audit-period history: run ledger entries, history pages and their index, the reserved entitlement observation.', defaultDays: MAX_KVS_TTL_DAYS, maxDays: MAX_KVS_TTL_DAYS, configurableWithinAuditPeriod: true,
     keyFamilies: ['SCHEDULE_RUN', 'HISTORY_PAGE', 'HISTORY_INDEX', 'ENTITLEMENT_OBSERVATION'], personalData: 'PSEUDONYM_INSIDE_RECORDS', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
   ACTOR_REFERENCES: cls({ id: 'ACTOR_REFERENCES', description: 'Opaque actor references (pseudonyms) inside records and audit events. No retention of their own: they are never stored in a key family or index of their own, so they expire with the record that carries them (<= the audit class) and are deleted with the installation data on request. R68 (ID-1): the only family of its own is ACTOR_LINK, the erasable link record (audit-period TTL, erased by delete-all, TTL or the identity erasure path). Retention of personal data is NOT extended beyond the audit class.', defaultDays: MAX_KVS_TTL_DAYS, maxDays: MAX_KVS_TTL_DAYS, configurableWithinAuditPeriod: true,
@@ -76,7 +78,7 @@ export const RETENTION_CLASS_OF_FAMILY: Readonly<Record<KeyFamilyId, RetentionCl
   CAMPAIGN: 'GOVERNANCE_RECORDS', REVIEW_ITEM: 'GOVERNANCE_RECORDS', TEMPLATE: 'GOVERNANCE_RECORDS', DECISION: 'GOVERNANCE_RECORDS', APPROVAL: 'GOVERNANCE_RECORDS', EXCEPTION: 'GOVERNANCE_RECORDS',
   REMEDIATION: 'GOVERNANCE_RECORDS', VERIFICATION: 'GOVERNANCE_RECORDS', POLICY_VERSION: 'GOVERNANCE_RECORDS', POLICY_EVAL: 'GOVERNANCE_RECORDS', LINEAGE_HEAD: 'GOVERNANCE_RECORDS',
   SCHEDULE_RUN: 'AUDIT_EVENTS', HISTORY_PAGE: 'AUDIT_EVENTS', HISTORY_INDEX: 'AUDIT_EVENTS', ENTITLEMENT_OBSERVATION: 'AUDIT_EVENTS',
-  JOB_ENTITY: 'WORKING_STATE', CONTROL_RECORD: 'CONTROL_DATA', ACTOR_LINK: 'ACTOR_REFERENCES', EXCEPTION_LEDGER: 'GOVERNANCE_RECORDS', REMEDIATION_LINK: 'GOVERNANCE_RECORDS',
+  JOB_ENTITY: 'WORKING_STATE', CONTROL_RECORD: 'CONTROL_DATA', ACTOR_LINK: 'ACTOR_REFERENCES', EXCEPTION_LEDGER: 'GOVERNANCE_RECORDS', REMEDIATION_LINK: 'GOVERNANCE_RECORDS', CAMPAIGN_PRIORITY_INDEX: 'GOVERNANCE_RECORDS', LICENCE_CACHE: 'LICENCE_CACHE',
 });
 
 /** The windows the classifier needs (`runKeys.RetentionPolicy` is the unrelated sweep input). `auditDays` is the configured audit period (<= 365, the KVS TTL ceiling). */
@@ -208,7 +210,7 @@ export function retentionInputsFromVerify(v: VerifyResult, chunkCount: number): 
 for (const id of Object.keys(KEY_FAMILIES) as KeyFamilyId[]) {
   const c = RETENTION_POLICY[RETENTION_CLASS_OF_FAMILY[id]];
   const ttl = KEY_FAMILIES[id].ttlClass;
-  const expected = ttl === 'RAW_90D' ? TTL_CLASSES.RAW_90D.value : ttl === 'AUDIT_PERIOD_MAX_365D' ? TTL_CLASSES.AUDIT_PERIOD_MAX_365D.value : null;
+  const expected = ttl === 'RAW_90D' ? TTL_CLASSES.RAW_90D.value : ttl === 'AUDIT_PERIOD_MAX_365D' ? TTL_CLASSES.AUDIT_PERIOD_MAX_365D.value : ttl === 'SHORT_1D' ? TTL_CLASSES.SHORT_1D.value : null;
   if (c.maxDays !== expected && !(c.id === 'ACTOR_REFERENCES')) throw new Error(`RETENTION_POLICY_CONTRADICTS_TTL_CLASS:${id}`);
   if (!c.keyFamilies.includes(id)) throw new Error(`RETENTION_FAMILY_NOT_LISTED:${id}`);
 }

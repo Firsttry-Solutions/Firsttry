@@ -63,7 +63,7 @@ export function riskRows(i: RiskInputs): RiskRowDto[] {
   });
 }
 
-const zeroBy = (): Record<Severity, number> => ({ HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 });
+const zeroBy = (): Record<Severity, number> => ({ CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 });
 const isOpenStatus = (s: RiskStatus): boolean => s === 'RISK_OPEN' || s === 'RISK_ACCEPTED_EXPIRED_OPEN';
 
 export function risksDto(i: RiskInputs, topRisks: RisksDto['topRisks']): RisksDto {

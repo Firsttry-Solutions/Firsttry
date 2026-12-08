@@ -23,7 +23,7 @@ export const DEFAULT_RULE: MaterialityRule = Object.freeze({ observationTimes: O
 const permissionRule = (extraSets: readonly string[] = []): MaterialityRule => Object.freeze({ observationTimes: OBSERVATION_TIME_KEYS, setArrays: Object.freeze(['grants', 'groups', 'users', 'roles', 'permissions', 'grantees', ...extraSets]) });
 /** Registered classes (the risk rule ids of policy/riskRules plus the ANYONE_BROWSE fixture class). A grant list is a set; everything else is ordered or material by default. */
 export const MATERIALITY_RULES: Readonly<Record<string, MaterialityRule>> = Object.freeze({
-  PUBLIC_PROJECT_ACCESS: permissionRule(), ANY_LOGGED_IN_BROWSE: permissionRule(), GROUP_PROJECT_ADMINISTRATION: permissionRule(), DIRECT_USER_GRANTS: permissionRule(), TEAM_MANAGED_INDICATIVE: permissionRule(), ANYONE_BROWSE: permissionRule(),
+  PUBLIC_PROJECT_ACCESS: permissionRule(), ANY_LOGGED_IN_BROWSE: permissionRule(), GROUP_PROJECT_ADMINISTRATION: permissionRule(), OPEN_PROJECT_ADMINISTRATION: permissionRule(), DIRECT_USER_GRANTS: permissionRule(), TEAM_MANAGED_INDICATIVE: permissionRule(), ANYONE_BROWSE: permissionRule(),
 });
 export const materialityRuleFor = (findingId: string, registry: Readonly<Record<string, MaterialityRule>> = MATERIALITY_RULES): MaterialityRule => registry[findingId] ?? DEFAULT_RULE;
 

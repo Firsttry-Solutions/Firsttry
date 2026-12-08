@@ -47,7 +47,7 @@ describe('retention policy data (each class separately)', () => {
       const c = RETENTION_POLICY[RETENTION_CLASS_OF_FAMILY[id]];
       expect(c.keyFamilies, id).toContain(id);
       const ttl = KEY_FAMILIES[id].ttlClass;
-      if (ttl === 'RAW_90D') expect(c.maxDays).toBe(90); else if (ttl === 'AUDIT_PERIOD_MAX_365D') expect(c.maxDays).toBe(365); else expect(c.maxDays).toBeNull();
+      if (ttl === 'RAW_90D') expect(c.maxDays).toBe(90); else if (ttl === 'AUDIT_PERIOD_MAX_365D') expect(c.maxDays).toBe(365); else if (ttl === 'SHORT_1D') expect(c.maxDays).toBe(1); else expect(c.maxDays).toBeNull();
     }
     const listed = RETENTION_CLASSES.flatMap((c) => RETENTION_POLICY[c].keyFamilies);
     expect(new Set(listed).size).toBe(listed.length); expect([...listed].sort()).toEqual(Object.keys(KEY_FAMILIES).sort());
