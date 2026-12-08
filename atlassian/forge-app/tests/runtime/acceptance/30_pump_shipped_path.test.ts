@@ -71,7 +71,7 @@ describe('R76 pump: shipped scheduler path', () => {
     H.caps.length = 0; const o = must(await shipped(a));
     expect(o.outcome).toBe('RAN');
     const names = (o.maintenance ?? []).map((m) => m.step);
-    expect(names).toEqual(['A.reconcileDrafts', 'D.expireDueExceptions', 'D.reevaluateAfterCollection', 'H.reconcileRemediationHistory', 'V.recordObservedVerification', 'E.evaluateExceptions', 'B.generateBriefings', 'C.advanceDueRecurrences']);
+    expect(names).toEqual(['A.reconcileDrafts', 'D.expireDueExceptions', 'D.reevaluateAfterCollection', 'H.reconcileRemediationHistory', 'P.backfillPriorityIndex', 'V.recordObservedVerification', 'E.evaluateExceptions', 'B.generateBriefings', 'C.advanceDueRecurrences']);
     expect(Object.keys(PUMP_STEP_TIERS).sort()).toEqual([...names].sort());
     for (const m of o.maintenance ?? []) expect(m.detail, m.step).not.toMatch(/SYSTEM_AUTHORITY_DENIED/);
     expect((o.maintenance ?? []).filter((m) => m.status === 'FAILED'), JSON.stringify(o.maintenance)).toEqual([]);

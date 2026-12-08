@@ -35,7 +35,7 @@ The 5000 row runs the service over a stubbed index of 5000 entries: it reports `
 
 ## R76: incrementally maintained priority index (this branch)
 
-Design: the campaign service writes one create-only shard per 25 aligned items in `materializeItems` (family `CAMPAIGN_PRIORITY_INDEX`, key `ft:gov:v1:cpx:<campaign id>:<chunk>`: item id, finding id, project id, severity, exposure, reviewability, an integrity hash bound to the campaign id and item-set hash). Item records are immutable in those fields (revisions change only `seq` and `assignment`), so the index cannot go stale. The list reads the shards (one read per 25 items), orders and paginates exactly as before (same key, same cursor), and falls back to the item records for any chunk whose shard is absent, corrupt or for another item set (campaigns created before R76 have no shards: they keep the old cost until recreated). No customer setting. Page rows are always hydrated from the real records.
+Design: the campaign service writes one create-only shard per 25 aligned items in `materializeItems` (family `CAMPAIGN_PRIORITY_INDEX`, key `ft:gov:v1:cpx:<campaign id>:<chunk>`: item id, finding id, project id, severity, exposure, reviewability, an integrity hash bound to the campaign id and item-set hash). Item records are immutable in those fields (revisions change only `seq` and `assignment`), so the index cannot go stale. The list reads the shards (one read per 25 items), orders and paginates exactly as before (same key, same cursor), and falls back to the item records for any chunk whose shard is absent, corrupt or for another item set (campaigns created before R76 have no shards: R76c below backfills them automatically). No customer setting. Page rows are always hydrated from the real records.
 
 Same harness, base `5fce6a3b` (before) versus this branch (after), page 1, nothing linked / all 8 linked:
 
@@ -46,6 +46,26 @@ Same harness, base `5fce6a3b` (before) versus this branch (after), page 1, nothi
 | 990 | 2,010 / 1,998 | 86 / 74 | 167 | 103 | 12,776 (unchanged) |
 
 Ops: Jira calls and writes are unchanged (5 search incl. 1 batched, 0 writes). Reads at 990 items: 40 shard reads plus a fixed page cost of about 46 (was about 1,980 item reads). Wall times are single-run harness CPU, indicative only; the 20-item figure is noise. The R75 table below is kept as recorded at R75; its history-anchor write counts reflect the R75 code.
+
+## R76c: automatic backfill of the priority index for older campaigns (this branch)
+
+Owner decision: campaigns created before the index must not stay slower, and no customer action is required. Pump step `P.backfillPriorityIndex` (FREE_FLOOR, capability `SYSTEM_BACKFILL_PRIORITY_INDEX`, `src/infra/enterprise/priorityIndexBackfillStep.ts`; algorithm `reconcileCampaignIndex` in `campaigns/priorityIndex.ts`) derives the shards from the existing item records. It is read-only on every record, calls no Jira and runs on the free floor because it only builds a derived cache.
+
+Design: a per-campaign MANIFEST (`cpx:<campaign>:manifest`: campaign id, item-set hash, item count, shard count, digest over the ordered item ids and shard hashes, own hash) is written LAST, after every shard verified. The list uses the index only for a campaign whose manifest is valid; otherwise it reads the item records (the fallback and its ordering are unchanged), so a partially backfilled, interrupted or damaged campaign is never read through a partial index. Inside a sealed campaign each shard is still verified exactly (ids, order, hash) and a failing chunk falls back to its records. The materialiser seals a fresh campaign in its final batch (verify-and-seal only). Missing, corrupt, other-campaign or other-item-set shards and a damaged manifest are rebuilt from the records (overwrite of a derived cache, never of a record). Shards are read by deterministic key, never by listing (listings are eventually consistent). Duplicate item ids or a missing item record make a campaign NOT sealed and the step reports it FAILED (nothing is guessed).
+
+Bounds per pump invocation: one page of 10 campaigns from a persisted cursor, at most 8 shard rebuilds (200 item records) and 80 shard verification reads in total; a campaign larger than the budget continues at the same cursor next run. A platform rate limit stops the run at the current campaign (reported, resumable). A lap that changed nothing rests 24 hours (one cursor read per pump). Deletion: the state is read before anything and again before every write, an absent deletion port skips the step, and nothing is read or written for a campaign that no longer exists.
+
+Harness measurements (`backfillMeasureR76c.test.ts`, same list harness, one campaign, nothing linked; reads are storage `get` plus listing calls; wall time is single-run harness CPU and indicative only; hosted cost UNVERIFIED):
+
+| Campaign items | Invocations to converge | Migration reads (total) | Max reads / run | Migration writes (shards + manifest) | Bytes written | Steady index bytes | Reads of a later clean verify | List reads before backfill | List reads after | List ms before / after |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 20 | 1 | 46 | 46 | 2 | 2,000 | 2,000 | 6 | 71 | 48 | 15 / 7 |
+| 300 | 2 | 630 | 413 | 13 | 25,528 | 25,528 | 17 | 631 | 59 | 55 / 24 |
+| 990 | 5 | 2,125 | 437 | 41 | 83,708 | 83,708 | 45 | 2,011 | 87 | 141 / 85 |
+
+Migration reads are about 2 per item (head plus record, the same cost the list paid on every view before the index) plus one shard read per 25 items; it is paid once per campaign. Steady-state storage overhead is the index bytes column (about 85 bytes per item at 990 items; under the 365-day audit-period TTL of the family). After the backfill every list view costs about 1 manifest read plus 1 read per 25 items instead of 2 per item. Invocations assume the default hourly pump (990 items: about 5 hours); more campaigns share the same per-run budget, each lap passes every campaign.
+
+Tests: `priorityBackfillR76c.test.ts` (legacy fixtures built by removing a real campaign's index keys, convergence, byte-identical result, idempotency and rest, no record is written, repair of 7 damage forms, list never partial at any backfill step, kill after each of the first four writes, lost cursor, rate limit, deletion, delete-all, two installations, fairness over five campaigns, 12-campaign ordering property vs the record fallback).
 
 ## Before (base `e09d1716`, same harness, same scenarios)
 

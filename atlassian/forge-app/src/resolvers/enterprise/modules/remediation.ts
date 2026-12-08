@@ -15,7 +15,7 @@
 import { attributionRefusal } from '../../../domain/enterprise/actionAttribution';
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { isoFromMs, loadLedger, currentDecision } from '../../../domain/enterprise/decisions';
-import { parseShard, priorityEntryOf, priorityShardKey, PRIORITY_SHARD_SIZE } from '../../../domain/enterprise/campaigns/priorityIndex';
+import { parseManifest, parseShard, priorityEntryOf, priorityManifestKey, priorityShardKey, PRIORITY_SHARD_SIZE } from '../../../domain/enterprise/campaigns/priorityIndex';
 import { LIMITS, RemediationDiscoveryService, ledgerKey, scopedSubjectKey, SECTION_DISPLAY_ORDER, SECTION_TEXT, buildRemediationDisplay, describeLimits, describeListCoverage, type FindingContext, type FindingTaskView, type IssueDiscoveryPort, type ListedFinding, type ListIndexEntry, type Outcome } from '../../../domain/enterprise/remediationDiscovery';
 import { createOutcomeEvidencePort, createReviewItemPort, loadItemRecord, type CampaignRecordReader, loadCampaignRecord, INDEX_KEY, SNAPSHOT_KEY } from '../../../infra/enterprise/decisionPorts';
 import { CAMPAIGN_HEAD_PREFIX } from '../../../domain/enterprise/campaigns/service';
@@ -123,8 +123,11 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
           const c = await currentCampaign(campaigns); if (!c) return { campaignId: null, entries: [], campaignItems: 0, unreadable: 0, truncated: false };
           const ids = c.itemRecordIds.slice(0, LIMITS.LIST_MAX_SCAN); const entries: ListIndexEntry[] = []; let unreadable = 0;
           // R76: the incrementally maintained priority index first (one read per 25 items); a chunk whose shard is absent, corrupt or for another item set (a campaign created before the index existed) falls back to its item records
-          const chunks = Math.ceil(ids.length / PRIORITY_SHARD_SIZE); const missing: string[] = [];
-          for (let k = 0; k < chunks; k += INDEX_CHUNK) {
+          // R76c: the index is used only once the campaign's manifest (written LAST, after every shard verified) is valid for this campaign, item set and item count; until then (a campaign created before the
+          // index, or backfill in progress or interrupted) every chunk is read from the item records. A campaign beyond the scan cap is never sealed for its tail, so it is read from the records too.
+          const sealed = ids.length === c.itemRecordIds.length && parseManifest(await campaigns.get(priorityManifestKey(c.rootRecordId)), c.rootRecordId, c.scopeResolution.itemSetHash, ids.length) !== null;
+          const chunks = Math.ceil(ids.length / PRIORITY_SHARD_SIZE); const missing: string[] = sealed ? [] : [...ids];
+          for (let k = 0; sealed && k < chunks; k += INDEX_CHUNK) {
             const part = await Promise.all(Array.from({ length: Math.min(INDEX_CHUNK, chunks - k) }, async (_, o) => {
               const chunk = k + o; const want = ids.slice(chunk * PRIORITY_SHARD_SIZE, (chunk + 1) * PRIORITY_SHARD_SIZE);
               return { want, got: parseShard(await campaigns.get(priorityShardKey(c.rootRecordId, chunk)), c.rootRecordId, c.scopeResolution.itemSetHash, chunk, want) };

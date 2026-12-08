@@ -31,15 +31,15 @@ const walk = async (w: Awaited<ReturnType<typeof listWorld>>): Promise<string[]>
 
 describe('priority index on a real campaign (real materialisation, real resolver module)', () => {
   it('materialisation writes one shard per 25 items; page-1 reads are about campaign/25 + a fixed page cost, not 2 per item', async () => {
-    const w = await listWorld(990); const shards = w.kv.kv.listByPrefix(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix); expect(shards.length).toBe(Math.ceil(990 / PRIORITY_SHARD_SIZE));
+    const w = await listWorld(990); const shards = w.kv.kv.listByPrefix(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix); expect(shards.length).toBe(Math.ceil(990 / PRIORITY_SHARD_SIZE) + 1);   // + the manifest
     w.reset(); const r = await w.call(); expect(r.result.ok).toBe(true);
-    expect(r.counts.readsByFamily.CAMPAIGN_PRIORITY_INDEX).toBe(40); expect(r.counts.storageReads).toBeLessThan(120);
+    expect(r.counts.readsByFamily.CAMPAIGN_PRIORITY_INDEX).toBe(41);   // manifest + 40 shards expect(r.counts.storageReads).toBeLessThan(120);
     expect(r.result.data.coverage.complete).toBe(true); expect(r.result.data.total).toBe(990);
   });
   it('same page order and same keyset cursor walk as the item-record path (index removed): every item exactly once, identical sequence', async () => {
     const a = await listWorld(130, sevOf); const withIndex = await walk(a);
-    const b = await listWorld(130, sevOf); for (const k of b.kv.kv.listByPrefix(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix)) b.kv.tamper(k, 'not-a-shard');
-    b.reset(); const first = await b.call(); expect(first.counts.readsByFamily.CAMPAIGN_PRIORITY_INDEX).toBe(6); expect(first.counts.storageReads).toBeGreaterThan(250);   // fallback = 2 reads per item
+    const b = await listWorld(130, sevOf); for (const k of b.kv.kv.listByPrefix(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix).filter((x) => !x.endsWith(':manifest'))) b.kv.tamper(k, 'not-a-shard');
+    b.reset(); const first = await b.call(); expect(first.counts.readsByFamily.CAMPAIGN_PRIORITY_INDEX).toBe(7);   // manifest + 6 shards expect(first.counts.storageReads).toBeGreaterThan(250);   // fallback = 2 reads per item
     const fallback = await walk(b);
     expect(withIndex.length).toBe(130); expect(new Set(withIndex).size).toBe(130); expect(withIndex).toEqual(fallback);
   });
