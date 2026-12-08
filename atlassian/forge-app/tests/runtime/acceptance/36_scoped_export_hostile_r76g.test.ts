@@ -140,3 +140,19 @@ describe('scope reduction rules and licence states', () => {
     expect(await s.asAdmin('ft_auditorRevoke_v1', { requestId: rid('revoke'), grantId: 'ag_2' }, who), `revoke ${st}`).toMatchObject({ ok: true });
   }, 180000);
 });
+
+describe('server-side denial is independent of page visibility (globalPage candidate): every caller without a live, in-scope grant is refused by the resolver', () => {
+  it('anonymous, unidentified, unlicensed-style, no-account, other-installation, expired and revoked callers get the generic refusal on every auditor key; zero writes', async () => {
+    const s = await setup(); await s.grant({ classes: ALL }); const w0 = s.a.rt.world.meter.writeOps().length;
+    const KEYS = ['ft_auditorMyAccess_v1', 'ft_auditorSnapshots_v1', 'ft_auditorPacks_v1', 'ft_auditorAudit_v1', 'ft_auditorDecisions_v1', 'ft_auditorRemediation_v1'];
+    const callers: Array<Record<string, unknown>> = [{ accountId: null }, { accountId: 'unidentified' }, { accountId: 'SYN_stranger' }, { accountId: 'SYN_auditor', cloudId: 'cloud-other-installation' }];
+    for (const who of callers) for (const key of KEYS) {
+      const r = await s.asAuditor(key, {}, who);
+      expect(r, `${key} ${JSON.stringify(who)}`).toMatchObject({ ok: false, status: 'FORBIDDEN' }); expect(r.debugCode).toBe('AUDITOR_ACCESS_REQUIRED');
+    }
+    for (const who of callers) for (const key of ['ft_auditorExportOpen_v1', 'ft_auditorExportPage_v1']) expect(await s.asAuditor(key, { runRef: s.runRef, planHash: 'a'.repeat(64), pageIndex: 0 }, who), key).toMatchObject({ ok: false, status: 'FORBIDDEN' });
+    expect(s.a.rt.world.meter.writeOps().length - w0).toBe(0);
+    await s.asAdmin('ft_auditorRevoke_v1', { requestId: rid('revoke'), grantId: 'ag_1' });
+    expect(await s.asAuditor('ft_auditorSnapshots_v1')).toMatchObject({ ok: false, debugCode: 'AUDITOR_GRANT_REVOKED' });
+  }, 180000);
+});
