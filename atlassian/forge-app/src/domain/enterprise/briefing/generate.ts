@@ -5,6 +5,7 @@
  * randomness: identical inputs give identical bytes.
  */
 import { canonicalJson, contentHashOf } from '../canonical';
+import { PLATFORM_LIMITS } from '../platformLimits';
 import type { Capability } from '../sharedContracts';
 import { DELEGATED_CAPABILITY_ROLE } from '../sharedContracts';
 import type { RoleSlot } from '../assurance/authorize';
@@ -22,7 +23,7 @@ export const SECTION_LIMIT = 25;
 /** Evidence older than this is stated as not current. */
 export const STALE_EVIDENCE_DAYS = 7;
 /** Hard bound of one stored briefing (serialized canonical JSON). */
-export const MAX_BRIEFING_BYTES = 240 * 1024;
+export const MAX_BRIEFING_BYTES = PLATFORM_LIMITS.kvsValueBytes;
 const enc = new TextEncoder();
 /** Deterministic truncation: while over budget, halve the largest section's statements and count them in `notShown`. Never silent. */
 export function fitToBudget(sections: BriefingSection[], max: number = MAX_BRIEFING_BYTES): BriefingSection[] {

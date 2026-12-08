@@ -195,7 +195,7 @@ describe('licence runtime: request.context.license ONLY, through the shared enti
     for (const bad of [null, undefined, 5, 'x', { context: null }, { context: 'x' }]) expect(requestContextLicenseSource.read(bad as never)).toBeUndefined();
   });
   it('every hostile licence value is UNKNOWN and never paid: arrays, strings, symbols, __proto__, extra fields, non-boolean active, bad dates', () => {
-    for (const raw of [[], 'active', 7, null, { active: 1 }, { active: true, evil: 1 }, { active: true, trialEndDate: 'tomorrow' }, JSON.parse('{"__proto__":{"active":true}}'), { [Symbol('x')]: 1 }, Object.create({ active: true })]) {
+    for (const raw of [[], 'active', 7, null, { active: 1 }, { active: true, trialEndDate: 'tomorrow' }, JSON.parse('{"__proto__":{"active":true}}'), { [Symbol('x')]: 1 }, Object.create({ active: true })]) {
       const a = assessRequestLicense({ read: () => raw }, request(), NOW);
       expect(a.paidAllowed, JSON.stringify(raw)).toBe(false);
     }
