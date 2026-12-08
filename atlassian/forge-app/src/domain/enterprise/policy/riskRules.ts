@@ -19,9 +19,9 @@ import { findingIdentityOf } from '../projectIdentity';
 import { validateComparableSubset, type CommittedEvidenceDescriptor, type ComparableSubset, type SubsetProject, type SubsetProjectAccess } from '../drift/comparableSubset';
 import type { Validation } from '../canonical';
 
-export type RiskSeverity = 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
-export const SEVERITY_RANK: Readonly<Record<RiskSeverity, number>> = Object.freeze({ HIGH: 0, MEDIUM: 1, LOW: 2, INFO: 3 });
-export const RISK_RULE_IDS = ['ANY_LOGGED_IN_BROWSE', 'DIRECT_USER_GRANTS', 'GROUP_PROJECT_ADMINISTRATION', 'PUBLIC_PROJECT_ACCESS', 'TEAM_MANAGED_INDICATIVE'] as const;
+export type RiskSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+export const SEVERITY_RANK: Readonly<Record<RiskSeverity, number>> = Object.freeze({ CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3, INFO: 4 });
+export const RISK_RULE_IDS = ['ANY_LOGGED_IN_BROWSE', 'DIRECT_USER_GRANTS', 'GROUP_PROJECT_ADMINISTRATION', 'OPEN_PROJECT_ADMINISTRATION', 'PUBLIC_PROJECT_ACCESS', 'TEAM_MANAGED_INDICATIVE'] as const;
 export type RiskRuleId = typeof RISK_RULE_IDS[number];
 export const RISK_RULE_VERSION = 1 as const;
 /** Every grant-derived rule reads all four of these: an unreadable role makes a project unevaluable (`PROJECT_ROLE_MISSING`), so partial grants are never read as complete. */
@@ -64,6 +64,11 @@ export const RISK_RULES: Readonly<Record<RiskRuleId, RiskRuleDefinition>> = Obje
     limitationKeys: ['risk.limit.customer_accounts_not_necessarily_covered'], guidanceKey: 'risk.any_logged_in_browse.guidance', titleKey: 'risk.any_logged_in_browse.title',
     detect: s => hits(s, a => (a.browse.anyLoggedIn ? ['BROWSE_PROJECTS:any_logged_in'] : null)),
   },
+  OPEN_PROJECT_ADMINISTRATION: {
+    ruleId: 'OPEN_PROJECT_ADMINISTRATION', severity: 'CRITICAL', indicative: false, evidenceEndpoints: ['GET /rest/api/3/permissionscheme?expand=all', 'GET /rest/api/3/project/{key}/permissionscheme'],
+    limitationKeys: ['risk.limit.anonymous_site_setting_not_read'], guidanceKey: 'risk.open_project_administration.guidance', titleKey: 'risk.open_project_administration.title',
+    detect: s => hits(s, a => (a.administer.anyone || a.administer.anyLoggedIn ? [`ADMINISTER_PROJECTS:${a.administer.anyone ? 'anyone' : 'any_logged_in'}`] : null)),
+  },
   GROUP_PROJECT_ADMINISTRATION: {
     ruleId: 'GROUP_PROJECT_ADMINISTRATION', severity: 'INFO', indicative: false, evidenceEndpoints: ['GET /rest/api/3/permissionscheme?expand=all', 'GET /rest/api/3/project/{key}/role/{id}'],
     limitationKeys: ['risk.limit.nested_groups_not_expanded'], guidanceKey: 'risk.group_project_administration.guidance', titleKey: 'risk.group_project_administration.title',
@@ -90,6 +95,8 @@ export const RISK_TEXT: Readonly<Record<string, string>> = Object.freeze({
   'risk.public_project_access.guidance': 'Jira settings > Issues > Permission schemes: open the scheme and review the Browse Projects grant; confirm the exposure is intended.',
   'risk.any_logged_in_browse.title': 'Project any signed-in user can browse',
   'risk.any_logged_in_browse.guidance': 'Jira settings > Issues > Permission schemes: confirm that every licensed user should see this project.',
+  'risk.open_project_administration.title': 'Project any user can administer',
+  'risk.open_project_administration.guidance': 'Jira settings > Issues > Permission schemes: open the scheme and review the Administer Projects grant; replace it with a specific group or project role.',
   'risk.group_project_administration.title': 'Groups with project administration rights',
   'risk.group_project_administration.guidance': 'Jira project settings > People, and Jira settings > User management > Groups: confirm each group is expected to administer this project.',
   'risk.direct_user_grants.title': 'Permissions granted to individual users',

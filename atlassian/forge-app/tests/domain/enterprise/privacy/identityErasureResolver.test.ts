@@ -25,9 +25,9 @@ import { memKv } from '../../../support/remediationHistoryRig.mts';
 import { verificationFingerprint, PAYLOAD_VALIDATORS } from '../../../../src/domain/enterprise/decisions/payloads';
 import { ITEM_1, POLICY } from '../../../__mocks__/decisions-fixtures';
 
-const SECRET = 'synthetic-install-secret-A';
-const ME = syntheticActor(SYN_ADMIN, SECRET).ref as string;
-const OTHER = syntheticActor('SYN_person_0007', SECRET).ref as string;
+const SYN_KEY_A = 'synthetic-install-secret-A';
+const ME = syntheticActor(SYN_ADMIN, SYN_KEY_A).ref as string;
+const OTHER = syntheticActor('SYN_person_0007', SYN_KEY_A).ref as string;
 const KEYS = ['ft_privacyEraseList_v1', 'ft_privacyErasePreview_v1', 'ft_privacyEraseConfirm_v1', 'ft_privacyEraseContinue_v1', 'ft_privacyEraseStatus_v1'];
 
 /** Kills (throws) AFTER the k-th committed write of the control or data cells; counts every committed write. */
@@ -61,7 +61,7 @@ async function world(o: { tenant?: string } = {}) {
   const roles = createInMemoryRoleStore(); const rEntry = (id: string, actor: string, by: string) => ({ assignmentId: id, actor, slot: 'REVIEWER' as const, grantedAtMs: RT0, expiresAtMs: RT0 + 86_400_000, grantedBy: by, grantRequestId: `req-grant-${id}0001`, revokedAtMs: null, revokedBy: null, revokeRequestId: null });
   await roles.compareAndSet(0, { version: 1, entries: [rEntry('ra_1', ME, OTHER), rEntry('ra_2', OTHER, ME)] as never });   // delegated role ledger names both pseudonyms
   await links.put(buildActorLink(`rem_${'9'.repeat(32)}`, { kind: 'PSEUDONYM', ref: ME } as never, 'd'.repeat(32))!);   // orphan link
-  const fx = makeFixture({ installSecret: syntheticInstallSecret(SECRET), clock, ...(o.tenant ? {} : {}) });
+  const fx = makeFixture({ installSecret: syntheticInstallSecret(SYN_KEY_A), clock, ...(o.tenant ? {} : {}) });
   let n = 0; const random = (len: number) => Uint8Array.from({ length: len }, (_, i) => (++n * 31 + i * 7) & 255);
   const module = createPrivacyModule({ runtime: () => ({
     store, kv: lister, links, clock, random, maxPages: 3, roles,
@@ -200,7 +200,7 @@ describe('authorisation', () => {
   it('a non-administrator, a missing identity and a cross-tenant context are refused before the handler: zero writes, no state', async () => {
     const w = await world(); const before = w.store.writes;
     const denied = async (transport: 'NOT_ADMIN' | 'ADMIN', o: Parameters<typeof request>[0]) => {
-      const f = makeFixture({ installSecret: syntheticInstallSecret(SECRET), transport: scriptedTransport(transport) }); const r = fakeResolver();
+      const f = makeFixture({ installSecret: syntheticInstallSecret(SYN_KEY_A), transport: scriptedTransport(transport) }); const r = fakeResolver();
       registerEnterpriseModules(r, [declareWiring(createPrivacyModule({ runtime: () => { throw new Error('HANDLER_MUST_NOT_RUN'); } }))], f.deps);
       for (const k of KEYS) expect(await r.defs[k](request({ license: { active: true }, payload: { target: 'ALL' }, ...o })), k).toMatchObject({ ok: false, status: 'FORBIDDEN' });
     };

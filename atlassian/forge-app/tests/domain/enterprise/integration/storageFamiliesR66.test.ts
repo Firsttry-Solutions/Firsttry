@@ -1,11 +1,12 @@
 /** R66 storage: template, entitlement-observation, job-entity and control-record families; the ftjob entity declaration; the persisted-or-injected decisions. */
+import { priorityShardKey } from '../../../../src/domain/enterprise/campaigns/priorityIndex';
 import { actorLinkKey, erasureJobKey, exlHeadKey, remediationLinkKey } from '../../../../src/domain/enterprise/storageKeys';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import {
-  KEY_FAMILIES, DELETION_COVERAGE, NO_EXPIRY_CLASS, templateKey, entitlementObservationKey, jobEntityKey, controlRecordKey, lineageHeadKey, recordKey, familyForKey, ttlFor, ttlOrNull,
+  KEY_FAMILIES, DELETION_COVERAGE, NO_EXPIRY_CLASS, templateKey, entitlementObservationKey, licenceCacheKey, jobEntityKey, controlRecordKey, lineageHeadKey, recordKey, familyForKey, ttlFor, ttlOrNull,
   CONTROL_RECORD_NAMES, KVS_KEY_MAX_LENGTH, type KeyFamilyId,
 } from '../../../../src/domain/enterprise/storageKeys';
 import { PLANNER_COVERAGE, ttlAssignment, enumerateInstallationKeys } from '../../../../src/domain/enterprise/runKeys';
@@ -66,7 +67,7 @@ describe('new key families (all four are in every table the pure planner and the
     const sample: Record<string, string> = {};
     for (const kind of ['SCHEDULE_RUN', 'POLICY_EVAL', 'CAMPAIGN', 'REVIEW_ITEM', 'DECISION', 'APPROVAL', 'EXCEPTION', 'REMEDIATION', 'VERIFICATION'] as const) sample[kind] = recordKey(kind, deriveRecordId(kind, `${kind.toLowerCase()}-key-1234`));
     sample.TEMPLATE = templateKey(deriveRecordId('CAMPAIGN', 'template:t:v1'));
-    sample.ENTITLEMENT_OBSERVATION = entitlementObservationKey(); sample.REMEDIATION_LINK = remediationLinkKey('rvw_' + 'a'.repeat(32)); sample.ACTOR_LINK = actorLinkKey('dec_' + 'a'.repeat(32)); sample.ERASURE_JOB = erasureJobKey(); sample.JOB_ENTITY = jobEntityKey('job_00000001'); sample.CONTROL_RECORD = controlRecordKey('installation'); sample.EXCEPTION_LEDGER = exlHeadKey();
+    sample.ENTITLEMENT_OBSERVATION = entitlementObservationKey(); sample.LICENCE_CACHE = licenceCacheKey(); sample.REMEDIATION_LINK = remediationLinkKey('rvw_' + 'a'.repeat(32)); sample.ACTOR_LINK = actorLinkKey('dec_' + 'a'.repeat(32)); sample.ERASURE_JOB = erasureJobKey(); sample.JOB_ENTITY = jobEntityKey('job_00000001'); sample.CONTROL_RECORD = controlRecordKey('installation'); sample.EXCEPTION_LEDGER = exlHeadKey(); sample.CAMPAIGN_PRIORITY_INDEX = priorityShardKey('cmp_' + 'a'.repeat(32), 0);
     await invoke(w, async () => { for (const [id, k] of Object.entries(sample)) await kv.set(k, { sample: id }); });
     for (const [id, prefix] of Object.entries({ LINEAGE_HEAD: 'head:decision:x1', POLICY_VERSION: 'policy:p1:0000000001', EVIDENCE_REF: 'evref:s1', DATASET_CHUNK: 'chunk:ds_1:0000000000', DATASET_MANIFEST: 'manifest:ds_1', RUN_MANIFEST: 'rman:job_00000001', JOB_STATE: 'job:job_00000001', HISTORY_PAGE: 'hpage:h1:0000000000', HISTORY_INDEX: 'hindex:h1', RUN_CHECKPOINT: 'ckpt:job_00000001' })) await invoke(w, () => kv.set(`ft:gov:v1:${prefix}`, { sample: id }));
     const found = new Set((await invoke(w, () => enumerateInstallationKeys(kv))).value.keys.map((k: { familyId: unknown }) => k.familyId));

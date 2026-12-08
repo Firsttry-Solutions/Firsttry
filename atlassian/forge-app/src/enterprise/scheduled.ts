@@ -20,10 +20,13 @@ import { createCorrectiveLinkPort } from '../infra/enterprise/correctiveLinkPort
 import { remediationSubjectOf } from '../infra/enterprise/remediationSubject';
 import { privacyMaintenanceStep } from '../infra/enterprise/privacyMaintenanceStep';
 import { createActorLinkStore } from '../infra/enterprise/actorLinkStore';
+import { withLicenceFallback } from '../infra/enterprise/licenceComposition';
+import { LICENCE_FALLBACK_BUILD } from '../infra/enterprise/licenceBuildConfig';
+import { forgeRequestAtlassian } from '../infra/enterprise/licenceForge';
 
-export function createScheduledHandler(portsFor: (context: unknown) => CollectionPorts, maintenanceFor?: (ports: CollectionPorts, context: unknown) => ((entitlement: EntitlementState) => Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>)) {
+export function createScheduledHandler(portsFor: (context: unknown) => CollectionPorts | Promise<CollectionPorts>, maintenanceFor?: (ports: CollectionPorts, context: unknown) => ((entitlement: EntitlementState) => Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>)) {
   return async (_event: unknown, context: unknown) => {
-    const ports = portsFor(context);
+    const ports = await portsFor(context);
     const rt = buildCollectionRuntime(ports, { budgetKind: 'PUMP', contextKind: 'SCHEDULED_APP' });
     const deps = rt.scheduleDeps();
     return runScheduledPump(maintenanceFor ? { ...deps, maintenance: maintenanceFor(ports, context) } : deps);
@@ -48,4 +51,7 @@ export const composeMaintenance = (ports: CollectionPorts, context: unknown, gov
 };
 const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
 
-export const handler = createScheduledHandler(forgeCollectionPorts, productionMaintenance);
+/** R76: the licence fallback is attached here and only here, and only when the build switch is on (off in production: `withLicenceFallback` then returns the ports unchanged). It must run before the pump gate, so it wraps the ports, ahead of `composeMaintenance`. */
+export const composePorts = async (context: unknown): Promise<CollectionPorts> =>
+  withLicenceFallback(forgeCollectionPorts(context), context, LICENCE_FALLBACK_BUILD, () => ({ requestAtlassian: forgeRequestAtlassian }));
+export const handler = createScheduledHandler(composePorts, productionMaintenance);

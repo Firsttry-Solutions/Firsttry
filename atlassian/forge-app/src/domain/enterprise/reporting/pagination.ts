@@ -79,8 +79,8 @@ export function paginate<T>(all: readonly T[], req: RequestedPage, spec: ListSpe
 // ---- row DTOs and list functions ------------------------------------------------------------------------------------------------------------------
 
 export interface EvidenceKey { snapshotId: string; contentHash: string }
-export type Severity = 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
-export const SEVERITY_ORDER: readonly Severity[] = ['HIGH', 'MEDIUM', 'LOW', 'INFO'];
+export type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+export const SEVERITY_ORDER: readonly Severity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'];
 
 export interface RiskRowDto { riskId: string; findingId: string; projectId: string; severity: Severity; status: RiskStatus; firstSeenUtc: string; lastSeenUtc: string; snapshotsPresent: number; evidence: EvidenceKey }
 export type CampaignState = 'PLANNED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';

@@ -117,7 +117,7 @@ describe('a scheduled run end to end', () => {
     expect(runRecs).toEqual(['COMPLETE', 'STARTED']);
     const pev = rt.world.kvs.rawKeys('ft:gov:v1:pev:').map((k) => rt.world.kvs.rawGet(k).payload);
     expect(pev.length).toBe(1);
-    expect(pev[0]).toMatchObject({ event: 'POLICY_EVALUATION', findings: 0, notEvaluated: 5 });
+    expect(pev[0]).toMatchObject({ event: 'POLICY_EVALUATION', findings: 0, notEvaluated: 6 });
     expect((pev[0].ruleStatuses as any[]).every((r) => r.outcome === 'NOT_EVALUATED')).toBe(true);
     expect((await rt.store.getControl()).exec).toBeNull();
   });

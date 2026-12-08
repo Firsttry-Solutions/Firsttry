@@ -27,6 +27,7 @@
  */
 import type { EntitlementState } from '../sharedContracts';
 import { deriveIdempotencyKey, type RecordKind } from '../governanceRecord';
+import type { LicenceFreshness } from '../licenceFreshness';
 import { classifyEntitlement, isPlainObject, paidFeaturesAllowed, readLicenseFromRequest, type EntitlementAssessment, type EntitlementReason } from '../entitlement';
 export * from '../entitlement';
 export * from '../capabilityTiers';
@@ -138,7 +139,7 @@ export function existingFreeInstallTransition(input: { hasPriorFreeData: boolean
 
 // ---- scheduled / asynchronous execution (no user context) ---------------------------------------------------------------------------------------------
 
-export interface ScheduledGateInput { serverContext: unknown; nowMs: number; observation: unknown; config: LicensingConfig }
+export interface ScheduledGateInput { serverContext: unknown; nowMs: number; observation: unknown; config: LicensingConfig; /** R76: STALE evidence is never active (classifyEntitlement): a NEW run is not authorised. Default FRESH. */ freshness?: LicenceFreshness }
 export interface ScheduledGateResult {
   readonly run: boolean;
   readonly ledger: 'SKIPPED_UNLICENSED' | null;
@@ -153,7 +154,7 @@ export interface ScheduledGateResult {
  * Whether scheduled and async contexts carry `license` is UNVERIFIED (U3): until proven, an absent value is unlicensed and the run is skipped.
  */
 export function scheduledRunGate(input: ScheduledGateInput): ScheduledGateResult {
-  const a = classifyEntitlement(readLicenseFromRequest({ context: input.serverContext }), input.nowMs);
+  const a = classifyEntitlement(readLicenseFromRequest({ context: input.serverContext }), input.nowMs, input.freshness ?? 'FRESH');
   const access = effectivePaidAccess(a, input.observation, input.nowMs, input.config);
   const run = access.paid === 'ALLOWED' || access.paid === 'GRACE';
   return { run, ledger: run ? null : 'SKIPPED_UNLICENSED', jiraCallsAllowed: run ? null : 0, reason: a.reason, paid: access.paid };
@@ -163,6 +164,8 @@ export interface ChunkGateResult { readonly continue: boolean; readonly runState
 /** Evaluated before every chunk of a running collection: a licence flipped inactive mid-run stops at the next chunk boundary. */
 export function chunkBoundaryGate(input: ScheduledGateInput): ChunkGateResult {
   const g = scheduledRunGate(input);
+  // R76: a run already authorised may finish while the licence evidence is merely STALE (not a lapse); a stale lapse or any other denial still aborts.
+  if (!g.run && g.reason === 'LICENCE_STALE') return { continue: true, runState: 'CONTINUE', jiraCallsAllowed: null };
   return g.run ? { continue: true, runState: 'CONTINUE', jiraCallsAllowed: null } : { continue: false, runState: 'ABORTED_LICENSE', jiraCallsAllowed: 0 };
 }
 

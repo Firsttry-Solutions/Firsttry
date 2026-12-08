@@ -108,8 +108,8 @@ export function renderEvidenceSummary(state: any): HTMLElement {
   if (shown.length === 0 && att.length === 0 && covComplete && (!ag || ag.status !== 'NOT_EVALUATED')) attn.appendChild(el('p', 'font-size:13px;color:#42526e;margin:0;', 'No findings were raised by the checks that were evaluated.'));
   for (const f of shown) {
     const card = el('details', 'border:1px solid #dfe1e6;border-radius:4px;margin:0 0 8px 0;padding:8px 10px;font-size:13px;');
-    (card as HTMLDetailsElement).open = f.severity === 'HIGH';
-    card.appendChild(el('summary', 'cursor:pointer;font-weight:600;color:' + (f.severity === 'HIGH' ? '#bf2600' : '#8a6d00') + ';', `${f.severity}: ${f.title} (${f.appliesTo.length} project${f.appliesTo.length === 1 ? '' : 's'})`));
+    (card as HTMLDetailsElement).open = f.severity === 'CRITICAL' || f.severity === 'HIGH';
+    card.appendChild(el('summary', 'cursor:pointer;font-weight:600;color:' + (f.severity === 'CRITICAL' || f.severity === 'HIGH' ? '#bf2600' : '#8a6d00') + ';', `${f.severity}: ${f.title} (${f.appliesTo.length} project${f.appliesTo.length === 1 ? '' : 's'})`));
     const body = el('div', 'margin-top:6px;line-height:1.5;color:#172b4d;');
     [['Detected', f.detected], ['Applies to', f.appliesTo.join(', ')], ['Why', f.why], ['Evidence', f.evidence.join('; ')], ['Limits', f.limitations.join(' ')], ['Investigate', f.investigate], ['Resolved?', 'Select Refresh now after changing the permission scheme: the next assessment reports this finding as resolved only if the project was read again and the risky grant is gone. A project that is no longer visible is not counted as resolved.']]
       .forEach(([k, v]) => { const p = el('p', 'margin:2px 0;'); p.appendChild(el('strong', '', k + ': ')); p.appendChild(document.createTextNode(String(v))); body.appendChild(p); });

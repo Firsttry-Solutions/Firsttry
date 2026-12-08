@@ -3,6 +3,7 @@
  * resumable tranches (no 1,500-key cap), removal is PROVEN only when a listing shows nothing left, TTL classes are assigned per family, retention sweeps
  * are planned from an injected clock, and legacy single-value snapshots are included in deletion/retention but never migrated.
  */
+import { priorityShardKey } from '../../../../src/domain/enterprise/campaigns/priorityIndex';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -11,7 +12,7 @@ import {
 } from '../../../../src/domain/enterprise/runKeys';
 import { publishDatasets } from '../../../../src/domain/enterprise/publication';
 import {
-  KEY_FAMILIES, DELETION_COVERAGE, recordKey, runCheckpointKey, historyIndexKey, historyPageKey, evidenceRefKey, lineageHeadKey, policyVersionKey, actorLinkKey, erasureJobKey, exlHeadKey, remediationLinkKey, chunkKey, jobKey, jobEntityKey, manifestKey, ttlOrNull, templateKey, entitlementObservationKey, controlRecordKey,
+  KEY_FAMILIES, DELETION_COVERAGE, recordKey, runCheckpointKey, historyIndexKey, historyPageKey, evidenceRefKey, lineageHeadKey, policyVersionKey, actorLinkKey, erasureJobKey, exlHeadKey, remediationLinkKey, chunkKey, jobKey, jobEntityKey, manifestKey, ttlOrNull, templateKey, entitlementObservationKey, licenceCacheKey, controlRecordKey,
   type KeyFamilyId,
 } from '../../../../src/domain/enterprise/storageKeys';
 import { RECORD_KINDS, createGovernanceRecord } from '../../../../src/domain/enterprise/governanceRecord';
@@ -50,7 +51,9 @@ async function populated(w = mkWorld()) {
     await kv.set(exlHeadKey(), { stub: 'exception ledger head' }, ttl);
     await kv.set(remediationLinkKey('rvw_' + 'a'.repeat(32)), { stub: 'remediation link ledger' }, ttl);
     await kv.set(erasureJobKey(), { stub: 'identity erasure control cell' }, { ttl: { unit: 'DAYS', value: 90 } });
+    await kv.set(priorityShardKey('cmp_' + 'a'.repeat(32), 0), { stub: 'campaign priority index shard' }, ttl);   // R76
     await kv.set(entitlementObservationKey(), { stub: 'lapse memory (reserved family)' }, ttl);
+    await kv.set(licenceCacheKey(), { stub: 'licence fallback cache (R76)' }, { ttl: { unit: 'DAYS', value: 1 } });
     await kv.set(controlRecordKey('installation'), { stub: 'installation control (no ttl)' });
     await kv.set(controlRecordKey('flags'), { stub: 'flags (no ttl)' });
     await kv.set(jobEntityKey(RID), { stub: 'entity job record (ftjob via the adapter routing)' }, { ttl: { unit: 'DAYS', value: 90 } });
