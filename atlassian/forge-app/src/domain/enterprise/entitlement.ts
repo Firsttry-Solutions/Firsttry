@@ -57,16 +57,16 @@ export function readLicenseSnapshot(raw: unknown): LicenseRead {
     if (typeof caps !== 'string') problems.push('LICENSE_CAPABILITYSET_NOT_STRING');
     else if (!(KNOWN_CAPABILITY_SETS as readonly string[]).includes(caps.trim())) problems.push('LICENSE_CAPABILITYSET_UNRECOGNISED');
   }
-  if (raw.isActive !== undefined && typeof raw.isActive !== 'boolean') problems.push('LICENSE_ACTIVE_NOT_BOOLEAN');
+  if (raw.isActive !== undefined && raw.isActive !== null && typeof raw.isActive !== 'boolean') problems.push('LICENSE_ACTIVE_NOT_BOOLEAN');
   const active = raw.active;
   if (active !== undefined && typeof active !== 'boolean') problems.push('LICENSE_ACTIVE_NOT_BOOLEAN');
   const evaluation = raw.isEvaluation;
-  if (evaluation !== undefined && typeof evaluation !== 'boolean') problems.push('LICENSE_EVALUATION_NOT_BOOLEAN');
-  for (const f of STRING_FIELDS) if (raw[f] !== undefined && typeof raw[f] !== 'string') problems.push('LICENSE_FIELD_NOT_STRING');
+  if (evaluation !== undefined && evaluation !== null && typeof evaluation !== 'boolean') problems.push('LICENSE_EVALUATION_NOT_BOOLEAN');
+  for (const f of STRING_FIELDS) if (raw[f] !== undefined && raw[f] !== null && typeof raw[f] !== 'string') problems.push('LICENSE_FIELD_NOT_STRING');
   const dates: Record<string, string | null> = { subscriptionEndDate: null, trialEndDate: null };
   for (const f of DATE_FIELDS) {
     const v = raw[f];
-    if (v === undefined) continue;
+    if (v === undefined || v === null) continue;   // documented optional metadata is nullable: null means "not set", never malformed
     if (typeof v !== 'string' || !Number.isFinite(Date.parse(v))) problems.push('LICENSE_DATE_INVALID');
     else dates[f] = v;
   }

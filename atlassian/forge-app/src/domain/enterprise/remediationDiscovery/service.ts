@@ -156,13 +156,13 @@ export class RemediationDiscoveryService {
     const hidden = !!cur && task?.outcome === 'NOT_VISIBLE_OR_GONE';
     const prog = deriveProgress({ ledger, task, verdict: null });
     // A viewer who cannot read the linked task learns ONLY that one may exist: no state, class, source, signal or candidate derived from it.
-    const shown = hidden ? [] : (cur ? corr.candidates.filter(c => c.issue.issueId !== cur.issueId) : corr.candidates.filter(c => fresh.has(c.issue.issueId))).slice(0, LIMITS.MAX_VERIFIED_CANDIDATES);
+    const shown = hidden ? [] : corr.candidates.filter(c => fresh.has(c.issue.issueId) && (!cur || c.issue.issueId !== cur.issueId)).slice(0, LIMITS.MAX_VERIFIED_CANDIDATES);
     const confidence: Confidence = hidden ? 'NONE' : cur ? (cur.source === 'EXPLICIT' ? 'LINKED_EXPLICIT' : cur.confidenceAtLink) : corr.confidence;
     const view: FindingTaskView = {
       reviewItemId: item.reviewItemId, findingId: item.findingId, state: prog.state, confidence,
       requiresHumanConfirmation: !cur && (corr.confidence === 'PROBABLE' || corr.confidence === 'AMBIGUOUS') && shown.length > 0,
       task: task?.outcome === 'VISIBLE' ? dto(task.issue) : null,
-      candidates: shown.map((c: Candidate) => ({ ...dto(fresh.get(c.issue.issueId) ?? c.issue), issueId: c.issue.issueId, confidence: c.confidence, reasons: c.reasons, score: c.score, evidenceHashMatches: c.evidenceHashMatches })),
+      candidates: shown.map((c: Candidate) => ({ ...dto(fresh.get(c.issue.issueId) as IssueView), issueId: c.issue.issueId, confidence: c.confidence, reasons: c.reasons, score: c.score, evidenceHashMatches: c.evidenceHashMatches })),
       hiddenTaskMayExist: hidden, reopenSignal: false, recurrenceOfIssueKey: null,
       reasons: [...new Set([...prog.reasons, ...(hidden ? [] : corr.reasons), ...(g.unavailable ? [`SEARCH_UNAVAILABLE_${g.unavailable}`] : []), ...(g.complete ? [] : ['SEARCH_INCOMPLETE'])])].sort(), searchComplete: g.complete, version,
       linkSource: task?.outcome === 'VISIBLE' && cur ? cur.source : null, linkSignals: task?.outcome === 'VISIBLE' && cur?.source === 'AUTO_STRONG' ? cur.signals ?? [] : [],

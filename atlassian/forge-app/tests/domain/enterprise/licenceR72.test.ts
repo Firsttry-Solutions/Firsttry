@@ -101,3 +101,28 @@ describe('contexts', () => {
     expect(scheduledRunGate({ serverContext: { license: { active: true, capabilitySet: 'bogus' } }, nowMs: NOW, observation: null, config: cfg }).run).toBe(false);
   });
 });
+
+describe('R74: documented optional metadata is nullable (null = not set), active stays strict', () => {
+  const full = { active: true, isEvaluation: false, trialEndDate: null, subscriptionEndDate: null, billingPeriod: null, ccpEntitlementId: null, ccpEntitlementSlug: null, supportEntitlementNumber: null, type: null, capabilitySet: null, isActive: null };
+  it('a paid active licence with every optional field null is NOT malformed and is LICENSED', () => {
+    const r = readLicenseSnapshot(full);
+    expect(r.malformed).toBe(false);
+    expect(cls(full).state).toBe('LICENSED');
+    expect(paidFeaturesAllowed(cls(full))).toBe(true);
+  });
+  it('null optional metadata never grants: inactive stays inactive, missing active stays UNKNOWN', () => {
+    expect(paidFeaturesAllowed(cls({ ...full, active: false }))).toBe(false);
+    const { active: _a, ...noActive } = full;
+    expect(paidFeaturesAllowed(cls(noActive))).toBe(false);
+  });
+  it('active itself must be a boolean: null, string and number are malformed and never paid', () => {
+    for (const a of [null, 'true', 1]) { expect(readLicenseSnapshot({ ...full, active: a }).malformed).toBe(true); expect(paidFeaturesAllowed(cls({ ...full, active: a }))).toBe(false); }
+  });
+  it('non-null wrong types for optional fields are still malformed', () => {
+    for (const bad of [{ isEvaluation: 'no' }, { trialEndDate: 5 }, { subscriptionEndDate: 'not a date' }, { billingPeriod: 3 }]) expect(readLicenseSnapshot({ ...full, ...bad }).malformed).toBe(true);
+  });
+  it('an inactive licence past its subscriptionEndDate (null trialEndDate) is EXPIRED, not paid; active remains the sole authority', () => {
+    const a = cls({ ...full, active: false, subscriptionEndDate: iso(NOW - DAY) });
+    expect(a.reason).toBe('EXPIRED'); expect(paidFeaturesAllowed(a)).toBe(false);
+  });
+});

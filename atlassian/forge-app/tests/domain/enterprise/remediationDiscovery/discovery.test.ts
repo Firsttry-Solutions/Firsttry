@@ -219,3 +219,49 @@ describe('progress, fresh evaluation and recurrence', () => {
     await expect(boom.refresh(r.who(), REFRESH)).rejects.toThrow('KVS_DOWN');
   });
 });
+
+describe('R74 defect: displayed candidates come only from a successful current viewer-authorised direct read', () => {
+  const issues = [mk('1', 'Anyone logged in can browse project: remediation task'), mk('2', 'SECRETWORDING Anyone logged in can browse project restricted follow-up')];
+  const direct = (r: ReturnType<typeof rig>, fail: (id: string) => IssueRead | null) => {
+    const base = r.j.port('A');
+    return new RemediationDiscoveryService({
+      store: r.store, clock: r.clock, auth: VERIFIER, reviewItems: { getReviewItem: async () => item() }, evidence: { observe: async () => absent() },
+      issues: { search: base.search, getIssue: async (id) => fail(id) ?? base.getIssue(id) }, findingTitle: () => F.title, verificationMaxAgeMs: 14 * DAY,
+    });
+  };
+  const leak = (o: unknown) => JSON.stringify(o);
+  const idem = (n: number) => `idem-key-000${n}`;
+  for (const [name, res] of [
+    ['403/404 (not visible)', { outcome: 'NOT_VISIBLE_OR_GONE' } as IssueRead],
+    ['direct read unavailable', { outcome: 'UNAVAILABLE', code: 'HTTP_503' } as IssueRead],
+    ['rate limited', { outcome: 'UNAVAILABLE', code: 'HTTP_429' } as IssueRead],
+  ] as const) {
+    it(`with an ACTIVE link, a search hit whose direct read is ${name} is never displayed (no stale search fallback)`, async () => {
+      const r = rig(issues);
+      expect((await r.svc('A').confirmLink(r.who(), { reviewItemId: ITEM_1, issueId: '1', idempotencyKey: idem(77) })).status).toBe('OK');   // active link to issue 1
+      const svc = direct(r, (id) => (id === '2' ? res : null));
+      const out = await svc.discover(r.who(), { reviewItemId: ITEM_1 });
+      expect(out.data!.task!.issueKey).toBe('SEC-1');           // precondition: the link is active
+      expect(out.data!.candidates.map((c) => c.issueId)).not.toContain('2');
+      expect(leak(out)).not.toMatch(/SECRETWORDING|SEC-2/);
+    });
+    it(`with NO link, a search hit whose direct read is ${name} is never displayed`, async () => {
+      const r = rig([issues[1]]);
+      const svc = direct(r, () => res);
+      const out = await svc.discover(r.who(), { reviewItemId: ITEM_1 });
+      expect(out.data!.candidates).toEqual([]);
+      expect(leak(out)).not.toMatch(/SECRETWORDING|SEC-2/);
+    });
+  }
+  it('a candidate shown beside an active link carries the FRESH read content, not the search snapshot', async () => {
+    const r = rig(issues);
+    await r.svc('A').confirmLink(r.who(), { reviewItemId: ITEM_1, issueId: '1', idempotencyKey: idem(78) });
+    const base = r.j.port('A');
+    const svc = new RemediationDiscoveryService({
+      store: r.store, clock: r.clock, auth: VERIFIER, reviewItems: { getReviewItem: async () => item() }, evidence: { observe: async () => absent() },
+      issues: { search: base.search, getIssue: async (id) => { const x = await base.getIssue(id); return id === '2' && x.outcome === 'VISIBLE' ? { outcome: 'VISIBLE', issue: { ...x.issue, summary: 'FRESH SUMMARY' } } : x; } }, findingTitle: () => F.title, verificationMaxAgeMs: 14 * DAY,
+    });
+    const out = await svc.discover(r.who(), { reviewItemId: ITEM_1 });
+    for (const c of out.data!.candidates) expect(c.summary).not.toMatch(/SECRETWORDING/);
+  });
+});
