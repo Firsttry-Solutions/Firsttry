@@ -1,4 +1,4 @@
-/** Packaged asset contract (R70 task A): every manifest resource path exists after the build, has an index.html whose script/stylesheet references resolve to files in the package, and contains no source maps or node_modules. Needs the built gadget (src/gadget-ui/dist): skipped locally without it, a failure when FT_REQUIRE_UI_GRAPH=1 (Core CI sets it after the build). */
+/** Packaged asset contract (R70 task A): every manifest resource path exists after the build, has an index.html whose script/stylesheet references resolve to files in the package, and contains no source maps or node_modules. Runs ONLY when FT_REQUIRE_UI_GRAPH=1 (Core CI sets it after build:gadget): during the general `npm test` a partial or stale dist may exist, which is not the packaged result. */
 import { describe, it, expect } from 'vitest';
 import { join } from 'node:path';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -13,7 +13,7 @@ const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = 
 
 describe('packaged assets', () => {
   it('are present when required', () => { if (required) expect(built, 'run npm run build:gadget before this gate').toBe(true); });
-  it.runIf(built)('every manifest resource has a resolvable entry and no stray files', () => {
+  it.runIf(required)('every manifest resource has a resolvable entry and no stray files', () => {
     expect(resources.length).toBeGreaterThan(0);
     for (const r of resources) {
       const dir = join(ROOT, r.path); const html = readFileSync(join(dir, 'index.html'), 'utf8');
