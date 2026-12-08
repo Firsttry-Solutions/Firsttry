@@ -149,3 +149,16 @@ export async function sealPendingLinks(writer: AttributionWriter, kind: Transfor
   }
   return 'OK';
 }
+
+/** Resumes a lineage whose certificate is PENDING for THIS target (null when there is nothing to resume or the certificate belongs to another target). */
+export async function resumePendingLineage(ports: TransformPorts, root: string, target: string | null): Promise<TransformResult | null> {
+  const cert = await readCertificate(ports.kv, root); if (cert === null) return null;
+  if (cert === 'UNREADABLE') return { status: 'UNREADABLE', code: 'CERTIFICATE_UNREADABLE' };
+  if (cert.state !== 'PENDING') return null;
+  if (cert.targetDigest !== targetDigest(target)) return { status: 'MIGRATION_PENDING', code: 'PENDING_FOR_OTHER_TARGET', nextAction: 'RERUN_ERASURE_FOR_ORIGINAL_TARGET' };
+  const headText = await ports.ckv.get(lineageHeadKey(cert.kind, root)); if (headText === null) return { status: 'UNREADABLE', code: 'LINEAGE_HEAD_MISSING' };
+  const head = JSON.parse(headText) as { recordId: string };
+  const rec = await readRecord(ports.kv, recordKey(cert.kind, head.recordId));
+  if (rec === 'ABSENT' || rec === 'UNREADABLE') return { status: 'UNREADABLE', code: 'LINEAGE_HEAD_RECORD_UNREADABLE' };
+  return transformLineage(ports, rec, target);
+}

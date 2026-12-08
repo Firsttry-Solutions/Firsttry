@@ -25,7 +25,7 @@ import { eraseActorAttribution } from './actorErasure';
 import { ERASED_ACTOR_REF } from '../../domain/enterprise/roleAssignments';
 import { tombstoneOf, validateStoredLink } from '../../domain/enterprise/attributionBinding';
 import { exlEscalationKey, exlPolicyKey } from '../../domain/enterprise/storageKeys';
-import { lineageRootOf, transformLineage, type TransformPorts } from './identityTransformationService';
+import { lineageRootOf, resumePendingLineage, transformLineage, type TransformPorts } from './identityTransformationService';
 
 /** Re-exported for the resumable stepper below. */
 export interface ActorErasureReport {
@@ -65,7 +65,9 @@ export type ErasureDeps = { store: GovernanceStore; kv: ErasureKv; links: ActorL
 export const KV_RECORD_PREFIXES: readonly string[] = Object.freeze([KEY_FAMILIES.CAMPAIGN.prefix, KEY_FAMILIES.REVIEW_ITEM.prefix, KEY_FAMILIES.TEMPLATE.prefix]);
 const isKvRecordPrefix = (prefix: string): boolean => KV_RECORD_PREFIXES.includes(prefix);
 /** Every family whose records carry an `actor`: the governance record kinds, plus the TEMPLATE family (the template versions are CAMPAIGN-kind records stored under their own prefix). */
-export const ERASURE_RECORD_PREFIXES: readonly string[] = Object.freeze([...RECORD_KINDS.map((k) => KEY_FAMILIES[k].prefix), KEY_FAMILIES.TEMPLATE.prefix]);
+export const ERASURE_RECORD_PREFIXES: readonly string[] = Object.freeze([...RECORD_KINDS.map((k) => KEY_FAMILIES[k].prefix), KEY_FAMILIES.TEMPLATE.prefix, KEY_FAMILIES.TRANSFORM_CERT.prefix]);
+/** R76F: the certificate family is walked in the RECORDS phase to RESUME a lineage whose transformation was interrupted (its records no longer carry the reference, so only the PENDING certificate reveals the work left). */
+const CERT_PREFIX = KEY_FAMILIES.TRANSFORM_CERT.prefix;
 const kvValidators: PayloadValidators = campaignPayloadValidators;
 async function readKvRecord(kv: ErasureKv, key: string): Promise<{ raw: Record<string, unknown>; rec: GovernanceRecord } | 'ABSENT' | 'UNREADABLE' | 'UNREACHABLE'> {
   if (typeof kv.get !== 'function' || typeof kv.set !== 'function') return 'UNREACHABLE';
@@ -141,6 +143,14 @@ async function scrubExlKey(deps: ErasureDeps, key: string, ref: string | null, r
 const safeParse = (t: string): unknown => { try { return JSON.parse(t); } catch { return null; } };
 void exlEscalationKey; void exlPolicyKey;
 
+async function resumeCertKey(deps: ErasureDeps, key: string, ref: string | null, rep: ActorErasureReport): Promise<void> {
+  if (!deps.transform) return;
+  const r = await resumePendingLineage(deps.transform, key.slice(CERT_PREFIX.length), ref);
+  if (r === null) return;
+  if (r.status === 'TRANSFORMED') rep.lineagesTransformed = (rep.lineagesTransformed ?? 0) + 1;
+  else if (r.status === 'MIGRATION_PENDING') rep.migrationPending = (rep.migrationPending ?? 0) + 1;
+  else if (r.status === 'UNREADABLE') rep.migrationUnreadable = (rep.migrationUnreadable ?? 0) + 1;
+}
 async function unattributeRecordKey(deps: ErasureDeps, key: string, ref: string | null, rep: ActorErasureReport): Promise<void> {
   const cell = await deps.store.get(key); if (!cell) return;
   let raw: unknown; try { raw = JSON.parse(cell.value); } catch { return; }
@@ -178,7 +188,7 @@ export async function eraseActorStep(deps: ErasureDeps, target: { actorRef: stri
     const pg = await deps.kv.list(prefixOf(c), c.listCursor, PAGE);
     for (const k of pg.keys) {
       if (c.phase === 'LEDGER') await (c.kindIndex === 0 ? scrubLedgerKey : scrubExlKey)(deps, k, target.actorRef, rep);
-      else if (c.phase === 'RECORDS') await (isKvRecordPrefix(prefixOf(c)) ? unattributeKvRecordKey : unattributeRecordKey)(deps, k, target.actorRef, rep);
+      else if (c.phase === 'RECORDS') await (prefixOf(c) === CERT_PREFIX ? resumeCertKey : isKvRecordPrefix(prefixOf(c)) ? unattributeKvRecordKey : unattributeRecordKey)(deps, k, target.actorRef, rep);
       else await unlinkKey(deps, k, target.actorRef, rep);
     }
     if (pg.nextCursor !== null) c = { ...c, listCursor: pg.nextCursor };
@@ -251,7 +261,7 @@ export async function scanActorPopulation(deps: { store: GovernanceStore; kv: Er
     if (!l || !Array.isArray(l.links)) { unreadable++; return; }
     for (const ref of new Set(cell.value.match(REF_G) ?? [])) { const c = slot(byRef, ref); c.ledgerCells++; bump(c, 'REMEDIATION_LEDGER_CONFIRMED_BY'); }
   });
-  for (const prefix of ERASURE_RECORD_PREFIXES) {
+  for (const prefix of ERASURE_RECORD_PREFIXES.filter((x) => x !== CERT_PREFIX)) {
     const kind = RECORD_KINDS.find((k) => KEY_FAMILIES[k].prefix === prefix) ?? 'CAMPAIGN';   // the TEMPLATE family holds CAMPAIGN-kind records
     await each(prefix, async (key) => {
       let raw: unknown; let own: string | null;
@@ -292,10 +302,10 @@ export async function scanActorPopulation(deps: { store: GovernanceStore; kv: Er
 export async function eraseActorEverywhere(deps: { store: GovernanceStore; kv: ErasureKv; links: ActorLinkStore; nowMs: number; transform?: TransformPorts }, target: { actorRef: string | null }): Promise<ActorErasureReport> {
   const ref = target.actorRef;
   if (ref !== null && !/^ap1_[0-9a-f]{16}$/.test(ref)) throw new Error('ACTOR_REF_INVALID');
-  const rep: ActorErasureReport = { ledgerCellsScrubbed: 0, ledgerCellsUnreadable: 0, ledgerResidual: 0, recordsUnattributed: 0, linksRemoved: 0, conflicts: 0, audit: [] };
+  const rep: ActorErasureReport = emptyReport();
   const d: ErasureDeps = { store: deps.store, kv: deps.kv, links: deps.links, nowMs: deps.nowMs, ...(deps.transform ? { transform: deps.transform } : {}) };
   for (const [i, lp] of LEDGER_PREFIXES.entries()) for await (const key of keysOf(deps.kv, lp)) await (i === 0 ? scrubLedgerKey : scrubExlKey)(d, key, ref, rep);   // 1. operational ledger cells and escalation cells
-  for (const prefix of ERASURE_RECORD_PREFIXES) for await (const key of keysOf(deps.kv, prefix)) await (isKvRecordPrefix(prefix) ? unattributeKvRecordKey : unattributeRecordKey)(d, key, ref, rep);   // 2. formal records carrying a person actor (governance entity families and the KVS campaign families)
+  for (const prefix of ERASURE_RECORD_PREFIXES) for await (const key of keysOf(deps.kv, prefix)) await (prefix === CERT_PREFIX ? resumeCertKey : isKvRecordPrefix(prefix) ? unattributeKvRecordKey : unattributeRecordKey)(d, key, ref, rep);   // 2. formal records carrying a person actor (governance entity families and the KVS campaign families)
   for await (const key of keysOf(deps.kv, KEY_FAMILIES.ACTOR_LINK.prefix)) await unlinkKey(d, key, ref, rep);                                  // 3. remaining actor links (orphans of an interrupted bind, links whose record expired)
   return rep;
 }
