@@ -270,7 +270,7 @@ export const campaignRefOf = (r: GovernanceRecord): CampaignRef => { const p = c
 // ---- binding and lineage integrity ---------------------------------------------------------------------------------------------------------------
 
 export const immutableCoreHashOf = (p: CampaignInstancePayload): string => immutableCore(p);
-const immutableCore = (p: CampaignInstancePayload): string => { const { version: _v, status: _s, lastTransition: _l, ...core } = p; return contentHashOf(core); };
+const immutableCore = (p: CampaignInstancePayload): string => { const { version: _v, status: _s, lastTransition: _l, transformedFrom: _t, ...core } = p; /* transformedFrom is per-version provenance (R76F), not part of the immutable core */ return contentHashOf(core); };
 
 /**
  * Verify the immutable evidence binding and the structure of one stored campaign: every status version validates and chains; the evidence binding, template,

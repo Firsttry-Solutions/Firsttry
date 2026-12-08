@@ -60,6 +60,8 @@ export interface EnterpriseKeyClassification {
 export interface RoleSlotInput { readonly tenantId: string; readonly actor: ActorRef; readonly request: unknown }
 export interface EnterpriseDeps {
   readonly kv: KvStore;
+  /** R76F IDENT2: builds the attribution writer for one installation scope (secret storage + the ACTOR_LINK family). Absent: campaign person references are written in the legacy v1 form (identity hashed into the record). */
+  readonly attribution?: (installationId: string) => import('../../domain/enterprise/campaigns/attributionView').AttributionWriter | null;
   readonly clock: Clock;
   /** Provides the keyed-hash sealer for AuthContext sealing; called ONCE per invocation (a fresh per-invocation key); the secret stays behind this provider. */
   readonly sealer: () => AuthSealer;

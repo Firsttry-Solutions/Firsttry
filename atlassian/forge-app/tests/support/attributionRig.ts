@@ -18,10 +18,10 @@ export function memSecrets(): SecretPort & { m: Map<string, string> } {
   const m = new Map<string, string>();
   return { m, async get(k) { return m.get(k); }, async createOnly(k, v) { if (m.has(k)) return false; m.set(k, v); return true; }, async delete(k) { m.delete(k); } };
 }
-let ctr = 1;
-export const seqRandom = { bytes: (n: number) => { const b = new Uint8Array(n); for (let i = 0; i < n; i++) b[i] = (ctr * 31 + i * 7 + 1) & 255; ctr++; return b; } };
+/** Deterministic per rig (a fresh rig starts the sequence again), so two worlds built the same way produce the same keys, nonces and commitments. */
+export const seqRandomFactory = () => { let ctr = 1; return { bytes: (n: number) => { const b = new Uint8Array(n); for (let i = 0; i < n; i++) b[i] = (ctr * 31 + i * 7 + 1) & 255; ctr++; return b; } }; };
 export function attributionRig(installationId = 'inst-test-one', kv: KvStore & { m: Map<string, unknown> } = memKv(), secrets: SecretPort & { m: Map<string, string> } = memSecrets()) {
-  const links = createSlotLinkStore(kv); const keys = createBindingKeyStore(secrets, seqRandom);
+  const links = createSlotLinkStore(kv); const keys = createBindingKeyStore(secrets, seqRandomFactory());
   const scopeDigest = installationScopeDigest(installationId);
   return { kv, secrets, links, keys, scopeDigest, writer: createAttributionWriter(scopeDigest, links, keys) };
 }
