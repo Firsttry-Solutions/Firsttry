@@ -61,7 +61,7 @@ describe('B1: the lifecycle on committed sharded evidence', () => {
     for (const sc of (a.rt.world as any).tenant.schemes) sc.permissions = sc.permissions.filter((p: any) => !(p.holder?.type === 'anyone'));
     await a.rt.world.advance(25 * 3_600_000);
     const run2 = await collect('life-collect-0002'); expect(run2).not.toBe(run1);
-    const v = await g('ft_submitVerification_v1', 'remmgr', { reviewItemId: itemId, candidateSnapshotId: run2 });
+    const v = await g('ft_submitVerification_v1', 'verifier', { reviewItemId: itemId, candidateSnapshotId: run2 });
     expect(v, JSON.stringify(v).slice(0, 500)).toMatchObject({ ok: true });
     expect(JSON.stringify(v)).toMatch(/VERIFIED/);
 

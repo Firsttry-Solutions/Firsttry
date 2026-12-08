@@ -17,6 +17,7 @@
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { createPolicyVersion, validatePolicyVersion } from '../../../domain/enterprise/policyVersion';
+import { VERIFICATION_POLICY_ID } from '../../../domain/enterprise/verificationPolicy';
 import { RISK_RULE_IDS, RISK_RULE_VERSION } from '../../../domain/enterprise/policy/riskRules';
 import { policyVersionKey, KEY_FAMILIES, ttlFor } from '../../../domain/enterprise/storageKeys';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
@@ -45,6 +46,7 @@ const create: EnterpriseHandler = async (request, call) => {
   const p = payloadOf(request);
   if (Object.keys(p).some((k) => !['policyId', 'expectedVersion', 'rules'].includes(k))) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
   if (typeof p.policyId !== 'string' || !POLICY_ID.test(p.policyId)) return bad(call, 'REQUEST_INVALID', ['POLICY_ID_INVALID']);
+  if (p.policyId === VERIFICATION_POLICY_ID) return bad(call, 'REQUEST_INVALID', ['POLICY_ID_RESERVED']);   // R76b: the verification policy has its own resolver pair
   if (!Number.isInteger(p.expectedVersion) || (p.expectedVersion as number) < 0 || (p.expectedVersion as number) > 1_000_000) return bad(call, 'REQUEST_INVALID', ['EXPECTED_VERSION_INVALID']);
   const rules = p.rules;
   if (!Array.isArray(rules) || rules.length < 1 || rules.length > MAX_RULES) return bad(call, 'REQUEST_INVALID', ['RULES_INVALID']);
@@ -84,6 +86,7 @@ const select: EnterpriseHandler = async (request, call) => {
   const p = payloadOf(request);
   if (Object.keys(p).some((k) => !['policyId', 'policyVersion', 'expectedSelection'].includes(k))) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
   if (typeof p.policyId !== 'string' || !POLICY_ID.test(p.policyId)) return bad(call, 'REQUEST_INVALID', ['POLICY_ID_INVALID']);
+  if (p.policyId === VERIFICATION_POLICY_ID) return bad(call, 'REQUEST_INVALID', ['POLICY_ID_RESERVED']);   // R76b: the verification policy has its own resolver pair
   if (!Number.isInteger(p.policyVersion) || (p.policyVersion as number) < 1 || (p.policyVersion as number) > 1_000_000) return bad(call, 'REQUEST_INVALID', ['POLICY_VERSION_INVALID']);
   if (!Number.isInteger(p.expectedSelection) || (p.expectedSelection as number) < 0 || (p.expectedSelection as number) >= MAX_SELECTIONS) return bad(call, 'REQUEST_INVALID', ['EXPECTED_SELECTION_INVALID']);
   const kv = call.deps.kv; const expected = p.expectedSelection as number;

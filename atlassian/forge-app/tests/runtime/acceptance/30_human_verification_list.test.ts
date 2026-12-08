@@ -30,56 +30,61 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const who = (n: string) => ({ accountId: `SYN_${n}` });
 const V = 'V.recordObservedVerification', B = 'B.generateBriefings';
 
-async function setup(priority: 'CRITICAL' | 'HIGH' = 'CRITICAL') {
+/** R76b: DIRECT_USER_GRANTS is a DISCRETIONARY class (machine-observed verification possible below the human-required priorities); PUBLIC_PROJECT_ACCESS is a MANDATORY class (always an independent person). */
+async function setup(priority: 'CRITICAL' | 'HIGH' | 'MEDIUM' = 'CRITICAL', finding: 'DIRECT_USER_GRANTS' | 'PUBLIC_PROJECT_ACCESS' = 'DIRECT_USER_GRANTS') {
   const a = makeAcceptance({ identity: 'ON', tenant: customSpec('small', { name: 'hvlist', users: 40, projects: 6, hiddenFromApp: 0, schemes: 3, shortPageRate: 0 }) as never });
   const collect = async (req: string) => { let r: any; for (let i = 0; i < 60; i++) { r = await a.call('ft_startCollectionJob_v1', { clientRequestId: req, collectionKind: 'FULL' }, who('admin')); if (r?.data?.job?.terminal) break; await a.rt.world.advance(30_000); } expect(r.data.job.state).toBe('COMMITTED'); return r.data.job.jobId as string; };
   await collect('hv-collect-0001');
   await a.call('ft_campCreateTemplate_v1', { template: TEMPLATE }, who('admin'));
-  const c = await a.call('ft_campCreateCampaign_v1', createReq(), who('admin')); const campaignId = c.data.result.campaignId as string;
+  const c = await a.call('ft_campCreateCampaign_v1', createReq({ scope: { projectIds: null, grantKinds: ['PUBLIC', 'ANY_LOGGED_IN', 'GROUP', 'ROLE', 'DIRECT_USER'], findingTypes: [finding] } }), who('admin')); const campaignId = c.data.result.campaignId as string;
   await a.call('ft_campTransition_v1', { campaignId, toStatus: 'ACTIVE', reasonCode: 'ACTIVATED', requestId: 'activate-request-1', expectedVersion: 1 }, who('admin'));
   const cg = await a.call('ft_campGet_v1', { campaignId }, who('admin'));
-  const item = ((await a.call('ft_campListItems_v1', { campaignId, limit: 100 }, who('admin'))).data.items as any[]).find((i) => i.itemType === 'FINDING_ON_PROJECT' && i.evidenceSupport.findingId === 'PUBLIC_PROJECT_ACCESS');
+  const item = ((await a.call('ft_campListItems_v1', { campaignId, limit: 100 }, who('admin'))).data.items as any[]).find((i) => i.itemType === 'FINDING_ON_PROJECT' && i.evidenceSupport.findingId === finding);
   const itemId = item.itemId as string, projectId = item.projectId as string;
   const versions = new Map<string, number>(); let n = 0;
   const g = async (key: string, name: string, payload: Record<string, unknown>) => { const r = await a.call(key, { expectedHeadVersion: versions.get(itemId) ?? 0, idempotencyKey: `hv-${++n}-${key}`, ...payload }, who(name)); if (r?.ok && r.data?.headVersion !== undefined) versions.set(itemId, r.data.headVersion); return r; };
   await a.call('ft_campAssign_v1', { campaignId, requestId: 'assign-request-8101', assignments: [{ itemId, assignee: { kind: 'ACTOR', accountId: 'SYN_reviewer' }, expectedSeq: 1 }] }, who('admin'));
-  expect(await g('ft_recordDecision_v1', 'reviewer', { reviewItemId: itemId, findingId: 'PUBLIC_PROJECT_ACCESS', projectId, expectedEvidenceContentHash: cg.data.evidence.contentHash, outcome: 'REMEDIATION_PLANNED', justification: 'Remove the anyone grant from the permission scheme.' })).toMatchObject({ ok: true });
+  expect(await g('ft_recordDecision_v1', 'reviewer', { reviewItemId: itemId, findingId: finding, projectId, expectedEvidenceContentHash: cg.data.evidence.contentHash, outcome: 'REMEDIATION_PLANNED', justification: 'Remove the anyone grant from the permission scheme.' })).toMatchObject({ ok: true });
   expect(await g('ft_saveRemediation_v1', 'remmgr', { reviewItemId: itemId, status: 'OPEN', ownerSlot: 'owner-platform', deadlineUtc: iso(a.rt.ports.clock.nowMs() + 30 * DAY), priority, instructionsKey: 'remediation.public.v1' })).toMatchObject({ ok: true });
   const schemes = () => (a.rt.world as any).tenant.schemes as Array<{ permissions: any[] }>;
   const original = schemes().map((sc) => sc.permissions.slice());
   return { a, g, itemId, projectId, collect,
     collectAgain: async (req: string) => { await a.rt.world.advance(25 * HOUR); return collect(req); },
-    fix: () => { for (const sc of schemes()) sc.permissions = sc.permissions.filter((p: any) => !(p.holder?.type === 'anyone')); },
+    fix: () => { for (const sc of schemes()) sc.permissions = sc.permissions.filter((p: any) => !(p.holder?.type === (finding === 'PUBLIC_PROJECT_ACCESS' ? 'anyone' : 'user'))); },
     unfix: () => { schemes().forEach((sc, i) => { sc.permissions = original[i]; }); } };
 }
 type S = Awaited<ReturnType<typeof setup>>;
 /** The pump through the SHIPPED composition (composeMaintenance): the harness only supplies the governance store the Forge binding would. */
 async function shippedPump(s: S) {
   const a = s.a; const run = composeMaintenance(a.rt.ports as never, { cloudId: CLOUD }, a.governance as never);
-  let last: any[] = [];
-  for (let i = 0; i < 4; i++) { const o: any = await a.rt.world.runAsync(() => run('LICENSED' as never), { limitMs: 55_000 }); if (o.value === undefined) throw new Error(`pump ${o.status}: ${o.error?.message}`); last = o.value; if (!/^MORE/.test(last.find((x: any) => x.step === V)?.detail ?? '')) break; await a.rt.world.advance(61_000); }
+  let last: any[] = []; const details: string[] = [];   // the step is paged (ITEMS_PER_PUMP): the details of every pass are joined
+  for (let i = 0; i < 4; i++) { const o: any = await a.rt.world.runAsync(() => run('LICENSED' as never), { limitMs: 55_000 }); if (o.value === undefined) throw new Error(`pump ${o.status}: ${o.error?.message}`); last = o.value; const v = last.find((x: any) => x.step === V); details.push(v?.detail ?? ''); if (!/^MORE/.test(v?.detail ?? '')) break; await a.rt.world.advance(61_000); }
+  const vs = last.find((x: any) => x.step === V); if (vs) vs.detail = details.join(' | ');
   return last as Array<{ step: string; status: string; detail: string }>;
 }
-const listPorts = (s: S, o: { policy?: () => Promise<DecisionConfig | null>; latest?: boolean; link?: (id: string) => Promise<boolean> } = {}) => ({ kv: s.a.rt.kv, clock: s.a.rt.ports.clock, governance: s.a.governance as never, campaigns: createCampaignKv(s.a.rt.kv), policy: o.policy ?? currentVerificationPolicy, ...(o.latest === false ? {} : { latestRun: () => latestCommittedRun(s.a.rt.kv) }), ...(o.link ? { hasCorrectiveLink: o.link } : {}) });
+const listPorts = (s: S, o: { policy?: () => Promise<DecisionConfig | null>; latest?: boolean; link?: (id: string) => Promise<boolean> } = {}) => ({ kv: s.a.rt.kv, clock: s.a.rt.ports.clock, governance: s.a.governance as never, campaigns: createCampaignKv(s.a.rt.kv), policy: o.policy ?? (() => currentVerificationPolicy(s.a.rt.kv)), ...(o.latest === false ? {} : { latestRun: () => latestCommittedRun(s.a.rt.kv) }), ...(o.link ? { hasCorrectiveLink: o.link } : {}) });
 const read = (s: S, o: Parameters<typeof listPorts>[1] = {}) => s.a.rt.world.runAsync(() => readHumanVerificationList(listPorts(s, o)), { limitMs: 55_000 }).then((r: any) => { if (r.value === undefined) throw new Error(`read ${r.status}`); return r.value as Awaited<ReturnType<typeof readHumanVerificationList>>; });
 const vers = async (s: S) => { const l = await loadLedger(s.a.governance as never, { kind: 'ITEM', id: s.itemId }); if (l.status !== 'OK') throw new Error(l.code); return l.ledger.records.filter((r) => r.kind === 'VERIFICATION'); };
 const stepOf = (r: any[], n: string) => r.find((x) => x.step === n);
 
-describe('R76 default policy', () => {
-  it('the proposed default: CRITICAL and controls flagged for independent review need a person; HIGH, MEDIUM, LOW and unflagged controls are machine-allowed; HIGH is configurable; unknown priority is the safe side', () => {
-    expect(DEFAULT_DECISION_CONFIG.verificationAttestation).toEqual(DEFAULT_VERIFICATION_ATTESTATION); expect(DEFAULT_VERIFICATION_ATTESTATION.humanRequiredPriorities).toEqual(['CRITICAL']);
+describe('R76b default policy', () => {
+  it('OWNER DEFAULT: CRITICAL and HIGH need an independent person; MEDIUM/LOW on an unclassified or discretionary control are machine-allowed; mandatory control classes ALWAYS need a person; the unknown priority is the safe side', () => {
+    expect(DEFAULT_DECISION_CONFIG.verificationAttestation).toEqual(DEFAULT_VERIFICATION_ATTESTATION); expect(DEFAULT_VERIFICATION_ATTESTATION.humanRequiredPriorities).toEqual(['CRITICAL', 'HIGH']);
     const d = DEFAULT_DECISION_CONFIG;
-    expect(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((p) => attestationRequirementOf(d, p as never, 'F'))).toEqual(['HUMAN_REQUIRED', 'MACHINE_OBSERVED_ALLOWED', 'MACHINE_OBSERVED_ALLOWED', 'MACHINE_OBSERVED_ALLOWED']);
+    expect(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((p) => attestationRequirementOf(d, p as never, 'F'))).toEqual(['HUMAN_REQUIRED', 'HUMAN_REQUIRED', 'MACHINE_OBSERVED_ALLOWED', 'MACHINE_OBSERVED_ALLOWED']);
     expect(attestationRequirementOf(d, null, 'F')).toBe('HUMAN_REQUIRED');
+    expect(attestationRequirementOf(d, 'LOW', 'PUBLIC_PROJECT_ACCESS'), 'mandatory class: never machine-allowed whatever the priority').toBe('HUMAN_REQUIRED');
+    expect(attestationRequirementOf(d, 'LOW', 'DIRECT_USER_GRANTS')).toBe('MACHINE_OBSERVED_ALLOWED');
     const flagged = { verificationAttestation: { humanRequiredPriorities: ['CRITICAL'] as const, independentReviewFindingIds: ['SOX_CONTROL'] } } as never;
     expect(attestationRequirementOf(flagged, 'LOW', 'SOX_CONTROL')).toBe('HUMAN_REQUIRED'); expect(attestationRequirementOf(flagged, 'LOW', 'OTHER')).toBe('MACHINE_OBSERVED_ALLOWED');
-    const high = { verificationAttestation: { humanRequiredPriorities: ['CRITICAL', 'HIGH'] as const } } as never; expect(attestationRequirementOf(high, 'HIGH', 'F')).toBe('HUMAN_REQUIRED');
+    expect(attestationRequirementOf(flagged, 'HIGH', 'F'), 'HIGH is configurable on a discretionary / unclassified control').toBe('MACHINE_OBSERVED_ALLOWED');
+    expect(attestationRequirementOf({ verificationAttestation: { humanRequiredPriorities: [] } } as never, 'CRITICAL', 'F'), 'CRITICAL is a floor').toBe('HUMAN_REQUIRED');
   });
 });
 
 describe('R76 production composition: the machine-observed step runs in the pump on shipped ports', () => {
-  it('HIGH plan, default policy: composeMaintenance (the shipped composition) records ONE machine-observed verification and no Jira call is made', async () => {
-    const s = await setup('HIGH'); s.fix(); await s.collectAgain('hv-collect-0002'); const j0 = s.a.rt.world.meter.jira.calls;
+  it('MEDIUM plan on a discretionary control, default policy: composeMaintenance (the shipped composition) records ONE machine-observed verification and no Jira call is made', async () => {
+    const s = await setup('MEDIUM'); s.fix(); await s.collectAgain('hv-collect-0002'); const j0 = s.a.rt.world.meter.jira.calls;
     const r = await shippedPump(s);
     expect(stepOf(r, V), JSON.stringify(r)).toMatchObject({ status: 'DONE' }); expect(stepOf(r, V).detail).toMatch(/MACHINE_VERIFIED=1/);
     const v = await vers(s); expect(v).toHaveLength(1); expect(verificationModeOf(v[0])).toBe('MACHINE_OBSERVED'); expect(payloadOf<VerificationPayload>(v[0]).outcome).toBe('VERIFIED');
@@ -90,7 +95,7 @@ describe('R76 production composition: the machine-observed step runs in the pump
     const r = await shippedPump(s);
     expect(stepOf(r, V).detail).toMatch(/HUMAN_VERIFICATION_NEEDED=1/); expect(await vers(s)).toHaveLength(0);
     const l = await read(s); expect(l).toMatchObject({ total: 1, incomplete: false });
-    expect(l.items[0]).toMatchObject({ reviewItemId: s.itemId, findingId: 'PUBLIC_PROJECT_ACCESS', priority: 'CRITICAL', state: 'AWAITING_ATTESTATION', preparedBy: 'MACHINE_OBSERVATION', evidence: { snapshotId: run2 } });
+    expect(l.items[0]).toMatchObject({ reviewItemId: s.itemId, findingId: 'DIRECT_USER_GRANTS', priority: 'CRITICAL', state: 'AWAITING_ATTESTATION', preparedBy: 'MACHINE_OBSERVATION', evidence: { snapshotId: run2 } });
     expect(l.items[0].remainingDecision).toMatch(/not an attestation/); expect(typeof l.items[0].evidence!.contentHash).toBe('string');
   }, 300000);
   it('corrective-link port: a confirmed (EXPLICIT / HUMAN_CONFIRMED, not retired) link in the stored ledger counts; retired, auto-suggested and absent do not; read-only', async () => {
@@ -119,14 +124,14 @@ describe('R76 the list revalidates at read time', () => {
     const l = await read(s); expect(l.items).toHaveLength(0); expect(l.dropped.RECURRED).toBe(1); expect(s.a.rt.world.meter.jira.calls - j0).toBe(0);
   }, 300000);
   it('policy change: a policy that no longer requires a person drops the item (the pump decides next run, never a click); an unavailable or invalid policy lists nothing and says so', async () => {
-    const s = await setup(); s.fix(); await s.collectAgain('hv-collect-0002'); await shippedPump(s);
+    const s = await setup('HIGH'); s.fix(); await s.collectAgain('hv-collect-0002'); await shippedPump(s);
     const machine = await read(s, { policy: async () => ({ ...DEFAULT_DECISION_CONFIG, verificationAttestation: { humanRequiredPriorities: [] } }) }); expect(machine.items).toHaveLength(0); expect(machine.dropped.POLICY_NOW_MACHINE_ALLOWED).toBe(1);
     const gone = await read(s, { policy: async () => null }); expect(gone).toMatchObject({ items: [], incomplete: true, incompleteReasons: ['POLICY_UNAVAILABLE'] });
     const bad = await read(s, { policy: async () => ({ nope: 1 }) as never }); expect(bad).toMatchObject({ items: [], incomplete: true });
   }, 300000);
   it('attestation by a person clears the item; a person attesting records HUMAN_ATTESTED (the machine observation never did)', async () => {
     const s = await setup(); s.fix(); const run2 = await s.collectAgain('hv-collect-0002'); await shippedPump(s);
-    const l = await read(s); const h = await s.g('ft_submitVerification_v1', 'remmgr', { reviewItemId: s.itemId, candidateSnapshotId: l.items[0].evidence!.snapshotId }); expect(h).toMatchObject({ ok: true });
+    const l = await read(s); const h = await s.g('ft_submitVerification_v1', 'verifier', { reviewItemId: s.itemId, candidateSnapshotId: l.items[0].evidence!.snapshotId }); expect(h).toMatchObject({ ok: true });
     const v = await vers(s); expect(v).toHaveLength(1); expect(verificationModeOf(v[0])).toBe('HUMAN_ATTESTED_IDENTITY_RETAINED'); expect(payloadOf<VerificationPayload>(v[0]).candidateSnapshotId).toBe(run2);
     const after = await read(s); expect(after.items).toHaveLength(0); expect(after.dropped.ALREADY_ATTESTED).toBe(1);
   }, 300000);
@@ -165,7 +170,7 @@ describe('R76 viewer authority through the real resolver registry; action is the
     expect(reg.calls.every((c) => c.viewer.startsWith('SYN_'))).toBe(true);   // every Jira read is the invoking viewer's; the app identity never reads
     expect(s.a.rt.world.meter.jira.calls - j0, 'the app identity made no Jira call (the viewer reads here go through the injected fake)').toBe(0);
     // the action: the existing ft_submitVerification_v1 with exactly the prepared evidence; then the list no longer shows it
-    const it0 = hv.items[0]; const sub = await s.a.call('ft_submitVerification_v1', { reviewItemId: s.itemId, candidateSnapshotId: it0.evidence.snapshotId, expectedHeadVersion: it0.headVersion, idempotencyKey: 'hv-ui-submit-1' }, who('remmgr')); expect(sub).toMatchObject({ ok: true });
+    const it0 = hv.items[0]; const sub = await s.a.call('ft_submitVerification_v1', { reviewItemId: s.itemId, candidateSnapshotId: it0.evidence.snapshotId, expectedHeadVersion: it0.headVersion, idempotencyKey: 'hv-ui-submit-1' }, who('verifier')); expect(sub).toMatchObject({ ok: true });
     expect((await reg.call('admin')).data.humanVerification.items).toHaveLength(0);
   }, 300000);
 });

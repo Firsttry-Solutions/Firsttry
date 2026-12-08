@@ -15,6 +15,7 @@ import type { DecisionConfig } from './config';
 import type { RemediationPriority } from './constants';
 import type { VerificationMode, VerificationPayload } from './payloads';
 import { payloadOf } from './derive';
+import { requirementOf, type VerificationPolicyParams, type VerificationRequirement } from '../verificationPolicyCore';
 
 export const RESOLVED_VERIFICATION_MODES = ['HUMAN_ATTESTED_IDENTITY_RETAINED', 'HUMAN_ATTESTED_IDENTITY_ERASED', 'UNATTRIBUTED_ACTION', 'MACHINE_OBSERVED', 'INVALID_INCONSISTENT'] as const;
 export type ResolvedVerificationMode = typeof RESOLVED_VERIFICATION_MODES[number];
@@ -36,13 +37,17 @@ export function verificationModeOf(r: GovernanceRecord): ResolvedVerificationMod
 }
 
 export type AttestationRequirement = 'MACHINE_OBSERVED_ALLOWED' | 'HUMAN_REQUIRED';
+/** The policy parameters a DecisionConfig carries (absent verificationAttestation = no customer restriction; the floors in requirementOf still apply). */
+export const policyParamsOfConfig = (config: Pick<DecisionConfig, 'verificationAttestation'>): VerificationPolicyParams => {
+  const a = config.verificationAttestation;
+  return { humanRequiredPriorities: a?.humanRequiredPriorities ?? [], independentPriorities: a?.independentPriorities ?? a?.humanRequiredPriorities ?? [], independentFindingIds: a?.independentReviewFindingIds ?? [], machineAllowedControlClasses: a?.machineAllowedControlClasses ?? [] };
+};
+/** Full requirement (human, independence, control class, reasons) of one finding under a config. R76b: mandatory control classes and CRITICAL are human + independent whatever the config says. */
+export const verificationRequirementOf = (config: Pick<DecisionConfig, 'verificationAttestation'>, priority: RemediationPriority | null, findingId?: string, riskAcceptanceOnRecord = false): VerificationRequirement =>
+  requirementOf(policyParamsOfConfig(config), { priority, findingId, riskAcceptanceOnRecord });
 /** Policy for one remediation priority (null = unknown priority: with any human-required priority configured it is treated as human-required, the safe side). */
 export function attestationRequirementOf(config: Pick<DecisionConfig, 'verificationAttestation'>, priority: RemediationPriority | null, findingId?: string): AttestationRequirement {
-  const flagged = findingId !== undefined && (config.verificationAttestation?.independentReviewFindingIds ?? []).includes(findingId);   // R76: a control flagged for independent review
-  if (flagged) return 'HUMAN_REQUIRED';
-  const list = config.verificationAttestation?.humanRequiredPriorities ?? [];
-  if (list.length === 0) return 'MACHINE_OBSERVED_ALLOWED';
-  return priority === null || list.includes(priority) ? 'HUMAN_REQUIRED' : 'MACHINE_OBSERVED_ALLOWED';
+  return verificationRequirementOf(config, priority, findingId).humanRequired ? 'HUMAN_REQUIRED' : 'MACHINE_OBSERVED_ALLOWED';
 }
 /** Whether a VERIFICATION record satisfies the requirement. A machine record NEVER satisfies HUMAN_REQUIRED; a human attestation satisfies either, with or without the person's identity (erasure keeps the action class). */
 export function satisfiesAttestation(r: GovernanceRecord, req: AttestationRequirement): boolean {

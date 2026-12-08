@@ -14,6 +14,8 @@
  *  - Role slots: an administrator holds every slot implicitly; a delegate holds exactly the slots of his stored assignments. Separation of duties is enforced on ActorRefs across ALL slots.
  * Ports not wired in EnterpriseDeps (`governance`, `campaigns`) make a handler throw ENTERPRISE_ADAPTER_NOT_WIRED:<port> (the guard turns it into the error envelope).
  */
+import { evaluateCompliance, hasRiskAcceptance } from '../../../domain/enterprise/verificationPolicy';
+import { currentVerificationPolicy } from '../../../infra/enterprise/verificationPolicy';
 import { randomUUID } from 'node:crypto';
 import type { EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule, EnterpriseCall } from '../registry';
 import { denialEnvelope } from '../licensedAdminOnly';
@@ -22,7 +24,7 @@ import { actorLogLabel, derivePseudonym, parseActorRef, type ActorRef } from '..
 import { IDENTITY_PERSISTENCE_APPROVED } from '../../../domain/enterprise/assurance/privacyAssessment';
 import { normalizeInstallation, type SeparationOutcome } from '../../../domain/enterprise/assurance/authorize';
 import {
-  DEFAULT_DECISION_CONFIG, DecisionService, evaluateSeparation, issueAuthContext, loadLedger, payloadOf, currentDecision, currentException, currentRemediation, decisionContributors,
+  DEFAULT_DECISION_CONFIG, DecisionService, latestConclusiveVerification, verificationRequirementOf, type VerificationPayload, evaluateSeparation, issueAuthContext, loadLedger, payloadOf, currentDecision, currentException, currentRemediation, decisionContributors,
   remediationDerivedState, isoFromMs, type DecisionConfig, type MutationResult, type ReadResult, type ExceptionPayload, type RemediationPayload, type ApprovalPayload,
 } from '../../../domain/enterprise/decisions';
 import { planGrant, planRevoke, type RoleAssignmentEntry } from '../../../domain/enterprise/roleAssignments';
@@ -75,7 +77,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
   const identity: IdentityMode = opts.identity ?? { mode: 'FLAG' };
   const newInvocationId = opts.newInvocationId ?? (() => randomUUID());
   const emit = opts.emitAudit ?? ((events: readonly AuditEvent[]) => { for (const e of events) console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef, actor: actorLogLabel(e.actor) })); });
-  const configOf = async (d: DecisionsDeps) => (opts.config ? await opts.config(d) : DEFAULT_DECISION_CONFIG);
+  const configOf = async (d: DecisionsDeps) => (opts.config ? await opts.config(d) : ((await currentVerificationPolicy(d.kv)) ?? DEFAULT_DECISION_CONFIG));   // R76b: the installation's verification policy (DEFAULT or strictest fallback disclosed on each record)
 
   /** Person-attributed actor, or a refusal envelope. Nothing is read or written before this returns. */
   function writerActor(d: DecisionsDeps, request: unknown): { actor: ActorRef } | { refusal: Envelope } {
@@ -175,6 +177,13 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
         r.data.exception.lifecycle = 'EXPIRED';
         r.data.riskStatus = riskStatusWithExpiry({ findingId: p.findingId, projectId: p.projectId, observedIn: p.evidence }, l.ledger.records, isoFromMs(now(d)), s.config.verificationMaxAgeMs).status;
         if (r.data.riskReasons) r.data.riskReasons = [...new Set([...r.data.riskReasons, EXCEPTION_EXPIRED_CODE])].sort();
+      }
+    }
+    if (pick === 'row' && l.status === 'OK') {   // R76b: historical vs CURRENT policy compliance of the latest conclusive verification (derived now, never stored as "compliant")
+      const conclusive = latestConclusiveVerification(l.ledger.records);
+      if (conclusive && payloadOf<VerificationPayload>(conclusive).outcome === 'VERIFIED') {
+        const remHead = currentRemediation(l.ledger.records); const vp = payloadOf<VerificationPayload>(conclusive);
+        r.data.verificationCompliance = evaluateCompliance(conclusive, verificationRequirementOf(s.config, remHead ? payloadOf<RemediationPayload>(remHead).priority : null, vp.findingId, hasRiskAcceptance(l.ledger.records)));
       }
     }
     return { ok: true, generatedAtUtc: stamp(d), data: r.data };

@@ -10,6 +10,7 @@ import type { Capability } from '../sharedContracts';
 import { DELEGATED_CAPABILITY_ROLE } from '../sharedContracts';
 import type { RoleSlot } from '../assurance/authorize';
 import { findProhibitedClaims } from '../reporting/claimsGuard';
+import { WHO_CANNOT_REVIEW } from '../verificationPolicy/text';
 import { NOT_AVAILABLE_TEXT, type Availability } from '../reporting/readerPorts';
 import { SEVERITY_ORDER, EXCEPTION_SPEC } from '../reporting/pagination';
 import type { EvidenceSnapshotView } from '../reporting/readerPorts';
@@ -217,9 +218,10 @@ export async function generateBriefing(i: GenerateInput): Promise<GenerateResult
   {
     const hv = hver.state === 'OK' ? hver.value : null;
     const items: Item[] = hv ? cap(CG, hv.rows.map(x => ({ rank: [x.state === 'AWAITING_ATTESTATION' ? 0 : 1, x.reviewItemId], text: x.state === 'AWAITING_ATTESTATION'
-      ? `Item ${x.reviewItemId} awaits independent human verification: FirstTry observed the finding absent in snapshot ${x.evidence.recordId} (collected ${x.collectedAtUtc}); the remaining decision is a person's attestation.`
+      ? `Item ${x.reviewItemId} awaits independent human verification: FirstTry observed the finding absent in snapshot ${x.evidence.recordId} (collected ${x.collectedAtUtc}); the remaining decision is a person's attestation.${x.whyIndependent ? ` ${x.whyIndependent} ${WHO_CANNOT_REVIEW}` : ''}`
       : `Item ${x.reviewItemId} needs independent human verification but its prepared evidence (snapshot ${x.evidence.recordId}, collected ${x.collectedAtUtc}) is no longer fresh; it cannot be attested until fresh evidence is collected.`, roleSlot: DELEGATED_CAPABILITY_ROLE.MANAGE_REMEDIATION ?? null, ev: [x.evidence], projectId: x.projectId, page: 'REMEDIATION' as PageKind }))) : [];
     const cover = ['A machine observation of an absent finding is not an independent human attestation and is never counted as one.', 'Each entry was revalidated when the briefing was made (recurrence, freshness, policy, attestation); later changes appear in the next briefing and in the live list.'];
+    if (hv && hv.policySummary) cover.push(hv.policySummary);
     if (hv) { cover.push(`${hv.total} item(s) await independent verification at generation time.`); if (hv.incomplete) cover.push(`The enumeration was incomplete (${hv.incompleteReasons.join(', ')}); the count is a lower bound.`); }
     if (hver.state === 'NOT_AVAILABLE') cover.push('The list of items awaiting independent verification could not be read for this briefing.');
     const s = await finish('AWAITING_INDEPENDENT_VERIFICATION', [hver], items, cover); sections.push({ ...s, notCovered: [...s.notCovered, ...tail()] });

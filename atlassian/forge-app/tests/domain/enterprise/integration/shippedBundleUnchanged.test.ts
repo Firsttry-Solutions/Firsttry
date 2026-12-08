@@ -15,7 +15,7 @@ describe('gadget-resolver.ts with the registered enterprise modules (R67)', () =
     await import('../../../../src/gadget-resolver');
     const enterprise = enterpriseClassificationRows(ENTERPRISE_MODULES).map((r) => r.key);
     expect([...defined].sort()).toEqual([...RESOLVER_CLASSIFICATION.map((r) => r.key), ...enterprise].sort());
-    expect(enterprise.length).toBe(80);   // R72: +4 remediation keys
+    expect(enterprise.length).toBe(82);   // R72: +4 remediation keys; R76b: +2 verification-policy keys (ft_getVerificationPolicy_v1, ft_setVerificationPolicy_v1)
     expect(new Set(defined).size).toBe(defined.length);
   });
 });

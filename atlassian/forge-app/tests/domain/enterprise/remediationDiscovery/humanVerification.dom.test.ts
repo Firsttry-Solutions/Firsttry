@@ -36,3 +36,32 @@ describe('RemediationSection: decisions awaiting independent verification', () =
     const main = readFileSync('src/gadget-ui/src/main.ts', 'utf8'); expect(main).toMatch(/safeInvoke\('ft_submitVerification_v1'/);
   });
 });
+
+describe('R76b RemediationSection: the verification policy and the independence requirement', () => {
+  const rich = (reviewer: Record<string, unknown>, over: Record<string, unknown> = {}) => hv({ policy: { source: 'CUSTOMER', version: 3, summary: "Your installation's verification policy (version 3) is in force.", fallbackReason: null }, total: 1, shown: 1, items: [{ ...hv().items[0],
+    requirement: { humanRequired: true, independenceRequired: true, controlClass: 'SECURITY_EXPOSURE', mandatory: true, reasons: ['MANDATORY_CONTROL_CLASS:SECURITY_EXPOSURE'] },
+    whyIndependent: 'Independent review is required: it is a security exposure (a mandatory control class).', whoCannotReview: 'The person who planned, owned or confirmed the corrective task, or who accepted the risk, cannot be the independent reviewer.', reviewer, ...over }] });
+  it('shows the policy summary, WHY independent review is needed, who cannot review and (for this viewer) whether they can; the single action stays', () => {
+    const h = handlers(); const s = renderRemediationSection(h); document.body.appendChild(s.root);
+    s.showList({ rows: [], nextCursor: null, total: 0, humanVerification: rich({ state: 'INDEPENDENT', text: 'You can review this: you are not recorded as having planned, owned or confirmed the correction or accepted the risk.', canAttest: true }) }, false);
+    const sec = s.root.querySelector('[data-ft-human-verification]') as HTMLElement;
+    expect(sec.querySelector('[data-ft-hv-note]')!.textContent).toContain("Your installation's verification policy (version 3) is in force.");
+    expect(sec.querySelector('[data-ft-hv-why]')!.textContent).toMatch(/^Independent review is required: it is a security exposure/); expect(sec.querySelector('[data-ft-hv-who]')!.textContent).toMatch(/cannot be the independent reviewer/);
+    expect(sec.querySelector('[data-ft-hv-you]')!.getAttribute('data-hv-reviewer')).toBe('INDEPENDENT');
+    const btns = sec.querySelectorAll('button'); expect(btns).toHaveLength(1); btns[0].click(); expect(h.onVerify).toHaveBeenCalledWith(ITEM('a'), 'run-1', 3);
+  });
+  it('a viewer who cannot review (self-review or independence undeterminable) sees why and gets NO action button; text is never parsed as markup', () => {
+    const h = handlers(); const s = renderRemediationSection(h); document.body.appendChild(s.root);
+    for (const state of ['SELF_REVIEW', 'UNDETERMINABLE']) {
+      s.showList({ rows: [], nextCursor: null, total: 0, humanVerification: rich({ state, text: `<b onclick=x>${state}</b> You cannot review this.`, canAttest: false }) }, false);
+      const sec = s.root.querySelector('[data-ft-human-verification]') as HTMLElement; expect(sec.querySelectorAll('button')).toHaveLength(0); expect(sec.querySelector('b')).toBeNull();
+      expect(sec.querySelector('[data-ft-hv-you]')!.getAttribute('data-hv-reviewer')).toBe(state); expect(sec.querySelector('[data-ft-hv-you]')!.textContent).toContain('You cannot review this.');
+    }
+    expect(h.onVerify).not.toHaveBeenCalled();
+  });
+  it('an item that needs no independent person shows no policy sentences (older payloads without the new fields still render)', () => {
+    const s = renderRemediationSection(handlers()); document.body.appendChild(s.root);
+    s.showList({ rows: [], nextCursor: null, total: 0, humanVerification: hv() }, false);
+    const sec = s.root.querySelector('[data-ft-human-verification]') as HTMLElement; expect(sec.querySelector('[data-ft-hv-why]')).toBeNull(); expect(sec.querySelector('[data-ft-hv-who]')).toBeNull(); expect(sec.querySelectorAll('button')).toHaveLength(1);
+  });
+});

@@ -33,6 +33,9 @@ import {
 import { buildItemStatus, buildOutcomeEvidenceRow, pageHistory, type HistoryEntryDto, type ItemStatusDto, type OutcomeEvidenceRow } from './history';
 import { commitLedger, loadLedger, validatorOpts, type Ledger, type LedgerSubject } from './ledger';
 import { validateJustification } from './justification';
+import { DEFAULT_POLICY_REF, requirementOf } from '../verificationPolicyCore';
+import { assessIndependence, hasRiskAcceptance, involvedFromLedger } from '../verificationIndependence';
+import { policyParamsOfConfig } from './verificationMode';
 import type { CampaignSignoffPort, GovernanceStore, OutcomeEvidencePort, ReviewItemPort, ReviewItemView } from './ports';
 import {
   approvalFingerprint, decisionFingerprint, exceptionFingerprint, remediationFingerprint, verificationFingerprint,
@@ -345,11 +348,17 @@ export class DecisionService {
         const lastVer = latestVerification(c.ledger.records);
         const remHead = currentRemediation(c.ledger.records);
         const baseKey = this.key(r);
+        // R76b: the attesting person's INDEPENDENCE (trusted ledger identity refs only) is judged against the installation's policy for THIS finding; a verified outcome that policy requires to be independent is refused otherwise
+        const req = requirementOf(policyParamsOfConfig(this.d.config), { priority: remHead ? payloadOf<RemediationPayload>(remHead).priority : null, findingId: item.item.findingId, riskAcceptanceOnRecord: hasRiskAcceptance(c.ledger.records) });
+        const ind = assessIndependence(c.actor, involvedFromLedger(c.ledger.records));
+        if (verdict.outcome === 'VERIFIED' && req.independenceRequired && ind.result !== 'INDEPENDENT') return { ok: false, code: ind.result === 'SELF_REVIEW' ? 'SELF_REVIEW_NOT_INDEPENDENT' : 'INDEPENDENCE_UNDETERMINABLE', reasons: [...ind.reasons] };
+        const ref = this.d.config.verificationAttestation?.policyRef ?? DEFAULT_POLICY_REF;
         const verPayload = (remRef: { recordId: string; contentHash: string } | null): VerificationPayload => ({
           payloadVersion: PAYLOAD_VERSION, reviewItemId, findingId: item.item.findingId, projectId: item.item.projectId, candidateSnapshotId, outcome: verdict.outcome, reasonCodes: verdict.reasonCodes, lifecycleState: verdict.lifecycleState,
           observedIn: { snapshotId: item.item.observedIn.snapshotId, contentHash: item.item.observedIn.contentHash, collectedAtUtc: item.item.observedIn.collectedAtUtc },
           evidence: verdict.evidence, policyVersion: item.item.policyVersion, priorVerification: priorRec ? { recordId: priorRec.recordId, contentHash: priorRec.contentHash } : null, remediation: remRef,
           requestFingerprint: verificationFingerprint({ reviewItemId, candidateSnapshotId }), verificationMode: 'HUMAN_ATTESTED',   // R76: hashed, erasure-safe action class
+          verificationPolicy: { source: ref.source, policyId: ref.policyId, version: ref.version, contentHash: ref.contentHash, humanRequired: req.humanRequired, independenceRequired: req.independenceRequired, controlClass: req.controlClass }, reviewerIndependence: ind.result,
         });
         const steps: Array<(created: GovernanceRecord[]) => StepSpec> = [() => ({ kind: 'VERIFICATION', idempotencyKey: baseKey, payload: verPayload(remHead ? { recordId: remHead.recordId, contentHash: remHead.contentHash } : null) as unknown as Record<string, unknown>, supersedes: lastVer ? { recordId: lastVer.recordId, contentHash: lastVer.contentHash } : null })];
         const triggers = [`VERIFICATION_${verdict.outcome}`];
