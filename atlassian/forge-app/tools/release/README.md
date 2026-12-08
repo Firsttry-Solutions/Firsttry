@@ -17,6 +17,7 @@ Controls
 - Only manifest, package files, tsconfig*, `src/` and `node_modules/` are copied to a temporary workspace (no docs/tests); the target app id is substituted only there; the workspace is deleted in `finally` (`--keep-workspace` for inspection).
 - `--verify-remote` queries Forge (`FORGE_EMAIL`/`FORGE_API_TOKEN` from the environment) and independently verifies app id, developer space, Marketplace association and the exact environment UUID (`development` maps to Forge key `default`).
 - `--execute` requires `--verify-remote`.
+- `--manifest <manifest*.yml>` (R76): explicit non-production manifest selection (e.g. `manifest.nonprod-licence.yml`). Refused for `--env production` (also if the approval has manifest fields), refused for paths/`..`/symlinks/untracked files, and the approval must carry `manifestPath` and `manifestSha256` matching the file (verified before any workspace is created). Without the flag the approval must carry no manifest fields (default `manifest.yml`; older approvals unchanged).
 
 Test seam: `FT_GUARD_TEST_GRAPHQL_URL` redirects only the remote lookup (used by the loopback stub in tests).
 

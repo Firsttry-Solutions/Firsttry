@@ -7,11 +7,12 @@
 //        --expect-sha <application 40-hex> --expect-guard-sha <guard 40-hex> --repo <candidate checkout>
 //        --approval <approval JSON tracked in the guard repository> [--verify-remote] [--print-assets-digest]
 //        [--require-signed-approval] [--approve-rule MAJOR_VERSION_RULE] [--execute] [--keep-workspace]
+//        [--manifest <path relative to atlassian/forge-app>]   non-production only; the approval must bind manifestPath + manifestSha256
 import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync, mkdtempSync, cpSync, writeFileSync, rmSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, lstatSync, existsSync, mkdtempSync, cpSync, writeFileSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { join, resolve, dirname, relative, sep } from 'node:path';
+import { join, resolve, dirname, relative, sep, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const TARGETS = {
@@ -77,8 +78,31 @@ for (const [k, v] of Object.entries({ applicationSha: sha, target, appId: t.appI
 if (!approval.approvedBy || !approval.approvedAt) fail('approval must record approvedBy and approvedAt');
 if (target === 'public' && env === 'production' && approval.productionReleaseApproved !== true) fail('public production needs productionReleaseApproved true in the approval record');
 
-// 4. Manifest identity and built assets bound to the approved digest and to the application SHA.
-const manifest = readFileSync(join(appDir, 'manifest.yml'), 'utf8');
+// 4. Manifest selection, identity and built assets bound to the approved digests and to the application SHA.
+// Default manifest is manifest.yml and the approval must then carry NO manifest fields (backwards compatible). A non-default manifest is allowed ONLY for a
+// non-production environment, only when explicitly requested with --manifest, and only when the approval names exactly that path and its SHA-256. The guard
+// itself reads the bytes once, hashes them against the approval, and later writes that same text into the workspace: there is no manual substitution path.
+const DEFAULT_MANIFEST = 'manifest.yml';
+const manifestArg = arg('manifest');
+const wantsVariant = manifestArg !== undefined && manifestArg !== DEFAULT_MANIFEST;
+if (process.argv.includes('--manifest') && (manifestArg === undefined || manifestArg.startsWith('--'))) fail('--manifest needs a path');
+const hasManifestFields = approval.manifestPath !== undefined || approval.manifestSha256 !== undefined;
+if (env === 'production' && (manifestArg !== undefined || hasManifestFields)) fail('production releases accept only the default manifest.yml: --manifest and approval manifest fields are refused');
+let manifestFile = DEFAULT_MANIFEST;
+if (wantsVariant) {
+  if (isAbsolute(manifestArg) || manifestArg.split(/[\\/]/).includes('..') || !/^manifest[A-Za-z0-9._-]*\.yml$/.test(manifestArg)) fail('--manifest must be a manifest*.yml file name inside atlassian/forge-app (no path separators, no ..)');
+  manifestFile = manifestArg;
+  const abs = join(appDir, manifestFile);
+  if (!existsSync(abs) || lstatSync(abs).isSymbolicLink() || !lstatSync(abs).isFile()) fail('--manifest file is missing or is a symbolic link');
+  try { git(repo, 'ls-files', '--error-unmatch', '--', `atlassian/forge-app/${manifestFile}`); } catch { fail('--manifest file is not tracked in the candidate repository'); }
+}
+const manifestBytes = readFileSync(join(appDir, manifestFile));
+const manifestSha = sha256(manifestBytes);
+if (wantsVariant) {
+  if (approval.manifestPath !== manifestFile) fail('approval manifestPath does not equal the requested --manifest');
+  if (approval.manifestSha256 !== manifestSha) fail('manifest SHA-256 does not equal the approved manifestSha256');
+} else if (hasManifestFields) fail('approval names a manifest but --manifest was not given (default manifest.yml needs an approval without manifest fields)');
+const manifest = manifestBytes.toString('utf8');
 const ids = [...manifest.matchAll(/ari:cloud:ecosystem::app\/([0-9a-f-]{36})/g)].map((m) => m[1]);
 if (ids.length !== 1) fail(`manifest must contain exactly one app id, found ${ids.length}`);
 if (ids[0] !== MANIFEST_DEV_ID) fail(`checked-in manifest app id ${ids[0]} is not the development application`);
@@ -109,7 +133,7 @@ async function verifyRemote() {
   console.log(`remote identity verified (environment ${node.id})`);
 }
 
-console.log(`PLAN target=${target} app=${t.appId} environment=${env} sha=${sha} guard=${guardSha} assets=${digest}`);
+console.log(`PLAN target=${target} app=${t.appId} environment=${env} sha=${sha} guard=${guardSha} assets=${digest} manifest=${manifestFile} manifestSha256=${manifestSha}`);
 if (flag('verify-remote')) await verifyRemote();
 if (flag('execute') && !flag('verify-remote')) fail('--execute requires --verify-remote');
 
@@ -123,6 +147,7 @@ try {
   const overlaid = manifest.replace(MANIFEST_DEV_ID, t.appId);
   const after = [...overlaid.matchAll(/ari:cloud:ecosystem::app\/([0-9a-f-]{36})/g)].map((m) => m[1]);
   if (after.length !== 1 || after[0] !== t.appId) throw new Error('overlay failed its own identity check');
+  if (overlaid.replace(t.appId, MANIFEST_DEV_ID) !== manifest || sha256(Buffer.from(manifest, 'utf8')) !== manifestSha) throw new Error('workspace manifest differs from the approved manifest');
   writeFileSync(join(tmp, 'manifest.yml'), overlaid);
   if (assetsDigest(join(tmp, 'src', 'gadget-ui', 'dist')) !== digest) throw new Error('copied assets differ from the approved digest');
   console.log(`workspace verified: ${tmp}`);

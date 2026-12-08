@@ -18,12 +18,13 @@ const SPACE = '42bd890c-aab7-448a-8c65-d4d771e54ad1';
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 const gitIn = (repo, ...a) => execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' }).trim();
 
-function appFixture({ manifestId = DEV, extraId = false, sha = true } = {}) {
+function appFixture({ manifestId = DEV, extraId = false, sha = true, variant = false, variantUntracked = false } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'ftg-app-'));
   const app = join(repo, 'atlassian', 'forge-app');
   mkdirSync(join(app, 'src', 'gadget-ui'), { recursive: true });
   mkdirSync(join(app, 'docs-private'), { recursive: true });
   writeFileSync(join(app, 'manifest.yml'), `app:\n  id: ari:cloud:ecosystem::app/${manifestId}\n` + (extraId ? `  other: ari:cloud:ecosystem::app/${PUB}\n` : ''));
+  if (variant) writeFileSync(join(app, 'manifest.nonprod-licence.yml'), `app:\n  id: ari:cloud:ecosystem::app/${manifestId}\n  licensing:\n    enabled: true\n`);
   writeFileSync(join(app, 'package.json'), '{}');
   writeFileSync(join(app, 'src', 'index.js'), 'export const handler = () => 1;\n');
   writeFileSync(join(app, 'docs-private', 'NOTES.md'), 'internal only\n');
@@ -158,4 +159,57 @@ test('remote verification: wrong developer space or Marketplace association or a
   const a = await remote(nodes, { developerSpaceId: '6d2abb3d-da15-44b9-b94d-61236ac2099c' }); assert.equal(a.code, 2); assert.match(a.out, /developer space/);
   const b = await remote(nodes, { marketplaceApp: null }); assert.equal(b.code, 2); assert.match(b.out, /Marketplace association/);
   const c = await remote(nodes, { id: `ari:cloud:ecosystem::app/${DEV}` }); assert.equal(c.code, 2); assert.match(c.out, /remote app id/);
+});
+
+// ---- explicit non-production manifest selection (R76) ----
+const VARIANT = 'manifest.nonprod-licence.yml';
+const variantSha = (f) => sha256(readFileSync(join(f.app, VARIANT)));
+const vOver = (f, o = {}) => ({ manifestPath: VARIANT, manifestSha256: variantSha(f), ...o });
+test('manifest variant: staging dry run with matching path and sha256 uses the variant, overlays the target id, leaves the checked-in file alone', async () => {
+  const f = appFixture({ variant: true }), g = guardFixture(f, vOver(f));
+  const r = await ok(g, f, ['--manifest', VARIANT, '--keep-workspace']);
+  assert.match(r.out, new RegExp(`manifest=${VARIANT} manifestSha256=${variantSha(f)}`));
+  const dir = /workspace verified: (\S+)/.exec(r.out)[1]; const m = readFileSync(join(dir, 'manifest.yml'), 'utf8');
+  assert.match(m, /licensing:\n\s+enabled: true/); assert.match(m, new RegExp(PUB)); assert.doesNotMatch(m, new RegExp(DEV));
+  assert.ok(!existsSync(join(dir, VARIANT)), 'variant file itself is not copied'); execFileSync('rm', ['-rf', dir]);
+});
+test('manifest variant: production rejects --manifest and approval manifest fields, even when both are fully consistent', async () => {
+  const f = appFixture({ variant: true }), g = guardFixture(f, { environment: 'production', productionReleaseApproved: true, ...vOver(f) });
+  await refused(g, f, /production releases accept only the default manifest\.yml/, ['--manifest', VARIANT], { env: 'production' });
+  await refused(g, f, /production releases accept only the default manifest\.yml/, [], { env: 'production' });   // approval fields alone
+  const f2 = appFixture({ variant: true }), g2 = guardFixture(f2, { environment: 'production', productionReleaseApproved: true });
+  await refused(g2, f2, /production releases accept only the default manifest\.yml/, ['--manifest', VARIANT], { env: 'production' });
+  await refused(g2, f2, /production releases accept only the default manifest\.yml/, ['--manifest', 'manifest.yml'], { env: 'production' });
+  await ok(g2, f2, [], { env: 'production' });   // the plain production path is unchanged
+});
+test('manifest variant: wrong or missing sha256, wrong path, or no approval binding is refused before any workspace exists', async () => {
+  const before = readdirSync(tmpdir()).filter((n) => n.startsWith('ft-release-')).length;
+  const f = appFixture({ variant: true });
+  await refused(guardFixture(f, vOver(f, { manifestSha256: '0'.repeat(64) })), f, /does not equal the approved manifestSha256/, ['--manifest', VARIANT]);
+  await refused(guardFixture(f, { manifestPath: VARIANT }), f, /does not equal the approved manifestSha256/, ['--manifest', VARIANT]);
+  await refused(guardFixture(f, vOver(f, { manifestPath: 'manifest.other.yml' })), f, /manifestPath does not equal/, ['--manifest', VARIANT]);
+  await refused(guardFixture(f, {}), f, /manifestPath does not equal/, ['--manifest', VARIANT]);   // legacy approval cannot authorise a variant
+  assert.equal(readdirSync(tmpdir()).filter((n) => n.startsWith('ft-release-')).length, before);
+});
+test('manifest variant: an approval that names a manifest cannot be used for the default manifest, and legacy approvals still work', async () => {
+  const f = appFixture({ variant: true });
+  await refused(guardFixture(f, vOver(f)), f, /approval names a manifest but --manifest was not given/);
+  await ok(guardFixture(f, {}), f);                                  // legacy: no manifest fields
+  await ok(guardFixture(f, {}), f, ['--manifest', 'manifest.yml']);   // explicit default is the same as legacy
+});
+test('manifest variant: path traversal, absolute, non-manifest names, untracked and symlinked files are refused', async () => {
+  const f = appFixture({ variant: true }), g = guardFixture(f, vOver(f));
+  for (const bad of ['../manifest.yml', '/etc/passwd', 'sub/manifest.x.yml', 'package.json', 'manifest.yml.bak', '..\\manifest.yml'])
+    await refused(g, f, /--manifest must be a manifest\*\.yml file name/, ['--manifest', bad]);
+  await refused(g, f, /missing or is a symbolic link/, ['--manifest', 'manifest.absent.yml']);
+  await refused(g, f, /--manifest needs a path/, ['--manifest']);
+  const u = appFixture({ variant: true }); writeFileSync(join(u.app, '.gitignore'), 'manifest.ign.yml\n'); gitIn(u.repo, 'add', '-A'); gitIn(u.repo, 'commit', '-q', '-m', 'ignore');
+  const head = gitIn(u.repo, 'rev-parse', 'HEAD'); mkdirSync(u.dist, { recursive: true });
+  writeFileSync(join(u.dist, 'index.html'), `<html>${head}</html>`); writeFileSync(join(u.dist, 'app.js'), 'console.log(1)'); u.sha = head;
+  writeFileSync(join(u.app, 'manifest.ign.yml'), readFileSync(join(u.app, VARIANT)));
+  const gu = guardFixture(u, { manifestPath: 'manifest.ign.yml', manifestSha256: sha256(readFileSync(join(u.app, 'manifest.ign.yml'))) });
+  await refused(gu, u, /not tracked in the candidate repository/, ['--manifest', 'manifest.ign.yml']);
+});
+test('manifest variant: a variant with two app ids or a non-development id is refused like the default manifest', async () => {
+  const f = appFixture({ variant: true, manifestId: PUB }), g = guardFixture(f, vOver(f)); await refused(g, f, /not the development application/, ['--manifest', VARIANT]);
 });
