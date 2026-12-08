@@ -39,13 +39,21 @@ const ctxAccount = (request: unknown): string | null => {
 const ok = (call: EnterpriseCall, data: unknown) => ({ ok: true as const, data, generatedAtUtc: new Date(call.deps.clock.nowMs()).toISOString() });
 const bad = (call: EnterpriseCall, code: string, message: string, extra: Json = {}) => ({ ok: false as const, code, message, generatedAtUtc: new Date(call.deps.clock.nowMs()).toISOString(), ...extra });
 
+import { normalizeInstallation } from '../../../domain/enterprise/assurance/authorize';
+/** The installation id of the request context, the SAME derivation the campaign module uses for its attribution scope (cloudId and installContext must agree). */
+const installationOf = (request: unknown): string | null => {
+  const c = request && typeof request === 'object' ? (request as { context?: { cloudId?: unknown; installContext?: unknown } }).context : undefined;
+  const given = c && typeof c === 'object' ? [c.cloudId, c.installContext].filter((x) => x !== undefined).map(normalizeInstallation) : [];
+  return given.length > 0 && given.every((x) => x !== null && x === given[0]) ? given[0] : null;
+};
 export function createPrivacyModule(ports?: PrivacyPorts): EnterpriseResolverModule {
-  const runtimeOf = (call: EnterpriseCall): PrivacyRuntime => {
+  const runtimeOf = (call: EnterpriseCall, request?: unknown): PrivacyRuntime => {
     if (ports) return ports.runtime(call);
     const d = call.deps;
     if (!d.governance) throw new Error('ENTERPRISE_ADAPTER_NOT_WIRED:governance');
     return {
       store: d.governance, kv: d.kv, links: createActorLinkStore(d.kv), clock: d.clock, ...(d.roles ? { roles: d.roles } : {}), ...(d.auditors ? { auditors: d.auditors } : {}), random: (n) => Uint8Array.from(randomBytes(n)),
+      ...(d.identityExtras ? d.identityExtras(installationOf(request)) : {}),
       adminId: ctxAccount,
       self: async (request) => { const a = ctxAccount(request); if (a === null || !d.actors.deriveForErasure) return { status: 'UNAVAILABLE' }; const r = await d.actors.deriveForErasure(a); return r.status === 'OK' ? (r.actor.kind === 'PSEUDONYM' ? { status: 'OK', ref: r.actor.ref } : { status: 'UNAVAILABLE' }) : { status: r.status }; },
     };
@@ -54,28 +62,28 @@ export function createPrivacyModule(ports?: PrivacyPorts): EnterpriseResolverMod
 
   async function list(request: unknown, call: EnterpriseCall) {
     if (noExtra(payloadOf(request), []).length > 0) return bad(call, 'INVALID_INPUT', 'No input is accepted.');
-    const rt = runtimeOf(call); return fromService(call, await listActors(rt, await rt.self(request)) as never);
+    const rt = runtimeOf(call, request); return fromService(call, await listActors(rt, await rt.self(request)) as never);
   }
   async function preview(request: unknown, call: EnterpriseCall) {
     const p = payloadOf(request);
     if (noExtra(p, ['target', 'selector']).length > 0 || !(TARGET_KINDS as readonly string[]).includes(p.target as string)) return bad(call, 'INVALID_INPUT', 'target must be SELF, LISTED or ALL.');
     if ((p.target === 'LISTED') !== (p.selector !== undefined) || (p.selector !== undefined && (typeof p.selector !== 'string' || !SELECTOR_RE.test(p.selector)))) return bad(call, 'INVALID_INPUT', 'A selector from the list is required for LISTED, and only for LISTED.');
-    const rt = runtimeOf(call); const adminId = rt.adminId(request); if (adminId === null) return bad(call, 'NO_ADMIN_CONTEXT', 'The administrator could not be identified. Reload and try again.');
+    const rt = runtimeOf(call, request); const adminId = rt.adminId(request); if (adminId === null) return bad(call, 'NO_ADMIN_CONTEXT', 'The administrator could not be identified. Reload and try again.');
     return fromService(call, await previewErasure(rt, { adminId, target: p.target as TargetKind, ...(p.selector !== undefined ? { selector: p.selector as string } : {}), self: await rt.self(request) }) as never);
   }
   async function confirm(request: unknown, call: EnterpriseCall) {
     const p = payloadOf(request);
     if (noExtra(p, ['confirmationToken', 'typedConfirmation']).length > 0) return bad(call, 'INVALID_INPUT', 'Unsupported request.');
-    const rt = runtimeOf(call); const adminId = rt.adminId(request); if (adminId === null) return bad(call, 'NO_ADMIN_CONTEXT', 'The administrator could not be identified. Reload and try again.');
+    const rt = runtimeOf(call, request); const adminId = rt.adminId(request); if (adminId === null) return bad(call, 'NO_ADMIN_CONTEXT', 'The administrator could not be identified. Reload and try again.');
     return fromService(call, await confirmErasure(rt, { adminId, token: p.confirmationToken, typed: p.typedConfirmation, self: await rt.self(request) }) as never);
   }
   async function cont(request: unknown, call: EnterpriseCall) {
     if (noExtra(payloadOf(request), []).length > 0) return bad(call, 'INVALID_INPUT', 'No input is accepted.');
-    return fromService(call, await continueErasure(runtimeOf(call)) as never);
+    return fromService(call, await continueErasure(runtimeOf(call, request)) as never);
   }
   async function status(request: unknown, call: EnterpriseCall) {
     if (noExtra(payloadOf(request), []).length > 0) return bad(call, 'INVALID_INPUT', 'No input is accepted.');
-    return fromService(call, await erasureStatus(runtimeOf(call)) as never);
+    return fromService(call, await erasureStatus(runtimeOf(call, request)) as never);
   }
   // ---- identity-persistence consent (R76 IDENT) --------------------------------------------------------------------------------------------------------
   const CONSENT_MESSAGES: Readonly<Record<string, string>> = Object.freeze({

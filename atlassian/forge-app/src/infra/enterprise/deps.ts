@@ -12,6 +12,7 @@
  *   authorize    REAL   authContext.ts (central decision + sealed request-scoped context).
  * Still NOT provided here: the Custom Entity / governance storage adapters (other builders) and the real per-install actor secret.
  */
+import { identityErasureExtras } from './identityWiring';
 import { createAttributionWriter, createBindingKeyStore, createSlotLinkStore } from './attributionStore';
 import { installationScopeDigest } from '../../domain/enterprise/attributionBinding';
 import type { SecretPort } from './installSecret';
@@ -103,6 +104,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   const probeOpts = { timeoutMs: forge.probeTimeoutMs, timers: forge.timers };
   const deps: EnterpriseDeps = {
     kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),   // forgeRuntime passes a lazy store
+    ...(forge.attributionSecrets ? { identityExtras: (installationId: string | null) => identityErasureExtras({ secrets: forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), installationId, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs() }) } : {}),
     ...(forge.attributionSecrets ? { attribution: (installationId: string) => { try { const kv = forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith); return createAttributionWriter(installationScopeDigest(installationId), createSlotLinkStore(kv), createBindingKeyStore(forge.attributionSecrets as SecretPort, forge.random)); } catch { return null; } } } : {}),
     clock: forge.clock ?? { nowMs: () => Date.now() },
     sealer: () => createInvocationSealer(provider),

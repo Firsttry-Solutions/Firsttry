@@ -22,10 +22,16 @@ import type { AuditEvent } from '../../domain/enterprise/sharedContracts';
 import type { ActorLinkStore } from './actorLinkStore';
 import { eraseActorFromRoleLedger, roleLedgerRefCounts, type RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import { eraseActorAttribution } from './actorErasure';
+import { ERASED_ACTOR_REF } from '../../domain/enterprise/roleAssignments';
+import { tombstoneOf, validateStoredLink } from '../../domain/enterprise/attributionBinding';
+import { exlEscalationKey, exlPolicyKey } from '../../domain/enterprise/storageKeys';
+import { lineageRootOf, transformLineage, type TransformPorts } from './identityTransformationService';
 
 /** Re-exported for the resumable stepper below. */
 export interface ActorErasureReport {
   ledgerCellsScrubbed: number; ledgerCellsUnreadable: number; ledgerResidual: number; recordsUnattributed: number; linksRemoved: number; conflicts: number; audit: AuditEvent[];
+  /** R76F: lineages rewritten by an authorised transformation, and lineages left MIGRATION_PENDING (never counted as erased). */
+  lineagesTransformed?: number; migrationPending?: number; migrationUnreadable?: number;
 }
 const PAGE = 50, ATTEMPTS = 4;
 async function* keysOf(kv: Pick<KvStore, 'list'>, prefix: string): AsyncGenerator<string> {
@@ -47,7 +53,7 @@ export interface ErasureCursor { phase: ErasurePhase; kindIndex: number; listCur
 export const ERASURE_START: ErasureCursor = Object.freeze({ phase: 'LEDGER', kindIndex: 0, listCursor: null });
 /** `get` / `set` are needed only for the KVS-resident campaign record families (see KV_RECORD_PREFIXES); without them those families are not reached (the previous behaviour, reported incomplete by the scan). */
 export type ErasureKv = Pick<KvStore, 'list'> & Partial<Pick<KvStore, 'get' | 'set'>>;
-export type ErasureDeps = { store: GovernanceStore; kv: ErasureKv; links: ActorLinkStore; nowMs: number };
+export type ErasureDeps = { store: GovernanceStore; kv: ErasureKv; links: ActorLinkStore; nowMs: number; /** R76F: lineage transformation (hashed v1 references). Absent: such records are reported, never claimed erased. */ transform?: TransformPorts };
 
 /**
  * R76 IDENT ROOT-CAUSE FIX. The campaign, review-item and TEMPLATE records are person-attributed (`actor` = the administrator who created, transitioned or assigned them; audit events too) but live in plain KVS
@@ -70,7 +76,17 @@ async function readKvRecord(kv: ErasureKv, key: string): Promise<{ raw: Record<s
   return ok.ok ? { raw: raw as Record<string, unknown>, rec: ok.value } : 'UNREADABLE';
 }
 async function unattributeKvRecordKey(deps: ErasureDeps, key: string, ref: string | null, rep: ActorErasureReport): Promise<void> {
-  const r = await readKvRecord(deps.kv, key); if (r === 'ABSENT' || r === 'UNREACHABLE') return;
+  let r = await readKvRecord(deps.kv, key); if (r === 'ABSENT' || r === 'UNREACHABLE') return;
+  if (r !== 'UNREADABLE' && deps.transform) {
+    const root = lineageRootOf(r.rec);
+    if (root !== null && (ref === null ? /ap1_[0-9a-f]{16}/.test(JSON.stringify(r.rec.payload)) : JSON.stringify(r.rec.payload).includes(ref))) {
+      const t = await transformLineage(deps.transform, r.rec, ref);
+      if (t.status === 'TRANSFORMED') rep.lineagesTransformed = (rep.lineagesTransformed ?? 0) + 1;
+      else if (t.status === 'MIGRATION_PENDING') rep.migrationPending = (rep.migrationPending ?? 0) + 1;
+      else if (t.status === 'UNREADABLE') rep.migrationUnreadable = (rep.migrationUnreadable ?? 0) + 1;
+      r = await readKvRecord(deps.kv, key); if (r === 'ABSENT' || r === 'UNREACHABLE') return;
+    }
+  }
   if (r === 'UNREADABLE') { rep.ledgerCellsUnreadable++; return; }
   if (r.rec.actor.kind !== 'PSEUDONYM' || (ref !== null && r.rec.actor.ref !== ref)) return;
   const next = { ...r.raw, actor: NO_ACTOR };
@@ -81,7 +97,7 @@ async function unattributeKvRecordKey(deps: ErasureDeps, key: string, ref: strin
   rep.recordsUnattributed++;
 }
 const familyKeyOf = (key: string): { unit: 'DAYS'; value: number } | null => { const f = familyForKey(key); if (f === null) return null; const t = ttlOrNull(f); return t === null ? null : t; };
-const emptyReport = (): ActorErasureReport => ({ ledgerCellsScrubbed: 0, ledgerCellsUnreadable: 0, ledgerResidual: 0, recordsUnattributed: 0, linksRemoved: 0, conflicts: 0, audit: [] });
+const emptyReport = (): ActorErasureReport => ({ lineagesTransformed: 0, migrationPending: 0, migrationUnreadable: 0, ledgerCellsScrubbed: 0, ledgerCellsUnreadable: 0, ledgerResidual: 0, recordsUnattributed: 0, linksRemoved: 0, conflicts: 0, audit: [] });
 const checkRef = (ref: string | null): void => { if (ref !== null && !/^ap1_[0-9a-f]{16}$/.test(ref)) throw new Error('ACTOR_REF_INVALID'); };
 
 async function scrubLedgerKey(deps: ErasureDeps, key: string, ref: string | null, rep: ActorErasureReport): Promise<void> {
@@ -100,6 +116,31 @@ async function scrubLedgerKey(deps: ErasureDeps, key: string, ref: string | null
     return;
   }
 }
+/**
+ * R76F: scrubs the governance-by-exception escalation cells (policy: authorisedBy, escalators[]; escalation: escalatedBy; revocation: revokedBy). These plain cells carried a pseudonym that no erasure pass reached.
+ * Each matching reference becomes ERASED_ACTOR_REF; an erased escalator is no longer one of the policy's escalators, so an escalation by an erased identity stops being valid (fail closed).
+ */
+export function scrubExlValue(v: unknown, ref: string | null): { value: unknown; changed: number } {
+  let changed = 0;
+  const hit = (r: unknown): boolean => typeof r === 'string' && r !== ERASED_ACTOR_REF && /^ap1_[0-9a-f]{16}$/.test(r) && (ref === null || r === ref);
+  const actor = (a: unknown): unknown => { const x = a as { kind?: string; ref?: unknown } | null; if (x && x.kind === 'PSEUDONYM' && hit(x.ref)) { changed++; return { kind: 'PSEUDONYM', ref: ERASED_ACTOR_REF }; } return a; };
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return { value: v, changed: 0 };
+  const o = { ...(v as Record<string, unknown>) };
+  for (const f of ['authorisedBy', 'escalatedBy', 'revokedBy']) if (f in o) o[f] = actor(o[f]);
+  if (Array.isArray(o.escalators)) o.escalators = (o.escalators as unknown[]).map((r) => { if (hit(r)) { changed++; return ERASED_ACTOR_REF; } return r; });
+  return { value: o, changed };
+}
+async function scrubExlKey(deps: ErasureDeps, key: string, ref: string | null, rep: ActorErasureReport): Promise<void> {
+  const get = deps.kv.get; const set = deps.kv.set; if (typeof get !== 'function' || typeof set !== 'function') return;
+  const v = await get(key); if (v === undefined || v === null) return;
+  const s = scrubExlValue(typeof v === 'string' ? safeParse(v) : v, ref);
+  if (s.changed === 0) return;
+  await set(key, typeof v === 'string' ? canonicalJson(s.value) : s.value, { ttl: ttlOrNull('EXCEPTION_LEDGER') ?? undefined } as never);
+  rep.ledgerCellsScrubbed++;
+}
+const safeParse = (t: string): unknown => { try { return JSON.parse(t); } catch { return null; } };
+void exlEscalationKey; void exlPolicyKey;
+
 async function unattributeRecordKey(deps: ErasureDeps, key: string, ref: string | null, rep: ActorErasureReport): Promise<void> {
   const cell = await deps.store.get(key); if (!cell) return;
   let raw: unknown; try { raw = JSON.parse(cell.value); } catch { return; }
@@ -111,13 +152,20 @@ async function unattributeRecordKey(deps: ErasureDeps, key: string, ref: string 
 }
 async function unlinkKey(deps: ErasureDeps, key: string, ref: string | null, rep: ActorErasureReport): Promise<void> {
   const recordId = key.slice(KEY_FAMILIES.ACTOR_LINK.prefix.length);
+  if (recordId.includes('.')) {   // R76F: a bound slot link `<recordId>.<slotId>`: replaced by an identity-free tombstone (the mapping is gone; a re-link is refused)
+    const raw = typeof deps.kv.get === 'function' ? await deps.kv.get(key) : undefined; const l = raw === undefined || raw === null ? null : validateStoredLink(raw);
+    if (l !== null && !('erased' in l) && (ref === null || l.actorRef === ref) && typeof deps.kv.set === 'function') { await deps.kv.set(key, tombstoneOf(l.recordId, l.slotId), { ttl: ttlOrNull('ACTOR_LINK') ?? undefined } as never); rep.linksRemoved++; }
+    return;
+  }
   const l = await deps.links.get(recordId);
   if (l === null || (ref !== null && l.actorRef !== ref)) return;
   const e = await eraseActorAttribution({ store: deps.store, links: deps.links, nowMs: deps.nowMs }, recordId);
   if (e.status === 'UNATTRIBUTED') rep.recordsUnattributed++; else if (e.status === 'CONFLICT') rep.conflicts++;
   if (e.audit) rep.audit.push(e.audit); if (e.linkRemoved) rep.linksRemoved++;
 }
-const prefixOf = (c: ErasureCursor): string => (c.phase === 'LEDGER' ? KEY_FAMILIES.REMEDIATION_LINK.prefix : c.phase === 'RECORDS' ? ERASURE_RECORD_PREFIXES[c.kindIndex] : KEY_FAMILIES.ACTOR_LINK.prefix);
+/** R76F: the plain-cell ledgers scrubbed in the LEDGER phase (the cursor's kindIndex selects the prefix): the remediation link ledger and the governance-by-exception escalation cells. */
+export const LEDGER_PREFIXES: readonly string[] = Object.freeze([KEY_FAMILIES.REMEDIATION_LINK.prefix, `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}esc:`, `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}escx:`, `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}pol:`]);
+const prefixOf = (c: ErasureCursor): string => (c.phase === 'LEDGER' ? LEDGER_PREFIXES[c.kindIndex] : c.phase === 'RECORDS' ? ERASURE_RECORD_PREFIXES[c.kindIndex] : KEY_FAMILIES.ACTOR_LINK.prefix);
 
 /**
  * ONE bounded step: processes up to `maxPages` list pages (each <= 50 keys) from `cursor` and returns the new cursor. The cursor advances only AFTER a page has been fully processed, so a kill mid-page
@@ -129,12 +177,12 @@ export async function eraseActorStep(deps: ErasureDeps, target: { actorRef: stri
   for (let pages = 0; pages < opts.maxPages && c.phase !== 'DONE'; pages++) {
     const pg = await deps.kv.list(prefixOf(c), c.listCursor, PAGE);
     for (const k of pg.keys) {
-      if (c.phase === 'LEDGER') await scrubLedgerKey(deps, k, target.actorRef, rep);
+      if (c.phase === 'LEDGER') await (c.kindIndex === 0 ? scrubLedgerKey : scrubExlKey)(deps, k, target.actorRef, rep);
       else if (c.phase === 'RECORDS') await (isKvRecordPrefix(prefixOf(c)) ? unattributeKvRecordKey : unattributeRecordKey)(deps, k, target.actorRef, rep);
       else await unlinkKey(deps, k, target.actorRef, rep);
     }
     if (pg.nextCursor !== null) c = { ...c, listCursor: pg.nextCursor };
-    else if (c.phase === 'LEDGER') c = { phase: 'RECORDS', kindIndex: 0, listCursor: null };
+    else if (c.phase === 'LEDGER') c = c.kindIndex + 1 < LEDGER_PREFIXES.length ? { phase: 'LEDGER', kindIndex: c.kindIndex + 1, listCursor: null } : { phase: 'RECORDS', kindIndex: 0, listCursor: null };
     else if (c.phase === 'RECORDS') c = c.kindIndex + 1 < ERASURE_RECORD_PREFIXES.length ? { phase: 'RECORDS', kindIndex: c.kindIndex + 1, listCursor: null } : { phase: 'LINKS', kindIndex: 0, listCursor: null };
     else c = { phase: 'DONE', kindIndex: 0, listCursor: null };
     if (opts.onPage) await opts.onPage(c);
@@ -170,15 +218,19 @@ export async function scrubRoleLedger(roles: RoleAssignmentStore, ref: string | 
 }
 
 /** Counts of person attribution per storage location, for ONE pseudonym. Counts only. */
-export interface ActorLocationCounts { ledgerCells: number; records: Record<string, number>; links: number; payloadReferences: number; /** entries of the delegated role-assignment ledger naming the pseudonym (actor, granted by, revoked by) */ roleEntries: number }
+export interface ActorLocationCounts { ledgerCells: number; records: Record<string, number>; links: number; payloadReferences: number; /** entries of the delegated role-assignment ledger naming the pseudonym (actor, granted by, revoked by) */ roleEntries: number;
+  /** R76F: escalation policy / escalation / revocation cells naming the pseudonym (erasable, scrubbed in the LEDGER phase) */ escalations: number;
+  /** R76F: occurrences per identity record class (ids of identityRecordClasses.ts); the receipt derives the per-class erasure state from these */ classes: Record<string, number> }
 export interface ActorPopulation {
   /** pseudonym -> counts. Server-side only: the refs never leave the resolver (the client receives selectors, labels and counts). */
   byRef: Map<string, ActorLocationCounts>;
   /** false = a listing hit the key cap or a cell was unreadable: absence from `byRef` is then NOT proof of absence (NOT_ENUMERABLE), never "clean". */
   complete: boolean; unreadableCells: number; scannedKeys: number;
+  /** R76F: transformation certificates still PENDING (an interrupted migration): MIGRATION_PENDING, never success. */ pendingMigrations: number;
 }
 const REF_G = /ap1_[0-9a-f]{16}/g;
-const slot = (m: Map<string, ActorLocationCounts>, ref: string): ActorLocationCounts => { let c = m.get(ref); if (!c) { c = { ledgerCells: 0, records: {}, links: 0, payloadReferences: 0, roleEntries: 0 }; m.set(ref, c); } return c; };
+const bump = (c: ActorLocationCounts, id: string, n = 1): void => { c.classes[id] = (c.classes[id] ?? 0) + n; };
+const slot = (m: Map<string, ActorLocationCounts>, ref: string): ActorLocationCounts => { let c = m.get(ref); if (!c) { c = { ledgerCells: 0, records: {}, links: 0, payloadReferences: 0, roleEntries: 0, escalations: 0, classes: {} }; m.set(ref, c); } return c; };
 /**
  * Read-only scan of the WHOLE intended population (every ledger cell, every formal record family, every actor link). `payloadReferences` counts occurrences of a pseudonym inside a record OUTSIDE its `actor` field
  * (campaign assignee / approver refs inside hashed payloads: not erasable without breaking the chain, docs/enterprise/IDENTITY_IN_HASHED_PAYLOADS.md); they are reported, never hidden and never counted as erased.
@@ -197,7 +249,7 @@ export async function scanActorPopulation(deps: { store: GovernanceStore; kv: Er
     const cell = await deps.store.get(key); if (!cell) return;
     let l: LinkLedger | null = null; try { l = JSON.parse(cell.value) as LinkLedger; } catch { l = null; }
     if (!l || !Array.isArray(l.links)) { unreadable++; return; }
-    for (const ref of new Set(cell.value.match(REF_G) ?? [])) slot(byRef, ref).ledgerCells++;
+    for (const ref of new Set(cell.value.match(REF_G) ?? [])) { const c = slot(byRef, ref); c.ledgerCells++; bump(c, 'REMEDIATION_LEDGER_CONFIRMED_BY'); }
   });
   for (const prefix of ERASURE_RECORD_PREFIXES) {
     const kind = RECORD_KINDS.find((k) => KEY_FAMILIES[k].prefix === prefix) ?? 'CAMPAIGN';   // the TEMPLATE family holds CAMPAIGN-kind records
@@ -216,24 +268,33 @@ export async function scanActorPopulation(deps: { store: GovernanceStore; kv: Er
         own = v.value.actor.kind === 'PSEUDONYM' ? v.value.actor.ref : null;
       }
       const text = JSON.stringify({ ...(raw as Record<string, unknown>), actor: null });
-      for (const ref of new Set(text.match(REF_G) ?? [])) slot(byRef, ref).payloadReferences++;
-      if (own !== null) { const c = slot(byRef, own); c.records[kind] = (c.records[kind] ?? 0) + 1; }
+      for (const ref of new Set(text.match(REF_G) ?? [])) { if (ref === ERASED_ACTOR_REF) continue; const c = slot(byRef, ref); c.payloadReferences++; bump(c, kind === 'CAMPAIGN' ? 'CAMPAIGN_APPROVERS_V1' : kind === 'REVIEW_ITEM' ? 'REVIEW_ITEM_ASSIGNEE_V1' : 'PAYLOAD_OTHER'); }
+      if (own !== null) { const c = slot(byRef, own); c.records[kind] = (c.records[kind] ?? 0) + 1; bump(c, 'RECORD_ENVELOPE_ACTOR'); }
     });
   }
   await each(KEY_FAMILIES.ACTOR_LINK.prefix, async (key) => {
-    const l = await deps.links.get(key.slice(KEY_FAMILIES.ACTOR_LINK.prefix.length)); if (l !== null) slot(byRef, l.actorRef).links++;
+    const id = key.slice(KEY_FAMILIES.ACTOR_LINK.prefix.length);
+    if (id.includes('.')) { const raw = typeof deps.kv.get === 'function' ? await deps.kv.get(key) : undefined; const sl = raw === undefined || raw === null ? null : validateStoredLink(raw); if (sl !== null && !('erased' in sl)) { const c = slot(byRef, sl.actorRef); c.links++; bump(c, 'ACTOR_LINK'); } return; }
+    const l = await deps.links.get(id); if (l !== null) { const c = slot(byRef, l.actorRef); c.links++; bump(c, 'ACTOR_LINK'); }
   });
-  if (deps.auditors) { try { for (const [ref, n] of auditorLedgerRefCounts(await deps.auditors.read())) slot(byRef, ref).roleEntries += n; } catch { unreadable++; } }   // G20: auditor grants are counted with the delegated role entries; unreadable is NOT clean
-  if (deps.roles) { try { for (const [ref, n] of roleLedgerRefCounts(await deps.roles.read())) slot(byRef, ref).roleEntries += n; } catch { unreadable++; } }   // an unreadable role ledger is NOT clean
-  return { byRef, complete: complete && unreadable === 0, unreadableCells: unreadable, scannedKeys: scanned };
+  for (const prefix of LEDGER_PREFIXES.slice(1)) await each(prefix, async (key) => {   // R76F: escalation policy / escalation / revocation cells
+    const raw = typeof deps.kv.get === 'function' ? await deps.kv.get(key) : undefined; if (raw === undefined || raw === null) return;
+    const text = typeof raw === 'string' ? raw : JSON.stringify(raw); if (typeof raw === 'string' && safeParse(raw) === null) { unreadable++; return; }
+    for (const ref of new Set(text.match(REF_G) ?? [])) { if (ref === ERASED_ACTOR_REF) continue; const c = slot(byRef, ref); c.escalations++; bump(c, prefix.endsWith('pol:') ? 'ESCALATION_POLICY' : 'HUMAN_ESCALATION'); }
+  });
+  let pendingMigrations = 0;
+  await each(KEY_FAMILIES.TRANSFORM_CERT.prefix, async (key) => { const raw = typeof deps.kv.get === 'function' ? await deps.kv.get(key) : undefined; const o = typeof raw === 'string' ? safeParse(raw) : raw; if (!o || (o as { state?: string }).state !== 'COMPLETE') pendingMigrations++; });
+  if (deps.auditors) { try { for (const [ref, n] of auditorLedgerRefCounts(await deps.auditors.read())) { const c = slot(byRef, ref); c.roleEntries += n; bump(c, 'AUDITOR_GRANT_LEDGER', n); } } catch { unreadable++; } }   // G20: auditor grants are counted with the delegated role entries; unreadable is NOT clean
+  if (deps.roles) { try { for (const [ref, n] of roleLedgerRefCounts(await deps.roles.read())) { const c = slot(byRef, ref); c.roleEntries += n; bump(c, 'ROLE_ASSIGNMENT_LEDGER', n); } } catch { unreadable++; } }   // an unreadable role ledger is NOT clean
+  return { byRef, complete: complete && unreadable === 0, unreadableCells: unreadable, scannedKeys: scanned, pendingMigrations };
 }
 
-export async function eraseActorEverywhere(deps: { store: GovernanceStore; kv: ErasureKv; links: ActorLinkStore; nowMs: number }, target: { actorRef: string | null }): Promise<ActorErasureReport> {
+export async function eraseActorEverywhere(deps: { store: GovernanceStore; kv: ErasureKv; links: ActorLinkStore; nowMs: number; transform?: TransformPorts }, target: { actorRef: string | null }): Promise<ActorErasureReport> {
   const ref = target.actorRef;
   if (ref !== null && !/^ap1_[0-9a-f]{16}$/.test(ref)) throw new Error('ACTOR_REF_INVALID');
   const rep: ActorErasureReport = { ledgerCellsScrubbed: 0, ledgerCellsUnreadable: 0, ledgerResidual: 0, recordsUnattributed: 0, linksRemoved: 0, conflicts: 0, audit: [] };
-  const d: ErasureDeps = { store: deps.store, kv: deps.kv, links: deps.links, nowMs: deps.nowMs };
-  for await (const key of keysOf(deps.kv, KEY_FAMILIES.REMEDIATION_LINK.prefix)) await scrubLedgerKey(d, key, ref, rep);                       // 1. operational ledger cells
+  const d: ErasureDeps = { store: deps.store, kv: deps.kv, links: deps.links, nowMs: deps.nowMs, ...(deps.transform ? { transform: deps.transform } : {}) };
+  for (const [i, lp] of LEDGER_PREFIXES.entries()) for await (const key of keysOf(deps.kv, lp)) await (i === 0 ? scrubLedgerKey : scrubExlKey)(d, key, ref, rep);   // 1. operational ledger cells and escalation cells
   for (const prefix of ERASURE_RECORD_PREFIXES) for await (const key of keysOf(deps.kv, prefix)) await (isKvRecordPrefix(prefix) ? unattributeKvRecordKey : unattributeRecordKey)(d, key, ref, rep);   // 2. formal records carrying a person actor (governance entity families and the KVS campaign families)
   for await (const key of keysOf(deps.kv, KEY_FAMILIES.ACTOR_LINK.prefix)) await unlinkKey(d, key, ref, rep);                                  // 3. remaining actor links (orphans of an interrupted bind, links whose record expired)
   return rep;
