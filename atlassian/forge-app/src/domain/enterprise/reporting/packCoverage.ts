@@ -42,6 +42,8 @@ export interface PackCoverageInput {
   /** Signs manifestDigest/scopeDigest (synchronous: the key material is loaded by the caller). null = no signing key: the pack is declared UNSIGNED with a reason. */
   sign: ((manifestDigest: string, scopeDigest: string) => PurposeSignature) | null;
   unsignedReason?: string;
+  /** Static reason codes for sections that are PRESENT but PARTIAL in a stated way (for example AUDIT_PERSISTED_FROM_FEATURE_ENABLE_HISTORICAL_GAP). They are inside the signed manifest; the verifier treats the reason as an opaque string. */
+  reasons?: Readonly<Record<string, string>>;
 }
 
 const HEX = (s: unknown): s is string => typeof s === 'string' && HEX64.test(s);
@@ -64,14 +66,14 @@ const countOf = (id: string, v: any): number => {
 };
 
 /** Section declarations from the FINAL enterprise section (the same object that is written to enterprise.json). */
-export function declareSections(section: any, evidenceHash: string, overrides: PackCoverageInput['overrides'] = {}): SectionDeclaration[] {
+export function declareSections(section: any, evidenceHash: string, overrides: PackCoverageInput['overrides'] = {}, reasons: PackCoverageInput['reasons'] = {}): SectionDeclaration[] {
   const out: SectionDeclaration[] = [{ id: 'evidence', status: 'PRESENT', reason: 'PRESENT', count: 1, digest: evidenceHash }];
   const keyOf = (id: string): string => id;
   for (const id of REQUIRED_SECTION_IDS.filter((x) => x !== 'evidence')) {
     const v = section[keyOf(id)]; const ov = overrides[id];
     if (ov) { out.push({ id, status: ov.status, reason: ov.reason, count: 0, digest: null }); continue; }
     if (v === undefined || v === null) out.push({ id, status: 'ABSENT', reason: id === 'remediationHistory' ? 'NOT_INCLUDED_IN_THIS_EXPORT' : 'NOT_RECORDED_FOR_THIS_RUN', count: 0, digest: null });
-    else out.push({ id, status: 'PRESENT', reason: 'PRESENT', count: countOf(id, v), digest: contentHashOf(v) });
+    else out.push({ id, status: 'PRESENT', reason: /^[A-Z0-9_]{1,80}$/.test(reasons[id] ?? '') ? (reasons[id] as string) : 'PRESENT', count: countOf(id, v), digest: contentHashOf(v) });
   }
   for (const d of [...(section.datasets ?? [])].sort((a: any, b: any) => (a.kind < b.kind ? -1 : 1))) out.push({ id: `datasets.${d.kind}`, status: 'PRESENT', reason: 'PRESENT', count: d.totalCount, digest: d.datasetHash });
   return out;
@@ -87,7 +89,7 @@ export function buildCoverageManifest(i: { input: PackCoverageInput; section: an
     schema: COVERAGE_SCHEMA, formatVersion: PACK_FORMAT_VERSION_6, generatedAtUtc: i.generatedAtUtc,
     scope: { installationDigest: input.installationDigest, declaration: normaliseScope(input.scope) }, scopeDigest: scopeDigestOf(input.installationDigest, input.scope),
     bindings: { evidenceCanonicalSha256: i.evidenceHash, enterpriseCanonicalSha256: i.enterpriseHash, runContentSha256: i.runContentHash, filesDigest: filesDigestOf(i.files) },
-    sections: declareSections(i.section, i.evidenceHash, input.overrides),
+    sections: declareSections(i.section, i.evidenceHash, input.overrides, input.reasons),
     pending: { auditPending: input.snapshot.pending.auditPending, migrationPending: input.snapshot.pending.migrationPending },
     pinnedHeads: heads,
     sourceCompleteness: SOURCE_COMPLETENESS,

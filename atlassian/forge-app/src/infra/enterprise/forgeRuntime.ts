@@ -12,6 +12,7 @@ import { createInstallSecretProvider, forgeSecretPort } from './installSecret';
 import { createEntityRoleStore } from './roleAssignmentStore';
 import { createEntityConsentStore } from './identityConsentStore';
 import { createEntityAuditorStore } from './auditorGrantStore';
+import { createEntityKeyHistoryStore } from './keyHistoryStore';
 import { EntityStore } from './entityStore';
 import { randomBytes } from 'crypto';
 import { lazy, type ForgePorts } from './deps';
@@ -27,6 +28,7 @@ export function forgePorts(): ForgePorts {
     roleStore: lazy(() => createEntityRoleStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     identityConsent: lazy(() => createEntityConsentStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     auditorStore: lazy(() => createEntityAuditorStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
+    keyHistory: lazy(() => createEntityKeyHistoryStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     installActorSecret: createInstallSecretProvider(forgeSecretPort(fencedKvs(kvs) as any), { bytes: (length: number) => Uint8Array.from(randomBytes(length)) }),   // consulted only when the customer has given identity-persistence consent (default OFF) or the pilot flag is ON
     attributionSecrets: forgeSecretPort(fencedKvs(kvs) as any),
     beginsWith: (prefix: string) => WhereConditions.beginsWith(prefix),

@@ -41,6 +41,10 @@ export interface AuditStore extends AuditPort, AuditReader {
   /** Maintenance: appends events for stale intents (outcome INTERRUPTED, completion unknown), removes satisfied intents, trims beyond the retention cap. Idempotent, bounded. */
   reconcile(tenantId: string): Promise<{ appended: number; cleared: number; trimmed: number; pending: number; failed: number }>;
   pendingCount(): Promise<number>;
+  /** Read-only head of the trail (sequence, head hash, count), or null when it cannot be read: used to PIN the audit ledger in a signed export. */
+  /** Pending-intent count, or null when the intents cannot be listed (UNKNOWN, never 0). */
+  pendingCountOrNull(): Promise<number | null>;
+  head(): Promise<{ seq: number; headHash: string; count: number } | null>;
   /** Identity erasure: tombstones attribution links (and clears pending intents' actor) for one pseudonym (null = all). Emits exactly one non-identifying event when anything changed. */
   scrubAttribution(tenantId: string, ref: string | null, operationId: string): Promise<{ links: number; pending: number; conflicts: number }>;
   countAttribution(ref: string | null): Promise<{ links: number; pending: number; unreadable: number }>;
@@ -138,6 +142,8 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
     },
     async clearIntent(i) { try { await p.kv.delete(auditPendingKey(auditEventId(i.class, i.kind, i.operationId))); } catch { return; /* reconcile removes a leftover intent whose event exists */ } },
     async pendingCount() { return (await countPending()) ?? 0; },
+    async pendingCountOrNull() { return countPending(); },
+    async head() { const h = await readHead(); return h === 'UNREADABLE' ? null : { seq: h.head.seq, headHash: h.head.headHash, count: h.head.count }; },
     async reconcile(tenantId) {
       const r = { appended: 0, cleared: 0, trimmed: 0, pending: 0, failed: 0 };
       const keys: string[] = []; try { const pg = await p.kv.list(AUDIT_PENDING_PREFIX, null, AUDIT_RECONCILE_BATCH); keys.push(...pg.keys); } catch { r.failed++; return r; }

@@ -33,6 +33,8 @@ import { createRoleSlotsProvider } from './roleAssignmentStore';
 import type { AuditorGrantStore } from '../../domain/enterprise/auditorGrants';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import { createAuditStore } from './auditStore';
+import { createPackCoverageDeps, signedExportEnabled } from './packCoverageWiring';
+import type { KeyHistoryStore } from './keyHistoryStore';
 import type { IdentityConsentStore } from './identityConsentStore';
 import { runtimeAuthorize } from './authContext';
 import type { MyPermissionsResponseLike } from '../../domain/enterprise/assurance/authorize';
@@ -87,6 +89,8 @@ export interface ForgePorts {
   readonly identityConsent?: IdentityConsentStore;
   /** G20: the delegated-auditor grant ledger (lazy in production). The feature switch is the env value ENTERPRISE_AUDITOR_ACCESS exactly 'ON' (default OFF). */
   readonly auditorStore?: AuditorGrantStore;
+  /** R76G: the signing-key history record (lazy in production). Optional: absent, a signing key is used but its history is not recorded. */
+  readonly keyHistory?: KeyHistoryStore;
   readonly platformInvocationId?: (request: unknown) => string | null;
 }
 
@@ -103,6 +107,9 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   const actors = createActorService({ flags, installSecret: forge.installActorSecret ?? null });
   const transport = forge.requestMyPermissionsAsUser;
   const probeOpts = { timeoutMs: forge.probeTimeoutMs, timers: forge.timers };
+  const auditStore = forge.governance ? createAuditStore({ store: forge.governance, kv: (typeof (forge.governance as { list?: unknown }).list === 'function' && typeof (forge.governance as { delete?: unknown }).delete === 'function' ? forge.governance : (forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith))) as never, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(),
+      binder: forge.installActorSecret ? { mac: (m: string) => (forge.installActorSecret as NonNullable<typeof forge.installActorSecret>).actorHmac().hmacSha256Hex(`ft-audbind:v1:${m}`) } : null,
+      random: (n: number) => forge.random.bytes(n) }) : undefined;
   const deps: EnterpriseDeps = {
     kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),   // forgeRuntime passes a lazy store
     ...(forge.attributionSecrets ? { identityExtras: (installationId: string | null) => identityErasureExtras({ secrets: forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), installationId, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs() }) } : {}),
@@ -119,9 +126,8 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     authorizeFeature: (feature, request, requirement) => runtimeAuthorize(deps)(FEATURE_POLICY[feature].capability, request, { feature, attribution: 'NONE', separation: null, workClass: FEATURE_LAPSE_CLASS[feature] ?? 'NEW_PAID_WORK', ...requirement }),
     ...(forge.governance ? { governance: forge.governance } : {}),
     campaigns: createCampaignKv(forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith)),
-    ...(forge.governance ? { audit: createAuditStore({ store: forge.governance, kv: (typeof (forge.governance as { list?: unknown }).list === 'function' && typeof (forge.governance as { delete?: unknown }).delete === 'function' ? forge.governance : (forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith))) as never, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(),
-      binder: forge.installActorSecret ? { mac: (m: string) => (forge.installActorSecret as NonNullable<typeof forge.installActorSecret>).actorHmac().hmacSha256Hex(`ft-audbind:v1:${m}`) } : null,
-      random: (n: number) => forge.random.bytes(n) }) } : {}),   // R76 AUDITLOG: persisted audit trail; attribution is bound with the per-install secret only when persistence is on
+    ...(auditStore ? { audit: auditStore } : {}),   // R76 AUDITLOG: persisted audit trail; attribution is bound with the per-install secret only when persistence is on
+    packCoverage: (installationId, scope) => createPackCoverageDeps({ enabled: () => signedExportEnabled(forge.env), secrets: forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(auditStore ? { audit: auditStore } : {}), ...(forge.keyHistory ? { keyHistory: forge.keyHistory } : {}), nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs() }, installationId, scope),   // R76G: default OFF (ENTERPRISE_SIGNED_EXPORT)
     ...(forge.roleStore ? { roles: forge.roleStore } : {}),
     ...(forge.identityConsent ? { identityConsent: forge.identityConsent } : {}),
     ...(forge.auditorStore ? { auditors: forge.auditorStore } : {}),

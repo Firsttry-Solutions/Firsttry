@@ -67,6 +67,8 @@ export interface EnterpriseDeps {
   /** R76F IDENT2: transformation + binding-key ports for the identity erasure of ONE installation (absent: hashed v1 references are reported INCOMPLETE). */
   readonly identityExtras?: (installationId: string | null) => import('../../infra/enterprise/identityWiring').IdentityExtras;
   readonly attribution?: (installationId: string) => import('../../domain/enterprise/campaigns/attributionView').AttributionWriter | null;
+  /** R76G: composition of the format 6 coverage deps (installation digest, scope, signing key, pinned heads) of ONE installation. Absent or returning undefined: the export stays the disclosed format 5 (the ENTERPRISE_SIGNED_EXPORT flag is OFF by default). */
+  readonly packCoverage?: (installationId: string | null, scope: import('../../domain/enterprise/reporting/packCoverage').ScopeDeclaration) => import('../../infra/enterprise/exportSource').PackCoverageDeps | undefined;
   readonly clock: Clock;
   /** Provides the keyed-hash sealer for AuthContext sealing; called ONCE per invocation (a fresh per-invocation key); the secret stays behind this provider. */
   readonly sealer: () => AuthSealer;

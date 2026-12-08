@@ -121,6 +121,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       const ctx = { generatedAtUtc: decidedAtUtc, appVersion: deps.build.appVersion, buildSha: deps.build.buildSha };
       const evidence = await deps.evidence.evidenceDocument({ runId: p.rec.runId, snapshotId: p.rec.snapshotId, manifests: p.manifests, collectedAtUtc: p.run.createdAtUtc }, ctx);
       if (evidence === null || evidence === undefined) return unavailable('EVIDENCE_DOCUMENT_UNAVAILABLE');
+      let auditGap = false;
       const readSet = async (): Promise<EnterpriseInputs> => {
         const supplied = await deps.governance.enterpriseInputs(p.rec.runId);
         const empty: EnterpriseInputs = {
@@ -130,7 +131,13 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
         chainLink: null,
       };
         const base0 = supplied ?? empty;
-        const base: EnterpriseInputs = deps.auditExcerpt ? { ...base0, audit: await deps.auditExcerpt({ startUtc: base0.audit.periodStartUtc, endUtc: base0.audit.periodEndUtc }) } : base0;   // R76 AUDITLOG: persisted events + coverage statement replace the hard-coded empty excerpt
+        let base: EnterpriseInputs = base0;
+        if (deps.auditExcerpt) {
+          const ex = await deps.auditExcerpt({ startUtc: base0.audit.periodStartUtc, endUtc: base0.audit.periodEndUtc });
+          auditGap = ex.coverage.historicalGap === true || ex.coverage.complete !== true;
+          // The total of persisted events is never presented as the total of the period while earlier operations were not persisted (historical gap): it is UNKNOWN (null) and the signed manifest says why.
+          base = { ...base0, audit: { ...ex, totalInPeriod: auditGap ? null : ex.totalInPeriod } };
+        }   // R76 AUDITLOG: persisted events + coverage statement replace the hard-coded empty excerpt
         // The chain registration of the run manifest is a stored fact of the committed job: it is the pack's chain link unless the governance reader supplied one.
         const withHistory: EnterpriseInputs = deps.history ? { ...base, remediationHistory: await deps.history.assemble(p.rec.runId) } : base;
         const enterprise: EnterpriseInputs = withHistory.chainLink !== null ? withHistory : { ...withHistory, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
@@ -156,7 +163,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       try { material = cov.signingMaterial ? await cov.signingMaterial() : null; } catch { material = null; }
       if (material && cov.onKeyUse) { try { await cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation)); } catch { /* history is best effort; the signature itself stays valid */ } }
       const m = material;
-      const coverage: PackCoverageInput = { installationDigest: cov.installationDigest, scope: cov.scope, snapshot: { pinnedHeads: snapshot.pinnedHeads, pending: snapshot.pending }, overrides, sign: m ? (md, sd) => signPackCoverage(md, sd, m.seedHex, m.generation) : null, unsignedReason: 'SIGNING_KEY_UNAVAILABLE' };
+      const coverage: PackCoverageInput = { installationDigest: cov.installationDigest, scope: cov.scope, snapshot: { pinnedHeads: snapshot.pinnedHeads, pending: snapshot.pending }, overrides, sign: m ? (md, sd) => signPackCoverage(md, sd, m.seedHex, m.generation) : null, unsignedReason: 'SIGNING_KEY_UNAVAILABLE', reasons: { auditExcerpt: !deps.auditExcerpt ? 'AUDIT_EXCERPT_NOT_SOURCED_NOT_COMPLETE' : auditGap ? 'AUDIT_PERSISTED_FROM_FEATURE_ENABLE_HISTORICAL_GAP' : 'PRESENT' } };
       return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: withSeg, coverage } };
     },
   };

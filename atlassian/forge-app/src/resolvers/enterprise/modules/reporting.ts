@@ -42,6 +42,7 @@ import { EXPORT_DELEGATION_ENABLED } from '../../../domain/enterprise/reporting/
 import type { KeyedRefProvider } from '../../../infra/enterprise/keyedRefProvider';
 import { createRemediationHistoryReader } from '../../../infra/enterprise/remediationHistoryReader';
 import { auditExcerptInput } from '../../../infra/enterprise/auditCallSite';
+import { ADMIN_SCOPE_DECLARATION } from '../../../infra/enterprise/packCoverageWiring';
 import { createExportSource, type EvidenceDocumentPort, type PackCoverageDeps } from '../../../infra/enterprise/exportSource';
 import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../../../build/buildIdentityBackend.gen';
 
@@ -146,7 +147,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
   const exportDeps = (call: EnterpriseCall, ports: ReportingModulePorts, auth: AuthDecision, request: unknown): ExportDeps => ({
     source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build, ...historyOf(call, ports, request), ...coverageOf(call, ports, request), ...(call.deps.audit && call.auth ? { auditExcerpt: (period: { startUtc: string; endUtc: string }) => auditExcerptInput(call.deps.audit as NonNullable<typeof call.deps.audit>, (call.auth as NonNullable<typeof call.auth>).tenantId, period) } : {}) }), clock: call.deps.clock, auth,
   });
-  const coverageOf = (call: EnterpriseCall, ports: ReportingModulePorts, request: unknown): { coverage?: PackCoverageDeps } => { const c = typeof ports.packCoverage === 'function' ? ports.packCoverage(call, request) : ports.packCoverage; return c ? { coverage: c } : {}; };
+  const coverageOf = (call: EnterpriseCall, ports: ReportingModulePorts, request: unknown): { coverage?: PackCoverageDeps } => { const c = (typeof ports.packCoverage === 'function' ? ports.packCoverage(call, request) : ports.packCoverage) ?? (call.deps.packCoverage ? call.deps.packCoverage(call.auth ? call.auth.tenantId : null, ADMIN_SCOPE_DECLARATION) : undefined); return c ? { coverage: c } : {}; };   // R76G: the owner / administrator export covers every class, project and campaign
   /** R75: every authority question is asked of the CURRENT request now (fresh decision per call, never cached, never taken from an earlier export). */
   const historyOf = (call: EnterpriseCall, ports: ReportingModulePorts, request: unknown) => {
     const h = ports.remediationHistory; if (h === null || (h === undefined && !call.deps.governance)) return {};
