@@ -93,6 +93,8 @@ export interface EnterpriseDeps {
   readonly roles?: RoleAssignmentStore;
   /** R76 IDENT: the customer's identity-persistence consent record (control record `identity`, compare-and-set). Absent = consent can never be given (persistence stays OFF unless the pilot flag is set). */
   readonly identityConsent?: IdentityConsentStore;
+  /** R76 AUDIT3: the stored audit-trail retention settings (absent: the defaults are enforced and the setting cannot be changed). */
+  readonly auditRetention?: import('../../infra/enterprise/auditRetentionStore').AuditRetentionConfigStore;
   /** R76 AUDITLOG: the persisted audit trail. Present: every key of MANDATORY_AUDIT_KEYS runs under the intent-first audit helper (fail closed before the mutation; COMPLETED_AUDIT_PENDING is never success). Absent: no persisted audit (doubles). */
   readonly audit?: import('../../infra/enterprise/auditStore').AuditStore;
   /** G20: the delegated-auditor grant ledger store (fresh read per call) and the feature switch (default OFF: ENTERPRISE_AUDITOR_ACCESS exactly 'ON'). Absent store or switch = every auditor key refuses. */

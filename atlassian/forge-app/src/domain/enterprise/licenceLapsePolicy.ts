@@ -126,6 +126,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_auditorExportPage_v1: 'FREE_FLOOR',
   ft_identityConsentGet_v1: 'FREE_FLOOR',   // R76 IDENT: the customer's privacy setting is readable and withdrawable in EVERY licence state
   ft_identityConsentSet_v1: 'FREE_FLOOR',
+  ft_auditRetention_v1: 'FREE_FLOOR',   // R76 AUDIT3: viewing and REDUCING the audit retention is a privacy-preserving act in every licence state; an increase is refused inside the handler without an entitlement
   // verification-policy
   ft_getVerificationPolicy_v1: 'EVIDENCE_ACCESS',
   ft_setVerificationPolicy_v1: 'NEW_PAID_WORK',

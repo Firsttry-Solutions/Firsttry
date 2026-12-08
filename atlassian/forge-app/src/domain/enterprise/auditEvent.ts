@@ -115,6 +115,8 @@ export interface AuditCoverageStatement {
   /** true only when the trail is provably complete from its declared start AND nothing was trimmed. An empty trail with an unknown total is never complete. */
   readonly complete: boolean;
   readonly pending: number | null;
+  /** R76 AUDIT3: the COMPUTED retention (effective days, drops, projection, warning); present on pages read from the store. Never a promise of the configured TTL. */
+  readonly retention?: import('./auditRetention').RetentionView;
   readonly statement: string;
 }
 export function coverageOf(head: AuditHead | null, pending: number | null): AuditCoverageStatement {
