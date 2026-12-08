@@ -125,7 +125,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - What it is: Identity of the resource a finding or review item concerns. IDs are numeric strings; keys and names are customer-defined text and may be person-named (the app cannot detect that).
 - Personal data: POSSIBLY_PERSONAL_CUSTOMER_TEXT
 - Classification: NON_BLOCKING. Condition: Existing customer-text caveat applies (names are customer text, not account data); IDs are not personal.
-- Key families: EVIDENCE_REF, LINEAGE_HEAD, DATASET_CHUNK, DATASET_MANIFEST, HISTORY_PAGE, HISTORY_INDEX, JOB_STATE, RUN_CHECKPOINT, CAMPAIGN_PRIORITY_INDEX
+- Key families: EVIDENCE_REF, LINEAGE_HEAD, DATASET_CHUNK, DATASET_MANIFEST, HISTORY_PAGE, HISTORY_INDEX, JOB_STATE, RUN_CHECKPOINT, CAMPAIGN_PRIORITY_INDEX, TRANSFORM_CERT
 - Where stored: Existing snapshots (project inventory, up to 200 keys) and the enterprise evidence families.
 - Retention: Raw evidence class (90 days) for chunks and checkpoints; audit-period class for references, manifests, history and job records.
 - Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.
