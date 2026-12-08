@@ -154,13 +154,9 @@ export async function getSnapshotVariant_resolver(req: any): Promise<SnapshotVar
 
     // Get build time from snapshot if available
     let buildTimeUtc = null;
-    try {
-      const buildInfoSnap = snapshotData?.data?.buildInfo || snapshotData?.buildInfo;
-      if (buildInfoSnap) {
-        buildTimeUtc = buildInfoSnap.FT_BUILD_TIME_UTC || buildInfoSnap.buildTimeUtc || null;
-      }
-    } catch (e) {
-      // Ignore extraction errors
+    const buildInfoSnap = snapshotData?.data?.buildInfo || snapshotData?.buildInfo;
+    if (buildInfoSnap) {
+      buildTimeUtc = buildInfoSnap.FT_BUILD_TIME_UTC || buildInfoSnap.buildTimeUtc || null;
     }
 
     // Validate minimum required fields for AVAILABLE status

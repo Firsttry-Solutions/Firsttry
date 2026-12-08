@@ -275,7 +275,7 @@ async function runBatchCore(job: any): Promise<any> {
   const verifyTodo = await presentWithHash(todo);
   const survived = todo.filter((k) => verifyTodo.present.has(k));
   if (survived.length > 0 && failed === 0) failed += survived.length;
-  if (failed === 0 && complete) { try { await kvs.set(DELETE_PROGRESS_KEY, { jobId: job.jobId, next, ...(prog && prog.jobId === job.jobId && Number.isInteger(prog.edeleted) ? { edeleted: prog.edeleted } : {}) }, { ttl: { unit: 'DAYS', value: 90 } }); } catch { /* the cursor is an optimisation only */ } }
+  if (failed === 0 && complete) { try { await kvs.set(DELETE_PROGRESS_KEY, { jobId: job.jobId, next, ...(prog && prog.jobId === job.jobId && Number.isInteger(prog.edeleted) ? { edeleted: prog.edeleted } : {}) }, { ttl: { unit: 'DAYS', value: 90 } }); } catch { /* AUDIT-ALLOW: the resume cursor is an optimisation only; a missed write means the next run rescans the keys */ } }
   else next = Math.max(0, next - todo.length);          // a failed batch is rescanned next time (its keys are re-read)
   const atEnd = next >= keys.length && failed === 0 && complete;
   // The end of the list: verify the WHOLE authorised list once (strict reads), so nothing recreated or surviving behind the cursor is missed.
@@ -300,7 +300,7 @@ async function runBatchCore(job: any): Promise<any> {
 
   if (tranche) {
     // A tranche removes only its own records: no pointers, head or legacy chain, and no survivor sweep (the rest of the dataset is meant to remain).
-    try { await kvs.delete(DELETE_PROGRESS_KEY); } catch { /* bound to the job id; harmless if left */ }
+    try { await kvs.delete(DELETE_PROGRESS_KEY); } catch { /* AUDIT-ALLOW: progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows */ }
     try { await kvs.delete(DELETE_JOB_KEY); } catch {
       return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total, remaining: 0, reason: 'This part of the evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
     }
@@ -353,7 +353,7 @@ async function runBatchCore(job: any): Promise<any> {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'PARTIAL', deleted: total, failed }));
     return { ok: false, status: 'PARTIAL', reasonCode: 'DELETE_INCOMPLETE', deleted: total + edel, remaining: 1, reason: 'Some stored evidence could not be deleted. Run the deletion again to remove the remainder.' };
   }
-  try { await kvs.delete(DELETE_PROGRESS_KEY); } catch { /* bound to the job id; harmless if left */ }
+  try { await kvs.delete(DELETE_PROGRESS_KEY); } catch { /* AUDIT-ALLOW: progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows */ }
   try { await kvs.delete(DELETE_JOB_KEY); } catch {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total }));
     return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total + edel, remaining: kept.size, reason: 'The authorised evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
