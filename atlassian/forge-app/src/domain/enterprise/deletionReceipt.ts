@@ -28,7 +28,10 @@ export interface DeletionReceiptBody {
   scope: Record<string, string | number | boolean | null>;
   result: ReceiptResult; families: ReceiptFamilyRow[]; limitations: ReceiptLimitation[]; scopeNotes: string[]; statements: string[];
   deletionState?: DeletionState; verification?: VerificationBlock;
+  /** R76F (C6.1): per identity record class, the erasure state. Only ERASED (or a documented RETENTION_EXCEPTION) is complete; EXPORT_REDACTION / NOT_PROTECTED / NOT_ASSESSED are not. */
+  classStates?: ReceiptClassState[];
 }
+export interface ReceiptClassState { classId: string; state: string; remaining: number | null; complete: boolean | null }
 export interface DeletionReceipt extends DeletionReceiptBody { hashAlgorithm: 'sha256-canonical-json'; contentHash: string; signature?: ReceiptSignature }
 
 const LABEL = /^[A-Za-z0-9_:.\-#]{1,80}$/;
@@ -131,6 +134,8 @@ export function buildIdentityErasureReceipt(i: {
   payloadReferencesAfter?: number | null;
   /** Optional: remaining entries of the delegated role-assignment ledger naming the erased reference (null = not enumerable). Omitted = location not reported. */
   roleEntriesStillAttributedAfter?: number | null;
+  /** R76F: per-class erasure states (see identityErasureService.classStatesOf). */
+  classStates?: readonly ReceiptClassState[];
   /** Optional: the scope of the request as a closed vocabulary (SELF / LISTED / ALL); the receipt never names an identity. */
   targetKind?: 'SELF' | 'LISTED' | 'ALL' | 'CLOSED_ACCOUNT';
 }): DeletionReceipt {
@@ -150,9 +155,10 @@ export function buildIdentityErasureReceipt(i: {
   if (la === null) limitations.push({ code: 'FAMILY_NOT_ENUMERABLE', family: 'ACTOR_LINK' }); else if (la > 0) limitations.push({ code: 'LINKS_REMAIN_RERUN_REQUIRED', family: 'ACTOR_LINK', count: la });
   if (ra === null) limitations.push({ code: 'FAMILY_NOT_ENUMERABLE', family: 'RECORDS_STILL_ATTRIBUTED' }); else if (ra > 0) limitations.push({ code: 'RECORDS_REMAIN_ATTRIBUTED_RERUN_REQUIRED', family: 'RECORDS_STILL_ATTRIBUTED', count: ra });
   for (const bad of ['CONFLICT', 'INVALID', 'NOT_FOUND']) if (tally[bad]) limitations.push({ code: `ERASURE_${bad}`, count: tally[bad] });
+  for (const c of i.classStates ?? []) if (c.complete === false) limitations.push({ code: 'CLASS_NOT_ERASED', family: c.classId, ...(c.remaining !== null ? { count: c.remaining } : {}) });   // R76F: EXPORT_REDACTION / NOT_PROTECTED are never complete
   const notEnum = limitations.some((l) => l.code === 'FAMILY_NOT_ENUMERABLE');
   const result: ReceiptResult = notEnum ? 'NOT_FULLY_ENUMERATED' : limitations.length > 0 ? 'ERASURE_INCOMPLETE' : 'IDENTITY_ERASURE_VERIFIED';
-  return seal({ schema: DELETION_RECEIPT_SCHEMA, operation: 'IDENTITY_ERASURE', issuedAtUtc: iso(i.nowMs), scope: stableScope({ population: 'ACTOR_ATTRIBUTION', erasureRequests: Object.values(tally).reduce((a, b) => a + b, 0), ...(i.targetKind ? { target: i.targetKind } : {}) }), result, families, limitations, scopeNotes: ['Erasure unattributes governance records; their content hashes are unchanged by design. Separation-of-duties evidence that depended on the erased pseudonym can no longer be re-derived.'], statements: [...RECEIPT_STATEMENTS] });
+  return seal({ schema: DELETION_RECEIPT_SCHEMA, operation: 'IDENTITY_ERASURE', issuedAtUtc: iso(i.nowMs), scope: stableScope({ population: 'ACTOR_ATTRIBUTION', erasureRequests: Object.values(tally).reduce((a, b) => a + b, 0), ...(i.targetKind ? { target: i.targetKind } : {}) }), result, families, limitations, ...(i.classStates ? { classStates: i.classStates.map((c) => ({ ...c })) } : {}), scopeNotes: ['Erasure unattributes governance records; their content hashes are unchanged by design. Separation-of-duties evidence that depended on the erased pseudonym can no longer be re-derived.'], statements: [...RECEIPT_STATEMENTS] });
 }
 
 export type ReceiptVerification = { ok: true } | { ok: false; code: 'RECEIPT_MALFORMED' | 'RECEIPT_HASH_MISMATCH' };
@@ -172,6 +178,7 @@ export function receiptShapeErrors(r: unknown): string[] {
   if (!Array.isArray(b.limitations) || !b.limitations.every((l: any) => l && typeof l.code === 'string' && LABEL.test(l.code))) e.push('LIMITATIONS');
   if (!Array.isArray(b.scopeNotes) || !b.scopeNotes.every((x: unknown) => typeof x === 'string')) e.push('SCOPE_NOTES');
   if (!Array.isArray(b.statements) || b.statements.length === 0 || !b.statements.every((x: unknown) => typeof x === 'string')) e.push('STATEMENTS');
+  if (b.classStates !== undefined && !(Array.isArray(b.classStates) && b.classStates.every((c: any) => c && typeof c.classId === 'string' && LABEL.test(c.classId) && typeof c.state === 'string' && /^[A-Z_]{1,40}$/.test(c.state) && isCount(c.remaining) && (c.complete === null || typeof c.complete === 'boolean')))) e.push('CLASS_STATES');
   if (b.deletionState !== undefined && !(DELETION_STATES as readonly string[]).includes(b.deletionState)) e.push('DELETION_STATE');
   return e;
 }
