@@ -4,7 +4,7 @@
  * (id, hash) pair the verifier confirms, else it is dropped and counted; (4) statements pass claimsGuard, else dropped and counted; (5) hash. No clock reads, no
  * randomness: identical inputs give identical bytes.
  */
-import { contentHashOf } from '../canonical';
+import { canonicalJson, contentHashOf } from '../canonical';
 import type { Capability } from '../sharedContracts';
 import { DELEGATED_CAPABILITY_ROLE } from '../sharedContracts';
 import type { RoleSlot } from '../assurance/authorize';
@@ -12,12 +12,30 @@ import { findProhibitedClaims } from '../reporting/claimsGuard';
 import { NOT_AVAILABLE_TEXT, type Availability } from '../reporting/readerPorts';
 import { SEVERITY_ORDER, EXCEPTION_SPEC } from '../reporting/pagination';
 import type { EvidenceSnapshotView } from '../reporting/readerPorts';
+import type { PageKind } from '../reporting/pagination';
 import type { Authorizer } from './authorizer';
-import type { AutoActionRow, BriefingReaders, BriefingStore } from './ports';
+import type { AutoActionRow, BriefingReaders, BriefingStore, LedgerItem } from './ports';
 import { BRIEFING_SCHEMA, type Audience, type Briefing, type BriefingSection, type RecordRef, type SectionId, type Statement } from './types';
 import { verifyBriefing } from './store';
 
 export const SECTION_LIMIT = 25;
+/** Evidence older than this is stated as not current. */
+export const STALE_EVIDENCE_DAYS = 7;
+/** Hard bound of one stored briefing (serialized canonical JSON). */
+export const MAX_BRIEFING_BYTES = 240 * 1024;
+const enc = new TextEncoder();
+/** Deterministic truncation: while over budget, halve the largest section's statements and count them in `notShown`. Never silent. */
+export function fitToBudget(sections: BriefingSection[], max: number = MAX_BRIEFING_BYTES): BriefingSection[] {
+  let cur = sections.map(s => ({ ...s, notCovered: [...s.notCovered] }));
+  const size = () => enc.encode(canonicalJson(cur)).length;
+  while (size() > max) {
+    let big = 0; cur.forEach((s, k) => { if (s.statements.length > cur[big].statements.length) big = k; });
+    const s = cur[big]; if (s.statements.length === 0) break;
+    const keep = Math.floor(s.statements.length / 2); const drop = s.statements.length - keep;
+    cur[big] = { ...s, statements: s.statements.slice(0, keep), notShown: s.notShown + drop, notCovered: [...s.notCovered.filter(n => !n.startsWith('Size bound:')), `Size bound: ${drop} further item(s) were removed to keep the stored briefing within ${Math.round(max / 1024)} KiB; list them by record id with the paged export.`] };
+  }
+  return cur;
+}
 const DAY = 86_400_000;
 export const SOURCE_CAPABILITY = { EVIDENCE: 'VIEW_EVIDENCE', GOVERNANCE: 'VIEW_CAMPAIGNS', AUDIT: 'VIEW_AUDIT_HISTORY' } as const satisfies Record<string, Capability>;
 const TITLES: Record<SectionId, string> = {
@@ -71,6 +89,7 @@ export async function generateBriefing(i: GenerateInput): Promise<GenerateResult
   const excs = await read(has('VIEW_CAMPAIGNS'), () => r.decisions.exceptions());
   const rems = await read(has('VIEW_CAMPAIGNS'), () => r.decisions.remediation());
   const autos = await read(has('VIEW_AUDIT_HISTORY'), () => r.automatic.actions(since));
+  const ledger = await read(has('VIEW_EVIDENCE') && !!r.ledger, () => r.ledger!.exceptions());
 
   const projectOk = async (projectId: string): Promise<boolean> => {
     if (i.audience.kind === 'ADMIN') return true;
@@ -78,31 +97,35 @@ export async function generateBriefing(i: GenerateInput): Promise<GenerateResult
     try { return (await r.projects.visible(projectId)) === true; } catch { return false; }
   };
   const dropped = { unverified: 0, claims: 0, restricted: 0, capped: 0 };
-  const mk = async (text: string, roleSlot: RoleSlot | null, evidence: RecordRef[], projectId?: string): Promise<Statement | null> => {
+  const mk = async (text: string, roleSlot: RoleSlot | null, evidence: RecordRef[], capability: Capability, projectId?: string): Promise<Statement | null> => {
     if (projectId !== undefined && !(await projectOk(projectId))) { dropped.restricted++; return null; }
     for (const e of evidence) { let ok = false; try { ok = (await r.verifier.verify(e)) === true; } catch { ok = false; } if (!ok) { dropped.unverified++; return null; } }
     if (findProhibitedClaims(text).length > 0) { dropped.claims++; return null; }
-    return { id: contentHashOf({ text, roleSlot, evidence }).slice(0, 16), text, roleSlot, evidence };
+    const scope = { capability, projectId: projectId ?? null };
+    return { id: contentHashOf({ text, roleSlot, evidence, scope }).slice(0, 16), text, roleSlot, evidence, scope };
   };
 
-  type Item = { rank: (string | number)[]; text: string; roleSlot: RoleSlot | null; ev: RecordRef[]; projectId?: string };
+  type Raw = { rank: (string | number)[]; text: string; roleSlot: RoleSlot | null; ev: RecordRef[]; projectId?: string; page?: PageKind };
+  type Item = Raw & { cap: Capability };
+  const CE = SOURCE_CAPABILITY.EVIDENCE, CG = SOURCE_CAPABILITY.GOVERNANCE, CA = SOURCE_CAPABILITY.AUDIT;
+  const cap = (c: Capability, xs: Raw[]): Item[] => xs.map(x => ({ ...x, cap: c }));
   const cmp = (a: Item, b: Item): number => { for (let k = 0; k < Math.max(a.rank.length, b.rank.length); k++) { const x = a.rank[k], y = b.rank[k]; if (x === y) continue; return x < y ? -1 : 1; } return a.text < b.text ? -1 : a.text > b.text ? 1 : 0; };
   const finish = async (id: SectionId, needs: Src<unknown>[], items: Item[], cover: string[]): Promise<BriefingSection> => {
     const notCovered = [...cover];
     const usable = needs.filter(n => n.state === 'OK').length;
-    if (needs.every(n => n.state === 'DENIED')) return { id, title: TITLES[id], status: 'NOT_INCLUDED_FOR_AUDIENCE', notAvailableText: null, statements: [], notCovered: ['This section is not part of the briefing for this audience.'] };
+    const base = { id, title: TITLES[id], notShown: 0, pagedExports: [] as PageKind[] };
+    if (needs.every(n => n.state === 'DENIED')) return { ...base, status: 'NOT_INCLUDED_FOR_AUDIENCE', notAvailableText: null, statements: [], notCovered: ['This section is not part of the briefing for this audience.'] };
     needs.forEach(n => { if (n.state === 'NOT_AVAILABLE') notCovered.push('A source of this section is ' + NOT_AVAILABLE_TEXT + '.'); if (n.state === 'DENIED') notCovered.push('A source of this section is not part of the briefing for this audience.'); });
-    if (usable === 0) return { id, title: TITLES[id], status: 'NOT_AVAILABLE', notAvailableText: NOT_AVAILABLE_TEXT, statements: [], notCovered };
+    if (usable === 0) return { ...base, status: 'NOT_AVAILABLE', notAvailableText: NOT_AVAILABLE_TEXT, statements: [], notCovered };
     const sorted = [...items].sort(cmp);
-    const statements: Statement[] = [];
+    const statements: Statement[] = []; let notShown = 0; const pages = new Set<PageKind>();
     for (const it of sorted) {
-      if (statements.length >= SECTION_LIMIT) { dropped.capped++; continue; }
-      const s = await mk(it.text, it.roleSlot, it.ev, it.projectId); if (s) statements.push(s);
+      if (statements.length >= SECTION_LIMIT) { notShown++; if (it.page) pages.add(it.page); continue; }
+      const s = await mk(it.text, it.roleSlot, it.ev, it.cap, it.projectId); if (s) statements.push(s);
     }
-    if (dropped.capped > 0) notCovered.push(`Only the first ${SECTION_LIMIT} items are listed; further items exist in the stored records.`);
+    if (notShown > 0) notCovered.push(`${notShown} more item(s) are not shown here; list them by record id with the paged export.`);
     if (statements.length === 0) notCovered.push('No matching records were found in the records that were read; this does not mean none exist elsewhere.');
-    dropped.capped = 0;
-    return { id, title: TITLES[id], status: 'OK', notAvailableText: null, statements, notCovered };
+    return { ...base, status: 'OK', notAvailableText: null, statements, notCovered, notShown, pagedExports: [...pages].sort() };
   };
   const tail = (): string[] => {
     const t: string[] = [];
@@ -115,70 +138,85 @@ export async function generateBriefing(i: GenerateInput): Promise<GenerateResult
 
   const snapList: EvidenceSnapshotView[] = snaps.state === 'OK' ? [...snaps.value.snapshots] : [];
   const newestFindings = [...snapList].reverse().find(s => s.findingsAvailable);
+  const newestSnap = snapList.length ? snapList[snapList.length - 1] : null;
   const warnMs = (excs.state === 'OK' ? excs.value.expiryWarningDays : 14) * DAY;
   const excRows = excs.state === 'OK' ? excs.value.rows : [];
-  const excItems = (state: 'EXPIRED' | 'EXPIRING'): Item[] => excRows
+  const excItems = (state: 'EXPIRED' | 'EXPIRING'): Raw[] => excRows
     .filter(e => { const x = Date.parse(e.expiresAtUtc); return state === 'EXPIRED' ? x <= nowMs : x > nowMs && x - nowMs <= warnMs; })
-    .map(e => ({ rank: EXCEPTION_SPEC.key(e) as (string | number)[], text: `Accepted-risk exception ${e.exceptionId} ${state === 'EXPIRED' ? 'has expired' : 'expires within the warning window'} (${e.expiresAtUtc}).`, roleSlot: DELEGATED_CAPABILITY_ROLE.MANAGE_EXCEPTIONS ?? null, ev: [{ recordId: e.exceptionId, contentHash: e.evidence.contentHash }], projectId: e.projectId }));
+    .map(e => ({ rank: EXCEPTION_SPEC.key(e) as (string | number)[], text: `Accepted-risk exception ${e.exceptionId} ${state === 'EXPIRED' ? 'has expired' : 'expires within the warning window'} (${e.expiresAtUtc}).`, roleSlot: DELEGATED_CAPABILITY_ROLE.MANAGE_EXCEPTIONS ?? null, ev: [{ recordId: e.exceptionId, contentHash: e.evidence.contentHash }], projectId: e.projectId, page: 'EXCEPTIONS' as PageKind }));
   const decRows = decs.state === 'OK' ? decs.value : [];
   const remRows = rems.state === 'OK' ? rems.value.rows : [];
   const campRows = camps.state === 'OK' ? camps.value.rows : [];
   const autoRows: AutoActionRow[] = autos.state === 'OK' ? autos.value : [];
+  const led = ledger.state === 'OK' ? ledger.value : null;
+  const L = (): Src<unknown>[] => (r.ledger ? [ledger] : []);          // the ledger is an optional extra source: absent adds no note, failing adds one
+  const lref = (x: LedgerItem): RecordRef[] => [x.evidence];
+  const lrow = (x: LedgerItem, text: string, rank: (string | number)[], roleSlot: RoleSlot | null = null): Raw => ({ rank, text, roleSlot, ev: lref(x), projectId: x.projectId, page: 'RISKS' });
 
   const sections: BriefingSection[] = [];
   // WHAT_CHANGED
   {
     const items: Item[] = [];
     if (since) {
-      decRows.filter(d => d.decidedAtUtc > since).forEach(d => items.push({ rank: [d.decidedAtUtc], text: `Decision ${d.recordId} (${d.decision}, approval ${d.approvalState}) was recorded.`, roleSlot: null, ev: [{ recordId: d.recordId, contentHash: d.evidence.contentHash }], projectId: d.projectId }));
-      snapList.filter(s => s.ref.collectedAtUtc > since).forEach(s => items.push({ rank: [s.ref.collectedAtUtc], text: `Evidence snapshot ${s.runId} was committed.`, roleSlot: null, ev: [{ recordId: s.ref.snapshotId, contentHash: s.ref.contentHash }] }));
+      items.push(...cap(CG, decRows.filter(d => d.decidedAtUtc > since).map(d => ({ rank: [d.decidedAtUtc], text: `Decision ${d.recordId} (${d.decision}, approval ${d.approvalState}) was recorded.`, roleSlot: null, ev: [{ recordId: d.recordId, contentHash: d.evidence.contentHash }], projectId: d.projectId, page: 'DECISIONS' as PageKind }))));
+      items.push(...cap(CE, snapList.filter(s => s.ref.collectedAtUtc > since).map(s => ({ rank: [s.ref.collectedAtUtc], text: `Evidence snapshot ${s.runId} was committed.`, roleSlot: null, ev: [{ recordId: s.ref.snapshotId, contentHash: s.ref.contentHash }] }))));
+      if (led) items.push(...cap(CE, led.items.filter(x => x.changed).map(x => lrow(x, `Finding ${x.findingId} changed to ${x.state} (severity ${x.severity}).`, [x.group, x.findingId]))));
     }
     const cover = [...prevNote, 'Changes in Jira that happened outside the stored records are not covered.', 'Drift between snapshots is not compared here.'];
-    if (!since) sections.push({ id: 'WHAT_CHANGED', title: TITLES.WHAT_CHANGED, status: 'NOT_AVAILABLE', notAvailableText: 'NOT AVAILABLE: no earlier briefing exists for this audience to compare with.', statements: [], notCovered: cover });
-    else { const s = await finish('WHAT_CHANGED', [decs, snaps], items, cover); sections.push({ ...s, notCovered: [...s.notCovered, ...tail()] }); }
+    if (!since) sections.push({ id: 'WHAT_CHANGED', title: TITLES.WHAT_CHANGED, status: 'NOT_AVAILABLE', notAvailableText: 'NOT AVAILABLE: no earlier briefing exists for this audience to compare with.', statements: [], notCovered: cover, notShown: 0, pagedExports: [] });
+    else { const s = await finish('WHAT_CHANGED', [decs, snaps, ...L()], items, cover); sections.push({ ...s, notCovered: [...s.notCovered, ...tail()] }); }
   }
-  // WHAT_MATTERS_NOW: expired and expiring exceptions first (existing exception order), then overdue campaigns, then open findings by severity
+  // WHAT_MATTERS_NOW: evidence age first, then expired and expiring exceptions (existing exception order), overdue campaigns, material findings from the exceptions ledger, then open findings by severity
   {
     const items: Item[] = [
-      ...excItems('EXPIRED').map(x => ({ ...x, rank: [0, ...x.rank] })), ...excItems('EXPIRING').map(x => ({ ...x, rank: [1, ...x.rank] })),
-      ...campRows.filter(c => c.state === 'ACTIVE' && Date.parse(c.dueAtUtc) < nowMs).map(c => ({ rank: [2, c.dueAtUtc], text: `Review campaign ${c.campaignId} is past its due date with ${c.itemsTotal - c.itemsDecided} item(s) undecided.`, roleSlot: DELEGATED_CAPABILITY_ROLE.REVIEW ?? null, ev: [{ recordId: c.campaignId, contentHash: c.evidence.contentHash }] })),
-      ...(newestFindings ? newestFindings.findings.filter(f => f.severity !== 'INFO').map(f => ({ rank: [3, SEVERITY_ORDER.indexOf(f.severity), f.findingId], text: `Finding ${f.findingId} (severity ${f.severity}) is present in the newest committed snapshot.`, roleSlot: null, ev: [{ recordId: newestFindings.ref.snapshotId, contentHash: newestFindings.ref.contentHash }], projectId: f.projectId })) : []),
+      ...cap(CE, newestSnap ? [(() => { const ageDays = Math.floor((nowMs - Date.parse(newestSnap.ref.collectedAtUtc)) / DAY); const stale = !(ageDays <= STALE_EVIDENCE_DAYS); return { rank: [-1], text: `Evidence age: the newest committed snapshot ${newestSnap.runId} was collected ${Number.isFinite(ageDays) ? ageDays + ' day(s)' : 'at an unknown time'} before this briefing (${newestSnap.ref.collectedAtUtc}).${stale ? ' It is older than ' + STALE_EVIDENCE_DAYS + ' days and is not current; findings below are as of that time.' : ' Findings below are as of that time.'}`, roleSlot: null, ev: [{ recordId: newestSnap.ref.snapshotId, contentHash: newestSnap.ref.contentHash }] } as Raw; })()] : []),
+      ...cap(CG, excItems('EXPIRED').map(x => ({ ...x, rank: [0, ...x.rank] }))), ...cap(CG, excItems('EXPIRING').map(x => ({ ...x, rank: [1, ...x.rank] }))),
+      ...cap(CG, campRows.filter(c => c.state === 'ACTIVE' && Date.parse(c.dueAtUtc) < nowMs).map(c => ({ rank: [2, c.dueAtUtc], text: `Review campaign ${c.campaignId} is past its due date with ${c.itemsTotal - c.itemsDecided} item(s) undecided.`, roleSlot: DELEGATED_CAPABILITY_ROLE.REVIEW ?? null, ev: [{ recordId: c.campaignId, contentHash: c.evidence.contentHash }], page: 'CAMPAIGNS' as PageKind }))),
+      ...cap(CE, led ? led.items.filter(x => x.group <= 3).map(x => lrow(x, `Finding ${x.findingId} is ${x.state} with severity ${x.severity}${x.escalation ? ' and needs escalation' : ''}.`, [3, x.group, x.findingId])) : []),
+      ...cap(CE, newestFindings ? newestFindings.findings.filter(f => f.severity !== 'INFO').map(f => ({ rank: [4, SEVERITY_ORDER.indexOf(f.severity), f.findingId], text: `Finding ${f.findingId} (severity ${f.severity}) is present in the newest committed snapshot.`, roleSlot: null, ev: [{ recordId: newestFindings.ref.snapshotId, contentHash: newestFindings.ref.contentHash }], projectId: f.projectId, page: 'RISKS' as PageKind })) : []),
     ];
     const cover = ['Only records the app has collected and stored are considered.', 'A finding that is absent was not seen in the stored snapshot; that is not proof it does not exist.'];
+    if (snaps.state === 'OK' && !newestSnap) cover.push('No committed evidence snapshot exists, so no evidence age can be stated.');
     if (snaps.state === 'OK' && !newestFindings) cover.push('Findings are not derived for the stored evidence layout.');
-    const s = await finish('WHAT_MATTERS_NOW', [excs, camps, snaps], items, cover); sections.push({ ...s, notCovered: [...s.notCovered, ...tail()] });
+    const s = await finish('WHAT_MATTERS_NOW', [excs, camps, snaps, ...L()], items, cover); sections.push({ ...s, notCovered: [...s.notCovered, ...tail()] });
   }
   // HANDLED_AUTOMATICALLY
   {
-    const items: Item[] = autoRows.map(a => ({ rank: [a.occurredAtUtc], text: `System action ${a.kind} (${a.outcome}) at ${a.occurredAtUtc}.`, roleSlot: null, ev: [{ recordId: a.recordId, contentHash: a.contentHash }] }));
-    const s = await finish('HANDLED_AUTOMATICALLY', [autos], items, ['Only system actions stored as audit records are listed.', 'The list shows that an action was recorded and its outcome; it does not show that the outcome was correct.']);
+    const items: Item[] = [
+      ...cap(CA, autoRows.map(a => ({ rank: [0, a.occurredAtUtc], text: `System action ${a.kind} (${a.outcome}) at ${a.occurredAtUtc}.`, roleSlot: null, ev: [{ recordId: a.recordId, contentHash: a.contentHash }], page: 'AUDIT_HISTORY' as PageKind }))),
+      ...cap(CE, led && led.quietTotal > 0 ? [{ rank: [1], text: `${led.quietTotal} finding(s) were observed with no material change or an accepted exception and were not raised for attention (quiet).`, roleSlot: null, ev: [led.ledgerRef] } as Raw] : []),
+    ];
+    const s = await finish('HANDLED_AUTOMATICALLY', [autos, ...L()], items, ['Only system actions stored as audit records are listed.', 'The list shows that an action was recorded and its outcome; it does not show that the outcome was correct.']);
     sections.push({ ...s, notCovered: [...s.notCovered, ...tail()] });
   }
   // UNRESOLVED
   {
     const items: Item[] = [
-      ...remRows.filter(x => x.status !== 'ABANDONED').map(x => ({ rank: [0, x.plannedForUtc], text: `Remediation ${x.remediationId} is ${x.status} (planned for ${x.plannedForUtc}).`, roleSlot: null, ev: [{ recordId: x.remediationId, contentHash: x.evidence.contentHash }], projectId: x.projectId })),
-      ...decRows.filter(d => d.decision === 'DEFER').map(d => ({ rank: [1, d.decidedAtUtc], text: `Decision ${d.recordId} was deferred.`, roleSlot: null, ev: [{ recordId: d.recordId, contentHash: d.evidence.contentHash }], projectId: d.projectId })),
+      ...cap(CG, remRows.filter(x => x.status !== 'ABANDONED').map(x => ({ rank: [0, x.plannedForUtc], text: `Remediation ${x.remediationId} is ${x.status} (planned for ${x.plannedForUtc}).`, roleSlot: null, ev: [{ recordId: x.remediationId, contentHash: x.evidence.contentHash }], projectId: x.projectId, page: 'REMEDIATION' as PageKind }))),
+      ...cap(CG, decRows.filter(d => d.decision === 'DEFER').map(d => ({ rank: [1, d.decidedAtUtc], text: `Decision ${d.recordId} was deferred.`, roleSlot: null, ev: [{ recordId: d.recordId, contentHash: d.evidence.contentHash }], projectId: d.projectId, page: 'DECISIONS' as PageKind }))),
+      ...cap(CE, led && (led.coverageState !== 'COMPLETE' || led.unknownScopeCount > 0) ? [{ rank: [2], text: `Limitation: evidence coverage is ${led.coverageState}${led.unknownScopeCount ? `; ${led.unknownScopeCount} scope(s) were not evaluated and are not counted as passing` : ''}.`, roleSlot: null, ev: [led.ledgerRef] } as Raw] : []),
     ];
-    const s = await finish('UNRESOLVED', [rems, decs], items, ['Only remediation and decision records stored by the app are considered.']);
+    const s = await finish('UNRESOLVED', [rems, decs, ...L()], items, ['Only remediation and decision records stored by the app are considered.']);
     sections.push({ ...s, notCovered: [...s.notCovered, ...tail()] });
   }
   // NEEDS_HUMAN_AUTHORITY: each statement names the role slot that holds the authority
   {
     const items: Item[] = [
-      ...decRows.filter(d => d.approvalState === 'PENDING').map(d => ({ rank: [0, d.decidedAtUtc], text: `Decision ${d.recordId} awaits approval by the ${DELEGATED_CAPABILITY_ROLE.APPROVE} role.`, roleSlot: DELEGATED_CAPABILITY_ROLE.APPROVE ?? null, ev: [{ recordId: d.recordId, contentHash: d.evidence.contentHash }], projectId: d.projectId })),
-      ...excItems('EXPIRED').map(x => ({ ...x, rank: [1, ...x.rank], text: x.text.replace(/\.$/, '') + '; the exception manager role decides whether to renew or close it.' })),
-      ...remRows.filter(x => x.status === 'DONE_UNVERIFIED').map(x => ({ rank: [2, x.plannedForUtc], text: `Remediation ${x.remediationId} is marked done but is not verified; the remediation manager role decides the next step.`, roleSlot: DELEGATED_CAPABILITY_ROLE.MANAGE_REMEDIATION ?? null, ev: [{ recordId: x.remediationId, contentHash: x.evidence.contentHash }], projectId: x.projectId })),
-      ...campRows.filter(c => c.state === 'ACTIVE' && c.itemsTotal > c.itemsDecided).map(c => ({ rank: [3, c.dueAtUtc], text: `Review campaign ${c.campaignId} has ${c.itemsTotal - c.itemsDecided} item(s) awaiting a reviewer decision.`, roleSlot: DELEGATED_CAPABILITY_ROLE.REVIEW ?? null, ev: [{ recordId: c.campaignId, contentHash: c.evidence.contentHash }] })),
+      ...cap(CG, decRows.filter(d => d.approvalState === 'PENDING').map(d => ({ rank: [0, d.decidedAtUtc], text: `Decision ${d.recordId} awaits approval by the ${DELEGATED_CAPABILITY_ROLE.APPROVE} role.`, roleSlot: DELEGATED_CAPABILITY_ROLE.APPROVE ?? null, ev: [{ recordId: d.recordId, contentHash: d.evidence.contentHash }], projectId: d.projectId, page: 'DECISIONS' as PageKind }))),
+      ...cap(CG, excItems('EXPIRED').map(x => ({ ...x, rank: [1, ...x.rank], text: x.text.replace(/\.$/, '') + '; the exception manager role decides whether to renew or close it.' }))),
+      ...cap(CG, remRows.filter(x => x.status === 'DONE_UNVERIFIED').map(x => ({ rank: [2, x.plannedForUtc], text: `Remediation ${x.remediationId} is marked done but is not verified; the remediation manager role decides the next step.`, roleSlot: DELEGATED_CAPABILITY_ROLE.MANAGE_REMEDIATION ?? null, ev: [{ recordId: x.remediationId, contentHash: x.evidence.contentHash }], projectId: x.projectId, page: 'REMEDIATION' as PageKind }))),
+      ...cap(CG, campRows.filter(c => c.state === 'ACTIVE' && c.itemsTotal > c.itemsDecided).map(c => ({ rank: [3, c.dueAtUtc], text: `Review campaign ${c.campaignId} has ${c.itemsTotal - c.itemsDecided} item(s) awaiting a reviewer decision.`, roleSlot: DELEGATED_CAPABILITY_ROLE.REVIEW ?? null, ev: [{ recordId: c.campaignId, contentHash: c.evidence.contentHash }], page: 'CAMPAIGNS' as PageKind }))),
+      ...cap(CE, led ? led.items.filter(x => x.escalation).map(x => lrow(x, `Finding ${x.findingId} requires escalation; an administrator decides the next step.`, [4, x.findingId])) : []),
     ];
-    const s = await finish('NEEDS_HUMAN_AUTHORITY', [decs, excs, rems, camps], items, ['The briefing names the role slot that holds each authority; it does not assign work or notify anyone.']);
+    const s = await finish('NEEDS_HUMAN_AUTHORITY', [decs, excs, rems, camps, ...L()], items, ['The briefing names the role slot that holds each authority; it does not assign work or notify anyone.']);
     sections.push({ ...s, notCovered: [...s.notCovered, ...tail()] });
   }
+  const fitted = fitToBudget(sections);
 
   const version = prev ? prev.version + 1 : 1;
   const body = {
     schema: BRIEFING_SCHEMA, briefingId: id, audienceKey, audience, version, periodIndex: i.periodIndex,
-    generatedAtUtc: i.nowUtc, previous: prev ? { briefingId: prev.briefingId, contentHash: prev.contentHash } : null, sections,
+    generatedAtUtc: i.nowUtc, previous: prev ? { briefingId: prev.briefingId, contentHash: prev.contentHash } : null, sections: fitted,
   };
   const briefing: Briefing = { ...body, contentHash: contentHashOf(body) } as Briefing;
   const created = await i.store.create(briefing);
