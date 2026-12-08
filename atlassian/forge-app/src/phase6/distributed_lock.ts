@@ -1,25 +1,27 @@
 /**
  * PHASE 6 v2: DISTRIBUTED LOCK UTILITY
  * 
- * Provides tenant-scoped distributed locking using Forge Storage.
+ * Provides tenant-scoped distributed locking using Forge KVS (@forge/kvs).
  * Used to prevent concurrent execution of snapshot creation for the same tenant/window.
  * 
  * Principles:
- * - Atomic lock acquisition (use storage.set with check-and-set semantics)
- * - Automatic lock expiry via TTL
+ * - Atomic lock acquisition (kvs.set FAIL_IF_EXISTS for a free key; expired leases are taken over)
+ * - Lock expiry by an explicit lease in the record (see infra/lease)
  * - Tenant-scoped locks (no global contention)
  * - Safe failure (lock release in finally blocks)
  */
 
-import { storage } from '@forge/api';
+import { acquireLease, releaseLease } from '../infra/lease';
 import type { SnapshotType } from './constants';
+
+const LOCK_TTL_SECONDS = 90;
 
 /**
  * Distributed lock for snapshot creation
  */
 export class DistributedLock {
   private lockKey: string;
-  private lockTTL: number = 90; // seconds
+  private lockTTL: number = LOCK_TTL_SECONDS; // lease length, seconds
   private lockValue: string;
 
   /**
@@ -45,31 +47,15 @@ export class DistributedLock {
    * Attempt to acquire the lock
    * Returns true if lock acquired, false if already held
    * 
-   * Uses non-atomic storage.set (Forge limitation).
+   * Create is atomic (FAIL_IF_EXISTS); takeover of an expired lease is not.
    * In a higher-consistency environment, would use conditional write.
    * This implementation provides best-effort mutual exclusion for same-tenant jobs.
    */
   async acquire(): Promise<boolean> {
     try {
-      // Check if lock already exists
-      const existingLock = await storage.get(this.lockKey);
-      
-      if (existingLock) {
-        // Lock is held by another process
-        return false;
-      }
-
-      // Try to acquire the lock
-      // Note: This is a basic implementation. For strict atomicity,
-      // Forge Storage would need setIfNotExists primitive.
-      // This check-then-set pattern has a small race window,
-      // but works for snapshot jobs (low concurrency per tenant).
-      
-      await storage.set(this.lockKey, this.lockValue, {
-        ttl: this.lockTTL,
-      });
-
-      return true;
+      // Lease with an explicit expiry in the record (the legacy TTL option was ignored by the platform, so legacy lock records never expired).
+      // Legacy "lock:<tenant>:<ms>:<rand>" records are read as a lease of LOCK_TTL_SECONDS from <ms>.
+      return await acquireLease(this.lockKey, this.lockValue, this.lockTTL, LOCK_TTL_SECONDS);
     } catch (error) {
       console.error(`[DistributedLock] Failed to acquire lock: ${error}`);
       return false;
@@ -82,12 +68,7 @@ export class DistributedLock {
    */
   async release(): Promise<void> {
     try {
-      // Only delete if the lock value matches (to avoid releasing others' locks)
-      const currentLock = await storage.get(this.lockKey);
-      
-      if (currentLock === this.lockValue) {
-        await storage.delete(this.lockKey);
-      }
+      await releaseLease(this.lockKey, this.lockValue); // only our own token
     } catch (error) {
       console.error(`[DistributedLock] Failed to release lock: ${error}`);
     }

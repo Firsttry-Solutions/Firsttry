@@ -23,33 +23,25 @@ import {
   RetentionPolicy,
 } from '../../src/phase6/snapshot_model';
 import { ErrorCode, DEFAULT_RETENTION_POLICY } from '../../src/phase6/constants';
-import * as forgeApi from '@forge/api';
+import { kvs } from '@forge/kvs';
 
-// Store for storage query mock data - will be set by tests
+// Store for kvs.query mock data - will be set by tests
 let storageGetManyMockResults: Array<{ key: string; value: any }> = [];
 
-// Mock @forge/api storage with cursor pagination support
-vi.mock('@forge/api', () => ({
-  storage: {
-    set: vi.fn(),
-    get: vi.fn(),
-    delete: vi.fn(),
-    query: vi.fn().mockReturnValue({
-      where: vi.fn().mockReturnValue({
-        getMany: vi.fn(async () => ({
-          results: storageGetManyMockResults,
-        })),
-        getKeys: vi.fn(),
-      }),
-    }),
-  },
-  api: {
-    asUser: vi.fn(),
-    asApp: vi.fn(),
-  },
-}));
+// Mock @forge/kvs (the migrated storage layer; legacy @forge/api storage has no list and ignores a TTL argument)
+vi.mock('@forge/kvs', () => {
+  const chain: any = {};
+  chain.where = vi.fn(() => chain);
+  chain.limit = vi.fn(() => chain);
+  chain.cursor = vi.fn(() => chain);
+  chain.getMany = vi.fn(async () => ({ results: storageGetManyMockResults }));
+  return {
+    WhereConditions: { beginsWith: (p: string) => ({ condition: 'BEGINS_WITH', values: [p] }) },
+    kvs: { set: vi.fn(), get: vi.fn(), delete: vi.fn(), query: vi.fn(() => chain) },
+  };
+});
 
-const mockStorage = forgeApi.storage;
+const mockStorage = kvs as any;
 
 describe('SnapshotRunStorage', () => {
   let storage: SnapshotRunStorage;
@@ -87,11 +79,7 @@ describe('SnapshotRunStorage', () => {
       mockStorage.set.mockResolvedValueOnce(undefined);
       await storage.createRun(run);
 
-      expect(mockStorage.set).toHaveBeenCalledWith(
-        expect.stringContaining(tenantId),
-        expect.any(String),
-        expect.any(Object)
-      );
+      expect(mockStorage.set).toHaveBeenCalledWith(expect.stringContaining(tenantId), expect.any(String));
     });
 
     it('should reject run with mismatched tenant_id', async () => {
@@ -118,7 +106,7 @@ describe('SnapshotRunStorage', () => {
   });
 
   describe('TTL Settings', () => {
-    it('should set TTL to 90 days when creating run', async () => {
+    it('should NOT add an expiry when creating a run (legacy TTL was ignored)', async () => {
       const run: SnapshotRun = {
         tenant_id: tenantId,
         cloud_id: cloudId,
@@ -140,11 +128,9 @@ describe('SnapshotRunStorage', () => {
       mockStorage.set.mockResolvedValueOnce(undefined);
       await storage.createRun(run);
 
+      // The legacy { ttl } argument was ignored by the platform (records never expired); the migration must not start expiring evidence.
       const setCall = mockStorage.set.mock.calls[0];
-      const ttlOptions = setCall[2];
-      const ttlSeconds = 90 * 24 * 60 * 60;
-      
-      expect(ttlOptions.ttl).toBe(ttlSeconds);
+      expect(setCall.length).toBe(2);
     });
   });
 });
@@ -292,8 +278,7 @@ describe('RetentionEnforcer', () => {
   it('should report deleted count and reason', async () => {
     // Mock the underlying storage operations
     mockStorage.get.mockResolvedValue(null);
-    mockStorage.query().where().getKeys.mockResolvedValue([]);
-    storageGetManyMockResults = [];
+        storageGetManyMockResults = [];
 
     const result = await enforcer.enforceRetention('daily', new Date().toISOString());
 
@@ -308,8 +293,7 @@ describe('Storage: No-Write Verification', () => {
   it('should only call read operations (get, query)', async () => {
     mockStorage.set.mockResolvedValue(undefined);
     mockStorage.get.mockResolvedValue(null);
-    mockStorage.query().where().getKeys.mockResolvedValue([]);
-    storageGetManyMockResults = [];
+        storageGetManyMockResults = [];
 
     const storage = new SnapshotRunStorage('tenant1', 'cloud1');
     await storage.listRuns({}, 0, 20);
@@ -317,6 +301,7 @@ describe('Storage: No-Write Verification', () => {
     // Verify that query and get are called (read operations)
     // set and delete should not be called during list operations
     expect(mockStorage.query).toHaveBeenCalled();
-    expect(mockStorage.get).toHaveBeenCalled();
+    expect(mockStorage.set).not.toHaveBeenCalled();
+    expect(mockStorage.delete).not.toHaveBeenCalled();
   });
 });

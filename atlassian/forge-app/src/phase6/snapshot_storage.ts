@@ -1,7 +1,7 @@
 /**
  * PHASE 6 v2: SNAPSHOT STORAGE LAYER
  * 
- * CRUD operations for snapshots using @forge/api requestStorage.
+ * CRUD operations for snapshots using @forge/kvs.
  * 
  * Principles:
  * - Tenant isolation (all keys prefixed by tenant_id)
@@ -11,7 +11,8 @@
  * - TTL-based auto-purge on max_days exceeded
  */
 
-import { storage, api } from '@forge/api';
+import { kvs } from '@forge/kvs';
+import { listByPrefix } from '../infra/list_by_prefix';
 import {
   Snapshot,
   SnapshotRun,
@@ -36,7 +37,7 @@ import { appendLedgerBlock_v1 } from '../backbone/ledger';
 import { isoDateDiffMs, compareISOStrings } from './iso_utils';
 
 /**
- * Helper: Fetch all keys matching a prefix using @forge/api storage.list()
+ * Helper: Fetch all keys matching a prefix (kvs.query beginsWith; legacy storage.list never existed)
  * Returns all results for a given prefix.
  * 
  * @param prefix - Key prefix to list
@@ -46,12 +47,7 @@ async function storageListByPrefix(
   prefix: string,
 ): Promise<Array<{ key: string; value: unknown }>> {
   try {
-    // Use storage.list() with prefix parameter (Forge Storage API v2)
-    const results: Array<{ key: string; value: unknown }> = [];
-    for await (const item of storage.list({ prefix })) {
-      results.push(item);
-    }
-    return results;
+    return await listByPrefix(prefix); // paginated kvs prefix query
   } catch (error: any) {
     console.error('[FT_STORAGE_LIST_FAILED]', {
       prefix,
@@ -80,9 +76,9 @@ export class SnapshotRunStorage {
     }
 
     const key = getSnapshotRunKey(this.tenantId, run.run_id);
-    const ttl = 90 * 24 * 60 * 60; // 90 days in seconds
-    
-    await storage.set(key, JSON.stringify(run), { ttl });
+    // No TTL, deliberately: the legacy third argument { ttl } was ignored by the platform, so these records have never expired. Adding an
+    // expiry now would start deleting customer evidence; retention is a separate, approved decision (docs/enterprise/KVS_MIGRATION_MAIN.md).
+    await kvs.set(key, JSON.stringify(run));
     return run;
   }
 
@@ -91,7 +87,7 @@ export class SnapshotRunStorage {
    */
   async getRunById(runId: string): Promise<SnapshotRun | null> {
     const key = getSnapshotRunKey(this.tenantId, runId);
-    const data = await storage.get(key);
+    const data = await kvs.get(key);
     return data ? JSON.parse(data as string) : null;
   }
 
@@ -108,13 +104,13 @@ export class SnapshotRunStorage {
       // Note: In production, this would use a proper index key.
       // For MVP, we list by prefix (requires async iteration).
       
-      const prefix = getSnapshotRunKey(this.tenantId, '');
+      const prefix = `${this.tenantId}:phase6_snapshot_run:`; // makeStorageKey rejects an empty segment, so the prefix is built explicitly
       const kvResults = await storageListByPrefix(prefix);
       
       let runs: SnapshotRun[] = [];
       for (const item of kvResults) {
         try {
-          const data = await storage.get(item.key);
+          const data = await kvs.get(item.key);
           if (data) {
             runs.push(JSON.parse(data as string));
           }
@@ -191,14 +187,13 @@ export class SnapshotStorage {
     const key = getSnapshotKey(this.tenantId, snapshot.snapshot_id);
     
     // Immutability enforcement: check if snapshot already exists
-    const existing = await storage.get(key);
+    const existing = await kvs.get(key);
     if (existing) {
       throw new ImmutabilityViolationError(snapshot.snapshot_id);
     }
     
-    const ttl = 90 * 24 * 60 * 60; // 90 days in seconds
-    
-    await storage.set(key, JSON.stringify(snapshot), { ttl });
+    // No TTL, as for runs: legacy { ttl } was ignored, snapshots have never expired, and expiry is not introduced by this migration.
+    await kvs.set(key, JSON.stringify(snapshot));
     
     // Also add to index for pagination
     await this.addToIndex(snapshot);
@@ -254,7 +249,7 @@ export class SnapshotStorage {
    */
   async getSnapshotById(snapshotId: string): Promise<Snapshot | null> {
     const key = getSnapshotKey(this.tenantId, snapshotId);
-    const data = await storage.get(key);
+    const data = await kvs.get(key);
     return data ? JSON.parse(data as string) : null;
   }
 
@@ -274,7 +269,7 @@ export class SnapshotStorage {
       let snapshots: Snapshot[] = [];
       for (const item of kvResults) {
         try {
-          const data = await storage.get(item.key);
+          const data = await kvs.get(item.key);
           if (data) {
             snapshots.push(JSON.parse(data as string));
           }
@@ -329,9 +324,9 @@ export class SnapshotStorage {
    */
   async deleteSnapshot(snapshotId: string): Promise<boolean> {
     const key = getSnapshotKey(this.tenantId, snapshotId);
-    const exists = await storage.get(key);
+    const exists = await kvs.get(key);
     if (exists) {
-      await storage.delete(key);
+      await kvs.delete(key);
       return true;
     }
     return false;
@@ -346,11 +341,11 @@ export class SnapshotStorage {
     // For MVP, we just track the latest page
     const indexKey = getSnapshotIndexKey(this.tenantId, snapshot.snapshot_type, 0);
     
-    const existingData = await storage.get(indexKey);
+    const existingData = await kvs.get(indexKey);
     let ids: string[] = existingData ? JSON.parse(existingData as string) : [];
     
     ids.push(snapshot.snapshot_id);
-    await storage.set(indexKey, JSON.stringify(ids));
+    await kvs.set(indexKey, JSON.stringify(ids));
   }
 }
 
@@ -371,7 +366,7 @@ export class RetentionPolicyStorage {
     }
 
     const key = getRetentionPolicyKey(this.tenantId);
-    await storage.set(key, JSON.stringify(policy));
+    await kvs.set(key, JSON.stringify(policy));
     return policy;
   }
 
@@ -380,7 +375,7 @@ export class RetentionPolicyStorage {
    */
   async getPolicy(): Promise<RetentionPolicy> {
     const key = getRetentionPolicyKey(this.tenantId);
-    const data = await storage.get(key);
+    const data = await kvs.get(key);
     
     if (data) {
       return JSON.parse(data as string);
@@ -405,12 +400,18 @@ export class RetentionEnforcer {
   constructor(
     private tenantId: string,
     private cloudId: string,
+    /**
+     * Deletion is OFF unless explicitly approved by the caller's code. On legacy storage listing never worked (storage.list does not
+     * exist), so no snapshot was ever deleted; making listing work must not silently start deleting customer evidence. Default: report
+     * what the policy WOULD delete and delete nothing. Enabling requires a separate, owner-approved change.
+     */
+    private deletionApproved: boolean = false,
   ) {}
 
   /**
    * Enforce retention limits for a snapshot type
    */
-  async enforceRetention(snapshotType: 'daily' | 'weekly', nowISO: string): Promise<{
+  async enforceRetention(snapshotType: 'daily' | 'weekly', nowISO: string = new Date().toISOString()): Promise<{
     deleted_count: number;
     reason: string;
   }> {
@@ -438,11 +439,18 @@ export class RetentionEnforcer {
       const snapMs = isoDateDiffMs(snap.captured_at, '1970-01-01T00:00:00Z');
       const ageMs = nowMs - snapMs;
       if (ageMs > maxAgeMs) {
-        await snapshotStorage.deleteSnapshot(snap.snapshot_id);
+        if (this.deletionApproved) await snapshotStorage.deleteSnapshot(snap.snapshot_id);
         deletedCount++;
       }
     }
 
+    if (!this.deletionApproved) {
+      const maxRec = snapshotType === 'daily' ? policy.max_records_daily : policy.max_records_weekly;
+      const overCount = Math.max(0, snapshots.length - maxRec);
+      const msg = `Retention deletion is not enabled: would delete ${deletedCount} snapshots older than ${policy.max_days} days and ${deletedCount > 0 ? 0 : overCount} over the ${maxRec} record limit; nothing deleted`;
+      if (deletedCount > 0 || overCount > 0) console.warn('[FT_RETENTION_DELETION_NOT_APPROVED]', { tenantId: this.tenantId, snapshotType, aged: deletedCount, over_limit: overCount });
+      return { deleted_count: 0, reason: msg };
+    }
     if (deletedCount > 0) {
       reason = `Deleted ${deletedCount} snapshots older than ${policy.max_days} days`;
       return { deleted_count: deletedCount, reason };
@@ -475,7 +483,7 @@ export class SnapshotLedger {
 
   async getSnapshot(snapshotId: string): Promise<Snapshot> {
     const key = getSnapshotKey(this.tenantId, snapshotId);
-    const data = await storage.get(key);
+    const data = await kvs.get(key);
     if (!data) {
       throw new Error(`Snapshot not found: ${snapshotId}`);
     }
@@ -483,10 +491,10 @@ export class SnapshotLedger {
   }
 
   async getAllSnapshots(): Promise<Snapshot[]> {
-    const kvResults = await storageListByPrefix(`snapshot:${this.tenantId}:`);
+    const kvResults = await storageListByPrefix(getSnapshotKeyPrefix(this.tenantId));
     const snapshots: Snapshot[] = [];
     for (const item of kvResults) {
-      const data = await storage.get(item.key);
+      const data = await kvs.get(item.key);
       if (data) {
         snapshots.push(JSON.parse(data as string));
       }

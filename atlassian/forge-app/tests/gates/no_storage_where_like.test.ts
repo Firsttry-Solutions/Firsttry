@@ -9,7 +9,7 @@
  * Rationale:
  * - Forge Storage API doesn't have 'like' operator
  * - storage.query().where() pattern is invalid
- * - Correct pattern: storage.list({ prefix })
+ * - Correct pattern (R72): infra/list_by_prefix (kvs prefix query); storage.list does not exist
  * - Production errors: "Variable $where got invalid value ..."
  */
 
@@ -56,7 +56,7 @@ describe('[GATE] No Forge Storage where/like patterns', () => {
     expect(hasWhereMethod).toBe(false);
   });
 
-  test('PASS: storage.list() usage is correct', () => {
+  test('PASS: listing uses infra/list_by_prefix and never the nonexistent storage.list()', () => {
     const file = 'src/phase6/snapshot_storage.ts';
     if (!fs.existsSync(file)) {
       console.warn(`File not found: ${file}, skipping test`);
@@ -67,13 +67,15 @@ describe('[GATE] No Forge Storage where/like patterns', () => {
     const content = fs.readFileSync(file, 'utf-8');
 
     // storage.list should be the correct pattern used
-    const hasStorageList = content.includes('storage.list(');
-    const hasListWithPrefix = content.includes('storage.list({ prefix');
+    // CORRECTED PREMISE (R72): legacy storage.list does not exist at runtime (tests/ci/runtime_contract.test.ts). Listing goes through the
+    // paginated kvs prefix query in infra/list_by_prefix.
+    const hasStorageList = content.includes('listByPrefix(');
+    const hasListWithPrefix = !content.includes('storage.list(');
 
     console.log('[GATE_STORAGE_AUDIT] Uses storage.list():', hasStorageList);
     console.log('[GATE_STORAGE_AUDIT] Uses storage.list({ prefix }):', hasListWithPrefix);
 
-    expect(hasStorageList || !content.includes('storageListByPrefix')).toBe(true);
+    expect(hasStorageList && hasListWithPrefix).toBe(true);
   });
 
   test('PASS: Error handling for storage list operations', () => {

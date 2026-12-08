@@ -10,24 +10,10 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-// Mock @forge/api with proper state management
-const mockStorageState: { [key: string]: string } = {};
-
-vi.mock('@forge/api', () => {
-  return {
-    storage: {
-      get: async (key: string) => {
-        return mockStorageState[key] || null;
-      },
-      set: async (key: string, value: string, options?: any) => {
-        mockStorageState[key] = value;
-      },
-      delete: async (key: string) => {
-        delete mockStorageState[key];
-      },
-    },
-  };
-});
+// @forge/kvs backed by the faithful fake over a shared map (legacy storage had no TTL and no atomic create)
+const h = vi.hoisted(() => ({ store: new Map<string, unknown>() }));
+const mockStorageState = h.store;
+vi.mock('@forge/kvs', async () => (await import('../support/kvs_module')).makeKvsModule(h.store));
 
 // Import after mocking @forge/api
 import { DistributedLock, createSnapshotLock } from '../../src/phase6/distributed_lock';
@@ -39,9 +25,7 @@ describe('DistributedLock (SEV-2-001: Snapshot Deduplication)', () => {
 
   beforeEach(async () => {
     // Clean up storage before each test
-    Object.keys(mockStorageState).forEach(key => {
-      delete mockStorageState[key];
-    });
+    mockStorageState.clear();
   });
 
   afterEach(async () => {
