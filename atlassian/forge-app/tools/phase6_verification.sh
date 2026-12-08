@@ -4,7 +4,7 @@
 
 set -e
 
-export FORGE_APP="/workspaces/Firsttry/atlassian/forge-app"
+export FORGE_APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export JIRA_DASHBOARD_URL="https://firsttry.atlassian.net/jira/dashboards/10102"
 export RUN_DIR="/tmp/ft_phase6_strict_runtime_verify_$(date -u +%Y%m%dT%H%M%SZ)"
 export STORAGE_STATE="/workspaces/Firsttry/e2e/.auth/storageState.json"

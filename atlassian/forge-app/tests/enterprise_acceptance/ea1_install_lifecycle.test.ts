@@ -59,9 +59,9 @@ describe('EA1: Install Lifecycle Sanity', () => {
     evidence.details.manifest_parsed = true;
   });
 
-  it('app runtime is declared (nodejs20.x)', () => {
+  it('app runtime is declared (nodejs22.x)', () => {
     expect(manifest.app.runtime).toBeDefined();
-    expect(manifest.app.runtime.name).toBe('nodejs20.x');
+    expect(manifest.app.runtime.name).toBe('nodejs22.x');
     
     evidence.details.runtime = manifest.app.runtime.name;
   });

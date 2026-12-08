@@ -4,6 +4,7 @@
  */
 
 import { invoke } from "@forge/bridge";
+import { invokeBody } from "./invokeBody";
 
 type CurrentUserResponse = {
   isAdmin: boolean;
@@ -28,7 +29,7 @@ export class AdminConfigPanel {
   async render(): Promise<void> {
     try {
       // Check if user is admin
-      const currentUser = await invoke<CurrentUserResponse>("getCurrentUser");
+      const currentUser = invokeBody(await invoke<CurrentUserResponse>("getCurrentUser"));
       this.isAdmin = currentUser.isAdmin || false;
 
       if (!this.isAdmin) {
@@ -54,7 +55,7 @@ export class AdminConfigPanel {
 
   private async renderEditView(): Promise<void> {
     try {
-      const config = await invoke<MonitoringConfigResponse>("getMonitoringConfig");
+      const config = invokeBody(await invoke<MonitoringConfigResponse>("getMonitoringConfig"));
 
       const allowedDomainsText = config.allowedDomains.join("\n");
       const slackUrl = config.webhooks?.slackWebhookUrl || "";

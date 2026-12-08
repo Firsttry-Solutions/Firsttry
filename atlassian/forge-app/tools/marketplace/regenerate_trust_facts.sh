@@ -504,7 +504,7 @@ CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
   echo ""
   # List src/ files (limit to first 200 for performance)
   if [[ -d "$REPO_ROOT/src" ]]; then
-    find "$REPO_ROOT/src" -type f \( -name "*.ts" -o -name "*.tsx" -o -name "*.js" \) 2>/dev/null | sort | head -200 | while read -r file; do
+    find "$REPO_ROOT/src" \( -name node_modules -o -name dist \) -prune -o -type f \( -name "*.ts" -o -name "*.tsx" -o -name "*.js" \) -print 2>/dev/null | sort | head -200 | while read -r file; do
       REL_PATH="${file#$REPO_ROOT/}"
       BASENAME=$(basename "$file")
       SLUG=$(echo "$BASENAME" | tr '[:upper:]' '[:lower:]' | tr '.' '-')

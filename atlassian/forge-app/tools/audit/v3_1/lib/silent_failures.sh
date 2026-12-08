@@ -120,7 +120,7 @@ run_silent_failures() {
 
     # ── Pattern 2: return null / return [] on error path ──────────────────
     local ret_null_hits
-    ret_null_hits=$(rg -n --glob '!**/node_modules/**' --glob '*.ts' \
+    ret_null_hits=$(rg -n --sort path --glob '!**/node_modules/**' --glob '*.ts' \
       'return\s+null\s*;\s*//.*error|return\s+\[\]\s*;\s*//.*error|catch.{0,50}return\s+(null|\[\]|\{\})' \
       "$scan_path" 2>/dev/null || true)
     if [[ -n "$ret_null_hits" ]]; then
@@ -135,7 +135,7 @@ run_silent_failures() {
 
     # ── Pattern 3: optional chaining on required fields without guard ──────
     local opt_chain_hits
-    opt_chain_hits=$(rg -n --glob '!**/node_modules/**' --glob '*.ts' \
+    opt_chain_hits=$(rg -n --sort path --glob '!**/node_modules/**' --glob '*.ts' \
       '\?\.[a-zA-Z]+\s*[,;)]' "$scan_path" 2>/dev/null | \
       grep -v '\/\/' | head -30 || true)
     if [[ -n "$opt_chain_hits" ]]; then
@@ -156,7 +156,7 @@ run_silent_failures() {
 
     # ── Pattern 4: default fallbacks masking missing schema fields ─────────
     local default_fallback_hits
-    default_fallback_hits=$(rg -n --glob '!**/node_modules/**' --glob '*.ts' \
+    default_fallback_hits=$(rg -n --sort path --glob '!**/node_modules/**' --glob '*.ts' \
       '\|\|\s*\[\]|\|\|\s*\{\}|\?\?\s*\[\]|\?\?\s*\{\}|\|\|\s*""|\|\|\s*0' \
       "$scan_path" 2>/dev/null | head -30 || true)
     if [[ -n "$default_fallback_hits" ]]; then
