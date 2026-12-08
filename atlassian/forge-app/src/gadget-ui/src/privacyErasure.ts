@@ -4,6 +4,7 @@
  * is an opaque label ("Actor N"), "Everyone" needs none. A job that was interrupted is resumed with "Resume erasure" (it continues only what was already confirmed). Nothing here is persisted by the browser; the
  * receipt (counts only) is offered as a download and the app keeps no copy. No timers: progress is a sequence of awaited resolver calls.
  */
+import { downloadJson, receiptFingerprintText } from './receiptDisplay';
 export type PrivacyInvoke = (key: string, payload: Record<string, unknown>) => Promise<any>;
 
 const MSG_DENIED = 'Only Jira administrators can erase stored attribution.';
@@ -22,7 +23,8 @@ export function wirePrivacyErasure(invoke: PrivacyInvoke, doc: Document = docume
   const outcomeText = (o: string): string => o === 'VERIFIED' ? 'Erasure complete and verified: a new scan of everything stored found no remaining attribution.'
     : o === 'NOT_FULLY_ENUMERATED' ? 'The erasure ran, but a complete scan could not be made, so it is NOT proven that nothing remains. Do not rely on this as proof; run it again later.'
     : 'The erasure ran, but some attribution remains (see the receipt). It is not complete.';
-  const showReceipt = (r: any) => { if (r && typeof r === 'object') { receipt = r; receiptBtn.hidden = false; } };
+  const fpEl = el<HTMLElement>('ft-erase-fingerprint');
+  const showReceipt = (r: any) => { if (r && typeof r === 'object') { receipt = r; receiptBtn.hidden = false; if (fpEl) { fpEl.textContent = receiptFingerprintText(r); fpEl.hidden = false; } } };
 
   /** Keeps asking the server to continue while it reports bounded progress (sequential awaited calls, no timers). */
   const settle = async (first: any): Promise<any> => {
@@ -92,9 +94,7 @@ export function wirePrivacyErasure(invoke: PrivacyInvoke, doc: Document = docume
 
   receiptBtn.addEventListener('click', () => {
     if (receipt === null) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(receipt, null, 2)], { type: 'application/json' }));
-    const a = doc.createElement('a'); a.href = url; a.download = 'firsttry-identity-erasure-receipt.json';
-    doc.body.appendChild(a); a.click(); doc.body.removeChild(a); URL.revokeObjectURL(url);
+    downloadJson(doc, 'firsttry-identity-erasure-receipt.json', receipt);
     say('Receipt downloaded. It contains counts only and a content hash; the app keeps no copy.');
   });
 

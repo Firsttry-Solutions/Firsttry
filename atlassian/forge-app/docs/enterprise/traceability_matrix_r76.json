@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "17c323f520d55a7abf428846a49f30fa0ebce1bc",
+  "asOfSha": "126aacb1b77a2db473435871842f8c81cce73cd8",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -18,11 +18,11 @@
     "NOT_A_CUSTOMER_FEATURE"
   ],
   "summary": {
-    "totalRows": 182,
+    "totalRows": 183,
     "byState": {
-      "SHIPPED_REACHABLE": 68,
-      "IMPLEMENTED_UNREACHABLE": 34,
-      "DEFAULT_OFF": 28,
+      "SHIPPED_REACHABLE": 81,
+      "IMPLEMENTED_UNREACHABLE": 26,
+      "DEFAULT_OFF": 24,
       "DESIGN_ONLY": 3,
       "PLANNED": 3,
       "NOT_STARTED": 11,
@@ -37,20 +37,20 @@
       "M": 7,
       "P": 12,
       "Q": 10,
-      "R76": 20,
+      "R76": 21,
       "S": 13,
       "X": 16,
       "XP": 23
     },
     "byTier": {
-      "FREE_FLOOR": 74,
+      "FREE_FLOOR": 75,
       "FREE_FLOOR + FREE_FLOOR+PAID (per step)": 1,
-      "FREE_FLOOR + PAID": 3,
+      "FREE_FLOOR + PAID": 6,
       "FREE_FLOOR+PAID (per step)": 5,
       "FREE_FLOOR+PAID (per step) + PAID": 1,
-      "PAID": 39,
+      "PAID": 37,
       "PAID + FREE_FLOOR": 2,
-      "PROPOSED: FREE_FLOOR": 2,
+      "PROPOSED: FREE_FLOOR": 1,
       "PROPOSED: PAID": 13,
       "n/a": 42
     },
@@ -101,9 +101,13 @@
       {
         "name": "policy-upgrade",
         "keyCount": 4
+      },
+      {
+        "name": "governance-views",
+        "keyCount": 3
       }
     ],
-    "enterpriseKeyCount": 91,
+    "enterpriseKeyCount": 94,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -133,6 +137,10 @@
       "saveMonitoringConfig"
     ],
     "pumpSteps": {
+      "R.sweepRetention": {
+        "capability": "SYSTEM_ENFORCE_RETENTION",
+        "tier": "FREE_FLOOR"
+      },
       "A.reconcileDrafts": {
         "capability": "SYSTEM_RECONCILE_DRAFTS",
         "tier": "FREE_FLOOR"
@@ -179,18 +187,22 @@
       "ft_collectInventory_v1",
       "ft_compareInventoryDocument_v1",
       "ft_declinePolicyUpgrade_v1",
+      "ft_downloadBriefing_v1",
       "ft_exportInventorySnapshot_v1",
       "ft_exportOpen_v1",
       "ft_exportPage_v1",
       "ft_getAppDisclosure_v1",
       "ft_getBeforeAfter_v1",
+      "ft_getBriefing_v1",
       "ft_getCollectionPreflight_v1",
       "ft_getCollectionStatus_v1",
       "ft_getConfigDocumentation_v1",
       "ft_getDependencyImpact_v1",
       "ft_getDriftMonitor_v1",
       "ft_getEffectiveAccessReview_v1",
+      "ft_getExceptionsView_v1",
       "ft_getFirstRunGuide_v1",
+      "ft_getGovernanceDashboard_v1",
       "ft_getHealthQueue_v1",
       "ft_getHygieneView_v1",
       "ft_getInventorySnapshot_v1",
@@ -202,6 +214,13 @@
       "ft_getReviewViews_v1",
       "ft_getSharingInventory_v1",
       "ft_getSupportDetails_v1",
+      "ft_getVerificationPolicy_v1",
+      "ft_listGovernanceAudit_v1",
+      "ft_listGovernanceCampaigns_v1",
+      "ft_listGovernanceDecisions_v1",
+      "ft_listGovernanceExceptions_v1",
+      "ft_listGovernanceRemediation_v1",
+      "ft_listGovernanceRisks_v1",
       "ft_planChange_v1",
       "ft_privacyEraseConfirm_v1",
       "ft_privacyEraseContinue_v1",
@@ -214,6 +233,8 @@
       "ft_remRejectLink_v1",
       "ft_saveReviewViews_v1",
       "ft_searchInventory_v1",
+      "ft_setCollectionFlags_v1",
+      "ft_setVerificationPolicy_v1",
       "ft_startCollectionJob_v1",
       "ft_submitVerification_v1"
     ],
@@ -240,16 +261,8 @@
       "ft_getControlEvidenceMap_v1",
       "ft_getEvaluationPolicy_v1",
       "ft_getExceptionRegister_v1",
-      "ft_getGovernanceDashboard_v1",
       "ft_getItemStatus_v1",
       "ft_getOutcomeEvidenceRow_v1",
-      "ft_getVerificationPolicy_v1",
-      "ft_listGovernanceAudit_v1",
-      "ft_listGovernanceCampaigns_v1",
-      "ft_listGovernanceDecisions_v1",
-      "ft_listGovernanceExceptions_v1",
-      "ft_listGovernanceRemediation_v1",
-      "ft_listGovernanceRisks_v1",
       "ft_listInventorySnapshots_v1",
       "ft_listPolicyVersions_v1",
       "ft_listRemediation_v1",
@@ -261,8 +274,6 @@
       "ft_revokeRole_v1",
       "ft_saveRemediation_v1",
       "ft_selectEvaluationPolicy_v1",
-      "ft_setCollectionFlags_v1",
-      "ft_setVerificationPolicy_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
@@ -287,13 +298,13 @@
       }
     ],
     "pumpOptInDefaultOff": true,
-    "pumpOptInHasGadgetCaller": false,
+    "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
       "srcDomainFiles": 170,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 386,
+    "bundleSize": 398,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -330,7 +341,20 @@
       "REMEDIATION_TRACKING",
       "RETENTION_CONFIGURATION",
       "REVIEW_WORKFLOW"
-    ]
+    ],
+    "resolverClassification": {
+      "byCategory": {
+        "CUSTOMER_FACING": 18,
+        "DIAGNOSTIC": 2,
+        "INTERNAL_MAINTENANCE": 2,
+        "PRIVILEGED_ADMIN": 18
+      },
+      "byStatus": {
+        "ALTERNATIVE_UI_PATH": 3,
+        "PUMP_EQUIVALENT": 2,
+        "WORKFLOW_PENDING": 35
+      }
+    }
   },
   "epics": [
     {
@@ -370,12 +394,12 @@
       "keysInE01E16Doc": "`ft_setCollectionFlags_v1` (opt-in, kill switch; paid), hourly pump (maintenance: reconcile drafts, expire exceptions, re-evaluate, advance recurrences), `ft_storageReconcileDrafts_v1`",
       "memberRows": 19,
       "derivedStates": {
-        "DEFAULT_OFF": 6,
+        "DEFAULT_OFF": 1,
         "DESIGN_ONLY": 1,
-        "IMPLEMENTED_UNREACHABLE": 2,
+        "IMPLEMENTED_UNREACHABLE": 1,
         "NOT_A_CUSTOMER_FEATURE": 2,
         "PLANNED": 1,
-        "SHIPPED_REACHABLE": 7
+        "SHIPPED_REACHABLE": 13
       }
     },
     {
@@ -402,8 +426,7 @@
       "keysInE01E16Doc": "`riskStatus` in `ft_getItemStatus_v1` / `ft_getOutcomeEvidenceRow_v1`, `ft_listGovernanceRisks_v1`",
       "memberRows": 4,
       "derivedStates": {
-        "DEFAULT_OFF": 1,
-        "IMPLEMENTED_UNREACHABLE": 1,
+        "DEFAULT_OFF": 2,
         "SHIPPED_REACHABLE": 2
       }
     },
@@ -441,10 +464,10 @@
       "keysInE01E16Doc": "`ft_recordDecision_v1`, `ft_recordApproval_v1`, `ft_queryHistory_v1`, `ft_getItemStatus_v1`, `ft_getOutcomeEvidenceRow_v1`; **delegated roles `ft_assignRole_v1`, `ft_revokeRole_v1`**",
       "memberRows": 16,
       "derivedStates": {
-        "DEFAULT_OFF": 2,
-        "IMPLEMENTED_UNREACHABLE": 10,
+        "DEFAULT_OFF": 3,
+        "IMPLEMENTED_UNREACHABLE": 8,
         "NOT_A_CUSTOMER_FEATURE": 1,
-        "SHIPPED_REACHABLE": 3
+        "SHIPPED_REACHABLE": 4
       }
     },
     {
@@ -468,7 +491,8 @@
       "keysInE01E16Doc": "`ft_createException_v1`, `ft_renewException_v1`, `ft_revokeException_v1`, `ft_getExceptionRegister_v1`; pump step expire-due",
       "memberRows": 3,
       "derivedStates": {
-        "IMPLEMENTED_UNREACHABLE": 3
+        "IMPLEMENTED_UNREACHABLE": 2,
+        "SHIPPED_REACHABLE": 1
       }
     },
     {
@@ -480,10 +504,10 @@
       "keysInE01E16Doc": "`ft_saveRemediation_v1`, `ft_listRemediation_v1`",
       "memberRows": 6,
       "derivedStates": {
-        "DEFAULT_OFF": 3,
+        "DEFAULT_OFF": 2,
         "IMPLEMENTED_UNREACHABLE": 1,
         "PLANNED": 1,
-        "SHIPPED_REACHABLE": 1
+        "SHIPPED_REACHABLE": 2
       }
     },
     {
@@ -493,10 +517,10 @@
       "statusInE01E16Doc": "LOCAL_PROVEN (R68: sharded runs, regression and incomplete coverage, `22`)",
       "missingPieceInE01E16Doc": "freshness 24 h never verifies by itself; hosted run not done",
       "keysInE01E16Doc": "`ft_submitVerification_v1`; pump step re-evaluate",
-      "memberRows": 5,
+      "memberRows": 6,
       "derivedStates": {
         "DEFAULT_OFF": 4,
-        "SHIPPED_REACHABLE": 1
+        "SHIPPED_REACHABLE": 2
       }
     },
     {
@@ -537,8 +561,8 @@
       "keysInE01E16Doc": "`ft_getGovernanceDashboard_v1`; `ft_listGovernanceCampaigns_v1`, `_Decisions_v1`, `_Exceptions_v1`, `_Remediation_v1`, `_Audit_v1`",
       "memberRows": 8,
       "derivedStates": {
-        "IMPLEMENTED_UNREACHABLE": 4,
-        "SHIPPED_REACHABLE": 4
+        "IMPLEMENTED_UNREACHABLE": 1,
+        "SHIPPED_REACHABLE": 7
       }
     },
     {
@@ -2675,11 +2699,10 @@
       "primaryEpic": "E03",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft-collection-pump) but is disabled by default: PUMP_OPT_IN_OFF_NO_UI.",
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft-collection-pump.",
       "gates": [
-        "LICENCE_NOT_ENABLED",
-        "PUMP_OPT_IN_OFF_NO_UI"
+        "LICENCE_NOT_ENABLED"
       ],
       "status139": "HOSTED_UNVERIFIED",
       "r64Status": "NOT STARTED",
@@ -2692,7 +2715,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "manifest scheduledTrigger ft-collection-pump; resolver ft_setCollectionFlags_v1 (no gadget caller)",
+      "entryPoint": "manifest scheduledTrigger ft-collection-pump; resolver ft_setCollectionFlags_v1 <- gadget main.ts",
       "entries": [
         {
           "spec": "m:ft-collection-pump",
@@ -2704,16 +2727,16 @@
           "capability": null,
           "tier": "FREE_FLOOR+PAID (per step)",
           "attribution": null,
-          "gates": [
-            "PUMP_OPT_IN_OFF_NO_UI"
-          ]
+          "gates": []
         },
         {
           "spec": "r:ft_setCollectionFlags_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/main.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "CONFIGURE",
           "tier": "PAID",
@@ -2762,11 +2785,9 @@
       "primaryEpic": "E03",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft-collection-pump) but is disabled by default: PUMP_OPT_IN_OFF_NO_UI.",
-      "gates": [
-        "PUMP_OPT_IN_OFF_NO_UI"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft-collection-pump.",
+      "gates": [],
       "status139": "HOSTED_UNVERIFIED",
       "r64Status": "NOT STARTED",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -2787,9 +2808,7 @@
           "capability": null,
           "tier": "FREE_FLOOR+PAID (per step)",
           "attribution": null,
-          "gates": [
-            "PUMP_OPT_IN_OFF_NO_UI"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
@@ -2823,11 +2842,9 @@
       "primaryEpic": "E03",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft-collection-pump) but is disabled by default: PUMP_OPT_IN_OFF_NO_UI.",
-      "gates": [
-        "PUMP_OPT_IN_OFF_NO_UI"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft-collection-pump.",
+      "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "NOT STARTED",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -2848,9 +2865,7 @@
           "capability": null,
           "tier": "FREE_FLOOR+PAID (per step)",
           "attribution": null,
-          "gates": [
-            "PUMP_OPT_IN_OFF_NO_UI"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
@@ -3015,11 +3030,9 @@
       "primaryEpic": "E03",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft-collection-pump) but is disabled by default: PUMP_OPT_IN_OFF_NO_UI.",
-      "gates": [
-        "PUMP_OPT_IN_OFF_NO_UI"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft-collection-pump.",
+      "gates": [],
       "status139": "PARTIAL",
       "r64Status": "NOT STARTED",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -3041,9 +3054,7 @@
           "capability": null,
           "tier": "FREE_FLOOR+PAID (per step)",
           "attribution": null,
-          "gates": [
-            "PUMP_OPT_IN_OFF_NO_UI"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
@@ -3075,11 +3086,9 @@
       "primaryEpic": "E03",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft-collection-pump) but is disabled by default: PUMP_OPT_IN_OFF_NO_UI.",
-      "gates": [
-        "PUMP_OPT_IN_OFF_NO_UI"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft-collection-pump.",
+      "gates": [],
       "status139": "PARTIAL",
       "r64Status": "NOT STARTED",
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -3098,9 +3107,7 @@
           "capability": null,
           "tier": "FREE_FLOOR+PAID (per step)",
           "attribution": null,
-          "gates": [
-            "PUMP_OPT_IN_OFF_NO_UI"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
@@ -3386,7 +3393,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getFirstRunGuide_v1 <- gadget main.ts; resolver ft_setCollectionFlags_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_getFirstRunGuide_v1 <- gadget main.ts; resolver ft_setCollectionFlags_v1 <- gadget main.ts",
       "entries": [
         {
           "spec": "r:ft_getFirstRunGuide_v1",
@@ -3406,8 +3413,10 @@
           "spec": "r:ft_setCollectionFlags_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/main.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "CONFIGURE",
           "tier": "PAID",
@@ -3438,8 +3447,8 @@
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "Switches are set through the API (`ft_setCollectionFlags_v1`); no settings screen.",
-      "remainingWork": "Switches are set through the API (`ft_setCollectionFlags_v1`); no settings screen.",
+      "knownLimitations": "Switches (master opt-in and, R76, per-feature monitoring switches) are set from the gadget monitoring panel through `ft_setCollectionFlags_v1`; no cadence picker.",
+      "remainingWork": "Switches (master opt-in and, R76, per-feature monitoring switches) are set from the gadget monitoring panel through `ft_setCollectionFlags_v1`; no cadence picker.",
       "commercialRelevance": "FREE_FLOOR + PREMIUM_CANDIDATE"
     },
     {
@@ -3459,10 +3468,8 @@
       ],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
       "state": "SHIPPED_REACHABLE",
-      "stateReason": "Customer entry point resolves and is not gated: ft_getDriftMonitor_v1.",
-      "gates": [
-        "PUMP_OPT_IN_OFF_NO_UI"
-      ],
+      "stateReason": "Customer entry point resolves and is not gated: ft_getDriftMonitor_v1, ft-collection-pump.",
+      "gates": [],
       "status139": "PARTIAL",
       "r64Status": null,
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -3498,9 +3505,7 @@
           "capability": null,
           "tier": "FREE_FLOOR+PAID (per step)",
           "attribution": null,
-          "gates": [
-            "PUMP_OPT_IN_OFF_NO_UI"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
@@ -3541,8 +3546,8 @@
       "primaryEpic": "E03",
       "competitor": [],
       "source": "R74 monitoringOptIn; R66 kill switches",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_setCollectionFlags_v1; also gated by LICENCE_NOT_ENABLED.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_setCollectionFlags_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
       "gates": [
         "LICENCE_NOT_ENABLED"
       ],
@@ -3559,14 +3564,16 @@
       "docs": [
         "docs/enterprise/IDLE_PUMP_BUDGET.md"
       ],
-      "entryPoint": "resolver ft_setCollectionFlags_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_setCollectionFlags_v1 <- gadget main.ts",
       "entries": [
         {
           "spec": "r:ft_setCollectionFlags_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/main.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "CONFIGURE",
           "tier": "PAID",
@@ -3615,11 +3622,9 @@
       "primaryEpic": "E03",
       "competitor": [],
       "source": "R76 item 11",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft-collection-pump) but is disabled by default: PUMP_OPT_IN_OFF_NO_UI.",
-      "gates": [
-        "PUMP_OPT_IN_OFF_NO_UI"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft-collection-pump.",
+      "gates": [],
       "status139": "NEW",
       "r64Status": null,
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -3646,9 +3651,7 @@
           "capability": null,
           "tier": "FREE_FLOOR+PAID (per step)",
           "attribution": null,
-          "gates": [
-            "PUMP_OPT_IN_OFF_NO_UI"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
@@ -4716,8 +4719,8 @@
       "primaryEpic": "E05",
       "competitor": [],
       "source": "R76 severity integrity",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_listGovernanceRisks_v1, ft_createPolicyVersion_v1; also gated by LICENCE_NOT_ENABLED.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_listGovernanceRisks_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
       "gates": [
         "LICENCE_NOT_ENABLED"
       ],
@@ -4733,14 +4736,16 @@
       "docs": [
         "docs/enterprise/SEVERITY_COVERAGE.md"
       ],
-      "entryPoint": "resolver ft_listGovernanceRisks_v1 (no gadget caller); resolver ft_createPolicyVersion_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_listGovernanceRisks_v1 <- gadget governanceSections.ts; resolver ft_createPolicyVersion_v1 (no gadget caller)",
       "entries": [
         {
           "spec": "r:ft_listGovernanceRisks_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governanceSections.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "VIEW_EVIDENCE",
           "tier": "PAID",
@@ -5516,8 +5521,8 @@
       "primaryEpic": "E08",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_listGovernanceAudit_v1; also gated by LICENCE_NOT_ENABLED.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_listGovernanceAudit_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
       "gates": [
         "LICENCE_NOT_ENABLED"
       ],
@@ -5530,14 +5535,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_listGovernanceAudit_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_listGovernanceAudit_v1 <- gadget governanceSections.ts",
       "entries": [
         {
           "spec": "r:ft_listGovernanceAudit_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governanceSections.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "VIEW_AUDIT_HISTORY",
           "tier": "PAID",
@@ -6238,8 +6245,8 @@
       "primaryEpic": "E08",
       "competitor": [],
       "source": "R76 / ID-1 gap closure (TRACEABILITY_E01_E16.md R68 delta)",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Code or design exists but no declared entry point resolves.",
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_privacyEraseList_v1, ft_privacyErasePreview_v1, ft_privacyEraseConfirm_v1, ft_privacyEraseContinue_v1, ft_privacyEraseStatus_v1.",
       "gates": [],
       "status139": "NEW",
       "r64Status": null,
@@ -6248,30 +6255,111 @@
         "src/infra/enterprise/actorErasure.ts",
         "src/infra/enterprise/remediationActorErasure.ts",
         "src/infra/enterprise/actorLinkStore.ts",
-        "src/domain/enterprise/actorLink.ts"
+        "src/domain/enterprise/actorLink.ts",
+        "src/resolvers/enterprise/modules/privacy.ts",
+        "src/infra/enterprise/identityErasureService.ts",
+        "src/gadget-ui/src/privacyErasure.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "none",
-      "entries": [],
+      "entryPoint": "resolver ft_privacyEraseList_v1 <- gadget privacyErasure.ts; resolver ft_privacyErasePreview_v1 <- gadget privacyErasure.ts; resolver ft_privacyEraseConfirm_v1 <- gadget privacyErasure.ts; resolver ft_privacyEraseContinue_v1 <- gadget privacyErasure.ts; resolver ft_privacyEraseStatus_v1 <- gadget privacyErasure.ts",
+      "entries": [
+        {
+          "spec": "r:ft_privacyEraseList_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/privacyErasure.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "DELETE_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
+        {
+          "spec": "r:ft_privacyErasePreview_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/privacyErasure.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "DELETE_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
+        {
+          "spec": "r:ft_privacyEraseConfirm_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/privacyErasure.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "DELETE_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
+        {
+          "spec": "r:ft_privacyEraseContinue_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/privacyErasure.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "DELETE_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
+        {
+          "spec": "r:ft_privacyEraseStatus_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/privacyErasure.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "DELETE_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        }
+      ],
       "authorisation": {
-        "tier": "PROPOSED: FREE_FLOOR",
-        "capabilities": [],
-        "classes": [],
-        "attribution": [],
-        "role": "n/a"
+        "tier": "FREE_FLOOR",
+        "capabilities": [
+          "DELETE_EVIDENCE"
+        ],
+        "classes": [
+          "ADMIN"
+        ],
+        "attribution": [
+          "NONE"
+        ],
+        "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
         "tests/domain/enterprise/decisions/verificationModeErasure.test.ts",
+        "tests/domain/enterprise/privacy/privacySection.dom.test.ts",
         "tests/domain/enterprise/remediationHistory/erasure.test.ts",
         "tests/runtime/identityErasure.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "No customer-invokable erasure entry point was found by the generator (see implInShippedBundle). Identity persistence is OFF by default, so actor links are not created in the shipped configuration.",
-      "remainingWork": "Decide and build the customer entry point (or confirm erasure is only performed inside delete-all); hosted proof.",
-      "commercialRelevance": "FREE_FLOOR (proposed)"
+      "knownLimitations": "Administrator-only privacy section in the gadget (free floor, independent of the licence and of the identity flag); the receipt is counts only and is offered for download (the app keeps no copy). Identity persistence is OFF by default, so actor links exist only where an installation enabled it. Hosted proof not run.",
+      "remainingWork": "Hosted proof; wording check of the receipt for customer-facing claims.",
+      "commercialRelevance": "FREE_FLOOR"
     },
     {
       "id": "R76-17",
@@ -6654,26 +6742,41 @@
       "primaryEpic": "E10",
       "competitor": [],
       "source": "R71/R72/R74 governance by exception",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Written only by the opt-in paid pump step; no resolver key or gadget component reads or shows the ledger (proof: the checks).",
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_getExceptionsView_v1.",
       "gates": [
-        "LICENCE_NOT_ENABLED",
-        "PUMP_OPT_IN_OFF_NO_UI"
+        "LICENCE_NOT_ENABLED"
       ],
-      "status139": "FORCED",
+      "status139": "NEW",
       "r64Status": null,
       "releasedIn": "NOT RELEASED (integration branch only)",
       "implementation": [
         "src/domain/enterprise/exceptions/findingLedger.ts",
         "src/domain/enterprise/exceptions/escalation.ts",
-        "src/infra/enterprise/systemGovernanceSteps.ts"
+        "src/infra/enterprise/systemGovernanceSteps.ts",
+        "src/resolvers/enterprise/modules/governanceViews.ts",
+        "src/gadget-ui/src/components/GovernanceExceptionsPanel.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [
         "docs/enterprise/GOVERNANCE_BY_EXCEPTION.md"
       ],
-      "entryPoint": "pump step E.evaluateExceptions",
+      "entryPoint": "resolver ft_getExceptionsView_v1 <- gadget governanceSections.ts; pump step E.evaluateExceptions",
       "entries": [
+        {
+          "spec": "r:ft_getExceptionsView_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governanceSections.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
         {
           "spec": "p:E.evaluateExceptions",
           "kind": "PUMP_STEP",
@@ -6685,31 +6788,37 @@
           "tier": "PAID",
           "attribution": null,
           "gates": [
-            "PUMP_OPT_IN_OFF_NO_UI",
             "LICENCE_NOT_ENABLED"
           ]
         }
       ],
       "authorisation": {
-        "tier": "PAID",
+        "tier": "FREE_FLOOR + PAID",
         "capabilities": [
-          "SYSTEM_EVALUATE_EXCEPTIONS"
+          "SYSTEM_EVALUATE_EXCEPTIONS",
+          "VIEW_EVIDENCE"
         ],
-        "classes": [],
-        "attribution": [],
-        "role": "n/a"
+        "classes": [
+          "ADMIN"
+        ],
+        "attribution": [
+          "NONE"
+        ],
+        "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
         "tests/domain/enterprise/exceptions/governanceByException.test.ts",
         "tests/domain/enterprise/exceptions/ledgerPersistence.test.ts",
-        "tests/runtime/acceptance/28_system_governance_pump.test.ts"
+        "tests/domain/enterprise/governanceSections.dom.test.ts",
+        "tests/runtime/acceptance/28_system_governance_pump.test.ts",
+        "tests/runtime/acceptance/32_governance_views_reach.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "No read surface for customers; output PROPOSED, NOT APPROVED.",
-      "remainingWork": "Read surface (resolver and gadget) and owner decision.",
-      "commercialRelevance": "ENTERPRISE (premium candidate)"
+      "knownLimitations": "Read surface (ft_getExceptionsView_v1, free-floor stored read) and gadget section exist; the ledger itself is written only by the opt-in PAID pump step, so a site that never enabled it sees \"no ledger stored yet\". List capped at 200 (rest counted). No acknowledgement/notification delivery channel: delivery state is shown, not sent. Output PROPOSED, NOT APPROVED.",
+      "remainingWork": "Owner decision on the output; delivery channel (BRIEFING_DELIVERY_OPTIONS.md); hosted rendering in a real Jira iframe (UNVERIFIED).",
+      "commercialRelevance": "FREE_FLOOR + PREMIUM_CANDIDATE"
     },
     {
       "id": "G15",
@@ -7011,11 +7120,9 @@
       "primaryEpic": "E11",
       "competitor": [],
       "source": "R75 pump step H",
-      "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (H.reconcileRemediationHistory) but is disabled by default: PUMP_OPT_IN_OFF_NO_UI.",
-      "gates": [
-        "PUMP_OPT_IN_OFF_NO_UI"
-      ],
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: H.reconcileRemediationHistory.",
+      "gates": [],
       "status139": "NEW",
       "r64Status": null,
       "releasedIn": "NOT RELEASED (integration branch only)",
@@ -7038,9 +7145,7 @@
           "capability": "SYSTEM_RECONCILE_REMEDIATION_HISTORY",
           "tier": "FREE_FLOOR",
           "attribution": null,
-          "gates": [
-            "PUMP_OPT_IN_OFF_NO_UI"
-          ]
+          "gates": []
         }
       ],
       "authorisation": {
@@ -7514,10 +7619,9 @@
       "competitor": [],
       "source": "R75 pump step V",
       "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (V.recordObservedVerification) but is disabled by default: PUMP_OPT_IN_OFF_NO_UI, LICENCE_NOT_ENABLED.",
+      "stateReason": "Customer entry point exists (V.recordObservedVerification) but is disabled by default: LICENCE_NOT_ENABLED.",
       "gates": [
-        "LICENCE_NOT_ENABLED",
-        "PUMP_OPT_IN_OFF_NO_UI"
+        "LICENCE_NOT_ENABLED"
       ],
       "status139": "NEW",
       "r64Status": null,
@@ -7542,7 +7646,6 @@
           "tier": "PAID",
           "attribution": null,
           "gates": [
-            "PUMP_OPT_IN_OFF_NO_UI",
             "LICENCE_NOT_ENABLED"
           ]
         }
@@ -7565,6 +7668,100 @@
       "knownLimitations": "PROPOSED, NOT APPROVED records; paid step in the opt-in pump (no customer switch).",
       "remainingWork": "Hosted scheduled observation; policy for acceptance.",
       "commercialRelevance": "ENTERPRISE (premium candidate)"
+    },
+    {
+      "id": "R76-21",
+      "namespace": "R76",
+      "rowType": "CAPABILITY",
+      "title": "Customer verification policy: who must verify a correction (view free, edit paid, mandatory floors)",
+      "requirement": "Customer verification policy: who must verify a correction (view free, edit paid, mandatory floors)",
+      "customerProblem": "An organisation cannot see or tune which corrections need a person and an independent reviewer, so the rule that decides when a machine observation is enough is hidden.",
+      "epics": [
+        "E12",
+        "E08"
+      ],
+      "primaryEpic": "E12",
+      "competitor": [],
+      "source": "R76b customer verification policy; R76d reachability",
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_getVerificationPolicy_v1.",
+      "gates": [
+        "IDENTITY_PERSISTENCE_OFF",
+        "LICENCE_NOT_ENABLED"
+      ],
+      "status139": "NEW",
+      "r64Status": null,
+      "releasedIn": "NOT RELEASED (integration branch only)",
+      "implementation": [
+        "src/domain/enterprise/verificationPolicy/policy.ts",
+        "src/infra/enterprise/customerVerificationPolicy.ts",
+        "src/resolvers/enterprise/modules/verificationPolicy.ts",
+        "src/gadget-ui/src/components/VerificationPolicyPanel.ts",
+        "src/gadget-ui/src/governanceSections.ts"
+      ],
+      "implInShippedBundle": "ALL",
+      "docs": [],
+      "entryPoint": "resolver ft_getVerificationPolicy_v1 <- gadget governanceSections.ts; resolver ft_setVerificationPolicy_v1 <- gadget governanceSections.ts",
+      "entries": [
+        {
+          "spec": "r:ft_getVerificationPolicy_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governanceSections.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
+        {
+          "spec": "r:ft_setVerificationPolicy_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governanceSections.ts"
+          ],
+          "class": "ADMIN_LICENSED",
+          "capability": "CONFIGURE",
+          "tier": "PAID",
+          "attribution": "PERSON_ATTRIBUTED_WRITE",
+          "gates": [
+            "LICENCE_NOT_ENABLED",
+            "IDENTITY_PERSISTENCE_OFF"
+          ]
+        }
+      ],
+      "authorisation": {
+        "tier": "FREE_FLOOR + PAID",
+        "capabilities": [
+          "CONFIGURE",
+          "VIEW_EVIDENCE"
+        ],
+        "classes": [
+          "ADMIN",
+          "ADMIN_LICENSED"
+        ],
+        "attribution": [
+          "NONE",
+          "PERSON_ATTRIBUTED_WRITE"
+        ],
+        "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
+      },
+      "localEvidence": [
+        "tests/domain/enterprise/governanceSections.dom.test.ts",
+        "tests/runtime/acceptance/31_customer_policy_store.test.ts",
+        "tests/runtime/acceptance/32_governance_views_reach.test.ts"
+      ],
+      "ciEvidence": "UNKNOWN",
+      "hostedEvidence": "NONE",
+      "missingFiles": [],
+      "knownLimitations": "Reading the policy in force (DEFAULT / CUSTOMER version / FALLBACK_STRICTEST with the reason) is the free floor. Editing is PAID (CONFIGURE), administrator only and person-attributed (refused while identity persistence is OFF); CRITICAL and the mandatory control classes can never be weakened. Not a certification.",
+      "remainingWork": "Hosted rendering in a real Jira iframe (UNVERIFIED); owner decision on edit exposure.",
+      "commercialRelevance": "FREE_FLOOR + PREMIUM_CANDIDATE"
     },
     {
       "id": "F08",
@@ -9416,7 +9613,8 @@
         "src/domain/enterprise/deletionReceipt.ts",
         "src/infra/enterprise/deletionVerification.ts",
         "src/infra/enterprise/deletionWiring.ts",
-        "src/resolvers/ft_deleteSnapshots_v1.ts"
+        "src/resolvers/ft_deleteSnapshots_v1.ts",
+        "src/gadget-ui/src/receiptDisplay.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [
@@ -9451,13 +9649,14 @@
         "role": "Jira administrator for admin actions (shipped adminOnly); viewers get summary only"
       },
       "localEvidence": [
+        "tests/retention/ui_deletion_receipt.test.ts",
         "tests/runtime/deletionReceiptR76.test.ts",
         "tests/runtime/governanceDeletionR74.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "Hosted delete-all not run (HOSTED_PERSISTENCE_AND_DELETION_TEST_PLAN.md); receipt content limits as stated in the domain module.",
+      "knownLimitations": "The terminal answer of the deletion section offers the signed receipt for download and shows the signing key fingerprint for out-of-band comparison (an unsigned receipt says so). Hosted delete-all not run (HOSTED_PERSISTENCE_AND_DELETION_TEST_PLAN.md); receipt content limits as stated in the domain module.",
       "remainingWork": "Hosted deletion proof; wording check of the receipt for customer-facing claims.",
       "commercialRelevance": "FREE_FLOOR"
     },
@@ -9939,7 +10138,7 @@
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
       "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_getGovernanceDashboard_v1.",
+      "stateReason": "The governance dashboard is reachable only by a Jira administrator (class ADMIN); the row requires read-only auditor access WITHOUT Administer, and no general auditor role exists (delegated view capabilities exist for synthetic actors only).",
       "gates": [],
       "status139": "PARTIAL",
       "r64Status": "DEFERRED",
@@ -9947,14 +10146,16 @@
       "implementation": [],
       "implInShippedBundle": "n/a",
       "docs": [],
-      "entryPoint": "resolver ft_getGovernanceDashboard_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_getGovernanceDashboard_v1 <- gadget governanceSections.ts",
       "entries": [
         {
           "spec": "r:ft_getGovernanceDashboard_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governanceSections.ts"
+          ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
           "tier": "FREE_FLOOR",
@@ -9999,8 +10200,8 @@
       "primaryEpic": "E15",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_getGovernanceDashboard_v1.",
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_getGovernanceDashboard_v1.",
       "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "PARTIAL",
@@ -10011,14 +10212,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getGovernanceDashboard_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_getGovernanceDashboard_v1 <- gadget governanceSections.ts",
       "entries": [
         {
           "spec": "r:ft_getGovernanceDashboard_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governanceSections.ts"
+          ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
           "tier": "FREE_FLOOR",
@@ -10065,8 +10268,8 @@
       "primaryEpic": "E15",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_getGovernanceDashboard_v1.",
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_getGovernanceDashboard_v1.",
       "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "DEFERRED",
@@ -10074,14 +10277,16 @@
       "implementation": [],
       "implInShippedBundle": "n/a",
       "docs": [],
-      "entryPoint": "resolver ft_getGovernanceDashboard_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_getGovernanceDashboard_v1 <- gadget governanceSections.ts",
       "entries": [
         {
           "spec": "r:ft_getGovernanceDashboard_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governanceSections.ts"
+          ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
           "tier": "FREE_FLOOR",
@@ -10286,27 +10491,56 @@
       "primaryEpic": "E15",
       "competitor": [],
       "source": "R74 management briefing",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Generated and stored only by the opt-in paid pump step; no resolver key, gadget component or delivery channel exists (proof: the checks).",
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_getBriefing_v1, ft_downloadBriefing_v1.",
       "gates": [
-        "LICENCE_NOT_ENABLED",
-        "PUMP_OPT_IN_OFF_NO_UI"
+        "LICENCE_NOT_ENABLED"
       ],
-      "status139": "FORCED",
+      "status139": "NEW",
       "r64Status": null,
       "releasedIn": "NOT RELEASED (integration branch only)",
       "implementation": [
         "src/domain/enterprise/briefing/generate.ts",
         "src/domain/enterprise/briefing/scheduled.ts",
-        "src/infra/enterprise/systemGovernanceSteps.ts"
+        "src/infra/enterprise/systemGovernanceSteps.ts",
+        "src/resolvers/enterprise/modules/governanceViews.ts",
+        "src/gadget-ui/src/components/BriefingPanel.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [
         "docs/enterprise/MANAGEMENT_BRIEFING.md",
         "docs/enterprise/BRIEFING_DELIVERY_OPTIONS.md"
       ],
-      "entryPoint": "pump step B.generateBriefings",
+      "entryPoint": "resolver ft_getBriefing_v1 <- gadget governanceSections.ts; resolver ft_downloadBriefing_v1 <- gadget governanceSections.ts; pump step B.generateBriefings",
       "entries": [
+        {
+          "spec": "r:ft_getBriefing_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governanceSections.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
+        {
+          "spec": "r:ft_downloadBriefing_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governanceSections.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
         {
           "spec": "p:B.generateBriefings",
           "kind": "PUMP_STEP",
@@ -10318,31 +10552,37 @@
           "tier": "PAID",
           "attribution": null,
           "gates": [
-            "PUMP_OPT_IN_OFF_NO_UI",
             "LICENCE_NOT_ENABLED"
           ]
         }
       ],
       "authorisation": {
-        "tier": "PAID",
+        "tier": "FREE_FLOOR + PAID",
         "capabilities": [
-          "SYSTEM_GENERATE_BRIEFINGS"
+          "SYSTEM_GENERATE_BRIEFINGS",
+          "VIEW_EVIDENCE"
         ],
-        "classes": [],
-        "attribution": [],
-        "role": "n/a"
+        "classes": [
+          "ADMIN"
+        ],
+        "attribution": [
+          "NONE"
+        ],
+        "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
+        "tests/domain/enterprise/governanceSections.dom.test.ts",
         "tests/enterprise_briefing/briefing.test.ts",
         "tests/enterprise_briefing/hardening.test.ts",
-        "tests/runtime/acceptance/28_system_governance_pump.test.ts"
+        "tests/runtime/acceptance/28_system_governance_pump.test.ts",
+        "tests/runtime/acceptance/32_governance_views_reach.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "Delivery is undecided (BRIEFING_DELIVERY_OPTIONS.md); no egress.",
-      "remainingWork": "Delivery decision (owner); read surface.",
-      "commercialRelevance": "ENTERPRISE (premium candidate)"
+      "knownLimitations": "Reader (ft_getBriefing_v1) and portable download (ft_downloadBriefing_v1) exist and re-authorise the current viewer at view and download time; briefings are generated only by the opt-in PAID pump step (a site that never enabled it sees \"no briefing generated yet\"). Delivery (e-mail, Slack) is undecided; no egress.",
+      "remainingWork": "Delivery decision (owner); hosted rendering in a real Jira iframe (UNVERIFIED).",
+      "commercialRelevance": "FREE_FLOOR + PREMIUM_CANDIDATE"
     },
     {
       "id": "L01",

@@ -1,5 +1,6 @@
 /**
- * SYNTHETIC-FIXTURE-DRIVEN. NOT WIRED. NOT A DELIVERED PRODUCT FEATURE.
+ * WIRED (R76d) ONLY by src/gadget-ui/src/governanceSections.ts, which passes the server-built view model of ft_getGovernanceDashboard_v1 and syntheticFixture:false. Every other component in this folder is still
+ * SYNTHETIC-FIXTURE-DRIVEN. NOT WIRED. NOT A DELIVERED PRODUCT FEATURE. Hosted rendering in a real Jira iframe and the hosted accessibility review are UNVERIFIED.
  *
  * Renders a DashboardViewModel (src/domain/enterprise/reporting/viewModels.ts) as semantic, keyboard-operable HTML. It contains NO business logic, NO permission
  * logic and NO state-transition logic: every label, count, state and symbol arrives in the view model, and the only interaction (requesting the next page of a

@@ -1686,6 +1686,16 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   delResume.textContent = "Resume deletion";
   delResume.hidden = true;
   del.appendChild(delResume);
+  const delReceipt = document.createElement("button");
+  delReceipt.type = "button";
+  delReceipt.id = "ft-delete-receipt-btn";
+  delReceipt.textContent = "Download deletion receipt";
+  delReceipt.hidden = true;
+  del.appendChild(delReceipt);
+  const delFingerprint = document.createElement("p");
+  delFingerprint.id = "ft-delete-fingerprint";
+  delFingerprint.hidden = true;
+  del.appendChild(delFingerprint);
   const delStatus = document.createElement("p");
   delStatus.id = "ft-delete-status";
   delStatus.setAttribute("role", "status");
@@ -1726,6 +1736,9 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   const privReceipt = document.createElement("button");
   privReceipt.type = "button"; privReceipt.id = "ft-erase-receipt-btn"; privReceipt.textContent = "Download receipt"; privReceipt.hidden = true;
   priv.appendChild(privReceipt);
+  const privFingerprint = document.createElement("p");
+  privFingerprint.id = "ft-erase-fingerprint"; privFingerprint.hidden = true;
+  priv.appendChild(privFingerprint);
   const privStatus = document.createElement("p");
   privStatus.id = "ft-erase-status";
   privStatus.setAttribute("role", "status");
