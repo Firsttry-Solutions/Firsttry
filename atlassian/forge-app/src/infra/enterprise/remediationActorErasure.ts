@@ -8,6 +8,7 @@
  * Order is ledger, records, links: an interruption leaves nothing that can re-derive the identity, and a re-run completes (every step is idempotent). A residual check re-reads each ledger cell and
  * reports (never hides) any occurrence of the ref that the scrub did not remove. NOT covered: see docs/enterprise/REMEDIATION_HISTORY.md (campaign assignee/approver refs inside hashed payloads, platform logs, backups).
  */
+import { eraseActorFromAuditorLedger, auditorLedgerRefCounts, type AuditorGrantStore } from '../../domain/enterprise/auditorGrants';
 import { RECORD_KINDS, validateGovernanceRecord } from '../../domain/enterprise/governanceRecord';
 import { KEY_FAMILIES } from '../../domain/enterprise/storageKeys';
 import { canonicalJson } from '../../domain/enterprise/canonical';
@@ -108,6 +109,16 @@ export async function eraseActorStep(deps: ErasureDeps, target: { actorRef: stri
  * Scrubs the delegated role-assignment ledger (control record `roles`): the three pseudonym fields of every entry naming the target are replaced by ERASED_ACTOR_REF in ONE compare-and-set on the ledger
  * version (a concurrent grant/revoke makes it retry on the reloaded ledger). The entry itself stays as history; an erased entry grants nothing. Returns the number of entries changed.
  */
+export async function scrubAuditorLedger(auditors: AuditorGrantStore, ref: string | null): Promise<{ changed: number; conflicts: number }> {
+  checkRef(ref);
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const cur = await auditors.read(); const s = eraseActorFromAuditorLedger(cur, ref);
+    if (s.changed === 0) return { changed: 0, conflicts: 0 };
+    const w = await auditors.compareAndSet(cur.version, s.ledger);
+    if (w.ok) return { changed: s.changed, conflicts: 0 };
+  }
+  return { changed: 0, conflicts: 1 };
+}
 export async function scrubRoleLedger(roles: RoleAssignmentStore, ref: string | null): Promise<{ changed: number; conflicts: number }> {
   checkRef(ref);
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
@@ -133,7 +144,7 @@ const slot = (m: Map<string, ActorLocationCounts>, ref: string): ActorLocationCo
  * Read-only scan of the WHOLE intended population (every ledger cell, every formal record family, every actor link). `payloadReferences` counts occurrences of a pseudonym inside a record OUTSIDE its `actor` field
  * (campaign assignee / approver refs inside hashed payloads: not erasable without breaking the chain, docs/enterprise/IDENTITY_IN_HASHED_PAYLOADS.md); they are reported, never hidden and never counted as erased.
  */
-export async function scanActorPopulation(deps: { store: GovernanceStore; kv: Pick<KvStore, 'list'>; links: ActorLinkStore; roles?: RoleAssignmentStore }, opts: { maxKeys?: number } = {}): Promise<ActorPopulation> {
+export async function scanActorPopulation(deps: { store: GovernanceStore; kv: Pick<KvStore, 'list'>; links: ActorLinkStore; roles?: RoleAssignmentStore; auditors?: AuditorGrantStore }, opts: { maxKeys?: number } = {}): Promise<ActorPopulation> {
   const max = opts.maxKeys ?? 20_000; const byRef = new Map<string, ActorLocationCounts>(); let complete = true, unreadable = 0, scanned = 0;
   const each = async (prefix: string, f: (key: string) => Promise<void>): Promise<void> => {
     let cursor: string | null = null;
@@ -164,6 +175,7 @@ export async function scanActorPopulation(deps: { store: GovernanceStore; kv: Pi
   await each(KEY_FAMILIES.ACTOR_LINK.prefix, async (key) => {
     const l = await deps.links.get(key.slice(KEY_FAMILIES.ACTOR_LINK.prefix.length)); if (l !== null) slot(byRef, l.actorRef).links++;
   });
+  if (deps.auditors) { try { for (const [ref, n] of auditorLedgerRefCounts(await deps.auditors.read())) slot(byRef, ref).roleEntries += n; } catch { unreadable++; } }   // G20: auditor grants are counted with the delegated role entries; unreadable is NOT clean
   if (deps.roles) { try { for (const [ref, n] of roleLedgerRefCounts(await deps.roles.read())) slot(byRef, ref).roleEntries += n; } catch { unreadable++; } }   // an unreadable role ledger is NOT clean
   return { byRef, complete: complete && unreadable === 0, unreadableCells: unreadable, scannedKeys: scanned };
 }

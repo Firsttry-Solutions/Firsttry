@@ -17,6 +17,7 @@
  * licence reader, permission probe, actor deriver. A handler receives them as `call.deps`; none is imported from Forge here.
  */
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
+import type { AuditorDecision, AuditorGrantEntry, AuditorGrantStore, AuditorNeed } from '../../domain/enterprise/auditorGrants';
 import type { AuthContext, AuthRoleSlot, AuthSealer, AuthVerifier, Capability, Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { PermissionProbe, SeparationOutcome } from '../../domain/enterprise/assurance/authorize';
@@ -25,6 +26,8 @@ import type { ActorRef } from '../../domain/enterprise/actorRef';
 import { CAPABILITY_TIER, FEATURE_POLICY, FEATURE_IDS, type FeatureId } from '../../domain/enterprise/capabilityTiers';
 import { CAPABILITIES } from '../../domain/enterprise/sharedContracts';
 import { RESOLVER_CLASSIFICATION, type ResolverClass } from '../../domain/enterprise/assurance/resolverClassification';
+import { AUDITOR_EVIDENCE_CLASSES } from '../../domain/enterprise/auditorGrants';
+import { createAuditorGuard } from './auditorGuard';
 import { createCapabilityGuard, createLicensedAdminOnly, effectiveTier, type GuardDeps, type ResolverHandler } from './licensedAdminOnly';
 import type { ActorState, Attribution, AttributionClass, GuardedDecision } from './authority';
 import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
@@ -43,6 +46,12 @@ export interface EnterpriseKeyClassification {
   readonly feature?: FeatureId;
   /** NONE: no actor is stored (reads, free-floor collection/export/deletion: these must never be blocked by identity gating). PERSON_ATTRIBUTED_WRITE: refused with IDENTITY_PERSISTENCE_NOT_APPROVED unless an actor may be persisted. UNDECLARED is treated as PERSON_ATTRIBUTED_WRITE (fail closed) and reported by `enterpriseGaps`. */
   readonly attribution?: AttributionClass;
+  /**
+   * G20: GRANTED_AUDITOR = the key is served to a non-administrator holding a LIVE, in-scope auditor grant (auditorAccess guard; the administrator path is NOT used, an administrator uses the administrator keys).
+   * `auditorNeed` is the fixed server-side need of the key (evidence class, export): never taken from the request. The class/capability still declare the free-floor tier the data belongs to.
+   */
+  readonly audience?: 'GRANTED_AUDITOR';
+  readonly auditorNeed?: Pick<AuditorNeed, 'evidenceClass' | 'export' | 'campaignDeferred'>;
 }
 
 /** Ports every enterprise handler may use. Implementations live in src/infra/enterprise (Forge) or tests (fakes). */
@@ -69,6 +78,9 @@ export interface EnterpriseDeps {
   readonly roleSlots?: (input: RoleSlotInput) => Promise<readonly AuthRoleSlot[]> | readonly AuthRoleSlot[];
   /** R67: the role-assignment ledger store (grant, revoke); `roleSlots` is derived from the same store in production (createRoleSlotsProvider). */
   readonly roles?: RoleAssignmentStore;
+  /** G20: the delegated-auditor grant ledger store (fresh read per call) and the feature switch (default OFF: ENTERPRISE_AUDITOR_ACCESS exactly 'ON'). Absent store or switch = every auditor key refuses. */
+  readonly auditors?: AuditorGrantStore;
+  readonly auditorAccessEnabled?: () => boolean;
   /** Licensing configuration (grace, transition) and the remembered lapse observation loader (read lazily, only for paid capabilities after an administrator is verified). */
   readonly licensing?: { readonly config: LicensingConfig; readonly loadObservation?: () => Promise<unknown> | unknown };
   /** Platform invocation id when the platform exposes one (UNVERIFIED); otherwise the authoriser derives a per-invocation id from the invocation sealer. */
@@ -82,6 +94,8 @@ export interface EnterpriseCall {
   readonly auth: AuthContext | null; readonly verifier: AuthVerifier | null; readonly attribution: Attribution | null;
   /** R67: what the central guard ALREADY established for this call (administrator verified by the single probe, entitlement classified from the server-side licence): handlers must not probe again. */
   readonly authz?: { readonly adminCheck: AdminCheck; readonly entitlement: EntitlementState };
+  /** G20: set ONLY by the auditor guard after a live, in-scope grant was re-read for THIS call. Never persisted. */
+  readonly auditor?: { readonly grant: AuditorGrantEntry; readonly tenantId: string; readonly actorRef: ActorRef; /** Fresh re-read and re-decision for a narrower need (e.g. the campaign of the request). */ readonly recheck: (need: AuditorNeed) => Promise<AuditorDecision> };
 }
 export type EnterpriseHandler = (request: unknown, call: EnterpriseCall) => Promise<unknown>;
 
@@ -126,6 +140,8 @@ export function validateEnterpriseModules(modules: readonly EnterpriseResolverMo
       if (c.capability === 'VIEW_PUBLIC_STATUS') { problems.push(`CAPABILITY_PUBLIC_NOT_ALLOWED:${m.name}:${k}`); continue; }
       if (c.attribution !== undefined && c.attribution !== 'NONE' && c.attribution !== 'PERSON_ATTRIBUTED_WRITE') problems.push(`ATTRIBUTION_INVALID:${m.name}:${k}`);
       if (c.feature !== undefined && (!(FEATURE_IDS as readonly string[]).includes(c.feature) || FEATURE_POLICY[c.feature].capability !== c.capability)) { problems.push(`FEATURE_INVALID:${m.name}:${k}`); continue; }
+      if (c.audience !== undefined && (c.audience !== 'GRANTED_AUDITOR' || c.class !== 'ADMIN' || c.feature !== undefined || !c.auditorNeed || !(c.auditorNeed.evidenceClass === 'ANY' || (AUDITOR_EVIDENCE_CLASSES as readonly string[]).includes(c.auditorNeed.evidenceClass)))) { problems.push(`AUDIENCE_INVALID:${m.name}:${k}`); continue; }
+      if (c.audience === undefined && c.auditorNeed !== undefined) { problems.push(`AUDITOR_NEED_WITHOUT_AUDIENCE:${m.name}:${k}`); continue; }
       const tier = effectiveTier(c.capability, c.feature);
       if (c.class === 'ADMIN_LICENSED' && tier !== 'PAID') problems.push(`LICENSED_CLASS_ON_FREE_CAPABILITY:${m.name}:${k}`);
       if (c.class === 'ADMIN' && tier !== 'FREE') problems.push(`PAID_CAPABILITY_WITHOUT_LICENCE_GATE:${m.name}:${k}`);
@@ -180,6 +196,12 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
       separation: hook ? (actor) => hook({ request, actor, deps }) : null,
     });
     const guardDeps: GuardDeps = { authorize: (capability, request) => deps.authorize(capability, request, requirementFor(request)), ...guardHooks };
+    if (c.audience === 'GRANTED_AUDITOR') {
+      const auditorGuard = createAuditorGuard({ deps, key, need: c.auditorNeed as NonNullable<EnterpriseKeyClassification['auditorNeed']>, onError: guardHooks.onError });
+      resolver.define(key, (request) => auditorGuard(request, (auditor) => handler(request, { deps, key, capability: c.capability, auth: null, verifier: null, attribution: null, auditor })));
+      defined.push(key);
+      continue;
+    }
     const guard = c.class === 'ADMIN_LICENSED' ? createLicensedAdminOnly(guardDeps) : createCapabilityGuard(guardDeps);
     const bound: ResolverHandler = (request, authority) => handler(request, {
       deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,

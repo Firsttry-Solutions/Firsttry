@@ -10,6 +10,7 @@ import { fencedKvs } from './deletionFence';
 import { createForgeGovernanceStore } from './governanceStore';
 import { createInstallSecretProvider, forgeSecretPort } from './installSecret';
 import { createEntityRoleStore } from './roleAssignmentStore';
+import { createEntityAuditorStore } from './auditorGrantStore';
 import { EntityStore } from './entityStore';
 import { randomBytes } from 'crypto';
 import { lazy, type ForgePorts } from './deps';
@@ -22,6 +23,7 @@ export function forgePorts(): ForgePorts {
     kvStore: lazy(() => buildEnterpriseRuntime({ kvs: fencedKvs(kvs), WhereConditions, MetadataField, Filter, FilterConditions } as any).kv),
     governance: lazy(() => createForgeGovernanceStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any })),
     roleStore: lazy(() => createEntityRoleStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
+    auditorStore: lazy(() => createEntityAuditorStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     installActorSecret: createInstallSecretProvider(forgeSecretPort(fencedKvs(kvs) as any), { bytes: (length: number) => Uint8Array.from(randomBytes(length)) }),   // consulted only when ENTERPRISE_IDENTITY_PERSISTENCE is ON (default OFF)
     beginsWith: (prefix: string) => WhereConditions.beginsWith(prefix),
     requestMyPermissionsAsUser: () => (api as any).asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, { headers: { Accept: 'application/json' } }),

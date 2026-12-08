@@ -19,8 +19,8 @@ export function withoutFinding(snap: Record<string, any>, collectedAtUtc: string
   s.canonicalHash = createHash('sha256').update(canonicalizeToJSON({ ...s, canonicalHash: '' })).digest('hex'); return s;
 }
 
-export async function world(opts: { identity?: 'ON' | 'OFF' } = { identity: 'ON' }) {
-  const a = makeAcceptance({ identity: opts.identity ?? 'ON' });
+export async function world(opts: { identity?: 'ON' | 'OFF'; auditors?: 'ON' | 'OFF' } = { identity: 'ON' }) {
+  const a = makeAcceptance({ identity: opts.identity ?? 'ON', ...(opts.auditors ? { auditors: opts.auditors } : {}) });
   const baseMs = a.rt.ports.clock.nowMs() - DAY;
   const base = legacySnapshot();
   seedSnapshot(a, base, baseMs);

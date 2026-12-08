@@ -11,7 +11,7 @@
  *  The receipt (deletionReceipt.ts IDENTITY_ERASURE) is built and returned in the response of the call that closes the job; it is NOT persisted.
  */
 import { timingSafeEqual } from 'node:crypto';
-import { ERASURE_START, eraseActorStep, scanActorPopulation, scrubRoleLedger, type ActorPopulation, type ErasureCursor } from './remediationActorErasure';
+import { ERASURE_START, eraseActorStep, scanActorPopulation, scrubRoleLedger, scrubAuditorLedger, type ActorPopulation, type ErasureCursor } from './remediationActorErasure';
 import { erasureJobKey } from '../../domain/enterprise/storageKeys';
 import { sha256Hex } from '../../domain/enterprise/canonical';
 import { NO_ACTOR } from '../../domain/enterprise/actorRef';
@@ -21,6 +21,7 @@ import {
   leaseHeld, parseErasureState, selectorOf, serializeErasureState, type ErasureState, type JobCounters, type JobOutcome, type JobPhase, type OpenJob, type TargetKind,
 } from '../../domain/enterprise/identityErasure';
 import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
+import type { AuditorGrantStore } from '../../domain/enterprise/auditorGrants';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { AuditEvent, Clock } from '../../domain/enterprise/sharedContracts';
@@ -31,6 +32,8 @@ export interface ErasurePorts {
   readonly store: GovernanceStore; readonly kv: Pick<KvStore, 'list'>; readonly links: ActorLinkStore; readonly clock: Clock;
   /** The delegated role-assignment ledger (pseudonyms of assignee / granting administrator). Absent: not scanned and not scrubbed, and the receipt says so. */
   readonly roles?: RoleAssignmentStore;
+  /** G20: the delegated-auditor grant ledger (pseudonym of the auditor / granting administrator / revoker). Scanned with the role entries and scrubbed with them. Absent: not covered. */
+  readonly auditors?: AuditorGrantStore;
   /** Random bytes (confirmation token, job id). */
   readonly random: (n: number) => Uint8Array;
   /** Pages processed per invocation and wall-clock budget (defaults 20 pages, 12 s). */
@@ -180,7 +183,8 @@ async function runJob(p: ErasurePorts, start: OpenJob, startVersion: number, aud
       const r = await eraseActorStep(eraseDeps(), target, cur, { maxPages: 1 });
       pagesLeft--; cur = r.cursor;
       let roleChanged = 0, roleConflicts = 0;
-      if (cur.phase === 'DONE' && p.roles) { const rr = await scrubRoleLedger(p.roles, job.targetRef); roleChanged = rr.changed; roleConflicts = rr.conflicts; }   // the role ledger is one cell: scrubbed once, when the paged phases are done
+      if (cur.phase === 'DONE' && p.roles) { const rr = await scrubRoleLedger(p.roles, job.targetRef); roleChanged = rr.changed; roleConflicts = rr.conflicts; }
+      if (cur.phase === 'DONE' && p.auditors) { const ar = await scrubAuditorLedger(p.auditors, job.targetRef); roleChanged += ar.changed; roleConflicts += ar.conflicts; }   // G20: the auditor-grant ledger is one cell, scrubbed the same way   // the role ledger is one cell: scrubbed once, when the paged phases are done
       const next: OpenJob = { ...job, ...(cur.phase === 'DONE' ? { phase: 'VERIFY' as const, kindIndex: 0, listCursor: null } : { phase: cur.phase as JobPhase, kindIndex: cur.kindIndex, listCursor: cur.listCursor }),
         leaseUntilMs: p.clock.nowMs() + STEP_LEASE_MS, counters: addCounters(job.counters, { ledgerCellsScrubbed: r.report.ledgerCellsScrubbed, recordsUnattributed: r.report.recordsUnattributed + roleChanged, linksRemoved: r.report.linksRemoved, conflicts: r.report.conflicts + roleConflicts, steps: 1 }) };
       if (!(await persist(next))) return fail('STEP_IN_PROGRESS', 'Another request took over this erasure. Check its status.', true);

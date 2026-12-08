@@ -24,6 +24,7 @@ import { createEphemeralSealingKeyProvider, createForgeSecretSealingKeyProvider,
 import { createActorService, identityFlagsFromEnv, type InstallActorSecretProvider } from './actors';
 import { requestContextLicenseSource } from './licenseRuntime';
 import { createRoleSlotsProvider } from './roleAssignmentStore';
+import type { AuditorGrantStore } from '../../domain/enterprise/auditorGrants';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import { runtimeAuthorize } from './authContext';
 import type { MyPermissionsResponseLike } from '../../domain/enterprise/assurance/authorize';
@@ -67,8 +68,14 @@ export interface ForgePorts {
   readonly roleSlots?: EnterpriseDeps['roleSlots'];
   /** R67: the role-assignment ledger store (lazy in production); `roleSlots` defaults to the provider over it. */
   readonly roleStore?: RoleAssignmentStore;
+  /** G20: the delegated-auditor grant ledger (lazy in production). The feature switch is the env value ENTERPRISE_AUDITOR_ACCESS exactly 'ON' (default OFF). */
+  readonly auditorStore?: AuditorGrantStore;
   readonly platformInvocationId?: (request: unknown) => string | null;
 }
+
+export const AUDITOR_ACCESS_FLAG_NAME = 'ENTERPRISE_AUDITOR_ACCESS';
+/** Default OFF: anything but the exact value ON is OFF. */
+export const AUDITOR_ACCESS_ENABLED = (env: Readonly<Record<string, string | undefined>> | undefined): boolean => env !== undefined && env !== null && typeof env === 'object' && env[AUDITOR_ACCESS_FLAG_NAME] === 'ON';
 
 export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   if (!forge || typeof forge.beginsWith !== 'function' || typeof forge.requestMyPermissionsAsUser !== 'function' || !forge.random || typeof forge.random.bytes !== 'function') throw new Error('FORGE_PORTS_INVALID');
@@ -94,6 +101,8 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     ...(forge.governance ? { governance: forge.governance } : {}),
     campaigns: createCampaignKv(forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith)),
     ...(forge.roleStore ? { roles: forge.roleStore } : {}),
+    ...(forge.auditorStore ? { auditors: forge.auditorStore } : {}),
+    auditorAccessEnabled: () => AUDITOR_ACCESS_ENABLED(forge.env),
     ...(forge.roleSlots ? { roleSlots: forge.roleSlots } : forge.roleStore ? { roleSlots: createRoleSlotsProvider(forge.roleStore, forge.clock ?? { nowMs: () => Date.now() }) } : {}),
     ...(forge.licensing ? { licensing: { config: forge.licensing, ...(forge.loadLicenseObservation ? { loadObservation: forge.loadLicenseObservation } : {}) } } : {}),
     ...(forge.platformInvocationId ? { platformInvocationId: forge.platformInvocationId } : {}),
