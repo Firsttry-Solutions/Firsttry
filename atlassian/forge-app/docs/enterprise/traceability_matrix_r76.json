@@ -108,14 +108,14 @@
       },
       {
         "name": "auditor-access",
-        "keyCount": 11
+        "keyCount": 12
       },
       {
         "name": "roleadmin",
         "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 108,
+    "enterpriseKeyCount": 109,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -203,6 +203,7 @@
       "ft_auditorPacks_v1",
       "ft_auditorRemediation_v1",
       "ft_auditorRevoke_v1",
+      "ft_auditorScopeReduce_v1",
       "ft_auditorSnapshots_v1",
       "ft_campAssign_v1",
       "ft_campCreateCampaign_v1",
@@ -323,10 +324,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 176,
+      "srcDomainFiles": 178,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 422,
+    "bundleSize": 424,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

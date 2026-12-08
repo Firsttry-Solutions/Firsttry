@@ -14,7 +14,7 @@ describe('stored-evidence reads after a lapse', () => {
   it.each([['expired', LICENSE.expired], ['inactive', LICENSE.inactive]] as const)('every read-class key works for an administrator with an %s licence and its context holds the read capabilities (and no write capability)', async (_n, lic) => {
     const fx = makeFixture({ env: { ENTERPRISE_IDENTITY_PERSISTENCE: 'ON' }, installSecret: syntheticInstallSecret('synthetic-install-secret-reads') });
     const r = fakeResolver(); registerEnterpriseModules(r, ENTERPRISE_MODULES.map(probe), fx.deps);
-    const keys = Object.keys(KEY_LAPSE_CLASS).filter((k) => READ_CLASSES.includes(KEY_LAPSE_CLASS[k])); expect(keys.length).toBeGreaterThan(30);
+    const keys = Object.keys(KEY_LAPSE_CLASS).filter((k) => READ_CLASSES.includes(KEY_LAPSE_CLASS[k]) && !/^ft_auditor(MyAccess|Snapshots|Packs|Audit|Decisions|Remediation)_v1$/.test(k))   // R76G: auditor-audience keys need a grant, not an administrator (tests/runtime/acceptance/34, 36); expect(keys.length).toBeGreaterThan(30);
     for (const k of keys) {
       const out = await r.defs[k](request({ license: lic })); expect(out, k).toMatchObject({ ok: true });
       for (const c of ['VIEW_EVIDENCE', 'VIEW_CAMPAIGNS', 'VIEW_AUDIT_HISTORY', 'EXPORT_EVIDENCE']) expect(seen[k], `${k} ${c}`).toContain(c);

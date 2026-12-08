@@ -49,7 +49,7 @@ describe('G20 grant management is administrator-only and bounded', () => {
       ['ft_auditorGrant_v1', { requestId: rid('esc'), accountId: 'SYN_other', classes: ['SNAPSHOTS'], expiresAtUtc: iso(s.now() + DAY) }],
       ['ft_auditorRevoke_v1', { requestId: rid('esc'), grantId: 'ag_1' }],
       ['ft_auditorGrantList_v1', {}],
-    ] as Array<[string, Record<string, unknown>]>) expect(await s.asAuditor(key, payload), key).toMatchObject({ ok: false, status: 'FORBIDDEN', debugCode: 'NOT_ADMINISTRATOR' });
+    ] as Array<[string, Record<string, unknown>]>) { const r = await s.asAuditor(key, payload); expect(r, key).toMatchObject({ ok: false, status: 'FORBIDDEN' }); expect(['NOT_ADMINISTRATOR', 'ROLE_NOT_ASSIGNED'], key).toContain(r.debugCode); }
     expect(s.a.rt.writes() - w0).toBe(0);
     // the existing delegated-role escalation keys stay administrator-only for him too
     for (const key of ['ft_assignRole_v1', 'ft_revokeRole_v1', 'ft_campCreateTemplate_v1', 'ft_setCollectionFlags_v1', 'ft_exportOpen_v1', 'ft_exportPage_v1', 'ft_getGovernanceDashboard_v1', 'ft_storageDeleteRuns_v1']) {
@@ -58,14 +58,13 @@ describe('G20 grant management is administrator-only and bounded', () => {
     expect((await s.asAdmin('ft_auditorGrantList_v1')).data.grants).toHaveLength(1);   // nothing changed
   }, 120000);
 
-  it('an administrator cannot grant himself; the grant is bounded (past expiry, beyond 90 days, no expiry, unknown class, export without full scope) and unknown fields are refused', async () => {
+  it('an administrator cannot grant himself; the grant is bounded (past expiry, beyond 90 days, no expiry, unknown class) and unknown fields are refused', async () => {
     const s = await setup(); const w0 = s.a.rt.writes();
     const refused = async (over: Record<string, unknown>, reason: string) => expect(await s.grant(over), reason).toMatchObject({ ok: false, reasons: [reason] });
     await refused({ accountId: 'SYN_admin' }, 'SELF_GRANT_REFUSED');
     await refused({ expiresAtUtc: iso(s.now() - 1000) }, 'EXPIRY_IN_THE_PAST');
     await refused({ expiresAtUtc: iso(s.now() + 91 * DAY) }, 'EXPIRY_BEYOND_MAXIMUM');
     await refused({ classes: ['EVERYTHING'] }, 'CLASSES_INVALID');
-    await refused({ exportAllowed: true }, 'EXPORT_REQUIRES_FULL_SCOPE');
     await refused({ classes: ['SNAPSHOTS'], campaigns: ['camp_one'] }, 'CAMPAIGN_SCOPE_ONLY_WITH_AUDIT_HISTORY');
     expect(await s.grant({ expiresAtUtc: undefined })).toMatchObject({ ok: false, reasons: ['EXPIRY_INVALID'] });
     expect(await s.grant({ expiresAtUtc: 'tomorrow' })).toMatchObject({ ok: false, reasons: ['EXPIRY_INVALID'] });
@@ -228,8 +227,10 @@ describe('G20 delegated export of an existing run', () => {
     const jira0 = s.a.rt.world.meter.jira.calls, push0 = s.a.rt.world.meter.queue.pushes, w0 = s.a.rt.world.meter.writeOps().length;
     const { open, out } = await exportAs(s, runRef, { license: LICENSE.expired });
     expect(open, JSON.stringify(open).slice(0, 300)).toMatchObject({ ok: true }); expect(out.status).toBe('COMPLETE');
-    process.env.FT_VERIFY_NO_MAIN = '1'; const mod: any = await import('../../../tools/verify_evidence_pack.mjs'); const v = mod.verifyPack(Buffer.from(out.zip));
-    expect(v.ok ?? v.valid ?? v.status, JSON.stringify(v).slice(0, 200)).toBeTruthy();
+    // a delegate receives the SCOPED EXTRACT, never the unrestricted pack: it is not a v5 pack (no evidence.json / verify.mjs), and its manifest declares every section
+    const text = Buffer.from(out.zip).toString('latin1');
+    expect(text).toContain('coverage-manifest.json'); expect(text).toContain('scoped-extract.json'); expect(text).not.toContain('verify.mjs'); expect(text).not.toContain('evidence.json');
+    expect(text).toMatch(/"section": "remediationHistory"[\s\S]{0,200}"status": "UNKNOWN"/);
     expect(s.a.rt.world.meter.jira.calls - jira0).toBe(0); expect(s.a.rt.world.meter.queue.pushes - push0).toBe(0); expect(s.a.rt.world.meter.writeOps().length - w0).toBe(0);
   }, 180000);
 

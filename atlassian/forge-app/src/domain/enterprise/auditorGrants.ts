@@ -5,9 +5,9 @@
  * nothing the client sends (scope, class, expiry) is ever an authorisation input.
  *
  *  - ONE ledger per installation (storage is per installation) and every entry also names its `tenantId`, which must equal the installation of the invoking context.
- *  - A grant is IMMUTABLE. There is no widen, no extend and no edit: a change is a revoke followed by a new grant, both administrator-only. A revoked or expired entry stays as history.
+ *  - A grant is IMMUTABLE. There is no widen, no extend and no edit: widening/extending is a revoke followed by a NEW grant (entitlement-gated); REDUCING scope is `planAuditorReduce` (atomic revoke + narrower grant, free-floor). A revoked or expired entry stays as history.
  *  - Evidence classes (read-only): SNAPSHOTS, PACKS (pack inventory), AUDIT_HISTORY, REMEDIATION_HISTORY. `exportAllowed` is a SEPARATE explicit permission (default false) and requires the
- *    full scope (all four classes, no campaign restriction) because the pack is not filterable per class or per campaign (docs/enterprise/G20_DELEGATED_AUDITOR_ACCESS.md).
+ *    scope: an export of a narrower grant is a SCOPED EXTRACT filtered to the intersection (domain/enterprise/exportScope.ts), never the unrestricted pack.
  *  - Optional campaign restriction (`campaigns`): valid only together with the single class AUDIT_HISTORY (the decisions list is the only DTO with a campaign dimension) and no export.
  *  - Explicit expiry is REQUIRED (no default): in the future, at most 90 days ahead. Self-grant is refused. An erased pseudonym is never a valid assignee and never matches.
  *  - Only business-operational data: an opaque pseudonym, class names, instants and request ids.
@@ -96,7 +96,6 @@ export function planAuditorGrant(ledger: AuditorLedger, req: AuditorGrantRequest
   const exportAllowed = req.exportAllowed === undefined ? false : req.exportAllowed;
   if (typeof exportAllowed !== 'boolean') return refuse('EXPORT_FLAG_INVALID');
   if (campaigns.length > 0 && !(classes.length === 1 && classes[0] === 'AUDIT_HISTORY')) return refuse('CAMPAIGN_SCOPE_ONLY_WITH_AUDIT_HISTORY');
-  if (exportAllowed && (campaigns.length > 0 || classes.length !== AUDITOR_EVIDENCE_CLASSES.length)) return refuse('EXPORT_REQUIRES_FULL_SCOPE');
   if (typeof req.expiresAtMs !== 'number' || !Number.isInteger(req.expiresAtMs)) return refuse('EXPIRY_INVALID');
   if (req.expiresAtMs <= nowMs) return refuse('EXPIRY_IN_THE_PAST');
   if (req.expiresAtMs - nowMs > AUDITOR_MAX_DAYS * DAY_MS) return refuse('EXPIRY_BEYOND_MAXIMUM');
@@ -127,6 +126,46 @@ export function planAuditorRevoke(ledger: AuditorLedger, req: AuditorRevokeReque
   if (idx < 0) return refuse('NO_ACTIVE_GRANT');
   const next: AuditorGrantEntry = Object.freeze({ ...ledger.entries[idx], revokedAtMs: nowMs, revokedBy: by, revokeRequestId: req.requestId });
   return { status: 'PLANNED', entry: next, ledger: Object.freeze({ version: ledger.version + 1, entries: Object.freeze(ledger.entries.map((e, i) => (i === idx ? next : e))) }) };
+}
+
+
+export interface AuditorReduceRequest { readonly requestId: unknown; readonly grantId: unknown; readonly tenantId: unknown; readonly classes?: unknown; readonly campaigns?: unknown; readonly exportAllowed?: unknown }
+/**
+ * Plan a scope REDUCTION: atomically revoke the live grant and append a NEW grant for the same account whose scope is a subset (classes subset, campaigns no wider, export not added) with
+ * the SAME expiry (never later). A change that does not strictly narrow something is refused (NOT_A_REDUCTION); any widening is refused (SCOPE_WIDENING_REFUSED: use revoke + a new, entitled grant).
+ * The new grant id differs, so every export session bound to the old grant ends at its next page. Pure; free-floor (the caller never checks the licence).
+ */
+export function planAuditorReduce(ledger: AuditorLedger, req: AuditorReduceRequest, by: ActorRef, nowMs: number): AuditorPlan {
+  if (!req || typeof req.requestId !== 'string' || !REQ.test(req.requestId)) return refuse('REQUEST_ID_INVALID');
+  const who = refOf(by); if (who === null) return refuse('REDUCER_NOT_ATTRIBUTED');
+  if (typeof req.grantId !== 'string' || !/^ag_[0-9]{1,4}$/.test(req.grantId)) return refuse('GRANT_ID_INVALID');
+  if (typeof req.tenantId !== 'string' || !TENANT.test(req.tenantId)) return refuse('TENANT_INVALID');
+  if (!Number.isInteger(nowMs) || nowMs < 0) return refuse('NOW_INVALID');
+  const prior = ledger.entries.find((e) => e.grantRequestId === req.requestId);
+  if (prior) { const old = ledger.entries.find((e) => e.revokeRequestId === req.requestId); return old && old.grantId === req.grantId ? { status: 'REPLAY', entry: prior } : refuse('REQUEST_ID_REUSED_FOR_DIFFERENT_REDUCTION'); }
+  if (ledger.entries.some((e) => e.revokeRequestId === req.requestId)) return refuse('REQUEST_ID_REUSED_FOR_DIFFERENT_REDUCTION');
+  const idx = ledger.entries.findIndex((e) => e.grantId === req.grantId && e.tenantId === req.tenantId && live(e, nowMs));
+  if (idx < 0) return refuse('NO_ACTIVE_GRANT');
+  const old = ledger.entries[idx];
+  const classesIn = req.classes === undefined ? [...old.classes] : req.classes;
+  if (!Array.isArray(classesIn) || classesIn.length < 1 || classesIn.some((c) => !(AUDITOR_EVIDENCE_CLASSES as readonly string[]).includes(c as string)) || new Set(classesIn as string[]).size !== classesIn.length) return refuse('CLASSES_INVALID');
+  const classes = [...(classesIn as AuditorEvidenceClass[])].sort() as AuditorEvidenceClass[];
+  const campIn = req.campaigns === undefined ? [...old.campaigns] : req.campaigns;
+  if (!Array.isArray(campIn) || campIn.length > AUDITOR_MAX_CAMPAIGNS || campIn.some((c) => typeof c !== 'string' || !CAMPAIGN.test(c))) return refuse('CAMPAIGNS_INVALID');
+  const campaigns = [...new Set(campIn as string[])].sort();
+  const exportAllowed = req.exportAllowed === undefined ? old.exportAllowed : req.exportAllowed;
+  if (typeof exportAllowed !== 'boolean') return refuse('EXPORT_FLAG_INVALID');
+  if (classes.some((c) => !old.classes.includes(c))) return refuse('SCOPE_WIDENING_REFUSED');
+  if (exportAllowed && !old.exportAllowed) return refuse('SCOPE_WIDENING_REFUSED');
+  if (old.campaigns.length > 0 && (campaigns.length === 0 || campaigns.some((c) => !old.campaigns.includes(c)))) return refuse('SCOPE_WIDENING_REFUSED');
+  if (campaigns.length > 0 && !(classes.length === 1 && classes[0] === 'AUDIT_HISTORY')) return refuse('CAMPAIGN_SCOPE_ONLY_WITH_AUDIT_HISTORY');
+  const narrower = classes.length < old.classes.length || (old.exportAllowed && !exportAllowed) || (campaigns.length > 0 && (old.campaigns.length === 0 || campaigns.length < old.campaigns.length));
+  if (!narrower) return refuse('NOT_A_REDUCTION');
+  if (ledger.entries.length >= AUDITOR_LEDGER_MAX_ENTRIES) return refuse('LEDGER_FULL');
+  const revoked: AuditorGrantEntry = Object.freeze({ ...old, revokedAtMs: nowMs, revokedBy: who, revokeRequestId: req.requestId });
+  const entry: AuditorGrantEntry = Object.freeze({ grantId: `ag_${ledger.entries.length + 1}`, tenantId: old.tenantId, actor: old.actor, classes: Object.freeze(classes), campaigns: Object.freeze(campaigns), exportAllowed,
+    grantedAtMs: nowMs, expiresAtMs: old.expiresAtMs, grantedBy: who, grantRequestId: req.requestId, revokedAtMs: null, revokedBy: null, revokeRequestId: null });
+  return { status: 'PLANNED', entry, ledger: Object.freeze({ version: ledger.version + 1, entries: Object.freeze([...ledger.entries.map((e, i) => (i === idx ? revoked : e)), entry]) }) };
 }
 
 /** `ANY` = the actor's own "my access" view (any live grant of this installation). `campaignDeferred` = the guard admits a campaign-restricted grant and the HANDLER must re-check with the request's `campaignId` (the decisions list). */

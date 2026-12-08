@@ -28,6 +28,8 @@ const rid = (p: string): string => `${p}-${Date.now().toString(36)}-${Math.rando
 export interface GrantHandlers {
   onGrant(input: { requestId: string; accountId: string; classes: string[]; exportAllowed: boolean; expiresAtUtc: string }): void;
   onRevoke(input: { requestId: string; grantId: string }): void;
+  /** Narrow a live grant (no widening, same end date): the server decides; free in every licence state. */
+  onReduce?(input: { requestId: string; grantId: string; exportAllowed: boolean }): void;
 }
 interface GrantView { grantId: string; state: string; classes: string[]; campaigns: string[]; exportAllowed: boolean; expiresAtUtc: string }
 const grantsOf = (v: unknown): GrantView[] => arr(v).filter((g): g is Record<string, unknown> => !!g && typeof g === 'object').map((g) => ({
@@ -73,7 +75,8 @@ export function renderAuditorGrants(data: unknown, h: GrantHandlers, doc: Docume
       const tr = el(doc, 'tr', { 'data-ft-grant': g.grantId, 'data-ft-grant-state': g.state });
       for (const v of [g.grantId, g.state, g.classes.map((c) => CLASS_NAME[c] ? c : '?').join(', ') + (g.campaigns.length ? ` (campaigns: ${g.campaigns.join(', ')})` : ''), g.exportAllowed ? 'Allowed' : 'Read-only', g.expiresAtUtc]) tr.appendChild(el(doc, 'td', { style: 'padding:2px 6px;' }, v));
       const td = el(doc, 'td', { style: 'padding:2px 6px;' });
-      if (g.state === 'ACTIVE' || g.state === 'SCHEDULED') { const b = el(doc, 'button', { type: 'button', style: BTN }, 'Revoke'); b.setAttribute('aria-label', `Revoke grant ${g.grantId}`); b.addEventListener('click', () => { status.textContent = 'Revoking...'; b.disabled = true; h.onRevoke({ requestId: rid('ui-revoke'), grantId: g.grantId }); }); td.appendChild(b); }
+      if (g.state === 'ACTIVE' || g.state === 'SCHEDULED') { const b = el(doc, 'button', { type: 'button', style: BTN }, 'Revoke'); b.setAttribute('aria-label', `Revoke grant ${g.grantId}`); b.addEventListener('click', () => { status.textContent = 'Revoking...'; b.disabled = true; h.onRevoke({ requestId: rid('ui-revoke'), grantId: g.grantId }); }); td.appendChild(b);
+        if (g.exportAllowed && h.onReduce) { const r = el(doc, 'button', { type: 'button', style: BTN, 'data-ft-reduce': g.grantId }, 'Remove export'); r.setAttribute('aria-label', `Remove export permission from grant ${g.grantId}`); r.addEventListener('click', () => { status.textContent = 'Narrowing access...'; r.disabled = true; h.onReduce!({ requestId: rid('ui-reduce'), grantId: g.grantId, exportAllowed: false }); }); td.appendChild(r); } }
       tr.appendChild(td); t.appendChild(tr);
     }
     root.appendChild(t);
@@ -108,6 +111,7 @@ export function mountAuditorAccess(host: HTMLElement, invoke: InvokeFn, doc: Doc
     const v = renderAuditorGrants(r.data, {
       onGrant: (i) => { void (async () => { const s = await invoke('ft_auditorGrant_v1', i); if (s && s.ok) await loadGrants(s.data && s.data.status === 'REPLAY' ? 'The same grant was already recorded; nothing changed.' : 'Auditor access granted.'); else fail(say(s, 'The grant could not be made. Nothing was changed.')); })().catch(() => fail('The grant could not be made. Nothing was changed.')); },
       onRevoke: (i) => { void (async () => { const s = await invoke('ft_auditorRevoke_v1', i); if (s && s.ok) await loadGrants('Auditor access withdrawn.'); else fail(say(s, 'The access could not be withdrawn. Nothing was changed.')); })().catch(() => fail('The access could not be withdrawn. Nothing was changed.')); },
+      onReduce: (i) => { void (async () => { const s = await invoke('ft_auditorScopeReduce_v1', i); if (s && s.ok) await loadGrants('Auditor access narrowed. A new grant id now applies; the old one is closed.'); else fail(say(s, 'The access could not be narrowed. Nothing was changed.')); })().catch(() => fail('The access could not be narrowed. Nothing was changed.')); },
     }, doc);
     if (!v) { gHost.replaceChildren(); return; }
     if (message) v.status.textContent = message;

@@ -27,10 +27,11 @@ import { roleAdminModule } from './modules/roleAdmin';
 const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
   'ft_assignRole_v1', 'ft_revokeRole_v1', 'ft_recordDecision_v1', 'ft_recordApproval_v1', 'ft_createException_v1', 'ft_renewException_v1', 'ft_revokeException_v1', 'ft_saveRemediation_v1', 'ft_submitVerification_v1', 'ft_remConfirmLink_v1', 'ft_setVerificationPolicy_v1', 'ft_remRejectLink_v1',
   'ft_campCreateTemplate_v1', 'ft_campCreateCampaign_v1', 'ft_campMaterialize_v1', 'ft_campTransition_v1', 'ft_campAssign_v1', 'ft_campRevise_v1',
-  'ft_acceptPolicyUpgrade_v1', 'ft_auditorGrant_v1', 'ft_auditorRevoke_v1',
+  'ft_acceptPolicyUpgrade_v1', 'ft_auditorGrant_v1', 'ft_auditorRevoke_v1', 'ft_auditorScopeReduce_v1',
 ]);
 /** Paid variants of free capabilities. The class becomes ADMIN_LICENSED (the registry refuses a PAID tier under the free class). */
 const FEATURE_OF_KEY: Readonly<Record<string, FeatureId>> = Object.freeze({
+  ft_auditorGrant_v1: 'AUDIT_HISTORY',   // R76G: a NEW delegated-access grant is premium (valid entitlement required); revoke and scope REDUCTION are never mapped here (free floor)
   ft_listGovernanceRisks_v1: 'COMPARISON_DRIFT',   // R76 final closure: ft_exportOpen_v1 / ft_exportPage_v1 (format 5 export of EXISTING evidence) are FREE FLOOR, so they are deliberately NOT mapped here and stay class ADMIN with no paid feature
 });
 const plainPayload = (request: unknown): unknown => (request !== null && typeof request === 'object' ? (request as { payload?: unknown }).payload : undefined);

@@ -20,7 +20,8 @@ export interface ExportPagePlan { pageIndex: number; rawBytes: number; pageHash:
 export interface ExportPlan {
   schema: typeof EXPORT_PLAN_SCHEMA;
   exportId: string;
-  packFormat: 5;
+  /** 5 = the verifiable evidence pack v5; 'SCOPED_EXTRACT_1' = a filtered extract of a delegated export (NOT a pack, see scopedExtract.ts). */
+  packFormat: 5 | 'SCOPED_EXTRACT_1';
   pageMaxRawBytes: number;
   generatedAtUtc: string;
   runContentSha256: string;
@@ -56,7 +57,7 @@ export function checkPlanStructure(plan: unknown): string[] {
   const p = plan as Partial<ExportPlan> | null;
   if (!p || typeof p !== 'object') return ['PLAN_NOT_AN_OBJECT'];
   if (p.schema !== EXPORT_PLAN_SCHEMA) errors.push('PLAN_SCHEMA');
-  if (p.packFormat !== 5) errors.push('PLAN_FORMAT');
+  if (p.packFormat !== 5 && p.packFormat !== 'SCOPED_EXTRACT_1') errors.push('PLAN_FORMAT');
   if (!Number.isInteger(p.pageMaxRawBytes) || (p.pageMaxRawBytes as number) < 1 || (p.pageMaxRawBytes as number) > EXPORT_PAGE_RAW_BYTES_MAX) errors.push('PLAN_PAGE_SIZE');
   for (const k of ['exportId', 'runContentSha256', 'packFilesHash', 'planHash'] as const) if (typeof p[k] !== 'string' || !(k === 'exportId' ? /^[0-9a-f]{32}$/.test(p[k] as string) : HEX64.test(p[k] as string))) errors.push(`PLAN_${k.toUpperCase()}`);
   if (!Array.isArray(p.files) || p.files.length === 0 || !Array.isArray(p.pages) || p.pages.length === 0 || p.pages.length > EXPORT_MAX_PAGES) return [...errors, 'PLAN_FILES_OR_PAGES'];
