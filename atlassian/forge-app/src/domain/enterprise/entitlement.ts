@@ -12,14 +12,20 @@ import type { EntitlementState, LicenseSnapshot } from './sharedContracts';
 
 // ---- reading the license ------------------------------------------------------------------------------------------------------------------------------
 
-/** The fields of Forge `LicenseDetails` (runtime reference, fetched 2026-12-05). Extending this list is a conscious data change after re-reading the page. */
-export const DOCUMENTED_LICENSE_FIELDS = Object.freeze(['active', 'billingPeriod', 'ccpEntitlementId', 'ccpEntitlementSlug', 'isEvaluation', 'subscriptionEndDate', 'supportEntitlementNumber', 'trialEndDate', 'type'] as const);
+/**
+ * The fields of Forge `License` / `LicenseDetails` (app-context-api and app-editions pages, fetched 2026-12-08; docs/enterprise/LICENCE_CONTRACT.md). `isActive` is documented
+ * but deprecated (never an authority); `capabilitySet` is the edition marker (never an authority either: only `active` decides). Extending this list is a conscious data change.
+ */
+export const DOCUMENTED_LICENSE_FIELDS = Object.freeze(['active', 'isActive', 'capabilitySet', 'billingPeriod', 'ccpEntitlementId', 'ccpEntitlementSlug', 'isEvaluation', 'subscriptionEndDate', 'supportEntitlementNumber', 'trialEndDate', 'type'] as const);
 const DOCUMENTED = new Set<string>(DOCUMENTED_LICENSE_FIELDS);
 const STRING_FIELDS = ['billingPeriod', 'ccpEntitlementId', 'ccpEntitlementSlug', 'supportEntitlementNumber', 'type'] as const;
+/** Documented capabilitySet values (app-editions page; the docs show a stray trailing space on one, so comparison trims). Anything else is unrecognised and fails closed. */
+export const KNOWN_CAPABILITY_SETS = Object.freeze(['capabilitystandard', 'capabilityadvanced'] as const);
+const FORBIDDEN_KEYS = ['__proto__', 'constructor', 'prototype'] as const;
 const DATE_FIELDS = ['subscriptionEndDate', 'trialEndDate'] as const;
 
 export type LicenseRead =
-  | { malformed: false; snapshot: LicenseSnapshot }
+  | { malformed: false; snapshot: LicenseSnapshot; /** informational only, never affects entitlement */ diagnostics?: readonly string[] }
   | { malformed: true; snapshot: LicenseSnapshot; problems: readonly string[] };
 
 const MALFORMED_SNAPSHOT: LicenseSnapshot = Object.freeze({ present: true, active: null, isEvaluation: null, trialEndDate: null, subscriptionEndDate: null });
@@ -41,8 +47,17 @@ export function readLicenseSnapshot(raw: unknown): LicenseRead {
   if (!isPlainObject(raw)) return malformed('LICENSE_NOT_AN_OBJECT');
   if (Object.getOwnPropertySymbols(raw).length > 0) return malformed('LICENSE_HAS_SYMBOL_KEYS');
   const problems: string[] = [];
-  for (const k of Object.keys(raw)) if (!DOCUMENTED.has(k)) problems.push('LICENSE_UNKNOWN_FIELD');
-  if (Object.prototype.hasOwnProperty.call(raw, '__proto__')) problems.push('LICENSE_PROTO_KEY');
+  const diagnostics: string[] = [];
+  for (const k of Object.keys(raw)) {
+    if ((FORBIDDEN_KEYS as readonly string[]).includes(k)) problems.push('LICENSE_PROTO_KEY');
+    else if (!DOCUMENTED.has(k)) diagnostics.push('LICENSE_UNKNOWN_FIELD_IGNORED');
+  }
+  const caps = raw.capabilitySet;
+  if (caps !== undefined && caps !== null) {
+    if (typeof caps !== 'string') problems.push('LICENSE_CAPABILITYSET_NOT_STRING');
+    else if (!(KNOWN_CAPABILITY_SETS as readonly string[]).includes(caps.trim())) problems.push('LICENSE_CAPABILITYSET_UNRECOGNISED');
+  }
+  if (raw.isActive !== undefined && typeof raw.isActive !== 'boolean') problems.push('LICENSE_ACTIVE_NOT_BOOLEAN');
   const active = raw.active;
   if (active !== undefined && typeof active !== 'boolean') problems.push('LICENSE_ACTIVE_NOT_BOOLEAN');
   const evaluation = raw.isEvaluation;
@@ -58,6 +73,7 @@ export function readLicenseSnapshot(raw: unknown): LicenseRead {
   if (problems.length > 0) return malformed(...Array.from(new Set(problems)).sort());
   return {
     malformed: false,
+    diagnostics: Array.from(new Set(diagnostics)),
     snapshot: Object.freeze({
       present: true,
       active: typeof active === 'boolean' ? active : null,
@@ -99,18 +115,19 @@ export function classifyEntitlement(read: LicenseRead, nowMs: number): Entitleme
   const s = read.snapshot;
   if (!s.present) return { state: 'UNLICENSED', reason: 'LICENSE_UNDEFINED', lapse: 'NONE', ...none };
   const display = { displayTrialEndDate: s.trialEndDate, displaySubscriptionEndDate: s.subscriptionEndDate };
-  if (s.active === null) return { state: 'UNKNOWN', reason: 'ACTIVE_FLAG_MISSING', lapse: 'NONE', ...display, anomalies: [] };
+  const info: string[] = [...(("diagnostics" in read ? read.diagnostics : undefined) ?? [])];
+  if (s.active === null) return { state: 'UNKNOWN', reason: 'ACTIVE_FLAG_MISSING', lapse: 'NONE', ...display, anomalies: info };
   const ends = [s.trialEndDate, s.subscriptionEndDate].filter((d): d is string => d !== null).map((d) => Date.parse(d));
   const pastEnd = ends.some((e) => e <= nowMs);
   if (s.active) {
-    const anomalies = pastEnd ? ['END_DATE_IN_PAST_WHILE_ACTIVE'] : [];
+    const anomalies = pastEnd ? ['END_DATE_IN_PAST_WHILE_ACTIVE', ...info] : info;
     return s.isEvaluation === true
       ? { state: 'TRIAL', reason: 'ACTIVE_EVALUATION', lapse: 'NONE', ...display, anomalies }
       : { state: 'LICENSED', reason: 'ACTIVE_PAID', lapse: 'NONE', ...display, anomalies };
   }
   return pastEnd
-    ? { state: 'UNLICENSED', reason: 'EXPIRED', lapse: 'EXPIRED', ...display, anomalies: [] }
-    : { state: 'UNLICENSED', reason: 'INACTIVE', lapse: 'INACTIVE', ...display, anomalies: [] };
+    ? { state: 'UNLICENSED', reason: 'EXPIRED', lapse: 'EXPIRED', ...display, anomalies: info }
+    : { state: 'UNLICENSED', reason: 'INACTIVE', lapse: 'INACTIVE', ...display, anomalies: info };
 }
 
 /** Paid features are allowed by the entitlement alone for LICENSED and TRIAL; UNLICENSED and UNKNOWN never allow them (grace is decided separately). */
