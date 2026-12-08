@@ -819,7 +819,7 @@ if (isMain && !process.env.FT_VERIFY_NO_MAIN) {
         else if (a === '--max-age-days') { opts.maxAgeDays = Number(v); if (!Number.isFinite(opts.maxAgeDays) || opts.maxAgeDays < 0) throw new Error('bad --max-age-days'); }
         else if (a === '--now') { if (!Number.isFinite(Date.parse(v))) throw new Error('bad --now'); opts.now = v; }
       } catch (e) { console.error('CANNOT_READ_OPTION: ' + a + ': ' + e.message); process.exit(2); }
-    } else if (a === '--require-signed') opts.requireSigned = true;
+    } else if (a === '--json') { /* handled above */ } else if (a === '--require-signed') opts.requireSigned = true;
     else if (a === '--require-authentic') { requireAuthentic = true; opts.requireSigned = true; }
     else if (a.startsWith('--') && !FLAGS.includes(a)) { usage = true; break; }
     else if (path === null) path = a; else usage = true;

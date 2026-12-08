@@ -401,7 +401,7 @@ function planFromGate(input: PackV5Input, manifests: ChunkManifest[]): Validatio
   const section = sec.value;
   const enterpriseHash = sha256(packCanonicalJson(section));
   const body: Record<string, Buffer> = {
-    'README.txt': Buffer.from(readmeTextV5(), 'utf8'),
+    'README.txt': Buffer.from(input.coverage ? readmeTextV5().replace('This pack is unsigned.', 'See the format 6 addendum at the end for signing.') + '\n' + READMEV6_ADDENDUM : readmeTextV5(), 'utf8'),
     'evidence.json': Buffer.from(JSON.stringify(evidence, null, 2) + '\n', 'utf8'),
     'report.pdf': renderReport(evidence, evidenceHash, reportExtra(section, enterpriseHash)),
     'enterprise.json': Buffer.from(JSON.stringify(section, null, 2) + '\n', 'utf8'),
@@ -420,7 +420,6 @@ function planFromGate(input: PackV5Input, manifests: ChunkManifest[]): Validatio
     const cm = buildCoverageManifest({ input: cov, section, evidenceHash, enterpriseHash, runContentHash: section.run.contentHash, generatedAtUtc: input.ctx.generatedAtUtc, files: listed });
     body[COVERAGE_MANIFEST_PATH] = Buffer.from(JSON.stringify(cm, null, 2) + '\n', 'utf8');
     body[COVERAGE_SIGNATURE_PATH] = Buffer.from(JSON.stringify(buildCoverageSignatureFile(cm, cov), null, 2) + '\n', 'utf8');
-    body['README.txt'] = Buffer.from(readmeTextV5().replace('This pack is unsigned.', 'See the format 6 addendum at the end for signing.') + '\n' + READMEV6_ADDENDUM, 'utf8');
     listed.length = 0; listed.push(...Object.keys(body).map(path => ({ path, bytes: body[path].length, sha256: sha256(body[path]) })), ...chunkFiles.map(c => ({ path: c.path, bytes: c.bytes, sha256: c.sha256 })));
     listed.sort((a, b) => (a.path < b.path ? -1 : 1));
   }
