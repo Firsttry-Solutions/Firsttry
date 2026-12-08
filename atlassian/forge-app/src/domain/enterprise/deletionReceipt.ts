@@ -81,20 +81,38 @@ export function buildSelectiveDeletionReceipt(i: { before: PopulationCounts; aft
 
 export interface ErasureSummaryItem { status: string; linkRemoved: boolean }
 /** Identity erasure: accepts the per-record erasure result summaries (status + linkRemoved only; ids are never read) and a re-enumeration of the actor link family and of the records still carrying a pseudonym. */
-export function buildIdentityErasureReceipt(i: { results: readonly ErasureSummaryItem[]; linksBefore: number | null; linksAfter: number | null; recordsStillAttributedAfter: number | null; nowMs: number }): DeletionReceipt {
-  const tally: Record<string, number> = {};
+export function buildIdentityErasureReceipt(i: {
+  results: readonly ErasureSummaryItem[]; linksBefore: number | null; linksAfter: number | null; recordsStillAttributedAfter: number | null; nowMs: number;
+  /** R76 B (optional, additive): per-status counts when the per-record results are not kept (a resumable job keeps counters only). */
+  tally?: Readonly<Record<string, number>>;
+  /** Optional: remaining operational-ledger cells naming the erased reference after the operation (null = not enumerable). Omitted = location not reported. */
+  ledgerCellsStillAttributedAfter?: number | null;
+  /** Optional: occurrences of the reference INSIDE hashed record payloads (not erasable without breaking a chain). null = not enumerable. Omitted = location not reported. */
+  payloadReferencesAfter?: number | null;
+  /** Optional: remaining entries of the delegated role-assignment ledger naming the erased reference (null = not enumerable). Omitted = location not reported. */
+  roleEntriesStillAttributedAfter?: number | null;
+  /** Optional: the scope of the request as a closed vocabulary (SELF / LISTED / ALL); the receipt never names an identity. */
+  targetKind?: 'SELF' | 'LISTED' | 'ALL' | 'CLOSED_ACCOUNT';
+}): DeletionReceipt {
+  const tally: Record<string, number> = { ...(i.tally ?? {}) };
   for (const r of i.results) { const s = /^[A-Z_]{1,32}$/.test(r.status) ? r.status : 'INVALID'; tally[s] = (tally[s] ?? 0) + 1; }
   const families: ReceiptFamilyRow[] = Object.keys(tally).sort().map((s) => ({ family: `ERASURE_STATUS:${s}`, before: null, after: tally[s], verdict: 'RETAINED_OUT_OF_SCOPE' as FamilyVerdict }));
   const la = num(i.linksAfter), ra = num(i.recordsStillAttributedAfter);
   families.push({ family: 'ACTOR_LINK', before: num(i.linksBefore), after: la, verdict: la === null ? 'NOT_ENUMERABLE' : la === 0 ? 'EMPTY' : 'REMAINING' });
   families.push({ family: 'RECORDS_STILL_ATTRIBUTED', before: null, after: ra, verdict: ra === null ? 'NOT_ENUMERABLE' : ra === 0 ? 'EMPTY' : 'REMAINING' });
+  if (i.ledgerCellsStillAttributedAfter !== undefined) { const v = num(i.ledgerCellsStillAttributedAfter); families.push({ family: 'LEDGER_CELLS_STILL_ATTRIBUTED', before: null, after: v, verdict: v === null ? 'NOT_ENUMERABLE' : v === 0 ? 'EMPTY' : 'REMAINING' }); }
+  if (i.payloadReferencesAfter !== undefined) { const v = num(i.payloadReferencesAfter); families.push({ family: 'HASHED_PAYLOAD_REFERENCES', before: null, after: v, verdict: v === null ? 'NOT_ENUMERABLE' : v === 0 ? 'EMPTY' : 'RETAINED_OUT_OF_SCOPE' }); }
+  if (i.roleEntriesStillAttributedAfter !== undefined) { const v = num(i.roleEntriesStillAttributedAfter); families.push({ family: 'ROLE_ENTRIES_STILL_ATTRIBUTED', before: null, after: v, verdict: v === null ? 'NOT_ENUMERABLE' : v === 0 ? 'EMPTY' : 'REMAINING' }); }
   const limitations: ReceiptLimitation[] = [];
+  if (i.roleEntriesStillAttributedAfter !== undefined) { const v = num(i.roleEntriesStillAttributedAfter); if (v === null) limitations.push({ code: 'FAMILY_NOT_ENUMERABLE', family: 'ROLE_ENTRIES_STILL_ATTRIBUTED' }); else if (v > 0) limitations.push({ code: 'ROLE_ENTRIES_REMAIN_RERUN_REQUIRED', family: 'ROLE_ENTRIES_STILL_ATTRIBUTED', count: v }); }
+  if (i.ledgerCellsStillAttributedAfter !== undefined) { const v = num(i.ledgerCellsStillAttributedAfter); if (v === null) limitations.push({ code: 'FAMILY_NOT_ENUMERABLE', family: 'LEDGER_CELLS_STILL_ATTRIBUTED' }); else if (v > 0) limitations.push({ code: 'LEDGER_REFERENCES_REMAIN_RERUN_REQUIRED', family: 'LEDGER_CELLS_STILL_ATTRIBUTED', count: v }); }
+  if (i.payloadReferencesAfter !== undefined) { const v = num(i.payloadReferencesAfter); if (v === null) limitations.push({ code: 'FAMILY_NOT_ENUMERABLE', family: 'HASHED_PAYLOAD_REFERENCES' }); else if (v > 0) limitations.push({ code: 'HASHED_PAYLOAD_REFERENCE_NOT_ERASABLE', family: 'HASHED_PAYLOAD_REFERENCES', count: v }); }
   if (la === null) limitations.push({ code: 'FAMILY_NOT_ENUMERABLE', family: 'ACTOR_LINK' }); else if (la > 0) limitations.push({ code: 'LINKS_REMAIN_RERUN_REQUIRED', family: 'ACTOR_LINK', count: la });
   if (ra === null) limitations.push({ code: 'FAMILY_NOT_ENUMERABLE', family: 'RECORDS_STILL_ATTRIBUTED' }); else if (ra > 0) limitations.push({ code: 'RECORDS_REMAIN_ATTRIBUTED_RERUN_REQUIRED', family: 'RECORDS_STILL_ATTRIBUTED', count: ra });
   for (const bad of ['CONFLICT', 'INVALID', 'NOT_FOUND']) if (tally[bad]) limitations.push({ code: `ERASURE_${bad}`, count: tally[bad] });
   const notEnum = limitations.some((l) => l.code === 'FAMILY_NOT_ENUMERABLE');
   const result: ReceiptResult = notEnum ? 'NOT_FULLY_ENUMERATED' : limitations.length > 0 ? 'ERASURE_INCOMPLETE' : 'IDENTITY_ERASURE_VERIFIED';
-  return seal({ schema: DELETION_RECEIPT_SCHEMA, operation: 'IDENTITY_ERASURE', issuedAtUtc: iso(i.nowMs), scope: stableScope({ population: 'ACTOR_ATTRIBUTION', erasureRequests: i.results.length }), result, families, limitations, scopeNotes: ['Erasure unattributes governance records; their content hashes are unchanged by design. Separation-of-duties evidence that depended on the erased pseudonym can no longer be re-derived.'], statements: [...RECEIPT_STATEMENTS] });
+  return seal({ schema: DELETION_RECEIPT_SCHEMA, operation: 'IDENTITY_ERASURE', issuedAtUtc: iso(i.nowMs), scope: stableScope({ population: 'ACTOR_ATTRIBUTION', erasureRequests: Object.values(tally).reduce((a, b) => a + b, 0), ...(i.targetKind ? { target: i.targetKind } : {}) }), result, families, limitations, scopeNotes: ['Erasure unattributes governance records; their content hashes are unchanged by design. Separation-of-duties evidence that depended on the erased pseudonym can no longer be re-derived.'], statements: [...RECEIPT_STATEMENTS] });
 }
 
 export type ReceiptVerification = { ok: true } | { ok: false; code: 'RECEIPT_MALFORMED' | 'RECEIPT_HASH_MISMATCH' };

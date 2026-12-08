@@ -71,7 +71,7 @@ export const ADMIN_IMPLIED_ROLES: readonly (typeof AUTH_ROLE_SLOTS)[number][] = 
  * steps each require their own. R74: SYSTEM_EVALUATE_EXCEPTIONS (governance-by-exception evaluation of stored evidence into the finding ledger) and SYSTEM_GENERATE_BRIEFINGS (management-briefing
  * generation from stored evidence and the ledger) are NARROW: neither implies the other, neither reads Jira or any viewer-restricted data, neither acts as a user. R75: SYSTEM_RECONCILE_REMEDIATION_HISTORY (anchors already-stored remediation link events in the formal history; reads stored ledgers only, no Jira, no viewer data, never binds a person) is equally narrow.
  */
-export const SYSTEM_CAPABILITIES = ['SYSTEM_COLLECT_SCHEDULED', 'SYSTEM_RECONCILE_DRAFTS', 'SYSTEM_EXPIRE_EXCEPTIONS', 'SYSTEM_REEVALUATE', 'SYSTEM_ADVANCE_RECURRENCE', 'SYSTEM_EVALUATE_EXCEPTIONS', 'SYSTEM_GENERATE_BRIEFINGS', 'SYSTEM_RECORD_OBSERVED_VERIFICATION', 'SYSTEM_RECONCILE_REMEDIATION_HISTORY'] as const;
+export const SYSTEM_CAPABILITIES = ['SYSTEM_COLLECT_SCHEDULED', 'SYSTEM_RECONCILE_DRAFTS', 'SYSTEM_EXPIRE_EXCEPTIONS', 'SYSTEM_REEVALUATE', 'SYSTEM_ADVANCE_RECURRENCE', 'SYSTEM_EVALUATE_EXCEPTIONS', 'SYSTEM_GENERATE_BRIEFINGS', 'SYSTEM_RECORD_OBSERVED_VERIFICATION', 'SYSTEM_RECONCILE_REMEDIATION_HISTORY', 'SYSTEM_PRIVACY_MAINTENANCE'] as const;
 export type SystemCapability = typeof SYSTEM_CAPABILITIES[number];
 export const SYSTEM_CONTEXT_SEAL_DOMAIN = 'ft-sysctx:v1';
 export interface SystemContext {

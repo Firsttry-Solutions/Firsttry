@@ -29,7 +29,7 @@ const DAY_MS = 86_400_000;
 
 // ---- policy data -------------------------------------------------------------------------------------------------------------------------------------
 
-export const RETENTION_CLASSES = ['RAW_EVIDENCE_CHUNKS', 'MANIFESTS', 'GOVERNANCE_RECORDS', 'AUDIT_EVENTS', 'ACTOR_REFERENCES', 'WORKING_STATE', 'CONTROL_DATA'] as const;
+export const RETENTION_CLASSES = ['RAW_EVIDENCE_CHUNKS', 'MANIFESTS', 'GOVERNANCE_RECORDS', 'AUDIT_EVENTS', 'ACTOR_REFERENCES', 'WORKING_STATE', 'CONTROL_DATA', 'ERASURE_CONTROL'] as const;
 export type RetentionClassId = typeof RETENTION_CLASSES[number];
 
 export interface RetentionClassPolicy {
@@ -65,6 +65,8 @@ export const RETENTION_POLICY: Readonly<Record<RetentionClassId, RetentionClassP
     keyFamilies: ['ACTOR_LINK'], personalData: 'PSEUDONYM_INSIDE_RECORDS', extendsPersonalDataRetention: false, deletion: 'With the carrying record by TTL; with the installation data on request. A single person cannot be erased without an identity to recompute from (privacy assessment DE-01).' }),
   WORKING_STATE: cls({ id: 'WORKING_STATE', description: 'Collection job records of the collection plane (control data, never evidence).', defaultDays: 90, maxDays: 90, configurableWithinAuditPeriod: false,
     keyFamilies: ['JOB_ENTITY'], personalData: 'NONE', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
+  ERASURE_CONTROL: cls({ id: 'ERASURE_CONTROL', description: 'R76 identity-erasure control cell: pending confirmation, the open erasure job (holds the pseudonym being erased until the job is verified and closed) and a count-only tombstone of the last job.', defaultDays: 90, maxDays: 90, configurableWithinAuditPeriod: false,
+    keyFamilies: ['ERASURE_JOB'], personalData: 'PSEUDONYM_INSIDE_RECORDS', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
   CONTROL_DATA: cls({ id: 'CONTROL_DATA', description: 'Installation control record and kill-switch flags: never expire (an expiry would re-enable what an administrator disabled).', defaultDays: null, maxDays: null, configurableWithinAuditPeriod: false,
     keyFamilies: ['CONTROL_RECORD'], personalData: 'NONE', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
 });
@@ -76,7 +78,7 @@ export const RETENTION_CLASS_OF_FAMILY: Readonly<Record<KeyFamilyId, RetentionCl
   CAMPAIGN: 'GOVERNANCE_RECORDS', REVIEW_ITEM: 'GOVERNANCE_RECORDS', TEMPLATE: 'GOVERNANCE_RECORDS', DECISION: 'GOVERNANCE_RECORDS', APPROVAL: 'GOVERNANCE_RECORDS', EXCEPTION: 'GOVERNANCE_RECORDS',
   REMEDIATION: 'GOVERNANCE_RECORDS', VERIFICATION: 'GOVERNANCE_RECORDS', POLICY_VERSION: 'GOVERNANCE_RECORDS', POLICY_EVAL: 'GOVERNANCE_RECORDS', LINEAGE_HEAD: 'GOVERNANCE_RECORDS',
   SCHEDULE_RUN: 'AUDIT_EVENTS', HISTORY_PAGE: 'AUDIT_EVENTS', HISTORY_INDEX: 'AUDIT_EVENTS', ENTITLEMENT_OBSERVATION: 'AUDIT_EVENTS',
-  JOB_ENTITY: 'WORKING_STATE', CONTROL_RECORD: 'CONTROL_DATA', ACTOR_LINK: 'ACTOR_REFERENCES', EXCEPTION_LEDGER: 'GOVERNANCE_RECORDS', REMEDIATION_LINK: 'GOVERNANCE_RECORDS',
+  JOB_ENTITY: 'WORKING_STATE', CONTROL_RECORD: 'CONTROL_DATA', ACTOR_LINK: 'ACTOR_REFERENCES', ERASURE_JOB: 'ERASURE_CONTROL', EXCEPTION_LEDGER: 'GOVERNANCE_RECORDS', REMEDIATION_LINK: 'GOVERNANCE_RECORDS',
 });
 
 /** The windows the classifier needs (`runKeys.RetentionPolicy` is the unrelated sweep input). `auditDays` is the configured audit period (<= 365, the KVS TTL ceiling). */

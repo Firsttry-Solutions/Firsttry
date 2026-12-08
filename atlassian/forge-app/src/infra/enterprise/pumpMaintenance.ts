@@ -47,6 +47,8 @@ export interface PumpMaintenancePorts {
   readonly kv: KvStore; readonly clock: Clock; readonly entitlement: EntitlementState; readonly system: SystemAuthority;
   readonly governance: GovernanceStore | null; readonly campaigns: CampaignRecordReader | null;
   readonly evidence?: EvidenceReader;
+  /** R76 B: the privacy maintenance step (resume of an interrupted identity erasure; default-off reporting). Absent: the step is not run. */
+  readonly privacy?: () => Promise<StepBody>;
   /** R75 optional policy / corrective-link ports of the machine-observed verification step (defaults: product defaults, no link ledger). */
   readonly verificationPolicy?: () => Promise<import('../../domain/enterprise/decisions').DecisionConfig | null>;
   readonly hasCorrectiveLink?: (reviewItemId: string) => Promise<boolean>;
@@ -70,6 +72,7 @@ export const PUMP_STEP_TIERS = Object.freeze({
   'D.expireDueExceptions': Object.freeze({ capability: 'SYSTEM_EXPIRE_EXCEPTIONS', tier: 'FREE_FLOOR' }),                 // an expired exception must stop suppressing: consistency of existing records
   'D.reevaluateAfterCollection': Object.freeze({ capability: 'SYSTEM_REEVALUATE', tier: 'PAID' }),                          // evaluation of verified outcomes against new evidence
   'H.reconcileRemediationHistory': Object.freeze({ capability: 'SYSTEM_RECONCILE_REMEDIATION_HISTORY', tier: 'FREE_FLOOR' }), // integrity healing of existing history, no Jira, no new judgement
+  'P.privacyMaintenance': Object.freeze({ capability: 'SYSTEM_PRIVACY_MAINTENANCE', tier: 'FREE_FLOOR' }),                 // R76 B: resume an interrupted identity erasure; default-off reporting poll. Never licence-gated
   'V.recordObservedVerification': Object.freeze({ capability: 'SYSTEM_RECORD_OBSERVED_VERIFICATION', tier: 'PAID' }),
   'E.evaluateExceptions': Object.freeze({ capability: 'SYSTEM_EVALUATE_EXCEPTIONS', tier: 'PAID' }),
   'B.generateBriefings': Object.freeze({ capability: 'SYSTEM_GENERATE_BRIEFINGS', tier: 'PAID' }),
@@ -153,6 +156,7 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
     try { const r = await reconcileDrafts({ kv: p.kv, fence: lease.fence, chain: createChainPort({ clock: p.clock }), clock: p.clock }, { leaseWindowMs: p.leaseWindowMs ?? 600_000 }); return `scanned=${r.scanned} finished=${r.finished} abandoned=${r.abandoned}`; }
     finally { await lease.release(); }
   }));
+  if (p.privacy) { const priv = p.privacy; out.push(await step('P.privacyMaintenance', p, () => priv())); }   // R76 B: FREE_FLOOR, before every paid step, runs on a lapse
   // order: A, D (exceptions, re-evaluation), H (history anchoring, needs only governance), V (auto verification), E, B, C
   const historyStep = async (): Promise<void> => { if (p.governance) { const g = p.governance; out.push(await step('H.reconcileRemediationHistory', p, () => reconcileHistoryStep({ kv: p.kv, governance: g, clock: p.clock }))); } };
   if (p.governance && p.campaigns) {

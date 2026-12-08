@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-19 elements. Classification: MCB 10, NON_BLOCKING 9.
+20 elements. Classification: MCB 11, NON_BLOCKING 9.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -47,6 +47,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-18 | Governance-by-exception ledger (R72): finding ledger buckets, run manifests, latest-run outputs, human escalation records | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-19 | Remediation link ledger (R72): Jira issue ids linked to a finding, bounded status-category snapshots, resolution events | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-20 | Deletion receipt (R76): counts-only, content-hashed record of what a deletion or erasure did | NOT_STORED | NON_BLOCKING | ADMINISTRATOR |
+| DE-21 | Identity-erasure control cell (R76 B): pending confirmation, open erasure job, last-job tombstone | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
 
@@ -313,4 +314,18 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Who can read: The authorised administrator who ran the deletion.
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Only as the file the administrator downloads. The content hash detects later alteration; it is not a signature and does not prove platform-level deletion.
+
+## DE-21 Identity-erasure control cell (R76 B): pending confirmation, open erasure job, last-job tombstone
+
+- What it is: ONE compare-and-set cell: (a) a pending confirmation: a hash that binds the single-use token to the administrator (no account id), an absolute expiry and the target kind (SELF, LISTED with an opaque selector, ALL); (b) while a job is open: the target pseudonym (needed to resume), the phase, a list cursor, round and counters, a lease time; (c) the last completed job as a count-only tombstone (hash of the token, time, outcome, counters). When a job closes the cell is rewritten WITHOUT the pseudonym.
+- Personal data: UNRESOLVED_PSEUDONYM
+- Classification: MCB. Condition: The pseudonym exists in this cell only between the administrator's confirmation and the verified end of that erasure (minutes, normally one invocation; an interrupted job keeps it until resumed or the 90-day TTL expires). It is the same pseudonym DE-17 stores; no account id, name or e-mail is stored. The administrator never types an identity: SELF is derived from the trusted server context, LISTED is an opaque selector, ALL needs none.
+- Key families: ERASURE_JOB
+- Where stored: KVS family ERASURE_JOB (ft:gov:v1:erj:current), one cell in the governance entity written by compare-and-set.
+- Retention: Raw class (90 days) through the TTL of the entity cell; a completed job leaves only the count-only tombstone, replaced by the next job. Removed by delete-all.
+- Deletion: Covered by delete-all: ERASURE_JOB is in GOVERNANCE_ENTITY_PREFIXES, so the deletion tool enumerates and deleted it with the rest (proven with test doubles; not yet proven on a hosted installation).
+- Export: Never exported. The erasure receipt (DE-20) is returned to the administrator and carries counts only.
+- Who can read: Server code only; the administrator sees counts, labels ("Actor N") and opaque selectors, never a pseudonym.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
 

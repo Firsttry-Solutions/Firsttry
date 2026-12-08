@@ -18,6 +18,8 @@ import type { GovernanceStore } from '../domain/enterprise/decisions/ports';
 import { currentVerificationPolicy } from '../infra/enterprise/verificationPolicy';
 import { createCorrectiveLinkPort } from '../infra/enterprise/correctiveLinkPort';
 import { remediationSubjectOf } from '../infra/enterprise/remediationSubject';
+import { privacyMaintenanceStep } from '../infra/enterprise/privacyMaintenanceStep';
+import { createActorLinkStore } from '../infra/enterprise/actorLinkStore';
 
 export function createScheduledHandler(portsFor: (context: unknown) => CollectionPorts, maintenanceFor?: (ports: CollectionPorts, context: unknown) => ((entitlement: EntitlementState) => Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>)) {
   return async (_event: unknown, context: unknown) => {
@@ -41,7 +43,8 @@ export const composeMaintenance = (ports: CollectionPorts, context: unknown, gov
   const sealer = createInvocationSealer(createEphemeralSealingKeyProvider({ bytes: (n: number) => Uint8Array.from(randomBytes(n)) }));   // per-invocation CSPRNG key; nothing persisted
   const system = createSystemAuthority({ sealer, tenantId: normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext), invocationId: sealer.seal('invocation-id:v1').slice(0, 32), clock: ports.clock });
   const campaigns = createCampaignKv(ports.kv);
-  return runPumpMaintenance({ system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, verificationPolicy: currentVerificationPolicy, hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
+  const privacy = () => privacyMaintenanceStep({ erasure: { store: governance, kv: ports.kv, links: createActorLinkStore(ports.kv), clock: ports.clock, random: (n: number) => Uint8Array.from(randomBytes(n)) } });   // R76 B: FREE_FLOOR resume of an interrupted identity erasure
+  return runPumpMaintenance({ privacy, system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, verificationPolicy: currentVerificationPolicy, hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
 };
 const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: kvs as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
 

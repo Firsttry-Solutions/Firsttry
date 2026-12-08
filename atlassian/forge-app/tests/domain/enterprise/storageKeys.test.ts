@@ -50,7 +50,7 @@ describe('family registry', () => {
     for (const id of FAMILY_IDS) expect(KEY_FAMILIES[id].prefix).not.toMatch(/cloud|tenant|install|site|org/i);
   });
   it('transient run checkpoints and raw dataset chunks are the raw class; every durable governance record, manifest and history page is the audit-period class', () => {
-    const RAW = ['RUN_CHECKPOINT', 'DATASET_CHUNK', 'JOB_ENTITY'];
+    const RAW = ['RUN_CHECKPOINT', 'DATASET_CHUNK', 'JOB_ENTITY', 'ERASURE_JOB'];
     for (const id of FAMILY_IDS) expect(KEY_FAMILIES[id].ttlClass, id).toBe(id === 'CONTROL_RECORD' ? 'CONTROL_NO_EXPIRY' : RAW.includes(id) ? 'RAW_90D' : 'AUDIT_PERIOD_MAX_365D');
   });
 });

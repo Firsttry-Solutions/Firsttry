@@ -19,10 +19,17 @@ export interface SecretPort {
 }
 const HEX = /^[0-9a-f]{64}$/;
 
-export interface PreparedSecretProvider extends InstallActorSecretProvider { prepare(): Promise<void> }
+export interface PreparedSecretProvider extends InstallActorSecretProvider { prepare(): Promise<void>; /** R76: loads an EXISTING secret only (never creates one). false = there is none, so no pseudonym was ever derived under it. */ prepareExisting(): Promise<boolean> }
 export function createInstallSecretProvider(port: SecretPort, random: RandomPort): PreparedSecretProvider {
   let secret: string | null = null;
   return {
+    async prepareExisting() {
+      secret = null;
+      const v = await port.get(INSTALL_SECRET_KEY);
+      if (v === undefined || v === null) return false;
+      if (typeof v !== 'string' || !HEX.test(v)) throw new Error('SECRET_UNAVAILABLE');
+      secret = v; return true;
+    },
     async prepare() {
       secret = null;
       let v = await port.get(INSTALL_SECRET_KEY);

@@ -1693,6 +1693,46 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   del.appendChild(delStatus);
   container.appendChild(del);
 
+  // Privacy: erase person attribution (administrators only; the server enforces this). Independent of the paid subscription. Handlers are attached by main.ts (privacyErasure.ts); this module only builds DOM.
+  const priv = document.createElement("details");
+  priv.className = "l0-privacy-erasure";
+  priv.style.cssText = "margin-top:16px;font-size:13px;";
+  const privSummary = document.createElement("summary");
+  privSummary.textContent = "Privacy: erase person attribution";
+  priv.appendChild(privSummary);
+  const privText = document.createElement("p");
+  privText.textContent = "FirstTry can record who made a governance decision as an anonymous reference (a pseudonym), never a name or e-mail address. A Jira administrator can erase that attribution for their own references, for one listed actor, or for everyone. Records and their evidence hashes stay valid; they become unattributed. A new scan then checks that nothing remains and you can download a receipt (counts only; the app keeps no copy). This works without a paid subscription.";
+  priv.appendChild(privText);
+  const privTarget = document.createElement("select");
+  privTarget.id = "ft-erase-target";
+  privTarget.setAttribute("aria-label", "Whose attribution to erase");
+  for (const [v, t] of [["SELF", "My own attribution"], ["ALL", "Everyone's attribution"]]) { const o = document.createElement("option"); o.value = v; o.textContent = t; privTarget.appendChild(o); }
+  priv.appendChild(privTarget);
+  const privList = document.createElement("button");
+  privList.type = "button"; privList.id = "ft-erase-list-btn"; privList.textContent = "List actors";
+  priv.appendChild(privList);
+  const privPreview = document.createElement("button");
+  privPreview.type = "button"; privPreview.id = "ft-erase-preview-btn"; privPreview.textContent = "Review what will be erased";
+  priv.appendChild(privPreview);
+  const privInput = document.createElement("input");
+  privInput.type = "text"; privInput.id = "ft-erase-confirm-input"; privInput.setAttribute("aria-label", "Type ERASE to confirm"); privInput.placeholder = "Type ERASE"; privInput.autocomplete = "off"; privInput.hidden = true;
+  priv.appendChild(privInput);
+  const privConfirm = document.createElement("button");
+  privConfirm.type = "button"; privConfirm.id = "ft-erase-confirm-btn"; privConfirm.textContent = "Erase attribution"; privConfirm.hidden = true;
+  priv.appendChild(privConfirm);
+  const privResume = document.createElement("button");
+  privResume.type = "button"; privResume.id = "ft-erase-resume-btn"; privResume.textContent = "Resume erasure"; privResume.hidden = true;
+  priv.appendChild(privResume);
+  const privReceipt = document.createElement("button");
+  privReceipt.type = "button"; privReceipt.id = "ft-erase-receipt-btn"; privReceipt.textContent = "Download receipt"; privReceipt.hidden = true;
+  priv.appendChild(privReceipt);
+  const privStatus = document.createElement("p");
+  privStatus.id = "ft-erase-status";
+  privStatus.setAttribute("role", "status");
+  privStatus.setAttribute("aria-live", "polite");
+  priv.appendChild(privStatus);
+  container.appendChild(priv);
+
   // Support footer - always visible in all states
   const footer = document.createElement("div");
   footer.className = "l0-dashboard-footer";
