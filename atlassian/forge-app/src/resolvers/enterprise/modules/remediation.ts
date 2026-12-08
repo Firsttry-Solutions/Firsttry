@@ -31,6 +31,8 @@ import { createActorLinkStore } from '../../../infra/enterprise/actorLinkStore';
 import { readHumanVerificationList, type HumanVerificationItem } from '../../../infra/enterprise/autoVerificationStep';
 import { latestCommittedRun } from '../../../infra/enterprise/pumpMaintenance';
 import { currentVerificationPolicy } from '../../../infra/enterprise/verificationPolicy';
+import { resolveVerificationPolicy } from '../../../infra/enterprise/customerVerificationPolicy';
+import { policySummary } from '../../../domain/enterprise/verificationPolicy';
 import { findingScopeOf, resourceTermsOf, remediationSubjectOf } from '../../../infra/enterprise/remediationSubject';
 export { remediationSubjectOf };
 import { createCorrectiveLinkPort } from '../../../infra/enterprise/correctiveLinkPort';
@@ -180,9 +182,11 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
    * budget, is never listed and never counted (no restricted information leaves). Incomplete enumeration is stated. The action is the existing ft_submitVerification_v1 (authorised again by the server).
    */
   const HV_PROJECT_CHECKS = 20;
-  async function humanVerificationFor(d: EnterpriseDeps, request: unknown): Promise<Envelope> {
+  async function humanVerificationFor(d: EnterpriseDeps, request: unknown, call?: EnterpriseCall): Promise<Envelope> {
     const governance = d.governance ?? unwired('governance'); const campaigns = readThrough(d.campaigns ?? unwired('campaigns'));
-    const read = await readHumanVerificationList({ kv: d.kv, clock: d.clock, governance, campaigns, policy: currentVerificationPolicy, latestRun: () => latestCommittedRun(d.kv), hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
+    const viewer = call?.attribution?.persistable ? call.attribution.storedActor : undefined;   // R76b: THIS viewer's own independence is assessed; nobody else's identity is returned
+    const effective = await resolveVerificationPolicy(d.kv);
+    const read = await readHumanVerificationList({ kv: d.kv, clock: d.clock, governance, campaigns, ...(viewer ? { viewer } : {}), policy: () => currentVerificationPolicy(d.kv), latestRun: () => latestCommittedRun(d.kv), hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
     const reasons = new Set(read.incompleteReasons);
     const reader = provider(request, d, { maxRequests: HV_PROJECT_CHECKS + 2 }); const visible = new Map<string, boolean>(); let checks = 0;
     const canSee = async (projectId: string): Promise<boolean> => {
@@ -194,7 +198,7 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
     };
     const items: HumanVerificationItem[] = []; for (const it of read.items) if (await canSee(it.projectId)) items.push(it);
     const incomplete = reasons.size > 0;
-    return { heading: 'Decisions awaiting independent verification', items, shown: items.length, total: items.length, incomplete, incompleteReasons: [...reasons].sort(),
+    return { heading: 'Decisions awaiting independent verification', policy: { source: effective.source, version: effective.version, summary: policySummary(effective.source, effective.version), fallbackReason: effective.fallbackReason }, items, shown: items.length, total: items.length, incomplete, incompleteReasons: [...reasons].sort(),
       note: incomplete ? 'This list may be incomplete; the count is a lower bound.' : 'FirstTry observed these corrections in stored evidence. A machine observation is not an independent attestation: only the final decision is yours.' };
   }
   const discover: EnterpriseHandler = async (request, call) => {
@@ -204,7 +208,7 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
       if (p.reviewItemId !== undefined || p.cursor !== undefined || (p.page !== undefined && typeof p.page !== 'string')) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
       const b = build(d, request, call, { maxRequests: LIST_VIEW_REQUESTS });
       const env = envelope(d, await b.svc.list(b.auth, { cursor: typeof p.page === 'string' ? p.page : null }), 'campaign');
-      if (env.ok === true && p.page === undefined) { const dd = env.data as Record<string, unknown>; dd.humanVerification = await humanVerificationFor(d, request).catch(() => ({ heading: 'Decisions awaiting independent verification', items: [], shown: 0, total: 0, incomplete: true, incompleteReasons: ['LIST_UNAVAILABLE'], note: 'This list could not be read now.' })); }
+      if (env.ok === true && p.page === undefined) { const dd = env.data as Record<string, unknown>; dd.humanVerification = await humanVerificationFor(d, request, call).catch(() => ({ heading: 'Decisions awaiting independent verification', items: [], shown: 0, total: 0, incomplete: true, incompleteReasons: ['LIST_UNAVAILABLE'], note: 'This list could not be read now.' })); }
       return env;
     }
     if (p.list !== undefined || p.page !== undefined) return refuse(d, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);

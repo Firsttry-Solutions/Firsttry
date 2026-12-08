@@ -48,11 +48,11 @@ describe('sharded verification, regression and run comparison', () => {
     const original = schemesOf(a).map((sc) => sc.permissions.slice());
     for (const sc of schemesOf(a)) sc.permissions = sc.permissions.filter((p: any) => !(p.holder?.type === 'anyone'));
     const run2 = await s.collectAgain('regr-collect-0002'); expect(run2).not.toBe(s.run1);
-    const v = await g('ft_submitVerification_v1', 'remmgr', { reviewItemId: itemId, candidateSnapshotId: run2 });
+    const v = await g('ft_submitVerification_v1', 'verifier', { reviewItemId: itemId, candidateSnapshotId: run2 });
     expect(v, JSON.stringify(v).slice(0, 400)).toMatchObject({ ok: true }); expect(JSON.stringify(v)).toMatch(/VERIFIED/);
     schemesOf(a).forEach((sc, i) => { sc.permissions = original[i]; });
     const run3 = await s.collectAgain('regr-collect-0003');
-    const r = await g('ft_submitVerification_v1', 'remmgr', { reviewItemId: itemId, candidateSnapshotId: run3 });
+    const r = await g('ft_submitVerification_v1', 'verifier', { reviewItemId: itemId, candidateSnapshotId: run3 });
     expect(JSON.stringify(r)).toMatch(/REGRESSED|STILL_PRESENT/);
     const st = (await a.call('ft_getItemStatus_v1', { reviewItemId: itemId }, who('admin'))).data;
     expect(st.riskStatus).not.toBe('RESOLVED_VERIFIED');
@@ -68,7 +68,7 @@ describe('sharded verification, regression and run comparison', () => {
     const t = (a.rt.world as any).tenant; const other = t.projects.find((p: any) => String(p.id) !== String(projectId)).key as string;
     a.rt.world.jira.setTenant(mutateTenant(t, [{ kind: 'hideProject', key: other }]));
     const run2 = await s.collectAgain('regr-collect-0002');
-    const v = await g('ft_submitVerification_v1', 'remmgr', { reviewItemId: itemId, candidateSnapshotId: run2 });
+    const v = await g('ft_submitVerification_v1', 'verifier', { reviewItemId: itemId, candidateSnapshotId: run2 });
     expect(JSON.stringify(v)).toMatch(/NOT_VERIFIABLE|COVERAGE_INCOMPLETE/);
     const st = (await a.call('ft_getItemStatus_v1', { reviewItemId: itemId }, who('admin'))).data;
     expect(st.riskStatus).not.toBe('RESOLVED_VERIFIED'); expect(JSON.stringify(st)).not.toMatch(/"outcome":"VERIFIED_RESOLVED"/);
@@ -79,7 +79,7 @@ describe('sharded verification, regression and run comparison', () => {
     const original = schemesOf(a).map((sc) => sc.permissions.slice());
     for (const sc of schemesOf(a)) sc.permissions = sc.permissions.filter((p: any) => !(p.holder?.type === 'anyone'));
     const run2 = await s.collectAgain('regr-collect-0002');
-    expect(JSON.stringify(await g('ft_submitVerification_v1', 'remmgr', { reviewItemId: itemId, candidateSnapshotId: run2 }))).toMatch(/VERIFIED/);
+    expect(JSON.stringify(await g('ft_submitVerification_v1', 'verifier', { reviewItemId: itemId, candidateSnapshotId: run2 }))).toMatch(/VERIFIED/);
     schemesOf(a).forEach((sc, i) => { sc.permissions = original[i]; });
     const run3 = await s.collectAgain('regr-collect-0003');   // the finding is back; nobody submits a verification
     const run = await latestCommittedRun(a.rt.kv); expect(run, 'the pump finds the newest committed SHARDED run').toMatchObject({ runId: run3, snapshotId: run3 });
@@ -92,7 +92,7 @@ describe('sharded verification, regression and run comparison', () => {
   }, 300000);
 
   const fix = (a: any) => { for (const sc of schemesOf(a)) sc.permissions = sc.permissions.filter((p: any) => !(p.holder?.type === 'anyone')); };
-  const verdict = async (s: any, candidate: string) => JSON.stringify(await s.g('ft_submitVerification_v1', 'remmgr', { reviewItemId: s.itemId, candidateSnapshotId: candidate }));
+  const verdict = async (s: any, candidate: string) => JSON.stringify(await s.g('ft_submitVerification_v1', 'verifier', { reviewItemId: s.itemId, candidateSnapshotId: candidate }));
   const notResolved = async (s: any) => { const st = (await s.a.call('ft_getItemStatus_v1', { reviewItemId: s.itemId }, who('admin'))).data; expect(st.riskStatus).not.toBe('RESOLVED_VERIFIED'); return st; };
 
   it('D: lost visibility is not resolution: when the item project is hidden from the app in the next run, the item is NOT_VISIBLE or NOT_VERIFIABLE, never resolved', async () => {
@@ -147,7 +147,7 @@ describe('sharded verification, regression and run comparison', () => {
     const s = await setup(); const { a, g, itemId } = s;
     const original = schemesOf(a).map((sc) => sc.permissions.slice());
     fix(a); const run2 = await s.collectAgain('regr-collect-0002');
-    expect(JSON.stringify(await g('ft_submitVerification_v1', 'remmgr', { reviewItemId: itemId, candidateSnapshotId: run2 }))).toMatch(/VERIFIED/);
+    expect(JSON.stringify(await g('ft_submitVerification_v1', 'verifier', { reviewItemId: itemId, candidateSnapshotId: run2 }))).toMatch(/VERIFIED/);
     schemesOf(a).forEach((sc, i) => { sc.permissions = original[i]; });
     await s.collectAgain('regr-collect-0003');
     expect(await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true }, who('admin'))).toMatchObject({ ok: true });

@@ -13,6 +13,7 @@
  * R67 SYSTEM authority: each step requires its OWN system capability (SYSTEM_RECONCILE_DRAFTS, SYSTEM_EXPIRE_EXCEPTIONS, SYSTEM_REEVALUATE, SYSTEM_EVALUATE_EXCEPTIONS, SYSTEM_GENERATE_BRIEFINGS, SYSTEM_RECONCILE_REMEDIATION_HISTORY, SYSTEM_ADVANCE_RECURRENCE) from a sealed
  * SystemContext issued for this invocation (no user, no asUser, no administrator check, no human capability); a step without it is reported FAILED and does not run.
  */
+import { policySummary } from '../../domain/enterprise/verificationPolicy/text';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { AuthSealer, AuthVerifier, Clock, EntitlementState, SystemCapability } from '../../domain/enterprise/sharedContracts';
 import { SYSTEM_CAPABILITIES } from '../../domain/enterprise/sharedContracts';
@@ -186,9 +187,10 @@ function humanVerificationReader(i: { kv: KvStore; clock: Clock; governance: Gov
   return {
     async needed() {
       const r = await readHumanVerificationList({ kv: i.kv, clock: i.clock, governance: i.governance, campaigns: i.campaigns, latestRun: () => latestCommittedRun(i.kv), ...(i.policy ? { policy: i.policy } : {}), ...(i.hasCorrectiveLink ? { hasCorrectiveLink: i.hasCorrectiveLink } : {}) });
-      const rows = r.items.filter((x) => x.evidence !== null).map((x) => ({ reviewItemId: x.reviewItemId, projectId: x.projectId, state: x.state, evidence: { recordId: x.evidence!.snapshotId, contentHash: x.evidence!.contentHash }, collectedAtUtc: x.evidence!.collectedAtUtc }));
+      const rows = r.items.filter((x) => x.evidence !== null).map((x) => ({ reviewItemId: x.reviewItemId, projectId: x.projectId, state: x.state, evidence: { recordId: x.evidence!.snapshotId, contentHash: x.evidence!.contentHash }, collectedAtUtc: x.evidence!.collectedAtUtc, independenceRequired: x.requirement.independenceRequired, whyIndependent: x.whyIndependent }));
       const noEvidence = r.items.length - rows.length;
-      return { available: true as const, value: { rows, total: r.total, incomplete: r.incomplete || noEvidence > 0, incompleteReasons: noEvidence > 0 ? [...r.incompleteReasons, 'EVIDENCE_REFERENCE_MISSING'].sort() : r.incompleteReasons } };
+      const eff = i.policy ? await i.policy() : null; const pref = eff?.verificationAttestation?.policyRef;
+      return { available: true as const, value: { ...(pref ? { policySummary: policySummary(pref.source, pref.version) } : {}), rows, total: r.total, incomplete: r.incomplete || noEvidence > 0, incompleteReasons: noEvidence > 0 ? [...r.incompleteReasons, 'EVIDENCE_REFERENCE_MISSING'].sort() : r.incompleteReasons } };
     },
   };
 }

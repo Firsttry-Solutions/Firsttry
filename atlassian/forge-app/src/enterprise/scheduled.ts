@@ -48,7 +48,7 @@ export const composeMaintenance = (ports: CollectionPorts, context: unknown, gov
   const system = createSystemAuthority({ sealer, tenantId: normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext), invocationId: sealer.seal('invocation-id:v1').slice(0, 32), clock: ports.clock });
   const campaigns = createCampaignKv(ports.kv);
   const privacy = () => privacyMaintenanceStep({ erasure: { store: governance, kv: ports.kv, links: createActorLinkStore(ports.kv), clock: ports.clock, random: (n: number) => Uint8Array.from(randomBytes(n)) } });   // R76 B: FREE_FLOOR resume of an interrupted identity erasure
-  return runPumpMaintenance({ privacy, system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, verificationPolicy: currentVerificationPolicy, hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
+  return runPumpMaintenance({ privacy, system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, verificationPolicy: () => currentVerificationPolicy(ports.kv), hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
 };
 const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }));
 
