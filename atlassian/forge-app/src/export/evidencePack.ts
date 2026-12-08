@@ -51,7 +51,7 @@ export function buildEvidenceDocument(snapshot: any, ctx: PackContext) {
     : { status: 'NOT_EVALUATED', reason: 'SNAPSHOT_PREDATES_ACCESS_GRANTS', schemesRead: 0, projectsEvaluated: 0, projectsFailed: 0, jiraCalls: 0, projects: [], groupProjectAccess: [], findings: [], limitations: [] };
   const grantsOk = g.status === 'EVALUATED' || g.status === 'PARTIAL';
   const observations: Array<{ id: string; severity: 'INFO' | 'ATTENTION'; text: string }> = [];
-  for (const f of g.findings as any[]) observations.push({ id: f.id, severity: f.severity === 'HIGH' || f.severity === 'MEDIUM' ? 'ATTENTION' : 'INFO', text: `${f.title}: ${f.detected}` });
+  for (const f of g.findings as any[]) observations.push({ id: f.id, severity: f.severity === 'CRITICAL' || f.severity === 'HIGH' || f.severity === 'MEDIUM' ? 'ATTENTION' : 'INFO', text: `${f.title}: ${f.detected}` });
   if (!covComplete) observations.push({
     id: legacy ? 'COVERAGE_LEGACY_ASSERTED' : 'COVERAGE_NOT_COMPLETE', severity: 'ATTENTION',
     text: (legacy ? LEGACY_STATEMENT + '. ' : `Coverage is ${cov.overall}, not COMPLETE: ${describeIncomplete(cov).join(' ')} `) + 'Absence of findings is not an all-clear for the parts that were not read.',

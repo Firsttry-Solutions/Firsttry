@@ -3,6 +3,7 @@
  * resumable tranches (no 1,500-key cap), removal is PROVEN only when a listing shows nothing left, TTL classes are assigned per family, retention sweeps
  * are planned from an injected clock, and legacy single-value snapshots are included in deletion/retention but never migrated.
  */
+import { priorityShardKey } from '../../../../src/domain/enterprise/campaigns/priorityIndex';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -49,6 +50,7 @@ async function populated(w = mkWorld()) {
     await kv.set(actorLinkKey('dec_' + 'a'.repeat(32)), { stub: 'actor link' }, ttl);
     await kv.set(exlHeadKey(), { stub: 'exception ledger head' }, ttl);
     await kv.set(remediationLinkKey('rvw_' + 'a'.repeat(32)), { stub: 'remediation link ledger' }, ttl);
+    await kv.set(priorityShardKey('cmp_' + 'a'.repeat(32), 0), { stub: 'campaign priority index shard' }, ttl);   // R76
     await kv.set(entitlementObservationKey(), { stub: 'lapse memory (reserved family)' }, ttl);
     await kv.set(controlRecordKey('installation'), { stub: 'installation control (no ttl)' });
     await kv.set(controlRecordKey('flags'), { stub: 'flags (no ttl)' });

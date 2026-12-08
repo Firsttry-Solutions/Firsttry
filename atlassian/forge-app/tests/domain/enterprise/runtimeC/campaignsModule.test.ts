@@ -272,8 +272,8 @@ describe('integrity and storage', () => {
     const physical = rt.world.kvs.rawKeys('ft:gov:v1:');
     const en = await enumerateInstallationKeys(rt.kv); en.keys = en.keys.filter(k => k.key.startsWith('ft:gov:v1:'));
     expect(en.keys.map(k => k.key).sort()).toEqual(physical);
-    expect(new Set(en.keys.map(k => k.familyId))).toEqual(new Set(['CAMPAIGN', 'REVIEW_ITEM', 'LINEAGE_HEAD', 'TEMPLATE']));
-    for (const f of ['CAMPAIGN', 'REVIEW_ITEM', 'LINEAGE_HEAD', 'TEMPLATE']) expect(DELETION_COVERAGE.find(r => r.familyId === f)).toMatchObject({ coveredByPurePlanner: true });
+    expect(new Set(en.keys.map(k => k.familyId))).toEqual(new Set(['CAMPAIGN', 'REVIEW_ITEM', 'LINEAGE_HEAD', 'TEMPLATE', 'CAMPAIGN_PRIORITY_INDEX']));   // R76: the priority index shard family
+    for (const f of ['CAMPAIGN', 'REVIEW_ITEM', 'LINEAGE_HEAD', 'TEMPLATE', 'CAMPAIGN_PRIORITY_INDEX']) expect(DELETION_COVERAGE.find(r => r.familyId === f)).toMatchObject({ coveredByPurePlanner: true });
     for (const k of en.keys) await rt.kv.delete(k.key);
     expect(rt.world.kvs.rawKeys('ft:gov:v1:')).toEqual([]);
     expect((await rt.call(K.get, { campaignId: id })).code).toBe('CAMPAIGN_NOT_FOUND');

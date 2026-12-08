@@ -27,6 +27,7 @@ import {
   itemRootId, campaignRootId, type CampaignInstancePayload, type CampaignPeriod,
 } from './payloads';
 import { MAX_APPROVERS } from './payloads';
+import { buildShard, chunkOfIndex, priorityEntryOf, priorityShardKey, PRIORITY_SHARD_SIZE } from './priorityIndex';
 import { resolveScope, validateScope, type ScopeResolution } from './scope';
 import { computeProgress, effectiveDueUtc, isItemOverdue, itemStatusOf, planTransition, type CampaignProgress, type TransitionRequest } from './stateMachine';
 import { instanceWindow, nextInstanceToCreate, seriesCampaignKey } from './recurrence';
@@ -301,6 +302,7 @@ export function createCampaignService(deps: ServiceDeps) {
     const byRoot = new Map(res.value.items.map(i => [itemRootId(c.rootRecordId, i.itemKey), i]));
     const from = cur.head.materialized, to = Math.min(total, from + batchSize);
     const now = nowUtc();
+    const shardEntries: ReturnType<typeof priorityEntryOf>[] = [];
     for (let n = from; n < to; n++) {
       const resolved = byRoot.get(c.itemRecordIds[n]);
       if (!resolved) return fail1('RESOLUTION_DIFFERS_FROM_CAMPAIGN');
@@ -314,12 +316,15 @@ export function createCampaignService(deps: ServiceDeps) {
         if (!ex || itemPayloadOf(ex).creationFingerprint !== itemPayloadOf(rec).creationFingerprint) return fail1('STORAGE_CORRUPT:ITEM_RECORD_DIFFERS');
         landedItem = ex;      // a crash between the record and its head: the stored record is authoritative (a rebuilt one has a new createdAt, so a new hash)
       }
+      shardEntries.push(priorityEntryOf(itemPayloadOf(landedItem)));
       const headOk = await deps.kv.createIfAbsent(lineageHeadKey('REVIEW_ITEM', rec.recordId), headText({ recordId: landedItem.recordId, contentHash: landedItem.contentHash, seq: 1 }));
       if (!headOk) {
         const li = await loadItem(rec.recordId);   // an existing head (earlier attempt, or an already-assigned item) must resolve to a valid record
         if ('error' in li) return fail1(li.error);
       }
     }
+    // R76: the priority index shard of a FULL aligned chunk, written with the items it describes (create-only; a replay writes the same bytes, an existing shard is left as it is)
+    if (from % PRIORITY_SHARD_SIZE === 0 && to - from === Math.min(PRIORITY_SHARD_SIZE, total - from)) await deps.kv.createIfAbsent(priorityShardKey(c.rootRecordId, chunkOfIndex(from)), buildShard(c.rootRecordId, c.scopeResolution.itemSetHash, chunkOfIndex(from), shardEntries));
     const advanced = await deps.kv.compareAndSet(lineageHeadKey('CAMPAIGN', c.rootRecordId), cur.headText, headText({ ...cur.head, materialized: to }));
     if (!advanced) return fail1('CONFLICT');
     return done({ materialized: to, total, complete: to === total }, [audit({ kind: 'CAMPAIGN_ITEMS_MATERIALIZED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: `campaign:${c.rootRecordId}`, evidence: c.evidence.contentHash, reason: null, discriminator: `upto-${to}` })]);

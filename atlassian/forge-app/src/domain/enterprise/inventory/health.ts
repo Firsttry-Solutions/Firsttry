@@ -59,7 +59,7 @@ export function healthQueue(i: HealthInput): HealthItem[] {
     if (age > STALE_DAYS) q.push({ priority: 'P2', category: 'EVIDENCE', basis: 'OBSERVED', title: `Evidence is ${age} days old`, why: `Older than ${STALE_DAYS} days.`, nextStep: 'Collect again before relying on these views.' });
   }
   const f = i.findingsBySeverity ?? {};
-  const sev: Array<[string, Priority]> = [['HIGH', 'P1'], ['MEDIUM', 'P2'], ['LOW', 'P3']];
+  const sev: Array<[string, Priority]> = [['CRITICAL', 'P1'], ['HIGH', 'P1'], ['MEDIUM', 'P2'], ['LOW', 'P3']];
   for (const [s, p] of sev) if ((f[s] ?? 0) > 0) q.push({ priority: p, category: 'ACCESS', basis: 'OBSERVED', title: `${f[s]} ${s.toLowerCase()}-severity access finding(s)`, why: 'Observed in permission schemes and project roles of the collected projects.', nextStep: 'Open the effective access review; review each finding with its owner.' });
   for (const s of i.sharedSchemes.filter((x) => x.projectCount >= SHARED_SCHEME_MIN_PROJECTS).slice(0, 5)) q.push({ priority: 'P3', category: 'CONFIGURATION', basis: 'OBSERVED', title: `Scheme "${s.name}" is shared by ${s.projectCount} projects`, why: 'A change to this scheme affects all of them.', nextStep: 'Check the impact view before changing it.' });
   if (i.accounts) {

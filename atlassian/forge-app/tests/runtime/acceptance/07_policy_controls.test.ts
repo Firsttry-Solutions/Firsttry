@@ -92,7 +92,7 @@ describe('E06 authored policy as the scheduled-evaluation policy', () => {
     await a.rt.pump(); await a.rt.drain();
     const later = pevs(a).filter((p) => p.runId !== first[0].runId);
     expect(later.length).toBeGreaterThanOrEqual(1);
-    expect(later[0]).toMatchObject({ policyId: 'firsttry-default-risk', policySource: 'DEFAULT', policyFallbackReason: 'SELECTED_POLICY_MISSING_OR_INVALID', notEvaluated: 5 });
+    expect(later[0]).toMatchObject({ policyId: 'firsttry-default-risk', policySource: 'DEFAULT', policyFallbackReason: 'SELECTED_POLICY_MISSING_OR_INVALID', notEvaluated: 6 });
     expect(await a.call('ft_getEvaluationPolicy_v1', {})).toMatchObject({ ok: true, data: { source: 'DEFAULT', fallbackReason: 'SELECTED_POLICY_MISSING_OR_INVALID' } });
   }, 120000);
 });

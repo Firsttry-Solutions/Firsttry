@@ -14,8 +14,9 @@
  */
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { isoFromMs, loadLedger, currentDecision } from '../../../domain/enterprise/decisions';
+import { parseShard, priorityEntryOf, priorityShardKey, PRIORITY_SHARD_SIZE } from '../../../domain/enterprise/campaigns/priorityIndex';
 import { LIMITS, RemediationDiscoveryService, ledgerKey, scopedSubjectKey, SECTION_DISPLAY_ORDER, SECTION_TEXT, buildRemediationDisplay, describeLimits, describeListCoverage, type FindingContext, type FindingTaskView, type IssueDiscoveryPort, type ListedFinding, type ListIndexEntry, type Outcome } from '../../../domain/enterprise/remediationDiscovery';
-import { createOutcomeEvidencePort, createReviewItemPort, findingIdOfItem, loadItemRecord, type CampaignRecordReader, loadCampaignRecord, INDEX_KEY, SNAPSHOT_KEY } from '../../../infra/enterprise/decisionPorts';
+import { createOutcomeEvidencePort, createReviewItemPort, loadItemRecord, type CampaignRecordReader, loadCampaignRecord, INDEX_KEY, SNAPSHOT_KEY } from '../../../infra/enterprise/decisionPorts';
 import { CAMPAIGN_HEAD_PREFIX } from '../../../domain/enterprise/campaigns/service';
 import { campaignPayloadOf } from '../../../domain/enterprise/campaigns/payloads';
 import { itemPayloadOf } from '../../../domain/enterprise/campaigns/payloads';
@@ -97,9 +98,6 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
   const stamp = (d: EnterpriseDeps) => isoFromMs(d.clock.nowMs());
   const refuse = (d: EnterpriseDeps, code: string, reasons: string[] = []): Envelope => ({ ok: false, code, message: code, reasons, generatedAtUtc: stamp(d) });
 
-  /** Ordering hints only (never a risk claim): severity from the item evidence, exposure from the item type. */
-  const EXPOSURE: Record<string, number> = { PROJECT_PUBLIC_BROWSE: 4, PROJECT_ANY_LOGGED_IN_BROWSE: 3, SITE_ADMIN_GROUPS: 3, PROJECT_DIRECT_USER_GRANTS: 2, PROJECT_GROUP_GRANT: 1, PROJECT_ROLE_GRANT: 1 };
-  const TYPE_SEVERITY: Record<string, string> = { PROJECT_PUBLIC_BROWSE: 'HIGH', PROJECT_ANY_LOGGED_IN_BROWSE: 'HIGH', SITE_ADMIN_GROUPS: 'HIGH' };
   /** The CURRENT campaign: the newest-evidence ACTIVE (else CLOSING) campaign. Storage reads only. */
   async function currentCampaign(campaigns: NonNullable<EnterpriseDeps['campaigns']>) {
     let best: { rank: number; at: string; payload: ReturnType<typeof campaignPayloadOf> } | null = null; let cursor: string | null = null;
@@ -142,13 +140,20 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
         async index() {
           const c = await currentCampaign(campaigns); if (!c) return { campaignId: null, entries: [], campaignItems: 0, unreadable: 0, truncated: false };
           const ids = c.itemRecordIds.slice(0, LIMITS.LIST_MAX_SCAN); const entries: ListIndexEntry[] = []; let unreadable = 0;
-          for (let i = 0; i < ids.length; i += INDEX_CHUNK) {
-            const recs = await Promise.all(ids.slice(i, i + INDEX_CHUNK).map((id) => loadItemRecord(campaigns, id)));   // a corrupt record throws (fail loud); a missing one is counted, never hidden
+          // R76: the incrementally maintained priority index first (one read per 25 items); a chunk whose shard is absent, corrupt or for another item set (a campaign created before the index existed) falls back to its item records
+          const chunks = Math.ceil(ids.length / PRIORITY_SHARD_SIZE); const missing: string[] = [];
+          for (let k = 0; k < chunks; k += INDEX_CHUNK) {
+            const part = await Promise.all(Array.from({ length: Math.min(INDEX_CHUNK, chunks - k) }, async (_, o) => {
+              const chunk = k + o; const want = ids.slice(chunk * PRIORITY_SHARD_SIZE, (chunk + 1) * PRIORITY_SHARD_SIZE);
+              return { want, got: parseShard(await campaigns.get(priorityShardKey(c.rootRecordId, chunk)), c.rootRecordId, c.scopeResolution.itemSetHash, chunk, want) };
+            }));
+            for (const p of part) { if (p.got) for (const e of p.got) { entries.push(e); hints.set(e.reviewItemId, e); } else missing.push(...p.want); }
+          }
+          for (let i = 0; i < missing.length; i += INDEX_CHUNK) {
+            const recs = await Promise.all(missing.slice(i, i + INDEX_CHUNK).map((id) => loadItemRecord(campaigns, id)));   // a corrupt record throws (fail loud); a missing one is counted, never hidden
             for (const rec of recs) {
               if (!rec) { unreadable++; continue; }
-              const ip = itemPayloadOf(rec); const severity = typeof ip.evidenceSupport.severity === 'string' ? ip.evidenceSupport.severity : TYPE_SEVERITY[ip.itemType] ?? 'MEDIUM';
-              const e = { reviewItemId: ip.rootRecordId, findingId: findingIdOfItem(ip.itemKey, ip.itemType, ip.evidenceSupport), projectId: ip.projectId ?? 'SITE', severity, exposure: EXPOSURE[ip.itemType] ?? 0, reviewable: ip.reviewable, notReviewableReasons: [...ip.notReviewableReasons] };
-              entries.push(e); hints.set(e.reviewItemId, e);
+              const e = priorityEntryOf(itemPayloadOf(rec)); entries.push(e); hints.set(e.reviewItemId, e);
             }
           }
           return { campaignId: c.rootRecordId, entries, campaignItems: c.itemRecordIds.length, unreadable, truncated: c.itemRecordIds.length > LIMITS.LIST_MAX_SCAN };

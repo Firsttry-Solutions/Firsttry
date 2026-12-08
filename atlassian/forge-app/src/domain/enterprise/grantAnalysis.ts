@@ -4,7 +4,7 @@
  * and keeps the Jira reads (asUser). No behaviour change.
  */
 export type GrantStatus = 'EVALUATED' | 'PARTIAL' | 'NOT_EVALUATED';
-export type Severity = 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+export type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
 
 export interface PermissionAccess {
   anyone: boolean;                 // anonymous (holder type "anyone")
@@ -30,7 +30,7 @@ export interface ProjectAccess {
 
 export interface AccessFinding {
   id: string;                 // stable across assessments: used to confirm resolution on a later assessment
-  type: 'PUBLIC_PROJECT_ACCESS' | 'ANY_LOGGED_IN_BROWSE' | 'GROUP_PROJECT_ADMINISTRATION' | 'DIRECT_USER_GRANTS' | 'TEAM_MANAGED_INDICATIVE';
+  type: 'PUBLIC_PROJECT_ACCESS' | 'ANY_LOGGED_IN_BROWSE' | 'OPEN_PROJECT_ADMINISTRATION' | 'GROUP_PROJECT_ADMINISTRATION' | 'DIRECT_USER_GRANTS' | 'TEAM_MANAGED_INDICATIVE';
   severity: Severity;
   title: string;
   detected: string;           // what was detected
@@ -133,6 +133,19 @@ export function deriveFindings(projects: ProjectAccess[]): { findings: AccessFin
     evidence: ['GET /rest/api/3/permissionscheme?expand=all'],
     limitations: ['Customer and portal accounts are not necessarily covered by this grant.'],
     investigate: 'Jira settings > Issues > Permission schemes: confirm that every licensed user should see these projects.',
+  });
+  // R76 (evidence-backed CRITICAL): Administer Projects held by "Anyone" or by every signed-in user. Basis: the stored permission-scheme grant itself (holder type anyone / application role without a role key
+  // on ADMINISTER_PROJECTS), which hands project configuration (roles, components, versions, project details) to every such user. No unread setting is needed to see the grant.
+  const openAdmin = keysWhere(p => p.administer.anyone || p.administer.anyLoggedIn);
+  if (openAdmin.length) findings.push({
+    id: 'OPEN_PROJECT_ADMINISTRATION', type: 'OPEN_PROJECT_ADMINISTRATION', severity: 'CRITICAL',
+    title: 'Projects any user can administer',
+    detected: `${openAdmin.length} project(s) use a permission scheme that grants Administer Projects to "Anyone" or to every signed-in user (application-role holder without a specific role).`,
+    appliesTo: openAdmin,
+    why: 'The permission scheme assigned to each project contains an Administer Projects grant whose holder is "anyone" or an application role with no specific role key.',
+    evidence: ['GET /rest/api/3/permissionscheme?expand=all', 'GET /rest/api/3/project/{key}/permissionscheme'],
+    limitations: ['For the "Anyone" holder, effect for anonymous users also depends on the site-level "Allow anonymous access" setting, which is not read here.'],
+    investigate: 'Jira settings > Issues > Permission schemes: open the scheme and review the Administer Projects grant; replace it with a specific group or project role.',
   });
   const adminGroups = new Map<string, Set<string>>();
   for (const p of projects) for (const g of p.administer.groups) { if (!adminGroups.has(g.name)) adminGroups.set(g.name, new Set()); adminGroups.get(g.name)!.add(p.key); }

@@ -33,6 +33,20 @@ The 5000 row runs the service over a stubbed index of 5000 entries: it reports `
 - `jiraProjectKey` reads (2 per cold page) are the discovery of the 2 deep rows.
 - 8 visible rows were NOT evidence that only 8 were processed: all N item records are read to order the list. That is the cost of prioritising before truncation without a persisted index.
 
+## R76: incrementally maintained priority index (this branch)
+
+Design: the campaign service writes one create-only shard per 25 aligned items in `materializeItems` (family `CAMPAIGN_PRIORITY_INDEX`, key `ft:gov:v1:cpx:<campaign id>:<chunk>`: item id, finding id, project id, severity, exposure, reviewability, an integrity hash bound to the campaign id and item-set hash). Item records are immutable in those fields (revisions change only `seq` and `assignment`), so the index cannot go stale. The list reads the shards (one read per 25 items), orders and paginates exactly as before (same key, same cursor), and falls back to the item records for any chunk whose shard is absent, corrupt or for another item set (campaigns created before R76 have no shards: they keep the old cost until recreated). No customer setting. Page rows are always hydrated from the real records.
+
+Same harness, base `5fce6a3b` (before) versus this branch (after), page 1, nothing linked / all 8 linked:
+
+| Campaign items | Storage reads before | after | Wall ms before | after | Response bytes |
+|---|---|---|---|---|---|
+| 20 | 70 / 58 | 47 / 35 | 31 | 43 | 12,771 (unchanged) |
+| 300 | 630 / 618 | 58 / 46 | 88 | 37 | 12,776 (unchanged) |
+| 990 | 2,010 / 1,998 | 86 / 74 | 167 | 103 | 12,776 (unchanged) |
+
+Ops: Jira calls and writes are unchanged (5 search incl. 1 batched, 0 writes). Reads at 990 items: 40 shard reads plus a fixed page cost of about 46 (was about 1,980 item reads). Wall times are single-run harness CPU, indicative only; the 20-item figure is noise. The R75 table below is kept as recorded at R75; its history-anchor write counts reflect the R75 code.
+
 ## Before (base `e09d1716`, same harness, same scenarios)
 
 | Campaign items | Page 1, nothing linked: storage reads | wall ms | truncated |

@@ -45,6 +45,7 @@ export const PLANNER_COVERAGE: Readonly<Record<KeyFamilyId, 'RUN_SCOPE' | 'INSTA
   // R72: the governance-by-exception ledger is one installation-level structure (buckets, manifests, outputs, human escalation records).
   EXCEPTION_LEDGER: 'INSTALLATION_SCOPE',
   REMEDIATION_LINK: 'INSTALLATION_SCOPE',
+  CAMPAIGN_PRIORITY_INDEX: 'INSTALLATION_SCOPE',
 });
 
 /** History id of a run's history (deterministic, within the 64-character id limit). */
