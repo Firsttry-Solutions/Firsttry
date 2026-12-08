@@ -84,7 +84,7 @@ export async function runPumpMaintenance(p: PumpMaintenancePorts): Promise<StepR
   out.push(await step('A.reconcileDrafts', p.system, 'SYSTEM_RECONCILE_DRAFTS', async () => {
     const lease = await acquireLeaseFence('pump-reconcile', p.clock);
     if (!lease.acquired) return null;
-    try { const r = await reconcileDrafts({ kv: p.kv, fence: lease.fence, chain: createChainPort({ clock: p.clock }), clock: p.clock }, { leaseWindowMs: p.leaseWindowMs ?? 600_000 }); return `scanned=${r.scanned} finished=${r.finished} abandoned=${r.abandoned}`; }
+    try { const r = await reconcileDrafts({ kv: p.kv, fence: lease.fence, chain: createChainPort({ clock: p.clock }), clock: p.clock }, { leaseWindowMs: p.leaseWindowMs ?? 600_000 }); return `scanned=${r.scanned} finished=${r.finished} abandoned=${r.abandoned} withinLease=${r.withinLease} unreadable=${r.unreadable} refused=${r.refused} stoppedBy=${r.stoppedBy}${r.entries.filter((e) => e.outcome === "REFUSED" || e.outcome === "UNREADABLE" || e.outcome === "RATE_LIMITED").slice(0, 3).map((e) => ` ${e.outcome}:${e.code ?? ""}`).join("")}`; }
     finally { await lease.release(); }
   }));
   if (p.governance && p.campaigns) {
