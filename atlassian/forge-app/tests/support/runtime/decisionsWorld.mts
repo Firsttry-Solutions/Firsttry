@@ -54,7 +54,7 @@ export async function newDecisionsWorld(o: Opts = {}) {
   const deps: DecisionsDeps = {
     kv, clock, governance: store, campaigns: cw.kv,
     sealer: () => ({ seal: (m: string) => { if (t.bump) { t.now += t.bump; t.bump = 0; } return createHmac('sha256', 'in-test-seal-secret').update(m).digest('hex'); } }),
-    license: { read: (r: any) => r?.context?.license },
+    license: { read: (r: any) => r?.context?.license, evidence: (r: any) => ({ raw: r?.context?.license, status: 'FRESH' as const, source: 'PLATFORM_CONTEXT' as const, observedAtMs: null, anomalies: [] }) },
     permissions: { administrator: () => t.admin as never },
     actors: { derive: () => { throw new Error('actors adapter must not be used in synthetic mode'); } },
     authorize: async (cap: Capability, request: any): Promise<any> => {

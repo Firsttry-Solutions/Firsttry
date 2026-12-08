@@ -16,9 +16,10 @@ import { classifyEntitlement, readLicenseSnapshot } from '../../../../src/domain
 
 const stub = (m: EnterpriseResolverModule): EnterpriseResolverModule => ({ ...m, resolvers: Object.fromEntries(Object.keys(m.resolvers).map((k) => [k, async () => ({ ok: true, status: 'OK', stub: k })])) });
 type Fresh = 'FRESH' | 'STALE';
+export const evidencePort = (status: Fresh | 'MISSING' | 'UNAVAILABLE') => ({ read: (r: any) => r?.context?.license, evidence: (r: any) => ({ raw: r?.context?.license, status, source: status === 'STALE' ? 'INSTALLATION_OBSERVATION' : 'PLATFORM_CONTEXT', observedAtMs: null, anomalies: [] }) });
 function world(freshness: Fresh = 'FRESH', probe: 'ADMIN' | 'NOT_ADMIN' = 'ADMIN') {
   const fx = makeFixture({ env: { ENTERPRISE_IDENTITY_PERSISTENCE: 'ON' }, installSecret: syntheticInstallSecret('synthetic-install-secret-lapse') }); fx.transport.script = probe;   // identity ON: person-attributed keys reach their handler when the licence allows
-  (fx.deps as { license: unknown }).license = { read: (r: any) => r?.context?.license, freshness: () => freshness };
+  (fx.deps as { license: unknown }).license = evidencePort(freshness);
   const r = fakeResolver();
   registerEnterpriseModules(r, ENTERPRISE_MODULES.map(stub), fx.deps);
   return { fx, r, call: (key: string, lic: unknown, o: Record<string, unknown> = {}) => r.defs[key](request({ license: lic, ...o })) as Promise<any> };
@@ -109,13 +110,34 @@ describe('hostile', () => {
     expect((await a.call('ft_campCreateCampaign_v1', LICENSE.expired, { cloudId: CLOUD_A })).ok).toBe(false);
     expect(await a.call('ft_exportOpen_v1', LICENSE.active, { cloudId: null })).toMatchObject({ ok: false, status: 'FORBIDDEN' });
   });
-  it('the fixed-OFF fallback adapter stays OFF: with no freshness port the evidence is the server context only and FRESH; no override exists in src', () => {
-    const fx = makeFixture({ env: {} }); expect((fx.deps.license as { freshness?: unknown }).freshness).toBeUndefined();
+  it('the fixed-OFF fallback adapter stays OFF: the shipped port reads the server context only (present = FRESH platform evidence); no override exists in src', async () => {
+    const fx = makeFixture({ env: {} }); expect(typeof (fx.deps.license as { evidence?: unknown }).evidence).toBe('function');
+    expect(await (fx.deps.license as any).evidence(request({ license: LICENSE.expired }))).toMatchObject({ status: 'FRESH', source: 'PLATFORM_CONTEXT' });
     const a = classifyEntitlement(readLicenseSnapshot(LICENSE.expired), Date.UTC(2026, 11, 6), 'FRESH'); expect(licenceWorkDecision(a, 'NEW_PAID_WORK').allowed).toBe(false);
   });
-  it('a throwing freshness port is FRESH (never a grant): an expired licence is still refused for new work', async () => {
-    const fx = makeFixture({ env: { ENTERPRISE_IDENTITY_PERSISTENCE: 'ON' }, installSecret: syntheticInstallSecret('synthetic-install-secret-lapse') }); (fx.deps as { license: unknown }).license = { read: (r: any) => r?.context?.license, freshness: () => { throw new Error('x'); } };
+  it.each([
+    ['a throwing evidence port', () => { throw new Error('x'); }],
+    ['a rejecting evidence port', () => Promise.reject(new Error('x'))],
+    ['a malformed answer', () => ({ status: 'FRESH' })],
+    ['an answer claiming an unknown status', () => ({ raw: { active: true }, status: 'FRESHER', source: 'PLATFORM_CONTEXT', observedAtMs: null, anomalies: [] })],
+  ])('R76f fail closed: %s is UNAVAILABLE evidence, NEVER fresh: an ACTIVE licence is refused for new work with LICENCE_UNAVAILABLE (was: treated as FRESH = granted)', async (_n, evidence) => {
+    const fx = makeFixture({ env: { ENTERPRISE_IDENTITY_PERSISTENCE: 'ON' }, installSecret: syntheticInstallSecret('synthetic-install-secret-lapse') }); (fx.deps as { license: unknown }).license = { read: (r: any) => r?.context?.license, evidence };
     const r = fakeResolver(); registerEnterpriseModules(r, ENTERPRISE_MODULES.map(stub), fx.deps);
-    expect(await r.defs.ft_campCreateCampaign_v1(request({ license: LICENSE.expired }))).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED' });
+    expect(await r.defs.ft_campCreateCampaign_v1(request({ license: LICENSE.active }))).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED', licenceCode: 'LICENCE_UNAVAILABLE', recoveryCode: 'RETRY' });
+  });
+  it('R76f fail closed: a port with NO evidence function (the old optional-freshness shape) never authorises new premium work; the free floor and stored evidence stay available', async () => {
+    const fx = makeFixture({ env: { ENTERPRISE_IDENTITY_PERSISTENCE: 'ON' }, installSecret: syntheticInstallSecret('synthetic-install-secret-lapse') }); (fx.deps as { license: unknown }).license = { read: (r: any) => r?.context?.license };
+    const r = fakeResolver(); registerEnterpriseModules(r, ENTERPRISE_MODULES.map(stub), fx.deps);
+    expect(await r.defs.ft_campCreateCampaign_v1(request({ license: LICENSE.active }))).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED', licenceCode: 'LICENCE_UNAVAILABLE' });
+    expect((await r.defs.ft_campList_v1(request({ license: LICENSE.active }))).ok).toBe(true);   // EVIDENCE_ACCESS
+    expect((await r.defs.ft_startCollectionJob_v1(request({ license: LICENSE.active }))).ok).toBe(true);   // FREE_FLOOR
+  });
+  it.each([['MISSING', 'LICENCE_MISSING'], ['UNAVAILABLE', 'LICENCE_UNAVAILABLE']] as const)('R76f %s evidence: new premium work refused with %s; continuation work refused (not stale); stored evidence readable; export allowed (a customer who may have paid keeps their evidence)', async (status, code) => {
+    const fx = makeFixture({ env: { ENTERPRISE_IDENTITY_PERSISTENCE: 'ON' }, installSecret: syntheticInstallSecret('synthetic-install-secret-lapse') }); (fx.deps as { license: unknown }).license = evidencePort(status);
+    const r = fakeResolver(); registerEnterpriseModules(r, ENTERPRISE_MODULES.map(stub), fx.deps);
+    expect(await r.defs.ft_campCreateCampaign_v1(request({ license: LICENSE.active }))).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED', licenceCode: code });
+    expect((await r.defs.ft_recordDecision_v1(request({ license: LICENSE.active }))).ok).toBe(false);
+    expect((await r.defs.ft_campList_v1(request({ license: LICENSE.active }))).ok).toBe(true);
+    expect((await r.defs.ft_exportOpen_v1(request({ license: LICENSE.active }))).ok).toBe(true);
   });
 });

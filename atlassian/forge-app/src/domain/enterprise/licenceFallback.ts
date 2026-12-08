@@ -13,6 +13,8 @@ export interface LicenceFallbackResult {
   readonly fromCache: boolean;
   readonly stale: boolean;
   readonly reason: string;
+  /** R76f provenance: when the answer was obtained from Atlassian (ms), for an OK / NOT_FOUND answer served fresh or stale. */
+  readonly observedAtMs?: number;
 }
 export interface LicenceFallbackPort { fetchLicense(): Promise<LicenceFallbackResult> }
 

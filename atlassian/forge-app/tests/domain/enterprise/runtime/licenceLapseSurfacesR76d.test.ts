@@ -17,6 +17,7 @@ import { classifyEntitlement, readLicenseSnapshot } from '../../../../src/domain
 import { scheduledRunGate, chunkBoundaryGate } from '../../../../src/domain/enterprise/assurance/licensing';
 import { handleWakeDelivery } from '../../../../src/infra/enterprise/collectionRuntime';
 import { LICENCE_FALLBACK_BUILD } from '../../../../src/infra/enterprise/licenceBuildConfig';
+import { mintOriginalAuthorisation } from '../../../../src/domain/enterprise/collection/queuedAuthorisation';
 import { MANIFEST_LICENSING_ENABLED } from '../../../../src/build/licenceBuild.gen';
 
 const APP = join(__dirname, '../../../..');
@@ -53,23 +54,29 @@ describe('every surface has a classification', () => {
   });
 });
 
-describe('queue consumer / retry path: AUTHORISED_CONTINUATION', () => {
-  const rt = (license: unknown, freshness?: 'FRESH' | 'STALE') => {
+describe('queue consumer / retry path: AUTHORISED_CONTINUATION (R76f: decided on the durable original authorisation + the evidence of THIS delivery)', () => {
+  const evidenceOf = (lic: unknown, status: 'FRESH' | 'STALE' | 'MISSING' | 'UNAVAILABLE') => ({ raw: lic, status, source: status === 'STALE' ? 'INSTALLATION_OBSERVATION' : 'PLATFORM_CONTEXT', observedAtMs: null, anomalies: [] });
+  const mkJob = (over: Record<string, unknown> = {}) => {
+    const trigger = { kind: 'SCHEDULED', scheduleKey: 'collect-v1', slotStartUtc: '2026-12-08T03:00:00Z' };
+    const m = mintOriginalAuthorisation({ evidence: evidenceOf(LICENSE.active, 'FRESH') as never, entitlement: { state: 'LICENSED' }, tenantSlot: 't', slotStartUtc: trigger.slotStartUtc, collectionKind: 'SHALLOW', nowMs: NOW - 60_000 });
+    return { jobId: 'job-abcdefgh', tenantSlot: 't', contextKind: 'SCHEDULED_APP', collectionKind: 'SHALLOW', trigger, state: 'QUEUED', chainPushes: 0, deadlineAtMs: NOW + 3_600_000, checkpoint: { datasets: { a: { status: 'RUNNING' } } }, authorisation: m.ok ? m.value : undefined, ...over };
+  };
+  const rt = (evidence: ReturnType<typeof evidenceOf>, job: unknown = mkJob()) => {
     const handled: unknown[] = [];
-    return { handled, rt: { ports: { licenseRaw: license, licenceFreshness: freshness, clock: { nowMs: () => NOW }, kv: {}, tenantSlot: 't' }, store: { inspectJob: async () => ({ status: 'NOT_FOUND' }), getJob: async () => null }, runner: { handleWake: async (e: unknown) => { handled.push(e); return { jobId: null, outcome: 'NO_OP' }; } } } as never };
+    return { handled, rt: { ports: { licenceEvidence: evidence, licenseRaw: evidence.raw, clock: { nowMs: () => NOW }, kv: {}, tenantSlot: 't' }, store: { inspectJob: async () => ({ status: 'OK', job }), getJob: async () => null }, runner: { handleWake: async (e: unknown) => { handled.push(e); return { jobId: null, outcome: 'NO_OP', batches: 0, audit: [] }; } } } as any };
   };
   const wake = { jobId: 'job-abcdefgh', seq: 1 };
   it.each([
-    ['ACTIVE', LICENSE.active, 'FRESH', true], ['TRIAL', LICENSE.trial, 'FRESH', true], ['STALE (finish in the window)', LICENSE.active, 'STALE', true], ['ABSENT (context carries none: UNVERIFIED hosted; the pump admitted the job)', undefined, 'FRESH', true],
-    ['INACTIVE', LICENSE.inactive, 'FRESH', false], ['EXPIRED', LICENSE.expired, 'FRESH', false], ['MALFORMED', LICENSE.malformed, 'FRESH', false], ['UNAVAILABLE (null)', null, 'FRESH', false],
-  ])('%s', async (_n, lic, fresh, runs) => {
-    const w = rt(lic, fresh as 'FRESH' | 'STALE'); const out = await handleWakeDelivery(w.rt, wake);
+    ['ACTIVE', LICENSE.active, 'FRESH', true, null], ['TRIAL', LICENSE.trial, 'FRESH', true, null], ['STALE (finish in the window)', LICENSE.active, 'STALE', true, null],
+    ['MISSING (context carries none: UNVERIFIED hosted; the original authorisation carries the job)', undefined, 'MISSING', true, null], ['UNAVAILABLE (observation failed; bounded continuation)', undefined, 'UNAVAILABLE', true, null],
+    ['INACTIVE', LICENSE.inactive, 'FRESH', false, 'REFUSED_LICENCE_INACTIVE'], ['EXPIRED', LICENSE.expired, 'FRESH', false, 'REFUSED_LICENCE_EXPIRED'], ['MALFORMED', LICENSE.malformed, 'FRESH', false, 'REFUSED_LICENCE_MALFORMED'], ['NOT_FOUND (never licensed)', undefined, 'FRESH', false, 'REFUSED_LICENCE_UNDEFINED'],
+  ] as const)('%s', async (_n, lic, status, runs, code) => {
+    const w = rt(evidenceOf(lic, status)); const out = await handleWakeDelivery(w.rt, wake);
     expect(w.handled.length > 0).toBe(runs);
-    if (!runs) expect(out).toMatchObject({ report: null, dropped: 'LICENCE_NOT_ACTIVE_WAKE_DROPPED' });   // reported, not an empty success: the drop reason is returned to the platform handler
-    expect(chunkBoundaryGate({ serverContext: { license: lic }, nowMs: NOW, observation: null, config: cfg, freshness: fresh as 'FRESH' | 'STALE' }).continue || lic === undefined).toBe(runs);
+    if (!runs) expect(out).toMatchObject({ report: null, dropped: code });   // reported, not an empty success
   });
   it('a retried delivery is decided again on its own evidence (the same wake delivered twice under a flip is dropped the second time)', async () => {
-    const a = rt(LICENSE.active); await handleWakeDelivery(a.rt, wake); const b = rt(LICENSE.expired); expect(await handleWakeDelivery(b.rt, wake)).toMatchObject({ dropped: 'LICENCE_NOT_ACTIVE_WAKE_DROPPED' }); expect(a.handled.length + b.handled.length).toBe(1);
+    const a = rt(evidenceOf(LICENSE.active, 'FRESH')); await handleWakeDelivery(a.rt, wake); const b = rt(evidenceOf(LICENSE.expired, 'FRESH')); expect(await handleWakeDelivery(b.rt, wake)).toMatchObject({ dropped: 'REFUSED_LICENCE_EXPIRED' }); expect(a.handled.length + b.handled.length).toBe(1);
   });
 });
 
@@ -89,7 +96,7 @@ describe('concurrency: parallel requests during a state flip are decided indepen
   it('40 parallel calls alternating active/expired/stale: each outcome matches its own licence, no leakage between invocations', async () => {
     let freshness: 'FRESH' | 'STALE' = 'FRESH';
     const fx = makeFixture({ env: { ENTERPRISE_IDENTITY_PERSISTENCE: 'ON' }, installSecret: syntheticInstallSecret('synthetic-install-secret-lapse') });
-    (fx.deps as { license: unknown }).license = { read: (r: any) => r?.context?.license, freshness: (r: any) => (r?.context?.license?.__stale ? 'STALE' : freshness) };
+    (fx.deps as { license: unknown }).license = { read: (r: any) => r?.context?.license, evidence: (r: any) => ({ raw: r?.context?.license, status: r?.context?.license?.__stale ? 'STALE' : freshness, source: 'PLATFORM_CONTEXT', observedAtMs: null, anomalies: [] }) };
     const r = fakeResolver(); registerEnterpriseModules(r, ENTERPRISE_MODULES.map(stub), fx.deps);
     const lic = [LICENSE.active, LICENSE.expired, { ...LICENSE.active, __stale: true }];
     const calls = Array.from({ length: 40 }, (_, i) => ({ i, l: lic[i % 3] }));
@@ -100,14 +107,14 @@ describe('concurrency: parallel requests during a state flip are decided indepen
 
 describe('customer-visible denial contract (documented for the gadget; never an empty success)', () => {
   it('each code carries a reason, a next step and a recovery code, distinct per class, that says existing evidence stays available', () => {
-    const codes = Object.keys(LICENCE_DENIAL_TEXT); expect(codes.sort()).toEqual(['LICENCE_EXPIRED', 'LICENCE_INACTIVE', 'LICENCE_MALFORMED', 'LICENCE_STALE', 'LICENCE_UNKNOWN', 'LICENSE_REQUIRED']);
+    const codes = Object.keys(LICENCE_DENIAL_TEXT); expect(codes.sort()).toEqual(['LICENCE_EXPIRED', 'LICENCE_INACTIVE', 'LICENCE_MALFORMED', 'LICENCE_MISSING', 'LICENCE_STALE', 'LICENCE_UNAVAILABLE', 'LICENCE_UNKNOWN', 'LICENSE_REQUIRED']);
     expect(new Set(Object.values(LICENCE_DENIAL_TEXT).map((t) => t.reason)).size).toBe(codes.length);
     for (const t of Object.values(LICENCE_DENIAL_TEXT)) { expect(t.reason).toMatch(/Existing evidence|Stored evidence/); expect(['RETRY', 'CHECK_SUBSCRIPTION']).toContain(t.recovery); expect(t.reason + t.nextStep).not.toMatch(/accountId|SYN_|cloudId/); }
     expect(LICENCE_DENIAL_TEXT.LICENCE_STALE).toMatchObject({ recovery: 'RETRY' }); expect(LICENCE_DENIAL_TEXT.LICENCE_EXPIRED).toMatchObject({ recovery: 'CHECK_SUBSCRIPTION' });
   });
   it('through the guard: the envelope is ok:false with licenceCode + recoveryCode and the class text', async () => {
     const fx = makeFixture({ env: { ENTERPRISE_IDENTITY_PERSISTENCE: 'ON' }, installSecret: syntheticInstallSecret('synthetic-install-secret-lapse') });
-    (fx.deps as { license: unknown }).license = { read: (r: any) => r?.context?.license, freshness: () => 'STALE' };
+    (fx.deps as { license: unknown }).license = { read: (r: any) => r?.context?.license, evidence: (r: any) => ({ raw: r?.context?.license, status: 'STALE', source: 'INSTALLATION_OBSERVATION', observedAtMs: null, anomalies: [] }) };
     const r = fakeResolver(); registerEnterpriseModules(r, ENTERPRISE_MODULES.map(stub), fx.deps);
     expect(await r.defs.ft_campCreateCampaign_v1(request({ license: LICENSE.active }))).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED', licenceCode: 'LICENCE_STALE', recoveryCode: 'RETRY', reason: LICENCE_DENIAL_TEXT.LICENCE_STALE.reason });
   });

@@ -18,7 +18,17 @@ import { CollectionExecutor, planForContext, type AdminGrantsPort, type AdminPro
 import { ForgeQueueAdapter, type QueuePort } from './queue';
 import { RunLedger, closeLedgerFor, previousCommittedRunId, type ScheduleDeps } from './scheduleRuntime';
 import { evaluateCommittedRun } from './collectionEvaluation';
-import { chunkBoundaryGate } from '../../domain/enterprise/assurance/licensing';
+import { missingEvidence, normaliseLicenceEvidence, platformContextEvidence, type LicenceEvidence } from '../../domain/enterprise/licenceFreshness';
+import { classifyEntitlement, readLicenseSnapshot } from '../../domain/enterprise/entitlement';
+import { decideQueuedWork } from '../../domain/enterprise/collection/queuedAuthorisation';
+import { checkpointFinished } from '../../domain/enterprise/collection/checkpoint';
+import { isTerminalState } from '../../domain/enterprise/collection/jobModel';
+
+/** The evidence of an asynchronous (scheduled or queue) invocation. Attached evidence wins (validated); else a present `licenseRaw` is the platform context; else MISSING. Never FRESH by default. */
+export function portsLicenceEvidence(p: Pick<CollectionPorts, 'licenseRaw' | 'licenceEvidence'>): LicenceEvidence {
+  if (p.licenceEvidence !== undefined) return normaliseLicenceEvidence(p.licenceEvidence);
+  return p.licenseRaw !== undefined ? platformContextEvidence(p.licenseRaw) : missingEvidence('LICENCE_ABSENT_IN_ASYNC_CONTEXT');
+}
 
 export interface CollectionPorts {
   readonly kv: KvStore;
@@ -36,8 +46,8 @@ export interface CollectionPorts {
   random(): number;
   deletionInProgress(): Promise<boolean>;
   readonly licenseRaw?: unknown;
-  /** R76: STALE when the licence came from the fallback cache past its TTL (never reported as active). Absent = FRESH. */
-  readonly licenceFreshness?: 'FRESH' | 'STALE';
+  /** R76f: the licence evidence (value + freshness + provenance) attached by `withLicenceFallback`. Absent: derived by `portsLicenceEvidence` (never FRESH by default). */
+  readonly licenceEvidence?: LicenceEvidence;
   readonly licenceAnomalies?: readonly string[];
   readonly adminListing?: AdminProjectPort;
   readonly adminGrants?: AdminGrantsPort;
@@ -71,7 +81,7 @@ export function buildCollectionRuntime(p: CollectionPorts, opts: { budgetKind: B
   };
   const runner = new CollectionRunner(runnerDeps);
   const admission = (planKind: 'SCHEDULED_APP' | 'ADMIN_INITIATED'): AdmissionDeps => ({ store, clock: p.clock, tenantSlot: p.tenantSlot, flags: flagsOf, deletionInProgress: p.deletionInProgress, planFor: (c, k) => planForContext(c ?? planKind, k, (c ?? planKind) === 'SCHEDULED_APP' ? p.appReadability : undefined), sizeClass });
-  const scheduleDeps = (): ScheduleDeps => ({ store, kv: p.kv, clock: p.clock, queue, limits: COLLECTION_PLATFORM_LIMITS, tenantSlot: p.tenantSlot, licenseRaw: p.licenseRaw, licenceFreshness: p.licenceFreshness, sizeClass, scheduleCollectionKind: p.scheduleCollectionKind, deletionInProgress: p.deletionInProgress, planFor: (c, k) => planForContext(c, k, c === 'SCHEDULED_APP' ? p.appReadability : undefined), emitAudit: p.emitAudit });
+  const scheduleDeps = (): ScheduleDeps => ({ store, kv: p.kv, clock: p.clock, queue, limits: COLLECTION_PLATFORM_LIMITS, tenantSlot: p.tenantSlot, licenseRaw: p.licenseRaw, licenceEvidence: portsLicenceEvidence(p), sizeClass, scheduleCollectionKind: p.scheduleCollectionKind, deletionInProgress: p.deletionInProgress, planFor: (c, k) => planForContext(c, k, c === 'SCHEDULED_APP' ? p.appReadability : undefined), emitAudit: p.emitAudit });
   return { store, queue, executor, runner, runnerDeps, admission, scheduleDeps, ports: p };
 }
 export type CollectionRuntime = ReturnType<typeof buildCollectionRuntime>;
@@ -88,11 +98,18 @@ export async function handleWakeDelivery(rt: CollectionRuntime, event: unknown):
     const insp = await rt.store.inspectJob(jobId);
     if (insp.status === 'OK' && insp.job && insp.job.contextKind !== 'SCHEDULED_APP') return { report: null, dropped: 'ADMIN_JOB_NOT_EXECUTABLE_IN_QUEUE', evaluation: null };
   }
-  // R76d: AUTHORISED_CONTINUATION. The wake continues a job the pump admitted while entitled. An EXPLICIT lapse (a licence value present that is inactive/expired/malformed, fresh) stops it here: no Jira call, no write; the durable job
-  // is expired by the pump at its deadline and any interrupted publication is reconciled by the free-floor step. A STALE answer, or a context that carries no licence value (UNVERIFIED hosted), lets it finish.
-  if (rt.ports.licenseRaw !== undefined) {
-    const g = chunkBoundaryGate({ serverContext: { license: rt.ports.licenseRaw }, nowMs: rt.ports.clock.nowMs(), observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 }, freshness: rt.ports.licenceFreshness === 'STALE' ? 'STALE' : 'FRESH' });
-    if (!g.continue) return { report: null, dropped: 'LICENCE_NOT_ACTIVE_WAKE_DROPPED', evaluation: null };
+  // R76f QUEUE POLICY (queuedAuthorisation.ts): the consumer authorises nothing by itself. A scheduled job continues only under the durable ORIGINAL authorisation the pump minted from FRESH active evidence
+  // (same installation, same scope, inside the chain limit and the deadline); an explicit lapse stops continuation; only the commit of already sealed evidence (RECOVERY) survives a lapse. A context that
+  // carries no licence is MISSING evidence, never permission. A refusal makes no Jira call and no write; the pump expires the job at its deadline and the free-floor steps reconcile interrupted publications.
+  if (typeof jobId === 'string' && /^[A-Za-z0-9._-]{8,64}$/.test(jobId)) {
+    const insp = await rt.store.inspectJob(jobId);
+    if (insp.status === 'OK' && insp.job) {
+      const j = insp.job;
+      const ev = portsLicenceEvidence(rt.ports);
+      const assessment = classifyEntitlement(readLicenseSnapshot(ev.raw), rt.ports.clock.nowMs(), ev.status);
+      const d = decideQueuedWork({ requested: 'JOB_WAKE', installationSlot: rt.ports.tenantSlot, nowMs: rt.ports.clock.nowMs(), assessment, job: { tenantSlot: j.tenantSlot, trigger: j.trigger, collectionKind: j.collectionKind, authorisation: j.authorisation, chainPushes: j.chainPushes, deadlineAtMs: j.deadlineAtMs, terminal: isTerminalState(j.state), finished: checkpointFinished(j.checkpoint) } });
+      if (!d.allowed && d.code !== 'REFUSED_TERMINAL') return { report: null, dropped: d.code, evaluation: null };   // a terminal job's wake is dropped by the runner itself (replay)
+    }
   }
   const report = await rt.runner.handleWake(event);
   let evaluation: string | null = null;

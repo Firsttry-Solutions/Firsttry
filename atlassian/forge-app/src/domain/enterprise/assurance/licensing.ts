@@ -27,7 +27,7 @@
  */
 import type { EntitlementState } from '../sharedContracts';
 import { deriveIdempotencyKey, type RecordKind } from '../governanceRecord';
-import type { LicenceFreshness } from '../licenceFreshness';
+import type { LicenceEvidenceStatus } from '../licenceFreshness';
 import { classifyEntitlement, isPlainObject, paidFeaturesAllowed, readLicenseFromRequest, type EntitlementAssessment, type EntitlementReason } from '../entitlement';
 export * from '../entitlement';
 export * from '../capabilityTiers';
@@ -139,7 +139,7 @@ export function existingFreeInstallTransition(input: { hasPriorFreeData: boolean
 
 // ---- scheduled / asynchronous execution (no user context) ---------------------------------------------------------------------------------------------
 
-export interface ScheduledGateInput { serverContext: unknown; nowMs: number; observation: unknown; config: LicensingConfig; /** R76: STALE evidence is never active (classifyEntitlement): a NEW run is not authorised. Default FRESH. */ freshness?: LicenceFreshness }
+export interface ScheduledGateInput { serverContext: unknown; nowMs: number; observation: unknown; config: LicensingConfig; /** R76: STALE evidence is never active (classifyEntitlement): a NEW run is not authorised. Default FRESH. */ freshness?: LicenceEvidenceStatus }
 export interface ScheduledGateResult {
   readonly run: boolean;
   readonly ledger: 'SKIPPED_UNLICENSED' | null;

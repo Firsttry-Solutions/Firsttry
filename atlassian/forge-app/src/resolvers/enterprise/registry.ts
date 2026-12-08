@@ -30,8 +30,9 @@ import type { ActorState, Attribution, AttributionClass, GuardedDecision } from 
 import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
 import type { CampaignRecordReader } from '../../infra/enterprise/decisionPorts';
 import type { AdminCheck, EntitlementState } from '../../domain/enterprise/sharedContracts';
+import { resolveLicenceEvidence } from '../../domain/enterprise/licenceFreshness';
 import { classifyEntitlement, readLicenseSnapshot } from '../../domain/enterprise/entitlement';
-import type { LicenceFreshness, LicenceWorkClass } from '../../domain/enterprise/licenceFreshness';
+import { type LicenceEvidence, type LicenceWorkClass } from '../../domain/enterprise/licenceFreshness';
 import { lapseClassOfKey } from '../../domain/enterprise/licenceLapsePolicy';
 export type { Authority, Attribution, AttributionClass, GuardedDecision } from './authority';
 
@@ -53,7 +54,11 @@ export interface EnterpriseDeps {
   /** Provides the keyed-hash sealer for AuthContext sealing; called ONCE per invocation (a fresh per-invocation key); the secret stays behind this provider. */
   readonly sealer: () => AuthSealer;
   /** Reads the raw `context.license` value of the server-side request (the entitlement mapper classifies it; this port never decides). */
-  readonly license: { read(request: unknown): unknown; /** R76d: freshness of the evidence `read` returns (STALE = a fallback-cache answer past its TTL). Absent = FRESH. Server-side only; a client value is never consulted. */ freshness?(request: unknown): LicenceFreshness };
+  readonly license: {
+    read(request: unknown): unknown;
+    /** R76f REQUIRED: the licence evidence of this invocation (value + freshness FRESH/STALE/MISSING/UNAVAILABLE + provenance). There is no default: an absent port, a throw or a malformed answer is UNAVAILABLE (premium refused). Server-side only; a client value is never consulted. */
+    evidence(request: unknown): Promise<LicenceEvidence> | LicenceEvidence;
+  };
   /** Asks Jira whether the INVOKING user holds ADMINISTER (api.asUser); tri-state, a failure is not a denial. `forRequest` returns a probe bound to one request (refuses without an invoking user). */
   readonly permissions: PermissionProbe & { forRequest?(request: unknown): PermissionProbe };
   /** Derives the opaque ActorRef from the server-side accountId (installation secret behind it). `resolve` adds the identity state and the ephemeral authorisation actor. */
@@ -181,10 +186,13 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
     });
     const guardDeps: GuardDeps = { authorize: (capability, request) => deps.authorize(capability, request, requirementFor(request)), ...guardHooks };
     const guard = c.class === 'ADMIN_LICENSED' ? createLicensedAdminOnly(guardDeps) : createCapabilityGuard(guardDeps);
-    const bound: ResolverHandler = (request, authority) => handler(request, {
-      deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,
-      ...(authority ? { authz: { adminCheck: authority.adminCheck, entitlement: classifyEntitlement(readLicenseSnapshot(deps.license.read(request)), deps.clock.nowMs()).state } } : {}),
-    });
+    const bound: ResolverHandler = async (request, authority) => {
+      const ev = authority ? await resolveLicenceEvidence(deps.license, request) : null;   // R76f: the display entitlement comes from the same evidence the decision used (a memo-less second read is bounded by the adapter cache and lease)
+      return handler(request, {
+        deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,
+        ...(authority && ev ? { authz: { adminCheck: authority.adminCheck, entitlement: classifyEntitlement(readLicenseSnapshot(ev.raw), deps.clock.nowMs(), ev.status).state } } : {}),
+      });
+    };
     resolver.define(key, guard(key, c.capability, bound, c.feature ? { feature: c.feature } : {}));
     defined.push(key);
   }

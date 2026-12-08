@@ -23,6 +23,8 @@ import { sha256Hex } from '../../domain/enterprise/canonical';
 import type { AuditEvent, Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { classifyEntitlement, readLicenseFromRequest } from '../../domain/enterprise/entitlement';
+import { normaliseLicenceEvidence, type LicenceEvidence } from '../../domain/enterprise/licenceFreshness';
+import { mintOriginalAuthorisation } from '../../domain/enterprise/collection/queuedAuthorisation';
 import { noteLicenceContext } from './pumpStatus';
 import { scheduledRunGate, skippedUnlicensedLedgerEntry } from '../../domain/enterprise/assurance/licensing';
 import { requestCollection, releaseActiveSlot, type AdmissionDeps, type DatasetPlanLite } from '../../domain/enterprise/collection/admission';
@@ -50,8 +52,8 @@ export interface ScheduleDeps {
   readonly tenantSlot: string;
   /** The `license` value of the server-side invocation context (UNVERIFIED that a scheduled context carries it). */
   readonly licenseRaw: unknown;
-  /** R76: STALE = the licence came from the fallback cache past its TTL (reported LICENCE_STALE, never active). Only continuation and upkeep run; no new run is admitted and no paid maintenance runs. */
-  readonly licenceFreshness?: 'FRESH' | 'STALE';
+  /** R76f: REQUIRED licence evidence (value + freshness + provenance). There is no default: STALE / MISSING / UNAVAILABLE evidence admits no new run and runs no paid maintenance; only upkeep of already authorised jobs runs. */
+  readonly licenceEvidence: LicenceEvidence;
   sizeClass(): SizeClassName;
   /** Kind of the scheduled job. Default SHALLOW (the shipped behaviour). FULL is for the harness proof of an unattended deep collection and is not wired in production. */
   readonly scheduleCollectionKind?: 'SHALLOW' | 'FULL';
@@ -166,17 +168,20 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   const features = featuresOf(flags);
   // R76: a deletion in progress stops EVERYTHING that writes, including the licence-lapse ledger record and ALL maintenance (essential included), so it is checked before any of them.
   if (await d.deletionInProgress()) return report('DELETION_IN_PROGRESS');
-  const freshness = d.licenceFreshness === 'STALE' ? 'STALE' : 'FRESH';
-  const assessment = classifyEntitlement(readLicenseFromRequest({ context: { license: d.licenseRaw } }), now, freshness);   // pure: no I/O
+  const evidence = normaliseLicenceEvidence(d.licenceEvidence);   // absent / malformed evidence is UNAVAILABLE, never FRESH
+  const freshness = evidence.status;
+  const assessment = classifyEntitlement(readLicenseFromRequest({ context: { license: evidence.raw } }), now, freshness);   // pure: no I/O
   // R76: an installation that never opted in (or whose collection kill switch is on) gets NO optional work: no collection, no Jira call, no job, no ledger record, no notification, no analysis. ESSENTIAL maintenance
   // (retention, recovery of interrupted publications, exception expiry, history anchoring: data it already holds) still runs, behind cheap idle probes, so stored evidence keeps being looked after.
   const essentialOnly = async (outcome: PumpOutcomeName): Promise<SchedulePumpReport> => { const maintenance = d.maintenance ? await d.maintenance(assessment.state, { optedIn: false, features }) : undefined; return report(outcome, maintenance ? { maintenance } : {}); };
   if (!flags.collectionEnabled) return essentialOnly('KILL_SWITCH');
   if (!flags.scheduleEnabled) return essentialOnly('NOT_OPTED_IN');
 
-  const gate = scheduledRunGate({ serverContext: { license: d.licenseRaw }, nowMs: now, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 }, freshness });
+  const gate = scheduledRunGate({ serverContext: { license: evidence.raw }, nowMs: now, observation: null, config: { lapseGraceMs: 0, transitionNoticeMs: 0 }, freshness });
   // R76: a stale-but-active licence (reason LICENCE_STALE) may continue previously authorised work but never starts new paid work (licenceFreshness.ts): the pump carries on below with
   // no new admission, and maintenance receives state UNKNOWN so every PAID step is skipped while the free-floor steps still run.
+  // R76f: MISSING and UNAVAILABLE evidence take the UNLICENSED path below (no admission, no wake, one ledger record per day, LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT disclosed); only STALE keeps upkeep. A job the pump already
+  // authorised is then neither woken nor expired by this pump until evidence returns (the consumer's own chain continues under its durable authorisation; the pump expires it at its deadline once evidence is back).
   const staleContinuation = !gate.run && assessment.reason === 'LICENCE_STALE';
   if (!gate.run && !staleContinuation) {
     await writeSkippedUnlicensed(d.kv, now);
@@ -243,7 +248,9 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
     slot = due.slotStartUtc;
     if (due.due) {
       const adm: AdmissionDeps = { store: d.store, clock: d.clock, tenantSlot: d.tenantSlot, flags: async () => ({ collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }), deletionInProgress: d.deletionInProgress, planFor: d.planFor, sizeClass: d.sizeClass };
-      const res = await requestCollection(adm, { source: 'SCHEDULED', scheduleKey: SCHEDULE_KEY, slotStartUtc: due.slotStartUtc, collectionKind: d.scheduleCollectionKind ?? DEFAULT_SCHEDULE_CONFIG.collectionKind, entitlement: assessment.state });
+      const kind = d.scheduleCollectionKind ?? DEFAULT_SCHEDULE_CONFIG.collectionKind;
+      const minted = mintOriginalAuthorisation({ evidence, entitlement: assessment, tenantSlot: d.tenantSlot, slotStartUtc: due.slotStartUtc, collectionKind: kind, nowMs: now });   // NEW_PREMIUM: FRESH active evidence only
+      const res = await requestCollection(adm, { source: 'SCHEDULED', scheduleKey: SCHEDULE_KEY, slotStartUtc: due.slotStartUtc, collectionKind: kind, entitlement: assessment.state, authorisation: minted.ok ? minted.value : null });
       admission = res.status;
       if (res.status === 'ACCEPTED' || res.status === 'DUPLICATE') {
         const job: JobRecord = res.job;

@@ -6,17 +6,16 @@
  * Nothing here can produce an active licence by configuration: the licence value is only ever what Atlassian returned (or the context carried), and anything else is UNKNOWN.
  */
 import type { CollectionPorts } from './collectionRuntime';
-import { resolveScheduledLicence } from '../../domain/enterprise/licenceFallback';
-import { createLicenseApiAdapter, type RefreshCoordinator, type RequestAtlassianFn } from './licenseApiAdapter';
-import { createLicenceCacheStore, createLicenceRefreshCoordinator } from './licenceCoordination';
+import { obtainLicenceEvidence } from './licenceEvidence';
+import type { RefreshCoordinator, RequestAtlassianFn } from './licenseApiAdapter';
 
 export interface LicenceFallbackDeps { readonly requestAtlassian: RequestAtlassianFn; readonly coordinator?: RefreshCoordinator }
 
+/** R76f: attaches the licence EVIDENCE (value + freshness + provenance) to the ports of a scheduled or queue invocation. Used by BOTH `enterprise/scheduled.ts` and `enterprise/consumer.ts`. */
 export async function withLicenceFallback(ports: CollectionPorts, context: unknown, build: { readonly enabled: boolean }, deps: () => LicenceFallbackDeps): Promise<CollectionPorts> {
-  if (build.enabled !== true) return ports;
+  if (build.enabled !== true) return ports;   // the evidence is then derived from `licenseRaw` by `portsLicenceEvidence` (present = platform context, absent = MISSING)
   const contextLicense = (context !== null && typeof context === 'object' ? (context as { license?: unknown }).license : undefined) ?? ports.licenseRaw;
   const d = deps();
-  const port = createLicenseApiAdapter({ enabled: true, requestAtlassian: d.requestAtlassian, clock: ports.clock, cache: createLicenceCacheStore(ports.kv), coordinator: d.coordinator ?? createLicenceRefreshCoordinator() });
-  const r = await resolveScheduledLicence(contextLicense, port);
-  return { ...ports, licenseRaw: r.raw, licenceFreshness: r.freshness, licenceAnomalies: r.anomalies };
+  const ev = await obtainLicenceEvidence(contextLicense, 'ASYNC', { build, clock: ports.clock, kv: () => ports.kv, requestAtlassian: d.requestAtlassian, ...(d.coordinator ? { coordinator: d.coordinator } : {}) });
+  return { ...ports, licenseRaw: ev.raw, licenceEvidence: ev, licenceAnomalies: ev.anomalies };
 }

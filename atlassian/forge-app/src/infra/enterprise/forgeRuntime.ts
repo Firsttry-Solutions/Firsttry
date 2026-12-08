@@ -13,6 +13,7 @@ import { createEntityRoleStore } from './roleAssignmentStore';
 import { EntityStore } from './entityStore';
 import { randomBytes } from 'crypto';
 import { lazy, type ForgePorts } from './deps';
+import { forgeRequestAtlassian } from './licenceForge';
 // @ts-ignore route() is exported from @forge/api but TS definitions may lag (same pattern as security/requireJiraAdmin.ts)
 const { route } = require('@forge/api') as typeof import('@forge/api');
 
@@ -27,6 +28,7 @@ export function forgePorts(): ForgePorts {
     requestMyPermissionsAsUser: () => (api as any).asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, { headers: { Accept: 'application/json' } }),
     random: { bytes: (length: number) => Uint8Array.from(randomBytes(length)) },
     timers: { start: (ms: number, onTimeout: () => void) => { const h = setTimeout(onTimeout, ms); return () => clearTimeout(h); } },
+    licenceRequest: forgeRequestAtlassian,   // R76f: reached only in a licensing-enabled build with no context licence (licenceEvidence.ts)
     env: process.env,
   };
 }

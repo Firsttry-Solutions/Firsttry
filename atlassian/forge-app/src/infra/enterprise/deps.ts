@@ -22,7 +22,9 @@ import { FEATURE_LAPSE_CLASS } from '../../domain/enterprise/licenceLapsePolicy'
 import { createRequestScopedProbe, type TimeoutPort } from './permissionProbe';
 import { createEphemeralSealingKeyProvider, createForgeSecretSealingKeyProvider, createInvocationSealer, selectSealingKeyProvider, type ForgeSecretSource, type RandomPort } from './sealer';
 import { createActorService, identityFlagsFromEnv, type InstallActorSecretProvider } from './actors';
-import { requestContextLicenseSource } from './licenseRuntime';
+import { createLicenceEvidenceSource } from './licenceEvidence';
+import { LICENCE_FALLBACK_BUILD } from './licenceBuildConfig';
+import type { RefreshCoordinator, RequestAtlassianFn } from './licenseApiAdapter';
 import { createRoleSlotsProvider } from './roleAssignmentStore';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import { runtimeAuthorize } from './authContext';
@@ -63,6 +65,11 @@ export interface ForgePorts {
   /** Forge-secret sealing source: used only when the identity flag is ON. */
   readonly sealingSecret?: ForgeSecretSource | null;
   readonly licensing?: LicensingConfig;
+  /** R76f: the License API request port (forgeRequestAtlassian in the Forge shell) and the optional refresh coordinator. Used ONLY when the manifest-generated build switch is on and the context carries no licence. */
+  readonly licenceRequest?: RequestAtlassianFn;
+  readonly licenceCoordinator?: RefreshCoordinator;
+  /** Defaults to the manifest-generated LICENCE_FALLBACK_BUILD (tests inject the two candidate configurations). */
+  readonly licenceBuild?: { readonly enabled: boolean };
   readonly loadLicenseObservation?: () => Promise<unknown> | unknown;
   readonly roleSlots?: EnterpriseDeps['roleSlots'];
   /** R67: the role-assignment ledger store (lazy in production); `roleSlots` defaults to the provider over it. */
@@ -83,7 +90,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),   // forgeRuntime passes a lazy store
     clock: forge.clock ?? { nowMs: () => Date.now() },
     sealer: () => createInvocationSealer(provider),
-    license: requestContextLicenseSource,
+    license: createLicenceEvidenceSource({ build: forge.licenceBuild ?? LICENCE_FALLBACK_BUILD, clock: forge.clock ?? { nowMs: () => Date.now() }, kv: () => forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(forge.licenceRequest ? { requestAtlassian: forge.licenceRequest } : {}), ...(forge.licenceCoordinator ? { coordinator: forge.licenceCoordinator } : {}) }),
     permissions: {
       administrator: () => createRequestScopedProbe({ context: {} }, transport, probeOpts).administrator(),   // no request: no verified user, never calls the transport
       forRequest: (request) => createRequestScopedProbe(request, transport, probeOpts),

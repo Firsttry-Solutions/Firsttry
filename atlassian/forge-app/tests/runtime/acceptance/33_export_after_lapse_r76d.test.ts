@@ -33,7 +33,7 @@ describe('export of existing evidence after a lapse', () => {
   }, 120000);
   it('stale evidence of an active licence: exports (resolver path with a stale freshness port); new paid work in the same state is refused', async () => {
     const a = makeAcceptance({ identity: 'ON' }); const r = await a.call('ft_startCollectionJob_v1', { clientRequestId: 'acc-req-0103' });
-    const base = a.deps.license; (a.deps as { license: unknown }).license = { read: (r: unknown) => base.read(r), freshness: () => 'STALE' };
+    const base = a.deps.license; (a.deps as { license: unknown }).license = { read: (r: unknown) => base.read(r), evidence: (r: any) => ({ raw: base.read(r), status: 'STALE', source: 'INSTALLATION_OBSERVATION', observedAtMs: null, anomalies: [] }) };
     expect((await a.call('ft_exportOpen_v1', { runRef: r.data.job.jobId })).ok).toBe(true);
     expect(await a.call('ft_campCreateTemplate_v1', {})).toMatchObject({ ok: false, licenceCode: 'LICENCE_STALE' });
   }, 120000);

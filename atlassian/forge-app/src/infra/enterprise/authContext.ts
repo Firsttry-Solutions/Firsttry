@@ -19,11 +19,15 @@ import { CAPABILITY_TIER, FEATURE_POLICY } from '../../domain/enterprise/capabil
 import type { EnterpriseDeps, AuthRequirement } from '../../resolvers/enterprise/registry';
 import type { Authority, Attribution, GuardedDecision, RefusalEnvelope } from '../../resolvers/enterprise/authority';
 import { onceProbe } from './permissionProbe';
+import { resolveLicenceEvidence } from '../../domain/enterprise/licenceFreshness';
 import { classifyEntitlement, readLicenseSnapshot } from '../../domain/enterprise/entitlement';
 import { licenceDenialCode, type LicenceDenialCode } from '../../domain/enterprise/licenceLapsePolicy';
 import { NO_ACTOR } from '../../domain/enterprise/actorRef';
+import { type LicenceEvidence } from '../../domain/enterprise/licenceFreshness';
 
 const deny = (capability: Capability, reason: AuthDenialReason, licenceCode?: LicenceDenialCode): GuardedDecision => Object.freeze({ allow: false as const, capability, reason, ...(licenceCode ? { licenceCode } : {}) });
+const READ_CAPABILITIES: readonly Capability[] = ['VIEW_EVIDENCE', 'VIEW_CAMPAIGNS', 'VIEW_AUDIT_HISTORY', 'EXPORT_EVIDENCE'];
+const READ_SAFE_CLASSES: readonly string[] = ['EVIDENCE_ACCESS', 'EVIDENCE_EXPORT', 'EVIDENCE_VERIFICATION', 'FREE_FLOOR'];
 const TOKEN = /^[A-Za-z0-9][A-Za-z0-9:._-]{7,127}$/;
 
 export const IDENTITY_NOT_APPROVED_ENVELOPE: RefusalEnvelope = Object.freeze({
@@ -66,10 +70,16 @@ export async function buildAuthContext(request: unknown, deps: EnterpriseDeps, c
   }
   const base: AuthorizationInputs = { ...base0, roleSlots: stored };
   // R76d: the lapse class and the evidence freshness reach the central decision for the REQUESTED capability only (every other capability of the sealed context is decided as new paid work).
-  const freshnessOf = (): 'FRESH' | 'STALE' => { try { return deps.license.freshness?.(request) === 'STALE' ? 'STALE' : 'FRESH'; } catch { return 'FRESH'; } };
-  const withLicense = (licensing?: AuthorizationInputs['licensing']): AuthorizationInputs => Object.defineProperties({ ...base, licensing }, { license: { enumerable: true, get: () => deps.license.read(request) }, freshness: { enumerable: true, get: freshnessOf } }) as AuthorizationInputs;
+  // R76f: the licence EVIDENCE (value + freshness + provenance) is resolved lazily, AFTER the administrator check, at most ONCE per invocation (memo), through the required `deps.license.evidence` port. An absent port, a throw, a
+  // rejection or a malformed answer is UNAVAILABLE, never FRESH. The raw request value is never read here.
+  let memo: Promise<LicenceEvidence> | null = null;
+  const evidence = (): Promise<LicenceEvidence> => (memo ??= resolveLicenceEvidence(deps.license, request));
+  const withLicense = (licensing?: AuthorizationInputs['licensing']): AuthorizationInputs => ({ ...base, licensing, license: undefined, licence: evidence });
   const decide = (c: Capability, inputs: AuthorizationInputs): Promise<AuthDecision> => {
-    const scoped = c === capability && requirement.workClass ? Object.create(inputs, { workClass: { enumerable: true, value: requirement.workClass } }) as AuthorizationInputs : inputs;   // prototype link keeps the licence read lazy
+    // R76f: a stored-evidence READ key (class EVIDENCE_ACCESS / EVIDENCE_EXPORT / EVIDENCE_VERIFICATION / FREE_FLOOR) is free after a lapse, so the READ capabilities its handler uses (for example VIEW_AUDIT_HISTORY inside
+    // the decisions reads) carry the same work class in the sealed context; every WRITE capability of the context stays decided as new paid work.
+    const readSafe = requirement.workClass !== undefined && READ_SAFE_CLASSES.includes(requirement.workClass) && READ_CAPABILITIES.includes(c);
+    const scoped = (c === capability || readSafe) && requirement.workClass ? Object.create(inputs, { workClass: { enumerable: true, value: requirement.workClass } }) as AuthorizationInputs : inputs;
     return c === capability && requirement.feature ? authorizeFeature(requirement.feature, scoped) : centralAuthorize(c, scoped);
   };
 
@@ -83,7 +93,8 @@ export async function buildAuthContext(request: unknown, deps: EnterpriseDeps, c
   }
   if (decision.allow === false) {
     // R76d: an administrator-verified licence refusal carries a bounded reason code (stale, expired, inactive, malformed, unknown); read only here, after the administrator check passed.
-    const code = decision.reason === 'LICENSE_REQUIRED' ? licenceDenialCode(classifyEntitlement(readLicenseSnapshot(inputs.license), nowMs, freshnessOf())) : undefined;
+    const ev = decision.reason === 'LICENSE_REQUIRED' ? await evidence() : null;
+    const code = ev ? licenceDenialCode(classifyEntitlement(readLicenseSnapshot(ev.raw), nowMs, ev.status)) : undefined;
     return deny(capability, decision.reason, code);
   }
 
@@ -98,7 +109,7 @@ export async function buildAuthContext(request: unknown, deps: EnterpriseDeps, c
   for (const c of CAPABILITIES) {
     const slot = DELEGATED_CAPABILITY_ROLE[c];
     const eligible = adminCheck === 'VERIFIED_ADMIN' || (slot !== undefined && stored.includes(slot));
-    if (eligible && (c === capability || (await centralAuthorize(c, inputs)).allow)) granted.push(c);
+    if (eligible && (c === capability || (await decide(c, inputs)).allow)) granted.push(c);
   }
   // roles of the context: the stored slots of the delegate; a VERIFIED administrator additionally holds every delegated slot implicitly (separation still depends on the actors being different).
   const roles: AuthRoleSlot[] = [...new Set([...stored, ...(adminCheck === 'VERIFIED_ADMIN' ? ADMIN_IMPLIED_ROLES : [])])].sort() as AuthRoleSlot[];
