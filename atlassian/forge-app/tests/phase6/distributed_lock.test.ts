@@ -13,7 +13,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 // @forge/kvs backed by the faithful fake over a shared map (legacy storage had no TTL and no atomic create)
 const h = vi.hoisted(() => ({ store: new Map<string, unknown>() }));
 const mockStorageState = h.store;
-vi.mock('@forge/kvs', async () => (await import('../support/kvs_module')).makeKvsModule(h.store));
+vi.mock('@forge/kvs', async () => (await import('../support/kvs_module.mts')).makeKvsModule(h.store));
 
 // Import after mocking @forge/api
 import { DistributedLock, createSnapshotLock } from '../../src/phase6/distributed_lock';

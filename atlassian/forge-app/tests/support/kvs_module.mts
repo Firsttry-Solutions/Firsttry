@@ -4,7 +4,7 @@
  * kvs address the same records is the migration's premise (docs/enterprise/KVS_MIGRATION_MAIN.md, tagged UNVERIFIED on a hosted site).
  * Usage in a test file:
  *   const h = vi.hoisted(() => ({ store: new Map<string, unknown>() }));
- *   vi.mock('@forge/kvs', async () => (await import('../support/kvs_module')).makeKvsModule(h.store));
+ *   vi.mock('@forge/kvs', async () => (await import('../support/kvs_module.mts')).makeKvsModule(h.store));
  */
 import { createFakeKvs, FakeFilter, FakeFilterConditions } from '../__mocks__/kvs-fake';
 

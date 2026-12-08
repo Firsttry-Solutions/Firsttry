@@ -82,5 +82,5 @@ export function resetAllMocks() {
 // Default @forge/kvs for every test (the real package needs the Forge runtime): the faithful fake over one map, emptied before each test. A test
 // that needs its own view of the store declares its own vi.mock('@forge/kvs', ...), which takes precedence.
 const defaultKvsStore = vi.hoisted(() => new Map<string, unknown>());
-vi.mock('@forge/kvs', async () => (await import('./tests/support/kvs_module')).makeKvsModule(defaultKvsStore));
+vi.mock('@forge/kvs', async () => (await import('./tests/support/kvs_module.mts')).makeKvsModule(defaultKvsStore));
 beforeEach(() => { defaultKvsStore.clear(); });

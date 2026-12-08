@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 
 const h = vi.hoisted(() => ({ store: new Map<string, unknown>() }));
-vi.mock('@forge/kvs', async () => (await import('../support/kvs_module')).makeKvsModule(h.store));
+vi.mock('@forge/kvs', async () => (await import('../support/kvs_module.mts')).makeKvsModule(h.store));
 
 import * as kvsMod from '@forge/kvs';
 import { SnapshotStorage, SnapshotRunStorage, RetentionEnforcer, SnapshotLedger } from '../../src/phase6/snapshot_storage';
