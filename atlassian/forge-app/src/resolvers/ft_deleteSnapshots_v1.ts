@@ -384,7 +384,7 @@ async function runBatch(job: any): Promise<any> {
   try {
     const rt = enterpriseRuntime();
     const before: PopulationCounts = { families: job.receiptBefore && typeof job.receiptBefore === 'object' ? job.receiptBefore : {} };
-    const after = await enumeratePopulation(rt);
+    const after = await enumeratePopulation(rt, { verifyListed: true });
     const receipt = tranche
       ? buildSelectiveDeletionReceipt({ before, after, authorisedRunCount: job.enterprise.runIds.length, runsStillToDelete: Number(job.enterprise.moreRuns) || 0, authorisedKeysRemaining: await countAuthorisedRunKeys(rt, job.enterprise), nowMs: Date.now(), scopeNotes: [...RECEIPT_SCOPE_NOTES] })
       : buildCompleteDeletionReceipt({ before, after, nowMs: Date.now(), scopeNotes: [...RECEIPT_SCOPE_NOTES] });

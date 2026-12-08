@@ -17,20 +17,29 @@ export const RECEIPT_SCOPE_NOTES: readonly string[] = Object.freeze([
   'Keys outside every registered family and legacy pattern cannot be discovered by prefix and are not covered.',
 ]);
 
-async function count(kv: KvStore, prefix: string, max: number): Promise<number | null> { try { return (await listAllKeys(kv, prefix, max)).length; } catch { return null; } }
+/** Point-read at most this many listed keys per family in the AFTER pass: a listing is eventually consistent and may report a key that no longer exists (a ghost); a key whose strict read is absent is not counted. Above the bound the raw listing count is used. */
+const GHOST_CHECK_MAX = 200;
+async function count(kv: KvStore, prefix: string, max: number, verifyListed: boolean): Promise<number | null> {
+  try {
+    const keys = await listAllKeys(kv, prefix, max);
+    if (!verifyListed || keys.length === 0 || keys.length > GHOST_CHECK_MAX) return keys.length;
+    let present = 0; for (const k of keys) { try { if ((await kv.get(k)) !== undefined) present++; } catch { present++; } }
+    return present;
+  } catch { return null; }
+}
 
-export async function enumeratePopulation(rt: Pick<EnterpriseRuntime, 'kv' | 'entityListing' | 'secrets'>, opts: { max?: number } = {}): Promise<PopulationCounts> {
-  const max = opts.max ?? 50_000; const families: Record<string, number | null> = {};
-  for (const f of Object.keys(KEY_FAMILIES) as KeyFamilyId[]) families[f] = ENTITY_FAMILIES.has(f) && !rt.entityListing ? null : await count(rt.kv, KEY_FAMILIES[f].prefix, max);
+export async function enumeratePopulation(rt: Pick<EnterpriseRuntime, 'kv' | 'entityListing' | 'secrets'>, opts: { max?: number; verifyListed?: boolean } = {}): Promise<PopulationCounts> {
+  const max = opts.max ?? 50_000; const vl = opts.verifyListed === true; const families: Record<string, number | null> = {};
+  for (const f of Object.keys(KEY_FAMILIES) as KeyFamilyId[]) families[f] = ENTITY_FAMILIES.has(f) && !rt.entityListing ? null : await count(rt.kv, KEY_FAMILIES[f].prefix, max, vl);
   const used = new Map<string, number>();
   for (const p of GOVERNANCE_ENTITY_PREFIXES) {
     const base = `FTGOV_CELLS:${familyForKey(`${p}x`) ?? 'UNREGISTERED'}`; const n = (used.get(base) ?? 0) + 1; used.set(base, n);
-    families[n === 1 ? base : `${base}#${n}`] = rt.entityListing ? await count(rt.kv, p, max) : null;
+    families[n === 1 ? base : `${base}#${n}`] = rt.entityListing ? await count(rt.kv, p, max, vl) : null;
   }
   for (const row of DELETION_COVERAGE) {
     if (row.source !== 'EXISTING_EVIDENCE') continue;
     const label = `LEGACY:${row.pattern}`;
-    if (row.match === 'PREFIX') families[label] = await count(rt.kv, row.pattern, max);
+    if (row.match === 'PREFIX') families[label] = await count(rt.kv, row.pattern, max, vl);
     else { try { families[label] = (await rt.kv.get(row.pattern)) === undefined ? 0 : 1; } catch { families[label] = null; } }
   }
   if (rt.secrets) { const p = rt.secrets.installSecretPresent; families.INSTALL_SECRET = typeof p === 'function' ? await p().then((b) => (b ? 1 : 0), () => null) : null; }
