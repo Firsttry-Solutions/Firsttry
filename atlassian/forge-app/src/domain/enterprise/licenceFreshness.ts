@@ -16,6 +16,53 @@ export const LICENCE_TTL_MS = 3_600_000;
 export const LICENCE_STALE_WINDOW_MS = 1_800_000;
 export type LicenceFreshness = 'FRESH' | 'STALE';
 
+/**
+ * R76f LICENCE EVIDENCE (fail closed). Every place that decides on a licence receives a `LicenceEvidence`: the licence value PLUS how trustworthy it is. There is no default: an absent, throwing,
+ * rejecting or malformed evidence source is UNAVAILABLE and never FRESH (the earlier optional freshness port defaulted to FRESH and treated a throwing port as FRESH).
+ *   FRESH        the value is the trusted platform context licence (`context.license`, documented semantics), or an installation observation younger than the TTL
+ *   STALE        an installation observation past its TTL, inside the stale window (never reported as active; continuation of authorised work only)
+ *   MISSING      no evidence exists and none could be asked for (commercial build: no context licence, no usable observation; scheduled or queue context that carries none)
+ *   UNAVAILABLE  evidence was asked for and could not be obtained (License API error/429 without a usable observation, thrown or malformed port, cache unreadable)
+ * MALFORMED, INACTIVE and EXPIRED are classified from the value itself by the entitlement mapper (reasons MALFORMED_LICENSE, INACTIVE, EXPIRED).
+ */
+export const LICENCE_EVIDENCE_STATUSES = ['FRESH', 'STALE', 'MISSING', 'UNAVAILABLE'] as const;
+export type LicenceEvidenceStatus = typeof LICENCE_EVIDENCE_STATUSES[number];
+export const LICENCE_EVIDENCE_SOURCES = ['PLATFORM_CONTEXT', 'INSTALLATION_OBSERVATION', 'NONE'] as const;
+export type LicenceEvidenceSource = typeof LICENCE_EVIDENCE_SOURCES[number];
+export interface LicenceEvidence {
+  /** The licence value (a `context.license` shape) to hand to the entitlement mapper; undefined = "no licence object" (documented free / never licensed). */
+  readonly raw: unknown;
+  readonly status: LicenceEvidenceStatus;
+  readonly source: LicenceEvidenceSource;
+  /** When an installation observation was obtained (ms); null for the platform context and for no evidence. */
+  readonly observedAtMs: number | null;
+  readonly anomalies: readonly string[];
+}
+export const unavailableEvidence = (why: string): LicenceEvidence => Object.freeze({ raw: undefined, status: 'UNAVAILABLE' as const, source: 'NONE' as const, observedAtMs: null, anomalies: Object.freeze([why]) });
+export const missingEvidence = (why: string): LicenceEvidence => Object.freeze({ raw: undefined, status: 'MISSING' as const, source: 'NONE' as const, observedAtMs: null, anomalies: Object.freeze([why]) });
+export const platformContextEvidence = (raw: unknown): LicenceEvidence => Object.freeze({ raw, status: 'FRESH' as const, source: 'PLATFORM_CONTEXT' as const, observedAtMs: null, anomalies: Object.freeze([] as string[]) });
+
+/** Validate whatever an evidence port returned. Anything that is not exactly the documented shape is UNAVAILABLE (never FRESH). */
+export function normaliseLicenceEvidence(v: unknown): LicenceEvidence {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return unavailableEvidence('LICENCE_EVIDENCE_MALFORMED');
+  const e = v as { raw?: unknown; status?: unknown; source?: unknown; observedAtMs?: unknown; anomalies?: unknown };
+  if (!(LICENCE_EVIDENCE_STATUSES as readonly unknown[]).includes(e.status) || !(LICENCE_EVIDENCE_SOURCES as readonly unknown[]).includes(e.source)) return unavailableEvidence('LICENCE_EVIDENCE_MALFORMED');
+  if (e.observedAtMs !== null && e.observedAtMs !== undefined && (typeof e.observedAtMs !== 'number' || !Number.isFinite(e.observedAtMs))) return unavailableEvidence('LICENCE_EVIDENCE_MALFORMED');
+  const anomalies = Array.isArray(e.anomalies) ? e.anomalies.filter((a): a is string => typeof a === 'string').slice(0, 8) : [];
+  return Object.freeze({ raw: e.raw, status: e.status as LicenceEvidenceStatus, source: e.source as LicenceEvidenceSource, observedAtMs: typeof e.observedAtMs === 'number' ? e.observedAtMs : null, anomalies: Object.freeze(anomalies) });
+}
+
+/**
+ * The ONE way a decision obtains evidence: from an injected port (`{ evidence(request) }`). An absent port, a throw, a rejection or a malformed answer is UNAVAILABLE. Never FRESH by default.
+ * (The per-invocation memo lives in infra/enterprise/licenceEvidence.ts: the domain keeps no module state.)
+ */
+export async function resolveLicenceEvidence(port: unknown, request: unknown): Promise<LicenceEvidence> {
+  const fn = port !== null && typeof port === 'object' ? (port as { evidence?: unknown }).evidence : undefined;
+  if (typeof fn !== 'function') return unavailableEvidence('LICENCE_EVIDENCE_PORT_ABSENT');
+  try { return normaliseLicenceEvidence(await (fn as (r: unknown) => unknown).call(port, request)); }
+  catch { return unavailableEvidence('LICENCE_EVIDENCE_PORT_FAILED'); }
+}
+
 /** Freshness of evidence of age `ageMs`, or null when it is too old or the age is negative (clock went backwards: never fresh). */
 export function licenceFreshnessOf(ageMs: number, ttlMs: number = LICENCE_TTL_MS, staleWindowMs: number = LICENCE_STALE_WINDOW_MS): LicenceFreshness | null {
   if (!Number.isFinite(ageMs) || ageMs < 0) return null;

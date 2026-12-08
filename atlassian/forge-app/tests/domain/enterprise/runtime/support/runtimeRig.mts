@@ -52,7 +52,7 @@ export function makeRuntime(o: RigOptions = {}) {
   const adminProvider = () => ports;
   const mod = createCollectionModule(adminProvider);
   const deps: EnterpriseDeps = {
-    kv, clock: ports.clock, sealer: () => ({ seal: () => 'a'.repeat(64) }), license: { read: () => undefined }, permissions: { administrator: () => 'GRANTED' }, actors: { derive: () => ({ kind: 'NONE', ref: null }) as never },
+    kv, clock: ports.clock, sealer: () => ({ seal: () => 'a'.repeat(64) }), license: { read: () => undefined, evidence: () => ({ raw: state.license, status: 'FRESH' as const, source: 'PLATFORM_CONTEXT' as const, observedAtMs: null, anomalies: [] }) }, permissions: { administrator: () => 'GRANTED' }, actors: { derive: () => ({ kind: 'NONE', ref: null }) as never },
     authorize: async (capability, request) => {
       const deny = (request as any)?.deny;
       return deny ? { allow: false, capability, reason: deny } : { allow: true, capability };

@@ -87,7 +87,7 @@ describe('an uninterrupted run', () => {
     expect(admin.stored((a as any).job.jobId).checkpoint.datasets.projects).toMatchObject({ coverageState: 'PARTIAL', coverageReason: 'PROJECTS_NOT_VISIBLE_TO_APP' });
     expect(admin.stored((a as any).job.jobId).terminalReason).toBe('PARTIAL_COMMITTED');
     const sched = makeRig({ tenant: customSpec('small', { name: 'sched', users: 60, projects: 25, hiddenFromApp: 0, schemes: 3 }), contextKind: 'SCHEDULED_APP', datasets: ['accounts', 'projects'] });
-    const s = await sched.admit('req-0000001', 'FULL', { source: 'SCHEDULED', scheduleKey: 'daily', slotStartUtc: '2026-12-05T04:30:00Z', collectionKind: 'SHALLOW', entitlement: 'LICENSED' });
+    const s = await sched.admit('req-0000001', 'FULL', { source: 'SCHEDULED', scheduleKey: 'daily', slotStartUtc: '2026-12-05T04:30:00Z', collectionKind: 'SHALLOW', entitlement: 'LICENSED', authorisation: { v: 1, class: 'NEW_PREMIUM', operation: 'SCHEDULED_COLLECTION', collectionKind: 'SHALLOW', evidenceSource: 'PLATFORM_CONTEXT', authorisedAtMs: 1, continuationLimit: 600, binding: 'a'.repeat(64) } as never });
     const sj = (s as any).job as JobRecord;
     await sched.world.advance(COLLECTION_POLICY.startJitterMaxMs + 1000);
     const rep = await sched.handle(sched.wake(sched.stored(sj.jobId)));
@@ -306,7 +306,7 @@ describe('kill switch, deletion, licence: within one batch', () => {
     expect(rep).toMatchObject({ outcome: 'ABANDONED', batches: 0 });
     expect(rig.stored(job.jobId).leaseGeneration).toBe(0);
     const sched = makeRig({ contextKind: 'SCHEDULED_APP', datasets: ['accounts'] });
-    const s = await sched.admit('req-0000001', 'SHALLOW', { source: 'SCHEDULED', scheduleKey: 'daily', slotStartUtc: '2026-12-05T04:30:00Z', collectionKind: 'SHALLOW', entitlement: 'LICENSED' });
+    const s = await sched.admit('req-0000001', 'SHALLOW', { source: 'SCHEDULED', scheduleKey: 'daily', slotStartUtc: '2026-12-05T04:30:00Z', collectionKind: 'SHALLOW', entitlement: 'LICENSED', authorisation: { v: 1, class: 'NEW_PREMIUM', operation: 'SCHEDULED_COLLECTION', collectionKind: 'SHALLOW', evidenceSource: 'PLATFORM_CONTEXT', authorisedAtMs: 1, continuationLimit: 600, binding: 'a'.repeat(64) } as never });
     sched.flags.scheduleEnabled = false;
     await sched.world.advance(COLLECTION_POLICY.startJitterMaxMs + 1000);
     expect(await sched.handle(sched.wake(sched.stored((s as any).job.jobId)))).toMatchObject({ outcome: 'ABANDONED', detail: 'KILL_SWITCH' });

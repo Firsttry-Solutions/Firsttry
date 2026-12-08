@@ -13,7 +13,8 @@
  * Actors are NONE in every audit event: persisting an identity is not approved (the job record carries no actor either).
  */
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
-import { classifyEntitlement, readLicenseFromRequest } from '../../../domain/enterprise/entitlement';
+import { resolveLicenceEvidence } from '../../../domain/enterprise/licenceFreshness';
+import { classifyEntitlement, readLicenseSnapshot } from '../../../domain/enterprise/entitlement';
 import { requestCollection } from '../../../domain/enterprise/collection/admission';
 import { changeFlags } from '../../../domain/enterprise/collection/controlFlags';
 import { buildPreflight } from '../../../domain/enterprise/collection/preflight';
@@ -89,7 +90,8 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const records = await ledger.recent(nowMs, assignment, 12);
     const lastDone = records.filter((r) => (r.payload as unknown as RunLedgerPayload).status === 'COMPLETE').sort((a, b) => (a.createdAtUtc < b.createdAtUtc ? 1 : -1))[0];
     const lastRunId = lastDone ? ((lastDone.payload as unknown as RunLedgerPayload).jobId as string) : null;
-    const entitlement = classifyEntitlement(readLicenseFromRequest({ context: { license: ports.licenseRaw } }), nowMs).state;
+    const ev = await resolveLicenceEvidence(call.deps.license, request);   // R76f: the same evidence the guard decided on (value + freshness)
+    const entitlement = classifyEntitlement(readLicenseSnapshot(ev.raw), nowMs, ev.status).state;
     const first = records.map((r) => Date.parse((r.payload as unknown as RunLedgerPayload).slotStartUtc)).sort((a, b) => a - b)[0];
     const health = flags.scheduleEnabled ? analyzeRunLedger({ records, config: { ...DEFAULT_SCHEDULE_CONFIG, enabled: true }, assignment, nowMs, enabledSinceMs: first ?? latestSlotStart(nowMs, assignment), entitlement, killSwitch: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }, startedStaleAfterMs: 78 * 3_600_000 }) : null;
     const view = collectionStatusView({ records: lastRunId ? await coverageRecordsOfRun(ports.kv, lastRunId) : [], rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs, scheduler: health, control });

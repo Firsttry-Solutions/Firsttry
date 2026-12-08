@@ -9,7 +9,7 @@
  *  - Unlicensed means FREE FEATURES ONLY, never a broken app (see capabilityTiers.ts for the explicit FREE / PAID table).
  */
 import type { EntitlementState, LicenseSnapshot } from './sharedContracts';
-import type { LicenceFreshness } from './licenceFreshness';
+import type { LicenceEvidenceStatus } from './licenceFreshness';
 
 // ---- reading the license ------------------------------------------------------------------------------------------------------------------------------
 
@@ -98,7 +98,7 @@ export function readLicenseFromRequest(request: unknown): LicenseRead {
 
 // ---- classification ------------------------------------------------------------------------------------------------------------------------------------
 
-export type EntitlementReason = 'ACTIVE_PAID' | 'ACTIVE_EVALUATION' | 'INACTIVE' | 'EXPIRED' | 'LICENSE_UNDEFINED' | 'ACTIVE_FLAG_MISSING' | 'MALFORMED_LICENSE' | 'LICENCE_STALE';
+export type EntitlementReason = 'ACTIVE_PAID' | 'ACTIVE_EVALUATION' | 'INACTIVE' | 'EXPIRED' | 'LICENSE_UNDEFINED' | 'ACTIVE_FLAG_MISSING' | 'MALFORMED_LICENSE' | 'LICENCE_STALE' | 'LICENCE_MISSING' | 'LICENCE_UNAVAILABLE';
 export type LapseKind = 'NONE' | 'INACTIVE' | 'EXPIRED';
 export interface EntitlementAssessment {
   readonly state: EntitlementState;
@@ -115,7 +115,13 @@ export interface EntitlementAssessment {
  * reported as active: a stale answer that would be LICENSED or TRIAL is reported as state UNKNOWN, reason LICENCE_STALE (callers distinguish it through the reason and
  * the LICENCE_STALE anomaly; `licenceWorkDecision` says what it may still do). Stale evidence of a lapse stays a lapse (restrictive is safe).
  */
-export function classifyEntitlement(read: LicenseRead, nowMs: number, freshness: LicenceFreshness = 'FRESH'): EntitlementAssessment {
+export function classifyEntitlement(read: LicenseRead, nowMs: number, freshness: LicenceEvidenceStatus = 'FRESH'): EntitlementAssessment {
+  // R76f: the default FRESH exists only for the pure mapping of a value whose provenance the caller has already established (a test, or the trusted platform context). Every production decision point
+  // passes the status of a `LicenceEvidence` explicitly (a test pins this). MISSING and UNAVAILABLE evidence is UNKNOWN whatever value came with it; an unrecognised status is UNAVAILABLE.
+  if (freshness === 'MISSING' || freshness === 'UNAVAILABLE' || (freshness !== 'FRESH' && freshness !== 'STALE')) {
+    const reason = freshness === 'MISSING' ? 'LICENCE_MISSING' : 'LICENCE_UNAVAILABLE';
+    return { state: 'UNKNOWN', reason, lapse: 'NONE', displayTrialEndDate: null, displaySubscriptionEndDate: null, anomalies: [reason] };
+  }
   const a = classifyFresh(read, nowMs);
   if (freshness === 'STALE' && (a.state === 'LICENSED' || a.state === 'TRIAL')) return { ...a, state: 'UNKNOWN', reason: 'LICENCE_STALE', anomalies: ['LICENCE_STALE', ...a.anomalies] };
   return a;

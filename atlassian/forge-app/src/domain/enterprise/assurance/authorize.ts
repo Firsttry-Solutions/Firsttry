@@ -22,7 +22,7 @@ import { canonicalJson, sha256Hex } from '../canonical';
 import { CAPABILITY_TIER, FEATURE_POLICY, type FeatureId, type Tier } from '../capabilityTiers';
 import { classifyEntitlement, readLicenseSnapshot, type EntitlementAssessment } from '../entitlement';
 import { effectivePaidAccess, type LicensingConfig } from './licensing';
-import { licenceWorkDecision, type LicenceFreshness, type LicenceWorkClass } from '../licenceFreshness';
+import { licenceWorkDecision, normaliseLicenceEvidence, platformContextEvidence, unavailableEvidence, type LicenceEvidence, type LicenceWorkClass } from '../licenceFreshness';
 
 // ---- requirement table ----------------------------------------------------------------------------------------------------------------------------------
 
@@ -82,9 +82,14 @@ export interface AuthorizationInputs {
   readonly licensing?: { readonly observation: unknown; readonly config: LicensingConfig };
   /** R76d: what the operation being authorised IS for the licence (licenceLapsePolicy.ts). Absent = NEW_PAID_WORK (fail closed). */
   readonly workClass?: LicenceWorkClass;
-  /** R76d: freshness of the licence evidence (default FRESH; STALE only for an answer served from the fallback cache past its TTL). Never taken from a client. */
-  readonly freshness?: LicenceFreshness;
+  /**
+   * R76f: the licence EVIDENCE provider (value + freshness + provenance), called lazily AFTER the administrator check and at most once per invocation by the caller's memo. When present it is authoritative: a throw,
+   * a rejection or a malformed answer is UNAVAILABLE, never FRESH. When absent, `license` is by construction the trusted `request.context.license` value (buildAuthorizationInputs reads nothing else) and counts as
+   * platform-context evidence. The production builder (infra/enterprise/authContext.ts) always supplies it. Never taken from a client.
+   */
+  readonly licence?: LicenceEvidenceProvider;
 }
+export type LicenceEvidenceProvider = () => Promise<LicenceEvidence> | LicenceEvidence;
 
 // ---- installation identity ----------------------------------------------------------------------------------------------------------------------------
 
@@ -134,8 +139,15 @@ async function runSeparation(hook: SeparationCheck | null, actor: ActorRef): Pro
   }
 }
 
-function licenseAllows(ctx: AuthorizationInputs): { ok: boolean; assessment: EntitlementAssessment } {
-  const a = classifyEntitlement(readLicenseSnapshot(ctx.license), ctx.nowMs, ctx.freshness === 'STALE' ? 'STALE' : 'FRESH');
+async function evidenceOf(ctx: AuthorizationInputs): Promise<LicenceEvidence> {
+  if (ctx.licence === undefined) return platformContextEvidence(ctx.license);
+  if (typeof ctx.licence !== 'function') return unavailableEvidence('LICENCE_EVIDENCE_PORT_ABSENT');
+  try { return normaliseLicenceEvidence(await ctx.licence()); } catch { return unavailableEvidence('LICENCE_EVIDENCE_PORT_FAILED'); }   // never FRESH on failure
+}
+
+async function licenseAllows(ctx: AuthorizationInputs): Promise<{ ok: boolean; assessment: EntitlementAssessment }> {
+  const ev = await evidenceOf(ctx);
+  const a = classifyEntitlement(readLicenseSnapshot(ev.raw), ctx.nowMs, ev.status);
   const access = ctx.licensing ? effectivePaidAccess(a, ctx.licensing.observation, ctx.nowMs, ctx.licensing.config) : effectivePaidAccess(a, null, ctx.nowMs, { lapseGraceMs: 0, transitionNoticeMs: 0 });
   // R76d: the lapse policy (licenceWorkDecision) is applied HERE, on the resolver path: existing-evidence work stays allowed on a lapse, in-flight work continues in the stale window, new paid work is refused.
   const ok = access.paid === 'ALLOWED' || access.paid === 'GRACE' || licenceWorkDecision(a, ctx.workClass ?? 'NEW_PAID_WORK').allowed;
@@ -164,7 +176,7 @@ async function decide(capability: Capability, tier: Tier, ctx: AuthorizationInpu
     }
   }
   // 4. license (only now: a non-administrator never reaches this line)
-  if (tier === 'PAID' && !licenseAllows(ctx).ok) return deny(capability, 'LICENSE_REQUIRED');
+  if (tier === 'PAID' && !(await licenseAllows(ctx)).ok) return deny(capability, 'LICENSE_REQUIRED');
   // 5. separation of duties, last, because the hook may read a record
   if (r.separation) {
     if ((await runSeparation(ctx.separation, actor as ActorRef)) !== 'DIFFERENT_ACTOR') return deny(capability, 'SELF_APPROVAL_PROHIBITED');
@@ -193,7 +205,7 @@ export async function entitlementDetailForAdministrator(ctx: AuthorizationInputs
   const here = ctx.installation && typeof ctx.installation === 'object' ? normalizeInstallation(ctx.installation.contextInstallation) : null;
   if (here === null) return null;
   if ((await runProbe(ctx.permissions)) !== 'GRANTED') return null;
-  return licenseAllows(ctx).assessment;
+  return (await licenseAllows(ctx)).assessment;
 }
 
 // ---- audit ---------------------------------------------------------------------------------------------------------------------------------------------

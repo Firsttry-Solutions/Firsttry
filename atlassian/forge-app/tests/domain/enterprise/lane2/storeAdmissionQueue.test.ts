@@ -28,7 +28,7 @@ function deps(over: Partial<AdmissionDeps> & { now?: () => number; flags?: any; 
   return { d, store, gate, flags, setNow: (n: number) => { now = n; } };
 }
 const manual = (id = 'req-0000001', kind: 'SHALLOW' | 'FULL' = 'SHALLOW', auth: any = ALLOW): AdmissionRequest => ({ source: 'MANUAL', clientRequestId: id, collectionKind: kind, auth, actor: NO_ACTOR });
-const scheduled = (slot = '2026-12-06T04:30:00Z', entitlement: any = 'LICENSED'): AdmissionRequest => ({ source: 'SCHEDULED', scheduleKey: 'daily', slotStartUtc: slot, collectionKind: 'SHALLOW', entitlement });
+const scheduled = (slot = '2026-12-06T04:30:00Z', entitlement: any = 'LICENSED'): AdmissionRequest => ({ source: 'SCHEDULED', scheduleKey: 'daily', slotStartUtc: slot, collectionKind: 'SHALLOW', entitlement, authorisation: { v: 1, class: 'NEW_PREMIUM', operation: 'SCHEDULED_COLLECTION', collectionKind: 'SHALLOW', evidenceSource: 'PLATFORM_CONTEXT', authorisedAtMs: 1, continuationLimit: 600, binding: 'a'.repeat(64) } as never });
 
 describe('JobStore double: create-only, compare-and-set, validation, fault gate', () => {
   it('createJob is create-only: a duplicate returns the stored record and never overwrites it', async () => {

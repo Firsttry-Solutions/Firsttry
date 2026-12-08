@@ -81,7 +81,7 @@ export function makeRig(modules: (deps: EnterpriseDeps) => EnterpriseResolverMod
   };
   const featureGate = async (feature: FeatureId, req: unknown): Promise<AuthDecision> => { log.featureCalls.push(feature); return authorizeFeature(feature, inputs(req)); };
   const deps: EnterpriseDeps = {
-    kv, clock: clockAt(now), sealer: () => sealer, license: { read: (r) => (r as { context?: { license?: unknown } })?.context?.license },
+    kv, clock: clockAt(now), sealer: () => sealer, license: { read: (r) => (r as { context?: { license?: unknown } })?.context?.license, evidence: (r) => ({ raw: (r as { context?: { license?: unknown } })?.context?.license, status: 'FRESH' as const, source: 'PLATFORM_CONTEXT' as const, observedAtMs: null, anomalies: [] }) },
     permissions: { administrator: async () => { log.probes++; return typeof probe === 'function' ? probe() : probe; } },
     actors: { derive: (id) => derivePseudonym(id, hmac) },
     authorize: (o.style ?? 'central') === 'central' ? central : sealed,

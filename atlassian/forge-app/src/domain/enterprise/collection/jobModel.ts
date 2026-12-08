@@ -14,6 +14,7 @@ import { JOB_STATES, TERMINAL_JOB_STATES, type JobStateName } from '../sharedCon
 import type { CollectionContext } from '../evidenceRef';
 import { validateCheckpoint, PROGRESS_KEYS, type Checkpoint, type ProgressKey } from './checkpoint';
 import { COLLECTION_POLICY } from './policy';
+import { authorisationSchema, type QueuedAuthorisation } from './queuedAuthorisation';
 
 export { JOB_STATES, TERMINAL_JOB_STATES };
 export type { JobStateName };
@@ -62,6 +63,8 @@ export interface JobRecord {
   readonly checkpoint: Checkpoint;
   /** Ids of the last commands applied (duplicate-command protection). */
   readonly appliedCommands: readonly string[];
+  /** R76f: the durable scoped ORIGINAL authorisation of a premium scheduled job (queuedAuthorisation.ts). Absent on a job that predates it: such a job can only be recovered (committed), never continued. */
+  readonly authorisation?: QueuedAuthorisation;
 }
 
 const CODE = '^[A-Z0-9_:]{1,100}$';
@@ -94,6 +97,7 @@ const schema = {
     pointsByWindow: { type: 'object', maxProperties: 8, additionalProperties: { type: 'integer', minimum: 0 } },
     checkpoint: { type: 'object' },
     appliedCommands: { type: 'array', maxItems: COLLECTION_POLICY.appliedCommandRing, items: { type: 'string', pattern: '^[0-9a-f]{32}$' } },
+    authorisation: authorisationSchema,
   },
 };
 const checkSchema = compileStrict(schema);
@@ -155,6 +159,8 @@ export interface NewJobInput {
   lineageSeed?: string;
   /** Earliest start (scheduled jobs: hashed start jitter). */
   startAfterMs?: number;
+  /** R76f: the original authorisation minted by the pump (scheduled premium jobs). */
+  authorisation?: QueuedAuthorisation;
 }
 
 /** Create the QUEUED job record (seq 0). Pure: the record is only returned; the store persists it with a create-only write. */
@@ -177,6 +183,7 @@ export function createJobRecord(i: NewJobInput): Validation<JobRecord> {
     state: 'QUEUED' as JobStateName, seq: 0, createdAtMs: i.nowMs, updatedAtMs: i.nowMs, deadlineAtMs: i.nowMs + maxAge, lease: null, leaseGeneration: 0, takeovers: 0,
     attempts: 0, waits: 0, chainPushes: 0, resumeAfterMs: i.startAfterMs === undefined ? null : i.startAfterMs, lastProgressAtMs: i.nowMs, lastErrorCode: null, terminalReason: null,
     lineageId: `l_${sha256Hex(`${jobId}|${i.lineageSeed ?? 'root'}`).slice(0, 32)}`, pointsByWindow: {}, checkpoint: cp.value, appliedCommands: [],
+    ...(i.authorisation ? { authorisation: i.authorisation } : {}),
   };
   return validateJobRecord(record);
 }

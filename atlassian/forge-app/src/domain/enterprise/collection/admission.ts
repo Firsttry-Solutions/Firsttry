@@ -21,13 +21,14 @@ import { claimActive, noteManualFull, releaseActive, type InstallationControl } 
 import type { JobStore } from './jobStore';
 import { COLLECTION_POLICY, SIZE_CLASS_POLICY, msOf, utcHourKey, type SizeClassName } from './policy';
 import { hashedJitterMs } from './jitter';
+import type { QueuedAuthorisation } from './queuedAuthorisation';
 
 export interface ControlFlags { readonly collectionEnabled: boolean; readonly scheduleEnabled: boolean }
 export interface DatasetPlanLite { readonly datasets: readonly ProgressKey[]; readonly notAttempted: ReadonlyArray<{ readonly kind: ProgressKey; readonly reason: string }> }
 
 export type AdmissionRequest =
   | { readonly source: 'MANUAL'; readonly clientRequestId: string; readonly collectionKind: CollectionKind; readonly auth: AuthDecision; readonly actor: ActorRef }
-  | { readonly source: 'SCHEDULED'; readonly scheduleKey: string; readonly slotStartUtc: string; readonly collectionKind: CollectionKind; readonly entitlement: EntitlementState };
+  | { readonly source: 'SCHEDULED'; readonly scheduleKey: string; readonly slotStartUtc: string; readonly collectionKind: CollectionKind; readonly entitlement: EntitlementState; /** R76f: the original authorisation minted from FRESH active evidence; without it a scheduled job is never admitted (NEW_PREMIUM needs it). */ readonly authorisation: QueuedAuthorisation | null };
 
 export interface AdmissionDeps {
   readonly store: JobStore;
@@ -126,6 +127,7 @@ export async function requestCollection(deps: AdmissionDeps, req: AdmissionReque
     tenantSlot: deps.tenantSlot, trigger, collectionKind: req.collectionKind, nowMs: now, plan,
     checkpoint: (jobId, planHash) => initialCheckpoint(jobId, planHash, { collect: plan.datasets, notAttempted: plan.notAttempted }),
     startAfterMs: req.source === 'SCHEDULED' ? now + hashedJitterMs(deps.tenantSlot, `start:${req.slotStartUtc}`, COLLECTION_POLICY.startJitterMaxMs) : undefined,
+    ...(req.source === 'SCHEDULED' && req.authorisation ? { authorisation: req.authorisation } : {}),
   });
   if (!build.ok) return { status: 'REFUSED_INVALID', errors: build.errors ?? ['JOB_BUILD_FAILED'] };
   const candidate = build.value;
@@ -139,7 +141,7 @@ export async function requestCollection(deps: AdmissionDeps, req: AdmissionReque
   const flags = await deps.flags();
   if (!flags.collectionEnabled || (req.source === 'SCHEDULED' && !flags.scheduleEnabled)) return { status: 'REFUSED_DISABLED' };
   if (await deps.deletionInProgress()) return { status: 'REFUSED_DELETION_IN_PROGRESS' };
-  if (req.source === 'SCHEDULED' && req.entitlement !== 'LICENSED' && req.entitlement !== 'TRIAL') return { status: 'REFUSED_UNLICENSED' };
+  if (req.source === 'SCHEDULED' && ((req.entitlement !== 'LICENSED' && req.entitlement !== 'TRIAL') || !req.authorisation)) return { status: 'REFUSED_UNLICENSED' };
 
   // 4. Quota: a manual run is refused while the installation waits for quota or has spent its hour (the administrator sees the resume time).
   const control: InstallationControl = await deps.store.getControl();

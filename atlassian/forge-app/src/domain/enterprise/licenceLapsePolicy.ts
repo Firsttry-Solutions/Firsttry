@@ -45,12 +45,12 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_campVerifyIntegrity_v1: 'EVIDENCE_VERIFICATION',
   // decisions
   ft_assignRole_v1: 'NEW_PAID_WORK',
-  ft_revokeRole_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_revokeRole_v1: 'FREE_FLOOR',                 // R76f owner directive: revoking delegated access works in ANY licence state
   ft_recordDecision_v1: 'CONTINUE_AUTHORISED_WORK',
   ft_recordApproval_v1: 'CONTINUE_AUTHORISED_WORK',
   ft_createException_v1: 'NEW_PAID_WORK',
   ft_renewException_v1: 'NEW_PAID_WORK',
-  ft_revokeException_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_revokeException_v1: 'FREE_FLOOR',            // R76f: reducing optional activity / revoking an exception works in ANY licence state
   ft_saveRemediation_v1: 'CONTINUE_AUTHORISED_WORK',
   ft_submitVerification_v1: 'CONTINUE_AUTHORISED_WORK',
   ft_getExceptionRegister_v1: 'EVIDENCE_ACCESS',
@@ -134,10 +134,12 @@ const isWorkClass = (c: unknown): c is LicenceWorkClass => (LICENCE_WORK_CLASSES
 export const isKnownWorkClass = isWorkClass;
 
 /** Bounded, non-leaky reason code shown to an ADMINISTRATOR who was refused for the licence (never to a non-administrator: the central decision reads the licence only after the administrator check). */
-export type LicenceDenialCode = 'LICENCE_STALE' | 'LICENCE_EXPIRED' | 'LICENCE_INACTIVE' | 'LICENCE_MALFORMED' | 'LICENCE_UNKNOWN' | 'LICENSE_REQUIRED';
+export type LicenceDenialCode = 'LICENCE_STALE' | 'LICENCE_MISSING' | 'LICENCE_UNAVAILABLE' | 'LICENCE_EXPIRED' | 'LICENCE_INACTIVE' | 'LICENCE_MALFORMED' | 'LICENCE_UNKNOWN' | 'LICENSE_REQUIRED';
 export function licenceDenialCode(a: Pick<EntitlementAssessment, 'reason'>): LicenceDenialCode {
   switch (a.reason) {
     case 'LICENCE_STALE': return 'LICENCE_STALE';
+    case 'LICENCE_MISSING': return 'LICENCE_MISSING';
+    case 'LICENCE_UNAVAILABLE': return 'LICENCE_UNAVAILABLE';
     case 'EXPIRED': return 'LICENCE_EXPIRED';
     case 'INACTIVE': return 'LICENCE_INACTIVE';
     case 'MALFORMED_LICENSE': return 'LICENCE_MALFORMED';
@@ -153,6 +155,8 @@ export function licenceDenialCode(a: Pick<EntitlementAssessment, 'reason'>): Lic
 export type LicenceRecovery = 'RETRY' | 'CHECK_SUBSCRIPTION';
 export const LICENCE_DENIAL_TEXT: Readonly<Record<LicenceDenialCode, { reason: string; nextStep: string; recovery: LicenceRecovery }>> = Object.freeze({
   LICENCE_STALE: { reason: 'The licence status could not be refreshed, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'Try again in a few minutes. If it continues, ask a Jira administrator to check the app subscription (Settings > Apps > Manage apps) or contact support.', recovery: 'RETRY' },
+  LICENCE_MISSING: { reason: 'No licence status was supplied for this installation, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'Try again in a few minutes. If it continues, ask a Jira administrator to check the app subscription (Settings > Apps > Manage apps) or contact support.', recovery: 'RETRY' },
+  LICENCE_UNAVAILABLE: { reason: 'The licence status could not be obtained from Atlassian, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'Try again in a few minutes; the status is refreshed automatically. If it continues, contact support with the time of the attempt.', recovery: 'RETRY' },
   LICENCE_UNKNOWN: { reason: 'The licence status could not be determined, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'Try again in a few minutes. If it continues, ask a Jira administrator to check the app subscription or contact support.', recovery: 'RETRY' },
   LICENCE_MALFORMED: { reason: 'The licence status was not understood, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'Try again in a few minutes. If it continues, contact support with the time of the attempt.', recovery: 'RETRY' },
   LICENCE_EXPIRED: { reason: 'The FirstTry subscription has expired, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'A Jira administrator can renew the subscription in Jira Settings > Apps > Manage apps.', recovery: 'CHECK_SUBSCRIPTION' },

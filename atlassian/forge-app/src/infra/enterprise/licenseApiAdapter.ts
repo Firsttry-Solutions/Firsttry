@@ -95,16 +95,16 @@ export function createLicenseApiAdapter(cfg: LicenseApiAdapterConfig): LicenceFa
       const now = cfg.clock.nowMs();
       const c = await safeGet();
       const f = freshnessOf(c, now);
-      if (c !== undefined && f === 'FRESH') return r(c.outcome, 'CACHE_FRESH', c.raw, { fromCache: true });
+      if (c !== undefined && f === 'FRESH') return r(c.outcome, 'CACHE_FRESH', c.raw, { fromCache: true, observedAtMs: c.fetchedAtMs });
       // Only an OK answer is ever served stale (and then flagged stale); a stale NOT_FOUND or an expired entry is nothing.
       const stale = (why: string, failure: LicenceFallbackResult['outcome']): LicenceFallbackResult =>
-        c !== undefined && c.outcome === 'OK' && f === 'STALE' ? r('OK', `${why}_STALE`, c.raw, { fromCache: true, stale: true }) : r(failure, why);
+        c !== undefined && c.outcome === 'OK' && f === 'STALE' ? r('OK', `${why}_STALE`, c.raw, { fromCache: true, stale: true, observedAtMs: c.fetchedAtMs }) : r(failure, why);
       let res: Reservation;
       try { res = await cfg.coordinator.reserve(now, MIN_REQUEST_INTERVAL_MS); } catch { res = { ok: false }; }
       if (!res.ok) return stale('COOLDOWN_OR_RESERVED', 'RATE_LIMITED');
       // Another invocation may have refreshed between our cache read and our reservation.
       const again = await safeGet();
-      if (again !== undefined && freshnessOf(again, now) === 'FRESH') return r(again.outcome, 'CACHE_FRESH', again.raw, { fromCache: true });
+      if (again !== undefined && freshnessOf(again, now) === 'FRESH') return r(again.outcome, 'CACHE_FRESH', again.raw, { fromCache: true, observedAtMs: again.fetchedAtMs });
       const hold = async (ms: number): Promise<void> => { try { await cfg.coordinator.extend(res.token, now + ms); } catch { return; } };   // the reservation itself already holds one interval
       try {
         const resp = await cfg.requestAtlassian(LICENCE_PATH, { method: 'GET', headers: { 'Content-Type': 'application/json' } });
@@ -116,7 +116,7 @@ export function createLicenseApiAdapter(cfg: LicenseApiAdapterConfig): LicenceFa
         if (i.outcome === 'OK' && readLicenseSnapshot(i.raw).malformed) return stale('MALFORMED_DATA', 'ERROR');
         const minimal = i.outcome === 'OK' ? minimiseLicence(i.raw) : undefined;
         await safeSet({ fetchedAtMs: now, outcome: i.outcome, raw: minimal });
-        return r(i.outcome, i.reason, minimal);
+        return r(i.outcome, i.reason, minimal, { observedAtMs: now });
       } catch { return stale('REQUEST_THREW', 'ERROR'); }
     },
   };
