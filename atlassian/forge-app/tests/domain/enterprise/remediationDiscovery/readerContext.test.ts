@@ -78,6 +78,6 @@ describe('static guarantees (read-only, viewer authority, nothing else reads the
     const hits: string[] = [];
     const walk = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (/\.ts$/.test(n) && /remediationLinkKey|REMEDIATION_LINK|:rdl:/.test(readFileSync(p, 'utf8'))) hits.push(p); } };
     walk('src');
-    expect(hits.filter((h) => !/decisions\/payloads\.ts$/.test(h)).sort()).toEqual(['src/domain/enterprise/assurance/assuranceMatrix.ts', 'src/domain/enterprise/assurance/privacyAssessment.ts', 'src/domain/enterprise/remediationDiscovery/service.ts', 'src/domain/enterprise/retention.ts', 'src/domain/enterprise/runKeys.ts', 'src/domain/enterprise/storageKeys.ts']);   // payloads.ts only names a validation code; privacyAssessment.ts documents the family (DE-18)
+    expect(hits.filter((h) => !/decisions\/payloads\.ts$/.test(h)).sort()).toEqual(['src/domain/enterprise/assurance/assuranceMatrix.ts', 'src/domain/enterprise/assurance/privacyAssessment.ts', 'src/domain/enterprise/remediationDiscovery/service.ts', 'src/domain/enterprise/retention.ts', 'src/domain/enterprise/runKeys.ts', 'src/domain/enterprise/storageKeys.ts', 'src/infra/enterprise/historyPumpStep.ts']);   // R75: the system pump step reads ledgers (stored ids only, no Jira, no viewer data) to anchor history;   // payloads.ts only names a validation code; privacyAssessment.ts documents the family (DE-18)
   });
 });
