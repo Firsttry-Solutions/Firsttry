@@ -55,6 +55,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_saveRemediation_v1: 'CONTINUE_AUTHORISED_WORK',
   ft_submitVerification_v1: 'CONTINUE_AUTHORISED_WORK',
   ft_getExceptionRegister_v1: 'EVIDENCE_ACCESS',
+  ft_listRoles_v1: 'EVIDENCE_ACCESS',
   ft_listRemediation_v1: 'EVIDENCE_ACCESS',
   ft_getItemStatus_v1: 'EVIDENCE_ACCESS',
   ft_queryHistory_v1: 'EVIDENCE_ACCESS',

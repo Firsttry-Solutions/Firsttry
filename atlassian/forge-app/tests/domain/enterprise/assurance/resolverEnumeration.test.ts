@@ -193,7 +193,7 @@ describe('R66: enterprise modules are covered by the same gate automatically', (
     expect(table.length).toBe(RESOLVER_CLASSIFICATION.length + rows.length);
   });
   it('R67: the shipped key set is exactly the scanned set (enterprise keys are registered through registerEnterpriseModules, not scanned as resolver.define literals), and the enterprise modules carry 91 keys', () => {
-    expect(enterpriseClassificationRows(ENTERPRISE_MODULES).length).toBe(107);   // G20: +11 delegated-auditor keys; R76 IDENT: +2 identity-consent keys (get, set); R76d: +3 governance-views keys (exceptions view, briefing view, briefing download); R72: +4 remediation keys; R76 B: +5 privacy erasure keys; R76b: +2 verification-policy keys; R76c: +4 policy-upgrade keys
+    expect(enterpriseClassificationRows(ENTERPRISE_MODULES).length).toBe(108);   // R76 GOVB: +1 role-ledger read (ft_listRoles_v1); G20: +11 delegated-auditor keys; R76 IDENT: +2 identity-consent keys (get, set); R76d: +3 governance-views keys (exceptions view, briefing view, briefing download); R72: +4 remediation keys; R76 B: +5 privacy erasure keys; R76b: +2 verification-policy keys; R76c: +4 policy-upgrade keys
     expect(combinedClassification([]).map((r) => r.key).sort()).toEqual(real.definitions.map((d) => d.key).sort());
   });
   it('a derived row for a licensed key uses the licensedAdminOnly wrapper and a free-floor key the adminOnly wrapper; a collision with a shipped key throws', () => {

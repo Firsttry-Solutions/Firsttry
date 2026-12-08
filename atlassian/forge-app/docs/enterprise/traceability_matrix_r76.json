@@ -20,9 +20,9 @@
   "summary": {
     "totalRows": 183,
     "byState": {
-      "SHIPPED_REACHABLE": 81,
-      "IMPLEMENTED_UNREACHABLE": 26,
-      "DEFAULT_OFF": 24,
+      "SHIPPED_REACHABLE": 84,
+      "IMPLEMENTED_UNREACHABLE": 17,
+      "DEFAULT_OFF": 30,
       "DESIGN_ONLY": 3,
       "PLANNED": 3,
       "NOT_STARTED": 11,
@@ -105,9 +105,13 @@
       {
         "name": "governance-views",
         "keyCount": 3
+      },
+      {
+        "name": "roleadmin",
+        "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 94,
+    "enterpriseKeyCount": 95,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -184,8 +188,10 @@
     },
     "gadgetInvokedEnterpriseKeys": [
       "ft_acceptPolicyUpgrade_v1",
+      "ft_assignRole_v1",
       "ft_collectInventory_v1",
       "ft_compareInventoryDocument_v1",
+      "ft_createPolicyVersion_v1",
       "ft_declinePolicyUpgrade_v1",
       "ft_downloadBriefing_v1",
       "ft_exportInventorySnapshot_v1",
@@ -197,16 +203,21 @@
       "ft_getCollectionPreflight_v1",
       "ft_getCollectionStatus_v1",
       "ft_getConfigDocumentation_v1",
+      "ft_getControlEvidenceMap_v1",
       "ft_getDependencyImpact_v1",
       "ft_getDriftMonitor_v1",
       "ft_getEffectiveAccessReview_v1",
+      "ft_getEvaluationPolicy_v1",
+      "ft_getExceptionRegister_v1",
       "ft_getExceptionsView_v1",
       "ft_getFirstRunGuide_v1",
       "ft_getGovernanceDashboard_v1",
       "ft_getHealthQueue_v1",
       "ft_getHygieneView_v1",
       "ft_getInventorySnapshot_v1",
+      "ft_getItemStatus_v1",
       "ft_getLicenceCandidates_v1",
+      "ft_getOutcomeEvidenceRow_v1",
       "ft_getPolicyUpgradeNotice_v1",
       "ft_getPolicyUpgradePreview_v1",
       "ft_getProjectReview_v1",
@@ -221,25 +232,31 @@
       "ft_listGovernanceExceptions_v1",
       "ft_listGovernanceRemediation_v1",
       "ft_listGovernanceRisks_v1",
+      "ft_listPolicyVersions_v1",
+      "ft_listRemediation_v1",
+      "ft_listRoles_v1",
       "ft_planChange_v1",
       "ft_privacyEraseConfirm_v1",
       "ft_privacyEraseContinue_v1",
       "ft_privacyEraseList_v1",
       "ft_privacyErasePreview_v1",
       "ft_privacyEraseStatus_v1",
+      "ft_queryHistory_v1",
       "ft_remConfirmLink_v1",
       "ft_remDiscover_v1",
       "ft_remRefresh_v1",
       "ft_remRejectLink_v1",
+      "ft_revokeRole_v1",
+      "ft_saveRemediation_v1",
       "ft_saveReviewViews_v1",
       "ft_searchInventory_v1",
+      "ft_selectEvaluationPolicy_v1",
       "ft_setCollectionFlags_v1",
       "ft_setVerificationPolicy_v1",
       "ft_startCollectionJob_v1",
       "ft_submitVerification_v1"
     ],
     "gadgetUncalledEnterpriseKeys": [
-      "ft_assignRole_v1",
       "ft_campAdvanceRecurrence_v1",
       "ft_campAssign_v1",
       "ft_campCompletion_v1",
@@ -255,25 +272,13 @@
       "ft_campTransition_v1",
       "ft_campVerifyIntegrity_v1",
       "ft_createException_v1",
-      "ft_createPolicyVersion_v1",
       "ft_diffInventory_v1",
       "ft_getCollectionJobStatus_v1",
-      "ft_getControlEvidenceMap_v1",
-      "ft_getEvaluationPolicy_v1",
-      "ft_getExceptionRegister_v1",
-      "ft_getItemStatus_v1",
-      "ft_getOutcomeEvidenceRow_v1",
       "ft_listInventorySnapshots_v1",
-      "ft_listPolicyVersions_v1",
-      "ft_listRemediation_v1",
-      "ft_queryHistory_v1",
       "ft_recordApproval_v1",
       "ft_recordDecision_v1",
       "ft_renewException_v1",
       "ft_revokeException_v1",
-      "ft_revokeRole_v1",
-      "ft_saveRemediation_v1",
-      "ft_selectEvaluationPolicy_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
@@ -304,7 +309,7 @@
       "srcDomainFiles": 171,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 399,
+    "bundleSize": 406,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -344,15 +349,15 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 18,
+        "CUSTOMER_FACING": 10,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
-        "PRIVILEGED_ADMIN": 18
+        "PRIVILEGED_ADMIN": 13
       },
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 35
+        "WORKFLOW_PENDING": 22
       }
     }
   },
@@ -439,7 +444,8 @@
       "keysInE01E16Doc": "`ft_createPolicyVersion_v1`, `ft_listPolicyVersions_v1`, `ft_selectEvaluationPolicy_v1`, `ft_getEvaluationPolicy_v1`; the scheduled evaluation resolves the selected authored version per run (`evaluationPolicy.ts`)",
       "memberRows": 3,
       "derivedStates": {
-        "IMPLEMENTED_UNREACHABLE": 3
+        "DEFAULT_OFF": 2,
+        "SHIPPED_REACHABLE": 1
       }
     },
     {
@@ -451,7 +457,8 @@
       "keysInE01E16Doc": "12 `ft_camp*` keys (templates, create, materialize, transition, assign, revise, advance recurrence, progress, completion, integrity, lists)",
       "memberRows": 4,
       "derivedStates": {
-        "IMPLEMENTED_UNREACHABLE": 2,
+        "DEFAULT_OFF": 1,
+        "IMPLEMENTED_UNREACHABLE": 1,
         "NOT_STARTED": 2
       }
     },
@@ -479,7 +486,8 @@
       "keysInE01E16Doc": "the approval separation hook, `checkRoleSlotSeparation`, role-slot grant refusal",
       "memberRows": 2,
       "derivedStates": {
-        "IMPLEMENTED_UNREACHABLE": 2
+        "DEFAULT_OFF": 1,
+        "IMPLEMENTED_UNREACHABLE": 1
       }
     },
     {
@@ -491,8 +499,8 @@
       "keysInE01E16Doc": "`ft_createException_v1`, `ft_renewException_v1`, `ft_revokeException_v1`, `ft_getExceptionRegister_v1`; pump step expire-due",
       "memberRows": 3,
       "derivedStates": {
-        "IMPLEMENTED_UNREACHABLE": 2,
-        "SHIPPED_REACHABLE": 1
+        "IMPLEMENTED_UNREACHABLE": 1,
+        "SHIPPED_REACHABLE": 2
       }
     },
     {
@@ -504,8 +512,7 @@
       "keysInE01E16Doc": "`ft_saveRemediation_v1`, `ft_listRemediation_v1`",
       "memberRows": 6,
       "derivedStates": {
-        "DEFAULT_OFF": 2,
-        "IMPLEMENTED_UNREACHABLE": 1,
+        "DEFAULT_OFF": 3,
         "PLANNED": 1,
         "SHIPPED_REACHABLE": 2
       }
@@ -533,10 +540,10 @@
       "memberRows": 31,
       "derivedStates": {
         "DEFAULT_OFF": 10,
-        "IMPLEMENTED_UNREACHABLE": 4,
+        "IMPLEMENTED_UNREACHABLE": 3,
         "NOT_A_CUSTOMER_FEATURE": 1,
         "NOT_STARTED": 1,
-        "SHIPPED_REACHABLE": 15
+        "SHIPPED_REACHABLE": 16
       }
     },
     {
@@ -548,7 +555,7 @@
       "keysInE01E16Doc": "`ft_getControlEvidenceMap_v1` (evidence-to-objective map only)",
       "memberRows": 2,
       "derivedStates": {
-        "IMPLEMENTED_UNREACHABLE": 1,
+        "DEFAULT_OFF": 1,
         "SHIPPED_REACHABLE": 1
       }
     },
@@ -4720,7 +4727,7 @@
       "competitor": [],
       "source": "R76 severity integrity",
       "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_listGovernanceRisks_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
+      "stateReason": "Customer entry point exists (ft_listGovernanceRisks_v1, ft_createPolicyVersion_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
       "gates": [
         "LICENCE_NOT_ENABLED"
       ],
@@ -4736,7 +4743,7 @@
       "docs": [
         "docs/enterprise/SEVERITY_COVERAGE.md"
       ],
-      "entryPoint": "resolver ft_listGovernanceRisks_v1 <- gadget governanceSections.ts; resolver ft_createPolicyVersion_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_listGovernanceRisks_v1 <- gadget governanceSections.ts; resolver ft_createPolicyVersion_v1 <- gadget policyPanel.ts",
       "entries": [
         {
           "spec": "r:ft_listGovernanceRisks_v1",
@@ -4758,8 +4765,10 @@
           "spec": "r:ft_createPolicyVersion_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/policyPanel.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "CONFIGURE",
           "tier": "PAID",
@@ -4809,8 +4818,8 @@
         "ACCESS_APPS"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_createPolicyVersion_v1; also gated by LICENCE_NOT_ENABLED.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_createPolicyVersion_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
       "gates": [
         "LICENCE_NOT_ENABLED"
       ],
@@ -4823,14 +4832,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_createPolicyVersion_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_createPolicyVersion_v1 <- gadget policyPanel.ts",
       "entries": [
         {
           "spec": "r:ft_createPolicyVersion_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/policyPanel.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "CONFIGURE",
           "tier": "PAID",
@@ -4881,8 +4892,8 @@
         "ACCESS_APPS"
       ],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_createPolicyVersion_v1, ft_campCreateCampaign_v1, ft_recordDecision_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_createPolicyVersion_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -4896,14 +4907,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_createPolicyVersion_v1 (no gadget caller); resolver ft_campCreateCampaign_v1 (no gadget caller); resolver ft_recordDecision_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_createPolicyVersion_v1 <- gadget policyPanel.ts; resolver ft_campCreateCampaign_v1 (no gadget caller); resolver ft_recordDecision_v1 (no gadget caller)",
       "entries": [
         {
           "spec": "r:ft_createPolicyVersion_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/policyPanel.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "CONFIGURE",
           "tier": "PAID",
@@ -4985,8 +4998,8 @@
         "ACCESS_APPS"
       ],
       "source": "R68 E06 DONE; R76 policy store",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_createPolicyVersion_v1, ft_listPolicyVersions_v1, ft_selectEvaluationPolicy_v1, ft_getEvaluationPolicy_v1; also gated by LICENCE_NOT_ENABLED.",
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_listPolicyVersions_v1, ft_getEvaluationPolicy_v1.",
       "gates": [
         "LICENCE_NOT_ENABLED"
       ],
@@ -5002,14 +5015,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_createPolicyVersion_v1 (no gadget caller); resolver ft_listPolicyVersions_v1 (no gadget caller); resolver ft_selectEvaluationPolicy_v1 (no gadget caller); resolver ft_getEvaluationPolicy_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_createPolicyVersion_v1 <- gadget policyPanel.ts; resolver ft_listPolicyVersions_v1 <- gadget policyPanel.ts; resolver ft_selectEvaluationPolicy_v1 <- gadget policyPanel.ts; resolver ft_getEvaluationPolicy_v1 <- gadget policyPanel.ts",
       "entries": [
         {
           "spec": "r:ft_createPolicyVersion_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/policyPanel.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "CONFIGURE",
           "tier": "PAID",
@@ -5022,8 +5037,10 @@
           "spec": "r:ft_listPolicyVersions_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/policyPanel.ts"
+          ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
           "tier": "FREE_FLOOR",
@@ -5034,8 +5051,10 @@
           "spec": "r:ft_selectEvaluationPolicy_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/policyPanel.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "CONFIGURE",
           "tier": "PAID",
@@ -5048,8 +5067,10 @@
           "spec": "r:ft_getEvaluationPolicy_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/policyPanel.ts"
+          ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
           "tier": "FREE_FLOOR",
@@ -5174,8 +5195,8 @@
         "P07"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_assignRole_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_assignRole_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -5188,14 +5209,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_assignRole_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_assignRole_v1 <- gadget rolesPanel.ts",
       "entries": [
         {
           "spec": "r:ft_assignRole_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/rolesPanel.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "CONFIGURE",
           "tier": "PAID",
@@ -6467,8 +6490,8 @@
         "P07"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_assignRole_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_assignRole_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -6481,14 +6504,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_assignRole_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_assignRole_v1 <- gadget rolesPanel.ts",
       "entries": [
         {
           "spec": "r:ft_assignRole_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/rolesPanel.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "CONFIGURE",
           "tier": "PAID",
@@ -6677,8 +6702,8 @@
       "primaryEpic": "E10",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_getExceptionRegister_v1.",
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_getExceptionRegister_v1.",
       "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "NOT STARTED",
@@ -6688,14 +6713,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getExceptionRegister_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_getExceptionRegister_v1 <- gadget evidencePanel.ts",
       "entries": [
         {
           "spec": "r:ft_getExceptionRegister_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/evidencePanel.ts"
+          ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
           "tier": "FREE_FLOOR",
@@ -6835,8 +6862,8 @@
         "P07"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_saveRemediation_v1; also gated by LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_saveRemediation_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -6849,14 +6876,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_saveRemediation_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_saveRemediation_v1 <- gadget remediationPlanPanel.ts",
       "entries": [
         {
           "spec": "r:ft_saveRemediation_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/remediationPlanPanel.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "MANAGE_REMEDIATION",
           "tier": "PAID",
@@ -6907,7 +6936,7 @@
       "competitor": [],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
       "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_submitVerification_v1, ft_remDiscover_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
+      "stateReason": "Customer entry point exists (ft_submitVerification_v1, ft_remDiscover_v1, ft_saveRemediation_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -6921,7 +6950,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_submitVerification_v1 <- gadget main.ts; resolver ft_remDiscover_v1 <- gadget main.ts; resolver ft_saveRemediation_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_submitVerification_v1 <- gadget main.ts; resolver ft_remDiscover_v1 <- gadget main.ts; resolver ft_saveRemediation_v1 <- gadget remediationPlanPanel.ts",
       "entries": [
         {
           "spec": "r:ft_submitVerification_v1",
@@ -6960,8 +6989,10 @@
           "spec": "r:ft_saveRemediation_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/remediationPlanPanel.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "MANAGE_REMEDIATION",
           "tier": "PAID",
@@ -8277,8 +8308,8 @@
       "primaryEpic": "E13",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_queryHistory_v1.",
+      "state": "SHIPPED_REACHABLE",
+      "stateReason": "Customer entry point resolves and is not gated: ft_queryHistory_v1.",
       "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "NOT STARTED",
@@ -8288,14 +8319,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_queryHistory_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_queryHistory_v1 <- gadget evidencePanel.ts",
       "entries": [
         {
           "spec": "r:ft_queryHistory_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/evidencePanel.ts"
+          ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
           "tier": "FREE_FLOOR",
@@ -9865,8 +9898,8 @@
         "P07"
       ],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_getControlEvidenceMap_v1; also gated by LICENCE_NOT_ENABLED.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_getControlEvidenceMap_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
       "gates": [
         "LICENCE_NOT_ENABLED"
       ],
@@ -9879,14 +9912,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getControlEvidenceMap_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_getControlEvidenceMap_v1 <- gadget evidencePanel.ts",
       "entries": [
         {
           "spec": "r:ft_getControlEvidenceMap_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/evidencePanel.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "VIEW_AUDIT_HISTORY",
           "tier": "PAID",

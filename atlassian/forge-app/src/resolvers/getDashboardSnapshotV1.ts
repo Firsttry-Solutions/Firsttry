@@ -13,6 +13,8 @@
  *
  * Called by: Dashboard gadget UI (invoke('getDashboardSnapshotV1'))
  * Returns: DashboardSnapshotV1 contract
+ *
+ * @deprecated R76: no gadget caller invokes this key (the gadget reads getStatusSnapshot / ft_getDashboardState_v1); kept registered for an older cached bundle. Reachability: docs/enterprise/RESOLVER_CALLER_RECONCILIATION_R76.md.
  */
 
 import {
