@@ -11,8 +11,8 @@ import { familyForKey } from '../../../src/domain/enterprise/storageKeys';
 import type { IssueView } from '../../../src/domain/enterprise/remediationDiscovery';
 import { ctx, ACTOR_A, VERIFIER, T0 } from '../../__mocks__/decisions-fixtures';
 
-export interface Counts { storageReads: number; storageWrites: number; storageListCalls: number; readsByFamily: Record<string, number>; historyReads: number; jiraSearch: number; jiraBatchedSearch: number; jiraGet: number; jiraProjectKey: number }
-export const zero = (): Counts => ({ storageReads: 0, storageWrites: 0, storageListCalls: 0, readsByFamily: {}, historyReads: 0, jiraSearch: 0, jiraBatchedSearch: 0, jiraGet: 0, jiraProjectKey: 0 });
+export interface Counts { storageBytesRead: number; storageReads: number; storageWrites: number; storageListCalls: number; readsByFamily: Record<string, number>; historyReads: number; jiraSearch: number; jiraBatchedSearch: number; jiraGet: number; jiraProjectKey: number }
+export const zero = (): Counts => ({ storageBytesRead: 0, storageReads: 0, storageWrites: 0, storageListCalls: 0, readsByFamily: {}, historyReads: 0, jiraSearch: 0, jiraBatchedSearch: 0, jiraGet: 0, jiraProjectKey: 0 });
 
 export interface ListWorld {
   call(page?: string | null): Promise<{ result: any; counts: Counts; bytes: number; ms: number }>;
@@ -36,14 +36,15 @@ export async function listWorld(n: number, severityOf: (findingId: string) => st
   const { id } = await seedCampaign(w, { descriptor, scope: { projectIds: null, grantKinds: ['PUBLIC'], findingTypes: ['PUBLIC_PROJECT_ACCESS'] } });
   const tr = await w.svc.transitionCampaign(adminCtx(), id, { toStatus: 'ACTIVE', reasonCode: 'ACTIVATED', requestId: 'activate-request-1', expectedVersion: 1 } as never); if (!tr.ok) throw new Error('activate ' + JSON.stringify(tr));
   const counts = zero();
-  const note = (key: string): void => { counts.storageReads++; const f = familyForKey(key) ?? 'OTHER'; counts.readsByFamily[f] = (counts.readsByFamily[f] ?? 0) + 1; if (/hist|remediation:/.test(key) || f === 'REMEDIATION' || f === 'LINEAGE_HEAD' && /remediation/.test(key)) counts.historyReads++; };
+  const bytesOf = (v: unknown): number => (v === undefined || v === null ? 0 : Buffer.byteLength(typeof v === 'string' ? v : JSON.stringify(v), 'utf8'));
+  const note = (key: string, value?: unknown): void => { counts.storageReads++; counts.storageBytesRead += bytesOf(value); const f = familyForKey(key) ?? 'OTHER'; counts.readsByFamily[f] = (counts.readsByFamily[f] ?? 0) + 1; if (/hist|remediation:/.test(key) || f === 'REMEDIATION' || f === 'LINEAGE_HEAD' && /remediation/.test(key)) counts.historyReads++; };
   const inner = new InMemoryGovernanceStore();
   const governance = new Proxy(inner, { get(t, p, r) {
-    if (p === 'get') return async (k: string) => { note(k); return t.get(k); };
+    if (p === 'get') return async (k: string) => { const v = await t.get(k); note(k, v); return v; };
     if (p === 'transact') return async (ws: readonly { key: string }[]) => { counts.storageWrites += ws.length; return t.transact(ws as never); };
     return Reflect.get(t, p, r);
   } }) as InMemoryGovernanceStore;
-  const campaigns = { get: async (k: string) => { note(k); return w.kv.get(k); }, listKeys: async (p: string, c: string | null, l: number) => { counts.storageListCalls++; return w.kv.listKeys(p, c, l); } };
+  const campaigns = { get: async (k: string) => { const v = await w.kv.get(k); note(k, v); return v; }, listKeys: async (p: string, c: string | null, l: number) => { counts.storageListCalls++; return w.kv.listKeys(p, c, l); } };
   const kv = { get: async (k: string) => { note(k); return undefined; }, set: async () => { counts.storageWrites++; }, delete: async () => { counts.storageWrites++; }, list: async () => ({ items: [], next: null }) };
   const issues: IssueView[] = []; const jira = { unavailable: false, hidden: new Set<string>() };
   const reader = {

@@ -192,7 +192,11 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
     { name: 'A.reconcileDrafts', run: async () => {
       // Idle probe: no job record at all = nothing to reconcile, no lease taken. The scan is paged: the next-page cursor is PERSISTED (status record) so a draft behind many committed runs is reached, not re-skipped every pump.
       const from = status?.steps['A.reconcileDrafts']?.cursor ?? null;
-      if (from === null && (await p.kv.list(KEY_FAMILIES.JOB_STATE.prefix, null, LIST_PAGE_SIZE)).keys.length === 0) { cursors['A.reconcileDrafts'] = null; return null; }   // same page the reconciliation reads: the per-invocation memo serves it once
+      const jobPrefix = KEY_FAMILIES.JOB_STATE.prefix; const page0 = await p.kv.list(jobPrefix, from, LIST_PAGE_SIZE);   // same page the reconciliation reads: the per-invocation memo serves it once
+      if (from === null && page0.keys.length === 0) { cursors['A.reconcileDrafts'] = null; return null; }
+      // R76d: nothing to reconcile (every record of the page is a readable COMMITTED job) = no lease acquire/release (2 writes every hour before); any other state takes the lease and reconciles as before
+      let allCommitted = true; for (const k of page0.keys) { const rec = parseJobRecord(await p.kv.get(k), k.slice(jobPrefix.length)); if (!rec || rec.job.state !== 'COMMITTED') { allCommitted = false; break; } }
+      if (allCommitted) { cursors['A.reconcileDrafts'] = page0.nextCursor ?? null; return `scanned=${page0.keys.length} finished=0 abandoned=0`; }
       const lease = await acquireLeaseFence('pump-reconcile', p.clock);
       if (!lease.acquired) return { skip: 'LEASE_HELD' };
       try {
