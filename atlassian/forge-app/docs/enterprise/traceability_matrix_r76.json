@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "917a4f7c4b9ad67083956d088ad5faea8e3368ef",
+  "asOfSha": "7c957beaac96e0f4dcc2a54e817a776b3d6dd30f",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -324,10 +324,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 178,
+      "srcDomainFiles": 185,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 424,
+    "bundleSize": 433,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -2214,7 +2214,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts, main.ts",
+      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts",
       "entries": [
         {
           "spec": "r:ft_submitVerification_v1",
@@ -2222,8 +2222,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
-            "src/gadget-ui/src/governance/verificationView.ts",
-            "src/gadget-ui/src/main.ts"
+            "src/gadget-ui/src/governance/verificationView.ts"
           ],
           "class": "ADMIN_LICENSED",
           "capability": "MANAGE_REMEDIATION",
@@ -6996,7 +6995,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts, main.ts; resolver ft_remDiscover_v1 <- gadget verificationView.ts, main.ts; resolver ft_saveRemediation_v1 <- gadget remediationPlanPanel.ts",
+      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts; resolver ft_remDiscover_v1 <- gadget verificationView.ts, main.ts; resolver ft_saveRemediation_v1 <- gadget remediationPlanPanel.ts",
       "entries": [
         {
           "spec": "r:ft_submitVerification_v1",
@@ -7004,8 +7003,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
-            "src/gadget-ui/src/governance/verificationView.ts",
-            "src/gadget-ui/src/main.ts"
+            "src/gadget-ui/src/governance/verificationView.ts"
           ],
           "class": "ADMIN_LICENSED",
           "capability": "MANAGE_REMEDIATION",
@@ -7407,7 +7405,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts, main.ts",
+      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts",
       "entries": [
         {
           "spec": "r:ft_submitVerification_v1",
@@ -7415,8 +7413,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
-            "src/gadget-ui/src/governance/verificationView.ts",
-            "src/gadget-ui/src/main.ts"
+            "src/gadget-ui/src/governance/verificationView.ts"
           ],
           "class": "ADMIN_LICENSED",
           "capability": "MANAGE_REMEDIATION",
@@ -7546,7 +7543,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts, main.ts",
+      "entryPoint": "resolver ft_submitVerification_v1 <- gadget verificationView.ts",
       "entries": [
         {
           "spec": "r:ft_submitVerification_v1",
@@ -7554,8 +7551,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
-            "src/gadget-ui/src/governance/verificationView.ts",
-            "src/gadget-ui/src/main.ts"
+            "src/gadget-ui/src/governance/verificationView.ts"
           ],
           "class": "ADMIN_LICENSED",
           "capability": "MANAGE_REMEDIATION",
@@ -7623,7 +7619,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_remDiscover_v1 <- gadget verificationView.ts, main.ts; resolver ft_submitVerification_v1 <- gadget verificationView.ts, main.ts",
+      "entryPoint": "resolver ft_remDiscover_v1 <- gadget verificationView.ts, main.ts; resolver ft_submitVerification_v1 <- gadget verificationView.ts",
       "entries": [
         {
           "spec": "r:ft_remDiscover_v1",
@@ -7648,8 +7644,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
-            "src/gadget-ui/src/governance/verificationView.ts",
-            "src/gadget-ui/src/main.ts"
+            "src/gadget-ui/src/governance/verificationView.ts"
           ],
           "class": "ADMIN_LICENSED",
           "capability": "MANAGE_REMEDIATION",
