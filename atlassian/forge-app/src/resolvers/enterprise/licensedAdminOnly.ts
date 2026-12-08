@@ -18,6 +18,7 @@
 import { CAPABILITIES, type AuditEvent, type AuthDecision, type AuthDenialReason, type Capability } from '../../domain/enterprise/sharedContracts';
 import { CAPABILITY_TIER, FEATURE_POLICY, type FeatureId, type Tier } from '../../domain/enterprise/capabilityTiers';
 import type { Authority, GuardedDecision } from './authority';
+import { LICENCE_DENIAL_TEXT, type LicenceDenialCode } from '../../domain/enterprise/licenceLapsePolicy';
 
 /** The handler receives the request and, after an ALLOW from the runtime authoriser, the request-scoped authority (sealed context, verifier, attribution). */
 export type ResolverHandler = (request: unknown, authority?: Authority) => Promise<unknown>;
@@ -33,6 +34,10 @@ export interface DenialEnvelope {
   readonly errorCode?: 'ADMIN_CHECK_UNAVAILABLE';
   /** What the person can do next (R68 UX): a plain sentence, never a permission decision. */
   readonly nextStep: string;
+  /** R76d: why the licence refused (stale, expired, inactive, malformed, unknown, never licensed). Bounded code only; present for LICENSE_REQUIRED after the administrator check. */
+  readonly licenceCode?: LicenceDenialCode;
+  /** R76d: RETRY (licence status unavailable/unreadable/stale) or CHECK_SUBSCRIPTION (expired/inactive/required). Never an empty success. */
+  readonly recoveryCode?: 'RETRY' | 'CHECK_SUBSCRIPTION';
 }
 export interface ErrorEnvelope { readonly ok: false; readonly status: 'ERROR'; readonly reason: string; readonly debugCode: string }
 
@@ -109,7 +114,10 @@ function build(requiredTier: Tier, deps: GuardDeps) {
         try { await deps.audit({ name, capability, decision }); } catch (e) { if (deps.onError) deps.onError(name, 'AUDIT', e); else throw e; }
       }
       if (!decision || typeof decision !== 'object' || decision.allow !== true) {
-        return denialEnvelope(decision && typeof decision === 'object' && 'reason' in decision ? (decision.reason as AuthDenialReason) : 'NO_IDENTITY');
+        const base = denialEnvelope(decision && typeof decision === 'object' && 'reason' in decision ? (decision.reason as AuthDenialReason) : 'NO_IDENTITY');
+        const code = (decision as GuardedDecision | undefined)?.licenceCode;
+        const t = base.status === 'LICENSE_REQUIRED' && typeof code === 'string' ? LICENCE_DENIAL_TEXT[code] : undefined;
+        return t ? Object.freeze({ ...base, reason: t.reason, nextStep: t.nextStep, licenceCode: code as LicenceDenialCode, recoveryCode: t.recovery }) : base;
       }
       if (decision.capability !== capability) return denialEnvelope('ROLE_NOT_ASSIGNED');   // an allow for another capability is not an allow for this one
       const g = decision as GuardedDecision;

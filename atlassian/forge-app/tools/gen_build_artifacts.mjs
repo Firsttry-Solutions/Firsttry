@@ -20,10 +20,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const GENERATORS = ['tools/build_meta.mjs', 'tools/gen_ui_build_meta.mjs', 'tools/gen_backend_build_identity.mjs', 'tools/gen_ui_build_identity.mjs'];
+export const GENERATORS = ['tools/build_meta.mjs', 'tools/gen_ui_build_meta.mjs', 'tools/gen_backend_build_identity.mjs', 'tools/gen_licence_build_config.mjs', 'tools/gen_ui_build_identity.mjs'];
 export const REQUIRED_OUTPUTS = [
   'src/build/backend_build.ts',
   'src/build/buildIdentityBackend.gen.ts',
+  'src/build/licenceBuild.gen.ts',
   'src/gadget-ui/src/build/ui_build_meta.json',
   'src/gadget-ui/src/build/buildIdentity.gen.ts',
   'src/gadget-ui/src/ui_build_meta.ts',

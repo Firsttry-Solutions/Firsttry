@@ -22,6 +22,7 @@ import { canonicalJson, sha256Hex } from '../canonical';
 import { CAPABILITY_TIER, FEATURE_POLICY, type FeatureId, type Tier } from '../capabilityTiers';
 import { classifyEntitlement, readLicenseSnapshot, type EntitlementAssessment } from '../entitlement';
 import { effectivePaidAccess, type LicensingConfig } from './licensing';
+import { licenceWorkDecision, type LicenceFreshness, type LicenceWorkClass } from '../licenceFreshness';
 
 // ---- requirement table ----------------------------------------------------------------------------------------------------------------------------------
 
@@ -79,6 +80,10 @@ export interface AuthorizationInputs {
   readonly separation: SeparationCheck | null;
   /** Optional lapse memory and grace configuration (licensing.ts). Absent means no grace. */
   readonly licensing?: { readonly observation: unknown; readonly config: LicensingConfig };
+  /** R76d: what the operation being authorised IS for the licence (licenceLapsePolicy.ts). Absent = NEW_PAID_WORK (fail closed). */
+  readonly workClass?: LicenceWorkClass;
+  /** R76d: freshness of the licence evidence (default FRESH; STALE only for an answer served from the fallback cache past its TTL). Never taken from a client. */
+  readonly freshness?: LicenceFreshness;
 }
 
 // ---- installation identity ----------------------------------------------------------------------------------------------------------------------------
@@ -130,9 +135,11 @@ async function runSeparation(hook: SeparationCheck | null, actor: ActorRef): Pro
 }
 
 function licenseAllows(ctx: AuthorizationInputs): { ok: boolean; assessment: EntitlementAssessment } {
-  const a = classifyEntitlement(readLicenseSnapshot(ctx.license), ctx.nowMs);
+  const a = classifyEntitlement(readLicenseSnapshot(ctx.license), ctx.nowMs, ctx.freshness === 'STALE' ? 'STALE' : 'FRESH');
   const access = ctx.licensing ? effectivePaidAccess(a, ctx.licensing.observation, ctx.nowMs, ctx.licensing.config) : effectivePaidAccess(a, null, ctx.nowMs, { lapseGraceMs: 0, transitionNoticeMs: 0 });
-  return { ok: access.paid === 'ALLOWED' || access.paid === 'GRACE', assessment: a };
+  // R76d: the lapse policy (licenceWorkDecision) is applied HERE, on the resolver path: existing-evidence work stays allowed on a lapse, in-flight work continues in the stale window, new paid work is refused.
+  const ok = access.paid === 'ALLOWED' || access.paid === 'GRACE' || licenceWorkDecision(a, ctx.workClass ?? 'NEW_PAID_WORK').allowed;
+  return { ok, assessment: a };
 }
 
 async function decide(capability: Capability, tier: Tier, ctx: AuthorizationInputs): Promise<AuthDecision> {

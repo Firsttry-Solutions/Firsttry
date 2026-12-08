@@ -23,6 +23,7 @@ import { sha256Hex } from '../../domain/enterprise/canonical';
 import type { AuditEvent, Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { classifyEntitlement, readLicenseFromRequest } from '../../domain/enterprise/entitlement';
+import { noteLicenceContext } from './pumpStatus';
 import { scheduledRunGate, skippedUnlicensedLedgerEntry } from '../../domain/enterprise/assurance/licensing';
 import { requestCollection, releaseActiveSlot, type AdmissionDeps, type DatasetPlanLite } from '../../domain/enterprise/collection/admission';
 import { buildRunLedgerRecord, assignSlot, analyzeRunLedger, ledgerHeads, isSlotDue, latestSlotStart, slotIdOf, DEFAULT_SCHEDULE_CONFIG, LEDGER_VALIDATORS, type RunLedgerPayload, type SchedulerHealth } from '../../domain/enterprise/collection/scheduling';
@@ -75,6 +76,8 @@ export interface SchedulePumpReport {
   readonly queueBlocked: boolean;
   readonly audit: AuditEvent[];
   readonly maintenance?: ReadonlyArray<{ step: string; status: string; detail: string }>;
+  /** R76d: the scheduled context carried no licence value; paid scheduled work was skipped and the status record shows LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT (RECORD_FAILED = the disclosure itself could not be written; never hidden). */
+  readonly licenceContext?: 'ABSENT_RECORDED' | 'ABSENT_UNCHANGED' | 'ABSENT_RECORD_FAILED';
 }
 const report = (o: PumpOutcomeName, extra: Partial<SchedulePumpReport> = {}): SchedulePumpReport => ({ outcome: o, woken: 0, expired: 0, admission: null, slot: null, health: null, ledgerRecords: 0, queueBlocked: false, audit: [], ...extra });
 const iso = (ms: number): string => new Date(ms).toISOString();
@@ -177,10 +180,12 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   const staleContinuation = !gate.run && assessment.reason === 'LICENCE_STALE';
   if (!gate.run && !staleContinuation) {
     await writeSkippedUnlicensed(d.kv, now);
+    let licenceContext: SchedulePumpReport['licenceContext'];
+    if (d.licenseRaw === undefined) { try { licenceContext = (await noteLicenceContext(d.kv, now)) === 'RECORDED' ? 'ABSENT_RECORDED' : 'ABSENT_UNCHANGED'; } catch { licenceContext = 'ABSENT_RECORD_FAILED'; } }
     // R76: licence lapse stops PAID work only. The free-floor integrity steps (history reconciliation, draft recovery, exception expiry) still run: runPumpMaintenance skips every PAID step on this state.
     // No collection is admitted, no job is woken, no Jira call is made on this path.
     const maintenance = d.maintenance ? await d.maintenance(assessment.state, { optedIn: true, features }) : undefined;
-    return report('UNLICENSED', maintenance ? { maintenance } : {});
+    return report('UNLICENSED', { ...(maintenance ? { maintenance } : {}), ...(licenceContext ? { licenceContext } : {}) });
   }
 
   const audit: AuditEvent[] = [];

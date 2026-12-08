@@ -41,9 +41,9 @@ describe('policy table (licenceWorkDecision)', () => {
     'FRESH active': { NEW_PAID_WORK: true, CONTINUE_AUTHORISED_WORK: true, EVIDENCE_EXPORT: true },
     'FRESH trial': { NEW_PAID_WORK: true, CONTINUE_AUTHORISED_WORK: true, EVIDENCE_EXPORT: true },
     STALE: { NEW_PAID_WORK: false, CONTINUE_AUTHORISED_WORK: true, EVIDENCE_EXPORT: true },
-    lapsed: { NEW_PAID_WORK: false, CONTINUE_AUTHORISED_WORK: false, EVIDENCE_EXPORT: false },
+    lapsed: { NEW_PAID_WORK: false, CONTINUE_AUTHORISED_WORK: false, EVIDENCE_EXPORT: true },   // R76d: export of EXISTING evidence survives a lapse (owner directive R76 E)
     unlicensed: { NEW_PAID_WORK: false, CONTINUE_AUTHORISED_WORK: false, EVIDENCE_EXPORT: false },
-    unknown: { NEW_PAID_WORK: false, CONTINUE_AUTHORISED_WORK: false, EVIDENCE_EXPORT: false },
+    unknown: { NEW_PAID_WORK: false, CONTINUE_AUTHORISED_WORK: false, EVIDENCE_EXPORT: true },
   };
   it.each(states)('%s', (name, asmt) => {
     for (const w of LICENCE_WORK_CLASSES) {

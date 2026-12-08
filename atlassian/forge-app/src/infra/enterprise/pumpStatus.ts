@@ -65,6 +65,23 @@ export function foldStatus(prev: PumpStatusRecord, results: readonly StepOutcome
   return { next, changed };
 }
 
+/**
+ * R76d: the scheduled context carried NO licence value (UNVERIFIED that Forge scheduled/async contexts carry `license`): paid scheduled work was skipped as unlicensed, and the administrator must see that this may be a platform
+ * gap, not a lapse. Written ONLY on the absent path (once per UTC day while it persists; the count shows how long), so a pump that sees a licence pays nothing; the view stops showing it as failing once it has not been
+ * refreshed for LICENCE_CONTEXT_FADE_MS (a licence has been seen since).
+ */
+export const LICENCE_CONTEXT_STEP = 'L.licenceContext';
+export const LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT = 'LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT';
+export const LICENCE_CONTEXT_FADE_MS = 2 * SUCCESS_REFRESH_MS;
+export async function noteLicenceContext(kv: KvStore, nowMs: number): Promise<'RECORDED' | 'UNCHANGED'> {
+  const prev = await readPumpStatus(kv); const s = prev.steps[LICENCE_CONTEXT_STEP]; const nowIso = new Date(nowMs).toISOString();
+  if (s && s.code === LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT && s.lastFailedAtUtc !== null && nowMs - Date.parse(s.lastFailedAtUtc) < SUCCESS_REFRESH_MS) return 'UNCHANGED';
+  const failures = s && s.code === LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT && s.lastFailedAtUtc !== null && nowMs - Date.parse(s.lastFailedAtUtc) < LICENCE_CONTEXT_FADE_MS ? [] : (s ? [{ step: LICENCE_CONTEXT_STEP, status: 'DONE' as const, detail: 'RESET' }] : []);   // an old, faded entry restarts its count
+  const base = failures.length > 0 ? foldStatus(prev, failures, nowIso, {}, prev.deferred).next : prev;
+  const { next } = foldStatus(base, [{ step: LICENCE_CONTEXT_STEP, status: 'FAILED', detail: LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT, code: LICENCE_UNKNOWN_IN_SCHEDULED_CONTEXT }], nowIso, {}, prev.deferred);
+  await writePumpStatus(kv, next); return 'RECORDED';
+}
+
 export async function writePumpStatus(kv: KvStore, rec: PumpStatusRecord): Promise<void> { await kv.set(PUMP_STATUS_KEY, rec, { ttl: ttlFor('EXCEPTION_LEDGER') }); }
 
 // ---- administrator-facing view (server-built sentences: the gadget only renders) --------------------------------------------------------------------------------------------------------------------------
@@ -85,14 +102,14 @@ export interface MonitoringView {
   readonly steps: ReadonlyArray<{ step: string; essential: boolean; state: 'FAILING' | 'OK'; code: string | null; failures: number; lastSuccessAtUtc: string | null; lastFailedAtUtc: string | null }>;
   readonly deferred: readonly string[]; readonly updatedAtUtc: string | null;
 }
-export function monitoringView(flags: FlagsRecord, rec: PumpStatusRecord): MonitoringView {
+export function monitoringView(flags: FlagsRecord, rec: PumpStatusRecord, nowMs?: number): MonitoringView {
   const f = featuresOf(flags);
   return {
     masterEnabled: flags.scheduleEnabled, collectionEnabled: flags.collectionEnabled,
     masterDetail: flags.scheduleEnabled ? 'Scheduled monitoring is ON: FirstTry collects from Jira on a schedule and runs the features below that are switched on.' : 'Scheduled monitoring is OFF: FirstTry makes no scheduled Jira calls and runs none of the optional features below.',
     features: FEATURE_SWITCHES.map((key) => ({ key, ...FEATURE_CATALOG[key], enabled: f[key] })),
     essentialNote: 'Housekeeping of data FirstTry already holds (retention, recovery of interrupted saves, expiry of exceptions, history integrity) always runs and cannot be switched off.',
-    steps: Object.entries(rec.steps).sort(([a], [b]) => (a < b ? -1 : 1)).map(([step, s]) => ({ step, essential: (ESSENTIAL_STEP_NAMES as readonly string[]).includes(step), state: s.code === null ? 'OK' as const : 'FAILING' as const, code: s.code, failures: s.count, lastSuccessAtUtc: s.lastSuccessAtUtc, lastFailedAtUtc: s.lastFailedAtUtc })),
+    steps: Object.entries(rec.steps).sort(([a], [b]) => (a < b ? -1 : 1)).map(([step, s0]) => { const faded = step === LICENCE_CONTEXT_STEP && nowMs !== undefined && s0.code !== null && (s0.lastFailedAtUtc === null || nowMs - Date.parse(s0.lastFailedAtUtc) >= LICENCE_CONTEXT_FADE_MS); const s = faded ? { ...s0, code: null, count: 0 } : s0; return ({ step, essential: (ESSENTIAL_STEP_NAMES as readonly string[]).includes(step), state: s.code === null ? 'OK' as const : 'FAILING' as const, code: s.code, failures: s.count, lastSuccessAtUtc: s.lastSuccessAtUtc, lastFailedAtUtc: s.lastFailedAtUtc }); }),
     deferred: rec.deferred, updatedAtUtc: rec.updatedAtUtc === new Date(0).toISOString() ? null : rec.updatedAtUtc,
   };
 }

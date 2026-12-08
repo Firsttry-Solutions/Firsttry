@@ -11,7 +11,7 @@ describe('gen:build-artifacts', () => {
   it('is an npm script that runs the committed generator, and the generators it runs are exactly the ones build:gadget runs, in that order', async () => {
     expect(pkg.scripts['gen:build-artifacts']).toBe('node tools/gen_build_artifacts.mjs');
     const mod = await import(join(APP, 'tools', 'gen_build_artifacts.mjs'));
-    const order = [...pkg.scripts['build:gadget'].matchAll(/node (tools\/(?:build_meta|gen_ui_build_meta|gen_backend_build_identity|gen_ui_build_identity)\.mjs)/g)].map((m) => m[1]);
+    const order = [...pkg.scripts['build:gadget'].matchAll(/node (tools\/(?:build_meta|gen_ui_build_meta|gen_backend_build_identity|gen_licence_build_config|gen_ui_build_identity)\.mjs)/g)].map((m) => m[1]);
     expect(mod.GENERATORS).toEqual(order);
     for (const g of mod.GENERATORS) expect(existsSync(join(APP, g))).toBe(true);
   });
