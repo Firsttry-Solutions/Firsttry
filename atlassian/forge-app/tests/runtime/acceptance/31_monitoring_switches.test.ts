@@ -66,7 +66,7 @@ const monitoring = async (a: any) => ((await a.call('ft_getCollectionStatus_v1',
 const exlKeys = (a: any) => a.rt.world.kvs.rawKeys('ft:gov:v1:exl:').filter((k: string) => !k.startsWith('ft:gov:v1:exl:pst:'));
 const exlState = (a: any, brf: boolean) => exlKeys(a).filter((k: string) => brf === k.includes(':brf:')).map((k: string) => `${k}=${JSON.stringify(a.rt.world.kvs.rawGet(k))}`);
 const FEATURE_STEP: Record<string, string> = { exceptionEvaluation: 'E.evaluateExceptions', remediationVerification: 'V.recordObservedVerification', briefingGeneration: 'B.generateBriefings', reevaluation: 'D.reevaluateAfterCollection', campaignRecurrence: 'C.advanceDueRecurrences' };
-const OPTIONAL = Object.values(FEATURE_STEP); const ESSENTIAL = ['A.reconcileDrafts', 'D.expireDueExceptions', 'H.reconcileRemediationHistory', 'R.enforceRetention'];
+const OPTIONAL = Object.values(FEATURE_STEP); const ESSENTIAL = ['A.reconcileDrafts', 'D.expireDueExceptions', 'H.reconcileRemediationHistory', 'R.sweepRetention'];
 
 describe('R76 switch model: administrator-controlled, versioned, audited, readable', () => {
   it('the registry classifies every step: FREE_FLOOR = essential (never switchable), PAID = optional with exactly one feature switch; the gadget status panel lists the same essential steps', () => {
@@ -161,10 +161,10 @@ describe('R76 never opted in: no optional work at all; essential maintenance sti
   it('retention is ESSENTIAL: the pump sweeps an expired record for an installation that never opted in, once a day (not due again within 24 h), and refuses to sweep during a deletion', async () => {
     const a = fresh(); const w = a.rt.world; const k = recordKey('SCHEDULE_RUN', `run_${'e'.repeat(32)}`);
     w.kvs.rawSet(k, { createdAtUtc: new Date(w.clock.now() - 400 * DAY).toISOString(), payload: {} });
-    const o1 = must(await shipped(a)); expect(o1.outcome).toBe('NOT_OPTED_IN'); expect(stepOf(o1, 'R.enforceRetention')).toMatchObject({ status: 'DONE' }); expect(stepOf(o1, 'R.enforceRetention').detail).toMatch(/^deleted=1 /); expect(w.kvs.rawGet(k)).toBeUndefined();
+    const o1 = must(await shipped(a)); expect(o1.outcome).toBe('NOT_OPTED_IN'); expect(stepOf(o1, 'R.sweepRetention')).toMatchObject({ status: 'DONE' }); expect(stepOf(o1, 'R.sweepRetention').detail).toMatch(/^deleted=1 /); expect(w.kvs.rawGet(k)).toBeUndefined();
     w.kvs.rawSet(k, { createdAtUtc: new Date(w.clock.now() - 400 * DAY).toISOString(), payload: {} }); await a.rt.world.advance(2 * HOUR);
-    const o2 = must(await shipped(a)); expect(stepOf(o2, 'R.enforceRetention')).toMatchObject({ status: 'SKIPPED', detail: 'NOT_DUE' }); expect(w.kvs.rawGet(k), 'not due yet: not swept').toBeDefined();
-    await a.rt.world.advance(25 * HOUR); const o3 = must(await shipped(a)); expect(stepOf(o3, 'R.enforceRetention').status).toBe('DONE'); expect(w.kvs.rawGet(k)).toBeUndefined();
+    const o2 = must(await shipped(a)); expect(stepOf(o2, 'R.sweepRetention')).toMatchObject({ status: 'SKIPPED', detail: 'NOT_DUE' }); expect(w.kvs.rawGet(k), 'not due yet: not swept').toBeDefined();
+    await a.rt.world.advance(25 * HOUR); const o3 = must(await shipped(a)); expect(stepOf(o3, 'R.sweepRetention').status).toBe('DONE'); expect(w.kvs.rawGet(k)).toBeUndefined();
   }, 300000);
 });
 
@@ -243,10 +243,10 @@ describe('R76 failure visibility, quota, pagination, fairness, backlog, concurre
     { const w = a.rt.world; w.kvs.rawSet(`${KEY_FAMILIES.JOB_STATE.prefix}a0`, { runId: 'a0', snapshotId: 'a0', job: { state: 'COMMITTED', createdAtUtc: new Date(w.clock.now() - 5 * DAY).toISOString() } }); }
     const held: any = await a.rt.world.runAsync(async () => { const l: any = await acquireLeaseFence('pump-held', a.rt.ports.clock); return l; });
     const lease = held.value; expect(lease.acquired).toBe(true);
-    const o = must(await shipped(a)); expect(stepOf(o, 'A.reconcileDrafts')).toMatchObject({ status: 'SKIPPED', detail: 'LEASE_HELD' }); expect(stepOf(o, 'R.enforceRetention')).toMatchObject({ status: 'SKIPPED', detail: 'LEASE_HELD' });
+    const o = must(await shipped(a)); expect(stepOf(o, 'A.reconcileDrafts')).toMatchObject({ status: 'SKIPPED', detail: 'LEASE_HELD' }); expect(stepOf(o, 'R.sweepRetention')).toMatchObject({ status: 'SKIPPED', detail: 'LEASE_HELD' });
     expect(stepOf(o, 'H.reconcileRemediationHistory').status, 'unfenced idempotent step still runs').toBe('DONE');
     await a.rt.world.runAsync(async () => { await lease.release(); });
-    await a.rt.world.advance(HOUR); const o2 = must(await shipped(a)); expect(stepOf(o2, 'A.reconcileDrafts').status).toBe('DONE'); expect(stepOf(o2, 'R.enforceRetention').status).toBe('DONE');
+    await a.rt.world.advance(HOUR); const o2 = must(await shipped(a)); expect(stepOf(o2, 'A.reconcileDrafts').status).toBe('DONE'); expect(stepOf(o2, 'R.sweepRetention').status).toBe('DONE');
     await seedLedger(gov, subj(2), 30); await a.rt.world.advance(HOUR);
     await Promise.all([shipped(a), shipped(a)]); for (let i = 0; i < 3; i++) { await a.rt.world.advance(HOUR); must(await shipped(a)); }
     const h = await loadHistory(gov, subj(2)); expect(h.status === 'OK' && h.history.records.length, 'exactly the 30 events, no duplicate').toBe(30); expect((await historyStatus(gov, subj(2), ev(0, 30, subj(2)))).state).toBe('ANCHORED');

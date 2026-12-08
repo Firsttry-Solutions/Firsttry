@@ -39,7 +39,7 @@ describe('retention execution contract (current state: not scheduled, not reacha
   it('every manifest handler resolves to a source file', () => {
     for (const e of entries) expect(fs.existsSync(e), e).toBe(true);
   });
-  it('the only scheduled trigger is the collection pump (R66), which does no retention work (and therefore no retention trigger)', () => {
+  it('the only scheduled trigger is the collection pump (R66); R76: its essential step R.sweepRetention (executeRetentionSweep, fenced, daily, no policy storage, no RetentionEnforcer) is the only retention work it does, and there is no retention trigger', () => {
     expect((manifest.modules.scheduledTrigger ?? []) as { key: string; function: string }[]).toEqual([{ key: 'ft-collection-pump', function: 'ft-collection-pump-fn', interval: 'hour' }]);
   });
   it('no module reachable from a manifest handler constructs a RetentionEnforcer or calls enforceRetention', () => {

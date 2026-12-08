@@ -10,7 +10,7 @@
  *   H  reconcileRemediationHistory R75: stored remediation link ledgers -> formal history anchoring (SYSTEM_RECONCILE_REMEDIATION_HISTORY; bounded page + cursor; heals divergence, no Jira)
  *   V  recordObservedVerification R75: stored fresh evidence -> MACHINE_OBSERVED VERIFICATION (SYSTEM_RECORD_OBSERVED_VERIFICATION; paid; PROPOSED, NOT APPROVED); after D so a recurrence is handled first
  *   C  advanceDueRecurrences     materialise due next campaign instances (entitlement-gated, no actor)
- *   R  enforceRetention          R76: bounded, fenced retention sweep of expired evidence (SYSTEM_ENFORCE_RETENTION; FREE FLOOR; at most once per day; no Jira)
+ *   R  sweepRetention            R76: bounded, fenced retention sweep of expired evidence (SYSTEM_ENFORCE_RETENTION; FREE FLOOR; at most once per day; no Jira)
  * R76 ESSENTIAL versus OPTIONAL: the FREE_FLOOR steps (A, D.expire, H, R) maintain data the installation ALREADY holds and run for every installation, opted in or not, licensed or lapsed, switch on or off.
  * The PAID steps (D.reevaluate, V, E, B, C) create NEW analysis, verification, briefings or campaign instances: they run only when the administrator opted in to scheduled monitoring (flags.scheduleEnabled),
  * the feature's own switch is on (flags.features), and the licence is active. Order: essential steps first, then optional ones (a step deferred by the time budget is promoted first next pump).
@@ -80,7 +80,7 @@ export type StepResult = { readonly step: string; readonly status: 'DONE' | 'SKI
  */
 export type PumpStepTier = 'FREE_FLOOR' | 'PAID';
 export const PUMP_STEP_TIERS = Object.freeze({
-  'R.enforceRetention': Object.freeze({ capability: 'SYSTEM_ENFORCE_RETENTION', tier: 'FREE_FLOOR' }),                     // R76: expiry of evidence past the audit period; the platform TTL is primary, this removes what it does not reach
+  'R.sweepRetention': Object.freeze({ capability: 'SYSTEM_ENFORCE_RETENTION', tier: 'FREE_FLOOR' }),                     // R76: expiry of evidence past the audit period; the platform TTL is primary, this removes what it does not reach
   'A.reconcileDrafts': Object.freeze({ capability: 'SYSTEM_RECONCILE_DRAFTS', tier: 'FREE_FLOOR' }),                       // finish/abandon interrupted publication drafts of existing evidence
   'D.expireDueExceptions': Object.freeze({ capability: 'SYSTEM_EXPIRE_EXCEPTIONS', tier: 'FREE_FLOOR' }),                 // an expired exception must stop suppressing: consistency of existing records
   'D.reevaluateAfterCollection': Object.freeze({ capability: 'SYSTEM_REEVALUATE', tier: 'PAID', feature: 'reevaluation' }),                          // evaluation of verified outcomes against new evidence
@@ -197,9 +197,9 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
     } },
     ...(rt ? [{ name: 'D.expireDueExceptions' as const, run: async () => { const r = await expireDueExceptions(rt, p.clock.nowMs()); return `scanned=${r.scanned} applied=${r.applied.length}`; } }] : []),
     ...(gov ? [{ name: 'H.reconcileRemediationHistory' as const, run: () => reconcileHistoryStep({ kv: p.kv, governance: gov, clock: p.clock }) }] : []),
-    { name: 'R.enforceRetention', run: async () => {
+    { name: 'R.sweepRetention', run: async () => {
       // At most once a day (the platform TTL is primary): the due time is the last success in the status record, so an idle installation reads nothing else.
-      const last = status?.steps['R.enforceRetention']?.lastSuccessAtUtc; if (last && p.clock.nowMs() - Date.parse(last) < RETENTION_EVERY_MS) return { skip: 'NOT_DUE' };
+      const last = status?.steps['R.sweepRetention']?.lastSuccessAtUtc; if (last && p.clock.nowMs() - Date.parse(last) < RETENTION_EVERY_MS) return { skip: 'NOT_DUE' };
       const lease = await acquireLeaseFence('pump-retention', p.clock); if (!lease.acquired) return { skip: 'LEASE_HELD' };
       try {
         const r = await executeRetentionSweep(p.kv, { fence: lease.fence, clock: p.clock }, {}, { maxKeys: 200 });
