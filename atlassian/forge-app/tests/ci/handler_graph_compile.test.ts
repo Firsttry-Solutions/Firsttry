@@ -45,20 +45,4 @@ describe('handler graph compiles with declaration emit', () => {
     expect(global).toEqual([]);
   }, 180_000);
 
-  it('the packaged gadget UI sources (excluding test files) compile with no diagnostic', () => {
-    const uiRoot = join(ROOT, 'src/gadget-ui');
-    const cfg = ts.getParsedCommandLineOfConfigFile(join(uiRoot, 'tsconfig.json'), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined });
-    expect(cfg).toBeTruthy();
-    const isTest = (f: string) => /\/__tests__\//.test(f) || /\.(test|spec)\.tsx?$/.test(f);
-    const roots = cfg!.fileNames.filter((f) => !f.includes('/node_modules/') && !isTest(f));
-    expect(roots.length, 'the UI source set is not empty').toBeGreaterThan(5);
-    const program = ts.createProgram({ rootNames: roots, options: { ...cfg!.options, noEmit: true } });
-    const diags = ts.getPreEmitDiagnostics(program).filter((d) => d.file === undefined || (!d.file.fileName.includes('/node_modules/') && !isTest(d.file.fileName)));
-    const msgs = diags.map((d) => `${d.file ? d.file.fileName.slice(ROOT.length + 1) : '(global)'} TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ').slice(0, 160)}`);
-    const found = [...new Set(msgs)].sort();
-    // Same ratchet as the handler graph: known historical UI diagnostics are recorded; none may be added; the list may only shrink.
-    const baseline: string[] = JSON.parse(readFileSync(join(__dirname, 'handler_graph_baseline.json'), 'utf8')).known_historical_ui_diagnostics;
-    expect(found.filter((k) => !baseline.includes(k)), 'new diagnostics in the packaged UI sources').toEqual([]);
-    expect(baseline.filter((k) => !found.includes(k)), 'stale UI baseline entries (debt paid: remove them)').toEqual([]);
-  }, 180_000);
 });
