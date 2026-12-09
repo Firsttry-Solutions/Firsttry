@@ -1,41 +1,63 @@
 # Privacy Policy
 
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Annual
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
 
-Last updated: 2026-12-05
+**Last updated: 2026-03-02**
 
-This short page summarises the topic for release 3.0.0 of the app and points to the authoritative page. The authoritative page is the [Privacy Policy](PRIVACY_POLICY.md).
-
----
+> This is the canonical privacy policy for FirstTry. For the detailed technical specification, see **[PRIVACY_POLICY.md](PRIVACY_POLICY.md)**.
 
 ## Data we access
 
-During an evidence collection that a Jira administrator starts, the app reads the Jira user list (account ID, display name, e-mail address, account type) in memory, and reads projects, project roles, groups and permission schemes. Account IDs, names and e-mail addresses are not stored, not logged and not exported.
+FirstTry accesses Jira administrative data to detect security misconfigurations:
+
+- **User and group information**: To identify administrators, shadow administrators, and permission patterns
+- **Project configurations**: To detect overly permissive project settings
+- **Permission schemes**: To analyze access control configurations
+- **Audit logs**: For timeline reconstruction and compliance verification
 
 ## Why we access it
 
-To count and classify accounts and to produce access-governance evidence for the Jira administrators of the customer that installed the app.
+We access this data to:
+- Detect privilege escalation risks and shadow administrators
+- Identify misconfigurations that could lead to data exposure
+- Generate compliance-ready audit reports
+- Provide actionable remediation guidance
 
 ## Data retention
 
-Stored evidence has a 90-day time-to-live that is not configurable. Expired records are refused on read before Atlassian physically deletes them.
+- **Scan results**: Retained in Forge storage until explicitly deleted or app uninstalled
+- **Temporary processing data**: Cleared after report generation
+- **No persistent copies**: All data stays in your Jira Cloud instance or ephemeral Forge runtime
+
+See **[Data Retention & Deletion](data-retention-deletion.md)** for full details.
 
 ## Data deletion
 
-A Jira administrator can delete all stored evidence in the app. See [Uninstall and Deletion](UNINSTALL_DELETION.md).
+Upon app uninstallation:
+1. All Forge storage keys are automatically deleted by Atlassian platform
+2. No data is retained outside your Jira instance
+3. No backups or copies exist in external systems
+
+You can also manually delete scan results at any time from within the app.
 
 ## Contact
 
-Questions: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)
+For privacy inquiries:
+- Email: See [SECURITY_CONTACT.md](SECURITY_CONTACT.md)
+- Security issues: See [Vulnerability Disclosure](vulnerability-disclosure.md)
+
+---
+
+**For comprehensive technical details, see: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)**
 
 <!-- BEGIN: GENERATED_FACTS -->
 ### Contacts (Generated)
 
-**Privacy inquiries:** contact.us@opsiq.solutions
-**General support:** contact.us@opsiq.solutions
+**Privacy inquiries:** *privacy contact channel being set up*
+**General support:** *support contact channel being set up*
 
-For data access, correction, or deletion requests, contact contact.us@opsiq.solutions.
+For data access, correction, or deletion requests, contact *privacy contact channel being set up*.
 <!-- END: GENERATED_FACTS -->

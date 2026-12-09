@@ -10,7 +10,10 @@ How false positives are minimized
 - Deterministic seeds and fixed timestamps in the test harness reduce variability in proof-of-life outputs.
 - Operator verification tests assert expected evidence fields and report generation behavior; failures are investigated before release.
 
-Integrity checks
+What the app's stored digests show
+- The scan record and the export carry SHA-256 content digests that the app computes and stores itself. They show that a given byte sequence has a given digest; they do not show that the stored record was not modified, because the app and its storage compute and hold both. The export is not tamper-evident.
+
+Integrity checks (repository release process, not the running app)
 - The submission freeze includes SHA256 checksums in `SHA256SUMS.txt` for packaged release artifacts (see freeze bundle). Consumers may verify checksums to ensure artifact integrity.
 
 Limitations

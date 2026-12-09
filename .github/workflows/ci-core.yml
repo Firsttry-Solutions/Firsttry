@@ -27,15 +27,21 @@ jobs:
   forge-app-tests:
     name: Forge App Unit Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      - name: Install ripgrep (required by repository gates)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ripgrep
+          rg --version
+
       - uses: actions/setup-node@v4
         with:
-          node-version: "18"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: "atlassian/forge-app/package-lock.json"
 
@@ -69,6 +75,13 @@ jobs:
           fi
           echo "OK: repo clean after proof"
 
+      - name: Audit the packaged UI toolchain (src/gadget-ui lockfile; production and dev, moderate and above fail)
+        working-directory: atlassian/forge-app/src/gadget-ui
+        run: |
+          set -euo pipefail
+          npm ci
+          npm audit --audit-level=moderate
+
       - name: Verify UI naming contract (enforce non-bypassable)
         working-directory: atlassian/forge-app
         run: |
@@ -81,6 +94,13 @@ jobs:
           set -euo pipefail
           npm run verify:backbone:l0
 
+      - name: TypeScript type-check (tsc --noEmit; strict flags unchanged, zero errors required)
+        working-directory: atlassian/forge-app
+        run: |
+          set -euo pipefail
+          node tools/gen_build_artifacts.mjs
+          npm run type-check
+
       - name: Run tests (forge-app)
         working-directory: atlassian/forge-app
         run: |
@@ -92,6 +112,14 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+
+      - name: Install official Forge CLI (required by the enterprise audit; pinned)
+        run: |
+          set -euo pipefail
+          npm install -g @forge/cli@16.0.0
+          forge --version
+          # Non-interactive CLI use requires the analytics preference to be saved (local setting, no credentials involved).
+          forge settings set usage-analytics false
 
       - name: Run enterprise audit v3.1 (F100 offline - 5x stability)
         working-directory: atlassian/forge-app

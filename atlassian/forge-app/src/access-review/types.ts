@@ -207,6 +207,70 @@ export interface StorageKeyPatterns {
 }
 
 // ============================================================================
+// PHASE 3 v1 WORKFLOW ENGINE MODEL (workflow.ts, guards.ts, reviewerResolver.ts,
+// export/reviewPack.ts, analytics/reviewAnalytics.ts). Separate from the SoR v1.1
+// model above: its decisions/exceptions use different field names, so those two
+// carry a Legacy prefix (ReviewDecision / ReviewException above are the SoR v1.1 shapes).
+// ============================================================================
+
+export type RiskLevel = "high" | "medium" | "low";
+
+export interface ReviewItem {
+  entityId: string;
+  entityType: string;
+  privilegeSummary: string;
+  riskLevel: RiskLevel;
+  addedAt: string;
+  context?: string;
+}
+
+export interface LegacyReviewDecision {
+  reviewerAccountId: string;
+  decision: "approved" | "rejected";
+  comment?: string;
+  timestamp: string;
+}
+
+export interface LegacyReviewException {
+  entityId: string;
+  reason: string;
+  expirationDate: string;
+  createdAt: string;
+  creatorAccountId: string;
+  reviewed: boolean;
+}
+
+export type ReviewWorkflowStatus = "open" | "closed" | "no_reviewers_configured";
+
+export interface ReviewWorkflow {
+  reviewId: string;
+  snapshotHash: string;
+  createdAt: string;
+  status: ReviewWorkflowStatus;
+  closedAt?: string;
+  reviewers: string[];
+  items: Record<string, ReviewItem>;
+  decisions: Record<string, LegacyReviewDecision[]>;
+  exceptions: LegacyReviewException[];
+  progress: number;
+  complianceScore: number;
+  canonicalHash: string;
+  buildVersion: string;
+  siteId: string;
+}
+
+export interface ReviewDecisionBatch {
+  reviewId: string;
+  decisions: Array<LegacyReviewDecision & { entityId?: string }>;
+}
+
+export interface ReviewConfig {
+  reviewerAllowlist?: string[];
+  fallbackGroup?: string;
+  updatedAt?: string;
+}
+
+// ============================================================================
 // ERROR TYPES (FAIL-CLOSED)
 // ============================================================================
 
@@ -220,7 +284,16 @@ export type ErrorCode =
   | "STORAGE_ERROR"
   | "INVALID_INPUT"
   | "EXPIRY_PARSE_FAILED"
-  | "CANONICAL_JSON_FAILED";
+  | "CANONICAL_JSON_FAILED"
+  | "INSUFFICIENT_PRIVILEGE"
+  | "REVIEW_SEALED"
+  | "TENANT_SPOOF_ATTEMPT"
+  | "IMMUTABILITY_VIOLATION"
+  | "LIFECYCLE_ERROR"
+  | "MIGRATION_FAILED"
+  | "RBAC_ERROR"
+  | "LIMIT_EXCEEDED"
+  | "SCALE_ENVELOPE_EXCEEDED";
 
 export class ReviewError extends Error {
   constructor(

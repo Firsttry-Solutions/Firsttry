@@ -35,8 +35,8 @@ FirstTry stores governance evidence snapshots in Jira's Forge Storage:
 ### Data Retention
 
 - **Active storage**: 90 days
-- **Cleanup**: Automatic daily deletion of evidence older than 90 days
-- **Uninstall**: All data deleted within 90 days
+- **Cleanup**: Retention is set by the app's record expiry hint where used; no complete-deletion guarantee is made
+- **Uninstall**: Removal follows Atlassian's documented Forge storage lifecycle; no complete-deletion guarantee is made. App-level deletion is bounded by the deletion registry, receipt and disclosed exceptions.
 
 ### Data Sharing
 

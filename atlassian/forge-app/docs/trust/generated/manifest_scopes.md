@@ -1,6 +1,7 @@
 # Manifest Scopes Reference
 
 **Auto-generated from:** `manifest.yml`
+**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte.
 
 <!-- BEGIN: GENERATED -->
 
@@ -10,9 +11,10 @@ This file documents the Forge permission scopes declared in the app manifest.
 
 | Scope | Purpose |
 |-------|---------|
-| `read:jira-user` | Read the Jira user list during an administrator-started collection |
-| `read:jira-work` | Read project, project role, group and permission scheme configuration |
-| `storage:app` | Store evidence and integrity records in the app's own storage |
+| `read:jira-user` | Read user profile information from Jira |
+| `read:jira-work` | Read issue, project, and work data from Jira |
+| `storage:app` | Store app configuration and audit trail in Forge storage |
+| `report:personal-data` | See [access-scope-and-permissions.md](../access-scope-and-permissions.md) for details |
 
 
 ## Notes

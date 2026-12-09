@@ -11,7 +11,7 @@
  * - Returns immutable timeline for read-only display
  */
 
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import {
   Phase4ChangeEvent,
   Phase4Timeline,
@@ -58,7 +58,7 @@ export async function getTimeline(cloudId: string): Promise<Phase4TimelinePayloa
 
   try {
     const timelineKey = getTimelineKey(cloudId);
-    const timeline = (await storage.get(timelineKey)) as Phase4Timeline | null;
+    const timeline = (await kvs.get(timelineKey)) as Phase4Timeline | null;
 
     if (!timeline) {
       return {
@@ -105,7 +105,7 @@ export async function detectChanges(
 
   try {
     const metricsKey = getPhase2MetricsKey(cloudId);
-    const previousMetrics = (await storage.get(metricsKey)) as Record<string, any> | null;
+    const previousMetrics = (await kvs.get(metricsKey)) as Record<string, any> | null;
 
     // No previous snapshot means no deltas to detect
     if (!previousMetrics) {
@@ -170,7 +170,7 @@ export async function appendChanges(
   if (!Array.isArray(newEvents) || newEvents.length === 0) {
     // No changes to append - return current timeline
     const timelineKey = getTimelineKey(cloudId);
-    const existing = (await storage.get(timelineKey)) as Phase4Timeline | null;
+    const existing = (await kvs.get(timelineKey)) as Phase4Timeline | null;
     return existing || {
       cloudId,
       events: [],
@@ -184,7 +184,7 @@ export async function appendChanges(
     const now = new Date().toISOString();
 
     // Fetch current timeline
-    let timeline = (await storage.get(timelineKey)) as Phase4Timeline | null;
+    let timeline = (await kvs.get(timelineKey)) as Phase4Timeline | null;
     if (!timeline) {
       timeline = {
         cloudId,
@@ -200,7 +200,7 @@ export async function appendChanges(
     timeline.totalEvents = timeline.events.length;
 
     // Store updated timeline
-    await storage.set(timelineKey, timeline);
+    await kvs.set(timelineKey, timeline);
 
     return timeline;
   } catch (error) {
@@ -227,7 +227,7 @@ export async function getSchedulerState(cloudId: string): Promise<Phase4Schedule
 
   try {
     const stateKey = getSchedulerStateKey(cloudId);
-    const state = (await storage.get(stateKey)) as Phase4SchedulerState | null;
+    const state = (await kvs.get(stateKey)) as Phase4SchedulerState | null;
 
     if (!state) {
       return {
@@ -278,7 +278,7 @@ export async function updateSchedulerState(
       recordedAt: now,
     };
 
-    await storage.set(stateKey, state);
+    await kvs.set(stateKey, state);
   } catch (error) {
     console.error(
       `[Phase4] Error updating scheduler state: ${error instanceof Error ? error.message : String(error)}`
@@ -301,7 +301,7 @@ export async function updateMetricsSnapshot(
 
   try {
     const metricsKey = getPhase2MetricsKey(cloudId);
-    await storage.set(metricsKey, metrics);
+    await kvs.set(metricsKey, metrics);
   } catch (error) {
     console.error(
       `[Phase4] Error updating metrics snapshot: ${error instanceof Error ? error.message : String(error)}`

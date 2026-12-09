@@ -1,0 +1,12 @@
+{
+  "sha256": "dcd6c93941c3258fd4a92e8e1815629ad422bcef57cdf43cf745c3699dd89d8e",
+  "summary": {
+    "scopes": 4,
+    "functions": 3,
+    "entities": 3,
+    "scheduledTriggers": 1,
+    "consumers": 1,
+    "licensing": null
+  },
+  "versionClassNote": "Adding a scheduledTrigger, consumer or function was treated as MINOR (inferred, UNVERIFIED); any scope, egress or licensing change is MAJOR (per-site consent). Decide and record before deploy. R76 PRIV4 CANDIDATE (feature/priv4-manifest-r76h): adds the scope report:personal-data = MAJOR (DOCUMENTED, developer.atlassian.com/platform/forge/versions); not deployed."
+}

@@ -1,2 +1,4 @@
 node_modules/
 tmp_harness.js
+package.json
+package-lock.json

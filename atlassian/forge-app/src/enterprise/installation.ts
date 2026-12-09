@@ -12,7 +12,7 @@
  * - No Date() usage
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
 
 /**
@@ -40,12 +40,14 @@ export async function getOrCreateInstallationId(tenantKey: string): Promise<stri
   
   try {
     // Try to read existing ID
-    const existing = await storage.get(key);
+    const existing = await kvs.get(key);
     if (existing && typeof existing === "string") {
       return existing;
     }
   } catch (err) {
+    // R77 SILENT: a failed read must never fall through to generating and storing a NEW id over the existing one (the id is documented as never regenerated).
     console.error(`[installation] Error reading ID: ${err}`);
+    throw err;
   }
   
   // Generate new ID: crypto.randomBytes(16).toString("hex")
@@ -60,7 +62,7 @@ export async function getOrCreateInstallationId(tenantKey: string): Promise<stri
   
   // Store it
   try {
-    await storage.set(key, newId);
+    await kvs.set(key, newId);
     console.log(`[installation] Created ID for ${tenantKey}: ${newId.slice(0, 8)}...`);
   } catch (err) {
     console.error(`[installation] Error storing ID: ${err}`);
@@ -78,7 +80,7 @@ export async function readInstallationId(tenantKey: string): Promise<string | nu
   const key = getInstallationIdKey(tenantKey);
   
   try {
-    const existing = await storage.get(key);
+    const existing = await kvs.get(key);
     if (existing && typeof existing === "string") {
       return existing;
     }

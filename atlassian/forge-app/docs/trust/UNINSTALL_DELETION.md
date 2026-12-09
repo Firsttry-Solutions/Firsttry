@@ -1,63 +1,32 @@
-# Uninstall and Data Deletion
+# Uninstall and Data Handling
 
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Annual
+**Version**: 4.4.2  
+**Owner**: FirstTry  
+**Last Updated**: 2026-11-30  
+**Review Cycle**: On change  
 **Doc ID**: FT-TRUST-015  
 
-This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).
-
 ---
 
-## Deleting stored evidence in the app
+Last reviewed 2026-11-30.
 
-A Jira administrator can delete all evidence that the app has stored:
+## Where data is stored
 
-1. Open the app as a Jira administrator.
-2. Review the stored evidence that the deletion will cover.
-3. Type DELETE to confirm.
+The app stores its records in its own Forge hosted storage on your Jira site. Atlassian documents that data in Forge hosted storage is encrypted and stored on disk under Atlassian's cloud data encryption policies, and that Atlassian backs up persistent storage (Atlassian, Forge storage reference, "Storage API for custom entities", developer.atlassian.com/platform/forge/storage-reference/storage-api-custom-entities/, page last updated Nov 25, 2026). The app does not encrypt data itself and does not manage keys.
 
-Large histories are deleted in stages, oldest first. The deletion is bound to the administrator who requested it by a confirmation record that is stored for 10 minutes and holds only a one-way hash (see [Data Classification and PII](DATA_CLASSIFICATION_AND_PII.md)).
+## What the app does about deletion
 
-Evidence packs that were already downloaded are not affected. They are files held by the customer, who should delete them separately if needed.
+- Deletion by the app is bounded by the deletion registry, the deletion receipt and the disclosed exceptions. In earlier app versions (including 3.0.0), the delete function did not remove some legacy storage families, and its status could read as deleted while those records remained. The deletion receipt lists any families that remain; do not treat a deletion status as complete deletion unless the receipt lists none.
+- Data in Forge hosted storage persists until it is deleted by the app or removed under Atlassian's documented lifecycle, described below.
 
----
+## Uninstall
 
-## Automatic expiry
+Data in Forge hosted storage therefore persists until the app deletes it or it is removed under Atlassian's lifecycle for hosted storage. When an app is uninstalled, Atlassian documents that the data is first 'soft deleted' and then retained for the rest of a retention period that Atlassian describes in its own documentation (Atlassian, "Data lifecycle for Forge-hosted storage", developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/, page last updated Sep 28, 2026). We rely on no number of days from that page and publish none. Some versions of the app pass an expiry hint when they write records; this documentation does not rely on it and states no retention period. Atlassian can change its documentation at any time.
 
-Stored snapshots, integrity chain entries and the history index carry a 90-day time-to-live that is not configurable. The app refuses to read an expired record even before the platform has physically removed it. Atlassian removes expired time-to-live data asynchronously; Atlassian documents up to 48 hours.
+We cannot verify deletion inside Atlassian systems and do not offer to.
 
----
+## Exports
 
-## Uninstalling the app
+Files you export are under your control once downloaded. The app does not send them anywhere and cannot delete or recall them.
 
-1. Log in to Jira as a Jira administrator.
-2. Go to Apps and then Manage apps.
-3. Select the app and choose Uninstall.
-
-When the app is uninstalled, Atlassian removes the app's storage. Atlassian keeps soft-deleted copies and backups under its own retention policy. Atlassian documents 28 days after uninstall in its Forge storage documentation, and Atlassian's SOC 2 report describes the policy. The app cannot shorten this period, and FirstTry Solutions has no copy of the data to delete.
-
-A customer that wants evidence removed sooner than the uninstall retention period should delete it in the app first, then uninstall.
-
----
-
-## What FirstTry Solutions can and cannot verify
-
-- FirstTry Solutions has no copy of customer evidence and no access path to it outside the customer's own installation.
-- Deletion of soft-deleted copies and backups is performed by Atlassian. FirstTry Solutions cannot verify it independently.
-
----
-
-## Requests
-
-For privacy or deletion questions: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)
-
----
-
-## References
-
-- [Privacy Policy](PRIVACY_POLICY.md)
-- [Data Flow](DATA_FLOW.md)
-- [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md)
-- [Forge Platform Dependency](FORGE_PLATFORM_DEPENDENCY.md)
+Contact channel being set up. No contact address is published.

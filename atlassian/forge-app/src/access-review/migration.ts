@@ -11,8 +11,9 @@
  * - Marker: [FT_SCHEMA_MIGRATION_COMPLETE]
  */
 
+import { sha256HexV2 } from "../shared/canonicalV2";
 import * as crypto from "crypto";
-import { ReviewError, ReviewErrorCode } from "./types";
+import { ReviewError } from "./types";
 import { failClosed } from "../shared/failClosed";
 
 // ============================================================================
@@ -21,9 +22,8 @@ import { failClosed } from "../shared/failClosed";
 
 export class MigrationError extends ReviewError {
   constructor(message: string, public reason: string) {
-    super(message);
+    super("MIGRATION_FAILED", message);
     this.name = "MigrationError";
-    this.code = "MIGRATION_FAILED" as ReviewErrorCode;
   }
 }
 
@@ -396,9 +396,9 @@ export function validateDataIntegrity(
   }
 }
 
+/** hv:2: covers the whole data tree. (No checksum is persisted by this module, so there are no legacy checksums to verify.) */
 export function computeDataChecksum(data: any): string {
-  const normalized = JSON.stringify(data, Object.keys(data).sort());
-  return crypto.createHash("sha256").update(normalized).digest("hex");
+  return sha256HexV2(data);
 }
 
 // ============================================================================

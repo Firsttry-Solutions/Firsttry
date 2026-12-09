@@ -4,6 +4,7 @@
  */
 
 import { invoke } from "@forge/bridge";
+import { invokeBody } from "./invokeBody";
 
 type HealthStatusResponse = {
   status: "AVAILABLE" | "UNAVAILABLE";
@@ -25,7 +26,7 @@ export class HealthPanel {
 
   async render(): Promise<void> {
     try {
-      const health = await invoke<HealthStatusResponse>("getMonitoringHealth");
+      const health = invokeBody(await invoke<HealthStatusResponse>("getMonitoringHealth"));
 
       const html = `
         <div class="health-panel">

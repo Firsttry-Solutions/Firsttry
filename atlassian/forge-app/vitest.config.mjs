@@ -10,6 +10,8 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.ts'],
     exclude: ['node_modules', 'dist', '**/__mocks__/**', '**/playwright/**', 'tests/export/auditor/_*.ts'],
+    // R76: the deletion tool's settle interval between its two verification listing passes is 0 in the default suite (the second pass runs at once); tests of the real interval set it themselves.
+    env: { FT_DELETION_SETTLE_MS: '0' },
     testTimeout: 10000,
     hookTimeout: 10000,
     setupFiles: ['./vitest.setup.ts'],

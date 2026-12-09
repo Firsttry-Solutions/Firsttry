@@ -7,7 +7,7 @@
  * Deterministic. No Date. Read-only analysis.
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
 
 export type TimelineEventType =
@@ -33,7 +33,7 @@ export async function getTimeline(tenantKey: string): Promise<TimelineEvent[]> {
   const events: TimelineEvent[] = [];
 
   try {
-    const headData = await storage.get(headKey);
+    const headData = await kvs.get(headKey);
     if (!headData) {
       return [];
     }
@@ -96,7 +96,7 @@ export async function getTimeline(tenantKey: string): Promise<TimelineEvent[]> {
       // Walk backwards
       if (current.previousBlockKey) {
         try {
-          const parentData = await storage.get(current.previousBlockKey);
+          const parentData = await kvs.get(current.previousBlockKey);
           if (parentData) {
             current = typeof parentData === "string" ? JSON.parse(parentData) : parentData;
           } else {
