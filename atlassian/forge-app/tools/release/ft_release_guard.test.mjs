@@ -27,7 +27,7 @@ function appFixture({ manifestId = DEV, extraId = false, sha = true, variant = f
   writeFileSync(join(app, 'manifest.yml'), `app:\n  id: ari:cloud:ecosystem::app/${manifestId}\n` + (extraId ? `  other: ari:cloud:ecosystem::app/${PUB}\n` : ''));
   if (variant) writeFileSync(join(app, 'manifest.nonprod-licence.yml'), `app:\n  id: ari:cloud:ecosystem::app/${manifestId}\n  licensing:\n    enabled: true\n`);
   writeFileSync(join(app, 'package.json'), '{}');
-  writeFileSync(join(app, 'package-lock.json'), '{"lockfileVersion":3}\n');
+  writeFileSync(join(app, 'package-lock.json'), '{"lockfileVersion":3,"packages":{"node_modules/@forge/api":{"version":"8.5.1"},"node_modules/@forge/bridge":{"version":"5.1.0"}}}\n');
   writeFileSync(join(app, 'src', 'index.js'), 'export const handler = () => 1;\n');
   writeFileSync(join(app, 'docs-private', 'NOTES.md'), 'internal only\n');
   writeFileSync(join(repo, '.gitignore'), 'dist/\nlicenceBuild.gen.ts\nother.gen.ts\n');
@@ -52,6 +52,16 @@ function derive(f, mf, write = true) {
   return { deployedManifestSha256: sha256(readFileSync(join(f.app, mf))), licensingEnabled: en, generatedLicenceConfigSha256: sha256(canon),
     buildDigest: sha256(entries.sort().join('\n')), packageLockSha256: sha256(readFileSync(join(f.app, 'package-lock.json'))) };
 }
+// Second, independent implementation of the hv:2 binding digest (recursive sorted-key canonical JSON over the candidate_binding body).
+const SCHEME = 'hv:2 (recursive canonical JSON, RFC 8785 profile); a binding without this field is legacy hv:1 whose digest covered top-level fields only';
+const KIND = 'SOURCE_CLOSURE (src excluding gadget-ui, + package-lock + tsconfig; licence config from the manifest)';
+const canon = (v) => (v === null || typeof v !== 'object') ? JSON.stringify(v) : Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+function bindingDigestOf(f, d, env, guardCodeSha) {
+  const lock = JSON.parse(readFileSync(join(f.app, 'package-lock.json'), 'utf8')); const forgeSdk = {};
+  for (const [k, v] of Object.entries(lock.packages ?? {})) { const m = /^node_modules\/(@forge\/[^/]+)$/.exec(k); if (m) forgeSdk[m[1]] = v.version; }
+  return sha256(canon({ schema: 'firsttry.candidate-binding/1', digestScheme: SCHEME, candidate: d.licensingEnabled ? 'LICENSING_ENABLED' : 'FREE', licensingEnabled: d.licensingEnabled, appSha: f.sha, appId: PUB, environment: env,
+    guardSha: guardCodeSha, manifestSha256: d.deployedManifestSha256, generatedLicenceConfigSha256: d.generatedLicenceConfigSha256, buildDigest: d.buildDigest, buildDigestKind: KIND, packageLockSha256: d.packageLockSha256, forgeSdk }));
+}
 const future = () => new Date(Date.now() + 3600e3).toISOString();
 function guardFixture(f, over = {}, { approve = true, tamperGuardAfterApproval = false } = {}) {
   const g = mkdtempSync(join(tmpdir(), 'ftg-guard-'));
@@ -62,6 +72,7 @@ function guardFixture(f, over = {}, { approve = true, tamperGuardAfterApproval =
   const env = over.environment || 'staging';
   const digest = run0(dir, f, env);
   const d = derive(f, over.manifestPath || 'manifest.yml');
+  d.digestScheme = SCHEME; d.bindingDigest = bindingDigestOf(f, d, env, codeSha);
   const approval = { applicationSha: f.sha, target: 'public', appId: PUB, environment: env, environmentId: ENVID[env], approvedBy: 'owner', approvedAt: '2026-01-01T00:00:00Z',
     expiresAt: future(), approvalId: 'appr-' + randomBytes(8).toString('hex'), guardSha: codeSha, assetsSha256: digest, ...d, ...over };
   if (approve) writeFileSync(join(dir, 'approval.json'), JSON.stringify(approval));
@@ -370,4 +381,37 @@ test('R77 strict manifest reader fails closed on ambiguous licensing blocks', as
     f.sha = gitIn(f.repo, 'rev-parse', 'HEAD'); writeFileSync(join(f.dist, 'index.html'), `<html>${f.sha}</html>`);
     const g = guardFixture(f, {}); await refused(g, f, re);
   }
+});
+
+// ---- R77 binding digest negative controls ----
+test('digest: valid hv:2 bindingDigest is accepted; --print-binding exposes it', async () => {
+  const f = appFixture(), g = guardFixture(f); await ok(g, f);
+  const r = await run(g, f, ['--print-binding']); const d = JSON.parse(r.out.slice(r.out.indexOf('{'))); assert.equal(d.digestScheme, SCHEME); assert.match(d.bindingDigest, /^[0-9a-f]{64}$/);
+});
+test('digest: legacy hv:1 digest (top-level keys only, no digestScheme) is refused', async () => {
+  const f = appFixture(), g = guardFixture(f); const a = JSON.parse(readFileSync(g.approval, 'utf8'));
+  const body = { schema: 'x', appSha: f.sha, forgeSdk: { '@forge/api': '8.5.1' } }; // hv:1 = JSON.stringify(body, sorted top-level keys): nested keys dropped
+  const legacy = sha256(JSON.stringify(body, Object.keys(body).sort()));
+  delete a.digestScheme; a.bindingDigest = legacy; writeFileSync(g.approval, JSON.stringify(a)); gitIn(g.root, 'add', '-A'); gitIn(g.root, 'commit', '-q', '-m', 'legacy');
+  await refused({ ...g, guardSha: gitIn(g.root, 'rev-parse', 'HEAD') }, f, /digestScheme is missing or is not the current scheme/);
+});
+test('digest: wrong bindingDigest and old bindingDigest under the new scheme are refused', async () => {
+  for (const bindingDigest of ['f'.repeat(64), sha256('old')]) {
+    const f = appFixture(), g = guardFixture(f, { bindingDigest }); await refused(g, f, /bindingDigest does not equal the value recomputed/);
+  }
+});
+test('digest: missing bindingDigest and mismatching digestScheme are refused', async () => {
+  const f = appFixture(), g = guardFixture(f, { bindingDigest: undefined }); await refused(g, f, /bindingDigest does not equal/);
+  const f2 = appFixture(), g2 = guardFixture(f2, { digestScheme: 'hv:1' }); await refused(g2, f2, /digestScheme is missing/);
+});
+test('digest: substituted @forge SDK version in package-lock changes the digest (approval for the old lock is refused)', async () => {
+  const f = appFixture(), g = guardFixture(f);
+  writeFileSync(join(f.app, 'package-lock.json'), readFileSync(join(f.app, 'package-lock.json'), 'utf8').replace('8.5.1', '9.9.9')); gitIn(f.repo, 'add', '-A'); gitIn(f.repo, 'commit', '-q', '-m', 'sdk');
+  const sha2 = gitIn(f.repo, 'rev-parse', 'HEAD'); writeFileSync(join(f.dist, 'index.html'), `<html><!-- build ${sha2} --></html>`);
+  const a = JSON.parse(readFileSync(g.approval, 'utf8')); a.applicationSha = sha2; a.assetsSha256 = run0(g.dir, f, 'staging'); writeFileSync(g.approval, JSON.stringify(a)); gitIn(g.root, 'add', '-A'); gitIn(g.root, 'commit', '-q', '-m', 'a');
+  await refused({ ...g, guardSha: gitIn(g.root, 'rev-parse', 'HEAD') }, { ...f, sha: sha2 }, /approval (packageLockSha256|buildDigest) does not equal/);
+});
+test('digest: bindingDigest is bound to the environment and the app SHA (staging digest in a production approval is refused)', async () => {
+  const f = appFixture(), g = guardFixture(f); const stagingDigest = JSON.parse(readFileSync(g.approval, 'utf8')).bindingDigest;
+  const f2 = appFixture(), g2 = guardFixture(f2, { environment: 'production', productionReleaseApproved: true, bindingDigest: stagingDigest }); await refused(g2, f2, /bindingDigest does not equal/, [], { env: 'production' });
 });

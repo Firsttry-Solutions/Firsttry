@@ -102,6 +102,32 @@ function closureDigest(root, genText, deploy = false) {
   entries.push(`${GEN_REL}\0${sha256(genText ?? readFileSync(join(root, GEN_REL)))}`);
   return sha256(entries.sort().join('\n'));
 }
+// ---- R77 binding digest (hv:2) ----------------------------------------------------------------------------------------------------------------------------------------------
+// Independent re-implementation of tools/release/candidate_binding.mjs canonical() / bind() body. The approval must carry digestScheme and bindingDigest and the guard recomputes both
+// from the tree: a legacy (hv:1, top-level-only) or otherwise different digest is refused. Constants below must equal candidate_binding.mjs; any change there needs a new guard commit.
+const BINDING_SCHEMA = 'firsttry.candidate-binding/1';
+const DIGEST_SCHEME = 'hv:2 (recursive canonical JSON, RFC 8785 profile); a binding without this field is legacy hv:1 whose digest covered top-level fields only';
+const BUILD_DIGEST_KIND = 'SOURCE_CLOSURE (src excluding gadget-ui, + package-lock + tsconfig; licence config from the manifest)';
+const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+function canonical(v, seen = new Set()) {
+  if (v === null) return 'null';
+  if (typeof v === 'boolean') return v ? 'true' : 'false';
+  if (typeof v === 'string') { if (LONE.test(v)) throw new Error('CANONICAL_LONE_SURROGATE'); return JSON.stringify(v); }
+  if (typeof v === 'number') { if (!Number.isFinite(v)) throw new Error('CANONICAL_NON_FINITE'); return JSON.stringify(v); }
+  if (typeof v !== 'object') throw new Error('CANONICAL_UNSUPPORTED_TYPE');
+  if (seen.has(v)) throw new Error('CANONICAL_CYCLE');
+  seen.add(v);
+  try {
+    if (Array.isArray(v)) return '[' + v.map((x) => canonical(x, seen)).join(',') + ']';
+    const pr = Object.getPrototypeOf(v); if (pr !== Object.prototype && pr !== null) throw new Error('CANONICAL_UNSUPPORTED_TYPE');
+    return '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => { if (LONE.test(k)) throw new Error('CANONICAL_LONE_SURROGATE'); return JSON.stringify(k) + ':' + canonical(v[k], seen); }).join(',') + '}';
+  } finally { seen.delete(v); }
+}
+function forgeSdkOf(lockBytes) {
+  const out = {};
+  for (const [k, v] of Object.entries(JSON.parse(lockBytes.toString('utf8')).packages ?? {})) { const m = /^node_modules\/(@forge\/[^/]+)$/.exec(k); if (m) out[m[1]] = v.version; }
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
 function readGen(root) {
   const p = join(root, GEN_REL);
   if (!existsSync(p)) throw new Error(`generated licence config is missing: ${GEN_REL} (run tools/gen_licence_build_config.mjs --manifest <manifest> before building)`);
@@ -207,10 +233,16 @@ try {
 } catch (e) { fail(e.message); }
 const derived = { applicationSha: sha, guardSha, appId: t.appId, environmentId: approval.environmentId, deployedManifestSha256: manifestSha, licensingEnabled: enabled,
   generatedLicenceConfigSha256: sha256(genCanon), buildDigest: closureDigest(appDir, genCanon), packageLockSha256: sha256(lockBytes), assetsSha256: digest };
+const bindingBody = { schema: BINDING_SCHEMA, digestScheme: DIGEST_SCHEME, candidate: enabled ? 'LICENSING_ENABLED' : 'FREE', licensingEnabled: enabled, appSha: sha, appId: t.appId, environment: env,
+  guardSha: approval.guardSha, manifestSha256: manifestSha, generatedLicenceConfigSha256: derived.generatedLicenceConfigSha256, buildDigest: derived.buildDigest, buildDigestKind: BUILD_DIGEST_KIND,
+  packageLockSha256: derived.packageLockSha256, forgeSdk: forgeSdkOf(lockBytes) };
+derived.digestScheme = DIGEST_SCHEME; derived.bindingDigest = sha256(canonical(bindingBody));
 if (flag('print-binding')) { console.log(JSON.stringify(derived, null, 2)); process.exit(0); }
 if (approval.assetsSha256 !== digest) fail('built UI assets digest does not equal the approved assetsSha256');
 for (const k of ['deployedManifestSha256', 'licensingEnabled', 'generatedLicenceConfigSha256', 'buildDigest', 'packageLockSha256'])
   if (approval[k] !== derived[k]) fail(`approval ${k} does not equal the value derived from the deployed manifest and tree`);
+if (approval.digestScheme !== DIGEST_SCHEME) fail('approval digestScheme is missing or is not the current scheme (legacy hv:1 bindings are refused)');
+if (typeof approval.bindingDigest !== 'string' || approval.bindingDigest !== derived.bindingDigest) fail('approval bindingDigest does not equal the value recomputed from the tree (digest scheme hv:2)');
 const hay = readdirSync(dist).filter((f) => /\.(html|js)$/.test(f)).map((f) => readFileSync(join(dist, f), 'utf8')).join('\n');
 if (!hay.includes(sha)) fail('built UI does not contain the application SHA as its build identity');
 

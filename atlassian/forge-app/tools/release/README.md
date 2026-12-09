@@ -34,3 +34,7 @@ The approval record must additionally carry (all verified, all required, product
 One-time use: `--execute` creates `<ledger-dir>/<sha256(approvalId)>.json` exclusively **before** `forge` runs (default `~/.ft-release-guard/consumed`, override `--ledger-dir`). Dry runs do not consume but are refused once consumed. A failed deploy burns the approval; a new approvalId is required.
 
 Tests: `node --test tools/release/ft_release_guard.test.mjs` (36; the original 22 unchanged in assertions, fixtures extended with the new fields). `forge` is only ever a mock script on PATH.
+
+## v4 (R77, dev/r77-guard-digest): binding digest hv:2 is enforced
+
+The approval must carry `digestScheme` (exactly the hv:2 string of `candidate_binding.mjs`) and `bindingDigest`. The guard recomputes the binding body from the tree (schema, digestScheme, candidate, licensingEnabled, appSha, appId, environment, `guardSha` = approval.guardSha, manifest/licence-config/build/lock hashes, buildDigestKind, `@forge/*` versions from package-lock) with its own recursive canonical JSON and refuses a missing, legacy (hv:1) or different digest. Specific field errors are reported first. `--print-binding` also prints `digestScheme` and `bindingDigest`. Any change to the body or constants in `candidate_binding.mjs` requires the same change here (new guard commit).
