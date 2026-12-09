@@ -33,3 +33,25 @@ The click count does not include reading the page, the collection's own duration
 
 ## Tests
 `tests/domain/enterprise/collection/{preflight,firstRunDisclosure,plainLanguage}.test.ts`, `tests/runtime/acceptance/39_first_run_preflight_r77.test.ts`, `tests/enterprise_acceptance/r77_first_run_preflight.dom.test.ts` (real `main.ts`, real `safeInvoke`, real registry; non-administrator, licence lapse, loading, unavailable, malformed, hostile text).
+
+## Phase 2: first value and failure recovery (R77 owner directive; `tests/runtime/acceptance/40_first_value_recovery_r77.test.ts`)
+All numbers are harness results. Time is VIRTUAL (simulated clock, no real waiting); it is not a hosted stopwatch. Real-site time is UNKNOWN.
+
+| Site (synthetic) | User presses | Resolver calls | Virtual time | Notes |
+|---|---|---|---|---|
+| small: 40 users, 6 projects, 3 schemes | 2 (Start full collection; Show administrator reviews) | 5 | 12 s | no rate-limit pause |
+| medium: 400 users, 60 projects, 12 schemes | 3 (start, one more press after the rate-limit pause, open reviews) | 9 | about 4,484 s (about 75 min), one rate-limit pause | MODEL of the point budget; real Jira limits UNKNOWN |
+
+The pause on the medium site is a finding, not a fix: the collection waits for Jira rate-limit capacity and the guide says so with a next step; the wait is not removed because that would mean exceeding the point budget.
+
+First screen after collection answers: who can reach what and with what coverage (pain point PP-B effective access, r77/pain_points_validated_r77.md) and what needs attention first (health queue; PP-H hygiene candidates). It does not answer who changed what (PP-C WHO) or inactive-user cost (PP-E): not built or UNKNOWN.
+
+Failure recovery (each state returns a different, specific next action; test asserts all five are distinct and non-empty):
+| State | What the user sees | Next action |
+|---|---|---|
+| Not a Jira administrator | refusal, no data | ask a Jira administrator |
+| Permission check unavailable (Jira 429/transient) | retryable refusal | try again shortly |
+| Collection switched off | guide step Blocked, later steps Later | turn collection on in settings |
+| Collection running / rate-limit pause | guide step In progress; pause guidance | check status, do not start another; press again after the pause |
+| Licence lapsed | collection and saved evidence still work; paid change refused (LICENSE_REQUIRED) | check licence in Manage apps |
+Partial coverage is labelled per kind (Partly read) and never shown as complete. Security and consent controls are unchanged.
