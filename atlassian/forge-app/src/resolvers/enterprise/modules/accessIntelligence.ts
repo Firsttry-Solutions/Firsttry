@@ -64,8 +64,10 @@ export function createAccessIntelligenceModule(): EnterpriseResolverModule {
     const p = payloadOf(request); const { view, ...rest } = p;
     const r = view === 'ACCESS' ? await viewAccess(call, rest, true) : view === 'ASOF' ? await viewAsOf(call, rest) : view === 'COMPARE' ? await viewCompare(call, rest) : view === 'UTILISATION' ? await viewUtil(call, rest) : { err: ['VIEW_INVALID'] };
     if ('err' in r) return bad(call, 'REQUEST_INVALID', r.err);
-    const d = r.data as { status?: string; display: ReturnType<typeof accessMatrixDisplay> };
-    if (d.status === 'NOT_AVAILABLE' || d.status === 'CURSOR_REFUSED') return bad(call, 'NOTHING_TO_EXPORT', [String((d as { reason?: string }).reason ?? d.status)]);
+    const d = r.data as { status?: string; series?: unknown[]; display: ReturnType<typeof accessMatrixDisplay> };
+    // Only a view that actually holds stored evidence is exported; a refusal, a missing collection or an unusable pair is not turned into a document.
+    const exportable = view === 'UTILISATION' ? (d.series?.length ?? 0) > 0 : view === 'ASOF' ? d.status === 'OK' : ['EVALUATED', 'PARTIAL', 'COMPARED'].includes(String(d.status));
+    if (!exportable) return bad(call, 'NOTHING_TO_EXPORT', [String((d as { reason?: string }).reason ?? d.status ?? 'NO_EVIDENCE')]);
     const body = { schema: 'ft.access-intelligence-export@1', view, generatedAtUtc: at(call), request: rest, result: d };
     const contentHash = sha256Hex(canonicalJson(body));
     const occurredAtUtc = at(call); const eventId = sha256Hex(canonicalJson({ kind: 'ACCESS_INTELLIGENCE_EXPORTED', occurredAtUtc, view, contentHash })).slice(0, 32);
