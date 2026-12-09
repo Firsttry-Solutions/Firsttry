@@ -119,6 +119,24 @@ run_manifest() {
   manifest_handler=$(grep -E "handler:.*${handler_module}" "$manifest" | head -1 | awk '{print $2}' || echo "")
 
   if [[ -z "$manifest_handler" ]]; then
+    # F100 R76h: Forge manifest handlers name an entry module (e.g. gadget-resolver.handler), not each resolver. A resolver such as
+    # ft_exportAccessPack_v1 is reachable when a manifest entry module imports it. Resolve that binding instead of flagging a false MEDIUM.
+    local entry_hit=""
+    while read -r h; do
+      local entry_mod="${h%.*}"
+      for ext in ts tsx js; do
+        local entry_file="${repo_dir}/src/${entry_mod}.${ext}"
+        if [[ -f "$entry_file" ]] && grep -Eq "from ['\"][^'\"]*/${handler_module}['\"]" "$entry_file"; then
+          entry_hit="${h} (imports ${handler_module})"; break 2
+        fi
+      done
+    done < <(grep -E '^[[:space:]]*handler:' "$manifest" | awk '{print $2}')
+    if [[ -n "$entry_hit" ]]; then
+      manifest_handler="$entry_hit"
+    fi
+  fi
+
+  if [[ -z "$manifest_handler" ]]; then
     # Try broader scan against all handlers in manifest
     manifest_handler=$(grep 'handler:' "$manifest" | head -5 || echo "")
     echo "  WARNING: Could not directly map ${handler_module} to manifest handler. Manifest handlers:" >> "$binding_txt"
