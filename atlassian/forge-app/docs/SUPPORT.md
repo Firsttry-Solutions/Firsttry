@@ -107,4 +107,4 @@ Plan and billing questions go through Atlassian Marketplace and Atlassian billin
 - [Privacy Policy](./PRIVACY.md)
 - [Reliability Model](./RELIABILITY.md)
 - [Contacts](./CONTACTS.md)
-- [README](../README.md)
+- README (repository root, not part of this documentation set)
