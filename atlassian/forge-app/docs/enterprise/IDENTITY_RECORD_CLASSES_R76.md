@@ -56,3 +56,4 @@ Limit of the DECISION migration: a decision carries no commitment in its hashed 
 | Family | Hashed commitment exists to authenticate the v1 link before migration? | Migration |
 |---|---|---|
 | APPROVAL (`apr`) | No: the payload carries no attribution commitment; envelope actor is outside the hash | enabled (slot `act`, cursor `mig2.apr`) |
+| EXCEPTION (`exc`) | No: no attribution commitment in the hashed payload | enabled (cursor `mig2.exc`) |

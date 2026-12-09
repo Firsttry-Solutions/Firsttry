@@ -57,7 +57,7 @@ for (const F of FAMILIES.filter((f) => MIGRATABLE_FAMILIES.includes(f.kind))) de
     expect((await run(f)).skipped).toMatchObject({ BOUND_LINK_INVALID: 1 }); expect((await f.verdict()).state).not.toBe('ATTRIBUTED');
     const g = await world(); await run(g); const r = await g.load(); const st = await g.ar.links.get(r.recordId, 'act'); const k = (await g.ar.keys.get(g.who))!;
     expect(verifyBoundRecordActor(actCtx(g.ar.scopeDigest, r.recordId), 'a'.repeat(64), st, k).state).toBe('ATTRIBUTION_UNVERIFIED');
-    expect(recordActorVerdict(actCtx(g.ar.scopeDigest, r.recordId), { contentHash: r.contentHash, actor: { kind: 'PSEUDONYM', ref: ACTOR_C.ref } }, st, false, k).state).toBe('ATTRIBUTION_MISMATCH');
+    expect(recordActorVerdict(actCtx(g.ar.scopeDigest, r.recordId), { contentHash: r.contentHash, actor: { kind: 'PSEUDONYM', ref: g.who === ACTOR_C.ref ? ACTOR_A.ref : ACTOR_C.ref } }, st, false, k).state).toBe('ATTRIBUTION_MISMATCH');
   });
   it('erasure: after migration the slot is tombstoned and never re-linked (even with a re-created v1 link); during migration erasure wins; no pseudonym remains', async () => {
     const w = await world(); await run(w); await eraseActorEverywhere(w.eraseDeps() as never, { actorRef: w.who });
