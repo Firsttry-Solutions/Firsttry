@@ -290,7 +290,7 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
     }
     const guard = c.class === 'ADMIN_LICENSED' ? createLicensedAdminOnly(guardDeps) : createCapabilityGuard(guardDeps);
     const bound: ResolverHandler = async (request, authority) => {
-      if (deps.beforeInvocation) { try { await deps.beforeInvocation(); } catch (e) { void e; } }   // R77: the loader never throws; a failure keeps the default 90
+      if (deps.beforeInvocation) await deps.beforeInvocation();   // R77: the contract is NEVER THROWS (loadEvidenceRetention catches everything, store creation included); R77: the loader never throws; a failure keeps the default 90
       const ev = authority ? await resolveLicenceEvidence(deps.license, request) : null;   // R76f: the display entitlement comes from the same evidence the decision used (a memo-less second read is bounded by the adapter cache and lease)
       return runWithMandatoryAudit(deps, key, authority?.context.tenantId ?? null, authority?.context.invocationId ?? null, authority?.attribution?.storedActor ?? null, request, () => handler(request, {
         deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,

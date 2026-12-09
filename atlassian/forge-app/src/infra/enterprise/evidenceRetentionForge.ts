@@ -6,4 +6,4 @@ import { createEntityEvidenceRetentionStore, loadEvidenceRetention, type Evidenc
 
 let store: EvidenceRetentionConfigStore | null = null;
 export const forgeEvidenceRetentionStore = (): EvidenceRetentionConfigStore => (store ??= createEntityEvidenceRetentionStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any })));
-export const primeEvidenceRetention = (): Promise<{ days: number; readable: boolean }> => loadEvidenceRetention(forgeEvidenceRetentionStore());
+export const primeEvidenceRetention = (): Promise<{ days: number; readable: boolean }> => loadEvidenceRetention({ read: async () => forgeEvidenceRetentionStore().read() });   // store creation happens inside the loader's guarded read: this never throws

@@ -43,7 +43,7 @@ async function seeded(name: string, plain: readonly string[] = []) {
     else w.kvs.rawSet(`${prefix}plant00001`, { v: 1 });
   }
   const { entities } = realKv(w);
-  await w.runAsync(async () => { await entities.createIfAbsent('job:job_ent00001', { phase: 'ACTIVE', seq: 0 }); for (const n of ['control', 'flags', 'roles', 'identity', 'auditors', 'sigkeys']) await entities.createIfAbsent(n, { seq: 0 }); });
+  await w.runAsync(async () => { await entities.createIfAbsent('job:job_ent00001', { phase: 'ACTIVE', seq: 0 }); for (const n of ['control', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret', 'evidret']) await entities.createIfAbsent(n, { seq: 0 }); });
   for (const k of ALL_SECRET_KEYS) w.kvs.rawSecretSet(k, 'a1'.repeat(32));
   for (const k of plain) w.kvs.rawSet(k, { plant: true });
   for (const k of OUT_OF_SCOPE) w.kvs.rawSet(k, { keep: true });

@@ -115,10 +115,15 @@ const resolver = new Resolver();
 // no resolver can throw to the UI. Emits [FT_PROOF_BACKEND_RESOLVER_ERR]
 // on any escape and returns a customer-safe error envelope.
 // ============================================================================
+/** R77: primes the raw-evidence retention for this invocation, only when the request carries a valid installation context (no tenant storage is touched without one). Never throws; default 90. */
+async function primeFor(req: any): Promise<void> {
+  if (normalizeInstallation(req?.context?.cloudId) !== null || normalizeInstallation(req?.context?.installContext) !== null) await primeEvidenceRetention();
+}
+
 function safeResolver(name: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
   return async (req: any) => {
     try {
-      await primeEvidenceRetention();   // R77: the customer's raw-evidence retention for this invocation (never throws; default 90)
+      await primeFor(req);
       return await handler(req);
     } catch (err: any) {
       const errMsg = err instanceof Error ? err.message : String(err);
