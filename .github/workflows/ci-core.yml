@@ -39,6 +39,11 @@ jobs:
           cache: "npm"
           cache-dependency-path: "atlassian/forge-app/package-lock.json"
 
+      - name: Forbidden tracked paths guard (credential/PII artifacts; not bypassable by git commit --no-verify)
+        run: |
+          set -euo pipefail
+          bash tools/security/forbidden_tracked_paths.sh
+
       - name: Verify lockfile exists (fast fail)
         working-directory: atlassian/forge-app
         run: |
