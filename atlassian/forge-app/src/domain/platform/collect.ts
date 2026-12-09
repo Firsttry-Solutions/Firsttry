@@ -32,7 +32,7 @@ export async function collectPages(transport: ReadTransport, first: Omit<Transpo
     if (page.length > room) { records.push(...page.slice(0, Math.max(0, room))); stop('RECORD_LIMIT_REACHED', 'PARTIAL'); break; }
     records.push(...page);
     let next: string | null = typeof res.next === 'string' && res.next !== '' ? res.next : null;
-    if (next === null && nextOf) { try { next = nextOf(res.body); } catch { next = null; } }
+    if (next === null && nextOf) { try { next = nextOf(res.body); } catch { stop('MALFORMED_CONTINUATION', 'PARTIAL'); break; } }
     if (next === null) break;
     if (seen.has(next)) { stop('CONTINUATION_LOOP', 'PARTIAL'); break; }
     seen.add(next); continuation = next;
