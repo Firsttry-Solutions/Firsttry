@@ -1,4 +1,4 @@
-# FirstTry Forge release guard v2
+# FirstTry Forge release guard v3
 
 Fail-closed wrapper around `forge deploy`. Dry run by default.
 
@@ -22,3 +22,15 @@ Controls
 Test seam: `FT_GUARD_TEST_GRAPHQL_URL` redirects only the remote lookup (used by the loopback stub in tests).
 
 Limit: the approval record proves what a committed file says, not who committed it. Signature verification (`--require-signed-approval`) and branch protection on the guard branch are what bind it to a person.
+
+## v3 (R77): derived licence configuration and full approval binding
+
+`src/build/licenceBuild.gen.ts` is gitignored and a pure function of the manifest (`app.licensing.enabled`, absent => false; see `tools/gen_licence_build_config.mjs`). The guard no longer trusts it: it **derives** the expected file from the exact manifest bytes being deployed (strict dependency-free reader; ambiguous/flow/quoted/duplicate blocks are refused; cross-checked with the candidate's `yaml` parser when present), compares it **byte-for-byte** with the file in the source tree and again in the deploy workspace (and immediately before `forge`), and refuses on mismatch or if it is missing/non-regular. The expected text uses the manifest file name as provenance label, exactly as the generator writes it.
+
+The approval record must additionally carry (all verified, all required, production included): `approvalId` (unique, 16-128 chars), `expiresAt` (future), `environmentId` (the exact Forge environment UUID; with `--verify-remote` it must equal the remote environment id), `guardSha` (full SHA of the guard **code** commit the approval was made against: must be HEAD or an ancestor of the pinned `--expect-guard-sha`, and `ft_release_guard.mjs` must be byte-identical to that commit - the approval file lives in the guard repository so it cannot name the commit that contains it), `deployedManifestSha256` (the manifest actually deployed, also for the default manifest.yml), `licensingEnabled`, `generatedLicenceConfigSha256` and `buildDigest` (identical to `candidate_binding.mjs`: generated config rendered with label `candidate-manifest`; source closure = `src/**` without `gadget-ui`, + package-lock + tsconfig.json), `packageLockSha256`, plus the existing `applicationSha`, `appId`, `environment`, `assetsSha256`. Variant manifests still need `manifestPath`/`manifestSha256`; production still refuses `--manifest` and manifest fields.
+
+`--print-binding` prints the derived values (an approval draft may carry placeholders for them) so a human reviews them against the candidate binding before approving; the guard never fills them in.
+
+One-time use: `--execute` creates `<ledger-dir>/<sha256(approvalId)>.json` exclusively **before** `forge` runs (default `~/.ft-release-guard/consumed`, override `--ledger-dir`). Dry runs do not consume but are refused once consumed. A failed deploy burns the approval; a new approvalId is required.
+
+Tests: `node --test tools/release/ft_release_guard.test.mjs` (36; the original 22 unchanged in assertions, fixtures extended with the new fields). `forge` is only ever a mock script on PATH.
