@@ -49,3 +49,6 @@ Baselines are retained indefinitely as part of the repository history. Historica
 
 ## R76 baseline refresh (2026-12-09, owner-authorised, forensically verified)
 `manifest.yml.sha256` and `package-lock.json.sha256` refreshed after the verification in `docs/enterprise/BASELINE_REFRESH_FORENSICS_R76.md` (candidate `integration/r76g` 6ec76d9e). Scopes unchanged; no egress, licensing block or web trigger; new storage entities, one hourly scheduled trigger and one queue consumer; `@forge/api` 8.5.1, `@forge/events` 3.0.11, `@forge/kvs` 2.1.3.
+
+## R76H Track C baseline change (2026-12-09)
+`manifest.yml.sha256` updated for exactly two reviewed manifest additions versus integration/r76h 072a4cb4 (previous hash 181abc6c...): (1) scope `report:personal-data` under `permissions.scopes` (privacy reporting, `ENTERPRISE_PRIVACY_REPORTING` default OFF; a scope addition is a MAJOR version needing admin consent, DOCUMENTED); (2) one `jira:globalPage` module `firsttry-evidence-auditor-page` (resource `govGadget2141`, resolver function `get-status-snapshot-fn`, `unlicensedAccess: [unlicensed]`, never `anonymous`). No other manifest line changed; `package-lock.json.sha256` unchanged. Candidate branch `feature/track-c-r76h`, not merged, not deployed.
