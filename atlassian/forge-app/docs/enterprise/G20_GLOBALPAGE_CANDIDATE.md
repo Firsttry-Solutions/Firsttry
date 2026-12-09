@@ -1,8 +1,9 @@
-# G20 jira:globalPage candidate (R76G) - NOT MERGED, NOT DEPLOYED, HOSTED ACCESS UNPROVEN
+# G20 jira:globalPage candidate (R76G/R76H) - NOT MERGED, NOT DEPLOYED, HOSTED ACCESS UNPROVEN
 
 Branch `feature/auditor-globalpage2-r76g` (candidate `feature/auditor-globalpage-r76g` + integration/r76g). Beyond `manifest.yml` and this note it adds the auditor page UI entry and its tests (sections 5-6). Owner approval and a deliberate version bump are required before any use. `ENTERPRISE_AUDITOR_ACCESS` stays default OFF.
 
-## 1. Exact diff (manifest.yml, `modules:` block, after `jira:adminPage`)
+## 1. Exact diff (manifest.yml, `modules:` block, after `jira:adminPage`) - two variants
+Candidate branch `feature/auditor-globalpage3-r76h` carries VARIANT (b); variant (a) is the same block without the last three lines.
 ```yaml
   jira:globalPage:
     - key: firsttry-evidence-auditor-page
@@ -10,26 +11,50 @@ Branch `feature/auditor-globalpage2-r76g` (candidate `feature/auditor-globalpage
       resource: govGadget2141
       resolver:
         function: get-status-snapshot-fn
+      unlicensedAccess:        # variant (b) only
+        - unlicensed
 ```
-Official docs fetched 2026-12-08 (re-fetched in the R76G completion): developer.atlassian.com/platform/forge/manifest-reference/modules/jira-global-page/ (DOCUMENTED: `key` [`^[a-zA-Z0-9_-]+$`, unique] and `title` required; `resource` + `resolver.function` for Custom UI; `layout` default `native`; optional `pages`/`sections` (mutually exclusive), `displayConditions`, `unlicensedAccess` (listed values `unlicensed`, `anonymous`); "You can only register a single `jira:globalPage` module per app", a second entry fails deployment; URL `/jira/apps/{appId}/{envId}`; the page states NO default rule for who can open it) and developer.atlassian.com/platform/forge/access-to-forge-apps-for-unlicensed-users/ (DOCUMENTED: "By default, only licensed, authenticated users of the Atlassian app within which an app runs, can use that app"; omitting `unlicensedAccess` means no unlicensed users; accepted user types `unlicensed`, `customer`, `anonymous`; **full-page Jira modules "do not support unlicensed or anonymous access"** and `forge lint`/`forge deploy` reject unsupported module/user-type combinations).
-CORRECTION to the earlier version of this note: it said `jira:globalPage` supports an `unlicensed`/`anonymous` opt-in. The unlicensed-users page says full-page Jira modules do NOT support it, while the module page lists the property; the two pages disagree. Either way this candidate does not use it, and nothing in the design depends on it. The unlicensed-users page is the more specific source: treat the opt-in as unavailable (UNVERIFIED which page is right; a lint run would settle it).
-Minimal on purpose: no `unlicensedAccess` (no anonymous or unlicensed access), no `displayConditions` (an `isAdmin` condition would defeat the purpose; a visibility condition is cosmetic anyway), no `pages`/`sections`, no new function, resource, scope or storage entity. Function key `get-status-snapshot-fn` is 22 characters (limit 23, R68 lint note); the module key, resource key and function key already satisfy the documented patterns. Only one `jira:globalPage` exists in the manifest (verified by grep).
+### Current official text (re-fetched 2026-12-09; the access page says "Last updated Nov 5, 2026") - DOCUMENTED
+- jira-global-page module page: `unlicensedAccess` is `List<string>`, "A list of unlicensed user types that can access this module. Valid values are: `unlicensed` and `anonymous`." No YAML example on that page. `key` (unique, `^[a-zA-Z0-9_-]+$`) and `title` required; `resource` + `resolver.function` for Custom UI; "You can only register a single `jira:globalPage` module per app" (a second fails deployment); URL `/jira/apps/{appId}/{envId}`; no default access rule stated.
+- access-to-forge-apps-for-unlicensed-users page: lists `globalPage` under Jira modules as supporting `unlicensed` and `anonymous` (the "customer" type is a JSM concept and has no column for Jira modules). Property `unlicensedAccess` is an array of user types on the module; "its absence means that the module does not allow unlicensed users." Other full-page Jira modules (`jira:projectPage`, JSM `queuePage`) do not support it.
+- User types: unlicensed = "logged in to their Atlassian account but does not have that Atlassian app license on the site" (AUTHENTICATED); anonymous = "not logged in to an Atlassian account"; customer = limited JSM role; licensed = default access. The page also describes Jira unlicensed users as authenticated users with limited access to a single Jira space (meaning for this app UNVERIFIED).
+- Prerequisites: distribution must be "Sharing within organization" or "Sharing" (an app set to "Not sharing" is only installable/accessible by app contributors); with sharing in place, "any user on that site, including unlicensed and portal-only customers, can access the app once it is installed". Atlassian may cache responses up to five minutes; `forge lint` reports misconfiguration and `forge deploy` refuses it.
+- Context: `req.context.accountType` is one of `licensed`, `unlicensed`, `anonymous`, `customer`; anonymous callers have accountId `unidentified`; the page documents no `license` context field for unlicensed users. `asUser()` from frontend/backend works only for JSM customers; `asApp()` is allowed for all (higher privilege than the viewer: never return unscoped data).
+- CORRECTION history: the R76G note said full-page Jira modules do not support unlicensed access. That was the older page text; superseded by the above.
+### Variant decision (OWNER): (a) licensed users only vs (b) authenticated unlicensed auditors
+| | (a) licensed only | (b) `unlicensedAccess: [unlicensed]` |
+|---|---|---|
+| Who can open the page | any Jira-licensed non-admin; grant still required for data | also logged-in people with NO Jira licence on the site (e.g. an external auditor invited without a seat); grant still required for data |
+| Anonymous | blocked by platform | still NOT enabled (`anonymous` is deliberately absent); server also refuses `unidentified`/`anonymous` |
+| Extra prerequisite | none | app distribution must not be "Not sharing" (a distribution decision, owner approval) |
+| Exposure if the guard were wrong | licensed users of the site | every authenticated Atlassian user who can reach the site URL: this is why the guard fails closed and tests are hostile |
+| Server-side control (both) | feature switch, verified accountId + installation, persistable identity, FRESH grant read, scope intersection, expiry/revocation re-read each call; no app-level unrestricted retrieval | same, plus guard refuses `accountType` anonymous/customer and `unidentified` before any ledger read; an administrator cannot grant `unidentified` |
+Recommendation: ship (a) first if licensed seats for auditors are acceptable; (b) only after owner approval of the distribution setting and staging proof (section 7). Neither variant opens public evidence access.
 
-### What "unlicensed users" implies for ordinary non-admin people
-- A person who is logged in but has no Jira product licence on the site is "unlicensed" in Atlassian's terms: by default the app does not run for them, and this candidate does not opt in. A delegated auditor therefore needs ordinary Jira product access (any licensed user, NOT a Jira administrator). An external auditor with no licence cannot use this page; the alternatives are an administrator-run export or a licensed guest/user seat. That is a customer-access limit, stated honestly, not a defect to paper over.
-- Anonymous callers carry `accountId` `unidentified`; the guard refuses them (tested), so even a future platform change that exposed the page would grant nothing.
-- Page visibility alone grants nothing: every `ft_auditor*` call is decided by the server guard (feature switch, verified account id, installation, persistable identity, FRESH grant read). The page is a render of server answers.
+Minimal on purpose: no `displayConditions`, no `pages`/`sections`, no new function, resource, scope or storage entity. Function key `get-status-snapshot-fn` is 22 characters (limit 23). One `jira:globalPage` in the manifest (grep).
+
+### What "unlicensed" implies for ordinary non-admin people
+- Variant (a): a logged-in person with no Jira product licence cannot use the page; the alternatives are an administrator-run export or a licensed seat. Variant (b) removes that limit for authenticated people only.
+- Anonymous callers: platform-blocked in both variants and refused by the guard in both (tested, `38_unlicensed_auditor_r76h.test.ts`).
+- Page visibility alone grants nothing: every `ft_auditor*` call is decided by the server guard. The page is a render of server answers.
 
 ## 2. Permission impact
-None: scopes stay `read:jira-user`, `read:jira-work`, `storage:app`; same resolver function and resource as the existing gadget/admin page. No new egress.
+| Item | (a) | (b) |
+|---|---|---|
+| OAuth scopes (`read:jira-user`, `read:jira-work`, `storage:app`) | unchanged | unchanged |
+| Egress, storage entities, functions, resources | none new | none new |
+| Who may invoke the app | licensed users | licensed + authenticated unlicensed users (new population; data still grant-gated) |
+| App distribution | unchanged | must be Sharing or Sharing within organization (owner decision) |
+| Data returned to a non-admin | only the grant's classes/campaigns (intersection re-read per call) | same |
+| `asApp()` use | resolver already reads storage as the app; output is the grant-scoped DTO only | same; page documents `asApp()` runs with higher privilege than the viewer: nothing unscoped is returned |
 
 ## 3. Upgrade classification (INFERRED, UNVERIFIED until a deployment shows it)
-DOCUMENTED (developer.atlassian.com/platform/marketplace/upgrading-and-versioning-cloud-apps/, page dated Jun 15 2026): for Forge apps the Marketplace major version is incremented "when you specify increase/changed scopes, and/or when you update licensing from free to paid" (customers must manually approve); the minor version is incremented "when you make any other changes not included above that do not require manual approval", available to customers within minutes. Approval scenarios listed: free to paid, additional scopes. INFERRED (the page is silent on modules): adding a `jira:globalPage` is "any other change" with no scope, egress or licensing change, so MINOR and no consent prompt. UNVERIFIED: the Forge CLI's own major/minor deployment-version rule (separate from the Marketplace version) and whether a new module surfaces any prompt; confirm with `forge deploy` to staging and the installation upgrade screen. Also isolate this change from any scope or licensing change so it cannot turn into a major version by accident. `forge lint` with the public app id is a REQUIRED gate before any package (R68); not run here (CLI is coordinator-side).
+DOCUMENTED (developer.atlassian.com/platform/marketplace/upgrading-and-versioning-cloud-apps/, page dated Jun 15 2026): for Forge apps the Marketplace major version is incremented "when you specify increase/changed scopes, and/or when you update licensing from free to paid" (customers must manually approve); the minor version is incremented "when you make any other changes not included above that do not require manual approval", available to customers within minutes. Approval scenarios listed: free to paid, additional scopes. INFERRED (the page is silent on modules): adding a `jira:globalPage` is "any other change" with no scope, egress or licensing change, so MINOR and no consent prompt. UNVERIFIED: the Forge CLI's own major/minor deployment-version rule (separate from the Marketplace version) and whether a new module surfaces any prompt; confirm with `forge deploy` to staging and the installation upgrade screen. For variant (b) the same page says unlicensed access needs a Sharing distribution (not a manifest scope change) and lists approval scenarios only for free-to-paid and additional scopes; whether adding `unlicensedAccess` to a module triggers any prompt is UNVERIFIED (the documents are silent), INFERRED minor. Also isolate this change from any scope or licensing change so it cannot turn into a major version by accident. `forge lint` with the public app id is a REQUIRED gate before any package (R68); not run here (CLI is coordinator-side).
 
 ## 4. Customer-access implications
 - Who can open the page: DOCUMENTED only that licensed, authenticated users are the default; UNPROVEN whether every ordinary non-admin Jira user sees the global page in the Apps menu on a site (product access, not Jira admin, is the expected gate). That is why ALL authority is server-side.
 - The page lists nothing for a person without a grant: every `ft_auditor*` call answers one generic refusal (`AUDITOR_ACCESS_REQUIRED`), after the feature switch, verified account id, installation and persistable-identity checks, and a FRESH ledger read. Anonymous callers carry accountId `unidentified`/none: refused (tested).
-- Unlicensed Jira users (no Jira product access) cannot reach the app at all without `unlicensedAccess`; adding it would be a separate owner decision and is NOT proposed.
+- Authenticated people with no Jira licence cannot reach the app without `unlicensedAccess` (variant (a)); variant (b) `unlicensedAccess: [unlicensed]` admits them (authenticated only, still grant-gated) and needs a Sharing distribution setting: an owner decision (section 1). `anonymous` is never proposed.
 - A one-global-page limit: this key claims the app's only `jira:globalPage` slot; a future product page would have to reuse it (use `pages`/`sections`).
 
 ## 5. UI entry (IMPLEMENTED, LOCALLY_REACHABLE; hosted behaviour UNPROVEN)
@@ -46,7 +71,7 @@ DOCUMENTED (developer.atlassian.com/platform/marketplace/upgrading-and-versionin
 ## 7. Hosted acceptance plan for non-admin access (STAGING only, after owner approval) - STATUS: UNPROVEN, nothing below has been run
 1. Deploy the candidate to a staging site; confirm `forge lint` is clean and record the upgrade classification the installation screen shows (minor/major, consent prompt yes/no).
 2. Set `ENTERPRISE_AUDITOR_ACCESS=ON` and identity persistence ON on staging only.
-3. Users: (a) Jira admin, (b) ordinary non-admin with Jira Software access and a grant, (c) ordinary non-admin WITHOUT a grant, (d) user with an expired grant, (e) user with a revoked grant, (f) a user in a second installation, (g) a user without product access / anonymous (expect: platform blocks; no data).
+3. Users: (a) Jira admin, (b) ordinary non-admin with Jira Software access and a grant, (c) ordinary non-admin WITHOUT a grant, (d) user with an expired grant, (e) user with a revoked grant, (f) a user in a second installation, (g) a user without product access / anonymous.
 4. For each: is the "FirstTry Evidence (auditor)" entry visible; does the page load; which key answers what. Expected: only (b) sees data; (c)-(g) see the generic refusal or no page. Record screenshots and resolver logs.
 5. Run a scoped export end to end as (b) with: full class set, PACKS+AUDIT_HISTORY, then reduce scope between pages; confirm the session ends.
 6. Record anything that differs from the local simulation as a defect; do not claim HOSTED until this table is filled.
@@ -61,7 +86,12 @@ DOCUMENTED (developer.atlassian.com/platform/marketplace/upgrading-and-versionin
 4. C opens the page: expected NOT_AUTHORISED state, no evidence.
 5. D after expiry: expected EXPIRED state; E after revocation: expected REVOKED state; A revokes B while B's page is open: next click switches state.
 6. F opens the page on the other installation: expected NOT_AUTHORISED, nothing from the first installation.
-7. G and H: expected platform blocks (no page or no app run) and no data; if the page loads for either, that is a SEVERE defect (stop; do not deploy further).
+7. G (logged in, NO Jira licence, no grant): variant (a) expected platform block; variant (b) expected page loads and shows NOT_AUTHORISED, no data. G2 (same kind of account WITH a grant, variant (b) only): expected AUTHORISED with exactly the granted classes; record `context.accountType` and whether a `license` field exists in the resolver log. H (anonymous, logged-out browser): expected platform block in both variants; if the page or any data loads for H, SEVERE defect (stop). Account G/G2 also need an `unlicensed` check after expiry and revocation.
 8. B2 exports: full class set download succeeds and verifies offline; reduce scope (drop export) in a second tab mid-export: remaining pages refused, nothing downloaded; confirm no archive reuse after revoke.
 9. Switch the feature OFF: page shows DISABLED for all.
 10. Anything that differs from the local simulation is a defect; do not claim HOSTED until this table is filled with evidence.
+
+### R76H test addendum
+`tests/runtime/acceptance/38_unlicensed_auditor_r76h.test.ts` (LOCALLY_REACHABLE): authenticated unlicensed context (`accountType: unlicensed`, no licence field) with a grant is allowed only for the granted class; without a grant, with another person's grant, after expiry, revocation, scope reduction and from another installation it is refused exactly like a licensed viewer; no accountId, `unidentified`, accountType `anonymous` or `customer` are refused on every auditor key even with a grant present; an administrator cannot grant `unidentified`; client-supplied accountType/accountId/licence/tenant/scope claims change nothing; negative control proves the refusals come from the guard. Guard change: `auditorGuard.ts` refuses those contexts before any ledger read (server context only).
+
+Note: `tools/traceability_r76_overlay.json` (G20 row) asserts `jira:globalPage` is ABSENT from manifest.yml; that is true on integration and intentionally false on this candidate branch. If the owner approves the page, update that row together with the manifest.

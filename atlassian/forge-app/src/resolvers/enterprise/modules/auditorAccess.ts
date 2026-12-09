@@ -74,7 +74,7 @@ export function createAuditorAccessModule(): EnterpriseResolverModule {
     if (!d.auditorAccessEnabled || d.auditorAccessEnabled() !== true) return AUDITOR_DISABLED;
     const p = payloadOf(request);
     if (!p || !only(p, ['requestId', 'accountId', 'classes', 'campaigns', 'exportAllowed', 'expiresAtUtc'])) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD_OR_SHAPE']);
-    if (typeof p.accountId !== 'string' || !ACCOUNT.test(p.accountId)) return bad(call, 'REQUEST_INVALID', ['ACCOUNT_INVALID']);
+    if (typeof p.accountId !== 'string' || !ACCOUNT.test(p.accountId) || p.accountId === 'unidentified') return bad(call, 'REQUEST_INVALID', ['ACCOUNT_INVALID']);   // `unidentified` is the platform's shared anonymous placeholder, never a person
     if (typeof p.expiresAtUtc !== 'string' || !EXPIRY.test(p.expiresAtUtc) || Number.isNaN(Date.parse(p.expiresAtUtc))) return bad(call, 'REQUEST_INVALID', ['EXPIRY_INVALID']);
     if (!d.auditors) return bad(call, 'AUDITOR_STORE_UNAVAILABLE');
     if (!call.attribution || !call.attribution.persistable || !call.auth) return { ok: false, status: 'IDENTITY_PERSISTENCE_NOT_APPROVED', retryable: false, debugCode: 'IDENTITY_PERSISTENCE_NOT_APPROVED', reason: 'Recording who holds auditor access needs identity recording to be enabled for this installation. No change was made.' };
