@@ -21,10 +21,10 @@ export class UndeclaredStorageWriteError extends Error {
 export interface GuardStats { mode: GuardMode; checked: number; undeclared: number; byShape: Record<string, number>; overflow: number }
 
 const stats: GuardStats = { mode: 'DETECT', checked: 0, undeclared: 0, byShape: {}, overflow: 0 };
-let sink: (line: string) => void = (l) => { try { console.warn(l); } catch { /* AUDIT-ALLOW: logging must never break a write */ } };
+let sink: (line: string) => void = (l) => console.warn(l);
 export const guardStats = (): GuardStats => ({ ...stats, byShape: { ...stats.byShape } });
 export function resetGuardStats(): void { stats.checked = 0; stats.undeclared = 0; stats.byShape = {}; stats.overflow = 0; }
-export function setGuardLogSink(f: ((line: string) => void) | null): void { sink = f ?? ((l) => { try { console.warn(l); } catch { /* AUDIT-ALLOW: see above */ } }); }
+export function setGuardLogSink(f: ((line: string) => void) | null): void { sink = f ?? ((l) => console.warn(l)); }
 
 export function defaultGuardMode(env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {}): GuardMode {
   const v = (env.FT_STORAGE_GUARD ?? '').toLowerCase();
@@ -94,14 +94,13 @@ export function guardStorageClient(client: AnyObj | null | undefined, getMode: (
   if (!client || (typeof client !== 'object' && typeof client !== 'function') || WRAPPED_CLIENTS.has(client)) return false;
   let wrappedAny = false;
   const wrapMethod = (name: string, apply: (target: (...a: any[]) => any, thisArg: unknown, args: any[]) => unknown): void => {
-    let orig: unknown;
-    try { orig = client[name]; } catch { return; }
-    if (typeof orig !== 'function') return;
-    const fn = orig as (...a: any[]) => any;
     try {
+      const orig: unknown = client[name];
+      if (typeof orig !== 'function') return;
+      const fn = orig as (...a: any[]) => any;
       client[name] = new Proxy(fn, { apply: (t, thisArg, args) => apply(t, thisArg, args) });
       const o = ORIGINALS.get(client) ?? {}; o[name] = (...a: any[]) => fn.apply(client, a); ORIGINALS.set(client, o); wrappedAny = true;
-    } catch { /* AUDIT-ALLOW: a frozen client cannot be wrapped; the return value reports it */ }
+    } catch { /* AUDIT-ALLOW: a lazy or frozen test double that cannot be read or assigned is left unwrapped; guardStorageClient reports it by returning false */ }
   };
   wrapMethod('set', (t, th, [key, ...rest]) => rejecting(() => { check({ kind: 'KVS', key }, getMode()); return Reflect.apply(t, th, [key, ...rest]); }));
   wrapMethod('setSecret', (t, th, [key, ...rest]) => rejecting(() => { check({ kind: 'SECRET', key }, getMode()); return Reflect.apply(t, th, [key, ...rest]); }));

@@ -61,8 +61,8 @@ export const POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governan
 export const LEGACY_META_PREFIX = 'snapshot:meta:';
 /** R77: plus the fixed-prefix legacy families (legacyStorageFamilies.ts). The tenant-first phase6 keys are listed under the per-installation prefixes (`tenantPrefixes`), carried in the token record and the job. */
 const PREFIXES: readonly string[] = [SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX, LEGACY_META_PREFIX, ...LEGACY_PREFIXES];
-/** The tenant tokens this installation's tenant-first keys can have been written under (never throws; a context with no identity yields none, and the receipt says so). */
-const tenantPrefixesOf = (request: any): string[] => { try { const c = request?.context; const id = resolveTenantIdentity(c); return tenantPrefixes([id?.cloudId, id?.tenantKey, c?.cloudId, c?.installationId]); } catch { return []; } };
+/** The tenant tokens this installation's tenant-first keys can have been written under (resolveTenantIdentity returns null, never throws; a context with no identity yields none, and the receipt says so). */
+const tenantPrefixesOf = (request: any): string[] => { const c = request?.context; const id = resolveTenantIdentity(c); return tenantPrefixes([id?.cloudId, id?.tenantKey, c?.cloudId, c?.installationId]); };
 export const BATCH_KEYS = 100;       // at most this many records are deleted per invocation
 const PAGE = 25;                      // records per delete batch
 const BUDGET_MS = 12_000;             // wall-clock budget per invocation
