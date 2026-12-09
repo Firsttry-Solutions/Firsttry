@@ -2,6 +2,7 @@
  * Queue-consumer entry for the collection wake events. Invoked by the platform as `handler(event, context)`. The event is a WAKE-UP (job id, sequence, lineage): the durable job record
  * decides everything. A quota wait is persisted and the invocation returns normally; it is never expressed as a retry. No administrator authority exists here.
  */
+import '../infra/storageWriteGuard.install';   // R77: persistent-write guard
 import { buildCollectionRuntime, handleWakeDelivery, type CollectionPorts } from '../infra/enterprise/collectionRuntime';
 import { createConsumerHandler, type InvocationErrorFactory } from '../infra/enterprise/queue';
 

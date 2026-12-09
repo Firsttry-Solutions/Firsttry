@@ -27,6 +27,7 @@
  *   invoke('exportTrustSnapshot', {})
  */
 
+import './infra/storageWriteGuard.install';   // R77: persistent-write guard
 import { resolveTenantIdentity } from './core/tenant_identity';
 import { classifyFirstRun } from './status/firstRunPhase';
 
