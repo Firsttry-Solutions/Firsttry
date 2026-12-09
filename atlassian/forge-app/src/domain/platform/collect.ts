@@ -7,8 +7,8 @@ import { DEFAULT_LIMITS, worstCoverage, type CollectionDiagnostic, type Collecti
 
 export interface PagedOutcome { readonly records: unknown[]; readonly coverage: Coverage; readonly diagnostics: CollectionDiagnostic[] }
 
-/** `extract` returns the page's records, or null when the page does not have the expected shape. */
-export async function collectPages(transport: ReadTransport, first: Omit<TransportRequest, 'continuation'>, extract: (body: unknown) => unknown[] | null, limits: CollectionLimits = DEFAULT_LIMITS): Promise<PagedOutcome> {
+/** `extract` returns the page's records, or null when the page does not have the expected shape. `nextOf` reads a continuation marker from the body when the transport did not supply one. */
+export async function collectPages(transport: ReadTransport, first: Omit<TransportRequest, 'continuation'>, extract: (body: unknown) => unknown[] | null, limits: CollectionLimits = DEFAULT_LIMITS, nextOf?: (body: unknown) => string | null): Promise<PagedOutcome> {
   const records: unknown[] = []; const diagnostics: CollectionDiagnostic[] = []; const seen = new Set<string>();
   let continuation: string | null = null; let pages = 0; let state: Coverage = 'COMPLETE';
   const stop = (code: string, cov: Coverage) => { diagnostics.push({ dataset: first.dataset, code, detail: null }); state = worstCoverage([state, records.length > 0 || cov === 'PARTIAL' ? 'PARTIAL' : cov]); };
@@ -31,7 +31,8 @@ export async function collectPages(transport: ReadTransport, first: Omit<Transpo
     const room = limits.maxRecordsPerDataset - records.length;
     if (page.length > room) { records.push(...page.slice(0, Math.max(0, room))); stop('RECORD_LIMIT_REACHED', 'PARTIAL'); break; }
     records.push(...page);
-    const next = typeof res.next === 'string' && res.next !== '' ? res.next : null;
+    let next: string | null = typeof res.next === 'string' && res.next !== '' ? res.next : null;
+    if (next === null && nextOf) { try { next = nextOf(res.body); } catch { next = null; } }
     if (next === null) break;
     if (seen.has(next)) { stop('CONTINUATION_LOOP', 'PARTIAL'); break; }
     seen.add(next); continuation = next;
