@@ -13,10 +13,14 @@ describe('buildPreflight', () => {
     expect(p.statement).toBe(PREFLIGHT_STATEMENT); expect(JSON.stringify(p)).not.toMatch(/will succeed\b(?!\s+or)|guarantee|fully assessed|all data collected/i);
   });
   it.each([
-    ['COLLECTION_SWITCH', { collectionEnabled: false }], ['LICENCE', { entitlement: 'UNLICENSED' }], ['NO_ACTIVE_JOB', { activeJobCount: 2 }], ['API_CAPACITY', { indicators: ['WAITING_FOR_QUOTA'] }],
+    ['COLLECTION_SWITCH', { collectionEnabled: false }], ['NO_ACTIVE_JOB', { activeJobCount: 2 }], ['API_CAPACITY', { indicators: ['WAITING_FOR_QUOTA'] }],
   ])('%s blocks the start with ACTION_REQUIRED and a concrete next step', (id, over) => {
     const p = buildPreflight({ ...OK, ...over } as PreflightInput);
     expect(p.canStart).toBe(false); expect(by(p, id)).toMatchObject({ state: 'ACTION_REQUIRED', blocksStart: true }); expect(by(p, id).nextStep).toMatch(/\S/);
+  });
+  it('R77 D1: a lapsed or absent licence does NOT block starting a collection (ft_startCollectionJob_v1 is FREE_FLOOR) and says what is still refused', () => {
+    const p = buildPreflight({ ...OK, entitlement: 'UNLICENSED' }); expect(p.canStart).toBe(true); expect(by(p, 'LICENCE')).toMatchObject({ state: 'READY', blocksStart: false });
+    expect(by(p, 'LICENCE').detail).toMatch(/still work/); expect(by(p, 'LICENCE').detail).toMatch(/refused/);
   });
   it('an unknown licence is UNKNOWN, never READY, and does not block; an unverified administrator is never READY and blocks', () => {
     expect(by(buildPreflight({ ...OK, entitlement: null }), 'LICENCE').state).toBe('UNKNOWN'); expect(buildPreflight({ ...OK, entitlement: null }).canStart).toBe(true);

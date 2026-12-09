@@ -110,10 +110,10 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
 
   /** First-run preflight (UX-002): derived from the status this module already computes plus the central guard's verified facts; reads no Jira data. */
   const preflight: EnterpriseHandler = async (request, call) => {
-    const st = await status(request, call) as { ok: boolean; data?: { flags: { collectionEnabled: boolean; scheduleEnabled: boolean }; activeJobs: unknown[]; lastCommittedRunId: string | null; view: { indicators: readonly string[] } } };
+    const st = await status(request, call) as { ok: boolean; data?: { flags: { collectionEnabled: boolean; scheduleEnabled: boolean }; activeJobs: unknown[]; lastCommittedRunId: string | null; view: { indicators: readonly string[]; datasets?: readonly unknown[] } } };
     if (!st.ok || !st.data) return st;
     const d = st.data;
-    return good(call, buildPreflight({ adminVerified: call.authz ? call.authz.adminCheck === 'VERIFIED_ADMIN' : null, entitlement: call.authz?.entitlement ?? null, collectionEnabled: d.flags.collectionEnabled, scheduleEnabled: d.flags.scheduleEnabled, activeJobCount: d.activeJobs.length, indicators: d.view.indicators, hasCommittedRun: d.lastCommittedRunId !== null }));
+    return good(call, buildPreflight({ adminVerified: call.authz ? call.authz.adminCheck === 'VERIFIED_ADMIN' : null, entitlement: call.authz?.entitlement ?? null, collectionEnabled: d.flags.collectionEnabled, scheduleEnabled: d.flags.scheduleEnabled, activeJobCount: d.activeJobs.length, indicators: d.view.indicators, hasCommittedRun: d.lastCommittedRunId !== null, datasets: d.view.datasets }));
   };
 
   /** First-run guide (UX-002): install -> preflight -> collect -> review -> export, from the preflight and the committed evidence. Reads no Jira data. */
