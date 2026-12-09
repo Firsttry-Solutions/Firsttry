@@ -414,6 +414,30 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/attributionBinding.ts`
 
+### src/domain/enterprise/attributionMigration.ts {#attributionmigration-ts}
+
+**Path**: `src/domain/enterprise/attributionMigration.ts`
+
+### src/domain/enterprise/auditAttribution.ts {#auditattribution-ts}
+
+**Path**: `src/domain/enterprise/auditAttribution.ts`
+
+### src/domain/enterprise/auditCoveragePolicy.ts {#auditcoveragepolicy-ts}
+
+**Path**: `src/domain/enterprise/auditCoveragePolicy.ts`
+
+### src/domain/enterprise/auditEvent.ts {#auditevent-ts}
+
+**Path**: `src/domain/enterprise/auditEvent.ts`
+
+### src/domain/enterprise/auditRetention.ts {#auditretention-ts}
+
+**Path**: `src/domain/enterprise/auditRetention.ts`
+
+### src/domain/enterprise/auditedKeys.ts {#auditedkeys-ts}
+
+**Path**: `src/domain/enterprise/auditedKeys.ts`
+
 ### src/domain/enterprise/auditorGrants.ts {#auditorgrants-ts}
 
 **Path**: `src/domain/enterprise/auditorGrants.ts`
@@ -770,6 +794,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/exportScope.ts`
 
+### src/domain/enterprise/familyInventories.ts {#familyinventories-ts}
+
+**Path**: `src/domain/enterprise/familyInventories.ts`
+
+### src/domain/enterprise/freeText.ts {#freetext-ts}
+
+**Path**: `src/domain/enterprise/freeText.ts`
+
 ### src/domain/enterprise/governanceRecord.ts {#governancerecord-ts}
 
 **Path**: `src/domain/enterprise/governanceRecord.ts`
@@ -777,38 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/grantAnalysis.ts {#grantanalysis-ts}
 
 **Path**: `src/domain/enterprise/grantAnalysis.ts`
-
-### src/domain/enterprise/historyPages.ts {#historypages-ts}
-
-**Path**: `src/domain/enterprise/historyPages.ts`
-
-### src/domain/enterprise/identityConsent.ts {#identityconsent-ts}
-
-**Path**: `src/domain/enterprise/identityConsent.ts`
-
-### src/domain/enterprise/identityErasure.ts {#identityerasure-ts}
-
-**Path**: `src/domain/enterprise/identityErasure.ts`
-
-### src/domain/enterprise/identityRecordClasses.ts {#identityrecordclasses-ts}
-
-**Path**: `src/domain/enterprise/identityRecordClasses.ts`
-
-### src/domain/enterprise/identityTransformation.ts {#identitytransformation-ts}
-
-**Path**: `src/domain/enterprise/identityTransformation.ts`
-
-### src/domain/enterprise/index.ts {#index-ts}
-
-**Path**: `src/domain/enterprise/index.ts`
-
-### src/domain/enterprise/inventory/changePlan.ts {#changeplan-ts}
-
-**Path**: `src/domain/enterprise/inventory/changePlan.ts`
-
-### src/domain/enterprise/inventory/disclosure.ts {#disclosure-ts}
-
-**Path**: `src/domain/enterprise/inventory/disclosure.ts`
 
 
 ## Test Files
