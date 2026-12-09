@@ -23,6 +23,7 @@ describe('integrity hash and canonical hash', () => {
     expect(computeSnapshotIntegrityHash({ snapshotId: 's', createdAtUtc: 'z', schemaVersion: 'L0', data: { a: 1 } })).toMatch(/^[0-9a-f]{64}$/);
     const circular: any = {}; circular.self = circular;
     expect(computeSnapshotIntegrityHash({ snapshotId: 's', createdAtUtc: 'z', schemaVersion: 'L0', data: 1n as any })).toBeNull();
+    expect(computeSnapshotIntegrityHash({ snapshotId: 's', createdAtUtc: 'z', schemaVersion: 'L0', data: circular })).toBeNull();
   });
   it('canonicalHash throws instead of returning an empty string', () => {
     const circular: any = {}; circular.self = circular;

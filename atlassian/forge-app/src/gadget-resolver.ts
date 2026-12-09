@@ -28,6 +28,7 @@
  */
 
 import { computeSnapshotIntegrityHash } from './shared/snapshotIntegrity';
+import { HASH_VERSION_V2 } from './shared/canonicalV2';
 import { resolveTenantIdentity } from './core/tenant_identity';
 import { classifyFirstRun } from './status/firstRunPhase';
 
@@ -1471,6 +1472,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                     integrity: {
                       algorithm: "sha256",
                       value: integrityHash,
+                ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
+                      ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
                     },
                     scope: {
                       included: EVIDENCE_SCOPE_INCLUDED,
@@ -1806,6 +1809,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
               integrity: {
                 algorithm: "sha256",
                 value: govIntegrityHash,
+                ...(govIntegrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
               },
               scope: {
                 included: EVIDENCE_SCOPE_INCLUDED,
