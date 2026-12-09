@@ -1,11 +1,10 @@
 {
-  "version": "5.0.0",
-  "portal_version": "5.0.0",
-  "portal_pack_version": "5.0.0",
+  "version": "4.4.2",
+  "portal_version": "4.4.2",
+  "portal_pack_version": "4.4.2",
   "portal_base_url": "https://firsttry-solutions.github.io/Firsttry",
-  "portal_title": "FirstTry Trust Center",
-  "portal_tagline": "Enterprise security and compliance documentation for Atlassian Marketplace diligence and procurement reviews.",
-  "release_notice": "This Trust Center describes release 3.0.0 of FirstTry: Audit Evidence for Jira, which is available from the Atlassian Marketplace. The app reads Jira access information only when a Jira administrator starts a collection. In 3.0.0 it reports the projects it can see and does not verify that every project on a site was read: see the Getting Started guide for how to check coverage.",
+  "portal_title": "FirstTry Evidence Documentation",
+  "portal_tagline": "What the FirstTry Evidence Jira app does today, and what it does not do.",
   "metadata_contract": {
     "required_keys": [
       "Doc ID",
@@ -16,55 +15,26 @@
     ],
     "doc_id_pattern": "^FT-[A-Z]+-[0-9]{3}$",
     "last_updated_pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-    "contact": "contact.us@opsiq.solutions"
+    "contact": "contact channel being set up"
   },
   "publish_root": "site",
   "publish_dirs": [
     "atlassian/forge-app/docs/trust",
     "atlassian/forge-app/docs/operations",
-    "atlassian/forge-app/docs/ops",
     "atlassian/forge-app/docs/procurement",
     "atlassian/forge-app/docs/evidence"
-  ],
-  "publish_exclude": [
-    "atlassian/forge-app/docs/trust/generated",
-    "atlassian/forge-app/docs/trust/stubs"
-  ],
-  "policy_routes": [
-    {
-      "title": "Privacy Policy",
-      "route": "privacy/index.html",
-      "href": "privacy/"
-    },
-    {
-      "title": "Security",
-      "route": "security/index.html",
-      "href": "security/"
-    },
-    {
-      "title": "Support",
-      "route": "support/index.html",
-      "href": "support/"
-    },
-    {
-      "title": "Terms of Service",
-      "route": "terms/index.html",
-      "href": "terms/"
-    },
-    {
-      "title": "Data Processing Agreement",
-      "route": "dpa/index.html",
-      "href": "dpa/"
-    }
   ],
   "required_files": [
     "site/index.html",
     "site/assets/portal.css",
     "site/assets/portal.js",
     "site/assets/search_index.json",
+    "site/trust/security-overview.html",
     "site/trust/security-contact.html",
     "site/trust/vulnerability-disclosure-policy.html",
+    "site/trust/privacy-policy.html",
     "site/trust/subprocessors.html",
+    "site/trust/terms-of-service.html",
     "site/trust/threat-model.html",
     "site/trust/resolver-inventory.html",
     "site/trust/data-flow.html",
@@ -80,6 +50,7 @@
     "site/trust/security-txt.html",
     "site/operations/sla.html",
     "site/operations/incident-response-plan.html",
+    "site/operations/support-policy.html",
     "site/operations/bcp-drp.html",
     "site/operations/secure-sdlc-policy.html",
     "site/operations/ci-cd-evidence.html",
@@ -92,19 +63,14 @@
     "site/procurement/security-questionnaire.html",
     "site/procurement/control-mapping-matrix.html",
     "site/evidence/retention-policy.html",
-    "site/evidence/evidence-index.html",
-    "site/privacy/index.html",
-    "site/security/index.html",
-    "site/support/index.html",
-    "site/terms/index.html",
-    "site/dpa/index.html"
+    "site/evidence/evidence-index.html"
   ],
   "portal_nav": [
     {
       "group": "Overview",
       "items": [
         {
-          "title": "Enterprise Security Pack Index",
+          "title": "Documentation Index",
           "src": "atlassian/forge-app/docs/procurement/ENTERPRISE_SECURITY_PACK_INDEX.md",
           "route": "procurement/enterprise-pack-index.html",
           "doc_id": "FT-PROC-001"
@@ -115,9 +81,9 @@
       "group": "Trust Center",
       "items": [
         {
-          "title": "Security",
+          "title": "Security Overview",
           "src": "atlassian/forge-app/docs/trust/SECURITY_OVERVIEW.md",
-          "route": "security/index.html",
+          "route": "trust/security-overview.html",
           "doc_id": "FT-TRUST-001"
         },
         {
@@ -127,15 +93,15 @@
           "doc_id": "FT-TRUST-002"
         },
         {
-          "title": "Vulnerability Disclosure Policy",
+          "title": "Vulnerability Reporting",
           "src": "atlassian/forge-app/docs/trust/VULNERABILITY_DISCLOSURE_POLICY.md",
           "route": "trust/vulnerability-disclosure-policy.html",
           "doc_id": "FT-TRUST-003"
         },
         {
-          "title": "Privacy Policy",
+          "title": "Privacy",
           "src": "atlassian/forge-app/docs/trust/PRIVACY_POLICY.md",
-          "route": "privacy/index.html",
+          "route": "trust/privacy-policy.html",
           "doc_id": "FT-TRUST-004"
         },
         {
@@ -145,19 +111,19 @@
           "doc_id": "FT-TRUST-005"
         },
         {
-          "title": "Terms of Service",
+          "title": "Terms",
           "src": "atlassian/forge-app/docs/trust/TERMS_OF_SERVICE.md",
-          "route": "terms/index.html",
+          "route": "trust/terms-of-service.html",
           "doc_id": "FT-TRUST-006"
         },
         {
-          "title": "Threat Model (STRIDE)",
+          "title": "Threat Model (withdrawn)",
           "src": "atlassian/forge-app/docs/trust/THREAT_MODEL.md",
           "route": "trust/threat-model.html",
           "doc_id": "FT-TRUST-007"
         },
         {
-          "title": "Resolver Inventory (0 mutations)",
+          "title": "Resolver Inventory (withdrawn)",
           "src": "atlassian/forge-app/docs/trust/RESOLVER_INVENTORY.md",
           "route": "trust/resolver-inventory.html",
           "doc_id": "FT-TRUST-008"
@@ -187,58 +153,46 @@
           "doc_id": "FT-TRUST-012"
         },
         {
-          "title": "Customer Responsibilities",
+          "title": "Limitations and Customer Responsibilities",
           "src": "atlassian/forge-app/docs/trust/CUSTOMER_RESPONSIBILITIES.md",
           "route": "trust/customer-responsibilities.html",
           "doc_id": "FT-TRUST-013"
         },
         {
-          "title": "Claims Register (Truth Audit)",
+          "title": "Claims Register",
           "src": "atlassian/forge-app/docs/trust/CLAIMS_REGISTER.md",
           "route": "trust/claims-register.html",
           "doc_id": "FT-TRUST-014"
         },
         {
-          "title": "Uninstall and Deletion",
+          "title": "Uninstall and Data Handling",
           "src": "atlassian/forge-app/docs/trust/UNINSTALL_DELETION.md",
           "route": "trust/uninstall-deletion.html",
           "doc_id": "FT-TRUST-015"
         },
         {
-          "title": "Getting Started",
-          "src": "atlassian/forge-app/docs/trust/GETTING_STARTED.md",
-          "route": "trust/getting-started.html",
-          "doc_id": "FT-TRUST-030"
-        },
-        {
-          "title": "Export Spec",
+          "title": "Export",
           "src": "atlassian/forge-app/docs/trust/EXPORT_SPEC.md",
           "route": "trust/export-spec.html",
           "doc_id": "FT-TRUST-016"
         },
         {
-          "title": "Ledger Crypto Spec",
+          "title": "Ledger and Integrity Specification (withdrawn)",
           "src": "atlassian/forge-app/docs/trust/LEDGER_CRYPTO_SPEC.md",
           "route": "trust/ledger-crypto-spec.html",
           "doc_id": "FT-TRUST-017"
         },
         {
-          "title": "Serialization Schema",
+          "title": "Serialization Schema (withdrawn)",
           "src": "atlassian/forge-app/docs/trust/SERIALIZATION_SCHEMA.md",
           "route": "trust/serialization-schema.html",
           "doc_id": "FT-TRUST-018"
         },
         {
-          "title": "Security TXT",
+          "title": "Security Policy File (withdrawn)",
           "src": "atlassian/forge-app/docs/trust/SECURITY_TXT.md",
           "route": "trust/security-txt.html",
           "doc_id": "FT-TRUST-019"
-        },
-        {
-          "title": "Data Processing Agreement",
-          "src": "atlassian/forge-app/docs/trust/DATA_PROCESSING_ADDENDUM.md",
-          "route": "dpa/index.html",
-          "doc_id": "FT-TRUST-020"
         }
       ]
     },
@@ -246,67 +200,67 @@
       "group": "Operations",
       "items": [
         {
-          "title": "SLA (support response times only)",
+          "title": "Service Commitments (withdrawn)",
           "src": "atlassian/forge-app/docs/operations/SLA.md",
           "route": "operations/sla.html",
           "doc_id": "FT-OPS-001"
         },
         {
-          "title": "Incident Response Plan",
+          "title": "Incident Handling",
           "src": "atlassian/forge-app/docs/operations/INCIDENT_RESPONSE_PLAN.md",
           "route": "operations/incident-response-plan.html",
           "doc_id": "FT-OPS-002"
         },
         {
-          "title": "Support",
+          "title": "Support Policy",
           "src": "atlassian/forge-app/docs/operations/SUPPORT_POLICY.md",
-          "route": "support/index.html",
+          "route": "operations/support-policy.html",
           "doc_id": "FT-OPS-003"
         },
         {
-          "title": "Business Continuity and Disaster Recovery",
+          "title": "Business Continuity (withdrawn)",
           "src": "atlassian/forge-app/docs/operations/BCP_DRP.md",
           "route": "operations/bcp-drp.html",
           "doc_id": "FT-OPS-004"
         },
         {
-          "title": "Secure SDLC Policy",
+          "title": "Secure Development Policy (withdrawn)",
           "src": "atlassian/forge-app/docs/operations/SECURE_SDLC_POLICY.md",
           "route": "operations/secure-sdlc-policy.html",
           "doc_id": "FT-OPS-005"
         },
         {
-          "title": "CI/CD Evidence",
+          "title": "CI/CD Evidence (withdrawn)",
           "src": "atlassian/forge-app/docs/operations/CI_CD_EVIDENCE.md",
           "route": "operations/ci-cd-evidence.html",
           "doc_id": "FT-OPS-006"
         },
         {
-          "title": "Access Control Policy",
+          "title": "Access Control Policy (withdrawn)",
           "src": "atlassian/forge-app/docs/operations/ACCESS_CONTROL_POLICY.md",
           "route": "operations/access-control-policy.html",
           "doc_id": "FT-OPS-007"
         },
         {
-          "title": "Change Management Policy",
+          "title": "Change Management Policy (withdrawn)",
           "src": "atlassian/forge-app/docs/operations/CHANGE_MANAGEMENT_POLICY.md",
           "route": "operations/change-management-policy.html",
           "doc_id": "FT-OPS-008"
         },
         {
-          "title": "RBAC Matrix",
+          "title": "Role Matrix (withdrawn)",
           "src": "atlassian/forge-app/docs/operations/RBAC_MATRIX.md",
           "route": "operations/rbac-matrix.html",
           "doc_id": "FT-OPS-009"
         },
         {
-          "title": "Logging and Monitoring",
+          "title": "Logging and Monitoring (withdrawn)",
           "src": "atlassian/forge-app/docs/operations/LOGGING_MONITORING.md",
           "route": "operations/logging-monitoring.html",
           "doc_id": "FT-OPS-010"
         },
         {
-          "title": "Secrets Management",
+          "title": "Secrets Management (withdrawn)",
           "src": "atlassian/forge-app/docs/operations/SECRETS_MANAGEMENT.md",
           "route": "operations/secrets-management.html",
           "doc_id": "FT-OPS-011"
@@ -314,93 +268,22 @@
       ]
     },
     {
-      "group": "Operator Runbooks",
-      "items": [
-        {
-          "title": "Start Here (Entry Page)",
-          "src": "atlassian/forge-app/docs/ops/README.md",
-          "route": "ops/README.html",
-          "doc_id": "FT-OPS-000"
-        },
-        {
-          "title": "Prerequisites",
-          "src": "atlassian/forge-app/docs/ops/01_prereqs.md",
-          "route": "ops/01_prereqs.html",
-          "doc_id": "FT-OPS-001"
-        },
-        {
-          "title": "Local Setup",
-          "src": "atlassian/forge-app/docs/ops/02_local_setup.md",
-          "route": "ops/02_local_setup.html",
-          "doc_id": "FT-OPS-002"
-        },
-        {
-          "title": "Forge Setup",
-          "src": "atlassian/forge-app/docs/ops/03_forge_setup.md",
-          "route": "ops/03_forge_setup.html",
-          "doc_id": "FT-OPS-003"
-        },
-        {
-          "title": "Deploy and Run",
-          "src": "atlassian/forge-app/docs/ops/04_deploy_run.md",
-          "route": "ops/04_deploy_run.html",
-          "doc_id": "FT-OPS-004"
-        },
-        {
-          "title": "Audit Runbook",
-          "src": "atlassian/forge-app/docs/ops/05_audit_runbook.md",
-          "route": "ops/05_audit_runbook.html",
-          "doc_id": "FT-OPS-005"
-        },
-        {
-          "title": "CI and Artifacts",
-          "src": "atlassian/forge-app/docs/ops/06_ci_and_artifacts.md",
-          "route": "ops/06_ci_and_artifacts.html",
-          "doc_id": "FT-OPS-006"
-        },
-        {
-          "title": "Troubleshooting",
-          "src": "atlassian/forge-app/docs/ops/07_troubleshooting.md",
-          "route": "ops/07_troubleshooting.html",
-          "doc_id": "FT-OPS-007"
-        },
-        {
-          "title": "Release Procedure",
-          "src": "atlassian/forge-app/docs/ops/08_release_procedure.md",
-          "route": "ops/08_release_procedure.html",
-          "doc_id": "FT-OPS-008"
-        },
-        {
-          "title": "Incident Response",
-          "src": "atlassian/forge-app/docs/ops/09_incident_response.md",
-          "route": "ops/09_incident_response.html",
-          "doc_id": "FT-OPS-009"
-        },
-        {
-          "title": "Known Limits",
-          "src": "atlassian/forge-app/docs/ops/10_known_limits.md",
-          "route": "ops/10_known_limits.html",
-          "doc_id": "FT-OPS-010"
-        }
-      ]
-    },
-    {
       "group": "Procurement",
       "items": [
         {
-          "title": "Enterprise Security Pack Index",
+          "title": "Documentation Index",
           "src": "atlassian/forge-app/docs/procurement/ENTERPRISE_SECURITY_PACK_INDEX.md",
           "route": "procurement/enterprise-pack-index.html",
           "doc_id": "FT-PROC-001"
         },
         {
-          "title": "Security Questionnaire",
+          "title": "Security Questionnaire (withdrawn)",
           "src": "atlassian/forge-app/docs/procurement/SECURITY_QUESTIONNAIRE_MASTER.md",
           "route": "procurement/security-questionnaire.html",
           "doc_id": "FT-PROC-002"
         },
         {
-          "title": "Control Mapping Matrix",
+          "title": "Control Mapping (withdrawn)",
           "src": "atlassian/forge-app/docs/procurement/CONTROL_MAPPING_MATRIX.md",
           "route": "procurement/control-mapping-matrix.html",
           "doc_id": "FT-PROC-003"
@@ -411,7 +294,7 @@
       "group": "Evidence",
       "items": [
         {
-          "title": "Retention Policy",
+          "title": "Retention",
           "src": "atlassian/forge-app/docs/evidence/RETENTION_POLICY.md",
           "route": "evidence/retention-policy.html",
           "doc_id": "FT-EVID-001"
@@ -424,5 +307,28 @@
         }
       ]
     }
-  ]
+  ],
+  "publication": {
+    "authoritative_source": "atlassian/forge-app/docs",
+    "build": "tools/build_pages.sh",
+    "contacts_allowlist": "docs/CONTACTS_VERIFIED.json",
+    "excluded_sources": [
+      {
+        "path": "atlassian/forge-app/docs/ops",
+        "reason": "Operator runbooks: not part of the customer-facing trust pack. They carry no pack metadata (FT-OPS-000..010 collide with the operations doc IDs), contain placeholder examples (example.com, TODO) and failed the existing source audit and artifact gates; they stay in the repository unchanged."
+      },
+      {
+        "path": "docs",
+        "reason": "Legacy root documentation tree (historical, marketplace working papers, audit reports). It is not the generated source of the live site; it still carries unverified legacy contact addresses and is preserved unchanged as a non-published source."
+      },
+      {
+        "path": "docs/audit_reports",
+        "reason": "Historical forensic reports: preserved verbatim, never published."
+      },
+      {
+        "path": "FirstTry---Audit-Evidence-for-Jira/docs",
+        "reason": "Legacy marketplace submission documents: preserved verbatim, not published by this build."
+      }
+    ]
+  }
 }

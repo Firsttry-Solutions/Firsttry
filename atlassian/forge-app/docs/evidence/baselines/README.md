@@ -39,7 +39,10 @@ Baselines are retained indefinitely as part of the repository history. Historica
 
 ---
 
-**Version**: 5.0.0  
+**Version**: 4.4.2  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-02-26  
 **Review Cycle**: Annual (changes trigger interim updates via change management policy)
+
+## R18 baseline change (2026-12-02)
+`manifest.yml.sha256` updated for two reviewed manifest edits: runtime `nodejs20.x` to `nodejs22.x` (candidate, not validated on a Forge environment) and the gadget description no longer claims "real-time".

@@ -13,7 +13,7 @@
  * - Throw explicitly named errors for diagnosis
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { resolveTenantKey } from "../security/resolveTenantKey";
 import { FT_BUILD_SHA } from "../shared/backend_build_meta";
 import { FT_BUILD_TIME_UTC } from "../shared/build_meta";
@@ -183,7 +183,7 @@ export async function collectSnapshotCore(
     // STAGE 4: Write to storage
     stage = "storage_write";
     const snapshotKey = getSnapshotKey(prefix, snapshotId);
-    await storage.set(snapshotKey, snapshot);
+    await kvs.set(snapshotKey, snapshot);
 
     // Log write proof BEFORE verification
     console.log(
@@ -199,7 +199,7 @@ export async function collectSnapshotCore(
 
     // STAGE 5: Immediate read-back verification
     stage = "storage_readback";
-    const readBack = await storage.get(snapshotKey);
+    const readBack = await kvs.get(snapshotKey);
     if (!readBack || (readBack as CollectedSnapshot).snapshotId !== snapshotId) {
       throw {
         stage,
@@ -228,15 +228,15 @@ export async function collectSnapshotCore(
     const countKey = getCountKey(prefix);
 
     // Read current count
-    const currentCountObj = await storage.get(countKey);
+    const currentCountObj = await kvs.get(countKey);
     const currentCount = typeof currentCountObj === "number" ? currentCountObj : 0;
     const newCount = currentCount + 1;
 
     // Update all metadata fields
-    await storage.set(latestIdKey, snapshotId);
-    await storage.set(latestAtUtcKey, nowUtc);
-    await storage.set(lastSuccessUtcKey, nowUtc);
-    await storage.set(countKey, newCount);
+    await kvs.set(latestIdKey, snapshotId);
+    await kvs.set(latestAtUtcKey, nowUtc);
+    await kvs.set(lastSuccessUtcKey, nowUtc);
+    await kvs.set(countKey, newCount);
 
     // Log read proof
     console.log(
@@ -255,7 +255,7 @@ export async function collectSnapshotCore(
     stage = "error_clearing";
     const lastErrorKey = getLastErrorKey(prefix);
     try {
-      await storage.delete(lastErrorKey);
+      await kvs.delete(lastErrorKey);
     } catch (_) {
       // Ignore delete errors
     }
@@ -284,7 +284,7 @@ export async function collectSnapshotCore(
     if (prefix) {
       const lastErrorKey = getLastErrorKey(prefix);
       try {
-        await storage.set(lastErrorKey, persistedError);
+        await kvs.set(lastErrorKey, persistedError);
       } catch (_) {
         console.error(`[collectSnapshotCore] Failed to persist error: ${_}`);
       }

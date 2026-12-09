@@ -7,7 +7,7 @@ set -euo pipefail
 RUN_DIR="${1:-/tmp/ft_phase5_1_2_guard_$(date -u +%Y%m%dT%H%M%SZ)}"
 mkdir -p "$RUN_DIR"
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 echo "=== PHASE 5.1.2 GUARD SCRIPT ===" | tee "$RUN_DIR/00_guard_start.txt"
 echo "Run DIR: $RUN_DIR" | tee -a "$RUN_DIR/00_guard_start.txt"

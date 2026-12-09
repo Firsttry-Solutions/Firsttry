@@ -23,6 +23,7 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
 import { UI_APP_VERSION, UI_GIT_SHA_SHORT } from './build/buildIdentity.gen';
 
 // Import enterprise contract renderers
+import { renderEvidenceSummary } from './evidence_summary';
 import { renderEnterpriseContractSection, renderSnapshotHistoryList, renderDefinitionsGuidance } from './components/EnterpriseContractRenderer';
 
 // Import governance action types for dashboard state
@@ -36,7 +37,7 @@ import { computeExecutiveMetrics } from "../../executive/governanceScore";
 
 // Support link configuration (mailto: for user accessibility)
 // Must match docs/CONTACTS.md canonical value
-const SUPPORT_EMAIL = "contact@firsttry.run";
+const SUPPORT_EMAIL = "contact.us@opsiq.solutions";
 const SUPPORT_URL = `mailto:${SUPPORT_EMAIL}`;
 
 export interface L0SnapshotResponse {
@@ -81,6 +82,11 @@ export interface L0DashboardState {
     compliance?: any;
     disclaimer?: any;
   };
+  /** Result of verifying the stored integrity chain links (null = not verifiable / no chain). */
+  chainVerified?: boolean | null;
+  evidenceSummary?: any;
+  snapshotHistory?: any[];
+  comparison?: any;
   // Enterprise Contract fields for rendering contract items A-M
   enterpriseContract?: {
     readOnlyGuarantee?: string;
@@ -226,6 +232,10 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
       backendBuildTimeUtc: backendTime,
       backendAppVersion: payload.backend_app_version,
       metadata: response.metadata || {},
+      chainVerified: typeof payload.chainVerified === "boolean" ? payload.chainVerified : null,
+      evidenceSummary: payload.evidenceSummary ?? null,
+      snapshotHistory: Array.isArray(payload.snapshotHistory) ? payload.snapshotHistory : [],
+      comparison: payload.comparison ?? null,
       enterpriseContract
     };
   }
@@ -263,6 +273,19 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
   // This is NOT a hard error, just indicates no valid snapshot exists
   if (payload.status === "NOT_AVAILABLE" && payload.error?.code === "FT_SNAPSHOT_INVALID") {
     console.log('[UI_STATE_MAPPED]', { snapshotId: null, createdAtUtc: null, status: 'NO_SNAPSHOT', reason: 'NOT_AVAILABLE with FT_SNAPSHOT_INVALID' });
+    // First run (no snapshot yet): explain it and say what to do; a stalled first run is labelled as such.
+    const firstRun = payload.error?.details?.firstRun;
+    if (firstRun && typeof firstRun.reason === "string") {
+      return {
+        status: "NO_SNAPSHOT",
+        reasonCode: "STATE_NO_SNAPSHOT",
+        snapshotId: null,
+        createdAtUtc: null,
+        schemaVersion: payload.schemaVersion || "L0",
+        error: firstRun.phase === "STALLED" ? "FIRST_RUN_STALLED" : "FIRST_RUN_INITIALIZING",
+        note: firstRun.reason,
+      };
+    }
     return {
       status: "NO_SNAPSHOT",
       reasonCode: "STATE_NO_SNAPSHOT",
@@ -485,16 +508,26 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         scoreRow.appendChild(scoreLabelEl);
 
         const scoreValEl = document.createElement("span");
-        scoreValEl.textContent = `${metrics.governanceScore}/100`;
+        scoreValEl.textContent = `${metrics.governanceScore}/100 points earned`;
         scoreValEl.style.fontSize = "20px";
         scoreValEl.style.fontWeight = "700";
         scoreValEl.style.fontFamily = "monospace";
-        scoreValEl.style.color = metrics.governanceScore >= 75
-          ? "#2e7d32"
-          : metrics.governanceScore >= 50
-            ? "#f57c00"
-            : "#c62828";
+        scoreValEl.style.color = !metrics.assessmentComplete
+          ? "#8a6d00"
+          : metrics.governanceScore >= 75
+            ? "#2e7d32"
+            : metrics.governanceScore >= 50
+              ? "#f57c00"
+              : "#c62828";
         scoreRow.appendChild(scoreValEl);
+        // The score is points earned by checks that passed. Checks that could not be evaluated earn nothing and are not failures.
+        const scoreBasis = document.createElement("p");
+        scoreBasis.id = "ft-score-basis";
+        scoreBasis.style.cssText = "margin:4px 0 0 0;font-size:12px;color:#555;";
+        scoreBasis.textContent = metrics.assessmentComplete
+          ? "All four checks were evaluated."
+          : `Assessment incomplete: only ${metrics.evaluatedPoints} of 100 points could be evaluated. Checks marked NOT EVALUATED earn no points and are not counted as failures.`;
+        scoreRow.appendChild(scoreBasis);
         execSection.appendChild(scoreRow);
 
         // ── Score Components ─────────────────────────────────────────────
@@ -511,13 +544,13 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         compTable.style.borderCollapse = "collapse";
         compTable.style.fontSize = "12px";
         compTable.style.marginBottom = "16px";
-        const compRows: [string, boolean][] = [
-          ["Snapshot fresh (≤7d)",   metrics.scoreComponents.snapshotFresh],
-          ["No unacknowledged drift", metrics.scoreComponents.driftClear],
-          ["Review cycle completed",  metrics.scoreComponents.reviewsClosed],
-          ["Proof present",           metrics.scoreComponents.proofPresent],
+        const compRows: [string, "PASS" | "FAIL" | "NOT_EVALUATED", string][] = [
+          ["Evidence fresh (≤7d)",        metrics.componentStates.snapshotFresh, metrics.componentNotes.snapshotFresh],
+          ["No unacknowledged drift",     metrics.componentStates.driftClear,    metrics.componentNotes.driftClear],
+          ["Review cycle completed",      metrics.componentStates.reviewsClosed, metrics.componentNotes.reviewsClosed],
+          ["Integrity chain verified",    metrics.componentStates.proofPresent,  metrics.componentNotes.proofPresent],
         ];
-        compRows.forEach(([label, passed], idx) => {
+        compRows.forEach(([label, st, note], idx) => {
           const tr = document.createElement("tr");
           tr.style.borderBottom = "1px solid #f0f0f0";
           if (idx % 2 === 0) tr.style.backgroundColor = "#fafafa";
@@ -527,11 +560,17 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           tdL.style.color = "#333";
           tr.appendChild(tdL);
           const tdR = document.createElement("td");
-          tdR.textContent = passed ? "\u2713 PASS" : "\u2717 FAIL";
+          tdR.textContent = st === "PASS" ? "\u2713 PASS" : st === "FAIL" ? "\u2717 FAIL" : "\u25CB NOT EVALUATED";
           tdR.style.padding = "6px 12px";
           tdR.style.fontFamily = "monospace";
-          tdR.style.color = passed ? "#2e7d32" : "#c62828";
+          tdR.style.whiteSpace = "nowrap";
+          tdR.style.color = st === "PASS" ? "#2e7d32" : st === "FAIL" ? "#c62828" : "#8a6d00";
           tr.appendChild(tdR);
+          const tdN = document.createElement("td");
+          tdN.textContent = note;
+          tdN.style.padding = "6px 12px";
+          tdN.style.color = "#555";
+          tr.appendChild(tdN);
           compTable.appendChild(tr);
         });
         execSection.appendChild(compTable);
@@ -554,23 +593,28 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         arRow.appendChild(arValEl);
         execSection.appendChild(arRow);
 
-        // ── Last Export Hash ─────────────────────────────────────────────
-        const hashRow = document.createElement("div");
-        hashRow.style.marginBottom = "16px";
-        const hashLabelEl = document.createElement("span");
-        hashLabelEl.textContent = "Last Export Hash: ";
-        hashLabelEl.style.fontWeight = "600";
-        hashLabelEl.style.fontSize = "13px";
-        hashLabelEl.style.color = "#333";
-        hashRow.appendChild(hashLabelEl);
-        const hashValEl = document.createElement("span");
-        hashValEl.textContent = metrics.lastExportHash ?? "\u2014";
-        hashValEl.style.fontFamily = "monospace";
-        hashValEl.style.fontSize = "12px";
-        hashValEl.style.color = "#555";
-        hashValEl.style.wordBreak = "break-all";
-        hashRow.appendChild(hashValEl);
-        execSection.appendChild(hashRow);
+        // ── Hashes: an export record hash and a snapshot integrity hash are different things and are labelled separately ──
+        const addHashRow = (label: string, value: string | null, emptyText: string) => {
+          const row = document.createElement("div");
+          row.style.marginBottom = "10px";
+          const l = document.createElement("span");
+          l.textContent = label + " ";
+          l.style.fontWeight = "600";
+          l.style.fontSize = "13px";
+          l.style.color = "#333";
+          row.appendChild(l);
+          const v = document.createElement("span");
+          v.textContent = value ?? emptyText;
+          if (value) v.title = value;
+          v.style.fontFamily = "monospace";
+          v.style.fontSize = "12px";
+          v.style.color = "#555";
+          v.style.wordBreak = "break-all";
+          row.appendChild(v);
+          execSection.appendChild(row);
+        };
+        addHashRow("Last export record hash:", metrics.lastExportHash, "No export has been recorded");
+        addHashRow("Snapshot integrity hash:", metrics.snapshotIntegrityHash ? metrics.snapshotIntegrityHash.substring(0, 16) + "…" : null, "\u2014");
 
         // ── Top Risk Events ──────────────────────────────────────────────
         const riskTitle = document.createElement("p");
@@ -650,7 +694,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       rolesSection.style.marginBottom = "30px";
 
       const rolesTitle = document.createElement("h3");
-      rolesTitle.textContent = "Roles & Permissions";
+      rolesTitle.textContent = "Who can do what (enforced on the server)";
       rolesTitle.style.fontSize = "14px";
       rolesTitle.style.fontWeight = "600";
       rolesTitle.style.color = "#333";
@@ -689,11 +733,8 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       // Table body with hardcoded role data (deterministic, no API calls)
       const tbody = document.createElement("tbody");
       const roles = [
-        { role: "Viewer", actions: ["view_dashboard"] },
-        { role: "Operator", actions: ["view_dashboard", "accept_drift", "close_review"] },
-        { role: "Approver", actions: ["view_dashboard", "accept_drift", "close_review", "approve_exemption"] },
-        { role: "Auditor", actions: ["view_dashboard", "generate_export"] },
-        { role: "Owner", actions: ["view_dashboard", "accept_drift", "close_review", "approve_exemption", "generate_export", "modify_policy"] }
+        { role: "Jira administrator", actions: ["view the dashboard", "collect evidence (Refresh now)", "download evidence packs", "change monitoring settings"] },
+        { role: "Any other user", actions: ["view the dashboard"] }
       ];
 
       roles.forEach((roleData, rowIdx) => {
@@ -1055,8 +1096,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       notice.style.fontSize = "12px";
       notice.style.color = "#7d5700";
       notice.textContent =
-        "Download unavailable in Forge sandbox. This table is a read-only viewer. " +
-        "Bundle files reside in the server-side /tmp directory and cannot be transferred to your browser.";
+        "Evidence bundles are not stored by this release. Use \"Download Evidence Pack\" to generate a pack from a stored snapshot.";
       vaultSection.appendChild(notice);
 
       // Evidence bundle list (static empty list — fail-closed honest default)
@@ -1167,7 +1207,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
     } else {
       // Add placeholder text (EXACT) for all other tabs
       const placeholder = document.createElement("p");
-      placeholder.textContent = "No data available.";
+      placeholder.textContent = "This view is not available in this release.";
       placeholder.style.color = "#626F86";
       placeholder.style.fontSize = "14px";
       placeholder.style.margin = "10px 0 0 0";
@@ -1209,12 +1249,22 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
         const title = document.createElement("h1");
         const titleText = isSeedSnapshot
           ? "✓ Seed Snapshot (Baseline Only)"
-          : "✓ Governance Snapshot Available";
+          : "Access and configuration evidence";
         
         title.textContent = titleText;
         title.className = "l0-dashboard-title-available";
         title.classList.add("ft-snapshot-title");
         content.appendChild(title);
+        if (!isSeedSnapshot) content.appendChild(renderEvidenceSummary(state));
+
+        // Technical details (collapsed): everything below the summary and actions is secondary engineering/verification material.
+        const tech = document.createElement("details");
+        tech.id = "ft-technical-details";
+        tech.style.marginTop = "16px";
+        const techPanelSummary = document.createElement("summary");
+        techPanelSummary.textContent = "Technical details and proofs";
+        techPanelSummary.style.cssText = "cursor:pointer;font-weight:600;font-size:14px;";
+        tech.appendChild(techPanelSummary);
 
         // A5: Snapshot Variant Selector Control
         const variantControls = document.createElement("div");
@@ -1244,7 +1294,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     
     variantLabel.appendChild(variantSelect);
     variantControls.appendChild(variantLabel);
-    content.appendChild(variantControls);
+    tech.appendChild(variantControls);
 
     // === PHASE 1: Action Buttons for Access Review ===
     const phase1Actions = document.createElement("div");
@@ -1257,7 +1307,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     const runAccessBtn = document.createElement("button");
     runAccessBtn.id = "ft-run-access-review-btn";
     runAccessBtn.setAttribute("data-testid", "ft-btn-run-access-review");
-    runAccessBtn.textContent = "Run Access Review";
+    runAccessBtn.textContent = "Refresh now (collect new evidence)";
     runAccessBtn.style.padding = "10px 15px";
     runAccessBtn.style.backgroundColor = "#0052CC";
     runAccessBtn.style.color = "white";
@@ -1272,7 +1322,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     const exportAccessBtn = document.createElement("button");
     exportAccessBtn.id = "ft-export-access-pack-btn";
     exportAccessBtn.setAttribute("data-testid", "ft-btn-export-evidence");
-    exportAccessBtn.textContent = "Export Evidence Pack";
+    exportAccessBtn.textContent = "Download Evidence Pack";
     exportAccessBtn.style.padding = "10px 15px";
     exportAccessBtn.style.backgroundColor = "#36B37E";
     exportAccessBtn.style.color = "white";
@@ -1285,6 +1335,12 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     phase1Actions.appendChild(exportAccessBtn);
     
     content.appendChild(phase1Actions);
+    const packNote = document.createElement("small");
+    packNote.id = "ft-evidence-pack-note";
+    packNote.style.cssText = "display:block;margin-top:8px;color:#666;font-size:12px;";
+    packNote.textContent = "Refresh now (Jira administrators only) collects a new snapshot. The Evidence Pack contains a PDF report, structured evidence and a manifest with per-file hashes; verify it offline with the verifier inside it. Verification shows integrity, not who produced the pack.";
+    content.appendChild(packNote);
+    content.appendChild(tech);
 
     // === ECL-4: REVIEW SEAL STATUS & LOCK DISPLAY ===
     // FT_ECL_PHASE: ECL-4 REVIEW_SEAL_UI_STATUS_DISPLAY
@@ -1311,20 +1367,22 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     sealStatus.style.fontSize = "14px";
     sealStatus.style.cursor = "pointer";
     sealStatus.style.marginBottom = "12px";
-    sealStatus.textContent = "Not sealed (review is mutable)";
+    sealStatus.textContent = "Not sealed. Review sealing is not available in this release.";
     sealSection.appendChild(sealStatus);
 
     // FT_ECL_PHASE: ECL-4 REVIEW_SEAL_UI_BUTTON_ADD
     const sealButton = document.createElement("button");
     sealButton.id = "ft-seal-review-btn";
     sealButton.setAttribute("data-testid", "ft-btn-seal-review");
-    sealButton.textContent = "Seal Review (Immutable)";
+    sealButton.textContent = "Seal Review (not available in this release)";
+    sealButton.disabled = true;
+    sealButton.setAttribute("aria-disabled", "true");
     sealButton.style.padding = "10px 15px";
-    sealButton.style.backgroundColor = "#0052CC";
+    sealButton.style.backgroundColor = "#a5adba";
     sealButton.style.color = "white";
     sealButton.style.border = "none";
     sealButton.style.borderRadius = "4px";
-    sealButton.style.cursor = "pointer";
+    sealButton.style.cursor = "not-allowed";
     sealButton.style.fontSize = "14px";
     sealButton.style.fontWeight = "500";
     sealButton.style.marginRight = "10px";
@@ -1335,10 +1393,10 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     sealHelpText.style.marginTop = "10px";
     sealHelpText.style.color = "#666";
     sealHelpText.style.fontSize = "12px";
-    sealHelpText.textContent = "Once sealed, review state becomes immutable (locked). This action cannot be undone.";
+    sealHelpText.textContent = "Sealing is not available in this release. No review or evidence is locked or made immutable, and a baseline cannot be set until sealing exists.";
     sealSection.appendChild(sealHelpText);
 
-    content.appendChild(sealSection);
+    tech.appendChild(sealSection);
 
     // ================================================================
     // ECL Enterprise Governance Placeholder — FT_PROOF_DOM_ECL_MOUNT_V1
@@ -1365,7 +1423,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     eclProof.textContent = 'FT_PROOF_DOM_ECL_MOUNT_V1';
     eclSection.appendChild(eclProof);
 
-    content.appendChild(eclSection);
+    tech.appendChild(eclSection);
     console.log('[FT_PROOF] UI_ECL_MOUNT_PRESENT=1');
     console.log('[FT_PROOF] UI_EXPORT_PROVENANCE_MOUNT_READY=1');
 
@@ -1377,11 +1435,11 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
       
       // Enterprise Contract Section (includes Evidence Summary card + all other cards)
       const contractSection = renderEnterpriseContractSection(state.enterpriseContract, currentSnapshot);
-      content.appendChild(contractSection);
+      tech.appendChild(contractSection);
       
       // Snapshot History (rendered separately after the main enterprise section)
       const historySection = renderSnapshotHistoryList(state.enterpriseContract.snapshots);
-      content.appendChild(historySection);
+      tech.appendChild(historySection);
     }
 
     // === DIAGNOSTICS / METADATA (Below enterprise sections) ===
@@ -1497,19 +1555,19 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     techDetails.appendChild(metadataSection);
 
     // Append the collapsed technical details disclosure
-    content.appendChild(techDetails);
+    tech.appendChild(techDetails);
     
     // === DEFINITIONS & GUIDANCE (Read-only context) ===
     // Fill remaining space with useful audit guidance
     const guidanceSection = renderDefinitionsGuidance();
-    content.appendChild(guidanceSection);
+    tech.appendChild(guidanceSection);
 
     // FT_ECL_WIRE: TAB_NAVIGATION_RENDER_PATH
     // Wire ECL-1..8 tab navigation into the live render path so it is
     // included in the bundle (not tree-shaken) and displayed to the user.
     try {
       const tabNav = createECL1TabNavigation(state);
-      content.appendChild(tabNav);
+      tech.appendChild(tabNav);
     } catch (_tabErr) {
       // [FT_PROOF_UI_SECTION_NOT_AVAILABLE] — fail-closed, buyer-safe
       console.error('[FT_UI_TAB_RENDER_ERROR]', _tabErr);
@@ -1522,7 +1580,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
       tabErrEl.style.color = "#626f86";
       tabErrEl.style.fontSize = "13px";
       tabErrEl.textContent = "Section not available. Governance data is only visible after a completed access review.";
-      content.appendChild(tabErrEl);
+      tech.appendChild(tabErrEl);
     }
   } else if (state.status === "NO_SNAPSHOT" || state.status === "INVALID_SNAPSHOT") {
     // Non-fatal states - show dashboard with no data message
@@ -1547,6 +1605,27 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     message.appendChild(errCode);
 
     content.appendChild(message);
+
+    // First evidence collection. This is FirstTry's own action (not the Jira gadget refresh icon). The click handler is attached by main.ts;
+    // this module only builds DOM. Without this control a new installation had no way to create its first snapshot.
+    const collect = document.createElement("div");
+    collect.className = "l0-first-collect";
+    collect.style.marginTop = "16px";
+    const collectBtn = document.createElement("button");
+    collectBtn.type = "button";
+    collectBtn.id = "ft-first-run-collect-btn";
+    collectBtn.setAttribute("data-testid", "ft-btn-refresh-now");
+    collectBtn.textContent = "Refresh now";
+    collectBtn.style.cssText = "padding:10px 16px;background:#0052CC;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:14px;font-weight:500;min-height:40px;";
+    collect.appendChild(collectBtn);
+    const collectStatus = document.createElement("p");
+    collectStatus.id = "ft-first-run-status";
+    collectStatus.setAttribute("role", "status");
+    collectStatus.setAttribute("aria-live", "polite");
+    collectStatus.style.cssText = "margin:8px 0 0 0;font-size:13px;";
+    collectStatus.textContent = "Collects the first read-only access evidence for this Jira site. This button is FirstTry's; the refresh icon in the gadget header only reloads this view.";
+    collect.appendChild(collectStatus);
+    content.appendChild(collect);
   } else {
     // Hard error state
     const title = document.createElement("h1");
@@ -1571,6 +1650,48 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   }
 
   container.appendChild(content);
+
+  // Stored-evidence deletion (administrators only; the server enforces this). The click handlers are attached by main.ts; this module only builds DOM.
+  const del = document.createElement("details");
+  del.className = "l0-delete-evidence";
+  del.style.cssText = "margin-top:16px;font-size:13px;";
+  const delSummary = document.createElement("summary");
+  delSummary.textContent = "Delete stored evidence";
+  del.appendChild(delSummary);
+  const delText = document.createElement("p");
+  delText.textContent = "Snapshots are kept for 90 days, with at most 100 in the history. A Jira administrator can delete the stored snapshots for this site now (a very large amount is deleted in several steps). Deleting removes the evidence from this app: it can no longer be read here. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule, which this app cannot shorten. Evidence packs you already downloaded are not affected.";
+  del.appendChild(delText);
+  const delPreview = document.createElement("button");
+  delPreview.type = "button";
+  delPreview.id = "ft-delete-preview-btn";
+  delPreview.textContent = "Review what will be deleted";
+  del.appendChild(delPreview);
+  const delInput = document.createElement("input");
+  delInput.type = "text";
+  delInput.id = "ft-delete-confirm-input";
+  delInput.setAttribute("aria-label", "Type DELETE to confirm");
+  delInput.placeholder = "Type DELETE";
+  delInput.autocomplete = "off";
+  delInput.hidden = true;
+  del.appendChild(delInput);
+  const delConfirm = document.createElement("button");
+  delConfirm.type = "button";
+  delConfirm.id = "ft-delete-confirm-btn";
+  delConfirm.textContent = "Delete stored evidence";
+  delConfirm.hidden = true;
+  del.appendChild(delConfirm);
+  const delResume = document.createElement("button");
+  delResume.type = "button";
+  delResume.id = "ft-delete-resume-btn";
+  delResume.textContent = "Resume deletion";
+  delResume.hidden = true;
+  del.appendChild(delResume);
+  const delStatus = document.createElement("p");
+  delStatus.id = "ft-delete-status";
+  delStatus.setAttribute("role", "status");
+  delStatus.setAttribute("aria-live", "polite");
+  del.appendChild(delStatus);
+  container.appendChild(del);
 
   // Support footer - always visible in all states
   const footer = document.createElement("div");

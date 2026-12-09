@@ -1,6 +1,8 @@
 {
-  "support_email": "contact.us@opsiq.solutions",
-  "security_email": "contact.us@opsiq.solutions",
-  "privacy_email": "contact.us@opsiq.solutions",
-  "disclosure_email": "contact.us@opsiq.solutions"
+  "status": "contact channel being set up",
+  "note": "No contact address is verified or published for FirstTry Evidence.",
+  "support_email": null,
+  "security_email": null,
+  "privacy_email": null,
+  "disclosure_email": null
 }

@@ -10,7 +10,7 @@
  * - Saves results via SnapshotStorage / SnapshotRunStorage (phase6/snapshot_storage)
  * - dryRun: verifies wiring is reachable without side-effects
  */
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { V565_SCHEMA_VERSION, capReason, nowUtcIso } from "../../v565/constants";
 import { setJobStatus, setJobMeta } from "./jobStatus";
 import { abortIfMasterFailed } from "./workerAbort";
@@ -31,10 +31,10 @@ const PROBE_KEY = "ft:v565:adapter:probe";
 
 async function probeStorageRoundTrip(): Promise<void> {
   const v = { schemaVersion: V565_SCHEMA_VERSION, t: nowUtcIso() };
-  await storage.set(PROBE_KEY, v);
-  const reread = (await storage.get(PROBE_KEY)) as any;
+  await kvs.set(PROBE_KEY, v);
+  const reread = (await kvs.get(PROBE_KEY)) as any;
   if (!reread || reread.schemaVersion !== V565_SCHEMA_VERSION) throw new Error("FT_FAIL_ADAPTER_STORAGE_PROBE");
-  await storage.delete(PROBE_KEY);
+  await kvs.delete(PROBE_KEY);
 }
 
 export async function enqueueSnapshotMaster(args: EnqueueArgs): Promise<void> {
@@ -66,9 +66,13 @@ export async function enqueueSnapshotMaster(args: EnqueueArgs): Promise<void> {
     await setJobStatus(jobId, "RUNNING");
 
     // Resolve tenant identity from provided context (scheduled triggers provide installContext)
+    // FAIL CLOSED: a scheduled job without a valid installation context must not write evidence under a fabricated tenant.
     const tenantIdentity = args.context ? resolveTenantIdentity(args.context) : null;
-    const tenantId = tenantIdentity?.tenantKey || "app-context";
-    const cloudId = tenantIdentity?.cloudId || "app-context";
+    if (!tenantIdentity || !tenantIdentity.tenantKey) {
+      throw new Error("FT_TENANT_CONTEXT_MISSING: scheduled snapshot requires a valid installation context");
+    }
+    const tenantId = tenantIdentity.tenantKey;
+    const cloudId = tenantIdentity.cloudId ?? tenantIdentity.tenantKey; // derived from the same context, never fabricated
 
     // Delegate to the existing Phase 6 SnapshotCapturer — the canonical snapshot mechanism
     const now = nowUtcIso();

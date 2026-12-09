@@ -9,7 +9,7 @@ echo "FT_PROOF:PHASE4_BUILD_DIR=$PROOF_BUILD_DIR"
 
 echo "FT_PROOF:PHASE4_BUNDLE_START"
 
-APP_ROOT="/workspaces/Firsttry/atlassian/forge-app"
+APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$APP_ROOT"
 
 # Required env (fail-closed)
@@ -49,7 +49,7 @@ npx tsc \
   --forceConsistentCasingInFileNames
 
 # STEP 3: Run CLI from deterministic location (no repo dist mutation)
-export FT_APP_ROOT="/workspaces/Firsttry/atlassian/forge-app"
+export FT_APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # Note: tsc outputs individual files to --outDir root, not preserving source structure
 ENTRY="$PROOF_BUILD_DIR/dist/proof/phase4Bundle.cli.js"
 test -f "$ENTRY" || { echo "FAIL-CLOSED: missing compiled entrypoint at $ENTRY"; exit 1; }
