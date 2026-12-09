@@ -101,6 +101,7 @@ export const STORAGE_REGISTRY: readonly RegistryItem[] = Object.freeze([
   { id: 'SECRET:binding-root', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.BINDING_ROOT, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'attribution binding root secret; per-subject salts (bindsec:s:<selector>) are not listable but are useless without the root, and a subject erasure deletes that subject salt' },
   /** R77: every legacy plain-KVS family (legacyStorageFamilies.ts, the single source) is deleted by complete deletion. */
   ...LEGACY_FAMILIES.flatMap((f) => f.patterns.map((p, i): RegistryItem => ({ id: `LEGACYFAMILY:${f.id}:${i}`, store: p.kind === 'EXACT' ? 'KVS_KEY' as const : 'KVS_PREFIX' as const, pattern: p.value, disposition: 'DELETED_BY_COMPLETE_DELETION' as const, verification: p.kind === 'EXACT' ? 'DIRECT_ONLY' as const : 'ENUMERATION_AND_DIRECT' as const, note: `${f.classification}; ${f.content}`.slice(0, 160), ...(p.kind === 'TENANT_PREFIX' ? { tenantFirst: true } : {}) }))),
+  { id: 'OPS:undeclared-write-marker', store: 'KVS_KEY', pattern: 'ft:guard:undeclared:v1', disposition: 'MINIMAL_TOMBSTONE', verification: 'NONE', note: 'R77 write-guard marker: up to 20 log-safe shapes (kind + first key token, no value, no identifier) of undeclared writes observed in DETECT mode; deliberately SURVIVES delete-all: it is the evidence that undeclared records may exist, and it caps the deletion claim at IDENTIFIED' },
   { id: 'MEMO:pump-read-memo', store: 'IN_MEMORY', pattern: 'memoizeReads', disposition: 'NOT_STORED', verification: 'NONE', note: 'per-invocation read memo; never persisted' },
   { id: 'CACHE:licence', store: 'IN_MEMORY', pattern: 'licence state', disposition: 'NOT_STORED', verification: 'NONE', note: 'the licence state is read from the invocation context; the only reserved stored form is family ENTITLEMENT_OBSERVATION (covered above)' },
   { id: 'LEGACY:install-marker', store: 'KVS_KEY', pattern: 'ft:install:marker:v1', disposition: 'OUT_OF_SCOPE_BY_DECISION', verification: 'NONE', note: 'installation settings / first-run records are not touched by the deletion tool (documented earlier owner decision)' },
@@ -119,6 +120,10 @@ export function unregisteredKeys(keys: readonly string[]): string[] {
   const rows = STORAGE_REGISTRY.filter((r) => CLASSIFYING_STORES.has(r.store) && r.pattern.length > 0);
   return keys.filter((k) => !rows.some((r) => rowMatches(r, k))).slice().sort();
 }
+/** The registry row ids that classify a stored KVS key (empty = undeclared). Used by the storage write guard, independent of any inventory scan. */
+export const registryRowsOfKey = (key: string): string[] => STORAGE_REGISTRY.filter((r) => CLASSIFYING_STORES.has(r.store) && r.pattern.length > 0 && rowMatches(r, key)).map((r) => r.id);
+/** The same for a secret-storage key. */
+export const registryRowsOfSecretKey = (key: string): string[] => STORAGE_REGISTRY.filter((r) => (r.store === 'SECRET_PREFIX' || r.store === 'SECRET_KEY') && key.startsWith(r.pattern)).map((r) => r.id);
 /** Registered key families that have no registry row, and registry rows that name no family: both must stay empty (asserted by a test). */
 export function registryGaps(): string[] {
   const gaps: string[] = [];

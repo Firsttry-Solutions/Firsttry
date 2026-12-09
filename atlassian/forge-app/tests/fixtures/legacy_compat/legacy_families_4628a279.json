@@ -1,0 +1,208 @@
+{
+ "_doc": "Produced by the REAL writers of production 4628a279 (3.0.0) running the seed in tests/support/legacyFamilySeeds.mts; 23 keys, one or more per legacy family. Used by tests/runtime/storageC8R77.test.ts (legacy-upgrade).",
+ "entries": [
+  [
+   "audit_snapshot:index:cloud-store-1",
+   [
+    "aaaaaaaaaaaaaaaa"
+   ]
+  ],
+  [
+   "audit_snapshot:record:cloud-store-1:aaaaaaaaaaaaaaaa",
+   {
+    "snapshotId": "aaaaaaaaaaaaaaaa",
+    "generatedAtISO": "2026-12-01T00:00:00.000Z",
+    "jsonSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "jsonCanonicalText": "{}",
+    "appVersion": "3.0.0",
+    "environment": "production"
+   }
+  ],
+  [
+   "cloud-store-1:phase6_snapshot_index:daily:0",
+   "[\"snap-1\"]"
+  ],
+  [
+   "cloud-store-1:phase6_snapshot_run:run-1",
+   "{\"tenant_id\":\"cloud-store-1\",\"cloud_id\":\"cloud-store-1\",\"run_id\":\"run-1\"}"
+  ],
+  [
+   "cloud-store-1:phase6_snapshot:snap-1",
+   "{\"tenant_id\":\"cloud-store-1\",\"cloud_id\":\"cloud-store-1\",\"snapshot_id\":\"snap-1\",\"snapshot_type\":\"daily\",\"payload\":{\"projects\":[{\"name\":\"Customer project\"}]}}"
+  ],
+  [
+   "ecl.audit.actions.2026-12-05T10:05:00.000Z.64d997ebd35e2b79d32ee94a3089c151acd3d1083fdcb86235e47df3fd0655fa",
+   "{\"timestampUtc\":\"2026-12-05T10:05:00.000Z\",\"buildShaShort\":\"e9d29de\",\"buildUtc\":\"2026-12-08T20:27:21+00:00\",\"schemaVersion\":\"ecl.audit@1\",\"actionType\":\"view_dashboard\",\"actorRole\":\"owner\",\"metadata\":{\"note\":\"seed\"},\"recordSha256\":\"64d997ebd35e2b79d32ee94a3089c151acd3d1083fdcb86235e47df3fd0655fa\"}"
+  ],
+  [
+   "ecl.drift.ack.drift-1",
+   "{\"driftId\":\"drift-1\",\"ticketId\":null,\"reasonCode\":\"authorized_change\",\"approverRole\":\"owner\",\"ackTimestampUtc\":\"2026-12-05T10:05:00.000Z\",\"buildShaShort\":\"e9d29de\",\"buildUtc\":\"2026-12-08T20:27:21+00:00\",\"schemaVersion\":\"ecl.driftAck@1\",\"ackHash\":\"378ff42e28894aad3b141aad87b62c2ebdfcd059cf6317869c7df390ea145cd0\"}"
+  ],
+  [
+   "FT_ATTESTATION_LEDGER_V1",
+   {
+    "attestations": [
+     {
+      "attestationId": "att-1",
+      "attestedBy": "person-account-id",
+      "attestedUtc": "2026-12-01T00:00:00.000Z",
+      "scope": "all",
+      "snapshotHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "notes": "free text note",
+      "attestationHash": "18bdcc2e06d65f612352dc2affdff4afa432889ea9188b029b66e831dd2d7831"
+     }
+    ],
+    "sealed": false,
+    "sealHash": null,
+    "sealedUtc": null
+   }
+  ],
+  [
+   "FT_BASELINE_V1",
+   {
+    "baselineVersion": 1,
+    "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sealHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "sealedUtc": "2026-12-01T00:00:00.000Z",
+    "setUtc": "2026-12-01T00:00:00.000Z",
+    "schemaVersion": "1",
+    "ruleSetVersion": "1"
+   }
+  ],
+  [
+   "ft:ledger:v1",
+   {
+    "version": 1,
+    "install_id": "74137102-a102-43ba-9e15-1ebdb3ca07a5",
+    "installed_at_utc": "2026-12-05T10:05:00.000Z",
+    "build_sha_last_seen_ui": "ui1",
+    "build_sha_last_seen_backend": "abc1234",
+    "storage_verified_at_utc": null,
+    "scheduler_last_attempt_at_utc": null,
+    "scheduler_last_success_at_utc": null,
+    "scheduler_consecutive_failures": 0,
+    "scheduler_last_error": null,
+    "snapshot_count": 0,
+    "snapshot_last_id": null,
+    "snapshot_last_at_utc": null,
+    "snapshot_last_build_sha": null,
+    "snapshot_last_hash": null
+   }
+  ],
+  [
+   "ft:ledger:v1:cloud-store-1:head",
+   "{\"blockType\":\"SNAPSHOT\",\"sequenceId\":2,\"segmentId\":\"2026Q4\",\"observedAtUtc\":\"2026-12-05T10:05:00.000Z\",\"payloadHash\":\"662ea429ee82cf24149436c41a5da7a4839fb2fd9c5fe61d20b7621c692bb43b\",\"chainHash\":\"773b09435101c67e8665d98976a9bbc4d125ca86fe078967b2db652883a88f44\",\"previousBlockKey\":\"ft:ledger:v1:cloud-store-1:head\"}"
+  ],
+  [
+   "ft:ledger:v1:cloud-store-1:meta",
+   "{\"tenantKey\":\"cloud-store-1\",\"createdAtUtc\":\"2026-12-05T10:05:00.000Z\",\"lastSegmentId\":\"2026Q4\",\"lastSequenceId\":2,\"segments\":[\"2026Q4\"]}"
+  ],
+  [
+   "ft:ledger:v1:cloud-store-1:s:2026Q4:b:1",
+   "{\"blockType\":\"SNAPSHOT\",\"sequenceId\":1,\"segmentId\":\"2026Q4\",\"observedAtUtc\":\"2026-12-05T10:05:00.000Z\",\"payloadHash\":\"7e080db5572dda9636e77f57420108578df4f457dd28979eea971d8bf60462ed\",\"chainHash\":\"23acaa372db00e68364e03c64746488c395bdb2f44a4a574fcf758fbbdf46efd\",\"payload\":{\"schemaVersion\":\"ft-ledger-snapshot@1\",\"snapshotHash\":\"hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh\",\"totalChanges\":1,\"riskScore\":2,\"shadowAdmins\":0,\"unresolvedDrifts\":0},\"previousBlockKey\":null}"
+  ],
+  [
+   "ft:ledger:v1:cloud-store-1:s:2026Q4:b:2",
+   "{\"blockType\":\"SNAPSHOT\",\"sequenceId\":2,\"segmentId\":\"2026Q4\",\"observedAtUtc\":\"2026-12-05T10:05:00.000Z\",\"payloadHash\":\"662ea429ee82cf24149436c41a5da7a4839fb2fd9c5fe61d20b7621c692bb43b\",\"chainHash\":\"773b09435101c67e8665d98976a9bbc4d125ca86fe078967b2db652883a88f44\",\"payload\":{\"schemaVersion\":\"ft-ledger-snapshot@1\",\"totalChanges\":0,\"riskScore\":0,\"shadowAdmins\":0,\"unresolvedDrifts\":0},\"previousBlockKey\":\"ft:ledger:v1:cloud-store-1:head\"}"
+  ],
+  [
+   "ft:lifecycle:v1:tenant-key-1:installationId",
+   "6bd3bdb46940edae52bacdfae5de78a4"
+  ],
+  [
+   "ft:v565:job:meta:job-1",
+   {
+    "schemaVersion": 1,
+    "jobId": "job-1",
+    "executionContext": "x",
+    "trigger": "y",
+    "createdAtUtc": "2026-12-01T00:00:00.000Z"
+   }
+  ],
+  [
+   "ft:v565:job:status:job-1",
+   {
+    "schemaVersion": "5.6.5",
+    "status": "NEW",
+    "updatedAtUtc": "2026-12-05T10:05:00.000Z"
+   }
+  ],
+  [
+   "ft:verify:v1:tenant-key-1",
+   "{\"lastFullVerifyAtUtc\":null,\"lastWindowVerifyAtUtc\":\"2026-12-01T00:00:00.000Z\",\"lastWindowStatus\":\"OK_VERIFIED\"}"
+  ],
+  [
+   "phase2:metrics:cloud-store-1",
+   {
+    "a": 1
+   }
+  ],
+  [
+   "phase4:scheduler:cloud-store-1",
+   {
+    "cloudId": "cloud-store-1",
+    "lastRunAt": "2026-12-05T10:05:00.000Z",
+    "lastSuccessAt": "2026-12-05T10:05:00.000Z",
+    "lastFailureReason": null,
+    "lastDetectedChanges": 1,
+    "recordedAt": "2026-12-05T10:05:00.000Z"
+   }
+  ],
+  [
+   "phase4:timeline:cloud-store-1",
+   {
+    "cloudId": "cloud-store-1",
+    "events": [
+     {
+      "id": "e1",
+      "detectedAt": "2026-12-01T00:00:00.000Z",
+      "changeType": "JIRA_SETTING_CHANGED",
+      "settingKey": "k",
+      "description": "d",
+      "previousValue": 1,
+      "currentValue": 2,
+      "sourceMetric": "m",
+      "recordedAt": "2026-12-01T00:00:00.000Z"
+     }
+    ],
+    "lastUpdatedAt": "2026-12-05T10:05:00.000Z",
+    "totalEvents": 1
+   }
+  ],
+  [
+   "snapshot_lock:cloud-store-1:daily:2026-12-01",
+   "lock:cloud-store-1:1796465100000:0.13373829776588875"
+  ],
+  [
+   "statusSnapshot:tenant-key-1",
+   {
+    "schemaVersion": 1,
+    "tenantKey": "tenant-key-1",
+    "generatedAtIso": "2026-12-05T10:05:00.000Z",
+    "snapshotId": "202612051005-bttp",
+    "mode": "onload",
+    "scheduler": {
+     "expectedIntervalSec": 3600,
+     "staleThresholdSec": 7200,
+     "lastHeartbeatIso": null,
+     "lastAttemptIso": null,
+     "lastSuccessIso": null,
+     "failures7d": 0
+    },
+    "storage": {
+     "snapshotCountRetained": 0,
+     "lastSnapshotIso": null
+    },
+    "permissions": {
+     "viewerHasSufficientAccess": true
+    },
+    "checks": [],
+    "computed": {
+     "freshness": "STALE",
+     "health": "ERROR",
+     "errorReason": "NO_SNAPSHOT_YET_WAIT_FOR_SCHEDULED_RUN"
+    }
+   }
+  ]
+ ]
+}

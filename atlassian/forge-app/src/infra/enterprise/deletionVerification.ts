@@ -17,6 +17,7 @@ export const RECEIPT_SCOPE_NOTES: readonly string[] = Object.freeze([
   'ftlock (coordination lease entity) is not enumerated: it holds no evidence and is held by the deletion itself while it runs.',
   'Keys outside every registered family and legacy pattern cannot be discovered by prefix and are not covered.',
   'First-run and installation-marker keys are outside the deletion tool by an earlier decision (see the storage registry); the backbone sentinel and scheduler-lock keys hold no evidence and are likewise outside it.',
+  'The pre-R77 collection prefix t/ cannot hold a record (the platform refuses its keys) and is listed best-effort. A record written to an undeclared key (observed by the storage write guard) caps the deletion at IDENTIFIED: it cannot be enumerated.',
   'Legacy status, ledger, audit-snapshot, installation-id, verify-audit, governance-action, drift-acknowledgement, baseline, attestation, job, phase 4 timeline, phase 6 snapshot and status-snapshot keys are deleted with the evidence (R77 storage registry rows). Tenant-first phase 6 keys are discovered only under this installation\'s own tenant tokens (cloud id, installation id); records an earlier app version stored under another token cannot be discovered by prefix and are not covered.',
 ]);
 

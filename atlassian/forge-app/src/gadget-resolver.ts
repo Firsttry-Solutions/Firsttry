@@ -29,6 +29,7 @@
 
 import { computeSnapshotIntegrityHash } from './shared/snapshotIntegrity';
 import { HASH_VERSION_V2 } from './shared/canonicalV2';
+import './infra/storageWriteGuard.install';   // R77: persistent-write guard
 import { resolveTenantIdentity } from './core/tenant_identity';
 import { classifyFirstRun } from './status/firstRunPhase';
 
