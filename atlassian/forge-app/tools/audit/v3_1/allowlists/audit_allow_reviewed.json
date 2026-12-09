@@ -76,6 +76,14 @@
   {
    "file": "src/infra/enterprise/changesService.ts",
    "reason": "an unreadable or expired run is reported by every caller as BASELINE_NOT_READABLE or RUN_NOT_READABLE and is never compared"
+  },
+  {
+   "file": "src/infra/enterprise/accessIntelService.ts",
+   "reason": "an unreadable run is returned to the caller as NOT_COMPARABLE with reason RUN_NOT_READABLE and is never compared"
+  },
+  {
+   "file": "src/infra/enterprise/accessIntelService.ts",
+   "reason": "an unreadable run is counted in the unreadable total and reported by the caller, never silently dropped"
   }
  ]
 }

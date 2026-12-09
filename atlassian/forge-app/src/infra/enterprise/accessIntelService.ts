@@ -108,7 +108,12 @@ export async function compareAccessRuns(kv: KvStore, req: { fromRunId: string | 
   if (req.fromRunId && req.toRunId) { older = deep.find((x) => x.runId === req.fromRunId); newer = deep.find((x) => x.runId === req.toRunId); if (!older || !newer) return { status: 'RUN_NOT_FOUND' as const, reason: !older ? 'FROM_RUN_NOT_RETAINED_OR_NOT_DEEP' : 'TO_RUN_NOT_RETAINED_OR_NOT_DEEP', runs: runList, historyTruncated: truncated }; if (older.collectedAtUtc >= newer.collectedAtUtc) return { status: 'RANGE_INVALID' as const, reason: 'FROM_MUST_BE_OLDER_THAN_TO', runs: runList, historyTruncated: truncated }; }
   else { newer = deep[0]; older = deep.find((x, i) => i > 0 && x.context === newer!.context); if (!older) return { status: 'NOT_AVAILABLE' as const, reason: 'NO_COMPARABLE_CONTEXT', runs: runList, historyTruncated: truncated }; }
   void probes;
-  const read = async (id: string) => { try { return await deepDescriptor(kv, id, nowIso); } catch { return null; } };
+  const read = async (id: string) => {
+    try { return await deepDescriptor(kv, id, nowIso); } catch {
+      // AUDIT-ALLOW: an unreadable run is returned to the caller as NOT_COMPARABLE with reason RUN_NOT_READABLE and is never compared
+      return null;
+    }
+  };
   const a = await read(older.runId), b = await read(newer.runId);
   const from = { runId: older.runId, collectedAtUtc: older.collectedAtUtc }, to = { runId: newer.runId, collectedAtUtc: newer.collectedAtUtc };
   if (!a || !b) return { status: 'NOT_COMPARABLE' as const, reason: 'RUN_NOT_READABLE', from, to, runs: runList, historyTruncated: truncated };
@@ -135,7 +140,10 @@ async function accountCountsOf(kv: KvStore, p: OkProbe): Promise<{ state: RunPoi
       for (const a of env.items) { const t = a.accountType === 'atlassian' || a.accountType === 'customer' || a.accountType === 'app' ? a.accountType : 'other'; byType[t]++; total++; if (a.active === true) { activeByType[t]++; active++; } }
     }
     const st = String(m.coverage.state); return { state: st === 'COMPLETE' ? 'COMPLETE' : st === 'PARTIAL' ? 'PARTIAL' : 'UNKNOWN', counts: { total, active, inactive: total - active, byType, activeByType } };
-  } catch { return null; }
+  } catch {
+    // AUDIT-ALLOW: an unreadable run is counted in the unreadable total and reported by the caller, never silently dropped
+    return null;
+  }
 }
 export async function utilisationReview(kv: KvStore) {
   const { probes, truncated } = await newestCommittedRuns(kv, MAX_SERIES, { exhaustive: true });
