@@ -16,7 +16,7 @@ describe('candidate_binding canonical form', () => {
     const b = bind({ manifestPath: `${root}/manifest.yml`, environment: 'staging', appSha: 'a'.repeat(40) });
     expect(b.digestScheme).toBe(DIGEST_SCHEME);
     const { digestScheme, ...legacy } = b;
-    const bad = verifyBinding({ ...legacy, bindingDigest: 'f'.repeat(64) }, { manifestPath: `${root}/manifest.yml` });
+    const bad = verifyBinding({ ...legacy, bindingDigest: 'f'.repeat(64) }, { manifestPath: `${root}/manifest.yml`, expectEnvironment: 'staging', expectAppSha: 'a'.repeat(40) });
     expect(bad).toEqual(expect.arrayContaining(['digestScheme', 'bindingDigest']));
   });
   it('the forgeSdk versions are inside the digest: changing them changes bindingDigest', () => {
