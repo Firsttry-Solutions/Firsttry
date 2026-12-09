@@ -221,6 +221,7 @@ export const DELETION_COVERAGE: readonly DeletionCoverageRow[] = Object.freeze([
   existing('ft:snapshot:index:v1', 'EXACT'),
   existing('ft:snapshot:seed:v1', 'EXACT'),
   existing('ft:chain:v2:head', 'EXACT'),
+  existing('snapshot:meta:', 'PREFIX'),   // HARDEN/QA3: ensureFirstSnapshot's per-tenant metadata
   existing('phase2.config.webhooks', 'EXACT'),   // HARDEN: customer-entered webhook URLs (legacy monitoring config) must not survive delete-all
   ...(Object.keys(KEY_FAMILIES) as KeyFamilyId[]).map((id): DeletionCoverageRow => ({
     pattern: KEY_FAMILIES[id].prefix, match: 'PREFIX', source: 'LANE1_GOVERNANCE', familyId: id, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: DELETION_TOOL_WIRED_FAMILIES.includes(id), coveredByPurePlanner: true,

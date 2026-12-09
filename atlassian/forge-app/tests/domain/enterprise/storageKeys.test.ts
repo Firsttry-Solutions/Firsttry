@@ -144,7 +144,7 @@ describe('deletion-coverage table (declaration only; the deletion tool is unchan
     }
   });
   it('has no row for a prefix that is not a registered family or an existing evidence family, and no duplicates', () => {
-    const known = new Set<string>([...FAMILY_IDS.map(i => KEY_FAMILIES[i].prefix), SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX]);
+    const known = new Set<string>([...FAMILY_IDS.map(i => KEY_FAMILIES[i].prefix), SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX, 'snapshot:meta:']);   // snapshot:meta: = ensureFirstSnapshot per-tenant metadata (deleted with the evidence)
     const seen = new Set<string>();
     for (const r of DELETION_COVERAGE) {
       const id = `${r.match}:${r.pattern}`;

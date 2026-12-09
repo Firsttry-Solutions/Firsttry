@@ -54,7 +54,9 @@ const settleMs = (): number => { const v = Number(process.env.FT_DELETION_SETTLE
 export { DELETE_JOB_KEY };
 const TOKEN_MS = 10 * 60_000;
 export const POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', 'phase2.config.webhooks'] as const;
-const PREFIXES = [SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX] as const;
+/** `snapshot:meta:` (ensureFirstSnapshot's per-tenant first-snapshot metadata) is listed and deleted with the evidence: it is derived from customer data and must not survive delete-all. */
+export const LEGACY_META_PREFIX = 'snapshot:meta:';
+const PREFIXES = [SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX, LEGACY_META_PREFIX] as const;
 export const BATCH_KEYS = 100;       // at most this many records are deleted per invocation
 const PAGE = 25;                      // records per delete batch
 const BUDGET_MS = 12_000;             // wall-clock budget per invocation
