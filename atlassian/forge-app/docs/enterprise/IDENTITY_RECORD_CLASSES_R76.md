@@ -51,3 +51,8 @@ Campaign priority index, history pages/index, collection and publication queue p
 | Campaign creation fingerprint | unkeyed hash over pseudonyms | unmigrated |
 
 Limit of the DECISION migration: a decision carries no commitment in its hashed payload and its envelope `actor` is outside the content hash, so a v1 link cannot be authenticated before migration. Migration accepts a link only when it is self-consistent, names the record and agrees with the envelope actor, then seals it (mac over installation, record, content hash, actor, nonce, purpose; subject key). This protects the link afterwards; it is not proof that the v1 link was authentic before. Erasure tombstones the slot (`<recordId>.act`), unattributes the record and destroys the subject key; a tombstone is never re-linked. A v1-only link is reported UNVERIFIED with the identity withheld.
+
+### R77 phase 2 family status (one family per commit)
+| Family | Hashed commitment exists to authenticate the v1 link before migration? | Migration |
+|---|---|---|
+| APPROVAL (`apr`) | No: the payload carries no attribution commitment; envelope actor is outside the hash | enabled (slot `act`, cursor `mig2.apr`) |
