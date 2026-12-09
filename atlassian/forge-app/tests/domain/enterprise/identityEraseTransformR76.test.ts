@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createCampaignService } from '../../../src/domain/enterprise/campaigns/service';
 import { CampaignKvDouble } from '../../__mocks__/campaign-kv';
 import { VERIFIER, TestClock, StubDecisions, adminCtx, reviewerCtx, fixtureClock, mkDescriptor, ALL_SCOPE, TEMPLATE, PERIOD, REV1, REV2, APP1 } from '../../__mocks__/campaign-fixtures';
-import { toLegacyCampaign, toLegacyItem } from '../../support/legacyV1';
+import { toLegacyCampaign, toLegacyItem } from '../../support/legacyV1.mts';
 import { attributionRig } from '../../support/attributionRig.mts';
 import { eraseActorEverywhere, scanActorPopulation, scrubExlValue } from '../../../src/infra/enterprise/remediationActorErasure';
 import { classStatesOf } from '../../../src/infra/enterprise/identityErasureService';

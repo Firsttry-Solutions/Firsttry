@@ -6,7 +6,7 @@ import { resolveApprovers } from '../../../../src/domain/enterprise/campaigns/at
 import { CampaignKvDouble } from '../../../__mocks__/campaign-kv';
 import { VERIFIER, TestClock, StubDecisions, adminCtx, fixtureClock, mkDescriptor, ALL_SCOPE, TEMPLATE, PERIOD, REV1, REV2, APP1 } from '../../../__mocks__/campaign-fixtures';
 import { attributionRig } from '../../../support/attributionRig.mts';
-import { toLegacyCampaign, toLegacyItem } from '../../../support/legacyV1';
+import { toLegacyCampaign, toLegacyItem } from '../../../support/legacyV1.mts';
 
 const PSEUDO = /ap1_[0-9a-f]{16}/;
 type Over = { identity?: boolean; writer?: 'ok' | 'none' | 'throws' };

@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { createCampaignService } from '../../../../src/domain/enterprise/campaigns/service';
 import { CampaignKvDouble } from '../../../__mocks__/campaign-kv';
 import { VERIFIER, TestClock, StubDecisions, adminCtx, reviewerCtx, fixtureClock, mkDescriptor, ALL_SCOPE, TEMPLATE, PERIOD, ADMIN, REV1, REV2, APP1, T0_MS } from '../../../__mocks__/campaign-fixtures';
-import { toLegacyCampaign } from '../../../support/legacyV1';
+import { toLegacyCampaign } from '../../../support/legacyV1.mts';
 import { attributionRig } from '../../../support/attributionRig.mts';
 import { recordKey } from '../../../../src/domain/enterprise/storageKeys';
 import { resolveApprovers, resolveAssignee } from '../../../../src/domain/enterprise/campaigns/attributionView';
