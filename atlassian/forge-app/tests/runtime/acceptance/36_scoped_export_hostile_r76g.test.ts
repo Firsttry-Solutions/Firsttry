@@ -34,7 +34,7 @@ describe('scoped export: a delegate never receives the unrestricted pack', () =>
     const m0 = s.a.rt.world.meter; const jira0 = m0.jira.calls, push0 = m0.queue.pushes, w0 = m0.writeOps().length;
     const out = await s.pull({ license: LICENSE.undefined });   // never licensed: free floor
     expect(out.open, JSON.stringify(out.open).slice(0, 200)).toMatchObject({ ok: true }); expect(out.plan.packFormat).toBe('SCOPED_EXTRACT_1');
-    expect(Object.keys(out.files!).sort()).toEqual(['README.txt', 'coverage-manifest.json', 'scoped-extract.json']);
+    expect(Object.keys(out.files!).sort()).toEqual(['README.txt', 'coverage-manifest.json', 'coverage-signature.json', 'scoped-extract.json']);
     expect(section(out.files!, 'snapshotEvidence')).toMatchObject({ status: 'ABSENT', reason: 'CLASS_NOT_IN_SCOPE', recordCount: null });
     expect(section(out.files!, 'remediation')).toMatchObject({ status: 'ABSENT', reason: 'CLASS_NOT_IN_SCOPE' });
     expect(section(out.files!, 'remediationHistory')).toMatchObject({ status: 'ABSENT', reason: 'CLASS_NOT_IN_SCOPE' });
@@ -63,7 +63,7 @@ describe('scoped export: a delegate never receives the unrestricted pack', () =>
     const b = await s.asAuditor('ft_auditorExportOpen_v1', { runRef: 'job-another-run-0002' });
     expect(a).toMatchObject({ ok: false, code: 'EXPORT_SOURCE_UNAVAILABLE' }); expect({ ...a, generatedAtUtc: 0 }).toEqual({ ...b, generatedAtUtc: 0 });
     const ok = await s.asAuditor('ft_auditorExportOpen_v1', { runRef: s.runRef });
-    expect(ok.data.files.map((f: any) => f.path)).toEqual(['README.txt', 'coverage-manifest.json', 'scoped-extract.json']);
+    expect(ok.data.files.map((f: any) => f.path)).toEqual(['README.txt', 'coverage-manifest.json', 'coverage-signature.json', 'scoped-extract.json']);
     expect(JSON.stringify(ok)).not.toMatch(/ap1_|SYN_|evidence\.json|verify\.mjs|datasets\//);
     expect(await s.asAuditor('ft_auditorExportOpen_v1', { runRef: s.runRef, extra: 1 })).toMatchObject({ ok: false });
   }, 120000);

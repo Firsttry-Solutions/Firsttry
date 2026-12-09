@@ -37,14 +37,17 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'domain/enterprise/publication.ts': 1,
   'gadget-resolver.ts': 1,
   'governance/hashChain.ts': 8,
+  'infra/enterprise/ackNoteRedaction.ts': 1,   // POLICY_VERSION keys (ack entries), ttlFor('POLICY_VERSION')
   'infra/enterprise/actorLinkStore.ts': 1,
   'infra/enterprise/attributionMigrationService.ts': 1,
   'infra/enterprise/attributionStore.ts': 3,
   'infra/enterprise/autoVerificationStep.ts': 3,
   'infra/enterprise/campaignKv.ts': 1,
+  'infra/enterprise/changesService.ts': 2,   // policyVersionKey (baseline, acknowledgement): registered POLICY_VERSION family
   'infra/enterprise/collectionEvaluation.ts': 1,
   'infra/enterprise/collectionExecutor.ts': 3,
   'infra/enterprise/customerVerificationPolicy.ts': 1,
+  'infra/enterprise/decisionLinkMigrationService.ts': 1,   // migration cursor, ACTOR_LINK family
   'infra/enterprise/deletionManifest.ts': 2,
   'infra/enterprise/forgeKvs.ts': 1,
   'infra/enterprise/freeTextRedactionService.ts': 1,
@@ -56,7 +59,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'infra/enterprise/priorityIndexBackfillStep.ts': 1,
   'infra/enterprise/pumpMaintenance.ts': 1,
   'infra/enterprise/pumpStatus.ts': 1,
-  'infra/enterprise/remediationActorErasure.ts': 1,
+  'infra/enterprise/remediationActorErasure.ts': 2,
   'infra/enterprise/scheduleRuntime.ts': 3,
   'infra/enterprise/systemGovernanceSteps.ts': 1,
   'infra/retention.ts': 1,

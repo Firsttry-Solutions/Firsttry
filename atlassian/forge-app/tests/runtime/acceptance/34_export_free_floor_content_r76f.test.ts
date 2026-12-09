@@ -180,7 +180,7 @@ describe('what the lapsed pack actually contains (compared with the seeded store
     const names = Object.keys(files);
     for (const required of ['README.txt', 'coverage.csv', 'enterprise.json', 'evidence.json', 'findings.csv', 'manifest.json', 'project_access.csv', 'group_project_access.csv', 'report.pdf', 'verify.mjs']) expect(names, required).toContain(required);
     expect(names.some((n) => /^datasets\/[a-z_]+\/manifest\.json$/.test(n))).toBe(true); expect(names.some((n) => /^datasets\/[a-z_]+\/chunks\/\d{4}\.json$/.test(n))).toBe(true);
-    const m = JSON.parse(files['manifest.json'].toString()); expect(m).toMatchObject({ format: 'firsttry-evidence-pack', formatVersion: 5 });
+    const m = JSON.parse(files['manifest.json'].toString()); expect(m).toMatchObject({ format: 'firsttry-evidence-pack', formatVersion: 6 });
     for (const f of m.files) { expect(files[f.path], f.path).toBeTruthy(); expect(sha256(files[f.path])).toBe(f.sha256); expect(files[f.path].length).toBe(f.bytes); }
     expect(m.enterpriseCanonicalSha256).toBe(sha256(packCanon(ent)));
   });

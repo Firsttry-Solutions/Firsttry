@@ -88,6 +88,14 @@
   {
    "file": "src/resolvers/enterprise/modules/collection.ts",
    "reason": "a failed read of the newest committed run leaves the preflight on the scheduled-run status already computed above; no run is claimed"
+  },
+  {
+   "file": "src/infra/enterprise/decisionLinkMigrationService.ts",
+   "reason": "an unreadable binding key is treated as absent; the caller then calls getOrCreate and returns SKIP:BINDING_KEY_UNAVAILABLE on failure"
+  },
+  {
+   "file": "src/infra/enterprise/policyUpgradeService.ts",
+   "reason": "a malformed stored decision cell is not a decision record; the same null is returned for an invalid or mismatching record (no decision found)"
   }
  ]
 }

@@ -16,6 +16,13 @@ import { VERIFICATION_POLICY_ID } from '../../domain/enterprise/verificationPoli
 import { ACT_SLOT, HIST_PURPOSE, ATTRIBUTION_BINDING_ID, SEALING_BASIS, actCtx, v1RecordLinkMatches, verifyBoundRecordActor, type MigrationReport } from '../../domain/enterprise/attributionMigration';
 import type { ActorLinkStore } from './actorLinkStore';
 import type { BindingKeyStore, SlotLinkStore } from './attributionStore';
+/** A binding-key read that fails is treated as "no key yet": every caller then calls getOrCreate, and a failure there is returned as SKIP:BINDING_KEY_UNAVAILABLE. */
+async function peekKey<K>(keys: { get(ref: string): Promise<K | null | undefined> }, ref: string): Promise<K | null> {
+  try { return (await keys.get(ref)) ?? null; } catch {
+    // AUDIT-ALLOW: an unreadable binding key is treated as absent; the caller then calls getOrCreate and returns SKIP:BINDING_KEY_UNAVAILABLE on failure
+    return null;
+  }
+}
 
 export interface DecisionMigrationPorts {
   readonly store: GovernanceStore; readonly kv: KvStore; readonly links: ActorLinkStore; readonly slots: SlotLinkStore; readonly keys: BindingKeyStore;
@@ -59,7 +66,7 @@ async function migrateOne(p: DecisionMigrationPorts, kind: RecordKind, id: strin
   const b = bound as BoundLink | null;
   if (v1 === null) return b !== null ? 'ALREADY_BOUND' : 'SKIP:V1_LINK_UNREADABLE';
   const m = v1RecordLinkMatches(v1, rec); if (!('link' in m)) return `SKIP:${m.code}`;
-  let key = await p.keys.get(m.link.actorRef).catch(() => null);
+  let key = await peekKey(p.keys, m.link.actorRef);
   if (b !== null) {
     if (b.actorRef !== m.link.actorRef || b.nonce !== m.link.nonce || b.purpose !== HIST_PURPOSE) return 'SKIP:BOUND_LINK_INVALID';
     if (b.mac !== null) { if (verifyBoundRecordActor(ctx, rec.contentHash, b, key).state !== 'ATTRIBUTED') return 'SKIP:BOUND_LINK_INVALID'; await p.links.erase(id); await p.afterStep?.('V1_DISPOSED'); return 'ALREADY_BOUND'; }
@@ -145,7 +152,7 @@ async function migrateChangeLink(p: PolicyChangeMigrationPorts, id: string): Pro
   if (v1 === null) return bound !== null ? 'ALREADY_BOUND' : 'SKIP:V1_LINK_UNREADABLE';
   if (v1.recordId !== id) return 'SKIP:LINK_FOR_OTHER_RECORD';
   const ver = await versionOfChangeLink(p.kv, id); if (ver === null) return 'SKIP:VERSION_ABSENT';   // an orphan (interrupted propose) or expired version: nothing to seal it to
-  const ctx = actCtx(p.scopeDigest, id); const b = bound as BoundLink | null; let key = await p.keys.get(v1.actorRef).catch(() => null);
+  const ctx = actCtx(p.scopeDigest, id); const b = bound as BoundLink | null; let key = await peekKey(p.keys, v1.actorRef);
   if (b !== null) {
     if (b.actorRef !== v1.actorRef || b.nonce !== v1.nonce || b.purpose !== HIST_PURPOSE) return 'SKIP:BOUND_LINK_INVALID';
     if (b.mac !== null) { if (verifyBoundRecordActor(ctx, ver.contentHash, b, key).state !== 'ATTRIBUTED') return 'SKIP:BOUND_LINK_INVALID'; await p.links.erase(id); await p.afterStep?.('V1_DISPOSED'); return 'ALREADY_BOUND'; }
