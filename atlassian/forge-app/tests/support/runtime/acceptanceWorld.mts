@@ -22,6 +22,7 @@ import type { SecretPort } from '../../../src/infra/enterprise/installSecret';
 import { createInMemoryKeyHistoryStore, type KeyHistoryStore } from '../../../src/infra/enterprise/keyHistoryStore';
 import { createInMemoryAuditRetentionStore } from '../../../src/infra/enterprise/auditRetentionStore';
 import { auditRetentionModule } from '../../../src/resolvers/enterprise/modules/auditRetention';
+import { signingKeysModule } from '../../../src/resolvers/enterprise/modules/signingKeys';
 import { createInMemoryAuditorStore } from '../../../src/infra/enterprise/auditorGrantStore';
 import { createAuditorAccessModule } from '../../../src/resolvers/enterprise/modules/auditorAccess';
 import { InMemoryGovernanceStore } from '../../../src/domain/enterprise/decisions';
@@ -57,6 +58,7 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   if (consentStore) modules.push(declareWiring(privacyModule));
   if (o.auditors) modules.push(declareWiring(createAuditorAccessModule()));
   if (o.auditRetention) modules.push(declareWiring(auditRetentionModule));
+  modules.push(declareWiring(signingKeysModule));   // R76H: read-only signing key view
   const defs: Record<string, (r: unknown) => Promise<any>> = {};
   const errors: Array<{ key: string; stage: string; error: unknown }> = [];
   const keys = registerEnterpriseModules({ define: (k, f) => { defs[k] = f as never; } }, modules, deps, { onError: (key: string, stage: string, error: unknown) => { errors.push({ key, stage, error }); } } as never);

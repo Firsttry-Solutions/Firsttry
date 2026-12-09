@@ -18,7 +18,7 @@ import { updateKeyHistory, type KeyHistoryStore } from './keyHistoryStore';
 import type { SecretPort } from './installSecret';
 import type { RandomPort } from './sealer';
 import type { AuditStore } from './auditStore';
-import { signingKeyInfo } from '../../domain/enterprise/receiptSignature';
+import { signingKeyInfo, displayFingerprint, type SigningKeyInfo } from '../../domain/enterprise/receiptSignature';
 import type { SigningEnvironment } from '../../domain/enterprise/signingEnvironment';
 import type { ChainSegmentInput } from '../../domain/enterprise/reporting/packCoverage';
 import { GENESIS_PREVIOUS_HASH } from '../../domain/enterprise/reporting/packCoverage';
@@ -37,6 +37,8 @@ export interface PackCoverageWiring {
   readonly nowMs: () => number;
   /** R76H: deployment label of the signing key (ENTERPRISE_SIGNING_ENVIRONMENT). null/absent with the flag ON: the export is the explicit UNSIGNED format 6 (SIGNING_ENVIRONMENT_UNSET); no key is loaded or created. */
   readonly signingEnvironment?: () => SigningEnvironment | null;
+  /** R76H: true when the key is the owner-provisioned seed (encrypted variable) and not an app-generated one: shown to the administrator so the fingerprint can be compared with the published list. */
+  readonly provisioned?: () => boolean;
   /** R76H: the live (unexpired) chain entries in index order (src/governance/hashChain listLiveChainEntries; injected so this module has no Forge import). Absent: the chain segment is declared ABSENT. */
   readonly chainEntries?: (nowMs: number) => Promise<ReadonlyArray<{ chainIndex: number; previousHash: string; snapshotHash: string; chainHash: string }>>;
 }
@@ -112,3 +114,26 @@ export function createPackCoverageDeps(w: PackCoverageWiring, installationId: st
   };
 }
 export { signingKeyInfo };
+
+/** R76H: what an administrator may see about signing: PUBLIC data only (key id, fingerprint, environment, generation, public history). Never a seed, never an error text from storage. Creates nothing. */
+export type SigningState = 'SIGNING_OFF' | 'ENVIRONMENT_UNSET' | 'NO_KEY_YET' | 'KEY_UNREADABLE' | 'READY';
+export interface SigningKeyView {
+  readonly state: SigningState;
+  readonly flagEnabled: boolean;
+  readonly environment: SigningEnvironment | null;
+  readonly activeKey: { readonly keyId: string; readonly fingerprint: string; readonly fingerprintDisplay: string; readonly generation: number; readonly algorithm: 'Ed25519'; readonly provisioning: 'OWNER_PROVISIONED' | 'APP_GENERATED' } | null;
+  readonly history: ReadonlyArray<{ readonly keyId: string; readonly fingerprint: string; readonly generation: number; readonly environment: SigningEnvironment | null; readonly activatedAtUtc: string; readonly retiredAtUtc: string | null; readonly revokedAtUtc: string | null; readonly revocationReason: string | null; readonly revocationStrict: boolean }> | null;
+  readonly historyReadable: boolean;
+}
+export function createSigningKeyView(w: PackCoverageWiring): () => Promise<SigningKeyView> {
+  return async () => {
+    const enabled = w.enabled(); const environment = w.signingEnvironment ? w.signingEnvironment() : null;
+    const keys = w.secrets ? createReceiptKeyStore(w.secrets, w.random) : null;
+    let info: SigningKeyInfo | null = null; let unreadable = false;
+    if (keys) { info = await keys.info().catch(() => null); unreadable = keys.readError() !== null; }
+    let history: SigningKeyView['history'] = null; let historyReadable = false;
+    if (w.keyHistory) { try { const r = await w.keyHistory.read(); history = r.keys.map((k) => ({ keyId: k.keyId, fingerprint: k.fingerprint, generation: k.generation, environment: k.environment ?? null, activatedAtUtc: k.activatedAtUtc, retiredAtUtc: k.retiredAtUtc, revokedAtUtc: k.revokedAtUtc, revocationReason: k.revocationReason, revocationStrict: k.revocationStrict })); historyReadable = true; } catch { history = null; } }
+    const state: SigningState = !enabled ? 'SIGNING_OFF' : !environment ? 'ENVIRONMENT_UNSET' : unreadable ? 'KEY_UNREADABLE' : !info ? 'NO_KEY_YET' : 'READY';
+    return { state, flagEnabled: enabled, environment, activeKey: info ? { keyId: info.keyId, fingerprint: info.fingerprint, fingerprintDisplay: displayFingerprint(info.fingerprint), generation: info.generation, algorithm: 'Ed25519', provisioning: w.provisioned && w.provisioned() ? 'OWNER_PROVISIONED' : 'APP_GENERATED' } : null, history, historyReadable };
+  };
+}

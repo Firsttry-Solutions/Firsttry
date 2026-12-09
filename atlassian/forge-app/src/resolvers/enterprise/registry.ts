@@ -69,6 +69,8 @@ export interface EnterpriseDeps {
   readonly attribution?: (installationId: string) => import('../../domain/enterprise/campaigns/attributionView').AttributionWriter | null;
   /** R76G: composition of the format 6 coverage deps (installation digest, scope, signing key, pinned heads) of ONE installation. Absent or returning undefined: the export stays the disclosed format 5 (the ENTERPRISE_SIGNED_EXPORT flag is OFF by default). */
   readonly packCoverage?: (installationId: string | null, scope: import('../../domain/enterprise/reporting/packCoverage').ScopeDeclaration) => import('../../infra/enterprise/exportSource').PackCoverageDeps | undefined;
+  /** R76H: public signing-key view for an administrator (key id, fingerprint, environment, public key history); creates nothing, returns no secret. */
+  readonly signingKeys?: () => Promise<import('../../infra/enterprise/packCoverageWiring').SigningKeyView>;
   readonly clock: Clock;
   /** Provides the keyed-hash sealer for AuthContext sealing; called ONCE per invocation (a fresh per-invocation key); the secret stays behind this provider. */
   readonly sealer: () => AuthSealer;

@@ -32,7 +32,7 @@ const ROUTINE_READ_KEYS: readonly string[] = Object.freeze([
   'ft_getEvaluationPolicy_v1', 'ft_getExceptionRegister_v1', 'ft_getExceptionsView_v1', 'ft_getFirstRunGuide_v1',
   'ft_getGovernanceDashboard_v1', 'ft_getHealthQueue_v1', 'ft_getHygieneView_v1', 'ft_getInventorySnapshot_v1',
   'ft_getItemStatus_v1', 'ft_getLicenceCandidates_v1', 'ft_getOutcomeEvidenceRow_v1', 'ft_getPolicyUpgradeNotice_v1',
-  'ft_getPolicyUpgradePreview_v1', 'ft_getProjectReview_v1', 'ft_getReviewViews_v1', 'ft_getSharingInventory_v1',
+  'ft_getPolicyUpgradePreview_v1', 'ft_getProjectReview_v1', 'ft_getReviewViews_v1', 'ft_getSharingInventory_v1', 'ft_getSigningKeys_v1',
   'ft_getSupportDetails_v1', 'ft_getVerificationPolicy_v1', 'ft_identityConsentGet_v1', 'ft_listGovernanceAudit_v1',
   'ft_listGovernanceCampaigns_v1', 'ft_listGovernanceDecisions_v1', 'ft_listGovernanceExceptions_v1', 'ft_listGovernanceRemediation_v1',
   'ft_listGovernanceRisks_v1', 'ft_listInventorySnapshots_v1', 'ft_listPolicyVersions_v1', 'ft_listRemediation_v1',

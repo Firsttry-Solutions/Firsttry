@@ -364,9 +364,13 @@
       {
         "name": "audit-retention",
         "keyCount": 1
+      },
+      {
+        "name": "signing-keys",
+        "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 110,
+    "enterpriseKeyCount": 111,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -501,6 +505,7 @@
       "ft_getReviewReport_v1",
       "ft_getReviewViews_v1",
       "ft_getSharingInventory_v1",
+      "ft_getSigningKeys_v1",
       "ft_getSupportDetails_v1",
       "ft_getVerificationPolicy_v1",
       "ft_identityConsentGet_v1",
@@ -576,10 +581,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 194,
+      "srcDomainFiles": 195,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 450,
+    "bundleSize": 454,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
