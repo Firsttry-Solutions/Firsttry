@@ -200,7 +200,7 @@ export function createAuditorAccessModule(): EnterpriseResolverModule {
     const cov = deps.packCoverage ? deps.packCoverage(grant.tenantId, scope) : undefined;
     if (cov) {
       let material: { seedHex: string; generation: number } | null = null; try { material = cov.signingMaterial ? await cov.signingMaterial() : null; } catch { material = null; }
-      extract = { ...extract, files: signScopedFiles(extract.files, extract.manifest.scopeDigest, { installationDigest: cov.installationDigest, material, unsignedReason: 'SIGNING_KEY_UNAVAILABLE' }) };
+      extract = { ...extract, files: signScopedFiles(extract.files, extract.manifest.scopeDigest, { installationDigest: cov.installationDigest, material, unsignedReason: cov.unsignedReason ?? 'SIGNING_KEY_UNAVAILABLE', ...(cov.signingEnvironment ? { environment: cov.signingEnvironment } : {}) }) };
       if (material && cov.onKeyUse) { await Promise.resolve(cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation))).catch(() => false); }   // the key-history record is best effort; the signature itself stays valid and the export proceeds
     }
     const planned = planScopedExtract(extract);

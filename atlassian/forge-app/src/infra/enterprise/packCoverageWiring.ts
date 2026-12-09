@@ -19,6 +19,9 @@ import type { SecretPort } from './installSecret';
 import type { RandomPort } from './sealer';
 import type { AuditStore } from './auditStore';
 import { signingKeyInfo } from '../../domain/enterprise/receiptSignature';
+import type { SigningEnvironment } from '../../domain/enterprise/signingEnvironment';
+import type { ChainSegmentInput } from '../../domain/enterprise/reporting/packCoverage';
+import { GENESIS_PREVIOUS_HASH } from '../../domain/enterprise/reporting/packCoverage';
 
 export const SIGNED_EXPORT_FLAG = 'ENTERPRISE_SIGNED_EXPORT';
 /** Default OFF: anything but the exact value ON is OFF. */
@@ -32,6 +35,10 @@ export interface PackCoverageWiring {
   readonly audit?: Pick<AuditStore, 'head' | 'headAsOf' | 'pendingCountOrNull'>;
   readonly keyHistory?: KeyHistoryStore;
   readonly nowMs: () => number;
+  /** R76H: deployment label of the signing key (ENTERPRISE_SIGNING_ENVIRONMENT). null/absent with the flag ON: the export is the explicit UNSIGNED format 6 (SIGNING_ENVIRONMENT_UNSET); no key is loaded or created. */
+  readonly signingEnvironment?: () => SigningEnvironment | null;
+  /** R76H: the live (unexpired) chain entries in index order (src/governance/hashChain listLiveChainEntries; injected so this module has no Forge import). Absent: the chain segment is declared ABSENT. */
+  readonly chainEntries?: (nowMs: number) => Promise<ReadonlyArray<{ chainIndex: number; previousHash: string; snapshotHash: string; chainHash: string }>>;
 }
 
 export const ADMIN_SCOPE_DECLARATION: ScopeDeclaration = Object.freeze({ classes: Object.freeze(['SNAPSHOTS', 'PACKS', 'AUDIT_HISTORY', 'REMEDIATION_HISTORY']) as readonly string[], projectIds: 'ALL', campaignIds: 'ALL', viewerRestricted: false, delegationRef: null });
@@ -64,16 +71,44 @@ export function packHeadsReader(w: Pick<PackCoverageWiring, 'kv' | 'audit'>): (c
   };
 }
 
+/** Max entries of a chain segment (the pack validator limit). */
+export const CHAIN_SEGMENT_MAX = 1000;
+/**
+ * R76H: the REAL chain segment of an owner pack: the contiguous live chain entries up to AND INCLUDING the entry the run is linked to (immutable once appended, so the segment cannot change between plan and page).
+ * Hash-only entries (the chain stores hashes, not payloads): the verifier checks sequence, predecessor links, declared head/count/root and that the chain link is inside it; the link entry itself is recomputed
+ * from the anchor of the pack. At most CHAIN_SEGMENT_MAX entries: a longer chain is cut at its OLD end (`startsAtGenesis` false: TRUNCATED_BEFORE_FIRST_ENTRY, disclosed). Entries older than the 90-day chain retention
+ * are gone: the first live entry then has a non-genesis predecessor and `startsAtGenesis` is false. null = the link entry is not (or no longer) in the live chain, or the chain is not contiguous: the section is declared ABSENT.
+ */
+export function chainSegmentReader(w: Pick<PackCoverageWiring, 'chainEntries' | 'nowMs'>): ((link: { chainIndex: number; entryHash: string }) => Promise<ChainSegmentInput | null>) | undefined {
+  const read = w.chainEntries; if (!read) return undefined;
+  return async (link) => {
+    let live: ReadonlyArray<{ chainIndex: number; previousHash: string; snapshotHash: string; chainHash: string }>;
+    try { live = await read(w.nowMs()); } catch { return null; }
+    const sorted = [...live].sort((a, b) => a.chainIndex - b.chainIndex);
+    const at = sorted.findIndex((e) => e.chainIndex === link.chainIndex && e.chainHash === link.entryHash);
+    if (at < 0) return null;
+    const upTo = sorted.slice(0, at + 1);
+    for (let i = 1; i < upTo.length; i++) if (upTo[i].chainIndex !== upTo[i - 1].chainIndex + 1 || upTo[i].previousHash !== upTo[i - 1].chainHash) return null;
+    const entries = upTo.slice(Math.max(0, upTo.length - CHAIN_SEGMENT_MAX)).map((e) => ({ chainIndex: e.chainIndex, previousHash: e.previousHash, snapshotHash: e.snapshotHash, chainHash: e.chainHash }));
+    const last = entries[entries.length - 1];
+    return { entries, declaredHeadIndex: last.chainIndex, declaredHeadHash: last.chainHash, declaredCount: entries.length, startsAtGenesis: entries[0].chainIndex === 0 && entries[0].previousHash === GENESIS_PREVIOUS_HASH };
+  };
+}
+
 export function createPackCoverageDeps(w: PackCoverageWiring, installationId: string | null, scope: ScopeDeclaration): PackCoverageDeps | undefined {
   if (!w.enabled()) return undefined;
   if (installationId === null) return undefined;
   let installationDigest: string; try { installationDigest = installationScopeDigest(installationId); } catch { return undefined; }
   const keys = w.secrets ? createReceiptKeyStore(w.secrets, w.random) : null;
+  const environment = w.signingEnvironment ? w.signingEnvironment() : null;
+  const seg = chainSegmentReader(w);
   return {
     installationDigest, scope,
     heads: packHeadsReader(w),
-    signingMaterial: async () => { if (!keys) return null; try { await keys.prepare(); return await keys.load(); } catch { return null; } },
-    ...(w.keyHistory ? { onKeyUse: async (info) => { const store = w.keyHistory as KeyHistoryStore; await updateKeyHistory(store, (r) => (r.keys.some((k) => k.keyId === info.keyId) ? r : recordActivation(r, info, new Date(w.nowMs()).toISOString()))); } } : {}),
+    ...(seg ? { chainSegment: seg } : {}),
+    ...(environment ? { signingEnvironment: environment } : { unsignedReason: 'SIGNING_ENVIRONMENT_UNSET' }),
+    signingMaterial: async () => { if (!keys || !environment) return null; try { await keys.prepare(); return await keys.load(); } catch { return null; } },   // no valid environment label: no key is loaded or created
+    ...(w.keyHistory ? { onKeyUse: async (info) => { const store = w.keyHistory as KeyHistoryStore; await updateKeyHistory(store, (r) => (r.keys.some((k) => k.keyId === info.keyId) ? r : recordActivation(r, info, new Date(w.nowMs()).toISOString(), environment ?? undefined))); } } : {}),
   };
 }
 export { signingKeyInfo };

@@ -18,6 +18,7 @@ import { EntityStore } from './entityStore';
 import { randomBytes } from 'crypto';
 import { lazy, type ForgePorts } from './deps';
 import { forgeRequestAtlassian } from './licenceForge';
+import { listLiveChainEntries } from '../../governance/hashChain';
 // @ts-ignore route() is exported from @forge/api but TS definitions may lag (same pattern as security/requireJiraAdmin.ts)
 const { route } = require('@forge/api') as typeof import('@forge/api');
 
@@ -33,6 +34,7 @@ export function forgePorts(): ForgePorts {
     keyHistory: lazy(() => createEntityKeyHistoryStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     installActorSecret: createInstallSecretProvider(forgeSecretPort(fencedKvs(kvs) as any), { bytes: (length: number) => Uint8Array.from(randomBytes(length)) }),   // consulted only when the customer has given identity-persistence consent (default OFF) or the pilot flag is ON
     attributionSecrets: forgeSecretPort(fencedKvs(kvs) as any),
+    chainEntries: (nowMs: number) => listLiveChainEntries(nowMs),   // R76H: the chain segment of the signed owner pack (read only)
     beginsWith: (prefix: string) => WhereConditions.beginsWith(prefix),
     requestMyPermissionsAsUser: () => (api as any).asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, { headers: { Accept: 'application/json' } }),
     random: { bytes: (length: number) => Uint8Array.from(randomBytes(length)) },

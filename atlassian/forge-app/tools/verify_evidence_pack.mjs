@@ -88,6 +88,7 @@ const HEX64 = /^[0-9a-f]{64}$/;
 const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const isUtc = (v) => typeof v === 'string' && UTC.test(v) && Number.isFinite(Date.parse(v));
 const chash = (v) => sha256(canonicalJson(v));
+export { canonicalJson, chash, sha256 };
 const manifestPath = (k) => `datasets/${k}/manifest.json`;
 const chunkPath = (k, i) => `datasets/${k}/chunks/${String(i).padStart(4, '0')}.json`;
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -656,6 +657,42 @@ function verifyCoverage(entries, manifest, ev, ent, out, fail) {
   if (out.expectInstallation && cm.scope.installationDigest !== out.expectInstallation) bad('WRONG_INSTALLATION', 'the pack was issued for a different installation than expected');
 }
 const normFp = (x) => String(x).replace(/\s+/g, '').toLowerCase();
+// ---- trusted key list (R76H): docs/trust/signing-keys/keys.json, schema ft.signing-key-list/1 ------------------------------------------------------------------
+// The list is the source for rotation, revocation and historical verification. It is PUBLIC data (key id, fingerprint, environment, validity, status). It authenticates nothing by itself: the customer must obtain it
+// (or the fingerprints in it) over a channel independent of the pack, and should pin the fingerprints in their own records. Entry: { keyId, algorithm: 'Ed25519', fingerprint, environment: staging|production,
+// validFromUtc, status: active|retired|revoked|not_yet_published, retiredAtUtc, revokedAtUtc, revocationReason, revocationStrict }. A not_yet_published entry has no fingerprint and trusts nothing.
+export const KEY_LIST_SCHEMA = 'ft.signing-key-list/1';
+export function parseTrustedKeyList(j) {
+  const errors = [], entries = [];
+  if (!isObj(j) || j.schema !== KEY_LIST_SCHEMA || !Number.isInteger(j.version) || j.version < 1 || !Array.isArray(j.keys)) return { ok: false, errors: ['KEY_LIST_SHAPE'], entries, version: null };
+  const seen = new Set();
+  for (const k of j.keys) {
+    if (!isObj(k) || !['staging', 'production'].includes(k.environment) || !['active', 'retired', 'revoked', 'not_yet_published'].includes(k.status)) { errors.push('KEY_LIST_ENTRY'); continue; }
+    if (k.status === 'not_yet_published') { if (k.fingerprint !== null && k.fingerprint !== undefined) errors.push('KEY_LIST_UNPUBLISHED_HAS_FINGERPRINT'); continue; }
+    if (k.algorithm !== 'Ed25519' || !/^rk_[0-9a-f]{16}$/.test(String(k.keyId)) || !HEX64.test(String(k.fingerprint)) || !String(k.fingerprint).startsWith(String(k.keyId).slice(3)) || !isUtc(k.validFromUtc)) { errors.push('KEY_LIST_ENTRY'); continue; }
+    if (seen.has(k.keyId)) { errors.push('KEY_LIST_DUPLICATE'); continue; } seen.add(k.keyId);
+    if (k.status === 'retired' && !isUtc(k.retiredAtUtc)) { errors.push('KEY_LIST_RETIRED_WITHOUT_INSTANT'); continue; }
+    if (k.status === 'revoked' && (!isUtc(k.revokedAtUtc) || typeof k.revocationReason !== 'string' || k.revocationReason.length === 0)) { errors.push('KEY_LIST_REVOKED_WITHOUT_INSTANT_OR_REASON'); continue; }
+    entries.push({ keyId: k.keyId, fingerprint: k.fingerprint, environment: k.environment, status: k.status, validFromUtc: k.validFromUtc, retiredAtUtc: k.status === 'retired' ? k.retiredAtUtc : (isUtc(k.retiredAtUtc) ? k.retiredAtUtc : null), revokedAtUtc: k.status === 'revoked' ? k.revokedAtUtc : null, revocationReason: k.status === 'revoked' ? k.revocationReason : null, revocationStrict: k.status === 'revoked' && k.revocationStrict === true });
+  }
+  return { ok: errors.length === 0, errors: [...new Set(errors)], entries, version: j.version };
+}
+/** Verifier options derived from a parsed list: trusted fingerprints (every published key, so a revoked key yields a REVOKED verdict and not a vague "not trusted"), key history for revocation, and the list itself. */
+export function optionsFromKeyList(parsed) {
+  return { keyList: parsed.entries, trustedFingerprints: parsed.entries.map((e) => e.fingerprint), keyHistory: parsed.entries.map((e) => ({ keyId: e.keyId, fingerprint: e.fingerprint, revokedAtUtc: e.revokedAtUtc, revocationStrict: e.revocationStrict })) };
+}
+/** Environment, validity and retirement checks of a key-list entry against the instant a document was generated and the environment it declares. Returns failure codes (empty = acceptable). */
+export function keyListChecks(entry, generatedAtUtc, declaredEnvironment, expectEnvironment) {
+  const out = [], t = Date.parse(generatedAtUtc);
+  if (expectEnvironment !== undefined && declaredEnvironment !== expectEnvironment) out.push(['AUTH_ENVIRONMENT_MISMATCH', 'the document declares environment ' + (declaredEnvironment === undefined ? '(none: unlabelled)' : declaredEnvironment) + ' but ' + expectEnvironment + ' was expected']);
+  if (entry) {
+    if (declaredEnvironment !== undefined && entry.environment !== declaredEnvironment) out.push(['AUTH_KEY_ENVIRONMENT_MISMATCH', 'the verifying key is published for ' + entry.environment + ' but the document declares ' + declaredEnvironment + ' (a ' + entry.environment + ' key cannot authenticate a ' + declaredEnvironment + ' document)']);
+    if (expectEnvironment !== undefined && entry.environment !== expectEnvironment) out.push(['AUTH_KEY_ENVIRONMENT_MISMATCH', 'the verifying key is published for ' + entry.environment + ' but ' + expectEnvironment + ' was expected']);
+    if (Number.isFinite(t) && Date.parse(entry.validFromUtc) > t) out.push(['AUTH_KEY_NOT_YET_VALID', 'the key was valid from ' + entry.validFromUtc + ' but the document claims generation at ' + generatedAtUtc]);
+    if (Number.isFinite(t) && entry.status === 'retired' && entry.retiredAtUtc && Date.parse(entry.retiredAtUtc) < t) out.push(['AUTH_KEY_RETIRED', 'the key was retired at ' + entry.retiredAtUtc + ' and the document claims generation after that instant']);
+  }
+  return out;
+}
 function verifyAuthenticity(entries, manifest, cm, opts, fail) {
   const sf = parseJsonEntry(entries, 'coverage-signature.json');
   if (!sf || sf.schema !== 'ft.pack-coverage-signature/1') { fail('AUTH_SIGNATURE_FILE_INVALID', 'coverage-signature.json is missing or malformed'); return { status: 'SIGNATURE_INVALID' }; }
@@ -674,6 +711,11 @@ function verifyAuthenticity(entries, manifest, cm, opts, fail) {
   const base = { keyId: sig.keyId, fingerprint: fp, signedAtUtc: cm.generatedAtUtc };
   const trusted = opts.trustedFingerprints || [];
   if (trusted.length > 0 && !trusted.some((t) => { const n = normFp(t); return /^[0-9a-f]+$/.test(n) && n.length >= 32 && fp.startsWith(n); })) { fail('AUTH_KEY_NOT_TRUSTED', 'the signing key is not in the trusted fingerprint set'); return { status: 'KEY_NOT_TRUSTED', ...base }; }
+  const declaredEnv = cm.scope && cm.scope.declaration ? cm.scope.declaration.signingEnvironment : undefined;
+  const listEntry = Array.isArray(opts.keyList) ? opts.keyList.find((e) => fp === e.fingerprint) || null : null;
+  const envFails = keyListChecks(listEntry, cm.generatedAtUtc, declaredEnv, opts.expectEnvironment);
+  for (const [c, d] of envFails) fail(c, d);
+  if (envFails.length > 0) return { status: envFails[0][0].replace(/^AUTH_/, ''), ...base, ...(declaredEnv !== undefined ? { environment: declaredEnv } : {}) };
   const hist = Array.isArray(opts.keyHistory) ? opts.keyHistory : null;
   let standing = 'KEY_NOT_REVOKED', revokedAtUtc = null;
   if (hist) {
@@ -682,8 +724,8 @@ function verifyAuthenticity(entries, manifest, cm, opts, fail) {
     else if (e.revokedAtUtc) { const at = Date.parse(e.revokedAtUtc), t = Date.parse(cm.generatedAtUtc); revokedAtUtc = e.revokedAtUtc; standing = e.revocationStrict || !Number.isFinite(t) || t >= at ? 'KEY_REVOKED' : 'VERIFIED_BUT_KEY_LATER_REVOKED'; }
   }
   if (standing === 'KEY_REVOKED') { fail('AUTH_KEY_REVOKED', 'the signing key was revoked at ' + revokedAtUtc + ' and the pack was signed at or after that instant (or the revocation is strict)'); return { status: 'KEY_REVOKED', ...base, revokedAtUtc }; }
-  if (trusted.length === 0) return { status: 'UNVERIFIED_KEY_PROVENANCE', ...base, note: 'signature is valid for the embedded key, but that key proves nothing about the issuer until its fingerprint is compared with an independently published value', keyStanding: standing, revokedAtUtc };
-  return { status: standing === 'VERIFIED_BUT_KEY_LATER_REVOKED' ? 'VERIFIED_BUT_KEY_LATER_REVOKED' : 'VERIFIED', ...base, keyStanding: standing, revokedAtUtc };
+  if (trusted.length === 0) return { status: 'UNVERIFIED_KEY_PROVENANCE', ...base, ...(declaredEnv !== undefined ? { environment: declaredEnv } : {}), note: 'signature is valid for the embedded key, but that key proves nothing about the issuer until its fingerprint is compared with an independently published value', keyStanding: standing, revokedAtUtc };
+  return { status: standing === 'VERIFIED_BUT_KEY_LATER_REVOKED' ? 'VERIFIED_BUT_KEY_LATER_REVOKED' : 'VERIFIED', ...base, keyStanding: standing, revokedAtUtc, ...(declaredEnv !== undefined ? { environment: declaredEnv } : {}) };
 }
 const DIM_RE = { CHAIN_INTEGRITY: /^CHAIN_/, DECLARED_COVERAGE: /^DECLCOV_/, AUTHENTICITY: /^AUTH_/ };
 function dimensionsOf(version, failures, out, opts, manifest) {
@@ -805,7 +847,7 @@ export function verifyPack(buf, opts = {}) {
 const isMain = process.argv[1] && import.meta.url === new URL(process.argv[1], 'file://').href || (process.argv[1] && process.argv[1].endsWith('verify.mjs'));
 if (isMain && !process.env.FT_VERIFY_NO_MAIN) {
   const args = process.argv.slice(2), json = args.includes('--json');
-  const VALUE = ['--trusted-key-fingerprint', '--trusted-keys', '--key-history', '--expect-installation', '--max-age-days', '--now'], FLAGS = ['--json', '--require-signed', '--require-authentic'];
+  const VALUE = ['--trusted-key-fingerprint', '--trusted-keys', '--key-history', '--expect-installation', '--environment', '--max-age-days', '--now'], FLAGS = ['--json', '--require-signed', '--require-authentic'];
   const opts = { trustedFingerprints: [] }; let path = null; let usage = false; let requireAuthentic = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -813,8 +855,9 @@ if (isMain && !process.env.FT_VERIFY_NO_MAIN) {
       const v = args[++i]; if (v === undefined) { usage = true; break; }
       try {
         if (a === '--trusted-key-fingerprint') opts.trustedFingerprints.push(v);
-        else if (a === '--trusted-keys') { const j = JSON.parse(readFileSync(v, 'utf8')); const l = Array.isArray(j) ? j : j && j.fingerprints; if (!Array.isArray(l)) throw new Error('trusted keys file must be a JSON array of fingerprints or {"fingerprints":[...]}'); for (const f of l) opts.trustedFingerprints.push(typeof f === 'string' ? f : f && f.fingerprint); }
+        else if (a === '--trusted-keys') { const j = JSON.parse(readFileSync(v, 'utf8')); if (isObj(j) && j.schema === KEY_LIST_SCHEMA) { const pk = parseTrustedKeyList(j); if (!pk.ok) throw new Error('trusted key list invalid: ' + pk.errors.join(',')); const o = optionsFromKeyList(pk); opts.trustedFingerprints.push(...o.trustedFingerprints); opts.keyList = o.keyList; opts.keyHistory = o.keyHistory; continue; } const l = Array.isArray(j) ? j : j && j.fingerprints; if (!Array.isArray(l)) throw new Error('trusted keys file must be a JSON array of fingerprints or {"fingerprints":[...]}'); for (const f of l) opts.trustedFingerprints.push(typeof f === 'string' ? f : f && f.fingerprint); }
         else if (a === '--key-history') { const j = JSON.parse(readFileSync(v, 'utf8')); opts.keyHistory = Array.isArray(j) ? j : j && j.keys; if (!Array.isArray(opts.keyHistory)) throw new Error('key history must be a JSON array or {"keys":[...]}'); }
+        else if (a === '--environment') { if (v !== 'staging' && v !== 'production') throw new Error('--environment must be staging or production'); opts.expectEnvironment = v; }
         else if (a === '--expect-installation') opts.expectInstallation = v;
         else if (a === '--max-age-days') { opts.maxAgeDays = Number(v); if (!Number.isFinite(opts.maxAgeDays) || opts.maxAgeDays < 0) throw new Error('bad --max-age-days'); }
         else if (a === '--now') { if (!Number.isFinite(Date.parse(v))) throw new Error('bad --now'); opts.now = v; }
@@ -824,7 +867,7 @@ if (isMain && !process.env.FT_VERIFY_NO_MAIN) {
     else if (a.startsWith('--') && !FLAGS.includes(a)) { usage = true; break; }
     else if (path === null) path = a; else usage = true;
   }
-  if (!path || usage) { console.error('Usage: node verify.mjs [--json] [--trusted-key-fingerprint <hex>]... [--trusted-keys <file>] [--key-history <file>] [--expect-installation <digest>] [--require-signed] [--require-authentic] [--max-age-days <n>] [--now <iso>] <evidence-pack.zip>'); process.exit(2); }
+  if (!path || usage) { console.error('Usage: node verify.mjs [--json] [--trusted-key-fingerprint <hex>]... [--trusted-keys <file>] [--key-history <file>] [--environment staging|production] [--expect-installation <digest>] [--require-signed] [--require-authentic] [--max-age-days <n>] [--now <iso>] <evidence-pack.zip>'); process.exit(2); }
   let buf; try { buf = readFileSync(path); } catch (e) { console.error('CANNOT_READ: ' + e.message); process.exit(2); }
   const r = verifyPack(buf, opts);
   const authOk = !requireAuthentic || (r.dimensions && /^VERIFIED/.test(String(r.dimensions.AUTHENTICITY.status)));
