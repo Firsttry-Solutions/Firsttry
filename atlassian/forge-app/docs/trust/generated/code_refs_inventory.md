@@ -606,6 +606,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/collection/controlFlags.ts`
 
+### src/domain/enterprise/collection/degradation.ts {#degradation-ts}
+
+**Path**: `src/domain/enterprise/collection/degradation.ts`
+
 ### src/domain/enterprise/collection/firstRun.ts {#firstrun-ts}
 
 **Path**: `src/domain/enterprise/collection/firstRun.ts`
@@ -673,6 +677,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/collection/quotaGovernor.ts {#quotagovernor-ts}
 
 **Path**: `src/domain/enterprise/collection/quotaGovernor.ts`
+
+### src/domain/enterprise/collection/rateLimitView.ts {#ratelimitview-ts}
+
+**Path**: `src/domain/enterprise/collection/rateLimitView.ts`
 
 ### src/domain/enterprise/collection/retryAfter.ts {#retryafter-ts}
 
@@ -801,14 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/exceptions/escalation.ts {#escalation-ts}
 
 **Path**: `src/domain/enterprise/exceptions/escalation.ts`
-
-### src/domain/enterprise/exceptions/exceptionsView.ts {#exceptionsview-ts}
-
-**Path**: `src/domain/enterprise/exceptions/exceptionsView.ts`
-
-### src/domain/enterprise/exceptions/findingLedger.ts {#findingledger-ts}
-
-**Path**: `src/domain/enterprise/exceptions/findingLedger.ts`
 
 
 ## Test Files
