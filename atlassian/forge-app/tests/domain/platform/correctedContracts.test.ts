@@ -51,7 +51,7 @@ describe('Azure DevOps corrections', () => {
   it('C6 nested groups and unmatched member descriptors are detected and disclosed (coverage PARTIAL), not silently dropped', async () => {
     const nested = await az(fakeAzdo(q => (q.dataset === `memberships:${GRP.admins1}` ? ok({ count: 1, value: [{ containerDescriptor: GRP.admins1, memberDescriptor: GRP.contributors1 }] }) : undefined)));
     expect(nested.diagnostics.some(d => d.code === 'NESTED_GROUP_NOT_EXPANDED')).toBe(true); expect(nested.coverageByDataset.memberships).toBe('PARTIAL');
-    const un = await az(fakeAzdo(q => (q.dataset === `memberships:${GRP.admins1}` ? ok({ count: 1, value: [{ containerDescriptor: GRP.admins1, memberDescriptor: 'TWljcm9zb2Z0LlRlYW1Gb3VuZGF0aW9u' }] }) : undefined)));
+    const un = await az(fakeAzdo(q => (q.dataset === `memberships:${GRP.admins1}` ? ok({ count: 1, value: [{ containerDescriptor: GRP.admins1, memberDescriptor: Buffer.from('Microsoft.TeamFoundation').toString('base64') }] }) : undefined)));
     expect(un.diagnostics.some(d => d.code === 'MEMBER_DESCRIPTOR_UNMATCHED')).toBe(true); expect(un.coverageByDataset.memberships).toBe('PARTIAL');
     expect(USR.u1.length).toBeGreaterThan(0);
   });
