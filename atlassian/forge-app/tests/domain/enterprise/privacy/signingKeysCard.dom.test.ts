@@ -21,7 +21,7 @@ describe('signing key card (gadget)', () => {
     expect(document.querySelector('details.l0-signing-keys')).not.toBeNull(); expect(calls).toEqual([['ft_getSigningKeys_v1', {}]]);
     expect(text('ft-sgk-state')).toMatch(/Signed exports are on/); expect(text('ft-sgk-state')).toMatch(/Environment label: staging/);
     expect(text('ft-sgk-key')).toContain('rk_c49a184ac6210108'); expect(text('ft-sgk-key')).toContain(FP); expect(text('ft-sgk-key')).toContain('c49a184a c6210108 7ceb5ba9 dea5aaea'); expect(text('ft-sgk-key')).toMatch(/provided by the app owner/);
-    expect(text('ft-sgk-history')).toMatch(/revoked at 2026-12-06T00:00:00.000Z \(strict: every document of this key fails verification\): hygiene/); expect(text('ft-sgk-history')).toMatch(/active/);
+    expect(text('ft-sgk-history')).toMatch(/revoked at 2026-12-06T00:00:00.000Z \(strict: every document of this key fails verification\): hygiene/); expect(text('ft-sgk-history')).toMatch(/active/); expect(text('ft-sgk-history')).toMatch(/Key history: \d+ key\(s\); 1 revoked \(1 strict/);
     expect(text('ft-sgk-note')).toBe('A signature proves unchanged files.');
     const src = readFileSync('src/gadget-ui/src/governance/signingKeys.ts', 'utf8'); expect([...new Set([...src.matchAll(/'(ft_[A-Za-z]+_v1)'/g)].map((m) => m[1]))]).toEqual(['ft_getSigningKeys_v1']);
     expect(/setTimeout|setInterval|requestAnimationFrame|innerHTML|localStorage|sessionStorage|compareAndSet/.test(src)).toBe(false);
