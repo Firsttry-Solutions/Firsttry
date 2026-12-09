@@ -369,6 +369,7 @@ import { wireAuditRetention } from './governance/auditRetention';
 import { wireSigningKeys } from './governance/signingKeys';
 import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
 import { mountGovernanceSections } from './governanceSections';
+import { mountAccessIntelligence } from './accessIntelligence';
 import { mountGovernanceWorkflows } from './governance/workflows';
 import { mountGovernanceAdmin } from './governance';
 import { downloadJson, receiptFingerprintText } from './receiptDisplay';
@@ -3561,6 +3562,8 @@ async function proceedWithBoot() {
                 _rvHost.appendChild(_rvOut);
                 _ftEclMount.appendChild(_rvHost);
                 // R76d: exceptions view, management briefing reader and verification policy (render only; every call is re-authorised by the server).
+                // R77: access intelligence (effective access, access on a date, before/after, utilisation, download). Render and call only; the server re-authorises every call.
+                mountAccessIntelligence(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
                 mountGovernanceSections(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
                 // R76f: executable governance workflows (campaign creation, decisions, approvals, exceptions, independent verification). Render and call only; the server re-authorises every call.
                 mountGovernanceWorkflows(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
