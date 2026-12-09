@@ -2,6 +2,11 @@
  "schema": "firsttry.resolver_reachability_classification/1",
  "note": "Every enterprise resolver key with no gadget caller, classified. The generator fails when a key without a gadget caller is missing here or a listed key now has a caller. status: WORKFLOW_PENDING (customer/admin workflow not built), PUMP_EQUIVALENT / ALTERNATIVE_UI_PATH (proof = file + pattern that must exist).",
  "keys": {
+  "ft_acknowledgeChanges_v1": {
+   "category": "PRIVILEGED_ADMIN",
+   "status": "WORKFLOW_PENDING",
+   "justification": "R77 A10 drift acknowledgement. PAID governance write (bound to the shown change set by hash, reason code, bounded privacy-guarded note, audited, idempotent): the guided workflow belongs with the changes panel and has no gadget caller on this branch yet."
+  },
   "ft_campAdvanceRecurrence_v1": {
    "category": "PRIVILEGED_ADMIN",
    "status": "WORKFLOW_PENDING",
@@ -32,10 +37,20 @@
    "status": "WORKFLOW_PENDING",
    "justification": "Verifies a campaign record chain. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
   },
+  "ft_designateBaseline_v1": {
+   "category": "PRIVILEGED_ADMIN",
+   "status": "WORKFLOW_PENDING",
+   "justification": "R77 A9 baseline designation. PAID governance write (immutable version, audited, idempotent, no person identifier): the guided workflow (pick a listed run, review-then-confirm, visible outcome) belongs with the changes panel and has no gadget caller on this branch yet."
+  },
   "ft_diffInventory_v1": {
    "category": "CUSTOMER_FACING",
    "status": "WORKFLOW_PENDING",
    "justification": "Diff between two stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
+  },
+  "ft_getChangesSinceReview_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "R77 CR-14 changes-since-last-review list (read-only over stored committed evidence). Customer-facing read; the resolver and its display model exist and are tested through the registry, the gadget panel (list, baseline button, acknowledge form) is the next slice and is not built here."
   },
   "ft_getCollectionJobStatus_v1": {
    "category": "DIAGNOSTIC",
