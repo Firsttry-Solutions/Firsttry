@@ -26,6 +26,11 @@ describe('R77 A12: one entitlement source of truth', () => {
   it('the only src importer of the legacy module is the phase6 snapshot storage (allowlist; a new importer must be reviewed)', () => {
     expect(importers).toEqual(['phase6/snapshot_storage.ts']);
   });
+  it('the sole importer is a documented adapter and its behaviour is characterised by existing tests', () => {
+    expect(readFileSync(join(SRC, 'phase6/snapshot_storage.ts'), 'utf8')).toContain('LEGACY_ENTITLEMENT_ADAPTER (R77 A12)');
+    const t = readFileSync(join(__dirname, '../phase6/retention_reconciliation.test.ts'), 'utf8');
+    for (const must of ['RETENTION_EXCEEDS_PLAN', 'FT_RETENTION_ENTITLEMENT_EXCEEDED', 'setPolicy(policy(91))', 'setPolicy(policy(181))']) expect(t, must).toContain(must);
+  });
   it('no importer uses the test-only plan setters', () => {
     for (const rel of importers) expect(readFileSync(join(SRC, rel), 'utf8')).not.toMatch(/setTenantPlan|clearAllTenantPlans/);
   });
