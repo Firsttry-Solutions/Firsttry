@@ -17,7 +17,8 @@ const m = YAML.parse(readFileSync(join(ROOT, 'manifest.yml'), 'utf8'));
 const mods = (name: string): Array<Record<string, any>> => (Array.isArray(m.modules?.[name]) ? m.modules[name] : []);
 const ATTR_TYPES = ['string', 'integer', 'float', 'boolean', 'any'];
 const INTERVALS = ['fiveMinute', 'hour', 'day', 'week'];
-const APPROVED_SCOPES = ['read:jira-user', 'read:jira-work', 'storage:app'];
+// R77 VARIANT BRANCH ONLY: three production scopes plus the extended read scopes (see docs/enterprise/EXTENDED_SCOPES_PERMISSION_IMPACT_R77.md)
+const APPROVED_SCOPES = ['read:jira-user', 'read:jira-work', 'storage:app', 'read:application-role:jira', 'read:audit-log:jira', 'read:avatar:jira', 'read:custom-field-contextual-configuration:jira', 'read:field-configuration:jira', 'read:field:jira', 'read:group:jira', 'read:issue-type-scheme:jira', 'read:issue-type-screen-scheme:jira', 'read:issue-type:jira', 'read:notification-scheme:jira', 'read:project-category:jira', 'read:project-role:jira', 'read:project:jira', 'read:screen-scheme:jira', 'read:screen:jira', 'read:user:jira', 'read:workflow-scheme:jira', 'read:workflow:jira'];
 
 describe('forge lint emulation', () => {
   it('app section: ARI app id and a nodejs runtime', () => {

@@ -1,7 +1,7 @@
 {
-  "sha256": "d0cf81ec05567d0931c13aaa33ed87f89ed7f7703ff843565ad34c020c6f2cf1",
+  "sha256": "92b184fa6268c3fe31ee7e297b9498755547079dd587d7b1a0e1d3c928855126",
   "summary": {
-    "scopes": 3,
+    "scopes": 22,
     "functions": 3,
     "entities": 3,
     "scheduledTriggers": 1,

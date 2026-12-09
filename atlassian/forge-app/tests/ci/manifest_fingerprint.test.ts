@@ -28,8 +28,8 @@ describe('manifest fingerprint', () => {
     const rec = JSON.parse(readFileSync(FILE, 'utf8'));
     expect(rec.sha256, 'manifest changed: record the new fingerprint and the version class').toBe(sha); expect(rec.summary).toEqual(summary);
   });
-  it('the shipped manifest keeps the approved shape: three scopes, no egress, licensing not enabled', () => {
-    expect(shape.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']); expect(shape.external).toBeNull();
+  it('the VARIANT manifest keeps the approved shape: three production scopes plus the 19 R77 read scopes, no egress, licensing not enabled', () => {
+    expect(shape.scopes).toEqual([...['read:jira-user', 'read:jira-work', 'storage:app', 'read:application-role:jira', 'read:audit-log:jira', 'read:avatar:jira', 'read:custom-field-contextual-configuration:jira', 'read:field-configuration:jira', 'read:field:jira', 'read:group:jira', 'read:issue-type-scheme:jira', 'read:issue-type-screen-scheme:jira', 'read:issue-type:jira', 'read:notification-scheme:jira', 'read:project-category:jira', 'read:project-role:jira', 'read:project:jira', 'read:screen-scheme:jira', 'read:screen:jira', 'read:user:jira', 'read:workflow-scheme:jira', 'read:workflow:jira']].sort()); expect(shape.external).toBeNull();
     expect(shape.licensing === null || shape.licensing.enabled !== true).toBe(true);
   });
 });
