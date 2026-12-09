@@ -48,7 +48,8 @@ describe('reader over a real sealed campaign index (bounded, isolated, never par
     expect(s.status).toBe('OK'); expect(s.reviewableCount).toBe(130); expect(s.bands.P1 + s.bands.P2 + s.bands.P3).toBe(130);
     expect(s.bands).toEqual({ P1: 33, P2: 33, P3: 64 });
     const shardReads = Math.ceil(130 / 25); expect(c.gets).toBeLessThanOrEqual(shardReads + 1 + 2 * 50 * 2 + 10);   // manifest + shards + campaign selection
-    const itemFamilyReads = a.kv.kv.listByPrefix(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix).length; expect(itemFamilyReads).toBe(shardReads + 1);
+    const itemFamilyReads = a.kv.kv.listByPrefix(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix).filter((k: string) => !k.startsWith(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix + 'ctr:')).length; expect(itemFamilyReads)   // the contributor-index ready marker (cpx:ctr:, R77 decisions) shares the prefix but is not a priority shard
+    ; expect(itemFamilyReads).toBe(shardReads + 1);
     const b = await listWorld(30, () => 'LOW'); const sb = await readCampaignPriority(counting(b.kv).r as never);
     expect(sb.bands).toEqual({ P1: 0, P2: 0, P3: 30 }); expect(s.bands.P3).not.toBe(30);   // two installations never mix
   });
@@ -63,7 +64,7 @@ describe('reader over a real sealed campaign index (bounded, isolated, never par
     expect((await readCampaignPriority({ get: async () => { throw Object.assign(new Error('x'), { code: 'RATE_LIMITED' }); }, listKeys: async () => { throw Object.assign(new Error('x'), { code: 'RATE_LIMITED' }); } })).status).toBe('RATE_LIMITED');
   });
   it('the largest campaign (1000 items) is read with a bounded number of index reads (manifest + 40 shards)', async () => {
-    const w = await listWorld(1000, sevOf); const { r } = counting(w.kv); const base = w.kv.kv.listByPrefix(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix).length;
+    const w = await listWorld(1000, sevOf); const { r } = counting(w.kv); const base = w.kv.kv.listByPrefix(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix).filter((k: string) => !k.startsWith(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix + 'ctr:')).length;   // priority shards + manifest only (cpx:ctr: marker excluded)
     const reads: string[] = []; const wrapped = { get: async (k: string) => { reads.push(k); return (r as any).get(k); }, listKeys: (r as any).listKeys };
     const s = await readCampaignPriority(wrapped as never); expect(s.status).toBe('OK'); expect(s.reviewableCount).toBe(1000);
     expect(reads.filter((k) => k.startsWith(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix)).length).toBe(41); expect(base).toBe(41);
