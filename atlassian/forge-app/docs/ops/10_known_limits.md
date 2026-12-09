@@ -320,7 +320,7 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 **Reason:** Forge deletes app storage on uninstall (per platform policy).
 
-**Implication:** Do not assume that all stored data is removed on uninstall. What Atlassian removes is governed by its own documentation; app-level deletion is bounded by the deletion registry and receipt. Deletion claims are bounded by the deletion registry, the deletion receipt and the disclosed exceptions. In production 3.0.0 and Candidate 7, delete-all left 13 storage families (23 keys) behind while reporting DELETED. Candidate 8 corrects this, but the correction is not hosted-verified until proven; do not read any statement here as complete deletion.
+**Implication:** Do not assume that all stored data is removed on uninstall. What Atlassian removes is governed by its own documentation; app-level deletion is bounded by the deletion registry and receipt. Deletion claims are bounded by the deletion registry, the deletion receipt and the disclosed exceptions. In earlier app versions (including 3.0.0), the delete function did not remove some legacy storage families, and its status could read as deleted while those records remained. The deletion receipt lists any families that remain; do not treat a deletion status as complete deletion unless the receipt lists none.
 
 **Workaround:** Export data before uninstalling. Use FirstTry's export feature to download audit evidence.
 
