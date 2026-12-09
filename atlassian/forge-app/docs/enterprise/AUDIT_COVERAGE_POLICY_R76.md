@@ -83,6 +83,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_exportInventorySnapshot_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | INVENTORY_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_getConfigDocumentation_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | CONFIG_DOCUMENTATION_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_getReviewReport_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | REVIEW_REPORT_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
+| `ft_exportAccessIntelligence_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | ACCESS_INTELLIGENCE_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_downloadBriefing_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | BRIEFING_DOWNLOADED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_auditorDecisions_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | DELEGATION_READ_DECISIONS | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_auditorPacks_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | DELEGATION_READ_PACKS | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
@@ -102,6 +103,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_campProgress_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_campVerifyIntegrity_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_compareInventoryDocument_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_compareAccessConfig_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_diffInventory_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_exportPage_v1` | REGISTRY | NOT_AUDITED | NONE | - | PAGE_OF_AUDITED_SESSION: a page of an export whose open (ft_exportOpen_v1) is MANDATORY-audited |
 | `ft_getAppDisclosure_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
@@ -114,6 +116,9 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_getDependencyImpact_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getDriftMonitor_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getEffectiveAccessReview_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getAccessAsOf_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getEffectiveAccess_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getUtilisationReview_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getEvaluationPolicy_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getExceptionRegister_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getExceptionsView_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
