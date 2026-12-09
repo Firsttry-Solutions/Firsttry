@@ -42,11 +42,6 @@
    "status": "WORKFLOW_PENDING",
    "justification": "R77 A9 baseline designation. PAID governance write (immutable version, audited, idempotent, no person identifier): the guided workflow (pick a listed run, review-then-confirm, visible outcome) belongs with the changes panel and has no gadget caller on this branch yet."
   },
-  "ft_diffInventory_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Diff between two stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
-  },
   "ft_getChangesSinceReview_v1": {
    "category": "CUSTOMER_FACING",
    "status": "WORKFLOW_PENDING",
@@ -60,11 +55,6 @@
     "file": "src/resolvers/enterprise/modules/collection.ts",
     "pattern": "activeJobs"
    }
-  },
-  "ft_listInventorySnapshots_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Lists stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
   },
   "ft_storageDeleteRuns_v1": {
    "category": "PRIVILEGED_ADMIN",
@@ -101,11 +91,6 @@
     "file": "src/infra/enterprise/pumpMaintenance.ts",
     "pattern": "executeRetentionSweep"
    }
-  },
-  "ft_verifyInventoryDocument_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Verifies an exported inventory file offline-style. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
   }
  }
 }

@@ -17,7 +17,7 @@ import { isAlreadyExists } from '../kvlock';
 
 export const INVENTORY_INDEX_ID = '_inventory-index';
 export const MAX_SNAPSHOTS = 200;
-export interface IndexEntry { readonly seq: number; readonly recordId: string; readonly contentHash: string; readonly createdAtUtc: string; readonly requestHash: string }
+export interface IndexEntry { readonly seq: number; readonly recordId: string; readonly contentHash: string; readonly createdAtUtc: string; readonly requestHash: string; readonly coverage?: Readonly<Record<string, string>> }
 const indexKey = (seq: number) => policyVersionKey(INVENTORY_INDEX_ID, seq);
 const validEntry = (e: unknown): e is IndexEntry => !!e && typeof e === 'object' && Number.isInteger((e as IndexEntry).seq) && /^pev_[0-9a-f]{32}$/.test((e as IndexEntry).recordId) && /^[0-9a-f]{64}$/.test((e as IndexEntry).contentHash)
   && typeof (e as IndexEntry).createdAtUtc === 'string' && /^[0-9a-f]{64}$/.test((e as IndexEntry).requestHash);
@@ -108,6 +108,8 @@ export async function writeDraft(kv: KvStore, d: InventoryDraft): Promise<'WRITT
 }
 
 /** Saves the next version over datasets that are ALREADY stored. Replay of the same `clientRequestId` returns the existing snapshot. */
+/** Section states recorded in the index at save time (CR-01): lets the list say COMPLETE / PARTIAL without reading every version. Versions stored earlier have none (shown as legacy, never as complete). */
+export const coverageOf = (p: InventoryPayload): Record<string, string> => ({ fields: p.fields.state, trashed: p.trashedFields.state, groups: p.catalogs?.groupCatalogue.state ?? 'UNKNOWN', issueTypes: p.catalogs?.issueTypes.state ?? 'UNKNOWN', schemes: p.catalogs?.schemes.state ?? 'UNKNOWN' });
 export async function saveSnapshot(kv: KvStore, i: { clientRequestId: string; nowIso: string; build: (seq: number) => InventoryPayload }): Promise<SaveResult> {
   const rh = requestHashOf(i.clientRequestId);
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -117,14 +119,15 @@ export async function saveSnapshot(kv: KvStore, i: { clientRequestId: string; no
     if (entries.length >= MAX_SNAPSHOTS) return { status: 'REFUSED', code: 'HISTORY_LIMIT', detail: ['INVENTORY_HISTORY_LIMIT'] };
     const last = entries.length > 0 ? entries[entries.length - 1] : null;
     const seq = (last?.seq ?? 0) + 1;
+    const payload = i.build(seq);
     const created = createGovernanceRecord({
       kind: 'POLICY_EVAL', idempotencyKey: deriveIdempotencyKey('POLICY_EVAL', ['inventory', String(seq), rh]), createdAtUtc: i.nowIso, actor: NO_ACTOR,
-      payload: i.build(seq) as unknown as { [k: string]: unknown }, supersedes: last ? { recordId: last.recordId, contentHash: last.contentHash } : null,
+      payload: payload as unknown as { [k: string]: unknown }, supersedes: last ? { recordId: last.recordId, contentHash: last.contentHash } : null,
     });
     if (!created.ok) return { status: 'REFUSED', code: 'RECORD_INVALID', detail: created.errors.slice(0, 3) };
     const rec = created.value;
     try { await kv.set(recordKey('POLICY_EVAL', rec.recordId), rec, { ttl: ttlFor('POLICY_EVAL'), failIfExists: true }); } catch (e) { if (!isAlreadyExists(e)) throw e; }
-    try { await kv.set(indexKey(seq), { seq, recordId: rec.recordId, contentHash: rec.contentHash, createdAtUtc: i.nowIso, requestHash: rh } satisfies IndexEntry, { ttl: ttlFor('POLICY_VERSION'), failIfExists: true }); }
+    try { await kv.set(indexKey(seq), { seq, recordId: rec.recordId, contentHash: rec.contentHash, createdAtUtc: i.nowIso, requestHash: rh, coverage: coverageOf(payload) } satisfies IndexEntry, { ttl: ttlFor('POLICY_VERSION'), failIfExists: true }); }
     catch (e) { if (isAlreadyExists(e)) continue; throw e; }   // another writer took this sequence: recompute from the new index
     return { status: 'CREATED', seq, recordId: rec.recordId, contentHash: rec.contentHash };
   }

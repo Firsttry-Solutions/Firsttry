@@ -56,11 +56,11 @@ export function verifyDocument(input: unknown): VerifyResult {
   return { ok: true, payload, recordContentHash: rec.value.contentHash };
 }
 
-const norm = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const norm = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 export interface CompareSection { readonly dataset: string; readonly sourceCount: number; readonly targetCount: number; readonly nameCandidates: ReadonlyArray<{ readonly name: string; readonly sourceIds: readonly string[]; readonly targetIds: readonly string[]; readonly label: 'NOT_EQUIVALENT_UNTIL_MAPPED' }>; readonly onlyInSourceNames: number; readonly onlyInTargetNames: number; readonly state: 'COMPARED' | 'NOT_COMPARABLE'; readonly reason: string | null }
 export interface CompareResult { readonly sections: readonly CompareSection[]; readonly unknown: ReadonlyArray<{ dataset: string; missing: string }>; readonly statement: string }
 export const COMPARE_STATEMENT = 'Ids are per site and are never matched across sites. A name found on both sides is a candidate for a mapping, not an equivalent object; the same name can mean a different configuration. Datasets the current scopes cannot read are not compared. This is a readiness aid, not a migration plan.';
-function side(items: readonly any[], idKey: string, nameKey: string): Map<string, { name: string; ids: string[] }> {
+export function side(items: readonly any[], idKey: string, nameKey: string): Map<string, { name: string; ids: string[] }> {
   const m = new Map<string, { name: string; ids: string[] }>();
   for (const x of items) { const k = norm(String(x[nameKey] ?? '')); if (k === '') continue; const cur = m.get(k) ?? { name: String(x[nameKey]), ids: [] }; cur.ids.push(String(x[idKey])); m.set(k, cur); }
   return m;
