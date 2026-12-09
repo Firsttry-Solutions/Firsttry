@@ -1,13 +1,14 @@
 /** R76G: a seeded installation (collection run, campaign, decision, approval) and the real export path (registered keys -> real ZIP bytes) for the signed-export and cross-feature tests. */
 import { expect } from 'vitest';
 import { webcrypto } from 'node:crypto';
-import { makeAcceptance, type Acceptance } from './acceptanceWorld.mts';
+import { makeAcceptance, CLOUD_A, type Acceptance } from './acceptanceWorld.mts';
 import { customSpec } from '../scale/index.mts';
 import { TEMPLATE, createReq } from '../../domain/enterprise/runtimeC/harness.mts';
 import { request } from '../enterprise/runtime.mts';
 import { assembleExport } from '../../../src/domain/enterprise/reporting/exportAssembler';
 import { makeDeterministicZip } from '../../../src/zip/deterministicZip';
 import { canonicalJson as packCanon, sha256 } from '../../../src/export/evidencePack';
+import { legacyizeAssignedItems } from '../legacyAssigneeR77.mts';
 
 const DAY = 86_400_000;
 export const iso = (ms: number) => new Date(ms).toISOString();
@@ -28,6 +29,7 @@ export async function seedExportWorld(tag: string, name: string, opts: { signedE
   const item = items.find((i) => i.itemType === 'FINDING_ON_PROJECT' && i.evidenceSupport.findingId === 'PUBLIC_PROJECT_ACCESS'); expect(item).toBeTruthy();
   const itemId = item.itemId as string, projectId = item.projectId as string;
   expect(await a.call('ft_campAssign_v1', { campaignId, requestId: `${tag}-assign-8001`, assignments: [{ itemId, assignee: { kind: 'ACTOR', accountId: 'SYN_reviewer' }, expectedSeq: 1 }] }, who('admin'))).toMatchObject({ ok: true });
+  await legacyizeAssignedItems(a.rt.kv as any, (rid: string) => (a.deps.attribution!(CLOUD_A) as any).getLink(rid, 'assignee'));   // explicit legacy-residual scenario: the pre-R76F plain-ACTOR stored form
   a.loseKeyedProvider();   // R77: legacy plain-ACTOR assignee stored, keyed provider unavailable afterwards (the documented legacy-residual scenario of the erasure/export suites)
   const versions = new Map<string, number>(); let n = 0;
   const g = async (key: string, who_: string, payload: Record<string, unknown>) => { const body = { expectedHeadVersion: versions.get(itemId) ?? 0, idempotencyKey: `${tag}-${++n}-${key}`, ...payload }; const r = await a.call(key, body, who(who_)); if (r?.ok && r.data?.headVersion !== undefined) versions.set(itemId, r.data.headVersion); return r; };

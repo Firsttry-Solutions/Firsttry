@@ -21,7 +21,7 @@ import { isEvidenceSufficient, validateEvidenceRef } from '../evidenceRef';
 import { appendRecord, createGovernanceRecord, deriveRecordId, validateIdempotencyKey, validateGovernanceRecord, type GovernanceRecord, type RecordKind, type SupersedesPointer } from '../governanceRecord';
 import type { AuditEvent, Capability, Clock, Page, PageRequest } from '../sharedContracts';
 import { recordKey } from '../storageKeys';
-import { authorize, evaluateSeparation, type AuthContext, type AuthVerifier } from './authz';
+import { authorize, evaluateSeparation, evaluateSeparationIndexed, type AuthContext, type AuthVerifier } from './authz';
 import type { DecisionConfig } from './config';
 import { resolveDecisionConfig } from './config';
 import {
@@ -37,7 +37,7 @@ import { validateJustification } from './justification';
 import { DEFAULT_POLICY_REF, requirementOf } from '../verificationPolicyCore';
 import { assessIndependence, hasRiskAcceptance, involvedFromLedger } from '../verificationIndependence';
 import { policyParamsOfConfig } from './verificationMode';
-import type { CampaignSignoffPort, GovernanceStore, OutcomeEvidencePort, ReviewItemPort, ReviewItemView } from './ports';
+import type { CampaignSignoffPort, CampaignSignoffView, GovernanceStore, OutcomeEvidencePort, ReviewItemPort, ReviewItemView } from './ports';
 import {
   approvalFingerprint, decisionFingerprint, exceptionFingerprint, remediationFingerprint, verificationFingerprint,
   type ApprovalPayload, type DecisionPayload, type ExceptionPayload, type RemediationPayload, type VerificationPayload,
@@ -172,7 +172,7 @@ export class DecisionService {
       action: 'APPROVAL_RECORD', capability: 'APPROVE', auth, subject: errors.length === 0 || subjectId !== '' ? { kind: subjectKind, id: subjectId } : null, idempotencyKey: r.idempotencyKey, expectedHeadVersion: r.expectedHeadVersion,
       requestErrors: errors, warnings: [], primaryKind: 'APPROVAL', fingerprint,
       prepare: async (c) => {
-        let contributors: readonly ActorRef[];
+        let contributors: readonly ActorRef[]; let indexed: CampaignSignoffView['contributorIndex'] | null = null;
         let evidenceHash: string | null = null;
         if (subjectKind === 'ITEM') {
           const item = await this.loadItem(subjectId); if (item.ok === false) return item;
@@ -183,17 +183,17 @@ export class DecisionService {
           contributors = decisionContributors(c.ledger.records);
           evidenceHash = item.item.observedIn.contentHash;
         } else {
-          const view = await this.d.campaigns.getCampaignSignoff(subjectId);
+          const view = await this.d.campaigns.getCampaignSignoff(subjectId, c.actor);
           if (!view) return { ok: false, code: 'CAMPAIGN_NOT_FOUND' };
           if (view.attributionUnavailable === true) return { ok: false, code: 'ASSIGNEE_ATTRIBUTION_UNAVAILABLE' };
           if (view.campaignId !== subjectId || view.recordId !== subjectId || view.contentHash !== targetContentHash || targetRecordId !== subjectId) return { ok: false, code: 'TARGET_HASH_MISMATCH' };
           if (view.state !== 'OPEN_FOR_SIGNOFF' && outcome === 'APPROVED') return { ok: false, code: 'CAMPAIGN_NOT_OPEN_FOR_SIGNOFF' };
-          contributors = view.reviewerActors;
+          contributors = view.reviewerActors; indexed = view.contributorIndex ?? null;
         }
         if (approvalsFor(c.ledger.records, targetRecordId).some(a => ['APPROVED', 'REJECTED'].includes(payloadOf<ApprovalPayload>(a).outcome))) return { ok: false, code: 'TARGET_ALREADY_FINAL' };
         let separation: ApprovalPayload['separation'] = 'NOT_APPLICABLE';
         if (outcome === 'APPROVED') {
-          const v = evaluateSeparation(c.actor, contributors, this.d.config.sod);
+          const v = indexed ? evaluateSeparationIndexed(c.actor, indexed, this.d.config.sod) : evaluateSeparation(c.actor, contributors, this.d.config.sod);
           if (v.allow === false) return { ok: false, code: 'SEPARATION_OF_DUTIES_VIOLATION', reasons: [v.reason as string] };
           separation = v.separation as ApprovalPayload['separation'];
         }

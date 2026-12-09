@@ -34,8 +34,10 @@ export interface CampaignSignoffView {
   readonly reviewerActors: readonly ActorRef[];
   /** True when a keyed assignee could not be resolved (attribution port unavailable): the contributor set is NOT known, so no approval may be decided on it. */
   readonly attributionUnavailable?: boolean;
+  /** R77 FUTUREINT: present when the answer came from the bounded contributor index (reviewerActors is then empty and NOT the contributor set): whether the supplied approver ever held an item, and whether the campaign has any contributor at all. */
+  readonly contributorIndex?: { readonly approverIsContributor: boolean; readonly hasContributors: boolean };
 }
-export interface CampaignSignoffPort { getCampaignSignoff(campaignId: string): Promise<CampaignSignoffView | null> }
+export interface CampaignSignoffPort { getCampaignSignoff(campaignId: string, approver?: ActorRef): Promise<CampaignSignoffView | null> }
 
 export type EvidenceObservation =
   | { availability: 'MISSING' }

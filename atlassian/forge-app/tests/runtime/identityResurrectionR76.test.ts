@@ -16,6 +16,8 @@ import { createActorLinkStore } from '../../src/infra/enterprise/actorLinkStore'
 import { InMemoryGovernanceStore } from '../../src/domain/enterprise/decisions';
 import { ctx, ACTOR_A, T0, ITEM_1 } from '../__mocks__/decisions-fixtures';
 import { FINDING, rig, scopeId } from '../support/remediationHistoryRig.mts';
+import { CLOUD_A } from '../support/runtime/acceptanceWorld.mts';
+import { legacyizeAssignedItems } from '../support/legacyAssigneeR77.mts';
 
 const DAY = 86_400_000; const REF = /ap1_[0-9a-f]{16}/g;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -26,6 +28,7 @@ async function erasedWorld() {
   const as = (key: string, payload: Record<string, unknown>, name = 'admin') => { a.transport.script = 'ADMIN'; return a.call(key, payload, w.who(name)); };
   const asg = await as('ft_campAssign_v1', { campaignId: w.campaignId, requestId: 'assign-request-0099', assignments: [{ itemId: w.itemId, assignee: { kind: 'ACTOR', accountId: 'SYN_admin2' }, expectedSeq: 1 }] });
   if (!asg.ok) throw new Error('assign ' + JSON.stringify(asg));
+  await legacyizeAssignedItems(a.rt.kv as any, (rid: string) => (a.deps.attribution!(CLOUD_A) as any).getLink(rid, 'assignee'));   // explicit legacy-residual scenario: the pre-R76F plain-ACTOR stored form
   a.loseKeyedProvider();   // R77: the stored assignee is the legacy plain form and the keyed provider is gone: the documented legacy-residual scenario
   const decision = { reviewItemId: w.itemId, findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10001', outcome: 'ACCEPT_RISK', justification: 'Documented business need until the migration finishes.', expectedEvidenceContentHash: w.base.canonicalHash, proposedExpiresAtUtc: iso(a.rt.ports.clock.nowMs() + 60 * DAY), expectedHeadVersion: 0, idempotencyKey: 'idem-fixed-0001' };
   const d = await as('ft_recordDecision_v1', decision, 'admin2'); if (!d.ok) throw new Error('decision ' + JSON.stringify(d));

@@ -9,11 +9,11 @@ const CPX = KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix;
 describe('backfill measurement', () => {
   it.each([20, 300, 990])('campaign of %i items', async (n) => {
     const w = await listWorld(n);
-    const sizeOfIndex = w.kv.kv.listByPrefix(CPX).reduce((a, k) => a + Buffer.byteLength(w.kv.kv.get(k) as string), 0);
+    const sizeOfIndex = w.kv.kv.listByPrefix(CPX).filter((k: string) => !k.startsWith(`${CPX}ctr:`)).reduce((a, k) => a + Buffer.byteLength(w.kv.kv.get(k) as string), 0);
     const reads = { get: 0, list: 0 }; let writes = 0; let bytes = 0;
     const campaigns = { get: async (k: string) => { reads.get++; return w.kv.get(k); }, listKeys: async (p: string, c: string | null, l: number) => { reads.list++; return w.kv.listKeys(p, c, l); } };
     const kv: KvStore = { get: async () => undefined, delete: async () => undefined, list: async () => ({ keys: [], nextCursor: null }), set: async (k, v) => { writes++; bytes += Buffer.byteLength(String(v)); w.kv.tamper(k, String(v)); } };
-    for (const k of w.kv.kv.listByPrefix(CPX)) (w.kv as any).kv.delete(k);
+    for (const k of w.kv.kv.listByPrefix(CPX).filter((k: string) => !k.startsWith(`${CPX}ctr:`))) (w.kv as any).kv.delete(k);
     const listBefore = await (async () => { w.reset(); const r = await w.call(); return { reads: r.counts.storageReads, ms: r.ms }; })();
     let runs = 0; let maxReads = 0, maxWrites = 0;
     for (;;) { const r0 = reads.get + reads.list, w0 = writes; const r = await priorityIndexBackfillStep({ kv, clock: { nowMs: () => 1_800_000_000_000 }, governance: w.governance, campaigns, deletionInProgress: async () => false }); runs++; maxReads = Math.max(maxReads, reads.get + reads.list - r0); maxWrites = Math.max(maxWrites, writes - w0); if (typeof r === 'object' || /sealed=1/.test(String(r))) break; }

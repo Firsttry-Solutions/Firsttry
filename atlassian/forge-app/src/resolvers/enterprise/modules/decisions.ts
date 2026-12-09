@@ -25,7 +25,7 @@ import { IDENTITY_PERSISTENCE_APPROVED } from '../../../domain/enterprise/assura
 import type { AttributionPort as AttributionReadPort } from '../../../domain/enterprise/campaigns/attributionView';
 import { normalizeInstallation, type SeparationOutcome } from '../../../domain/enterprise/assurance/authorize';
 import {
-  DEFAULT_DECISION_CONFIG, DecisionService, latestConclusiveVerification, verificationRequirementOf, type VerificationPayload, evaluateSeparation, issueAuthContext, loadLedger, payloadOf, currentDecision, currentException, currentRemediation, decisionContributors,
+  DEFAULT_DECISION_CONFIG, DecisionService, latestConclusiveVerification, verificationRequirementOf, type VerificationPayload, evaluateSeparation, evaluateSeparationIndexed, issueAuthContext, loadLedger, payloadOf, currentDecision, currentException, currentRemediation, decisionContributors,
   remediationDerivedState, isoFromMs, ACTOR_LINK_WRITE_FAILED, type AttributionPort, type DecisionConfig, type MutationResult, type ReadResult, type ExceptionPayload, type RemediationPayload, type ApprovalPayload,
 } from '../../../domain/enterprise/decisions';
 import { planGrant, planRevoke, type RoleAssignmentEntry } from '../../../domain/enterprise/roleAssignments';
@@ -355,8 +355,12 @@ export async function approvalSeparationCheck(d: DecisionsDeps, payload: unknown
     contributors.push(...decisionContributors(l.ledger.records));
   } else {
     const tenant = normalizeInstallation(plain(plain(request)?.context)?.cloudId);   // no tenant context -> no port -> keyed assignees UNAVAILABLE -> UNKNOWN (refused)
-    const v = await createCampaignSignoffPort(gov.campaigns, gov.governance, tenant ? attributionReader(d, tenant) : null).getCampaignSignoff(p.subjectId);
+    const v = await createCampaignSignoffPort(gov.campaigns, gov.governance, tenant ? attributionReader(d, tenant) : null).getCampaignSignoff(p.subjectId, actor);
     if (!v || v.attributionUnavailable === true) return 'UNKNOWN';
+    if (v.contributorIndex) {   // R77 FUTUREINT: bounded index answer; the same verdict as the scan
+      const ix = evaluateSeparationIndexed(actor, v.contributorIndex, config.sod);
+      return ix.allow ? 'DIFFERENT_ACTOR' : ix.reason === 'NO_IDENTITY' ? 'UNKNOWN' : 'SAME_ACTOR';
+    }
     contributors.push(...v.reviewerActors);
     if (contributors.length === 0) return 'UNKNOWN';
   }

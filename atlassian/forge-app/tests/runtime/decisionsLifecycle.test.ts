@@ -1,4 +1,3 @@
-import { toLegacyItem } from '../support/legacyV1';
 /** R66 D: exception expiry, verified outcomes over real snapshots, regression reopen, sign-off, kill/resume, deletion enumeration. */
 import { describe, it, expect } from 'vitest';
 import { createWorld, kvsModuleOf } from '../support/scale/index.mts';
@@ -19,7 +18,6 @@ async function ready(opts: Record<string, unknown> = {}) {
   for (const proj of ['10001', '10002']) {
     const id = w.itemId('FINDING_ON_PROJECT', proj); ids.push(id);
     await w.cw.svc.assignItem(adminCtx(), w.seeded.id, id, { requestId: `assign-req-${proj}`, assignee: { kind: 'ACTOR', ref: actorOf('alice').ref as string }, expectedSeq: 1 });
-    toLegacyItem(w.cw.kv, id, [actorOf('alice').ref as string]);   // R77: the decision ports read the stored assignee; seed the stored legacy plain-ACTOR form (see FPRINT report: v2 ACTOR_COMMITTED is not read by decisionPorts)
   }
   return { w, id: ids[0], id2: ids[1] };
 }
@@ -146,7 +144,7 @@ describe('campaign sign-off', () => {
   it('a campaign reviewer cannot sign off the campaign; a different actor can, with the SEPARATED flag', async () => {
     const { w } = await ready();
     await w.cw.svc.transitionCampaign(adminCtx(), w.seeded.id, { toStatus: 'CLOSING', reasonCode: 'CLOSE_REQUESTED', requestId: 'close-req-001', expectedVersion: 2 });
-    const view = await createCampaignSignoffPort(w.cw.kv, w.store).getCampaignSignoff(w.seeded.id);
+    const view = await createCampaignSignoffPort(w.cw.kv, w.store, w.cw.rig.writer).getCampaignSignoff(w.seeded.id);
     expect(view!.state).toBe('OPEN_FOR_SIGNOFF');
     const req = { subjectKind: 'CAMPAIGN', subjectId: w.seeded.id, targetRecordId: w.seeded.id, targetContentHash: view!.contentHash, outcome: 'APPROVED' };
     expect((await w.call('ft_recordApproval_v1', 'alice', req)).ok).toBe(false);

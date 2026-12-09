@@ -1,4 +1,3 @@
-import { toLegacyItem } from '../support/legacyV1';
 /** R68 ID-1: erasing an actor link UNATTRIBUTES the governance record (no pseudonym left in any stored actor field), hashes and lineage stay valid, replay is safe, conflicts apply nothing. Synthetic actors only. */
 import { describe, it, expect } from 'vitest';
 import { newDecisionsWorld, actorOf, DAY } from '../support/runtime/decisionsWorld.mts';
@@ -12,7 +11,6 @@ async function decided() {
   const w = await newDecisionsWorld();
   const id = w.itemId('FINDING_ON_PROJECT', '10001');
   await w.cw.svc.assignItem(adminCtx(), w.seeded.id, id, { requestId: 'assign-req-1', assignee: { kind: 'ACTOR', ref: actorOf('alice').ref as string }, expectedSeq: 1 });
-  toLegacyItem(w.cw.kv, id, [actorOf('alice').ref as string]);   // R77: the decision ports read the stored assignee; seed the stored legacy plain-ACTOR form (see FPRINT report: v2 ACTOR_COMMITTED is not read by decisionPorts)
   const d: any = await w.decide('alice', id, { proposedExpiresAtUtc: new Date(w.t.now + 60 * DAY).toISOString() }); d.__id = id;
   expect(d.ok).toBe(true);
   const a: any = await w.approve('bob', d); expect(a.ok).toBe(true);

@@ -28,6 +28,8 @@ import { compareFindings, MAX_FINDING_KEYS } from '../../resolvers/findingLifecy
 import { resolveAssignee, type AttributionPort } from '../../domain/enterprise/campaigns/attributionView';
 import { ERASED_ACTOR_REF } from '../../domain/enterprise/roleAssignments';
 import type { AssigneeRef } from '../../domain/enterprise/campaigns/types';
+import { contributorKey, contributorPrefix, contributorReadyKey, isContributorToken } from '../../domain/enterprise/campaigns/contributorIndex';
+import { campaignContributorToken } from '../../domain/enterprise/attributionBinding';
 
 /** The read side of Lane 3A's CampaignKv (its Forge adapter is Integration C's). */
 export interface CampaignRecordReader {
@@ -156,11 +158,26 @@ export async function nextItemIds(reader: CampaignRecordReader, cursor: string |
 
 export function createCampaignSignoffPort(reader: CampaignRecordReader, store: GovernanceStore, attribution?: AttributionPort | null): CampaignSignoffPort {
   return {
-    async getCampaignSignoff(campaignId: string) {
+    async getCampaignSignoff(campaignId: string, approver?: ActorRef) {
       if (typeof campaignId !== 'string' || !/^cmp_[0-9a-f]{32}$/.test(campaignId)) return null;
       const rec = await loadCampaignRecord(reader, campaignId);
       if (!rec) return null;
       const cp = campaignPayloadOf(rec);
+      const state = cp.status === 'CLOSING' ? 'OPEN_FOR_SIGNOFF' as const : 'NOT_OPEN' as const;
+      // R77 FUTUREINT: a campaign created with the contributor index answers "is this approver a contributor" in 2 reads + 1 one-page listing, whatever its size (no per-item reads). Unmarked (older)
+      // campaigns, or a call without an approver, keep the item scan below.
+      if (approver && approver.kind === 'PSEUDONYM' && typeof approver.ref === 'string' && (await reader.get(contributorReadyKey(cp.rootRecordId))) !== null) {
+        const base = { campaignId, recordId: cp.rootRecordId, contentHash: rec.contentHash, state, reviewerActors: [] as ActorRef[] };
+        if (!attribution) return { ...base, state: 'NOT_OPEN', attributionUnavailable: true };
+        let isContributor = false;
+        try {
+          const key = await attribution.keyFor(approver.ref as string);
+          if (key !== null) isContributor = (await reader.get(contributorKey(cp.rootRecordId, campaignContributorToken(key, attribution.scopeDigest, cp.rootRecordId)))) !== null;
+        } catch { return { ...base, state: 'NOT_OPEN', attributionUnavailable: true }; }
+        const prefix = contributorPrefix(cp.rootRecordId);
+        const page = await reader.listKeys(prefix, null, 3);
+        return { ...base, contributorIndex: { approverIsContributor: isContributor, hasContributors: page.keys.some((k) => isContributorToken(k.slice(prefix.length))) } };
+      }
       if (cp.itemRecordIds.length > SIGNOFF_ITEM_BUDGET) return fail('SIGNOFF_CONTRIBUTOR_SCAN_BUDGET_EXCEEDED');
       const actors = new Map<string, ActorRef>();
       for (const id of cp.itemRecordIds) {
@@ -173,7 +190,7 @@ export function createCampaignSignoffPort(reader: CampaignRecordReader, store: G
         if (l.status === 'INVALID') return fail(`SIGNOFF_LEDGER_${l.code}`);
         for (const r of l.ledger.records) if (r.kind === 'DECISION' && r.actor.kind === 'PSEUDONYM') actors.set(r.actor.ref as string, r.actor);
       }
-      return { campaignId, recordId: cp.rootRecordId, contentHash: rec.contentHash, state: cp.status === 'CLOSING' ? 'OPEN_FOR_SIGNOFF' : 'NOT_OPEN', reviewerActors: [...actors.values()] };
+      return { campaignId, recordId: cp.rootRecordId, contentHash: rec.contentHash, state, reviewerActors: [...actors.values()] };
     },
   };
 }

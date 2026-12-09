@@ -1,4 +1,3 @@
-import { toLegacyItem } from '../support/legacyV1';
 import { describe, it, expect } from 'vitest';
 import { newDecisionsWorld, baseKey, candKey, snapshot, BOTH, actorOf, DAY } from '../support/runtime/decisionsWorld.mts';
 import { enterpriseClassificationRows } from '../../src/resolvers/enterprise/registry';
@@ -16,7 +15,6 @@ describe('reachability through registerEnterpriseModules', () => {
     const w = await newDecisionsWorld();
     const id = w.itemId('FINDING_ON_PROJECT', '10001');
     await w.cw.svc.assignItem((await import('../__mocks__/campaign-fixtures')).adminCtx(), w.seeded.id, id, { requestId: 'assign-req-1', assignee: { kind: 'ACTOR', ref: actorOf('alice').ref as string }, expectedSeq: 1 });
-    toLegacyItem(w.cw.kv, id, [actorOf('alice').ref as string]);   // R77: the decision ports read the stored assignee; seed the stored legacy plain-ACTOR form (see FPRINT report: v2 ACTOR_COMMITTED is not read by decisionPorts)
     const d: any = await w.decide('alice', id); expect(d.ok).toBe(true); d.__id = id;
     expect(d.data.records[0].kind).toBe('DECISION'); expect(d.data.reevaluationTriggers).toEqual(['DECISION_ACCEPT_RISK']);
     const a: any = await w.approve('bob', d); expect(a.ok).toBe(true);

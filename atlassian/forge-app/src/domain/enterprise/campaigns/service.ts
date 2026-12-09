@@ -22,6 +22,8 @@ import type { AuditEvent, AuthVerifier, Clock, Page, PageRequest } from '../shar
 import { MAX_PAGE_LIMIT } from '../sharedContracts';
 import { makeAuditEvent } from './audit';
 import { authorizeCampaignAction, isAdministratorContext, projectItemForViewer, viewTierForItem, type AuthContext, type CampaignAction, type ItemViewDto } from './authorization';
+import { contributorKey, contributorReadyKey, CONTRIBUTOR_CELL } from './contributorIndex';
+import { campaignContributorToken } from '../attributionBinding';
 import { planAssignment, type AssignmentRequest } from './assignment';
 import {
   buildCampaignNextVersion, buildCampaignV1, buildItemNextRevision, buildItemV1, buildTemplateRecord, campaignPayloadOf, campaignPayloadValidators, itemPayloadOf, templateIdempotencyKey, verifyCampaignIntegrity,
@@ -299,10 +301,15 @@ export function createCampaignService(deps: ServiceDeps) {
     }
     const headCreated = await deps.kv.createIfAbsent(lineageHeadKey('CAMPAIGN', rec.recordId), headText({ recordId: stored.recordId, contentHash: stored.contentHash, version: 1, materialized: 0 }));
     if (!headCreated && !isReplay) return fail1('STORAGE_INCONSISTENT:HEAD_EXISTS_WITHOUT_RECORD');
+    // R77 FUTUREINT: only a campaign created by this code (fresh head) is marked; items cannot exist before this, so every assignment of a marked campaign has its contributor cell. A crash before this line leaves an unmarked campaign: the sign-off check then keeps using the item scan.
+    if (headCreated) await deps.kv.createIfAbsent(contributorReadyKey(rec.recordId), CONTRIBUTOR_CELL);
     if (isReplay) {
       const cur = await loadCampaign(rec.recordId);
       if ('error' in cur) return fail1(cur.error);
       const cp = campaignPayloadOf(cur.record);
+      // R77 FUTUREINT: a replay that finishes an interrupted creation (head written, marker not yet) marks the campaign only while NO item can exist (nothing materialised, first item head absent):
+      // a campaign created before the index (items, assignments) is never marked, so it keeps the item scan.
+      if (cur.head.materialized === 0 && cp.itemRecordIds.length > 0 && (await deps.kv.get(lineageHeadKey('REVIEW_ITEM', cp.itemRecordIds[0]))) === null) await deps.kv.createIfAbsent(contributorReadyKey(rec.recordId), CONTRIBUTOR_CELL);
       return done({ ...summary, version: cp.version, status: cp.status }, [audit({ kind: 'CAMPAIGN_CREATED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: subject, evidence: p.evidence.contentHash, reason: systemReason })], true);
     }
     return done(summary, [audit({ kind: 'CAMPAIGN_CREATED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: subject, evidence: p.evidence.contentHash, reason: systemReason })]);
@@ -416,6 +423,12 @@ export function createCampaignService(deps: ServiceDeps) {
       const nextId = deriveRecordId('REVIEW_ITEM', itemIdempotencyKey(ip.campaign.recordId, ip.itemKey, ip.seq + 1));
       const pr = await deps.attribution.prepare({ recordId: nextId, slotId: ASSIGNEE_SLOT, purpose: ASSIGNEE_PURPOSE }, plan.assignment.assignee.ref).catch(() => null);
       if (pr === null) return fail1('ATTRIBUTION_STORE_UNAVAILABLE', c.evidence.contentHash);   // fail closed: never fall back to hashing the identity
+      // R77 FUTUREINT: the contributor cell is written BEFORE the item revision (create-only, idempotent); failure refuses the assignment, so no assignee can exist without a cell.
+      try {
+        const key = await deps.attribution.keyFor(plan.assignment.assignee.ref);
+        if (key === null) return fail1('ATTRIBUTION_STORE_UNAVAILABLE', c.evidence.contentHash);
+        await deps.kv.createIfAbsent(contributorKey(c.rootRecordId, campaignContributorToken(key, deps.attribution.scopeDigest, c.rootRecordId)), CONTRIBUTOR_CELL);
+      } catch { return fail1('ATTRIBUTION_STORE_UNAVAILABLE', c.evidence.contentHash); }
       stored = { ...plan.assignment, assignee: { kind: 'ACTOR_COMMITTED', ref: pr.commitment } }; slot = { recordId: nextId, ref: plan.assignment.assignee.ref };
     }
     const built = buildItemNextRevision(item.record, stored, nowUtc(), persisted(auth.actor));

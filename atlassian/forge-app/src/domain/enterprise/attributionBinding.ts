@@ -101,3 +101,12 @@ export function verifySlot(c: SlotCtx, boundHash: string, commitment: string | n
   if (!keyOk(key)) return v('ATTRIBUTION_UNVERIFIED', null, 'BINDING_KEY_UNAVAILABLE');
   return eq(macOf(key, c, boundHash, l.actorRef, l.nonce), l.mac) ? v('ATTRIBUTED', l.actorRef) : v('ATTRIBUTION_UNVERIFIED', null, 'MAC_INVALID');
 }
+
+/**
+ * R77 FUTUREINT: erasure-safe lookup token of one person within one campaign: HMAC(subjectBindingKey, scope, campaign). Not derivable without the subject's binding key, so destroying the key
+ * (erasure) leaves only unlinkable tokens; it names nobody and carries no pseudonym. Used by the campaign contributor index (bounded sign-off separation check).
+ */
+export function campaignContributorToken(key: Uint8Array, scopeDigest: string, campaignId: string): string {
+  if (!keyOk(key) || !HEX64.test(scopeDigest) || !/^cmp_[0-9a-f]{32}$/.test(campaignId)) throw new Error('ATTRIBUTION_INPUT_INVALID');
+  return hmac(key, canonicalJson({ d: 'ft-campaign-contributor:v1', scope: scopeDigest, campaignId })).slice(0, 32);
+}
