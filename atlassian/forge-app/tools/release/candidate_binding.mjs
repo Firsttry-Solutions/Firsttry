@@ -75,7 +75,27 @@ export function forgeSdkVersions(root) {
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-const canonical = (o) => JSON.stringify(o, Object.keys(o).sort());
+/**
+ * Canonical JSON for the bindingDigest: recursive, RFC 8785 (JCS) profile, identical to src/shared/canonicalV2.ts (parity is tested by tests/release/canonicalParityR77.test.ts).
+ * The former `JSON.stringify(o, Object.keys(o).sort())` was an array replacer that dropped every nested key (forgeSdk versions were NOT in the digest).
+ * Refuses non-JSON values rather than hashing something else.
+ */
+const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+export function canonical(v, seen = new Set()) {
+  if (v === null) return 'null';
+  if (typeof v === 'boolean') return v ? 'true' : 'false';
+  if (typeof v === 'string') { if (LONE.test(v)) throw new Error('CANONICAL_LONE_SURROGATE'); return JSON.stringify(v); }
+  if (typeof v === 'number') { if (!Number.isFinite(v)) throw new Error('CANONICAL_NON_FINITE'); return JSON.stringify(v); }
+  if (typeof v !== 'object') throw new Error('CANONICAL_UNSUPPORTED_TYPE');
+  if (seen.has(v)) throw new Error('CANONICAL_CYCLE');
+  seen.add(v);
+  try {
+    if (Array.isArray(v)) return '[' + v.map((x) => canonical(x, seen)).join(',') + ']';
+    const p = Object.getPrototypeOf(v); if (p !== Object.prototype && p !== null) throw new Error('CANONICAL_UNSUPPORTED_TYPE');
+    return '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => { if (LONE.test(k)) throw new Error('CANONICAL_LONE_SURROGATE'); return JSON.stringify(k) + ':' + canonical(v[k], seen); }).join(',') + '}';
+  } finally { seen.delete(v); }
+}
+export const DIGEST_SCHEME = 'hv:2 (recursive canonical JSON, RFC 8785 profile); a binding without this field is legacy hv:1 whose digest covered top-level fields only';
 
 export function bind({ root = ROOT, manifestPath, environment, appSha, appId = PUBLIC_APP_ID, guardSha = GUARD_SHA }) {
   if (!ENVIRONMENTS.includes(environment)) throw new Error('ENVIRONMENT_INVALID');
@@ -89,6 +109,7 @@ export function bind({ root = ROOT, manifestPath, environment, appSha, appId = P
   const lockText = readFileSync(join(root, 'package-lock.json'));
   const body = {
     schema: BINDING_SCHEMA,
+    digestScheme: DIGEST_SCHEME,
     candidate: enabled ? 'LICENSING_ENABLED' : 'FREE',
     licensingEnabled: enabled,
     appSha: sha,
