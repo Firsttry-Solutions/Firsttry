@@ -63,7 +63,7 @@ export interface EnterpriseKeyClassification {
 export interface RoleSlotInput { readonly tenantId: string; readonly actor: ActorRef; readonly request: unknown }
 export interface EnterpriseDeps {
   readonly kv: KvStore;
-  /** R76F IDENT2: builds the attribution writer for one installation scope (secret storage + the ACTOR_LINK family). Absent: campaign person references are written in the legacy v1 form (identity hashed into the record). */
+  /** R76F IDENT2: builds the attribution writer for one installation scope (secret storage + the ACTOR_LINK family). Absent: campaign writes naming a person are refused (ATTRIBUTION_STORE_UNAVAILABLE); legacy v1 is never written (R77). */
   /** R76F IDENT2: transformation + binding-key ports for the identity erasure of ONE installation (absent: hashed v1 references are reported INCOMPLETE). */
   readonly identityExtras?: (installationId: string | null) => import('../../infra/enterprise/identityWiring').IdentityExtras;
   readonly attribution?: (installationId: string) => import('../../domain/enterprise/campaigns/attributionView').AttributionWriter | null;

@@ -224,6 +224,8 @@ export function creationFingerprintClassOf(p: Pick<CampaignInstancePayload, 'att
 }
 
 export function buildCampaignV1(i: NewCampaignInput): Built {
+  // R77 FPRINT: named approvers are written ONLY as keyed commitments (approverSlots). The legacy v1 shape (pseudonym list + UNKEYED creation fingerprint over it) is never generated.
+  if (i.approvers.length > 0 && !i.approverSlots) return { ok: false, errors: ['LEGACY_UNKEYED_APPROVERS_NOT_GENERATED'] } as Built;
   const rootRecordId = campaignRootId(i.campaignKey, i.revision);
   const itemRecordIds = i.resolution.items.map(it => itemRootId(rootRecordId, it.itemKey)).sort(cmp);
   const payload: CampaignInstancePayload = {

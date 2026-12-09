@@ -1,4 +1,5 @@
 /** Lane 3A: Lane 3B / Lane 4 contract helpers, payload validators (hostile shapes) and audit event determinism. */
+import { viewItemRecord } from '../../../../src/domain/enterprise/campaigns/attributionView';
 import { describe, it, expect } from 'vitest';
 import { newWorld, seedCampaign, adminCtx, reviewerCtx, approverCtx, ADMIN, REV1, REV2, APP1, mkDescriptor, legacyRef, TEMPLATE, DAY, type World } from '../../../__mocks__/campaign-fixtures';
 import { checkDecisionTarget, reviewerMayActOnItem, reviewItemRefOf, CAMPAIGN_CONTRACT_VERSION } from '../../../../src/domain/enterprise/campaigns/contracts';
@@ -56,7 +57,7 @@ describe('decision link contract for Lane 3B', () => {
   });
   it('only the assignee (or role-slot holder) with the REVIEWER role may act as reviewer; administrators and approvers do not by role alone', async () => {
     const { w, s, itemId } = await ready(); await act(w, s.id); await assign(w, s.id, itemId);
-    const i = rec(w, 'REVIEW_ITEM', itemId);
+    const i = await viewItemRecord(rec(w, 'REVIEW_ITEM', itemId), w.rig.writer);   // R77: the stored assignee is a keyed commitment; the resolved view carries the pseudonym
     expect(reviewerMayActOnItem(reviewerCtx(REV1), i)).toBe(true);
     expect(reviewerMayActOnItem(reviewerCtx(REV2), i)).toBe(false);
     expect(reviewerMayActOnItem(adminCtx(ADMIN), i)).toBe(false);
@@ -66,9 +67,9 @@ describe('decision link contract for Lane 3B', () => {
     const unassigned = rec(w, 'REVIEW_ITEM', (await w.svc.listItems(adminCtx(), s.id, { cursor: null, limit: 100 }) as any).data.items[1].itemId);
     expect(reviewerMayActOnItem(reviewerCtx(REV1), unassigned)).toBe(false);
   });
-  it('the approvers of a campaign are recorded as pseudonyms only', async () => {
+  it('the approvers of a campaign are recorded as keyed commitments only (R77: never the pseudonym list)', async () => {
     const { w, s } = await ready();
-    expect(campaignPayloadOf(rec(w, 'CAMPAIGN', s.id)).approvers).toEqual([APP1.ref]);
+    const p: any = campaignPayloadOf(rec(w, 'CAMPAIGN', s.id)); expect(p.approvers).toBeUndefined(); expect(p.approverSlots).toHaveLength(1); expect(JSON.stringify(p)).not.toContain(APP1.ref as string);
   });
 });
 

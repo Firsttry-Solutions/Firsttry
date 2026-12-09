@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { createCampaignService } from '../../../../src/domain/enterprise/campaigns/service';
 import { CampaignKvDouble } from '../../../__mocks__/campaign-kv';
 import { VERIFIER, TestClock, StubDecisions, adminCtx, reviewerCtx, fixtureClock, mkDescriptor, ALL_SCOPE, TEMPLATE, PERIOD, ADMIN, REV1, REV2, APP1, T0_MS } from '../../../__mocks__/campaign-fixtures';
+import { toLegacyCampaign } from '../../../support/legacyV1.mts';
 import { attributionRig } from '../../../support/attributionRig.mts';
 import { recordKey } from '../../../../src/domain/enterprise/storageKeys';
 import { resolveApprovers, resolveAssignee } from '../../../../src/domain/enterprise/campaigns/attributionView';
@@ -118,7 +119,7 @@ describe('erasure of the link: the assignee has no authority, the hashed record 
 
 describe('dual-read of v1 and revision of a v1 campaign', () => {
   it('a service WITH the writer reads a v1 campaign written without it, and a revision re-writes the approver as v2', async () => {
-    const w1 = mk(false); const s = await seed(w1);
+    const w1 = mk(true); const s = await seed(w1); toLegacyCampaign(w1.kv, s.id, [APP1.ref as string]);   // R77: v1 is no longer written; stored legacy shape via the test converter
     const kv = w1.kv; const rig = attributionRig();
     const svc = createCampaignService({ kv, clock: w1.clock, decisions: new StubDecisions(), verifier: VERIFIER, identityPersistence: true, attribution: rig.writer });
     const oldText = (kv.kv.get(recordKey('CAMPAIGN', s.id)) as string); expect(oldText).toContain(APP1.ref as string);   // v1: the hash covers the pseudonym

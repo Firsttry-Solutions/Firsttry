@@ -583,7 +583,7 @@ function getOrCreateTraceId(request: any): string {
     return existing;
   }
   // Generate new traceId: trace_<timestamp>_<random>
-  const newId = `trace_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+  const newId = `trace_${Date.now()}_${Math.random().toString(36).slice(2, 11).padEnd(9, '0')}`; // fixed width: base36 of a short random fraction otherwise yields < 9 chars (response size must be deterministic)
   return newId;
 }
 

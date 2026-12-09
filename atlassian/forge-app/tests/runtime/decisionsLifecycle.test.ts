@@ -144,7 +144,7 @@ describe('campaign sign-off', () => {
   it('a campaign reviewer cannot sign off the campaign; a different actor can, with the SEPARATED flag', async () => {
     const { w } = await ready();
     await w.cw.svc.transitionCampaign(adminCtx(), w.seeded.id, { toStatus: 'CLOSING', reasonCode: 'CLOSE_REQUESTED', requestId: 'close-req-001', expectedVersion: 2 });
-    const view = await createCampaignSignoffPort(w.cw.kv, w.store).getCampaignSignoff(w.seeded.id);
+    const view = await createCampaignSignoffPort(w.cw.kv, w.store, w.cw.rig.writer).getCampaignSignoff(w.seeded.id);
     expect(view!.state).toBe('OPEN_FOR_SIGNOFF');
     const req = { subjectKind: 'CAMPAIGN', subjectId: w.seeded.id, targetRecordId: w.seeded.id, targetContentHash: view!.contentHash, outcome: 'APPROVED' };
     expect((await w.call('ft_recordApproval_v1', 'alice', req)).ok).toBe(false);

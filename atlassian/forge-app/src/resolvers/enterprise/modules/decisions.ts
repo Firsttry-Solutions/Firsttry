@@ -22,9 +22,10 @@ import { denialEnvelope } from '../licensedAdminOnly';
 import { ADMIN_CHECK_DENIAL, ADMIN_CHECK_FROM_PROBE, ADMIN_IMPLIED_ROLES, type AuthContext, type AuthVerifier, type AdminCheck, type Capability, type AuditEvent } from '../../../domain/enterprise/sharedContracts';
 import { actorLogLabel, derivePseudonym, parseActorRef, type ActorRef } from '../../../domain/enterprise/actorRef';
 import { IDENTITY_PERSISTENCE_APPROVED } from '../../../domain/enterprise/assurance/privacyAssessment';
+import type { AttributionPort as AttributionReadPort } from '../../../domain/enterprise/campaigns/attributionView';
 import { normalizeInstallation, type SeparationOutcome } from '../../../domain/enterprise/assurance/authorize';
 import {
-  DEFAULT_DECISION_CONFIG, DecisionService, latestConclusiveVerification, verificationRequirementOf, type VerificationPayload, evaluateSeparation, issueAuthContext, loadLedger, payloadOf, currentDecision, currentException, currentRemediation, decisionContributors,
+  DEFAULT_DECISION_CONFIG, DecisionService, latestConclusiveVerification, verificationRequirementOf, type VerificationPayload, evaluateSeparation, evaluateSeparationIndexed, issueAuthContext, loadLedger, payloadOf, currentDecision, currentException, currentRemediation, decisionContributors,
   remediationDerivedState, isoFromMs, ACTOR_LINK_WRITE_FAILED, type AttributionPort, type DecisionConfig, type MutationResult, type ReadResult, type ExceptionPayload, type RemediationPayload, type ApprovalPayload,
 } from '../../../domain/enterprise/decisions';
 import { planGrant, planRevoke, type RoleAssignmentEntry } from '../../../domain/enterprise/roleAssignments';
@@ -60,6 +61,14 @@ type Envelope = Record<string, unknown>;
 const now = (d: DecisionsDeps) => d.clock.nowMs();
 const stamp = (d: DecisionsDeps) => isoFromMs(now(d));
 const refuse = (d: DecisionsDeps, code: string, reasons: string[] = []): Envelope => ({ ok: false, code, message: code, reasons, generatedAtUtc: stamp(d) });
+/** The installation's attribution reader (null when the deployment has no attribution secrets / the provider throws): keyed assignees are then UNAVAILABLE, never legacy. */
+/** Explicit UNAVAILABLE state of the attribution reader (callers refuse keyed assignees; never legacy). */
+const UNAVAILABLE_READER: AttributionReadPort | null = null;
+function attributionReader(d: DecisionsDeps, tenantId: string): AttributionReadPort | null {
+  let reader: AttributionReadPort | null = null; let failed = false;
+  try { reader = d.attribution ? d.attribution(tenantId) : null; } catch (e) { failed = true; console.error(JSON.stringify({ marker: '[FT_DECISIONS_ATTRIBUTION_PROVIDER_FAILED]', errorName: e instanceof Error ? e.name : 'NON_ERROR' })); }
+  return failed ? UNAVAILABLE_READER : reader;   // a failed provider is reported above and is UNAVAILABLE, never legacy
+}
 const plain = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v)) ? (v as Record<string, unknown>) : null);
 const unwired = (port: string): never => { throw new Error(`ENTERPRISE_ADAPTER_NOT_WIRED:${port}`); };
 
@@ -119,8 +128,8 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     const config = await configOf(d);
     const svc = new DecisionService({
       store: gov.governance, clock: d.clock, auth: verifier, config,
-      reviewItems: createReviewItemPort(gov.campaigns, capability === 'REVIEW' ? { enforceAssignee: actor } : {}),
-      campaigns: createCampaignSignoffPort(gov.campaigns, gov.governance), evidence: createOutcomeEvidencePort({ kv: d.kv, clock: d.clock }),
+      reviewItems: createReviewItemPort(gov.campaigns, capability === 'REVIEW' ? { enforceAssignee: actor, attribution: attributionReader(d, tenantId) } : {}),
+      campaigns: createCampaignSignoffPort(gov.campaigns, gov.governance, attributionReader(d, tenantId)), evidence: createOutcomeEvidencePort({ kv: d.kv, clock: d.clock }),
       attribution: attributionPort(d),
     });
     return { svc, auth, gov, config };
@@ -341,7 +350,7 @@ function remediationRow(id: string, records: readonly GovernanceRecord[], nowMs:
  * The Lane 5 separation hook for APPROVE (deps.authorize binds it): ask the domain whether this actor may approve this subject. Fails to UNKNOWN (refused) on anything unreadable.
  * Returns DIFFERENT_ACTOR also when the single-administrator opt-in permits it (the record then carries the permanent SINGLE_ADMIN flag).
  */
-export async function approvalSeparationCheck(d: DecisionsDeps, payload: unknown, actor: ActorRef, config: DecisionConfig = DEFAULT_DECISION_CONFIG): Promise<SeparationOutcome> {
+export async function approvalSeparationCheck(d: DecisionsDeps, payload: unknown, actor: ActorRef, config: DecisionConfig = DEFAULT_DECISION_CONFIG, request?: unknown): Promise<SeparationOutcome> {
   const p = plain(payload);
   if (!p || (p.subjectKind !== 'ITEM' && p.subjectKind !== 'CAMPAIGN') || typeof p.subjectId !== 'string') return 'UNKNOWN';
   const gov = runtime(d);
@@ -351,8 +360,13 @@ export async function approvalSeparationCheck(d: DecisionsDeps, payload: unknown
     if (l.status === 'INVALID' || !currentDecision(l.ledger.records)) return 'UNKNOWN';
     contributors.push(...decisionContributors(l.ledger.records));
   } else {
-    const v = await createCampaignSignoffPort(gov.campaigns, gov.governance).getCampaignSignoff(p.subjectId);
-    if (!v) return 'UNKNOWN';
+    const tenant = normalizeInstallation(plain(plain(request)?.context)?.cloudId);   // no tenant context -> no port -> keyed assignees UNAVAILABLE -> UNKNOWN (refused)
+    const v = await createCampaignSignoffPort(gov.campaigns, gov.governance, tenant ? attributionReader(d, tenant) : null).getCampaignSignoff(p.subjectId, actor);
+    if (!v || v.attributionUnavailable === true) return 'UNKNOWN';
+    if (v.contributorIndex) {   // R77 FUTUREINT: bounded index answer; the same verdict as the scan
+      const ix = evaluateSeparationIndexed(actor, v.contributorIndex, config.sod);
+      return ix.allow ? 'DIFFERENT_ACTOR' : ix.reason === 'NO_IDENTITY' ? 'UNKNOWN' : 'SAME_ACTOR';
+    }
     contributors.push(...v.reviewerActors);
     if (contributors.length === 0) return 'UNKNOWN';
   }

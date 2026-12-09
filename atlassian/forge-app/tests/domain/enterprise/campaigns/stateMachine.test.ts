@@ -14,7 +14,7 @@ const resolution = () => resolveScope(mkDescriptor(), ALL_SCOPE).value!;
 
 function campaign(over: { template?: any; resolution?: any } = {}): { rec: GovernanceRecord; items: GovernanceRecord[] } {
   const res = over.resolution ?? resolution();
-  const rec = buildCampaignV1({ campaignKey: 'sm', revision: 1, rebasedFrom: null, template: over.template ?? tpl(), evidence: mkRef(), scope: { projectIds: null, grantKinds: ['PUBLIC'], findingTypes: [] } as any, resolution: res, period: { ...PERIOD, dueAtUtc: '2026-12-15T00:00:00.000Z' }, series: null, approvers: [APP1.ref as string], requestId: 'req-create-1', createdAtUtc: T0, actor: ADMIN }).value!;
+  const rec = buildCampaignV1({ campaignKey: 'sm', revision: 1, rebasedFrom: null, template: over.template ?? tpl(), evidence: mkRef(), scope: { projectIds: null, grantKinds: ['PUBLIC'], findingTypes: [] } as any, resolution: res, period: { ...PERIOD, dueAtUtc: '2026-12-15T00:00:00.000Z' }, series: null, approvers: [], approverSlots: [{ slotId: 'apv-0', commitment: 'c'.repeat(64) }], requestId: 'req-create-1', createdAtUtc: T0, actor: ADMIN }).value!;
   const items = res.items.map((r: any) => buildItemV1(rec, r, T0, ADMIN).value!);
   return { rec, items };
 }

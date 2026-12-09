@@ -1,3 +1,4 @@
+import { attributionRig } from '../../../support/attributionRig.mts';
 /** Shared builders for the Integration C reachability tests: a Forge-runtime world (FakeKvs, virtual clock), real authorize bound to the request, real registry, synthetic actors. */
 import { createHash, createHmac } from 'crypto';
 import { createWorld, WhereConditions } from '../../../support/scale/index.mts';
@@ -47,9 +48,10 @@ export function legacySnapshot(opts: { coverage?: object | null; collectedAtUtc?
   return snap;
 }
 
-export function newRuntime(opts: { module?: CampaignsModuleOptions; startMs?: number } = {}) {
+export function newRuntime(opts: { module?: CampaignsModuleOptions; startMs?: number; noAttribution?: boolean } = {}) {
   const world = createWorld({ tenant: 'small', autoDrive: true, startMs: opts.startMs ?? T_START });
   const kv = forgeKvsAdapter(world.kvs.kvs, WhereConditions.beginsWith);
+  const attrRig = attributionRig('inst-runtime-c');
   const state = { probe: 'GRANTED' as ProbeOutcome | 'GARBAGE', adminCalls: 0 };
   const clock = { nowMs: () => world.clock.now() };
   const authorizeFn: EnterpriseDeps['authorize'] = (capability, request) => authorize(capability, buildAuthorizationInputs(request, {
@@ -57,6 +59,7 @@ export function newRuntime(opts: { module?: CampaignsModuleOptions; startMs?: nu
   }));
   const deps: EnterpriseDeps = {
     kv, clock, sealer: () => sealer, license: { read: (r: any) => r?.context?.license },
+    ...(opts.noAttribution ? {} : { attribution: () => attrRig.writer }),   // R77 FPRINT: person references need the keyed provider (legacy unkeyed v1 is never written)
     permissions: { administrator: () => { state.adminCalls++; return state.probe as ProbeOutcome; } }, actors: { derive: (a) => derivePseudonym(a, hmac) }, authorize: authorizeFn,
   };
   const defs: Record<string, (r: unknown) => Promise<any>> = {};

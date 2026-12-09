@@ -22,6 +22,8 @@ import type { AuditEvent, AuthVerifier, Clock, Page, PageRequest } from '../shar
 import { MAX_PAGE_LIMIT } from '../sharedContracts';
 import { makeAuditEvent } from './audit';
 import { authorizeCampaignAction, isAdministratorContext, projectItemForViewer, viewTierForItem, type AuthContext, type CampaignAction, type ItemViewDto } from './authorization';
+import { contributorKey, contributorReadyKey, CONTRIBUTOR_CELL } from './contributorIndex';
+import { campaignContributorToken } from '../attributionBinding';
 import { planAssignment, type AssignmentRequest } from './assignment';
 import {
   buildCampaignNextVersion, buildCampaignV1, buildItemNextRevision, buildItemV1, buildTemplateRecord, campaignPayloadOf, campaignPayloadValidators, itemPayloadOf, templateIdempotencyKey, verifyCampaignIntegrity,
@@ -58,7 +60,7 @@ export interface ServiceDeps {
   sod?: SodConfig;
   /** Feature flag, default OFF: real (pseudonymous) actor identity is persisted only when on. OFF: records and audit events carry NONE and person-attributed assignment is refused. */
   identityPersistence?: boolean;
-  /** R76F IDENT2: when present, NEW person references are written as payload v2 (commitment inside the hash, bound erasable link outside it). Absent: legacy v1 writes (the identity is hashed into the record). Production composition injects it. */
+  /** R76F IDENT2: when present, NEW person references are written as payload v2 (commitment inside the hash, bound erasable link outside it). Absent: writes that name a person (approvers, ACTOR assignee) are REFUSED with ATTRIBUTION_STORE_UNAVAILABLE (R77: legacy v1 writes are no longer generated); reads of stored v1 records still work and are labelled LEGACY_UNKEYED_V1. Production composition injects it. */
   attribution?: AttributionWriter;
 }
 
@@ -262,6 +264,8 @@ export function createCampaignService(deps: ServiceDeps) {
     let approverSlots: { slotId: string; commitment: string | null }[] | undefined;
     const sortedApprovers = [...approvers].sort(cmp);
     const rootId = campaignRootId(campaignKey, revision);
+    // R77 FPRINT: the legacy v1 write (pseudonyms hashed into the record, UNKEYED creation fingerprint over the pseudonym list) is never produced again. No keyed attribution provider = typed refusal, nothing written.
+    if (sortedApprovers.length > 0 && !deps.attribution) return fail1('ATTRIBUTION_STORE_UNAVAILABLE', ['KEYED_ATTRIBUTION_PROVIDER_UNAVAILABLE', 'no unkeyed fingerprint is generated; configure the attribution store and repeat the request, or create the campaign without named approvers']);
     if (deps.attribution && sortedApprovers.length > 0) {
       approverSlots = [];
       for (let i = 0; i < sortedApprovers.length; i++) {
@@ -297,10 +301,15 @@ export function createCampaignService(deps: ServiceDeps) {
     }
     const headCreated = await deps.kv.createIfAbsent(lineageHeadKey('CAMPAIGN', rec.recordId), headText({ recordId: stored.recordId, contentHash: stored.contentHash, version: 1, materialized: 0 }));
     if (!headCreated && !isReplay) return fail1('STORAGE_INCONSISTENT:HEAD_EXISTS_WITHOUT_RECORD');
+    // R77 FUTUREINT: only a campaign created by this code (fresh head) is marked; items cannot exist before this, so every assignment of a marked campaign has its contributor cell. A crash before this line leaves an unmarked campaign: the sign-off check then keeps using the item scan.
+    if (headCreated) await deps.kv.createIfAbsent(contributorReadyKey(rec.recordId), CONTRIBUTOR_CELL);
     if (isReplay) {
       const cur = await loadCampaign(rec.recordId);
       if ('error' in cur) return fail1(cur.error);
       const cp = campaignPayloadOf(cur.record);
+      // R77 FUTUREINT: a replay that finishes an interrupted creation (head written, marker not yet) marks the campaign only while NO item can exist (nothing materialised, first item head absent):
+      // a campaign created before the index (items, assignments) is never marked, so it keeps the item scan.
+      if (cur.head.materialized === 0 && cp.itemRecordIds.length > 0 && (await deps.kv.get(lineageHeadKey('REVIEW_ITEM', cp.itemRecordIds[0]))) === null) await deps.kv.createIfAbsent(contributorReadyKey(rec.recordId), CONTRIBUTOR_CELL);
       return done({ ...summary, version: cp.version, status: cp.status }, [audit({ kind: 'CAMPAIGN_CREATED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: subject, evidence: p.evidence.contentHash, reason: systemReason })], true);
     }
     return done(summary, [audit({ kind: 'CAMPAIGN_CREATED', actor: auth.actor, capability: 'MANAGE_CAMPAIGNS', outcome: 'ALLOWED', subjectRef: subject, evidence: p.evidence.contentHash, reason: systemReason })]);
@@ -409,10 +418,17 @@ export function createCampaignService(deps: ServiceDeps) {
     if (plan.status === 'REPLAY') return done({ itemId, seq: ip.seq }, [assignEvent(ip.seq > 2 ? 'ITEM_REASSIGNED' : 'ITEM_ASSIGNED', ip.assignment ? ip.assignment.reasonCode : null)], true);
     // v2 (R76F): a named person is committed inside the hash; the identity goes to a bound, erasable link written FIRST (unsealed) and sealed after the record exists.
     let stored: StoredItemAssignment = plan.assignment; let slot: { recordId: string; ref: string } | null = null;
+    if (plan.assignment.assignee.kind === 'ACTOR' && !deps.attribution) return fail1('ATTRIBUTION_STORE_UNAVAILABLE', c.evidence.contentHash);   // R77 FPRINT: never write the identity into the hashed record (legacy v1); ROLE_SLOT assignment needs no identity and still works
     if (plan.assignment.assignee.kind === 'ACTOR' && deps.attribution) {
       const nextId = deriveRecordId('REVIEW_ITEM', itemIdempotencyKey(ip.campaign.recordId, ip.itemKey, ip.seq + 1));
       const pr = await deps.attribution.prepare({ recordId: nextId, slotId: ASSIGNEE_SLOT, purpose: ASSIGNEE_PURPOSE }, plan.assignment.assignee.ref).catch(() => null);
       if (pr === null) return fail1('ATTRIBUTION_STORE_UNAVAILABLE', c.evidence.contentHash);   // fail closed: never fall back to hashing the identity
+      // R77 FUTUREINT: the contributor cell is written BEFORE the item revision (create-only, idempotent); failure refuses the assignment, so no assignee can exist without a cell.
+      try {
+        const key = await deps.attribution.keyFor(plan.assignment.assignee.ref);
+        if (key === null) return fail1('ATTRIBUTION_STORE_UNAVAILABLE', c.evidence.contentHash);
+        await deps.kv.createIfAbsent(contributorKey(c.rootRecordId, campaignContributorToken(key, deps.attribution.scopeDigest, c.rootRecordId)), CONTRIBUTOR_CELL);
+      } catch { return fail1('ATTRIBUTION_STORE_UNAVAILABLE', c.evidence.contentHash); }
       stored = { ...plan.assignment, assignee: { kind: 'ACTOR_COMMITTED', ref: pr.commitment } }; slot = { recordId: nextId, ref: plan.assignment.assignee.ref };
     }
     const built = buildItemNextRevision(item.record, stored, nowUtc(), persisted(auth.actor));
@@ -645,6 +661,8 @@ export interface CampaignSummaryDto {
   readonly evidence: { readonly snapshotId: string; readonly contentHash: string; readonly collectedAtUtc: string; readonly coverageOverall: string; readonly legacy: boolean; readonly collectionContext: string };
   readonly counts: { readonly itemCount: number; readonly reviewableCount: number; readonly notReviewableCount: number; readonly materialized: number };
   readonly rebasedFromCampaignId: string | null;
+  /** R77: how person references in this campaign are protected. LEGACY_UNKEYED_V1 = stored before R76F: pseudonyms (and an unkeyed creation fingerprint over them) sit inside the hashed record; weaker guarantee, readable, transformable. */
+  readonly attributionGuarantee: 'KEYED_COMMITMENT_V2' | 'LEGACY_UNKEYED_V1' | 'NO_PERSON_REFERENCES';
 }
 export interface TemplateSummaryDto { readonly templateId: string; readonly version: number; readonly name: string; readonly dueOffsetDays: number; readonly recurrence: CampaignTemplate['recurrence']; readonly completion: CampaignTemplate['completion']; readonly templateHash: string }
 export type RecurrenceAdvance =
@@ -665,6 +683,7 @@ function summaryOf(rec: GovernanceRecord, materialized: number, nowUtc: string):
     evidence: { snapshotId: p.evidence.snapshotId, contentHash: p.evidence.contentHash, collectedAtUtc: p.evidence.collectedAtUtc, coverageOverall: p.evidence.coverage.overall, legacy: p.evidence.coverage.legacy, collectionContext: p.evidence.collectionContext },
     counts: { itemCount: p.itemRecordIds.length, reviewableCount: p.scopeResolution.reviewableCount, notReviewableCount: p.scopeResolution.notReviewableCount, materialized },
     rebasedFromCampaignId: p.rebasedFrom?.recordId ?? null,
+    attributionGuarantee: p.attrVersion === 2 ? 'KEYED_COMMITMENT_V2' : (p.approvers ?? []).length > 0 ? 'LEGACY_UNKEYED_V1' : 'NO_PERSON_REFERENCES',
   };
 }
 function clampLimit(page: PageRequest): number | null {

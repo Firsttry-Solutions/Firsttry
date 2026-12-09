@@ -15,7 +15,8 @@ import type { KvStore } from '../../../../src/domain/enterprise/kvPort';
 
 const CPX = KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix;
 const sevOf = (id: string): string => ['HIGH', 'MEDIUM', 'LOW', 'INFO'][Number(id.slice(4)) % 4];
-const idxKeys = (w: ListWorld): string[] => w.kv.kv.listByPrefix(CPX);
+/** The priority index shards and manifest: the contributor cells (ft:gov:v1:cpx:ctr:, R77) share the family but are not part of the index. */
+const idxKeys = (w: ListWorld): string[] => w.kv.kv.listByPrefix(CPX).filter((k) => !k.startsWith(`${CPX}ctr:`));
 const wipe = (w: ListWorld, only?: (k: string) => boolean): void => { for (const k of idxKeys(w)) if (!only || only(k)) (w.kv as any).kv.delete(k); };
 const walk = async (w: ListWorld): Promise<string[]> => { const out: string[] = []; let cur: string | null = null; let n = 0; do { const r = await w.call(cur); expect(r.result.ok).toBe(true); out.push(...r.result.data.rows.map((x: { reviewItemId: string }) => x.reviewItemId)); cur = r.result.data.nextCursor; n++; } while (cur && n < 200); return out; };
 

@@ -139,6 +139,14 @@ export function evaluateSeparation(approver: ActorRef, contributors: readonly Ac
   return cfg.mode === 'SINGLE_ADMIN_ALLOWED' && cfg.explicitOptIn === true ? { allow: true, separation: 'SINGLE_ADMIN' } : { allow: false, reason: 'SELF_APPROVAL_PROHIBITED' };
 }
 
+/** R77 FUTUREINT: the same verdict as evaluateSeparation, from the bounded contributor index answer (whether the approver is a contributor; whether any contributor exists). */
+export function evaluateSeparationIndexed(approver: ActorRef, idx: { readonly approverIsContributor: boolean; readonly hasContributors: boolean }, cfg: SodConfig): SeparationVerdict {
+  if (!cfg || !SOD_MODES.includes(cfg.mode)) return { allow: false, reason: 'SELF_APPROVAL_PROHIBITED' };
+  if (!approver || approver.kind !== 'PSEUDONYM' || !idx || idx.hasContributors !== true) return { allow: false, reason: 'NO_IDENTITY' };
+  if (!idx.approverIsContributor) return { allow: true, separation: 'SEPARATED' };
+  return cfg.mode === 'SINGLE_ADMIN_ALLOWED' && cfg.explicitOptIn === true ? { allow: true, separation: 'SINGLE_ADMIN' } : { allow: false, reason: 'SELF_APPROVAL_PROHIBITED' };
+}
+
 // ---- SYSTEM authority (scheduled / asynchronous workers) --------------------------------------------------------------------------------------------------
 
 const SYS_CAP_RE = SYSTEM_CAPABILITIES as readonly string[];
