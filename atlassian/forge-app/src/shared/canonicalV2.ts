@@ -6,7 +6,8 @@ import { createHash } from 'crypto';
  * Why: the legacy (v1) form `JSON.stringify(x, Object.keys(x).sort())` passes an ARRAY replacer, which is a property allow-list applied at every depth.
  * Nested properties whose names are not also top-level keys are omitted, so they can change without the hash changing.
  *
- * Profile: RFC 8785 (JSON Canonicalization Scheme) for JSON-model values.
+ * Profile: a documented profile of RFC 8785 (JSON Canonicalization Scheme) for JSON-model values. This is NOT claimed to be a complete RFC 8785 implementation: see
+ * docs/enterprise/CANONICAL_JSON_JCS_CONFORMANCE_R77.md (row-by-row table, each row executable in tests/enterprise/jcs_conformance_r77.test.ts).
  *   - object keys sorted by UTF-16 code units (JS default sort; JCS section 3.2.3); no whitespace; array order preserved
  *   - numbers: ECMAScript Number-to-String (the serialisation JCS mandates); -0 -> "0"; NaN/Infinity are not JSON and THROW
  *   - strings: ECMAScript JSON.stringify escaping (JCS section 3.2.2.2); a LONE SURROGATE is not valid I-JSON and THROWS
@@ -100,4 +101,47 @@ export function checkVersionedHash(declared: unknown, stored: unknown, v2: () =>
     return { ok: v1() === stored, version: 'hv:1-legacy', label: LEGACY_HASH_LABEL, coverage: 'TOP_LEVEL_SCALARS_ONLY', note: NOTE_V1 };
   }
   return fail('UNKNOWN', 'UNKNOWN_VERSION');
+}
+
+/**
+ * Strict JSON parser for verifiers: like JSON.parse but REJECTS duplicate object keys (RFC 8785 requires I-JSON: unique keys) and lone surrogates in strings. JSON.parse keeps the LAST
+ * duplicate silently, so a verifier that hashes JSON.parse output and a strict verifier would disagree about the same text; use this wherever text from outside the app is verified.
+ */
+export function parseStrictJson(text: string): unknown {
+  let i = 0;
+  const ws = (): void => { while (i < text.length && ' \t\n\r'.includes(text[i])) i++; };
+  const fail = (m: string): never => { throw new Error(`STRICT_JSON_${m}`); };
+  const str = (): string => {
+    const start = i; i++;
+    while (i < text.length && text[i] !== '"') { if (text[i] === '\\') i++; i++; }
+    if (i >= text.length) fail('UNTERMINATED_STRING');
+    i++;
+    const v = JSON.parse(text.slice(start, i)) as string;
+    if (LONE_SURROGATE.test(v)) fail('LONE_SURROGATE');
+    return v;
+  };
+  const value = (depth: number): unknown => {
+    if (depth > 512) fail('TOO_DEEP');
+    ws(); const c = text[i];
+    if (c === '{') {
+      i++; const o: Record<string, unknown> = {}; const seen = new Set<string>(); ws();
+      if (text[i] === '}') { i++; return o; }
+      for (;;) {
+        ws(); if (text[i] !== '"') fail('EXPECTED_KEY'); const k = str();
+        if (seen.has(k)) fail('DUPLICATE_KEY'); seen.add(k);
+        ws(); if (text[i] !== ':') fail('EXPECTED_COLON'); i++;
+        Object.defineProperty(o, k, { value: value(depth + 1), enumerable: true, writable: true, configurable: true });
+        ws(); if (text[i] === ',') { i++; continue; } if (text[i] === '}') { i++; return o; } fail('EXPECTED_COMMA_OR_END');
+      }
+    }
+    if (c === '[') {
+      i++; const a: unknown[] = []; ws(); if (text[i] === ']') { i++; return a; }
+      for (;;) { a.push(value(depth + 1)); ws(); if (text[i] === ',') { i++; continue; } if (text[i] === ']') { i++; return a; } fail('EXPECTED_COMMA_OR_END'); }
+    }
+    if (c === '"') return str();
+    const m = /^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(text.slice(i, i + 400));
+    if (!m) return fail('UNEXPECTED_TOKEN');
+    i += m[0].length; return JSON.parse(m[0]);
+  };
+  const v = value(0); ws(); if (i !== text.length) fail('TRAILING_CONTENT'); return v;
 }
