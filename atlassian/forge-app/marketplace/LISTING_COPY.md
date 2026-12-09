@@ -44,7 +44,7 @@ The result is stored in the app's Forge storage as a point-in-time record: the n
 - It does not collect evidence on a schedule that a customer can rely on. The app declares two scheduled triggers; the daily one records a failed run (drift collection is not implemented) and the weekly one is off unless an administrator enables it, and what it stores is not shown or exported.
 - It does not track compliance or compute a compliance score, and it does not state that a site is compliant with any standard.
 - It does not read workflow definitions, permission schemes, issue content, comments or attachments.
-- It does not provide tamper-evident or signed exports; the integrity values in an export are content digests computed by the app.
+- It does not provide tamper-evident or signed exports; the integrity values in an export are content digests computed by the app. Several app-computed hashes covered top-level fields only (nested fields not covered) until hv:2, and re-hashing legacy records does not retroactively authenticate them.
 - It does not delete stored records; no retention or clean-up job is active.
 
 ### Data the App Reads

@@ -175,9 +175,9 @@
 
 **Mitigations**:
 - Export pack includes `packHash` (SHA-256 of contents)
-- Export includes `UI_GIT_SHA` (immutable at build time)
+- Export includes `UI_GIT_SHA` (fixed at build time)
 - Offline verify tool: `tools/verify_ecl_state.mjs` - reproduces hash without Jira connectivity
-- Admin responsibility: store exports in tamper-evident location
+- Admin responsibility: store exports in a location with access controls and retained copies of the pack hash. `packHash` and the verifier show internal consistency, not independently authenticated evidence. Several app-computed hashes covered top-level fields only (nested fields not covered) until hash version hv:2; legacy records keep that weaker coverage and re-hashing does not retroactively authenticate fields the original hash did not cover. The signed enterprise pack and its offline verifier use recursive canonicalisation. Internal hash consistency is not independently authenticated evidence.
 - Reference: `src/zip/deterministicZip.ts`
 
 **Residual Risk**: Admin must manually verify hash; tool availability dependent on Node.js runtime on verification machine.

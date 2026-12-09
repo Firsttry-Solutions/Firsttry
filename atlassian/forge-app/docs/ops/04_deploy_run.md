@@ -287,6 +287,6 @@ After deployment, proceed to:
 ## Notes
 
 - **Production deployments require audit pass.** Run stability 5x harness before deploy.
-- **Storage persists across deployments.** Data survives upgrades but is deleted on uninstall.
+- **Storage persists across deployments.** Data survives upgrades but removal on uninstall follows Atlassian's documented lifecycle; this document makes no claim of complete deletion. See trust/UNINSTALL_DELETION.md.
 - **Manifest changes trigger reinstall.** Scope changes require user re-consent.
 - **Log retention is 7 days.** Download logs immediately after incidents.
