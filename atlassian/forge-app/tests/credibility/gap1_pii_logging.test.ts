@@ -11,7 +11,7 @@
  *
  * PII PATTERNS (CANONICAL):
  * - Email addresses: user@example.com
- * - Atlassian accountId: 5b10ac8d82e05b22cc7d4ef5
+ * - Atlassian accountId: 0123456789abcdef01234567
  * - Jira issue keys: ABC-123, PROJECT-999
  * - JWT-like tokens: xxx.yyy.zzz (3 base64 segments)
  * - Long base64/hex secrets: >40 chars alphanumeric strings
@@ -318,7 +318,7 @@ describe('GAP-1: PII Logging Safety', () => {
   it('GAP1_ERROR_INJECTION_ACCOUNTID: Inject errors with accountId PII, verify no leakage', () => {
     clearCapturedLogs();
 
-    const piiAccountId = '5b10ac8d82e05b22cc7d4ef5'; // Atlassian accountId format
+    const piiAccountId = '0123456789abcdef01234567'; // Atlassian accountId format
     const error = new Error(`User ${piiAccountId} not found`);
 
     try {
