@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "61f3cbe72dc94666480f07da5a1c51c7cad8516f",
+  "asOfSha": "813c43f7fe3fbb4129800a9cb23146cc3ce3a891",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -371,7 +371,7 @@
         "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 111,
+    "enterpriseKeyCount": 112,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -583,10 +583,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 195,
+      "srcDomainFiles": 196,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 454,
+    "bundleSize": 458,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -9143,7 +9143,7 @@
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "Read surface (ft_getExceptionsView_v1, free-floor stored read) and gadget section exist; the ledger itself is written only by the opt-in PAID pump step, so a site that never enabled it sees \"no ledger stored yet\". List capped at 200 (rest counted). No acknowledgement/notification delivery channel: delivery state is shown, not sent. Output PROPOSED, NOT APPROVED.",
+      "knownLimitations": "Read surface (ft_getExceptionsView_v1, free-floor stored read) and gadget section exist; the ledger itself is written only by the opt-in PAID pump step, so a site that never enabled it sees \"no ledger stored yet\". The administrator view is a headline (summary counts plus the top 200 actionable items) with a cursor-paged complete detail (limit 1 to 200 per page, stable order, one pinned snapshot, server-side filters; MEASURED_LOCAL at 1k to 90k findings, SCALE_RESULTS_R76H.md); the headline still reads every actionable bucket. No acknowledgement/notification delivery channel: delivery state is shown, not sent. Output PROPOSED, NOT APPROVED.",
       "remainingWork": "Owner decision on the output; delivery channel (BRIEFING_DELIVERY_OPTIONS.md); hosted rendering in a real Jira iframe (UNVERIFIED).",
       "commercialRelevance": "FREE_FLOOR + PREMIUM_CANDIDATE",
       "maturityLabel": "LOCALLY_REACHABLE"
