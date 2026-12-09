@@ -42,10 +42,6 @@
     "pattern": "row\\('ft_contractProof_dashEnvelope_v1', 'ADMIN'"
    }
   },
-  "ft_diffInventory_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Diff between two stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
-  },
   "ft_getCollectionJobStatus_v1": {
    "classification": "DIAGNOSTIC",
    "justification": "State of one collection job by id. ft_startCollectionJob_v1 returns the job state and ft_getCollectionStatus_v1 lists active jobs with guidance; both are called by the gadget, so this per-job read is a compatibility/diagnostic duplicate.",
@@ -86,10 +82,6 @@
     "pattern": "row\\('ft_getSnapshotAnchor_v1', 'ADMIN', 'adminOnly', null, null, 'Reads the snapshot anchor"
    }
   },
-  "ft_listInventorySnapshots_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Lists stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
-  },
   "ft_setUiBuildSha_v1": {
    "classification": "INTERNAL_MAINTENANCE",
    "justification": "Writes the UI build identity marker at release verification; internal maintenance, administrator-only, not a customer decision. No control is added.",
@@ -129,10 +121,6 @@
     "file": "src/infra/enterprise/pumpMaintenance.ts",
     "pattern": "executeRetentionSweep"
    }
-  },
-  "ft_verifyInventoryDocument_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Verifies an exported inventory file offline-style. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
   },
   "getBackendBuildIdentity": {
    "classification": "DIAGNOSTIC",

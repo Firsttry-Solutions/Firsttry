@@ -32,11 +32,6 @@
    "status": "WORKFLOW_PENDING",
    "justification": "Verifies a campaign record chain. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
   },
-  "ft_diffInventory_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Diff between two stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
-  },
   "ft_getCollectionJobStatus_v1": {
    "category": "DIAGNOSTIC",
    "status": "ALTERNATIVE_UI_PATH",
@@ -45,11 +40,6 @@
     "file": "src/resolvers/enterprise/modules/collection.ts",
     "pattern": "activeJobs"
    }
-  },
-  "ft_listInventorySnapshots_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Lists stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
   },
   "ft_storageDeleteRuns_v1": {
    "category": "PRIVILEGED_ADMIN",
@@ -86,11 +76,6 @@
     "file": "src/infra/enterprise/pumpMaintenance.ts",
     "pattern": "executeRetentionSweep"
    }
-  },
-  "ft_verifyInventoryDocument_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Verifies an exported inventory file offline-style. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
   }
  }
 }

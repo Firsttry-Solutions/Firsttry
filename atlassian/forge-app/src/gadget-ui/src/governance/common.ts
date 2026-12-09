@@ -61,6 +61,8 @@ const SENTENCE: Readonly<Record<string, string>> = {
   DUE_DATE_AFTER_PERIOD_END: 'The due date is after the end of the campaign period.', ASSIGNMENT_NOT_ALLOWED: 'That assignment is not allowed.',
   REQUEST_INVALID: 'Some fields are not valid.', INPUT_INVALID: 'Some fields are not valid.', ITEM_NOT_FOUND: 'That item was not found.', REVIEW_ITEM_ID_INVALID: 'That item id is not valid.',
   TEMPLATE_INVALID_SHAPE: 'The template is not valid.', ENTERPRISE_ADAPTER_NOT_WIRED: 'This function is not available in this installation.',
+  SNAPSHOT_NOT_FOUND: 'That inventory version is not stored.', SNAPSHOT_UNREADABLE_OR_ALTERED: 'A stored inventory version failed its integrity check, so it was not used.', SEQ_RANGE_INVALID: 'Choose an older version in "From" and a newer one in "To".',
+  DOCUMENT_REQUIRED: 'A file is required.', LIMIT_INVALID: 'The page size is not valid.', SECTION_INVALID: 'That section is not valid.', CURSOR_INVALID: 'The page position is not valid.', CURSOR_REQUIRES_SECTION: 'A page position needs a section.',
   STALE_EVIDENCE: 'The evidence is out of date. Collect again and retry.', CANDIDATE_NOT_FRESHER: 'The evidence offered is not newer than the decision.',
 };
 const known = (c: unknown): string | null => (typeof c === 'string' && SENTENCE[c] ? SENTENCE[c] : null);
