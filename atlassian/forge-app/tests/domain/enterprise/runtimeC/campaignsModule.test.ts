@@ -132,7 +132,7 @@ describe('identity persistence feature flag (default OFF)', () => {
     expect((await a(1, 'acct-approver-1')).data.result.results[0]).toMatchObject({ ok: false, code: 'ASSIGNEE_IS_CAMPAIGN_APPROVER' });
     expect((await a(2, 'acct-admin-1')).data.result.results[0]).toMatchObject({ ok: false, code: 'SELF_ASSIGNMENT_PROHIBITED' });
     const stored = allStored(rt);
-    expect(stored).toContain(derivePseudonym('acct-rev-1', hmac).ref as string); expect(stored).not.toContain('acct-');
+    expect(stored).not.toContain(derivePseudonym('acct-rev-1', hmac).ref as string); expect(stored).toContain('ACTOR_COMMITTED'); expect(stored).not.toContain('acct-');   // R77: only the keyed commitment is in the hashed record
   });
   it('ON with an explicit single-administrator opt-in: self-assignment is allowed and carries the permanent disclosure flag', async () => {
     const rt = newRuntime({ module: { identityPersistence: true, sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true, independentApprovalEstablished: false } } }); rt.seed();

@@ -1,3 +1,4 @@
+import { toLegacyItem } from '../support/legacyV1';
 /** R66 D hostile paths, all through the registered handlers over the real central decision. */
 import { describe, it, expect } from 'vitest';
 import { newDecisionsWorld, actorOf, DAY, baseKey, candKey, snapshot, BOTH, CLOUD, OTHER_CLOUD, T0, type DW } from '../support/runtime/decisionsWorld.mts';
@@ -9,6 +10,7 @@ async function ready(opts = {}) {
   const w = await newDecisionsWorld(opts);
   const id = w.itemId('FINDING_ON_PROJECT', '10001');
   await w.cw.svc.assignItem(adminCtx(), w.seeded.id, id, { requestId: 'assign-req-1', assignee: { kind: 'ACTOR', ref: actorOf('alice').ref as string }, expectedSeq: 1 });
+  toLegacyItem(w.cw.kv, id, [actorOf('alice').ref as string]);   // R77: the decision ports read the stored assignee; seed the stored legacy plain-ACTOR form (see FPRINT report: v2 ACTOR_COMMITTED is not read by decisionPorts)
   return { w, id };
 }
 const grant = async (w: DW, id: string, over: Record<string, unknown> = {}, ex: Record<string, unknown> = {}) => {

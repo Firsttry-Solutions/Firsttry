@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createCampaignService } from '../../../src/domain/enterprise/campaigns/service';
 import { CampaignKvDouble } from '../../__mocks__/campaign-kv';
 import { VERIFIER, TestClock, StubDecisions, adminCtx, reviewerCtx, fixtureClock, mkDescriptor, ALL_SCOPE, TEMPLATE, PERIOD, REV1, REV2, APP1 } from '../../__mocks__/campaign-fixtures';
+import { toLegacyCampaign, toLegacyItem } from '../../support/legacyV1';
 import { attributionRig } from '../../support/attributionRig.mts';
 import { eraseActorEverywhere, scanActorPopulation, scrubExlValue } from '../../../src/infra/enterprise/remediationActorErasure';
 import { classStatesOf } from '../../../src/infra/enterprise/identityErasureService';
@@ -23,12 +24,13 @@ const kvAdapter = (d: CampaignKvDouble): KvStore => ({
 async function world() {
   const kv = new CampaignKvDouble(), clock = new TestClock(), decisions = new StubDecisions(); fixtureClock.nowMs = () => clock.nowMs();
   const svc = createCampaignService({ kv, clock, decisions, verifier: VERIFIER, identityPersistence: true });
+  const seed = createCampaignService({ kv, clock, decisions, verifier: VERIFIER, identityPersistence: true, attribution: attributionRig('inst-legacy-seed').writer });   // R77: legacy v1 is no longer written; seed keyed, convert to the stored legacy shape
   await svc.createTemplate(adminCtx(), TEMPLATE); const descriptor = mkDescriptor();
-  const c = await svc.createCampaign(adminCtx(), { campaignKey: 'q4-2026', template: { templateId: TEMPLATE.templateId, version: 1 }, scope: ALL_SCOPE, descriptor, period: PERIOD, approvers: [APP1.ref as string], requestId: 'create-request-1' });
-  const id = (c.data as any).campaignId as string;
+  const c = await seed.createCampaign(adminCtx(), { campaignKey: 'q4-2026', template: { templateId: TEMPLATE.templateId, version: 1 }, scope: ALL_SCOPE, descriptor, period: PERIOD, approvers: [APP1.ref as string], requestId: 'create-request-1' });
+  const id = (c.data as any).campaignId as string; toLegacyCampaign(kv, id, [APP1.ref as string]);
   for (let i = 0; i < 50; i++) { const m = await svc.materializeItems(adminCtx(), id, descriptor, 25); if ((m.data as any).complete) break; }
   const page: any = await svc.listItems(adminCtx(), id, { cursor: null, limit: 5 }, []); const itemId = page.data.items[0].itemId as string;
-  await svc.assignItem(adminCtx(), id, itemId, { requestId: 'assign-req-1', assignee: { kind: 'ACTOR', ref: REV1.ref as string }, expectedSeq: 1 });
+  await seed.assignItem(adminCtx(), id, itemId, { requestId: 'assign-req-1', assignee: { kind: 'ACTOR', ref: REV1.ref as string }, expectedSeq: 1 }); toLegacyItem(kv, itemId, [REV1.ref as string]);
   const rig = attributionRig('inst-e'); const store = kvAdapter(kv);
   const deps = { store: new InMemoryGovernanceStore() as any, kv: store as any, links: createActorLinkStore(store), nowMs: 1_800_000_000_000,
     transform: { kv: store, ckv: kv, nowMs: () => 1_800_000_000_000, writer: rig.writer, signer: async () => (d: string) => signRedaction(d, rig.scopeDigest, SEED, 1) } };

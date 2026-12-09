@@ -1,3 +1,4 @@
+import { attributionRig } from '../../../support/attributionRig.mts';
 /** Campaign service over the REAL CampaignKv adapter and harness FakeKvs: reviewer/read-only visibility, 3B ports, template listing. */
 import { describe, it, expect } from 'vitest';
 import { createWorld, WhereConditions } from '../../../support/scale/index.mts';
@@ -10,7 +11,7 @@ function setup() {
   const world = createWorld({ tenant: 'small', autoDrive: true, startMs: Date.parse('2026-12-01T10:00:00.000Z') });
   fixtureClock.nowMs = () => world.clock.now();
   const kv = createCampaignKv(forgeKvsAdapter(world.kvs.kvs, WhereConditions.beginsWith));
-  const svc = createCampaignService({ kv, clock: { nowMs: () => world.clock.now() }, verifier: VERIFIER, identityPersistence: true });
+  const svc = createCampaignService({ kv, clock: { nowMs: () => world.clock.now() }, verifier: VERIFIER, identityPersistence: true, attribution: attributionRig().writer });
   return { world, svc };
 }
 async function seeded() {
