@@ -1,0 +1,37 @@
+{
+  "_doc": "Superseded candidate/app SHA prefixes (8+ hex). prefreeze_check.mjs fails when any of them appears in a LIVE surface listed in scanPaths. Historical records (docs/enterprise/*) are deliberately not scanned. Add the previous candidate SHA here when a new candidate is cut.",
+  "superseded": [
+    "db8b0100",
+    "50d558d5",
+    "b692cb40",
+    "8d7ebef5",
+    "1cd78f5e",
+    "01175027",
+    "ac5f85e7",
+    "4069ef91"
+  ],
+  "scanPaths": [
+    "docs/trust",
+    "docs/SUPPORT.md",
+    "docs/CONTACTS.md",
+    "manifest.yml",
+    "manifest.nonprod-licence.yml",
+    "package.json",
+    "src",
+    "tools"
+  ],
+  "wording": {
+    "_doc": "c8: customer-facing content must not carry internal candidate names. Scanned: tracked files under scanRoots. Allowlist: paths matching excludePathRegex (historical/enterprise/audit/staging/release records) and files whose first 40 lines contain headerMarker.",
+    "scanRoots": [
+      "site",
+      "atlassian/forge-app/docs"
+    ],
+    "excludePathRegex": "(^|/)(enterprise|audit|audits|staging|release|historical|history|archive)(/|$)",
+    "headerMarker": "Wording notice",
+    "patterns": [
+      "Candidate [0-9]+[a-z]?\\b",
+      "prep/candidate",
+      "dev/r77"
+    ]
+  }
+}
