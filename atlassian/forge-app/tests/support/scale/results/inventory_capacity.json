@@ -1,0 +1,84 @@
+{
+ "evidenceClass": "MEASURED_IN_HARNESS",
+ "note": "virtual time; FakeJira field latency is the project-page latency (ASSUMPTION); no hosted measurement",
+ "classes": {
+  "small": {
+   "fields": 200,
+   "groups": 50,
+   "issueTypes": 20,
+   "state": "COMPLETE",
+   "reason": null,
+   "invocations": 1,
+   "jiraPages": 7,
+   "maxInvocationVirtualMs": 1695,
+   "totalVirtualMs": 1815,
+   "kvsWrites": 6,
+   "chunks": 3,
+   "storedBytes": 31085,
+   "largestValueBytes": 24779,
+   "kvsRejected": 0
+  },
+  "medium": {
+   "fields": 1500,
+   "groups": 500,
+   "issueTypes": 40,
+   "state": "COMPLETE",
+   "reason": null,
+   "invocations": 1,
+   "jiraPages": 42,
+   "maxInvocationVirtualMs": 8838,
+   "totalVirtualMs": 8958,
+   "kvsWrites": 6,
+   "chunks": 3,
+   "storedBytes": 211449,
+   "largestValueBytes": 186479,
+   "kvsRejected": 0
+  },
+  "large": {
+   "fields": 5000,
+   "groups": 2000,
+   "issueTypes": 80,
+   "state": "COMPLETE",
+   "reason": null,
+   "invocations": 3,
+   "jiraPages": 142,
+   "maxInvocationVirtualMs": 11498,
+   "totalVirtualMs": 29438,
+   "kvsWrites": 12,
+   "chunks": 7,
+   "storedBytes": 715156,
+   "largestValueBytes": 196589,
+   "kvsRejected": 0
+  },
+  "xl": {
+   "fields": 12000,
+   "groups": 6000,
+   "issueTypes": 150,
+   "state": "COMPLETE",
+   "reason": null,
+   "invocations": 9,
+   "jiraPages": 362,
+   "maxInvocationVirtualMs": 15237,
+   "totalVirtualMs": 73858,
+   "kvsWrites": 28,
+   "chunks": 17,
+   "storedBytes": 1775445,
+   "largestValueBytes": 196589,
+   "kvsRejected": 0
+  },
+  "schemes-small": {
+   "projects": 4,
+   "schemeState": "COMPLETE",
+   "schemes": 4,
+   "projectsCovered": 4,
+   "inventoryInvocations": 1
+  },
+  "schemes-medium": {
+   "projects": 12,
+   "schemeState": "COMPLETE",
+   "schemes": 8,
+   "projectsCovered": 12,
+   "inventoryInvocations": 1
+  }
+ }
+}

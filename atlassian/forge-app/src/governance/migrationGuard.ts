@@ -12,7 +12,7 @@
 
 // FT_ECL_ENGINE: MIGRATION_GUARD_V1
 
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 
 /**
  * Migration guard marker emitted before halting.
@@ -44,7 +44,7 @@ const LEGACY_STORAGE_KEYS: ReadonlyArray<string> = [
  * Returns true if the key exists (value is not null/undefined).
  */
 async function storageKeyExists(key: string): Promise<boolean> {
-  const val = await storage.get(key);
+  const val = await kvs.get(key);
   return val !== null && val !== undefined;
 }
 

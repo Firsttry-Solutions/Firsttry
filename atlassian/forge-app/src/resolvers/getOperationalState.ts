@@ -59,6 +59,8 @@ export interface OperationalState {
       code: string;
       message: string;
     };
+    /** Set when the snapshot metadata keys could not be read from storage (read failure is surfaced, never reported as zero snapshots). */
+    metadataReadError?: string;
   };
   export: {
     enabled: boolean;
@@ -116,7 +118,7 @@ async function probeStorage(): Promise<{
     try {
       await storage.delete(probeKey);
     } catch (_) {
-      // Ignore cleanup errors
+      // AUDIT-ALLOW: probe-key cleanup only; the probe verdict above is already computed from the read-back and a leftover nonce key is harmless
     }
 
     return {

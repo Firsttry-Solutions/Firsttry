@@ -7,6 +7,8 @@
  * Called from dashboard resolver to build complete enterprise panel state.
  * 
  * FAIL-CLOSED: Returns graceful fallbacks on any error, never throws
+ *
+ * @deprecated R76: no gadget caller invokes ft_getEnterpriseSellabilityPanels_v1 (the governance panel uses ft_getEnterpriseGovernanceState_v1); kept registered for an older cached bundle. See docs/enterprise/RESOLVER_CALLER_RECONCILIATION_R76.md.
  */
 
 import { buildLifecyclePanelState, LifecyclePanelState } from "../enterprise/lifecyclePanel";
@@ -127,7 +129,7 @@ export function formatEnterprisePanelsUI(state: EnterpriseSellabilityPanelState)
 - Ledger Created: ${state.lifecycle.ledgerCreatedAtUtc || "Unknown"}
 - Oldest Segment: ${state.lifecycle.oldestSegmentRetained || "None"}
 - Retention Policy: ${state.lifecycle.retentionPolicy}
-- Reset Detected: ${state.lifecycle.resetDetected ? "⚠️ Yes" : "No"}
+- Reset Detected: ${state.lifecycle.resetDetected ? "⚠️ Yes" : state.lifecycle.resetCheckIncomplete ? "Not determined" : "No"}
 ${state.lifecycle.resetMessage ? `- Reset Reason: ${state.lifecycle.resetMessage}` : ""}
     `);
   }

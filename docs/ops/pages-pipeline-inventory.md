@@ -1,3 +1,5 @@
+> SUPERSEDED: see `PAGES_SINGLE_PUBLICATION.md`. `deploy-pages.yml` was renamed to the read-only `pages-validate.yml`; `docs.yml` is the only publisher. The text below is the historical state.
+
 # Pages Pipeline Inventory & Unification Plan
 
 **Generated**: 2026-03-09T05:30Z

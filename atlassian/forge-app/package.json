@@ -5,12 +5,14 @@
   "license": "SEE LICENSE IN LICENSE",
   "main": "src/index.ts",
   "engines": {
-    "node": "20.20.0",
-    "npm": "10.8.2"
+    "node": ">=22.23.4 <23",
+    "npm": ">=10.8.2"
   },
   "scripts": {
-    "pretest": "node tools/build_meta.mjs",
+    "pretest": "node tools/gen_build_artifacts.mjs",
+    "pretype-check": "node tools/gen_build_artifacts.mjs",
     "type-check": "tsc --noEmit",
+    "prebuild:ts": "node tools/gen_build_artifacts.mjs",
     "build:ts": "tsc -p tsconfig.json",
     "verify:bridge-installed": "node tools/verify_forge_bridge_installed.js",
     "verify:ui:no-fatal-dist": "bash tools/verify_no_fatal_ui_bridge_in_dist.sh",
@@ -44,7 +46,7 @@
     "verify:docs:no-unverified-claims": "bash tools/verify_docs_no_unverified_claims.sh",
     "verify:contacts:consistent": "bash tools/verify_contacts_consistent.sh",
     "verify:manifest:diag-webtrigger": "bash tools/verify_manifest_has_diag_webtrigger.sh",
-    "build:gadget": "npm run verify:no-unsafe-inline && npm run verify:ui:not-seed-available && npm run verify:docs:no-unverified-claims && npm run verify:contacts:consistent && npm run verify:manifest:diag-webtrigger && npm run verify:bridge-installed && npm run verify:required-files && npm run verify:marketplace-docs && npm run verify:support-docs && npm run verify:no-placeholders && npm run verify:ui:no-timers && npm run verify:ui:support-link && npm run verify:ui:aria-live && npm run verify:ui:no-runtime-meta && npm run verify:no-wall-clock-in-meta && npm run verify:dash-envelope-contract && node tools/build_meta.mjs && node tools/gen_ui_build_meta.mjs && node tools/gen_backend_build_identity.mjs && node tools/gen_ui_build_identity.mjs && cd src/gadget-ui && npm ci && npm run build && cd ../.. && npm run verify:ui:no-fatal-dist && npm run verify:ui:no-top-level-throw && npm run verify:ui:no-legacy-states && npm run verify:dist:invoke-allowlist && npm run verify:dist:identity-labels && npm run verify:source:anchor-unique && npm run verify:no-stg && npm run verify:no-bypass-merge && npm run verify:bundle:integrity && npm run verify:bundle:provenance && npm run verify:dist:anchor-unique && npm run verify:gates:selftest && npm run verify:deps:no-vuln-lodash && bash tools/verify_build_identity_pack.sh && npm run verify:lockfile:clean && npm run verify:no-tracked-changes",
+    "build:gadget": "npm run verify:no-unsafe-inline && npm run verify:ui:not-seed-available && npm run verify:docs:no-unverified-claims && npm run verify:contacts:consistent && npm run verify:manifest:diag-webtrigger && npm run verify:bridge-installed && npm run verify:required-files && npm run verify:marketplace-docs && npm run verify:support-docs && npm run verify:no-placeholders && npm run verify:ui:no-timers && npm run verify:ui:support-link && npm run verify:ui:aria-live && npm run verify:ui:no-runtime-meta && npm run verify:no-wall-clock-in-meta && npm run verify:dash-envelope-contract && node tools/build_meta.mjs && node tools/gen_ui_build_meta.mjs && node tools/gen_backend_build_identity.mjs && node tools/gen_licence_build_config.mjs && node tools/gen_ui_build_identity.mjs && cd src/gadget-ui && npm ci && npm run build && cd ../.. && npm run verify:ui:no-fatal-dist && npm run verify:ui:no-top-level-throw && npm run verify:ui:no-legacy-states && npm run verify:dist:invoke-allowlist && npm run verify:dist:identity-labels && npm run verify:source:anchor-unique && npm run verify:no-stg && npm run verify:no-bypass-merge && npm run verify:bundle:integrity && npm run verify:bundle:provenance && npm run verify:dist:anchor-unique && npm run verify:gates:selftest && npm run verify:deps:no-vuln-lodash && bash tools/verify_build_identity_pack.sh && npm run verify:lockfile:clean && npm run verify:no-tracked-changes",
     "test": "npm run verify:ui:no-runtime-meta && vitest run",
     "posttest": "node tools/posttest_clean_gate.js",
     "test:ci": "FT_REQUIRE_CLEAN=1 npm test",
@@ -56,6 +58,7 @@
     "verify:phase4-5": "node scripts/verify_phase4_5.mjs",
     "verify:phase5:payload-commit-selftest": "bash tools/selftest_phase5_payload_commit.sh",
     "verify:phase5:freeze-lock-selftest": "bash tools/selftest_phase5_freeze_lock_run_scoped.sh",
+    "gen:build-artifacts": "node tools/gen_build_artifacts.mjs",
     "gen:backend-build-identity": "node tools/gen_backend_build_identity.mjs",
     "release:freeze-lock": "node scripts/release_freeze_lock.mjs",
     "verify:ui-naming": "bash tools/verify_ui_naming_contract.sh",
@@ -98,26 +101,29 @@
     "@types/node": "20.19.30",
     "@types/pdfkit": "0.17.4",
     "@types/react": "18.3.27",
-    "@vitest/ui": "4.0.17",
+    "@vitest/ui": "4.1.12",
     "http-server": "14.1.1",
+    "jsdom": "29.1.1",
     "playwright": "1.58.2",
     "typescript": "5.9.3",
-    "vitest": "4.0.17",
-    "yaml": "2.8.2"
+    "vitest": "4.1.12",
+    "yaml": "2.9.1"
   },
   "_comment": "Forge CLI packages available on npmjs. See docs/ATLASSIAN_DUAL_LAYER_SPEC.md for setup instructions.",
   "dependencies": {
-    "@forge/api": "7.0.0",
-    "@forge/bridge": "5.11.0",
-    "@forge/resolver": "1.7.1",
+    "@forge/api": "8.5.1",
+    "@forge/bridge": "7.4.0",
+    "@forge/events": "3.0.11",
+    "@forge/kvs": "2.1.3",
+    "@forge/resolver": "2.0.2",
     "pdfkit": "0.17.2"
   },
   "overrides": {
-    "lodash": "4.17.23",
     "@isaacs/brace-expansion": "5.0.1",
     "ajv": "8.18.0",
-    "markdown-it": "14.1.1",
-    "minimatch": "10.2.4",
-    "rollup": "4.59.0"
+    "rollup": "4.59.0",
+    "glob": "14.0.7",
+    "minimatch": "11.0.10",
+    "prosemirror-view": "1.44.0"
   }
 }

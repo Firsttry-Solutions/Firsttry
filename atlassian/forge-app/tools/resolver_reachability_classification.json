@@ -1,0 +1,96 @@
+{
+ "schema": "firsttry.resolver_reachability_classification/1",
+ "note": "Every enterprise resolver key with no gadget caller, classified. The generator fails when a key without a gadget caller is missing here or a listed key now has a caller. status: WORKFLOW_PENDING (customer/admin workflow not built), PUMP_EQUIVALENT / ALTERNATIVE_UI_PATH (proof = file + pattern that must exist).",
+ "keys": {
+  "ft_campAdvanceRecurrence_v1": {
+   "category": "PRIVILEGED_ADMIN",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Advancing a recurring campaign to its next period. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
+  },
+  "ft_campCompletion_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Campaign completion statement. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
+  },
+  "ft_campGet_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Reads one campaign. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
+  },
+  "ft_campProgress_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Campaign progress counts. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
+  },
+  "ft_campRevise_v1": {
+   "category": "PRIVILEGED_ADMIN",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Revising a campaign scope with a new version. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
+  },
+  "ft_campVerifyIntegrity_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Verifies a campaign record chain. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
+  },
+  "ft_diffInventory_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Diff between two stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
+  },
+  "ft_getCollectionJobStatus_v1": {
+   "category": "DIAGNOSTIC",
+   "status": "ALTERNATIVE_UI_PATH",
+   "justification": "State of one collection job by id. ft_startCollectionJob_v1 returns the job state and ft_getCollectionStatus_v1 lists active jobs with guidance; both are called by the gadget, so this per-job read is a compatibility/diagnostic duplicate.",
+   "proof": {
+    "file": "src/resolvers/enterprise/modules/collection.ts",
+    "pattern": "activeJobs"
+   }
+  },
+  "ft_listInventorySnapshots_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Lists stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
+  },
+  "ft_storageDeleteRuns_v1": {
+   "category": "PRIVILEGED_ADMIN",
+   "status": "ALTERNATIVE_UI_PATH",
+   "justification": "Run-scoped deletion with typed DELETE and tombstone. The customer need (delete stored evidence) is served by the gadget delete section (ft_deleteSnapshots_v1, with receipt); a run picker is not built.",
+   "proof": {
+    "file": "src/gadget-ui/src/main.ts",
+    "pattern": "ft_deleteSnapshots_v1"
+   }
+  },
+  "ft_storagePublishStatus_v1": {
+   "category": "DIAGNOSTIC",
+   "status": "ALTERNATIVE_UI_PATH",
+   "justification": "Publication, retention and chain-anchor state of one run (support diagnostic). The customer-visible part (retention state of the newest run) is shown by the governance dashboard.",
+   "proof": {
+    "file": "src/domain/enterprise/reporting/dashboardService.ts",
+    "pattern": "retentionOfLatestRun"
+   }
+  },
+  "ft_storageReconcileDrafts_v1": {
+   "category": "INTERNAL_MAINTENANCE",
+   "status": "PUMP_EQUIVALENT",
+   "justification": "Resume-or-abandon of stale draft publications. The hourly pump runs the same service (pump step A.reconcileDrafts); the key is the on-demand administrator trigger and needs no screen.",
+   "proof": {
+    "file": "src/infra/enterprise/pumpMaintenance.ts",
+    "pattern": "reconcileDrafts"
+   }
+  },
+  "ft_storageRunRetention_v1": {
+   "category": "INTERNAL_MAINTENANCE",
+   "status": "PUMP_EQUIVALENT",
+   "justification": "Retention sweep plan/execute. The pump runs the same executeRetentionSweep daily (pump step R.sweepRetention, FREE FLOOR); the platform TTL is primary; the key is an on-demand administrator trigger.",
+   "proof": {
+    "file": "src/infra/enterprise/pumpMaintenance.ts",
+    "pattern": "executeRetentionSweep"
+   }
+  },
+  "ft_verifyInventoryDocument_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Verifies an exported inventory file offline-style. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
+  }
+ }
+}
