@@ -132,7 +132,7 @@ describe('EA1: Install Lifecycle Sanity', () => {
     expect(adminPages.length).toBe(1);
     expect(adminPages[0].resource).toBe(gadget.resource);
     expect(adminPages[0].resolver.function).toBe(gadget.resolver.function);
-    expect(manifest.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
+    expect(manifest.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app', 'report:personal-data']);
 
     evidence.details.admin_pages_status = 'ONE (reuses gadget resource and resolver)';
   });

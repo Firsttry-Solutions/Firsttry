@@ -4,6 +4,8 @@ declare module '@forge/api' {
   export const html: any;
   export const router: any;
   export const scheduled: any;
+  /** R76 PRIV4 (candidate): the documented User privacy API helper (`privacy.reportPersonalData`; needs the scope report:personal-data). */
+  export const privacy: { reportPersonalData(accounts: Array<{ accountId: string; updatedAt: string }>): Promise<Array<{ accountId: string; status: 'updated' | 'closed' }>> };
   export default any;
 }
 

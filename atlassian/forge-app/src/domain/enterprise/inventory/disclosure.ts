@@ -9,6 +9,7 @@ export const DISCLOSED_SCOPES: ReadonlyArray<{ readonly scope: string; readonly 
   { scope: 'read:jira-user', plain: 'Read user and account data. The reviews count accounts by type and state; account names and email addresses are not stored by them.' },
   { scope: 'read:jira-work', plain: 'Read projects, permission schemes, project roles, fields, groups, issue types, filters and dashboards. Read only.' },
   { scope: 'storage:app', plain: "Keep results in the app's own storage inside Atlassian. Nothing is sent anywhere else." },
+  { scope: 'report:personal-data', plain: 'Tell Atlassian which accounts the app holds a pseudonymous reference for, so that Atlassian can say when an account is closed and the app can erase it. Used only when an administrator has turned on identity recording and privacy reporting; otherwise it is never called.' },
 ]);
 const row = (state: ReviewRow['state'], label: string, detail: string): ReviewRow => ({ state, label, detail });
 export function disclosureDisplay(): ReviewDisplay {

@@ -36,22 +36,43 @@ export function closedAccounts(sent: readonly ReportableAccount[], got: readonly
 }
 
 /**
- * R76 PRIV3: adapter from the Forge privacy helper (`privacy.reportPersonalData`, injected: this file imports nothing from Forge) to the PrivacyReportPort. DEFAULT OFF: the shipped runtime never constructs it
- * (no `report:personal-data` scope, no account register). Any throw (platform 4xx/5xx/429/503, missing scope) is UNAVAILABLE so the caller keeps its register and retries; a malformed row is dropped; the
- * helper does not expose the Cycle-Period header, so the 7-day default applies (UNVERIFIED otherwise).
+ * R76 PRIV3 / PRIV4: adapter from the Forge privacy helper (`privacy.reportPersonalData`, injected: this file imports nothing from Forge) to the PrivacyReportPort.
+ *
+ *  Shipped default OFF: `PRIVACY_REPORTING_ENABLED` is the build default; the candidate runtime enables it only with the Forge environment variable ENTERPRISE_PRIVACY_REPORTING=ON (`privacyReportingEnabled`), and
+ *  only a build whose manifest declares `report:personal-data` can succeed (the platform refuses the call otherwise: that is UNAVAILABLE, never success).
+ *  VERIFIED in the installed @forge/api source (8.5.1): 200 -> accounts, 204 -> [], every other status REJECTS with the Response, so `status` and the `Retry-After` header are readable from the rejection; the
+ *  `Cycle-Period` header is NOT exposed (the 7-day default applies; a faster platform cycle is UNVERIFIED). Rules: ids `unknown` / malformed are never sent; at most 90 per call (the helper batches more itself);
+ *  any rejection or throw is UNAVAILABLE with a bounded `retryAfterMs` taken ONLY from a numeric Retry-After of a 429 / 503 (anything else: the caller's default back-off); a malformed answer row is dropped; no
+ *  account id, response body or message is ever copied into the result, an error or a log.
  */
 export const PRIVACY_REPORTING_ENABLED = false as const;
+export const PRIVACY_REPORTING_FLAG_NAME = 'ENTERPRISE_PRIVACY_REPORTING';
+/** Default OFF: anything but the exact value ON is OFF. */
+export const privacyReportingEnabled = (env: Readonly<Record<string, string | undefined>> | undefined): boolean => env !== undefined && env !== null && typeof env === 'object' && env[PRIVACY_REPORTING_FLAG_NAME] === 'ON';
+export const MAX_RETRY_AFTER_MS = 24 * 3_600_000;
+export const DEFAULT_BACKOFF_MS = 3_600_000;
 export type PrivacyHelper = (accounts: Array<{ accountId: string; updatedAt: string }>) => Promise<ReadonlyArray<{ accountId?: unknown; status?: unknown }>>;
+/** Seconds from a Retry-After header value (integer seconds only; an HTTP date is not honoured), bounded to 24 h; null when absent or invalid. */
+export function retryAfterMsFromHeader(v: unknown): number | null {
+  const n = typeof v === 'string' && /^\d{1,7}$/.test(v.trim()) ? Number(v.trim()) : typeof v === 'number' && Number.isInteger(v) ? v : NaN;
+  return Number.isFinite(n) && n >= 0 ? Math.min(n * 1000, MAX_RETRY_AFTER_MS) : null;
+}
+const rejectionRetryAfter = (e: unknown): number | undefined => {
+  const r = e as { status?: unknown; headers?: { get?: (n: string) => unknown } } | null;
+  if (r === null || typeof r !== 'object' || (r.status !== 429 && r.status !== 503)) return undefined;
+  let h: unknown; try { h = typeof r.headers?.get === 'function' ? r.headers.get('retry-after') : undefined; } catch { h = undefined; }
+  return retryAfterMsFromHeader(h) ?? undefined;
+};
 export function createPrivacyHelperPort(helper: PrivacyHelper): PrivacyReportPort {
   return {
     async report(accounts) {
       const send = accounts.filter((a) => reportable(a.accountId)).slice(0, MAX_ACCOUNTS_PER_REQUEST).map((a) => ({ accountId: a.accountId, updatedAt: a.updatedAt }));
       if (send.length === 0) return { status: 'OK', accounts: [] };
       try {
-        const res = await helper(send); const out: ReportedAccount[] = [];
-        for (const r of Array.isArray(res) ? res : []) if (typeof r.accountId === 'string' && (r.status === 'closed' || r.status === 'updated')) out.push({ accountId: r.accountId, status: r.status });
+        const res = await helper(send); const out: ReportedAccount[] = []; const asked = new Set(send.map((x) => x.accountId));
+        for (const r of Array.isArray(res) ? res : []) if (typeof r.accountId === 'string' && asked.has(r.accountId) && (r.status === 'closed' || r.status === 'updated')) out.push({ accountId: r.accountId, status: r.status });
         return { status: 'OK', accounts: out };
-      } catch { return { status: 'UNAVAILABLE' }; }
+      } catch (e) { const ra = rejectionRetryAfter(e); return ra === undefined ? { status: 'UNAVAILABLE' } : { status: 'UNAVAILABLE', retryAfterMs: ra }; }
     },
   };
 }

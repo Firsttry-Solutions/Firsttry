@@ -26,6 +26,8 @@ import { FEATURE_LAPSE_CLASS } from '../../domain/enterprise/licenceLapsePolicy'
 import { createRequestScopedProbe, type TimeoutPort } from './permissionProbe';
 import { createEphemeralSealingKeyProvider, createForgeSecretSealingKeyProvider, createInvocationSealer, selectSealingKeyProvider, type ForgeSecretSource, type RandomPort } from './sealer';
 import { createActorService, identityFlagsFromEnv, type InstallActorSecretProvider } from './actors';
+import { createAccountRegisterService, withAccountRegister } from './accountRegister';
+import { privacyReportingEnabled } from './privacyReporting';
 import { createLicenceEvidenceSource } from './licenceEvidence';
 import { LICENCE_FALLBACK_BUILD } from './licenceBuildConfig';
 import type { RefreshCoordinator, RequestAtlassianFn } from './licenseApiAdapter';
@@ -88,6 +90,8 @@ export interface ForgePorts {
   /** R76 IDENT: the identity-persistence consent store (lazy in production). Absent: persistence can only be enabled by the deployment pilot flag. */
   readonly identityConsent?: IdentityConsentStore;
   readonly auditRetention?: import('./auditRetentionStore').AuditRetentionConfigStore;
+  /** R76 PRIV4 (candidate): the account register store (lazy in production). Used ONLY when the env value ENTERPRISE_PRIVACY_REPORTING is exactly 'ON' (default OFF): then every persisting derivation registers the account first. */
+  readonly accountRegister?: import('./accountRegister').AccountRegisterStore;
   /** G20: the delegated-auditor grant ledger (lazy in production). The feature switch is the env value ENTERPRISE_AUDITOR_ACCESS exactly 'ON' (default OFF). */
   readonly auditorStore?: AuditorGrantStore;
   /** R76G: the signing-key history record (lazy in production). Optional: absent, a signing key is used but its history is not recorded. */
@@ -107,7 +111,10 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   const ephemeral = createEphemeralSealingKeyProvider(forge.random);
   const secret = forge.sealingSecret ? createForgeSecretSealingKeyProvider(forge.sealingSecret) : null;
   const provider = selectSealingKeyProvider({ identityPersistenceApproved: flags.identityPersistenceEnabled(), ephemeral, secret });
-  const actors = createActorService({ flags, installSecret: forge.installActorSecret ?? null });
+  const baseActors = createActorService({ flags, installSecret: forge.installActorSecret ?? null });
+  const accountRegister = privacyReportingEnabled(forge.env) && forge.accountRegister ? createAccountRegisterService(forge.accountRegister, forge.clock ?? { nowMs: () => Date.now() }) : null;
+  // R76 PRIV4: flag OFF => the very same object as before. Flag ON without a register store can never persist an identity silently: every registration is UNAVAILABLE (fail closed).
+  const actors = accountRegister ? withAccountRegister(baseActors, accountRegister) : privacyReportingEnabled(forge.env) ? withAccountRegister(baseActors, { register: async () => 'UNAVAILABLE' as const }) : baseActors;
   const transport = forge.requestMyPermissionsAsUser;
   const probeOpts = { timeoutMs: forge.probeTimeoutMs, timers: forge.timers };
   const auditStore = forge.governance ? createAuditStore({ store: forge.governance, kv: (typeof (forge.governance as { list?: unknown }).list === 'function' && typeof (forge.governance as { delete?: unknown }).delete === 'function' ? forge.governance : (forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith))) as never, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(),
@@ -134,6 +141,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     packCoverage: (installationId, scope) => createPackCoverageDeps({ enabled: () => signedExportEnabled(forge.env), secrets: forge.signingSecrets ?? forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(auditStore ? { audit: auditStore } : {}), ...(forge.keyHistory ? { keyHistory: forge.keyHistory } : {}), nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs() }, installationId, scope),   // R76G: default OFF (ENTERPRISE_SIGNED_EXPORT)
     ...(forge.roleStore ? { roles: forge.roleStore } : {}),
     ...(forge.identityConsent ? { identityConsent: forge.identityConsent } : {}),
+    ...(accountRegister ? { accountRegisterErase: { eraseMatching: (ref: string | null) => accountRegister.eraseMatching(ref, async (id: string) => { const r = await baseActors.deriveForErasure(id); return r.status === 'OK' ? (r.actor.kind === 'PSEUDONYM' ? r.actor.ref : '') : r.status === 'NO_SECRET' ? '' : null; }) } } : {}),
     ...(forge.auditRetention ? { auditRetention: forge.auditRetention } : {}),
     ...(forge.auditorStore ? { auditors: forge.auditorStore } : {}),
     auditorAccessEnabled: () => AUDITOR_ACCESS_ENABLED(forge.env),

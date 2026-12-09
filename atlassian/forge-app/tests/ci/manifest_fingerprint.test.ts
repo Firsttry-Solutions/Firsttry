@@ -24,12 +24,12 @@ const summary = { scopes: shape.scopes.length, functions: (shape.modules.functio
 
 describe('manifest fingerprint', () => {
   it('equals the recorded fingerprint (update docs/enterprise/MANIFEST_FINGERPRINT.json with FT_WRITE_FINGERPRINT=1 together with a version-class decision)', () => {
-    if (process.env.FT_WRITE_FINGERPRINT === '1') writeFileSync(FILE, JSON.stringify({ sha256: sha, summary, versionClassNote: 'Adding a scheduledTrigger, consumer or function was treated as MINOR (inferred, UNVERIFIED); any scope, egress or licensing change is MAJOR (per-site consent). Decide and record before deploy.' }, null, 2) + '\n');
+    if (process.env.FT_WRITE_FINGERPRINT === '1') writeFileSync(FILE, JSON.stringify({ sha256: sha, summary, versionClassNote: 'Adding a scheduledTrigger, consumer or function was treated as MINOR (inferred, UNVERIFIED); any scope, egress or licensing change is MAJOR (per-site consent). Decide and record before deploy. R76 PRIV4 CANDIDATE (feature/priv4-manifest-r76h): adds the scope report:personal-data = MAJOR (DOCUMENTED, developer.atlassian.com/platform/forge/versions); not deployed.' }, null, 2) + '\n');
     const rec = JSON.parse(readFileSync(FILE, 'utf8'));
     expect(rec.sha256, 'manifest changed: record the new fingerprint and the version class').toBe(sha); expect(rec.summary).toEqual(summary);
   });
-  it('the shipped manifest keeps the approved shape: three scopes, no egress, licensing not enabled', () => {
-    expect(shape.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']); expect(shape.external).toBeNull();
+  it('the manifest keeps the approved shape: four scopes on this candidate (three on every other branch), no egress, licensing not enabled', () => {
+    expect(shape.scopes).toEqual(['read:jira-user', 'read:jira-work', 'report:personal-data', 'storage:app']);   // sorted; R76 PRIV4 CANDIDATE adds report:personal-data expect(shape.external).toBeNull();
     expect(shape.licensing === null || shape.licensing.enabled !== true).toBe(true);
   });
 });

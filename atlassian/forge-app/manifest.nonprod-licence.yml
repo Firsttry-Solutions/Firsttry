@@ -138,6 +138,8 @@ permissions:
     - read:jira-user
     - read:jira-work
     - storage:app
+    # R76 PRIV4 CANDIDATE (feature/priv4-manifest-r76h only; NOT on any other branch): the documented scope of the User privacy API (privacy.reportPersonalData). Adding a scope is a MAJOR version (admin consent). Used only with ENTERPRISE_PRIVACY_REPORTING=ON.
+    - report:personal-data
 
 resources:
   - key: govGadget2141

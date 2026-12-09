@@ -96,7 +96,7 @@ describe('static guarantees', () => {
   });
   it('manifest: scopes unchanged, no webtrigger/external/licensing, the pump is hourly with its own timeout, the consumer has a separate 300 s function', () => {
     const m = YAML.parse(readFileSync(join(APP, 'manifest.yml'), 'utf8'));
-    expect(m.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
+    expect(m.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app', 'report:personal-data']);
     expect(m.permissions.external).toBeUndefined(); expect(m.modules.webtrigger).toBeUndefined(); expect(m.app.licensing).toBeUndefined();
     const fn = Object.fromEntries(m.modules.function.map((f: any) => [f.key, f]));
     expect(m.modules.scheduledTrigger[0].interval).toBe('hour');

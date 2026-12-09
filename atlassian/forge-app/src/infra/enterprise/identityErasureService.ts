@@ -43,6 +43,8 @@ export interface ErasurePorts {
   readonly bindingKeys?: BindingKeyStore;
   /** R76 AUDITLOG: the persisted audit trail: its attribution links are tombstoned (one non-identifying event) and its pending intents lose their actor. `tenantId` is the server-context installation. Absent: not covered, and the audit trail keeps its links. */
   readonly audit?: { readonly store: Pick<import('./auditStore').AuditStore, 'scrubAttribution' | 'attributionPopulation'>; readonly tenantId: string };
+  /** R76 PRIV4 (candidate, reporting ON only): the account register rows of the erased person are removed when the pass is DONE; an unreadable / unwritable register is an unresolved conflict (never success). */
+  readonly accountRegister?: { eraseMatching(ref: string | null): Promise<number | null> };
   /** R76 PRIV3: installation scope digest (identityWiring); with bindingKeys it enables the attribution-binding migration in the maintenance step. */
   readonly scopeDigest?: string;
   /** Random bytes (confirmation token, job id). */
@@ -220,6 +222,7 @@ async function runJob(p: ErasurePorts, start: OpenJob, startVersion: number, aud
       if (cur.phase === 'DONE' && p.bindingKeys) { try { if (job.targetRef === null) await p.bindingKeys.destroyRoot(); else await p.bindingKeys.destroy(job.targetRef); } catch { roleConflicts++; } }   // R76F: the subject's binding key material is destroyed with the mapping
       let auditLinks = 0, auditConflicts = 0;
       if (cur.phase === 'DONE' && p.audit) { const ar = await p.audit.store.scrubAttribution(p.audit.tenantId, job.targetRef, `erasure-${job.jobId}`); auditLinks = ar.links + ar.pending; auditConflicts = ar.conflicts; }   // R76 AUDITLOG
+      if (cur.phase === 'DONE' && p.accountRegister) { const n = await p.accountRegister.eraseMatching(job.targetRef).catch(() => null); if (n === null) roleConflicts++; }   // R76 PRIV4 (candidate): the accountId row of the erased person
       if (cur.phase === 'DONE' && p.auditors) { const ar = await scrubAuditorLedger(p.auditors, job.targetRef); roleChanged += ar.changed; roleConflicts += ar.conflicts; }   // G20: the auditor-grant ledger is one cell, scrubbed the same way (the role ledger is one cell: scrubbed once, when the paged phases are done)
       const next: OpenJob = { ...job, ...(cur.phase === 'DONE' ? { phase: 'VERIFY' as const, kindIndex: 0, listCursor: null } : { phase: cur.phase as JobPhase, kindIndex: cur.kindIndex, listCursor: cur.listCursor }),
         leaseUntilMs: p.clock.nowMs() + STEP_LEASE_MS, counters: addCounters(job.counters, { ledgerCellsScrubbed: r.report.ledgerCellsScrubbed, recordsUnattributed: r.report.recordsUnattributed + roleChanged, linksRemoved: r.report.linksRemoved + auditLinks, conflicts: r.report.conflicts + roleConflicts + auditConflicts, steps: 1 }) };

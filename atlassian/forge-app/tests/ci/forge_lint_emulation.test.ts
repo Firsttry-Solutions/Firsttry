@@ -17,7 +17,7 @@ const m = YAML.parse(readFileSync(join(ROOT, 'manifest.yml'), 'utf8'));
 const mods = (name: string): Array<Record<string, any>> => (Array.isArray(m.modules?.[name]) ? m.modules[name] : []);
 const ATTR_TYPES = ['string', 'integer', 'float', 'boolean', 'any'];
 const INTERVALS = ['fiveMinute', 'hour', 'day', 'week'];
-const APPROVED_SCOPES = ['read:jira-user', 'read:jira-work', 'storage:app'];
+const APPROVED_SCOPES = ['read:jira-user', 'read:jira-work', 'storage:app', 'report:personal-data'];
 
 describe('forge lint emulation', () => {
   it('app section: ARI app id and a nodejs runtime', () => {

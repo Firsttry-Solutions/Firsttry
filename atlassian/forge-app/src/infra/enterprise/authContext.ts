@@ -26,6 +26,7 @@ import { NO_ACTOR } from '../../domain/enterprise/actorRef';
 import { type LicenceEvidence } from '../../domain/enterprise/licenceFreshness';
 import { effectiveConsent } from '../../domain/enterprise/identityConsent';
 import { readConsentSafe } from './identityConsentStore';
+import { registeredOrOff } from './accountRegister';
 
 const deny = (capability: Capability, reason: AuthDenialReason, licenceCode?: LicenceDenialCode): GuardedDecision => Object.freeze({ allow: false as const, capability, reason, ...(licenceCode ? { licenceCode } : {}) });
 const READ_CAPABILITIES: readonly Capability[] = ['VIEW_EVIDENCE', 'VIEW_CAMPAIGNS', 'VIEW_AUDIT_HISTORY', 'EXPORT_EVIDENCE'];
@@ -102,6 +103,8 @@ export async function buildAuthContext(request: unknown, deps: EnterpriseDeps, c
     return deny(capability, decision.reason, code);
   }
 
+  // R76 PRIV4 (candidate, reporting ON only): a person whose stable pseudonym may now be persisted is registered for the Atlassian personal-data reporting API FIRST; a failure refuses (retryable), nothing is written.
+  if (resolution.persistable && requirement.attribution === 'PERSON_ATTRIBUTED_WRITE' && !(await registeredOrOff(deps.actors, accountId))) return deny(capability, 'PERMISSION_CHECK_FAILED');
   // Allowed: mint the request-scoped sealed context.
   const outcome = await probe.outcome();
   // A delegate's decision never asked the administrator probe (outcome null): that is "no administrator claim" (NOT_ADMIN), never a failed check and never an admin verdict.

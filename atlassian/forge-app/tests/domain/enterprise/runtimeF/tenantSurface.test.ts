@@ -40,7 +40,7 @@ describe('module-level state in the runtime layers', () => {
     expect(offenders).toEqual([]);
   });
   it('the runtime layers import no network client and read no process environment except the Forge shell (forgeRuntime.ts)', () => {
-    for (const f of RUNTIME_FILES.filter((x) => !x.endsWith('forgeRuntime.ts'))) {
+    for (const f of RUNTIME_FILES.filter((x) => !x.endsWith('forgeRuntime.ts') && !x.endsWith('forgePumpEnv.ts'))   /* R76 PRIV4 candidate: the pump's own Forge shell for the privacy-reporting flag */) {
       const code = blankCommentsAndStrings(readFileSync(f, 'utf8'));
       expect(code, f).not.toMatch(/\bfetch\s*\(|process\s*\.\s*env\b|from\s+['"]node:https?['"]|from\s+['"]https?['"]/);
     }
