@@ -178,7 +178,7 @@ All supporting evidence captured in: `_raw/` folder
 
 ### Infrastructure Scans
 - `rg_env_usage.txt` - 1,386 env var references
-- `rg_secrets.txt` - 19,948 secret keyword matches
+- `rg_secrets.txt` - REMOVED from tree (security cleanup r77; contained secret material)
 - `dep_files.txt` - 10 dependency manifest files
 - `dep_manifest.txt` - Sample dependency content
 - `config_files.txt` - 5 config files found
