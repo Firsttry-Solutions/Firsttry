@@ -6,8 +6,7 @@ This file lists product and documentation limitations that reviewers or users sh
 - **Heuristics.** "External user" and "public project" indications come from name and flag heuristics (for example an email ending in `.com`, a project category containing "public"). They are labelled as heuristics and are not verified findings.
 - **Limited lists.** The administrators list and the public-project key list are limited to 10 entries.
 - **App-identity visibility.** The scan runs with the app's identity; users and projects that identity cannot see are not counted.
-- **No drift detection.** The daily drift function records a failed run (`FT_DRIFT_COLLECTION_NOT_IMPLEMENTED`) and collects no Jira data.
-- **Weekly snapshot is opt-in and unused.** The weekly function is off by default, has no gadget control, and nothing in the gadget or export reads what it stores.
+- **No continuous drift alerting.** The manifest declares one scheduled trigger, `ft-collection-pump` (hourly). It does nothing unless a Jira administrator has switched scheduled collection on (stored flag `scheduleEnabled`, default off) and the installation is licensed. There is no separate daily drift function in the manifest. The app can compare two stored inventory snapshots (before/after) when an administrator has taken both; it does not watch for change between them and does not alert.
 - **No deletion or retention enforcement.** No clean-up job is active; the app deletes no stored scan data. See `DATA_RETENTION.md`.
 - **Exports are not tamper-evident.** Digests in an export are content digests computed by the app. Only the latest stored scan record is exported.
 - **Platform behaviour is not verified here.** Encryption at rest, data residency, backups, storage quotas and deletion on uninstall are provided by the Atlassian Forge platform; this repository has not verified them. See `PLATFORM_DEPENDENCIES.md`.

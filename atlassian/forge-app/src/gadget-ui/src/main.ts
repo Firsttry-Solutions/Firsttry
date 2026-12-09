@@ -360,6 +360,7 @@ import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
 import { renderCollectionPreflight } from './components/CollectionPreflightPanel';
 import { renderMonitoringSwitches } from './components/MonitoringSwitchesPanel';
 import { renderReview } from './components/ReviewPanel';
+import { renderUnavailable } from './components/stateExplain';
 import { renderReviewToolbar } from './components/ReviewToolbar';
 import { renderRemediationSection } from './components/RemediationSection';
 import { wirePrivacyErasure } from './privacyErasure';
@@ -3485,14 +3486,15 @@ async function proceedWithBoot() {
                 const _say = (t: string) => { if (_rvStatusRef.el) _rvStatusRef.el.textContent = t; };
                 const _download = (name: string, text: string, type: string) => { const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); };
                 const _showKeys = async (keys: string[]) => {
-                    const nodes: HTMLElement[] = []; let refusal = '';
+                    const nodes: HTMLElement[] = []; let refusal = ''; let refusalNext = ''; let notPermitted = false;
                     for (const key of keys) {
                         const r = await safeInvoke(key, {}, FT_UI_REQ_ID);
                         const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
-                        if (n) nodes.push(n); else if (r && !r.ok && typeof r.nextStep === 'string' && !refusal) refusal = `${String(r.reason)} ${String(r.nextStep)}`;
+                        if (n) nodes.push(n); else if (r && !r.ok && typeof r.nextStep === 'string' && !refusal) { refusal = String(r.reason); refusalNext = String(r.nextStep); notPermitted = r.debugCode === 'NOT_ADMINISTRATOR'; }
                     }
-                    if (nodes.length === 0 && refusal) { const p = document.createElement('p'); p.textContent = refusal; nodes.push(p); }
+                    if (nodes.length === 0) nodes.push(renderUnavailable('Review', notPermitted ? 'NOT_PERMITTED' : 'UNKNOWN', refusal || 'The review could not be shown.', refusalNext || 'Show the review again. If it stays empty, download the support details from the toolbar and send them to support.'));
                     _rvOut.replaceChildren(...nodes);
+                    if (nodes[0] instanceof HTMLElement) nodes[0].focus();
                 };
                 const _loadToolbar = async (): Promise<void> => {
                     const vr = await safeInvoke('ft_getReviewViews_v1', {}, FT_UI_REQ_ID);

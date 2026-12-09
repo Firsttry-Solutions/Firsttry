@@ -17,9 +17,7 @@ Verified against `manifest.yml` and the source in this directory (2026-11-29).
   - The scan stores the totals it counted (users, active users, projects), the members of `jira-administrators` and the keys of projects it flags as "public" (lists are limited to 10 entries), and some heuristic indications that are labelled as heuristics. The scan reads user names and email addresses in memory while it runs; the stored record holds account IDs, not names or email addresses.
   - Completeness is reported as PARTIAL and the risk tier as UNKNOWN. The scan does not assess permission schemes, project roles, groups other than `jira-administrators`, or any compliance control.
 - **Evidence export** (Jira administrators only): the stored scan record can be downloaded as a ZIP of report files. The file integrity values in it are content digests computed by the app; the export is not tamper-evident.
-- **Two scheduled triggers are declared** in `manifest.yml`:
-  - `drift-monitor-daily` (daily): currently records a failed run with the code `FT_DRIFT_COLLECTION_NOT_IMPLEMENTED`. It collects no Jira data and detects no drift.
-  - `ft-v565-weekly-snapshot` (weekly): disabled unless an administrator enables it through a resolver call (the gadget has no control for it). When enabled it reads project and field metadata and stores the result; nothing in the gadget or in the export reads that stored data.
+- **One scheduled trigger is declared** in `manifest.yml`: `ft-collection-pump` (hourly). It does nothing unless a Jira administrator has switched scheduled collection on (stored flag `scheduleEnabled`, default off) and the installation is licensed. The earlier daily drift and weekly snapshot triggers are not in the manifest.
 - **Read-only towards Jira.** The manifest has no Jira write scope and every Jira request in the reachable code is a GET. The app writes only to its own Forge storage.
 - **No external network egress is declared** (no `permissions.external`, no `remote` module) and no HTTP client for external hosts is used in the reachable code.
 - **Nothing deletes stored scan data.** No retention or clean-up job is wired to the manifest. Stored records remain in the app's Forge storage until removed by other means (what the Forge platform does on uninstall is a platform behaviour that has not been verified here).
@@ -27,7 +25,7 @@ Verified against `manifest.yml` and the source in this directory (2026-11-29).
 ## What the app does not do
 
 - It does not collect governance evidence on a 5-minute, 15-minute or daily cadence.
-- It does not detect configuration drift, track compliance or compute a compliance score.
+- It does not alert on configuration drift between collections, track compliance or compute a compliance score.
 - It does not read workflow definitions, permission schemes or issue content.
 - It does not seal, sign or notarise a review; Seal Review is not available in this build.
 - It does not make any statement that a Jira site is compliant with a standard or framework.
@@ -40,8 +38,8 @@ atlassian/forge-app/
 ├── src/
 │   ├── gadget-ui/        # Dashboard gadget UI
 │   ├── resolvers/        # Resolver functions called by the gadget
-│   ├── continuous-drift/ # Daily drift-monitor function (collection not implemented)
-│   ├── jobs/v565/        # Weekly snapshot function (opt-in)
+│   ├── continuous-drift/ # Earlier drift-monitor code (no manifest trigger; not scheduled)
+│   ├── jobs/v565/        # Earlier weekly snapshot code (no manifest trigger; not scheduled)
 │   └── gadget-resolver.ts# Resolver entry point
 ├── package.json
 ├── tsconfig.json
