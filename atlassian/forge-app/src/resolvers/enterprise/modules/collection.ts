@@ -117,7 +117,11 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     // R77 D1: the status view is built from the scheduled-run ledger only, so a manual (administrator) collection left it empty. The newest committed run of ANY context is read from storage (no Jira call) so the per-kind readability is not shown as "not tested" after a collection.
     let datasets = d.view.datasets; let hasRun = d.lastCommittedRunId !== null;
     if (!hasRun) {
-      const latest = await latestCommittedRun(call.deps.kv).catch(() => null);
+      let latest: Awaited<ReturnType<typeof latestCommittedRun>> | null = null;
+      try { latest = await latestCommittedRun(call.deps.kv); } catch {
+        // AUDIT-ALLOW: a failed read of the newest committed run leaves the preflight on the scheduled-run status already computed above; no run is claimed
+        latest = null;
+      }
       if (latest) { hasRun = true; datasets = collectionStatusView({ records: await coverageRecordsOfRun(call.deps.kv, latest.runId), rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs: call.deps.clock.nowMs(), scheduler: null, control: null }).datasets; }
     }
     return good(call, buildPreflight({ adminVerified: call.authz ? call.authz.adminCheck === 'VERIFIED_ADMIN' : null, entitlement: call.authz?.entitlement ?? null, collectionEnabled: d.flags.collectionEnabled, scheduleEnabled: d.flags.scheduleEnabled, activeJobCount: d.activeJobs.length, indicators: d.view.indicators, hasCommittedRun: hasRun, datasets }));

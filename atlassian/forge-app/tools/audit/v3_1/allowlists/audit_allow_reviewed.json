@@ -84,6 +84,10 @@
   {
    "file": "src/infra/enterprise/accessIntelService.ts",
    "reason": "an unreadable run is counted in the unreadable total and reported by the caller, never silently dropped"
+  },
+  {
+   "file": "src/resolvers/enterprise/modules/collection.ts",
+   "reason": "a failed read of the newest committed run leaves the preflight on the scheduled-run status already computed above; no run is claimed"
   }
  ]
 }
