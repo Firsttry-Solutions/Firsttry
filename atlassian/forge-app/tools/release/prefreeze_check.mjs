@@ -112,12 +112,16 @@ const checks = {
     for (const [name, mf] of [['free', join(APP, 'manifest.yml')], ['licensing', lic]]) {
       const b = join(dir, `${name}.binding.json`);
       run(`bind ${name}`, 'node', ['tools/release/candidate_binding.mjs', 'bind', '--manifest', mf, '--environment', 'staging', '--app-sha', sha, '--out', b]);
-      run(`verify ${name}`, 'node', ['tools/release/candidate_binding.mjs', 'verify', '--binding', b, '--manifest', mf]);
-      const x = sh('node', ['tools/release/candidate_binding.mjs', 'verify', '--binding', b, '--manifest', name === 'free' ? lic : join(APP, 'manifest.yml')]);
-      if (x.status === 0) throw new Error(`${name} binding verified against the OTHER candidate manifest (cross-binding must fail)`);
+      const ver = (manifest, env = 'staging', appSha = sha) => sh('node', ['tools/release/candidate_binding.mjs', 'verify', '--binding', b, '--manifest', manifest, '--environment', env, '--app-sha', appSha]);
+      const ok = ver(mf);
+      if (ok.status !== 0) throw new Error(`verify ${name} failed:\n${tail(ok)}`);
+      const other = name === 'free' ? lic : join(APP, 'manifest.yml');
+      if (ver(other).status === 0) throw new Error(`${name} binding verified against the OTHER candidate manifest (cross-binding must fail)`);
+      if (ver(mf, 'production').status === 0) throw new Error(`${name} staging binding verified for environment production (environment must be enforced)`);
+      if (ver(mf, 'staging', 'b'.repeat(40)).status === 0) throw new Error(`${name} binding verified for a different commit (app sha must be enforced)`);
       res.push(name);
     }
-    return `bind+verify OK for ${res.join('+')}; cross-candidate verification rejected`;
+    return `bind+verify OK for ${res.join('+')}; cross-candidate, wrong-environment and wrong-commit verification rejected`;
   },
   c5_marketplace_pack() {
     const V = '/tmp/ft_marketplace_trustfacts_latest/verifiers';
