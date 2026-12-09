@@ -202,7 +202,7 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Claims Register (Truth Audit)</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Security Team</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-05</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Quarterly</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-014</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Security Team</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-09</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Quarterly</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-014</code></span></span></div>
           <h1>Claims Register - Truth Audit System</h1>
 <p>This register describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).</p>
 <hr>
@@ -392,7 +392,7 @@
 </tr>
 <tr>
 <td>C017</td>
-<td>Uninstall: Atlassian removes the app storage and keeps soft-deleted copies under its own retention policy (documented as 28 days); a Jira administrator can delete stored evidence in the app; because Atlassian removes expired time-to-live data asynchronously, evidence is not described as automatically deleted</td>
+<td>Uninstall: Atlassian removes the app storage and keeps soft-deleted copies under its own retention policy (documented as 28 days); in release 3.0.0 a Jira administrator can use the in-app delete tool to remove stored evidence snapshots and integrity chain records, and the tool does not remove every record the app stores (see C026); because Atlassian removes expired time-to-live data asynchronously, evidence is not described as automatically deleted</td>
 <td>Retention</td>
 <td>EVIDENCE</td>
 <td>docs/trust/UNINSTALL_DELETION.md</td>
@@ -479,6 +479,26 @@
 <td>Both pages state how customers become bound and carry no legal name, legal form, governing law or jurisdiction</td>
 <td>Compliance</td>
 <td>2026-12-05</td>
+</tr>
+<tr>
+<td>C026</td>
+<td>Deletion completeness is NOT claimed: in release 3.0.0 the delete tool does not remove every record the app stores, and a correction is in preparation but not released or verified on a live site; release 2.2.0 has no delete tool</td>
+<td>Retention</td>
+<td>EVIDENCE</td>
+<td>docs/trust/UNINSTALL_DELETION.md</td>
+<td>Deletion page states the limits and the release it describes</td>
+<td>Operations</td>
+<td>2026-12-09</td>
+</tr>
+<tr>
+<td>C027</td>
+<td>Integrity digest scope is NOT overstated: the dashboard Integrity hash in release 3.0.0 does not cover all nested data and is not tamper-evidence or a signature; the hash chain is a content digest chain stored by the app</td>
+<td>Export Integrity</td>
+<td>EVIDENCE</td>
+<td>docs/trust/LEDGER_CRYPTO_SPEC.md</td>
+<td>Ledger spec states the scope of the dashboard hash and the limits of the chain</td>
+<td>Security</td>
+<td>2026-12-09</td>
 </tr>
 </tbody></table>
 <hr>
@@ -650,6 +670,12 @@
 <td>Added C025 on how the Terms and DPA bind customers</td>
 <td>Security Team</td>
 </tr>
+<tr>
+<td>5.0.2</td>
+<td>2026-12-09</td>
+<td>Corrected deletion and integrity wording (release 3.0.0 delete tool is bounded; hash chain is a digest chain); added C026 and C027; C017 qualified</td>
+<td>Security Team</td>
+</tr>
 </tbody></table>
 <hr>
 <h2 id="amendment-procedure">Amendment Procedure<a href="#amendment-procedure" class="anchor-link" aria-label="Link to section: Amendment Procedure">&#182;</a></h2>
@@ -682,7 +708,7 @@
     <dt>Doc ID</dt><dd><code>FT-TRUST-014</code></dd>
     <dt>Version</dt><dd>5.0.0</dd>
     <dt>Owner</dt><dd>FirstTry Security Team</dd>
-    <dt>Last Updated</dt><dd>2026-12-05</dd>
+    <dt>Last Updated</dt><dd>2026-12-09</dd>
     <dt>Review Cycle</dt><dd>Quarterly</dd>
   </dl>
   <div class="meta-actions">

@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-013  
 
@@ -43,7 +43,7 @@ Stored evidence expires after 90 days and the period is not configurable. Downlo
 
 ## 7. Deleting data and uninstalling
 
-A Jira administrator can delete all stored evidence in the app. Delete before uninstalling if you want evidence removed sooner than Atlassian's retention of soft-deleted copies after uninstall, documented as 28 days. See [Uninstall and Deletion](UNINSTALL_DELETION.md).
+In release 3.0.0 a Jira administrator can use the in-app delete tool to remove the stored evidence snapshots and integrity chain records; the tool does not remove every record the app stores (see Uninstall and Deletion). Delete before uninstalling if you want evidence removed sooner than Atlassian's retention of soft-deleted copies after uninstall, documented as 28 days. See [Uninstall and Deletion](UNINSTALL_DELETION.md).
 
 ## 8. Your role as controller
 
@@ -75,7 +75,7 @@ Read the relevant documentation, including the [Threat Model](THREAT_MODEL.md), 
 | Administrator access | Provides Jira permissions | Enforces Jira ADMINISTER on the server | Decides who is an administrator |
 | Infrastructure and availability | Provides Forge and Jira Cloud | Depends on them | Plans for outages |
 | Evidence packs | Provides storage | Builds packs with an offline verifier | Secures and retains downloaded packs |
-| Data deletion | Removes expired and uninstalled data; retains soft-deleted copies | Provides in-app deletion | Initiates deletion or uninstall |
+| Data deletion | Removes expired and uninstalled data; retains soft-deleted copies | Provides an in-app delete tool with the limits described in Uninstall and Deletion | Initiates deletion or uninstall |
 | Compliance | General guidance | Evidence and documentation | Compliance decisions |
 
 ---

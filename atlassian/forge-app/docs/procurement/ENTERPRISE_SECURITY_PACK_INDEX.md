@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual
 **Doc ID**: FT-PROC-001  
 
@@ -23,8 +23,8 @@ This is the canonical index for FirstTry's enterprise security documentation and
 | [Architecture](../trust/ARCHITECTURE.md) | System design, components, trust boundaries, no external egress | Technical diligence |
 | [Data Flow](../trust/DATA_FLOW.md) | Data read, storage, export, lifecycle | Compliance, Privacy |
 | [Data Classification & PII](../trust/DATA_CLASSIFICATION_AND_PII.md) | Personal data read, stored and not stored; deletion | Privacy, Legal |
-| [Uninstall & Deletion](../trust/UNINSTALL_DELETION.md) | In-app deletion, 90-day expiry, uninstall | Legal, Compliance |
-| [Ledger Crypto Spec](../trust/LEDGER_CRYPTO_SPEC.md) | Tamper-evident hash chain | Technical audit |
+| [Uninstall & Deletion](../trust/UNINSTALL_DELETION.md) | In-app delete tool (bounded), 90-day expiry, uninstall | Legal, Compliance |
+| [Ledger Crypto Spec](../trust/LEDGER_CRYPTO_SPEC.md) | SHA-256 hash chain (content digests) | Technical audit |
 | [Export Spec](../trust/EXPORT_SPEC.md) | Evidence pack contents, manifest, offline verification (integrity, not authorship) | Technical audit |
 | [Serialization Schema](../trust/SERIALIZATION_SCHEMA.md) | Canonical JSON, encoding rules, reproducibility | Engineering |
 | [Subprocessors](../trust/SUBPROCESSORS.md) | Atlassian subprocessor list, policy | Procurement, Compliance |

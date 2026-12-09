@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual  
 **Doc ID**: FT-TRUST-030  
 
@@ -116,7 +116,7 @@ Sample findings from that test site (vendor-owned data, 25 projects): ANY_LOGGED
 
 ## 8. Delete your evidence
 
-A Jira administrator can delete all stored evidence at any time in the app. The app shows a preview of what will be removed, and the deletion needs a typed DELETE confirmation. Large histories are deleted in stages, oldest first. Stored evidence also expires 90 days after it is written. Packs you already downloaded are yours and are not affected. See [Uninstall and deletion](UNINSTALL_DELETION.md).
+A Jira administrator can use the in-app delete tool at any time to remove the stored evidence snapshots and integrity chain records. The app shows a preview of what will be removed, and the deletion needs a typed DELETE confirmation. In release 3.0.0 the tool does not remove every record the app stores; some operational and derived records can remain even though the tool reports success. A correction is in preparation and is not released. Large histories are deleted in stages, oldest first. Stored evidence also expires 90 days after it is written. Packs you already downloaded are yours and are not affected. See [Uninstall and deletion](UNINSTALL_DELETION.md).
 
 ---
 

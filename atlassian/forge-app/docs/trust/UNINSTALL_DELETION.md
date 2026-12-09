@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-015  
 
@@ -12,7 +12,9 @@ This document describes release 3.0.0, which was published on the Atlassian Mark
 
 ## Deleting stored evidence in the app
 
-A Jira administrator can delete all evidence that the app has stored:
+**Correction notice (2026-12-09).** Earlier versions of this page said that a Jira administrator can delete all evidence that the app has stored. That overstated what release 3.0.0 does. The limits are stated below.
+
+In release 3.0.0 a Jira administrator can use the in-app delete tool to remove the stored evidence snapshots and their integrity chain records:
 
 1. Open the app as a Jira administrator.
 2. Review the stored evidence that the deletion will cover.
@@ -21,6 +23,8 @@ A Jira administrator can delete all evidence that the app has stored:
 Large histories are deleted in stages, oldest first. The deletion is bound to the administrator who requested it by a confirmation record that is stored for 10 minutes and holds only a one-way hash (see [Data Classification and PII](DATA_CLASSIFICATION_AND_PII.md)).
 
 Evidence packs that were already downloaded are not affected. They are files held by the customer, who should delete them separately if needed.
+
+**What the delete tool does not cover.** In release 3.0.0 the delete tool does not remove every record the app stores: some operational and derived records (for example status snapshots, trust snapshot records, the installation identifier and first-snapshot metadata) can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. The tool does not issue a signed deletion receipt, and its on-screen result is not proof that no record remains. Release 2.2.0 does not collect audit evidence and does not include the delete tool. Atlassian removes the app's storage when the app is uninstalled (see below).
 
 ---
 

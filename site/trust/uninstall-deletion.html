@@ -202,12 +202,13 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Uninstall and Deletion</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-05</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-015</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-09</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-015</code></span></span></div>
           <h1>Uninstall and Data Deletion</h1>
 <p>This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).</p>
 <hr>
 <h2 id="deleting-stored-evidence-in-the-app">Deleting stored evidence in the app<a href="#deleting-stored-evidence-in-the-app" class="anchor-link" aria-label="Link to section: Deleting stored evidence in the app">&#182;</a></h2>
-<p>A Jira administrator can delete all evidence that the app has stored:</p>
+<p><strong>Correction notice (2026-12-09).</strong> Earlier versions of this page said that a Jira administrator can delete all evidence that the app has stored. That overstated what release 3.0.0 does. The limits are stated below.</p>
+<p>In release 3.0.0 a Jira administrator can use the in-app delete tool to remove the stored evidence snapshots and their integrity chain records:</p>
 <ol>
 <li>Open the app as a Jira administrator.</li>
 <li>Review the stored evidence that the deletion will cover.</li>
@@ -215,6 +216,7 @@
 </ol>
 <p>Large histories are deleted in stages, oldest first. The deletion is bound to the administrator who requested it by a confirmation record that is stored for 10 minutes and holds only a one-way hash (see <a href="./data-classification-pii.html">Data Classification and PII</a>).</p>
 <p>Evidence packs that were already downloaded are not affected. They are files held by the customer, who should delete them separately if needed.</p>
+<p><strong>What the delete tool does not cover.</strong> In release 3.0.0 the delete tool does not remove every record the app stores: some operational and derived records (for example status snapshots, trust snapshot records, the installation identifier and first-snapshot metadata) can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. The tool does not issue a signed deletion receipt, and its on-screen result is not proof that no record remains. Release 2.2.0 does not collect audit evidence and does not include the delete tool. Atlassian removes the app&#39;s storage when the app is uninstalled (see below).</p>
 <hr>
 <h2 id="automatic-expiry">Automatic expiry<a href="#automatic-expiry" class="anchor-link" aria-label="Link to section: Automatic expiry">&#182;</a></h2>
 <p>Stored snapshots, integrity chain entries and the history index carry a 90-day time-to-live that is not configurable. The app refuses to read an expired record even before the platform has physically removed it. Atlassian removes expired time-to-live data asynchronously; Atlassian documents up to 48 hours.</p>
@@ -258,7 +260,7 @@
     <dt>Doc ID</dt><dd><code>FT-TRUST-015</code></dd>
     <dt>Version</dt><dd>5.0.0</dd>
     <dt>Owner</dt><dd>FirstTry Solutions</dd>
-    <dt>Last Updated</dt><dd>2026-12-05</dd>
+    <dt>Last Updated</dt><dd>2026-12-09</dd>
     <dt>Review Cycle</dt><dd>Annual</dd>
   </dl>
   <div class="meta-actions">

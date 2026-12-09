@@ -202,7 +202,7 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Procurement</span> <span>/</span> <span class="bc-current">Control Mapping Matrix</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-05</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-PROC-003</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-09</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-PROC-003</code></span></span></div>
           <h1>Control Mapping Matrix</h1>
 <hr>
 <h2 id="critical-disclaimer">🔴 CRITICAL DISCLAIMER<a href="#critical-disclaimer" class="anchor-link" aria-label="Link to section: 🔴 CRITICAL DISCLAIMER">&#182;</a></h2>
@@ -252,7 +252,7 @@
 <tr>
 <td><strong>Data Security</strong></td>
 <td>A.10.7</td>
-<td>Tamper-evident hash chain, deterministic evidence pack</td>
+<td>SHA-256 hash chain (content digests, not a signature), deterministic evidence pack</td>
 <td>LEDGER_CRYPTO_SPEC.md, EXPORT_SPEC.md</td>
 </tr>
 <tr>
@@ -276,7 +276,7 @@
 <tr>
 <td><strong>Discontinuation</strong></td>
 <td>A.15</td>
-<td>In-app deletion, 90-day expiry, Atlassian removal on uninstall (soft-delete retention documented as 28 days)</td>
+<td>In-app delete tool (bounded; see Uninstall and Deletion), 90-day expiry, Atlassian removal on uninstall (soft-delete retention documented as 28 days)</td>
 <td>UNINSTALL_DELETION.md</td>
 </tr>
 </tbody></table>
@@ -306,7 +306,7 @@
 <tr>
 <td><strong>APP-02</strong> Logging &amp; Monitoring</td>
 <td>Audit trail</td>
-<td>Hosted logs and tamper-evident hash chain</td>
+<td>Hosted logs and SHA-256 hash chain (content digests, not a signature)</td>
 <td>LOGGING_MONITORING.md</td>
 </tr>
 <tr>
@@ -390,7 +390,7 @@
 </tr>
 <tr>
 <td><strong>17</strong> Right to erasure</td>
-<td>In-app deletion by a Jira administrator, 90-day expiry, uninstall</td>
+<td>In-app delete tool for a Jira administrator (bounded; see Uninstall and Deletion), 90-day expiry, uninstall</td>
 <td>UNINSTALL_DELETION.md</td>
 </tr>
 <tr>
@@ -506,7 +506,7 @@
     <dt>Doc ID</dt><dd><code>FT-PROC-003</code></dd>
     <dt>Version</dt><dd>5.0.0</dd>
     <dt>Owner</dt><dd>FirstTry Solutions</dd>
-    <dt>Last Updated</dt><dd>2026-12-05</dd>
+    <dt>Last Updated</dt><dd>2026-12-09</dd>
     <dt>Review Cycle</dt><dd>Annual</dd>
   </dl>
   <div class="meta-actions">

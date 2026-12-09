@@ -202,7 +202,7 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Privacy Policy</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-05</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-004</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-09</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-004</code></span></span></div>
           <h1>Privacy Policy</h1>
 <p><strong>Effective date</strong>: 2026-12-05</p>
 <hr>
@@ -234,7 +234,7 @@
 </tr>
 <tr>
 <td>Integrity chain entries</td>
-<td>Tamper-evident SHA-256 hash chain entries that register each snapshot</td>
+<td>SHA-256 hash chain entries that register each snapshot (content digests stored by the app; not a signature)</td>
 </tr>
 <tr>
 <td>History index</td>
@@ -274,7 +274,7 @@
 <hr>
 <h2 id="7-deleting-data">7. Deleting data<a href="#7-deleting-data" class="anchor-link" aria-label="Link to section: 7. Deleting data">&#182;</a></h2>
 <ul>
-<li><strong>By a Jira administrator.</strong> A Jira administrator can review and delete all stored evidence in the app by typing DELETE to confirm. Large histories are deleted in stages, oldest first.</li>
+<li><strong>By a Jira administrator.</strong> In release 3.0.0 a Jira administrator can use the in-app delete tool (typed DELETE confirmation) to remove the stored evidence snapshots and their integrity chain records. Large histories are deleted in stages, oldest first. In release 3.0.0 the delete tool does not remove every record the app stores: some operational and derived records (for example status snapshots, trust snapshot records, the installation identifier and first-snapshot metadata) can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. Release 2.2.0 does not collect audit evidence and does not include the delete tool. (Correction notice 2026-12-09: earlier versions of this policy said the administrator can delete all stored evidence.)</li>
 <li><strong>Evidence packs already downloaded</strong> are not affected by deletion in the app. They are files held by the customer.</li>
 <li><strong>On uninstall.</strong> When the app is uninstalled, Atlassian removes the app&#39;s storage. Atlassian keeps soft-deleted copies and backups under its own retention policy, documented as 28 days after uninstall (Atlassian&#39;s SOC 2 report describes the policy). The app cannot shorten this period. A customer that wants evidence removed sooner should delete it in the app before uninstalling.</li>
 </ul>
@@ -296,7 +296,7 @@
 <p>Collection, export and deletion are checked on the server with the Jira global ADMINISTER permission of the invoking user on every call. If the check fails or returns an error, the action is denied.</p>
 <hr>
 <h2 id="12-data-subject-requests">12. Data subject requests<a href="#12-data-subject-requests" class="anchor-link" aria-label="Link to section: 12. Data subject requests">&#182;</a></h2>
-<p>Most data is held in the customer&#39;s Atlassian-hosted storage under the customer&#39;s control, and a Jira administrator can delete it in the app. A person who wants to exercise a right of access, correction, deletion or objection should contact the Jira administrator of the organisation that uses the app, because that organisation is the controller.</p>
+<p>Most data is held in the customer&#39;s Atlassian-hosted storage under the customer&#39;s control, and a Jira administrator can use the in-app delete tool for the evidence snapshots (with the limits in section 7). A person who wants to exercise a right of access, correction, deletion or objection should contact the Jira administrator of the organisation that uses the app, because that organisation is the controller.</p>
 <p>A person may also send a request to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>. FirstTry Solutions will respond and, where the request concerns data in a customer&#39;s installation, will direct it to the customer and assist the customer as described in the <a href="../dpa/index.html">Data Processing Agreement</a>.</p>
 <hr>
 <h2 id="13-changes-to-this-policy">13. Changes to this policy<a href="#13-changes-to-this-policy" class="anchor-link" aria-label="Link to section: 13. Changes to this policy">&#182;</a></h2>
@@ -328,7 +328,7 @@
     <dt>Doc ID</dt><dd><code>FT-TRUST-004</code></dd>
     <dt>Version</dt><dd>5.0.0</dd>
     <dt>Owner</dt><dd>FirstTry Solutions</dd>
-    <dt>Last Updated</dt><dd>2026-12-05</dd>
+    <dt>Last Updated</dt><dd>2026-12-09</dd>
     <dt>Review Cycle</dt><dd>Annual</dd>
   </dl>
   <div class="meta-actions">

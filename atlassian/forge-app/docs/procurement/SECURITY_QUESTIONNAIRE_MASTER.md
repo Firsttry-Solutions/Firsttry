@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual
 **Doc ID**: FT-PROC-002  
 
@@ -63,7 +63,7 @@ A: In the customer's Atlassian-hosted Forge storage, in the data-residency locat
 A: Snapshots, integrity chain entries and the history index have a 90-day time-to-live that is not configurable. Expired records are refused on read before Atlassian physically deletes them (documented up to 48 hours). The deletion-confirmation record is stored for 10 minutes. See [UNINSTALL_DELETION.md](../trust/UNINSTALL_DELETION.md).
 
 **Q: Can the customer delete the data?**  
-A: Yes. A Jira administrator can delete all stored evidence in the app (typed DELETE confirmation). Evidence packs already downloaded are not affected. See [UNINSTALL_DELETION.md](../trust/UNINSTALL_DELETION.md).
+A: In part. In release 3.0.0 a Jira administrator can use the in-app delete tool (typed DELETE confirmation) to remove the stored evidence snapshots and integrity chain records. The tool does not remove every record the app stores: some operational and derived records can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. The tool does not issue a signed deletion receipt, and its on-screen result is not proof that no record remains. Release 2.2.0 does not include the delete tool. Evidence packs already downloaded are not affected. See [UNINSTALL_DELETION.md](../trust/UNINSTALL_DELETION.md).
 
 **Q: What happens when the app is uninstalled?**  
 A: Atlassian removes the app's storage and keeps soft-deleted copies under its own retention policy, documented as 28 days after uninstall. The app cannot shorten this. See [UNINSTALL_DELETION.md](../trust/UNINSTALL_DELETION.md).
@@ -82,7 +82,7 @@ A: SOC2, ISO27k and CAIQ v4 (mapping only; no certifications or responses). See 
 A: Yes. See [DATA_PROCESSING_ADDENDUM.md](../trust/DATA_PROCESSING_ADDENDUM.md). The text should be reviewed by qualified legal counsel before reliance.
 
 **Q: How are data subject requests handled?**  
-A: A Jira administrator controls the data and can delete it in the app. Requests can also be sent to contact.us@opsiq.solutions. See [PRIVACY_POLICY.md](../trust/PRIVACY_POLICY.md).
+A: A Jira administrator controls the data and can use the in-app delete tool for the evidence snapshots (with the limits stated in Uninstall and Deletion). Requests can also be sent to contact.us@opsiq.solutions. See [PRIVACY_POLICY.md](../trust/PRIVACY_POLICY.md).
 
 **Q: What is the data residency policy?**  
 A: Data stays in the data-residency location of the host Jira site; the app does not override it. See [FORGE_PLATFORM_DEPENDENCY.md](../trust/FORGE_PLATFORM_DEPENDENCY.md).

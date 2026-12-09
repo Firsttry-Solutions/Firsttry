@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual
 **Doc ID**: FT-PROC-003  
 
@@ -38,11 +38,11 @@ Do NOT use this mapping as proof of compliance with any standard. This is a **se
 | **Access Control** | A.6 | Least privilege, MFA, quarterly review | ACCESS_CONTROL_POLICY.md, RBAC_MATRIX.md |
 | **Supplier Relationships** | A.8 | Single Forge platform vendor managed by Atlassian | SUBPROCESSORS.md, FORGE_PLATFORM_DEPENDENCY.md |
 | **Cryptography** | A.10 | SHA-256 hash chain and evidence pack manifest, platform encryption | LEDGER_CRYPTO_SPEC.md, FORGE_PLATFORM_DEPENDENCY.md |
-| **Data Security** | A.10.7 | Tamper-evident hash chain, deterministic evidence pack | LEDGER_CRYPTO_SPEC.md, EXPORT_SPEC.md |
+| **Data Security** | A.10.7 | SHA-256 hash chain (content digests, not a signature), deterministic evidence pack | LEDGER_CRYPTO_SPEC.md, EXPORT_SPEC.md |
 | **Incident Management** | A.16 | Severity classification, best-effort response, escalation | INCIDENT_RESPONSE_PLAN.md |
 | **Information Transfer** | A.13.1 | OAuth2 API only (no external egress) | SECURITY_OVERVIEW.md, RESOLVER_INVENTORY.md |
 | **Monitoring** | A.12.4 | Hosted logs without account identifiers, hash chain, Forge logs | LOGGING_MONITORING.md |
-| **Discontinuation** | A.15 | In-app deletion, 90-day expiry, Atlassian removal on uninstall (soft-delete retention documented as 28 days) | UNINSTALL_DELETION.md |
+| **Discontinuation** | A.15 | In-app delete tool (bounded; see Uninstall and Deletion), 90-day expiry, Atlassian removal on uninstall (soft-delete retention documented as 28 days) | UNINSTALL_DELETION.md |
 
 ---
 
@@ -52,7 +52,7 @@ Do NOT use this mapping as proof of compliance with any standard. This is a **se
 |------------|-------|-------------------|----------|
 | **APP** Application & Interface Security | API usage | GET only; no POST/PUT/DELETE | RESOLVER_INVENTORY.md |
 | **APP-01** Encryption | Data protection | Encryption in transit and at rest provided by Atlassian | FORGE_PLATFORM_DEPENDENCY.md |
-| **APP-02** Logging & Monitoring | Audit trail | Hosted logs and tamper-evident hash chain | LOGGING_MONITORING.md |
+| **APP-02** Logging & Monitoring | Audit trail | Hosted logs and SHA-256 hash chain (content digests, not a signature) | LOGGING_MONITORING.md |
 | **APP-03** Authentication | Identity verification | Jira OAuth2 (Forge-managed) | FORGE_PLATFORM_DEPENDENCY.md |
 | **APP-04** Access Control | Authorization | Scope allowlist + read-only scopes | RESOLVER_INVENTORY.md |
 | **AUD** Auditing | Compliance | Evidence bundle regeneration, change mgt | CI_CD_EVIDENCE.md, CHANGE_MANAGEMENT_POLICY.md |
@@ -72,7 +72,7 @@ Do NOT use this mapping as proof of compliance with any standard. This is a **se
 | **13** Transparency | Privacy policy, data handling documented | PRIVACY_POLICY.md |
 | **32** Security measures | Encryption, access control, incident response | SECURITY_OVERVIEW.md + all security policies |
 | **33** Breach notification | Notice to customers without undue delay and within 48 hours of becoming aware (Data Processing Agreement) | DATA_PROCESSING_ADDENDUM.md |
-| **17** Right to erasure | In-app deletion by a Jira administrator, 90-day expiry, uninstall | UNINSTALL_DELETION.md |
+| **17** Right to erasure | In-app delete tool for a Jira administrator (bounded; see Uninstall and Deletion), 90-day expiry, uninstall | UNINSTALL_DELETION.md |
 | **20** Data portability | Evidence pack (machine-readable; no account identifiers) | EXPORT_SPEC.md |
 | **28** Processor terms | Data Processing Agreement (text to be reviewed by qualified legal counsel before reliance) | DATA_PROCESSING_ADDENDUM.md |
 

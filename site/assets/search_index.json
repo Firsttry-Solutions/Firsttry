@@ -19,7 +19,7 @@
       "Contacts",
       "Document Storage and Updates"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-PROC-001 --- This is the canonical index for FirstTry's enterprise security documentation and evidence. Use this to n"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-PROC-001 --- This is the canonical index for FirstTry's enterprise security documentation and evidence. Use this to n"
   },
   {
     "title": "Security",
@@ -41,7 +41,7 @@
       "Reporting a vulnerability",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual (Interim updates after material security events or platform changes) Doc ID : FT-TRUST-001 This page describes release 3.0.0 of t"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual (Interim updates after material security events or platform changes) Doc ID : FT-TRUST-001 This page describes release 3.0.0 of t"
   },
   {
     "title": "Security Contact",
@@ -99,7 +99,7 @@
       "14. Contact",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-004 Effective date : 2026-12-05 --- This policy describes how the Atlassian Forge app \"FirstTry: Audit Evidence"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-TRUST-004 Effective date : 2026-12-05 --- This policy describes how the Atlassian Forge app \"FirstTry: Audit Evidence"
   },
   {
     "title": "Subprocessors",
@@ -186,7 +186,7 @@
       "What is not evaluated",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-009 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Inst"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-TRUST-009 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Inst"
   },
   {
     "title": "Data Classification and PII",
@@ -204,7 +204,7 @@
       "Contact",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-010 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Inst"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-TRUST-010 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Inst"
   },
   {
     "title": "Architecture",
@@ -260,7 +260,7 @@
       "Summary: shared responsibility",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-013 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Inst"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-TRUST-013 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Inst"
   },
   {
     "title": "Claims Register (Truth Audit)",
@@ -279,7 +279,7 @@
       "Version History",
       "Amendment Procedure"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Security Team Last Updated : 2026-12-05 Review Cycle : Quarterly Doc ID : FT-TRUST-014 This register describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-0"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Security Team Last Updated : 2026-12-09 Review Cycle : Quarterly Doc ID : FT-TRUST-014 This register describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-0"
   },
   {
     "title": "Uninstall and Deletion",
@@ -294,7 +294,7 @@
       "Requests",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-015 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Inst"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-TRUST-015 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Inst"
   },
   {
     "title": "Getting Started",
@@ -315,7 +315,7 @@
       "9. Support and feedback",
       "Contact"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-030 This guide is for Jira site administrators using release 3.0.0 of \"FirstTry: Audit Evidence for Jira\". Rele"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-TRUST-030 This guide is for Jira site administrators using release 3.0.0 of \"FirstTry: Audit Evidence for Jira\". Rele"
   },
   {
     "title": "Export Spec",
@@ -342,10 +342,11 @@
       "Chain entries",
       "Canonical JSON",
       "Retention and the chain",
+      "Dashboard \"Integrity hash\" in release 3.0.0",
       "What the chain does and does not show",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-017 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Inst"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-TRUST-017 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Inst"
   },
   {
     "title": "Serialization Schema",
@@ -403,7 +404,7 @@
       "Contact",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-020 Effective date : 2026-12-05 > This DPA text should be reviewed by qualified legal counsel before reliance. "
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-TRUST-020 Effective date : 2026-12-05 > This DPA text should be reviewed by qualified legal counsel before reliance. "
   },
   {
     "title": "SLA (support response times only)",
@@ -602,7 +603,7 @@
       "6. Monitoring by FirstTry Solutions",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-OPS-010 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Instal"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-OPS-010 This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Instal"
   },
   {
     "title": "Secrets Management",
@@ -1099,7 +1100,7 @@
       "Contacts",
       "Document Storage and Updates"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-PROC-001 --- This is the canonical index for FirstTry's enterprise security documentation and evidence. Use this to n"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-PROC-001 --- This is the canonical index for FirstTry's enterprise security documentation and evidence. Use this to n"
   },
   {
     "title": "Security Questionnaire",
@@ -1119,7 +1120,7 @@
       "Threat and Risk",
       "Contact"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-PROC-002 --- This document contains pre-answered security questionnaire items for vendor diligence. Copy relevant Q&A"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-PROC-002 --- This document contains pre-answered security questionnaire items for vendor diligence. Copy relevant Q&A"
   },
   {
     "title": "Control Mapping Matrix",
@@ -1139,7 +1140,7 @@
       "References",
       "Version History"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-PROC-003 --- NO CERTIFICATIONS CLAIMED : FirstTry is NOT certified for SOC2, ISO27k, CAIQ, or any other framework. Th"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-09 Review Cycle : Annual Doc ID : FT-PROC-003 --- NO CERTIFICATIONS CLAIMED : FirstTry is NOT certified for SOC2, ISO27k, CAIQ, or any other framework. Th"
   },
   {
     "title": "Retention Policy",

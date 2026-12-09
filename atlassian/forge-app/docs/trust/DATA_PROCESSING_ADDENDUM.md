@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-020  
 
@@ -120,11 +120,11 @@ The Provider will notify the Customer of a personal data breach affecting End Us
 
 ## 12. Deletion and return
 
-- A Customer's Jira administrator can review and delete all stored evidence in the app at any time (typed DELETE confirmation; large histories are deleted in stages, oldest first).
+- In release 3.0.0 a Customer's Jira administrator can use the in-app delete tool at any time to remove the stored evidence snapshots and integrity chain records (typed DELETE confirmation; large histories are deleted in stages, oldest first). In release 3.0.0 the delete tool does not remove every record the app stores: some operational and derived records (for example status snapshots, trust snapshot records, the installation identifier and first-snapshot metadata) can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. The tool does not issue a signed deletion receipt, and its on-screen result is not proof that no record remains. Release 2.2.0 does not collect audit evidence and does not include the delete tool.
 - Stored evidence expires 90 days after it is written. The app refuses to read expired records, and Atlassian removes them asynchronously (documented up to 48 hours).
 - Evidence packs that were already downloaded are held by the Customer and are not affected by deletion in the app. The Customer can use an evidence pack to retain a copy of its evidence. A pack contains no account IDs, names or e-mail addresses.
 - On uninstall, Atlassian removes the app's storage. Soft-deleted copies and backups are kept under Atlassian's own retention policy, documented as 28 days after uninstall in Atlassian's Forge storage documentation. This is controlled by Atlassian, and the Provider cannot shorten it.
-- **Customer's choice at termination.** When the provision of the app ends, the Customer chooses whether stored evidence is deleted or returned, and the Provider will act on that choice within the limits of what the app can do. To have it returned, the Customer's Jira administrator exports an evidence pack before uninstalling; the pack contains the derived evidence only, because the app does not store raw Jira user data. To have it deleted, the administrator deletes the stored evidence in the app and, or, uninstalls the app. On request, the Provider will confirm in writing that it holds no copy of End User Data. The Provider does not retain End User Data after termination unless applicable law requires it to; the platform retention described above is controlled by Atlassian.
+- **Customer's choice at termination.** When the provision of the app ends, the Customer chooses whether stored evidence is deleted or returned, and the Provider will act on that choice within the limits of what the app can do. To have it returned, the Customer's Jira administrator exports an evidence pack before uninstalling; the pack contains the derived evidence only, because the app does not store raw Jira user data. To have it deleted, the administrator uses the in-app delete tool (within the limits stated above) and, or, uninstalls the app. On request, the Provider will confirm in writing that it holds no copy of End User Data. The Provider does not retain End User Data after termination unless applicable law requires it to; the platform retention described above is controlled by Atlassian.
 - The Provider holds no copy of End User Data to delete or return, and has no means of exporting or deleting data in the Customer's installation itself.
 
 ---
@@ -177,7 +177,7 @@ For End User Data that is personal information under the CCPA, the Provider acts
 3. **No egress.** No remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
 4. **Data minimisation.** Account IDs, names and e-mail addresses of Jira users are read in memory only and are not stored, logged or exported. The one stored value derived from an account ID is the pseudonymous deletion-confirmation binding (item 7).
 5. **Storage.** Forge key-value storage in the Customer's installation, in the data-residency location of the host site. 90-day time-to-live that is not configurable; expired records are refused on read.
-6. **Integrity.** Tamper-evident SHA-256 hash chain of snapshots. Evidence pack with manifest.json (SHA-256 of every file) and the verify.mjs offline verifier (Node 18 or later, no network). Verification proves integrity, not authorship; the pack is unsigned.
+6. **Integrity.** SHA-256 hash chain of snapshots (content digests stored by the app; not a signature). Evidence pack with manifest.json (SHA-256 of every file) and the verify.mjs offline verifier (Node 18 or later, no network). Verification proves integrity, not authorship; the pack is unsigned.
 7. **Deletion safeguards.** Typed DELETE confirmation; staged, oldest-first deletion of large histories; the deletion-confirmation record is a one-way hash binding of a random token and the administrator's account ID. It expires after 10 minutes (the app enforces this itself), is replaced when used, and never holds the raw account ID or the token. Atlassian removes expired records asynchronously (documented up to 48 hours).
 8. **Logging.** Hosted logs contain no account IDs, names or e-mail addresses. A deletion-confirmation record appears only as an 8-character hexadecimal prefix.
 9. **Platform controls.** Runtime isolation, tenant isolation, encryption and infrastructure security are provided by Atlassian's Forge platform.

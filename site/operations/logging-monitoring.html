@@ -202,7 +202,7 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Operations</span> <span>/</span> <span class="bc-current">Logging and Monitoring</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-05</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-OPS-010</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-09</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-OPS-010</code></span></span></div>
           <h1>Logging and Monitoring</h1>
 <p>This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).</p>
 <hr>
@@ -210,7 +210,7 @@
 <p>The app writes logs on the Atlassian Forge platform. The hosted logs contain no account IDs, display names or e-mail addresses. A deletion-confirmation record is referenced in logs only by an 8-character hexadecimal prefix.</p>
 <hr>
 <h2 id="2-evidence-integrity-record">2. Evidence integrity record<a href="#2-evidence-integrity-record" class="anchor-link" aria-label="Link to section: 2. Evidence integrity record">&#182;</a></h2>
-<p>Each snapshot is registered in a tamper-evident SHA-256 hash chain in the customer&#39;s Forge storage. The chain is described in the <a href="../trust/ledger-crypto-spec.html">Ledger Crypto Spec</a>. Chain entries, snapshots and the history index carry a 90-day time-to-live.</p>
+<p>Each snapshot is registered in a SHA-256 hash chain (content digests stored by the app; not a signature) in the customer&#39;s Forge storage. The chain is described in the <a href="../trust/ledger-crypto-spec.html">Ledger Crypto Spec</a>. Chain entries, snapshots and the history index carry a 90-day time-to-live.</p>
 <hr>
 <h2 id="3-visibility-for-customers">3. Visibility for customers<a href="#3-visibility-for-customers" class="anchor-link" aria-label="Link to section: 3. Visibility for customers">&#182;</a></h2>
 <p>Jira administrators see the evidence summary in the app. The evidence pack and its offline verifier allow a customer to check the integrity of exported evidence.</p>
@@ -244,7 +244,7 @@
     <dt>Doc ID</dt><dd><code>FT-OPS-010</code></dd>
     <dt>Version</dt><dd>5.0.0</dd>
     <dt>Owner</dt><dd>FirstTry Solutions</dd>
-    <dt>Last Updated</dt><dd>2026-12-05</dd>
+    <dt>Last Updated</dt><dd>2026-12-09</dd>
     <dt>Review Cycle</dt><dd>Annual</dd>
   </dl>
   <div class="meta-actions">
