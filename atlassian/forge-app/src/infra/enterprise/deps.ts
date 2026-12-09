@@ -34,6 +34,7 @@ import type { AuditorGrantStore } from '../../domain/enterprise/auditorGrants';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import { createAuditStore } from './auditStore';
 import { createPackCoverageDeps, signedExportEnabled } from './packCoverageWiring';
+import { withProvisionedSigningSeed } from './provisionedSigningSeed';
 import { parseSigningEnvironment, SIGNING_ENVIRONMENT_VAR } from '../../domain/enterprise/signingEnvironment';
 import type { KeyHistoryStore } from './keyHistoryStore';
 import type { IdentityConsentStore } from './identityConsentStore';
@@ -134,7 +135,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     ...(forge.governance ? { governance: forge.governance } : {}),
     campaigns: createCampaignKv(forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith)),
     ...(auditStore ? { audit: auditStore } : {}),   // R76 AUDITLOG: persisted audit trail; attribution is bound with the per-install secret only when persistence is on
-    packCoverage: (installationId, scope) => createPackCoverageDeps({ enabled: () => signedExportEnabled(forge.env), secrets: forge.signingSecrets ?? forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(auditStore ? { audit: auditStore } : {}), ...(forge.keyHistory ? { keyHistory: forge.keyHistory } : {}), nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(), signingEnvironment: () => parseSigningEnvironment(forge.env?.[SIGNING_ENVIRONMENT_VAR]), ...(forge.chainEntries ? { chainEntries: forge.chainEntries } : {}) }, installationId, scope),   // R76G: default OFF (ENTERPRISE_SIGNED_EXPORT)
+    packCoverage: (installationId, scope) => createPackCoverageDeps({ enabled: () => signedExportEnabled(forge.env), secrets: forge.signingSecrets ?? forge.attributionSecrets ? withProvisionedSigningSeed((forge.signingSecrets ?? forge.attributionSecrets) as SecretPort, forge.env) : undefined, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(auditStore ? { audit: auditStore } : {}), ...(forge.keyHistory ? { keyHistory: forge.keyHistory } : {}), nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(), signingEnvironment: () => parseSigningEnvironment(forge.env?.[SIGNING_ENVIRONMENT_VAR]), ...(forge.chainEntries ? { chainEntries: forge.chainEntries } : {}) }, installationId, scope),   // R76G: default OFF (ENTERPRISE_SIGNED_EXPORT)
     ...(forge.roleStore ? { roles: forge.roleStore } : {}),
     ...(forge.identityConsent ? { identityConsent: forge.identityConsent } : {}),
     ...(forge.auditRetention ? { auditRetention: forge.auditRetention } : {}),
