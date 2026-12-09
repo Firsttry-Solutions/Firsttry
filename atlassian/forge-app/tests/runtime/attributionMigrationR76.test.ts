@@ -9,7 +9,7 @@ import { runAttributionMigration, type MigrationPorts } from '../../src/infra/en
 import { eraseActorEverywhere } from '../../src/infra/enterprise/remediationActorErasure';
 import { actorLinkKey } from '../../src/domain/enterprise/storageKeys';
 import { ACTOR_A, ACTOR_B, ITEM_1, ITEM_2 } from '../__mocks__/decisions-fixtures';
-import { attributionRig } from '../support/attributionRig';
+import { attributionRig } from '../support/attributionRig.mts';
 import { attestorOver, rig } from '../support/remediationHistoryRig.mts';
 import { scopeId } from '../support/remediationHistoryRig.mts';
 

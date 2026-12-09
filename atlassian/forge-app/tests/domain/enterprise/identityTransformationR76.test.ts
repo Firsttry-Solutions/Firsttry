@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { createCampaignService } from '../../../src/domain/enterprise/campaigns/service';
 import { CampaignKvDouble } from '../../__mocks__/campaign-kv';
 import { VERIFIER, TestClock, StubDecisions, adminCtx, reviewerCtx, fixtureClock, mkDescriptor, ALL_SCOPE, TEMPLATE, PERIOD, REV1, REV2, APP1, ADMIN2 } from '../../__mocks__/campaign-fixtures';
-import { attributionRig } from '../../support/attributionRig';
+import { attributionRig } from '../../support/attributionRig.mts';
 import { transformLineage, lineageRootOf, readCertificate, type TransformPorts } from '../../../src/infra/enterprise/identityTransformationService';
 import { verifyTransformedLineage, ORIGINAL_SIGNATURE_STATUS } from '../../../src/domain/enterprise/identityTransformation';
 import { signRedaction, signWithPurpose } from '../../../src/domain/enterprise/signingPurpose';
