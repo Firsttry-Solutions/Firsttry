@@ -12,13 +12,14 @@ const VERIFY_TEXT: Readonly<Record<string, string>> = {
   DOCUMENT_SHAPE_INVALID: 'The file is not an inventory export.', DOCUMENT_HASH_MISMATCH: 'The file was changed after it was exported (its content no longer matches its hash).', RECORD_INVALID: 'The record inside the file is not valid.',
   PAYLOAD_INVALID: 'The inventory inside the file is not valid.', LIST_MISSING: 'A list that the record refers to is missing from the file.', LIST_HASH_MISMATCH: 'A list in the file does not match the hash recorded for it.', TOO_LARGE: 'The file is larger than the 4 MB limit.',
 };
+const COVERAGE_TEXT: Readonly<Record<string, string>> = { COMPLETE: 'Complete: every section was read in full', PARTIAL: 'Partial: at least one section was not read in full or not read', LEGACY_COVERAGE_NOT_RECORDED: 'Coverage not recorded (stored before coverage was kept); treat as not proven complete' };
 const num = (v: unknown): number => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 export function mountInventoryPanel(host: HTMLElement, invoke: GovInvoke): { reload(): void } {
   host.setAttribute('data-ft-inventory-panel', '1');
   const root = el('section', { 'aria-labelledby': 'ft-inv-title', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-inv-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Inventory snapshots and comparison'));
-  root.appendChild(el('p', { style: 'font-size:12px;margin:0 0 4px 0;' }, 'Read-only. These screens show what FirstTry observed and stored; they change nothing in Jira. A snapshot is an observation, not a backup.'));
+  root.appendChild(el('p', { style: 'font-size:12px;margin:0 0 4px 0;' }, 'Read-only. These screens show what FirstTry observed and stored; they change nothing in Jira. A snapshot or exported file is an observation, not a backup: it lists names, ids and counts, and cannot recreate configuration, automation or app data, and this app has no way to apply it to Jira.'));
   const listHost = el('div', { 'data-ft-inv-list': '1' }), diffHost = el('div', { 'data-ft-inv-diff': '1' }), verHost = el('div', { 'data-ft-inv-verify': '1' });
   root.append(listHost, diffHost, verHost); host.appendChild(root);
 
@@ -38,8 +39,8 @@ export function mountInventoryPanel(host: HTMLElement, invoke: GovInvoke): { rel
     if (rows.length === 0) w.appendChild(el('p', { 'data-ft-state': 'EMPTY', role: 'status', style: 'font-size:12px;' }, 'Nothing here yet: no inventory version has been stored. Take a snapshot from the inventory toolbar; comparison needs two versions.'));
     else {
       const t = el('table', { 'aria-label': 'Stored inventory versions', style: 'border-collapse:collapse;font-size:12px;width:100%;' }), hr = el('tr');
-      for (const h of ['Version', 'Stored (UTC)', 'Content hash']) hr.appendChild(el('th', { scope: 'col', style: 'text-align:left;padding:4px 6px;border-bottom:1px solid #c1c7d0;' }, h)); t.appendChild(el('thead')).appendChild(hr);
-      const tb = el('tbody'); for (const x of [...rows].sort((a, b) => num(a.seq) - num(b.seq))) { const tr = el('tr', { 'data-ft-inv-version': String(num(x.seq)) }); for (const v of [String(num(x.seq)), str(x.createdAtUtc, 30), str(x.contentHash, 64).slice(0, 16)]) tr.appendChild(el('td', { style: 'padding:4px 6px;border-bottom:1px solid #c1c7d0;vertical-align:top;' }, v)); tb.appendChild(tr); }
+      for (const h of ['Version', 'Stored (UTC)', 'Coverage', 'Content hash']) hr.appendChild(el('th', { scope: 'col', style: 'text-align:left;padding:4px 6px;border-bottom:1px solid #c1c7d0;' }, h)); t.appendChild(el('thead')).appendChild(hr);
+      const tb = el('tbody'); for (const x of [...rows].sort((a, b) => num(a.seq) - num(b.seq))) { const tr = el('tr', { 'data-ft-inv-version': String(num(x.seq)) }); for (const v of [String(num(x.seq)), str(x.createdAtUtc, 30), COVERAGE_TEXT[str(x.coverageLabel, 40)] ?? 'Coverage not recorded (stored before coverage was kept); treat as not proven complete', str(x.contentHash, 64).slice(0, 16)]) tr.appendChild(el('td', { style: 'padding:4px 6px;border-bottom:1px solid #c1c7d0;vertical-align:top;' }, v)); tb.appendChild(tr); }
       t.appendChild(tb); w.appendChild(t);
     }
     const rf = el('button', { type: 'button', style: BTN }, 'Refresh versions'); rf.addEventListener('click', () => { void loadList(); }); w.appendChild(rf);
@@ -193,6 +194,35 @@ export function mountInventoryPanel(host: HTMLElement, invoke: GovInvoke): { rel
     } finally { (mBtn as HTMLButtonElement).disabled = false; }
   };
   mBtn.addEventListener('click', () => { void mig().catch(() => { showState(mOut, 'ERROR', 'The check did not complete. Nothing was stored.'); (mBtn as HTMLButtonElement).disabled = false; }); });
+
+  // ---- 5. where is this group used (CR-04) ----
+  const gHost = el('div', { 'data-ft-inv-group': '1', role: 'group', 'aria-labelledby': 'ft-inv-grp-title' }); gHost.appendChild(el('h4', { id: 'ft-inv-grp-title', style: 'margin:10px 0 2px 0;font-size:14px;' }, 'Where is this group used?'));
+  gHost.appendChild(el('p', { id: 'ft-inv-grp-hint', style: 'font-size:12px;margin:0 0 4px 0;' }, 'Read-only. Shows where the group appears in the permission schemes that were collected, and names the places that are not scanned. Run a full collection first.'));
+  gHost.appendChild(el('label', { for: 'ft-inv-grp-name', style: 'display:block;font-size:13px;font-weight:600;' }, 'Group name (exact)'));
+  const gIn = el('input', { type: 'text', id: 'ft-inv-grp-name', maxlength: '256', autocomplete: 'off', 'aria-describedby': 'ft-inv-grp-hint', 'data-ft-inv-group-name': '1', style: 'padding:4px 6px;border:1px solid #C1C7D0;border-radius:3px;font-size:13px;max-width:320px;width:100%;box-sizing:border-box;' }); const gBtn = el('button', { type: 'button', style: BTN_PRIMARY, 'data-ft-inv-group-go': '1' }, 'Show usage'); const gOut = el('div', { 'aria-live': 'polite', 'data-ft-inv-group-result': '1' });
+  gHost.append(gIn, gBtn, gOut); verHost.appendChild(gHost);
+  const groupGo = async (): Promise<void> => {
+    const name = (gIn as HTMLInputElement).value.trim(); if (name.length < 1 || name.length > 256) { showState(gOut, 'ERROR', 'Enter the exact group name (1 to 256 characters).'); return; }
+    showState(gOut, 'LOADING', 'Looking up the group...'); (gBtn as HTMLButtonElement).disabled = true;
+    try {
+      const r = await guard(() => invoke('ft_getDependencyImpact_v1', { kind: 'GROUP', name }));
+      if (!(r && r.ok === true && r.data)) { const st = stateOf(r); showState(gOut, st, explain(r, 'The usage could not be loaded.'), st === 'ERROR' ? () => { void groupGo(); } : undefined); return; }
+      const d = r.data; if (d.status !== 'OK' || !d.impact) { showState(gOut, 'UNAVAILABLE', 'No collected permission data yet. Run a full collection first; nothing is shown from missing data.'); return; }
+      const u = d.impact.usage; const w = el('div', { 'data-ft-state': 'READY' });
+      if (!u || !Array.isArray(u.surfaces)) { showState(gOut, 'ERROR', 'The usage view is not available.'); return; }
+      for (const sf of u.surfaces as Array<Record<string, any>>) {
+        const sec = el('div', { 'data-ft-inv-surface': str(sf.surface, 80), 'data-ft-state': sf.state === 'OBSERVED' ? 'READY' : 'PARTIAL', style: 'margin:6px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
+        sec.appendChild(el('h5', { style: 'margin:0 0 2px 0;font-size:13px;' }, str(sf.surface, 80)));
+        if (sf.state !== 'OBSERVED') sec.appendChild(el('p', { 'data-ft-state': 'PARTIAL', role: 'status', style: 'font-size:12px;font-weight:600;margin:2px 0;' }, `Incomplete: ${num(sf.projectsNotEvaluated)} project(s) could not be evaluated, so this list may be missing entries.`));
+        if (num(sf.count) === 0) sec.appendChild(el('p', { 'data-ft-state': 'EMPTY', style: 'font-size:12px;margin:2px 0;' }, `Not found on this surface${sf.state === 'OBSERVED' ? '' : ' among the projects that were evaluated'}. That does not mean the group is unused elsewhere.`));
+        else { sec.appendChild(el('p', { style: 'font-size:12px;margin:2px 0;' }, `${num(sf.count)} grant(s) in ${num(sf.projectCount)} project(s) across ${num(sf.schemeCount)} scheme(s).`)); sec.appendChild(listOf('Grants', (sf.items as any[]).map((i) => `${str(i.permission, 12)}: project ${str(i.projectKey, 40)} (scheme ${str(i.schemeName, 120)})`))); if (sf.truncated === true) sec.appendChild(el('p', { 'data-ft-state': 'PARTIAL', style: 'font-size:12px;font-weight:600;margin:2px 0;' }, 'Partial: only the first 100 are listed; the counts above are complete.')); }
+        w.appendChild(sec);
+      }
+      w.appendChild(listOf(`Not scanned (${num(u.coverage && u.coverage.surfacesScanned)} of ${num(u.coverage && u.coverage.surfacesKnown)} known places were scanned)`, (Array.isArray(u.notScanned) ? u.notScanned : []).map((x: any) => `${str(x.surface, 120)}: ${str(x.why, 200)}`)));
+      w.appendChild(el('p', { 'data-ft-inv-group-statement': '1', style: 'font-size:12px;margin:4px 0;' }, str(u.statement, 400))); gOut.replaceChildren(w);
+    } finally { (gBtn as HTMLButtonElement).disabled = false; }
+  };
+  gBtn.addEventListener('click', () => { void groupGo().catch(() => { showState(gOut, 'ERROR', 'The lookup did not complete.'); (gBtn as HTMLButtonElement).disabled = false; }); });
 
   renderPickers(); void loadList().catch(() => showState(listHost, 'ERROR', 'The stored versions could not be loaded.', () => { void loadList(); }));
   return { reload: () => { void loadList(); } };

@@ -80,3 +80,26 @@ export function healthQueue(i: HealthInput): HealthItem[] {
   const order = { P1: 0, P2: 1, P3: 2 } as const;
   return q.map((x, k) => ({ x, k })).sort((a, b) => order[a.x.priority] - order[b.x.priority] || a.k - b.k).map((e) => e.x);
 }
+
+/** CR-04 "where is this group used": the surfaces FirstTry reads (permission scheme grants of browse and administer) and, by name, the surfaces it does NOT read. Read-only; "not listed" never means "not used". */
+export const GROUP_USAGE_NOT_SCANNED: ReadonlyArray<{ readonly surface: string; readonly why: string }> = Object.freeze([
+  { surface: 'Project role actors (group membership of roles)', why: 'Role names granted by schemes are read; the actors inside each role are not.' },
+  { surface: 'Permissions other than browse and administer', why: 'Only the two tracked permissions are evaluated.' },
+  { surface: 'Filters and dashboards shared with the group', why: 'The sharing inventory keeps the kind of sharing (group, project, role), not which group.' },
+  { surface: 'Issue security schemes', why: 'Not read: needs a scope the app does not request.' },
+  { surface: 'Notification schemes', why: 'Not read.' }, { surface: 'Workflow conditions and validators', why: 'Not read: needs a scope the app does not request.' },
+  { surface: 'Automation rules', why: 'Not read.' }, { surface: 'Boards and apps', why: 'Not read.' },
+]);
+export const MAX_GROUP_USAGE_ITEMS = 100;
+export interface GroupUsageItem { readonly permission: 'BROWSE' | 'ADMINISTER'; readonly projectKey: string; readonly schemeName: string }
+export function groupUsage(projects: readonly ProjectAccess[], name: string, projectsNotEvaluated: number) {
+  const items: GroupUsageItem[] = [];
+  for (const p of projects) for (const [perm, a] of [['BROWSE', p.browse], ['ADMINISTER', p.administer]] as const) if (a.groups.some((g) => g.name === name)) items.push({ permission: perm, projectKey: p.key, schemeName: p.schemeName });
+  items.sort((x, y) => (x.projectKey < y.projectKey ? -1 : x.projectKey > y.projectKey ? 1 : x.permission < y.permission ? -1 : 1));
+  const schemes = [...new Set(items.map((i) => i.schemeName))].sort();
+  return {
+    surfaces: [{ surface: 'Permission scheme grants (browse, administer)', state: projectsNotEvaluated > 0 ? 'INCOMPLETE' as const : 'OBSERVED' as const, count: items.length, projectCount: new Set(items.map((i) => i.projectKey)).size, schemeCount: schemes.length, schemes: schemes.slice(0, MAX_GROUP_USAGE_ITEMS), items: items.slice(0, MAX_GROUP_USAGE_ITEMS), truncated: items.length > MAX_GROUP_USAGE_ITEMS, projectsNotEvaluated }],
+    notScanned: GROUP_USAGE_NOT_SCANNED, coverage: { surfacesScanned: 1, surfacesKnown: 1 + GROUP_USAGE_NOT_SCANNED.length },
+    statement: 'Read-only. Only the surfaces listed as scanned were read; a group that is not listed may still be used on a surface that is not scanned. Check Jira before renaming or deleting a group.',
+  };
+}

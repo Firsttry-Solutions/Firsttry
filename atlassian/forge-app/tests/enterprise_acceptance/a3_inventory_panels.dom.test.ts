@@ -235,3 +235,55 @@ describe('migration readiness from two exported files (B12; P02)', () => {
     empty.transport.script = 'NOT_ADMIN'; expect(await empty.call('ft_compareInventoryDocument_v1', { document: exported, targetDocument: after }, who)).toMatchObject({ ok: false, debugCode: 'NOT_ADMINISTRATOR' }); empty.transport.script = 'ADMIN';
   });
 });
+
+describe('CR-01 coverage labels and CR-08 not-a-backup statement', () => {
+  it('lists COMPLETE / PARTIAL / legacy coverage per stored version; a partial read is never labelled complete', async () => {
+    const s = await mount(partial); const rows = [...s.h.querySelectorAll('[data-ft-inv-version]')];
+    const l = (await partial.call('ft_listInventorySnapshots_v1', {}, who)).data.snapshots as any[]; expect(l).toHaveLength(2); expect(l[1].coverage.fields).not.toBe('COMPLETE'); expect(l[1].coverageLabel).toBe('PARTIAL');
+    expect(rows[1].textContent).toMatch(/Partial: at least one section/); expect(rows[1].textContent).not.toMatch(/Complete: every section/);
+    for (const x of l) expect(x.coverageLabel).toBe(Object.values(x.coverage as Record<string, string>).every((v) => v === 'COMPLETE') ? 'COMPLETE' : 'PARTIAL');
+    const legacy = mountInventoryPanel(document.createElement('div'), async () => ({ ok: true, data: { snapshots: [{ seq: 1, recordId: 'pev_x', contentHash: 'a'.repeat(64), createdAtUtc: '2026-01-01T00:00:00.000Z' }], invalidEntries: 0, truncated: false } })); void legacy;
+    const h = document.createElement('div'); document.body.appendChild(h); mountInventoryPanel(h, async () => ({ ok: true, data: { snapshots: [{ seq: 1, recordId: 'pev_x', contentHash: 'a'.repeat(64), createdAtUtc: '2026-01-01T00:00:00.000Z' }], invalidEntries: 0, truncated: false } })); await flush();
+    expect(q(h, '[data-ft-inv-version="1"]').textContent).toMatch(/Coverage not recorded.*not proven complete/);
+  });
+  it('states that a file is not a backup and offers no restore or apply capability; only read keys are ever invoked', async () => {
+    const s = await mount(site); expect(text(s.h)).toMatch(/not a backup[\s\S]*cannot recreate configuration, automation or app data[\s\S]*no way to apply it to Jira/);
+    expect([...s.h.querySelectorAll('button')].map((b) => b.textContent).join(' ')).not.toMatch(/restore|rollback|apply|import|deploy|delete/i);
+    await click(q(s.h, '[data-ft-inv-compare]')); Object.defineProperty(q(s.h, '[data-ft-inv-file]'), 'files', { value: [new File([JSON.stringify(exported)], 'x.json')], configurable: true }); await click(q(s.h, '[data-ft-inv-check]'));
+    expect([...new Set(s.calls.map((c) => c.key))].sort()).toEqual(['ft_diffInventory_v1', 'ft_listInventorySnapshots_v1', 'ft_verifyInventoryDocument_v1']);
+  });
+});
+
+describe('CR-04 where is this group used (read-only, honest coverage)', () => {
+  let g: A; let groupName = '';
+  beforeAll(async () => {
+    g = fresh('a3-group'); let r: any; for (let i = 0; i < 60; i++) { r = await g.call('ft_startCollectionJob_v1', { clientRequestId: 'a3-grp-0001', collectionKind: 'FULL' }, who); if (r?.data?.job?.terminal) break; await g.rt.world.advance(30_000); }
+    const v = await g.call('ft_getDependencyImpact_v1', {}, who); groupName = v.data.view?.groups?.[0]?.name ?? '';
+  }, 120000);
+  it('lists the scanned surface with counts that match the dependency view, names every surface that is not scanned, and never writes', async () => {
+    expect(groupName, 'fixture has a group grant').not.toBe('');
+    const view = (await g.call('ft_getDependencyImpact_v1', {}, who)).data.view.groups.find((x: any) => x.name === groupName);
+    const s = await mount(g); (q(s.h, '[data-ft-inv-group-name]') as HTMLInputElement).value = groupName; await click(q(s.h, '[data-ft-inv-group-go]'));
+    const out = q(s.h, '[data-ft-inv-group-result]'); const sf = q(out, '[data-ft-inv-surface]'); expect(sf.getAttribute('data-ft-state')).toBe('READY');
+    expect(sf.textContent).toContain(`across `); const projects = new Set([...sf.querySelectorAll('li')].map((l) => /project (\S+)/.exec(l.textContent || '')![1])); expect(projects.size).toBe(view.projectCount);
+    expect(out.textContent).toMatch(/Not scanned \(1 of 9 known places were scanned\)/); for (const n of ['Project role actors', 'Filters and dashboards shared with the group', 'Issue security schemes', 'Automation rules']) expect(out.textContent).toContain(n);
+    expect(q(out, '[data-ft-inv-group-statement]').textContent).toMatch(/may still be used on a surface that is not scanned/); expect(s.calls.filter((c) => c.key === 'ft_getDependencyImpact_v1')[0].payload).toMatchObject({ kind: 'GROUP', name: groupName });
+    expect(s.calls.every((c) => /^ft_(list|get)/.test(c.key))).toBe(true); expect(text(out)).not.toMatch(/SYN_|accountId/);
+  });
+  it('an unknown group is EMPTY with the caveat (never "unused"); incomplete evaluation is flagged; hostile names are refused or inert; no collection is UNAVAILABLE; non-admin is UNAUTHORISED', async () => {
+    const s = await mount(g); const run = async (n: string) => { (q(s.h, '[data-ft-inv-group-name]') as HTMLInputElement).value = n; await click(q(s.h, '[data-ft-inv-group-go]')); return q(s.h, '[data-ft-inv-group-result]'); };
+    expect(text(await run('no-such-group'))).toMatch(/Not found on this surface\. That does not mean the group is unused elsewhere/);
+    const n0 = s.calls.length; expect(text(await run('   '))).toMatch(/Enter the exact group name/); expect(text(await run('x'.repeat(257)))).toMatch(/Enter the exact group name/); expect(s.calls.length).toBe(n0);
+    const o = await run('<img src=x onerror=alert(1)>'); expect(o.querySelector('img')).toBeNull();
+    const none = await mount(empty); (q(none.h, '[data-ft-inv-group-name]') as HTMLInputElement).value = 'g'; await click(q(none.h, '[data-ft-inv-group-go]')); expect(q(none.h, '[data-ft-inv-group-result] [data-ft-state]').getAttribute('data-ft-state')).toBe('UNAVAILABLE');
+    s.v.probe = 'NOT_ADMIN'; expect((await run(groupName)).querySelector('[data-ft-state]')!.getAttribute('data-ft-state')).toBe('UNAUTHORISED');
+  });
+  it('server: usage is attached only for GROUP queries, bounded, deterministic; partial evaluation marks the surface INCOMPLETE', async () => {
+    g.transport.script = 'ADMIN'; const a = await g.call('ft_getDependencyImpact_v1', { kind: 'GROUP', name: groupName }, who), b = await g.call('ft_getDependencyImpact_v1', { kind: 'GROUP', name: groupName }, who); expect(JSON.stringify(a.data)).toBe(JSON.stringify(b.data));
+    expect(a.data.impact.usage.surfaces[0]).toMatchObject({ state: 'OBSERVED', projectsNotEvaluated: 0 }); expect(a.data.impact.usage.surfaces[0].items.length).toBeLessThanOrEqual(100);
+    const sc = await g.call('ft_getDependencyImpact_v1', { kind: 'SCHEME', name: 'x' }, who); expect(sc.ok, JSON.stringify(sc).slice(0, 200)).toBe(true); expect(sc.data.impact.usage).toBeUndefined();
+    const { groupUsage } = await import('../../src/domain/enterprise/inventory/health'); const proj = (k: string, gs: string[]) => ({ key: k, name: k, style: 's', schemeId: '1', schemeName: 'S', browse: { groups: gs.map((n) => ({ name: n })), roles: [] }, administer: { groups: [], roles: [] } }) as never;
+    expect(groupUsage([proj('B', ['g']), proj('A', ['g', 'h'])], 'g', 2).surfaces[0]).toMatchObject({ state: 'INCOMPLETE', count: 2, items: [{ projectKey: 'A' }, { projectKey: 'B' }] });
+    expect(groupUsage([proj('A', ['G'])], 'g', 0).surfaces[0].count).toBe(0);   // exact name only: no fuzzy match is presented as usage
+  });
+});

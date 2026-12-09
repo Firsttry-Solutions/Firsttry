@@ -120,7 +120,7 @@ export const advanceTrashed = (kv: KvStore, id: string, side: DraftSide, port: A
 
 // ---- dependency intelligence, drift monitor, health (R68 objective 4000: XP03/XP04/XP05/XP08) -------------------------------------------------------------------------------------------
 import type { ProjectAccess } from '../../domain/enterprise/grantAnalysis';
-import { dependencyView, healthQueue, impactOf, HEALTH_STATEMENT, type ImpactKind } from '../../domain/enterprise/inventory/health';
+import { dependencyView, groupUsage, healthQueue, impactOf, HEALTH_STATEMENT, type ImpactKind } from '../../domain/enterprise/inventory/health';
 import { ACCOUNT_DATA_SOURCES, catalogCandidates, fieldCandidates } from '../../domain/enterprise/inventory/inventory';
 import { listIndex, readSnapshot } from './inventoryStore';
 import { descriptorOfRun } from './collectionEvaluation';
@@ -146,7 +146,7 @@ export async function dependencyIntel(kv: KvStore, query: { kind: ImpactKind; na
   const assigned = new Set(r.projects.map((p) => p.schemeId)).size;
   // Schemes read minus schemes assigned to an evaluated project. A candidate only when every project was evaluated: a scheme may be used by a project that could not be read.
   const schemeUse = { read: r.schemesRead, assignedToEvaluatedProjects: assigned, notAssignedCandidates: r.projectsFailed === 0 && r.schemesRead >= assigned ? r.schemesRead - assigned : null, projectsNotEvaluated: r.projectsFailed };
-  if (query) return { status: 'OK' as const, evidence, impact: { kind: query.kind, name: query.name, ...impactOf(r.projects, query.kind, query.name) } };
+  if (query) return { status: 'OK' as const, evidence, impact: { kind: query.kind, name: query.name, ...impactOf(r.projects, query.kind, query.name), ...(query.kind === 'GROUP' ? { usage: groupUsage(r.projects, query.name, r.projectsFailed) } : {}) } };
   return { status: 'OK' as const, evidence, view: dependencyView(r.projects), schemeUse };
 }
 

@@ -111,7 +111,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
   const list: EnterpriseHandler = async (request, call) => {
     if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
     const { entries, invalid, truncated } = await listIndex(call.deps.kv);
-    return ok(call, { snapshots: entries.map((e) => ({ seq: e.seq, recordId: e.recordId, contentHash: e.contentHash, createdAtUtc: e.createdAtUtc })), invalidEntries: invalid, truncated });
+    return ok(call, { snapshots: entries.map((e) => ({ seq: e.seq, recordId: e.recordId, contentHash: e.contentHash, createdAtUtc: e.createdAtUtc, coverage: e.coverage ?? null, coverageLabel: e.coverage ? (Object.values(e.coverage).every((v) => v === 'COMPLETE') ? 'COMPLETE' : 'PARTIAL') : 'LEGACY_COVERAGE_NOT_RECORDED' })), invalidEntries: invalid, truncated });
   };
   const pick = async (call: EnterpriseCall, seq: number | null): Promise<{ e: IndexEntry; s: NonNullable<Awaited<ReturnType<typeof readSnapshot>>> } | { err: string }> => {
     const { entries } = await listIndex(call.deps.kv);

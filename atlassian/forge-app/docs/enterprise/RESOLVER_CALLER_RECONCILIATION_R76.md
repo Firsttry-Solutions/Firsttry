@@ -66,7 +66,7 @@ Enterprise keys with no gadget caller: **11**.
 | `ft_campTransition_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_CAMPAIGNS/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/campaignsView.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_campVerifyIntegrity_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_VERIFICATION | none | - | READ_NEEDED | `get-status-snapshot-fn` |
 | `ft_collectInventory_v1` | ENTERPRISE | ADMIN/COLLECT/NONE | FREE_FLOOR | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_compareInventoryDocument_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_VERIFICATION | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_compareInventoryDocument_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_VERIFICATION | `governance/inventoryPanel.ts`, `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_contractProof_dashEnvelope_v1` | SHIPPED | ADMIN | n/a (shipped) | none | `src/domain/enterprise/assurance/resolverClassification.ts#row\('ft_contractProof_dashEnvelope_v1', 'ADMIN'` | DIAGNOSTIC | `get-status-snapshot-fn` |
 | `ft_createException_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_EXCEPTIONS/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/decisionsView.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_createPolicyVersion_v1` | ENTERPRISE | ADMIN_LICENSED/CONFIGURE/NONE | NEW_PAID_WORK | `governance/policyPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
@@ -86,7 +86,7 @@ Enterprise keys with no gadget caller: **11**.
 | `ft_getConfigDocumentation_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | FREE_FLOOR | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getControlEvidenceMap_v1` | ENTERPRISE | ADMIN_LICENSED/VIEW_AUDIT_HISTORY/NONE | EVIDENCE_ACCESS | `governance/evidencePanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getDashboardState_v1` | SHIPPED | PUBLIC_NON_SENSITIVE | n/a (shipped) | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_getDependencyImpact_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_getDependencyImpact_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/inventoryPanel.ts`, `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getDriftMonitor_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getEffectiveAccessReview_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getEnterpriseGovernanceState_v1` | SHIPPED | PUBLIC_NON_SENSITIVE | n/a (shipped) | `components/EnterpriseGovernancePanel.ts`, `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
