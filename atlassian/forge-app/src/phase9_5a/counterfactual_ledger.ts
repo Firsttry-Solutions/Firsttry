@@ -10,7 +10,7 @@
  * Immutable historical entries. Tenant-isolated. Deterministically hashed.
  */
 
-import { HASH_VERSION_V2, canonicalJsonV2, legacyCanonicalJsonV1, checkVersionedHash, type VersionedHashCheck } from '../shared/canonicalV2';
+import { LEGACY_HASH_LABEL, HASH_VERSION_V2, canonicalJsonV2, legacyCanonicalJsonV1, checkVersionedHash, type VersionedHashCheck } from '../shared/canonicalV2';
 import crypto from 'crypto';
 
 // ============================================================================
@@ -236,7 +236,7 @@ export function updateCounterfactualProof(
 
   // If anything changed, recompute hash
   if (changed) {
-    updated.hash_version = HASH_VERSION_V2;   // R77 hv:2: a changed proof is re-hashed over its whole content
+    updated.hash_version = HASH_VERSION_V2;   // R77 hv:2: a changed proof is re-hashed over its whole content from now on. This does NOT authenticate retroactively what the legacy hash left uncovered (LEGACY_NO_RETRO_NOTE).
     updated.canonical_hash = computeCounterfactualHash(updated);
   }
 
@@ -390,7 +390,7 @@ export function renderGovernanceContinuitySection(
       )}</code></p>
       <p>${escapeHtml(continuity.uninstall_impact)}</p>
       ${preInstallHTML}
-      <p><small>Ledger hash verified: ${continuity.ledger_hash_verified ? '✓' : '✗'}</small></p>
+      <p><small>Ledger digest self-consistent (internal check, not a signature): ${continuity.ledger_hash_verified ? '✓' : '✗'}</small></p>
     </section>
   `;
 }
@@ -433,7 +433,7 @@ export function generateCounterfactualReport(
     '',
     `**Tenant ID:** ${escapeHtml(proof.tenant_id)}`,
     `**Schema Version:** ${proof.schema_version}`,
-    `**Canonical Hash:** ${proof.canonical_hash}`,
+    `**Content digest (internal consistency check, not a signature):** ${proof.canonical_hash}${proof.hash_version === HASH_VERSION_V2 ? '' : ` (${LEGACY_HASH_LABEL})`}`,
     '',
     '## Governance Evidence Timeline',
     `- **FirstTry Installed:** ${proof.first_install_detected_at}`,

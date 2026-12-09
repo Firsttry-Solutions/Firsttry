@@ -224,7 +224,7 @@ export function renderEvidenceSummaryCard(data: any, currentSnapshot: any): HTML
     
     const label = document.createElement('span');
     label.className = 'ft-contract-label';
-    label.textContent = 'Integrity hash (SHA-256): ';
+    label.textContent = 'Content digest (SHA-256; internal consistency check, not a signature): ';
     hashItem.appendChild(label);
     
     const value = document.createElement('span');
@@ -509,7 +509,7 @@ export function renderEnterpriseContractSection(data: any, currentSnapshot: any)
     
     const hashKey = document.createElement('span');
     hashKey.className = 'ft-kv-key';
-    hashKey.textContent = 'Integrity hash (SHA-256)';
+    hashKey.textContent = 'Content digest (SHA-256; internal consistency check, not a signature)';
     hashKv.appendChild(hashKey);
     
     const hashValue = document.createElement('span');
