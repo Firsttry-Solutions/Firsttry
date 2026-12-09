@@ -29,7 +29,7 @@ import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../../src/governance/s
 
 const NOW = Date.UTC(2026, 11, 3, 12, 0, 0);
 const DAY = 86_400_000;
-const ADMIN = { accountId: 'admin-1' };
+const ADMIN = { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' };
 const key = (ms: number) => `${SNAPSHOT_KEY_PREFIX}${ms}`;
 const at = (ms: number) => new Date(ms).toISOString();
 const h = (c: string) => c.repeat(64);
@@ -201,7 +201,7 @@ describe('C. deletion recovers from a failure at every destructive boundary', ()
     const t = ((await call({ action: 'PREVIEW' })) as any).confirmationToken;
     const rec = JSON.stringify(backing.get(DELETE_TOKEN_KEY));
     expect(rec).not.toContain('admin-1'); expect(rec).not.toMatch(/adminId/);
-    expect(((await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' }, { accountId: 'admin-2' })) as any).reasonCode).toBe('CONFIRMATION_INVALID');   // bound to admin-1
+    expect(((await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' }, { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-2' })) as any).reasonCode).toBe('CONFIRMATION_INVALID');   // bound to admin-1
     const first: any = await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' });
     expect(first.ok).toBe(true);
     expect(JSON.stringify([...backing.entries()])).not.toContain('admin-1');

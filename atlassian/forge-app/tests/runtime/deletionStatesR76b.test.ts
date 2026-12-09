@@ -27,7 +27,7 @@ import { ALL_SECRET_KEYS, DELETION_STATES } from '../../src/domain/enterprise/de
 
 const FX = JSON.parse(readFileSync(join(__dirname, '../fixtures/legacy_compat/legacy_kv_state_4628a279.json'), 'utf8'));
 const ADMIN = 'admin-r76b-account-id';
-const call = (payload: any) => handler({ payload, context: { accountId: ADMIN } });
+const call = (payload: any) => handler({ payload, context: { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: ADMIN } });
 const TOMBSTONE = ['ft:delete:token:v1'];
 const rtOf = () => buildEnterpriseRuntime({ kvs: (forge as any).kvs, WhereConditions: (forge as any).WhereConditions, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, Filter: (forge as any).Filter, FilterConditions: (forge as any).FilterConditions } as never);
 const SETTLE_BEFORE = process.env.FT_DELETION_SETTLE_MS;
