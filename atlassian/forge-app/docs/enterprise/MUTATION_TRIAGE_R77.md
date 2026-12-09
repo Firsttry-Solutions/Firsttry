@@ -13,7 +13,7 @@ Sampling is a sample, not exhaustive: a high kill rate on 30 mutants is not proo
 | auditCallSite.ts | 10/10/8 | 20/0/8 | 0 |
 | packCoverage.ts | 17/7/4 | 20/4/4 | 4 equivalent |
 | signingPurpose.ts | 21/8/1 | 25/4/1 | 4 equivalent |
-| keyHistory.ts | 19/10/1 | 29/1/1 | 1 equivalent (type) |
+| keyHistory.ts | 19/10/1 | 28/1/1 | 1 equivalent (type) |
 | identityConsent.ts | 20/9/1 | 27/2/1 | 2 equivalent (type) |
 | attributionBinding.ts | 22/7/1 | 28/1/1 | 1 equivalent |
 | auditorGuard.ts | 15/8/7 | 20/3/7 | 3 equivalent |
