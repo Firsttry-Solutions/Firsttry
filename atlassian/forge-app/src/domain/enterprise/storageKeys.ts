@@ -12,6 +12,7 @@
  *    write collides on a duplicate.
  */
 import { RECORD_ID_PREFIX, RECORD_KINDS, type RecordKind } from './governanceRecord';
+import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS } from './legacyStorageFamilies';
 export { KVS_VALUE_BUDGET_BYTES } from './valueBudget';
 import { KVS_VALUE_BUDGET_BYTES } from './valueBudget';
 
@@ -223,6 +224,8 @@ export const DELETION_COVERAGE: readonly DeletionCoverageRow[] = Object.freeze([
   existing('ft:chain:v2:head', 'EXACT'),
   existing('snapshot:meta:', 'PREFIX'),   // HARDEN/QA3: ensureFirstSnapshot's per-tenant metadata
   existing('phase2.config.webhooks', 'EXACT'),   // HARDEN: customer-entered webhook URLs (legacy monitoring config) must not survive delete-all
+  ...LEGACY_PREFIXES.map((p) => existing(p, 'PREFIX')),   // R77: the legacy plain-KVS families (legacyStorageFamilies.ts); the tenant-first phase6 keys are resolved per installation by the tool
+  ...LEGACY_EXACT_KEYS.map((k) => existing(k, 'EXACT')),
   ...(Object.keys(KEY_FAMILIES) as KeyFamilyId[]).map((id): DeletionCoverageRow => ({
     pattern: KEY_FAMILIES[id].prefix, match: 'PREFIX', source: 'LANE1_GOVERNANCE', familyId: id, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: DELETION_TOOL_WIRED_FAMILIES.includes(id), coveredByPurePlanner: true,
   })),

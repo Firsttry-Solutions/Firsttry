@@ -47,7 +47,8 @@ async function deleteAll(w: any, maxCalls = 80) {
   let r: any = (await w.runAsync(() => call({ action: 'CONFIRM', confirmationToken: p.confirmationToken, typedConfirmation: 'DELETE' }))).value;
   // R76: verification re-reads every deleted key (direct reads), so a very large deletion can reach the per-minute read quota (the platform error is thrown by the storage layer, as before): the administrator waits a minute and resumes.
   for (let i = 0; (r === undefined || r.status === 'IN_PROGRESS' || r.reasonCode === 'LOCK_UNAVAILABLE') && i < maxCalls; i++) {
-    if (r === undefined || r.reasonCode === 'LOCK_UNAVAILABLE' || r.retryAfterSeconds === 60) await w.runAsync(() => w.clock.sleep(61_000));
+    // R77: the verification pass reads every deleted key once more (4,000 reads per minute): the administrator resumes after the minute, as the response says. The legacy-family listings (R77) add a few reads per pass, which this 1,800-key case sits close enough to the quota to notice.
+    if (r === undefined || r.reasonCode === 'LOCK_UNAVAILABLE' || r.retryAfterSeconds === 60 || r.phase === 'VERIFYING') await w.runAsync(() => w.clock.sleep(61_000));
     r = (await w.runAsync(() => call({ action: 'CONTINUE' }))).value;
   }
   return { p, r };
