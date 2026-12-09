@@ -50,6 +50,12 @@ jobs:
             exit 1
           }
 
+      - name: Install ripgrep (required by repository gates)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ripgrep
+          rg --version
+
       - name: Run cold-install proof (deterministic validation - single source)
         working-directory: atlassian/forge-app
         run: |
