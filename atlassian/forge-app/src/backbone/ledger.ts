@@ -1,3 +1,4 @@
+import { canonicalJsonV2 } from "../shared/canonicalV2";
 import { FT_LEDGER_KEY } from "./keys";
 import { FtLedgerV1, FtStorageState } from "./contract";
 import { nowUtcIso } from "./time";
@@ -100,7 +101,9 @@ function hashSha256(data: string): string {
  * Canonical JSON: stable key sort + LF normalization
  */
 function canonicalJson(obj: Record<string, any>): string {
-  const json = JSON.stringify(obj, Object.keys(obj).sort());
+  // R77 hv:2: recursive canonical form. The ledger payload is a flat object of primitives, for which this is byte-identical to the former top-level key allow-list,
+  // so existing blocks keep their payloadHash; any nested value added to a payload later is now covered instead of silently dropped.
+  const json = canonicalJsonV2(obj);
   return json.replace(/\r\n/g, "\n");
 }
 
