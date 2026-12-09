@@ -68,15 +68,22 @@ describe('R77 legacy families: real writers -> delete-all', () => {
     expect(survivors(w)).toEqual(['statusSnapshotX:probe']); expect(unregisteredKeys(survivors(w))).toEqual(['statusSnapshotX:probe']);
   }, 240_000);
 
-  it('disclosed limit: a tenant-first key under a tenant token that is not this installation\'s cannot be discovered and survives; a context with no identity still deletes the fixed families', async () => {
+  it('disclosed limit: a tenant-first key under a tenant token that is not this installation\'s cannot be discovered and survives; a context with no tenant identity is refused (NO_TENANT_CONTEXT) and deletes nothing', async () => {
     const w = mkRtWorld(vi, 'store-foreign'); H.world = w;
     await w.runAsync(() => seedAllLegacyFamilies()); w.kvs.rawSet('some-other-tenant:phase6_snapshot:x', JSON.stringify({ p: 1 }));
     await deleteAll(w);
     expect(survivors(w)).toEqual(['some-other-tenant:phase6_snapshot:x']);
     const w2 = mkRtWorld(vi, 'store-noid'); H.world = w2;
     await w2.runAsync(() => seedAllLegacyFamilies());
-    await deleteAll(w2, { accountId: 'admin-store-account-id' });
-    expect(survivors(w2).every((k: string) => /^cloud-store-1:phase6_/.test(k)), 'only the tenant-first keys remain when the tenant token is unknown').toBe(true);
+    const keysBefore = w2.kvs.rawKeys('').slice().sort();
+    for (const action of ['PREVIEW', 'CONFIRM']) {
+      const out: any = (await w2.runAsync(() => call({ action, confirmationToken: 'a'.repeat(32), typedConfirmation: 'DELETE' }, { accountId: 'admin-store-account-id' }))).value;
+      expect(out, `${action} without a tenant identity`).toMatchObject({ ok: false, reasonCode: 'NO_TENANT_CONTEXT' });
+      expect(out.status).not.toMatch(/DELETED|PREVIEW/); expect(out.completeness).not.toBe('PROVEN');
+    }
+    expect(w2.kvs.rawKeys('').slice().sort(), 'nothing was deleted').toEqual(keysBefore);
+    expect(keysBefore.filter((k: string) => /^cloud-store-1:phase6_/.test(k)).length, 'the phase6 tenant-first keys exist and are untouched').toBeGreaterThan(0);
+
   }, 240_000);
 });
 

@@ -29,7 +29,7 @@ import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY } from '../../src/governance/hashCha
 const NOW = Date.UTC(2026, 12 - 1, 4, 3, 40, 0);
 const snapKey = (i: number) => `${SNAPSHOT_KEY_PREFIX}${NOW - i * 1000}`;
 const chainKey = (i: number) => `${CHAIN_ENTRY_PREFIX}${String(i).padStart(10, '0')}`;
-const call = (p: any) => del({ payload: p, context: { accountId: 'admin-1' } });
+const call = (p: any) => del({ payload: p, context: { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' } });
 const put = (k: string, v: unknown) => { backing.set(k, v); state.fake.track(k); };
 const seed = (n: number) => { for (let i = 0; i < n; i++) { put(snapKey(i), { i }); put(chainKey(i), { chainIndex: i, snapshotKey: snapKey(i) }); } put(CHAIN_HEAD_KEY, { lastIndex: n - 1, lastHash: 'h' }); put('ft:unrelated', { keep: 1 }); };
 const confirm = (t: string) => call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' }) as Promise<any>;

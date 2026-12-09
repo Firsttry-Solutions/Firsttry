@@ -20,7 +20,7 @@ import { WIRED_FAMILIES } from '../../../../src/infra/enterprise/deletionWiring'
 import { jobEntityKey, controlRecordKey, chunkKey } from '../../../../src/domain/enterprise/storageKeys';
 
 const FX = JSON.parse(readFileSync(join(__dirname, '../../../fixtures/legacy_compat/legacy_kv_state_4628a279.json'), 'utf8'));
-const CTX = { accountId: 'admin-1' };
+const CTX = { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' };
 const call = (payload: any) => handler({ payload, context: CTX });
 const jobRec = (runId: string) => ({ schemaVersion: 1, runId, snapshotId: '1764583200000', runContentHash: 'x', fenceToken: 1, job: { jobId: runId, state: 'DRAFT', createdAtUtc: '2026-12-05T10:00:00.000Z', expectedDatasets: ['accounts'], decidedAtUtc: null, reason: null, committedManifests: null }, chain: null });
 
