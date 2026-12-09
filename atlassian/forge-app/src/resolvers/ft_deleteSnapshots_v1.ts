@@ -39,8 +39,12 @@ const TOKEN_MS = 10 * 60_000;
 export const POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', ...LEGACY_EXACT_KEYS] as const;
 /** HOTFIX r77-prod-3-0-0: plus the fixed-prefix legacy families (infra/legacyStorageFamilies.ts); before this the deletion did not list them and still reported DELETED. */
 const PREFIXES: readonly string[] = [SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX, ...LEGACY_PREFIXES];
-/** Tenant tokens under which this installation's tenant-first keys (`<tenant>:phase6_...`) can have been written. Never throws; a context with no identity yields none (those keys cannot then be discovered by prefix). */
-const tenantPrefixesOf = (request: any): string[] => { try { const c = request?.context; const id = resolveTenantIdentity(c); return tenantPrefixes([id?.cloudId, id?.tenantKey, c?.cloudId, c?.installationId]); } catch { return []; } };
+/** Tenant tokens under which this installation's tenant-first keys (`<tenant>:phase6_...`) can have been written. resolveTenantIdentity is pure and does not throw; a context with no identity yields none (those keys cannot then be discovered by prefix). */
+const tenantPrefixesOf = (request: any): string[] => {
+  const c = request?.context;
+  const id = resolveTenantIdentity(c);
+  return tenantPrefixes([id?.cloudId, id?.tenantKey, c?.cloudId, c?.installationId]);
+};
 export const BATCH_KEYS = 100;       // at most this many records are deleted per invocation
 const PAGE = 25;                      // records per delete batch
 const BUDGET_MS = 12_000;             // wall-clock budget per invocation
