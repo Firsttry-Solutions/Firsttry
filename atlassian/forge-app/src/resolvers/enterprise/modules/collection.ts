@@ -99,8 +99,9 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const entitlement = assessment.state;
     const first = records.map((r) => Date.parse((r.payload as unknown as RunLedgerPayload).slotStartUtc)).sort((a, b) => a - b)[0];
     const health = flags.scheduleEnabled ? analyzeRunLedger({ records, config: { ...DEFAULT_SCHEDULE_CONFIG, enabled: true }, assignment, nowMs, enabledSinceMs: first ?? latestSlotStart(nowMs, assignment), entitlement, killSwitch: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }, startedStaleAfterMs: 78 * 3_600_000 }) : null;
-    const view = collectionStatusView({ records: lastRunId ? await coverageRecordsOfRun(ports.kv, lastRunId) : [], rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs, scheduler: health, control });
-    const active = (await rt.store.listActiveJobs(20)).map((j) => toJobStatus(j, nowMs));
+    const activeJobs = await rt.store.listActiveJobs(20);
+    const view = collectionStatusView({ records: lastRunId ? await coverageRecordsOfRun(ports.kv, lastRunId) : [], rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs, scheduler: health, control, quotaWaitResumeAfterMs: activeJobs.filter((j) => j.state === 'WAITING_QUOTA' && j.resumeAfterMs !== null).map((j) => j.resumeAfterMs as number) });
+    const active = activeJobs.map((j) => toJobStatus(j, nowMs));
     const pumpStatus = await readPumpStatus(ports.kv);
     // R76f: the explicit health state (never "healthy" while any condition is unresolved). "Ever opted in" is inferred from stored evidence (a recorded run or a non-essential pump step), as the flags record has no opt-in history.
     const everOptedIn = flags.scheduleEnabled || records.length > 0 || Object.keys(pumpStatus.steps).length > 0;

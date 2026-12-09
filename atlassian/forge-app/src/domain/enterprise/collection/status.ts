@@ -14,6 +14,7 @@ import { utcHourKey } from './policy';
 import { contributesComplete, runCompleteness, withFreshness, type DatasetCoverageRecord, type StalenessRules } from './planner';
 import type { SchedulerHealth } from './scheduling';
 import { buildJobGuidance, type JobGuidance } from './jobGuidance';
+import { rateLimitView, type RateLimitView } from './rateLimitView';
 
 export interface JobStatusDto {
   readonly jobId: string;
@@ -57,10 +58,12 @@ export interface CollectionStatusView {
   readonly runCompleteness: 'COMPLETE' | 'PARTIAL';
   readonly scheduler: { state: string; blockedBy: string; lastSuccessAtUtc: string | null; lastCompleteSuccessAtUtc: string | null; nextExpectedSlotUtc: string | null; consecutiveFailures: number } | null;
   readonly waitingForQuotaUntilMs: number | null;
+  /** R77 A5: rate-limit state with the retry window; never implies completeness. */
+  readonly rateLimit: RateLimitView;
   readonly indicators: readonly Indicator[];
 }
 
-export function collectionStatusView(i: { records: readonly DatasetCoverageRecord[]; rules: StalenessRules; nowMs: number; scheduler: SchedulerHealth | null; control: InstallationControl | null }): CollectionStatusView {
+export function collectionStatusView(i: { records: readonly DatasetCoverageRecord[]; rules: StalenessRules; nowMs: number; scheduler: SchedulerHealth | null; control: InstallationControl | null; quotaWaitResumeAfterMs?: readonly number[] }): CollectionStatusView {
   const assessed = COVERAGE_DATASETS.map(k => i.records.find(r => r.kind === k)).map((r, idx) => (r ? withFreshness(r, i.nowMs, i.rules) : null));
   const indicators = new Set<Indicator>();
   const datasets = COVERAGE_DATASETS.map((k, idx) => {
@@ -84,10 +87,11 @@ export function collectionStatusView(i: { records: readonly DatasetCoverageRecor
     if (s.blockedBy === 'CONFIG_DISABLED') indicators.add('BLOCKED_DISABLED');
   }
   const waiting = i.control && i.control.quota.stopUntilMs > i.nowMs ? i.control.quota.stopUntilMs : null;
-  if (waiting !== null) indicators.add('WAITING_FOR_QUOTA');
+  const rateLimit = rateLimitView({ nowMs: i.nowMs, stopUntilMs: i.control?.quota.stopUntilMs, lastStopReason: i.control?.quota.lastStopReason, waitResumeAfterMs: i.quotaWaitResumeAfterMs, datasets: datasets.map(d => ({ kind: d.kind, reason: d.reason })) });
+  if (waiting !== null || rateLimit.state === 'PAUSED') indicators.add('WAITING_FOR_QUOTA');
   return Object.freeze({
     datasets, runCompleteness: runCompleteness(assessed.filter((r): r is DatasetCoverageRecord => r !== null)),
     scheduler: s ? { state: s.state, blockedBy: s.blockedBy, lastSuccessAtUtc: s.lastSuccessAtUtc, lastCompleteSuccessAtUtc: s.lastCompleteSuccessAtUtc, nextExpectedSlotUtc: s.nextExpectedSlotUtc, consecutiveFailures: s.consecutiveFailures } : null,
-    waitingForQuotaUntilMs: waiting, indicators: [...indicators].sort(),
+    waitingForQuotaUntilMs: waiting, rateLimit, indicators: [...indicators].sort(),
   });
 }

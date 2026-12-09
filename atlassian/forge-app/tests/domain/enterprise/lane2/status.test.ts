@@ -97,3 +97,45 @@ describe('kill-switch flags (administrator only, audited, versioned)', () => {
     }
   });
 });
+
+import { rateLimitView, MAX_RETRY_WINDOW_MS } from '../../../../src/domain/enterprise/collection/rateLimitView';
+describe('R77 A5 rate-limit state in the coverage view', () => {
+  const all = () => COVERAGE_DATASETS.map(k => rec(k));
+  const withStop = (stopUntilMs: number, lastStopReason: string | null = 'RATE_LIMITED') => { const c = initialControl(6); return setQuota(c, { ...c.quota, stopUntilMs, lastStopReason }).control as any; };
+  it('an active quota stop is PAUSED with the retry window and never implies completeness', () => {
+    const v = collectionStatusView({ records: all(), rules, nowMs: NOW, scheduler: null, control: withStop(NOW + 40 * 60_000) });
+    expect(v.rateLimit).toMatchObject({ state: 'PAUSED', basis: 'QUOTA_STOP', retryAtUtc: new Date(NOW + 40 * 60_000).toISOString(), retryInSeconds: 2400, completeness: 'NOT_ESTABLISHED', stopReason: 'RATE_LIMITED' });
+    expect(v.rateLimit.statement).toMatch(/incomplete/);
+    expect(v.indicators).toContain('WAITING_FOR_QUOTA');
+  });
+  it('an expired stop is NONE and NONE is not an all-clear', () => {
+    const v = collectionStatusView({ records: all(), rules, nowMs: NOW + HOUR_MS, scheduler: null, control: withStop(NOW + 40 * 60_000) });
+    expect(v.rateLimit).toMatchObject({ state: 'NONE', completeness: 'NOT_STATED', retryAtUtc: null });
+    expect(v.rateLimit.statement).toMatch(/says nothing about whether the evidence is complete/);
+  });
+  it('a dataset limited by rate limiting without a stop is DEGRADED, names the datasets and does not invent a retry time', () => {
+    const v = collectionStatusView({ records: [...all().filter(r => r.kind !== 'projects'), rec('projects', { state: 'FAILED', reason: 'ADMIN_LISTING_RATE_LIMITED' })], rules, nowMs: NOW, scheduler: null, control: initialControl(6) });
+    expect(v.rateLimit).toMatchObject({ state: 'DEGRADED', basis: 'DATASET_REASON', retryAtUtc: null, retryInSeconds: null, datasetsAffected: ['projects'], completeness: 'NOT_ESTABLISHED' });
+    expect(v.runCompleteness).toBe('PARTIAL');
+  });
+  it('a waiting job resume time is PAUSED; the earliest future one is used; past values are ignored', () => {
+    const r = rateLimitView({ nowMs: NOW, stopUntilMs: 0, lastStopReason: null, waitResumeAfterMs: [NOW - 5, NOW + 90_000, NOW + 30_000], datasets: [] });
+    expect(r).toMatchObject({ state: 'PAUSED', basis: 'JOB_WAIT', retryInSeconds: 30, stopReason: null });
+  });
+  it('hostile stored values: absurd window is capped and disclosed; NaN, negative, non-integer, wrong types and unsafe reason strings are ignored', () => {
+    const far = rateLimitView({ nowMs: NOW, stopUntilMs: NOW + 400 * 86_400_000, lastStopReason: 'RATE_LIMITED', datasets: [] });
+    expect(far).toMatchObject({ state: 'PAUSED', retryWindowCapped: true, retryInSeconds: MAX_RETRY_WINDOW_MS / 1000 }); expect(far.statement).toMatch(/no earlier than/);
+    for (const bad of [NaN, -1, 1.5, '9999999999999', null, undefined, Infinity, {}]) expect(rateLimitView({ nowMs: NOW, stopUntilMs: bad, lastStopReason: 'x y', waitResumeAfterMs: [bad as any], datasets: [] }).state, String(bad)).toBe('NONE');
+    expect(rateLimitView({ nowMs: NOW, stopUntilMs: NOW + 1000, lastStopReason: '<script>alert(1)</script>', datasets: [] }).stopReason).toBeNull();
+  });
+  it('no holder, job, lineage or point count is exposed and datasets matched by RATE_LIMITED/QUOTA/HTTP_429 only (a look-alike word is not a match)', () => {
+    const r = rateLimitView({ nowMs: NOW, stopUntilMs: NOW + 1000, lastStopReason: null, datasets: [{ kind: 'a', reason: 'HTTP_429' }, { kind: 'b', reason: 'QUOTA_EXHAUSTED' }, { kind: 'c', reason: 'NOT_RATE_LIMITEDX' }, { kind: 'd', reason: 'HTTP_4290' }] });
+    expect(r.datasetsAffected).toEqual(['a', 'b']);
+    expect(Object.keys(r).sort()).toEqual(['basis', 'completeness', 'datasetsAffected', 'retryAtUtc', 'retryInSeconds', 'retryWindowCapped', 'state', 'statement', 'stopReason']);
+  });
+  it('installation isolation: the view is a pure function of one installation inputs (two installations, no cross-read)', () => {
+    const a = collectionStatusView({ records: all(), rules, nowMs: NOW, scheduler: null, control: withStop(NOW + 60_000) });
+    const b = collectionStatusView({ records: all(), rules, nowMs: NOW, scheduler: null, control: initialControl(6) });
+    expect(a.rateLimit.state).toBe('PAUSED'); expect(b.rateLimit.state).toBe('NONE');
+  });
+});
