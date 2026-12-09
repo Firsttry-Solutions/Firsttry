@@ -595,6 +595,8 @@ const handle = async (request: any): Promise<any> => {
   if (action !== 'PREVIEW' && action !== 'CONFIRM' && action !== 'CONTINUE') return fail('INVALID_INPUT', 'Unsupported request.');
   const adminId = request?.context?.accountId;
   if (typeof adminId !== 'string' || adminId.length === 0) return logCall(action, fail('NO_ADMIN_CONTEXT', 'The administrator could not be identified. Reload and try again.'));
+  /** Root cause (F100): with no installation identity the tenant-first (phase6) keys cannot be listed, so a delete-all would report DELETED/PROVEN while they survive. Refuse before anything is read or deleted; CONTINUE resumes a job whose tenant prefixes are already recorded. */
+  if (action !== 'CONTINUE' && tenantPrefixesOf(request).length === 0) return logCall(action, fail('NO_TENANT_CONTEXT', 'The installation could not be identified, so the stored evidence cannot be enumerated completely. Nothing was deleted. Reload and try again.'));
   const nowMs = Date.now();
 
   if (action === 'CONFIRM' && (typeof p.confirmationToken !== 'string' || !TOKEN_RE.test(p.confirmationToken) || p.typedConfirmation !== CONFIRM_WORD)) {

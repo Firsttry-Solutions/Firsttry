@@ -19,7 +19,7 @@ vi.mock('@forge/kvs', async () => {
 vi.mock('@forge/api', () => ({ storage: { get: async (k: string) => h.legacy.get(k), set: async (k: string, v: unknown) => { h.legacy.set(k, v); }, delete: async (k: string) => { h.legacy.delete(k); } } }));
 vi.mock('@forge/bridge', () => ({
   invoke: vi.fn(async (resolver: string, payload: any) => {
-    if (resolver === 'ft_deleteSnapshots_v1') { h.actions.push(payload?.action); return h.handler({ payload, context: { accountId: 'admin-1' } }); }
+    if (resolver === 'ft_deleteSnapshots_v1') { h.actions.push(payload?.action); return h.handler({ payload, context: { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' } }); }
     return resolver === 'ft_getDashboardState_v1' ? FIRST_RUN : { ok: true };
   }),
   view: { getContext: vi.fn(async () => ({})) },
@@ -51,7 +51,7 @@ describe('real gadget + real resolver', () => {
   it('tab A reviews; tab B reviews (replacing the confirmation); tab A confirms: refused on screen AND nothing deleted, no job', async () => {
     seed(4); await boot();
     await click('ft-delete-preview-btn');                                  // tab A
-    const b: any = await handler({ payload: { action: 'PREVIEW' }, context: { accountId: 'admin-1' } });   // tab B
+    const b: any = await handler({ payload: { action: 'PREVIEW' }, context: { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' } });   // tab B
     expect(b.status).toBe('PREVIEW');
     const before = state();
     el('ft-delete-confirm-input').value = 'DELETE'; await click('ft-delete-confirm-btn');
@@ -93,8 +93,8 @@ describe('real gadget + real resolver', () => {
   });
   it('a job opened earlier is resumed ONLY by the explicit button: Review shows it, nothing is deleted until Resume deletion is clicked, and no CONFIRM is ever sent', async () => {
     seed(260);
-    const t: any = await handler({ payload: { action: 'PREVIEW' }, context: { accountId: 'admin-1' } });
-    const c: any = await handler({ payload: { action: 'CONFIRM', confirmationToken: t.confirmationToken, typedConfirmation: 'DELETE' }, context: { accountId: 'admin-1' } });
+    const t: any = await handler({ payload: { action: 'PREVIEW' }, context: { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' } });
+    const c: any = await handler({ payload: { action: 'CONFIRM', confirmationToken: t.confirmationToken, typedConfirmation: 'DELETE' }, context: { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' } });
     expect(c.status).toBe('IN_PROGRESS');
     await boot();                                                          // a fresh page load
     const beforeReview = state();
