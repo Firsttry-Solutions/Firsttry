@@ -21,7 +21,7 @@ import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from
 import { sharingInventory, projectReview, accountSectionAndGroups, advanceFields, advanceGroups, advanceIssueTypes, advanceTrashed, schemesOfDeepRun, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
 import { MAX_DRAFT_STEPS, emptySide, listIndex, loadListRaw, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type DraftSide, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
 import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, catalogCandidates, datasetIdFor, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
-import { sharingDisplay, projectReviewDisplay, displayToText, accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
+import { withVisibility, sharingDisplay, projectReviewDisplay, displayToText, accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
 import { BUILT_IN_VIEWS, MAX_VIEWS, REVIEW_CATALOGUE, REVIEW_IDS, createViewsEntry, beforeAfterText, resolveView, validateViews, validateViewsEntry, type ViewsEntry } from '../../../domain/enterprise/inventory/views';
 import { KEY_FAMILIES, policyVersionKey, ttlFor } from '../../../domain/enterprise/storageKeys';
 import { PLAN_ACTIONS, PLAN_TARGET_KINDS, buildChangePlan, licenceCandidates, type PlanRequest } from '../../../domain/enterprise/inventory/changePlan';
@@ -51,7 +51,7 @@ const auditOf = (c: EnterpriseCall, kind: string, subject: string, reason: strin
 };
 
 export function createInventoryModule(portOf: InventoryPortProvider): EnterpriseResolverModule {
-  const access: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const r = await effectiveAccessReview(call.deps.kv); return ok(call, { ...r, display: accessDisplay(r) }); })());
+  const access: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const r = await effectiveAccessReview(call.deps.kv); return ok(call, { ...r, display: withVisibility(accessDisplay(r), r.status === 'NOT_AVAILABLE' ? null : r.coverage.projectsNotEvaluated) }); })());
   const hygiene: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const h = await hygieneView(call.deps.kv); return ok(call, { ...h, display: hygieneDisplay(h) }); })());
 
   const collect: EnterpriseHandler = async (request, call) => {
@@ -141,17 +141,17 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if (keys.some((k) => k !== 'kind' && k !== 'name') || (keys.length !== 0 && keys.length !== 2)) return bad(call, 'REQUEST_INVALID', ['KIND_AND_NAME_TOGETHER']);
     if (keys.length === 2 && (!(IMPACT_KINDS as readonly unknown[]).includes(p.kind) || typeof p.name !== 'string' || p.name.length < 1 || p.name.length > 256)) return bad(call, 'REQUEST_INVALID', ['KIND_OR_NAME_INVALID']);
     const d = await dependencyIntel(call.deps.kv, keys.length === 2 ? { kind: p.kind as ImpactKind, name: p.name as string } : null);
-    return ok(call, { ...d, display: dependencyDisplay(d) });
+    return ok(call, { ...d, display: withVisibility(dependencyDisplay(d), null) });
   };
   const drift: EnterpriseHandler = async (request, call) => {
     if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
     const d = await driftMonitor(call.deps.kv, at(call));
-    return ok(call, { ...d, display: driftDisplay(d) });
+    return ok(call, { ...d, display: withVisibility(driftDisplay(d), null) });
   };
   const health: EnterpriseHandler = async (request, call) => {
     if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
     const h = await healthView(call.deps.kv, call.deps.clock.nowMs());
-    return ok(call, { ...h, display: healthDisplay(h) });
+    return ok(call, { ...h, display: withVisibility(healthDisplay(h), null) });
   };
 
   const exportOne: EnterpriseHandler = async (request, call) => {

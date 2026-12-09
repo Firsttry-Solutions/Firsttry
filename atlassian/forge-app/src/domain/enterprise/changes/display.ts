@@ -1,8 +1,9 @@
 /** Render-only display of the changes-since-review view (same generic shape as the other reviews). Every row carries a state word; UNKNOWN and NOT_AVAILABLE are first-class. Pure. */
-import type { ReviewDisplay, ReviewRow, RowState } from '../inventory/display';
+import { withVisibility, type ReviewDisplay, type ReviewRow, type RowState } from '../inventory/display';
 const row = (state: RowState, label: string, detail: string): ReviewRow => ({ state, label, detail });
 
-export function changesDisplay(v: any): ReviewDisplay {
+export function changesDisplay(v: any): ReviewDisplay { return withVisibility(changesDisplayBase(v), null); }
+function changesDisplayBase(v: any): ReviewDisplay {
   const title = 'Changes since last review';
   if (v.status === 'NOT_AVAILABLE') return { id: 'changes', title, statement: '', sections: [{ heading: 'Status', rows: [row('NOT_AVAILABLE', 'No comparison available', `Reason: ${v.reason}. No change is inferred.${v.note ? ' ' + v.note : ''}`)] }] };
   if (v.status === 'BASELINE_IS_NEWEST') return { id: 'changes', title, statement: '', sections: [{ heading: 'Status', rows: [row('UNKNOWN', 'Baseline is the newest collection', v.statement)] }] };

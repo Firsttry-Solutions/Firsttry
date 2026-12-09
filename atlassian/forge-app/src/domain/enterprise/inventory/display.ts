@@ -186,3 +186,12 @@ export function projectReviewDisplay(v: any): ReviewDisplay {
 export function displayToText(d: ReviewDisplay): string {
   return [d.title, '', d.statement, ...d.sections.flatMap((s) => ['', s.heading, ...s.rows.map((r) => `- [${r.state}] ${r.label}. ${r.detail}`)])].filter((l, i, a) => !(l === '' && (i === 0 || a[i - 1] === ''))).join('\n');
 }
+
+/** R77 A14 (C10): the same visibility disclosure on every review that reads project evidence. FirstTry reads only the projects the collecting administrator can list: a project that cannot be listed is not counted anywhere, so the count of hidden projects is UNKNOWN, never zero. `notEvaluated` is the number of LISTED projects whose permission data could not be read (null = not applicable to this view). */
+export const VISIBILITY_DISCLOSURE_LABEL = 'Projects you cannot see are not covered';
+export const VISIBILITY_DISCLOSURE_DETAIL = 'This review covers the projects the collecting administrator can list. Projects hidden from that administrator are not listed, so their number is UNKNOWN (not zero) and they are not part of any statement here.';
+export function withVisibility(d: ReviewDisplay, notEvaluated: number | null): ReviewDisplay {
+  const rows: ReviewRow[] = [row('UNKNOWN', VISIBILITY_DISCLOSURE_LABEL, VISIBILITY_DISCLOSURE_DETAIL)];
+  if (notEvaluated !== null) rows.unshift(row(notEvaluated > 0 ? 'ATTENTION' : 'OBSERVED', `Listed projects not evaluated: ${notEvaluated}`, notEvaluated > 0 ? 'Their permission data could not be read in the run; they are named by reason in the coverage section.' : 'Every listed project was evaluated.'));
+  return { ...d, sections: [...d.sections, { heading: 'Coverage of projects', rows }] };
+}
