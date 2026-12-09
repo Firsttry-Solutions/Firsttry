@@ -94,6 +94,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_compareInventoryDocument_v1: 'EVIDENCE_VERIFICATION',
   ft_getReviewViews_v1: 'EVIDENCE_ACCESS',
   ft_saveReviewViews_v1: 'NEW_PAID_WORK',
+  // R77 CR-14/A9/A10: the list reads stored committed evidence (readable in every licence state); designation and acknowledgement are new governance writes
+  ft_getChangesSinceReview_v1: 'EVIDENCE_ACCESS', ft_designateBaseline_v1: 'NEW_PAID_WORK', ft_acknowledgeChanges_v1: 'NEW_PAID_WORK',
   ft_getBeforeAfter_v1: 'EVIDENCE_ACCESS',
   ft_planChange_v1: 'EVIDENCE_ACCESS',
   ft_getLicenceCandidates_v1: 'EVIDENCE_ACCESS',

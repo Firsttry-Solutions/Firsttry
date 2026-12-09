@@ -26,6 +26,7 @@ import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignment
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { AuditEvent, Clock } from '../../domain/enterprise/sharedContracts';
 import type { ActorLinkStore } from './actorLinkStore';
+import { redactAckNotes } from './ackNoteRedaction';
 import type { TransformPorts } from './identityTransformationService';
 import type { BindingKeyStore } from './attributionStore';
 import { IDENTITY_RECORD_CLASSES, type ErasureState as ClassErasureState } from '../../domain/enterprise/identityRecordClasses';
@@ -221,6 +222,7 @@ async function runJob(p: ErasurePorts, start: OpenJob, startVersion: number, aud
       let auditLinks = 0, auditConflicts = 0;
       if (cur.phase === 'DONE' && p.audit) { const ar = await p.audit.store.scrubAttribution(p.audit.tenantId, job.targetRef, `erasure-${job.jobId}`); auditLinks = ar.links + ar.pending; auditConflicts = ar.conflicts; }   // R76 AUDITLOG
       if (cur.phase === 'DONE' && p.auditors) { const ar = await scrubAuditorLedger(p.auditors, job.targetRef); roleChanged += ar.changed; roleConflicts += ar.conflicts; }   // G20: the auditor-grant ledger is one cell, scrubbed the same way (the role ledger is one cell: scrubbed once, when the paged phases are done)
+      if (cur.phase === 'DONE') { try { const an = await redactAckNotes(p.kv, new Date(p.clock.nowMs()).toISOString(), job.targetRef === null ? { mode: 'ALL_TEXT' } : { mode: 'MENTIONING', ref: job.targetRef }); roleChanged += an.redacted; roleConflicts += an.unreadable; } catch { roleConflicts++; } }   // R77 A10: a drift-acknowledgement note that names the erased pseudonym (ALL: every note) is redacted in place
       const next: OpenJob = { ...job, ...(cur.phase === 'DONE' ? { phase: 'VERIFY' as const, kindIndex: 0, listCursor: null } : { phase: cur.phase as JobPhase, kindIndex: cur.kindIndex, listCursor: cur.listCursor }),
         leaseUntilMs: p.clock.nowMs() + STEP_LEASE_MS, counters: addCounters(job.counters, { ledgerCellsScrubbed: r.report.ledgerCellsScrubbed, recordsUnattributed: r.report.recordsUnattributed + roleChanged, linksRemoved: r.report.linksRemoved + auditLinks, conflicts: r.report.conflicts + roleConflicts + auditConflicts, steps: 1 }) };
       if (!(await persist(next))) return fail('STEP_IN_PROGRESS', 'Another request took over this erasure. Check its status.', true);
