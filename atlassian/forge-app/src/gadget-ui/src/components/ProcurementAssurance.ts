@@ -53,8 +53,9 @@ export function renderProcurementAssurance(): HTMLElement {
 
     <p style="margin:0 0 10px 0"><strong>Deterministic Audit Evidence:</strong>
     All governance snapshots, hash chains, attestation records, and export artifacts are produced
-    by deterministic engines using canonical SHA-256 hashing. Evidence is reproducible and
-    tamper-evident.</p>
+    by deterministic engines using canonical SHA-256 hashing. Evidence is reproducible.
+    Content digests (SHA-256) allow an internal consistency check; they are not signatures and not
+    independently authenticated evidence, and digests recorded before hv:2 cover top-level fields only.</p>
 
     <p style="margin:0 0 10px 0"><strong>Scope Integrity:</strong>
     No new API scopes have been added. The manifest scope declaration has not changed from the

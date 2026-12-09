@@ -214,6 +214,7 @@ export async function getDriftAck(driftId: string): Promise<DriftAckRecord | nul
   try {
     record = JSON.parse(valueStr);
   } catch (err) {
+    // R77 wording note: FT_ECL_DRIFT_ACK_TAMPER_DETECTED is kept for compatibility; it means the record is unreadable or fails its consistency check, not authenticated proof of tampering.
     throw new Error(`FT_ECL_DRIFT_ACK_TAMPER_DETECTED: Cannot parse drift ack record: ${err}`);
   }
 

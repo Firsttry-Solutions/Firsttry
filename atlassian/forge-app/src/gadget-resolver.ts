@@ -1447,12 +1447,12 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 }
                 
                 const READ_ONLY_STATEMENT_EXACT = "FirstTry is a read-only system. It does not modify Jira data, settings, or configurations.";
-                const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded at snapshot creation (UTC) and cannot be modified.";
+                const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded by the app at snapshot creation (UTC); the app does not modify it (application rule, not independently authenticated).";
                 const EXPORT_DECLARATION_EXACT = "This export contains governance evidence collected from a live Jira tenant.";
                 const SEED_VS_GOVERNANCE_TITLE_EXACT = "Seed vs Governance";
                 const SEED_BULLETS_EXACT = [
                   "Seed snapshots initialize baseline context and are not audit evidence.",
-                  "Governance snapshots are immutable evidence captured after initialization.",
+                  "Governance snapshots are evidence captured after initialization and are write-once in the app's storage logic (application rule, not independently authenticated).",
                   "Only governance snapshots can be exported as evidence."
                 ];
                 
@@ -1699,12 +1699,12 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       
       // ENTERPRISE CONTRACT CONSTANTS (exact strings)
       const READ_ONLY_STATEMENT_EXACT = "FirstTry is a read-only system. It does not modify Jira data, settings, or configurations.";
-      const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded at snapshot creation (UTC) and cannot be modified.";
+      const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded by the app at snapshot creation (UTC); the app does not modify it (application rule, not independently authenticated).";
       const EXPORT_DECLARATION_EXACT = "This export contains governance evidence collected from a live Jira tenant.";
       const SEED_VS_GOVERNANCE_TITLE_EXACT = "Seed vs Governance";
       const SEED_BULLETS_EXACT = [
         "Seed snapshots initialize baseline context and are not audit evidence.",
-        "Governance snapshots are immutable evidence captured after initialization.",
+        "Governance snapshots are evidence captured after initialization and are write-once in the app's storage logic (application rule, not independently authenticated).",
         "Only governance snapshots can be exported as evidence."
       ];
       
