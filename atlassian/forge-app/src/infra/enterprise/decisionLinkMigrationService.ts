@@ -24,7 +24,7 @@ export interface DecisionMigrationPorts {
   readonly afterStep?: (step: 'BOUND_WRITTEN' | 'BOUND_SEALED' | 'V1_DISPOSED') => Promise<void> | void;
 }
 /** Record families whose v1 links this service migrates (one family per R77 commit; the cursor of each family is its own cell). */
-export const MIGRATABLE_FAMILIES: readonly RecordKind[] = Object.freeze(['DECISION', 'APPROVAL', 'EXCEPTION'] as RecordKind[]);
+export const MIGRATABLE_FAMILIES: readonly RecordKind[] = Object.freeze(['DECISION', 'APPROVAL', 'EXCEPTION', 'VERIFICATION'] as RecordKind[]);
 export const DECISION_CURSOR_ID = 'mig2.cursor';
 export const cursorIdOf = (kind: RecordKind): string => (kind === 'DECISION' ? DECISION_CURSOR_ID : `mig2.${RECORD_ID_PREFIX[kind]}`);
 const cursorKey = (kind: RecordKind): string => actorLinkKey(cursorIdOf(kind));
