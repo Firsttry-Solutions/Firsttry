@@ -106,6 +106,14 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Install official Forge CLI (required by the enterprise audit; pinned)
+        run: |
+          set -euo pipefail
+          npm install -g @forge/cli@16.0.0
+          forge --version
+          # Non-interactive CLI use requires the analytics preference to be saved (local setting, no credentials involved).
+          forge settings set usage-analytics false
+
       - name: Run enterprise audit v3.1 (F100 offline - 5x stability)
         working-directory: atlassian/forge-app
         run: |
