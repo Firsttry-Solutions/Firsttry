@@ -654,7 +654,7 @@ export function renderEnterpriseContractSection(data: any, currentSnapshot: any)
     nextStepCard.appendChild(nextStepTitle);
     
     const nextStepText = document.createElement('p');
-    nextStepText.textContent = 'Create a governance snapshot to generate immutable audit evidence.';
+    nextStepText.textContent = 'Create a governance snapshot to record governance evidence.';
     nextStepCard.appendChild(nextStepText);
     
     grid.appendChild(nextStepCard);
