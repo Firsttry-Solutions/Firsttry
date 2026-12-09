@@ -1,216 +1,110 @@
 # Support Documentation
 
-> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+> **Status (2026-12-09): design intent, not a commitment.** FirstTry publishes one provisional shared contact (see `docs/CONTACTS.md`). No other contact address is verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made today. This document is the single support policy; where any other repository document states a different support timing, this document and its status note govern. No compliance certification or attestation is claimed.
 
+**Setup requirements:** The app is installed on a Jira Cloud site by a Jira/site administrator who approves the scopes declared in `manifest.yml`. Running an access review, exporting its result, reading or changing configuration and changing the schedule require Jira administrator permission, checked on the server (`atlassian/forge-app/src/security/requireJiraAdmin.ts`). The weekly snapshot schedule is off until an administrator enables it. No external service, API key or credential is required. Administrator action is part of installing and operating it.
 
-**Last Updated**: January 2026
+**Last Updated**: 2026-12-09
 
----
+This policy has two parts that are deliberately kept apart:
 
-## Getting Support
-
-### Support Email
-- **Primary**: *general contact channel being set up*
-- **Alternative**: *general contact channel being set up* (replace with your actual support contact)
-
-### Support Hours
-- **Monday–Friday**: 9 AM–5 PM PT
-- **Holidays**: Closed (US holidays observed)
-- **Response target**: Best effort within 2 business days
+- **Part A: ordinary support** (questions, bugs, usage). Business-hour, best-effort. Customer-facing.
+- **Part B: security-incident obligations toward Atlassian.** Calendar-hour. These are FirstTry's own internal obligations, not promises to customers.
 
 ---
 
-## How to Report an Issue
+## Part A: ordinary support
 
-When contacting support, please include:
+### Contact Channels
 
-1. **Build Identity** (from the dashboard):
-   - `ui_git_sha`: The git commit SHA displayed in the dashboard
-   - `ui_bundle_hash`: The bundle hash displayed
-   - Example: `ui_git_sha=3bddca6214fdd3319eb14d7a16696341501d3fed`
+- **Provisional shared mailbox:** contact.us@opsiq.solutions. Provisional and NOT yet verified (delivery, monitoring, role separation). See `docs/CONTACTS.md`. The undotted variant is a different, unverified address and must not be used.
+- **Atlassian Marketplace listing** for the app, until a channel is verified and published.
+- Questions about Jira or Forge platform behaviour belong with Atlassian (Atlassian Community or Atlassian Support).
 
-2. **Request Identifier**:
-   - `ui_req_id`: Shown in debug mode (?ft_debug=1) or browser console
-   - Helps correlate your request with server logs
+No telephone number or postal address is published.
 
-3. **Dashboard State**:
-   - Is the snapshot showing AVAILABLE, NO_SNAPSHOT, HARD_ERROR, or INVALID_SNAPSHOT?
-   - Include a screenshot if possible
+### Support Channels
 
-4. **Steps to Reproduce**:
-   - What were you doing when the issue occurred?
-   - Does it happen consistently or intermittently?
+| Need | Channel |
+|------|---------|
+| Bug, usage question, feedback | Provisional shared mailbox above |
+| Suspected security vulnerability | Provisional shared mailbox above; do not post details publicly (see `docs/SECURITY.md`) |
+| Jira or Forge platform problem | Atlassian |
 
-5. **Your Jira Workspace**:
-   - Workspace URL (e.g., https://your-workspace.atlassian.net)
-   - Your Jira user display name
+Automated monitoring of the mailbox, where it runs, only notifies the owner. It is not human support coverage and it does not reply.
 
----
+### Response targets: under evaluation, no guaranteed response time
 
-## Common Issues
+FirstTry gives **no guaranteed response time**. There is no SLA, no resolution-time commitment, no uptime commitment and no service credits. Availability depends on Atlassian Forge (see [PLATFORM_DEPENDENCIES.md](PLATFORM_DEPENDENCIES.md)).
 
-### Issue: Dashboard shows "NO_SNAPSHOT"
-**Meaning**: No build snapshot is available yet.  
-**Solution**: 
-- Wait for a build to complete
-- Click "Refresh" button to re-check
-- Verify your Jira workspace has the Forge app enabled
+The owner has **proposed** the following first-qualified-human-response targets. They are **PROPOSED, NOT PUBLISHED COMMITMENTS** and stay that way until the coverage-demonstration checklist (named responder and hours, delivery tests, notification receipt, drills, legal review) is complete and the owner approves publication:
 
-### Issue: Dashboard shows "HARD_ERROR"
-**Meaning**: The snapshot service encountered an error.  
-**Solution**:
-- Click "Refresh" to retry
-- Check your Jira workspace is accessible
-- Contact support with your ui_req_id (enable debug mode: ?ft_debug=1)
+| Severity | Proposed target (business time) |
+|----------|---------------------------------|
+| P1 | 4 business hours |
+| P2 | 1 business day |
+| P3 | 2 business days |
+| P4 | 3 business days |
 
-### Issue: Dashboard shows "INVALID_SNAPSHOT"
-**Meaning**: The snapshot data is malformed or expired.  
-**Solution**:
-- Click "Refresh" to fetch a new snapshot
-- If persistent, contact support with your ui_req_id
+Business hours and time zone: **UNDECIDED, owner decision.** Earlier drafts assumed 9-5 Pacific and 9-5 IST; neither is adopted. Hours: OWNER TO DECIDE. Time zone: OWNER TO DECIDE. Holiday calendar: OWNER TO DECIDE. Backup responder: none named; none is assumed.
 
-### Issue: Export button does not work
-**Meaning**: The snapshot cannot be exported (may be missing data).  
-**Solution**:
-- Ensure dashboard shows AVAILABLE state
-- Try refreshing first
-- Contact support if the issue persists
+### How to Report an Issue
 
-### Issue: Debug mode (?ft_debug=1) shows red errors
-**Meaning**: Network or serialization error in the dashboard.  
-**Solution**:
-- Check your internet connection
-- Verify your Jira credentials are valid
-- Contact support with the console error message (copy-paste the full error)
+Include:
 
----
+1. **Build identity** (shown in the dashboard): `ui_git_sha` and `ui_bundle_hash`.
+2. **Request identifier**: `ui_req_id` (shown with `?ft_debug=1` or in the browser console).
+3. **Dashboard state**: AVAILABLE, NO_SNAPSHOT, HARD_ERROR or INVALID_SNAPSHOT, with a screenshot if possible.
+4. **Steps to reproduce**, and whether it is consistent or intermittent.
+5. **Your Jira site URL**. Do not send credentials, tokens or customer data.
 
-## Escalation Path
+### Troubleshooting
 
-1. **First contact**: Email support address above (2-business-day SLA)
-2. **No response within 2 business days**: Reply to escalate the ticket
-3. **Urgent issues**: Mention "URGENT" in the subject line
+| Dashboard state | Meaning | What to try |
+|-----------------|---------|-------------|
+| NO_SNAPSHOT | No snapshot is available yet | Wait for a run to complete, use Refresh, confirm the app is installed and enabled on the site |
+| HARD_ERROR | The snapshot service hit an error | Use Refresh; if it persists, report with `ui_req_id` |
+| INVALID_SNAPSHOT | Snapshot data is malformed or unusable | Use Refresh to fetch a new one; if it persists, report with `ui_req_id` |
+| Export does not work | Snapshot may be missing data | Confirm the AVAILABLE state, refresh, then report |
+
+UNKNOWN in a health or drift field means there is not enough data yet. It is not a failure; the app prefers UNKNOWN to false confidence.
+
+### Escalation
+
+1. Send the report to the provisional mailbox with the details above.
+2. If there is no reply, reply on the same thread. No escalation timing is promised and no backup responder exists.
+3. Platform defects: Atlassian Developer or Marketplace Support.
+4. Security vulnerabilities: Part B and `docs/SECURITY.md`; never a public issue.
+
+### Procedure for the owner (internal)
+
+Record, per message: time received, time of first human look, time of first qualified response. Publish only measured figures. An automatic acknowledgement is not a response.
 
 ---
 
-## SLA (Service Level Agreement)
+## Part B: security-incident obligations toward Atlassian (internal, calendar-hour)
 
-| Severity | Response Time | Resolution Target |
-|----------|---------------|-------------------|
-| **Critical** (app down) | 4 hours | 24 hours |
-| **High** (major feature broken) | 8 hours | 3 days |
-| **Medium** (workaround exists) | 2 business days | 5 business days |
-| **Low** (minor issue) | 3 business days | Best effort |
+These are obligations FirstTry accepts from Atlassian Marketplace security requirements. They are **not** customer promises, they run on the calendar clock (not business hours), and they apply even though ordinary support has no guaranteed hours. **Who must act: the app owner.** No backup person is named.
 
-*SLAs are best-effort; not guaranteed.*
+| Obligation | Detail |
+|------------|--------|
+| Notice to Atlassian | Promptly and no later than 24 hours after identifying a security incident, via a P1 ECOHELP ticket |
+| Updates | At least every 6 hours during containment |
+| Security contact | The owner must keep a Security Incidents contact with an email AND a phone number in the Marketplace partner portal, and an email with an ecosystem.atlassian.net account for Atlassian security tickets. Phone number: OWNER TO FILL (private; never stored in this repository) |
+| Customer notice | Atlassian recommends within 72 hours of identification; content and timing are an owner decision |
 
----
-
-## Security Vulnerabilities
-
-**DO NOT** report security vulnerabilities via GitHub issues.
-
-See [SECURITY.md](SECURITY.md) for responsible disclosure process.
+Out-of-hours: no 24x7 cover is offered. A security signal received outside business hours still starts the 24-hour clock; the owner must act on it within that window. Whether that is achievable (notification receipt, phone reachability, backup) is unverified; see the coverage checklist.
 
 ---
 
-## Service Level Expectations
+## Billing and Marketplace questions
 
-**IMPORTANT**: This app provides **NO SERVICE LEVEL AGREEMENT (SLA)**.
+Plan and billing questions go through Atlassian Marketplace and Atlassian billing support. FirstTry makes no statement about the status of any open billing request.
 
-- **Availability**: Dependent on Atlassian Forge platform (see [PLATFORM_DEPENDENCIES.md](PLATFORM_DEPENDENCIES.md))
-- **Response Time**: Best effort, no guaranteed timeframe
-- **Resolution Time**: UNKNOWN
-- **Support Hours**: UNKNOWN (maintainers operate on voluntary basis)
-- **Correlation ID** for tracing
+## Related Documentation
 
-## Troubleshooting Steps
-
-1. **Check Health Dashboard**
-   - Go to FirstTry admin UI
-   - Look at current HealthStatus (HEALTHY, DEGRADED, UNHEALTHY, UNKNOWN)
-   - If UNKNOWN, we don't have enough data yet
-
-2. **Collect Correlation ID**
-   - Reproduce the issue
-   - Copy the correlation ID from the error message
-   - Include it in your support ticket
-
-3. **Verify Tenant Isolation**
-   - We verify your Jira site is properly isolated
-   - No other site can access your data
-   - Tenant tokens prevent accidental cross-site leaks
-
-4. **Check Recent Metrics**
-   - If you have admin access: `GET /-/firstry/health`
-   - Shows recent success rates for snapshots and exports
-   - Shows drift detection status
-   - Shows any DEGRADED or EXPIRED conditions
-
-## SLI-Based Reliability
-
-First Try tracks these reliability metrics:
-
-- **snapshot_success_rate**: % of snapshot creations that succeed (target: 99.5%)
-- **export_success_rate**: % of exports that complete (target: 99.5%)
-- **truth_determinism_rate**: % of outputs with consistent truth metadata (target: 100%)
-- **drift_detection_rate**: % of drift detections that are accurate (target: 100%)
-- **degraded_export_rate**: % of exports marked as DEGRADED (target: <0.5%)
-- **false_green_rate**: % of "VALID" outputs that are false positives (target: 0%)
-
-If internal reliability indicators fall below expected thresholds, the issue may be reviewed by maintainers on a best-effort basis. This does not imply automated escalation or guaranteed response.
-
-## Known Limitations
-
-1. **UNKNOWN Status**
-   - When health summary shows UNKNOWN, it means we don't have complete recent data
-   - This is **not** a failure (see next point)
-   - We explicit  reject guessing; UNKNOWN is preferred to false confidence
-
-2. **Retention Policy**
-   - Metric events are retained for 90 days by default
-   - Correlation IDs are only useful within this window
-   - After 90 days, we cannot trace historical issues
-
-3. **Tenant Isolation**
-   - If you migrate your Jira site or change cloudId, metric history resets
-   - This is intentional (old tenant data is not carried forward)
-
-4. **No Admin Bypass**
-   - FirstTry applies the same rules to all tenants
-   - There is no "skip validation" mode
-   - This ensures consistency and prevents data corruption
-
-## Escalation Path
-
-1. Primary: GitHub Issues (link above)
-2. If an issue requires escalation, include `@maintainers` and request an expedited response in the issue body
-3. If SEV1 unresolved after an agreed acknowledgement, escalate within repository issue to maintainers
-4. All escalations should include the correlation ID trace
-
-## FAQ
-
-**Q: Why is my export showing DEGRADED instead of VALID?**  
-A: The output has warnings or incomplete data. Check the export's `missingData` field in the dashboard.
-
-**Q: Why is drift_status showing UNKNOWN?**  
-A: Drift detection requires at least 2 snapshots. Create another snapshot to enable drift detection.
-
-**Q: Can you help me interpret a specific correlation ID?**  
-A: Yes. Please include the full 32-character ID, the timestamp, and your Jira site name.
-
-**Q: Why do my metrics reset after I update my Jira site?**  
-A: Tenant tokens are based on your cloudId. Changing it creates a new tenant in our system. This is intentional for security.
-
-**Q: Is my data safe?**  
-A: Your actual snapshot and configuration data is never sent to FirstTry. We only receive metadata about success/failure and error classification. All metrics are hashed and tenant-scoped.
-
-## Contact
-
-For support escalations or questions about this policy:
-
-**Primary support (issues):** https://github.com/Global-domination/Firstry/issues
-**Status Page:** Not documented
-
-## Contact
-For support requests, contact: *general contact channel being set up*
+- [Security Model](./SECURITY.md)
+- [Privacy Policy](./PRIVACY.md)
+- [Reliability Model](./RELIABILITY.md)
+- [Contacts](./CONTACTS.md)
+- [README](../README.md)

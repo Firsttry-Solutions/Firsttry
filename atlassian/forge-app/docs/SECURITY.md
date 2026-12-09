@@ -12,7 +12,7 @@
 For reporting security vulnerabilities or concerns:
 
 - **Email**: *general contact channel being set up*
-- **Response time**: Best effort within 48 hours
+- **Response time**: Best effort, no guaranteed response time (see [SUPPORT.md](SUPPORT.md))
 - **Do NOT** post security issues publicly or file GitHub issues for vulnerabilities
 
 ---
@@ -31,14 +31,13 @@ For reporting security vulnerabilities or concerns:
 
 ### Our Response
 
-1. **Acknowledgement**: We will acknowledge receipt within 48 hours
-2. **Investigation**: We will verify and assess the issue (2–5 days)
-3. **Fix**: We will develop and test a patch (3–7 days, depending on severity)
+1. **Acknowledgement**: We aim to acknowledge receipt on a best-effort basis; no acknowledgement time is guaranteed
+2. **Investigation**: We will verify and assess the issue; no investigation time is guaranteed
+3. **Fix**: We will develop and test a patch; no fix time is guaranteed
 4. **Release**: We will release the fix and credit the reporter (if requested)
-5. **Disclosure timeline**: 
-   - Critical: Within 24 hours of patch release
-   - High/Medium: Within 7 days of patch release
-   - Low: Within 30 days of patch release
+5. **Disclosure timeline**: agreed with the reporter case by case; no fixed timeline is guaranteed
+
+Separately, FirstTry has internal calendar-hour obligations toward Atlassian for security incidents (notice within 24 hours, updates every 6 hours); see [SUPPORT.md](SUPPORT.md) Part B. Those are not promises to reporters or customers.
 
 ### Responsible Disclosure
 
