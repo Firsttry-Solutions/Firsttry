@@ -30,7 +30,7 @@ Design rules enforced in code: read-only (`writeSupported: false`, no write meth
 | Azure DevOps facts/evidence from fake fixtures flow into the existing pack builder and the unchanged offline verifier verifies the result | TESTED | `azureDevOpsPack.test.ts`: in-process verify, the standalone `verify.mjs` from inside the pack exits 0, one-byte and re-hashed edits are rejected |
 | Same for Confluence fixtures | TESTED | `confluence.test.ts` |
 | Hostile inputs (malformed, oversized, flood, throttled, denied, looping, poisoned bitmasks) | TESTED | adapter tests |
-| Azure DevOps and Confluence REST response shapes match the live services | NOT VERIFIED | fixtures were written from recalled official reference shapes; learn.microsoft.com and developer.atlassian.com were not re-fetched here. Re-verify against live docs before reliance |
+| Azure DevOps and Confluence REST response shapes | VERIFIED against official docs 2026-12-09, with listed UNVERIFIED gaps | `XPLAT_VERIFIED_CONTRACTS_R77.md` (URLs, dates, per-field status); six assumptions were wrong and corrected, tests in `correctedContracts.test.ts`. Still no live tenant call |
 | Any real tenant of any platform collected | NOT DONE | no network, no credential, no app registration, no account |
 | Platform support, demand, pricing, revenue | NOT CLAIMED | see r77/xplat_*.md verdicts: Azure DevOps and Confluence GO-INVESTIGATE, GitHub and Entra DEFER |
 
@@ -38,7 +38,7 @@ Design rules enforced in code: read-only (`writeSupported: false`, no write meth
 
 1. The pack schema is Jira-shaped. The bridge fills "project", "permission scheme", "browse" and "administer" slots with a platform's containers and two chosen permission names. The offline verifier proves integrity of what is carried, not that the platform's semantics are represented faithfully. The bridge writes this into the pack's limitation list. A neutral pack schema (additive format version, verifier extension) is the real next step and is a larger, riskier change to a verifier that customers already rely on.
 2. The domain import boundary (0 `@forge`) is not neutrality: see section 5.
-3. Azure DevOps ACL entries are keyed by identity descriptors; graph descriptors need the identities API. The prototype resolves them in batches (batch limit UNKNOWN; 50 used). If that endpoint is denied, subjects degrade to unresolved principals and coverage is PARTIAL (TESTED). Nested group expansion and effective-permission evaluation are not implemented.
+3. Azure DevOps ACL entries are keyed by identity descriptors (VERIFIED); graph descriptors need the identities API. The prototype resolves them in batches (batch limit UNVERIFIED; 50 used). If that endpoint is denied, subjects degrade to unresolved principals and coverage is PARTIAL (TESTED). Nested group expansion and effective-permission evaluation are not implemented.
 4. Confluence: public (anonymous) access, page-level restrictions and the audit log are not read, so overall coverage is deliberately UNKNOWN (TESTED). Tenant-wide completeness under a user-permission read model is UNKNOWN until a throwaway-site test (needs owner approval).
 5. Cross-product identity: the same Atlassian account gets different pseudonyms on Jira and Confluence by design (TESTED). Linking them is a privacy decision, not made here.
 6. The Azure DevOps audit log keeps 90 days (DOCUMENTED); any multi-year evidence needs FirstTry's own persisted copy. A request reaching back past 90 days is marked PARTIAL with reason `AUDIT_RETENTION_WINDOW_90_DAYS` (TESTED).
@@ -50,8 +50,8 @@ Design rules enforced in code: read-only (`writeSupported: false`, no write meth
 | Permission facts | permission schemes, project mapping (DOCUMENTED, in product) | security namespaces + ACL bitmasks (DOCUMENTED) | space permission assignments (DOCUMENTED); page restrictions not implemented |
 | Principals / memberships | accounts as pseudonyms; no nested groups | graph users + groups, one level (DOCUMENTED) | group members only (INFERRED) |
 | Audit events | not collected (own hash-chained trail instead) | audit log query, preview API (DOCUMENTED) | API exists, not implemented |
-| Pagination | offset | continuation token (INFERRED page sizes UNKNOWN) | cursor in `_links.next` (INFERRED) |
-| Rate limit | platform-managed | 429 + Retry-After (INFERRED, not re-verified) | UNKNOWN |
+| Pagination | offset | continuation token (DOCUMENTED; page sizes UNVERIFIED) | cursor in `_links.next` and `Link` header (VERIFIED) |
+| Rate limit | platform-managed | 200 TSTU / 5 min, 429 + Retry-After, advice on HTTP 200 (VERIFIED) | points per hour, 429 + Retry-After (VERIFIED) |
 | Platform audit retention | n/a | 90 days (DOCUMENTED) | UNKNOWN |
 
 ## 5. Portability measurement (MEASURED 2026-12-09, `node tools/measure_portability.mjs`, tree = db8b0100 + this branch)
@@ -75,7 +75,7 @@ Notes: the 2026-12-07 figures (domain 106/0, infra 44/9, resolvers 37/8) came fr
 ## 7. Next increments (each needs owner approval where it touches permissions, spend, hosting or external systems)
 
 1. Neutral pack schema (additive `firsttry-evidence/6`-style) so non-Jira packs stop borrowing Jira slots; verifier extension with the existing hostile-zip suite.
-2. Re-verify fixtures against live official docs (zero cost, read-only).
+2. Done 2026-12-09 for the endpoints used; remaining UNVERIFIED items are listed in the verified-contracts document and need a live read.
 3. Confluence: throwaway-site completeness test (approval needed), then decide listing strategy.
 4. Azure DevOps: decide the persistence question (extension data service limits UNKNOWN versus external backend, see the architecture notes) before any more code.
 5. Per-module generalisation of identity/resource vocabulary in `src/domain/enterprise` only where a second platform needs it.

@@ -22,6 +22,7 @@ export async function collectPages(transport: ReadTransport, first: Omit<Transpo
     if (res.status === 401 || res.status === 403) { stop('ACCESS_DENIED', 'FAILED'); break; }
     if (res.status === 404) { stop('NOT_FOUND', 'FAILED'); break; }
     if (res.status < 200 || res.status >= 300) { stop(res.status >= 500 ? 'UPSTREAM_ERROR' : 'REQUEST_REJECTED', 'FAILED'); break; }
+    if (typeof res.retryAfterSeconds === 'number' && Number.isFinite(res.retryAfterSeconds) && res.retryAfterSeconds > 0) diagnostics.push({ dataset: first.dataset, code: 'RETRY_AFTER_ADVISED', detail: `retry-after=${Math.min(res.retryAfterSeconds, 86_400)}s` });
     let size: number;
     try { size = Buffer.byteLength(JSON.stringify(res.body) ?? '', 'utf8'); } catch { stop('MALFORMED_PAGE', 'FAILED'); break; }
     if (size > limits.maxBodyBytes) { stop('PAGE_TOO_LARGE', 'PARTIAL'); break; }

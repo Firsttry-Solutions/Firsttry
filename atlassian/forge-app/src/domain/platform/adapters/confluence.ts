@@ -17,8 +17,8 @@ export const CONFLUENCE_CAPABILITIES: PlatformCapabilities = {
     { kind: 'MEMBERSHIPS', readable: true, basis: 'INFERRED', note: 'group members by group id, one level' },
     { kind: 'AUDIT_EVENTS', readable: false, basis: 'DOCUMENTED', note: 'audit API exists (admin only) but is not implemented in this prototype' },
   ],
-  pagination: { style: 'CURSOR', maxPageSize: null, basis: 'INFERRED' },
-  rateLimit: { model: 'platform rate limiting with 429 and Retry-After (limits UNKNOWN for Confluence; not verified)', basis: 'UNKNOWN', onThrottle: 'STOP_AND_MARK_PARTIAL' },
+  pagination: { style: 'CURSOR', maxPageSize: null, basis: 'DOCUMENTED' },
+  rateLimit: { model: 'VERIFIED 2026-12-09: points-based hourly quota (global pool 65,000 points/hour; identity and access reads cost 2 points), burst limits, 429 with Retry-After seconds, X-RateLimit-* headers', basis: 'DOCUMENTED', onThrottle: 'STOP_AND_MARK_PARTIAL' },
   auditLogRetentionDays: null, auditRetentionBasis: 'UNKNOWN', writeSupported: false, maturity: 'PROTOTYPE_FAKE_FIXTURES',
 };
 

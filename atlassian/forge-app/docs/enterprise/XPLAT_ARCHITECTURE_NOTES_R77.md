@@ -29,21 +29,22 @@ Current baseline (MEASURED): modules `jira:dashboardGadget`, `jira:adminPage`, `
      - read:jira-user
      - read:jira-work
      - storage:app
-+    # Candidate Confluence read scopes (granular). Each must be confirmed against the live scopes reference and minimised on a throwaway site:
-+    - read:space:confluence               # DOCUMENTED: list spaces
-+    - read:space.permission:confluence    # DOCUMENTED scope name; whether it (or read:space:confluence) authorises GET /spaces/{id}/permissions: UNKNOWN, confirm
-+    - read:group:confluence               # INFERRED: group list / members (classic alternatives: read:confluence-groups, read:confluence-user)
-+    - read:user:confluence                # INFERRED: member lookup
-+    # Later increments only, NOT in the first variant:
-+    #   read:audit-log:confluence (DOCUMENTED, needs Confluence admin), read:page:confluence + read:content.restriction:confluence (page restrictions)
++    # VERIFIED 2026-12-09 (see XPLAT_VERIFIED_CONTRACTS_R77.md):
++    - read:space:confluence               # GET /spaces and GET /spaces/{id}/permissions (assignments)
++    - read:group:confluence               # group list
++    - read:user:confluence                # group members (with read:group:confluence)
++    # NOT required for assignments: read:space.permission:confluence (that scope is for the available-permissions catalogue).
++    # Later increments only, NOT in the first variant: read:audit-log:confluence, read:content.permission:confluence / page restriction scopes.
  modules:
-+  confluence:spacePage:                   # DOCUMENTED module; a global admin surface (confluence:globalSettings) is INFERRED, verify in the module reference
++  confluence:spacePage:                   # VERIFIED module; key, title and route are required
 +    - key: firsttry-evidence-confluence
 +      title: "FirstTry Evidence"
-+      resource: govGadget2141             # reuse of the existing UI bundle is INFERRED to need a Confluence-aware resolver
++      route: firsttry-evidence
++      resource: govGadget2141             # reuse of the existing UI bundle still needs a Confluence-aware resolver (INFERRED)
 +      resolver:
 +        function: get-status-snapshot-fn
 ```
+Quota note (VERIFIED): reads of users, groups and permissions cost 2 points each against a 65,000 points/hour global pool, so a full collection must be budgeted per tenant (the existing quota governor is the natural place).
 Consequences (INFERRED from Forge norms; the repository's own B4 note already treats scope changes this way): adding product scopes or modules is a permission change that prompts admins to approve a major version across the whole Jira install base; this may depress upgrades (UNKNOWN). Collection would run through the existing queue/consumer plane using `asApp` calls from the same function family; a user-permission read model may hide spaces (completeness UNKNOWN until tested). Whether Confluence can sit under the same Marketplace listing and licence is UNKNOWN and tied to blocker B2. `forge lint` with the public app id is mandatory before any such manifest (R68 gate). No part of this is applied or approved.
 
 ## C. GitHub adapter notes (DEFER; design only)

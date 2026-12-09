@@ -19,11 +19,11 @@ export const AZDO_CAPABILITIES: PlatformCapabilities = {
     { kind: 'PERMISSION_FACTS', readable: true, basis: 'DOCUMENTED', note: 'security namespaces and access control lists (allow/deny bitmasks); decoding is per namespace' },
     { kind: 'PRINCIPALS', readable: true, basis: 'DOCUMENTED', note: 'graph users; identity descriptor to graph subject descriptor resolution via the identities API' },
     { kind: 'RESOURCES', readable: true, basis: 'DOCUMENTED', note: 'projects and graph groups' },
-    { kind: 'MEMBERSHIPS', readable: true, basis: 'DOCUMENTED', note: 'graph memberships, one level per call; nested groups are not expanded by this prototype' },
+    { kind: 'MEMBERSHIPS', readable: true, basis: 'DOCUMENTED', note: 'graph memberships (direction Down, depth 1 is the only documented value); nested groups are detected and disclosed, not expanded' },
     { kind: 'AUDIT_EVENTS', readable: true, basis: 'DOCUMENTED', note: 'audit log query (preview API); not available on Azure DevOps Server; needs the audit read scope' },
   ],
-  pagination: { style: 'CONTINUATION_TOKEN', maxPageSize: null, basis: 'INFERRED' },
-  rateLimit: { model: 'usage-based throttling with 429 and Retry-After (not re-verified in this session)', basis: 'INFERRED', onThrottle: 'STOP_AND_MARK_PARTIAL' },
+  pagination: { style: 'CONTINUATION_TOKEN', maxPageSize: null, basis: 'DOCUMENTED' },
+  rateLimit: { model: 'VERIFIED 2026-12-09: global consumption limit 200 TSTUs per sliding 5 minutes; 429 with TF400733 message; Retry-After (seconds) can arrive on HTTP 200 responses; X-RateLimit-* headers', basis: 'DOCUMENTED', onThrottle: 'STOP_AND_MARK_PARTIAL' },
   auditLogRetentionDays: 90, auditRetentionBasis: 'DOCUMENTED', writeSupported: false, maturity: 'PROTOTYPE_FAKE_FIXTURES',
 };
 
@@ -35,6 +35,8 @@ export interface AzureDevOpsOptions {
   auditSinceUtc?: string;
   maxMembershipLookups?: number;
   identityBatchSize?: number;
+  /** ACL token for a project in the project namespace. UNVERIFIED: the official ACL page shows only opaque tokens; default is the documented-elsewhere format and must be confirmed on a live organisation. */
+  projectToken?: (projectId: string) => string;
 }
 const API = '7.1';
 const PROJECT_TOKEN = (id: string) => `$PROJECT:vstfs:///Classification/TeamProject/${id}`;
@@ -42,7 +44,8 @@ const GUIDISH = /^[0-9a-fA-F-]{8,64}$/;
 const DESCRIPTOR_OK = (d: unknown): d is string => typeof d === 'string' && d.length > 0 && d.length <= 512;
 const asObj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const maskOf = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 0xffffffff ? v >>> 0 : null);
-const normaliseTs = (v: unknown): string | null => { if (typeof v !== 'string') return null; const t = v.replace(/(\.\d{3})\d+Z$/, '$1Z'); return parseUtcIso(t) === null ? null : t; };
+/** VERIFIED sample: "2019-03-05T14:05:02.1460838+00:00". Only a zero offset is accepted (UTC); anything else is skipped, never guessed. */
+const normaliseTs = (v: unknown): string | null => { if (typeof v !== 'string') return null; const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(?:Z|\+00:00)$/.exec(v); if (!m) return null; const t = `${m[1]}.${((m[2] ?? '') + '000').slice(0, 3)}Z`; return parseUtcIso(t) === null ? null : t; };
 
 export class AzureDevOpsAdapter implements CollectionAdapter {
   readonly id = 'azure-devops-prototype';
@@ -55,14 +58,14 @@ export class AzureDevOpsAdapter implements CollectionAdapter {
     const actorOf = (d: string): PlatformActorRef => derivePlatformActor('AZURE_DEVOPS', scope, d, ctx.hmac);
 
     // 1. projects
-    const pr = await collectPages(T, { dataset: 'projects', path: '/_apis/projects', query: { 'api-version': API, $top: 100 } }, b => asArray(own(b, 'value')), limits);
+    const pr = await collectPages(T, { service: 'core', dataset: 'projects', path: '/_apis/projects', query: { 'api-version': API, $top: 100 } }, b => asArray(own(b, 'value')), limits);
     diagnostics.push(...pr.diagnostics); cov.projects = pr.coverage;
     const projectRefs: ResourceRef[] = []; let malformedProjects = 0;
     for (const p of pr.records) { const o = asObj(p); if (!o || typeof o.id !== 'string' || !GUIDISH.test(o.id)) { malformedProjects++; continue; } projectRefs.push(makeResourceRef('AZURE_DEVOPS', scope, 'CONTAINER', 'azdo.project', o.id, o.name)); }
     if (malformedProjects) { diagnostics.push({ dataset: 'projects', code: 'RECORDS_SKIPPED_MALFORMED', detail: `count=${malformedProjects}` }); cov.projects = worstCoverage([cov.projects, 'PARTIAL']); }
 
     // 2. security namespaces (action bit tables)
-    const ns = await collectPages(T, { dataset: 'namespaces', path: '/_apis/securitynamespaces', query: { 'api-version': API } }, b => asArray(own(b, 'value')), limits);
+    const ns = await collectPages(T, { service: 'core', dataset: 'namespaces', path: '/_apis/securitynamespaces', query: { 'api-version': API } }, b => asArray(own(b, 'value')), limits);
     diagnostics.push(...ns.diagnostics); cov.namespaces = ns.coverage;
     const wanted = new Set(this.opts.namespaces ?? ['Project']);
     const namespaces = new Map<string, { name: string; actions: Map<number, string> }>();
@@ -75,8 +78,8 @@ export class AzureDevOpsAdapter implements CollectionAdapter {
     for (const w of wanted) if (![...namespaces.values()].some(v => v.name === w) && ns.coverage !== 'FAILED') { diagnostics.push({ dataset: 'namespaces', code: 'NAMESPACE_NOT_FOUND', detail: w.slice(0, 64) }); cov.namespaces = worstCoverage([cov.namespaces, 'PARTIAL']); }
 
     // 3. graph groups and users
-    const gr = await collectPages(T, { dataset: 'groups', path: '/_apis/graph/groups', query: { 'api-version': `${API}-preview.1` } }, b => asArray(own(b, 'value')), limits);
-    const us = await collectPages(T, { dataset: 'users', path: '/_apis/graph/users', query: { 'api-version': `${API}-preview.1` } }, b => asArray(own(b, 'value')), limits);
+    const gr = await collectPages(T, { service: 'vssps', dataset: 'groups', path: '/_apis/graph/groups', query: { 'api-version': `${API}-preview.1` } }, b => asArray(own(b, 'value')), limits);
+    const us = await collectPages(T, { service: 'vssps', dataset: 'users', path: '/_apis/graph/users', query: { 'api-version': `${API}-preview.1` } }, b => asArray(own(b, 'value')), limits);
     diagnostics.push(...gr.diagnostics, ...us.diagnostics); cov.groups = gr.coverage; cov.users = us.coverage;
     const groupBySubject = new Map<string, ResourceRef>();
     for (const g of gr.records) { const o = asObj(g); if (!o || !DESCRIPTOR_OK(o.descriptor)) continue; const lab = typeof o.principalName === 'string' && !containsDirectIdentifier(o.principalName) ? o.principalName : o.displayName; groupBySubject.set(o.descriptor, makeResourceRef('AZURE_DEVOPS', scope, 'GROUP', 'azdo.group', o.descriptor, lab)); }
@@ -84,22 +87,24 @@ export class AzureDevOpsAdapter implements CollectionAdapter {
     for (const u of us.records) { const o = asObj(u); if (!o || !DESCRIPTOR_OK(o.descriptor)) continue; principals.set(o.descriptor, { actor: actorOf(o.descriptor), memberOf: [] }); }
 
     // 4. memberships (one level, bounded)
-    const memberEdges: Array<{ group: string; member: string }> = []; let lookups = 0; const maxLookups = this.opts.maxMembershipLookups ?? 200; cov.memberships = 'COMPLETE';
+    const memberEdges: Array<{ group: string; member: string }> = []; let lookups = 0; const maxLookups = this.opts.maxMembershipLookups ?? 200; cov.memberships = 'COMPLETE'; let nested = 0, unmatched = 0;
     for (const [gd] of groupBySubject) {
       if (lookups >= maxLookups) { diagnostics.push({ dataset: 'memberships', code: 'MEMBERSHIP_LOOKUP_LIMIT', detail: `limit=${maxLookups}` }); cov.memberships = worstCoverage([cov.memberships, 'PARTIAL']); break; }
       lookups++;
-      const m = await collectPages(T, { dataset: `memberships:${gd}`, path: `/_apis/graph/memberships/${gd}`, query: { direction: 'down', 'api-version': `${API}-preview.1` } }, b => asArray(own(b, 'value')), limits);
+      const m = await collectPages(T, { service: 'vssps', dataset: `memberships:${gd}`, path: `/_apis/graph/memberships/${gd}`, query: { direction: 'Down', depth: 1, 'api-version': `${API}-preview.1` } }, b => asArray(own(b, 'value')), limits);
       diagnostics.push(...m.diagnostics); cov.memberships = worstCoverage([cov.memberships, m.coverage === 'COMPLETE' ? 'COMPLETE' : 'PARTIAL']);
-      for (const e of m.records) { const o = asObj(e); if (o && DESCRIPTOR_OK(o.memberDescriptor)) memberEdges.push({ group: gd, member: o.memberDescriptor }); }
+      for (const e of m.records) { const o = asObj(e); if (o && DESCRIPTOR_OK(o.memberDescriptor)) { if (groupBySubject.has(o.memberDescriptor)) nested++; else if (!principals.has(o.memberDescriptor)) unmatched++; memberEdges.push({ group: gd, member: o.memberDescriptor }); } }
       if (m.diagnostics.some(d => d.code === 'RATE_LIMITED')) { cov.memberships = worstCoverage([cov.memberships, 'PARTIAL']); break; }
     }
+    if (nested) { diagnostics.push({ dataset: 'memberships', code: 'NESTED_GROUP_NOT_EXPANDED', detail: `count=${nested}` }); cov.memberships = worstCoverage([cov.memberships, 'PARTIAL']); }
+    if (unmatched) { diagnostics.push({ dataset: 'memberships', code: 'MEMBER_DESCRIPTOR_UNMATCHED', detail: `count=${unmatched}` }); cov.memberships = worstCoverage([cov.memberships, 'PARTIAL']); }
     for (const e of memberEdges) { const p = principals.get(e.member); const g = groupBySubject.get(e.group); if (p && g?.id) p.memberOf.push(g.id); }
 
     // 5. ACLs per project and namespace
     const aclRows: Array<{ ns: string; nsName: string; projectIdx: number; descriptor: string; allow: number; deny: number; inAllow: number; inDeny: number }> = [];
     let aclOk = 0, aclBad = 0; let throttled = false;
     outer: for (const [nsId, n] of namespaces) for (let i = 0; i < projectRefs.length; i++) {
-      const a = await collectPages(T, { dataset: `acl:${n.name}:${projectRefs[i].id}`, path: `/_apis/accesscontrollists/${nsId}`, query: { token: PROJECT_TOKEN(projectRefs[i].id as string), includeExtendedInfo: 'true', recurse: 'false', 'api-version': API } }, b => asArray(own(b, 'value')), limits);
+      const a = await collectPages(T, { service: 'core', dataset: `acl:${n.name}:${projectRefs[i].id}`, path: `/_apis/accesscontrollists/${nsId}`, query: { token: (this.opts.projectToken ?? PROJECT_TOKEN)(projectRefs[i].id as string), includeExtendedInfo: 'true', recurse: 'false', 'api-version': API } }, b => asArray(own(b, 'value')), limits);
       diagnostics.push(...a.diagnostics);
       if (a.coverage === 'COMPLETE') aclOk++; else aclBad++;
       for (const acl of a.records) {
@@ -121,9 +126,9 @@ export class AzureDevOpsAdapter implements CollectionAdapter {
     const batch = Math.max(1, Math.min(this.opts.identityBatchSize ?? 50, 200)); cov.identities = 'COMPLETE';
     for (let i = 0; i < wantedIds.length && !throttled; i += batch) {
       const part = wantedIds.slice(i, i + batch);
-      const r = await collectPages(T, { dataset: `identities:${i / batch}`, path: '/_apis/identities', query: { descriptors: part.join(','), queryMembership: 'None', 'api-version': API } }, b => asArray(own(b, 'value')), limits);
+      const r = await collectPages(T, { service: 'vssps', dataset: `identities:${i / batch}`, path: '/_apis/identities', query: { descriptors: part.join(','), queryMembership: 'None', 'api-version': API } }, b => asArray(own(b, 'value')), limits);
       diagnostics.push(...r.diagnostics); cov.identities = worstCoverage([cov.identities, r.coverage === 'COMPLETE' ? 'COMPLETE' : 'PARTIAL']);
-      for (const x of r.records) { const o = asObj(x); if (o && DESCRIPTOR_OK(o.descriptor)) resolved.set(o.descriptor, { subject: DESCRIPTOR_OK(o.subjectDescriptor) ? o.subjectDescriptor : null, isGroup: o.isContainer === true }); }
+      for (const x of r.records) { const o = asObj(x); if (o && DESCRIPTOR_OK(o.descriptor)) { const sd = DESCRIPTOR_OK(o.subjectDescriptor) ? o.subjectDescriptor : null; const sc = asObj(asObj(asObj(o.properties)?.SchemaClassName)); resolved.set(o.descriptor, { subject: sd, isGroup: (sd !== null && /^(vssgp|aadgp)\./.test(sd)) || sc?.$value === 'Group' }); } }
       if (r.diagnostics.some(d => d.code === 'RATE_LIMITED')) throttled = true;
     }
     let unresolved = 0;
@@ -142,8 +147,8 @@ export class AzureDevOpsAdapter implements CollectionAdapter {
     let auditPayload: unknown[] = []; let auditCov: Coverage | null = null; let auditReason: string | null = null;
     if (this.opts.includeAudit) {
       const since = this.opts.auditSinceUtc ?? null;
-      const ra = await collectPages(T, { dataset: 'audit', path: '/_apis/audit/auditlog', query: { 'api-version': `${API}-preview.1`, batchSize: 200, ...(since ? { startTime: since } : {}) } }, b => asArray(own(b, 'data')), limits,
-        b => (own(b, 'hasMore') === true && typeof own(b, 'continuationToken') === 'string' ? (own(b, 'continuationToken') as string) : null));
+      const ra = await collectPages(T, { service: 'auditservice', dataset: 'audit', path: '/_apis/audit/auditlog', query: { 'api-version': `${API}-preview.1`, batchSize: 200, skipAggregation: 'true', ...(since ? { startTime: since } : {}) } }, b => asArray(own(b, 'decoratedAuditLogEntries')) ?? asArray(own(own(b, 'value'), 'decoratedAuditLogEntries')), limits,
+        b => { const r = own(b, 'decoratedAuditLogEntries') !== undefined ? b : own(b, 'value'); return own(r, 'hasMore') === true && typeof own(r, 'continuationToken') === 'string' ? (own(r, 'continuationToken') as string) : null; });
       diagnostics.push(...ra.diagnostics); auditCov = ra.coverage; let skipped = 0;
       for (const e of ra.records) {
         const o = asObj(e); const ts = normaliseTs(o?.timestamp); const actorKey = o && (DESCRIPTOR_OK(o.actorCUID) ? o.actorCUID : DESCRIPTOR_OK(o.actorUserId) ? o.actorUserId : null);

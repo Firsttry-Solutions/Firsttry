@@ -178,7 +178,9 @@ export interface PlatformCapabilities {
 
 // ---- CollectionAdapter port -------------------------------------------------------------------------------------------------------------------------------
 
-export interface TransportRequest { readonly dataset: string; readonly path: string; readonly query?: Readonly<Record<string, string | number>>; readonly continuation?: string | null }
+/** Which service host the request targets (Azure DevOps uses separate hosts for core, graph/identity and audit). The host injects the real base URL. */
+export type TransportService = 'default' | 'core' | 'vssps' | 'auditservice';
+export interface TransportRequest { readonly service?: TransportService; readonly dataset: string; readonly path: string; readonly query?: Readonly<Record<string, string | number>>; readonly continuation?: string | null }
 export interface TransportResponse { readonly status: number; readonly body: unknown; /** Value of a Retry-After style header, in seconds, when the platform sent one. */ readonly retryAfterSeconds?: number | null; /** Continuation token or next-page marker from the platform, if any. */ readonly next?: string | null }
 /** Read-only transport. The domain never constructs credentials: the host injects an implementation (real HTTP in production, fixtures in tests). */
 export interface ReadTransport { get(req: TransportRequest): Promise<TransportResponse> }

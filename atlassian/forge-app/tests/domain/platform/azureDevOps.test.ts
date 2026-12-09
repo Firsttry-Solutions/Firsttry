@@ -19,12 +19,12 @@ describe('Azure DevOps adapter: normal collection over fake fixtures', () => {
     for (const e of r.evidence) expect(verifyEvidenceRecord(e)).toBe(true);
     expect(r.evidence.map(e => e.kind).sort()).toEqual(['MEMBERSHIPS', 'PERMISSION_FACTS', 'PRINCIPALS', 'RESOURCES']);
   });
-  it('decodes bitmasks: group allow, user deny and inherited bits become separate facts', async () => {
+  it('decodes bitmasks: group allow and user deny become separate facts; documented extendedInfo.effectiveAllow alone creates NO inherited facts', async () => {
     const r = await run(); const a = r.resources.find(x => x.nativeKind === 'azdo.project' && x.id === P1)!;
     const f = r.facts.filter(x => x.resource.id === P1);
     expect(f.some(x => x.subject.type === 'GROUP' && x.permission === 'Project.GENERIC_WRITE' && x.effect === 'ALLOW' && x.grantKind === 'GROUP')).toBe(true);
     expect(f.some(x => x.subject.type === 'PRINCIPAL' && x.permission === 'Project.DELETE' && x.effect === 'DENY' && x.grantKind === 'DIRECT')).toBe(true);
-    expect(f.some(x => x.subject.type === 'PRINCIPAL' && x.permission === 'Project.GENERIC_WRITE' && x.grantKind === 'INHERITED')).toBe(true);
+    expect(f.some(x => x.grantKind === 'INHERITED')).toBe(false);
     const s = summariseAccess(r.facts, a, 'Project.GENERIC_READ');
     expect(s.groups).toEqual(['[Alpha]\\Contributors', '[Alpha]\\Project Administrators']); expect(s.directPrincipals).toBe(1); expect(s.anyone).toBe(false);
     expect(summariseAccess(r.facts, r.resources.find(x => x.id === P2)!, 'Project.DELETE').directPrincipals).toBe(1);
@@ -39,7 +39,7 @@ describe('Azure DevOps adapter: normal collection over fake fixtures', () => {
   it('is deterministic: equal inputs give equal evidence hashes', async () => { expect((await run()).evidence.map(e => e.contentHash)).toEqual((await run()).evidence.map(e => e.contentHash)); });
   it('audit: paged by continuation, 7-digit timestamps normalised, malformed rows skipped and disclosed, 90-day window honoured', async () => {
     const r = await run(fakeAzdo(), { includeAudit: true, auditSinceUtc: '2026-12-01T00:00:00Z' }); const a = r.evidence.find(e => e.kind === 'AUDIT_EVENTS')!;
-    expect(a.count).toBe(3); expect((a.payload as any[])[0].occurredAtUtc).toBe('2026-12-02T09:15:42.123Z'); expect((a.payload as any[]).every(p => p.detailsOmitted)).toBe(true);
+    expect(a.count).toBe(3); expect((a.payload as any[])[0].occurredAtUtc).toBe('2026-12-02T09:15:42.146Z'); expect((a.payload as any[]).every(p => p.detailsOmitted)).toBe(true);
     expect(a.coverage).toBe('PARTIAL'); expect(r.diagnostics.some(d => d.code === 'RECORDS_SKIPPED_MALFORMED')).toBe(true);
     const old = await run(fakeAzdo(), { includeAudit: true, auditSinceUtc: '2026-01-01T00:00:00Z' });
     expect(old.evidence.find(e => e.kind === 'AUDIT_EVENTS')!.coverageReason).toBe('AUDIT_RETENTION_WINDOW_90_DAYS');
