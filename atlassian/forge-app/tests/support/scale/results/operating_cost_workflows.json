@@ -10,7 +10,7 @@
     "kvsReads": 10,
     "kvsWrites": 5,
     "bytesRead": 49159,
-    "bytesWritten": 53732,
+    "bytesWritten": 53868,
     "jiraCalls": 202,
     "jiraPoints": 1571,
     "queuePushes": 0,
@@ -22,15 +22,15 @@
      "transact": 2
     },
     "largestValueBytes": 49159,
-    "wallMs": 45
+    "wallMs": 58
    },
    "dashboardRead": {
     "status": "COMPLETED",
     "virtualInvocationMs": 290,
-    "responseBytes": 20615,
+    "responseBytes": 20792,
     "kvsReads": 7,
     "kvsWrites": 0,
-    "bytesRead": 55124,
+    "bytesRead": 55328,
     "bytesWritten": 0,
     "jiraCalls": 1,
     "jiraPoints": 2,
@@ -40,7 +40,7 @@
      "query": 1
     },
     "largestValueBytes": 49159,
-    "wallMs": 4
+    "wallMs": 5
    },
    "exportPack": {
     "status": "COMPLETED",
@@ -48,7 +48,7 @@
     "responseBytes": 309397,
     "kvsReads": 3,
     "kvsWrites": 0,
-    "bytesRead": 99842,
+    "bytesRead": 99910,
     "bytesWritten": 0,
     "jiraCalls": 1,
     "jiraPoints": 2,
@@ -65,7 +65,7 @@
     "kvsReads": 10,
     "kvsWrites": 5,
     "bytesRead": 49159,
-    "bytesWritten": 53732,
+    "bytesWritten": 53868,
     "jiraCalls": 202,
     "jiraPoints": 1571,
     "queuePushes": 0,
@@ -77,7 +77,7 @@
      "transact": 2
     },
     "largestValueBytes": 49159,
-    "wallMs": 12
+    "wallMs": 19
    },
    "storedSnapshotBytes": 49211
   },
@@ -89,7 +89,7 @@
     "kvsReads": 10,
     "kvsWrites": 5,
     "bytesRead": 42894,
-    "bytesWritten": 46746,
+    "bytesWritten": 46882,
     "jiraCalls": 1036,
     "jiraPoints": 13723,
     "queuePushes": 0,
@@ -101,15 +101,15 @@
      "transact": 2
     },
     "largestValueBytes": 42894,
-    "wallMs": 31
+    "wallMs": 40
    },
    "dashboardRead": {
     "status": "COMPLETED",
     "virtualInvocationMs": 290,
-    "responseBytes": 10518,
+    "responseBytes": 10695,
     "kvsReads": 7,
     "kvsWrites": 0,
-    "bytesRead": 47899,
+    "bytesRead": 48103,
     "bytesWritten": 0,
     "jiraCalls": 1,
     "jiraPoints": 2,
@@ -119,7 +119,7 @@
      "query": 1
     },
     "largestValueBytes": 42894,
-    "wallMs": 1
+    "wallMs": 2
    },
    "exportPack": {
     "status": "COMPLETED",
@@ -127,7 +127,7 @@
     "responseBytes": 278773,
     "kvsReads": 3,
     "kvsWrites": 0,
-    "bytesRead": 87073,
+    "bytesRead": 87141,
     "bytesWritten": 0,
     "jiraCalls": 1,
     "jiraPoints": 2,
@@ -136,7 +136,7 @@
      "get": 3
     },
     "largestValueBytes": 42894,
-    "wallMs": 5
+    "wallMs": 9
    },
    "collectionAsUi25s": {
     "status": "COMPLETED",
@@ -144,7 +144,7 @@
     "kvsReads": 10,
     "kvsWrites": 5,
     "bytesRead": 42894,
-    "bytesWritten": 46746,
+    "bytesWritten": 46882,
     "jiraCalls": 1036,
     "jiraPoints": 13723,
     "queuePushes": 0,
@@ -156,7 +156,7 @@
      "transact": 2
     },
     "largestValueBytes": 42894,
-    "wallMs": 44
+    "wallMs": 38
    },
    "storedSnapshotBytes": 42946
   },
@@ -180,7 +180,7 @@
      "transact": 2
     },
     "largestValueBytes": 419,
-    "wallMs": 170
+    "wallMs": 211
    },
    "dashboardRead": {
     "status": "COMPLETED",
@@ -216,7 +216,7 @@
      "entitySet": 1
     },
     "largestValueBytes": 0,
-    "wallMs": 13
+    "wallMs": 39
    },
    "storedSnapshotBytes": null
   },
@@ -233,7 +233,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 13001,
-    "wallMs": 13
+    "wallMs": 14
    },
    "page2Unlinked": {
     "visibleRows": 8,
@@ -246,7 +246,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12791,
-    "wallMs": 7
+    "wallMs": 10
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -266,7 +266,7 @@
     "jiraDirectReads": 8,
     "jiraProjectKey": 0,
     "responseBytes": 14372,
-    "wallMs": 7
+    "wallMs": 5
    }
   },
   "remediationList_300": {
@@ -295,7 +295,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12796,
-    "wallMs": 20
+    "wallMs": 17
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -331,7 +331,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 13006,
-    "wallMs": 44
+    "wallMs": 65
    },
    "page2Unlinked": {
     "visibleRows": 8,
@@ -344,7 +344,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12796,
-    "wallMs": 43
+    "wallMs": 65
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -364,7 +364,7 @@
     "jiraDirectReads": 8,
     "jiraProjectKey": 0,
     "responseBytes": 14377,
-    "wallMs": 39
+    "wallMs": 53
    }
   }
  }
