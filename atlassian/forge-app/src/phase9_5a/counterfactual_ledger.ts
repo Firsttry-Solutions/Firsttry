@@ -10,6 +10,7 @@
  * Immutable historical entries. Tenant-isolated. Deterministically hashed.
  */
 
+import { HASH_VERSION_V2, canonicalJsonV2, legacyCanonicalJsonV1, checkVersionedHash, type VersionedHashCheck } from '../shared/canonicalV2';
 import crypto from 'crypto';
 
 // ============================================================================
@@ -40,6 +41,8 @@ export interface CounterfactualProof {
   pre_install_gap: PreInstallGap;
   canonical_hash: string; // SHA-256 of canonical JSON
   schema_version: '1.0';
+  /** "hv:2": canonical_hash covers the whole proof incl. the nested pre_install_gap; absent = legacy hash (top-level scalar fields only). */
+  hash_version?: 'hv:2';
 }
 
 /**
@@ -99,7 +102,11 @@ export function canonicalizeCounterfactualProof(
   };
 
   // Compact JSON (no whitespace)
-  return JSON.stringify(hashInput, Object.keys(hashInput).sort());
+  if (proof.hash_version === HASH_VERSION_V2) {
+    hashInput.hash_version = HASH_VERSION_V2;   // the tag is inside the hashed content
+    return canonicalJsonV2(hashInput);
+  }
+  return legacyCanonicalJsonV1(hashInput);   // legacy (hv:1) records only
 }
 
 /**
@@ -115,8 +122,14 @@ export function computeCounterfactualHash(proof: CounterfactualProof): string {
  * Recompute hash and compare to stored hash.
  */
 export function verifyCounterfactualHash(proof: CounterfactualProof): boolean {
-  const recomputed = computeCounterfactualHash(proof);
-  return recomputed === proof.canonical_hash;
+  return checkCounterfactualHash(proof).ok;
+}
+
+/** Verification result with the guarantee that applies: hv:2 (whole proof) or hv:1-legacy (nested pre_install_gap NOT covered). */
+export function checkCounterfactualHash(proof: CounterfactualProof): VersionedHashCheck {
+  const v2 = (): string => crypto.createHash('sha256').update(canonicalizeCounterfactualProof({ ...proof, hash_version: HASH_VERSION_V2 })).digest('hex');
+  const v1 = (): string => crypto.createHash('sha256').update(canonicalizeCounterfactualProof({ ...proof, hash_version: undefined })).digest('hex');
+  return checkVersionedHash(proof.hash_version, proof.canonical_hash, v2, v1);
 }
 
 // ============================================================================
@@ -161,6 +174,7 @@ export function createCounterfactualProof(input: {
     },
     canonical_hash: '', // Placeholder, computed below
     schema_version: '1.0',
+    hash_version: HASH_VERSION_V2,   // R77 hv:2
   };
 
   // Compute hash with placeholder first
@@ -222,6 +236,7 @@ export function updateCounterfactualProof(
 
   // If anything changed, recompute hash
   if (changed) {
+    updated.hash_version = HASH_VERSION_V2;   // R77 hv:2: a changed proof is re-hashed over its whole content
     updated.canonical_hash = computeCounterfactualHash(updated);
   }
 

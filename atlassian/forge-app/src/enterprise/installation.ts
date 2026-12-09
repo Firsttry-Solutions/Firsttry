@@ -45,7 +45,9 @@ export async function getOrCreateInstallationId(tenantKey: string): Promise<stri
       return existing;
     }
   } catch (err) {
+    // R77 SILENT: a failed read must never fall through to generating and storing a NEW id over the existing one (the id is documented as never regenerated).
     console.error(`[installation] Error reading ID: ${err}`);
+    throw err;
   }
   
   // Generate new ID: crypto.randomBytes(16).toString("hex")

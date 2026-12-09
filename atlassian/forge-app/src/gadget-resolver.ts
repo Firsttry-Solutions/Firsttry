@@ -27,6 +27,8 @@
  *   invoke('exportTrustSnapshot', {})
  */
 
+import { computeSnapshotIntegrityHash } from './shared/snapshotIntegrity';
+import { HASH_VERSION_V2 } from './shared/canonicalV2';
 import { resolveTenantIdentity } from './core/tenant_identity';
 import { classifyFirstRun } from './status/firstRunPhase';
 
@@ -1413,22 +1415,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 }));
                 
                 // ENTERPRISE CONTRACT: Compute integrity hash
-                const computeIntegrityHash = (snapshotData: any): string => {
-                  try {
-                    const crypto = require('crypto');
-                    const canonicalInput = {
-                      snapshotId: snapshotData.snapshotId,
-                      createdAtUtc: snapshotData.createdAtUtc,
-                      schemaVersion: snapshotData.schemaVersion,
-                      data: snapshotData.data,
-                    };
-                    const canonicalJson = JSON.stringify(canonicalInput, Object.keys(canonicalInput).sort());
-                    return crypto.createHash('sha256').update(canonicalJson, 'utf8').digest('hex');
-                  } catch (e) {
-                    console.error('[FT_INTEGRITY_HASH_FAILED]', e);
-                    return '0000000000000000000000000000000000000000000000000000000000000000';
-                  }
-                };
+                const computeIntegrityHash = (snapshotData: any): string => computeSnapshotIntegrityHash(snapshotData) ?? '';   // R77 SILENT: an uncomputable hash is ABSENT (''), never a 64-zero value that passes the hash-present gates
                 
                 const integrityHash = computeIntegrityHash(repairedSnapshot);
                 const snapshotKind = repairedSnapshot.snapshotId.includes('-seed') ? "SEED" : "GOVERNANCE";
@@ -1485,6 +1472,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                     integrity: {
                       algorithm: "sha256",
                       value: integrityHash,
+                ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
+                      ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
                     },
                     scope: {
                       included: EVIDENCE_SCOPE_INCLUDED,
@@ -1665,23 +1654,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       // These are deterministically generated at build time from git HEAD and package.json
       
       // ENTERPRISE CONTRACT: Compute integrity hash (deterministic sha256)
-      const computeIntegrityHash = (snapshotData: any): string => {
-        try {
-          const crypto = require('crypto');
-          // Create canonical representation (sorted keys, exclude volatile fields)
-          const canonicalInput = {
-            snapshotId: snapshotData.snapshotId,
-            createdAtUtc: snapshotData.createdAtUtc,
-            schemaVersion: snapshotData.schemaVersion,
-            data: snapshotData.data,
-          };
-          const canonicalJson = JSON.stringify(canonicalInput, Object.keys(canonicalInput).sort());
-          return crypto.createHash('sha256').update(canonicalJson, 'utf8').digest('hex');
-        } catch (e) {
-          console.error('[FT_INTEGRITY_HASH_FAILED]', e);
-          return '0000000000000000000000000000000000000000000000000000000000000000';
-        }
-      };
+      const computeIntegrityHash = (snapshotData: any): string => computeSnapshotIntegrityHash(snapshotData) ?? '';   // R77 SILENT: an uncomputable hash is ABSENT (''), never a 64-zero value that passes the hash-present gates
       
       const integrityHash = computeIntegrityHash(snapshot);
       
@@ -1836,6 +1809,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
               integrity: {
                 algorithm: "sha256",
                 value: govIntegrityHash,
+                ...(govIntegrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
               },
               scope: {
                 included: EVIDENCE_SCOPE_INCLUDED,

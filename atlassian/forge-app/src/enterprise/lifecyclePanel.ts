@@ -26,6 +26,8 @@ export interface LifecyclePanelState {
   retentionPolicy: "8 segments";
   resetDetected: boolean;
   resetMessage: string | null;
+  /** true when the reset/restore check could not be completed (storage or metadata unreadable): resetDetected=false is then NOT a finding. */
+  resetCheckIncomplete?: boolean;
 }
 
 /**
@@ -66,6 +68,8 @@ export async function buildLifecyclePanelState(
   let oldestSegmentRetained: string | null = null;
   let resetDetected = false;
   let resetMessage: string | null = null;
+  let resetCheckIncomplete = false;
+  const incomplete = (): void => { resetCheckIncomplete = true; if (!resetDetected && resetMessage === null) resetMessage = 'Reset check could not be completed (ledger metadata or head unreadable); no reset was ruled out.'; };
 
   try {
     const metaData = await kvs.get(metaKey);
@@ -82,6 +86,7 @@ export async function buildLifecyclePanelState(
         }
       } catch (err) {
         console.error(`[lifecyclePanel] Head check failed: ${err}`);
+        incomplete();
       }
     } else {
       // Meta exists - parse and check
@@ -120,15 +125,18 @@ export async function buildLifecyclePanelState(
                 "Ledger indicates no retained segments, but head block exists. This indicates a retention policy reset or restore.";
             }
           } catch (err) {
-            // Head check error - no reset detected just from missing segments
+            // Head check error: the reset check is incomplete, which is reported (not read as 'no reset')
+            incomplete();
           }
         }
       } catch (parseErr) {
         console.error(`[lifecyclePanel] Meta parse error: ${parseErr}`);
+        incomplete();
       }
     }
   } catch (err) {
     console.error(`[lifecyclePanel] Meta read error: ${err}`);
+    incomplete();
   }
 
   return {
@@ -139,5 +147,6 @@ export async function buildLifecyclePanelState(
     retentionPolicy: "8 segments",
     resetDetected,
     resetMessage,
+    resetCheckIncomplete,
   };
 }
