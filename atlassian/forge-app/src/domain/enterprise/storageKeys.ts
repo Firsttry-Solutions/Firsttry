@@ -16,6 +16,7 @@ import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS } from './legacyStorageFamilies';
 export { KVS_VALUE_BUDGET_BYTES } from './valueBudget';
 import { KVS_VALUE_BUDGET_BYTES } from './valueBudget';
 
+import { evidenceRawTtl } from './evidenceTtl';
 export const KEY_NAMESPACE = 'ft:gov:v1:';
 export const KVS_KEY_MAX_LENGTH = 500;
 export const MAX_KVS_TTL_DAYS = 365;
@@ -74,6 +75,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
 export const ttlFor = (id: KeyFamilyId): { unit: 'DAYS'; value: number } => {
   const f = KEY_FAMILIES[id];
   if (!f) throw new Error('KEY_FAMILY_UNKNOWN');
+  if (id === 'DATASET_CHUNK' || id === 'RUN_CHECKPOINT') return evidenceRawTtl();   // R77: raw evidence follows the customer's retention setting (default 90); every other RAW_90D family (working data) stays 90
   if (f.ttlClass === NO_EXPIRY_CLASS) throw new Error('KEY_FAMILY_HAS_NO_TTL');
   return TTL_CLASSES[f.ttlClass];
 };
@@ -114,7 +116,7 @@ export const templateKey = (recordId: string): string => { const id = part(recor
 export const entitlementObservationKey = (): string => finish(`${KEY_FAMILIES.ENTITLEMENT_OBSERVATION.prefix}state`);
 /** Logical key of a collection job record in the ftjob entity; the job id is the run id (8 to 64 characters). */
 export const jobEntityKey = (jobId: string): string => { const id = part(jobId); if (id.length < 8 || id.length > 64) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.JOB_ENTITY.prefix}${id}`); };
-export const CONTROL_RECORD_NAMES = ['installation', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret'] as const;
+export const CONTROL_RECORD_NAMES = ['installation', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret', 'evidret'] as const;
 export type ControlRecordName = typeof CONTROL_RECORD_NAMES[number];
 /** Logical key of an installation control record in the ftjob entity. */
 export const controlRecordKey = (name: ControlRecordName): string => { if (!(CONTROL_RECORD_NAMES as readonly string[]).includes(name)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.CONTROL_RECORD.prefix}${name}`); };

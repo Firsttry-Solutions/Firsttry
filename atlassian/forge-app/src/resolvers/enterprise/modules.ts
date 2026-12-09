@@ -26,6 +26,7 @@ import { governanceViewsModule } from './modules/governanceViews';
 import { auditorAccessModule } from './modules/auditorAccess';
 import { roleAdminModule } from './modules/roleAdmin';
 import { auditRetentionModule } from './modules/auditRetention';
+import { evidenceRetentionModule } from './modules/evidenceRetention';
 import { signingKeysModule } from './modules/signingKeys';
 
 const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
@@ -55,4 +56,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, changesSinceReviewModule, accessIntelligenceModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, signingKeysModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, changesSinceReviewModule, accessIntelligenceModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule].map(declareWiring));

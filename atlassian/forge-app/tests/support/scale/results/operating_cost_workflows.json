@@ -5,16 +5,17 @@
   "product_small": {
    "collectionAsync900s": {
     "status": "COMPLETED",
-    "virtualInvocationMs": 5615,
+    "virtualInvocationMs": 5635,
     "responseBytes": 790,
-    "kvsReads": 10,
+    "kvsReads": 11,
     "kvsWrites": 5,
     "bytesRead": 49159,
-    "bytesWritten": 53868,
+    "bytesWritten": 53732,
     "jiraCalls": 202,
     "jiraPoints": 1571,
     "queuePushes": 0,
     "opsByKind": {
+     "entityGet": 1,
      "get": 8,
      "entitySet": 1,
      "query": 2,
@@ -22,15 +23,15 @@
      "transact": 2
     },
     "largestValueBytes": 49159,
-    "wallMs": 50
+    "wallMs": 56
    },
    "dashboardRead": {
     "status": "COMPLETED",
     "virtualInvocationMs": 290,
-    "responseBytes": 20792,
+    "responseBytes": 20615,
     "kvsReads": 7,
     "kvsWrites": 0,
-    "bytesRead": 55328,
+    "bytesRead": 55124,
     "bytesWritten": 0,
     "jiraCalls": 1,
     "jiraPoints": 2,
@@ -48,7 +49,7 @@
     "responseBytes": 309397,
     "kvsReads": 3,
     "kvsWrites": 0,
-    "bytesRead": 99910,
+    "bytesRead": 99842,
     "bytesWritten": 0,
     "jiraCalls": 1,
     "jiraPoints": 2,
@@ -57,7 +58,7 @@
      "get": 3
     },
     "largestValueBytes": 49159,
-    "wallMs": 10
+    "wallMs": 13
    },
    "collectionAsUi25s": {
     "status": "COMPLETED",
@@ -65,7 +66,7 @@
     "kvsReads": 10,
     "kvsWrites": 5,
     "bytesRead": 49159,
-    "bytesWritten": 53868,
+    "bytesWritten": 53732,
     "jiraCalls": 202,
     "jiraPoints": 1571,
     "queuePushes": 0,
@@ -77,7 +78,7 @@
      "transact": 2
     },
     "largestValueBytes": 49159,
-    "wallMs": 18
+    "wallMs": 32
    },
    "storedSnapshotBytes": 49211
   },
@@ -89,7 +90,7 @@
     "kvsReads": 10,
     "kvsWrites": 5,
     "bytesRead": 42894,
-    "bytesWritten": 46882,
+    "bytesWritten": 46746,
     "jiraCalls": 1036,
     "jiraPoints": 13723,
     "queuePushes": 0,
@@ -101,15 +102,15 @@
      "transact": 2
     },
     "largestValueBytes": 42894,
-    "wallMs": 34
+    "wallMs": 49
    },
    "dashboardRead": {
     "status": "COMPLETED",
     "virtualInvocationMs": 290,
-    "responseBytes": 10695,
+    "responseBytes": 10518,
     "kvsReads": 7,
     "kvsWrites": 0,
-    "bytesRead": 48103,
+    "bytesRead": 47899,
     "bytesWritten": 0,
     "jiraCalls": 1,
     "jiraPoints": 2,
@@ -119,7 +120,7 @@
      "query": 1
     },
     "largestValueBytes": 42894,
-    "wallMs": 2
+    "wallMs": 3
    },
    "exportPack": {
     "status": "COMPLETED",
@@ -127,7 +128,7 @@
     "responseBytes": 278773,
     "kvsReads": 3,
     "kvsWrites": 0,
-    "bytesRead": 87141,
+    "bytesRead": 87073,
     "bytesWritten": 0,
     "jiraCalls": 1,
     "jiraPoints": 2,
@@ -136,7 +137,7 @@
      "get": 3
     },
     "largestValueBytes": 42894,
-    "wallMs": 7
+    "wallMs": 12
    },
    "collectionAsUi25s": {
     "status": "COMPLETED",
@@ -144,7 +145,7 @@
     "kvsReads": 10,
     "kvsWrites": 5,
     "bytesRead": 42894,
-    "bytesWritten": 46882,
+    "bytesWritten": 46746,
     "jiraCalls": 1036,
     "jiraPoints": 13723,
     "queuePushes": 0,
@@ -156,7 +157,7 @@
      "transact": 2
     },
     "largestValueBytes": 42894,
-    "wallMs": 30
+    "wallMs": 44
    },
    "storedSnapshotBytes": 42946
   },
@@ -180,13 +181,13 @@
      "transact": 2
     },
     "largestValueBytes": 419,
-    "wallMs": 181
+    "wallMs": 314
    },
    "dashboardRead": {
     "status": "COMPLETED",
-    "virtualInvocationMs": 60,
+    "virtualInvocationMs": 80,
     "responseBytes": 463,
-    "kvsReads": 2,
+    "kvsReads": 3,
     "kvsWrites": 1,
     "bytesRead": 0,
     "bytesWritten": 26,
@@ -194,17 +195,18 @@
     "jiraPoints": 0,
     "queuePushes": 0,
     "opsByKind": {
+     "entityGet": 1,
      "get": 2,
      "set": 1
     },
     "largestValueBytes": 419,
-    "wallMs": 1
+    "wallMs": 2
    },
    "exportPack": null,
    "collectionAsUi25s": {
     "status": "KILLED_TIMEOUT",
     "virtualInvocationMs": 25000,
-    "kvsReads": 2,
+    "kvsReads": 3,
     "kvsWrites": 1,
     "bytesRead": 0,
     "bytesWritten": 132,
@@ -212,11 +214,12 @@
     "jiraPoints": 14386,
     "queuePushes": 0,
     "opsByKind": {
+     "entityGet": 1,
      "get": 2,
      "entitySet": 1
     },
     "largestValueBytes": 0,
-    "wallMs": 27
+    "wallMs": 29
    },
    "storedSnapshotBytes": null
   },
@@ -233,7 +236,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 13001,
-    "wallMs": 14
+    "wallMs": 23
    },
    "page2Unlinked": {
     "visibleRows": 8,
@@ -246,7 +249,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12791,
-    "wallMs": 10
+    "wallMs": 7
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -282,7 +285,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 13006,
-    "wallMs": 20
+    "wallMs": 22
    },
    "page2Unlinked": {
     "visibleRows": 8,
@@ -295,7 +298,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12796,
-    "wallMs": 18
+    "wallMs": 23
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -315,7 +318,7 @@
     "jiraDirectReads": 8,
     "jiraProjectKey": 0,
     "responseBytes": 14377,
-    "wallMs": 15
+    "wallMs": 23
    }
   },
   "remediationList_990": {
@@ -331,7 +334,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 13006,
-    "wallMs": 46
+    "wallMs": 55
    },
    "page2Unlinked": {
     "visibleRows": 8,
@@ -344,7 +347,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12796,
-    "wallMs": 47
+    "wallMs": 63
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -364,7 +367,7 @@
     "jiraDirectReads": 8,
     "jiraProjectKey": 0,
     "responseBytes": 14377,
-    "wallMs": 39
+    "wallMs": 42
    }
   }
  }

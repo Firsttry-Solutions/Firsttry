@@ -87,6 +87,7 @@ import { isJiraAdmin, forbiddenResult, ADMIN_REQUIRED_MESSAGE } from './security
 import { registerEnterpriseModules, runWithMandatoryAudit } from './resolvers/enterprise/registry';
 import { normalizeInstallation } from './domain/enterprise/assurance/authorize';
 import { randomUUID } from 'node:crypto';
+import { primeEvidenceRetention } from './infra/enterprise/evidenceRetentionForge';
 import { ENTERPRISE_MODULES } from './resolvers/enterprise/modules';
 import { createForgeEnterpriseDeps } from './infra/enterprise/deps';
 import { forgePorts } from './infra/enterprise/forgeRuntime';
@@ -117,9 +118,15 @@ const resolver = new Resolver();
 // no resolver can throw to the UI. Emits [FT_PROOF_BACKEND_RESOLVER_ERR]
 // on any escape and returns a customer-safe error envelope.
 // ============================================================================
+/** R77: primes the raw-evidence retention for this invocation, only when the request carries a valid installation context (no tenant storage is touched without one). Never throws; default 90. */
+async function primeFor(req: any): Promise<void> {
+  if (normalizeInstallation(req?.context?.cloudId) !== null || normalizeInstallation(req?.context?.installContext) !== null) await primeEvidenceRetention();
+}
+
 function safeResolver(name: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
   return async (req: any) => {
     try {
+      await primeFor(req);
       return await handler(req);
     } catch (err: any) {
       const errMsg = err instanceof Error ? err.message : String(err);

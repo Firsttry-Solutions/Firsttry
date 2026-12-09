@@ -8,6 +8,7 @@
  * No scheduled job is used: expired legacy records are purged opportunistically at the end of a successful collection.
  */
 import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
+import { evidenceRawMs, evidenceRawTtl } from '../domain/enterprise/evidenceTtl';
 
 export const RETENTION_DAYS = 90;
 export const HISTORY_MAX = 100;
@@ -16,6 +17,9 @@ const SNAPSHOT_KEY_RE = /^ft:snapshot:governance:(\d+)$/;
 const DAY_MS = 86_400_000;
 export const RETENTION_MS = RETENTION_DAYS * DAY_MS;
 export const RETENTION_TTL = { unit: 'DAYS' as const, value: RETENTION_DAYS };
+/** R77: the ENFORCED window (the customer's setting, default = the constants above). */
+export const retentionMs = (): number => evidenceRawMs();
+export const retentionTtl = (): { unit: 'DAYS'; value: number } => evidenceRawTtl();
 
 /** Creation time encoded in a governance snapshot key, or null for any other key. */
 export function snapshotCreatedMs(key: string): number | null {
@@ -26,12 +30,12 @@ export function snapshotCreatedMs(key: string): number | null {
 }
 
 export function isPastRetention(createdMs: number, nowMs: number = Date.now()): boolean {
-  return nowMs - createdMs >= RETENTION_MS;
+  return nowMs - createdMs >= retentionMs();
 }
 
 /** Write a value that expires 90 days after this write. */
 export async function setWithRetention<T>(key: string, value: T): Promise<void> {
-  await kvs.set(key, value, { ttl: RETENTION_TTL });
+  await kvs.set(key, value, { ttl: retentionTtl() });
 }
 
 /**
@@ -41,7 +45,7 @@ export async function setWithRetention<T>(key: string, value: T): Promise<void> 
 export async function commitWithRetention(items: Array<[string, unknown]>): Promise<void> {
   if (items.length === 0 || items.length > 25) throw new Error('commitWithRetention: 1 to 25 records per transaction');
   let tx = kvs.transact();
-  for (const [key, value] of items) tx = tx.set(key, value, undefined, { ttl: RETENTION_TTL });
+  for (const [key, value] of items) tx = tx.set(key, value, undefined, { ttl: retentionTtl() });
   await tx.execute();
 }
 

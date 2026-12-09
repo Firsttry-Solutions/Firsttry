@@ -27,7 +27,7 @@ import { isAlreadyExists, DELETE_JOB_KEY } from '../infra/kvlock';
 import * as crypto from 'crypto';
 import { canonicalStringify } from '../utils/canonicalJson';
 import { SnapshotPayload, validateSnapshotPayload } from './snapshotSchema';
-import { RETENTION_MS, RETENTION_DAYS } from '../infra/retention';
+import { RETENTION_MS, retentionMs, retentionTtl } from '../infra/retention';
 
 /** Forge storage key for the hash chain */
 // AUDIT-ALLOWLIST FT-ALW-05-018
@@ -114,7 +114,6 @@ function sha256Text(input: string): string {
 export const CHAIN_ENTRY_PREFIX = 'ft:chain:v2:e:' as const;
 export const CHAIN_HEAD_KEY = 'ft:chain:v2:head' as const;
 export const chainEntryKey = (index: number): string => `${CHAIN_ENTRY_PREFIX}${String(index).padStart(10, '0')}`;
-const CHAIN_TTL = { unit: 'DAYS' as const, value: RETENTION_DAYS };
 const CHAIN_MAX_PAGES = 40;
 const APPEND_ATTEMPTS = 5;
 
@@ -124,7 +123,7 @@ function isLiveEntry(e: any, expireTime: string | undefined, nowMs: number): boo
   if (!e || typeof e.chainIndex !== 'number' || typeof e.chainHash !== 'string') return false;
   if (typeof expireTime === 'string') { const t = Date.parse(expireTime); if (Number.isFinite(t) && t <= nowMs) return false; }
   const at = Date.parse(e.appendedUtc);
-  return !(Number.isFinite(at) && nowMs - at >= RETENTION_MS);
+  return !(Number.isFinite(at) && nowMs - at >= retentionMs());
 }
 
 /** Live (unexpired) chain entries in index order. Expired entries are excluded even before Atlassian physically deletes them. */
@@ -169,11 +168,11 @@ async function migrateLegacyChain(nowMs: number): Promise<void> {
   if (!Array.isArray(legacy.chain)) throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] legacy chain record is malformed; it was not migrated and was not deleted');
   const retained = (legacy.chain as SnapshotHashChain[]).filter((e) => {
     const ageMs = nowMs - Date.parse(e.appendedUtc);
-    return Number.isFinite(ageMs) && ageMs < RETENTION_MS;
+    return Number.isFinite(ageMs) && ageMs < retentionMs();
   });
   const same = (x: any, e: SnapshotHashChain) => !!x && x.chainIndex === e.chainIndex && x.chainHash === e.chainHash && x.previousHash === e.previousHash && x.snapshotHash === e.snapshotHash;
   for (const e of retained) {
-    const remainingSeconds = Math.max(60, Math.floor((RETENTION_MS - (nowMs - Date.parse(e.appendedUtc))) / 1000));
+    const remainingSeconds = Math.max(60, Math.floor((retentionMs() - (nowMs - Date.parse(e.appendedUtc))) / 1000));
     try {
       await kvs.set(chainEntryKey(e.chainIndex), e, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'SECONDS', value: remainingSeconds } });
     } catch (err: any) {
@@ -184,7 +183,7 @@ async function migrateLegacyChain(nowMs: number): Promise<void> {
   if (retained.length > 0) {
     const last = retained[retained.length - 1];
     try {
-      await kvs.set(CHAIN_HEAD_KEY, { lastIndex: last.chainIndex, lastHash: last.chainHash }, { keyPolicy: 'FAIL_IF_EXISTS', ttl: CHAIN_TTL });
+      await kvs.set(CHAIN_HEAD_KEY, { lastIndex: last.chainIndex, lastHash: last.chainHash }, { keyPolicy: 'FAIL_IF_EXISTS', ttl: retentionTtl() });
     } catch (err: any) {
       if (!isAlreadyExists(err)) throw err;   // a head written meanwhile by a concurrent append is kept
     }
@@ -290,7 +289,7 @@ export async function appendToChain(
     }
     if (status === 'INCOMPLETE_APPEND_RECOVERABLE' && last) {
       // Complete the interrupted append: the entry links to the persisted head (or is the first entry), so the head is advanced to it.
-      await kvs.set(CHAIN_HEAD_KEY, { lastIndex: last.chainIndex, lastHash: last.chainHash }, { ttl: CHAIN_TTL });
+      await kvs.set(CHAIN_HEAD_KEY, { lastIndex: last.chainIndex, lastHash: last.chainHash }, { ttl: retentionTtl() });
     }
     const lastIndex = last ? last.chainIndex : head ? head.lastIndex : -1;
     const previousHash = last ? last.chainHash : head ? head.lastHash : GENESIS_HASH;
@@ -309,22 +308,22 @@ export async function appendToChain(
     };
     try {
       // Atomic claim of the next index: exactly one concurrent appender can create this record.
-      await kvs.set(chainEntryKey(newChainIndex), newEntry, { keyPolicy: 'FAIL_IF_EXISTS', ttl: CHAIN_TTL });
+      await kvs.set(chainEntryKey(newChainIndex), newEntry, { keyPolicy: 'FAIL_IF_EXISTS', ttl: retentionTtl() });
     } catch (claimErr: any) {
       if (!isAlreadyExists(claimErr)) throw claimErr;   // network, quota, permission: fail closed, do not treat as a lost race
       // Lost a race, or a previous append wrote its entry but not the head. A record past its expiry that has not been physically deleted
       // yet is replaced; otherwise the loop re-reads and tries the next index.
       const r: any = await kvs.get<SnapshotHashChain>(chainEntryKey(newChainIndex), { metadataFields: [MetadataField.EXPIRE_TIME] });
       if (r && !isLiveEntry(r.value, r.expireTime, nowMs)) {
-        await kvs.set(chainEntryKey(newChainIndex), newEntry, { keyPolicy: 'OVERRIDE', ttl: CHAIN_TTL });
+        await kvs.set(chainEntryKey(newChainIndex), newEntry, { keyPolicy: 'OVERRIDE', ttl: retentionTtl() });
       } else {
         if (r && r.value && typeof r.value.chainHash === 'string' && r.value.previousHash === previousHash && !head) {
-          await kvs.set(CHAIN_HEAD_KEY, { lastIndex: r.value.chainIndex, lastHash: r.value.chainHash }, { ttl: CHAIN_TTL });
+          await kvs.set(CHAIN_HEAD_KEY, { lastIndex: r.value.chainIndex, lastHash: r.value.chainHash }, { ttl: retentionTtl() });
         }
         continue;
       }
     }
-    await kvs.set(CHAIN_HEAD_KEY, { lastIndex: newChainIndex, lastHash: chainHash }, { ttl: CHAIN_TTL });
+    await kvs.set(CHAIN_HEAD_KEY, { lastIndex: newChainIndex, lastHash: chainHash }, { ttl: retentionTtl() });
     return newEntry;
   }
   throw new Error('[FT_ECL_ENGINE:HASH_CHAIN_V1] FAIL-CLOSED: could not claim the next chain index after repeated conflicts');
@@ -382,7 +381,7 @@ export async function listLiveChainEntries(nowMs: number = Date.now()): Promise<
  */
 export async function repairChainHead(nowMs: number = Date.now()): Promise<ChainReconciliation | 'EMPTY'> {
   const { status, last } = await loadReconciled(nowMs);
-  if (status === 'INCOMPLETE_APPEND_RECOVERABLE' && last) await kvs.set(CHAIN_HEAD_KEY, { lastIndex: last.chainIndex, lastHash: last.chainHash }, { ttl: CHAIN_TTL });
+  if (status === 'INCOMPLETE_APPEND_RECOVERABLE' && last) await kvs.set(CHAIN_HEAD_KEY, { lastIndex: last.chainIndex, lastHash: last.chainHash }, { ttl: retentionTtl() });
   return status;
 }
 

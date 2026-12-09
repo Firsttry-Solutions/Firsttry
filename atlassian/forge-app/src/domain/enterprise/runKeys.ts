@@ -13,6 +13,7 @@
  *  planRetentionSweep                    expiry by class from an injected time: raw 90 days (chunks, checkpoints, legacy snapshots), audit period <= 365 days.
  * Legacy single-value snapshots are enumerated for deletion and retention through their existing prefixes; nothing here (or anywhere) migrates them.
  */
+import { evidenceRawDays } from './evidenceTtl';
 import { LIST_PAGE_SIZE, isRateLimited, retryAfterOf, type Fence, type KvStore } from './kvPort';
 import { RECORD_KINDS } from './governanceRecord';
 import { deriveDatasetId } from './shardedEvidence';
@@ -240,7 +241,7 @@ export async function planRetentionSweep(kv: KvStore, nowMs: number, policy: Ret
   const auditDays = policy.auditDays ?? TTL_CLASSES.AUDIT_PERIOD_MAX_365D.value;
   if (!Number.isInteger(auditDays) || auditDays < 1) return { status: 'REFUSED', code: 'INPUT_INVALID', details: ['AUDIT_DAYS_INVALID'] };
   if (auditDays > TTL_CLASSES.AUDIT_PERIOD_MAX_365D.value) return { status: 'REFUSED', code: 'AUDIT_DAYS_EXCEEDS_KVS_TTL', details: [] };
-  const rawDays = TTL_CLASSES.RAW_90D.value;
+  const rawDays = evidenceRawDays();
   const scan = new Scan(kv, norm(opts));
   const runs: Array<{ runId: string; expired: 'RAW' | 'AUDIT'; keys: string[] }> = []; const covered = new Set<string>();
   for (const jk of await scan.keys(KEY_FAMILIES.JOB_STATE.prefix)) {

@@ -378,11 +378,15 @@
         "keyCount": 1
       },
       {
+        "name": "evidence-retention",
+        "keyCount": 1
+      },
+      {
         "name": "signing-keys",
         "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 120,
+    "enterpriseKeyCount": 121,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -489,6 +493,7 @@
       "ft_declinePolicyUpgrade_v1",
       "ft_diffInventory_v1",
       "ft_downloadBriefing_v1",
+      "ft_evidenceRetention_v1",
       "ft_exportAccessIntelligence_v1",
       "ft_exportInventorySnapshot_v1",
       "ft_exportOpen_v1",
@@ -602,10 +607,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 208,
+      "srcDomainFiles": 211,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 482,
+    "bundleSize": 489,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
