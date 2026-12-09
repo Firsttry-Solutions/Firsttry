@@ -1,3 +1,4 @@
+import { attributionRig } from '../support/attributionRig.mts';
 import { derivePseudonym, NO_ACTOR, type ActorRef } from '../../src/domain/enterprise/actorRef';
 import { createCampaignService, type DecisionSummaryProvider } from '../../src/domain/enterprise/campaigns/service';
 import { createHmac } from 'crypto';
@@ -79,8 +80,9 @@ export class StubDecisions implements DecisionSummaryProvider {
 export function newWorld() {
   const kv = new CampaignKvDouble(), clock = new TestClock(), decisions = new StubDecisions();
   fixtureClock.nowMs = () => clock.nowMs();
-  const svc = createCampaignService({ kv, clock, decisions, verifier: VERIFIER, identityPersistence: true });
-  return { kv, clock, decisions, svc };
+  const rig = attributionRig();   // R77 FPRINT: person references need the keyed attribution provider; the service refuses to write legacy unkeyed v1
+  const svc = createCampaignService({ kv, clock, decisions, verifier: VERIFIER, identityPersistence: true, attribution: rig.writer });
+  return { kv, clock, decisions, svc, rig };
 }
 export type World = ReturnType<typeof newWorld>;
 

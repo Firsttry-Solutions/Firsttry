@@ -26,6 +26,7 @@ async function erasedWorld() {
   const as = (key: string, payload: Record<string, unknown>, name = 'admin') => { a.transport.script = 'ADMIN'; return a.call(key, payload, w.who(name)); };
   const asg = await as('ft_campAssign_v1', { campaignId: w.campaignId, requestId: 'assign-request-0099', assignments: [{ itemId: w.itemId, assignee: { kind: 'ACTOR', accountId: 'SYN_admin2' }, expectedSeq: 1 }] });
   if (!asg.ok) throw new Error('assign ' + JSON.stringify(asg));
+  a.loseKeyedProvider();   // R77: the stored assignee is the legacy plain form and the keyed provider is gone: the documented legacy-residual scenario
   const decision = { reviewItemId: w.itemId, findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10001', outcome: 'ACCEPT_RISK', justification: 'Documented business need until the migration finishes.', expectedEvidenceContentHash: w.base.canonicalHash, proposedExpiresAtUtc: iso(a.rt.ports.clock.nowMs() + 60 * DAY), expectedHeadVersion: 0, idempotencyKey: 'idem-fixed-0001' };
   const d = await as('ft_recordDecision_v1', decision, 'admin2'); if (!d.ok) throw new Error('decision ' + JSON.stringify(d));
   const gs = a.governance as InMemoryGovernanceStore; const kvs = a.rt.world.kvs;

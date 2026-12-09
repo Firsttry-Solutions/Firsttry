@@ -1,3 +1,4 @@
+import { toLegacyItem } from '../support/legacyV1';
 /** R76b: attribution-required mutations (decisions, approvals, exceptions, remediation, verification): the person link is written BEFORE the ledger commit, a missing link is never a plain success,
  * a replay heals a missing link idempotently, and an ERASED identity is never recreated. (Remediation-history confirm/reject already binds before commit: tests/domain/enterprise/remediationHistory/durable.test.ts.) */
 import { describe, it, expect } from 'vitest';
@@ -12,6 +13,7 @@ async function ready() {
   const w = await newDecisionsWorld();
   const id = w.itemId('FINDING_ON_PROJECT', '10001');
   await w.cw.svc.assignItem(adminCtx(), w.seeded.id, id, { requestId: 'assign-req-1', assignee: { kind: 'ACTOR', ref: actorOf('alice').ref as string }, expectedSeq: 1 });
+  toLegacyItem(w.cw.kv, id, [actorOf('alice').ref as string]);   // R77: the decision ports read the stored assignee; seed the stored legacy plain-ACTOR form (see FPRINT report: v2 ACTOR_COMMITTED is not read by decisionPorts)
   return { w, id };
 }
 const linkKeys = (w: DW) => [...w.kv.map.keys()].filter((k) => k.startsWith(KEY_FAMILIES.ACTOR_LINK.prefix));

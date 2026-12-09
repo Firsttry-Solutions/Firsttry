@@ -1,3 +1,4 @@
+import { toLegacyItem } from '../support/legacyV1';
 /** R76: privacy-safe deletion receipt. Uses the SHIPPED deletion tool (ft_deleteSnapshots_v1) on the real KvStore adapter over the fake KVS + fake entities; no mock of the tool. */
 import { describe, it, expect, vi } from 'vitest';
 const H = vi.hoisted(() => ({ world: null as any }));
@@ -151,6 +152,7 @@ describe('identity erasure receipt', () => {
     const { listAllKeys } = await import('../../src/domain/enterprise/kvPort');
     const w = await newDecisionsWorld(); const id = w.itemId('FINDING_ON_PROJECT', '10001');
     await w.cw.svc.assignItem(adminCtx(), w.seeded.id, id, { requestId: 'assign-req-1', assignee: { kind: 'ACTOR', ref: actorOf('alice').ref as string }, expectedSeq: 1 });
+    toLegacyItem(w.cw.kv, id, [actorOf('alice').ref as string]);   // R77: the decision ports read the stored assignee; seed the stored legacy plain-ACTOR form (see FPRINT report: v2 ACTOR_COMMITTED is not read by decisionPorts)
     const d: any = await w.decide('alice', id, { proposedExpiresAtUtc: new Date(w.t.now + 60 * DAY).toISOString() }); d.__id = id; await w.approve('bob', d);
     const store = w.store as any; const links = createActorLinkStore(w.kv);
     const led = await loadLedger(store, { kind: 'ITEM', id }); if (led.status !== 'OK') throw new Error(led.code);

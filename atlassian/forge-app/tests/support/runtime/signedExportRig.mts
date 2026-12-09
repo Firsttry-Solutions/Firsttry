@@ -28,6 +28,7 @@ export async function seedExportWorld(tag: string, name: string, opts: { signedE
   const item = items.find((i) => i.itemType === 'FINDING_ON_PROJECT' && i.evidenceSupport.findingId === 'PUBLIC_PROJECT_ACCESS'); expect(item).toBeTruthy();
   const itemId = item.itemId as string, projectId = item.projectId as string;
   expect(await a.call('ft_campAssign_v1', { campaignId, requestId: `${tag}-assign-8001`, assignments: [{ itemId, assignee: { kind: 'ACTOR', accountId: 'SYN_reviewer' }, expectedSeq: 1 }] }, who('admin'))).toMatchObject({ ok: true });
+  a.loseKeyedProvider();   // R77: legacy plain-ACTOR assignee stored, keyed provider unavailable afterwards (the documented legacy-residual scenario of the erasure/export suites)
   const versions = new Map<string, number>(); let n = 0;
   const g = async (key: string, who_: string, payload: Record<string, unknown>) => { const body = { expectedHeadVersion: versions.get(itemId) ?? 0, idempotencyKey: `${tag}-${++n}-${key}`, ...payload }; const r = await a.call(key, body, who(who_)); if (r?.ok && r.data?.headVersion !== undefined) versions.set(itemId, r.data.headVersion); return r; };
   const base = { reviewItemId: itemId, findingId: 'PUBLIC_PROJECT_ACCESS', projectId, expectedEvidenceContentHash: cg.data.evidence.contentHash };
