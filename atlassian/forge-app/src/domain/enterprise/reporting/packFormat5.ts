@@ -50,6 +50,8 @@ export const datasetChunkPath = (kind: DatasetKind, index: number): string => `d
 
 export const INTEGRITY_STATEMENT_V6 = 'Integrity and internal consistency, plus a signed coverage manifest whose authenticity depends on an independently obtained key fingerprint. A signature does not prove source completeness, Jira data accuracy, or any regulatory or compliance status.';
 export const MANIFEST_NOTE_V6 = 'Signed coverage manifest (see coverage-signature.json). Authenticity requires an independently trusted key fingerprint; completeness of the source collection is not established by the signature.';
+export const INTEGRITY_STATEMENT_V6_UNSIGNED = 'Integrity and internal consistency, with a declared-coverage manifest. This pack is unsigned (coverage-signature.json states the reason): it does not prove who produced it, that FirstTry produced it, source completeness, Jira data accuracy, or any regulatory or compliance status.';
+export const MANIFEST_NOTE_V6_UNSIGNED = 'Declared-coverage manifest, UNSIGNED (see coverage-signature.json). Verifies integrity and internal consistency only; does not prove origin or source completeness.';
 export const INTEGRITY_STATEMENT = 'Integrity and internal consistency only. This pack is unsigned. It does not prove who produced it, that FirstTry produced it, that Jira data is unchanged since collection, or any regulatory or compliance status.';
 export const MANIFEST_INTEGRITY_NOTE = 'Unsigned. Verifies integrity and internal consistency only; does not prove origin.';
 export const LIMITATION_IDS = Object.freeze({
@@ -305,7 +307,7 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
     chainLink: e.chainLink === null ? null : { chainIndex: e.chainLink.chainIndex, entryHash: e.chainLink.entryHash, runContentSha256: runContentHashOf(datasets) },
     ...(e.chainSegment ? { chainSegment: { entries: e.chainSegment.entries.map((x) => ({ chainIndex: x.chainIndex, previousHash: x.previousHash, snapshotHash: x.snapshotHash, chainHash: x.chainHash, ...(x.snapshotPayload !== undefined ? { snapshotPayload: cloneJson(x.snapshotPayload) } : {}) })), declaredHeadIndex: e.chainSegment.declaredHeadIndex, declaredHeadHash: e.chainSegment.declaredHeadHash, declaredCount: e.chainSegment.declaredCount, startsAtGenesis: e.chainSegment.startsAtGenesis, genesisPreviousHash: GENESIS_PREVIOUS_HASH } } : {}),
     actorLabelCount: count(),
-    integrity: { authorship: 'NOT_ATTESTED', claims: 'INTEGRITY_AND_INTERNAL_CONSISTENCY_ONLY', hashAlgorithm: 'SHA-256', canonicalisation: 'JSON, object keys sorted, no whitespace', statement: input.coverage ? INTEGRITY_STATEMENT_V6 : INTEGRITY_STATEMENT },
+    integrity: { authorship: 'NOT_ATTESTED', claims: 'INTEGRITY_AND_INTERNAL_CONSISTENCY_ONLY', hashAlgorithm: 'SHA-256', canonicalisation: 'JSON, object keys sorted, no whitespace', statement: input.coverage ? (input.coverage.sign ? INTEGRITY_STATEMENT_V6 : INTEGRITY_STATEMENT_V6_UNSIGNED) : INTEGRITY_STATEMENT },
   };
   if (!isJsonSafe(section)) return fail('ENTERPRISE_SECTION_NOT_JSON_SAFE');
   return { ok: true, value: section };
@@ -321,6 +323,13 @@ export const READMEV6_ADDENDUM = [
   'The verifier reports separately: FILE_INTEGRITY, CHAIN_INTEGRITY, AUTHENTICITY, DECLARED_COVERAGE, SOURCE_COMPLETENESS (always NOT_ESTABLISHED_BY_SIGNATURE), ATTRIBUTION, FRESHNESS.',
   'AUTHENTICITY is UNVERIFIED_KEY_PROVENANCE unless you supply a key fingerprint you obtained independently of this pack (--trusted-key-fingerprint). The key embedded in this pack proves nothing about who issued it.',
   'A signature does not prove that every source record was collected.',
+  ''].join('\n');
+
+/** Format 6 WITHOUT a signature (signing off or unavailable): says plainly that nothing is signed and what the declared coverage is (and is not). */
+export const READMEV6_ADDENDUM_UNSIGNED = [
+  'Format 6 adds coverage-manifest.json (every declared section PRESENT/ABSENT/UNKNOWN with count and digest, scope, pinned ledger heads, pending counts) and coverage-signature.json, which for THIS pack states UNSIGNED and the reason.',
+  'This pack carries no signature. The verifier reports AUTHENTICITY as NOT_SIGNED: nothing here proves who produced the pack. Integrity and internal consistency are checked; a file edit that contradicts the manifests is detected, but a deliberate rewrite that recomputes every digest and rewrites the manifests consistently is not.',
+  'DECLARED_COVERAGE checks that the pack matches what it declares; SOURCE_COMPLETENESS is always NOT_ESTABLISHED_BY_SIGNATURE (there is no signature, and a signature would not establish it either).',
   ''].join('\n');
 
 export function readmeTextV5(): string {
@@ -401,7 +410,7 @@ function planFromGate(input: PackV5Input, manifests: ChunkManifest[]): Validatio
   const section = sec.value;
   const enterpriseHash = sha256(packCanonicalJson(section));
   const body: Record<string, Buffer> = {
-    'README.txt': Buffer.from(input.coverage ? readmeTextV5().replace('This pack is unsigned.', 'See the format 6 addendum at the end for signing.') + '\n' + READMEV6_ADDENDUM : readmeTextV5(), 'utf8'),
+    'README.txt': Buffer.from(input.coverage ? (input.coverage.sign ? readmeTextV5().replace('This pack is unsigned.', 'See the format 6 addendum at the end for signing.') + '\n' + READMEV6_ADDENDUM : readmeTextV5() + '\n' + READMEV6_ADDENDUM_UNSIGNED) : readmeTextV5(), 'utf8'),
     'evidence.json': Buffer.from(JSON.stringify(evidence, null, 2) + '\n', 'utf8'),
     'report.pdf': renderReport(evidence, evidenceHash, reportExtra(section, enterpriseHash)),
     'enterprise.json': Buffer.from(JSON.stringify(section, null, 2) + '\n', 'utf8'),
@@ -435,7 +444,7 @@ function planFromGate(input: PackV5Input, manifests: ChunkManifest[]): Validatio
     runContentSha256: section.run.contentHash,
     datasets: section.datasets.map((d: any) => ({ kind: d.kind, datasetId: d.datasetId, datasetHash: d.datasetHash, manifestHash: d.manifestHash })),
     files: listed,
-    integrityNote: cov ? MANIFEST_NOTE_V6 : MANIFEST_INTEGRITY_NOTE,
+    integrityNote: cov ? (cov.sign ? MANIFEST_NOTE_V6 : MANIFEST_NOTE_V6_UNSIGNED) : MANIFEST_INTEGRITY_NOTE,
   };
   const files: Record<string, Buffer> = { ...body, 'manifest.json': Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8') };
   return { ok: true, value: { files, chunkFiles, manifest, evidenceHash, enterpriseHash, runContentHash: section.run.contentHash, datasetManifests: manifests } };
