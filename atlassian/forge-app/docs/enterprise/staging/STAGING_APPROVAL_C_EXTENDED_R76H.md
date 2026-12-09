@@ -73,8 +73,8 @@ On failure: stop; fix through a new SHA (this package is then void). Record warn
 **5.1 EXACT-COMMIT runs** (workflow runs whose head SHA is exactly `40a6fa8926783d8feae209d7e20ba296009d0c3c`; push events on `feature/track-c-r76h` and the evidence branch `release/track-c-40a6fa89`):
 | Workflow | Event | Result | Run |
 |---|---|---|---|
-| Marketplace Readiness Audit | push | **in_progress** | https://github.com/Firsttry-Solutions/Firsttry/actions/runs/48323741143 |
 | Marketplace Readiness Audit | push | **success** | https://github.com/Firsttry-Solutions/Firsttry/actions/runs/48314718304 |
+| Marketplace Readiness Audit | push | **success** | https://github.com/Firsttry-Solutions/Firsttry/actions/runs/48323741143 |
 | Reviewer Demo Guard | push | **success** | https://github.com/Firsttry-Solutions/Firsttry/actions/runs/48314705516 |
 
 **5.2 TREE-IDENTICAL runs** (draft evidence PR, never merged; head `7a741fe62af6529594a54eabb3c03600b6ae625c` is a merge-`-s ours` commit whose TREE is byte-identical to `40a6fa8926783d8feae209d7e20ba296009d0c3c`; these runs are evidence about the same tree, not the same commit; branch `verify/track-c-40a6fa89`, PR #51):
@@ -331,7 +331,7 @@ Rows become HOSTED_PROVEN only when filled from a real run at this exact SHA and
 - every item of section 2 "Not included", repeated by reference: no production, no billing, no customer/external installation change, no external communication, no spend beyond section 9, no new scopes beyond those named in this package, no merge or release, no LICENSE_OVERRIDE shim.
 
 ### 14.1 Exact-binding approval request (full digests; NOT SIGNED)
-**STATUS: CI NOT GREEN (see section 5), NOT READY FOR SIGNATURE.** Remaining: `forge lint` (owner login), the owner decision on the distribution Sharing setting, the major-upgrade consent decision, published test accounts and the staging signing key (section 4). Track C does not inherit any result of candidate 8c.
+**STATUS: CI GREEN (no failures; tree-identical PR runs all success; the exact-commit `CI Core` push run was not triggered and one duplicate Core push run on the verify head was cancelled: section 5.3), NOT READY FOR SIGNATURE.** Remaining: `forge lint` (owner login), the owner decision on the distribution Sharing setting, the major-upgrade consent decision, published test accounts and the staging signing key (section 4). Track C does not inherit any result of candidate 8c.
 | Field | Value |
 |---|---|
 | applicationSha | `40a6fa8926783d8feae209d7e20ba296009d0c3c` |
