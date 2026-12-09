@@ -1789,6 +1789,44 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   idc.appendChild(idcStatus);
   container.appendChild(idc);
 
+  // Privacy: audit-trail RETENTION (R76 AUDIT3). The effective retention and any truncation warning are computed and returned by the server; this module only builds DOM (handlers: governance/auditRetention.ts).
+  const art = document.createElement("details");
+  art.className = "l0-audit-retention";
+  art.style.cssText = "margin-top:16px;font-size:13px;";
+  const artSummary = document.createElement("summary");
+  artSummary.textContent = "Privacy: how long the audit log is kept";
+  art.appendChild(artSummary);
+  for (const [id, role] of [["ft-art-state", ""], ["ft-art-warning", "alert"]]) {
+    const p = document.createElement("p");
+    p.id = id; if (role) { p.setAttribute("role", role); p.hidden = true; } else p.textContent = "Loading the current setting...";
+    art.appendChild(p);
+  }
+  for (const [id, label, min, max] of [["ft-art-ttl", "Age limit (days, 30 to 365)", "30", "365"], ["ft-art-cap", "Event cap (1,000 to 20,000)", "1000", "20000"]]) {
+    const row = document.createElement("label");
+    row.appendChild(document.createTextNode(label + " "));
+    const inp = document.createElement("input");
+    inp.type = "number"; inp.id = id; inp.min = min; inp.max = max; inp.step = "1";
+    row.appendChild(inp); art.appendChild(row); art.appendChild(document.createElement("br"));
+  }
+  const artCost = document.createElement("p");
+  artCost.id = "ft-art-cost"; art.appendChild(artCost);
+  const artAckRow = document.createElement("label");
+  artAckRow.id = "ft-art-ack-row"; artAckRow.hidden = true;
+  const artAck = document.createElement("input");
+  artAck.type = "checkbox"; artAck.id = "ft-art-ack";
+  artAckRow.appendChild(artAck); artAckRow.appendChild(document.createTextNode(" I accept the projected storage and write cost of this increase."));
+  art.appendChild(artAckRow);
+  for (const [id, label] of [["ft-art-preview-btn", "Check the change"], ["ft-art-save-btn", "Save"]]) {
+    const b = document.createElement("button");
+    b.type = "button"; b.id = id; b.textContent = label; art.appendChild(b);
+  }
+  const artStatus = document.createElement("p");
+  artStatus.id = "ft-art-status";
+  artStatus.setAttribute("role", "status");
+  artStatus.setAttribute("aria-live", "polite");
+  art.appendChild(artStatus);
+  container.appendChild(art);
+
   // Support footer - always visible in all states
   const footer = document.createElement("div");
   footer.className = "l0-dashboard-footer";

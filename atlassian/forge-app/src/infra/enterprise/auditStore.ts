@@ -7,11 +7,12 @@ import { randomBytes } from 'node:crypto';
 import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import {
-  AUDIT_MAX_RECORDS, GENESIS_HASH, MAX_PAGE, auditEventId, buildEntry, coverageOf, parseEntry, parseHead, scopeDigestOf, validateAuditInput, verifyAuditChain,
+  GENESIS_HASH, MAX_PAGE, auditEventId, buildEntry, coverageOf, parseEntry, parseHead, scopeDigestOf, validateAuditInput, verifyAuditChain,
   type AuditAppendInput, type AuditAppendResult, type AuditHead, type AuditPage, type AuditPort, type AuditReader, type AuditRecordView, type ChainProblem,
 } from '../../domain/enterprise/auditEvent';
 import { bindAttribution, isTombstone, parseAttributionCell, verifyAttribution, type AttributionBinder } from '../../domain/enterprise/auditAttribution';
-import { AUDIT_LINK_PREFIX, AUDIT_PENDING_PREFIX, auditEventKey, auditHeadKey, auditLinkKey, auditMarkerKey, auditPendingKey } from '../../domain/enterprise/storageKeys';
+import { AUDIT_LINK_PREFIX, AUDIT_PENDING_PREFIX, auditEventKey, auditHeadKey, auditLinkKey, auditMarkerKey, auditPendingKey, auditStatsKey } from '../../domain/enterprise/storageKeys';
+import { AUDIT_CAP_MIN, AUDIT_RETENTION_DEFAULTS, AUDIT_TTL_DEFAULT_DAYS, AUDIT_TTL_MIN_DAYS, DAY_MS, parseRetentionStats, retentionView, trimAgeDays, validateRetentionSettings, type AuditRetentionSettings, type RetentionView } from '../../domain/enterprise/auditRetention';
 import { parseUtcIso } from '../../domain/enterprise/canonical';
 
 export interface AuditStorePorts {
@@ -20,22 +21,30 @@ export interface AuditStorePorts {
   readonly random?: (n: number) => Uint8Array; readonly nowMs: () => number;
   /** Hard cap of retained events (default AUDIT_MAX_RECORDS; tests lower it). */
   readonly maxRecords?: number;
+  /** R76 AUDIT3: the customer-configured retention (ttl days, cap). Absent / unreadable / invalid: the defaults (never an unbounded retention). */
+  readonly retention?: () => Promise<AuditRetentionSettings>;
   /** Test hook: runs inside append after the head was read and before the transaction (concurrency injection). Production: absent. */
   readonly beforeCommit?: () => Promise<void> | void;
 }
 export const AUDIT_PENDING_GRACE_MS = 15 * 60_000;
 export const AUDIT_TRIM_BATCH = 50;
+/** Trim rounds per maintenance run (each round is one head transaction + at most AUDIT_TRIM_BATCH events). */
+export const AUDIT_TRIM_ROUNDS = 10;
 export const AUDIT_RECONCILE_BATCH = 25;
 const ATTEMPTS = 8;
 const hex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 const GENESIS: AuditHead = Object.freeze({ v: 1, seq: 0, headHash: GENESIS_HASH, firstSeq: 1, baseHash: GENESIS_HASH, firstAtUtc: '1970-01-01T00:00:00.000Z', truncated: false, count: 0 });
 
-export interface PendingIntent { v: 1; class: 'MANDATORY'; kind: string; subjectRef: string | null; operationId: string; reasonCode: string | null; intentAtUtc: string; actorRef: string | null }
-const parsePending = (text: string): PendingIntent | null => { try { const o = JSON.parse(text); return o && o.v === 1 && o.class === 'MANDATORY' && typeof o.kind === 'string' && typeof o.operationId === 'string' && typeof o.intentAtUtc === 'string' && parseUtcIso(o.intentAtUtc) !== null && (o.actorRef === null || typeof o.actorRef === 'string') ? o as PendingIntent : null; } catch { return null; } };
+export interface PendingIntent { v: 1; class: 'MANDATORY'; kind: string; subjectRef: string | null; operationId: string; reasonCode: string | null; intentAtUtc: string; actorRef: string | null;
+  /** OUTBOX: the mutation is KNOWN to have completed with this outcome (a system step whose append failed): reconcile appends it as is, with no grace window and never as INTERRUPTED. */
+  done?: 'ALLOWED' | 'FAILED' }
+const parsePending = (text: string): PendingIntent | null => { try { const o = JSON.parse(text); return o && o.v === 1 && o.class === 'MANDATORY' && typeof o.kind === 'string' && typeof o.operationId === 'string' && typeof o.intentAtUtc === 'string' && parseUtcIso(o.intentAtUtc) !== null && (o.actorRef === null || typeof o.actorRef === 'string') && (o.done === undefined || o.done === 'ALLOWED' || o.done === 'FAILED') ? o as PendingIntent : null; } catch { return null; } };
 
 export interface AuditStore extends AuditPort, AuditReader {
   /** Records the intent of a MANDATORY operation BEFORE its mutation. Failure = the caller must refuse the operation (fail closed). Idempotent per operation. */
   beginIntent(input: AuditAppendInput): Promise<{ ok: true } | { ok: false; code: string }>;
+  /** OUTBOX for an operation that has ALREADY completed (system steps): persists the known outcome so the maintenance appends it idempotently. Not intent-first: use only where the mutation is itself a durable record. */
+  outbox(input: AuditAppendInput): Promise<{ ok: true } | { ok: false; code: string }>;
   /** Removes the intent after a successful append (best effort: a leftover intent whose event exists is cleaned by reconcile). */
   clearIntent(input: AuditAppendInput): Promise<void>;
   /** Maintenance: appends events for stale intents (outcome INTERRUPTED, completion unknown), removes satisfied intents, trims beyond the retention cap. Idempotent, bounded. */
@@ -43,8 +52,12 @@ export interface AuditStore extends AuditPort, AuditReader {
   pendingCount(): Promise<number>;
   /** Read-only head of the trail (sequence, head hash, count), or null when it cannot be read: used to PIN the audit ledger in a signed export. */
   /** Pending-intent count, or null when the intents cannot be listed (UNKNOWN, never 0). */
-  pendingCountOrNull(): Promise<number | null>;
+  pendingCountOrNull(opts?: { excludeKinds?: readonly string[] }): Promise<number | null>;
+  /** The head of the IMMUTABLE prefix of events that occurred at or before `endUtc` (null: unreadable). Stable while later events are appended: used to pin the audit ledger of an export whose period has ended. */
+  headAsOf(endUtc: string): Promise<{ seq: number; headHash: string; count: number } | null>;
   head(): Promise<{ seq: number; headHash: string; count: number } | null>;
+  /** R76 AUDIT3: the computed retention (effective days, drops, projection, warning, cost) from the stored head, counters and the ENFORCED settings. Reads only; emits no event. */
+  retentionStatus(): Promise<RetentionView | { status: 'UNAVAILABLE'; code: string }>;
   /** Identity erasure: tombstones attribution links (and clears pending intents' actor) for one pseudonym (null = all). Emits exactly one non-identifying event when anything changed. */
   scrubAttribution(tenantId: string, ref: string | null, operationId: string): Promise<{ links: number; pending: number; conflicts: number }>;
   countAttribution(ref: string | null): Promise<{ links: number; pending: number; unreadable: number }>;
@@ -53,7 +66,7 @@ export interface AuditStore extends AuditPort, AuditReader {
 }
 
 export function createAuditStore(p: AuditStorePorts): AuditStore {
-  const cap = p.maxRecords ?? AUDIT_MAX_RECORDS;
+  const settings = async (): Promise<AuditRetentionSettings> => { const fixed = p.maxRecords !== undefined ? { ttlDays: AUDIT_TTL_DEFAULT_DAYS, cap: p.maxRecords } : AUDIT_RETENTION_DEFAULTS; if (!p.retention) return fixed; try { const v = validateRetentionSettings(await p.retention()); return v.ok ? v.value : fixed; } catch { return fixed; } };   // an unreadable or invalid setting enforces the defaults, never an unbounded retention
   const random = p.random ?? ((n: number) => new Uint8Array(randomBytes(n)));
   const readHead = async (): Promise<{ head: AuditHead; version: number | null } | 'UNREADABLE'> => {
     const c = await p.store.get(auditHeadKey()); if (c === null) return { head: GENESIS, version: null };
@@ -88,6 +101,12 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
     } catch { return { status: 'UNAVAILABLE', code: 'STORAGE_ERROR' }; }
   }
 
+  async function retentionOf(h: Exclude<Awaited<ReturnType<typeof readHead>>, 'UNREADABLE'>): Promise<RetentionView> {
+    let stats = parseRetentionStats(null); try { const c = await p.store.get(auditStatsKey()); stats = parseRetentionStats(c ? c.value : null); } catch { stats = parseRetentionStats(null); /* counters unreadable: the explicit empty counters are used; the head's own truncation flag still raises the warning */ }
+    return retentionView({ settings: await settings(), head: h.version === null ? null : h.head, stats, nowMs: p.nowMs() });
+  }
+  const withRetention = <T extends { statement: string }>(cov: T, view: RetentionView): T & { retention: RetentionView } => ({ ...cov, retention: view, statement: view.warningText ? `${cov.statement} RETENTION WARNING: ${view.warningText}` : cov.statement });
+
   async function page(q: { tenantId: string; cursor?: string | null; limit?: number; fromUtc?: string; toUtc?: string }): Promise<AuditPage | { status: 'UNAVAILABLE'; code: string }> {
     if (typeof q?.tenantId !== 'string' || q.tenantId === '') return { status: 'UNAVAILABLE', code: 'SCOPE_INVALID' };
     const limit = Math.min(Math.max(Number.isInteger(q.limit) ? (q.limit as number) : 50, 1), MAX_PAGE);
@@ -95,7 +114,8 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
       const h = await readHead(); if (h === 'UNREADABLE') return { status: 'UNAVAILABLE', code: 'HEAD_UNREADABLE' };
       const pending = await countPending();
       const scope = scopeDigestOf(q.tenantId);
-      const cov = coverageOf(h.version === null ? null : h.head, pending);
+      const view = await retentionOf(h);
+      const cov = withRetention(coverageOf(h.version === null ? null : h.head, pending), view);
       if (h.version === null) return { records: [], nextCursor: null, coverage: cov, chain: { verified: true, problems: [] } };
       const start = q.cursor ? Number(q.cursor) : h.head.firstSeq;
       if (!Number.isInteger(start) || start < h.head.firstSeq || start > h.head.seq + 1) return { status: 'UNAVAILABLE', code: 'CURSOR_INVALID' };
@@ -140,10 +160,34 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
         return (await p.store.get(auditPendingKey(eventId))) !== null || (await p.store.get(auditMarkerKey(eventId))) !== null ? { ok: true } : { ok: false, code: 'INTENT_CONFLICT' };   // replay of the same operation
       } catch { return { ok: false, code: 'STORAGE_ERROR' }; }
     },
+    async outbox(i) {
+      const bad = validateAuditInput(i); if (bad) return { ok: false, code: bad };
+      if (i.class !== 'MANDATORY' || (i.outcome !== 'ALLOWED' && i.outcome !== 'FAILED')) return { ok: false, code: 'CLASS_INVALID' };
+      const eventId = auditEventId(i.class, i.kind, i.operationId);
+      const v: PendingIntent = { v: 1, class: 'MANDATORY', kind: i.kind, subjectRef: i.subjectRef, operationId: i.operationId, reasonCode: i.reasonCode ?? null, intentAtUtc: i.occurredAtUtc, actorRef: null, done: i.outcome };
+      try {
+        const t = await p.store.transact([{ key: auditPendingKey(eventId), expectVersion: null, value: JSON.stringify(v) }]);
+        if (t.status === 'COMMITTED') return { ok: true };
+        return (await p.store.get(auditPendingKey(eventId))) !== null || (await p.store.get(auditMarkerKey(eventId))) !== null ? { ok: true } : { ok: false, code: 'INTENT_CONFLICT' };
+      } catch { return { ok: false, code: 'STORAGE_ERROR' }; }
+    },
     async clearIntent(i) { try { await p.kv.delete(auditPendingKey(auditEventId(i.class, i.kind, i.operationId))); } catch { return; /* reconcile removes a leftover intent whose event exists */ } },
     async pendingCount() { return (await countPending()) ?? 0; },
-    async pendingCountOrNull() { return countPending(); },
+    async pendingCountOrNull(opts) {
+      if (!opts?.excludeKinds || opts.excludeKinds.length === 0) return countPending();
+      try { let n = 0; await listAll(AUDIT_PENDING_PREFIX, async (k) => { const c = await p.store.get(k); const it = c ? parsePending(c.value) : null; if (c && !it) { n++; return; } if (it && opts.excludeKinds?.includes(it.kind)) return; n++; }); return n; } catch { return null; }   // an unreadable cell counts as pending (never hidden)
+    },
+    async headAsOf(endUtc) {
+      try {
+        const h = await readHead(); if (h === 'UNREADABLE') return null; if (h.head.seq === 0) return { seq: 0, headHash: h.head.headHash, count: 0 };
+        const end = Date.parse(endUtc); if (!Number.isFinite(end)) return null;
+        let lo = h.head.firstSeq, hi = h.head.seq, best: { seq: number; headHash: string } | null = null;
+        while (lo <= hi) { const mid = Math.floor((lo + hi) / 2); const e = await readEntry(mid); if (e === null) return null; if (Date.parse(e.occurredAtUtc) <= end) { best = { seq: mid, headHash: e.entryHash }; lo = mid + 1; } else hi = mid - 1; }
+        return best === null ? { seq: h.head.firstSeq - 1, headHash: h.head.baseHash, count: 0 } : { seq: best.seq, headHash: best.headHash, count: best.seq - h.head.firstSeq + 1 };
+      } catch { return null; }
+    },
     async head() { const h = await readHead(); return h === 'UNREADABLE' ? null : { seq: h.head.seq, headHash: h.head.headHash, count: h.head.count }; },
+    async retentionStatus() { try { const h = await readHead(); if (h === 'UNREADABLE') return { status: 'UNAVAILABLE' as const, code: 'HEAD_UNREADABLE' }; return await retentionOf(h); } catch { return { status: 'UNAVAILABLE' as const, code: 'STORAGE_ERROR' }; } },
     async reconcile(tenantId) {
       const r = { appended: 0, cleared: 0, trimmed: 0, pending: 0, failed: 0 };
       const keys: string[] = []; try { const pg = await p.kv.list(AUDIT_PENDING_PREFIX, null, AUDIT_RECONCILE_BATCH); keys.push(...pg.keys); } catch { r.failed++; return r; }
@@ -153,22 +197,44 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
           const it = parsePending(c.value); const eventId = key.slice(AUDIT_PENDING_PREFIX.length);
           if (it === null) { r.failed++; continue; }
           if ((await p.store.get(auditMarkerKey(eventId))) !== null) { await p.kv.delete(key); r.cleared++; continue; }
-          if (p.nowMs() - (parseUtcIso(it.intentAtUtc) as number) < AUDIT_PENDING_GRACE_MS) { r.pending++; continue; }   // the owning invocation may still be running
-          const res = await append({ tenantId, class: 'MANDATORY', kind: it.kind, outcome: 'INTERRUPTED', subjectRef: it.subjectRef, operationId: it.operationId, reasonCode: 'COMPLETION_UNKNOWN', occurredAtUtc: it.intentAtUtc,
+          if (!it.done && p.nowMs() - (parseUtcIso(it.intentAtUtc) as number) < AUDIT_PENDING_GRACE_MS) { r.pending++; continue; }   // the owning invocation may still be running
+          const res = await append({ tenantId, class: 'MANDATORY', kind: it.kind, outcome: it.done ?? 'INTERRUPTED', subjectRef: it.subjectRef, operationId: it.operationId, reasonCode: it.done ? 'RECONCILED_FROM_OUTBOX' : 'COMPLETION_UNKNOWN', occurredAtUtc: it.intentAtUtc,
             attribution: it.actorRef ? ({ kind: 'PSEUDONYM', ref: it.actorRef } as never) : null });
           if (res.status === 'APPENDED' || res.status === 'REPLAY') { await p.kv.delete(key); if (res.status === 'APPENDED') r.appended++; else r.cleared++; } else { r.failed++; r.pending++; }
         } catch { r.failed++; }
       }
-      // bounded retention: trim the oldest events beyond the hard cap; the head (truncation flag, new base) is committed FIRST, the deletions follow and are idempotent.
+      // bounded retention (cap AND age): trim the oldest events; the head (truncation flag, new base) and the dropped-event counters are committed FIRST in ONE transaction, the deletions follow and are idempotent.
+      // Up to AUDIT_TRIM_ROUNDS rounds per run, so a customer-lowered limit takes effect within one maintenance run for realistic volumes. The age limit is trimAgeDays(ttl), always before the platform expiry.
       try {
-        const h = await readHead();
-        if (h !== 'UNREADABLE' && h.version !== null && h.head.count > cap) {
-          const n = Math.min(AUDIT_TRIM_BATCH, h.head.count - cap); const doomed = [] as NonNullable<Awaited<ReturnType<typeof readEntry>>>[];
-          for (let s = h.head.firstSeq; s < h.head.firstSeq + n; s++) { const e = await readEntry(s); if (!e) { r.failed++; return r; } doomed.push(e); }
+        let cfg: AuditRetentionSettings | null = null;
+        for (let round = 0; round < AUDIT_TRIM_ROUNDS; round++) {
+          const h = await readHead();
+          if (h === 'UNREADABLE' || h.version === null || h.head.count === 0) break;
+          // IDLE COST: the setting is read only when a trim is POSSIBLE under some valid setting (more events than the smallest cap, or an oldest event older than the shortest age limit); otherwise nothing is read beyond the head.
+          if (p.maxRecords === undefined && h.head.count <= AUDIT_CAP_MIN && Date.parse(h.head.firstAtUtc) >= p.nowMs() - trimAgeDays(AUDIT_TTL_MIN_DAYS) * DAY_MS) break;
+          cfg = cfg ?? await settings(); const { ttlDays, cap: capNow } = cfg;
+          const cutoff = p.nowMs() - trimAgeDays(ttlDays) * DAY_MS;
+          const overCap = Math.max(0, h.head.count - capNow);
+          const aged = Date.parse(h.head.firstAtUtc) < cutoff;   // the oldest retained event is past the age limit (no read needed: the head carries its instant)
+          if (overCap === 0 && !aged) break;
+          const doomed = [] as NonNullable<Awaited<ReturnType<typeof readEntry>>>[]; let byAge = 0;
+          const limit = Math.min(AUDIT_TRIM_BATCH, Math.max(0, h.head.count - 1));   // never trim the last retained event: the head keeps an anchored successor
+          for (let sq = h.head.firstSeq; sq < h.head.firstSeq + limit; sq++) {
+            const e = await readEntry(sq); if (!e) { r.failed++; return r; }
+            const old = Date.parse(e.occurredAtUtc) < cutoff;
+            if (!old && doomed.length >= overCap) break;
+            doomed.push(e); if (old) byAge++;
+          }
+          if (doomed.length === 0) break;
+          const n = doomed.length;
           const nextFirst = await readEntry(h.head.firstSeq + n); if (!nextFirst) { r.failed++; return r; }
           const next: AuditHead = { ...h.head, firstSeq: h.head.firstSeq + n, baseHash: doomed[doomed.length - 1].entryHash, firstAtUtc: nextFirst.occurredAtUtc, truncated: true, count: h.head.count - n };
-          const t = await p.store.transact([{ key: auditHeadKey(), expectVersion: h.version, value: JSON.stringify(next) }]);
-          if (t.status === 'COMMITTED') { for (const e of doomed) { await p.kv.delete(auditEventKey(e.seq)); await p.kv.delete(auditMarkerKey(e.eventId)); await p.kv.delete(auditLinkKey(e.eventId)); } r.trimmed = n; }
+          const sc = await p.store.get(auditStatsKey()); const cur = parseRetentionStats(sc ? sc.value : null);
+          const stats = { droppedByCap: cur.droppedByCap + (n - byAge), droppedByAge: cur.droppedByAge + byAge, lastTrimAtUtc: new Date(p.nowMs()).toISOString() };
+          const t = await p.store.transact([{ key: auditHeadKey(), expectVersion: h.version, value: JSON.stringify(next) }, { key: auditStatsKey(), expectVersion: sc ? sc.version : null, value: JSON.stringify(stats) }]);
+          if (t.status !== 'COMMITTED') break;
+          for (const e of doomed) { await p.kv.delete(auditEventKey(e.seq)); await p.kv.delete(auditMarkerKey(e.eventId)); await p.kv.delete(auditLinkKey(e.eventId)); }
+          r.trimmed += n;
         }
       } catch { r.failed++; }
       r.pending = Math.max(r.pending, 0);

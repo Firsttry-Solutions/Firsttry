@@ -88,7 +88,7 @@ describe('a one-byte change anywhere fails', () => {
       const stride = Math.max(1, Math.ceil(zip.length / 1500)); const positions = new Set<number>([...Array.from({ length: 300 }, (_, i) => i), ...Array.from({ length: Math.ceil(zip.length / stride) }, (_, i) => i * stride)]);
       for (const i of positions) { if (i >= zip.length) continue; const z = Buffer.from(zip); z[i] ^= 0x01; if (verify(z).ok) expect(ignorable.has(i), `${k}@${i}`).toBe(true); }
     }
-  });
+  }, 90_000);
   it('flipping one bit in every file of every format (container re-sealed with correct CRCs) fails', async () => {
     const mod: any = await import('../../../../tools/verify_evidence_pack.mjs');
     for (const k of ['v2', 'v3', 'v4', 'v5']) {

@@ -87,6 +87,7 @@ export interface ForgePorts {
   readonly roleStore?: RoleAssignmentStore;
   /** R76 IDENT: the identity-persistence consent store (lazy in production). Absent: persistence can only be enabled by the deployment pilot flag. */
   readonly identityConsent?: IdentityConsentStore;
+  readonly auditRetention?: import('./auditRetentionStore').AuditRetentionConfigStore;
   /** G20: the delegated-auditor grant ledger (lazy in production). The feature switch is the env value ENTERPRISE_AUDITOR_ACCESS exactly 'ON' (default OFF). */
   readonly auditorStore?: AuditorGrantStore;
   /** R76G: the signing-key history record (lazy in production). Optional: absent, a signing key is used but its history is not recorded. */
@@ -111,6 +112,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   const probeOpts = { timeoutMs: forge.probeTimeoutMs, timers: forge.timers };
   const auditStore = forge.governance ? createAuditStore({ store: forge.governance, kv: (typeof (forge.governance as { list?: unknown }).list === 'function' && typeof (forge.governance as { delete?: unknown }).delete === 'function' ? forge.governance : (forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith))) as never, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(),
       binder: forge.installActorSecret ? { mac: (m: string) => (forge.installActorSecret as NonNullable<typeof forge.installActorSecret>).actorHmac().hmacSha256Hex(`ft-audbind:v1:${m}`) } : null,
+      ...(forge.auditRetention ? { retention: async () => { const r = await (forge.auditRetention as NonNullable<typeof forge.auditRetention>).read(); return { ttlDays: r.ttlDays, cap: r.cap }; } } : {}),
       random: (n: number) => forge.random.bytes(n) }) : undefined;
   const deps: EnterpriseDeps = {
     kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),   // forgeRuntime passes a lazy store
@@ -132,6 +134,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     packCoverage: (installationId, scope) => createPackCoverageDeps({ enabled: () => signedExportEnabled(forge.env), secrets: forge.signingSecrets ?? forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(auditStore ? { audit: auditStore } : {}), ...(forge.keyHistory ? { keyHistory: forge.keyHistory } : {}), nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs() }, installationId, scope),   // R76G: default OFF (ENTERPRISE_SIGNED_EXPORT)
     ...(forge.roleStore ? { roles: forge.roleStore } : {}),
     ...(forge.identityConsent ? { identityConsent: forge.identityConsent } : {}),
+    ...(forge.auditRetention ? { auditRetention: forge.auditRetention } : {}),
     ...(forge.auditorStore ? { auditors: forge.auditorStore } : {}),
     auditorAccessEnabled: () => AUDITOR_ACCESS_ENABLED(forge.env),
     ...(forge.roleSlots ? { roleSlots: forge.roleSlots } : forge.roleStore ? { roleSlots: createRoleSlotsProvider(forge.roleStore, forge.clock ?? { nowMs: () => Date.now() }) } : {}),

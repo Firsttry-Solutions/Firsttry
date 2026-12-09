@@ -20,6 +20,8 @@ import { createInMemoryConsentStore, type IdentityConsentStore } from '../../../
 import { privacyModule } from '../../../src/resolvers/enterprise/modules/privacy';
 import type { SecretPort } from '../../../src/infra/enterprise/installSecret';
 import { createInMemoryKeyHistoryStore, type KeyHistoryStore } from '../../../src/infra/enterprise/keyHistoryStore';
+import { createInMemoryAuditRetentionStore } from '../../../src/infra/enterprise/auditRetentionStore';
+import { auditRetentionModule } from '../../../src/resolvers/enterprise/modules/auditRetention';
 import { createInMemoryAuditorStore } from '../../../src/infra/enterprise/auditorGrantStore';
 import { createAuditorAccessModule } from '../../../src/resolvers/enterprise/modules/auditorAccess';
 import { InMemoryGovernanceStore } from '../../../src/domain/enterprise/decisions';
@@ -31,7 +33,7 @@ import { createInventoryModule } from '../../../src/resolvers/enterprise/modules
 
 export { TINY, LICENSE, CLOUD_A };
 /** `auditors` (G20): ON registers the delegated-auditor module and switches ENTERPRISE_AUDITOR_ACCESS on; OFF registers the module with the switch OFF; absent: the module is not registered (all other acceptance worlds unchanged). */
-export interface AcceptanceOptions extends RigOptions { identity?: 'ON' | 'OFF'; probe?: ProbeScript; auditors?: 'ON' | 'OFF'; /** R76G: ON switches ENTERPRISE_SIGNED_EXPORT on and gives the installation an in-memory signing-secret store and key history (or the ones supplied). */ signedExport?: 'ON' | 'OFF'; signing?: { secrets?: SecretPort; keyHistory?: KeyHistoryStore }; /** R76 IDENT: give the installation the customer consent store (pilot flag stays OFF) and the privacy module that serves it. */ consent?: boolean | IdentityConsentStore }
+export interface AcceptanceOptions extends RigOptions { identity?: 'ON' | 'OFF'; probe?: ProbeScript; auditors?: 'ON' | 'OFF'; /** R76G: ON switches ENTERPRISE_SIGNED_EXPORT on and gives the installation an in-memory signing-secret store and key history (or the ones supplied). */ signedExport?: 'ON' | 'OFF'; signing?: { secrets?: SecretPort; keyHistory?: KeyHistoryStore }; /** R76 AUDIT3: ON gives the installation the audit-retention setting store and registers ft_auditRetention_v1 (absent: the module is not registered). */ auditRetention?: boolean; /** R76 IDENT: give the installation the customer consent store (pilot flag stays OFF) and the privacy module that serves it. */ consent?: boolean | IdentityConsentStore }
 
 export function makeAcceptance(o: AcceptanceOptions = {}) {
   const rt = makeRuntime(o);
@@ -41,8 +43,9 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   const consentStore = o.consent === undefined || o.consent === false ? undefined : o.consent === true ? createInMemoryConsentStore() : o.consent;
   const auditors = createInMemoryAuditorStore();
   const signing = { secrets: o.signing?.secrets ?? ((): SecretPort => { const m = new Map<string, unknown>(); return { async get(k) { return m.get(k); }, async createOnly(k, v) { if (m.has(k)) return false; m.set(k, v); return true; }, async delete(k) { m.delete(k); } }; })(), keyHistory: o.signing?.keyHistory ?? createInMemoryKeyHistoryStore() };
+  const auditRetention = createInMemoryAuditRetentionStore();
   const deps: EnterpriseDeps = createForgeEnterpriseDeps({
-    kvs: (rt.world.kvs as any).kvs, kvStore: rt.kv, governance: governance as any, roleStore: roles, ...(o.auditors ? { auditorStore: auditors } : {}), beginsWith: (p: string) => WhereConditions.beginsWith(p),
+    kvs: (rt.world.kvs as any).kvs, kvStore: rt.kv, governance: governance as any, roleStore: roles, ...(o.auditors ? { auditorStore: auditors } : {}), ...(o.auditRetention ? { auditRetention } : {}), beginsWith: (p: string) => WhereConditions.beginsWith(p),
     requestMyPermissionsAsUser: () => transport.run(), random: counterRandom('acceptance'), clock: rt.ports.clock,
     env: { ENTERPRISE_IDENTITY_PERSISTENCE: (o.identity ?? 'OFF') === 'ON' ? 'ON' : undefined, ENTERPRISE_AUDITOR_ACCESS: o.auditors === 'ON' ? 'ON' : undefined, ENTERPRISE_SIGNED_EXPORT: o.signedExport === 'ON' ? 'ON' : undefined }, ...(o.signedExport ? { signingSecrets: signing.secrets, keyHistory: signing.keyHistory } : {}),
     ...(consentStore ? { identityConsent: consentStore } : {}),
@@ -52,6 +55,7 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, policyUpgradeModule, createInventoryModule(() => ({ fields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search?startAt=${a}&maxResults=${m}&expand=lastUsed,screensCount,contextsCount`) as any, trashedFields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search/trashed?startAt=${a}&maxResults=${m}`) as any, groups: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/group/bulk?startAt=${a}&maxResults=${m}`) as any, issueTypes: () => rt.world.jira.asUser().requestJira('/rest/api/3/issuetype') as any, filters: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/filter/search?startAt=${a}&maxResults=${m}&expand=sharePermissions`) as any, dashboards: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/dashboard/search?startAt=${a}&maxResults=${m}`) as any }))].map(declareWiring);
   if (consentStore) modules.push(declareWiring(privacyModule));
   if (o.auditors) modules.push(declareWiring(createAuditorAccessModule()));
+  if (o.auditRetention) modules.push(declareWiring(auditRetentionModule));
   const defs: Record<string, (r: unknown) => Promise<any>> = {};
   const errors: Array<{ key: string; stage: string; error: unknown }> = [];
   const keys = registerEnterpriseModules({ define: (k, f) => { defs[k] = f as never; } }, modules, deps, { onError: (key: string, stage: string, error: unknown) => { errors.push({ key, stage, error }); } } as never);
@@ -62,6 +66,6 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
     if (r.status !== 'COMPLETED') throw new Error(`INVOCATION_${r.status}`);
     return r.value;
   };
-  return { rt, deps, defs, keys, call, transport, governance, roles, auditors, signing, modules, errors, consentStore };
+  return { rt, deps, defs, keys, call, transport, governance, roles, auditors, signing, modules, errors, consentStore, auditRetention };
 }
 export type Acceptance = ReturnType<typeof makeAcceptance>;

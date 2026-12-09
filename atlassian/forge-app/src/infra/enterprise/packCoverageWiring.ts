@@ -29,7 +29,7 @@ export interface PackCoverageWiring {
   readonly secrets: SecretPort | undefined;
   readonly random: RandomPort;
   readonly kv: KvStore;
-  readonly audit?: Pick<AuditStore, 'head' | 'pendingCountOrNull'>;
+  readonly audit?: Pick<AuditStore, 'head' | 'headAsOf' | 'pendingCountOrNull'>;
   readonly keyHistory?: KeyHistoryStore;
   readonly nowMs: () => number;
 }
@@ -49,14 +49,16 @@ async function migrationPending(kv: KvStore): Promise<number | null> {
 }
 
 /** Heads and pending counts of THIS moment (the export source reads them before and after the build set and retries or fails on a change). */
-export function packHeadsReader(w: Pick<PackCoverageWiring, 'kv' | 'audit'>): () => Promise<{ pinnedHeads: readonly PinnedHead[]; pending: PendingCounts }> {
-  return async () => {
+/** The audit events an export session itself causes (its own mandatory intent / event): they are not pending operations OF THE EVIDENCE and must not make the plan differ between open and page. */
+export const EXPORT_OWN_AUDIT_KINDS: readonly string[] = Object.freeze(['EVIDENCE_EXPORT_OPENED', 'DELEGATION_USED_EXPORT']);
+export function packHeadsReader(w: Pick<PackCoverageWiring, 'kv' | 'audit'>): (ctx?: { periodEndUtc: string }) => Promise<{ pinnedHeads: readonly PinnedHead[]; pending: PendingCounts }> {
+  return async (ctx) => {
     const heads: PinnedHead[] = [];
     let auditPending: number | null = null;
     if (w.audit) {
-      const h = await w.audit.head().catch(() => null);
+      const h = await (ctx ? w.audit.headAsOf(ctx.periodEndUtc) : w.audit.head()).catch(() => null);
       if (h) heads.push({ ledger: 'AUDIT', head: h.seq === 0 ? null : h.headHash, count: h.count });
-      auditPending = await w.audit.pendingCountOrNull().catch(() => null);
+      auditPending = await w.audit.pendingCountOrNull({ excludeKinds: EXPORT_OWN_AUDIT_KINDS }).catch(() => null);
     }
     return { pinnedHeads: heads, pending: { auditPending, migrationPending: await migrationPending(w.kv) } };
   };

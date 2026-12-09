@@ -52,7 +52,8 @@ export interface PackCoverageDeps {
   readonly installationDigest: string;
   readonly scope: ScopeDeclaration;
   readonly signingMaterial?: () => Promise<{ seedHex: string; generation: number } | null>;
-  readonly heads?: () => Promise<{ pinnedHeads: readonly PinnedHead[]; pending: PendingCounts }>;
+  /** Pinned ledger heads and pending counts. `periodEndUtc` (the end of the evidence period of the run): ledgers that only grow are pinned as of that instant so later appends (including the export's own audit event) cannot change the plan between open and page. */
+  readonly heads?: (ctx?: { periodEndUtc: string }) => Promise<{ pinnedHeads: readonly PinnedHead[]; pending: PendingCounts }>;
   readonly chainSegment?: (link: { chainIndex: number; entryHash: string }) => Promise<ChainSegmentInput | null>;
   readonly overrides?: Readonly<Record<string, SectionOverride>>;
   /** Called with PUBLIC key info when a key signs (feeds the key-history record). Failures are ignored. */
@@ -149,9 +150,9 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       // Pinned heads before and after the single read of the build set: equal => nothing changed while it was read.
       let enterprise: EnterpriseInputs | null = null; let snapshot: { pinnedHeads: readonly PinnedHead[]; pending: PendingCounts } = { pinnedHeads: [], pending: { auditPending: null, migrationPending: null } };
       for (let attempt = 0; attempt < 3 && enterprise === null; attempt++) {
-        const pre = cov.heads ? await cov.heads() : snapshot;
+        const pre = cov.heads ? await cov.heads({ periodEndUtc: decidedAtUtc }) : snapshot;
         const set = await readSet();
-        const post = cov.heads ? await cov.heads() : pre;
+        const post = cov.heads ? await cov.heads({ periodEndUtc: decidedAtUtc }) : pre;
         if (canonicalJson(pre) === canonicalJson(post)) { enterprise = set; snapshot = pre; }
       }
       if (enterprise === null) return unavailable('CONCURRENT_CHANGE_DURING_EXPORT');

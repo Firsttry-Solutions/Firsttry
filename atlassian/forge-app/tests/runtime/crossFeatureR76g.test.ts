@@ -81,7 +81,7 @@ describe('X2: operation interrupted between mutation and audit, then export', ()
     const p2 = await exportBytes(x.w); const cm2 = JSON.parse(readZip(p2.zip!).entries.get('coverage-manifest.json')!.toString());
     expect(cm2.pending.auditPending).toBe(0);
     const pg: any = await audit.page({ tenantId: tenant }); expect(pg.records.some((e: any) => e.kind === 'CROSS_FEATURE_MUTATION' && e.outcome === 'INTERRUPTED' && e.reasonCode === 'COMPLETION_UNKNOWN')).toBe(true);   // the excerpt period is the run period, so the late event is proven in the store and by the moved pinned head
-    expect(cm2.pinnedHeads.find((h: any) => h.ledger === 'AUDIT').head).not.toBe(cm1.pinnedHeads.find((h: any) => h.ledger === 'AUDIT').head);   // the pinned head moved with the reconciliation
+    expect(cm2.pinnedHeads.find((h: any) => h.ledger === 'AUDIT').head).toBe(cm1.pinnedHeads.find((h: any) => h.ledger === 'AUDIT').head);   // the audit ledger is pinned as of the END OF THE EVIDENCE PERIOD (an immutable prefix): later events, including the export's own, cannot change the plan between open and page
   }, 600_000);
 });
 
