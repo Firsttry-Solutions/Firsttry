@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "9629b4bef7d8773a242e5b079cd6da5caae31068",
+  "asOfSha": "443fbdd6ca1f4a4d8d77f734fe2b823a1a8429c4",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
