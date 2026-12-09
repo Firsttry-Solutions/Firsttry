@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "scope": "production (non-dev) dependencies in package-lock.json of atlassian/forge-app and atlassian/forge-app/src/gadget-ui",
+  "allowedSpdx": ["MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Apache-2.0", "BlueOak-1.0.0", "Python-2.0", "CC0-1.0", "Unlicense"],
+  "deniedPatterns": ["GPL", "AGPL", "LGPL", "SSPL", "EUPL", "MPL", "CC-BY-NC", "BUSL", "Commons-Clause"],
+  "exceptions": [
+    {"match": "node_modules/@forge/*", "licence": "SEE LICENSE IN LICENSE.txt", "justification": "Atlassian Forge platform packages, licensed under the Atlassian Developer Terms (LICENSE.txt in each package). Required runtime/platform SDK; not redistributed outside the Forge deployment.", "reviewedBy": "SECIMP", "reviewedAt": "2026-12-09"},
+    {"match": "node_modules/@forge/bridge", "licence": "UNLICENSED", "justification": "gadget-ui lockfile lists @forge/bridge 3.5.0 as UNLICENSED in registry metadata; it is the same Atlassian Forge SDK under Atlassian Developer Terms.", "reviewedBy": "SECIMP", "reviewedAt": "2026-12-09"},
+    {"match": "node_modules/png-js", "licence": "(missing)", "justification": "No licence field in package.json; the shipped LICENSE file is MIT (Devon Govett). Transitive dependency of pdfkit.", "reviewedBy": "SECIMP", "reviewedAt": "2026-12-09"}
+  ]
+}

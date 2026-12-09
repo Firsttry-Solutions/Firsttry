@@ -1,0 +1,130 @@
+name: Security History (secrets, licences, SBOM)
+
+# R77 SECIMP. Permanent historical secret scanning + production-dependency licence gate + SBOM.
+# Secret findings are reported redacted (rule/file/commit/fingerprint only). Scanners are never
+# weakened: suppression is possible only via tools/security/secret_allowlist.json (reviewed,
+# per-fingerprint, classification + justification). GENUINE_CREDENTIAL / UNRESOLVED stay red.
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "17 4 * * 1"
+  pull_request:
+    paths:
+      - "tools/security/**"
+      - ".gitleaks.toml"
+      - ".github/workflows/security-history.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-history-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GITLEAKS_VERSION: v8.18.4
+  TRUFFLEHOG_VERSION: v3.82.13
+
+jobs:
+  gitleaks-history:
+    name: gitleaks full history
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: false
+      - name: Install gitleaks (version pinned, module checksum verified by Go sumdb)
+        run: |
+          set -euo pipefail
+          go install "github.com/zricethezav/gitleaks/v8@${GITLEAKS_VERSION}"
+          echo "GITLEAKS_BIN=$(go env GOPATH)/bin/gitleaks" >> "$GITHUB_ENV"
+      - name: Scan full history (redacted); fail on any non-allow-listed finding
+        run: bash tools/security/run_secret_history_scan.sh "$RUNNER_TEMP/secret-history"
+      - name: Publish redacted summary
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/secret-history/summary.md" ] && cat "$RUNNER_TEMP/secret-history/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+          # findings.json is --redact'ed (no Secret/Match values); remove anyway if any raw field is present
+          if [ -f "$RUNNER_TEMP/secret-history/findings.json" ]; then
+            node -e "const f=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')||'[]');const o=f.map(x=>({RuleID:x.RuleID,File:x.File,StartLine:x.StartLine,Commit:x.Commit,Fingerprint:x.Fingerprint,Date:x.Date}));require('fs').writeFileSync(process.argv[2],JSON.stringify(o,null,1))" "$RUNNER_TEMP/secret-history/findings.json" "$RUNNER_TEMP/secret-history/findings.safe.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: secret-history-gitleaks
+          path: |
+            ${{ runner.temp }}/secret-history/findings.safe.json
+            ${{ runner.temp }}/secret-history/summary.md
+          if-no-files-found: warn
+
+  trufflehog-verified:
+    name: trufflehog verified detectors (history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: false
+      - name: Build trufflehog from pinned module version (Go sumdb verified)
+        run: |
+          set -euo pipefail
+          d="$(mktemp -d)"; (cd "$d" && go mod init x >/dev/null 2>&1)
+          src="$(cd "$d" && go mod download -json "github.com/trufflesecurity/trufflehog/v3@${TRUFFLEHOG_VERSION}" | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>console.log(JSON.parse(s).Dir))")"
+          (cd "$src" && go build -o "$RUNNER_TEMP/trufflehog" .)
+          "$RUNNER_TEMP/trufflehog" --version
+      - name: Scan history, VERIFIED findings only (live credentials); fail if any
+        run: |
+          set -euo pipefail
+          # Verification sends candidate credentials to their providers' APIs (read-only checks).
+          "$RUNNER_TEMP/trufflehog" git "file://$GITHUB_WORKSPACE" --only-verified --json --no-update --fail > "$RUNNER_TEMP/th.jsonl" 2> "$RUNNER_TEMP/th.err" && rc=0 || rc=$?
+          # Redacted summary: detector, file, commit only. Raw/RawV2/Redacted values are never emitted.
+          node -e "const l=require('fs').readFileSync(process.argv[1],'utf8').split('\n').filter(x=>x.startsWith('{')).map(x=>JSON.parse(x)).filter(x=>x.DetectorName).map(x=>({detector:x.DetectorName,verified:x.Verified,file:x.SourceMetadata?.Data?.Git?.file,line:x.SourceMetadata?.Data?.Git?.line,commit:x.SourceMetadata?.Data?.Git?.commit}));require('fs').writeFileSync(process.argv[2],JSON.stringify(l,null,1));console.log('verified findings:',l.length);l.forEach(x=>console.log(x.detector,x.file+':'+x.line,String(x.commit).slice(0,12)))" "$RUNNER_TEMP/th.jsonl" "$RUNNER_TEMP/th-summary.json"
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: secret-history-trufflehog
+          path: ${{ runner.temp }}/th-summary.json
+          if-no-files-found: warn
+
+  supply-chain:
+    name: licences + SBOM (production dependencies)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: atlassian/forge-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.23.4"
+      - name: Licence gate (forge-app + gadget-ui lockfiles)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sc"
+          node ../../tools/security/check_licenses.mjs package-lock.json ../../tools/security/licence_allowlist.json "$RUNNER_TEMP/sc/licences-forge-app.json"
+          node ../../tools/security/check_licenses.mjs src/gadget-ui/package-lock.json ../../tools/security/licence_allowlist.json "$RUNNER_TEMP/sc/licences-gadget-ui.json"
+      - name: Generate CycloneDX SBOM (production deps, lockfile-derived) and validate
+        run: |
+          set -euo pipefail
+          npm sbom --sbom-format cyclonedx --omit dev --package-lock-only > "$RUNNER_TEMP/sc/sbom.cdx.json"
+          node ../../tools/security/sbom_validate.mjs "$RUNNER_TEMP/sc/sbom.cdx.json" "$RUNNER_TEMP/sc/sbom-summary.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sbom-and-licences
+          path: ${{ runner.temp }}/sc/
