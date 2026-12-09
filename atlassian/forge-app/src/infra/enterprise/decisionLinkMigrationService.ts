@@ -7,7 +7,7 @@
  */
 import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
 import type { KvStore } from '../../domain/enterprise/kvPort';
-import { RECORD_ID_PREFIX, validateGovernanceRecord, type GovernanceRecord } from '../../domain/enterprise/governanceRecord';
+import { RECORD_ID_PREFIX, validateGovernanceRecord, type GovernanceRecord, type RecordKind } from '../../domain/enterprise/governanceRecord';
 import { PAYLOAD_VALIDATORS } from '../../domain/enterprise/decisions/payloads';
 import { KEY_FAMILIES, actorLinkKey, recordKey, ttlFor } from '../../domain/enterprise/storageKeys';
 import { sealLink, type BoundLink } from '../../domain/enterprise/attributionBinding';
@@ -23,25 +23,27 @@ export interface DecisionMigrationPorts {
   /** Test hook: throws between steps to prove interrupted-migration recovery. Production: absent. */
   readonly afterStep?: (step: 'BOUND_WRITTEN' | 'BOUND_SEALED' | 'V1_DISPOSED') => Promise<void> | void;
 }
-const DEC_PREFIX = `${RECORD_ID_PREFIX.DECISION}_`;
+/** Record families whose v1 links this service migrates (one family per R77 commit; the cursor of each family is its own cell). */
+export const MIGRATABLE_FAMILIES: readonly RecordKind[] = Object.freeze(['DECISION'] as RecordKind[]);
 export const DECISION_CURSOR_ID = 'mig2.cursor';
-const cursorKey = (): string => actorLinkKey(DECISION_CURSOR_ID);
+export const cursorIdOf = (kind: RecordKind): string => (kind === 'DECISION' ? DECISION_CURSOR_ID : `mig2.${RECORD_ID_PREFIX[kind]}`);
+const cursorKey = (kind: RecordKind): string => actorLinkKey(cursorIdOf(kind));
 interface Cursor { readonly m: typeof ATTRIBUTION_BINDING_ID; readonly c: string | null; readonly examined: number; readonly migrated: number; readonly alreadyBound: number; readonly skipped: Readonly<Record<string, number>> }
 const START: Cursor = Object.freeze({ m: ATTRIBUTION_BINDING_ID, c: null, examined: 0, migrated: 0, alreadyBound: 0, skipped: {} });
-const readCursor = async (kv: KvStore): Promise<Cursor> => {
-  const v = await kv.get(cursorKey()); if (v === undefined || v === null) return START;
+const readCursor = async (kv: KvStore, kind: RecordKind): Promise<Cursor> => {
+  const v = await kv.get(cursorKey(kind)); if (v === undefined || v === null) return START;
   const o = v as Partial<Cursor>; return o && o.m === ATTRIBUTION_BINDING_ID && typeof o.examined === 'number' && typeof o.migrated === 'number' && (o.c === null || typeof o.c === 'string') && o.skipped && typeof o.skipped === 'object' ? (o as Cursor) : START;
 };
-const writeCursor = (kv: KvStore, c: Cursor): Promise<void> => kv.set(cursorKey(), c, { ttl: ttlFor('ACTOR_LINK') });
+const writeCursor = (kv: KvStore, kind: RecordKind, c: Cursor): Promise<void> => kv.set(cursorKey(kind), c, { ttl: ttlFor('ACTOR_LINK') });
 
-async function loadRecord(store: GovernanceStore, id: string): Promise<GovernanceRecord | 'ABSENT' | 'UNREADABLE'> {
-  const cell = await store.get(recordKey('DECISION', id)); if (!cell) return 'ABSENT';
+async function loadRecord(store: GovernanceStore, kind: RecordKind, id: string): Promise<GovernanceRecord | 'ABSENT' | 'UNREADABLE'> {
+  const cell = await store.get(recordKey(kind, id)); if (!cell) return 'ABSENT';
   let raw: unknown; try { raw = JSON.parse(cell.value); } catch { return 'UNREADABLE'; }
   const v = validateGovernanceRecord(raw, { payloadValidators: PAYLOAD_VALIDATORS }); return v.ok && v.value.recordId === id ? v.value : 'UNREADABLE';
 }
 type Outcome = 'MIGRATED' | 'ALREADY_BOUND' | 'ERASED_DURING' | `SKIP:${string}`;
-async function migrateOne(p: DecisionMigrationPorts, id: string): Promise<Outcome> {
-  const rec = await loadRecord(p.store, id);
+async function migrateOne(p: DecisionMigrationPorts, kind: RecordKind, id: string): Promise<Outcome> {
+  const rec = await loadRecord(p.store, kind, id);
   if (rec === 'ABSENT') return 'SKIP:RECORD_ABSENT'; if (rec === 'UNREADABLE') return 'SKIP:RECORD_UNREADABLE';
   const v1 = await p.links.get(id);
   if (rec.actor.kind !== 'PSEUDONYM') { if (v1 !== null || (await p.slots.get(id, ACT_SLOT)) !== null) { await p.slots.tombstone(id, ACT_SLOT); await p.links.erase(id); return 'ERASED_DURING'; } return 'ALREADY_BOUND'; }   // an unattributed record never gets a link
@@ -65,7 +67,7 @@ async function migrateOne(p: DecisionMigrationPorts, id: string): Promise<Outcom
   const cur = await p.slots.get(id, ACT_SLOT);
   if (cur !== null && cur !== 'UNREADABLE' && 'erased' in cur) { await p.links.erase(id); return 'ERASED_DURING'; }   // an erasure tombstoned the slot while the migration ran: it stands
   if (cur === null || cur === 'UNREADABLE' || 'erased' in cur) return 'SKIP:BOUND_LINK_INVALID';
-  const again = await loadRecord(p.store, id);   // erasure DURING the migration: re-read the record before sealing
+  const again = await loadRecord(p.store, kind, id);   // erasure DURING the migration: re-read the record before sealing
   if (again === 'ABSENT' || again === 'UNREADABLE' || again.actor.kind !== 'PSEUDONYM' || again.actor.ref !== m.link.actorRef || !(await p.allowed())) {
     if (again !== 'ABSENT' && again !== 'UNREADABLE' && again.actor.kind !== 'PSEUDONYM') { await p.slots.tombstone(id, ACT_SLOT); await p.links.erase(id); return 'ERASED_DURING'; }
     return 'SKIP:DEFERRED_RECHECK';
@@ -78,12 +80,13 @@ async function migrateOne(p: DecisionMigrationPorts, id: string): Promise<Outcom
 }
 
 /** ONE bounded invocation of the DECISION-family migration. Idempotent; a completed pass restarts from the beginning on the next call so late-written v1 links are found. */
-export async function runDecisionLinkMigration(p: DecisionMigrationPorts): Promise<MigrationReport & { blocked: 'ERASURE_OPEN' | null }> {
+export async function runRecordLinkMigration(p: DecisionMigrationPorts, kind: RecordKind): Promise<MigrationReport & { blocked: 'ERASURE_OPEN' | null }> {
   const report = (c: Cursor, passComplete: boolean, blocked: 'ERASURE_OPEN' | null): MigrationReport & { blocked: 'ERASURE_OPEN' | null } => {
     const skippedN = Object.values(c.skipped).reduce((a, b) => a + b, 0); const done = passComplete && skippedN === 0;
     return { status: done ? 'COMPLETE' : 'MIGRATION_PENDING', nextAction: done ? null : passComplete ? 'RESOLVE_SKIPPED_LINKS' : 'RESUME_MIGRATION', examined: c.examined, migrated: c.migrated, alreadyBound: c.alreadyBound, skipped: c.skipped, outOfScope: 0, passComplete, blocked };
   };
-  let cur = await readCursor(p.kv); const initial = JSON.stringify(cur);
+  if (!MIGRATABLE_FAMILIES.includes(kind)) throw new Error('FAMILY_NOT_MIGRATABLE');
+  const prefix = `${RECORD_ID_PREFIX[kind]}_`; let cur = await readCursor(p.kv, kind); const initial = JSON.stringify(cur);
   if (!(await p.allowed())) return report(cur, false, 'ERASURE_OPEN');
   const budget = Math.max(1, Math.min(p.maxLinks ?? 40, 200)); let n = 0, passComplete = false;
   const skipped: Record<string, number> = { ...cur.skipped }; let { examined, migrated, alreadyBound } = cur; let listCursor = cur.c;
@@ -91,16 +94,19 @@ export async function runDecisionLinkMigration(p: DecisionMigrationPorts): Promi
     const pg = await p.kv.list(KEY_FAMILIES.ACTOR_LINK.prefix, listCursor, Math.max(1, Math.min(50, budget - n)));
     for (const k of pg.keys) {
       const id = k.slice(KEY_FAMILIES.ACTOR_LINK.prefix.length); if (id.includes('.')) continue;   // slot links and cursor cells are not v1 links
-      n++; if (!id.startsWith(DEC_PREFIX)) continue;   // other families: not this migration (neither counted nor touched)
+      n++; if (!id.startsWith(prefix)) continue;   // other families: not this pass (neither counted nor touched)
       examined++;
-      let o: Outcome; try { o = await migrateOne(p, id); } catch (e) { if (e instanceof Error && e.message.startsWith('TEST_KILL')) throw e; o = 'SKIP:STEP_FAILED'; }
+      let o: Outcome; try { o = await migrateOne(p, kind, id); } catch (e) { if (e instanceof Error && e.message.startsWith('TEST_KILL')) throw e; o = 'SKIP:STEP_FAILED'; }
       if (o === 'MIGRATED') migrated++; else if (o === 'ALREADY_BOUND' || o === 'ERASED_DURING') alreadyBound++; else { const code = o.slice(5); skipped[code] = (skipped[code] ?? 0) + 1; }
     }
     listCursor = pg.nextCursor;
     if (listCursor === null) { passComplete = true; break; }
-    cur = { m: ATTRIBUTION_BINDING_ID, c: listCursor, examined, migrated, alreadyBound, skipped }; await writeCursor(p.kv, cur);
+    cur = { m: ATTRIBUTION_BINDING_ID, c: listCursor, examined, migrated, alreadyBound, skipped }; await writeCursor(p.kv, kind, cur);
   }
   const final: Cursor = { m: ATTRIBUTION_BINDING_ID, c: passComplete ? null : listCursor, examined, migrated, alreadyBound, skipped };
-  if (passComplete) { const rep = report(final, true, null); if (initial !== JSON.stringify(START)) await writeCursor(p.kv, START); return rep; }
-  await writeCursor(p.kv, final); return report(final, false, null);
+  if (passComplete) { const rep = report(final, true, null); if (initial !== JSON.stringify(START)) await writeCursor(p.kv, kind, START); return rep; }
+  await writeCursor(p.kv, kind, final); return report(final, false, null);
 }
+
+/** The DECISION family (R77 C3). */
+export const runDecisionLinkMigration = (p: DecisionMigrationPorts) => runRecordLinkMigration(p, 'DECISION');
