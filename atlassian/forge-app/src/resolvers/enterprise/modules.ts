@@ -38,7 +38,7 @@ const FEATURE_OF_KEY: Readonly<Record<string, FeatureId>> = Object.freeze({
 });
 const plainPayload = (request: unknown): unknown => (request !== null && typeof request === 'object' ? (request as { payload?: unknown }).payload : undefined);
 const SEPARATION: Readonly<Record<string, SeparationHook>> = Object.freeze({
-  ft_recordApproval_v1: ({ request, actor, deps }) => approvalSeparationCheck(deps as DecisionsDeps, plainPayload(request), actor),
+  ft_recordApproval_v1: ({ request, actor, deps }) => approvalSeparationCheck(deps as DecisionsDeps, plainPayload(request), actor, undefined, request),
 });
 
 /** Returns the module with attribution, feature and separation declared for its keys (a new object; the lane's own module is not mutated). */

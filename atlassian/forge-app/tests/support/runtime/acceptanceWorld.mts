@@ -1,4 +1,3 @@
-import { legacyizeAssignedItems } from '../legacyV1';
 import { memSecrets } from '../attributionRig.mts';
 /**
  * Acceptance world (R67): ONE simulated installation (harness world, FakeJira with the shared points pool, FakeKvs, FakeQueue) with the REAL runtime on top, driven only through
@@ -36,7 +35,7 @@ import { createInventoryModule } from '../../../src/resolvers/enterprise/modules
 
 export { TINY, LICENSE, CLOUD_A };
 /** `auditors` (G20): ON registers the delegated-auditor module and switches ENTERPRISE_AUDITOR_ACCESS on; OFF registers the module with the switch OFF; absent: the module is not registered (all other acceptance worlds unchanged). */
-export interface AcceptanceOptions extends RigOptions { identity?: 'ON' | 'OFF'; attributionSecrets?: 'ON' | 'OFF'; keepCommittedAssignees?: boolean; probe?: ProbeScript; auditors?: 'ON' | 'OFF'; /** R76G: ON switches ENTERPRISE_SIGNED_EXPORT on and gives the installation an in-memory signing-secret store and key history (or the ones supplied). */ signedExport?: 'ON' | 'OFF'; signing?: { secrets?: SecretPort; keyHistory?: KeyHistoryStore }; /** R76H: ENTERPRISE_SIGNING_ENVIRONMENT of the deployment (default 'staging'; null = unset) and whether the live chain is readable for the pack chain segment (default true). */ signingEnvironment?: 'staging' | 'production' | null; chainSegment?: boolean; /** R76H: extra deployment variables (for example the encrypted ENTERPRISE_SIGNING_SEED_HEX of an offline-provisioned key). */ extraEnv?: Record<string, string>; /** R76 AUDIT3: ON gives the installation the audit-retention setting store and registers ft_auditRetention_v1 (absent: the module is not registered). */ auditRetention?: boolean; /** R76 IDENT: give the installation the customer consent store (pilot flag stays OFF) and the privacy module that serves it. */ consent?: boolean | IdentityConsentStore }
+export interface AcceptanceOptions extends RigOptions { identity?: 'ON' | 'OFF'; attributionSecrets?: 'ON' | 'OFF'; probe?: ProbeScript; auditors?: 'ON' | 'OFF'; /** R76G: ON switches ENTERPRISE_SIGNED_EXPORT on and gives the installation an in-memory signing-secret store and key history (or the ones supplied). */ signedExport?: 'ON' | 'OFF'; signing?: { secrets?: SecretPort; keyHistory?: KeyHistoryStore }; /** R76H: ENTERPRISE_SIGNING_ENVIRONMENT of the deployment (default 'staging'; null = unset) and whether the live chain is readable for the pack chain segment (default true). */ signingEnvironment?: 'staging' | 'production' | null; chainSegment?: boolean; /** R76H: extra deployment variables (for example the encrypted ENTERPRISE_SIGNING_SEED_HEX of an offline-provisioned key). */ extraEnv?: Record<string, string>; /** R76 AUDIT3: ON gives the installation the audit-retention setting store and registers ft_auditRetention_v1 (absent: the module is not registered). */ auditRetention?: boolean; /** R76 IDENT: give the installation the customer consent store (pilot flag stays OFF) and the privacy module that serves it. */ consent?: boolean | IdentityConsentStore }
 
 export function makeAcceptance(o: AcceptanceOptions = {}) {
   const rt = makeRuntime(o);
@@ -72,12 +71,6 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
     const req = request({ payload, accountId: who.accountId === undefined ? 'SYN_admin_0001' : who.accountId, license: 'license' in who ? who.license : LICENSE.active, ...(who.cloudId !== undefined ? { cloudId: who.cloudId } : {}) });
     const r = await rt.world.runUi(() => defs[key](req), { limitMs: 25_000 });
     if (r.status !== 'COMPLETED') throw new Error(`INVOCATION_${r.status}`);
-    // R77 FPRINT finding F-DEC: the decision ports read the stored assignee and do not resolve a keyed ACTOR_COMMITTED one, so suites that drive assign -> decide store the
-    // pre-R76F plain-ACTOR form after the (keyed, sealed) write. Set o.attributionSecrets 'OFF' to see the refusal path instead.
-    if (key === 'ft_campAssign_v1' && (r.value as any)?.ok === true && o.attributionSecrets !== 'OFF' && o.keepCommittedAssignees !== true) {
-      const tenant = (req as any).context?.cloudId; const port = deps.attribution ? deps.attribution(tenant) : null;
-      if (port) await legacyizeAssignedItems(rt.kv as any, (rid) => port.getLink(rid, 'assignee'));
-    }
     return r.value;
   };
   return { rt, deps, defs, keys, call, /** simulates the keyed provider becoming unavailable (legacy-store scenarios) */ loseKeyedProvider: () => { providerSwitch.st.lost = true; }, transport, governance, roles, auditors, signing, modules, errors, consentStore, auditRetention };
