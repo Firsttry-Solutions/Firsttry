@@ -27,7 +27,7 @@ const TEXT: Record<LedgerState, string> = {
   IMPROVED: 'Exposure or severity decreased in comparable evidence; the finding is still open.', RESOLVED_OBSERVED: 'Absent from fresh, comparable, complete evidence.', RECURRED: 'Observed again after having been observed as resolved.',
   EXCEPTION_ACCEPTED: 'Risk accepted under an active exception.', EXCEPTION_EXPIRED_OPEN: 'The exception expired or is gone and the risk is still open.', NOT_EVALUATED: 'Not evaluated in the latest run: the earlier severity is kept, nothing is assumed resolved.',
 };
-const groupOf = (e: LedgerEntry): number => {
+export const groupOf = (e: LedgerEntry): number => {
   const crit = isCriticalClass(e.severity);
   if (e.escalation) return 0; if (e.state === 'WORSENED') return 1; if (e.state === 'EXCEPTION_EXPIRED_OPEN') return 2;
   if (e.state === 'NEW' || e.state === 'RECURRED') return crit ? 3 : 5;
@@ -35,20 +35,27 @@ const groupOf = (e: LedgerEntry): number => {
   if ((e.state === 'UNCHANGED' || e.state === 'IMPROVED') && crit) return 4;
   return -1;                                                                              // quiet
 };
+/** One entry as a view item (shared by the full builder and the bounded paged readers, so a page item is byte-identical to the item of the full view). group -1 = a quiet entry (only paged scope ALL lists those). */
+export function viewItemOf(e: LedgerEntry, g: number, unknownScopes: readonly string[]): ViewItem {
+  const notCovered = [EVIDENCE_NOT_COVERED, ...e.limitationKeys, ...(e.state === 'NOT_EVALUATED' ? ['NOT_EVALUATED_IN_LATEST_RUN'] : []), ...unknownScopes.map(s => `COVERAGE_UNKNOWN:${s}`)];
+  return {
+    identityKey: e.identityKey, findingId: e.findingId, projectId: e.projectId, state: e.state, severity: e.severity, group: g, escalation: e.escalation, escalationReasons: e.escalationState?.reasons ?? [],
+    explanation: `${e.findingId} on project ${e.projectId}, severity ${e.severity}: ${TEXT[e.state]}`,
+    changedSince: e.lastChangedUtc === e.firstSeenUtc && !e.previous ? { kind: 'NEW', from: null, sinceUtc: e.lastChangedUtc } : e.previous && e.lastChangedUtc === e.lastObservedUtc ? { kind: 'CHANGED', from: { state: e.previous.state, severity: e.previous.severity, exposure: e.previous.exposure }, sinceUtc: e.lastChangedUtc } : { kind: 'NO_CHANGE', from: e.previous ? { state: e.previous.state, severity: e.previous.severity, exposure: e.previous.exposure } : null, sinceUtc: e.lastChangedUtc },
+    notCovered, occurrences: e.occurrences, firstSeenUtc: e.firstSeenUtc,
+  };
+}
+/** The fixed priority order of the view (group, severity, older first-seen, identityKey). */
+export const compareViewItems = (a: Pick<ViewItem, 'group' | 'severity' | 'firstSeenUtc' | 'identityKey'>, b: Pick<ViewItem, 'group' | 'severity' | 'firstSeenUtc' | 'identityKey'>): number =>
+  a.group - b.group || severityOrderIndex(a.severity) - severityOrderIndex(b.severity) || (a.firstSeenUtc < b.firstSeenUtc ? -1 : a.firstSeenUtc > b.firstSeenUtc ? 1 : 0) || (a.identityKey < b.identityKey ? -1 : a.identityKey > b.identityKey ? 1 : 0);
 export function buildExceptionsView(ledger: Ledger): ExceptionsView {
   const items: ViewItem[] = [], quiet = { unchangedNonCritical: 0, improved: 0, exceptionAccepted: 0, resolvedObserved: 0 };
   for (const e of Object.values(ledger.entries)) {
     const g = groupOf(e);
     if (g < 0) { if (e.state === 'UNCHANGED') quiet.unchangedNonCritical++; else if (e.state === 'IMPROVED') quiet.improved++; else if (e.state === 'EXCEPTION_ACCEPTED') quiet.exceptionAccepted++; else quiet.resolvedObserved++; continue; }
-    const notCovered = [EVIDENCE_NOT_COVERED, ...e.limitationKeys, ...(e.state === 'NOT_EVALUATED' ? ['NOT_EVALUATED_IN_LATEST_RUN'] : []), ...ledger.coverage.unknownScopes.map(s => `COVERAGE_UNKNOWN:${s}`)];
-    items.push({
-      identityKey: e.identityKey, findingId: e.findingId, projectId: e.projectId, state: e.state, severity: e.severity, group: g, escalation: e.escalation, escalationReasons: e.escalationState?.reasons ?? [],
-      explanation: `${e.findingId} on project ${e.projectId}, severity ${e.severity}: ${TEXT[e.state]}`,
-      changedSince: e.lastChangedUtc === e.firstSeenUtc && !e.previous ? { kind: 'NEW', from: null, sinceUtc: e.lastChangedUtc } : e.previous && e.lastChangedUtc === e.lastObservedUtc ? { kind: 'CHANGED', from: { state: e.previous.state, severity: e.previous.severity, exposure: e.previous.exposure }, sinceUtc: e.lastChangedUtc } : { kind: 'NO_CHANGE', from: e.previous ? { state: e.previous.state, severity: e.previous.severity, exposure: e.previous.exposure } : null, sinceUtc: e.lastChangedUtc },
-      notCovered, occurrences: e.occurrences, firstSeenUtc: e.firstSeenUtc,
-    });
+    items.push(viewItemOf(e, g, ledger.coverage.unknownScopes));
   }
-  items.sort((a, b) => a.group - b.group || severityOrderIndex(a.severity) - severityOrderIndex(b.severity) || (a.firstSeenUtc < b.firstSeenUtc ? -1 : a.firstSeenUtc > b.firstSeenUtc ? 1 : 0) || (a.identityKey < b.identityKey ? -1 : a.identityKey > b.identityKey ? 1 : 0));
+  items.sort(compareViewItems);
   const u = ledger.coverage.unknownScopes.length;
   return {
     actionable: items, quiet,
