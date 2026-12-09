@@ -845,6 +845,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `tests/audit_scanner/silent_failure_expanded_classes.test.ts`
 
+### tests/audit_scanner/silent_failure_full_scope_r77.test.ts {#silent_failure_full_scope_r77-test-ts}
+
+**Path**: `tests/audit_scanner/silent_failure_full_scope_r77.test.ts`
+
 ### tests/audit_snapshot/canonical_json_stability.test.ts {#canonical_json_stability-test-ts}
 
 **Path**: `tests/audit_snapshot/canonical_json_stability.test.ts`
@@ -888,10 +892,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tests/backbone_build_sha.test.ts {#backbone_build_sha-test-ts}
 
 **Path**: `tests/backbone_build_sha.test.ts`
-
-### tests/backbone_fix_a_correlation_echoing.test.ts {#backbone_fix_a_correlation_echoing-test-ts}
-
-**Path**: `tests/backbone_fix_a_correlation_echoing.test.ts`
 
 
 ## Tools
