@@ -12,8 +12,10 @@ export const BRIDGE_OPTS = (platformScope: string): BridgeOptions => ({
   snapshotId: SNAPSHOT_ID, siteId: `site-${platformScope}`, buildShaShort: 'abc1234', appVersion: '3.1.0', collectedAtUtc: T_COLLECTED,
 });
 
-export function packFromResult(res: CollectionResult, jobId = 'job_xplat_0001') {
-  const b = bridgeToPackInputs(res, BRIDGE_OPTS(res.scope));
+export const CONFLUENCE_BRIDGE_OPTS = (scope: string): BridgeOptions => ({ ...BRIDGE_OPTS(scope), readPermission: 'space.read', adminPermission: 'space.administer', containerNativeKind: 'confluence.space', coverageSources: { accounts: ['principals'], projects: ['spaces'], projectSchemeMapping: ['spaces'], projectRoles: ['groups', 'memberships'], permissionSchemes: ['permissions', 'publicAccessAndRestrictions'] } });
+
+export function packFromResult(res: CollectionResult, jobId = 'job_xplat_0001', opts?: BridgeOptions) {
+  const b = bridgeToPackInputs(res, opts ?? BRIDGE_OPTS(res.scope));
   const cov = coverageObject(b.coverage as any);
   const store = new Map<string, string>(); const manifests: ChunkManifest[] = [];
   for (const kind of BRIDGE_DATASETS) {
