@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const files = (opt('--files', '')).split(',').filter(Boolean); const MAX = Number(opt('--max', '40')); const OUT = opt('--report', null); const ONLY = opt('--only-line', null);
+const EXCLUDE = (opt('--exclude', '')).split(',').filter(Boolean); const ONLY_OP = opt('--only-op', null); // --exclude: path substrings dropped from focus tests (to measure a 'before' state); --only-op: with --only-line, one operator
 const JSONL = opt('--jsonl', null); const WORKERS = opt('--workers', '2');
 const TIMEOUT_MS = Number(opt('--mutant-timeout-ms', '300000')); // per-mutant wall clock; a timeout (e.g. infinite loop) counts as KILLED with timedOut=true
 const doneMutants = new Map(); // resumable at (file,line,operator): completed mutants are skipped on restart
@@ -30,7 +31,7 @@ if (sh('git', ['status', '--porcelain', '--untracked-files=no']).stdout.trim()) 
 
 const walk = (d, o = []) => { for (const n of readdirSync(d)) { if (n === 'node_modules' || n === 'gadget-ui') continue; const p = join(d, n); if (statSync(p).isDirectory()) walk(p, o); else if (/\.test\.(ts|mts)$/.test(n)) o.push(p); } return o; };
 const TESTS = walk(join(ROOT, 'tests')).map((p) => [p, readFileSync(p, 'utf8')]);
-const focusOf = (file) => { const b = basename(file).replace(/\.(ts|mts)$/, ''); const re = new RegExp(`['"/]${b}['"]`); return TESTS.filter(([, s]) => re.test(s)).map(([p]) => p.replace(ROOT + '/', '')).sort(); };
+const focusOf = (file) => { const b = basename(file).replace(/\.(ts|mts)$/, ''); const re = new RegExp(`['"/]${b}['"]`); return TESTS.filter(([p, s]) => re.test(s) && !EXCLUDE.some((x) => p.includes(x))).map(([p]) => p.replace(ROOT + '/', '')).sort(); };
 
 const OPS = [
   [/===/, '!=='], [/!==/, '==='], [/(?<![=!<>])==(?!=)/, '!='], [/&&/, '||'], [/\|\|/, '&&'], [/(?<![<=-])<(?![<=])/, '<='], [/(?<![>=-])>(?![>=])/, '>='], [/<=/, '<'], [/>=/, '>'],
@@ -61,7 +62,7 @@ for (const f of files) {
   const path = join(ROOT, f); const orig = readFileSync(path, 'utf8'); const tests = focusOf(f);
   if (tests.length === 0) { report[f] = { focusTests: [], error: 'NO_FOCUS_TESTS' }; emit({ type: 'file_error', file: f, error: 'NO_FOCUS_TESTS' }); continue; }
   const base = vitest(tests); if (base.failed > 0 || base.total === 0) { report[f] = { focusTests: tests, error: `BASELINE_NOT_GREEN failed=${base.failed} total=${base.total}` }; emit({ type: 'file_error', file: f, error: report[f].error }); continue; }
-  const all = sites(orig); const pick = ONLY ? all.filter((s) => String(s.line) === ONLY) : sample(all, MAX);
+  const all = sites(orig); const pick = ONLY ? all.filter((s) => String(s.line) === ONLY && (!ONLY_OP || `${s.before} -> ${s.rep}` === ONLY_OP)) : sample(all, MAX);
   const rec = { focusTests: tests, sites: all.length, tried: 0, killed: 0, survived: 0, invalid: 0, survivors: [] };
   const lines = orig.split('\n');
   for (const s of pick) {
