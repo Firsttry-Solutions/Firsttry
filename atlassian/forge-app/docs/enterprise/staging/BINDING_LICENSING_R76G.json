@@ -1,0 +1,51 @@
+{
+  "schema": "firsttry.candidate-binding/1",
+  "candidate": "LICENSING_ENABLED",
+  "licensingEnabled": true,
+  "appSha": "16dbbc77ae64703b21f2f86dc96c903c56295f8e",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "environment": "staging",
+  "guardSha": "f03306e49873642e1b9f8beacea27863a455799f",
+  "manifestSha256": "a257aae96739b9d5515708ed9637f10bc729682a134a8adfd167827f879a73ab",
+  "generatedLicenceConfigSha256": "1bb0788ac33d400f17a20e512326d00378333c512fdf79c718414ee8b34022f8",
+  "buildDigest": "5281fa7c1c4b8a5b0c27076b313d61b53e298039986cfc1d3cec902998d0496f",
+  "buildDigestKind": "SOURCE_CLOSURE (src excluding gadget-ui, + package-lock + tsconfig; licence config from the manifest)",
+  "packageLockSha256": "f84e36364bb0e77d758bfa5cdd9dfa1e40621e16ef19d7cbbd8d02d42291b707",
+  "forgeSdk": {
+    "@forge/api": "8.5.1",
+    "@forge/auth": "1.0.0",
+    "@forge/bridge": "7.4.0",
+    "@forge/egress": "3.0.1",
+    "@forge/events": "3.0.11",
+    "@forge/i18n": "1.0.2",
+    "@forge/kvs": "2.1.3",
+    "@forge/manifest": "13.9.1",
+    "@forge/resolver": "2.0.2",
+    "@forge/util": "4.1.0"
+  },
+  "bindingDigest": "7be9adc146d27a2b6419a317a2cfca812eb63201d7a4093d6c371fdf45d6320e",
+  "bindingExtension": {
+    "note": "Fields below are NOT covered by bindingDigest (which covers only the tool body). candidate_binding.mjs verify ignores them.",
+    "stagingEnvironmentId": "b4f77793-245c-413b-805f-50a3576ecb79",
+    "productionEnvironmentId": "1cbac178-8cf3-49cc-aa81-74f7401b96c6 (EXCLUDED, never used)",
+    "manifestPath": "manifest.nonprod-licence.yml",
+    "gadgetAssetsSha256": "4fb7bab414af61156e49fc5c77ab7c7c0e5805c090cb6aeab599bf36ab562869",
+    "gadgetAssetsDigestMethod": "sha256 over sorted files under src/gadget-ui/dist of relpath(posix) NUL sha256(file) LF; same method as ft_release_guard.mjs --print-assets-digest; produced by npm run build:gadget at appSha (5 files)",
+    "gadgetAssetsNote": "The UI bundle imports no licence config (grep of src/gadget-ui and the generated file consumers), so the same digest is expected; CONFIRM by guard --print-assets-digest on the licensing build before approval.",
+    "guardShaFull": "f03306e49873642e1b9f8beacea27863a455799f",
+    "vendorInstallationSite": {
+      "name": "<OWNER_TO_FILL: vendor-controlled Jira Cloud test site name>",
+      "kind": "vendor-controlled installation site holding only synthetic data",
+      "syntheticSiteNamed": false
+    },
+    "ci": {
+      "exactShaRunUrl": "<FILL from orchestrator>",
+      "conclusion": "<FILL>"
+    },
+    "approval": {
+      "exists": false,
+      "approvedBy": null,
+      "approvedAt": null
+    }
+  }
+}

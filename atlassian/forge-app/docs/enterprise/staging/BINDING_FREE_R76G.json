@@ -1,0 +1,51 @@
+{
+  "schema": "firsttry.candidate-binding/1",
+  "candidate": "FREE",
+  "licensingEnabled": false,
+  "appSha": "16dbbc77ae64703b21f2f86dc96c903c56295f8e",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "environment": "staging",
+  "guardSha": "f03306e49873642e1b9f8beacea27863a455799f",
+  "manifestSha256": "181abc6c92f8faad20bcb8d74ef5c48badc558823f2e1857b9f023ebf80ef1c9",
+  "generatedLicenceConfigSha256": "dd0570e3a73baafd39b54c06b90cefd600cd4a1cf7aa897a3d610a49dccfb88e",
+  "buildDigest": "f4e7552cc20581674ac4a4ddb849905f29d052e94ecd8e422520684dd4de66c4",
+  "buildDigestKind": "SOURCE_CLOSURE (src excluding gadget-ui, + package-lock + tsconfig; licence config from the manifest)",
+  "packageLockSha256": "f84e36364bb0e77d758bfa5cdd9dfa1e40621e16ef19d7cbbd8d02d42291b707",
+  "forgeSdk": {
+    "@forge/api": "8.5.1",
+    "@forge/auth": "1.0.0",
+    "@forge/bridge": "7.4.0",
+    "@forge/egress": "3.0.1",
+    "@forge/events": "3.0.11",
+    "@forge/i18n": "1.0.2",
+    "@forge/kvs": "2.1.3",
+    "@forge/manifest": "13.9.1",
+    "@forge/resolver": "2.0.2",
+    "@forge/util": "4.1.0"
+  },
+  "bindingDigest": "7048f15129e511c212fc0972f22439a5592b762fef3f00d66f66342b9dacc8af",
+  "bindingExtension": {
+    "note": "Fields below are NOT covered by bindingDigest (which covers only the tool body). candidate_binding.mjs verify ignores them.",
+    "stagingEnvironmentId": "b4f77793-245c-413b-805f-50a3576ecb79",
+    "productionEnvironmentId": "1cbac178-8cf3-49cc-aa81-74f7401b96c6 (EXCLUDED, never used)",
+    "manifestPath": "manifest.yml",
+    "gadgetAssetsSha256": "4fb7bab414af61156e49fc5c77ab7c7c0e5805c090cb6aeab599bf36ab562869",
+    "gadgetAssetsDigestMethod": "sha256 over sorted files under src/gadget-ui/dist of relpath(posix) NUL sha256(file) LF; same method as ft_release_guard.mjs --print-assets-digest; produced by npm run build:gadget at appSha (5 files)",
+    "gadgetAssetsNote": "Measured by build:gadget in the staging worktree on 2026-12-09.",
+    "guardShaFull": "f03306e49873642e1b9f8beacea27863a455799f",
+    "vendorInstallationSite": {
+      "name": "<OWNER_TO_FILL: vendor-controlled Jira Cloud test site name>",
+      "kind": "vendor-controlled installation site holding only synthetic data",
+      "syntheticSiteNamed": false
+    },
+    "ci": {
+      "exactShaRunUrl": "<FILL from orchestrator>",
+      "conclusion": "<FILL>"
+    },
+    "approval": {
+      "exists": false,
+      "approvedBy": null,
+      "approvedAt": null
+    }
+  }
+}
