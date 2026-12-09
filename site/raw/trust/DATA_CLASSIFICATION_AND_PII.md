@@ -1,86 +1,24 @@
 # Data Classification and PII
 
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Annual
+**Version**: 4.4.2  
+**Owner**: FirstTry  
+**Last Updated**: 2026-11-30  
+**Review Cycle**: On change  
 **Doc ID**: FT-TRUST-010  
 
-This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).
-
 ---
 
-## Personal data statement
+## Personal data
 
-We minimize personal data; Jira may contain personal data; we avoid issue content storage; what is stored is schema-defined.
+The statement that the app handles no personal data is not accurate and is not made.
 
-The statement "the app handles no personal data" would be inaccurate, so we do not make it. Personal data is handled in two ways:
+- In versions that include the access review feature, it reads user display names and email addresses from Jira in memory while it runs. Which Jira data the app can read depends on the installed version and the scopes shown at install.
+- The records the app stores do not hold display names or email addresses.
+- The app does not store Jira issue content, comments or attachments.
+- Exported files contain what the stored records contain.
 
-1. **Read in memory only.** During an evidence collection that a Jira administrator starts ("Refresh now"), the app reads the Jira user list: account ID, display name, e-mail address and account type. These values are used to count and classify accounts. They are not stored, not logged and not exported.
-2. **Pseudonymous deletion-confirmation record.** A record holding a SHA-256 hash of a random token combined with the administrator's account ID is stored for 10 minutes. It never contains the raw account ID. It is pseudonymous personal data and is not claimed to be anonymous.
+## Classification
 
-Names of projects, groups and roles are stored in snapshots. These are business configuration values, but a customer can name them after a person.
+No formal data classification scheme is published for this app.
 
----
-
-## Data classification
-
-| Data class | Examples | Where it exists | Stored | Sensitivity |
-|------------|----------|-----------------|--------|-------------|
-| Jira user attributes | Account ID, display name, e-mail address, account type | Memory during a collection | No | High |
-| Pseudonymous binding | SHA-256 of random token plus administrator account ID | Forge KVS, 10-minute time-to-live | Yes, 10 minutes | Medium |
-| Governance evidence | Counts by account type, project keys and names, group and role names, findings | Forge KVS, 90-day time-to-live | Yes, 90 days | Medium |
-| Integrity data | SHA-256 hash chain entries, history index (maximum 100 entries), export history | Forge KVS, 90-day time-to-live | Yes, 90 days | Low |
-| Deletion job progress | Progress of an administrator-started deletion | Forge KVS | Yes | Low |
-| Coordination lease | Random holder identifier, timestamps, purpose (no evidence, no personal data) | Forge Custom Entity Store | Short-lived | Low |
-
-Evidence is stored in the customer's own installation of the app, in the data-residency location of the host Jira site. FirstTry Solutions has no copy.
-
----
-
-## Evidence pack content
-
-The evidence pack (ZIP) contains report.pdf, evidence.json, findings.csv, project_access.csv, group_project_access.csv, manifest.json, README.txt and verify.mjs. It contains no account IDs, names or e-mail addresses. Packs that a customer has already downloaded are files under the customer's control and are not changed when stored evidence is deleted.
-
----
-
-## No redaction mode needed
-
-Because account IDs, names and e-mail addresses are never stored or exported, the app has no redaction mode and needs none.
-
----
-
-## Use of data
-
-Data is used only to produce evidence for the Jira administrators of the customer that installed the app. FirstTry Solutions does not receive the data, so it is not used for advertising, profiling, analytics or model training.
-
----
-
-## Deletion
-
-- A Jira administrator can review and delete all stored evidence in the app by typing DELETE. Large histories are deleted in stages, oldest first.
-- Stored evidence expires 90 days after it is written. Expired records are refused on read before the platform physically removes them. Atlassian documents that it removes expired time-to-live data asynchronously, up to 48 hours.
-- After uninstall, Atlassian keeps soft-deleted copies and backups under its own retention policy, documented as 28 days. The app cannot shorten this.
-
-See [Uninstall and Deletion](UNINSTALL_DELETION.md).
-
----
-
-## Roles
-
-The customer is the controller of the personal data in its Jira site. FirstTry Solutions acts as a processor (service provider) for the customer. See the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md).
-
----
-
-## Contact
-
-For questions about personal data or to make a data request: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)
-
----
-
-## References
-
-- [Privacy Policy](PRIVACY_POLICY.md)
-- [Data Flow](DATA_FLOW.md)
-- [Uninstall and Deletion](UNINSTALL_DELETION.md)
-- [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md)
+Contact channel being set up. No contact address is published.

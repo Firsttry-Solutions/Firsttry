@@ -1,10 +1,11 @@
 # Prerequisites — Tools, Accounts, Access
 
-**Doc ID**: FT-OPS-001  
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Quarterly  
+**Doc ID:** FT-OPS-001  
+**Version:** 1.0.0  
+**Owner:** *contact channel being set up*  
+**Last Updated:** 2026-03-01  
+**Review Cycle:** Quarterly  
+
 ## Audience
 
 Operators preparing to install, deploy, or audit FirstTry.

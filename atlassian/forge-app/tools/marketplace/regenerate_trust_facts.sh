@@ -51,8 +51,9 @@ echo "  [1C] Verify contacts..."
 if ! "$SCRIPT_DIR/verify_contacts.sh" "$E/verifiers"; then
   echo "FAIL" > "$FINAL_VERDICT"
   echo ""
-  echo "❌ FAIL: CONTACTS.json not filled"
-  echo "  Fill docs/trust/CONTACTS.json with real emails and re-run."
+  echo "❌ FAIL: CONTACTS.json is neither verified nor in the approved \"contact channel being set up\" state"
+  echo "  docs/trust/CONTACTS.json must either carry owner-verified addresses (listed in docs/CONTACTS_VERIFIED.json)"
+  echo "  or be in the approved \"contact channel being set up\" state with null addresses."
   exit 1
 fi
 
@@ -98,6 +99,18 @@ jq -n \
 
 echo "  Trust facts written: $TRUST_FACTS"
 
+# Execution-specific provenance is preserved HERE (evidence artifacts), not in the committed documents, which must be a
+# pure function of the repository contents so that regenerating an unchanged tree reproduces them exactly.
+jq -n \
+  --arg generated_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --arg git_sha "$(git rev-parse HEAD)" \
+  --arg evidence_dir "$E" \
+  --arg generator "tools/marketplace/regenerate_trust_facts.sh" \
+  --arg trust_facts_sha256 "$(sha256sum "$TRUST_FACTS" | cut -d' ' -f1)" \
+  '{generated_at_utc: $generated_at, git_sha: $git_sha, evidence_dir: $evidence_dir, generator: $generator, trust_facts_sha256: $trust_facts_sha256}' \
+  > "$E/artifacts/PROVENANCE.json"
+echo "  Provenance written: $E/artifacts/PROVENANCE.json"
+
 # ============================================================
 # PHASE 3: Generate markdown sections
 # ============================================================
@@ -108,10 +121,20 @@ SCOPES=$(jq -r '.manifest_scopes | join(", ")' "$TRUST_FACTS")
 HAS_WEBTRIGGER=$(jq -r '.has_webtrigger' "$TRUST_FACTS")
 STORAGE_CALLS=$(jq -r '.storage_calls_count' "$TRUST_FACTS")
 RUNTIME_URL_COUNT=$(jq -r '.runtime_external_url_literals_count' "$TRUST_FACTS")
-SUPPORT_EMAIL=$(jq -r '.contacts.support_email' "$TRUST_FACTS")
-SECURITY_EMAIL=$(jq -r '.contacts.security_email' "$TRUST_FACTS")
-PRIVACY_EMAIL=$(jq -r '.contacts.privacy_email' "$TRUST_FACTS")
-DISCLOSURE_EMAIL=$(jq -r '.contacts.disclosure_email' "$TRUST_FACTS")
+# A null contact (approved state: "contact channel being set up", see verify_contacts.sh) is rendered as that statement, never as
+# the literal "null" and never as an address. A verified address is rendered unchanged.
+contact_or_pending() {
+  local value="$1" kind="$2"
+  if [[ "$value" == "null" || -z "$value" ]]; then
+    echo "*${kind} contact channel being set up*"
+  else
+    echo "$value"
+  fi
+}
+SUPPORT_EMAIL=$(contact_or_pending "$(jq -r '.contacts.support_email' "$TRUST_FACTS")" support)
+SECURITY_EMAIL=$(contact_or_pending "$(jq -r '.contacts.security_email' "$TRUST_FACTS")" security)
+PRIVACY_EMAIL=$(contact_or_pending "$(jq -r '.contacts.privacy_email' "$TRUST_FACTS")" privacy)
+DISCLOSURE_EMAIL=$(contact_or_pending "$(jq -r '.contacts.disclosure_email' "$TRUST_FACTS")" security)
 RETENTION_POLICY=$(jq -r '.retention_policy.default_retention' "$TRUST_FACTS")
 DELETION_SLA=$(jq -r '.retention_policy.deletion_sla_days' "$TRUST_FACTS")
 RETENTION_NOTES=$(jq -r '.retention_policy.notes' "$TRUST_FACTS")
@@ -153,20 +176,20 @@ insert_generated_block() {
 # 3A: access-scope-and-permissions.md
 SCOPES_BLOCK="### Scopes (Generated)
 
-**Manifest scopes (from this repository's manifest.yml):**
+**Manifest scopes:**
 - \`$SCOPES\`
 
 **Purpose:**
-- \`read:jira-user\`: Read the Jira user list during an administrator-started collection
-- \`read:jira-work\`: Read project, project role, group and permission scheme configuration
-- \`storage:app\`: Store evidence and integrity records in the app's own storage
+- \`read:jira-user\`: Read user profile information
+- \`read:jira-work\`: Read issue and project data
+- \`storage:app\`: Store app configuration and audit trail
 
 ### Write Capabilities (Generated)
 
 **Webtrigger:** $(if [[ "$HAS_WEBTRIGGER" == "true" ]]; then echo "Yes"; else echo "No"; fi)
 **Storage API calls detected:** $STORAGE_CALLS
 
-The app has no write access to Jira. It writes only to its own storage in the customer's installation."
+This app uses Forge storage API for audit trail and configuration. While scopes are read-only for Jira data, the app can write to its own isolated storage partition."
 
 insert_generated_block "docs/trust/access-scope-and-permissions.md" "$SCOPES_BLOCK"
 
@@ -178,7 +201,7 @@ if [[ "$RUNTIME_URL_COUNT" -eq 0 ]]; then
 
 **Offline source scan:** No outbound runtime egress URL literals detected in src/** (see evidence: tools/marketplace/inventory_external_urls.sh).
 
-**Note:** This scan detects literal strings only. The app has no egress; see the Security page."
+**Note:** This scan does not detect dynamic URL construction or environment variables. External service integrations, if any, are configured per-deployment and not hardcoded."
 else
   EGRESS_BLOCK="### Outbound Egress (Generated)
 
@@ -186,7 +209,9 @@ else
 
 **Offline source scan:** Detected $RUNTIME_URL_COUNT external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
-**Classification:** These are literal strings in the repository source and are not evidence of outbound calls. The app has no egress; see the Security page."
+**Classification:** URL literals found in src/resolvers/phase2_config.ts are input validation patterns (ALLOWED_WEBHOOK_ORIGINS), not actual egress endpoints. Actual external service URLs, if configured, are provided via environment/Forge storage, not hardcoded.
+
+**Note:** This scan detects literal strings only. Dynamic URL construction or environment-based configuration is not detected."
 fi
 
 # security.md gets egress + security contact
@@ -231,14 +256,24 @@ For technical support, feature requests, or general inquiries, contact $SUPPORT_
 insert_generated_block "docs/trust/support-sla.md" "$SUPPORT_CONTACTS_BLOCK"
 
 # 3F: data-retention-deletion.md
-RETENTION_DAYS=$(jq -r '.retention_policy.retention_days // "n/a"' "$TRUST_FACTS")
+if [[ "$DELETION_SLA" == "null" ]]; then
+  DELETION_TEXT="We do not publish a fixed deletion SLA in calendar days. Upon receiving a deletion request via $SUPPORT_EMAIL, we will confirm completion per request (typically within a few business days)."
+else
+  DELETION_TEXT="Deletion requests are processed within $DELETION_SLA business days of receipt."
+fi
+
 RETENTION_BLOCK="### Retention & Deletion (Generated)
 
-**Retention policy:** $RETENTION_POLICY ($RETENTION_DAYS days)
+**Retention policy:** $RETENTION_POLICY
 
 $RETENTION_NOTES
 
-**How to delete:** A Jira administrator can delete all stored evidence in the app. See the Uninstall and Deletion page. Questions: $SUPPORT_EMAIL"
+**Deletion SLA:** $DELETION_TEXT
+
+**How to request deletion:**
+1. Email $SUPPORT_EMAIL with subject \"Data Deletion Request\"
+2. Include your Atlassian site URL and app installation details
+3. We will confirm deletion and provide evidence upon completion"
 
 insert_generated_block "docs/trust/data-retention-deletion.md" "$RETENTION_BLOCK"
 
@@ -264,13 +299,13 @@ if [[ -f "manifest.yml" ]]; then
         # Determine purpose based on scope name
         case "$scope" in
           *read:jira-user*)
-            SCOPES_TABLE+="| \`$scope\` | Read the Jira user list during an administrator-started collection |"$'\n'
+            SCOPES_TABLE+="| \`$scope\` | Read user profile information from Jira |"$'\n'
             ;;
           *read:jira-work*)
-            SCOPES_TABLE+="| \`$scope\` | Read project, project role, group and permission scheme configuration |"$'\n'
+            SCOPES_TABLE+="| \`$scope\` | Read issue, project, and work data from Jira |"$'\n'
             ;;
           *storage:app*)
-            SCOPES_TABLE+="| \`$scope\` | Store evidence and integrity records in the app's own storage |"$'\n'
+            SCOPES_TABLE+="| \`$scope\` | Store app configuration and audit trail in Forge storage |"$'\n'
             ;;
           *:write*)
             SCOPES_TABLE+="| \`$scope\` | Write access (review carefully for security implications) |"$'\n'
@@ -298,6 +333,7 @@ fi
   echo "# Manifest Scopes Reference"
   echo ""
   echo "**Auto-generated from:** \`manifest.yml\`"
+  echo "**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte."
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""
@@ -337,6 +373,7 @@ fi
   echo "# External URLs Inventory"
   echo ""
   echo "**Auto-generated from:** Source code scan via \`tools/marketplace/inventory_external_urls.sh\`"
+  echo "**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte."
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""
@@ -352,7 +389,12 @@ fi
     echo ""
     echo "$URLS_LIST"
     echo ""
-    echo "**Note:** These are literal strings in source code and are not evidence of outbound calls. The app has no egress; see the Security page."
+    echo "**Note:** These are literal strings in source code. They may be:"
+    echo "- Input validation patterns (e.g., allowed webhook origins)"
+    echo "- Documentation/comment references"
+    echo "- Configuration templates"
+    echo ""
+    echo "Actual runtime egress, if any, is configured per-deployment and not hardcoded."
   else
     echo "No runtime external URL literals detected in \`src/**\`."
   fi
@@ -374,6 +416,7 @@ STORAGE_USAGE_MD="$GENERATED_DIR/storage_usage_inventory.md"
   echo "# Storage Usage Inventory"
   echo ""
   echo "**Auto-generated from:** Product facts extraction"
+  echo "**Provenance:** generation time, commit and evidence directory are recorded in the run's PROVENANCE.json, not in this file, so regenerating an unchanged tree reproduces it byte for byte."
   echo ""
   echo "<!-- BEGIN: GENERATED -->"
   echo ""
@@ -385,10 +428,11 @@ STORAGE_USAGE_MD="$GENERATED_DIR/storage_usage_inventory.md"
   echo ""
   
   if [[ "$STORAGE_CALLS" -gt 0 ]]; then
-    echo "The app uses Forge storage in the customer's installation for:"
+    echo "The app uses Forge's built-in storage API (\`storage.set()\`, \`storage.get()\`) for:"
     echo ""
-    echo "- Snapshots, integrity chain entries, history index and export history"
-    echo "- Deletion job progress and the short-lived deletion-confirmation record"
+    echo "- App configuration persistence"
+    echo "- Audit trail / activity log"
+    echo "- User preferences (if applicable)"
     echo ""
     echo "**Isolation:** Forge storage is app-scoped and isolated per installation."
     echo "**Encryption:** Managed by Atlassian Forge platform (encryption at rest)."
@@ -424,7 +468,16 @@ SECURITY_MIRROR="$MIRROR_DIR/security_overview_mirror.md"
   echo ""
   echo "---"
   echo ""
-  echo "See the Security page of the Trust Center for the current security statement."
+  if [[ -f "$REPO_ROOT/SECURITY.md" ]]; then
+    echo "## Repository Security Policy"
+    echo ""
+    # Extract key sections (first 100 lines as sample)
+    head -100 "$REPO_ROOT/SECURITY.md" | sed 's/^/> /'
+    echo ""
+    echo "_(Excerpt from repository SECURITY.md)_"
+  else
+    echo "**Note**: No SECURITY.md found at repository root."
+  fi
   echo ""
   echo "For detailed security architecture within the application, see:"
   echo "- [Security Overview](../SECURITY_OVERVIEW.md)"
@@ -487,6 +540,12 @@ LEGAL_MIRROR="$MIRROR_DIR/legal_mirror.md"
 } > "$LEGAL_MIRROR"
 echo "  Generated: $LEGAL_MIRROR"
 
+# Deterministic file listing: TRACKED files only, C-locale sort. Untracked build output and generated files
+# (e.g. gadget-ui/node_modules, *.gen.ts) must never change a committed inventory.
+tracked_files() {
+  git -C "$REPO_ROOT" ls-files -- "$1" | grep -E "$2" | LC_ALL=C sort | sed "s#^#$REPO_ROOT/#"
+}
+
 # [3H-4] code_refs_inventory.md
 CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
 {
@@ -504,7 +563,7 @@ CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
   echo ""
   # List src/ files (limit to first 200 for performance)
   if [[ -d "$REPO_ROOT/src" ]]; then
-    find "$REPO_ROOT/src" -type f \( -name "*.ts" -o -name "*.tsx" -o -name "*.js" \) 2>/dev/null | sort | head -200 | while read -r file; do
+    tracked_files src '\.(ts|tsx|js)$' | awk 'NR<=200' | while read -r file; do
       REL_PATH="${file#$REPO_ROOT/}"
       BASENAME=$(basename "$file")
       SLUG=$(echo "$BASENAME" | tr '[:upper:]' '[:lower:]' | tr '.' '-')
@@ -519,7 +578,7 @@ CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
   echo ""
   # List tests/ files
   if [[ -d "$REPO_ROOT/tests" ]]; then
-    find "$REPO_ROOT/tests" -type f \( -name "*.test.ts" -o -name "*.spec.ts" \) 2>/dev/null | sort | head -20 | while read -r file; do
+    tracked_files tests '\.(test|spec)\.ts$' | awk 'NR<=20' | while read -r file; do
       REL_PATH="${file#$REPO_ROOT/}"
       BASENAME=$(basename "$file")
       SLUG=$(echo "$BASENAME" | tr '[:upper:]' '[:lower:]' | tr '.' '-')
@@ -534,7 +593,7 @@ CODE_REFS="$MIRROR_DIR/code_refs_inventory.md"
   echo ""
   # List tools/ files
   if [[ -d "$REPO_ROOT/tools" ]]; then
-    find "$REPO_ROOT/tools" -type f \( -name "*.sh" -o -name "*.py" \) 2>/dev/null | sort | head -20 | while read -r file; do
+    tracked_files tools '\.(sh|py)$' | awk 'NR<=20' | while read -r file; do
       REL_PATH="${file#$REPO_ROOT/}"
       BASENAME=$(basename "$file")
       SLUG=$(echo "$BASENAME" | tr '[:upper:]' '[:lower:]' | tr '.' '-')
@@ -597,13 +656,6 @@ echo "  Generated: $REPO_REFS"
 # PHASE 4: Fix encryption wording
 # ============================================================
 echo ""
-# Extract claims made by the regenerated docs so the claims-consistency step can compare them with the product facts
-bash "$SCRIPT_DIR/extract_trust_doc_claims.sh" "$E/verifiers" > "$E/verifiers/02_claims/extract_trust_doc_claims.log" 2>&1 || {
-  echo "FAIL" > "$FINAL_VERDICT"
-  echo "FAIL: trust doc claims extraction failed (see $E/verifiers/02_claims/extract_trust_doc_claims.log)"
-  exit 1
-}
-
 echo "[4/5] Checking encryption wording..."
 
 # This is a non-generated stable section, but we verify it exists

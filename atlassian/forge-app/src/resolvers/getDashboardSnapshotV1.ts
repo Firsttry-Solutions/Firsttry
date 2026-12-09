@@ -15,7 +15,6 @@
  * Returns: DashboardSnapshotV1 contract
  */
 
-import { storage } from '@forge/api';
 import {
   DashboardSnapshotV1,
   HealthStatus,

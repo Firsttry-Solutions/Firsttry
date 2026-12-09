@@ -7,7 +7,7 @@ if [ ! -f docs/CONTACTS.md ]; then
   exit 1
 fi
 
-CANONICAL_EMAIL=$(rg -m 1 -o "[a-z.]+@[a-z.]+\.[a-z]+" docs/CONTACTS.md)
+CANONICAL_EMAIL=$(rg -m 1 -o "[a-z]+@[a-z.]+\.[a-z]+" docs/CONTACTS.md)
 if [ -z "$CANONICAL_EMAIL" ]; then
   echo "FAIL: canonical email not found in docs/CONTACTS.md"
   exit 1

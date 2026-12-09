@@ -54,7 +54,11 @@ console.log(`  base URL : ${BASE}`);
 
 // ── Allowed emails ────────────────────────────────────────────────────────────
 const ALLOWED_EMAILS = new Set([
-  'contact.us@opsiq.solutions',
+  'contact@firsttry.run',
+  'support@firsttry.run',
+  'security.contact@firsttry.run',
+  'privacy@firsttry.run',
+  'emergency@firsttry.run',
 ]);
 
 // ── Forbidden placeholder strings ─────────────────────────────────────────────

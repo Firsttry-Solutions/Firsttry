@@ -3,7 +3,7 @@
  * Uses Forge storage (app scope) exclusively.
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { StatusSnapshot, generateSnapshotId } from "./statusSnapshot";
 import { sanitizeKey } from "../utils/sanitizeKey";
 
@@ -20,7 +20,7 @@ export async function getStatusSnapshot(
 ): Promise<StatusSnapshot | null> {
   try {
     const key = STATUS_SNAPSHOT_KEY(tenantKey);
-    const data = await storage.get(key);
+    const data = await kvs.get(key);
     return data as StatusSnapshot | null;
   } catch (err) {
     console.error(`[statusStorage] Error reading status snapshot for ${tenantKey}:`, err);
@@ -34,7 +34,7 @@ export async function getStatusSnapshot(
 export async function putStatusSnapshot(snapshot: StatusSnapshot): Promise<void> {
   try {
     const key = STATUS_SNAPSHOT_KEY(snapshot.tenantKey);
-    await storage.set(key, snapshot);
+    await kvs.set(key, snapshot);
   } catch (err) {
     console.error(`[statusStorage] Error writing status snapshot for ${snapshot.tenantKey}:`, err);
     throw err;

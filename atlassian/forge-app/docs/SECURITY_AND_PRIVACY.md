@@ -1,12 +1,16 @@
 # FirstTry Governance - Security & Privacy Documentation
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
 **Last Updated**: 2026-01-10  
 **Classification**: Public (Marketplace Review)  
 **Audience**: Atlassian Marketplace Reviewers, Jira Cloud Admins
 
 ## Overview
 
-FirstTry - Audit Evidence Snapshot for Jira is a **read-only** Jira Cloud app that provides governance and compliance evidence collection. This document covers security architecture, data handling, permissions, and privacy practices.
+FirstTry Evidence – Audit Evidence for Jira is a **read-only** Jira Cloud app that provides governance and compliance evidence collection. This document covers security architecture, data handling, permissions, and privacy practices.
 
 ---
 
@@ -167,14 +171,14 @@ FirstTry tests include explicit **determinism verification**:
 
 ### Data Retention
 
-- **Default**: 90 days (configurable)
-- **Cleanup**: Automatic via `src/retention/cleanup.ts`
-- **User action**: Admins can export/delete manually
+- **Default**: none; the app deletes no stored records
+- **Cleanup**: `src/retention/cleanup.ts` exists but is not wired to any manifest function
+- **User action**: Jira administrators can export the stored record; the app has no delete feature
 
 ### Incident Response
 
 FirstTry has a documented incident response process in `docs/INCIDENT_RESPONSE.md`:
-- Security issues: Contact `contact.us@opsiq.solutions`
+- Security issues: Contact *general contact channel being set up*
 - Non-security bugs: GitHub issue
 - SLA: 24-hour response target
 

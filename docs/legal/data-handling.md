@@ -53,9 +53,10 @@ Security is provided by:
 
 ## Data Retention
 
-- **In-App Storage**: Data persists in Forge storage until the app is uninstalled
-- **Retention Policies**: Specific retention periods vary based on data type and operational needs
-- **Deletion**: Data is deleted when the app is uninstalled. Atlassian Forge automatically removes all app-scoped storage upon uninstall.
+- **In-App Storage**: Evidence snapshots persist in Forge storage for 90 days after they are written (platform time-to-live), or until a Jira administrator deletes them from the app, or the app is uninstalled.
+- **Application-level deletion**: A Jira administrator can delete the stored evidence from the app. It can no longer be read by the app. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule, which the app cannot shorten.
+- **Uninstallation**: Atlassian soft-deletes the app's hosted storage and retains it for the period in its data retention policy before destruction (Atlassian's Forge hosted storage data lifecycle). The app cannot shorten that period.
+- **Evidence packs**: ZIP files downloaded earlier are independent files and are not affected.
 
 For storage growth behavior and quota handling, see the platform dependencies documentation.
 

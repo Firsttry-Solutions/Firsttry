@@ -3,7 +3,8 @@
  *
  * Scans required markdown files and enforces enterprise standards:
  * - Required sections exist
- * - Forbidden phrases excluded (configure, setup, enable, please)
+ * - Forbidden imperative phrases excluded (configure, setup, enable, please)
+ * - Setup requirements are stated truthfully (administrator action); no zero-touch claim
  * - Code/docs truth consistency (scopes, data inventory, retention)
  */
 
@@ -75,6 +76,23 @@ const FORBIDDEN_PHRASES = [
   /choose\s+from.*options/i,
 ];
 
+/**
+ * A doc satisfies the setup gate only if it contains an explicit "Setup requirements"
+ * statement that names the Jira/site administrator. (Previously the gate required
+ * "zero-touch"/"automatic" wording, which is not true of this product.)
+ */
+function statesSetupRequirements(content: string): boolean {
+  return /setup requirements?\s*:?\**[^\n]*\badministrators?\b/i.test(content);
+}
+
+/** Returns the offending text if the doc claims zero-touch / no-setup operation, else null. */
+function findUnsupportedSetupClaim(content: string): string | null {
+  const m = content.match(
+    /zero[- ]touch|no[- ](user[- ]|manual[- ])?setup(?! requirements)|requires?\s+no\s+setup|zero\s+setup|without\s+(any\s+)?setup/i,
+  );
+  return m ? m[0] : null;
+}
+
 describe('SHK-080: Required Docs Validation', () => {
   it('should have all required documentation files', () => {
     for (const [docName, _sections] of Object.entries(REQUIRED_DOCS)) {
@@ -131,8 +149,8 @@ describe('SHK-081: Forbidden Phrase Detection', () => {
             expect.fail(
               `Forbidden phrase "${match[0]}" found in ${path.basename(filePath)}:${i + 1}\n` +
                 `Line: ${line}\n\n` +
-                `FirstTry requires ZERO user setup/configuration. ` +
-                `Either remove this phrase or rephrase without imperative setup language.`,
+                `Imperative setup/configuration wording is not allowed in these docs; ` +
+                `state requirements declaratively (see the Setup requirements statement).`,
             );
           }
         }
@@ -140,7 +158,7 @@ describe('SHK-081: Forbidden Phrase Detection', () => {
     }
   });
 
-  it('should use "automatic", "zero-touch", or "no setup required" language instead', () => {
+  it('should state the setup requirements truthfully (administrator action, no unsupported "zero-touch" claim)', () => {
     const filesToCheck = Object.keys(REQUIRED_DOCS).map((doc) => path.join(DOCS_ROOT, doc));
 
     for (const filePath of filesToCheck) {
@@ -148,18 +166,47 @@ describe('SHK-081: Forbidden Phrase Detection', () => {
 
       const content = fs.readFileSync(filePath, 'utf-8');
 
-      // At least one positive affirmation of zero-touch setup
-      const hasPositive =
-        /zero[- ]touch/i.test(content) ||
-        /no (user |manual |)?setup/i.test(content) ||
-        /automatic/i.test(content) ||
-        /out of the box/i.test(content);
-
       expect(
-        hasPositive,
-        `${path.basename(filePath)} should explicitly state zero-touch/automatic operation`,
+        statesSetupRequirements(content),
+        `${path.basename(filePath)} must contain a "Setup requirements" statement naming the Jira administrator`,
       ).toBe(true);
+      expect(
+        findUnsupportedSetupClaim(content),
+        `${path.basename(filePath)} must not claim zero-touch / no-setup operation (the product requires administrator action)`,
+      ).toBeNull();
     }
+
+    const rootReadme = path.join(REPO_ROOT, 'README.md');
+    if (fs.existsSync(rootReadme)) {
+      expect(findUnsupportedSetupClaim(fs.readFileSync(rootReadme, 'utf-8'))).toBeNull();
+    }
+  });
+
+  // Mutation tests: the gate must still reject bad input.
+  it('MUTATION: rejects a doc that omits the setup-requirements statement', () => {
+    const good =
+      '# Doc\n\n**Setup requirements:** installed by a Jira administrator; admin permission is required.\n\nBody.';
+    expect(statesSetupRequirements(good)).toBe(true);
+    const removed = good.replace(/\*\*Setup requirements:\*\*[^\n]*\n/, '');
+    expect(statesSetupRequirements(removed)).toBe(false);
+    // "automatic"/"zero-touch" wording alone no longer satisfies the gate
+    expect(statesSetupRequirements('# Doc\n\nFirstTry is automatic and zero-touch.')).toBe(false);
+    // A statement that does not name the administrator is not enough
+    expect(statesSetupRequirements('# Doc\n\n**Setup requirements:** none.')).toBe(false);
+  });
+
+  it('MUTATION: rejects unsupported zero-touch / no-setup claims', () => {
+    for (const bad of [
+      'FirstTry is a zero-touch app.',
+      'FirstTry is a Zero Touch app.',
+      'It operates automatically with no setup steps.',
+      'Requires no setup.',
+      'No setup required.',
+      'Needs zero setup or configuration.',
+    ]) {
+      expect(findUnsupportedSetupClaim(bad), bad).not.toBeNull();
+    }
+    expect(findUnsupportedSetupClaim('Installed by a Jira administrator.')).toBeNull();
   });
 });
 

@@ -69,26 +69,26 @@
 
     <div class="section">
         <h2>What Data the App Accesses</h2>
-        <p>FirstTry - Audit Evidence Snapshot for Jira accesses the following <strong>configuration metadata only</strong> from your Jira instance in <strong>read-only mode</strong>:</p>
+        <p>When a Jira administrator selects "Refresh now", the app reads the following from your Jira site, read-only, using the permissions you approve at installation (read:jira-user, read:jira-work) and Jira's own APIs:</p>
         <ul>
-            <li><strong>Jira configuration metadata:</strong> Project configurations, issue type schemas, field definitions, workflow status values, automation rule metadata</li>
-            <li><strong>Audit-relevant metadata:</strong> Configuration timestamps, schema structure, field mappings</li>
-            <li><strong>System metadata:</strong> Available projects, fields, and statuses (schema-level information only)</li>
+            <li><strong>User accounts:</strong> the account list, including account type and active status, so that it can count accounts and recognise members of administrator groups. Account IDs, display names and e-mail addresses are read and processed in memory during the collection.</li>
+            <li><strong>Projects, groups, roles and permission schemes:</strong> project keys and names, group names, role names, and which groups and roles hold which project permissions.</li>
         </ul>
-        <p><strong>Access Pattern:</strong> All data access is read-only. The app captures configuration state for governance monitoring purposes only.</p>
+        <p><strong>What is stored:</strong> aggregate counts (for example total, active, customer and app accounts), project keys, group and role names, findings that refer to those groups, roles and projects, and an integrity chain of hashes. The app does <strong>not</strong> store account IDs, display names or e-mail addresses, and does not include them in the evidence packs (ZIP files) it produces. This is checked by automated tests of the stored records, the exported pack and the logs.</p>
+        <p><strong>Short-lived technical records:</strong> a coordination record that holds no personal data, and, only while an administrator is deleting stored evidence, a confirmation record valid for at most 10 minutes. The confirmation is tied to the reviewing administrator by a value derived from a random secret and the administrator's account ID; the account ID itself is not stored. We treat that derived value conservatively as pseudonymous data that exists only for that short period.</p>
+        <p><strong>Access pattern:</strong> collection and deletion are available to Jira administrators only; the app does not read issue content, comments, attachments or work logs.</p>
     </div>
 
     <div class="section">
         <h2>What Data the App Does NOT Collect</h2>
-        <p>FirstTry - Audit Evidence Snapshot for Jira explicitly <strong>does NOT</strong> collect, access, or process:</p>
         <ul>
-            <li><strong>No Personally Identifiable Information (PII):</strong> No user emails, names, profile information, or personal data</li>
-            <li><strong>No User Content:</strong> No issue descriptions, comments, attachments, or work logs</li>
-            <li><strong>No Credentials:</strong> No passwords, API tokens, or authentication secrets</li>
-            <li><strong>No Personal Profiles:</strong> No user preferences, avatars, or account details</li>
-            <li><strong>No Behavioral Tracking:</strong> No analytics, usage tracking, or behavioral profiling</li>
+            <li><strong>No stored personal profile data:</strong> no stored account IDs, display names, e-mail addresses, avatars or preferences</li>
+            <li><strong>No issue content:</strong> no descriptions, comments, attachments or work logs</li>
+            <li><strong>No credentials:</strong> no passwords, API tokens or authentication secrets</li>
+            <li><strong>No behavioural tracking:</strong> no analytics, usage tracking or profiling</li>
+            <li><strong>No external transfer:</strong> the app has no egress and no remote back end</li>
         </ul>
-        <p>The app operates on configuration metadata only, with no access to issue content or user-generated data.</p>
+        <p>Because the app reads user accounts during a collection, we do not claim that it never processes personal data. We state that it does not retain it.</p>
     </div>
 
     <div class="section">
@@ -115,8 +115,8 @@
 
     <div class="section">
         <h2>Data Retention</h2>
-        <p><strong>Retention Period:</strong> Data stored in Atlassian Forge hosted storage follows Atlassian's Forge data lifecycle. Upon app uninstallation, hosted storage data is not immediately purged; it is retained for a limited period per Atlassian platform behavior and may be recoverable for a short window. After the platform retention period, hosted storage data is deleted.</p>
-        <p><strong>Data Export:</strong> Tenant administrators can export all stored data via the app's admin interface (JSON format).</p>
+        <p><strong>Retention Period:</strong> Data stored in Atlassian Forge hosted storage follows Atlassian's Forge data lifecycle. Upon app uninstallation, hosted storage data is not immediately purged; it is retained for a limited period per Atlassian platform behavior and may be recoverable for a short window. After the platform retention period, hosted storage data is deleted. Evidence snapshots also expire automatically 90 days after they are written, and a Jira administrator can delete the stored snapshots from the app at any time; the app then can no longer read them. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule, which the app cannot shorten.</p>
+        <p><strong>Data Export:</strong> Jira administrators can download evidence packs (ZIP files) from the app. Downloaded packs are independent files and are not affected by deletion or uninstallation.</p>
     </div>
 
     <div class="section">
@@ -138,9 +138,9 @@
         <h2>Your Rights</h2>
         <p>Depending on your jurisdiction, you may have the following rights:</p>
         <ul>
-            <li><strong>Right to Access:</strong> Export your data via the app's admin interface (JSON export)</li>
-            <li><strong>Right to Deletion:</strong> Uninstall the app; hosted storage data will be deleted after the platform retention period</li>
-            <li><strong>Right to Portability:</strong> Data export is available in machine-readable JSON format</li>
+            <li><strong>Right to Access:</strong> A Jira administrator can download the stored evidence as an evidence pack (ZIP with JSON, CSV and PDF files)</li>
+            <li><strong>Right to Deletion:</strong> A Jira administrator can delete the stored evidence from the app, or uninstall the app; platform copies are destroyed after Atlassian's retention period</li>
+            <li><strong>Right to Portability:</strong> evidence packs contain machine-readable JSON and CSV files</li>
         </ul>
         <p><strong>Note:</strong> As a Forge app, data processing is governed by Atlassian's Data Processing Agreement (DPA). Refer to Atlassian's privacy policies for platform-level data handling.</p>
     </div>
