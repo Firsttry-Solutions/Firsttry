@@ -28,6 +28,7 @@ import {
 } from './snapshot_model';
 import {
   getSnapshotRunKey,
+  getSnapshotRunKeyPrefix,
   getSnapshotKey,
   getSnapshotKeyPrefix,
   getRetentionPolicyKey,
@@ -116,13 +117,18 @@ export class SnapshotRunStorage {
     filters?: SnapshotRunFilters,
     page: number = 0,
     pageSize: number = 20,
+    opts?: { strict?: boolean },
   ): Promise<SnapshotPageResult<SnapshotRun>> {
+    // R77 SILENT: strict = an idempotency decision ("did this window already run?") depends on the result, so a listing/read/parse failure must throw, never read as "no runs".
+    const strict = opts?.strict === true;
     try {
       // Note: In production, this would use a proper index key.
       // For MVP, we list by prefix (requires async iteration).
       
-      const prefix = getSnapshotRunKey(this.tenantId, '');
-      const kvResults = await storageListByPrefix(prefix);
+      const prefix = getSnapshotRunKeyPrefix(this.tenantId);
+      const kvResults = strict
+        ? await listByPrefix(prefix).catch((e: any) => { throw new Error(`RUN_LIST_FAILED: ${e?.message || String(e)}`); })
+        : await storageListByPrefix(prefix);
       
       let runs: SnapshotRun[] = [];
       for (const item of kvResults) {
@@ -132,6 +138,7 @@ export class SnapshotRunStorage {
             runs.push(JSON.parse(data as string));
           }
         } catch (itemErr: any) {
+          if (strict) throw new Error(`RUN_READ_FAILED: ${item.key}`);
           console.error('[FT_STORAGE_ITEM_PARSE_FAILED]', {
             key: item.key,
             error: itemErr?.message || String(itemErr),
@@ -168,6 +175,7 @@ export class SnapshotRunStorage {
         has_more: end < total,
       };
     } catch (error: any) {
+      if (strict) throw error;
       console.error('[FT_STORAGE_LIST_RUNS_FAILED]', {
         tenantId: this.tenantId,
         error: error?.message || String(error),

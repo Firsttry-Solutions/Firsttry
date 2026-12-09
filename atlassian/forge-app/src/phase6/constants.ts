@@ -156,6 +156,11 @@ export function getSnapshotRunKey(tenantId: string, runId: string): string {
   return makeStorageKey(tenantId, "phase6_snapshot_run", runId);
 }
 
+/** Listing prefix of a tenant's run records (R77 SILENT: the former listing built the key with an empty run id, which always threw and was swallowed as "no runs"). */
+export function getSnapshotRunKeyPrefix(tenantId: string): string {
+  return makeStorageKey(tenantId, "phase6_snapshot_run", "x").slice(0, -1);
+}
+
 /**
  * Storage key for snapshot
  * AUDIT: Phase05 remediation - keys must be deterministic + tenant-bound

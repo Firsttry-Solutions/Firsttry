@@ -38,7 +38,8 @@ async function dailySnapshotLogic(tenantId: string, cloudId: string): Promise<vo
     const existingRuns = await runStorage.listRuns(
       { snapshot_type: 'daily' },
       0,
-      100
+      100,
+      { strict: true }   // R77 SILENT: a failed listing must not read as "not run yet" (duplicate snapshot)
     );
 
     const alreadyRan = existingRuns.items.some(run =>
