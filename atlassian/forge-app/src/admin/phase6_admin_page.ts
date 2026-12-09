@@ -124,7 +124,8 @@ async function handleCreateSnapshot(
   try {
     // Create Phase 6 governance snapshot (type='daily' explicit)
     const capturer = new SnapshotCapturer(tenantId, cloudId, 'daily');
-    const { run, snapshot } = await capturer.capture();
+    const startedAtISO = new Date().toISOString(); // capture() takes explicit ISO timestamps (clock-injection contract); wall clock here is non-canonical run metadata
+    const { run, snapshot } = await capturer.capture(startedAtISO, startedAtISO, startedAtISO, new Date().toISOString());
 
     if (!snapshot) {
       return {
@@ -391,7 +392,7 @@ async function renderSnapshotList(
         <div class="container">
           <h1>📊 FirstTry Phase 6/7 - Evidence Ledger & Drift History</h1>
           <p class="description">
-            Immutable, deterministic snapshots of Jira configuration state.
+            Deterministic snapshots of Jira configuration state, write-once in the app's storage logic.
             Detect and track changes between snapshots with drift analysis.
           </p>
 
@@ -583,7 +584,7 @@ async function renderIntegrityCheck(
 
   const isValid = verifyCanonicalHash(snapshot.payload, snapshot.canonical_hash);
   const statusColor = isValid ? '#28a745' : '#d32f2f';
-  const statusText = isValid ? '✅ PAYLOAD VALID' : '❌ PAYLOAD TAMPERING DETECTED';
+  const statusText = isValid ? '✅ PAYLOAD DIGEST CONSISTENT (internal check, not a signature)' : '❌ PAYLOAD DIGEST MISMATCH (content differs from its recorded digest)';
 
   return html`
     <html>

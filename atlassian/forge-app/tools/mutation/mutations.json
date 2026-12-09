@@ -1,0 +1,1420 @@
+{
+  "schema": "ft.mutations.v1",
+  "mutations": [
+    {
+      "id": "M01",
+      "property": "remediation-viewer-read",
+      "file": "src/domain/enterprise/remediationDiscovery/service.ts",
+      "description": "displayed candidates no longer filtered by the viewer-verified (fresh) set",
+      "find": "corr.candidates.filter(c => fresh.has(c.issue.issueId) && (!cur",
+      "replace": "corr.candidates.filter(c => true && (!cur",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/discovery.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/list.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/listR75.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M02",
+      "property": "remediation-viewer-read",
+      "file": "src/domain/enterprise/remediationDiscovery/service.ts",
+      "description": "auto-link no longer requires the top candidate to be viewer-verified",
+      "find": "!gone.has(top.issue.issueId) && fresh.has(top.issue.issueId) && g.complete",
+      "replace": "!gone.has(top.issue.issueId) && g.complete",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/discovery.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/list.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/listR75.test.ts",
+        "tests/mutation_controls/remediationViewerRead.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/remediationViewerRead.test.ts"
+    },
+    {
+      "id": "M03",
+      "property": "remediation-auto-link",
+      "file": "src/domain/enterprise/remediationDiscovery/service.ts",
+      "description": "auto-link allowed under an INCOMPLETE search",
+      "find": "fresh.has(top.issue.issueId) && g.complete && !hashMismatch",
+      "replace": "fresh.has(top.issue.issueId) && !hashMismatch",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/discovery.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/list.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/listR75.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M04",
+      "property": "remediation-auto-link",
+      "file": "src/domain/enterprise/remediationDiscovery/service.ts",
+      "description": "auto-link allowed when the marker evidence hash names different evidence",
+      "find": "g.complete && !hashMismatch && (corr.confidence",
+      "replace": "g.complete && (corr.confidence",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/discovery.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/list.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/listR75.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M05",
+      "property": "remediation-permission-race",
+      "file": "src/domain/enterprise/remediationDiscovery/service.ts",
+      "description": "candidates found hidden by the re-read are not removed from the correlation (stale index trusted)",
+      "find": "if (gone.size > 0) { corr = run(",
+      "replace": "if (false) { corr = run(",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/discovery.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/list.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/listR75.test.ts",
+        "tests/mutation_controls/remediationViewerRead.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/remediationViewerRead.test.ts"
+    },
+    {
+      "id": "M06",
+      "property": "remediation-viewer-authority",
+      "file": "src/domain/enterprise/remediationDiscovery/service.ts",
+      "description": "batched list search accepts non-VIEWER-authority issues",
+      "find": "for (const i of r.issues) if (i.authority !== 'VIEWER') throw new Error('DISCOVERY_AUTHORITY_NOT_PROVEN');",
+      "replace": "for (const i of r.issues) if (false) throw new Error('DISCOVERY_AUTHORITY_NOT_PROVEN');",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/discovery.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/list.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/listR75.test.ts",
+        "tests/mutation_controls/remediationViewerRead.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/remediationViewerRead.test.ts"
+    },
+    {
+      "id": "M07",
+      "property": "remediation-reject",
+      "file": "src/domain/enterprise/remediationDiscovery/service.ts",
+      "description": "rejected tasks are re-offered (rejected filter removed from the pool)",
+      "find": "const pool = g.issues.filter(i => !rejected.has(i.issueId));",
+      "replace": "const pool = g.issues.filter(i => true);",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/discovery.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/list.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/listR75.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M10",
+      "property": "licence-freshness",
+      "file": "src/domain/enterprise/entitlement.ts",
+      "description": "a STALE licence that is active is reported as active (LICENSED/TRIAL)",
+      "find": "if (freshness === 'STALE' && (a.state === 'LICENSED' || a.state === 'TRIAL')) return",
+      "replace": "if (false && (a.state === 'LICENSED' || a.state === 'TRIAL')) return",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M11",
+      "property": "licence-freshness",
+      "file": "src/domain/enterprise/licenceFreshness.ts",
+      "description": "evidence older than TTL + stale window is still served as STALE",
+      "find": "return ageMs < ttlMs + staleWindowMs ? 'STALE' : null;",
+      "replace": "return 'STALE';",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M12",
+      "property": "licence-freshness",
+      "file": "src/domain/enterprise/licenceFreshness.ts",
+      "description": "a negative age (clock went backwards) counts as fresh",
+      "find": "if (!Number.isFinite(ageMs) || ageMs < 0) return null;",
+      "replace": "if (!Number.isFinite(ageMs)) return null;",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M13",
+      "property": "licence-work-decision",
+      "file": "src/domain/enterprise/licenceFreshness.ts",
+      "description": "a STALE licence may start NEW paid work",
+      "find": "work === 'CONTINUE_AUTHORISED_WORK' || work === 'EVIDENCE_EXPORT' ? {",
+      "replace": "work === 'CONTINUE_AUTHORISED_WORK' || work === 'EVIDENCE_EXPORT' || work === 'NEW_PAID_WORK' ? {",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M14",
+      "property": "licence-work-decision",
+      "file": "src/domain/enterprise/licenceFreshness.ts",
+      "description": "deletion of existing evidence becomes licence-gated",
+      "find": "'EVIDENCE_VERIFICATION', 'EVIDENCE_DELETION']);",
+      "replace": "'EVIDENCE_VERIFICATION']);",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M15",
+      "property": "licence-work-decision",
+      "file": "src/domain/enterprise/licenceFreshness.ts",
+      "description": "an unrecognised work class is no longer refused (fail closed removed)",
+      "find": "if (!(LICENCE_WORK_CLASSES as readonly string[]).includes(work)) return { allowed: false, code: 'LICENCE_NOT_ACTIVE' };",
+      "replace": "",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M16",
+      "property": "licence-capabilityset",
+      "file": "src/domain/enterprise/entitlement.ts",
+      "description": "capabilitySet treated as authority: a present capabilitySet with no active flag is active",
+      "find": "active: typeof active === 'boolean' ? active : null,",
+      "replace": "active: typeof active === 'boolean' ? active : (typeof caps === 'string' ? true : null),",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M17",
+      "property": "licence-client-payload",
+      "file": "src/domain/enterprise/entitlement.ts",
+      "description": "a client-controlled top-level request.license is accepted as licence evidence",
+      "find": "return readLicenseSnapshot((ctx as { license?: unknown }).license);",
+      "replace": "return readLicenseSnapshot((ctx as { license?: unknown }).license ?? (request as { license?: unknown }).license);",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M18",
+      "property": "licence-unknown-never-paid",
+      "file": "src/domain/enterprise/entitlement.ts",
+      "description": "UNKNOWN entitlement allows paid features",
+      "find": "a.state === 'LICENSED' || a.state === 'TRIAL';\n",
+      "replace": "a.state === 'LICENSED' || a.state === 'TRIAL' || a.state === 'UNKNOWN';\n",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M19",
+      "property": "licence-conflict",
+      "file": "src/domain/enterprise/licenceFallback.ts",
+      "description": "a contradiction between context.license and the fallback answer is ignored",
+      "find": "if (c !== f) return { raw: UNKNOWN_LICENCE_VALUE",
+      "replace": "if (false) return { raw: UNKNOWN_LICENCE_VALUE",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M20",
+      "property": "licence-stale-cache",
+      "file": "src/domain/enterprise/licenceFallback.ts",
+      "description": "a stale cached fallback answer is reported FRESH",
+      "find": "freshness: fallback.stale ? 'STALE' : 'FRESH' };",
+      "replace": "freshness: 'FRESH' };",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M21",
+      "property": "licence-fail-closed",
+      "file": "src/domain/enterprise/licenceFallback.ts",
+      "description": "a throwing licence port is read as an ACTIVE licence",
+      "find": "catch { return { raw: UNKNOWN_LICENCE_VALUE, source: 'NONE', anomalies: ['LICENCE_FALLBACK_ERROR']",
+      "replace": "catch { return { raw: { active: true }, source: 'NONE', anomalies: ['LICENCE_FALLBACK_ERROR']",
+      "focusTests": [
+        "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+        "tests/domain/enterprise/licenceFallbackR75.test.ts",
+        "tests/domain/enterprise/licenceR72.test.ts",
+        "tests/domain/enterprise/assurance/licensing.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M22",
+      "property": "licence-fallback-off",
+      "file": "src/infra/enterprise/licenceBuildConfig.ts",
+      "description": "the licence fallback is enabled in the (production) build config",
+      "find": "Object.freeze({ enabled: false })",
+      "replace": "Object.freeze({ enabled: true })",
+      "focusTests": [
+        "tests/runtime/acceptance/29_licence_fallback_wiring_r76.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M30",
+      "property": "deletion-fence",
+      "file": "src/infra/enterprise/scheduleRuntime.ts",
+      "description": "the scheduled pump no longer stops while a deletion is in progress",
+      "find": "if (await d.deletionInProgress()) return report('DELETION_IN_PROGRESS');",
+      "replace": "",
+      "focusTests": [
+        "tests/runtime/acceptance/31_deletion_pump_non_recreation.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M31",
+      "property": "deletion-verification",
+      "file": "src/infra/enterprise/deletionVerification.ts",
+      "description": "a family whose listing throws is read as EMPTY (not NOT_ENUMERABLE)",
+      "find": "} catch { return { n: null, coverage: 'NOT_ENUMERABLE' }; }",
+      "replace": "} catch { return { n: 0, coverage: 'ENUMERATED_COMPLETE' }; }",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/runtime/deletionStatesR76b.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M32",
+      "property": "deletion-verification",
+      "file": "src/infra/enterprise/deletionVerification.ts",
+      "description": "a direct read that throws counts as ABSENT",
+      "find": "try { return (await kv.get(k)) !== undefined; } catch { return true; }",
+      "replace": "try { return (await kv.get(k)) !== undefined; } catch { return false; }",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/runtime/deletionStatesR76b.test.ts",
+        "tests/mutation_controls/deletionAndIndex.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/deletionAndIndex.test.ts"
+    },
+    {
+      "id": "M33",
+      "property": "deletion-verification",
+      "file": "src/infra/enterprise/deletionVerification.ts",
+      "description": "a page-limited listing is reported as complete",
+      "find": "{ limited = true; break; }",
+      "replace": "{ break; }",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/runtime/deletionStatesR76b.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M34",
+      "property": "deletion-receipt",
+      "file": "src/domain/enterprise/deletionReceipt.ts",
+      "description": "a NOT_ENUMERABLE coverage with a zero count is read as EMPTY",
+      "find": "const verdict: FamilyVerdict = after === null || cov === 'NOT_ENUMERABLE' ?",
+      "replace": "const verdict: FamilyVerdict = after === null ?",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/domain/enterprise/receiptSignature.test.ts",
+        "tests/domain/enterprise/privacy/identityErasureResolver.test.ts",
+        "tests/mutation_controls/deletionAndIndex.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/deletionAndIndex.test.ts"
+    },
+    {
+      "id": "M35",
+      "property": "deletion-receipt",
+      "file": "src/domain/enterprise/deletionReceipt.ts",
+      "description": "FAMILY_NOT_ENUMERABLE no longer prevents the verified-empty result",
+      "find": "new Set(['FAMILY_NOT_ENUMERABLE', ",
+      "replace": "new Set([",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/domain/enterprise/receiptSignature.test.ts",
+        "tests/domain/enterprise/privacy/identityErasureResolver.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M36",
+      "property": "deletion-receipt",
+      "file": "src/domain/enterprise/deletionReceipt.ts",
+      "description": "a single listing pass is no longer a limitation",
+      "find": "if (v.listingPasses < 2) out.push",
+      "replace": "if (v.listingPasses < 1) out.push",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/domain/enterprise/receiptSignature.test.ts",
+        "tests/domain/enterprise/privacy/identityErasureResolver.test.ts",
+        "tests/mutation_controls/deletionAndIndex.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/deletionAndIndex.test.ts"
+    },
+    {
+      "id": "M37",
+      "property": "deletion-receipt-integrity",
+      "file": "src/domain/enterprise/deletionReceipt.ts",
+      "description": "a receipt with an altered body verifies as intact",
+      "find": "return h === contentHash ? { ok: true } : { ok: false, code: 'RECEIPT_HASH_MISMATCH' };",
+      "replace": "return { ok: true };",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/domain/enterprise/receiptSignature.test.ts",
+        "tests/domain/enterprise/privacy/identityErasureResolver.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M38",
+      "property": "deletion-receipt-signature",
+      "file": "src/domain/enterprise/deletionReceipt.ts",
+      "description": "an invalid signature is accepted by the full receipt verification",
+      "find": "if (sv.ok === false) return { ok: false, code: sv.code };",
+      "replace": "",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/domain/enterprise/receiptSignature.test.ts",
+        "tests/domain/enterprise/privacy/identityErasureResolver.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M39",
+      "property": "deletion-receipt-signature",
+      "file": "src/domain/enterprise/receiptSignature.ts",
+      "description": "an Ed25519 signature that does not verify is accepted",
+      "find": "if (!good) return { ok: false, code: 'SIGNATURE_INVALID' };",
+      "replace": "",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/domain/enterprise/receiptSignature.test.ts",
+        "tests/domain/enterprise/privacy/identityErasureResolver.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M40",
+      "property": "deletion-receipt-signature",
+      "file": "src/domain/enterprise/receiptSignature.ts",
+      "description": "a key whose fingerprint does not match the out-of-band value is trusted",
+      "find": "if (!(t.length >= 16 && x.fingerprint.startsWith(t))) return",
+      "replace": "if (false) return",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/domain/enterprise/receiptSignature.test.ts",
+        "tests/domain/enterprise/privacy/identityErasureResolver.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M41",
+      "property": "deletion-resolver",
+      "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+      "description": "direct-key verification is skipped (nothing is ever reported present)",
+      "find": "const d = await directVerifyKeys(rt.kv, keysForPass, { from: v.cursor, deadlineMs: deadline, maxKeys: VERIFY_READS_PER_INVOCATION });",
+      "replace": "const d = { present: [] as string[], next: keysForPass.length, checked: 0 };",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/runtime/deletionStatesR76b.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M42",
+      "property": "deletion-resolver",
+      "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+      "description": "keys found present by the second pass are tolerated (deleted state returned anyway)",
+      "find": "if (v.present.length > 0) { const n = v.present.length;",
+      "replace": "if (false) { const n = v.present.length;",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/runtime/deletionStatesR76b.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M43",
+      "property": "deletion-resolver",
+      "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+      "description": "records remaining in the settled listing are tolerated",
+      "find": "if (dirty.length > 0) return { kind: 'DIRTY'",
+      "replace": "if (false) return { kind: 'DIRTY'",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/runtime/deletionStatesR76b.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M44",
+      "property": "erasure-receipt",
+      "file": "src/domain/enterprise/deletionReceipt.ts",
+      "description": "an incomplete identity erasure is reported as VERIFIED",
+      "find": ": limitations.length > 0 ? 'ERASURE_INCOMPLETE' :",
+      "replace": ": false ? 'ERASURE_INCOMPLETE' :",
+      "focusTests": [
+        "tests/runtime/deletionReceiptR76.test.ts",
+        "tests/domain/enterprise/receiptSignature.test.ts",
+        "tests/domain/enterprise/privacy/identityErasureResolver.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M50",
+      "property": "erasure-ref",
+      "file": "src/infra/enterprise/remediationActorErasure.ts",
+      "description": "confirmedByRef is left un-nulled by the ledger scrub",
+      "find": "(changed++, { ...k, confirmedByRef: null })",
+      "replace": "(changed++, { ...k })",
+      "focusTests": [
+        "tests/runtime/identityErasure.test.ts",
+        "tests/domain/enterprise/remediationHistory/erasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M51",
+      "property": "erasure-ref",
+      "file": "src/infra/enterprise/remediationActorErasure.ts",
+      "description": "a null target (erase every ref) scrubs nothing",
+      "find": "(actorRef === null || k.confirmedByRef === actorRef) ?",
+      "replace": "(k.confirmedByRef === actorRef) ?",
+      "focusTests": [
+        "tests/runtime/identityErasure.test.ts",
+        "tests/domain/enterprise/remediationHistory/erasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M52",
+      "property": "erasure-record",
+      "file": "src/infra/enterprise/actorErasure.ts",
+      "description": "the record actor is not rewritten to NONE",
+      "find": "const next = { ...(raw as Record<string, unknown>), actor: NO_ACTOR };",
+      "replace": "const next = { ...(raw as Record<string, unknown>) };",
+      "focusTests": [
+        "tests/runtime/identityErasure.test.ts",
+        "tests/domain/enterprise/remediationHistory/erasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M53",
+      "property": "erasure-link",
+      "file": "src/infra/enterprise/actorErasure.ts",
+      "description": "the actor link survives the erasure",
+      "find": "  const had = (await deps.links.get(recordId)) !== null;\n  await deps.links.erase(recordId);\n  const audit",
+      "replace": "  const had = (await deps.links.get(recordId)) !== null;\n  const audit",
+      "focusTests": [
+        "tests/runtime/identityErasure.test.ts",
+        "tests/domain/enterprise/remediationHistory/erasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M54",
+      "property": "erasure-reconcile",
+      "file": "src/domain/enterprise/remediationHistory/history.ts",
+      "description": "an unbound pseudonym is kept on a reconciled record (erased ref restored)",
+      "find": "else actor = NO_ACTOR;   // no way to bind",
+      "replace": "else { /* keep */ }   // no way to bind",
+      "focusTests": [
+        "tests/domain/enterprise/remediationHistory/history.test.ts",
+        "tests/domain/enterprise/remediationHistory/durable.test.ts",
+        "tests/runtime/identityErasure.test.ts",
+        "tests/domain/enterprise/remediationHistory/erasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M60",
+      "property": "attribution-link-first",
+      "file": "src/domain/enterprise/decisions/service.ts",
+      "description": "the actor link is no longer written before the commit",
+      "find": "if (this.d.attribution) {\n      let linked",
+      "replace": "if (false as boolean) {\n      let linked",
+      "focusTests": [
+        "tests/runtime/attributionAtomicity.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M61",
+      "property": "attribution-link-first",
+      "file": "src/domain/enterprise/decisions/service.ts",
+      "description": "a missing actor link is treated as success",
+      "find": "if (linked !== true) return refuse(ACTOR_LINK_WRITE_FAILED",
+      "replace": "if (false) return refuse(ACTOR_LINK_WRITE_FAILED",
+      "focusTests": [
+        "tests/runtime/attributionAtomicity.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M62",
+      "property": "attribution-history",
+      "file": "src/domain/enterprise/remediationHistory/history.ts",
+      "description": "an actor that cannot be bound no longer fails the anchoring closed",
+      "find": "else if (deps.attest) return bad('HISTORY_ATTRIBUTION_BIND_FAILED');",
+      "replace": "else if (deps.attest) { actor = NO_ACTOR; }",
+      "focusTests": [
+        "tests/domain/enterprise/remediationHistory/history.test.ts",
+        "tests/domain/enterprise/remediationHistory/durable.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M63",
+      "property": "attribution-verify",
+      "file": "src/domain/enterprise/remediationHistory/history.ts",
+      "description": "attribution verification no longer checks the commitment (swapped link accepted)",
+      "find": "&& commitmentOf(l) === p.attributionCommitment ? 'ATTRIBUTED'",
+      "replace": "? 'ATTRIBUTED'",
+      "focusTests": [
+        "tests/domain/enterprise/remediationHistory/history.test.ts",
+        "tests/domain/enterprise/remediationHistory/durable.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M70",
+      "property": "verification-human",
+      "file": "src/domain/enterprise/decisions/verificationMode.ts",
+      "description": "a MACHINE_OBSERVED record satisfies HUMAN_REQUIRED",
+      "find": "return req === 'HUMAN_REQUIRED' ? human : human || m === 'MACHINE_OBSERVED';",
+      "replace": "return human || m === 'MACHINE_OBSERVED';",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts",
+        "tests/runtime/acceptance/30_human_verification_list.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M71",
+      "property": "verification-independence",
+      "file": "src/domain/enterprise/verificationPolicy/independence.ts",
+      "description": "the self-review refusal is removed",
+      "find": "if (persons.some((i) => i.actor.ref === reviewer.ref)) return",
+      "replace": "if (false) return",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M72",
+      "property": "verification-independence",
+      "file": "src/domain/enterprise/verificationPolicy/independence.ts",
+      "description": "no involved person on record is treated as independent",
+      "find": "if (persons.length === 0) return { result: 'UNDETERMINABLE', reasons: ['NO_INVOLVED_PERSON_ON_RECORD'] };",
+      "replace": "",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M73",
+      "property": "verification-independence",
+      "file": "src/domain/enterprise/verificationPolicy/independence.ts",
+      "description": "an erased/unidentifiable involved person is treated as independent",
+      "find": "if (involved.some((i) => i.actor.kind === 'NONE')) return",
+      "replace": "if (false) return",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M74",
+      "property": "verification-independence",
+      "file": "src/domain/enterprise/verificationPolicy/independence.ts",
+      "description": "a non-identifiable reviewer is assessed instead of UNDETERMINABLE",
+      "find": "if (!reviewer || reviewer.kind !== 'PSEUDONYM') return",
+      "replace": "if (!reviewer) return",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M75",
+      "property": "verification-independence",
+      "file": "src/domain/enterprise/verificationPolicy/satisfaction.ts",
+      "description": "UNDETERMINABLE independence satisfies an independence requirement",
+      "find": "f.independence !== 'INDEPENDENT') unmet.push",
+      "replace": "f.independence === 'SELF_REVIEW') unmet.push",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M76",
+      "property": "verification-independence",
+      "file": "src/domain/enterprise/verificationPolicy/satisfaction.ts",
+      "description": "independence stays demonstrable after the identity was erased",
+      "find": "recorded === 'INDEPENDENT' && !identifiable ? 'UNDETERMINABLE' : recordedI",
+      "replace": "recordedI",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M77",
+      "property": "verification-floor",
+      "file": "src/domain/enterprise/verificationPolicy/policy.ts",
+      "description": "a mandatory control class no longer forces human review",
+      "find": "const humanRequired = mandatory || flagged || severityHuman;",
+      "replace": "const humanRequired = flagged || severityHuman;",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M78",
+      "property": "verification-floor",
+      "file": "src/domain/enterprise/verificationPolicy/policy.ts",
+      "description": "CRITICAL is no longer a human-required floor",
+      "find": "params.humanRequiredPriorities.includes(i.priority) || i.priority === 'CRITICAL'",
+      "replace": "params.humanRequiredPriorities.includes(i.priority)",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M79",
+      "property": "verification-floor",
+      "file": "src/domain/enterprise/verificationPolicy/policy.ts",
+      "description": "a customer policy may drop CRITICAL from human-required",
+      "find": "if (!human.includes('CRITICAL')) errors.push('MANDATORY_FLOOR_CRITICAL_HUMAN');",
+      "replace": "",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M80",
+      "property": "verification-floor",
+      "file": "src/domain/enterprise/verificationPolicy/policy.ts",
+      "description": "a customer policy may waive a mandatory control class",
+      "find": "for (const c of waived as ControlClass[]) if (isMandatoryClass(c)) errors.push",
+      "replace": "for (const c of waived as ControlClass[]) if (false) errors.push",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M81",
+      "property": "verification-floor",
+      "file": "src/domain/enterprise/verificationPolicy/classification.ts",
+      "description": "SECURITY_EXPOSURE is demoted to discretionary",
+      "find": "SECURITY_EXPOSURE: 'MANDATORY_INDEPENDENT', PRIVILEGED_ACCESS: 'MANDATORY_INDEPENDENT'",
+      "replace": "SECURITY_EXPOSURE: 'DISCRETIONARY', PRIVILEGED_ACCESS: 'MANDATORY_INDEPENDENT'",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M82",
+      "property": "verification-mode",
+      "file": "src/domain/enterprise/decisions/verificationMode.ts",
+      "description": "a machine class with a person actor is accepted as MACHINE_OBSERVED",
+      "find": "if (declared === 'MACHINE_OBSERVED') return k === 'SYSTEM_JOB' ? 'MACHINE_OBSERVED' : 'INVALID_INCONSISTENT';",
+      "replace": "if (declared === 'MACHINE_OBSERVED') return 'MACHINE_OBSERVED';",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M83",
+      "property": "verification-mode",
+      "file": "src/domain/enterprise/decisions/verificationMode.ts",
+      "description": "an unattributed legacy record is counted as an erased human attestation",
+      "find": "k === 'PSEUDONYM' ? 'HUMAN_ATTESTED_IDENTITY_RETAINED' : 'UNATTRIBUTED_ACTION';",
+      "replace": "k === 'PSEUDONYM' ? 'HUMAN_ATTESTED_IDENTITY_RETAINED' : 'HUMAN_ATTESTED_IDENTITY_ERASED';",
+      "focusTests": [
+        "tests/domain/enterprise/verificationPolicy/policyModel.test.ts",
+        "tests/domain/enterprise/decisions/verificationModeErasure.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M90",
+      "property": "history-anchoring",
+      "file": "src/domain/enterprise/remediationHistory/history.ts",
+      "description": "events already anchored are anchored again (inherited events re-anchored)",
+      "find": "if (!inHead.has(id) && !(tail.head",
+      "replace": "if (!(tail.head",
+      "focusTests": [
+        "tests/domain/enterprise/remediationHistory/history.test.ts",
+        "tests/domain/enterprise/remediationHistory/durable.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M91",
+      "property": "history-anchoring",
+      "file": "src/domain/enterprise/remediationHistory/history.ts",
+      "description": "events left over by the per-transaction cap are no longer reported as remaining",
+      "find": "remaining: missing.length - added.length };",
+      "replace": "remaining: 0 };",
+      "focusTests": [
+        "tests/domain/enterprise/remediationHistory/history.test.ts",
+        "tests/domain/enterprise/remediationHistory/durable.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M92",
+      "property": "history-continuation",
+      "file": "src/domain/enterprise/remediationHistory/history.ts",
+      "description": "a full segment no longer rolls into a continuation segment",
+      "find": "if (tail.head && room < added.length) {",
+      "replace": "if (false) {",
+      "focusTests": [
+        "tests/domain/enterprise/remediationHistory/history.test.ts",
+        "tests/domain/enterprise/remediationHistory/durable.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M93",
+      "property": "history-pump",
+      "file": "src/infra/enterprise/historyPumpStep.ts",
+      "description": "an anchoring failure is swallowed by the pump step",
+      "find": "if (r.status !== 'UNCHANGED') failed.push(r.code);",
+      "replace": "",
+      "focusTests": [
+        "tests/runtime/acceptance/30_pump_shipped_path.test.ts",
+        "tests/domain/enterprise/remediationHistory/durable.test.ts",
+        "tests/mutation_controls/historyIntegrity.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/historyIntegrity.test.ts"
+    },
+    {
+      "id": "M94",
+      "property": "history-pump",
+      "file": "src/infra/enterprise/historyPumpStep.ts",
+      "description": "the pump step reports success even when the chain is FAILED",
+      "find": "if (failed.length > 0) throw new Error(",
+      "replace": "if (false) throw new Error(",
+      "focusTests": [
+        "tests/runtime/acceptance/30_pump_shipped_path.test.ts",
+        "tests/domain/enterprise/remediationHistory/durable.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M95",
+      "property": "history-chain",
+      "file": "src/domain/enterprise/remediationHistory/history.ts",
+      "description": "chain loading accepts a record that does not supersede the previous one",
+      "find": "if (last ? !v.value.supersedes ||",
+      "replace": "if (last ? false && !v.value.supersedes ||",
+      "focusTests": [
+        "tests/domain/enterprise/remediationHistory/history.test.ts",
+        "tests/domain/enterprise/remediationHistory/durable.test.ts",
+        "tests/mutation_controls/historyIntegrity.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/historyIntegrity.test.ts"
+    },
+    {
+      "id": "M100",
+      "property": "pump-capability",
+      "file": "src/infra/enterprise/pumpMaintenance.ts",
+      "description": "a pump step runs without holding its system capability",
+      "find": "if (denied !== null) return {",
+      "replace": "if (false as boolean) return {",
+      "focusTests": [
+        "tests/runtime/acceptance/24_idle_pump_budget.test.ts",
+        "tests/runtime/acceptance/31_monitoring_switches.test.ts",
+        "tests/runtime/acceptance/26_pump_cache_correctness.test.ts",
+        "tests/runtime/acceptance/28_system_governance_pump.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M101",
+      "property": "pump-licence",
+      "file": "src/infra/enterprise/pumpMaintenance.ts",
+      "description": "a PAID step runs after a licence lapse",
+      "find": "if (!paidAllowed(p.entitlement)) return",
+      "replace": "if (false) return",
+      "focusTests": [
+        "tests/runtime/acceptance/24_idle_pump_budget.test.ts",
+        "tests/runtime/acceptance/31_monitoring_switches.test.ts",
+        "tests/runtime/acceptance/26_pump_cache_correctness.test.ts",
+        "tests/runtime/acceptance/28_system_governance_pump.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M102",
+      "property": "pump-opt-in",
+      "file": "src/infra/enterprise/pumpMaintenance.ts",
+      "description": "an OPTIONAL step runs for an installation that never opted in",
+      "find": "if (!mode.optedIn) return",
+      "replace": "if (false) return",
+      "focusTests": [
+        "tests/runtime/acceptance/24_idle_pump_budget.test.ts",
+        "tests/runtime/acceptance/31_monitoring_switches.test.ts",
+        "tests/runtime/acceptance/26_pump_cache_correctness.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M103",
+      "property": "pump-switch",
+      "file": "src/infra/enterprise/pumpMaintenance.ts",
+      "description": "an OPTIONAL step runs although its feature switch is off",
+      "find": "mode.features[row.feature] !== true) return",
+      "replace": "mode.features[row.feature] === undefined) return",
+      "focusTests": [
+        "tests/runtime/acceptance/24_idle_pump_budget.test.ts",
+        "tests/runtime/acceptance/31_monitoring_switches.test.ts",
+        "tests/runtime/acceptance/26_pump_cache_correctness.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M104",
+      "property": "pump-opt-in",
+      "file": "src/infra/enterprise/scheduleRuntime.ts",
+      "description": "the not-opted-in path hands maintenance optedIn:true",
+      "find": "d.maintenance(assessment.state, { optedIn: false, features })",
+      "replace": "d.maintenance(assessment.state, { optedIn: true, features })",
+      "focusTests": [
+        "tests/runtime/acceptance/24_idle_pump_budget.test.ts",
+        "tests/runtime/acceptance/31_monitoring_switches.test.ts",
+        "tests/runtime/acceptance/26_pump_cache_correctness.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M105",
+      "property": "pump-kill-switch",
+      "file": "src/infra/enterprise/scheduleRuntime.ts",
+      "description": "the collection kill switch no longer stops scheduled work",
+      "find": "if (!flags.collectionEnabled) return essentialOnly('KILL_SWITCH');",
+      "replace": "",
+      "focusTests": [
+        "tests/runtime/acceptance/24_idle_pump_budget.test.ts",
+        "tests/runtime/acceptance/31_monitoring_switches.test.ts",
+        "tests/runtime/acceptance/26_pump_cache_correctness.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M106",
+      "property": "pump-licence-freshness",
+      "file": "src/infra/enterprise/scheduleRuntime.ts",
+      "description": "a stale licence is treated as fresh by the scheduled pump",
+      "find": "const freshness = d.licenceFreshness === 'STALE' ? 'STALE' : 'FRESH';",
+      "replace": "const freshness = 'FRESH' as const;",
+      "focusTests": [
+        "tests/runtime/acceptance/24_idle_pump_budget.test.ts",
+        "tests/runtime/acceptance/31_monitoring_switches.test.ts",
+        "tests/runtime/acceptance/26_pump_cache_correctness.test.ts",
+        "tests/runtime/acceptance/29_licence_fallback_wiring_r76.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M110",
+      "property": "severity",
+      "file": "src/domain/enterprise/severity.ts",
+      "description": "an unknown severity is read as INFO instead of the UNKNOWN marker",
+      "find": "(isSeverity(x) ? x : UNKNOWN_SEVERITY);",
+      "replace": "(isSeverity(x) ? x : 'INFO');",
+      "focusTests": [
+        "tests/domain/enterprise/lane2/severityIntegrityR76c.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M111",
+      "property": "severity",
+      "file": "src/domain/enterprise/severity.ts",
+      "description": "requireSeverity coerces an invalid severity to INFO instead of refusing",
+      "find": "if (!isSeverity(x)) throw new Error(SEVERITY_INVALID);",
+      "replace": "if (!isSeverity(x)) return 'INFO';",
+      "focusTests": [
+        "tests/domain/enterprise/lane2/severityIntegrityR76c.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M112",
+      "property": "severity",
+      "file": "src/domain/enterprise/severity.ts",
+      "description": "an unknown severity is ordered below LOW",
+      "find": "UNKNOWN_SEVERITY_ORDERED_AS: Severity = 'MEDIUM';",
+      "replace": "UNKNOWN_SEVERITY_ORDERED_AS: Severity = 'INFO';",
+      "focusTests": [
+        "tests/domain/enterprise/lane2/severityIntegrityR76c.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M113",
+      "property": "severity",
+      "file": "src/domain/enterprise/severity.ts",
+      "description": "inherited object keys such as \"constructor\" are accepted as severities",
+      "find": "Object.prototype.hasOwnProperty.call(RANK, x)",
+      "replace": "x in RANK",
+      "focusTests": [
+        "tests/domain/enterprise/lane2/severityIntegrityR76c.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M114",
+      "property": "severity",
+      "file": "src/infra/enterprise/systemGovernanceSteps.ts",
+      "description": "sevOf coerces CRITICAL to INFO",
+      "find": "const sevOf = (s: unknown): Severity => requireSeverity(s);",
+      "replace": "const sevOf = (s: unknown): Severity => (s === 'CRITICAL' ? 'INFO' : requireSeverity(s));",
+      "focusTests": [
+        "tests/domain/enterprise/lane2/severityR76.test.ts",
+        "tests/runtime/acceptance/28_system_governance_pump.test.ts",
+        "tests/runtime/acceptance/29_auto_verification.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "focus list lacked tests/.../severityR76.test.ts (existing test already asserts CRITICAL is carried); focus corrected, no new test needed"
+    },
+    {
+      "id": "M115",
+      "property": "severity",
+      "file": "src/domain/enterprise/severity.ts",
+      "description": "CRITICAL ranks equal to HIGH",
+      "find": "CRITICAL: 4, HIGH: 3",
+      "replace": "CRITICAL: 3, HIGH: 3",
+      "focusTests": [
+        "tests/domain/enterprise/lane2/severityIntegrityR76c.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M120",
+      "property": "priority-index",
+      "file": "src/domain/enterprise/campaigns/priorityIndex.ts",
+      "description": "a shard whose integrity hash does not match is accepted",
+      "find": "if (sha256Hex(canonicalJson({ v: o.v, c: o.c, s: o.s, k: o.k, e: o.e })) !== o.h) return null;",
+      "replace": "",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/priorityIndexR76.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/priorityBackfillR76c.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M121",
+      "property": "priority-index",
+      "file": "src/domain/enterprise/campaigns/priorityIndex.ts",
+      "description": "a manifest whose own hash does not match is accepted",
+      "find": "=== o.h ? o.d : null;",
+      "replace": "=== o.h ? o.d : o.d;",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/priorityIndexR76.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/priorityBackfillR76c.test.ts",
+        "tests/mutation_controls/deletionAndIndex.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/deletionAndIndex.test.ts"
+    },
+    {
+      "id": "M122",
+      "property": "priority-index",
+      "file": "src/domain/enterprise/campaigns/priorityIndex.ts",
+      "description": "a manifest for a different item count is accepted",
+      "find": "o.n !== itemCount || ",
+      "replace": "",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/priorityIndexR76.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/priorityBackfillR76c.test.ts",
+        "tests/mutation_controls/deletionAndIndex.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/deletionAndIndex.test.ts"
+    },
+    {
+      "id": "M123",
+      "property": "priority-index",
+      "file": "src/domain/enterprise/campaigns/priorityIndex.ts",
+      "description": "a shard with different item ids/order is accepted",
+      "find": "|| r[0] !== expectedIds[i] ||",
+      "replace": "||",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/priorityIndexR76.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/priorityBackfillR76c.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M124",
+      "property": "priority-index",
+      "file": "src/domain/enterprise/campaigns/priorityIndex.ts",
+      "description": "an item with an unknown stored severity is indexed as INFO",
+      "find": "const severity: string = classifySeverity(stored);",
+      "replace": "const severity: string = isSeverity(stored) ? stored : 'INFO';",
+      "focusTests": [
+        "tests/domain/enterprise/remediationDiscovery/priorityIndexR76.test.ts",
+        "tests/domain/enterprise/remediationDiscovery/priorityBackfillR76c.test.ts",
+        "tests/mutation_controls/deletionAndIndex.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/deletionAndIndex.test.ts"
+    },
+    {
+      "id": "M130",
+      "property": "export-redaction",
+      "file": "src/domain/enterprise/reporting/remediationHistoryExport.ts",
+      "description": "Jira issue ids are included in the redacted pack without a viewer-readability check",
+      "find": "if (await mayReadIssue(e.issueId)) { id = e.issueId; disclosed = true; }",
+      "replace": "if (true as boolean) { id = e.issueId; disclosed = true; }",
+      "focusTests": [
+        "tests/domain/enterprise/reporting/remediationHistoryExport.test.ts",
+        "tests/domain/enterprise/reporting/delegatedExport.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M131",
+      "property": "export-authority",
+      "file": "src/domain/enterprise/reporting/remediationHistoryExport.ts",
+      "description": "the exporter authority (EXPORT_EVIDENCE) is not revalidated",
+      "find": "if (!(await allowed(deps.authority, 'EXPORT_EVIDENCE'))) {",
+      "replace": "if (false as boolean) {",
+      "focusTests": [
+        "tests/domain/enterprise/reporting/remediationHistoryExport.test.ts",
+        "tests/domain/enterprise/reporting/delegatedExport.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M132",
+      "property": "export-scope",
+      "file": "src/domain/enterprise/reporting/remediationHistoryExport.ts",
+      "description": "a project-scoped exporter receives events for issues it cannot read",
+      "find": "for (const e of s.events) if (await mayReadIssue(e.issueId)) k.push(e);",
+      "replace": "for (const e of s.events) k.push(e);",
+      "focusTests": [
+        "tests/domain/enterprise/reporting/remediationHistoryExport.test.ts",
+        "tests/domain/enterprise/reporting/delegatedExport.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M133",
+      "property": "export-scope",
+      "file": "src/domain/enterprise/reporting/remediationHistoryExport.ts",
+      "description": "a scoped exporter without a project reader is allowed every project",
+      "find": "if (!deps.authority.projects) return false;",
+      "replace": "if (!deps.authority.projects) return true;",
+      "focusTests": [
+        "tests/domain/enterprise/reporting/remediationHistoryExport.test.ts",
+        "tests/domain/enterprise/reporting/delegatedExport.test.ts",
+        "tests/mutation_controls/exportScope.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/exportScope.test.ts"
+    },
+    {
+      "id": "M134",
+      "property": "export-verifier",
+      "file": "src/domain/enterprise/reporting/remediationHistoryExport.ts",
+      "description": "the verifier accepts an issueId in a pack that did not disclose issue ids",
+      "find": "if ('issueId' in e && (!disclosed || ",
+      "replace": "if ('issueId' in e && (false || ",
+      "focusTests": [
+        "tests/domain/enterprise/reporting/remediationHistoryExport.test.ts",
+        "tests/domain/enterprise/reporting/delegatedExport.test.ts",
+        "tests/mutation_controls/exportScope.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/exportScope.test.ts"
+    },
+    {
+      "id": "M140",
+      "property": "policy-upgrade",
+      "file": "src/domain/enterprise/policyUpgrade.ts",
+      "description": "an explicit selection is classified DEFAULT (follows the latest and is silently replaced)",
+      "find": "if (input.selection === 'NONE') return 'DEFAULT';",
+      "replace": "if (input.selection === 'NONE' || input.selection === 'OK') return 'DEFAULT';",
+      "focusTests": [
+        "tests/domain/enterprise/policyUpgrade.test.ts",
+        "tests/runtime/acceptance/policyUpgrade.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M141",
+      "property": "policy-upgrade",
+      "file": "src/domain/enterprise/policyUpgrade.ts",
+      "description": "a notice is shown although no upgrade is available",
+      "find": "if (i.classification !== 'EXPLICIT' || !i.diff.upgradeAvailable) return 'NONE';",
+      "replace": "if (i.classification !== 'EXPLICIT') return 'NONE';",
+      "focusTests": [
+        "tests/domain/enterprise/policyUpgrade.test.ts",
+        "tests/runtime/acceptance/policyUpgrade.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M142",
+      "property": "policy-upgrade",
+      "file": "src/domain/enterprise/policyUpgrade.ts",
+      "description": "an upgrade target resets the customer's tuned parameters",
+      "find": "(sel.get(l.ruleId)?.parameters ?? l.parameters)",
+      "replace": "l.parameters",
+      "focusTests": [
+        "tests/domain/enterprise/policyUpgrade.test.ts",
+        "tests/runtime/acceptance/policyUpgrade.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M143",
+      "property": "policy-upgrade",
+      "file": "src/domain/enterprise/policyUpgrade.ts",
+      "description": "a decline is not bound to the offered policy digest (a newer offer stays silenced)",
+      "find": "sha256Hex(`${selectionHash}:${offeredHash}`)",
+      "replace": "sha256Hex(`${selectionHash}`)",
+      "focusTests": [
+        "tests/domain/enterprise/policyUpgrade.test.ts",
+        "tests/runtime/acceptance/policyUpgrade.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M144",
+      "property": "policy-upgrade",
+      "file": "src/infra/enterprise/policyUpgradeService.ts",
+      "description": "the shadow evaluation is counted in formal totals",
+      "find": "countedInFormalTotals: false as const",
+      "replace": "countedInFormalTotals: true as never",
+      "focusTests": [
+        "tests/domain/enterprise/policyUpgrade.test.ts",
+        "tests/runtime/acceptance/policyUpgrade.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M145",
+      "property": "policy-upgrade",
+      "file": "src/infra/enterprise/policyUpgradeService.ts",
+      "description": "a confirmation on a stale selection is applied (no concurrency check)",
+      "find": "if (sel.seq !== i.expectedSelection) {",
+      "replace": "if (false as boolean) {",
+      "focusTests": [
+        "tests/domain/enterprise/policyUpgrade.test.ts",
+        "tests/runtime/acceptance/policyUpgrade.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M150",
+      "property": "export-delegation",
+      "file": "src/domain/enterprise/reporting/exportDelegation.ts",
+      "description": "delegated (non-administrator) export is switched on",
+      "find": "EXPORT_DELEGATION_ENABLED = false;",
+      "replace": "EXPORT_DELEGATION_ENABLED = true;",
+      "focusTests": [
+        "tests/domain/enterprise/reporting/delegatedExport.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M160",
+      "property": "scanner-controls",
+      "file": "tools/audit/v3_1/lib/catch_scan.mjs",
+      "description": "console-only handlers are no longer a swallow class",
+      "find": "const LOGS = /console\\./;",
+      "replace": "const LOGS = /console\\.__never__/;",
+      "focusTests": [
+        "tests/audit_scanner/silent_failure_catch_scan.test.ts",
+        "tests/audit_scanner/silent_failure_expanded_classes.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M161",
+      "property": "scanner-controls",
+      "file": "tools/audit/v3_1/lib/catch_scan.mjs",
+      "description": "the empty-value return classes ([] and {}) are removed",
+      "find": "const EMPTY_VALUE_RETURN = /return\\s+(null|undefined|\\[\\]|\\{\\})\\s*[;}\\n]|return\\s+(null|undefined|\\[\\]|\\{\\})$/;",
+      "replace": "const EMPTY_VALUE_RETURN = /return\\s+(null|undefined)\\s*[;}\\n]|return\\s+(null|undefined)$/;",
+      "focusTests": [
+        "tests/audit_scanner/silent_failure_catch_scan.test.ts",
+        "tests/audit_scanner/silent_failure_expanded_classes.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M162",
+      "property": "scanner-controls",
+      "file": "tools/audit/v3_1/lib/catch_scan.mjs",
+      "description": "any trailing comment allows a swallow (AUDIT-ALLOW reason no longer required)",
+      "find": "const ALLOW_COMMENT = /\\/\\/.*(AUDIT-ALLOW:|safe to|Ignore|not an error|return error status)/i;",
+      "replace": "const ALLOW_COMMENT = /\\/\\/.*/;",
+      "focusTests": [
+        "tests/audit_scanner/silent_failure_catch_scan.test.ts",
+        "tests/audit_scanner/silent_failure_expanded_classes.test.ts",
+        "tests/mutation_controls/deletionAndIndex.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "SURVIVED",
+      "closedBy": "new focused test in tests/mutation_controls/deletionAndIndex.test.ts"
+    },
+    {
+      "id": "M163",
+      "property": "scanner-controls",
+      "file": "tools/audit/v3_1/lib/catch_scan.mjs",
+      "description": "empty and comment-only catch blocks are no longer reported",
+      "find": "if (!allowed) add(cls('catch_empty'), node, bodyText); return; }",
+      "replace": "return; }",
+      "focusTests": [
+        "tests/audit_scanner/silent_failure_catch_scan.test.ts",
+        "tests/audit_scanner/silent_failure_expanded_classes.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M164",
+      "property": "scanner-controls",
+      "file": "tools/audit/v3_1/lib/catch_scan.mjs",
+      "description": "expression-bodied .catch(() => null) is no longer reported",
+      "find": "if (bodyIsExpression) return /^\\s*\\(?\\s*(null|undefined|\\[\\]|\\{\\})\\s*\\)?\\s*$/.test(text);",
+      "replace": "if (bodyIsExpression) return false;",
+      "focusTests": [
+        "tests/audit_scanner/silent_failure_catch_scan.test.ts",
+        "tests/audit_scanner/silent_failure_expanded_classes.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M165",
+      "property": "scanner-controls",
+      "file": "tools/audit/v3_1/lib/catch_scan.mjs",
+      "description": "inert handlers (void e / unread assignment) are no longer reported",
+      "find": "if (inertAll) { if (!allowed) add(cls('catch_inert'), node, bodyText); return; }",
+      "replace": "if (inertAll) { return; }",
+      "focusTests": [
+        "tests/audit_scanner/silent_failure_catch_scan.test.ts",
+        "tests/audit_scanner/silent_failure_expanded_classes.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M166",
+      "property": "scanner-controls",
+      "file": "tools/audit/v3_1/lib/catch_scan.mjs",
+      "description": "a rethrowing handler is reported as a swallow (propagation no longer recognised)",
+      "find": "if (THROW.test(text) || EXIT.test(text) ||",
+      "replace": "if (EXIT.test(text) ||",
+      "focusTests": [
+        "tests/audit_scanner/silent_failure_catch_scan.test.ts",
+        "tests/audit_scanner/silent_failure_expanded_classes.test.ts"
+      ],
+      "expect": "FAIL"
+    },
+    {
+      "id": "M167",
+      "property": "scanner-controls",
+      "file": "tools/audit/v3_1/lib/catch_scan.mjs",
+      "description": "handlers that call a swallow-named helper are no longer reported",
+      "find": "if (ts.isCallExpression(e) && swallowingName(calleeName(e)) && !allowed && !STRUCTURED.test(text)) {",
+      "replace": "if (false) {",
+      "focusTests": [
+        "tests/audit_scanner/silent_failure_catch_scan.test.ts",
+        "tests/audit_scanner/silent_failure_expanded_classes.test.ts"
+      ],
+      "expect": "FAIL",
+      "firstRun": "INVALID",
+      "closedBy": "mutation text was not valid JavaScript (TS cast in .mjs): corrected"
+    }
+  ]
+}

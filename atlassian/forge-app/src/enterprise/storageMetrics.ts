@@ -7,7 +7,7 @@
  * No Date. Deterministic extrapolation from sampled blocks.
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
 
 export interface StorageMetrics {
@@ -29,7 +29,7 @@ export async function getStorageMetrics(tenantKey: string): Promise<StorageMetri
   let totalBlocks = 0;
 
   try {
-    const metaData = await storage.get(metaKey);
+    const metaData = await kvs.get(metaKey);
     if (metaData) {
       try {
         const meta = typeof metaData === "string" ? JSON.parse(metaData) : metaData;
@@ -57,7 +57,7 @@ export async function getStorageMetrics(tenantKey: string): Promise<StorageMetri
 
   try {
     const headKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:head`;
-    const headData = await storage.get(headKey);
+    const headData = await kvs.get(headKey);
 
     if (headData) {
       let current = typeof headData === "string" ? JSON.parse(headData) : headData;
@@ -73,7 +73,7 @@ export async function getStorageMetrics(tenantKey: string): Promise<StorageMetri
 
         if (current.previousBlockKey) {
           try {
-            const parentData = await storage.get(current.previousBlockKey);
+            const parentData = await kvs.get(current.previousBlockKey);
             if (parentData) {
               current = typeof parentData === "string" ? JSON.parse(parentData) : parentData;
             } else {

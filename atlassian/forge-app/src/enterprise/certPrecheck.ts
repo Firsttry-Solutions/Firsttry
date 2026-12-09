@@ -41,6 +41,13 @@ export async function runCertificationPrecheck(
   // Check 2: Detect possible restore/reset
   const restore = await detectPossibleRestore(tenantKey);
 
+  if (restore.indeterminate) {
+    return {
+      allowed: false,
+      blockedReason: `Certification blocked: ${restore.reason}`,
+    };
+  }
+
   if (restore.suspected) {
     return {
       allowed: false,

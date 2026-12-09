@@ -296,9 +296,9 @@ export class SnapshotCapturer {
    */
   private async callJiraAPI(endpoint: string): Promise<any> {
     try {
-      const response = await api.asUser().requestJira(endpoint, {
+      const response = await api.asUser().requestJira(endpoint as any, {
         timeout: API_CALL_TIMEOUT,
-      });
+      } as any);
       
       if (response.status === 429) {
         this.rateLimitHits++;

@@ -11,6 +11,7 @@
  * CSP NOTE: All styles use CSS classes (no inline style attributes).
  */
 
+import { safeHref } from './safeHref';
 import { invoke } from "@forge/bridge";
 
 export type ForgeBridgePresenceProof = {
@@ -36,8 +37,8 @@ export type ForgeBridgePresenceProof = {
  */
 export async function probeForgeBridge(uiReqId: string): Promise<ForgeBridgePresenceProof> {
   const ts = new Date().toISOString();
-  const href = typeof window !== "undefined" ? window.location.href : "UNSET";
-  const referrer = typeof document !== "undefined" ? document.referrer : "UNSET";
+  const href = typeof window !== "undefined" ? safeHref() : "UNSET";
+  const referrer = typeof document !== "undefined" ? safeHref(document.referrer) : "UNSET";
   const inIframe = typeof window !== "undefined" ? window.top !== window.self : false;
   const invokeType = typeof invoke;
   

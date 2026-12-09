@@ -7,13 +7,17 @@
  * Deterministic. No Date. Read-only.
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
 
 export interface RestoreDetectionResult {
   suspected: boolean;
   reason: string | null;
+  /** true when the check could not be completed (storage unreadable, head corrupt): "not suspected" is then NOT a finding. Gates must treat it as blocking. */
+  indeterminate?: boolean;
 }
+
+const INDETERMINATE = (why: string): RestoreDetectionResult => ({ suspected: false, reason: `Restore detection could not be completed (${why}).`, indeterminate: true });
 
 /**
  * Detect possible restore operation using three heuristics
@@ -25,7 +29,7 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
   const headKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:head`;
 
   try {
-    const headData = await storage.get(headKey);
+    const headData = await kvs.get(headKey);
     if (!headData) {
       return { suspected: false, reason: null };
     }
@@ -35,7 +39,7 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
       head = typeof headData === "string" ? JSON.parse(headData) : headData;
     } catch (err) {
       console.error(`[restoreHeuristic] Head parse failed: ${err}`);
-      return { suspected: false, reason: null };
+      return INDETERMINATE('ledger head unreadable');
     }
 
     // Collect last 200 blocks walking backwards
@@ -50,7 +54,7 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
       // Try to read parent
       if (current.previousBlockKey) {
         try {
-          const parentData = await storage.get(current.previousBlockKey);
+          const parentData = await kvs.get(current.previousBlockKey);
           if (parentData) {
             current = typeof parentData === "string" ? JSON.parse(parentData) : parentData;
             depth++;
@@ -59,7 +63,7 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
           }
         } catch (err) {
           console.error(`[restoreHeuristic] Error reading block chain: ${err}`);
-          break;
+          return INDETERMINATE('ledger chain unreadable');
         }
       } else {
         break;
@@ -140,6 +144,6 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
     return { suspected: false, reason: null };
   } catch (err) {
     console.error(`[restoreHeuristic] Error: ${err}`);
-    return { suspected: false, reason: null };
+    return INDETERMINATE('storage error');
   }
 }

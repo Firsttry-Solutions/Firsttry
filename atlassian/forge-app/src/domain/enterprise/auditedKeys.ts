@@ -1,0 +1,42 @@
+/**
+ * Resolver keys whose execution is a MANDATORY-class audit event (R76 C1.4): governance decisions / approvals / exceptions, policy changes, role grants and revocations, delegation grant / revoke / use,
+ * privacy operations (consent change, erasure, deletion). Kind codes are fixed, non-identifying. The registry wraps exactly these keys with the intent-first audit helper (one hook, modules unchanged).
+ * Reads and best-effort keys are not listed: they emit no persisted event (counters only).
+ */
+export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  ft_recordDecision_v1: 'DECISION_RECORDED', ft_recordApproval_v1: 'APPROVAL_RECORDED', ft_submitVerification_v1: 'VERIFICATION_SUBMITTED', ft_saveRemediation_v1: 'REMEDIATION_SAVED',
+  ft_createException_v1: 'EXCEPTION_CREATED', ft_renewException_v1: 'EXCEPTION_RENEWED', ft_revokeException_v1: 'EXCEPTION_REVOKED',
+  ft_createPolicyVersion_v1: 'POLICY_VERSION_CREATED', ft_selectEvaluationPolicy_v1: 'POLICY_SELECTED', ft_setVerificationPolicy_v1: 'VERIFICATION_POLICY_SET', ft_acceptPolicyUpgrade_v1: 'POLICY_UPGRADE_ACCEPTED', ft_declinePolicyUpgrade_v1: 'POLICY_UPGRADE_DECLINED',
+  ft_assignRole_v1: 'ROLE_GRANTED', ft_revokeRole_v1: 'ROLE_REVOKED',
+  ft_auditorGrant_v1: 'DELEGATION_GRANT_CHANGED', ft_auditorExportOpen_v1: 'DELEGATION_USED_EXPORT',
+  ft_identityConsentSet_v1: 'IDENTITY_CONSENT_CHANGED', ft_privacyEraseConfirm_v1: 'IDENTITY_ERASURE_REQUESTED', ft_privacyFreeText_v1: 'FREE_TEXT_REDACTION_REQUESTED', ft_storageDeleteRuns_v1: 'EVIDENCE_DELETION_REQUESTED',
+  // R76 AUDIT3: the remaining privileged mutations and exports of the coverage policy (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md)
+  ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',
+  ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED',
+  saveMonitoringConfig: 'MONITORING_CONFIG_CHANGED',   // legacy resolver (src/gadget-resolver.ts), same hook
+});
+
+/** BEST_EFFORT class: appended after the operation; a failure is counted and never changes the outcome. Same single hook as the MANDATORY keys. */
+export const BEST_EFFORT_AUDIT_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  ft_campCreateTemplate_v1: 'CAMPAIGN_TEMPLATE_CREATED', ft_campCreateCampaign_v1: 'CAMPAIGN_CREATED', ft_campMaterialize_v1: 'CAMPAIGN_MATERIALISED', ft_campTransition_v1: 'CAMPAIGN_TRANSITIONED',
+  ft_campAssign_v1: 'CAMPAIGN_ASSIGNED', ft_campRevise_v1: 'CAMPAIGN_REVISED', ft_campAdvanceRecurrence_v1: 'CAMPAIGN_RECURRENCE_ADVANCED',
+  ft_remConfirmLink_v1: 'REMEDIATION_LINK_CONFIRMED', ft_remRejectLink_v1: 'REMEDIATION_LINK_REJECTED',
+  ft_startCollectionJob_v1: 'COLLECTION_JOB_STARTED', ft_collectInventory_v1: 'INVENTORY_COLLECTED', ft_saveReviewViews_v1: 'REVIEW_VIEWS_SAVED',
+  ft_exportInventorySnapshot_v1: 'INVENTORY_EXPORTED', ft_getConfigDocumentation_v1: 'CONFIG_DOCUMENTATION_EXPORTED', ft_getReviewReport_v1: 'REVIEW_REPORT_EXPORTED', ft_downloadBriefing_v1: 'BRIEFING_DOWNLOADED',
+  ft_auditorDecisions_v1: 'DELEGATION_READ_DECISIONS', ft_auditorPacks_v1: 'DELEGATION_READ_PACKS', ft_auditorRemediation_v1: 'DELEGATION_READ_REMEDIATION', ft_auditorSnapshots_v1: 'DELEGATION_READ_SNAPSHOTS',
+  refreshNow: 'COLLECTION_REFRESH_REQUESTED', exportTrustSnapshot: 'SNAPSHOT_EXPORTED',   // legacy resolvers, same hook
+});
+
+/** Delegated READ keys are recorded at most once per hour per key (bucketed operation id): a paging auditor must not flood the bounded trail. */
+export const HOURLY_BUCKET_AUDIT_KEYS: ReadonlySet<string> = new Set(['ft_auditorDecisions_v1', 'ft_auditorPacks_v1', 'ft_auditorRemediation_v1', 'ft_auditorSnapshots_v1']);
+
+/** Keys whose handler also serves a read-only PLAN/PREVIEW mode: only the mutating mode is audited (a plan changes nothing and records nothing). */
+export const AUDIT_ONLY_WHEN: Readonly<Record<string, (payload: Record<string, unknown>) => boolean>> = Object.freeze({
+  ft_storageDeleteRuns_v1: (p) => p.action === 'EXECUTE',
+  ft_storageRunRetention_v1: (p) => p.mode === 'EXECUTE',
+  ft_auditRetention_v1: (p) => p.action === 'SET',
+  ft_privacyFreeText_v1: (p) => p.action === 'REDACT',
+});
+
+/** Privacy operations are recorded WITHOUT attribution: an erasure must not re-create the identity it erases (the one event is non-identifying, C1.5). */
+export const UNATTRIBUTED_AUDIT_KEYS: ReadonlySet<string> = new Set(['ft_privacyEraseConfirm_v1', 'ft_privacyFreeText_v1', 'ft_storageDeleteRuns_v1']);

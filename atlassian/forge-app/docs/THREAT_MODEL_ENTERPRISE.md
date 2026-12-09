@@ -123,7 +123,7 @@
 **Impact**: High - app could mutate Jira state (permissions, projects).
 
 **Mitigations**:
-- Scope allowlist immutability enforced: `tests/security/scopeAllowlistEnforced.spec.ts`
+- Scope allowlist immutability enforced: `tests/security/scopeAllowlist.spec.ts`
 - No requestJira WRITE methods in codebase: `run_no_jira_mutation_scan.mjs` (CI gate)
 - Manifest.yml read-only scopes: `read:jira-user`, `read:jira-work`, `storage:app`
 - Version bump required on scope changes: `src/build/enforce_scope_version.ts`
@@ -175,9 +175,9 @@
 
 **Mitigations**:
 - Export pack includes `packHash` (SHA-256 of contents)
-- Export includes `UI_GIT_SHA` (immutable at build time)
+- Export includes `UI_GIT_SHA` (fixed at build time)
 - Offline verify tool: `tools/verify_ecl_state.mjs` - reproduces hash without Jira connectivity
-- Admin responsibility: store exports in tamper-evident location
+- Admin responsibility: store exports in a location with access controls and retained copies of the pack hash. `packHash` and the verifier show internal consistency, not independently authenticated evidence. Several app-computed hashes covered top-level fields only (nested fields not covered) until hash version hv:2; legacy records keep that weaker coverage and re-hashing does not retroactively authenticate fields the original hash did not cover. The signed enterprise pack and its offline verifier use recursive canonicalisation. Internal hash consistency is not independently authenticated evidence.
 - Reference: `src/zip/deterministicZip.ts`
 
 **Residual Risk**: Admin must manually verify hash; tool availability dependent on Node.js runtime on verification machine.
@@ -188,8 +188,8 @@
 
 | Threat | Mitigation | Code/Test | Status |
 |--------|-----------|-----------|--------|
-| Tenant cross-access | Tenant ID validation on all snapshots | `tests/security/tenantIsolation.spec.ts` (46 tests) | ✅ ACTIVE |
-| Scope escalation | Allowlist immutability | `tests/security/scopeAllowlistEnforced.spec.ts` | ✅ ACTIVE |
+| Tenant cross-access | Tenant ID validation on all snapshots | `tests/security/tenantIsolation.spec.ts` (2 tests: storage prefix derives from invocation context only; MOCKED, earlier "46 tests" figure was not supported) | ✅ ACTIVE |
+| Scope escalation | Allowlist immutability | `tests/security/scopeAllowlist.spec.ts` | ✅ ACTIVE |
 | Scope escalation | No WRITE methods in codebase | CI gate `run_no_jira_mutation_scan.mjs` | ✅ ACTIVE |
 | Data exfiltration | No external HTTP client libraries | CI gate `audit_zero_egress.sh` | ✅ ACTIVE |
 | Data exfiltration | Fail-closed error handling | GAP A-F tests (46 total) | ✅ ACTIVE |
@@ -239,7 +239,7 @@
 |---------|-------------|--------|----------|
 | Read-only scopes in manifest | Dev/Marketplace | ✅ ENFORCED | manifest.yml scopes: read:jira-user, read:jira-work, storage:app |
 | No outbound network calls | Dev/CI | ✅ ENFORCED | audit_zero_egress.sh (deterministic) |
-| Tenant isolation | Dev/QA | ✅ TESTED | 46/46 tenantIsolation tests passing |
+| Tenant isolation | Dev/QA | ✅ TESTED | 2 tenantIsolation tests (mocked storage; earlier 46-test figure unsupported) |
 | Export ledger integrity | Dev | ✅ ACTIVE | evidenceVault.ts includes ledger field |
 | Offline verification tool | Dev | ✅ AVAILABLE | verify_ecl_state.mjs deployed |
 | Build identity markers | Dev/Build | ✅ ACTIVE | deterministicZip.ts + build process |

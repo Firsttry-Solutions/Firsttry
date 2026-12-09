@@ -4,7 +4,6 @@ export LC_ALL=C
 
 CANON_PRODUCT="FirstTry - Audit Evidence Snapshot for Jira"
 CANON_VENDOR="Firsttry solutions"
-CANON_EMAIL="contact@firsttry.run"
 
 # Old branding variants that must never appear in Pages-served docs
 FORBIDDEN=(
@@ -96,11 +95,19 @@ else
   fail=1
 fi
 
-if rg -q -F "$CANON_EMAIL" -- "${FILES[@]}"; then
-  echo "✅ OK: contact email found somewhere in docs"
+# The legacy contact address is no longer required (its domain is unverified). A published contact must be in
+# docs/CONTACTS_VERIFIED.json; with none verified, no docs file may carry an address on a firsttry.* domain.
+if rg -n -i -e '[A-Za-z0-9._%+-]+@firsttry\.[a-z]+' -- "${FILES[@]}" >/tmp/pages_brand_contact_hits.txt 2>/dev/null; then
+  VERIFIED="$(node -e 'const d=JSON.parse(require("fs").readFileSync("docs/CONTACTS_VERIFIED.json","utf8"));for(const e of d.verified_contacts||[])console.log(e.address.toLowerCase())')"
+  bad=$(grep -oiE '[A-Za-z0-9._%+-]+@firsttry\.[a-z]+' /tmp/pages_brand_contact_hits.txt | tr 'A-Z' 'a-z' | sort -u | grep -vxF -f <(printf '%s\n__none__\n' "$VERIFIED") || true)
+  if [ -n "$bad" ]; then
+    echo "❌ FAIL: unverified contact address(es) in docs (not in docs/CONTACTS_VERIFIED.json):"; echo "$bad" | head -20
+    fail=1
+  else
+    echo "✅ OK: every published contact address is verified"
+  fi
 else
-  echo "❌ FAIL: contact email not found in docs: $CANON_EMAIL"
-  fail=1
+  echo "✅ OK: no unverified contact address in docs"
 fi
 
 echo

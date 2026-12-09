@@ -20,8 +20,8 @@
 import * as crypto from "crypto";
 import {
   ReviewItem,
-  ReviewDecision,
-  ReviewException,
+  LegacyReviewDecision as ReviewDecision,
+  LegacyReviewException as ReviewException,
   ReviewWorkflow,
   ReviewDecisionBatch,
   ReviewConfig,
