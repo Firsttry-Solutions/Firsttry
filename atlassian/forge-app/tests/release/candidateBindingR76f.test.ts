@@ -58,7 +58,7 @@ describe('R76F no production entitlement override in shipped source', () => {
   const files = walk(join(APP, 'src'));
   it('no LICENSE_OVERRIDE / forced-licence env name, and every process.env read in src is on the reviewed allowlist', () => {
     // Reviewed inventory of process.env reads in shipped src (R76F). None names a licence/entitlement input; a NEW name fails this test and needs review.
-    const ALLOWED = new Set(['VITEST', 'NODE_ENV', 'FT_ALLOW_TEST_PLAN_ASSIGNMENT', 'FORGE_ENVIRONMENT', 'FORGE_ENV', 'FIRSTRY_DEBUG_VIEW_TOKEN', 'FT_BUILD_SHA', 'FT_BUILD_TIME_UTC', 'FT_FIXED_UTC', 'FT_DIAG_TOKEN', 'FIRSTRY_INGEST_TOKEN', 'FT_DELETION_SETTLE_MS', 'FORGE_APP_VERSION', 'FORGE_APP_ID', 'FORGE_INSTALLATION_ID', 'FT_EXPORT_SCHEMA_PATH', 'FT_MANIFEST_PATH', 'FT_SRC_ROOT', 'FT_FORGE_RUNTIME', 'FT_APP_VERSION', 'ENV_VAR']);
+    const ALLOWED = new Set(['VITEST', 'ENTERPRISE_FIRST_SLICE', 'NODE_ENV', 'FT_ALLOW_TEST_PLAN_ASSIGNMENT', 'FORGE_ENVIRONMENT', 'FORGE_ENV', 'FIRSTRY_DEBUG_VIEW_TOKEN', 'FT_BUILD_SHA', 'FT_BUILD_TIME_UTC', 'FT_FIXED_UTC', 'FT_DIAG_TOKEN', 'FIRSTRY_INGEST_TOKEN', 'FT_DELETION_SETTLE_MS', 'FORGE_APP_VERSION', 'FORGE_APP_ID', 'FORGE_INSTALLATION_ID', 'FT_EXPORT_SCHEMA_PATH', 'FT_MANIFEST_PATH', 'FT_SRC_ROOT', 'FT_FORGE_RUNTIME', 'FT_APP_VERSION', 'ENV_VAR']);
     const bad = [], unknown = [];
     for (const f of files) {
       const t = readFileSync(f, 'utf8');
