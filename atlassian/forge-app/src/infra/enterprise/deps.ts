@@ -90,8 +90,6 @@ export interface ForgePorts {
   /** R76 IDENT: the identity-persistence consent store (lazy in production). Absent: persistence can only be enabled by the deployment pilot flag. */
   readonly identityConsent?: IdentityConsentStore;
   readonly auditRetention?: import('./auditRetentionStore').AuditRetentionConfigStore;
-  readonly evidenceRetention?: import('./evidenceRetentionStore').EvidenceRetentionConfigStore;
-  readonly beforeInvocation?: () => Promise<unknown>;
   /** G20: the delegated-auditor grant ledger (lazy in production). The feature switch is the env value ENTERPRISE_AUDITOR_ACCESS exactly 'ON' (default OFF). */
   readonly auditorStore?: AuditorGrantStore;
   /** R76G: the signing-key history record (lazy in production). Optional: absent, a signing key is used but its history is not recorded. */
@@ -143,8 +141,6 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     ...(forge.roleStore ? { roles: forge.roleStore } : {}),
     ...(forge.identityConsent ? { identityConsent: forge.identityConsent } : {}),
     ...(forge.auditRetention ? { auditRetention: forge.auditRetention } : {}),
-    ...(forge.evidenceRetention ? { evidenceRetention: forge.evidenceRetention } : {}),
-    ...(forge.beforeInvocation ? { beforeInvocation: forge.beforeInvocation } : {}),
     ...(forge.auditorStore ? { auditors: forge.auditorStore } : {}),
     auditorAccessEnabled: () => AUDITOR_ACCESS_ENABLED(forge.env),
     ...(forge.roleSlots ? { roleSlots: forge.roleSlots } : forge.roleStore ? { roleSlots: createRoleSlotsProvider(forge.roleStore, forge.clock ?? { nowMs: () => Date.now() }) } : {}),

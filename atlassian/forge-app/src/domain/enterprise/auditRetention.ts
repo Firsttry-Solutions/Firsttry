@@ -133,13 +133,3 @@ export function parseRetentionStats(text: string | null): RetentionStats {
   try { const o = JSON.parse(text); if (o && Number.isInteger(o.droppedByCap) && o.droppedByCap >= 0 && Number.isInteger(o.droppedByAge) && o.droppedByAge >= 0 && (o.lastTrimAtUtc === null || typeof o.lastTrimAtUtc === 'string')) return Object.freeze({ droppedByCap: o.droppedByCap, droppedByAge: o.droppedByAge, lastTrimAtUtc: o.lastTrimAtUtc }); } catch { /* unreadable: counted as none, never invented */ }
   return EMPTY_RETENTION_STATS;
 }
-
-/** R77: what a PROPOSED setting would truly deliver at the observed rate (null rate: an upper bound). `satisfiesTtl` is false when the cap, not the age limit, decides: the proposal is flagged with this value, never advertised as its configured age. */
-export function projectEffective(s: AuditRetentionSettings, eventsPerDay: number | null): { effectiveDays: number; isUpperBound: boolean; bindingLimit: 'CAP' | 'TTL' | 'NONE_OBSERVED'; satisfiesTtl: boolean | null } {
-  const t = trimAgeDays(s.ttlDays);
-  if (eventsPerDay === null || !(eventsPerDay > 0)) return { effectiveDays: t, isUpperBound: true, bindingLimit: 'NONE_OBSERVED', satisfiesTtl: null };
-  const capDays = s.cap / eventsPerDay; const eff = Math.min(t, capDays);
-  return { effectiveDays: Math.round(eff * 10) / 10, isUpperBound: false, bindingLimit: capDays < t ? 'CAP' : 'TTL', satisfiesTtl: capDays >= s.ttlDays };
-}
-/** An age limit above the platform ceiling (up to 730 requested by enterprise customers) cannot be stored: refused with the computed truthful value, never clipped silently. */
-export const AUDIT_TTL_REQUEST_MAX_DAYS = 730;

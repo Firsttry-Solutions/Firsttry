@@ -30,8 +30,6 @@ export function forgePorts(): ForgePorts {
     roleStore: lazy(() => createEntityRoleStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     identityConsent: lazy(() => createEntityConsentStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     auditRetention: lazy(() => createEntityAuditRetentionStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
-    evidenceRetention: lazy(() => (require('./evidenceRetentionForge') as typeof import('./evidenceRetentionForge')).forgeEvidenceRetentionStore()),
-    beforeInvocation: () => (require('./evidenceRetentionForge') as typeof import('./evidenceRetentionForge')).primeEvidenceRetention(),
     auditorStore: lazy(() => createEntityAuditorStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     keyHistory: lazy(() => createEntityKeyHistoryStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     installActorSecret: createInstallSecretProvider(forgeSecretPort(fencedKvs(kvs) as any), { bytes: (length: number) => Uint8Array.from(randomBytes(length)) }),   // consulted only when the customer has given identity-persistence consent (default OFF) or the pilot flag is ON

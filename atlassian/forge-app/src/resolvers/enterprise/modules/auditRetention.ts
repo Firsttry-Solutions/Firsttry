@@ -11,7 +11,7 @@
  * events (the maintenance step does the rest) and the dropped counters, head truncation flag and the warning make it visible; nothing is silently kept longer or shorter than stated.
  */
 import type { EnterpriseCall, EnterpriseResolverModule } from '../registry';
-import { AUDIT_TTL_REQUEST_MAX_DAYS, projectEffective, AUDIT_CAP_MAX, AUDIT_CAP_MIN, AUDIT_RETENTION_DEFAULTS, AUDIT_TTL_MAX_DAYS, AUDIT_TTL_MIN_DAYS, classifyChange, projectCost, validateRetentionSettings, type AuditRetentionRecord } from '../../../domain/enterprise/auditRetention';
+import { AUDIT_CAP_MAX, AUDIT_CAP_MIN, AUDIT_RETENTION_DEFAULTS, AUDIT_TTL_MAX_DAYS, AUDIT_TTL_MIN_DAYS, classifyChange, projectCost, validateRetentionSettings, type AuditRetentionRecord } from '../../../domain/enterprise/auditRetention';
 import { paidFeaturesAllowed } from '../../../domain/enterprise/entitlement';
 import { readRetentionSettings } from '../../../infra/enterprise/auditRetentionStore';
 import { normalizeInstallation } from '../../../domain/enterprise/assurance/authorize';
@@ -44,15 +44,11 @@ export function createAuditRetentionModule(): EnterpriseResolverModule {
     if (status === null || 'status' in status) return bad(call, 'AUDIT_TRAIL_UNAVAILABLE', MESSAGES.AUDIT_TRAIL_UNAVAILABLE, { retryable: true });
     const view = { settings: r.settings, seq: r.seq, changedAtUtc: r.changedAtUtc, settingReadable: r.readable, bounds: BOUNDS, retention: status };
     if (action === 'GET') return ok(call, view);
-    if (Number.isInteger(p.ttlDays) && (p.ttlDays as number) > AUDIT_TTL_MAX_DAYS && (p.ttlDays as number) <= AUDIT_TTL_REQUEST_MAX_DAYS && Number.isInteger(p.cap)) {   // R77: unsatisfiable, refused WITH the truthful computed value
-      const capOk = validateRetentionSettings({ ttlDays: AUDIT_TTL_MAX_DAYS, cap: p.cap }); const truth = projectEffective(capOk.ok ? capOk.value : r.settings, status.eventsPerDay);
-      return bad(call, 'RETENTION_UNSATISFIABLE', `${p.ttlDays} days cannot be kept: the platform stores a record for at most ${AUDIT_TTL_MAX_DAYS} days. With these settings the audit log would be kept ${truth.isUpperBound ? 'at most ' : 'about '}${truth.effectiveDays} days.`, { requestedTtlDays: p.ttlDays, truthful: truth });
-    }
     const v = validateRetentionSettings({ ttlDays: p.ttlDays, cap: p.cap });
     if (v.ok === false) return bad(call, v.code, MESSAGES[v.code]);
     const change = classifyChange(r.settings, v.value);
     const cost = projectCost(v.value, status.eventsPerDay);
-    if (action === 'PREVIEW') return ok(call, { ...view, proposal: { settings: v.value, change, cost, needsEntitlement: change === 'INCREASE', needsCostAcknowledgement: change === 'INCREASE', projected: projectEffective(v.value, status.eventsPerDay) } });
+    if (action === 'PREVIEW') return ok(call, { ...view, proposal: { settings: v.value, change, cost, needsEntitlement: change === 'INCREASE', needsCostAcknowledgement: change === 'INCREASE' } });
     // SET
     const store = call.deps.auditRetention; if (!store) return bad(call, 'RETENTION_STORE_UNAVAILABLE', MESSAGES.RETENTION_STORE_UNAVAILABLE);
     if (!r.readable) return bad(call, 'SETTING_UNREADABLE', MESSAGES.SETTING_UNREADABLE, { retryable: true });
@@ -70,7 +66,7 @@ export function createAuditRetentionModule(): EnterpriseResolverModule {
     let trim: 'APPLIED_NOW' | 'DEFERRED_TO_MAINTENANCE' = 'DEFERRED_TO_MAINTENANCE';   // stated, never assumed: the maintenance step finishes whatever this bounded run leaves
     if (change === 'REDUCTION' && tenant) { try { const rec = await call.deps.audit.reconcile(tenant); trim = rec.failed === 0 ? 'APPLIED_NOW' : 'DEFERRED_TO_MAINTENANCE'; } catch (e) { trim = 'DEFERRED_TO_MAINTENANCE'; void e; } }
     const after = await call.deps.audit.retentionStatus();
-    return ok(call, { status: 'APPLIED', change, settings: v.value, seq: next.seq, changedAtUtc: next.changedAtUtc, bounds: BOUNDS, retention: 'status' in after ? status : after, cost, projected: projectEffective(v.value, status.eventsPerDay), ...(change === 'REDUCTION' ? { trim } : {}) });
+    return ok(call, { status: 'APPLIED', change, settings: v.value, seq: next.seq, changedAtUtc: next.changedAtUtc, bounds: BOUNDS, retention: 'status' in after ? status : after, cost, ...(change === 'REDUCTION' ? { trim } : {}) });
   }
   const cls = { class: 'ADMIN' as const, capability: 'DELETE_EVIDENCE' as const };
   return { name: 'audit-retention', resolvers: { ft_auditRetention_v1: handler }, classification: { ft_auditRetention_v1: cls } };

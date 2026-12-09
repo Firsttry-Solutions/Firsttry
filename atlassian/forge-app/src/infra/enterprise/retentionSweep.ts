@@ -9,7 +9,6 @@
  *   - deletes are fenced (check before each), bounded per invocation (maxKeys) and resumable: running again plans again from storage.
  * The job record of a whole-run expiry is deleted LAST (enumerateRunKeys ordering), so an interrupted sweep is re-derivable.
  */
-import { evidenceRawDays } from '../../domain/enterprise/evidenceTtl';
 import { planRetentionSweep, ttlAssignment, type RetentionPolicy } from '../../domain/enterprise/runKeys';
 import { readJobRecord } from '../../domain/enterprise/jobRecord';
 import { isRateLimited, retryAfterOf, type Fence, type KvStore } from '../../domain/enterprise/kvPort';
@@ -38,7 +37,7 @@ export async function executeRetentionSweep(kv: KvStore, deps: { fence: Fence; c
   const now = deps.clock.nowMs();
   const plan = await planRetentionSweep(kv, now, policy, { maxScanKeys: opts.maxScanKeys });
   if (plan.status !== 'OK') return { status: 'REFUSED', code: plan.code, details: plan.details };
-  const raw = evidenceRawDays();
+  const raw = TTL_CLASSES.RAW_90D.value;
   const targets: Array<{ key: string; kind: 'RUN_RAW' | 'RUN_AUDIT' | 'RECORD'; runId?: string }> = [];
   for (const r of plan.runs) for (const key of r.keys) targets.push({ key, kind: r.expired === 'RAW' ? 'RUN_RAW' : 'RUN_AUDIT', runId: r.runId });
   for (const r of plan.records) targets.push({ key: r.key, kind: 'RECORD' });
