@@ -26,7 +26,7 @@ import {
 } from './findingLedger';
 import { validateEscalationPolicy } from './escalation';
 import { applyDelivery, newDelivery, DEFAULT_DELIVERY_POLICY, type DeliveryEvent, type DeliveryPolicy, type DeliveryRecord } from './candidateLifecycle';
-import { buildExceptionsView, type ExceptionsView } from './exceptionsView';
+import { buildExceptionsView, compareViewItems, groupOf, viewItemOf, type ExceptionsView, type ViewItem } from './exceptionsView';
 
 export const BUCKET_COUNT = 256;
 export const BUCKET_BYTE_BUDGET = CHUNK_BYTE_BUDGET;
@@ -289,6 +289,113 @@ export async function readFullLedger(kv: KvStore): Promise<Ledger | null> {
   const entries: Record<string, LedgerEntry> = {};
   for (const [b, ref] of Object.entries(cur.manifest.buckets)) { const rec = await readBucket(kv, b, ref); if (!rec) throw new Error('LEDGER_CORRUPT'); for (const e of rec.entries) entries[e.identityKey] = e; }
   const m = cur.manifest; return { schemaVersion: 1, version: m.version, lastRunId: m.runId, lastObservedAtUtc: m.observedAtUtc, coverage: m.coverage, passingCount: m.passingCount, entries };
+}
+
+// ---- bounded readers (R76h): every DTO below has a size that does NOT grow with the ledger ---------------------------------------------------------------
+//
+// readExceptionsView (above) builds EVERY actionable item (about 677 bytes each: 13.5 MB at 19,998 findings, MEASURED_LOCAL) and is for the pump only; no response may carry it.
+// The administrator surface uses readExceptionsHeadline (summary + the top HEADLINE_TOP items in the fixed priority order + delivery state of those items only) and readExceptionsPage
+// (complete detail, cursor-paged in a stable order: bucket ascending, then identityKey ascending; each entry appears in exactly one page of one snapshot).
+
+export const HEADLINE_TOP = 200, PAGE_DEFAULT_LIMIT = 100, PAGE_MAX_LIMIT = 200, PAGE_MAX_BUCKET_READS = 24, SUMMARY_TOP_PROJECTS = 20, SUMMARY_MAX_FINDING_TYPES = 100;
+export interface ExceptionsSnapshot { readonly version: number; readonly runId: string | null; readonly observedAtUtc: string | null }
+export interface ExceptionsSummary {
+  readonly snapshot: ExceptionsSnapshot;
+  /** Actionable entries only (what needs attention); quiet entries are counted in `quiet` of the view, as before. */
+  readonly actionable: number; readonly byGroup: Readonly<Record<string, number>>; readonly bySeverity: Readonly<Record<string, number>>; readonly byState: Readonly<Record<string, number>>;
+  readonly byFinding: Readonly<Record<string, number>>; readonly escalated: number;
+  readonly topProjects: ReadonlyArray<{ readonly projectId: string; readonly count: number }>; readonly projectsDistinct: number; readonly otherProjectsActionable: number;
+}
+export interface ExceptionsHeadline {
+  readonly snapshot: ExceptionsSnapshot; readonly view: ExceptionsView; readonly summary: ExceptionsSummary; readonly actionableTotal: number;
+  readonly delivery: Readonly<Record<string, DeliveryRecord>>;
+}
+const snapshotOf = (m: Manifest): ExceptionsSnapshot => ({ version: m.version, runId: m.runId, observedAtUtc: m.observedAtUtc });
+const bump = (o: Record<string, number>, k: string, cap = Infinity): void => { if (k in o || Object.keys(o).length < cap) o[k] = (o[k] ?? 0) + 1; else o.OTHER = (o.OTHER ?? 0) + 1; };
+
+async function deliveryOf(kv: KvStore, m: Manifest, buckets: Iterable<string>, keys: ReadonlySet<string>): Promise<Record<string, DeliveryRecord>> {
+  const out: Record<string, DeliveryRecord> = {};
+  for (const b of [...new Set(buckets)].sort(sortStr)) { const o = m.outputs[b]; if (!o) continue; for (const k of outKeys(o.runKey, b, o.pages)) { const p = await kv.get(k) as OutputPage | undefined; if (!p) continue; for (const i of p.candidates) if (keys.has(i.candidate.identityKey)) out[i.candidate.identityKey] = i.delivery; } }
+  return out;
+}
+
+/** One scan of the actionable buckets: summary counts (bounded keys), the top HEADLINE_TOP items in priority order, delivery state of those items. No full item list is ever held. */
+export async function readExceptionsHeadline(kv: KvStore, top = HEADLINE_TOP): Promise<ExceptionsHeadline | null> {
+  const cur = await readCurrent(kv); if (!cur || cur.version === 0) return null;                // version 0 = no ledger committed yet (never an all-clear)
+  const m = cur.manifest, unknown = m.coverage.unknownScopes; const extra = { unchangedNonCritical: 0, improved: 0, exceptionAccepted: 0, resolvedObserved: 0 }, quiet = { ...extra };
+  const byGroup: Record<string, number> = {}, bySeverity: Record<string, number> = {}, byState: Record<string, number> = {}, byFinding: Record<string, number> = {}, byProject = new Map<string, number>();
+  let keep: Array<{ e: LedgerEntry; g: number }> = [], actionable = 0, escalated = 0; const lessThan = (x: { e: LedgerEntry; g: number }, y: { e: LedgerEntry; g: number }): number => compareViewItems({ group: x.g, severity: x.e.severity, firstSeenUtc: x.e.firstSeenUtc, identityKey: x.e.identityKey }, { group: y.g, severity: y.e.severity, firstSeenUtc: y.e.firstSeenUtc, identityKey: y.e.identityKey });
+  for (const [b, ref] of Object.entries(m.buckets).sort(([x], [y]) => sortStr(x, y))) {
+    if (ref.summary.actionable === 0) { extra.unchangedNonCritical += ref.summary.unchangedNonCritical; extra.improved += ref.summary.improved; extra.exceptionAccepted += ref.summary.exceptionAccepted; extra.resolvedObserved += ref.summary.resolvedObserved; continue; }
+    const rec = await readBucket(kv, b, ref); if (!rec) throw new Error('LEDGER_CORRUPT');
+    for (const e of rec.entries) {
+      const g = groupOf(e);
+      if (g < 0) { if (e.state === 'UNCHANGED') quiet.unchangedNonCritical++; else if (e.state === 'IMPROVED') quiet.improved++; else if (e.state === 'EXCEPTION_ACCEPTED') quiet.exceptionAccepted++; else quiet.resolvedObserved++; continue; }
+      actionable++; if (e.escalation) escalated++; bump(byGroup, String(g)); bump(bySeverity, e.severity); bump(byState, e.state); bump(byFinding, e.findingId, SUMMARY_MAX_FINDING_TYPES); byProject.set(e.projectId, (byProject.get(e.projectId) ?? 0) + 1);
+      keep.push({ e, g }); if (keep.length > 4 * top) { keep.sort(lessThan); keep = keep.slice(0, top); }
+    }
+  }
+  keep.sort(lessThan); keep = keep.slice(0, top);
+  const projects = [...byProject.entries()].sort(([ax, an], [bx, bn]) => bn - an || sortStr(ax, bx)); const topProjects = projects.slice(0, SUMMARY_TOP_PROJECTS).map(([projectId, count]) => ({ projectId, count }));
+  const base = buildExceptionsView({ schemaVersion: 1, version: m.version, lastRunId: m.runId, lastObservedAtUtc: m.observedAtUtc, coverage: m.coverage, passingCount: m.passingCount, entries: {} });
+  const items = keep.map(({ e, g }) => viewItemOf(e, g, unknown));
+  const view: ExceptionsView = { ...base, actionable: items, quiet: { unchangedNonCritical: quiet.unchangedNonCritical + extra.unchangedNonCritical, improved: quiet.improved + extra.improved, exceptionAccepted: quiet.exceptionAccepted + extra.exceptionAccepted, resolvedObserved: quiet.resolvedObserved + extra.resolvedObserved } };
+  const delivery = await deliveryOf(kv, m, items.map(i => bucketOf(i.identityKey)), new Set(items.map(i => i.identityKey)));
+  const snapshot = snapshotOf(m);
+  return { snapshot, view, actionableTotal: actionable, delivery, summary: { snapshot, actionable, byGroup, bySeverity, byState, byFinding, escalated, topProjects, projectsDistinct: projects.length, otherProjectsActionable: projects.slice(SUMMARY_TOP_PROJECTS).reduce((s, [, n]) => s + n, 0) } };
+}
+
+export interface PageFilter { readonly severity?: string; readonly state?: string; readonly findingId?: string; readonly projectId?: string; readonly escalation?: boolean }
+export type PageScope = 'ACTIONABLE' | 'ALL';
+export interface PageRequest { readonly cursor?: string | null; readonly limit?: number; readonly scope?: PageScope; readonly filter?: PageFilter }
+export type PageResult =
+  | { readonly status: 'NO_LEDGER' }
+  | { readonly status: 'CURSOR_INVALID'; readonly reason: string }
+  | { readonly status: 'SNAPSHOT_CHANGED'; readonly pinned: ExceptionsSnapshot; readonly current: ExceptionsSnapshot }
+  | { readonly status: 'OK'; readonly snapshot: ExceptionsSnapshot; readonly scope: PageScope; readonly items: readonly ViewItem[]; readonly delivery: Readonly<Record<string, DeliveryRecord>>; readonly nextCursor: string | null; readonly complete: boolean; readonly bucketsRead: number; readonly limit: number };
+interface CursorBody { readonly v: number; readonly r: string | null; readonly s: PageScope; readonly f: string; readonly b: string; readonly k: string }
+const filterKey = (f: PageFilter | undefined): string => sha256Hex(canonicalJson({ severity: f?.severity ?? null, state: f?.state ?? null, findingId: f?.findingId ?? null, projectId: f?.projectId ?? null, escalation: f?.escalation ?? null })).slice(0, 16);
+export const encodeCursor = (c: CursorBody): string => Buffer.from(JSON.stringify(c), 'utf8').toString('base64url');
+function decodeCursor(raw: string): CursorBody | null {
+  if (raw.length > 512 || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
+  try { const c = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Record<string, unknown>; return Number.isInteger(c.v) && (c.v as number) >= 0 && (c.r === null || typeof c.r === 'string') && (c.s === 'ACTIONABLE' || c.s === 'ALL') && typeof c.f === 'string' && typeof c.b === 'string' && typeof c.k === 'string' && c.k.length <= 300 ? c as unknown as CursorBody : null; } catch { return null; }
+}
+const matches = (e: LedgerEntry, f: PageFilter | undefined): boolean => !f || ((f.severity === undefined || e.severity === f.severity) && (f.state === undefined || e.state === f.state) && (f.findingId === undefined || e.findingId === f.findingId) && (f.projectId === undefined || e.projectId === f.projectId) && (f.escalation === undefined || e.escalation === f.escalation));
+
+/**
+ * Complete detail, one bounded page per call. Order: bucket ascending, identityKey ascending (stable, independent of state changes within a snapshot). The cursor pins the committed ledger version: if the
+ * ledger was replaced between two calls the answer is SNAPSHOT_CHANGED (naming both snapshots) and the caller restarts: a page set never mixes two versions, so nothing is omitted or duplicated within a snapshot.
+ * A call reads at most PAGE_MAX_BUCKET_READS buckets: when that bound is hit with a short page the cursor still advances (an empty page with a nextCursor is valid; `complete` is true only when the last bucket was passed).
+ */
+export async function readExceptionsPage(kv: KvStore, req: PageRequest): Promise<PageResult> {
+  const scope: PageScope = req.scope ?? 'ACTIONABLE'; const limit = Math.min(PAGE_MAX_LIMIT, Math.max(1, Math.trunc(req.limit ?? PAGE_DEFAULT_LIMIT))); const fk = filterKey(req.filter);
+  const cur = await readCurrent(kv); if (!cur || cur.version === 0) return { status: 'NO_LEDGER' };
+  let from: CursorBody | null = null;
+  if (req.cursor) {
+    from = decodeCursor(req.cursor); if (!from) return { status: 'CURSOR_INVALID', reason: 'CURSOR_MALFORMED' };
+    if (from.s !== scope || from.f !== fk) return { status: 'CURSOR_INVALID', reason: 'CURSOR_REQUEST_MISMATCH' };
+    if (from.v !== cur.version || from.r !== cur.manifest.runId) return { status: 'SNAPSHOT_CHANGED', pinned: { version: from.v, runId: from.r, observedAtUtc: null }, current: snapshotOf(cur.manifest) };
+  }
+  const m = cur.manifest, unknown = m.coverage.unknownScopes, order = Object.keys(m.buckets).sort(sortStr); const items: ViewItem[] = []; let reads = 0, next: CursorBody | null = null, i = 0, lastB = '';
+  const pin = (b: string, k: string): CursorBody => ({ v: m.version, r: m.runId, s: scope, f: fk, b, k });
+  if (from) { while (i < order.length && order[i] < from.b) i++; }
+  for (; i < order.length; i++) {
+    const b = order[i], ref = m.buckets[b]; const resumeKey = from && from.b === b ? from.k : '';
+    if (scope === 'ACTIONABLE' && ref.summary.actionable === 0) continue;
+    if (reads >= PAGE_MAX_BUCKET_READS) { next = pin(b, resumeKey); break; }
+    reads++; const rec = await readBucket(kv, b, ref);
+    if (!rec) { const now = await readCurrent(kv); if (now && (now.version !== m.version || now.manifest.runId !== m.runId)) return { status: 'SNAPSHOT_CHANGED', pinned: snapshotOf(m), current: snapshotOf(now.manifest) }; throw new Error('LEDGER_CORRUPT'); }
+    const sorted = [...rec.entries].sort((x, y) => sortStr(x.identityKey, y.identityKey));
+    for (let j = 0; j < sorted.length; j++) {
+      const e = sorted[j]; if (resumeKey && e.identityKey <= resumeKey) continue;
+      const g = groupOf(e); if (scope === 'ACTIONABLE' && g < 0) continue; if (!matches(e, req.filter)) continue;
+      if (items.length >= limit) { next = pin(lastB, items[items.length - 1].identityKey); break; }   // the cursor names the bucket of the LAST RETURNED item, never the bucket where the overflow was noticed
+      items.push(viewItemOf(e, g, unknown)); lastB = b;
+    }
+    if (next) break;
+  }
+  const delivery = await deliveryOf(kv, m, items.map(x => bucketOf(x.identityKey)), new Set(items.map(x => x.identityKey)));
+  return { status: 'OK', snapshot: snapshotOf(m), scope, items, delivery, nextCursor: next ? encodeCursor(next) : null, complete: next === null, bucketsRead: reads, limit };
 }
 
 // ---- delivery -----------------------------------------------------------------------------------------------------------------------------------------

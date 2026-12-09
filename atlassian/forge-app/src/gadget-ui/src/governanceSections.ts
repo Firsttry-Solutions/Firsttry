@@ -57,7 +57,7 @@ export function mountGovernanceSections(host: HTMLElement, invoke: GovInvoke, do
   const loadExceptions = async (): Promise<void> => {
     const r = await invoke('ft_getExceptionsView_v1', {});
     if (denied(r) || !r) { refuse(exHost, r, 'The exceptions view could not be loaded.', () => { void loadExceptions(); }); return; }
-    const v = renderExceptionsView(r.data, { onRefresh: () => { void loadExceptions().catch(() => note(exHost, 'The exceptions view could not be loaded.', 'ERROR', () => { void loadExceptions(); })); } });
+    const v = renderExceptionsView(r.data, { onRefresh: () => { void loadExceptions().catch(() => note(exHost, 'The exceptions view could not be loaded.', 'ERROR', () => { void loadExceptions(); })); }, onPage: async (pg) => { const x = await invoke('ft_getExceptionsView_v1', { page: pg }); return x && x.ok && x.data ? x.data : null; } });
     if (v) exHost.replaceChildren(v.root); else note(exHost, 'The exceptions answer was not understood.', 'ERROR', () => { void loadExceptions(); });
   };
   const download = async (briefingId: string, status: HTMLElement): Promise<void> => {

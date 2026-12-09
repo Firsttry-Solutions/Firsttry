@@ -19,7 +19,7 @@ Vitest-reported test time: 54.1 s, 9.6 s, 9.1 s. Logs: scratch `/tmp/qa3/*.log`.
 **findings19998 / findings20001Degraded** (`operating_cost_ledger.json`): the exception ledger converges in 5 pumps; each pump's virtual invocation <= 55 s (observed max 3,840 ms), steady state 0 writes. 19,998 findings -> ledger `COMPLETE`, 19,998 entries; 20,001 -> `PARTIAL` with `FINDINGS_TRUNCATED:1`, 20,000 entries kept (degraded mode, as asserted). Bytes written per converge pump about 5.6-6.1 MB.
 
 ## Limits of the claims
-* **The administrator view read of the ledger at both sizes returns `RESPONSE_TOO_LARGE`** (259 reads, 11.8 MB read, no rows). The tests assert pump convergence only; they do NOT prove that an administrator can view a 20,000-entry ledger. This is a real gap, not a pass.
+* **(Superseded by R76h, see `SCALE_RESULTS_R76H.md`: the shipped view is now bounded and paged; the rows measured here are the pre-fix library reader.) The administrator view read of the ledger at both sizes returns `RESPONSE_TOO_LARGE`** (259 reads, 11.8 MB read, no rows). The tests assert pump convergence only; they do NOT prove that an administrator can view a 20,000-entry ledger. This is a real gap, not a pass.
 * Harness only: no hosted latency, Forge memory, KVS throttling, eventual consistency, or Jira rate-limit behaviour is measured. Virtual invocation time is a model, not wall time on Forge.
 * Wall time and CPU are local-machine, shared-host figures and vary with load; they are not a performance guarantee.
 * Synthetic data shapes (project counts 6,666/6,667, size class xl) are assumptions, not customer data.

@@ -48,6 +48,37 @@ describe('exceptions view panel', () => {
   });
 });
 
+describe('exceptions view panel: bounded summary and paged detail (R76h)', () => {
+  const SUM = { actionable: 19998, escalated: 2, byGroup: { '3': 19998 }, bySeverity: { HIGH: 13332, MEDIUM: 6666 }, byState: { NEW: 19998 }, byFinding: { PUBLIC_PROJECT_ACCESS: 6666, ANYONE_BROWSE: 13332 }, topProjects: [{ projectId: '100000', count: 3 }], projectsDistinct: 6666, otherProjectsActionable: 19995 };
+  const item = (n: number, sev = 'HIGH') => ({ ref: `F:${n}`, findingId: 'F', projectId: String(n), severity: sev, state: 'NEW', group: 3, escalation: false, escalationReasons: [], explanation: `F on project ${n}`, changedSince: 'NEW', occurrences: 1, firstSeenUtc: 'a', notCovered: [], delivery: null });
+  const page = (from: number, n: number, more: boolean) => ({ available: true, pageStatus: 'OK', items: Array.from({ length: n }, (_, i) => item(from + i)), nextCursor: more ? `c${from + n}` : null, complete: !more });
+  const HEAD = { ...EXC, items: [item(1)], notShown: 19997, summary: SUM, paging: { detailAvailable: true, maxLimit: 200, defaultLimit: 100 } };
+  it('shows counts by severity, type and project, and pages the complete detail on request: cursor passed through, items appended, completion stated, never a timer', async () => {
+    const reqs: any[] = []; const replies = [page(1, 100, true), page(101, 40, false)];
+    const r = renderExceptionsView(HEAD, { onRefresh: () => undefined, onPage: async (q) => { reqs.push(q); return replies.shift(); } })!; document.body.appendChild(r.root);
+    const sum = r.root.querySelector('[data-ft-exv-summary]')!.textContent!; expect(sum).toMatch(/Open items needing attention: 19998, 2 escalated/); expect(sum).toMatch(/By severity: HIGH 13332, MEDIUM 6666/); expect(sum).toMatch(/By type: ANYONE_BROWSE 13332, PUBLIC_PROJECT_ACCESS 6666/); expect(sum).toMatch(/100000 \(3\).*19995 more item\(s\).*6666 projects/);
+    expect(r.root.querySelector('[data-ft-exv-notshown]')!.textContent).toMatch(/Show every open item/);
+    const more = r.root.querySelector<HTMLButtonElement>('[data-ft-exv-more]')!; more.click(); await flush();
+    expect(reqs[0]).toEqual({ cursor: null, limit: 100, scope: 'ACTIONABLE', filter: {} }); expect(r.root.querySelectorAll('[data-ft-exv-detail] li').length).toBe(100); expect(r.root.querySelector('[data-ft-exv-detail-status]')!.textContent).toMatch(/Showing 100 item\(s\) so far; more remain/);
+    more.click(); await flush(); expect(reqs[1].cursor).toBe('c101'); expect(r.root.querySelectorAll('[data-ft-exv-detail] li').length).toBe(140); expect(r.root.querySelector('[data-ft-exv-detail-status]')!.textContent).toMatch(/All matching open items are shown \(140\)/); expect(more.textContent).toBe('All items shown');
+    more.click(); await flush(); expect(reqs.length).toBe(2);
+  });
+  it('a severity filter restarts the list server-side; a changed snapshot and a failed page are said in words and the list is not mixed; hostile page text stays text', async () => {
+    const reqs: any[] = []; const replies: any[] = [page(1, 100, true), { available: true, pageStatus: 'SNAPSHOT_CHANGED', text: 'The ledger was replaced by a newer evaluation while you were paging.' }, null, { ...page(500, 1, false), items: [{ ...item(500), explanation: '<img src=x onerror=alert(1)>' }] }];
+    const r = renderExceptionsView(HEAD, { onRefresh: () => undefined, onPage: async (q) => { reqs.push(q); return replies.shift(); } })!; document.body.appendChild(r.root);
+    const more = r.root.querySelector<HTMLButtonElement>('[data-ft-exv-more]')!, sel = r.root.querySelector<HTMLSelectElement>('[data-ft-exv-filter]')!; expect([...sel.options].map((o) => o.value)).toEqual(['', 'HIGH', 'MEDIUM']);
+    more.click(); await flush(); expect(r.root.querySelectorAll('[data-ft-exv-detail] li').length).toBe(100);
+    more.click(); await flush(); expect(reqs[1].cursor).toBe('c101'); expect(r.root.querySelectorAll('[data-ft-exv-detail] li').length).toBe(0); expect(r.status.textContent).toMatch(/replaced by a newer evaluation/);
+    sel.value = 'MEDIUM'; sel.dispatchEvent(new Event('change')); more.click(); await flush(); expect(reqs[2]).toEqual({ cursor: null, limit: 100, scope: 'ACTIONABLE', filter: { severity: 'MEDIUM' } }); expect(r.status.textContent).toMatch(/could not be loaded/); expect(r.root.querySelectorAll('[data-ft-exv-detail] li').length).toBe(0);
+    more.click(); await flush(); expect(r.root.querySelector('[data-ft-exv-detail] img')).toBeNull(); expect(r.root.querySelector('[data-ft-exv-detail]')!.textContent).toMatch(/<img src=x/);
+  });
+  it('without a page handler or when the capped list is already complete there is no browse control; the old payload (no summary) still renders', () => {
+    expect(renderExceptionsView(HEAD, { onRefresh: () => undefined })!.root.querySelector('[data-ft-exv-browse]')).toBeNull();
+    expect(renderExceptionsView({ ...HEAD, paging: { detailAvailable: false } }, { onRefresh: () => undefined, onPage: async () => null })!.root.querySelector('[data-ft-exv-browse]')).toBeNull();
+    const old = renderExceptionsView(EXC, { onRefresh: () => undefined })!; expect(old.root.querySelector('[data-ft-exv-summary]')).toBeNull(); expect(old.root.querySelectorAll('li').length).toBe(2);
+  });
+});
+
 const BRF = { status: 'OK', briefing: { briefingId: 'brf-admin-i000003', version: 4, generatedAtUtc: '2026-12-07T00:00:00.000Z', contentHash: 'a'.repeat(64), omittedForViewer: 2, audience: 'ADMIN', sections: [
   { id: 'WHAT_MATTERS_NOW', title: 'What matters now', status: 'OK', notAvailableText: null, notShown: 1, statements: [{ text: 'Project 10000 is open to anyone <b>x</b>', evidence: [{ recordId: 'snap-1', contentHash: 'b'.repeat(64) }] }], notCovered: ['Only stored evidence is covered.'] },
   { id: 'UNRESOLVED', title: 'Unresolved', status: 'NOT_AVAILABLE', notAvailableText: 'NOT AVAILABLE: governance records are not read here.', notShown: 0, statements: [], notCovered: ['n/a'] }] } };
