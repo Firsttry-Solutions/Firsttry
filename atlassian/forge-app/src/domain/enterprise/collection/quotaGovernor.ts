@@ -50,7 +50,7 @@ export interface GovernorDeps {
   installationKey: string;
   hourlyPointCap: number;
   initialState?: QuotaState;
-  config?: Partial<{ defaultConcurrency: number; maxRequestsPerSecondPerEndpoint: number; maxRequestRetries: number; maxRetriesPerWindow: number }>;
+  config?: Partial<{ defaultConcurrency: number; maxRequestsPerSecondPerEndpoint: number; maxRequestRetries: number; maxRetriesPerWindow: number; /** R77 TTV: jitter ceiling for resuming after the installation's OWN hourly cap only (never after a Jira quota 429, which keeps the full jitter). Absent: the policy value. */ localCapJitterMaxMs: number }>;
 }
 
 export interface GovernorStats {
@@ -104,6 +104,7 @@ export class QuotaGovernor implements RequestBudget {
   private readonly rps: number;
   private readonly maxRetries: number;
   private readonly maxRetriesPerWindow: number;
+  private readonly localCapJitterMaxMs: number;
 
   constructor(private readonly deps: GovernorDeps) {
     if (!deps || typeof deps.installationKey !== 'string' || deps.installationKey === '' || !(deps.hourlyPointCap > 0)) throw new Error('GOVERNOR_CONFIG_INVALID');
@@ -112,6 +113,7 @@ export class QuotaGovernor implements RequestBudget {
     this.rps = c.maxRequestsPerSecondPerEndpoint ?? COLLECTION_POLICY.maxRequestsPerSecondPerEndpoint;
     this.maxRetries = c.maxRequestRetries ?? COLLECTION_POLICY.maxRequestRetries;
     this.maxRetriesPerWindow = c.maxRetriesPerWindow ?? COLLECTION_POLICY.maxRetriesPerWindow;
+    this.localCapJitterMaxMs = Math.max(0, Math.min(c.localCapJitterMaxMs ?? COLLECTION_POLICY.quotaResumeJitterMaxMs, COLLECTION_POLICY.quotaResumeJitterMaxMs));
     this.state = deps.initialState ?? { windowKey: '', pointsSpent: 0, stopUntilMs: 0, concurrency: this.defaultConcurrency, lastStopReason: null };
     this.sem = new DynamicSemaphore(Math.min(this.state.concurrency, this.defaultConcurrency));
   }
@@ -128,10 +130,10 @@ export class QuotaGovernor implements RequestBudget {
   stopUntilMs(): number { return this.state.stopUntilMs; }
 
   /** Resume time after a quota stop: the later of the next UTC hour and now + Retry-After, plus the installation's hashed jitter (0 to 1,200 s). */
-  private resumeTime(retryAfterSeconds: number | null): number {
+  private resumeTime(retryAfterSeconds: number | null, jitterMaxMs: number = COLLECTION_POLICY.quotaResumeJitterMaxMs): number {
     const now = msOf(this.deps.clock);
     const base = Math.max(nextUtcHour(now), retryAfterSeconds === null ? 0 : now + retryAfterSeconds * 1000);
-    return Math.ceil(base) + hashedJitterMs(this.deps.installationKey, `quota-resume:${utcHourKey(base)}`, COLLECTION_POLICY.quotaResumeJitterMaxMs);
+    return Math.ceil(base) + hashedJitterMs(this.deps.installationKey, `quota-resume:${utcHourKey(base)}`, jitterMaxMs);
   }
   private stopAll(resumeAfterMs: number, reason: string): void {
     this.state = { ...this.rolled(), stopUntilMs: Math.max(this.state.stopUntilMs, resumeAfterMs), lastStopReason: reason };
@@ -156,7 +158,7 @@ export class QuotaGovernor implements RequestBudget {
   admission(): { open: true } | { open: false; resumeAfterMs: number; reason: 'STOP_ACTIVE' | 'LOCAL_HOURLY_CAP' } {
     const now = msOf(this.deps.clock);
     if (now < this.state.stopUntilMs) return { open: false, resumeAfterMs: this.state.stopUntilMs, reason: 'STOP_ACTIVE' };
-    if (this.rolled().pointsSpent >= this.deps.hourlyPointCap) return { open: false, resumeAfterMs: this.resumeTime(null), reason: 'LOCAL_HOURLY_CAP' };
+    if (this.rolled().pointsSpent >= this.deps.hourlyPointCap) return { open: false, resumeAfterMs: this.resumeTime(null, this.localCapJitterMaxMs), reason: 'LOCAL_HOURLY_CAP' };
     return { open: true };
   }
 
@@ -189,7 +191,7 @@ export class QuotaGovernor implements RequestBudget {
       const grant = this.tryAcquire(estimate);
       if (!grant.granted) {
         this.stats.waits++;
-        const resume = msOf(this.deps.clock) < this.state.stopUntilMs ? this.state.stopUntilMs : this.resumeTime((grant as { retryAfterSeconds: number | null }).retryAfterSeconds);
+        const resume = msOf(this.deps.clock) < this.state.stopUntilMs ? this.state.stopUntilMs : this.resumeTime((grant as { retryAfterSeconds: number | null }).retryAfterSeconds, this.localCapJitterMaxMs);
         this.stopAll(resume, 'LOCAL_HOURLY_CAP');
         return { kind: 'WAIT_QUOTA', resumeAfterMs: resume, reason: 'LOCAL_HOURLY_CAP' };
       }

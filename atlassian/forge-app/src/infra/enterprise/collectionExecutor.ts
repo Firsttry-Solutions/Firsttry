@@ -70,7 +70,12 @@ export interface ExecutorDeps {
   readonly appReadability?: Partial<Record<AppReadableKey, AppReadability>>;
   readonly pageSize?: number;
   readonly pagesPerBatch?: number;
+  /** R77 TTV (default OFF, flag ENTERPRISE_FIRST_SLICE): administrator jobs collect the cheap, decision-bearing datasets first and publish what is already sealed before a quota wait. */
+  readonly firstSlice?: boolean;
 }
+
+/** R77 TTV order for an administrator FULL job under the flag: schemes (one call), projects, scheme mapping, roles (all per project), and the expensive account listing LAST (2 points per account). Same datasets, same coverage rules; only the order differs. */
+export const FIRST_SLICE_ORDER: readonly ProgressKey[] = ['permissionSchemes', 'projects', 'projectSchemeMapping', 'projectRoles', 'accounts', 'globalAdminGroups'];
 
 export class EvidenceIntegrityError extends Error { readonly code = 'INTEGRITY_FAILURE'; constructor(m: string) { super(m); this.name = 'EvidenceIntegrityError'; } }
 const SCHEMA = 'ft.dataset@1';
@@ -171,7 +176,7 @@ export class CollectionExecutor implements BatchExecutor {
 
   async runBatch(ctx: BatchContext): Promise<BatchOutcome> {
     const { job, checkpoint: cp, governor: gov } = ctx;
-    const key = nextPendingKey(cp, COLLECTION_ORDER.filter((k) => job.plan.datasets.includes(k)));
+    const key = nextPendingKey(cp, (this.d.firstSlice === true && job.contextKind === 'ADMIN_INITIATED' ? FIRST_SLICE_ORDER : COLLECTION_ORDER).filter((k) => job.plan.datasets.includes(k)));
     if (key === null) throw new Error('runBatch called on a finished checkpoint');
     if (!(IMPLEMENTED[job.contextKind] as readonly string[]).includes(key) || !isCoverage(key)) return { kind: 'FAIL', code: 'DATASET_NOT_IMPLEMENTED' };
     const p = cp.datasets[key];
@@ -362,6 +367,39 @@ export class CollectionExecutor implements BatchExecutor {
     for (let i = 0; i <= chunks; i++) await this.d.kv.delete(chunkKey(scratchId, i));   // the scratch ids are not evidence
     const notVisible = [...admin].filter((i) => !ours.has(i)).length, appOnly = [...ours].filter((i) => !admin.has(i)).length;
     return { value: { attempted: true, failureCode: failure, anomaly, sameProjectIds: notVisible === 0 && appOnly === 0, notVisibleToAppCount: notVisible, appOnlyCount: appOnly } };
+  }
+
+  /**
+   * R77 TTV: publish the datasets SEALED so far as a separate run (own run id derived from the job id and the sealed set, own dataset ids, chunks copied byte-for-byte in content, coverage copied unchanged)
+   * so a verified, coverage-labelled result exists before a long quota wait. Truthfulness: only SEALED datasets are included, nothing is merged or re-labelled, a dataset not yet read is simply absent
+   * (readers report it as not collected); the run is created one second BEFORE the job so the job's own final run is always the newest. Idempotent (same sealed set = same run id = replay). Default OFF.
+   */
+  async commitInterim(ctx: { job: JobRecord; checkpoint: Checkpoint; holder: { holderId: string; generation: number }; budget: { remainingHardMs(): number } }): Promise<{ readonly kind: 'COMMITTED' | 'SKIPPED' | 'FAILED'; readonly runId?: string; readonly code?: string; readonly datasets?: readonly string[] }> {
+    const { job, checkpoint, holder } = ctx;
+    if (this.d.firstSlice !== true || job.contextKind !== 'ADMIN_INITIATED') return { kind: 'SKIPPED', code: 'DISABLED' };
+    const kinds = Object.keys(checkpoint.datasets).filter((k) => isCoverage(k) && checkpoint.datasets[k].status === 'SEALED').sort() as DatasetKind[];
+    if (kinds.length === 0) return { kind: 'SKIPPED', code: 'NOTHING_SEALED' };
+    const runId = sha256Hex(`${job.jobId}|first-slice|${kinds.join(',')}`);
+    const createdAtUtc = iso(job.createdAtMs - 1000);
+    const datasets: Array<{ chunks: BuiltChunk[]; manifest: ChunkManifest }> = [];
+    for (const kind of kinds) {
+      const old = validateChunkManifest(await this.d.kv.get(manifestKey(deriveDatasetId(job.jobId, kind))));
+      if (!old.ok || old.value.manifestHash !== checkpoint.datasets[kind].sealedManifestHash) return { kind: 'FAILED', code: 'INTEGRITY_FAILURE' };
+      const datasetId = deriveDatasetId(runId, kind);
+      const texts = (await this.readChunkTexts(old.value.dataset.datasetId, old.value.chunkCount)).map((t, i) => this.chunkText(datasetId, i, JSON.parse(t).items as unknown[]));
+      const refs: ChunkRef[] = texts.map((t, i) => ({ index: i, byteLength: Buffer.byteLength(t, 'utf8'), sha256: sha256Hex(t), count: (JSON.parse(t).items as unknown[]).length }));
+      const m = buildManifest({ dataset: { datasetId, datasetKind: kind, schemaVersion: SCHEMA }, jobId: runId, collectionContext: job.contextKind, coverage: { state: old.value.coverage.state, reason: old.value.coverage.reason, basis: old.value.coverage.basis }, createdAtUtc: old.value.createdAtUtc, chunkRefs: refs });
+      if (!m.ok) return { kind: 'FAILED', code: 'MANIFEST_BUILD_FAILED' };
+      datasets.push({ manifest: m.value, chunks: texts.map((t, i) => ({ ref: refs[i], text: t })) });
+    }
+    const draft = startJob({ jobId: runId, createdAtUtc, expectedDatasets: kinds });
+    if (!draft.ok) return { kind: 'FAILED', code: 'DRAFT_INVALID' };
+    const fence = { token: holder.generation, check: async (): Promise<boolean> => { const j = await this.d.store.getJob(job.jobId); return j !== null && j.state === 'RUNNING' && j.lease !== null && j.lease.generation === holder.generation; } };
+    const r = await publishDatasets({ snapshotId: runId, job: draft.value as never, datasets }, { kv: this.d.kv, fence, chain: this.d.chain, clock: this.d.clock, actor: NO_ACTOR });
+    if (r.status === 'COMMITTED') return { kind: 'COMMITTED', runId, datasets: kinds };
+    if (r.status === 'REPLAY_COMMITTED') return { kind: 'SKIPPED', code: 'ALREADY_PUBLISHED', runId };
+    if (r.status === 'RATE_LIMITED') return { kind: 'FAILED', code: 'RATE_LIMITED' };
+    return { kind: 'FAILED', code: String((r as { code?: string }).code ?? 'REFUSED').slice(0, 60) };
   }
 
   /** Seal-and-commit through the publication contract under the job's fencing token. Idempotent: a repeat after a crash replays the committed publication. */
