@@ -389,7 +389,9 @@ export const handler = async (request: any): Promise<any> => {
         return logCall(action, fail('DELETION_JOB_UNUSABLE', 'The earlier deletion record held no authorised list, so nothing was deleted and it was closed. Review again to start a new deletion.'));
       }
       if (!state.job) return logCall(action, fail('DELETION_STATE_UNCERTAIN', 'The state of the deletion could not be confirmed, so nothing was deleted. Try again shortly.'));
-      return logCall(action, await runBatch(state.job));
+      // A job that recorded no tenant prefixes (opened by an earlier version with no installation identity, or by 3.0.0 before tenant prefixes were stored) never listed the tenant-first keys: it can finish, but can never be claimed PROVEN.
+      const noTenantRecorded = !Array.isArray(state.job.tenantPrefixes) || state.job.tenantPrefixes.length === 0;
+      return logCall(action, await runBatch(noTenantRecorded ? { ...state.job, completeness: 'IDENTIFIED_ONLY' } : state.job));
     }
 
     // CONFIRM. A confirmation can never resume an open job: that is only ever CONTINUE.
