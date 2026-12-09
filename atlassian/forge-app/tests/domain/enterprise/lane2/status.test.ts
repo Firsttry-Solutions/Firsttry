@@ -139,3 +139,45 @@ describe('R77 A5 rate-limit state in the coverage view', () => {
     expect(a.rateLimit.state).toBe('PAUSED'); expect(b.rateLimit.state).toBe('NONE');
   });
 });
+
+import { classifyDegradation, DEGRADATION_CODES, DEGRADATION_NEXT_STEP } from '../../../../src/domain/enterprise/collection/degradation';
+describe('R77 D3 typed reason for degraded coverage', () => {
+  const c = (reason: unknown, state: unknown = 'PARTIAL', retryAtUtc: string | null = null) => classifyDegradation({ state, reason, retryAtUtc })?.code;
+  it('maps every reason string the collectors produce to one typed code; COMPLETE has none', () => {
+    expect(classifyDegradation({ state: 'COMPLETE', reason: null })).toBeNull();
+    const table: Array<[string, string]> = [
+      ['NOT_COLLECTED', 'NOT_YET_COLLECTED'], ['ADMIN_LISTING_NOT_ATTEMPTED', 'NOT_YET_COLLECTED'], ['ACCESS_GRANTS_NOT_COLLECTED', 'NOT_YET_COLLECTED'], ['SNAPSHOT_PREDATES_ACCESS_GRANTS', 'NOT_YET_COLLECTED'],
+      ['ADMIN_LISTING_RATE_LIMITED', 'RATE_LIMITED'], ['HTTP_429', 'RATE_LIMITED'], ['QUOTA_EXHAUSTED', 'RATE_LIMITED'],
+      ['PROJECTS_NOT_VISIBLE_TO_APP', 'NOT_PERMITTED'], ['NO_ADMIN_CONTEXT', 'NOT_PERMITTED'], ['ADMIN_LISTING_HTTP_403', 'NOT_PERMITTED'], ['HTTP_401', 'NOT_PERMITTED'],
+      ['CONFIG_DISABLED', 'DATASET_DISABLED'], ['DATASET_DISABLED', 'DATASET_DISABLED'],
+      ['PROJECT_LIMIT_EXCEEDED', 'TRUNCATED_AT_CAP'], ['TIME_BUDGET_EXCEEDED', 'TRUNCATED_AT_CAP'], ['FT_ACCESS_USERS_PAGE_LIMIT', 'TRUNCATED_AT_CAP'], ['EARLIER_HISTORY_TRUNCATED', 'TRUNCATED_AT_CAP'],
+      ['ADMIN_LISTING_HTTP_500', 'PLATFORM_ERROR'], ['HTTP_404', 'PLATFORM_ERROR'], ['JIRA_TIMEOUT', 'PLATFORM_ERROR'], ['ACCOUNT_LISTING_EMPTY_PAGE_NOT_LAST', 'PLATFORM_ERROR'], ['PROJECT_SCHEME_FAILURES:HTTP_500', 'PLATFORM_ERROR'], ['PERMISSION_SCHEMES_NOT_READ', 'PLATFORM_ERROR'],
+    ];
+    for (const [r, want] of table) expect(c(r), r).toBe(want);
+  });
+  it('unknown, hostile, oversize or missing reasons and unknown states fall back to UNKNOWN and are never echoed', () => {
+    for (const r of [null, undefined, '', 'SOMETHING_NEW', 'NOT_RATE_LIMITEDX', 'LEGACY_ASSERTED_NOT_VERIFIED', '<img src=x onerror=alert(1)> RATE_LIMITED', 'RATE_LIMITED'.padEnd(500, 'X'), 42, {}, ['RATE_LIMITED']]) expect(c(r), String(r)).toBe('UNKNOWN');
+    for (const st of ['WEIRD', undefined, null, 7, 'complete']) { expect(classifyDegradation({ state: st, reason: 'RATE_LIMITED' })?.code, String(st)).toBe('UNKNOWN'); }
+    const d = classifyDegradation({ state: 'FAILED', reason: 'SOMETHING_NEW_SECRET' })!;
+    expect(JSON.stringify(d)).not.toContain('SECRET');
+  });
+  it('closed code set pinned to the next-step table; RATE_LIMITED states the retry time or that it was not recorded', () => {
+    expect(Object.keys(DEGRADATION_NEXT_STEP).sort()).toEqual([...DEGRADATION_CODES].sort());
+    expect(DEGRADATION_CODES).toEqual(['NOT_PERMITTED', 'RATE_LIMITED', 'TRUNCATED_AT_CAP', 'DATASET_DISABLED', 'PLATFORM_ERROR', 'NOT_YET_COLLECTED', 'UNKNOWN']);
+    expect(classifyDegradation({ state: 'FAILED', reason: 'HTTP_429', retryAtUtc: '2026-12-06T12:40:00.000Z' })!.nextStep).toContain('Retry at or after 2026-12-06T12:40:00.000Z');
+    expect(classifyDegradation({ state: 'FAILED', reason: 'HTTP_429' })!.nextStep).toContain('not recorded');
+  });
+  it('shown per dataset in the coverage view; a missing record is NOT_YET_COLLECTED; no sentence overclaims', () => {
+    const records = [rec('accounts'), rec('projects', { state: 'PARTIAL', reason: 'PROJECTS_NOT_VISIBLE_TO_APP' }), rec('permissionSchemes', { state: 'FAILED', reason: 'ADMIN_LISTING_RATE_LIMITED' }), rec('projectSchemeMapping', { state: 'UNKNOWN', reason: null })];   // projectRoles missing
+    const c0 = initialControl(6); const ctl = setQuota(c0, { ...c0.quota, stopUntilMs: NOW + 600_000, lastStopReason: 'RATE_LIMITED' }).control as any;
+    const v = collectionStatusView({ records, rules, nowMs: NOW, scheduler: null, control: ctl });
+    const by = (k: string) => v.datasets.find(d => d.kind === k)!.degradation;
+    expect(by('accounts')).toBeNull();
+    expect(by('projects')!.code).toBe('NOT_PERMITTED');
+    expect(by('permissionSchemes')).toMatchObject({ code: 'RATE_LIMITED' }); expect(by('permissionSchemes')!.nextStep).toContain(new Date(NOW + 600_000).toISOString());
+    expect(by('projectSchemeMapping')!.code).toBe('UNKNOWN');
+    expect(by('projectRoles')!.code).toBe('NOT_YET_COLLECTED');
+    const text = JSON.stringify([v.rateLimit.statement, ...Object.values(DEGRADATION_NEXT_STEP), ...v.datasets.map(d => d.degradation?.nextStep)]);
+    for (const banned of [/tamper[- ]evident/i, /complete deletion/i, /all[- ]clear(?! )/i, /fully covered/i, /guarantee/i]) expect(text).not.toMatch(banned);
+  });
+});
