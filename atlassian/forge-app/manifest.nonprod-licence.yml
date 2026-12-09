@@ -106,6 +106,18 @@ modules:
       resolver:
         function: get-status-snapshot-fn
 
+  # CANDIDATE (R76G, owner approval + version bump required): ONE global page for delegated auditors who are not Jira administrators. Same resource and resolver as the gadget and admin page
+  # (no second code path). No anonymous access, ever; every resolver call is re-authorised server-side against a live, in-scope grant.
+  jira:globalPage:
+    - key: firsttry-evidence-auditor-page
+      title: "FirstTry Evidence (auditor)"
+      resource: govGadget2141
+      resolver:
+        function: get-status-snapshot-fn
+      # VARIANT (b), owner approval + app distribution other than 'Not sharing' required: AUTHENTICATED Atlassian users without a Jira licence may open this page. NEVER `anonymous` (`customer` is not a documented value for Jira). Variant (a) = delete these three lines.
+      unlicensedAccess:
+        - unlicensed
+
   # Collection plane (R66 integration B). The earlier scheduled triggers were removed because they delivered no customer outcome; THIS trigger is different: it is a wake-up
   # and safety net for the durable job plane and it is a NO-OP unless an administrator opted in (stored flag `scheduleEnabled`, default OFF) and the installation is licensed,
   # so deploying it changes no customer behaviour by default. interval `hour` (documented values: fiveMinute, hour, day, week); never fiveMinute. No `filter.appIsLicensed`:

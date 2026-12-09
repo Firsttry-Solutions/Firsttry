@@ -37,7 +37,8 @@ describe('manifest: candidate vs production 3.0.0', () => {
 
   it('the ADDITIVE differences are exactly: scheduledTrigger ft-collection-pump (hourly), consumer ft-collection-wake-consumer, functions ft-collection-pump-fn and ft-collect-consumer-fn, entities ftjob and ftgov', () => {
     expect(keys(OLD.modules)).toEqual(['function', 'jira:adminPage', 'jira:dashboardGadget']);
-    expect(keys(NEW.modules)).toEqual(['consumer', 'function', 'jira:adminPage', 'jira:dashboardGadget', 'scheduledTrigger']);
+    expect(keys(NEW.modules)).toEqual(['consumer', 'function', 'jira:adminPage', 'jira:dashboardGadget', 'jira:globalPage', 'scheduledTrigger']);   // TRACK C adds jira:globalPage (auditor page)
+    expect(NEW.modules['jira:globalPage']).toEqual([{ key: 'firsttry-evidence-auditor-page', title: 'FirstTry Evidence (auditor)', resource: 'govGadget2141', resolver: { function: 'get-status-snapshot-fn' }, unlicensedAccess: ['unlicensed'] }]);   // never `anonymous`
     expect(NEW.modules.scheduledTrigger).toEqual([{ key: 'ft-collection-pump', function: 'ft-collection-pump-fn', interval: 'hour' }]);
     expect(NEW.modules.consumer).toEqual([{ key: 'ft-collection-wake-consumer', queue: 'ft-collection-wake', function: 'ft-collect-consumer-fn' }]);
     expect(NEW.modules.function.map((f: any) => f.key).sort()).toEqual(['ft-collect-consumer-fn', 'ft-collection-pump-fn', 'get-status-snapshot-fn']);

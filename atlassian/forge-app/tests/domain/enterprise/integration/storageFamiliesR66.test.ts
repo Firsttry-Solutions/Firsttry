@@ -108,7 +108,8 @@ describe('manifest: the ftjob entity, nothing else (scopes, egress, triggers unc
     const raw = readFileSync(join(APP, 'manifest.yml'), 'utf8').replace(/^\s*#.*$/gm, '');
     // R66 integration B: the ONLY additions are the hourly collection pump (scheduledTrigger) and its queue consumer module; nothing else
     expect(raw).not.toMatch(/webtrigger|external:|fetch:|licensing/);
-    expect(Object.keys(manifest.modules).sort()).toEqual(['consumer', 'function', 'jira:adminPage', 'jira:dashboardGadget', 'scheduledTrigger']);
+    expect(Object.keys(manifest.modules).sort()).toEqual(['consumer', 'function', 'jira:adminPage', 'jira:dashboardGadget', 'jira:globalPage', 'scheduledTrigger']);   // TRACK C adds jira:globalPage (auditor page)
+    expect((manifest.modules as any)['jira:globalPage']).toEqual([{ key: 'firsttry-evidence-auditor-page', title: 'FirstTry Evidence (auditor)', resource: 'govGadget2141', resolver: { function: 'get-status-snapshot-fn' }, unlicensedAccess: ['unlicensed'] }]);   // TRACK C: variant (b), never anonymous
     expect((manifest.modules as any).scheduledTrigger).toEqual([{ key: 'ft-collection-pump', function: 'ft-collection-pump-fn', interval: 'hour' }]);
     expect((manifest.modules as any).consumer).toEqual([{ key: 'ft-collection-wake-consumer', queue: 'ft-collection-wake', function: 'ft-collect-consumer-fn' }]);
     expect(Object.keys((manifest as unknown as { app: Record<string, unknown> }).app).sort()).toEqual(['description', 'id', 'runtime', 'storage']);
