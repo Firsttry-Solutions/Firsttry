@@ -58,3 +58,6 @@ Limit of the DECISION migration: a decision carries no commitment in its hashed 
 | APPROVAL (`apr`) | No: the payload carries no attribution commitment; envelope actor is outside the hash | enabled (slot `act`, cursor `mig2.apr`) |
 | EXCEPTION (`exc`) | No: no attribution commitment in the hashed payload | enabled (cursor `mig2.exc`) |
 | VERIFICATION (`ver`) | No: no attribution commitment in the hashed payload | enabled (cursor `mig2.ver`) |
+
+### R77 campaign creation fingerprint (IDENT2 finding)
+New campaigns written with the keyed attribution port take their `creationFingerprint` over per-slot commitments (installation scope + subject binding key): an attacker who knows every pseudonym cannot recompute it, and the same request in another installation yields another value (`creationFingerprintClassOf` = `KEYED_COMMITMENTS`). A legacy v1 record that still lists pseudonyms keeps an unkeyed fingerprint (`UNKEYED_LEGACY`, flagged: it can confirm a guessed list) until the identity transformation or erasure rewrites it. Residual: without the keyed attribution port (secret storage unavailable) campaign creation still falls back to the legacy shape; refusing that fallback breaks the existing no-port test fixtures and is left as an owner-visible follow-up.
