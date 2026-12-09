@@ -28,6 +28,7 @@
  */
 
 import { computeSnapshotIntegrityHash } from './shared/snapshotIntegrity';
+import { HASH_VERSION_V2 } from './shared/canonicalV2';
 import Resolver from '@forge/resolver';
 import api from '@forge/api';
 import { storage } from '@forge/api';
@@ -1393,6 +1394,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                     integrity: {
                       algorithm: "sha256",
                       value: integrityHash,
+                      ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
                     },
                     scope: {
                       included: [
@@ -1657,6 +1659,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
               integrity: {
                 algorithm: "sha256",
                 value: integrityHash,
+                ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
               },
               scope: {
                 included: [
@@ -1702,6 +1705,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
               integrity: {
                 algorithm: "sha256",
                 value: govIntegrityHash,
+                ...(govIntegrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
               },
               scope: {
                 included: [
