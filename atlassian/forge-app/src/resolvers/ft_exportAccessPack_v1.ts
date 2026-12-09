@@ -19,10 +19,11 @@
  */
 
 import api from '@forge/api';
-import { storage } from '@forge/api';
 import { computeExportEligibilityGate } from '../utils/exportEligibilityGate'; // v7.50: shared gate
 import { makeDeterministicZip, ZipInputFile } from '../zip/deterministicZip'; // v7.55: real PK-header ZIP
 import { failClosed } from '../shared/failClosed';
+import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../build/buildIdentityBackend.gen';
+import { readLive } from '../infra/retention';
 
 // ============================================================================
 // v7.49: Phase1 stats validation — pure, exported for testing
@@ -102,143 +103,47 @@ export function validatePhase1Stats(snapshot: any): Phase1StatsValidation {
  * }
  */
 export const handler = async (request: any): Promise<any> => {
-  const startTimestamp = new Date().toISOString();
   const correlationId = request?.correlationId || request?.correlation_id || 'unknown';
-
-  console.log(JSON.stringify({
-    marker: '[FT_ACCESS_EXPORT_START]',
-    correlationId,
-    timestamp: startTimestamp,
-  }));
-
+  console.log(JSON.stringify({ marker: '[FT_ACCESS_EXPORT_START]', correlationId, timestamp: new Date().toISOString() }));
   try {
-    // STEP 1: Read latest governance snapshot from storage
-    console.log('[FT_ACCESS_EXPORT_READ] Retrieving latest snapshot');
-    const snapshot = await storage.get('ft:snapshot:last:v1');
-    
-    if (!snapshot) {
-      const failureMsg = 'No governance snapshot found in storage. Run "Access Review (Phase 1)" first.';
-      console.error(`[FT_ACCESS_EXPORT_ERROR] ${failureMsg}`);
-      return {
-        ok: false,
-        status: 'FAILED',
-        reason: failureMsg,
-      };
+    // Which snapshot: an explicit id from the history list (must be a governance snapshot key), otherwise the latest.
+    const requested = request?.payload?.snapshotId ?? request?.snapshotId;
+    const meta: any = await readLive('ft:snapshot:last:v1');
+    let key: string | null = typeof requested === 'string' && /^ft:snapshot:governance:\d+$/.test(requested) ? requested : (typeof meta?.snapshotId === 'string' && /^ft:snapshot:governance:\d+$/.test(meta.snapshotId) ? meta.snapshotId : null);
+    if (!key) return { ok: false, status: 'FAILED', reasonCode: 'NO_SNAPSHOT', reason: 'No evidence snapshot exists yet. Select Refresh now to collect evidence first.' };
+    const snapshot: any = await readLive(key);
+    if (!snapshot) return { ok: false, status: 'FAILED', reasonCode: 'SNAPSHOT_NOT_FOUND', reason: 'The requested snapshot is no longer available.' };
+    snapshot.snapshotId = key;
+    const { buildPack } = await import('../export/evidencePack');
+    let pack;
+    try {
+      pack = buildPack(snapshot, { generatedAtUtc: new Date().toISOString(), appVersion: BACKEND_APP_VERSION, buildSha: BACKEND_GIT_SHA_SHORT });
+    } catch (e: any) {
+      const msg = String(e?.message || e);
+      const stale = /INCOMPLETE|PARTIAL|MISSING/.test(msg);
+      return { ok: false, status: 'FAILED', reasonCode: stale ? 'SNAPSHOT_FORMAT_OUTDATED' : 'PACK_BUILD_FAILED', reason: stale ? 'This snapshot was collected by an earlier version and cannot be exported. Select Refresh now to collect a new snapshot.' : 'The evidence pack could not be built.' };
     }
-
-    if (!snapshot.canonicalHash) {
-      const failureMsg = 'Snapshot missing canonicalHash. Cannot generate deterministic export.';
-      console.error(`[FT_ACCESS_EXPORT_ERROR] ${failureMsg}`);
-      return {
-        ok: false,
-        status: 'FAILED',
-        reason: failureMsg,
-      };
-    }
-
-    console.log(`[FT_ACCESS_EXPORT_READ] Found snapshot with hash ${snapshot.canonicalHash}`);
-
-    // v7.50: Shared gate check (single source of truth, before detailed stats validation)
-    const gateResult = computeExportEligibilityGate(snapshot);
-    console.log('[FT_PROOF_BACKEND_EXPORT_GATE]', JSON.stringify({
-      snapshotId: snapshot.snapshotId || snapshot.canonicalHash || 'unknown',
-      exportEligible: gateResult.exportEligible,
-      reasonCode: gateResult.reasonCode,
-      hasTotals: gateResult.hasTotals,
-      totalUsers: gateResult.totalUsers,
-    }));
-
-    if (!gateResult.exportEligible) {
-      console.error(`[FT_ACCESS_EXPORT_ERROR] Shared gate: ${gateResult.message}`);
-      return {
-        ok: false,
-        status: 'FAILED',
-        reasonCode: gateResult.reasonCode,
-        reason: gateResult.message,
-      };
-    }
-
-    // v7.49: Validate Phase1 stats BEFORE building export (fail-closed, never throw TypeError)
-    const statsValidation = validatePhase1Stats(snapshot);
-
-    // v7.49: Proof marker — always emitted, shows exactly what data was found
-    console.log('[FT_PROOF_BACKEND_EXPORT_PHASE1_INPUTS]', JSON.stringify({
-      snapshotId: snapshot.snapshotId || snapshot.canonicalHash || 'unknown',
-      hasPhase1Stats: statsValidation.valid,
-      phase1Keys: snapshot ? Object.keys(snapshot).slice(0, 50) : [],
-      totalUsers: statsValidation.totalUsers,
-      activeUsers: statsValidation.activeUsers,
-      externalUsers: statsValidation.externalUsers,
-      globalAdminsCount: statsValidation.globalAdminsCount,
-      publicProjectsCount: statsValidation.publicProjectsCount,
-      toxicFindingsCount: statsValidation.toxicFindingsCount,
-      finalRiskScore: statsValidation.finalRiskScore,
-    }));
-
-    if (!statsValidation.valid) {
-      console.error(`[FT_ACCESS_EXPORT_ERROR] ${statsValidation.message}`);
-      return {
-        ok: false,
-        status: 'FAILED',
-        reasonCode: statsValidation.reasonCode,
-        reason: statsValidation.message,
-      };
-    }
-
-    // STEP 2: Build ZIP structure with 7 files (deterministic order)
-    console.log('[FT_ACCESS_EXPORT_ZIP] Building ZIP archive');
-    const files = buildExportFiles(snapshot, statsValidation);
-    const zipData = buildZipArchive(files);
-    
-    // STEP 3: Compute ZIP hash and filename
-    const crypto = require('crypto');
-    const zipHash = crypto.createHash('sha256').update(zipData).digest('hex').substring(0, 16);
-    const filename = `access-governance-${snapshot.canonicalHash}.zip`;
-
-    // STEP 4: Store ZIP in Forge Files storage
-    const fileKey = `ft:export:${snapshot.canonicalHash}:${Date.now()}`;
-    await storage.set(fileKey, {
-      filename,
-      size: zipData.length,
-      hash: zipHash,
-      timestamp: new Date().toISOString(),
-      snapshotHash: snapshot.canonicalHash,
-    });
-
-    console.log(JSON.stringify({
-      marker: '[FT_ACCESS_EXPORT_COMPLETE]',
-      correlationId,
-      filename,
-      zipHash,
-      snapshotHash: snapshot.canonicalHash,
-      size: zipData.length,
-    }));
-
-    // Return download info + inline zip data for UI client-side download
-    // v7.54: zipBase64 required by UI contract (exportData.ok && exportData.zipBase64)
-    const zipBase64 = zipData.toString('base64');
-    const fileCount = Object.keys(files).length;
-
+    const zipSha256 = require('crypto').createHash('sha256').update(pack.zip).digest('hex');
+    const createdAtUtc = new Date().toISOString();
+    // Sanitised audit trail: hashes and sizes only, so a downloaded pack can be matched to this export. No evidence content is logged.
+    console.log(JSON.stringify({ marker: '[FT_EVIDENCE_PACK_GENERATED]', correlationId, snapshotKey: key, bytes: pack.zip.length, zipSha256, evidenceSha256: pack.evidenceHash, files: pack.manifest.files, ts: createdAtUtc }));
     return {
       ok: true,
       status: 'SUCCESS',
       reasonCode: 'OK',
-      downloadUrl: `/download/access-pack/${snapshot.canonicalHash}`,
-      canonicalHash: snapshot.canonicalHash,
-      snapshotId: fileKey,
-      size: zipData.length,
-      zipBase64,
-      zipHash,
-      fileCount,
-      createdAtUtc: new Date().toISOString(),
+      canonicalHash: pack.evidenceHash,
+      snapshotId: key,
+      size: pack.zip.length,
+      zipBase64: pack.zip.toString('base64'),
+      zipHash: zipSha256.substring(0, 16),
+      zipSha256,
+      filename: `firsttry-evidence-pack-${String(pack.manifest.generatedAtUtc).replace(/[^0-9]/g, '').slice(0, 14)}.zip`,
+      fileCount: pack.manifest.files.length + 1,
+      createdAtUtc,
     };
   } catch (error: any) {
     const errorMsg = error?.message || String(error);
-    console.error(JSON.stringify({
-      marker: '[FT_ACCESS_EXPORT_ERROR]',
-      error: errorMsg,
-      stack: error?.stack,
-    }));
+    console.error(JSON.stringify({ marker: '[FT_ACCESS_EXPORT_ERROR]', error: errorMsg }));
     throw failClosed('FT_RESOLVER_EXPORT_ACCESSPACK_FAILED', `Access pack export failed: ${errorMsg}`, error);
   }
 };

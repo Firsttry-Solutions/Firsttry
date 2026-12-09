@@ -17,7 +17,7 @@
 
 // FT_ECL_ENGINE: BASELINE_V1
 
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 
 /** Forge storage key for the baseline */
 // AUDIT-ALLOWLIST FT-ALW-05-016
@@ -41,7 +41,7 @@ export interface BaselineRecord {
  * Returns null if no baseline has been set.
  */
 async function loadBaseline(): Promise<BaselineRecord | null> {
-  const raw = await storage.get(BASELINE_STORAGE_KEY);
+  const raw = await kvs.get(BASELINE_STORAGE_KEY);
   if (raw === undefined || raw === null) return null;
   return raw as BaselineRecord;
 }
@@ -108,7 +108,7 @@ export async function setBaseline(params: {
     ruleSetVersion,
   };
 
-  await storage.set(BASELINE_STORAGE_KEY, newBaseline);
+  await kvs.set(BASELINE_STORAGE_KEY, newBaseline);
   return newBaseline;
 }
 

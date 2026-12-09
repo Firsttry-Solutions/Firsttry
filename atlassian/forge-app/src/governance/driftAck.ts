@@ -14,7 +14,7 @@
  * FT_ECL_PHASE: ECL-3 DRIFT_ACK
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sha256Hex, canonicalJsonString } from "../milestone1/canonicalize";
 import { EclRole, EclAction, hasPermission } from "./rbac";
 import { BACKEND_GIT_SHA_SHORT, BACKEND_BUILD_TIME_UTC } from "../build/buildIdentityBackend.gen";
@@ -170,7 +170,7 @@ export async function acknowledgeDrift(
   const storageKey = getAckKey(driftId);
 
   try {
-    await storage.set(storageKey, JSON.stringify(completeRecord));
+    await kvs.set(storageKey, JSON.stringify(completeRecord));
   } catch (err) {
     throw new Error(`FT_ECL_DRIFT_ACK_WRITE_FAILED: Cannot persist drift ack record: ${err}`);
   }
@@ -199,7 +199,7 @@ export async function getDriftAck(driftId: string): Promise<DriftAckRecord | nul
   // Attempt storage read (fail-closed)
   let valueStr: string | undefined;
   try {
-    valueStr = await storage.get(storageKey);
+    valueStr = await kvs.get(storageKey);
   } catch (err) {
     throw new Error(`FT_ECL_DRIFT_ACK_READ_FAILED: Cannot read drift ack from storage: ${err}`);
   }

@@ -1,9 +1,7 @@
 # Audit Attestation Template
 
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Annual
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
 
 ## Attestation Metadata
 

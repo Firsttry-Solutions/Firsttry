@@ -1,153 +1,42 @@
 # Product Boundaries
 
-**Classification**: Public (Marketplace Review)  
-**Updated**: 2026-01-10
+**Classification**: Public (Marketplace Review)
+**Verified against the code**: 2026-11-29
 
-FirstTry defines clear **functional and security boundaries** to prevent scope creep and maintain privacy guarantees.
-
----
-
-## ALLOWED Operations
-
-### ✅ FirstTry CAN:
-
-- **Read** Jira project, issue, and workflow metadata via `read:jira-work` scope
-- **Store** governance evidence in app-scoped Forge storage (encrypted, isolated)
-- **Display** read-only dashboard gadget to Jira admins
-- **Schedule** background evidence collection every 5 minutes / daily / weekly
-- **Export** evidence as JSON/CSV (on-demand, not stored by app)
-- **Delete** evidence on admin request or after 90-day retention period
-- **Refresh** OAuth tokens automatically (every 12 hours, for token validity)
+This document states what the app in `atlassian/forge-app/` does and does not do. Earlier versions listed scheduled collection every 5 minutes, 90-day deletion, issue and workflow reading, and a ban on `/rest/api/3/user/*`; the code does not match those statements.
 
 ---
 
-## FORBIDDEN Operations
+## What the app does
 
-### ❌ FirstTry CANNOT:
+- **Reads** (administrator-triggered access review): the Jira user list (`/rest/api/3/users/search`), per-user group membership (`/rest/api/3/user/groups`), and the project list (`/rest/api/3/project/search`), using the app's identity. The administrator-permission check calls `/rest/api/3/mypermissions` as the viewing user.
+- **Stores** a point-in-time record in the app's Forge storage (counts; account IDs of members of `jira-administrators`; up to 10 "public" project keys; heuristic indications).
+- **Displays** the stored record in a dashboard gadget.
+- **Exports** the stored record as a ZIP of report files, for Jira administrators.
 
-| Operation | Why Forbidden | Verification |
-|-----------|---------------|--------------|
-| Write to Jira (`write:jira` scope) | Creates risk of data mutation; violates read-only guarantee | No `write:jira` in manifest; GET-only enforcer in code |
-| Manage Jira (`manage:jira` scope) | Would allow altering projects, issues, users | Not in manifest; never requested |
-| Send data to external APIs | Privacy & security risk | Code scan: zero `fetch()` to external domains |
-| Store user PII (emails, names, IPs) | Privacy violation | Data handling verified: only IDs stored, not names |
-| Decrypt/modify stored evidence | Integrity violation | Evidence stored with hash digests; read-only contracts |
-| Access raw issue content | Prevents accidental data exposure | No access to `/rest/api/3/issue/<id>` (comments, description) |
-| Execute arbitrary code on Jira | Security risk | Forge runtime sandbox enforced |
-| Access other apps' storage | Isolation violation | Each app has isolated storage scope |
+## What the app does not do
 
----
+| Not done | Basis |
+|----------|-------|
+| Write to Jira | No Jira write scope in `manifest.yml`; every Jira request in the reachable code is a GET |
+| Send data to external hosts | No `permissions.external` or `remote` module in the manifest; no external HTTP client in the reachable code |
+| Read issue descriptions, comments, attachments or custom field values | No such request in the reachable code |
+| Read workflow definitions or permission schemes | No such request in the reachable code |
+| Collect evidence every 5 minutes, daily or weekly in a way that reaches the gadget or export | The daily function records a failed run; the weekly function is off by default and its output is not read by the gadget or export |
+| Detect drift or compute a compliance score | Drift collection is not implemented (`FT_DRIFT_COLLECTION_NOT_IMPLEMENTED`); no score is computed or shown |
+| Delete stored data | No clean-up or retention job is wired to the manifest |
+| Hide user identity data | The scan reads display names and email addresses in memory; the stored record keeps account IDs |
+| Provide tamper-evident or signed exports | Digests are content digests computed and stored by the app |
+| Seal or notarise a review | Seal Review is not available in this build |
 
-## Rate & Frequency Limits
+## Who can do what
 
-| Operation | Frequency | Limit | Reason |
-|-----------|-----------|-------|--------|
-| Evidence snapshot | Every 5 minutes | Max 288/day per org | Prevents API abuse |
-| Daily aggregation | Once per day | Max 1/day per org | Reduces noise |
-| Weekly consolidation | Once per week | Max 4/month per org | Trend analysis |
-| Token refresh | Every 12 hours | 2/day | Prevents expiry; reduces overhead |
+| Action | Who |
+|--------|-----|
+| View the gadget and stored record | Any user who can view the dashboard |
+| Run Access Review, export, change configuration or schedule | Jira administrators (checked on the server) |
+| Install or uninstall the app | Jira site administrators |
 
----
+## Data scope
 
-## Data Scope
-
-### FirstTry's View of Jira
-
-FirstTry can see (and stores):
-
-```
-Jira Instance
-├── Projects
-│   ├── Project Key
-│   ├── Project Name
-│   └── Issue Type Definitions
-├── Issues (enumerated via JQL)
-│   ├── Issue Key
-│   ├── Issue ID
-│   ├── Created Date
-│   ├── Updated Date
-│   ├── Assignee ID (not name or email)
-│   └── Current Status
-└── Workflows
-    └── Status Transition Rules
-```
-
-### FirstTry CANNOT Access
-
-```
-Jira Instance
-├── Issue Descriptions ❌
-├── Issue Comments ❌
-├── Custom Field Values ❌
-├── Attachments ❌
-├── User Profiles ❌
-│   ├── Emails ❌
-│   ├── Phone Numbers ❌
-│   └── Avatar Images ❌
-├── Audit Logs ❌
-└── Deleted Issues ❌
-```
-
----
-
-## API Endpoint Boundaries
-
-### Allowed Endpoints
-
-| Endpoint | Method | Purpose |
-|----------|--------|---------|
-| `/rest/api/3/project` | GET | List projects |
-| `/rest/api/3/issuetype` | GET | Get issue type definitions |
-| `/rest/api/3/status` | GET | Get status definitions |
-| `/rest/api/3/fields` | GET | Get field schema |
-| `/rest/api/3/search` | GET | Query issues (via JQL) |
-| `/rest/api/3/workflows` | GET | Get workflow definitions |
-
-### Forbidden Endpoints
-
-| Endpoint | Reason |
-|----------|--------|
-| Any with POST/PUT/PATCH/DELETE | Write operations not allowed |
-| `/rest/api/3/issue/<id>` (full details) | Would expose comment, description, custom fields |
-| `/rest/api/3/user/*` | Would expose PII |
-| `/rest/api/3/audit/*` | Audit log access not needed |
-
----
-
-## Scope Constraints
-
-### Allowed Operations
-
-- 🟢 Enhanced trend analysis (more complex queries on same data)
-- 🟢 Policy templates (predefined compliance rules)
-- 🟢 Custom dashboards (different views of same data)
-- 🟢 CSV export templating (report generation)
-
-### Forbidden Operations
-
-- 🔴 Two-way sync (would require write scope)
-- 🔴 User/admin panels (would expose PII)
-- 🔴 Issue mutations (would require write scope)
-- 🔴 External SaaS storage (privacy violation)
-- 🔴 Webhooks to external systems (egress risk)
-
----
-
-## Testing & Verification
-
-Product boundaries are enforced by:
-
-1. **Manifest Validation** (`forge lint`): Scopes checked against allowed list
-2. **Type Contracts** (`src/phase5_report_contract.ts`): API responses validate data structure
-3. **Runtime Guards** (`src/runtime_guards/assert_read_only.ts`): HTTP methods checked at runtime
-4. **Automated Tests** (1243 tests): Including `no_jira_writes_contract.test.ts`
-5. **Code Scans** (proof runs): All Jira API calls audited
-
-**Evidence Location**: `audit/proof_runs/run_20260110_121856/`
-
----
-
-## Questions?
-
-See `docs/REVIEWER_FAQ.md` for marketplace reviewer questions.
-
+The scan keeps: total and active user counts, project count, account IDs of members of the group `jira-administrators` (first 10 listed), keys of up to 10 projects flagged "public", and labelled heuristic indications. It does not keep project inventories, permission schemes, role memberships or issue data.

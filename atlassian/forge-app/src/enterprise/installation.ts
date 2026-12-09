@@ -12,7 +12,7 @@
  * - No Date() usage
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
 
 /**
@@ -40,7 +40,7 @@ export async function getOrCreateInstallationId(tenantKey: string): Promise<stri
   
   try {
     // Try to read existing ID
-    const existing = await storage.get(key);
+    const existing = await kvs.get(key);
     if (existing && typeof existing === "string") {
       return existing;
     }
@@ -60,7 +60,7 @@ export async function getOrCreateInstallationId(tenantKey: string): Promise<stri
   
   // Store it
   try {
-    await storage.set(key, newId);
+    await kvs.set(key, newId);
     console.log(`[installation] Created ID for ${tenantKey}: ${newId.slice(0, 8)}...`);
   } catch (err) {
     console.error(`[installation] Error storing ID: ${err}`);
@@ -78,7 +78,7 @@ export async function readInstallationId(tenantKey: string): Promise<string | nu
   const key = getInstallationIdKey(tenantKey);
   
   try {
-    const existing = await storage.get(key);
+    const existing = await kvs.get(key);
     if (existing && typeof existing === "string") {
       return existing;
     }

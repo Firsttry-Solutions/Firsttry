@@ -7,13 +7,29 @@ on:
         description: "Release version (e.g., 1.2.3)"
         required: true
         type: string
+      approval_comment_id:
+        description: "GitHub comment id of the admin approval (lines RELEASE-APPROVE <sha>, CONTACT-MONITORING-VERIFIED, FORGE-COLD-INSTALL-VERIFIED)"
+        required: true
+        type: string
+      pr_number:
+        description: "Pull request number the approval comment belongs to (target main; head or merge commit must equal this ref's SHA)"
+        required: true
+        type: string
+      audit_decision_file:
+        description: "OPTIONAL repo-relative audit decision file (must read exactly ACCEPT if given; it is NOT release evidence)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   release:
     name: Build + Test (No Deploy)
+    # Release is evaluated from main only: a branch could otherwise carry a modified gate script.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -21,7 +37,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "18"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: "atlassian/forge-app/package-lock.json"
 
@@ -40,6 +56,22 @@ jobs:
         run: |
           set -euo pipefail
           npm test
+
+      - name: Release-mode gate (mandatory; verified contacts + GitHub-bound admin approval for this SHA and PR)
+        working-directory: atlassian/forge-app
+        env:
+          AUDIT_DECISION_FILE: ${{ inputs.audit_decision_file }}
+          APPROVAL_COMMENT_ID: ${{ inputs.approval_comment_id }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          args=(--mode release --release-sha "$GITHUB_SHA" --approval-comment-id "$APPROVAL_COMMENT_ID" --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY")
+          if [ -n "${AUDIT_DECISION_FILE:-}" ]; then
+            case "$AUDIT_DECISION_FILE" in /*|*..*) echo "audit_decision_file must be a repo-relative path without '..'" >&2; exit 2 ;; esac
+            args+=(--audit-decision "$GITHUB_WORKSPACE/$AUDIT_DECISION_FILE")
+          fi
+          bash tools/release/verify_release_mode.sh "${args[@]}"
 
       - name: Release note (no deploy)
         run: |
