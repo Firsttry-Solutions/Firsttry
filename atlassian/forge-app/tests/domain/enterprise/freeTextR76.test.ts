@@ -97,6 +97,6 @@ describe('receipt truthfulness and inventory', () => {
   it('every inventoried free-text field is documented and every class id appears in the human table', () => {
     const doc = readFileSync('docs/enterprise/IDENTITY_RECORD_CLASSES_R76.md', 'utf8'); for (const c of IDENTITY_RECORD_CLASSES) expect(doc, c.id).toContain(c.id);
     expect(new Set(FREE_TEXT_FIELDS.map((f) => f.id)).size).toBe(FREE_TEXT_FIELDS.length);
-    for (const f of FREE_TEXT_FIELDS.filter((x) => x.scanned && x.origin === 'USER_ENTERED')) expect(f.hashed, f.id).toBe(true);
+    for (const f of FREE_TEXT_FIELDS.filter((x) => x.scanned && x.origin === 'USER_ENTERED' && x.id !== 'DRIFT_ACK_NOTE')) expect(f.hashed, f.id).toBe(true);   // R77 A10: the ack note is the one scanned field OUTSIDE the hash (redacted in place)
   });
 });

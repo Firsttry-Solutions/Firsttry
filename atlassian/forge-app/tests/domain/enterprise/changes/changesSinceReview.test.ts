@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ACK_REASON_CODES, ackStateOf, buildComparedView, createAckEntry, createBaselineEntry, isPermissionRelevant, validateAckEntry, validateAckRequest, validateBaselineEntry, validateDesignateRequest, validatePageRequest } from '../../../../src/domain/enterprise/changes/changesSinceReview';
+import { ACK_REASON_CODES, ackStateOf, buildComparedView, createAckEntry, createBaselineEntry, isPermissionRelevant, noteForOutput, redactAckEntry, validateAckEntry, validateAckRequest, validateBaselineEntry, validateDesignateRequest, validatePageRequest } from '../../../../src/domain/enterprise/changes/changesSinceReview';
 import { changesDisplay } from '../../../../src/domain/enterprise/changes/display';
 import type { DriftEntity, DriftItem } from '../../../../src/domain/enterprise/drift/driftEngine';
 
@@ -48,10 +48,13 @@ describe('stored entries and request validation (hostile)', () => {
     expect(validateBaselineEntry(b)).not.toBeNull(); expect(validateBaselineEntry(b2)).not.toBeNull();
     for (const bad of [{ ...b, runId: 'x' }, { ...b, accountId: 'SYN_1' }, { ...b2, previous: null }, { ...b, previous: { seq: 0, contentHash: H } }, { ...b, seq: 0 }, { ...b, collectedAtUtc: 'yesterday' }, null, 'x', 5]) expect(validateBaselineEntry(bad as never), JSON.stringify(bad)?.slice(0, 40)).toBeNull();
   });
-  it('acknowledgement entries validate only when untouched; a note with an identifier shape is invalid even with a correct hash', () => {
+  it('acknowledgement entries validate only when untouched (the note is outside the hash but bounded); a note with an identifier shape is readable but WITHHELD from output', () => {
     const a = createAckEntry({ seq: 1, baselineSeq: 1, baselineRunId: 'r1', toRunId: 'r2', driftHash: H, itemCount: 1, reasonCode: 'ACCEPTED_RISK', note: 'ok', acknowledgedAtUtc: '2026-12-02T00:00:00.000Z' }, null);
     expect(validateAckEntry(a)).not.toBeNull();
-    for (const bad of [{ ...a, reasonCode: 'EXPECTED_CHANGE' }, { ...a, actor: 'SYN_1' }, { ...a, itemCount: 0 }, createAckEntry({ seq: 1, baselineSeq: 1, baselineRunId: 'r1', toRunId: 'r2', driftHash: H, itemCount: 1, reasonCode: 'ACCEPTED_RISK', note: 'mail jane@example.com', acknowledgedAtUtc: '2026-12-02T00:00:00.000Z' }, null)]) expect(validateAckEntry(bad as never)).toBeNull();
+    for (const bad of [{ ...a, reasonCode: 'EXPECTED_CHANGE' }, { ...a, actor: 'SYN_1' }, { ...a, itemCount: 0 }, { ...a, note: 'x'.repeat(201) }, { ...a, note: 'bad\u0007' }, { ...a, note: 'still here', noteRedactedAtUtc: '2026-12-03T00:00:00.000Z' }]) expect(validateAckEntry(bad as never)).toBeNull();
+    const flagged = createAckEntry({ seq: 1, baselineSeq: 1, baselineRunId: 'r1', toRunId: 'r2', driftHash: H, itemCount: 1, reasonCode: 'ACCEPTED_RISK', note: 'mail jane@example.com', acknowledgedAtUtc: '2026-12-02T00:00:00.000Z' }, null);
+    expect(validateAckEntry(flagged)).not.toBeNull(); expect(noteForOutput(flagged)).toEqual({ note: null, noteState: 'WITHHELD_FLAGGED' }); expect(noteForOutput(a)).toEqual({ note: 'ok', noteState: 'SHOWN' });
+    const red = redactAckEntry(flagged, '2026-12-03T00:00:00.000Z'); expect(red.contentHash).toBe(flagged.contentHash); expect(validateAckEntry(red)).not.toBeNull(); expect(noteForOutput(red)).toEqual({ note: null, noteState: 'REDACTED' }); expect(JSON.stringify(red)).not.toContain('jane');
   });
   it('requests: exact keys, integer bounds, fixed codes that never echo the input', () => {
     expect(validatePageRequest({})).toEqual({ ok: true, value: { offset: 0, limit: 25, includeAcknowledged: false } });

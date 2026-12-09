@@ -4,7 +4,7 @@
  * Observation only: FirstTry sees THAT permission-relevant configuration changed between two collections, never WHO changed it (the Jira audit log is not read).
  */
 import { contentHashOf, HEX64, parseUtcIso } from '../canonical';
-import { refuseLabel } from '../freeText';
+import { personalDataPatterns, refuseLabel } from '../freeText';
 import type { DriftEntity, DriftItem } from '../drift/driftEngine';
 
 export const PERMISSION_RELEVANT_ENTITIES: ReadonlySet<DriftEntity> = new Set<DriftEntity>([
@@ -33,8 +33,10 @@ export type AckReason = (typeof ACK_REASON_CODES)[number];
 
 // ---- stored entries (immutable, hash-linked, create-only keys; no person identifier anywhere) ------------------------------------------------------------------------------------
 export interface BaselineEntry { readonly schemaVersion: 1; readonly kind: 'REVIEW_BASELINE'; readonly seq: number; readonly runId: string; readonly runContentHash: string; readonly collectedAtUtc: string; readonly designatedAtUtc: string; readonly previous: { seq: number; contentHash: string } | null; readonly contentHash: string }
-export interface AckEntry { readonly schemaVersion: 1; readonly kind: 'DRIFT_ACK'; readonly seq: number; readonly baselineSeq: number; readonly baselineRunId: string; readonly toRunId: string; readonly driftHash: string; readonly itemCount: number; readonly reasonCode: AckReason; readonly note: string | null; readonly acknowledgedAtUtc: string; readonly previous: { seq: number; contentHash: string } | null; readonly contentHash: string }
-const body = <T extends { contentHash: string }>(e: T): Omit<T, 'contentHash'> => { const { contentHash: _h, ...rest } = e; return rest; };
+export interface AckEntry { readonly schemaVersion: 1; readonly kind: 'DRIFT_ACK'; readonly seq: number; readonly baselineSeq: number; readonly baselineRunId: string; readonly toRunId: string; readonly driftHash: string; readonly itemCount: number; readonly reasonCode: AckReason; readonly acknowledgedAtUtc: string; readonly previous: { seq: number; contentHash: string } | null; readonly contentHash: string;
+  /** R77 A10 privacy: the note is OUTSIDE the content hash, so the free text can be redacted in place (set to null with `noteRedactedAtUtc`) without breaking the hash chain. Everything else is immutable. */
+  readonly note: string | null; readonly noteRedactedAtUtc: string | null }
+const body = <T extends { contentHash: string }>(e: T): Omit<T, 'contentHash' | 'note' | 'noteRedactedAtUtc'> => { const { contentHash: _h, note: _n, noteRedactedAtUtc: _r, ...rest } = e as T & { note?: unknown; noteRedactedAtUtc?: unknown }; return rest as never; };
 const RUN_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 const prevOk = (e: { seq: number; previous: { seq: number; contentHash: string } | null }) => (e.seq === 1) === (e.previous === null) && (e.previous === null || (Number.isInteger(e.previous.seq) && e.previous.seq === e.seq - 1 && HEX64.test(e.previous.contentHash)));
 
@@ -50,18 +52,25 @@ export function validateBaselineEntry(v: unknown): BaselineEntry | null {
   return e.contentHash === contentHashOf(body(e)) ? e : null;
 }
 export function createAckEntry(i: { seq: number; baselineSeq: number; baselineRunId: string; toRunId: string; driftHash: string; itemCount: number; reasonCode: AckReason; note: string | null; acknowledgedAtUtc: string }, previous: AckEntry | null): AckEntry {
-  const b = { schemaVersion: 1 as const, kind: 'DRIFT_ACK' as const, seq: i.seq, baselineSeq: i.baselineSeq, baselineRunId: i.baselineRunId, toRunId: i.toRunId, driftHash: i.driftHash, itemCount: i.itemCount, reasonCode: i.reasonCode, note: i.note, acknowledgedAtUtc: i.acknowledgedAtUtc, previous: previous ? { seq: previous.seq, contentHash: previous.contentHash } : null };
-  return { ...b, contentHash: contentHashOf(b) };
+  const b = { schemaVersion: 1 as const, kind: 'DRIFT_ACK' as const, seq: i.seq, baselineSeq: i.baselineSeq, baselineRunId: i.baselineRunId, toRunId: i.toRunId, driftHash: i.driftHash, itemCount: i.itemCount, reasonCode: i.reasonCode, acknowledgedAtUtc: i.acknowledgedAtUtc, previous: previous ? { seq: previous.seq, contentHash: previous.contentHash } : null };
+  return { ...b, contentHash: contentHashOf(b), note: i.note, noteRedactedAtUtc: null };
 }
+/** The note is not covered by the hash; a stored note is bounded and control-character free, but an identifier SHAPE does not make the entry invalid on read (it is withheld from output and found by discovery / removed by redaction). */
 export function validateAckEntry(v: unknown): AckEntry | null {
   const e = v as AckEntry | null;
   if (!e || typeof e !== 'object' || e.schemaVersion !== 1 || e.kind !== 'DRIFT_ACK' || !Number.isInteger(e.seq) || e.seq < 1 || !Number.isInteger(e.baselineSeq) || e.baselineSeq < 1 || !Number.isInteger(e.itemCount) || e.itemCount < 1) return null;
   if (typeof e.baselineRunId !== 'string' || !RUN_ID.test(e.baselineRunId) || typeof e.toRunId !== 'string' || !RUN_ID.test(e.toRunId) || typeof e.driftHash !== 'string' || !HEX64.test(e.driftHash)) return null;
   if (!(ACK_REASON_CODES as readonly unknown[]).includes(e.reasonCode) || parseUtcIso(e.acknowledgedAtUtc) === null || typeof e.contentHash !== 'string' || !prevOk(e)) return null;
-  if (e.note !== null && (typeof e.note !== 'string' || refuseLabel(e.note, NOTE_MAX) !== null)) return null;
-  if (Object.keys(e).length !== 13) return null;
+  if (e.note !== null && (typeof e.note !== 'string' || e.note.length > NOTE_MAX || /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(e.note))) return null;
+  if (e.noteRedactedAtUtc !== null && (parseUtcIso(e.noteRedactedAtUtc) === null || e.note !== null)) return null;
+  if (Object.keys(e).length !== 14) return null;
   return e.contentHash === contentHashOf(body(e)) ? e : null;
 }
+/** What a note may show: a note with an identifier shape is withheld (never returned or exported). */
+export const noteForOutput = (e: Pick<AckEntry, 'note' | 'noteRedactedAtUtc'>): { note: string | null; noteState: 'NONE' | 'SHOWN' | 'WITHHELD_FLAGGED' | 'REDACTED' } =>
+  e.noteRedactedAtUtc !== null ? { note: null, noteState: 'REDACTED' } : e.note === null ? { note: null, noteState: 'NONE' } : personalDataPatterns(e.note).length > 0 ? { note: null, noteState: 'WITHHELD_FLAGGED' } : { note: e.note, noteState: 'SHOWN' };
+/** Pure redaction of one entry: the note becomes null, the time is recorded; the hash and the chain are unchanged. */
+export function redactAckEntry(e: AckEntry, nowIso: string): AckEntry { return { ...e, note: null, noteRedactedAtUtc: nowIso }; }
 
 // ---- request validation (exact keys, fixed codes, never the input text) ------------------------------------------------------------------------------------------------------------
 type Json = Record<string, unknown>;
@@ -103,14 +112,14 @@ export interface CompareInput {
   readonly notices: ReadonlyArray<{ category: string; code: string; projectId: string | null; dataset: string | null }>;
 }
 export interface Ends { readonly runId: string; readonly collectedAtUtc: string }
-export interface AckState { readonly state: 'NONE' | 'ACKNOWLEDGED' | 'EARLIER_SET_ACKNOWLEDGED_SET_CHANGED'; readonly seq: number; readonly reasonCode: AckReason | null; readonly note: string | null; readonly acknowledgedAtUtc: string | null }
+export interface AckState { readonly state: 'NONE' | 'ACKNOWLEDGED' | 'EARLIER_SET_ACKNOWLEDGED_SET_CHANGED'; readonly seq: number; readonly reasonCode: AckReason | null; readonly note: string | null; readonly noteState: 'NONE' | 'SHOWN' | 'WITHHELD_FLAGGED' | 'REDACTED'; readonly acknowledgedAtUtc: string | null }
 
 export function ackStateOf(acks: readonly AckEntry[], baselineSeq: number | null, driftHash: string | null, seq: number): AckState {
-  if (baselineSeq === null || driftHash === null) return { state: 'NONE', seq, reasonCode: null, note: null, acknowledgedAtUtc: null };
+  if (baselineSeq === null || driftHash === null) return { state: 'NONE', seq, reasonCode: null, note: null, noteState: 'NONE', acknowledgedAtUtc: null };
   const mine = acks.filter((a) => a.baselineSeq === baselineSeq);
   const hit = mine.filter((a) => a.driftHash === driftHash).sort((a, b) => b.seq - a.seq)[0];
-  if (hit) return { state: 'ACKNOWLEDGED', seq, reasonCode: hit.reasonCode, note: hit.note, acknowledgedAtUtc: hit.acknowledgedAtUtc };
-  return { state: mine.length > 0 ? 'EARLIER_SET_ACKNOWLEDGED_SET_CHANGED' : 'NONE', seq, reasonCode: null, note: null, acknowledgedAtUtc: null };
+  if (hit) return { state: 'ACKNOWLEDGED', seq, reasonCode: hit.reasonCode, ...noteForOutput(hit), acknowledgedAtUtc: hit.acknowledgedAtUtc };
+  return { state: mine.length > 0 ? 'EARLIER_SET_ACKNOWLEDGED_SET_CHANGED' : 'NONE', seq, reasonCode: null, note: null, noteState: 'NONE', acknowledgedAtUtc: null };
 }
 
 export interface ViewInput {

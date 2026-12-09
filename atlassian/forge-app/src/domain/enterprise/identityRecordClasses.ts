@@ -32,6 +32,7 @@ export const IDENTITY_RECORD_CLASSES: readonly IdentityRecordClass[] = Object.fr
   c('DECISION_JUSTIFICATION_TEXT', 'dec (ftgov)', 'payload.justification', 'INSIDE_HASH', 'FREE_TEXT_LABEL', 'NOT_DETECTABLE'),
   c('EXCEPTION_JUSTIFICATION_TEXT', 'exc (ftgov)', 'payload.justification', 'INSIDE_HASH', 'FREE_TEXT_LABEL', 'NOT_DETECTABLE'),
   c('APPROVAL_REJECTION_REASON_TEXT', 'apr (ftgov)', 'payload.reason (REJECTED)', 'INSIDE_HASH', 'FREE_TEXT_LABEL', 'NOT_DETECTABLE'),
+  c('DRIFT_ACK_NOTE_TEXT', 'policy (_drift-ack, KVS)', 'note', 'OUTSIDE_HASH', 'FREE_TEXT_LABEL', 'NOT_DETECTABLE'),
   c('CAMPAIGN_TEMPLATE_NAME_TEXT', 'tpl (KVS)', 'payload.template.name', 'INSIDE_HASH', 'FREE_TEXT_LABEL', 'NOT_DETECTABLE'),
   c('REMEDIATION_LINK_EVENT_COMMITMENT', 'rem (ftgov)', 'payload.attributionCommitment', 'INSIDE_HASH', 'COMMITMENT', 'BY_CONSTRUCTION'),
   c('RECORD_ENVELOPE_ACTOR', 'run pev cmp rvw dec apr exc rem ver tpl', 'envelope.actor', 'OUTSIDE_HASH', 'PSEUDONYM', 'ENVELOPE_UNATTRIBUTE'),

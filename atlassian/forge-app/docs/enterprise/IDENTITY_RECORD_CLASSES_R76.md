@@ -17,6 +17,7 @@ DISPLAY_REDACTION (readers hide) < EXPORT_REDACTION (packs omit) < STORAGE_RESTR
 | DECISION_JUSTIFICATION_TEXT | `dec` (ftgov) | `payload.justification` | inside | NOT_DETECTABLE | free text typed by an administrator; direct-identifier shapes are refused, names are not detectable; reported as not assessed (see ERASURE_SCOPE_AND_LIMITS_R76.md) |
 | EXCEPTION_JUSTIFICATION_TEXT | `exc` (ftgov) | `payload.justification` | inside | NOT_DETECTABLE | as above |
 | APPROVAL_REJECTION_REASON_TEXT | `apr` (ftgov) | `payload.reason` (REJECTED only) | inside | NOT_DETECTABLE | as above |
+| DRIFT_ACK_NOTE_TEXT | `policy` (`_drift-ack`) | `note` | outside | NOT_DETECTABLE | R77 A10 administrator note (<= 200 chars, identifier shapes refused). Outside the hash: redacted in place by the free-text redaction and by person/closure erasure when it contains the erased pseudonym; a name cannot be detected, so it is reported as not assessed, never as clean |
 | CAMPAIGN_TEMPLATE_NAME_TEXT | `tpl` (KVS) | `payload.template.name` | inside | NOT_DETECTABLE | template display name; identifier shapes refused since this slice |
 | REMEDIATION_LINK_EVENT_COMMITMENT | `rem` | `attributionCommitment` | inside | BY_CONSTRUCTION | existing v2 pattern |
 | RECORD_ENVELOPE_ACTOR | all record families incl. `tpl` | `actor` | outside | ENVELOPE_UNATTRIBUTE | hash unchanged |

@@ -25,6 +25,7 @@ import { readConsentSafe } from '../../../infra/enterprise/identityConsentStore'
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
+import { redactAckNotes } from '../../../infra/enterprise/ackNoteRedaction';
 import { redactFreeText, type RedactionPorts, type RunCursor } from '../../../infra/enterprise/freeTextRedactionService';
 import { DISCOVERY_START, planFreeTextErasure, scanFreeText, type DiscoveryCursor } from '../../../infra/enterprise/freeTextDiscovery';
 import type { RedactionScope } from '../../../domain/enterprise/freeTextRedaction';
@@ -97,7 +98,7 @@ export function createPrivacyModule(ports?: PrivacyPorts): EnterpriseResolverMod
     const o = v as { familyIndex?: unknown; listCursor?: unknown }; const keys = Object.keys(o).sort().join(',');
     if (o.listCursor !== null && (typeof o.listCursor !== 'string' || o.listCursor.length > 512)) return 'INVALID';
     if (shape === 'run') return keys === 'listCursor' ? { listCursor: o.listCursor as string | null } : 'INVALID';
-    return keys === 'familyIndex,listCursor' && Number.isInteger(o.familyIndex) && (o.familyIndex as number) >= 0 && (o.familyIndex as number) <= 4 ? { familyIndex: o.familyIndex as number, listCursor: o.listCursor as string | null } : 'INVALID';
+    return keys === 'familyIndex,listCursor' && Number.isInteger(o.familyIndex) && (o.familyIndex as number) >= 0 && (o.familyIndex as number) <= 5 ? { familyIndex: o.familyIndex as number, listCursor: o.listCursor as string | null } : 'INVALID';
   };
   async function freeText(request: unknown, call: EnterpriseCall) {
     const p = payloadOf(request);
@@ -116,7 +117,9 @@ export function createPrivacyModule(ports?: PrivacyPorts): EnterpriseResolverMod
     if (typeof full.get !== 'function' || typeof full.set !== 'function') return bad(call, 'REDACTION_STORE_UNAVAILABLE', 'Free-text redaction is not available in this deployment. Nothing was changed.');
     const ports: RedactionPorts = { store: rt.store, kv: full, nowMs: () => rt.clock.nowMs(), signer: rt.transform ? rt.transform.signer : async () => null };
     const rep = await redactFreeText(ports, { scope: p.scope as RedactionScope, cursor: c as RunCursor | null });
-    return ok(call, rep);
+    // R77 A10: the drift-acknowledgement notes are redacted in place by the same action (same scope words); the report names them separately
+    const ackNotes = await redactAckNotes(full, new Date(rt.clock.nowMs()).toISOString(), { mode: p.scope as RedactionScope });
+    return ok(call, { ...rep, ackNotes });
   }
   // ---- identity-persistence consent (R76 IDENT) --------------------------------------------------------------------------------------------------------
   const CONSENT_MESSAGES: Readonly<Record<string, string>> = Object.freeze({
