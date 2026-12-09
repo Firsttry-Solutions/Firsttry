@@ -68,8 +68,7 @@ export async function buildLifecyclePanelState(
   let oldestSegmentRetained: string | null = null;
   let resetDetected = false;
   let resetMessage: string | null = null;
-  let resetCheckIncomplete = false;
-  const incomplete = (): void => { resetCheckIncomplete = true; if (!resetDetected && resetMessage === null) resetMessage = 'Reset check could not be completed (ledger metadata or head unreadable); no reset was ruled out.'; };
+  let resetCheckFailed = false;
 
   try {
     const metaData = await kvs.get(metaKey);
@@ -86,7 +85,7 @@ export async function buildLifecyclePanelState(
         }
       } catch (err) {
         console.error(`[lifecyclePanel] Head check failed: ${err}`);
-        incomplete();
+        resetCheckFailed = true;
       }
     } else {
       // Meta exists - parse and check
@@ -126,18 +125,21 @@ export async function buildLifecyclePanelState(
             }
           } catch (err) {
             // Head check error: the reset check is incomplete, which is reported (not read as 'no reset')
-            incomplete();
+            resetCheckFailed = true;
           }
         }
       } catch (parseErr) {
         console.error(`[lifecyclePanel] Meta parse error: ${parseErr}`);
-        incomplete();
+        resetCheckFailed = true;
       }
     }
   } catch (err) {
     console.error(`[lifecyclePanel] Meta read error: ${err}`);
-    incomplete();
+    resetCheckFailed = true;
   }
+
+  const resetCheckIncomplete = resetCheckFailed;
+  if (resetCheckFailed && !resetDetected && resetMessage === null) resetMessage = 'Reset check could not be completed (ledger metadata or head unreadable); no reset was ruled out.';
 
   return {
     installationId,

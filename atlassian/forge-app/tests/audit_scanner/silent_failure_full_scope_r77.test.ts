@@ -4,7 +4,7 @@
  *   - the 8 gated directories must have ZERO findings;
  *   - every other file's findings must equal the committed baseline (tools/audit/v3_1/allowlists/silent_failure_baseline_r77.json): a NEW finding, or a finding in a new file, FAILS;
  *     a removed finding also fails until the baseline is regenerated (UPDATE_SILENT_BASELINE=1), so the baseline can only shrink.
- * Baseline entries are UNREVIEWED_BASELINE, not exemptions: each carries `reachable` (statically reachable from a manifest function handler). Excluded from scanning, with reasons:
+ * Baseline entries are REVIEWED_R77 (docs/enterprise/SILENT_FAILURE_TRIAGE_R77.json classifies every finding as CONFIRMED_DEFECT / INTENTIONAL_DOCUMENTED / FALSE_POSITIVE with evidence), not exemptions: each carries `reachable` (statically reachable from a manifest function handler). Excluded from scanning, with reasons:
  *   src/gadget-ui (browser bundle: no server-side failure semantics; has its own UI gates), *.test.ts / __tests__ (not shipped), node_modules.
  */
 import { describe, it, expect } from 'vitest';
@@ -45,9 +45,23 @@ describe('R77 silent-failure scanner: full shipped scope', () => {
     expect(Object.keys(cur).filter((f) => GATED.some((g) => f.startsWith(g)))).toEqual([]);
   });
   it('every finding outside them equals the committed baseline (no new silent catch anywhere in shipped code)', () => {
-    if (process.env.UPDATE_SILENT_BASELINE === '1') fs.writeFileSync(BASELINE, JSON.stringify({ schema: 'ft.silent-failure-baseline.v1', status: 'UNREVIEWED_BASELINE', files: cur }, null, 1) + '\n');
-    const base = JSON.parse(fs.readFileSync(BASELINE, 'utf8')); expect(base.status).toBe('UNREVIEWED_BASELINE');
+    if (process.env.UPDATE_SILENT_BASELINE === '1') fs.writeFileSync(BASELINE, JSON.stringify({ schema: 'ft.silent-failure-baseline.v1', status: 'REVIEWED_R77', files: cur }, null, 1) + '\n');
+    const base = JSON.parse(fs.readFileSync(BASELINE, 'utf8')); expect(base.status).toBe('REVIEWED_R77');
     expect(cur).toEqual(base.files);
+  });
+  it('the triage register classifies every remaining baseline finding (file + scanner class counts match), with evidence, and no baseline entry is unreviewed', () => {
+    const tri = JSON.parse(fs.readFileSync(path.join(APP, 'docs/enterprise/SILENT_FAILURE_TRIAGE_R77.json'), 'utf8'));
+    const CLASSES = ['CONFIRMED_DEFECT', 'INTENTIONAL_DOCUMENTED', 'FALSE_POSITIVE'];
+    const want: Record<string, number> = {};
+    for (const e of tri.entries) {
+      expect(CLASSES).toContain(e.classification); expect(String(e.evidence).length).toBeGreaterThan(20);
+      if (e.classification === 'CONFIRMED_DEFECT') expect(e.fixedBy !== undefined || e.status === 'OPEN_NOT_FIXED').toBe(true);
+      if (e.removedFromBaseline === true) continue;
+      const k = `${e.file}#${e.scannerClass}`; want[k] = (want[k] ?? 0) + 1;
+    }
+    const have: Record<string, number> = {};
+    for (const [f, v] of Object.entries(cur)) for (const [c, n] of Object.entries(v.findings)) have[`${f}#${c}`] = n;
+    expect(have).toEqual(want);
   });
   it('hostile control: the scanner still flags a synthetic swallowed failure in a path outside the gated directories', () => {
     expect(scanSource('src/infra/x.ts', 'async function f(){ try { await a(); } catch (e) { return null; } }').length).toBe(1);

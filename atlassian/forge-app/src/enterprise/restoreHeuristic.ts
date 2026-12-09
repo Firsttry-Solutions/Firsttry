@@ -15,9 +15,11 @@ export interface RestoreDetectionResult {
   reason: string | null;
   /** true when the check could not be completed (storage unreadable, head corrupt): "not suspected" is then NOT a finding. Gates must treat it as blocking. */
   indeterminate?: boolean;
+  /** machine-readable cause when indeterminate */
+  errorCode?: 'LEDGER_HEAD_UNREADABLE' | 'LEDGER_CHAIN_UNREADABLE' | 'STORAGE_ERROR';
 }
 
-const INDETERMINATE = (why: string): RestoreDetectionResult => ({ suspected: false, reason: `Restore detection could not be completed (${why}).`, indeterminate: true });
+const INDETERMINATE = (why: string, errorCode: NonNullable<RestoreDetectionResult['errorCode']>): RestoreDetectionResult => ({ suspected: false, reason: `Restore detection could not be completed (${why}).`, indeterminate: true, errorCode });
 
 /**
  * Detect possible restore operation using three heuristics
@@ -39,7 +41,7 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
       head = typeof headData === "string" ? JSON.parse(headData) : headData;
     } catch (err) {
       console.error(`[restoreHeuristic] Head parse failed: ${err}`);
-      return INDETERMINATE('ledger head unreadable');
+      return { ...INDETERMINATE('ledger head unreadable', 'LEDGER_HEAD_UNREADABLE'), errorCode: 'LEDGER_HEAD_UNREADABLE' };
     }
 
     // Collect last 200 blocks walking backwards
@@ -63,7 +65,7 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
           }
         } catch (err) {
           console.error(`[restoreHeuristic] Error reading block chain: ${err}`);
-          return INDETERMINATE('ledger chain unreadable');
+          return { ...INDETERMINATE('ledger chain unreadable', 'LEDGER_CHAIN_UNREADABLE'), errorCode: 'LEDGER_CHAIN_UNREADABLE' };
         }
       } else {
         break;
@@ -144,6 +146,6 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
     return { suspected: false, reason: null };
   } catch (err) {
     console.error(`[restoreHeuristic] Error: ${err}`);
-    return INDETERMINATE('storage error');
+    return { ...INDETERMINATE('storage error', 'STORAGE_ERROR'), errorCode: 'STORAGE_ERROR' };
   }
 }

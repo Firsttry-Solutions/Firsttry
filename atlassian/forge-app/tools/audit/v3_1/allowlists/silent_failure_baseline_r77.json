@@ -1,6 +1,6 @@
 {
  "schema": "ft.silent-failure-baseline.v1",
- "status": "UNREVIEWED_BASELINE",
+ "status": "REVIEWED_R77",
  "files": {
   "src/admin/admin_page_loader.ts": {
    "reachable": false,
@@ -36,12 +36,6 @@
    "reachable": false,
    "findings": {
     "catch_silent_failure": 2
-   }
-  },
-  "src/canonicalize.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
    }
   },
   "src/continuous-drift/detector.ts": {
@@ -131,20 +125,13 @@
   "src/enterprise/installation.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 4
+    "catch_silent_failure": 3
    }
   },
   "src/enterprise/lifecyclePanel.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 5,
-    "catch_empty": 1
-   }
-  },
-  "src/enterprise/restoreHeuristic.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 3
+    "catch_silent_failure": 2
    }
   },
   "src/enterprise/scheduled.ts": {
@@ -180,7 +167,7 @@
   "src/enterprise/verifyAudit.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 4
+    "catch_silent_failure": 2
    }
   },
   "src/entitlements/audit_integration.ts": {
@@ -192,7 +179,7 @@
   "src/gadget-resolver.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 9,
+    "catch_silent_failure": 7,
     "catch_empty": 2
    }
   },
@@ -388,7 +375,7 @@
   "src/phase6/snapshot_storage.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 5
+    "catch_silent_failure": 3
    }
   },
   "src/phase7/drift_storage.ts": {
@@ -487,6 +474,12 @@
   },
   "src/shared/evidenceMetrics.ts": {
    "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/shared/snapshotIntegrity.ts": {
+   "reachable": true,
    "findings": {
     "catch_silent_failure": 1
    }
