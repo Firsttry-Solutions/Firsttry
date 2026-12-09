@@ -526,6 +526,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/campaigns/contracts.ts`
 
+### src/domain/enterprise/campaigns/contributorIndex.ts {#contributorindex-ts}
+
+**Path**: `src/domain/enterprise/campaigns/contributorIndex.ts`
+
 ### src/domain/enterprise/campaigns/evidenceDescriptor.ts {#evidencedescriptor-ts}
 
 **Path**: `src/domain/enterprise/campaigns/evidenceDescriptor.ts`
@@ -805,10 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/exceptions/findingLedger.ts {#findingledger-ts}
 
 **Path**: `src/domain/enterprise/exceptions/findingLedger.ts`
-
-### src/domain/enterprise/exceptions/index.ts {#index-ts}
-
-**Path**: `src/domain/enterprise/exceptions/index.ts`
 
 
 ## Test Files
