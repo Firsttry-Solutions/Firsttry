@@ -132,7 +132,8 @@ describe('EA1: Install Lifecycle Sanity', () => {
     expect(adminPages.length).toBe(1);
     expect(adminPages[0].resource).toBe(gadget.resource);
     expect(adminPages[0].resolver.function).toBe(gadget.resolver.function);
-    expect(manifest.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
+    // R77 VARIANT BRANCH ONLY: three production scopes plus the 19 extended read scopes
+    expect(manifest.permissions.scopes).toEqual([...["read:jira-user", "read:jira-work", "storage:app", "read:application-role:jira", "read:audit-log:jira", "read:avatar:jira", "read:custom-field-contextual-configuration:jira", "read:field-configuration:jira", "read:field:jira", "read:group:jira", "read:issue-type-scheme:jira", "read:issue-type-screen-scheme:jira", "read:issue-type:jira", "read:notification-scheme:jira", "read:project-category:jira", "read:project-role:jira", "read:project:jira", "read:screen-scheme:jira", "read:screen:jira", "read:user:jira", "read:workflow-scheme:jira", "read:workflow:jira"]]);
 
     evidence.details.admin_pages_status = 'ONE (reuses gadget resource and resolver)';
   });

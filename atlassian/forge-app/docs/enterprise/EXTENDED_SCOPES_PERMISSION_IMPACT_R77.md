@@ -73,3 +73,27 @@ A new major version without the scopes (or the previous major kept for sites tha
 
 ## Verification status of the implementation (local only)
 Contract tests use response shapes recorded from the OpenAPI response schemas (no network): `tests/infra/enterprise/extendedDatasets.r77.test.ts`, `tests/infra/enterprise/auditRecordSource.r77.test.ts`. They cover flag OFF, scope missing, 401/403, malformed or oversized pages, 429 with capped Retry-After, partial read, endless paging, person-data leakage, replay and dedupe, and installation isolation. Hosted behaviour, granular-scope acceptance by Forge and the administrator-only constraint are NOT proven.
+
+## Runtime wiring (this variant and dev/r77-scopes; all default OFF)
+- Keys (ADMIN): `ft_getExtendedCoverage_v1` (stored results, no Jira call), `ft_collectExtendedDatasets_v1` (flag `ENTERPRISE_EXTENDED_DATASETS`), `ft_getChangeAttribution_v1` (flag `ENTERPRISE_AUDIT_RECORD_SOURCE`). Flags are app environment variables; absent or any value other than the exact string `true` is OFF.
+- Reads run as the invoking administrator through `extendedForgePort.ts` (GET only, path allowlist, loaded lazily, unreachable from scheduled or queue entries). Results are stored under the new families `EXTENDED_DATASET` and `AUDIT_RECORD` (registered in the key, erasure, export, cost, retention, run-key and privacy inventories, DE-23 and DE-24).
+- Author attribution uses the app's own actor derivation: without the customer's identity-persistence consent every author is stored as "not identified".
+- Gadget: one fieldset in the review toolbar (coverage, read now, who changed configuration, read audit records now), rendered from the generic display model; a switched-off or not-permitted dataset is shown as such, never as empty.
+- The manifest on dev/r77-scopes is unchanged; without the scopes (the production state) every enabled read ends NOT_PERMITTED.
+
+## Verification of previously open facts (re-checked 2026-12-09)
+| Fact | Status | Source |
+|---|---|---|
+| Scope sets (classic and Beta granular) of every endpoint used | VERIFIED | Official OpenAPI v3 `x-atlassian-oauth2-scopes`, spec 1001.0.0-SNAPSHOT-63fefbc9, https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json, 2026-12-09 |
+| Adding scopes is a MAJOR version needing admin consent | VERIFIED | https://developer.atlassian.com/platform/forge/versions/, 2026-12-09 |
+| Audit endpoint: Administer Jira permission, `offset`/`limit` (default 1000), `filter`/`from`/`to`, no projectIds/userIds | VERIFIED | OpenAPI v3 operation `getAuditRecords`, 2026-12-09 |
+| Audit endpoint maximum `limit` / maximum page | UNVERIFIED | the specification states a default only; the REST reference page renders client-side and could not be read |
+| Rate limits: points-based hourly quota (65,000 points global pool), per-second limits (100 GET/s default), 429 with Retry-After and RateLimit-Reason | VERIFIED (general); audit-specific cost UNVERIFIED | https://developer.atlassian.com/cloud/jira/platform/rate-limiting/, 2026-12-09 (the page does not mention audit records) |
+| Forge accepts granular Jira scopes without the classic scope | UNVERIFIED | https://developer.atlassian.com/platform/forge/manifest-reference/scopes-forge/ lists only Forge-specific scopes and links to the Jira scope page; no rule on granular versus classic is stated |
+| Granular scopes are Beta | VERIFIED | `state: Beta` in the OpenAPI scope metadata |
+| `asApp` can call the audit endpoint | UNVERIFIED (assumed NOT) | the operation requires the Administer Jira permission of the caller; the app identity holds none; staging proof needed |
+| Jira audit-log retention (180 days) and the list of recorded event types | UNVERIFIED | support.atlassian.com and confluence.atlassian.com do not resolve from this session (network allowlist); not stated in the OpenAPI |
+| A granted scope can be withdrawn from an upgraded installation | UNVERIFIED | no documentation found |
+
+## Note on the 5 failing JWT-redaction tests (root cause)
+`tests/security/sanitize_text.test.ts` runs `../../tools/security/sanitize_text.mjs` from the repository root. The isolated worktree is a sparse checkout of `atlassian/forge-app` only, so `tools/` was absent, the shell pipeline wrote an empty output and every assertion saw an empty string. Not a product defect and not caused by the variant; with `tools/` checked out the 6 tests pass. The same cause explains the failures of the docs consistency tests (root `docs/` absent).

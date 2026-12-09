@@ -96,7 +96,8 @@ describe('static guarantees', () => {
   });
   it('manifest: scopes unchanged, no webtrigger/external/licensing, the pump is hourly with its own timeout, the consumer has a separate 300 s function', () => {
     const m = YAML.parse(readFileSync(join(APP, 'manifest.yml'), 'utf8'));
-    expect(m.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
+    // R77 VARIANT BRANCH ONLY: three production scopes plus the 19 extended read scopes
+    expect(m.permissions.scopes).toEqual([...["read:jira-user", "read:jira-work", "storage:app", "read:application-role:jira", "read:audit-log:jira", "read:avatar:jira", "read:custom-field-contextual-configuration:jira", "read:field-configuration:jira", "read:field:jira", "read:group:jira", "read:issue-type-scheme:jira", "read:issue-type-screen-scheme:jira", "read:issue-type:jira", "read:notification-scheme:jira", "read:project-category:jira", "read:project-role:jira", "read:project:jira", "read:screen-scheme:jira", "read:screen:jira", "read:user:jira", "read:workflow-scheme:jira", "read:workflow:jira"]]);
     expect(m.permissions.external).toBeUndefined(); expect(m.modules.webtrigger).toBeUndefined(); expect(m.app.licensing).toBeUndefined();
     const fn = Object.fromEntries(m.modules.function.map((f: any) => [f.key, f]));
     expect(m.modules.scheduledTrigger[0].interval).toBe('hour');
