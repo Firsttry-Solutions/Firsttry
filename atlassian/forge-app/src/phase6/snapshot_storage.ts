@@ -14,6 +14,9 @@
 import { kvs } from '@forge/kvs';
 import { listByPrefix } from '../infra/list_by_prefix';
 import { makeStorageKey } from '../shared/storageKey';
+// LEGACY_ENTITLEMENT_ADAPTER (R77 A12): the ONLY runtime reader of the legacy plan model (src/entitlements). It supplies the per-plan retention MAXIMUM (baseline 90 / pro 180 / enterprise 365 days)
+// used by setPolicy and the non-destructive downgrade warning. With ENTITLEMENT_SOURCE 'none' every tenant resolves to baseline (90). Behaviour is characterised by tests/phase6/retention_reconciliation.test.ts
+// and tests/ci/retention_execution_contract.test.ts; the capability gating model (capabilityTiers.ts) does not read it. Re-routing this read to the licence model needs the B2 billing answer; do not change without those tests.
 import { getEntitlements } from '../entitlements/entitlement_engine';
 import {
   Snapshot,
