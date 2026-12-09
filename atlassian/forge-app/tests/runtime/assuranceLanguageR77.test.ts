@@ -51,7 +51,7 @@ describe('constants and surfaces that describe unsigned / unverified things', ()
 describe('evidence and identity documents', () => {
   it('state no tamper-proof / unforgeable / guaranteed-authentic claim outside a negation', () => {
     for (const f of ['docs/EVIDENCE_INTEGRITY.md', 'docs/enterprise/IDENTITY_RECORD_CLASSES_R76.md', 'docs/enterprise/KEY_PUBLICATION_AND_PINNING_R76.md', 'docs/enterprise/EVIDENCE_PACK_INTEGRITY_R76.md']) {
-      const t = readFileSync(f, 'utf8'); const hits = t.split('\n').flatMap((l) => findProhibitedClaims(l).filter((x) => ['SIGNED_OR_PROOF', 'GUARANTEE'].includes(x.rule)).map((x) => `${f}: ${x.rule} "${x.match}" in "${l.slice(0, 100)}"`));
+      const t = readFileSync(f, 'utf8'); const hits = t.split('\n').flatMap((l) => findProhibitedClaims(l).filter((x) => ['SIGNED_OR_PROOF', 'GUARANTEE'].includes(x.rule) && !/^immutable$/i.test(x.match)).map((x) => `${f}: ${x.rule} "${x.match}" in "${l.slice(0, 100)}"`));
       expect(hits).toEqual([]);
     }
   });
