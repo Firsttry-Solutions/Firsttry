@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FirstTry signing keys</title>
+<style>:root{color-scheme:light dark;--bg:#fff;--fg:#1a1a1a;--bd:#999;--warn:#7a3b00}@media(prefers-color-scheme:dark){:root{--bg:#161616;--fg:#eee;--bd:#666;--warn:#ffb86b}}body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;margin:0 auto;max-width:72rem;padding:1rem}.banner{border:2px solid var(--warn);color:var(--warn);padding:.75rem 1rem;font-weight:600}.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--bd);padding:.4rem .5rem;text-align:left;vertical-align:top}code{word-break:break-all}</style>
+</head>
+<body>
+<h1>FirstTry signing keys</h1>
+<p class="banner" role="note">STAGING TEST ENTRY ONLY. This file has not been published. The production signing key is not yet published. Do not pin anything from this file for production use.</p>
+<p>List version <strong>1</strong>. Publication state: <strong>STAGING_TEST_ENTRY_ONLY_NOTHING_PUBLISHED</strong>. Machine-readable list: <a href="keys.json">keys.json</a> (schema <code>ft.signing-key-list/1</code>).</p>
+<h2>Keys</h2>
+<div class="wrap">
+<table>
+<thead><tr><th>Environment</th><th>Status</th><th>Key id</th><th>Algorithm</th><th>Fingerprint (SHA-256 of the 32-byte public key)</th><th>Valid from (UTC)</th><th>Retired (UTC)</th><th>Revoked</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td>staging</td><td>active</td><td><code>rk_c49a184ac6210108</code></td><td>Ed25519</td><td><code class="fp">c49a184ac62101087ceb5ba9dea5aaea4032e99bca81094590637d5a2cc43da5</code></td><td>2026-12-09T06:22:01.862Z</td><td>none</td><td>none</td><td>STAGING TEST ENTRY (ft-staging-rk_c49a184ac6210108): a test key whose private half was destroyed at generation; the owner replaces this entry with the real staging key produced by tools/gen_signing_key.mjs</td></tr>
+<tr><td>production</td><td>not yet published</td><td><code>none</code></td><td>Ed25519</td><td><code class="fp">none</code></td><td>none</td><td>none</td><td>none</td><td>Production signing key: not yet published</td></tr>
+</tbody>
+</table>
+</div>
+<h2>What this page is and is not</h2>
+<ul>
+<li>It lists PUBLIC keys only. No private key, seed or secret is on this page or in keys.json.</li>
+<li>A signed evidence pack or delegated extract proves that the delivered files are unchanged and that the holder of one of these keys issued them. It does not prove that every source record was collected, and it does not prove any compliance status.</li>
+<li>A key embedded in a pack proves nothing about the issuer. Authenticity requires comparing the fingerprint with a value obtained independently of the pack: this page, and the fingerprint recorded in your own change records.</li>
+<li>A staging key and a production key are never interchangeable: each signed document declares its environment, and the verifier rejects a mismatch.</li>
+<li>Status: <em>active</em> signs new documents; <em>retired</em> no longer signs but documents generated before its retirement still verify; <em>revoked</em> follows the revocation instant (a strict revocation, used for a compromise, fails every document of that key); <em>not yet published</em> means no fingerprint exists yet and nothing can be pinned.</li>
+</ul>
+<h2>How to pin and verify</h2>
+<ol>
+<li>Obtain this page and keys.json over HTTPS from the FirstTry-controlled address you were given, and obtain the verifier files (<code>verify.mjs</code> inside a pack, or <code>tools/verify_evidence_pack.mjs</code> and <code>tools/verify_scoped_extract.mjs</code> from the repository) independently of the pack.</li>
+<li>Record the fingerprint of the key for your environment in your own change record and have a second person confirm it against the app administrator page (Signing keys card).</li>
+<li>Verify an owner pack: <code>node verify.mjs --trusted-keys keys.json --environment production --require-authentic pack.zip</code> (use <code>staging</code> for a staging pack).</li>
+<li>Verify a delegated extract: <code>node verify_scoped_extract.mjs --trusted-keys keys.json --environment production --require-authentic extract.zip</code>.</li>
+<li>Alternatively pin a single fingerprint: <code>--trusted-key-fingerprint &lt;fingerprint&gt;</code>. Keep every fingerprint you ever pinned, so older packs keep verifying after a rotation.</li>
+<li>A result of <code>VERIFIED_BUT_KEY_LATER_REVOKED</code> means the document was generated before the key was revoked; <code>KEY_REVOKED</code> means it was not. Treat both as findings to review, not as silent passes.</li>
+</ol>
+<h2>Changes to this list</h2>
+<p>The list version is a counter that only increases. A revoked key stays in the list with its instant and reason; entries are never deleted. The list is not signed by a root key at this stage (see the <code>rootKey</code> field of keys.json).</p>
+</body>
+</html>
