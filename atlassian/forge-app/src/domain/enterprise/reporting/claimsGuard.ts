@@ -21,7 +21,7 @@ export const CLAIM_RULES: readonly ClaimRule[] = Object.freeze([
   { id: 'ALL_SCOPE', pattern: /\b(all|every) (projects|accounts|users|groups)\b/i, negatable: true, why: 'Coverage is bounded to what the app can read.' },
   { id: 'FULLY', pattern: /\bfully (covered|compliant|reviewed|verified|protected)\b/i, negatable: true, why: 'Nothing is fully covered or verified.' },
   { id: 'VERIFIED_REMEDIATION', pattern: /\bverified remediation\b|\bremediation (is |was |has been )?verified\b|\bverified as (resolved|remediated|fixed)\b/i, negatable: true, qualifierAfter: /^[^.\n]{0,80}\b(against|per|based on)\b/i, why: 'A result is resolved only against sufficient evidence, and is said so.' },
-  { id: 'SIGNED_OR_PROOF', pattern: /\b(cryptographically signed|digitally signed|signed (pdf|evidence|pack|report)|tamper[- ]?proof|audit[- ]?proof|audit[- ]?ready|enterprise[- ]?grade|immutable)\b/i, negatable: true, why: 'Packs are unsigned; no tamper-proof, immutable or audit-ready claim is made.' },
+  { id: 'SIGNED_OR_PROOF', pattern: /\b(cryptographically signed|digitally signed|signed (pdf|evidence|pack|report)|tamper[- ]?proof|audit[- ]?proof|audit[- ]?ready|enterprise[- ]?grade|immutable)\b/i, negatable: true, why: 'No tamper-proof, immutable or audit-ready claim is made; a pack is signed only when its coverage-signature.json says SIGNED.' },
   { id: 'GUARANTEE', pattern: /\b(guarantee[sd]?|ensures? (independence|compliance|security))\b/i, negatable: true, why: 'No guarantee is given.' },
   { id: 'REALTIME', pattern: /\breal[- ]time\b/i, negatable: true, why: 'Evidence is as of its collection time.' },
   { id: 'PENTEST', pattern: /\bpen[- ]?tested\b|\bindependently audited\b/i, negatable: true, why: 'No penetration test or audit is claimed.' },
@@ -46,6 +46,34 @@ export function findProhibitedClaims(text: string): ClaimFinding[] {
       const negated = rule.negatable && NEGATORS.test(clause);
       const qualified = !!rule.qualifierAfter && rule.qualifierAfter.test(after);
       if (!upperToken && !negated && !qualified) out.push({ rule: rule.id, match: m[0], index: m.index, clause: clause.trim() });
+      if (m[0].length === 0) re.lastIndex++;
+    }
+  }
+  return out.sort((a, b) => a.index - b.index);
+}
+
+/**
+ * R77 assurance-language rules for text that describes an UNSIGNED artifact (unsigned format 5 / format 6 pack, unsigned scoped extract, a v1-only link, a signing-off card). In such text the words below may appear only
+ * when the SAME CLAUSE negates them ("this pack is not signed", "does not prove ... authentic") or as the upper-case state tokens (NOT_SIGNED, UNSIGNED, AUTHENTICITY, ATTRIBUTION_UNVERIFIED): an unsigned artifact never
+ * "is authentic", "is signed", is "cryptographically verified" or has a "verified" origin / attribution. (The word "unsigned" itself does not match `signed`.)
+ */
+export const UNSIGNED_CONTEXT_RULES: readonly ClaimRule[] = Object.freeze([
+  { id: 'AUTHENTIC', pattern: /\bauthentic(ated|ity)?\b/i, negatable: true, allowUpperToken: true, why: 'An unsigned artifact is never described as authentic or authenticated.' },
+  { id: 'SIGNED', pattern: /\bsigned\b|\bsignature (is )?(valid|verified)\b/i, negatable: true, allowUpperToken: true, why: 'An unsigned artifact is never described as signed.' },
+  { id: 'CRYPTO', pattern: /\bcryptographic(ally)?\b/i, negatable: true, why: 'No cryptographic assurance is claimed for an unsigned artifact.' },
+  { id: 'VERIFIED_ORIGIN', pattern: /\bverified (origin|author(ship)?|attribution|identity|issuer)\b|\b(origin|authorship|attribution) (is |was )?(verified|proven|established)\b/i, negatable: true, why: 'Origin, authorship and attribution are not verified for an unsigned artifact or a v1-only link.' },
+  { id: 'TRUSTED', pattern: /\btrusted (source|pack|export|evidence)\b|\btamper[- ]?(evident|resistant)\b/i, negatable: true, why: 'No tamper-evidence or trust claim beyond integrity and internal consistency.' },
+]);
+export function findUnsignedContextOverclaims(text: string): ClaimFinding[] {
+  const out: ClaimFinding[] = [];
+  if (typeof text !== 'string') return out;
+  for (const rule of UNSIGNED_CONTEXT_RULES) {
+    const re = new RegExp(rule.pattern.source, rule.pattern.flags.includes('g') ? rule.pattern.flags : rule.pattern.flags + 'g');
+    for (let m = re.exec(text); m !== null; m = re.exec(text)) {
+      const before = text.slice(0, m.index); const cut = before.search(CLAUSE_START);
+      const clause = (cut >= 0 ? before.slice(cut + 1) : before).slice(-400);
+      const upperToken = rule.allowUpperToken === true && m[0] === m[0].toUpperCase() && m[0].length >= 6;
+      if (!upperToken && !(rule.negatable && NEGATORS.test(clause))) out.push({ rule: rule.id, match: m[0], index: m.index, clause: clause.trim() });
       if (m[0].length === 0) re.lastIndex++;
     }
   }

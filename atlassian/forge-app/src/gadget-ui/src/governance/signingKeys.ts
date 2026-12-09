@@ -5,7 +5,7 @@
  */
 export type SigningKeysInvoke = (key: string, payload: Record<string, unknown>) => Promise<any>;
 const STATE_TEXT: Readonly<Record<string, string>> = Object.freeze({
-  SIGNING_OFF: 'Signed exports are switched off for this installation. Exports are not signed.',
+  SIGNING_OFF: 'Signed exports are switched off for this installation. Exports are not signed: they are evidence packs with a declared-coverage manifest and an explicit UNSIGNED marker, which prove integrity and internal consistency only, not who produced them.',
   ENVIRONMENT_UNSET: 'Signed exports are switched on but no environment label (staging or production) is configured. Exports are explicitly marked unsigned until it is set.',
   NO_KEY_YET: 'Signed exports are switched on and no signing key exists yet. The first signed export creates one (or an owner-provisioned key is used).',
   KEY_UNREADABLE: 'The signing key could not be read. Exports are explicitly marked unsigned until it can be read.',
@@ -30,6 +30,8 @@ export function wireSigningKeys(invoke: SigningKeysInvoke, doc: Document = docum
     } else keyEl.textContent = 'No active signing key.';
     histEl.textContent = '';
     if (Array.isArray(d?.history) && d.history.length > 0) {
+      const revoked = d.history.filter((h: any) => h.revokedAtUtc), strict = revoked.filter((h: any) => h.revocationStrict), retired = d.history.filter((h: any) => !h.revokedAtUtc && h.retiredAtUtc);
+      const sum = doc.createElement('p'); sum.textContent = `Key history: ${d.history.length} key(s); ${revoked.length} revoked (${strict.length} strict: every document of the key fails verification), ${retired.length} retired by rotation (their earlier documents still verify when the fingerprint is pinned).`; histEl.appendChild(sum);
       const ul = doc.createElement('ul');
       for (const h of d.history) { const li = doc.createElement('li'); li.textContent = `${h.keyId} (generation ${h.generation}${h.environment ? `, ${h.environment}` : ''}), first used ${h.activatedAtUtc}: ${standing(h)}. Fingerprint ${h.fingerprint}`; ul.appendChild(li); }
       histEl.appendChild(ul);

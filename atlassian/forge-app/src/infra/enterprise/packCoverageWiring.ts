@@ -23,6 +23,7 @@ import type { SigningEnvironment } from '../../domain/enterprise/signingEnvironm
 import type { ChainSegmentInput } from '../../domain/enterprise/reporting/packCoverage';
 import { GENESIS_PREVIOUS_HASH } from '../../domain/enterprise/reporting/packCoverage';
 
+export const UNSIGNED_REASON_SIGNING_DISABLED = 'NOT_SIGNED_SIGNING_DISABLED';
 export const SIGNED_EXPORT_FLAG = 'ENTERPRISE_SIGNED_EXPORT';
 /** Default OFF: anything but the exact value ON is OFF. */
 export const signedExportEnabled = (env: Readonly<Record<string, string | undefined>> | undefined): boolean => env !== undefined && env !== null && typeof env === 'object' && env[SIGNED_EXPORT_FLAG] === 'ON';
@@ -98,9 +99,10 @@ export function chainSegmentReader(w: Pick<PackCoverageWiring, 'chainEntries' | 
 }
 
 export function createPackCoverageDeps(w: PackCoverageWiring, installationId: string | null, scope: ScopeDeclaration): PackCoverageDeps | undefined {
-  if (!w.enabled()) return undefined;
   if (installationId === null) return undefined;
   let installationDigest: string; try { installationDigest = installationScopeDigest(installationId); } catch { return undefined; }
+  // R77 C4: the declared-coverage manifest (format 6) is ALWAYS produced. Signing stays behind ENTERPRISE_SIGNED_EXPORT (default OFF): OFF => explicit UNSIGNED, reason NOT_SIGNED_SIGNING_DISABLED; no key is loaded or created.
+  if (!w.enabled()) { const segOff = chainSegmentReader(w); return { installationDigest, scope, heads: packHeadsReader(w), ...(segOff ? { chainSegment: segOff } : {}), unsignedReason: UNSIGNED_REASON_SIGNING_DISABLED }; }
   const keys = w.secrets ? createReceiptKeyStore(w.secrets, w.random) : null;
   const environment = w.signingEnvironment ? w.signingEnvironment() : null;
   const seg = chainSegmentReader(w);

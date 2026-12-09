@@ -2,7 +2,7 @@
 
 Status labels: IMPLEMENTED and LOCALLY_REACHABLE (tests below). Nothing here is HOSTED, PRODUCTION or CUSTOMER evidence.
 
-## 1. Pack versions and the guarantee each one gives
+## 1. Pack versions and the assurance each one gives
 | Format | Signature | What the verifier can establish | Disclosure printed by the verifier |
 |---|---|---|---|
 | 2, 3, 4, 5 (historical) | none | file integrity and internal consistency under the rules of that version | `WEAKER_GUARANTEE`: no signed coverage manifest; completeness of declared sections and authenticity cannot be checked. Verified exactly as before. |

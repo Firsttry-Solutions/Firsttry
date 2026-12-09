@@ -12,7 +12,7 @@ import { eraseActorFromAuditorLedger, auditorLedgerRefCounts, type AuditorGrantS
 import { RECORD_KINDS, validateGovernanceRecord, type GovernanceRecord, type PayloadValidators } from '../../domain/enterprise/governanceRecord';
 import { campaignPayloadValidators } from '../../domain/enterprise/campaigns/payloads';
 import { NO_ACTOR } from '../../domain/enterprise/actorRef';
-import { KEY_FAMILIES, familyForKey, ttlOrNull } from '../../domain/enterprise/storageKeys';
+import { KEY_FAMILIES, actorLinkKey, familyForKey, ttlOrNull } from '../../domain/enterprise/storageKeys';
 import { canonicalJson } from '../../domain/enterprise/canonical';
 import { PAYLOAD_VALIDATORS } from '../../domain/enterprise/decisions/payloads';
 import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
@@ -23,7 +23,9 @@ import type { ActorLinkStore } from './actorLinkStore';
 import { eraseActorFromRoleLedger, roleLedgerRefCounts, type RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import { eraseActorAttribution } from './actorErasure';
 import { ERASED_ACTOR_REF } from '../../domain/enterprise/roleAssignments';
-import { tombstoneOf, validateStoredLink } from '../../domain/enterprise/attributionBinding';
+import { slotLinkId, tombstoneOf, validateStoredLink } from '../../domain/enterprise/attributionBinding';
+/** R77 ATTR: id shape of a customer verification-policy change link (customerVerificationPolicy.changeRecordId). */
+const VPC_LINK_ID = /^vpc_[0-9a-f]{32}$/;
 import { exlEscalationKey, exlPolicyKey } from '../../domain/enterprise/storageKeys';
 import { lineageRootOf, resumePendingLineage, transformLineage, type TransformPorts } from './identityTransformationService';
 
@@ -62,7 +64,8 @@ export type ErasureDeps = { store: GovernanceStore; kv: ErasureKv; links: ActorL
  * valid (proved per rewrite). A record that cannot be validated is counted unreadable (the scan is then NOT_FULLY_ENUMERATED, never clean). Pseudonyms INSIDE the hashed payload (approvers, assignee) stay counted as
  * payloadReferences. Cells are create-only and never rewritten by the campaign service, so the overwrite cannot lose a concurrent change; the family TTL restarts on the rewrite (retention of an identity-free record).
  */
-export const KV_RECORD_PREFIXES: readonly string[] = Object.freeze([KEY_FAMILIES.CAMPAIGN.prefix, KEY_FAMILIES.REVIEW_ITEM.prefix, KEY_FAMILIES.TEMPLATE.prefix]);
+/** R77 ATTR (same root cause, one more instance): POLICY_EVAL records carrying a person actor (the policy-upgrade ACCEPT/DECLINE decision) are written through the plain KvStore (policyUpgradeService.putOnce), not the governance entity, so they are read and rewritten here through the KvStore too. */
+export const KV_RECORD_PREFIXES: readonly string[] = Object.freeze([KEY_FAMILIES.CAMPAIGN.prefix, KEY_FAMILIES.REVIEW_ITEM.prefix, KEY_FAMILIES.TEMPLATE.prefix, KEY_FAMILIES.POLICY_EVAL.prefix]);
 const isKvRecordPrefix = (prefix: string): boolean => KV_RECORD_PREFIXES.includes(prefix);
 /** Every family whose records carry an `actor`: the governance record kinds, plus the TEMPLATE family (the template versions are CAMPAIGN-kind records stored under their own prefix). */
 export const ERASURE_RECORD_PREFIXES: readonly string[] = Object.freeze([...RECORD_KINDS.map((k) => KEY_FAMILIES[k].prefix), KEY_FAMILIES.TEMPLATE.prefix, KEY_FAMILIES.TRANSFORM_CERT.prefix]);
@@ -169,6 +172,9 @@ async function unlinkKey(deps: ErasureDeps, key: string, ref: string | null, rep
   }
   const l = await deps.links.get(recordId);
   if (l === null || (ref !== null && l.actorRef !== ref)) return;
+  if (VPC_LINK_ID.test(recordId)) {   // R77 ATTR: the verification-policy change link has no governance record to unattribute (the version holds no identity): the link is removed and its bound slot tombstoned so a later migration can never re-link it
+    await deps.links.erase(recordId); if (typeof deps.kv.set === 'function') await deps.kv.set(actorLinkKey(slotLinkId(recordId, 'act')), tombstoneOf(recordId, 'act'), { ttl: ttlOrNull('ACTOR_LINK') ?? undefined } as never); rep.linksRemoved++; return;
+  }
   const e = await eraseActorAttribution({ store: deps.store, links: deps.links, nowMs: deps.nowMs }, recordId);
   if (e.status === 'UNATTRIBUTED') rep.recordsUnattributed++; else if (e.status === 'CONFLICT') rep.conflicts++;
   if (e.audit) rep.audit.push(e.audit); if (e.linkRemoved) rep.linksRemoved++;

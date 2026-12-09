@@ -211,6 +211,18 @@ export interface NewCampaignInput {
 export const creationFingerprintOf = (i: Pick<NewCampaignInput, 'campaignKey' | 'revision' | 'rebasedFrom' | 'template' | 'evidence' | 'scope' | 'period' | 'series' | 'approvers'> & { itemSetHash: string }): string =>
   contentHashOf({ campaignKey: i.campaignKey, revision: i.revision, rebasedFrom: i.rebasedFrom, templateHash: contentHashOf(i.template), bindingHash: contentHashOf(i.evidence), scope: i.scope, period: i.period, series: i.series, approvers: [...i.approvers].sort(cmp), itemSetHash: i.itemSetHash });
 
+/**
+ * R77 (IDENT2 finding): what the creation fingerprint of a campaign INSTANCE payload is made of.
+ *  KEYED_COMMITMENTS  v2 (`attrVersion: 2`): taken over per-slot commitments (installation scope + subject binding key; an attacker who knows the pseudonyms cannot recompute it);
+ *  UNKEYED_LEGACY     v1 record that still lists pseudonyms: the fingerprint is an unkeyed hash over that list and CAN confirm a guessed list (flagged; removed by the identity transformation / erasure);
+ *  NO_IDENTITY        no approvers at all.
+ */
+export type CreationFingerprintClass = 'KEYED_COMMITMENTS' | 'UNKEYED_LEGACY' | 'NO_IDENTITY';
+export function creationFingerprintClassOf(p: Pick<CampaignInstancePayload, 'attrVersion' | 'approvers' | 'approverSlots'>): CreationFingerprintClass {
+  if (p.attrVersion === 2) return (p.approverSlots ?? []).length > 0 ? 'KEYED_COMMITMENTS' : 'NO_IDENTITY';
+  return (p.approvers ?? []).length > 0 ? 'UNKEYED_LEGACY' : 'NO_IDENTITY';
+}
+
 export function buildCampaignV1(i: NewCampaignInput): Built {
   const rootRecordId = campaignRootId(i.campaignKey, i.revision);
   const itemRecordIds = i.resolution.items.map(it => itemRootId(rootRecordId, it.itemKey)).sort(cmp);
