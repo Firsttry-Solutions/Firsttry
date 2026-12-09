@@ -859,8 +859,8 @@
     "r:ft_getGovernanceDashboard_v1"
    ],
    "forced": {
-    "state": "IMPLEMENTED_UNREACHABLE",
-    "why": "The governance dashboard is reachable only by a Jira administrator (class ADMIN); the row requires read-only auditor access WITHOUT Administer, and although the candidate now has a scoped read-only auditor module (src/resolvers/enterprise/modules/auditorAccess.ts: admin-granted GRANTED_AUDITOR audience keys, gated by ENTERPRISE_AUDITOR_ACCESS and identity persistence) a non-administrator has no place to open the app: the manifest declares no jira:globalPage module (needs a manifest change and a version bump), and none of this is in production 3.0.0 or hosted-tested.",
+    "state": "DEFAULT_OFF",
+    "why": "Delegated auditor access is OFF by default (flag ENTERPRISE_AUDITOR_ACCESS, plus identity persistence; anything but the exact value ON is OFF). On the extended Track C candidate the manifest declares ONE jira:globalPage module (unlicensedAccess: [unlicensed], variant b, never anonymous) so a non-administrator has a place to open the app; the guard refuses anonymous, customer and unidentified callers before any ledger read. Not in production 3.0.0, not merged, hosted access UNPROVEN, and the app distribution must not be Not sharing (owner decision).",
     "checks": [
      {
       "kind": "present",
@@ -873,11 +873,9 @@
       "pattern": "audience: 'GRANTED_AUDITOR'"
      },
      {
-      "kind": "absent",
-      "pattern": "jira:globalPage",
-      "paths": [
-       "manifest.yml"
-      ]
+      "kind": "present",
+      "file": "manifest.yml",
+      "pattern": "jira:globalPage:"
      }
     ]
    }

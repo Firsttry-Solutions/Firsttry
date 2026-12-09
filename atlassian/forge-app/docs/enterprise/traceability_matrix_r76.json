@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "813c43f7fe3fbb4129800a9cb23146cc3ce3a891",
+  "asOfSha": "8614c81617afb6e31d5d6e06278f5065c686aef1",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -219,8 +219,8 @@
     "totalRows": 183,
     "byState": {
       "CANDIDATE_REACHABLE": 92,
-      "IMPLEMENTED_UNREACHABLE": 6,
-      "DEFAULT_OFF": 33,
+      "IMPLEMENTED_UNREACHABLE": 5,
+      "DEFAULT_OFF": 34,
       "DESIGN_ONLY": 3,
       "PLANNED": 3,
       "NOT_STARTED": 11,
@@ -586,7 +586,7 @@
       "srcDomainFiles": 196,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 458,
+    "bundleSize": 463,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -843,7 +843,7 @@
       "memberRows": 8,
       "derivedStates": {
         "CANDIDATE_REACHABLE": 7,
-        "IMPLEMENTED_UNREACHABLE": 1
+        "DEFAULT_OFF": 1
       }
     },
     {
@@ -13462,8 +13462,8 @@
       "primaryEpic": "E15",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "The governance dashboard is reachable only by a Jira administrator (class ADMIN); the row requires read-only auditor access WITHOUT Administer, and although the candidate now has a scoped read-only auditor module (src/resolvers/enterprise/modules/auditorAccess.ts: admin-granted GRANTED_AUDITOR audience keys, gated by ENTERPRISE_AUDITOR_ACCESS and identity persistence) a non-administrator has no place to open the app: the manifest declares no jira:globalPage module (needs a manifest change and a version bump), and none of this is in production 3.0.0 or hosted-tested.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Delegated auditor access is OFF by default (flag ENTERPRISE_AUDITOR_ACCESS, plus identity persistence; anything but the exact value ON is OFF). On the extended Track C candidate the manifest declares ONE jira:globalPage module (unlicensedAccess: [unlicensed], variant b, never anonymous) so a non-administrator has a place to open the app; the guard refuses anonymous, customer and unidentified callers before any ledger read. Not in production 3.0.0, not merged, hosted access UNPROVEN, and the app distribution must not be Not sharing (owner decision).",
       "gates": [],
       "status139": "PARTIAL",
       "r64Status": "DEFERRED",
