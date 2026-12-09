@@ -134,6 +134,26 @@
    "classification": "READ_NEEDED",
    "justification": "Verifies an exported inventory file offline-style. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
   },
+  "ft_writeRestoreFieldApprove_v1": {
+   "classification": "WRITE_WORKFLOW_NEEDED",
+   "justification": "R77 WRITE C2 (restore a trashed field; default OFF, not wired in production; docs/enterprise/WRITE_CAPABILITY_RESTORE_FIELD_R77.md). Customer-facing gadget workflow (plan, effects acknowledgement, second-administrator approval, confirmation, outcome) is NOT built: a capability is not complete before it and hosted acceptance exist."
+  },
+  "ft_writeRestoreFieldCancel_v1": {
+   "classification": "WRITE_WORKFLOW_NEEDED",
+   "justification": "R77 WRITE C2 (restore a trashed field; default OFF, not wired in production; docs/enterprise/WRITE_CAPABILITY_RESTORE_FIELD_R77.md). Customer-facing gadget workflow (plan, effects acknowledgement, second-administrator approval, confirmation, outcome) is NOT built: a capability is not complete before it and hosted acceptance exist."
+  },
+  "ft_writeRestoreFieldExecute_v1": {
+   "classification": "WRITE_WORKFLOW_NEEDED",
+   "justification": "R77 WRITE C2 (restore a trashed field; default OFF, not wired in production; docs/enterprise/WRITE_CAPABILITY_RESTORE_FIELD_R77.md). Customer-facing gadget workflow (plan, effects acknowledgement, second-administrator approval, confirmation, outcome) is NOT built: a capability is not complete before it and hosted acceptance exist."
+  },
+  "ft_writeRestoreFieldGet_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "R77 WRITE C2 (restore a trashed field; default OFF, not wired in production; docs/enterprise/WRITE_CAPABILITY_RESTORE_FIELD_R77.md). Customer-facing gadget workflow (plan, effects acknowledgement, second-administrator approval, confirmation, outcome) is NOT built: a capability is not complete before it and hosted acceptance exist."
+  },
+  "ft_writeRestoreFieldPropose_v1": {
+   "classification": "WRITE_WORKFLOW_NEEDED",
+   "justification": "R77 WRITE C2 (restore a trashed field; default OFF, not wired in production; docs/enterprise/WRITE_CAPABILITY_RESTORE_FIELD_R77.md). Customer-facing gadget workflow (plan, effects acknowledgement, second-administrator approval, confirmation, outcome) is NOT built: a capability is not complete before it and hosted acceptance exist."
+  },
   "getBackendBuildIdentity": {
    "classification": "DIAGNOSTIC",
    "justification": "Backend build identity marker (no tenant data) read by the identity proof tooling; the gadget shows the build identity from ft_smokeIdentity_v1 and its own bundle. No control is added.",

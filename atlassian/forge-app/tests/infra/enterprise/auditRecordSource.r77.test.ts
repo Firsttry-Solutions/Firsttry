@@ -4,7 +4,7 @@ import { collectAuditRecords, readAttribution, watermarkKey, dayKey, AUDIT_RECOR
 import { attributionFor, MAX_ATTRIBUTION_ENTRIES } from '../../../src/domain/enterprise/changeAttribution';
 import { derivePseudonym } from '../../../src/domain/enterprise/actorRef';
 import { KEY_FAMILIES } from '../../../src/domain/enterprise/storageKeys';
-import { MemKv, hmac, port, resp } from '../../support/r77/fakes';
+import { MemKv, hmac, port, resp } from '../../support/r77/fakes.mts';
 
 const NOW = Date.UTC(2026, 11, 9, 12, 0, 0);
 const ON = { [AUDIT_RECORD_FLAG]: 'true' };

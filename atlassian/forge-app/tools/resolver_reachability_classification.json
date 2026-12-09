@@ -91,6 +91,31 @@
    "category": "CUSTOMER_FACING",
    "status": "WORKFLOW_PENDING",
    "justification": "Verifies an exported inventory file offline-style. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
+  },
+  "ft_writeRestoreFieldApprove_v1": {
+   "category": "PRIVILEGED_ADMIN",
+   "status": "WORKFLOW_PENDING",
+   "justification": "R77 WRITE C2 (restore a trashed field; default OFF, not wired in production). The customer-facing gadget workflow is NOT built; a capability is not complete before it and hosted acceptance exist."
+  },
+  "ft_writeRestoreFieldCancel_v1": {
+   "category": "PRIVILEGED_ADMIN",
+   "status": "WORKFLOW_PENDING",
+   "justification": "R77 WRITE C2 (restore a trashed field; default OFF, not wired in production). The customer-facing gadget workflow is NOT built; a capability is not complete before it and hosted acceptance exist."
+  },
+  "ft_writeRestoreFieldExecute_v1": {
+   "category": "PRIVILEGED_ADMIN",
+   "status": "WORKFLOW_PENDING",
+   "justification": "R77 WRITE C2 (restore a trashed field; default OFF, not wired in production). The customer-facing gadget workflow is NOT built; a capability is not complete before it and hosted acceptance exist."
+  },
+  "ft_writeRestoreFieldGet_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "R77 WRITE C2 (restore a trashed field; default OFF, not wired in production). The customer-facing gadget workflow is NOT built; a capability is not complete before it and hosted acceptance exist."
+  },
+  "ft_writeRestoreFieldPropose_v1": {
+   "category": "PRIVILEGED_ADMIN",
+   "status": "WORKFLOW_PENDING",
+   "justification": "R77 WRITE C2 (restore a trashed field; default OFF, not wired in production). The customer-facing gadget workflow is NOT built; a capability is not complete before it and hosted acceptance exist."
   }
  }
 }

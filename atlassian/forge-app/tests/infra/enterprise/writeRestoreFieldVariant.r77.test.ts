@@ -6,7 +6,7 @@ const pathOf = (r: any): string => (typeof r === 'string' ? r : String(r?.value_
 vi.mock('@forge/api', () => ({ default: { asUser: () => ({ requestJira: async (r: unknown, init: any) => { const path = pathOf(r); calls.push({ path, init }); const h = handler(path, init); if (h instanceof Error) throw h; return h; } }), asApp: () => { throw new Error('asApp must not be used'); } }, route: (s: TemplateStringsArray) => s.join(''), assumeTrustedRoute: (p: string) => p }));
 import { forgeRestoreFieldWritePort, pathAllowed } from '../../../variants/write-restore-field/forgeRestoreFieldPort';
 import { EFFECTS_HASH, proposeRestore, approveRestore, executeRestore } from '../../../src/domain/enterprise/writes/restoreField';
-import { ctxOf, makeDeps } from '../../support/r77/writeFakes';
+import { ctxOf, makeDeps } from '../../support/r77/writeFakes.mts';
 
 function resp(status: number, body: unknown = {}, headers: Record<string, string> = {}) { return { ok: status >= 200 && status < 300, status, headers: { get: (n: string) => headers[n] ?? null }, json: async () => body }; }
 const root = join(__dirname, '../../..'); const reset = () => { calls.length = 0; handler = () => resp(204); };

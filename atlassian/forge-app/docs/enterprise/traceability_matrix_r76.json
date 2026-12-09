@@ -339,6 +339,10 @@
         "keyCount": 3
       },
       {
+        "name": "write-restore-field",
+        "keyCount": 5
+      },
+      {
         "name": "remediation",
         "keyCount": 4
       },
@@ -375,7 +379,7 @@
         "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 115,
+    "enterpriseKeyCount": 120,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -567,7 +571,12 @@
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
       "ft_storageRunRetention_v1",
-      "ft_verifyInventoryDocument_v1"
+      "ft_verifyInventoryDocument_v1",
+      "ft_writeRestoreFieldApprove_v1",
+      "ft_writeRestoreFieldCancel_v1",
+      "ft_writeRestoreFieldExecute_v1",
+      "ft_writeRestoreFieldGet_v1",
+      "ft_writeRestoreFieldPropose_v1"
     ],
     "manifestFunctions": [
       {
@@ -593,7 +602,7 @@
       "srcDomainFiles": 203,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 466,
+    "bundleSize": 469,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -633,15 +642,15 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 7,
+        "CUSTOMER_FACING": 8,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
-        "PRIVILEGED_ADMIN": 3
+        "PRIVILEGED_ADMIN": 7
       },
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 9
+        "WORKFLOW_PENDING": 14
       }
     }
   },

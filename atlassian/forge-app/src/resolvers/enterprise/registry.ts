@@ -64,6 +64,8 @@ export interface RoleSlotInput { readonly tenantId: string; readonly actor: Acto
 export interface EnterpriseDeps {
   readonly kv: KvStore;
   /** R77: the app's environment variables (feature flags), supplied only by the Forge shell (forgeRuntime.ts). Absent = every flag OFF. Runtime modules never read the process environment themselves. */
+  /** R77 WRITE C2: the Jira write port and the change store of the restore-field capability. NEVER set by the Forge shell in this branch: absent = every write key answers ENTERPRISE_ADAPTER_NOT_WIRED. */
+  readonly writeRestore?: { readonly store: import('../../domain/enterprise/writes/writePort').WriteChangeStore<import('../../domain/enterprise/writes/restoreField').ChangeRecord>; readonly port: () => import('../../domain/enterprise/writes/writePort').FieldRestoreWritePort; readonly killSwitchAllows: () => Promise<boolean>; /** The recorded proposer of a change (null when unknown): feeds the central separation-of-duties hook of the approve key. */ readonly proposerOf: (changeId: string) => Promise<import('../../domain/enterprise/actorRef').ActorRef | null> };
   readonly flagEnv?: () => Readonly<Record<string, string | undefined>>;
   /** R76F IDENT2: builds the attribution writer for one installation scope (secret storage + the ACTOR_LINK family). Absent: campaign person references are written in the legacy v1 form (identity hashed into the record). */
   /** R76F IDENT2: transformation + binding-key ports for the identity erasure of ONE installation (absent: hashed v1 references are reported INCOMPLETE). */

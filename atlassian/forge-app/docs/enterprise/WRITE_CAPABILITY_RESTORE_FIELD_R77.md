@@ -1,6 +1,6 @@
 # Write capability C2: restore a trashed custom field (R77)
 
-Status: IMPLEMENTED LOCALLY BEHIND A FAKE PORT, NOT ACTIVATED, NOT REQUESTED. Branch `dev/r77-write-caps` (base `dev/r77-scopes` cbe6794d). `manifest.yml` is unchanged (three scopes). No resolver, registry row, storage key, gadget control or Forge function exists for it; the shipped app cannot reach any of this code (a static test proves it). Extends `WRITE_CAPABILITIES_DESIGN_R77.md` (section 1 row C2, section 3 safety model).
+Status: NOT COMPLETE. IMPLEMENTED LOCALLY BEHIND A FAKE PORT, NOT ACTIVATED, NOT REQUESTED. A capability is not classified complete before customer-facing acceptance and hosted acceptance exist; neither exists (section 10). Branch `dev/r77-write-caps` (base `dev/r77-scopes` cbe6794d). `manifest.yml` is unchanged (three scopes). Since the second pass the five resolver keys exist in the registry (module `write-restore-field`, lapse rows, audit rows, classification) but the Forge shell never supplies the port or the change store, so every key answers ENTERPRISE_ADAPTER_NOT_WIRED; there is no storage key, gadget control or Forge function (a static test pins which files may reference the workflow). Extends `WRITE_CAPABILITIES_DESIGN_R77.md` (section 1 row C2, section 3 safety model).
 
 ## Why this capability first
 The design doc's order is C1, then C2, then C8. C1 (corrective task) is already specified in `FUTURE_WRITE_ARCHITECTURE.md` and needs five granular scopes plus issue-visible side effects; C2 was chosen as the first fully governed write because:
@@ -93,3 +93,18 @@ All executed in `tests/domain/enterprise/writes/restoreField.r77.test.ts` (27) a
 
 ## 9. Not implemented here
 Resolver, registry and lapse-table rows, storage adapter and inventories, gadget UI, Forge function entries, pump or scheduled behaviour (none by design), automated rollback, per-installation administrator switch UI, and every other capability C1, C3-C9.
+
+## 10. Integration status and what blocks completion (second pass)
+| Item | State |
+|---|---|
+| Resolver keys `ft_writeRestoreField{Propose,Approve,Execute,Cancel,Get}_v1` (ADMIN_LICENSED / ADMIN), central separation hook on approve, strict request fields, persistable attribution required | DONE, tested (`resolverModule.r77.test.ts`) |
+| Licence: rows in `KEY_LAPSE_CLASS` equal to `WRITE_RESOLVER_LAPSE_CLASS` (test pinned); workflow re-checks the class | DONE |
+| Audit: the four state-changing keys are in `MANDATORY_AUDIT_KEYS` (execute only in EXECUTE mode), coverage policy and its document regenerated; the workflow appends its own per-step MANDATORY events through `deps.audit` | DONE |
+| Effects acknowledgement, association capture, execution-time revalidation, exposure report | DONE (section 3a) |
+| Production Jira port | NOT WIRED: lives in `variants/` (needs the write scope; the repo's read-only static guards forbid POST in `src/`) |
+| Change store in Forge storage | NOT BUILT. No storage key was added, so no inventory changed. The workflow needs an atomic compare-and-set; the existing `ftjob` Custom Entity offers it, but a new entity-routed family also needs deletion-tool, export, erasure, retention and privacy-assessment coverage (the R76 root cause "entity families missed by delete-all" applies). That design is the next slice; until then the store is a port with an in-memory fake |
+| Installation kill switch (admin-toggle record) | NOT BUILT: only the env flag (changes need a deploy) and the injected `killSwitchAllows` port exist |
+| Gadget UI (plan view with the effects list and exposure report, second-admin approval, confirmation, outcome, cancel) | NOT BUILT (keys classified WRITE_WORKFLOW_NEEDED in `tools/resolver_caller_classification_r76.json`) |
+| Automated rollback execution | NOT BUILT (permission variant and adapter only; `WRITE_CAPABILITY_RESTORE_FIELD_ROLLBACK_SCOPE_R77.md`) |
+| Hosted acceptance (section 7), usability measurement, Marketplace review | NOT DONE |
+Therefore C2 is NOT complete and must not be described as available, shipped or compliant in any matrix, listing or customer text.

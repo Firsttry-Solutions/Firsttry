@@ -60,6 +60,10 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_privacyEraseConfirm_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | IDENTITY_ERASURE_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_privacyFreeText_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | FREE_TEXT_REDACTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
 | `ft_storageDeleteRuns_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_DELETION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
+| `ft_writeRestoreFieldPropose_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_PLAN_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_writeRestoreFieldApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_APPROVAL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_writeRestoreFieldExecute_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_EXECUTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
+| `ft_writeRestoreFieldCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorRevoke_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_REVOKED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorScopeReduce_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_SCOPE_REDUCED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_exportOpen_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_EXPORT_OPENED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
@@ -120,6 +124,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_getExceptionsView_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getExtendedCoverage_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getChangeAttribution_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_writeRestoreFieldGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getFirstRunGuide_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getGovernanceDashboard_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getHealthQueue_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |

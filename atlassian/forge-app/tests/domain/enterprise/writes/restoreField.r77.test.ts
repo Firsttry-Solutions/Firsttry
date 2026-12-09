@@ -6,7 +6,7 @@ import { MAX_ITEMS_PER_DAY, MAX_ITEMS_PER_EXECUTION, WRITE_FLAG_RESTORE_FIELD, W
 import { KEY_LAPSE_CLASS, lapseClassOfKey } from '../../../../src/domain/enterprise/licenceLapsePolicy';
 import { licenceWorkDecision, LICENCE_WORK_CLASSES } from '../../../../src/domain/enterprise/licenceFreshness';
 import { scopeDigestOf } from '../../../../src/domain/enterprise/auditEvent';
-import { actorOf, ctxOf, makeDeps } from '../../../support/r77/writeFakes';
+import { actorOf, ctxOf, makeDeps } from '../../../support/r77/writeFakes.mts';
 
 const A = 1, B = 2, C = 3;   // proposer, approver, bystander administrators
 const IDS = ['customfield_10001', 'customfield_10002', 'customfield_10003'];
@@ -176,7 +176,7 @@ describe('licence gating consistent with the lapse tables', () => {
   const states = { LICENSED_FRESH: { state: 'LICENSED', reason: 'ACTIVE' }, STALE_WINDOW: { state: 'LICENSED', reason: 'LICENCE_STALE' }, EXPIRED: { state: 'EXPIRED', reason: 'EXPIRED' }, INACTIVE: { state: 'INACTIVE', reason: 'INACTIVE' }, NEVER: { state: 'UNLICENSED', reason: 'LICENSE_UNDEFINED' } } as const;
   it('table: propose and execute are NEW_PAID_WORK, approve is CONTINUE_AUTHORISED_WORK, cancel is FREE_FLOOR, view is EVIDENCE_ACCESS; fail-closed default agrees', () => {
     expect(WRITE_RESOLVER_LAPSE_CLASS).toEqual({ ft_writeRestoreFieldPropose_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_writeRestoreFieldExecute_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldCancel_v1: 'FREE_FLOOR', ft_writeRestoreFieldGet_v1: 'EVIDENCE_ACCESS' });
-    for (const [k, cls] of Object.entries(WRITE_RESOLVER_LAPSE_CLASS)) { expect((LICENCE_WORK_CLASSES as readonly string[]).includes(cls)).toBe(true); expect(k in KEY_LAPSE_CLASS).toBe(false); if (cls === 'NEW_PAID_WORK') expect(lapseClassOfKey(k)).toBe('NEW_PAID_WORK'); }
+    for (const [k, cls] of Object.entries(WRITE_RESOLVER_LAPSE_CLASS)) { expect((LICENCE_WORK_CLASSES as readonly string[]).includes(cls)).toBe(true); expect(KEY_LAPSE_CLASS[k]).toBe(cls); if (cls === 'NEW_PAID_WORK') expect(lapseClassOfKey(k)).toBe('NEW_PAID_WORK'); }
   });
   it('matrix over licence states: new work needs a fresh entitlement; the stale window may only finish an approval; nothing blocks cancel or view', async () => {
     const expected: Record<string, [boolean, boolean, boolean]> = { LICENSED_FRESH: [true, true, true], STALE_WINDOW: [false, true, false], EXPIRED: [false, false, false], INACTIVE: [false, false, false], NEVER: [false, false, false] };
@@ -215,8 +215,10 @@ describe('static: nothing in the shipped app can reach the write workflow', () =
     for (const f of ['writePort.ts', 'restoreField.ts']) { const src = strip(readFileSync(join(root, 'src/domain/enterprise/writes', f), 'utf8')); expect(src, f).not.toMatch(/@forge|requestJira|\.asApp|\.asUser|\bfetch\s*\(|from '\.\.\/\.\.\/\.\.\/(infra|resolvers)/); }
     const port = strip(readFileSync(join(root, 'src/domain/enterprise/writes/writePort.ts'), 'utf8')); const methods = [...port.matchAll(/^\s+(\w+)\(([^)]*)\): Promise<PortOutcome/gm)].map((m) => m[1]); expect(methods).toEqual(['readField', 'readAssociations', 'restoreField']); expect(methods.filter((m) => !/^read/.test(m))).toEqual(['restoreField']);
   });
-  it('no file under src/ outside the writes folder imports it; no write key is registered; the mainline manifest still holds exactly three scopes', () => {
-    for (const f of walk(join(root, 'src'))) { if (f.includes('/domain/enterprise/writes/')) continue; expect(readFileSync(f, 'utf8'), f).not.toMatch(/enterprise\/writes\/|ft_writeRestoreField/); }
+  it('only the resolver module and the registry reference the workflow; the Forge shell never supplies the write port or store (not wired in production); the mainline manifest still holds exactly three scopes', () => {
+    const allowed = new Set(['src/resolvers/enterprise/modules/writeRestoreField.ts', 'src/resolvers/enterprise/modules.ts', 'src/resolvers/enterprise/registry.ts', 'src/domain/enterprise/licenceLapsePolicy.ts', 'src/domain/enterprise/auditedKeys.ts', 'src/domain/enterprise/auditCoveragePolicy.ts']);
+    for (const f of walk(join(root, 'src'))) { const rel = f.slice(root.length + 1); if (rel.includes('domain/enterprise/writes/')) continue; const t = readFileSync(f, 'utf8'); if (/enterprise\/writes\/|ft_writeRestoreField|writeRestore\b/.test(t)) expect(allowed.has(rel), rel).toBe(true); }
+    for (const f of ['src/infra/enterprise/deps.ts', 'src/infra/enterprise/forgeRuntime.ts']) expect(readFileSync(join(root, f), 'utf8'), f).not.toMatch(/writeRestore/);
     const m = readFileSync(join(root, 'manifest.yml'), 'utf8'); expect(m).toMatch(/scopes:\n {4}- read:jira-user\n {4}- read:jira-work\n {4}- storage:app\n\nresources:/); expect(m).not.toMatch(/write:|delete:|manage:/);
   });
 });
