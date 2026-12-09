@@ -2501,7 +2501,7 @@
     "docs/enterprise/GOVERNANCE_BY_EXCEPTION.md"
    ],
    "type": "CAPABILITY",
-   "limitations": "Read surface (ft_getExceptionsView_v1, free-floor stored read) and gadget section exist; the ledger itself is written only by the opt-in PAID pump step, so a site that never enabled it sees \"no ledger stored yet\". List capped at 200 (rest counted). No acknowledgement/notification delivery channel: delivery state is shown, not sent. Output PROPOSED, NOT APPROVED.",
+   "limitations": "Read surface (ft_getExceptionsView_v1, free-floor stored read) and gadget section exist; the ledger itself is written only by the opt-in PAID pump step, so a site that never enabled it sees \"no ledger stored yet\". The administrator view is a headline (summary counts plus the top 200 actionable items) with a cursor-paged complete detail (limit 1 to 200 per page, stable order, one pinned snapshot, server-side filters; MEASURED_LOCAL at 1k to 90k findings, SCALE_RESULTS_R76H.md); the headline still reads every actionable bucket. No acknowledgement/notification delivery channel: delivery state is shown, not sent. Output PROPOSED, NOT APPROVED.",
    "remaining": "Owner decision on the output; delivery channel (BRIEFING_DELIVERY_OPTIONS.md); hosted rendering in a real Jira iframe (UNVERIFIED).",
    "source": "R71/R72/R74 governance by exception",
    "tierProposed": "PAID"
