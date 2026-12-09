@@ -58,7 +58,6 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { restore(); process.
 
 const report = {};
 for (const f of files) {
-  if (doneFiles.has(f)) { console.log(f, 'SKIPPED_ALREADY_DONE'); continue; }
   const path = join(ROOT, f); const orig = readFileSync(path, 'utf8'); const tests = focusOf(f);
   if (tests.length === 0) { report[f] = { focusTests: [], error: 'NO_FOCUS_TESTS' }; emit({ type: 'file_error', file: f, error: 'NO_FOCUS_TESTS' }); continue; }
   const base = vitest(tests); if (base.failed > 0 || base.total === 0) { report[f] = { focusTests: tests, error: `BASELINE_NOT_GREEN failed=${base.failed} total=${base.total}` }; emit({ type: 'file_error', file: f, error: report[f].error }); continue; }
