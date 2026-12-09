@@ -75,9 +75,9 @@ describe('hostile tampering of the delivered archive is rejected', () => {
 });
 
 describe('no silent downgrade', () => {
-  it('flag OFF (the default): the pack is the disclosed format 5 and --require-signed rejects it', async () => {
+  it('flag OFF (the default; R77 C4): the pack is the explicit UNSIGNED format 6 and --require-signed rejects it', async () => {
     const r = await exportBytes(off); expect(r.zip).not.toBeNull();
-    const v = verify(r.zip!, { requireSigned: true }); expect(v.ok).toBe(false); expect(v.formatVersion).not.toBe(6);
+    const v = verify(r.zip!, { requireSigned: true }); expect(v.ok).toBe(false); expect(v.formatVersion).toBe(6);
   });
   it('flag ON but no usable signing key: explicit UNSIGNED format 6 with the reason in the signature file; the verifier reports NOT_SIGNED and --require-signed rejects', async () => {
     const w = await seedExportWorld('nokey', 'installation-nokey', { signedExport: 'ON', signing: { secrets: { async get() { throw new Error('storage down'); }, async createOnly() { throw new Error('storage down'); }, async delete() { /* none */ } } as any } });

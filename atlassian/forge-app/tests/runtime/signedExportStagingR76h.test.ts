@@ -141,7 +141,7 @@ describe('owner pack: real archive, staging key provisioned as an encrypted vari
     const down = zipFile('downgraded.zip', rezip(f)); const r = cli('verify_evidence_pack.mjs', ['--json', '--trusted-keys', list, '--require-authentic', down]); expect(r.code).toBe(1);
     const g = entriesOf(zip); const sf = JSON.parse(g['coverage-signature.json'].toString()); g['coverage-signature.json'] = Buffer.from(JSON.stringify({ schema: sf.schema, status: 'UNSIGNED', reason: 'SIGNING_KEY_UNAVAILABLE', formatVersion: 6, scopeDigest: sf.scopeDigest, manifestDigest: sf.manifestDigest }, null, 2) + '\n');
     const sub = verify(rezip(g), { trustedFingerprints: [A.fingerprint], requireSigned: true }); expect(sub.ok).toBe(false);
-    const off = await seedExportWorld('off', 'installation-flag-off-r76h'); const offZip = (await exportBytes(off)).zip!; expect(JSON.parse(readZip(offZip).entries.get('manifest.json')!.toString()).formatVersion).toBe(5);
+    const off = await seedExportWorld('off', 'installation-flag-off-r76h'); const offZip = (await exportBytes(off)).zip!; expect(JSON.parse(readZip(offZip).entries.get('manifest.json')!.toString()).formatVersion).toBe(6);
     expect(cli('verify_evidence_pack.mjs', ['--trusted-keys', list, '--require-authentic', zipFile('off.zip', offZip)]).code).toBe(1);
   }, 600_000);
   it('the verifier rejects a malformed key list (exit 2), and a not_yet_published production entry trusts nothing', () => {
