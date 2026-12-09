@@ -1,10 +1,11 @@
 # Forge Setup — Login, Environment, Scopes
 
-**Doc ID**: FT-OPS-003  
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Quarterly  
+**Doc ID:** FT-OPS-003  
+**Version:** 1.0.0  
+**Owner:** *contact channel being set up*  
+**Last Updated:** 2026-03-01  
+**Review Cycle:** Quarterly  
+
 ## Audience
 
 Operators preparing to deploy FirstTry to Atlassian Forge platform.
@@ -43,7 +44,7 @@ forge login
 **Expected output:**
 ```
 Opening browser for authentication...
-Logged in successfully as: <your Atlassian account e-mail>
+Logged in successfully as: your.email@example.com
 ```
 
 **Verification:**
@@ -53,7 +54,7 @@ forge whoami
 
 **Expected output:**
 ```
-Logged in as: <your Atlassian account e-mail>
+Logged in as: your.email@example.com
 Account ID: 1234567890abcdef
 ```
 

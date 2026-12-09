@@ -45,7 +45,7 @@ trap 'exit_code=$?; echo "[FT_PROOF] Verification cleanup (exit=$exit_code)"; ex
 
 PHASE3_REQUIRED_TESTS=("tests/access-review.test.ts" "tests/performance-phase3.test.ts")
 
-WORKSPACE="/workspaces/Firsttry/atlassian/forge-app"
+WORKSPACE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 EVIDENCE_DIR="/tmp/ft_phase3_verify_${TIMESTAMP}"
 mkdir -p "$EVIDENCE_DIR"

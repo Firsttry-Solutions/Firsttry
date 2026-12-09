@@ -7,7 +7,7 @@
  * Deterministic. No Date. String-based ISO time parsing.
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
 
 export type FrequencyBucket = "Hour-level" | "Day-level" | "Week-level" | null;
@@ -71,7 +71,7 @@ export async function getSnapshotFrequency(tenantKey: string): Promise<SnapshotF
   const headKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:head`;
 
   try {
-    const headData = await storage.get(headKey);
+    const headData = await kvs.get(headKey);
     if (!headData) {
       return { avgHours: null, bucket: null };
     }
@@ -89,7 +89,7 @@ export async function getSnapshotFrequency(tenantKey: string): Promise<SnapshotF
 
       if (current.previousBlockKey) {
         try {
-          const parentData = await storage.get(current.previousBlockKey);
+          const parentData = await kvs.get(current.previousBlockKey);
           if (parentData) {
             current = typeof parentData === "string" ? JSON.parse(parentData) : parentData;
           } else {

@@ -3,7 +3,7 @@ import { FtLedgerV1, FtStorageState } from "./contract";
 import { nowUtcIso } from "./time";
 import { uuidLike } from "./uuid";
 import { storageGetJson, storageSetJson } from "./storage";
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { createHash } from "crypto";
 import { sanitizeKey } from "../utils/sanitizeKey";
 import { Clock, SystemClock } from "../shared/clock";
@@ -137,14 +137,14 @@ async function acquireLedgerLock(tenantKey: string): Promise<() => Promise<void>
   const lockTtl = 330; // 5.5 minutes
 
   try {
-    await storage.set(lockKey, JSON.stringify({ token: lockToken, acquiredAtUtc: new Date().toISOString() }), { ttl: lockTtl });
+    await kvs.set(lockKey, JSON.stringify({ token: lockToken, acquiredAtUtc: new Date().toISOString() }), { ttl: { unit: 'SECONDS', value: lockTtl } });
   } catch (err) {
     throw new Error(`FT_PROOF_LEDGER_LOCK_FAILED_v1: ${err}`);
   }
 
   return async () => {
     try {
-      await storage.delete(lockKey);
+      await kvs.delete(lockKey);
     } catch (err) {
       throw failClosed('FT_LEDGER_LOCK_RELEASE_FAILED', 'Cannot release ledger lock', err);
     }
@@ -172,14 +172,14 @@ export async function appendLedgerBlock_v1(input: LedgerAppendInput, clock: Cloc
     let meta: any = null;
 
     try {
-      const headData = await storage.get(headKey);
+      const headData = await kvs.get(headKey);
       head = headData ? JSON.parse(headData as string) : null;
     } catch (err) {
       throw failClosed('FT_LEDGER_HEAD_READ_FAILED', 'Cannot read ledger head from storage', err);
     }
 
     try {
-      const metaData = await storage.get(metaKey);
+      const metaData = await kvs.get(metaKey);
       meta = metaData ? JSON.parse(metaData as string) : null;
     } catch (err) {
       throw failClosed('FT_LEDGER_META_READ_FAILED', 'Cannot read ledger meta from storage', err);
@@ -216,14 +216,14 @@ export async function appendLedgerBlock_v1(input: LedgerAppendInput, clock: Cloc
 
     // FT_PROOF_LEDGER_WRITE_ORDER_v1: Write block first, then head/meta
     const blockKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:s:${segmentId}:b:${sequenceId}`;
-    await storage.set(blockKey, JSON.stringify(newBlock));
+    await kvs.set(blockKey, JSON.stringify(newBlock));
 
     // Update head
     const newHead = {
       ...newBlock,
       payload: undefined, // Exclude payload from head
     };
-    await storage.set(headKey, JSON.stringify(newHead));
+    await kvs.set(headKey, JSON.stringify(newHead));
 
     // Update metadata
     const newMeta = {
@@ -234,7 +234,7 @@ export async function appendLedgerBlock_v1(input: LedgerAppendInput, clock: Cloc
       lastSequenceId: sequenceId,
       segments: getSegments(meta?.segments || [], segmentId),
     };
-    await storage.set(metaKey, JSON.stringify(newMeta));
+    await kvs.set(metaKey, JSON.stringify(newMeta));
 
     // FT_PROOF_LEDGER_SEGMENT_RULE_v1 + FT_PROOF_LEDGER_PRUNE_BY_SEGMENT_v1: Prune old segments
     await pruneOldSegments(tenantKey, newMeta.segments);
@@ -274,7 +274,7 @@ async function pruneOldSegments(tenantKey: string, keptSegments: string[]): Prom
 export async function verifyLedgerWindow_v1(tenantKey: string, limit: number = 50): Promise<{ status: "OK_VERIFIED" | "DEGRADED_STORAGE_READ" | "FAIL_MISMATCH"; detail?: any }> {
   try {
     const headKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:head`;
-    const headData = await storage.get(headKey);
+    const headData = await kvs.get(headKey);
 
     if (!headData) {
       return { status: "OK_VERIFIED", detail: "Empty ledger" };
@@ -293,7 +293,7 @@ export async function verifyLedgerWindow_v1(tenantKey: string, limit: number = 5
 
       if (current.previousBlockKey) {
         try {
-          const prevData = await storage.get(current.previousBlockKey);
+          const prevData = await kvs.get(current.previousBlockKey);
           if (!prevData) {
             return { status: "FAIL_MISMATCH", detail: { block: current.sequenceId, reason: "Previous block missing" } };
           }

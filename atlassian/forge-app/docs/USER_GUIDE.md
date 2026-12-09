@@ -1,144 +1,48 @@
 # FirstTry User Guide
 
-**Audience**: Jira Cloud Admins  
-**Updated**: 2026-01-10  
-**Version**: 2.14.0
+Verified against the code in this tree on 2026-11-29. No live-Jira run of this build is recorded.
 
----
+## What the gadget does
 
-## Getting Started
+The gadget shows the stored access-review record for your Jira site. A Jira administrator can run a new review and export the stored record.
 
-### Installation
+### Running an access review (Jira administrators)
 
-1. **Marketplace**: Search for "FirstTry - Audit Evidence Snapshot for Jira" in Atlassian Marketplace
-2. **Install**: Click "Get it free" and authorize the requested scopes
-3. **Permissions**: Admin permission required
-4. **Next**: Navigate to Jira > Governance dashboard to view evidence
+1. Add the gadget "FirstTry: Audit Evidence for Jira" to a Jira dashboard.
+2. Choose **Run Access Review**.
+3. The app reads the user list, the membership of the group `jira-administrators` and the project list, and stores the result. The gadget then shows a Scan Result card.
 
-### First Run
+### What the Scan Result shows
 
-After installation, FirstTry will:
-1. Query your Jira instance for project metadata (takes 1-2 minutes)
-2. Store governance baseline in encrypted Forge storage
-3. Display dashboard summary in admin gadget
-4. Schedule automatic daily snapshots
+| Item | Meaning |
+|------|---------|
+| Users (total / active) | Counts of users the app could see when the scan ran |
+| Members of `jira-administrators` | Up to 10 account IDs |
+| Projects | Count of projects the app could see |
+| Public project keys | Up to 10 keys of projects flagged "public" by a name/flag heuristic |
+| Completeness | PARTIAL (always) |
+| Risk tier | UNKNOWN (always) |
+| Heuristic indications | Labelled as heuristics; not verified findings |
 
----
+The app does not calculate a compliance score and does not state that your site is or is not compliant.
 
-## Dashboard Features
+### Exporting
 
-### Governance Status Widget
-
-The admin dashboard gadget shows:
-
-| Metric | Meaning |
-|--------|---------|
-| **Projects** | Number of projects analyzed |
-| **Issues** | Total issue count |
-| **Evidence Age** | Latest snapshot timestamp |
-| **Compliance Score** | Percentage of observations meeting policy |
-
-### Evidence Download
-
-Admins can export evidence as:
-- **JSON**: Full structured data (for auditing)
-- **CSV**: Spreadsheet format (for reporting)
-
-**Note**: Exports are generated on-demand and are not stored by FirstTry.
-
-### Policy Configuration
-
-Admins can define what "compliant" means:
-- Workflow requirements
-- Issue metadata requirements
-- Naming conventions
-
----
+A Jira administrator can download the stored record as a ZIP of report files from the gadget. Exports are generated on demand; the app stores a small metadata record of each export.
 
 ## Troubleshooting
 
-### "No data available"
+| Problem | What to do |
+|---------|-----------|
+| Run Access Review or export is not offered, or is refused | The action requires Jira administrator permission, checked on the server. |
+| The gadget shows an error | Reload the dashboard. If it persists, contact *general contact channel being set up* with the time and what you saw. |
 
-**Cause**: FirstTry is still collecting initial evidence.  
-**Solution**: Wait 5-10 minutes, then refresh. Check "Evidence Age" to see when last update occurred.
+## What the app does not do
 
-### "Storage quota exceeded"
+- No scheduled collection that reaches the gadget; no drift detection.
+- No reading of issues, comments, attachments, workflows or permission schemes.
+- No deletion of stored data. What happens to the app's storage on uninstall is a Forge platform behaviour that this repository has not verified; see `UNINSTALL.md`.
 
-**Cause**: Jira Forge storage limit reached.  
-**Solution**: Contact `contact.us@opsiq.solutions`. FirstTry completes 90-day cleanup daily, so this is rare.
+## Contact
 
-### "Rate limit reached"
-
-**Cause**: FirstTry exceeded Jira API rate limits.  
-**Solution**: Automatic exponential backoff applied. Wait 15-30 minutes, then retry.
-
----
-
-## Data Privacy
-
-FirstTry accesses only:
-- Project metadata (names, keys)
-- Issue metadata (IDs, keys, created/updated dates, assignee ID, status)
-- Workflow definitions
-- Field schema
-
-FirstTry **does NOT** access:
-- Issue descriptions or comments
-- User email addresses
-- Custom field values
-- Attachments
-
----
-
-## Performance Impact
-
-FirstTry has **minimal performance impact**:
-- Scheduled pipelines run off-peak (configurable)
-- API calls use pagination (no large data transfers)
-- Evidence stored in Forge storage (Atlassian-managed)
-- Uninstall removes all data within 90 days
-
----
-
-## Support
-
-**Issues or Questions?**  
-Email: `contact.us@opsiq.solutions`  
-Response Target: 24 hours
-
-**Support & Contact**:  
-Email: contact.us@opsiq.solutions for feature feedback
-
----
-
-## Scopes & Permissions
-
-### Scopes Required
-
-| Scope | Access | Why Needed |
-|-------|--------|-----------|
-| `read:jira-work` | Read project/issue metadata | Governance evidence collection |
-| `storage:app` | Store app data securely | Evidence persistence (encrypted) |
-
-### Jira Permissions
-
-- **Install**: Jira admin permission required
-- **View Dashboard**: Dashboard is visible to admins only
-- **Download Evidence**: Admin permission required
-
----
-
-## Uninstalling
-
-1. Go to Jira Settings > Apps > Manage Apps
-2. Find "FirstTry - Audit Evidence Snapshot for Jira"
-3. Click "Uninstall"
-4. Confirm
-
-**Data**: All FirstTry data (evidence, configs) is deleted within 90 days of uninstall.
-
----
-
-**Version**: 2.14.0  
-**Last Updated**: 2026-01-10
-
+Email: *general contact channel being set up*

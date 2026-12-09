@@ -18,7 +18,7 @@
  */
 
 import { resolveTenantKeyOrNull } from "../security/resolveTenantKey";
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import {
   classifyError,
   generateTraceIdStable,
@@ -82,7 +82,7 @@ export async function getSnapshotVariant_resolver(req: any): Promise<SnapshotVar
     // Safe tenant resolution (non-throwing)
     let tenantPresent = false;
     try {
-      const tenantInfo = resolveTenantKeyOrNull(req.context || req);
+      const tenantInfo = resolveTenantKeyOrNull(req?.context);
       if (tenantInfo) {
         tenantPresent = true;
         console.log(`[getSnapshotVariant] Tenant resolved: ${tenantInfo.tenantKeyHash}`);
@@ -92,12 +92,23 @@ export async function getSnapshotVariant_resolver(req: any): Promise<SnapshotVar
       console.log(`[getSnapshotVariant] Tenant resolution failed (safe to continue)`);
     }
 
+    // FAIL CLOSED: without a valid Forge installation context no tenant storage is read.
+    if (!tenantPresent) {
+      return {
+        ok: false,
+        status: "ERROR",
+        variant: variant as "latest" | "seed",
+        error: { code: "TENANT_CONTEXT_MISSING", message: "Installation context is missing" },
+        meta: { ui_req_id: uiReqId || "(none)", backend_build_sha: FT_BUILD_SHA, now_iso },
+      } as any;
+    }
+
     // Determine storage key based on variant
     const storageKey = variant === "seed" ? "ft:snapshot:seed:v1" : "ft:snapshot:last:v1";
 
     let snapshotData: any = null;
     try {
-      snapshotData = await storage.get(storageKey);
+      snapshotData = await kvs.get(storageKey);
     } catch (storageErr) {
       // Storage access failed - return NO_DATA (not an error)
       console.log(`[getSnapshotVariant] Storage read failed for key '${storageKey}': ${storageErr instanceof Error ? storageErr.message : String(storageErr)}`);

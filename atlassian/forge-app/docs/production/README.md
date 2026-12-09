@@ -1,5 +1,7 @@
 # Production Readiness Deliverables Index
 
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
 **Audit Completion Date**: 2026-02-24 12:50 UTC  
 **Repository**: atlassian/forge-app  
 **Commit**: 246ca077ba9d3ece99f7dd4b471f339d26390a9c  
@@ -108,7 +110,8 @@ The verifier:
   - Current status: 5 PASS, 2 PARTIAL, 1 NOT PROVEN, 1 BLOCKER
   - Overall verdict: Not production ready (2 blockers need resolution)
 
-  - Critical path to production readiness
+### Audit Summary
+- AUDIT_SUMMARY.md: not present in this repository (link removed)
   - Timeline: 2-3 hours to PASS all criteria
 
 ### Technical Proofs
@@ -138,7 +141,7 @@ Current verdicts:
 - Section 3 (Data Retention): ✅ PASS - Storage redaction enforced
 - Section 4 (Fail-Closed): ✅ PASS - GAPS A-F all sealed
 - Section 5 (Tenant Isolation): ✅ PASS - Tests passing
-- Section 6 (Support SLA): ✅ PASS - contact.us@opsiq.solutions verified
+- Section 6 (Support SLA): ✅ PASS - *general contact channel being set up* verified
 - Section 7 (Threat Model): 🟡 NOT PROVEN - Implicit in GAP tests
 - Section 8 (API Auth): 🟡 NOT PROVEN - Scopes unknown
 - Section 9 (Rollback): ✅ PASS - Versioning deterministic
@@ -268,7 +271,7 @@ PROD_READY_VERDICT.txt   Final one-line verdict (FAIL for this audit)
 ## 📝 How to Use These Deliverables
 
 ### For Repository Managers
-1. Review [00_PRODUCTION_READY_INDEX.md](00_PRODUCTION_READY_INDEX.md) - executive index
+1. Review the audit summary (not present in this repository)
 2. Check [00_PRODUCTION_READY_INDEX.md](00_PRODUCTION_READY_INDEX.md) - Track CR status
 3. Run [run_prod_ready_audit.sh](../trust/generated/repo_refs.md) - To re-verify
 

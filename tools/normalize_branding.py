@@ -102,9 +102,26 @@ def normalize_file(filepath, branding, dry_run=False):
     
     return (count, changes)
 
+def verified_contacts(repo_root):
+    """Addresses the owner has verified (docs/CONTACTS_VERIFIED.json); empty unless the owner added entries."""
+    import json
+    allow_file = Path(repo_root) / "docs" / "CONTACTS_VERIFIED.json"
+    if not allow_file.exists():
+        return set()
+    entries = json.loads(allow_file.read_text()).get("verified_contacts", [])
+    return {e["address"].lower() for e in entries if e.get("address")}
+
+
 def main():
     repo_root = Path(__file__).parent.parent
     branding = load_canonical_branding(repo_root)
+    # Never regenerate a contact address into tracked documents unless the owner has verified it.
+    if branding['contact_email'].lower() not in verified_contacts(repo_root):
+        print(
+            f"ERROR: contact_email {branding['contact_email']!r} in docs/VENDOR_FACTS.yml is not in "
+            "docs/CONTACTS_VERIFIED.json; refusing to write an unverified contact address into documents"
+        )
+        sys.exit(1)
     
     print("=== PHASE 4: NORMALIZE BRANDING ===")
     print(f"Product name: {branding['product_name']}")

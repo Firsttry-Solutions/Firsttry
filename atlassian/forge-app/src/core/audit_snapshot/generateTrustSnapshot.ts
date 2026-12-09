@@ -8,7 +8,7 @@
  * - Versions and environment from app constants
  */
 
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import { TrustSnapshot } from './types';
 import { APP_VERSION, APP_ENVIRONMENT } from '../constants';
 import { getTimeline } from '../../phase4/timeline';
@@ -41,15 +41,15 @@ export async function generateTrustSnapshot(cloudId: string, clock: Clock = Syst
   try {
     // Load Phase 1 snapshot
     const phase1Key = `governance:status:snapshot:${cloudId}`;
-    const phase1Snapshot = (await storage.get(phase1Key)) as Phase1Snapshot | null;
+    const phase1Snapshot = (await kvs.get(phase1Key)) as Phase1Snapshot | null;
 
     // Load Phase 2 snapshot (config visibility)
     const phase2Key = `config_visibility:snapshot:${cloudId}`;
-    const phase2Snapshot = (await storage.get(phase2Key)) as Phase2Snapshot | null;
+    const phase2Snapshot = (await kvs.get(phase2Key)) as Phase2Snapshot | null;
 
     // Load Phase 3 snapshot (perf signals)
     const phase3Key = `perf_signals:snapshot:${cloudId}`;
-    const phase3Snapshot = (await storage.get(phase3Key)) as Phase3Snapshot | null;
+    const phase3Snapshot = (await kvs.get(phase3Key)) as Phase3Snapshot | null;
 
     // Load Phase 4 timeline (append-only)
     let phase4Timeline: any = null;
