@@ -6,7 +6,7 @@
    "collectionAsync900s": {
     "status": "COMPLETED",
     "virtualInvocationMs": 5615,
-    "responseBytes": 795,
+    "responseBytes": 790,
     "kvsReads": 10,
     "kvsWrites": 5,
     "bytesRead": 49159,
@@ -27,7 +27,7 @@
    "dashboardRead": {
     "status": "COMPLETED",
     "virtualInvocationMs": 290,
-    "responseBytes": 20620,
+    "responseBytes": 20615,
     "kvsReads": 7,
     "kvsWrites": 0,
     "bytesRead": 55124,
@@ -45,7 +45,7 @@
    "exportPack": {
     "status": "COMPLETED",
     "virtualInvocationMs": 210,
-    "responseBytes": 301038,
+    "responseBytes": 301033,
     "kvsReads": 3,
     "kvsWrites": 0,
     "bytesRead": 99842,
@@ -85,7 +85,7 @@
    "collectionAsync900s": {
     "status": "COMPLETED",
     "virtualInvocationMs": 23169,
-    "responseBytes": 795,
+    "responseBytes": 790,
     "kvsReads": 10,
     "kvsWrites": 5,
     "bytesRead": 42894,
@@ -106,7 +106,7 @@
    "dashboardRead": {
     "status": "COMPLETED",
     "virtualInvocationMs": 290,
-    "responseBytes": 10523,
+    "responseBytes": 10518,
     "kvsReads": 7,
     "kvsWrites": 0,
     "bytesRead": 47899,
@@ -124,7 +124,7 @@
    "exportPack": {
     "status": "COMPLETED",
     "virtualInvocationMs": 210,
-    "responseBytes": 270414,
+    "responseBytes": 270409,
     "kvsReads": 3,
     "kvsWrites": 0,
     "bytesRead": 87073,
@@ -164,7 +164,7 @@
    "collectionAsync900s": {
     "status": "COMPLETED",
     "virtualInvocationMs": 222676,
-    "responseBytes": 392,
+    "responseBytes": 387,
     "kvsReads": 9,
     "kvsWrites": 4,
     "bytesRead": 0,
