@@ -410,6 +410,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/assurance/threatModel.ts`
 
+### src/domain/enterprise/attributionBinding.ts {#attributionbinding-ts}
+
+**Path**: `src/domain/enterprise/attributionBinding.ts`
+
+### src/domain/enterprise/auditorGrants.ts {#auditorgrants-ts}
+
+**Path**: `src/domain/enterprise/auditorGrants.ts`
+
 ### src/domain/enterprise/briefing/authorizer.ts {#authorizer-ts}
 
 **Path**: `src/domain/enterprise/briefing/authorizer.ts`
@@ -457,6 +465,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/campaigns/assignment.ts {#assignment-ts}
 
 **Path**: `src/domain/enterprise/campaigns/assignment.ts`
+
+### src/domain/enterprise/campaigns/attributionView.ts {#attributionview-ts}
+
+**Path**: `src/domain/enterprise/campaigns/attributionView.ts`
 
 ### src/domain/enterprise/campaigns/audit.ts {#audit-ts}
 
@@ -570,6 +582,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/collection/jobStore.ts`
 
+### src/domain/enterprise/collection/monitoringConfigPolicy.ts {#monitoringconfigpolicy-ts}
+
+**Path**: `src/domain/enterprise/collection/monitoringConfigPolicy.ts`
+
+### src/domain/enterprise/collection/monitoringHealth.ts {#monitoringhealth-ts}
+
+**Path**: `src/domain/enterprise/collection/monitoringHealth.ts`
+
 ### src/domain/enterprise/collection/planner.ts {#planner-ts}
 
 **Path**: `src/domain/enterprise/collection/planner.ts`
@@ -585,6 +605,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/collection/queueAdapter.ts {#queueadapter-ts}
 
 **Path**: `src/domain/enterprise/collection/queueAdapter.ts`
+
+### src/domain/enterprise/collection/queuedAuthorisation.ts {#queuedauthorisation-ts}
+
+**Path**: `src/domain/enterprise/collection/queuedAuthorisation.ts`
 
 ### src/domain/enterprise/collection/quotaGovernor.ts {#quotagovernor-ts}
 
@@ -742,6 +766,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/exceptions/ports.ts`
 
+### src/domain/enterprise/exportScope.ts {#exportscope-ts}
+
+**Path**: `src/domain/enterprise/exportScope.ts`
+
 ### src/domain/enterprise/governanceRecord.ts {#governancerecord-ts}
 
 **Path**: `src/domain/enterprise/governanceRecord.ts`
@@ -754,9 +782,21 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/historyPages.ts`
 
+### src/domain/enterprise/identityConsent.ts {#identityconsent-ts}
+
+**Path**: `src/domain/enterprise/identityConsent.ts`
+
 ### src/domain/enterprise/identityErasure.ts {#identityerasure-ts}
 
 **Path**: `src/domain/enterprise/identityErasure.ts`
+
+### src/domain/enterprise/identityRecordClasses.ts {#identityrecordclasses-ts}
+
+**Path**: `src/domain/enterprise/identityRecordClasses.ts`
+
+### src/domain/enterprise/identityTransformation.ts {#identitytransformation-ts}
+
+**Path**: `src/domain/enterprise/identityTransformation.ts`
 
 ### src/domain/enterprise/index.ts {#index-ts}
 
@@ -769,46 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/inventory/disclosure.ts {#disclosure-ts}
 
 **Path**: `src/domain/enterprise/inventory/disclosure.ts`
-
-### src/domain/enterprise/inventory/display.ts {#display-ts}
-
-**Path**: `src/domain/enterprise/inventory/display.ts`
-
-### src/domain/enterprise/inventory/documentation.ts {#documentation-ts}
-
-**Path**: `src/domain/enterprise/inventory/documentation.ts`
-
-### src/domain/enterprise/inventory/health.ts {#health-ts}
-
-**Path**: `src/domain/enterprise/inventory/health.ts`
-
-### src/domain/enterprise/inventory/inventory.ts {#inventory-ts}
-
-**Path**: `src/domain/enterprise/inventory/inventory.ts`
-
-### src/domain/enterprise/inventory/report.ts {#report-ts}
-
-**Path**: `src/domain/enterprise/inventory/report.ts`
-
-### src/domain/enterprise/inventory/sharing.ts {#sharing-ts}
-
-**Path**: `src/domain/enterprise/inventory/sharing.ts`
-
-### src/domain/enterprise/inventory/transfer.ts {#transfer-ts}
-
-**Path**: `src/domain/enterprise/inventory/transfer.ts`
-
-### src/domain/enterprise/inventory/views.ts {#views-ts}
-
-**Path**: `src/domain/enterprise/inventory/views.ts`
-
-### src/domain/enterprise/jobRecord.ts {#jobrecord-ts}
-
-**Path**: `src/domain/enterprise/jobRecord.ts`
-
-### src/domain/enterprise/kvPort.ts {#kvport-ts}
-
-**Path**: `src/domain/enterprise/kvPort.ts`
 
 
 ## Test Files

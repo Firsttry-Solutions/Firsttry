@@ -1,5 +1,13 @@
 # Collection and deletion lock: behaviour and recovery
 
+**Version**: 4.4.2  
+**Owner**: FirstTry  
+**Last Updated**: 2026-12-08  
+**Review Cycle**: On change  
+**Doc ID**: FT-OPS-012  
+
+---
+
 Internal operations note for the proposed upgrade. It is not a statement about released version 2.2.0, which has no collection, storage or deletion.
 
 ## Behaviour
