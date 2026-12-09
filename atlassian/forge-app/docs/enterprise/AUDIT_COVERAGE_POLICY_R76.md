@@ -64,6 +64,8 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_writeRestoreFieldApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_APPROVAL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_writeRestoreFieldExecute_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_EXECUTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
 | `ft_writeRestoreFieldCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_writeRestoreFieldEnable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_SWITCH_ON | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_writeRestoreFieldDisable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_SWITCH_OFF | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorRevoke_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_REVOKED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorScopeReduce_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_SCOPE_REDUCED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_exportOpen_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_EXPORT_OPENED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |

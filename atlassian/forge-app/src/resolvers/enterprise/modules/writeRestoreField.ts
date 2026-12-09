@@ -6,8 +6,8 @@
  */
 import { isSameActor } from '../../../domain/enterprise/actorRef';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
-import { approveRestore, cancelRestore, executeRestore, getRestore, proposeRestore, type Refusal, type Result } from '../../../domain/enterprise/writes/restoreField';
-import { WRITE_RESOLVER_LAPSE_CLASS, type WriteContext } from '../../../domain/enterprise/writes/writePort';
+import { EFFECTS_HASH, RESTORE_EFFECTS, SCOPES_REQUIRED, WRITE_DISCLOSURE, approveRestore, cancelRestore, executeRestore, getRestore, proposeRestore, type Refusal, type Result } from '../../../domain/enterprise/writes/restoreField';
+import { WRITE_FLAG_RESTORE_FIELD, WRITE_RESOLVER_LAPSE_CLASS, MAX_ITEMS_PER_DAY, MAX_ITEMS_PER_EXECUTION, writeFlagEnabled, type WriteContext } from '../../../domain/enterprise/writes/writePort';
 
 type Json = Record<string, unknown>;
 const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
@@ -37,6 +37,14 @@ const depsOf = (w: NonNullable<EnterpriseCall['deps']['writeRestore']>, call: En
 });
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
+const switchHandler = (enable: boolean): EnterpriseHandler => async (request, call) => {
+  const w = call.deps.writeRestore; if (!w) return bad(call, 'ENTERPRISE_ADAPTER_NOT_WIRED');
+  if (Object.keys(payloadOf(request)).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+  const ctx = contextOf(call); if (!ctx) return bad(call, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
+  if (!writeFlagEnabled(call.deps.flagEnv?.() ?? {}, WRITE_FLAG_RESTORE_FIELD)) return bad(call, 'WRITE_DISABLED');   // the deployment flag is the outer gate; the switch cannot override it
+  return { ok: true as const, generatedAtUtc: at(call), data: { switchOn: await w.setSwitch(enable) } };
+};
+
 export const writeRestoreFieldModule: EnterpriseResolverModule = {
   name: 'write-restore-field',
   resolvers: {
@@ -47,7 +55,16 @@ export const writeRestoreFieldModule: EnterpriseResolverModule = {
       return executeRestore(depsOf(w, c), ctx, { changeId: str(p.changeId), ...(p.mode === 'EXECUTE' || p.mode === 'DRY_RUN' ? { mode: p.mode } : p.mode === undefined ? {} : { mode: 'INVALID' as never }), ...(cf ? { confirm: { planHash: str(cf.planHash), effectsHash: str(cf.effectsHash), actions: Array.isArray(cf.actions) ? (cf.actions as unknown[]).map(String) : [], itemCount: typeof cf.itemCount === 'number' ? cf.itemCount : -1 } } : {}) });
     }),
     ft_writeRestoreFieldCancel_v1: run(['changeId'], (p, ctx, w, c) => cancelRestore(depsOf(w, c), ctx, { changeId: str(p.changeId) })),
-    ft_writeRestoreFieldGet_v1: run(['changeId'], (p, ctx, w, c) => getRestore(depsOf(w, c), ctx, { changeId: str(p.changeId) })),
+    // Without a changeId: the capability STATUS (flag, installation switch, the effects list the operator must acknowledge). With one: the stored change.
+    ft_writeRestoreFieldGet_v1: async (request, call) => {
+      const w = call.deps.writeRestore; if (!w) return bad(call, 'ENTERPRISE_ADAPTER_NOT_WIRED');
+      if (payloadOf(request).changeId !== undefined) return run(['changeId'], (p, ctx, w2, c) => getRestore(depsOf(w2, c), ctx, { changeId: str(p.changeId) }))(request, call);
+      if (Object.keys(payloadOf(request)).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+      const flagOn = writeFlagEnabled(call.deps.flagEnv?.() ?? {}, WRITE_FLAG_RESTORE_FIELD); const switchOn = flagOn ? await w.killSwitchAllows() : false;
+      return { ok: true as const, generatedAtUtc: at(call), data: { status: !flagOn ? 'DISABLED_BY_DEPLOYMENT' : !switchOn ? 'SWITCHED_OFF' : 'AVAILABLE', flagEnabled: flagOn, switchOn, effects: RESTORE_EFFECTS, effectsHash: EFFECTS_HASH, scopes: SCOPES_REQUIRED, disclosure: WRITE_DISCLOSURE, caps: { perExecution: MAX_ITEMS_PER_EXECUTION, perDay: MAX_ITEMS_PER_DAY }, statement: 'Restoring a trashed field is a change to your Jira configuration. It is not a backup and not an undo; its effects on access are partly UNKNOWN (listed). Nothing happens unless two different administrators approve and the approver confirms.' } };
+    },
+    ft_writeRestoreFieldEnable_v1: switchHandler(true),
+    ft_writeRestoreFieldDisable_v1: switchHandler(false),
   },
   separation: {
     // Central rule for APPROVE: the approver must differ from the recorded proposer; anything unreadable is UNKNOWN (refused). The workflow enforces the same rule again on the stored record.
@@ -62,6 +79,8 @@ export const writeRestoreFieldModule: EnterpriseResolverModule = {
     ft_writeRestoreFieldPropose_v1: { class: 'ADMIN_LICENSED', capability: 'MANAGE_REMEDIATION' },
     ft_writeRestoreFieldApprove_v1: { class: 'ADMIN_LICENSED', capability: 'APPROVE' },
     ft_writeRestoreFieldExecute_v1: { class: 'ADMIN_LICENSED', capability: 'MANAGE_REMEDIATION' },
+    ft_writeRestoreFieldEnable_v1: { class: 'ADMIN_LICENSED', capability: 'MANAGE_REMEDIATION' },
+    ft_writeRestoreFieldDisable_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
     ft_writeRestoreFieldCancel_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
     ft_writeRestoreFieldGet_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
   },

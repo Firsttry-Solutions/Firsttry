@@ -12,6 +12,7 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   ft_identityConsentSet_v1: 'IDENTITY_CONSENT_CHANGED', ft_privacyEraseConfirm_v1: 'IDENTITY_ERASURE_REQUESTED', ft_privacyFreeText_v1: 'FREE_TEXT_REDACTION_REQUESTED', ft_storageDeleteRuns_v1: 'EVIDENCE_DELETION_REQUESTED',
   // R77 WRITE C2 (default OFF, not wired): every state-changing step of the governed field restore; the workflow additionally appends its own per-step events (WRITE_RESTORE_FIELD_*)
   ft_writeRestoreFieldPropose_v1: 'WRITE_RESTORE_PLAN_REQUESTED', ft_writeRestoreFieldApprove_v1: 'WRITE_RESTORE_APPROVAL_REQUESTED', ft_writeRestoreFieldExecute_v1: 'WRITE_RESTORE_EXECUTION_REQUESTED', ft_writeRestoreFieldCancel_v1: 'WRITE_RESTORE_CANCEL_REQUESTED',
+  ft_writeRestoreFieldEnable_v1: 'WRITE_RESTORE_SWITCH_ON', ft_writeRestoreFieldDisable_v1: 'WRITE_RESTORE_SWITCH_OFF',
   // R76 AUDIT3: the remaining privileged mutations and exports of the coverage policy (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md)
   ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',
   ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED',

@@ -61,6 +61,8 @@ export const WRITE_RESOLVER_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClas
   ft_writeRestoreFieldPropose_v1: 'NEW_PAID_WORK',        // starts something new
   ft_writeRestoreFieldApprove_v1: 'CONTINUE_AUTHORISED_WORK',   // closing work already in flight (the stale window may finish an approval; a lapse may not)
   ft_writeRestoreFieldExecute_v1: 'NEW_PAID_WORK',        // a Jira write is NEW paid work even for an approved plan: never allowed in the stale window
+  ft_writeRestoreFieldEnable_v1: 'NEW_PAID_WORK',         // switching the capability ON for the installation starts something new
+  ft_writeRestoreFieldDisable_v1: 'FREE_FLOOR',           // the kill switch works in every licence state
   ft_writeRestoreFieldCancel_v1: 'FREE_FLOOR',            // reducing activity works in every licence state
   ft_writeRestoreFieldGet_v1: 'EVIDENCE_ACCESS',          // reads the stored record
 });

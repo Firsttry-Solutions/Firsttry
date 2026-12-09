@@ -340,7 +340,7 @@
       },
       {
         "name": "write-restore-field",
-        "keyCount": 5
+        "keyCount": 7
       },
       {
         "name": "remediation",
@@ -379,7 +379,7 @@
         "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 120,
+    "enterpriseKeyCount": 122,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -555,7 +555,14 @@
       "ft_setCollectionFlags_v1",
       "ft_setVerificationPolicy_v1",
       "ft_startCollectionJob_v1",
-      "ft_submitVerification_v1"
+      "ft_submitVerification_v1",
+      "ft_writeRestoreFieldApprove_v1",
+      "ft_writeRestoreFieldCancel_v1",
+      "ft_writeRestoreFieldDisable_v1",
+      "ft_writeRestoreFieldEnable_v1",
+      "ft_writeRestoreFieldExecute_v1",
+      "ft_writeRestoreFieldGet_v1",
+      "ft_writeRestoreFieldPropose_v1"
     ],
     "gadgetUncalledEnterpriseKeys": [
       "ft_campAdvanceRecurrence_v1",
@@ -571,12 +578,7 @@
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
       "ft_storageRunRetention_v1",
-      "ft_verifyInventoryDocument_v1",
-      "ft_writeRestoreFieldApprove_v1",
-      "ft_writeRestoreFieldCancel_v1",
-      "ft_writeRestoreFieldExecute_v1",
-      "ft_writeRestoreFieldGet_v1",
-      "ft_writeRestoreFieldPropose_v1"
+      "ft_verifyInventoryDocument_v1"
     ],
     "manifestFunctions": [
       {
@@ -602,7 +604,7 @@
       "srcDomainFiles": 203,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 469,
+    "bundleSize": 470,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -642,15 +644,15 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 8,
+        "CUSTOMER_FACING": 7,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
-        "PRIVILEGED_ADMIN": 7
+        "PRIVILEGED_ADMIN": 3
       },
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 14
+        "WORKFLOW_PENDING": 9
       }
     }
   },
