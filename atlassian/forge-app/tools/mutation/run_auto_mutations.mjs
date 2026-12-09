@@ -11,7 +11,7 @@
  * (type-level mutants in vitest still load, so INVALID is rare). Output: per-file killed/survived counts and the surviving mutants (line, before, after) as JSON.
  * Selection is deterministic: sites are numbered in file order and sampled evenly down to --max.
  */
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdtempSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,10 @@ import { tmpdir } from 'node:os';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const files = (opt('--files', '')).split(',').filter(Boolean); const MAX = Number(opt('--max', '40')); const OUT = opt('--report', null); const ONLY = opt('--only-line', null);
+const JSONL = opt('--jsonl', null); const WORKERS = opt('--workers', '2');
+const doneFiles = new Set(); // resumable: files with a file_done record in the JSONL are skipped
+if (JSONL && existsSync(JSONL)) for (const ln of readFileSync(JSONL, 'utf8').split('\n')) { if (!ln.trim()) continue; try { const r = JSON.parse(ln); if (r.type === 'file_done') doneFiles.add(r.file); } catch { /* torn last line from a crash: ignored */ } }
+const emit = (o) => { if (JSONL) appendFileSync(JSONL, JSON.stringify(o) + '\n'); };
 const sh = (c, a, o = {}) => spawnSync(c, a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, ...o });
 if (sh('git', ['status', '--porcelain', '--untracked-files=no']).stdout.trim()) { console.error('tracked tree is dirty'); process.exit(2); }
 
@@ -40,7 +44,7 @@ function sites(src) {
 const sample = (a, n) => (a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.floor((i * a.length) / n)]));
 function vitest(tests) {
   const dir = mkdtempSync(join(tmpdir(), 'amut-')); const out = join(dir, 'r.json');
-  sh('node', ['node_modules/vitest/vitest.mjs', 'run', ...tests, '--config', 'vitest.config.mjs', '--testTimeout=60000', '--hookTimeout=60000', '--reporter=json', `--outputFile=${out}`]);
+  sh('node', ['node_modules/vitest/vitest.mjs', 'run', ...tests, '--config', 'vitest.config.mjs', '--testTimeout=60000', '--hookTimeout=60000', '--reporter=json', `--maxWorkers=${WORKERS}`, `--outputFile=${out}`]);
   let j = null; try { j = JSON.parse(readFileSync(out, 'utf8')); } catch { /* none */ } rmSync(dir, { recursive: true, force: true });
   return j ? { total: j.numTotalTests, failed: j.numFailedTests + j.numFailedTestSuites } : { total: 0, failed: 0 };
 }
@@ -50,9 +54,10 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { restore(); process.
 
 const report = {};
 for (const f of files) {
+  if (doneFiles.has(f)) { console.log(f, 'SKIPPED_ALREADY_DONE'); continue; }
   const path = join(ROOT, f); const orig = readFileSync(path, 'utf8'); const tests = focusOf(f);
-  if (tests.length === 0) { report[f] = { focusTests: [], error: 'NO_FOCUS_TESTS' }; continue; }
-  const base = vitest(tests); if (base.failed > 0 || base.total === 0) { report[f] = { focusTests: tests, error: `BASELINE_NOT_GREEN failed=${base.failed} total=${base.total}` }; continue; }
+  if (tests.length === 0) { report[f] = { focusTests: [], error: 'NO_FOCUS_TESTS' }; emit({ type: 'file_error', file: f, error: 'NO_FOCUS_TESTS' }); continue; }
+  const base = vitest(tests); if (base.failed > 0 || base.total === 0) { report[f] = { focusTests: tests, error: `BASELINE_NOT_GREEN failed=${base.failed} total=${base.total}` }; emit({ type: 'file_error', file: f, error: report[f].error }); continue; }
   const all = sites(orig); const pick = ONLY ? all.filter((s) => String(s.line) === ONLY) : sample(all, MAX);
   const rec = { focusTests: tests, sites: all.length, tried: 0, killed: 0, survived: 0, invalid: 0, survivors: [] };
   const lines = orig.split('\n');
@@ -61,9 +66,10 @@ for (const f of files) {
     current = { path, orig }; writeFileSync(path, text);
     let r; try { r = vitest(tests); } finally { restore(); }
     rec.tried++;
-    if (r.total === 0) rec.invalid++; else if (r.failed > 0) rec.killed++; else { rec.survived++; rec.survivors.push({ line: s.line, before: s.before, after: s.rep, code: l.trim().slice(0, 140) }); }
+    const mut = { type: 'mutant', file: f, line: s.line, operator: `${s.before} -> ${s.rep}`, before: l.trim(), after: mutated.trim(), tests, vitestTotal: r.total, vitestFailed: r.failed };
+    if (r.total === 0) { rec.invalid++; emit({ ...mut, status: 'INVALID' }); } else if (r.failed > 0) { rec.killed++; emit({ ...mut, status: 'KILLED' }); } else { emit({ ...mut, status: 'SURVIVED' }); rec.survived++; rec.survivors.push({ line: s.line, before: s.before, after: s.rep, code: l.trim().slice(0, 140) }); }
   }
-  report[f] = rec; console.log(f, JSON.stringify({ tried: rec.tried, killed: rec.killed, survived: rec.survived, invalid: rec.invalid, sites: rec.sites, tests: tests.length }));
+  report[f] = rec; emit({ type: 'file_done', file: f, tried: rec.tried, killed: rec.killed, survived: rec.survived, invalid: rec.invalid, sites: rec.sites, tests: tests.length }); console.log(f, JSON.stringify({ tried: rec.tried, killed: rec.killed, survived: rec.survived, invalid: rec.invalid, sites: rec.sites, tests: tests.length }));
 }
 if (sh('git', ['diff', '--quiet']).status !== 0) { console.error('WORKING TREE DIRTY AFTER RUN'); process.exit(3); }
 if (OUT) writeFileSync(OUT, JSON.stringify(report, null, 1));
