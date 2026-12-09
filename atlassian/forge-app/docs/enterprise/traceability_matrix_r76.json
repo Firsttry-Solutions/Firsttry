@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "d578aef21542db11fe052f9c4a767cd9b38642ae",
+  "asOfSha": "eb4dabeee3606f15e7ffd942cd0d9fc079749519",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -113,9 +113,13 @@
       {
         "name": "roleadmin",
         "keyCount": 1
+      },
+      {
+        "name": "audit-retention",
+        "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 109,
+    "enterpriseKeyCount": 110,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -193,6 +197,7 @@
     "gadgetInvokedEnterpriseKeys": [
       "ft_acceptPolicyUpgrade_v1",
       "ft_assignRole_v1",
+      "ft_auditRetention_v1",
       "ft_auditorAudit_v1",
       "ft_auditorDecisions_v1",
       "ft_auditorExportOpen_v1",
@@ -324,10 +329,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 189,
+      "srcDomainFiles": 194,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 438,
+    "bundleSize": 450,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
