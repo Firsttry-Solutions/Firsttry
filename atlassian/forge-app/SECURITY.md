@@ -14,7 +14,7 @@
 - **Data read**: the access review reads user accounts (including display name and email address, held in memory during the scan), membership of the group `jira-administrators`, and project metadata. The stored record keeps counts, account IDs of administrators-group members, and up to 10 "public" project keys.
 - **External network**: the manifest declares no external permissions and no `remote` module. The reachable code has no HTTP client for external hosts.
 - **Storage**: records are kept in the app's Forge storage (`storage:app`). Encryption at rest and tenant isolation of that storage are provided by the Atlassian Forge platform and are not verified by this repository.
-- **Scheduled functions**: the daily drift function records a failed run and reads no Jira data; the weekly snapshot function is off unless an administrator enables it through a resolver call and runs without a user context. Neither implements any retention or deletion.
+- **Scheduled functions**: the manifest declares one hourly trigger (`ft-collection-pump`), which does nothing unless an administrator switched scheduled collection on (default off) and the installation is licensed. The earlier daily drift and weekly snapshot triggers are not declared. No scheduled function implements retention or deletion.
 
 ## What the app does not do
 
