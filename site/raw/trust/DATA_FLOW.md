@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-009  
 
@@ -36,7 +36,7 @@ The app declares three scopes: `read:jira-user`, `read:jira-work` and `storage:a
 Stored in Forge KVS in the customer's installation, in the data-residency location of the host Jira site:
 
 - Snapshot: counts by account type, project keys and names, group and role names, findings
-- Tamper-evident SHA-256 hash chain entries
+- SHA-256 hash chain entries (content digests stored by the app; not a signature)
 - History index (at most 100 entries)
 - Export history
 - Deletion job progress
@@ -68,7 +68,7 @@ Each installation of the app has its own Forge storage. Isolation between sites 
 
 ## Deletion
 
-A Jira administrator can delete all stored evidence in the app (typed DELETE confirmation, oldest-first stages for large histories). Expired records are refused on read and removed by Atlassian asynchronously. After uninstall, Atlassian keeps soft-deleted copies under its own retention policy, documented as 28 days. See [Uninstall and Deletion](UNINSTALL_DELETION.md).
+In release 3.0.0 a Jira administrator can use the in-app delete tool to remove the stored evidence snapshots and integrity chain records (typed DELETE confirmation, oldest-first stages for large histories). In release 3.0.0 the delete tool does not remove every record the app stores: some operational and derived records (for example status snapshots, trust snapshot records, the installation identifier and first-snapshot metadata) can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. Release 2.2.0 does not collect audit evidence and does not include the delete tool. Expired records are refused on read and removed by Atlassian asynchronously. After uninstall, Atlassian keeps soft-deleted copies under its own retention policy, documented as 28 days. See [Uninstall and Deletion](UNINSTALL_DELETION.md).
 
 ---
 

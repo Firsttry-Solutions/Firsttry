@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-017  
 
@@ -12,7 +12,7 @@ This document describes release 3.0.0, which was published on the Atlassian Mark
 
 ## Purpose
 
-Each evidence snapshot is registered in an append-only, tamper-evident SHA-256 hash chain that is stored in the customer's Forge storage. A change to a registered snapshot, or a missing or reordered entry, is detectable because later entries commit to earlier ones.
+Each evidence snapshot is registered in an append-only SHA-256 hash chain that is stored in the customer's Forge storage. Each entry commits to the entry before it, so a verifier that recomputes the chain can find a changed snapshot payload, or a missing or reordered entry, within the retained range. The chain is stored by the app together with the data it covers; it is a content digest chain, not a signature and not proof against a person able to rewrite the app's storage.
 
 ---
 
@@ -46,9 +46,15 @@ Every chain entry is its own record with the same 90-day time-to-live as the sna
 
 ---
 
+## Dashboard "Integrity hash" in release 3.0.0
+
+The "Integrity hash" value shown on the dashboard in release 3.0.0 is a SHA-256 content digest computed by the app. It covers only the snapshot identifier, the creation time, the schema version and a subset of the nested data; a change inside other nested data does not change the value. It is not tamper-evidence and not a signature. It is computed on each request and is not compared with a stored value. The evidence pack manifest (SHA-256 of every file) and the hash chain described above are separate mechanisms; a correction to the dashboard value is in preparation and is not released.
+
+---
+
 ## What the chain does and does not show
 
-The chain shows that registered snapshots were not changed and that no registered snapshot was silently removed or reordered within the retained range. It does not prove who created an entry, and it does not prove that the Jira data matched the snapshot at any time other than at collection. A person with write access to the app's storage could rebuild a consistent chain; the chain is tamper-evident, not tamper-proof.
+The chain shows that registered snapshots were not changed and that no registered snapshot was silently removed or reordered within the retained range. It does not prove who created an entry, and it does not prove that the Jira data matched the snapshot at any time other than at collection. A person with write access to the app's storage could rebuild a consistent chain; the chain is a digest chain, not a signature and not tamper-proof.
 
 ---
 

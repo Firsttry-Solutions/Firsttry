@@ -202,7 +202,7 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Procurement</span> <span>/</span> <span class="bc-current">Security Questionnaire</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-05</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-PROC-002</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-09</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-PROC-002</code></span></span></div>
           <h1>Security Questionnaire Master</h1>
 <hr>
 <h2 id="how-to-use">How to Use<a href="#how-to-use" class="anchor-link" aria-label="Link to section: How to Use">&#182;</a></h2>
@@ -226,14 +226,14 @@
 <p><strong>Q: How is data encrypted?</strong><br>A: Encryption in transit and at rest is provided by the Atlassian platform. The app does not manage keys. See <a href="../trust/forge-platform-dependency.html">FORGE_PLATFORM_DEPENDENCY.md</a>.</p>
 <p><strong>Q: Where is data stored?</strong><br>A: In the customer&#39;s Atlassian-hosted Forge storage, in the data-residency location of the host Jira site. FirstTry Solutions has no copy and no access path outside the customer&#39;s installation.</p>
 <p><strong>Q: How long is data retained?</strong><br>A: Snapshots, integrity chain entries and the history index have a 90-day time-to-live that is not configurable. Expired records are refused on read before Atlassian physically deletes them (documented up to 48 hours). The deletion-confirmation record is stored for 10 minutes. See <a href="../trust/uninstall-deletion.html">UNINSTALL_DELETION.md</a>.</p>
-<p><strong>Q: Can the customer delete the data?</strong><br>A: Yes. A Jira administrator can delete all stored evidence in the app (typed DELETE confirmation). Evidence packs already downloaded are not affected. See <a href="../trust/uninstall-deletion.html">UNINSTALL_DELETION.md</a>.</p>
+<p><strong>Q: Can the customer delete the data?</strong><br>A: In part. In release 3.0.0 a Jira administrator can use the in-app delete tool (typed DELETE confirmation) to remove the stored evidence snapshots and integrity chain records. The tool does not remove every record the app stores: some operational and derived records can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. Release 2.2.0 does not include the delete tool. Evidence packs already downloaded are not affected. See <a href="../trust/uninstall-deletion.html">UNINSTALL_DELETION.md</a>.</p>
 <p><strong>Q: What happens when the app is uninstalled?</strong><br>A: Atlassian removes the app&#39;s storage and keeps soft-deleted copies under its own retention policy, documented as 28 days after uninstall. The app cannot shorten this. See <a href="../trust/uninstall-deletion.html">UNINSTALL_DELETION.md</a>.</p>
 <p><strong>Q: Does the app use data for AI training or analytics?</strong><br>A: <strong>No</strong>. FirstTry Solutions does not receive the data, and the app has no analytics. See <a href="../trust/data-classification-pii.html">DATA_CLASSIFICATION_AND_PII.md</a>.</p>
 <hr>
 <h2 id="compliance-and-standards">Compliance and Standards<a href="#compliance-and-standards" class="anchor-link" aria-label="Link to section: Compliance and Standards">&#182;</a></h2>
 <p><strong>Q: Which frameworks does the documentation map to?</strong><br>A: SOC2, ISO27k and CAIQ v4 (mapping only; no certifications or responses). See <a href="./control-mapping-matrix.html">CONTROL_MAPPING_MATRIX.md</a>.</p>
 <p><strong>Q: Is there a data processing agreement?</strong><br>A: Yes. See <a href="../dpa/index.html">DATA_PROCESSING_ADDENDUM.md</a>. The text should be reviewed by qualified legal counsel before reliance.</p>
-<p><strong>Q: How are data subject requests handled?</strong><br>A: A Jira administrator controls the data and can delete it in the app. Requests can also be sent to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>. See <a href="../privacy/index.html">PRIVACY_POLICY.md</a>.</p>
+<p><strong>Q: How are data subject requests handled?</strong><br>A: A Jira administrator controls the data and can use the in-app delete tool for the evidence snapshots (with the limits stated in Uninstall and Deletion). Requests can also be sent to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>. See <a href="../privacy/index.html">PRIVACY_POLICY.md</a>.</p>
 <p><strong>Q: What is the data residency policy?</strong><br>A: Data stays in the data-residency location of the host Jira site; the app does not override it. See <a href="../trust/forge-platform-dependency.html">FORGE_PLATFORM_DEPENDENCY.md</a>.</p>
 <hr>
 <h2 id="supply-chain-and-dependencies">Supply Chain and Dependencies<a href="#supply-chain-and-dependencies" class="anchor-link" aria-label="Link to section: Supply Chain and Dependencies">&#182;</a></h2>
@@ -273,7 +273,7 @@
     <dt>Doc ID</dt><dd><code>FT-PROC-002</code></dd>
     <dt>Version</dt><dd>5.0.0</dd>
     <dt>Owner</dt><dd>FirstTry Solutions</dd>
-    <dt>Last Updated</dt><dd>2026-12-05</dd>
+    <dt>Last Updated</dt><dd>2026-12-09</dd>
     <dt>Review Cycle</dt><dd>Annual</dd>
   </dl>
   <div class="meta-actions">

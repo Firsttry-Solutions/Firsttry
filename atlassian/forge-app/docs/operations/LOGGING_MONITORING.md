@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual
 **Doc ID**: FT-OPS-010  
 
@@ -18,7 +18,7 @@ The app writes logs on the Atlassian Forge platform. The hosted logs contain no 
 
 ## 2. Evidence integrity record
 
-Each snapshot is registered in a tamper-evident SHA-256 hash chain in the customer's Forge storage. The chain is described in the [Ledger Crypto Spec](../trust/LEDGER_CRYPTO_SPEC.md). Chain entries, snapshots and the history index carry a 90-day time-to-live.
+Each snapshot is registered in a SHA-256 hash chain (content digests stored by the app; not a signature) in the customer's Forge storage. The chain is described in the [Ledger Crypto Spec](../trust/LEDGER_CRYPTO_SPEC.md). Chain entries, snapshots and the history index carry a 90-day time-to-live.
 
 ---
 

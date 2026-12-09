@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-010  
 
@@ -58,7 +58,7 @@ Data is used only to produce evidence for the Jira administrators of the custome
 
 ## Deletion
 
-- A Jira administrator can review and delete all stored evidence in the app by typing DELETE. Large histories are deleted in stages, oldest first.
+- In release 3.0.0 a Jira administrator can use the in-app delete tool (typed DELETE confirmation) to remove the stored evidence snapshots and integrity chain records. Large histories are deleted in stages, oldest first. In release 3.0.0 the delete tool does not remove every record the app stores: some operational and derived records (for example status snapshots, trust snapshot records, the installation identifier and first-snapshot metadata) can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. Release 2.2.0 does not collect audit evidence and does not include the delete tool.
 - Stored evidence expires 90 days after it is written. Expired records are refused on read before the platform physically removes them. Atlassian documents that it removes expired time-to-live data asynchronously, up to 48 hours.
 - After uninstall, Atlassian keeps soft-deleted copies and backups under its own retention policy, documented as 28 days. The app cannot shorten this.
 

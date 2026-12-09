@@ -202,7 +202,7 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Data Flow</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-05</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-009</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v5.0.0</span><span class="dmc-badge" title="Document revision">Rev 5.0.0</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry Solutions</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-09</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">Annual</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-009</code></span></span></div>
           <h1>Data Flow</h1>
 <p>This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).</p>
 <hr>
@@ -255,7 +255,7 @@
 <p>Stored in Forge KVS in the customer&#39;s installation, in the data-residency location of the host Jira site:</p>
 <ul>
 <li>Snapshot: counts by account type, project keys and names, group and role names, findings</li>
-<li>Tamper-evident SHA-256 hash chain entries</li>
+<li>SHA-256 hash chain entries (content digests stored by the app; not a signature)</li>
 <li>History index (at most 100 entries)</li>
 <li>Export history</li>
 <li>Deletion job progress</li>
@@ -277,7 +277,7 @@
 <p>Each installation of the app has its own Forge storage. Isolation between sites is provided by the Atlassian Forge platform. See <a href="./forge-platform-dependency.html">Forge Platform Dependency</a>.</p>
 <hr>
 <h2 id="deletion">Deletion<a href="#deletion" class="anchor-link" aria-label="Link to section: Deletion">&#182;</a></h2>
-<p>A Jira administrator can delete all stored evidence in the app (typed DELETE confirmation, oldest-first stages for large histories). Expired records are refused on read and removed by Atlassian asynchronously. After uninstall, Atlassian keeps soft-deleted copies under its own retention policy, documented as 28 days. See <a href="./uninstall-deletion.html">Uninstall and Deletion</a>.</p>
+<p>In release 3.0.0 a Jira administrator can use the in-app delete tool to remove the stored evidence snapshots and integrity chain records (typed DELETE confirmation, oldest-first stages for large histories). In release 3.0.0 the delete tool does not remove every record the app stores: some operational and derived records (for example status snapshots, trust snapshot records, the installation identifier and first-snapshot metadata) can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. Release 2.2.0 does not collect audit evidence and does not include the delete tool. Expired records are refused on read and removed by Atlassian asynchronously. After uninstall, Atlassian keeps soft-deleted copies under its own retention policy, documented as 28 days. See <a href="./uninstall-deletion.html">Uninstall and Deletion</a>.</p>
 <hr>
 <h2 id="what-is-not-evaluated">What is not evaluated<a href="#what-is-not-evaluated" class="anchor-link" aria-label="Link to section: What is not evaluated">&#182;</a></h2>
 <p>Nested groups, issue-level security, per-user effective access and customer-account affiliation are not evaluated. Findings for team-managed projects are indicative only. Drift and baseline analysis are not part of this release.</p>
@@ -303,7 +303,7 @@
     <dt>Doc ID</dt><dd><code>FT-TRUST-009</code></dd>
     <dt>Version</dt><dd>5.0.0</dd>
     <dt>Owner</dt><dd>FirstTry Solutions</dd>
-    <dt>Last Updated</dt><dd>2026-12-05</dd>
+    <dt>Last Updated</dt><dd>2026-12-09</dd>
     <dt>Review Cycle</dt><dd>Annual</dd>
   </dl>
   <div class="meta-actions">

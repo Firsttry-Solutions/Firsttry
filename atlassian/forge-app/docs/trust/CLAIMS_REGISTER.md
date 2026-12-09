@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Security Team  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Quarterly
 **Doc ID**: FT-TRUST-014  
 
@@ -43,7 +43,7 @@ Claims not in this register that use absolute language fail automated Truth Audi
 | C014 | Customer responsibilities: administrator access, evidence pack handling, retention, deletion, data residency | Shared Responsibility | EVIDENCE | docs/trust/CUSTOMER_RESPONSIBILITIES.md | Document 12 responsibility areas | Operations | 2026-12-05 |
 | C015 | Control mapping to SOC2, ISO27k, CAIQ without certification claim | Compliance | EVIDENCE | docs/procurement/CONTROL_MAPPING_MATRIX.md | RED DISCLAIMER: "Mapped only; no certification claimed" on every page | Compliance | 2026-12-05 |
 | C016 | We are not certified - not SOC2 compliant, not cloud fortified; no penetration test and no CAIQ response is claimed | Compliance | EVIDENCE | docs/procurement/ENTERPRISE_SECURITY_PACK_INDEX.md | Explicit text: "NOT certified, NOT SOC2 compliant, NOT cloud fortified" | Compliance | 2026-12-05 |
-| C017 | Uninstall: Atlassian removes the app storage and keeps soft-deleted copies under its own retention policy (documented as 28 days); a Jira administrator can delete stored evidence in the app; because Atlassian removes expired time-to-live data asynchronously, evidence is not described as automatically deleted | Retention | EVIDENCE | docs/trust/UNINSTALL_DELETION.md | Explain that soft-delete retention after uninstall is controlled by Atlassian and cannot be shortened by the app | Operations | 2026-12-05 |
+| C017 | Uninstall: Atlassian removes the app storage and keeps soft-deleted copies under its own retention policy (documented as 28 days); in release 3.0.0 a Jira administrator can use the in-app delete tool to remove stored evidence snapshots and integrity chain records, and the tool does not remove every record the app stores (see C026); because Atlassian removes expired time-to-live data asynchronously, evidence is not described as automatically deleted | Retention | EVIDENCE | docs/trust/UNINSTALL_DELETION.md | Explain that soft-delete retention after uninstall is controlled by Atlassian and cannot be shortened by the app | Operations | 2026-12-05 |
 | C018 | No PII claim is false - Jira and FirstTry may contain personal data | PII | EVIDENCE | docs/trust/DATA_CLASSIFICATION_AND_PII.md | State that no pii claim is inaccurate; the deletion-confirmation record is pseudonymous personal data | Privacy | 2026-12-05 |
 | C019 | Collection, export and deletion require the Jira global ADMINISTER permission, checked on the server with the invoking user's identity on every call; any error denies | Authorisation | EVIDENCE | docs/trust/SECURITY_OVERVIEW.md | Security page states the server-side check and deny-on-error behaviour | Security | 2026-12-05 |
 | C020 | Evidence pack verification proves integrity, not authorship; the pack is unsigned | Export Integrity | EVIDENCE | docs/trust/EXPORT_SPEC.md | Export spec states what verification does and does not prove | Security | 2026-12-05 |
@@ -52,6 +52,8 @@ Claims not in this register that use absolute language fail automated Truth Audi
 | C023 | Data stays in the customer's Atlassian-hosted Forge storage in the data-residency location of the host Jira site; FirstTry Solutions has no copy and no access path outside the installation | Data Location | EVIDENCE | docs/trust/FORGE_PLATFORM_DEPENDENCY.md | Platform dependency page states the data location | Privacy | 2026-12-05 |
 | C024 | The Data Processing Agreement text should be reviewed by qualified legal counsel before reliance | Legal | EVIDENCE | docs/trust/DATA_PROCESSING_ADDENDUM.md | DPA page carries a visible counsel review notice | Compliance | 2026-12-05 |
 | C025 | The Data Processing Agreement and the Terms of Service bind a customer only where the End User Terms for the installed app version incorporate them; the legal name, legal form, governing law and jurisdiction of the contracting party are not stated in the Trust Center until the Provider-Specific Terms state them | Legal | EVIDENCE | docs/trust/TERMS_OF_SERVICE.md | Both pages state how customers become bound and carry no legal name, legal form, governing law or jurisdiction | Compliance | 2026-12-05 |
+| C026 | Deletion completeness is NOT claimed: in release 3.0.0 the delete tool does not remove every record the app stores, and a correction is in preparation but not released or verified on a live site; release 2.2.0 has no delete tool | Retention | EVIDENCE | docs/trust/UNINSTALL_DELETION.md | Deletion page states the limits and the release it describes | Operations | 2026-12-09 |
+| C027 | Integrity digest scope is NOT overstated: the dashboard Integrity hash in release 3.0.0 does not cover all nested data and is not tamper-evidence or a signature; the hash chain is a content digest chain stored by the app | Export Integrity | EVIDENCE | docs/trust/LEDGER_CRYPTO_SPEC.md | Ledger spec states the scope of the dashboard hash and the limits of the chain | Security | 2026-12-09 |
 
 ---
 
@@ -129,6 +131,7 @@ Claims are reviewed each quarter and whenever a release changes what the app rea
 | 1.0 | 2026-02-26 | Initial Claims Register with 15 claims and banned phrases | Security Team |
 | 5.0.0 | 2026-12-05 | Rewritten for release 3.0.0: personal data, retention, deletion, authorisation, support wording, data location and DPA claims | Security Team |
 | 5.0.1 | 2026-12-05 | Added C025 on how the Terms and DPA bind customers | Security Team |
+| 5.0.2 | 2026-12-09 | Corrected deletion and integrity wording (release 3.0.0 delete tool is bounded; hash chain is a digest chain); added C026 and C027; C017 qualified | Security Team |
 
 ---
 

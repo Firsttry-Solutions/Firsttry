@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual (Interim updates after material security events or platform changes)
 **Doc ID**: FT-TRUST-001  
 
@@ -38,11 +38,11 @@ Account IDs, display names and e-mail addresses are read in memory during a coll
 
 ### Storage and retention
 
-Evidence is stored in Forge key-value storage in the customer's installation, in the data-residency location of the host Jira site. Records carry a 90-day time-to-live that is not configurable, and expired records are refused on read. A Jira administrator can delete all stored evidence in the app.
+Evidence is stored in Forge key-value storage in the customer's installation, in the data-residency location of the host Jira site. Records carry a 90-day time-to-live that is not configurable, and expired records are refused on read. In release 3.0.0 a Jira administrator can use the in-app delete tool to remove the stored evidence snapshots and integrity chain records; the tool does not remove every record the app stores (see Uninstall and Deletion).
 
 ### Integrity chain and evidence pack
 
-Each snapshot is registered in a tamper-evident SHA-256 hash chain. The evidence pack (ZIP) contains report.pdf, evidence.json, findings.csv, project_access.csv, group_project_access.csv, manifest.json (SHA-256 of every file), README.txt and verify.mjs. The verify.mjs offline verifier runs on Node 18 or later and needs no network.
+Each snapshot is registered in a SHA-256 hash chain (content digests stored by the app; not a signature). The evidence pack (ZIP) contains report.pdf, evidence.json, findings.csv, project_access.csv, group_project_access.csv, manifest.json (SHA-256 of every file), README.txt and verify.mjs. The verify.mjs offline verifier runs on Node 18 or later and needs no network.
 
 Verification proves integrity, not authorship. The pack is unsigned, so verification shows that the files are consistent with each other and were not modified; it does not show who produced the pack. See [Export Spec](EXPORT_SPEC.md) and [Ledger Crypto Spec](LEDGER_CRYPTO_SPEC.md).
 

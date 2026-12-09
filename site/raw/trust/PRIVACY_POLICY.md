@@ -2,7 +2,7 @@
 
 **Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-12-09  
 **Review Cycle**: Annual
 **Doc ID**: FT-TRUST-004  
 
@@ -43,7 +43,7 @@ The following is stored in Forge key-value storage (KVS) in the customer's own i
 | Stored item | Content |
 |-------------|---------|
 | Snapshot | Counts of accounts by account type, project keys and names, group and role names, and findings |
-| Integrity chain entries | Tamper-evident SHA-256 hash chain entries that register each snapshot |
+| Integrity chain entries | SHA-256 hash chain entries that register each snapshot (content digests stored by the app; not a signature) |
 | History index | An index of snapshots (at most 100 entries) |
 | Export history | A record of evidence-pack exports |
 | Deletion job progress | Progress of a deletion that an administrator started |
@@ -76,7 +76,7 @@ This record is pseudonymous personal data. It is **not claimed to be anonymous**
 
 ## 7. Deleting data
 
-- **By a Jira administrator.** A Jira administrator can review and delete all stored evidence in the app by typing DELETE to confirm. Large histories are deleted in stages, oldest first.
+- **By a Jira administrator.** In release 3.0.0 a Jira administrator can use the in-app delete tool (typed DELETE confirmation) to remove the stored evidence snapshots and their integrity chain records. Large histories are deleted in stages, oldest first. In release 3.0.0 the delete tool does not remove every record the app stores: some operational and derived records (for example status snapshots, trust snapshot records, the installation identifier and first-snapshot metadata) can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. Release 2.2.0 does not collect audit evidence and does not include the delete tool. (Correction notice 2026-12-09: earlier versions of this policy said the administrator can delete all stored evidence.)
 - **Evidence packs already downloaded** are not affected by deletion in the app. They are files held by the customer.
 - **On uninstall.** When the app is uninstalled, Atlassian removes the app's storage. Atlassian keeps soft-deleted copies and backups under its own retention policy, documented as 28 days after uninstall (Atlassian's SOC 2 report describes the policy). The app cannot shorten this period. A customer that wants evidence removed sooner should delete it in the app before uninstalling.
 
@@ -116,7 +116,7 @@ Collection, export and deletion are checked on the server with the Jira global A
 
 ## 12. Data subject requests
 
-Most data is held in the customer's Atlassian-hosted storage under the customer's control, and a Jira administrator can delete it in the app. A person who wants to exercise a right of access, correction, deletion or objection should contact the Jira administrator of the organisation that uses the app, because that organisation is the controller.
+Most data is held in the customer's Atlassian-hosted storage under the customer's control, and a Jira administrator can use the in-app delete tool for the evidence snapshots (with the limits in section 7). A person who wants to exercise a right of access, correction, deletion or objection should contact the Jira administrator of the organisation that uses the app, because that organisation is the controller.
 
 A person may also send a request to contact.us@opsiq.solutions. FirstTry Solutions will respond and, where the request concerns data in a customer's installation, will direct it to the customer and assist the customer as described in the [Data Processing Agreement](DATA_PROCESSING_ADDENDUM.md).
 
