@@ -7,12 +7,14 @@
  *             incomplete walk makes the report INCOMPLETE.
  *  PLANNING   maps every flagged field to the C6.1 state it is in TODAY and the next action. Free text inside a hashed governance record cannot be rewritten in place: the record is referenced by content hash by
  *             later records (an erasure is a certified transformation that cascades to every referrer, see docs/enterprise/ERASURE_SCOPE_AND_LIMITS_R76.md). This slice does NOT perform that cascade, so a flagged
- *             field is reported STILL_STORED with `ERASED` never claimed; the administrator's options are the justified retention-exception review or whole-installation deletion.
+ *             field is reported STILL_STORED with `ERASED` never claimed. R76 PRIV4: for the fields of freeTextRedaction.ts the plan now names the certified redaction (ft_privacyFreeText_v1) as the next action.
  */
 import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { KEY_FAMILIES } from '../../domain/enterprise/storageKeys';
 import { personalDataPatterns, type PersonalDataPattern } from '../../domain/enterprise/freeText';
+import { REDACTABLE_FIELDS } from '../../domain/enterprise/freeTextRedaction';
+const REDACTABLE_FIELD_IDS: ReadonlySet<string> = new Set(REDACTABLE_FIELDS.map((f) => f.fieldId));
 
 export const DISCOVERY_FAMILIES = Object.freeze(['DECISION', 'EXCEPTION', 'APPROVAL', 'REMEDIATION', 'TEMPLATE'] as const);
 export type DiscoveryFamily = typeof DISCOVERY_FAMILIES[number];
@@ -72,12 +74,16 @@ export async function scanFreeText(p: DiscoveryPorts, cursor: DiscoveryCursor = 
     notScanned: ['Jira-derived names inside evidence snapshots', 'legacy access-review justifications and attestation notes', 'text that has no pattern (a person\'s name or a description of a person)'] };
 }
 
-export type FreeTextPlanState = 'STILL_STORED_FLAGGED' | 'NOT_ASSESSED';
-export interface FreeTextPlanRow { readonly fieldId: string; readonly count: number; readonly state: FreeTextPlanState; readonly erased: false; readonly nextAction: 'RETENTION_EXCEPTION_REVIEW_OR_INSTALLATION_DELETION' | 'RUN_DISCOVERY'; readonly text: string }
+export type FreeTextPlanState = 'STILL_STORED_FLAGGED' | 'REDACTION_AVAILABLE' | 'NOT_ASSESSED';
+export interface FreeTextPlanRow { readonly fieldId: string; readonly count: number; readonly state: FreeTextPlanState; readonly erased: false; readonly nextAction: 'RETENTION_EXCEPTION_REVIEW_OR_INSTALLATION_DELETION' | 'REDACT_FLAGGED_TEXT' | 'RUN_DISCOVERY'; readonly text: string }
 /** C6.1 honest state per flagged field class. `erased` is the literal false: this slice never performs (or claims) erasure of free text inside hashed records. */
 export function planFreeTextErasure(r: DiscoveryReport): FreeTextPlanRow[] {
-  const rows: FreeTextPlanRow[] = Object.entries(r.flaggedFields).map(([fieldId, count]) => ({ fieldId, count, state: 'STILL_STORED_FLAGGED' as const, erased: false as const, nextAction: 'RETENTION_EXCEPTION_REVIEW_OR_INSTALLATION_DELETION' as const,
-    text: `${count} record(s) have a ${fieldId} field that looks like it may contain personal data (pattern match only). The text is still stored: it sits inside a hashed record and is not erased by this tool.` }));
+  // R76 PRIV4: the fields of REDACTABLE_FIELDS can be erased by the certified redaction (ft_privacyFreeText_v1, freeTextRedactionService). Until that action has run for the record they are STILL stored: the plan names the action, never claims it was done.
+  const rows: FreeTextPlanRow[] = Object.entries(r.flaggedFields).map(([fieldId, count]) => REDACTABLE_FIELD_IDS.has(fieldId)
+    ? { fieldId, count, state: 'REDACTION_AVAILABLE' as const, erased: false as const, nextAction: 'REDACT_FLAGGED_TEXT' as const,
+        text: `${count} record(s) have a ${fieldId} field that looks like it may contain personal data (pattern match only). The text is still stored until you run the free-text redaction (scope FLAGGED, or ALL_TEXT to include text no pattern can detect).` }
+    : { fieldId, count, state: 'STILL_STORED_FLAGGED' as const, erased: false as const, nextAction: 'RETENTION_EXCEPTION_REVIEW_OR_INSTALLATION_DELETION' as const,
+        text: `${count} record(s) have a ${fieldId} field that looks like it may contain personal data (pattern match only). The text is still stored: this field is not covered by the redaction and is removed only with the record or the installation.` });
   if (r.status === 'INCOMPLETE') rows.push({ fieldId: 'ALL_FREE_TEXT', count: r.scannedRecords, state: 'NOT_ASSESSED', erased: false, nextAction: 'RUN_DISCOVERY', text: 'The scan is incomplete (more records remain or some were unreadable): free-text fields are NOT ASSESSED, not clean.' });
   return rows;
 }

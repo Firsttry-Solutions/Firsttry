@@ -114,6 +114,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_privacyEraseConfirm_v1: 'EVIDENCE_DELETION',
   ft_privacyEraseContinue_v1: 'EVIDENCE_DELETION',
   ft_privacyEraseStatus_v1: 'EVIDENCE_DELETION',
+  ft_privacyFreeText_v1: 'EVIDENCE_DELETION',   // R76 PRIV4: privacy is independent of the licence
   // G20 delegated auditor access (R76G, reviewed key by key; docs/enterprise/G20_DELEGATED_AUDITOR_ACCESS.md section 5). After a lapse: existing evidence access, verification, export, revocation and scope REDUCTION stay available;
   // NEW grants (and, by construction, scope expansion and grant extension, which are only possible as a new grant) need a valid entitlement. The auditor guard performs no licence read at all.
   ft_auditorGrant_v1: 'NEW_PAID_WORK',        // creates new delegated access: entitlement required (registry feature AUDIT_HISTORY)

@@ -133,6 +133,7 @@ Enterprise keys with no gadget caller: **14**.
 | `ft_privacyEraseList_v1` | ENTERPRISE | ADMIN/DELETE_EVIDENCE/NONE | EVIDENCE_DELETION | `privacyErasure.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_privacyErasePreview_v1` | ENTERPRISE | ADMIN/DELETE_EVIDENCE/NONE | EVIDENCE_DELETION | `privacyErasure.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_privacyEraseStatus_v1` | ENTERPRISE | ADMIN/DELETE_EVIDENCE/NONE | EVIDENCE_DELETION | `privacyErasure.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_privacyFreeText_v1` | ENTERPRISE | ADMIN/DELETE_EVIDENCE/NONE | EVIDENCE_DELETION | `privacyFreeText.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_queryHistory_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/evidencePanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_recordApproval_v1` | ENTERPRISE | ADMIN_LICENSED/APPROVE/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/decisionsView.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_recordDecision_v1` | ENTERPRISE | ADMIN_LICENSED/REVIEW/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/decisionsView.ts` | - | UI_CALLED | `get-status-snapshot-fn` |

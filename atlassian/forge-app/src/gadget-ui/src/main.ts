@@ -363,6 +363,7 @@ import { renderReview } from './components/ReviewPanel';
 import { renderReviewToolbar } from './components/ReviewToolbar';
 import { renderRemediationSection } from './components/RemediationSection';
 import { wirePrivacyErasure } from './privacyErasure';
+import { wirePrivacyFreeText } from './privacyFreeText';
 import { wireIdentityConsent } from './governance/identityConsent';
 import { wireAuditRetention } from './governance/auditRetention';
 import { wireSigningKeys } from './governance/signingKeys';
@@ -3386,6 +3387,7 @@ async function proceedWithBoot() {
         if (firstRunBtn) firstRunBtn.addEventListener('click', () => { void collectFirstEvidence(firstRunBtn, document.getElementById('ft-first-run-status')); });
         wireDeleteStoredEvidence();
         wirePrivacyErasure((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 B: privacy section next to the deletion UI
+        wirePrivacyFreeText((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 PRIV4: free-text scan and certified redaction
         wireIdentityConsent((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 IDENT: customer-controlled identity-persistence consent card
         wireSigningKeys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76H: read-only signing key id / fingerprint / history card (compare with the published list)
         wireAuditRetention((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 AUDIT3: audit-log retention card (computed effective retention, truncation warning, bounded settings)

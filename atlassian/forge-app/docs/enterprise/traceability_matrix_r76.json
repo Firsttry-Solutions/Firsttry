@@ -78,6 +78,7 @@
       "r:ft_privacyEraseList_v1": false,
       "r:ft_privacyErasePreview_v1": false,
       "r:ft_privacyEraseStatus_v1": false,
+      "r:ft_privacyFreeText_v1": false,
       "r:ft_queryHistory_v1": false,
       "r:ft_searchInventory_v1": false,
       "r:ft_startCollectionJob_v1": false,
@@ -339,7 +340,7 @@
       },
       {
         "name": "privacy",
-        "keyCount": 7
+        "keyCount": 8
       },
       {
         "name": "verification-policy",
@@ -525,6 +526,7 @@
       "ft_privacyEraseList_v1",
       "ft_privacyErasePreview_v1",
       "ft_privacyEraseStatus_v1",
+      "ft_privacyFreeText_v1",
       "ft_queryHistory_v1",
       "ft_recordApproval_v1",
       "ft_recordDecision_v1",
@@ -8383,7 +8385,7 @@
       "competitor": [],
       "source": "R76 / ID-1 gap closure (TRACEABILITY_E01_E16.md R68 delta)",
       "state": "CANDIDATE_REACHABLE",
-      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_privacyEraseList_v1, ft_privacyErasePreview_v1, ft_privacyEraseConfirm_v1, ft_privacyEraseContinue_v1, ft_privacyEraseStatus_v1.",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_privacyEraseList_v1, ft_privacyErasePreview_v1, ft_privacyEraseConfirm_v1, ft_privacyEraseContinue_v1, ft_privacyEraseStatus_v1, ft_privacyFreeText_v1.",
       "gates": [],
       "status139": "NEW",
       "r64Status": null,
@@ -8409,6 +8411,10 @@
           },
           {
             "spec": "r:ft_privacyEraseStatus_v1",
+            "inProductionTree": false
+          },
+          {
+            "spec": "r:ft_privacyFreeText_v1",
             "inProductionTree": false
           }
         ],
@@ -8437,7 +8443,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_privacyEraseList_v1 <- gadget privacyErasure.ts; resolver ft_privacyErasePreview_v1 <- gadget privacyErasure.ts; resolver ft_privacyEraseConfirm_v1 <- gadget privacyErasure.ts; resolver ft_privacyEraseContinue_v1 <- gadget privacyErasure.ts; resolver ft_privacyEraseStatus_v1 <- gadget privacyErasure.ts",
+      "entryPoint": "resolver ft_privacyEraseList_v1 <- gadget privacyErasure.ts; resolver ft_privacyErasePreview_v1 <- gadget privacyErasure.ts; resolver ft_privacyEraseConfirm_v1 <- gadget privacyErasure.ts; resolver ft_privacyEraseContinue_v1 <- gadget privacyErasure.ts; resolver ft_privacyEraseStatus_v1 <- gadget privacyErasure.ts; resolver ft_privacyFreeText_v1 <- gadget privacyFreeText.ts",
       "entries": [
         {
           "spec": "r:ft_privacyEraseList_v1",
@@ -8508,6 +8514,20 @@
           "tier": "FREE_FLOOR",
           "attribution": "NONE",
           "gates": []
+        },
+        {
+          "spec": "r:ft_privacyFreeText_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/privacyFreeText.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "DELETE_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
         }
       ],
       "authorisation": {
@@ -8525,6 +8545,9 @@
       },
       "localEvidence": [
         "tests/domain/enterprise/decisions/verificationModeErasure.test.ts",
+        "tests/domain/enterprise/privacy/freeTextRedactionR76.test.ts",
+        "tests/domain/enterprise/privacy/freeTextResolverR76.test.ts",
+        "tests/domain/enterprise/privacy/personalDataInventoryR76.test.ts",
         "tests/domain/enterprise/privacy/privacySection.dom.test.ts",
         "tests/domain/enterprise/remediationHistory/erasure.test.ts",
         "tests/runtime/identityErasure.test.ts"

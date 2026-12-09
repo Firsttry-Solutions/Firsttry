@@ -11,8 +11,9 @@ import type { ActorService } from './actors';
 import { runAttributionMigration } from './attributionMigrationService';
 import { createSlotLinkStore } from './attributionStore';
 import { erasureStatus } from './identityErasureService';
+import { resumePendingRedactions, type RedactionPorts } from './freeTextRedactionService';
 
-export interface PrivacyStepPorts { readonly erasure: ErasurePorts; readonly reporting?: { readonly port: PrivacyReportPort; readonly register: AccountRegister; readonly actors: Pick<ActorService, 'deriveForErasure'>; readonly cursor?: { get(): Promise<string | null>; set(c: string | null): Promise<void> } } }
+export interface PrivacyStepPorts { readonly erasure: ErasurePorts; /** R76 PRIV4: resumes (bounded) the free-text redactions whose certificate is PENDING (FREE_FLOOR, like the erasure resume). Absent: not resumed here. */ readonly redaction?: RedactionPorts; readonly reporting?: { readonly port: PrivacyReportPort; readonly register: AccountRegister; readonly actors: Pick<ActorService, 'deriveForErasure'>; readonly cursor?: { get(): Promise<string | null>; set(c: string | null): Promise<void> } } }
 
 export async function privacyMaintenanceStep(p: PrivacyStepPorts): Promise<StepBody> {
   const parts: string[] = [];
@@ -27,6 +28,10 @@ export async function privacyMaintenanceStep(p: PrivacyStepPorts): Promise<StepB
       if (m.status === 'MIGRATION_PENDING') parts.push(`attributionMigration=MIGRATION_PENDING:${m.blocked ?? m.nextAction} migrated=${m.migrated}`);
       else if (m.migrated > 0) parts.push(`attributionMigration=COMPLETE migrated=${m.migrated}`);
     } catch { parts.push('attributionMigration=MIGRATION_PENDING:RESUME_MIGRATION'); }
+  }
+  if (p.redaction) {
+    try { const m = await resumePendingRedactions(p.redaction); if (m.resumed > 0 || m.stillPending > 0) parts.push(`freeTextRedaction=resumed:${m.resumed} pending:${m.stillPending}`); }
+    catch { parts.push('freeTextRedaction=MIGRATION_PENDING:RESUME_REDACTION'); }   // fixed code: never success
   }
   const rep = p.reporting;
   if (rep) {

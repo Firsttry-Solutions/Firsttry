@@ -32,6 +32,8 @@ DISPLAY_REDACTION (readers hide) < EXPORT_REDACTION (packs omit) < STORAGE_RESTR
 | INSTALL_ACTOR_SECRET | secret store | pseudonym HMAC secret | n/a | n/a | destroyed only by delete-all; see privacy analysis |
 | TRANSFORMATION_CERTIFICATE | `ftrdx` | original content sha256 | n/a | BY_CONSTRUCTION | no identity; hash of the original is not a pseudonym but is retained as provenance |
 
+Note (R76 PRIV4): the free-text classes above (justification / reason / owner slot / instructions key) are not identity references; person erasure leaves them NOT_ASSESSED. Their separate erasure path is the certified free-text redaction (ERASURE_SCOPE_AND_LIMITS_R76.md section 1; cascade over the item ledger). The complete personal-data inventory is PERSONAL_DATA_INVENTORY_R76.md.
+
 ## 3. Inspected and identity-free (no action)
 Campaign priority index, history pages/index, collection and publication queue payloads, licence cache, evidence packs v5 (pack-local actor labels; `ownerSlot` and role slots are labels), briefing and gadget views (derived at read time). The existing static guard and `identityResurrectionR76.test.ts` keep queue and derived paths free of pseudonyms; this slice extends them (resurrection tests).
 

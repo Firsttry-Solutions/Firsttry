@@ -247,8 +247,23 @@ export function validateVerificationPayload(p: Record<string, JsonValue>): strin
 }
 
 /** Register with createGovernanceRecord / appendRecord / verifyLineage / validateGovernanceRecord so every stored record is re-validated by kind. */
+/**
+ * R76 PRIV4: a record rebuilt by the free-text redaction (freeTextRedaction.ts) carries `transformedFrom` INSIDE its hash. The strict per-kind schemas stay closed; this wrapper accepts exactly that one extra key,
+ * with its exact shape, and validates the rest of the payload (including the fingerprint) unchanged.
+ */
+const TRANSFORMED_FROM_KEYS = ['originalContentSha256', 'originalSignatureStatus', 'recordId'];
+const withTransformedFrom = (v: (p: Record<string, JsonValue>) => string[]) => (p: Record<string, JsonValue>): string[] => {
+  const tf = p.transformedFrom as unknown;
+  if (tf === undefined) return v(p);
+  const o = tf as { [k: string]: unknown } | null;
+  if (o === null || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).sort().join(',') !== TRANSFORMED_FROM_KEYS.join(',')
+    || typeof o.recordId !== 'string' || !/^[a-z]{2,4}_[0-9a-f]{32}$/.test(o.recordId) || typeof o.originalContentSha256 !== 'string' || !HEX64.test(o.originalContentSha256)
+    || o.originalSignatureStatus !== 'NO_LONGER_AUTHENTICATES_TRANSFORMED_CONTENT') return ['TRANSFORMED_FROM_INVALID'];
+  const { transformedFrom: _t, ...rest } = p;
+  return v(rest);
+};
 export const PAYLOAD_VALIDATORS: PayloadValidators = Object.freeze({
-  DECISION: validateDecisionPayload, APPROVAL: validateApprovalPayload, EXCEPTION: validateExceptionPayload, REMEDIATION: validateRemediationPayload, VERIFICATION: validateVerificationPayload,
+  DECISION: withTransformedFrom(validateDecisionPayload), APPROVAL: withTransformedFrom(validateApprovalPayload), EXCEPTION: withTransformedFrom(validateExceptionPayload), REMEDIATION: withTransformedFrom(validateRemediationPayload), VERIFICATION: withTransformedFrom(validateVerificationPayload),
 });
 
 export const requiresApproval = (o: DecisionOutcome): boolean => APPROVAL_REQUIRED_OUTCOMES.includes(o);

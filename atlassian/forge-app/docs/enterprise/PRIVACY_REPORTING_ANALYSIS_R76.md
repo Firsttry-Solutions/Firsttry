@@ -1,5 +1,7 @@
 # Atlassian personal-data reporting and erasure: analysis (R76F IDENT2, C4.5)
 
+> UPDATE 2026-12-09 (R76 PRIV4): the statement "no accountId is stored" below is superseded by the complete inventory in PERSONAL_DATA_INVENTORY_R76.md (live persisted / transient / logs / dormant code, each with identifiability, retention, erasure and reportability). Official sources re-read the same day: the scope is `report:personal-data` ("Enables the User privacy API"), no module or trigger is required (the existing pump is the documented scheduled-trigger pattern), 204 = no action, 429 = wait `Retry-After`, 503 = unavailable, NO erasure deadline is stated for `closed` or uninstall, test accounts are published. The reporting integration is prepared on the isolated candidate branch `feature/priv4-manifest-r76h` (default OFF, not deployed): see PRIVACY_REPORTING_MANIFEST_DIFF_R76.md. The free-text part of section 2 / 4 is superseded by the certified redaction (ERASURE_SCOPE_AND_LIMITS_R76.md).
+
 Sources fetched 2026-12-08: developer.atlassian.com/platform/forge/user-privacy-guidelines/ and /platform/forge/runtime-reference/privacy-api/. Labels: DOCUMENTED (stated on those pages), INFERRED (follows from the pages plus this repository), UNKNOWN (not stated; not assumed). No legal conclusions. No manifest change was made.
 
 ## 1. What the platform documents
