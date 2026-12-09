@@ -6,7 +6,7 @@
  *  ft_collectInventory_v1          ADMIN COLLECT        {clientRequestId}           reads fields and trashed fields as the administrator in RESUMABLE steps (15 s budget per call; call again with the same id while status is IN_PROGRESS or WAITING_QUOTA), joins the newest committed run's account and group facts, then stores the next versioned snapshot; replay by clientRequestId.
  *  ft_listInventorySnapshots_v1    ADMIN VIEW_EVIDENCE  {}                          versions oldest first (sequence, hash, time).
  *  ft_getInventorySnapshot_v1      ADMIN VIEW_EVIDENCE  {seq?}                      one version (default newest) with duplicate and no-screen field candidates labelled OBSERVED, usage UNKNOWN.
- *  ft_diffInventory_v1             ADMIN VIEW_EVIDENCE  {fromSeq, toSeq}            semantic difference; a section not complete on both sides is NOT_COMPARABLE.
+ *  ft_diffInventory_v1             ADMIN VIEW_EVIDENCE  {fromSeq, toSeq, limit?, section?, cursor?}  semantic difference (renames by stable id; same-name removed+added = candidate only), bounded (default 50 per list, max 200) and pageable per section; a section not complete on both sides is NOT_COMPARABLE.
  *  ft_getDependencyImpact_v1       ADMIN VIEW_EVIDENCE  {} or {kind, name}          permission-scheme, group and role dependencies of the collected projects; or the projects a named scheme, group or role affects.
  *  ft_getDriftMonitor_v1           ADMIN VIEW_EVIDENCE  {}                          the EXISTING drift engine over the two newest deep committed runs of the same context (on demand, not scheduled).
  *  ft_getSharingInventory_v1       ADMIN VIEW_EVIDENCE  {}                          filters and dashboards the invoking administrator can see (names and sharing scope; no JQL, no owners); bounded read, PARTIAL if it stops early; visibility gap stated.
@@ -20,6 +20,7 @@
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { sharingInventory, projectReview, accountSectionAndGroups, advanceFields, advanceGroups, advanceIssueTypes, advanceTrashed, schemesOfDeepRun, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
 import { MAX_DRAFT_STEPS, emptySide, listIndex, loadListRaw, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type DraftSide, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
+import { boundedDiff, pagedDiff, parsePaging } from '../../../domain/enterprise/inventory/diffView';
 import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, catalogCandidates, datasetIdFor, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
 import { sharingDisplay, projectReviewDisplay, displayToText, accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
 import { BUILT_IN_VIEWS, MAX_VIEWS, REVIEW_CATALOGUE, REVIEW_IDS, createViewsEntry, beforeAfterText, resolveView, validateViews, validateViewsEntry, type ViewsEntry } from '../../../domain/enterprise/inventory/views';
@@ -130,10 +131,12 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
   };
   const diff: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
-    if (Object.keys(p).some((k) => k !== 'fromSeq' && k !== 'toSeq') || !Number.isInteger(p.fromSeq) || !Number.isInteger(p.toSeq) || (p.fromSeq as number) < 1 || (p.toSeq as number) < 1 || (p.fromSeq as number) >= (p.toSeq as number)) return bad(call, 'REQUEST_INVALID', ['SEQ_RANGE_INVALID']);
+    if (Object.keys(p).some((k) => !['fromSeq', 'toSeq', 'limit', 'section', 'cursor'].includes(k)) || !Number.isInteger(p.fromSeq) || !Number.isInteger(p.toSeq) || (p.fromSeq as number) < 1 || (p.toSeq as number) < 1 || (p.fromSeq as number) >= (p.toSeq as number)) return bad(call, 'REQUEST_INVALID', ['SEQ_RANGE_INVALID']);
+    const paging = parsePaging(p); if (!paging.ok) return bad(call, 'REQUEST_INVALID', [paging.reason]);
     const a = await pick(call, p.fromSeq as number), b = await pick(call, p.toSeq as number);
     if ('err' in a) return bad(call, a.err, ['FROM']); if ('err' in b) return bad(call, b.err, ['TO']);
-    return ok(call, diffInventory(a.s, b.s));
+    const full = diffInventory(a.s, b.s);
+    return ok(call, paging.section ? pagedDiff(full, paging.section, paging.offset, paging.limit) : boundedDiff(full, paging.limit));   // bounded: one response never carries an unbounded list (R77 B2)
   };
 
   const depend: EnterpriseHandler = async (request, call) => {
