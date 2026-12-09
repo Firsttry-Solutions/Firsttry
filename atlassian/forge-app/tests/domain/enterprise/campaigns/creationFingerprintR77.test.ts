@@ -4,17 +4,19 @@ import { createCampaignService } from '../../../../src/domain/enterprise/campaig
 import { CampaignKvDouble } from '../../../__mocks__/campaign-kv';
 import { VERIFIER, TestClock, StubDecisions, adminCtx, fixtureClock, mkDescriptor, ALL_SCOPE, TEMPLATE, PERIOD, ADMIN, REV1, REV2, APP1 } from '../../../__mocks__/campaign-fixtures';
 import { attributionRig } from '../../../support/attributionRig.mts';
+import { toLegacyCampaign } from '../../../support/legacyV1.mts';
 import { recordKey } from '../../../../src/domain/enterprise/storageKeys';
 import { validateGovernanceRecord } from '../../../../src/domain/enterprise/governanceRecord';
 import { campaignPayloadValidators, creationFingerprintOf, creationFingerprintClassOf } from '../../../../src/domain/enterprise/campaigns/payloads';
 
 async function make(installation: string | null) {
   const kv = new CampaignKvDouble(), clock = new TestClock(), decisions = new StubDecisions(); fixtureClock.nowMs = () => clock.nowMs();
-  const rig = installation ? attributionRig(installation) : null;
+  const rig = attributionRig(installation ?? 'inst-legacy-source');   // R77 FPRINT: the product never writes an unkeyed record; a legacy v1 record is produced by the test-only converter below
   const svc = createCampaignService({ kv, clock, decisions, verifier: VERIFIER, identityPersistence: true, ...(rig ? { attribution: rig.writer } : {}) });
   await svc.createTemplate(adminCtx(), TEMPLATE); const descriptor = mkDescriptor();
   const c: any = await svc.createCampaign(adminCtx(), { campaignKey: 'q4-2026', template: { templateId: TEMPLATE.templateId, version: 1 }, scope: ALL_SCOPE, descriptor, period: PERIOD, approvers: [APP1.ref as string, REV2.ref as string], requestId: 'create-request-1' });
   expect(c.ok, JSON.stringify(c)).toBe(true);
+  if (installation === null) { const legacy = toLegacyCampaign(kv, c.data.campaignId, [APP1.ref as string, REV2.ref as string]); return legacy.payload as any; }
   const v = validateGovernanceRecord(JSON.parse(kv.kv.get(recordKey('CAMPAIGN', c.data.campaignId)) as string), { payloadValidators: campaignPayloadValidators });
   if (!v.ok) throw new Error('bad'); return v.value.payload as any;
 }
