@@ -1,6 +1,8 @@
 # Workflow workload measurement R76 (SYNTHETIC ONLY)
 
 Evidence class of EVERY figure in this document: **SYNTHETIC_ONLY**. No customer measurement and no hosted measurement exists. **No savings claim** is made or permitted from anything here (rules in section 7).
+**Status of the figures: a MODEL, not a measurement.** No time was measured by a clock, on a customer, or on a hosted site. The manual seconds, the seconds per FirstTry action, the occurrence counts and the reference site are all author assumptions; only the FirstTry ACTION COUNTS are derived (from source, and for two steps from a jsdom run). Every "net" figure below is the arithmetic of those assumptions. In this document "shipped gadget / shipped UI / shipped source" means the CANDIDATE source tree (`integration/r76g`), NOT the Marketplace release: production 3.0.0 (commit `4628a279`) contains none of the keys the W1-W7 procedures use (`ft_recordDecision_v1`, `ft_setCollectionFlags_v1`, `ft_startCollectionJob_v1`, `ft_exportOpen_v1` are absent from its tree, and its manifest has no scheduled trigger), so no figure here describes anything a customer can do today (see `TRACEABILITY_MATRIX_R76.md`, column Prod 3.0.0).
+
 Source of truth: `docs/enterprise/workload_measurement_r76.json` (workflow data), `tests/enterprise_acceptance/workload_measurement_r76.test.ts` (drives the shipped gadget, derives reachability from source, runs the UNMODIFIED ledger `assessWorkloadV2` / `workloadGateV2`, and asserts that this document carries the computed figures). Ledger rules: `WORKLOAD_LEDGER.md`. Commit assessed: `126aacb1b77a2db473435871842f8c81cce73cd8` (the test records the commit it ran on in every artefact).
 
 ## 1. What is measured and what is not
@@ -168,6 +170,19 @@ FirstTry procedure:
 **W6: complete, DEFAULT OFF.** `ft_recordDecision_v1` is now called by the gadget (decision with justification, approval, exception request / renew / revoke, exception register). The campaign, decision, approval, exception and verification views (`src/gadget-ui/src/governance/*`) are reachable in the gadget; every key is `ADMIN_LICENSED` and the production `manifest.yml` has no `licensing` block, so the workflow is DEFAULT OFF in the production configuration. Not hosted: harness proof only (LOCALLY_REACHABLE).
 
 Note: Policy requires a human to decide; FirstTry cannot remove that work, only relocate where it is recorded. Expected savings are small or negative.
+
+**W6 usability note (modelled, from the same data; not a measurement).** The model gives net 1920 s per year on a manual baseline of 11520 s, i.e. 16.7 percent (about 17 percent), every second of it an author estimate. FirstTry W6 effort is 9600 s: 155 s to record plus 45 s to mention the decision in the Jira ticket, per decision, 12 per quarter. Counted actions per decision (`w6-f-001` 4, `w6-f-002` 2 = 6; 6 x 48 decisions = the 288 per year above), checked against `src/gadget-ui/src/governance/decisionsView.ts` and `common.ts`:
+| Action (per decision) | In the 4 + 2 count | Required control? |
+|---|---|---|
+| Choose the outcome (select) | yes | Required: the decision itself. |
+| Enter the justification (at least 10 characters) | yes | Required control (`decision-with-justification` is listed in the workflow's controls before and after). |
+| Press "Record decision" (opens the review) | yes | Part of the two-step write; the submit validates input before anything is shown. |
+| Press the confirm button in the alert dialog (focus starts on Cancel so Enter never confirms by accident; shows what is recorded and who is recorded as reviewer) | yes | Required control: review-then-confirm for every material governance write; it is also the only duplicate-submission and wrong-record guard the person sees. Not to be removed or pre-confirmed. |
+| Mention or link the decision in the Jira ticket (2 actions, 45 s) | yes (`w6-f-002`) | NOT a control: an assumed duplicate entry because FirstTry does not replace the ticket workflow. It is 2160 of the 9600 FirstTry seconds (22.5 percent), the only non-control time in W6 and the one place a usability change could be considered (for example a stored link instead of a second typed note); no such change exists and no saving from it is claimed. |
+| Accepted-until date (only when the outcome is ACCEPT_RISK) | no (extra action on that outcome) | Required: an accepted risk must expire. |
+| Approval by a DIFFERENT person (outcome, reason if rejecting, submit, confirm) | NO, not modelled on either side | Required independent-review control, enforced by the server (an approval of a decision the same person prepared is refused). It adds a second person's effort that neither the manual baseline nor the FirstTry procedure counts, so the modelled net of W6 is overstated by an unknown amount and could be zero or negative. Do not weaken it to improve the figure. |
+
+Conclusion for W6: the arithmetic is small and fragile, the controls that cost the most clicks (justification, confirmation, independent approval) are the ones the product exists to enforce, and no usability claim follows. Real active time per action must be measured under the protocol in section 9 before any statement about effort.
 
 ### W7 Management reporting
 

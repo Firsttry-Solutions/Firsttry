@@ -860,12 +860,24 @@
    ],
    "forced": {
     "state": "IMPLEMENTED_UNREACHABLE",
-    "why": "The governance dashboard is reachable only by a Jira administrator (class ADMIN); the row requires read-only auditor access WITHOUT Administer, and no general auditor role exists (delegated view capabilities exist for synthetic actors only).",
+    "why": "The governance dashboard is reachable only by a Jira administrator (class ADMIN); the row requires read-only auditor access WITHOUT Administer, and although the candidate now has a scoped read-only auditor module (src/resolvers/enterprise/modules/auditorAccess.ts: admin-granted GRANTED_AUDITOR audience keys, gated by ENTERPRISE_AUDITOR_ACCESS and identity persistence) a non-administrator has no place to open the app: the manifest declares no jira:globalPage module (needs a manifest change and a version bump), and none of this is in production 3.0.0 or hosted-tested.",
     "checks": [
      {
       "kind": "present",
       "file": "src/resolvers/enterprise/modules/reporting.ts",
       "pattern": "GOVERNANCE_RESOLVERS\\.dashboard\\]: \\{ class: 'ADMIN'"
+     },
+     {
+      "kind": "present",
+      "file": "src/resolvers/enterprise/modules/auditorAccess.ts",
+      "pattern": "audience: 'GRANTED_AUDITOR'"
+     },
+     {
+      "kind": "absent",
+      "pattern": "jira:globalPage",
+      "paths": [
+       "manifest.yml"
+      ]
      }
     ]
    }
@@ -2557,7 +2569,7 @@
   },
   {
    "id": "R76-18",
-   "title": "Pump shipped path: per-step system authority, tiers and idle budget",
+   "title": "Pump candidate path (not in production 3.0.0): per-step system authority, tiers and idle budget",
    "epics": [
     "E03",
     "E16"
@@ -2732,7 +2744,7 @@
    "solved": "Review campaigns with recorded decisions, independent approval, exceptions with expiry and a verifiable evidence pack.",
    "measured": "UNKNOWN",
    "label": "none",
-   "note": "Campaign and decision keys are API-only, paid and identity-gated in the shipped configuration (see matrix). Group-member expansion needs a new scope (proposed, not requested)."
+   "note": "Campaign and decision keys are API-only, paid and identity-gated in the candidate configuration and absent from production 3.0.0 (see matrix). Group-member expansion needs a new scope (proposed, not requested)."
   },
   {
    "id": "P08",
