@@ -20,6 +20,7 @@
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { sharingInventory, projectReview, accountSectionAndGroups, advanceFields, advanceGroups, advanceIssueTypes, advanceTrashed, schemesOfDeepRun, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
 import { MAX_DRAFT_STEPS, emptySide, listIndex, loadListRaw, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type DraftSide, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
+import { readinessReport } from '../../../domain/enterprise/inventory/migrationReadiness';
 import { boundedDiff, pagedDiff, parsePaging } from '../../../domain/enterprise/inventory/diffView';
 import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, catalogCandidates, datasetIdFor, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
 import { sharingDisplay, projectReviewDisplay, displayToText, accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
@@ -132,7 +133,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
   const diff: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
     if (Object.keys(p).some((k) => !['fromSeq', 'toSeq', 'limit', 'section', 'cursor'].includes(k)) || !Number.isInteger(p.fromSeq) || !Number.isInteger(p.toSeq) || (p.fromSeq as number) < 1 || (p.toSeq as number) < 1 || (p.fromSeq as number) >= (p.toSeq as number)) return bad(call, 'REQUEST_INVALID', ['SEQ_RANGE_INVALID']);
-    const paging = parsePaging(p); if (!paging.ok) return bad(call, 'REQUEST_INVALID', [paging.reason]);
+    const paging = parsePaging(p); if (paging.ok === false) return bad(call, 'REQUEST_INVALID', [paging.reason]);
     const a = await pick(call, p.fromSeq as number), b = await pick(call, p.toSeq as number);
     if ('err' in a) return bad(call, a.err, ['FROM']); if ('err' in b) return bad(call, b.err, ['TO']);
     const full = diffInventory(a.s, b.s);
@@ -187,15 +188,26 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     return ok(call, { ...out, display: verifyDisplay(out) });
   };
   const compareDoc: EnterpriseHandler = async (request, call) => {
-    const i = docInput(request); if (i.err) return bad(call, 'REQUEST_INVALID', [i.err]);
-    const v = verifyDocument(i.document);
+    const p0 = payloadOf(request);
+    if (Object.keys(p0).some((k) => k !== 'document' && k !== 'targetDocument') || p0.document === undefined) return bad(call, 'REQUEST_INVALID', ['DOCUMENT_REQUIRED']);
+    const v = verifyDocument(p0.document);
     if (v.ok === false) return bad(call, 'DOCUMENT_INVALID', [v.code]);   // an unverified file is never compared
+    const doc = p0.document as { lists: Parameters<typeof compareDocuments>[0]['lists'] };
+    const sourceSide = { payload: v.payload, lists: doc.lists };
+    if (p0.targetDocument !== undefined) {   // B12: two exported files (before and after a migration, or two sites); stored versions are not read
+      if (JSON.stringify(p0.document).length + JSON.stringify(p0.targetDocument).length > MAX_DOCUMENT_BYTES) return bad(call, 'REQUEST_INVALID', [`COMBINED_LIMIT_${MAX_DOCUMENT_BYTES}_BYTES`]);
+      const tv = verifyDocument(p0.targetDocument);
+      if (tv.ok === false) return bad(call, 'DOCUMENT_INVALID', ['TARGET', tv.code]);
+      const tdoc = p0.targetDocument as { lists: Parameters<typeof compareDocuments>[0]['lists'] }; const targetSide = { payload: tv.payload, lists: tdoc.lists };
+      const c = compareDocuments(sourceSide, targetSide);
+      return ok(call, { ...c, mode: 'TWO_DOCUMENTS', sourceSeq: v.payload.seq, targetSeq: tv.payload.seq, readiness: readinessReport(sourceSide, targetSide), display: compareDisplay(c, { sourceSeq: v.payload.seq, targetSeq: tv.payload.seq }) });
+    }
     const { entries } = await listIndex(call.deps.kv); const e = entries[entries.length - 1];
     if (!e) return bad(call, 'SNAPSHOT_NOT_FOUND', ['TAKE_A_SNAPSHOT_FIRST']);
     const t = await readSnapshot(call.deps.kv, e); if (!t) return bad(call, 'SNAPSHOT_UNREADABLE_OR_ALTERED');
-    const doc = i.document as { lists: Parameters<typeof compareDocuments>[0]['lists'] };
-    const c = compareDocuments({ payload: v.payload, lists: doc.lists }, { payload: t.payload, lists: { fields: t.fields ?? null, trashed: t.trashed ?? null, groupCatalogue: t.groupCatalogue ?? null, issueTypes: t.issueTypes ?? null } });
-    return ok(call, { ...c, sourceSeq: v.payload.seq, targetSeq: t.payload.seq, display: compareDisplay(c, { sourceSeq: v.payload.seq, targetSeq: t.payload.seq }) });
+    const targetSide = { payload: t.payload, lists: { fields: t.fields ?? null, trashed: t.trashed ?? null, groupCatalogue: t.groupCatalogue ?? null, issueTypes: t.issueTypes ?? null } };
+    const c = compareDocuments(sourceSide, targetSide);
+    return ok(call, { ...c, mode: 'STORED_NEWEST', sourceSeq: v.payload.seq, targetSeq: t.payload.seq, readiness: readinessReport(sourceSide, targetSide), display: compareDisplay(c, { sourceSeq: v.payload.seq, targetSeq: t.payload.seq }) });
   };
 
   // ---- saved review views (installation-wide, immutable hash-linked versions) and the before/after report ----

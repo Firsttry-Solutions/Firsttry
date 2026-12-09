@@ -189,3 +189,49 @@ describe('semantic labels of the paged section (B2)', () => {
     expect(r.data.notEvaluated.map((x: any) => x.what)).toContain('Who made a change, and when between the two versions');
   });
 });
+
+describe('migration readiness from two exported files (B12; P02)', () => {
+  let after: any, wide: any, partialDoc: any; let afterSite: A, wideSite: A;
+  beforeAll(async () => {
+    afterSite = fresh('a3-after'); const j = afterSite.rt.world.jira;
+    j.fieldData.fields = [fld('customfield_90001', 'Team'), fld('customfield_90002', 'team '), fld('customfield_90003', 'Epic Link', { schema: { type: 'number', custom: 'n' } }), fld('customfield_90004', 'Extra')];
+    await collectInventoryAll(afterSite, 'a3-after-0001'); after = (await afterSite.call('ft_exportInventorySnapshot_v1', {}, who)).data.document;
+    wideSite = fresh('a3-wide'); wideSite.rt.world.jira.fieldData.fields = Array.from({ length: 260 }, (_, k) => fld(`customfield_5${String(k).padStart(4, '0')}`, `Wide ${String(k).padStart(3, '0')}`));
+    await collectInventoryAll(wideSite, 'a3-wide-0001'); wide = (await wideSite.call('ft_exportInventorySnapshot_v1', {}, who)).data.document;
+    const pe = await partial.call('ft_exportInventorySnapshot_v1', { seq: 2 }, who); partialDoc = pe.ok ? pe.data.document : null;
+  }, 120000);
+  const files = (h: Element, a: unknown, b: unknown) => { for (const [sel, o] of [['[data-ft-inv-mig-src]', a], ['[data-ft-inv-mig-tgt]', b]] as const) Object.defineProperty(q(h, sel), 'files', { value: [new File([typeof o === 'string' ? o : JSON.stringify(o)], 'f.json')], configurable: true }); };
+  const go = async (h: Element) => { await click(q(h, '[data-ft-inv-mig-go]')); return q(h, '[data-ft-inv-mig-result]'); };
+
+  it('reports names missing after, new after, ambiguous and type-different matches as suggestions only; ids are not matched; limitations are disclosed', async () => {
+    const s = await mount(empty); files(s.h, exported, after); const out = await go(s.h); const t = text(out);
+    expect(q(out, '[data-ft-inv-mig-summary]').textContent).toMatch(/name\(s\) in the "before" file are missing in the "after" file/);
+    const f = q(out, '[data-ft-inv-mig-section="Custom and system fields"]'); expect(f.textContent).toMatch(/Missing in the "after" file[\s\S]*Sprint/); expect(f.textContent).toMatch(/Epic Link: same name but a different type/);
+    expect(f.textContent).toMatch(/Team: several objects share this name/); expect(t).toMatch(/Suggestions only\. Ids belong to one site each and are never matched/); expect(q(out, '[data-ft-inv-mig-not-evaluated]').textContent).toMatch(/Not evaluated/);
+    const call = s.calls.find((c) => c.key === 'ft_compareInventoryDocument_v1')!; expect(Object.keys(call.payload).sort()).toEqual(['correlation_id', 'document', 'targetDocument', 'ui_req_id']); expect(t).not.toMatch(/SYN_|accountId/);
+    expect(s.calls.some((c) => c.key === 'ft_getInventorySnapshot_v1')).toBe(false);   // stored versions are not read in two-document mode
+  });
+  it('refuses an unverified file on either side (named which), non-JSON, a missing file, and an oversize pair, without comparing', async () => {
+    const s = await mount(empty); const n = () => s.calls.filter((c) => c.key === 'ft_compareInventoryDocument_v1').length;
+    await click(q(s.h, '[data-ft-inv-mig-go]')); expect(text(q(s.h, '[data-ft-inv-mig-result]'))).toMatch(/Choose both files/); expect(n()).toBe(0);
+    files(s.h, '{nope', after); expect(text(await go(s.h))).toMatch(/not valid JSON.*Nothing was sent/); expect(n()).toBe(0);
+    files(s.h, exported, { ...after, exportedAtUtc: '2020-01-01T00:00:00.000Z' }); expect(text(await go(s.h))).toMatch(/"after" file failed the check: The file was changed after it was exported/);
+    files(s.h, { ...exported, exportedAtUtc: 'x' }, after); expect(text(await go(s.h))).toMatch(/"before" file failed the check/);
+    const huge = new File(['{}'], 'h.json'); Object.defineProperty(huge, 'size', { value: 3 * 1024 * 1024 }); Object.defineProperty(q(s.h, '[data-ft-inv-mig-src]'), 'files', { value: [huge], configurable: true }); Object.defineProperty(q(s.h, '[data-ft-inv-mig-tgt]'), 'files', { value: [huge], configurable: true });
+    const before = n(); expect(text(await go(s.h))).toMatch(/together are larger than the 4 MB limit/); expect(n()).toBe(before);
+  });
+  it('bounds each list at 200 with true counts, deterministic order; a section not complete on a side is NOT_COMPARABLE, never empty', async () => {
+    const r = await empty.call('ft_compareInventoryDocument_v1', { document: wide, targetDocument: exported }, who); expect(r.ok, JSON.stringify(r).slice(0, 200)).toBe(true);
+    const f = r.data.readiness.sections[0]; expect(f).toMatchObject({ state: 'COMPARED', sourceCount: 260, missingInTargetCount: 260 - f.matchedNames, truncated: true }); expect(f.missingInTarget).toHaveLength(200); expect(f.missingInTarget).toEqual([...f.missingInTarget].sort());
+    const again = await empty.call('ft_compareInventoryDocument_v1', { document: wide, targetDocument: exported }, who); expect(JSON.stringify(again.data.readiness)).toBe(JSON.stringify(r.data.readiness)); expect(JSON.stringify(r.data).length).toBeLessThan(300_000);
+    if (partialDoc) { const p = await empty.call('ft_compareInventoryDocument_v1', { document: partialDoc, targetDocument: exported }, who); expect(p.ok).toBe(true); expect(p.data.readiness.sections[0]).toMatchObject({ state: 'NOT_COMPARABLE', reason: 'SECTION_NOT_COMPLETE_ON_A_SIDE', matchedNames: 0, missingInTargetCount: 0 }); expect(p.data.readiness.summary.sectionsNotComparable).toBeGreaterThanOrEqual(1); }
+  }, 60000);
+  it('server contract: unknown fields, wrong types and a non-administrator are refused; the single-document call (stored newest) is unchanged and also carries the readiness; matrix of licence states keeps working', async () => {
+    for (const bad of [{ document: exported, targetDocument: exported, x: 1 }, { targetDocument: exported }, { document: exported, targetDocument: 5 }, { document: exported, targetDocument: null }, { document: exported, targetDocument: { ...exported, documentHash: 'x' } }]) {
+      const r = await empty.call('ft_compareInventoryDocument_v1', bad as never, who); expect(r.ok, JSON.stringify(bad).slice(0, 60)).toBe(false); expect(['REQUEST_INVALID', 'DOCUMENT_INVALID']).toContain(r.code);
+    }
+    const stored = await site.call('ft_compareInventoryDocument_v1', { document: after }, who); expect(stored).toMatchObject({ ok: true, data: { mode: 'STORED_NEWEST', targetSeq: 2 } }); expect(stored.data.readiness.sections).toHaveLength(5);
+    for (const name of ['active', 'trial', 'inactive', 'expired', 'undefined', 'malformed'] as const) { const r = await empty.call('ft_compareInventoryDocument_v1', { document: exported, targetDocument: after }, { ...who, license: LICENSE[name] }); expect(r.ok, name).toBe(true); }
+    empty.transport.script = 'NOT_ADMIN'; expect(await empty.call('ft_compareInventoryDocument_v1', { document: exported, targetDocument: after }, who)).toMatchObject({ ok: false, debugCode: 'NOT_ADMINISTRATOR' }); empty.transport.script = 'ADMIN';
+  });
+});

@@ -153,6 +153,47 @@ export function mountInventoryPanel(host: HTMLElement, invoke: GovInvoke): { rel
   };
   vBtn.addEventListener('click', () => { void check().catch(() => { showState(vOut, 'ERROR', 'The check did not complete. Nothing was stored.'); (vBtn as HTMLButtonElement).disabled = false; }); });
 
+  // ---- 4. migration readiness / post-migration check from two exported files (B12) ----
+  const mHost = el('div', { 'data-ft-inv-migration': '1', role: 'group', 'aria-labelledby': 'ft-inv-mig-title' }); mHost.appendChild(el('h4', { id: 'ft-inv-mig-title', style: 'margin:10px 0 2px 0;font-size:14px;' }, 'Migration readiness: compare two exported files'));
+  mHost.appendChild(el('p', { id: 'ft-inv-mig-hint', style: 'font-size:12px;margin:0 0 4px 0;' }, 'Choose the file exported BEFORE (or from the source site) and the file exported AFTER (or from the target site). Both are checked first, then compared by name. Ids differ per site and are never matched; a shared name is a suggestion, not proof. Nothing is stored or changed.'));
+  const mkFile = (id: string, label: string, attr: string): HTMLElement => { const w = el('div', { style: 'margin:2px 0;' }); w.appendChild(el('label', { for: id, style: 'display:block;font-size:13px;font-weight:600;' }, label)); w.appendChild(el('input', { type: 'file', id, accept: '.json,application/json', 'aria-describedby': 'ft-inv-mig-hint', [attr]: '1' })); return w; };
+  const mSrc = mkFile('ft-inv-mig-src', 'File exported before / from the source site', 'data-ft-inv-mig-src'), mTgt = mkFile('ft-inv-mig-tgt', 'File exported after / from the target site', 'data-ft-inv-mig-tgt');
+  const mBtn = el('button', { type: 'button', style: BTN_PRIMARY, 'data-ft-inv-mig-go': '1' }, 'Check readiness'); const mOut = el('div', { 'aria-live': 'polite', 'data-ft-inv-mig-result': '1' });
+  mHost.append(mSrc, mTgt, mBtn, mOut); verHost.appendChild(mHost);
+  const mig = async (): Promise<void> => {
+    const fs = [mSrc, mTgt].map((w) => { const i = w.querySelector('input') as HTMLInputElement; return i.files && i.files[0]; });
+    if (!fs[0] || !fs[1]) { showState(mOut, 'ERROR', 'Choose both files first.'); return; }
+    if (fs[0].size + fs[1].size > MAX_FILE_BYTES) { showState(mOut, 'ERROR', 'The two files together are larger than the 4 MB limit.'); return; }
+    showState(mOut, 'LOADING', 'Checking both files and comparing them...'); (mBtn as HTMLButtonElement).disabled = true;
+    try {
+      let a: unknown, b: unknown; try { a = JSON.parse(await readText(fs[0])); b = JSON.parse(await readText(fs[1])); } catch { showState(mOut, 'ERROR', 'A chosen file is not valid JSON, so it cannot be an inventory export. Nothing was sent.'); return; }
+      const r = await guard(() => invoke('ft_compareInventoryDocument_v1', { document: a, targetDocument: b }));
+      const rd = r && r.ok === true && r.data && r.data.readiness && Array.isArray(r.data.readiness.sections) ? r.data.readiness : null;
+      if (!rd) {
+        if (r && r.code === 'DOCUMENT_INVALID') { const which = Array.isArray(r.reasons) && r.reasons[0] === 'TARGET' ? 'The "after" file' : 'The "before" file'; const code = str(Array.isArray(r.reasons) ? r.reasons[r.reasons.length - 1] : '', 40); showState(mOut, 'ERROR', `${which} failed the check: ${VERIFY_TEXT[code] ?? (code || 'it is not a valid export')} Do not rely on it; nothing was compared.`); return; }
+        const st = stateOf(r); showState(mOut, st, explain(r, 'The files could not be compared.'), st === 'ERROR' ? () => { void mig(); } : undefined); return;
+      }
+      const w = el('div', { 'data-ft-state': 'READY' }); const sm = rd.summary || {};
+      w.appendChild(el('p', { 'data-ft-inv-mig-summary': '1', style: 'font-size:13px;font-weight:600;margin:4px 0;' }, `${num(sm.sectionsCompared)} section(s) compared, ${num(sm.sectionsNotComparable)} not comparable; ${num(sm.missingInTarget)} name(s) in the "before" file are missing in the "after" file; ${num(sm.ambiguousMappings)} ambiguous mapping(s).`));
+      if (num(sm.sectionsNotComparable) > 0) w.appendChild(el('p', { 'data-ft-state': 'PARTIAL', role: 'status', style: 'font-size:12px;font-weight:600;margin:2px 0;' }, 'Partial: a section that was not complete in either file is not compared; no result is inferred for it.'));
+      for (const x of rd.sections as Array<Record<string, any>>) {
+        const sec = el('div', { 'data-ft-inv-mig-section': str(x.dataset, 60), 'data-ft-state': x.state === 'COMPARED' ? 'READY' : 'NOT_COMPARABLE', style: 'margin:6px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
+        sec.appendChild(el('h5', { style: 'margin:0 0 2px 0;font-size:13px;' }, str(x.dataset, 60)));
+        if (x.state !== 'COMPARED') { sec.appendChild(el('p', { style: 'font-size:12px;margin:2px 0;' }, `Not compared: ${str(x.reason, 80)}. No result is inferred from missing data.`)); w.appendChild(sec); continue; }
+        sec.appendChild(el('p', { style: 'font-size:12px;margin:2px 0;' }, `${num(x.sourceCount)} before, ${num(x.targetCount)} after; ${num(x.matchedNames)} name(s) on both sides, ${num(x.missingInTargetCount)} missing after, ${num(x.unexpectedInTargetCount)} new after.`));
+        if (Array.isArray(x.missingInTarget) && x.missingInTarget.length) sec.appendChild(listOf('Missing in the "after" file', x.missingInTarget.map((n: unknown) => str(n, 200))));
+        const amb = (Array.isArray(x.suggestions) ? x.suggestions : []).filter((m: any) => m.mapping === 'AMBIGUOUS' || m.typeDiffers === true);
+        if (amb.length) sec.appendChild(listOf('Check these name matches by hand', amb.map((m: any) => `${str(m.name, 120)}: ${m.mapping === 'AMBIGUOUS' ? 'several objects share this name' : 'same name but a different type'} (before ${(m.sourceIds || []).map((i: unknown) => str(i, 60)).join(', ')}; after ${(m.targetIds || []).map((i: unknown) => str(i, 60)).join(', ')})`)));
+        if (x.truncated === true) sec.appendChild(el('p', { 'data-ft-state': 'PARTIAL', role: 'status', style: 'font-size:12px;font-weight:600;margin:2px 0;' }, 'Partial: only the first 200 entries of each list are shown; the counts above are complete.'));
+        w.appendChild(sec);
+      }
+      w.appendChild(el('p', { 'data-ft-inv-mig-statement': '1', style: 'font-size:12px;margin:4px 0;' }, str(rd.statement, 500)));
+      if (Array.isArray(rd.notEvaluated) && rd.notEvaluated.length) { const det = el('details', { 'data-ft-inv-mig-not-evaluated': '1' }); det.appendChild(el('summary', { style: 'font-size:12px;cursor:pointer;' }, 'What this check does not evaluate')); det.appendChild(listOf('Not evaluated', rd.notEvaluated.map((x: any) => `${str(x.dataset, 120)}: ${str(x.missing, 240)}`))); w.appendChild(det); }
+      mOut.replaceChildren(w);
+    } finally { (mBtn as HTMLButtonElement).disabled = false; }
+  };
+  mBtn.addEventListener('click', () => { void mig().catch(() => { showState(mOut, 'ERROR', 'The check did not complete. Nothing was stored.'); (mBtn as HTMLButtonElement).disabled = false; }); });
+
   renderPickers(); void loadList().catch(() => showState(listHost, 'ERROR', 'The stored versions could not be loaded.', () => { void loadList(); }));
   return { reload: () => { void loadList(); } };
 }
