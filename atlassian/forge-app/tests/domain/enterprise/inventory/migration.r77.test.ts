@@ -25,7 +25,7 @@ describe('migration readiness (pure)', () => {
   });
   it('a dataset not COMPLETE or missing on a side is NOT_COMPARABLE (no inference); all-incomplete is NOT_ASSESSABLE; identical documents are refused; a clean pair still lists UNKNOWN', () => {
     const c = ok(computeReadiness(side('a', { fields: [f('1', 'X')] }, 'PARTIAL', null), side('b', { fields: [f('2', 'X')] })));
-    expect(c.readiness.datasets.every((d) => d.state === 'NOT_COMPARABLE' && d.reason === 'SECTION_NOT_COMPLETE_ON_A_SIDE')).toBe(true); expect(c.readiness.status).toBe('NOT_ASSESSABLE');
+    expect(c.readiness.datasets.every((d) => d.state === 'NOT_COMPARABLE' && (d.reason === 'SECTION_NOT_COMPLETE_ON_A_SIDE' || d.reason === 'NOT_IN_DOCUMENT'))).toBe(true); expect(c.readiness.status).toBe('NOT_ASSESSABLE');
     expect(computeReadiness(side('same', {}), side('same', {}))).toEqual({ refused: 'SOURCE_AND_TARGET_IDENTICAL' });
     const clean = ok(computeReadiness(side('a', { groupCatalogue: [{ i: '1', n: 'devs' }] }), side('b', { groupCatalogue: [{ i: '9', n: 'Devs' }] })));
     expect(clean.readiness.status).toBe('NO_GAPS_IN_COMPARED_DATASETS'); expect(clean.readiness.unknown.map((u) => u.dataset)).toContain('Workflows');
@@ -64,5 +64,24 @@ describe('migration readiness (pure)', () => {
     const cf = buildRemap(ok(computeReadiness(side('a', { fields: [f('c1', 'R', 'number')] }), side('b', { fields: [f('c2', 'R', 'string')] }))), { dataset: 'fields', ids: ['c1'] });
     expect(cf.lookup![0]).toMatchObject({ verdict: 'CONFLICT' }); expect(cf.datasets[0].mapped.total).toBe(0);
     const nc = buildRemap(ok(computeReadiness(side('a', {}, 'PARTIAL'), side('b', {}))), { dataset: 'fields', ids: ['c1'] }); expect(nc.lookup![0].verdict).toBe('NOT_COMPARABLE');
+  });
+  it('optional sections (workflows, screens, contexts...): compared only when BOTH files carry them COMPLETE; absent is UNKNOWN and never blocks or fakes the core verdict; account counts only; always-UNKNOWN list is fixed', () => {
+    const ext = (o: Record<string, unknown>) => ({ ...side('x', {}), lists: { fields: [], trashed: [], groupCatalogue: [], issueTypes: [], extended: o } as never });
+    const withExt = (h: string, o: Record<string, unknown>): Side => ({ ...ext(o), documentHash: h });
+    const none = ok(computeReadiness(side('a', {}), side('b', {})));
+    expect(none.readiness.status).toBe('NO_GAPS_IN_COMPARED_DATASETS'); expect(none.readiness.totals.optionalNotComparable).toBe(7);
+    expect(none.readiness.datasets.find((d) => d.dataset === 'workflows')).toMatchObject({ state: 'NOT_COMPARABLE', reason: 'NOT_IN_DOCUMENT' });
+    expect(none.readiness.unknown.map((u) => u.dataset)).toEqual(expect.arrayContaining(['Workflows', 'Screens and screen schemes', 'Project keys and project configuration', 'Permission scheme contents (grants, roles)', 'Users and group membership', 'Field options and the contents of field contexts']));
+    const a = withExt('a', { workflows: { state: 'COMPLETE', items: [{ i: 'w1', n: 'Software workflow', accountId: 'X', a: 4 }, { i: 'w2', n: 'Legacy' }] }, screens: { state: 'PARTIAL', items: [{ i: 's1', n: 'Default' }] } });
+    const b = withExt('b', { workflows: { state: 'COMPLETE', items: [{ i: '9', n: 'software workflow' }] }, screens: { state: 'COMPLETE', items: [] }, junk: 1 });
+    const c = ok(computeReadiness(a, b)); const w = c.readiness.datasets.find((d) => d.dataset === 'workflows')!;
+    expect(w).toMatchObject({ state: 'COMPARED' }); expect(w.matches.items[0]).toMatchObject({ sourceId: 'w1', targetId: '9' }); expect(w.onlyInSource.items.map((x) => x.name)).toEqual(['Legacy']);
+    expect(c.readiness.datasets.find((d) => d.dataset === 'screens')).toMatchObject({ state: 'NOT_COMPARABLE', reason: 'SECTION_NOT_COMPLETE_ON_A_SIDE' });
+    expect(c.readiness.unknown.map((u) => u.dataset)).not.toContain('Workflows'); expect(c.readiness.unknown.map((u) => u.dataset)).toContain('Screens and screen schemes');
+    expect(c.readiness.status).toBe('ATTENTION_NEEDED');
+    expect(JSON.stringify(c.readiness)).not.toMatch(/accountId/);
+    expect(buildMigrationPlan(c).items.find((i) => i.dataset === 'workflows')).toMatchObject({ action: 'CREATE_OR_MAP_IN_TARGET', risk: 'MEDIUM' });
+    expect(c.readiness.accounts.note).toMatch(/COUNTS only/); expect(Object.keys(c.readiness.accounts.source).sort()).toEqual(['active', 'inactive', 'state', 'total']);
+    for (const bad of [null, [], 'x', { workflows: null }, { workflows: { items: 'x' } }, { workflows: { state: 'COMPLETE' } }]) expect(ok(computeReadiness(withExt('a', {}), withExt('b', bad as never))).readiness.datasets.find((d) => d.dataset === 'workflows')!.state).toBe('NOT_COMPARABLE');
   });
 });

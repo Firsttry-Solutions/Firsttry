@@ -503,6 +503,9 @@
       "ft_getInventorySnapshot_v1",
       "ft_getItemStatus_v1",
       "ft_getLicenceCandidates_v1",
+      "ft_getMigrationIdRemap_v1",
+      "ft_getMigrationPlan_v1",
+      "ft_getMigrationReadiness_v1",
       "ft_getOutcomeEvidenceRow_v1",
       "ft_getPolicyUpgradeNotice_v1",
       "ft_getPolicyUpgradePreview_v1",
@@ -559,9 +562,6 @@
       "ft_campVerifyIntegrity_v1",
       "ft_diffInventory_v1",
       "ft_getCollectionJobStatus_v1",
-      "ft_getMigrationIdRemap_v1",
-      "ft_getMigrationPlan_v1",
-      "ft_getMigrationReadiness_v1",
       "ft_listInventorySnapshots_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
@@ -593,7 +593,7 @@
       "srcDomainFiles": 200,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 467,
+    "bundleSize": 468,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -633,7 +633,7 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 10,
+        "CUSTOMER_FACING": 7,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
         "PRIVILEGED_ADMIN": 3
@@ -641,7 +641,7 @@
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 12
+        "WORKFLOW_PENDING": 9
       }
     }
   },
@@ -13765,7 +13765,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "gadget component ReviewPanel (mounted by RemediationSection.ts, main.ts); gadget component ReviewToolbar (mounted by main.ts)",
+      "entryPoint": "gadget component ReviewPanel (mounted by RemediationSection.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
       "entries": [
         {
           "spec": "g:ReviewPanel",
@@ -13774,7 +13774,8 @@
           "reach": "UI",
           "callers": [
             "src/gadget-ui/src/components/RemediationSection.ts",
-            "src/gadget-ui/src/main.ts"
+            "src/gadget-ui/src/main.ts",
+            "src/gadget-ui/src/migrationReadiness.ts"
           ],
           "class": null,
           "capability": null,

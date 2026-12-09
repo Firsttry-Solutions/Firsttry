@@ -1,5 +1,7 @@
 # Migration readiness, dry-run plan and id remap (R77: B12 XP12, B13 XP13, B16 XP16)
 
+**This is a LIMITED, read-only comparison of two inventory export files by name. It is NOT migration functionality: it migrates, creates, changes and verifies nothing in Jira, is not the Jira Cloud Migration Assistant, and cannot see failures inside Atlassian's migration. See "NOT covered" and "Remaining" below.**
+
 Status: implemented on `dev/r77-feat-migration`, flag `ENTERPRISE_MIGRATION_READINESS` default OFF. Document based, read only, zero Jira calls, zero stored keys, no new scope.
 
 ## Acceptance criteria (written before the code)
@@ -32,3 +34,25 @@ Inputs: two inventory export files (`ft.inventory-export@1`, from `ft_exportInve
 - Hosted: the Forge resolver invocation payload limit for two documents of up to 4 MiB each is UNVERIFIED; the key refuses before work above the existing per-file cap, hosted proof is required for the real ceiling.
 - Names only: renamed objects appear as source-only plus target-only. Contexts, options, screens, workflows, schemes content, project keys and users are not in the files and are UNKNOWN.
 - Not JCMA, not a migration, not a backup; the app executes nothing.
+
+## Slice 2 (gadget panel, optional datasets, remaining list)
+
+- Gadget panel `src/gadget-ui/src/migrationReadiness.ts` (mounted in the administrator gadget): two file inputs, three buttons (readiness, dry-run plan, id remap with optional lookup), states IDLE, LOADING, DISABLED, REFUSED, ERROR (retry), NOT_ASSESSABLE, ATTENTION, NO_GAPS, PLAN, REMAP; the NOT-covered statement and the payload-limit disclosure are always on screen; NO_GAPS wording is fixed ("not a statement that a migration is ready"); legend of state words (Observed, Check, Unknown, Not available) restated from the R77 CX vocabulary without depending on that branch; labelled controls, `role=status/alert`, text set as text, no timers, download of the server result. Size rule: both files together at most 4 MiB, the same figure the resolver enforces (`PAYLOAD_TOO_LARGE`, before any parsing). **The Forge invocation payload limit is UNVERIFIED**; the figure is conservative and needs hosted proof.
+- Optional dataset sections: `lists.extended.<id> = { state, items:[{i,n,...}] }` for workflows, workflow schemes, issue type schemes, screens, screen schemes, notification schemes and field contexts (the names of the R77 scope-gated extended datasets). They are compared only when BOTH files carry them COMPLETE; absent is `NOT_IN_DOCUMENT` / UNKNOWN and does not block or fake the core verdict. **No exporter on this branch writes them** (the extended collectors live on `dev/r77-scopes`, flag default OFF, needing scopes this app does not hold; not merged here). They are covered by the file hash only, not by the stored record's dataset references. Account counts (as stored) are shown, never compared by identity. Project keys, scheme contents (grants), field options and group membership are not in any inventory file and stay UNKNOWN on every report.
+- Post-migration view: the report states which names of the source file are absent from a target file taken after a migration; it says nothing about whether the migration worked.
+
+## Status of M1-M11
+
+M1-M5, M7-M9, M11 implemented and tested (API). M6 implemented. M10 implemented (keys now have a gadget caller, so they are no longer in the no-caller classification). UI added for M1-M7 outputs.
+
+## NOT covered / remaining after this slice
+
+Independently executable and done here: gadget panel, optional dataset comparison, combined size cap, account counts, post-migration absent-names statement, download.
+Remaining and why:
+1. Producer of the optional sections in `ft_exportInventorySnapshot_v1`: needs the extended collectors (`dev/r77-scopes`, scope-gated, default OFF, owner decision on scopes).
+2. Project keys, scheme grants, field options, group membership, issues and their data: not collected by any inventory collector.
+3. Hosted proof: Forge payload limit for two files; the panel in a real gadget; flag behaviour in the Forge environment.
+4. Live cross-site comparison (per-site install or egress): owner approval.
+5. Any execution (create or map in target): write scopes and approval; the plan stays a dry run.
+6. JCMA behaviour and what Atlassian checks: sources not verified.
+7. Rename detection beyond name normalisation, and a saved report history: not started.

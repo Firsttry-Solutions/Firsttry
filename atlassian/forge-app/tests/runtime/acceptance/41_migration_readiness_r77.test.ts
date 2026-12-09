@@ -51,7 +51,7 @@ describe('migration readiness through the registry', () => {
       for (const b of [{}, { source: s.doc }, { source: 'x', target: [] }, { source: null, target: t.doc }, { ...req, extra: 1 }]) expect((await w.call(k, b as never, who)).ok, `${k} ${JSON.stringify(b).slice(0, 40)}`).toBe(false);
     }
     const huge = { ...t.doc, lists: { ...t.doc.lists, groupCatalogue: Array.from({ length: 200_000 }, (_, i) => ({ i: String(i), n: `g${i}`.repeat(10) })) } };
-    expect(await w.call('ft_getMigrationReadiness_v1', { source: s.doc, target: huge }, who)).toMatchObject({ ok: false, code: 'DOCUMENT_INVALID', reasons: ['TARGET:TOO_LARGE'] });
+    expect(await w.call('ft_getMigrationReadiness_v1', { source: s.doc, target: huge }, who)).toMatchObject({ ok: false, code: 'PAYLOAD_TOO_LARGE', reasons: ['LIMIT_4194304_BYTES_BOTH_FILES']  });
     for (const bad of [{ dataset: 'nope', ids: ['a'] }, { dataset: 'fields', ids: [] }, { dataset: 'fields', ids: Array.from({ length: 101 }, (_, i) => `i${i}`) }, { dataset: 'fields', ids: [1] }, { dataset: 'fields', ids: ['a'], x: 1 }, 'x'])
       expect(await w.call('ft_getMigrationIdRemap_v1', { ...req, lookup: bad as never }, who), JSON.stringify(bad).slice(0, 40)).toMatchObject({ ok: false, code: 'REQUEST_INVALID' });
     // not an administrator: refused before any computation

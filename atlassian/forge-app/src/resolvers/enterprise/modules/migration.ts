@@ -7,9 +7,10 @@
  *  ft_getMigrationIdRemap_v1    ADMIN VIEW_EVIDENCE  {source, target, lookup?: {dataset, ids[<=100]}}  candidate id remap; one-to-one name matches only.
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
-import { verifyDocument, type InventoryDocument } from '../../../domain/enterprise/inventory/transfer';
+import { verifyDocument, MAX_DOCUMENT_BYTES, type InventoryDocument } from '../../../domain/enterprise/inventory/transfer';
 import { DATASET_IDS, MAX_LOOKUP_IDS, type Computed, buildMigrationPlan, buildRemap, computeReadiness, planDisplay, readinessDisplay, remapDisplay, type DatasetId, type Side } from '../../../domain/enterprise/inventory/migration';
 
+export const MAX_COMBINED_BYTES = MAX_DOCUMENT_BYTES;   // both files together; hosted payload limit UNVERIFIED
 type Json = Record<string, unknown>;
 const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
 const payloadOf = (r: unknown): Json => plain(plain(r)?.payload) ?? {};
@@ -30,6 +31,9 @@ export function createMigrationModule(): EnterpriseResolverModule {
     if (!on) return ok(call, { status: 'DISABLED', reason: 'FLAG_OFF' });   // nothing is read or computed
     const p = payloadOf(request);
     if (Object.keys(p).some((k) => !allowed.includes(k)) || p.source === undefined || p.target === undefined) return bad(call, 'REQUEST_INVALID', ['SOURCE_AND_TARGET_REQUIRED_NO_UNKNOWN_FIELDS']);
+    // Combined size cap: the Forge invocation payload limit is UNVERIFIED, so both files together stay within the single-file cap that the existing compare key already sends. Refused before any parsing work.
+    const size = (() => { try { return JSON.stringify(p.source).length + JSON.stringify(p.target).length; } catch { return Infinity; } })();
+    if (size > MAX_COMBINED_BYTES) return bad(call, 'PAYLOAD_TOO_LARGE', [`LIMIT_${MAX_COMBINED_BYTES}_BYTES_BOTH_FILES`]);
     const s = side('SOURCE', p.source); if ('reason' in s) return bad(call, 'DOCUMENT_INVALID', [s.reason]);   // an unverified file is never compared
     const t = side('TARGET', p.target); if ('reason' in t) return bad(call, 'DOCUMENT_INVALID', [t.reason]);
     const c = computeReadiness(s.side, t.side);

@@ -46,21 +46,6 @@
     "pattern": "activeJobs"
    }
   },
-  "ft_getMigrationIdRemap_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Candidate id remap between two inventory export files. Customer-facing read that needs a two-file picker screen; not built in this slice (the API is the deliverable), and the flag is OFF so a screen would show nothing for every site yet."
-  },
-  "ft_getMigrationPlan_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Dry-run migration plan from two inventory export files (execution NONE, no write port). Customer-facing read that needs a two-file picker screen; not built in this slice (the API is the deliverable), and the flag is OFF so a screen would show nothing for every site yet."
-  },
-  "ft_getMigrationReadiness_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Readiness report from two inventory export files (flag ENTERPRISE_MIGRATION_READINESS, default OFF). Customer-facing read that needs a two-file picker screen; not built in this slice (the API is the deliverable), and the flag is OFF so a screen would show nothing for every site yet."
-  },
   "ft_listInventorySnapshots_v1": {
    "category": "CUSTOMER_FACING",
    "status": "WORKFLOW_PENDING",
