@@ -72,6 +72,10 @@
   {
    "file": "src/resolvers/getOperationalState.ts",
    "reason": "probe-key cleanup only; the probe verdict above is already computed from the read-back and a leftover nonce key is harmless"
+  },
+  {
+   "file": "src/infra/enterprise/changesService.ts",
+   "reason": "an unreadable or expired run is reported by every caller as BASELINE_NOT_READABLE or RUN_NOT_READABLE and is never compared"
   }
  ]
 }
