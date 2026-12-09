@@ -127,8 +127,8 @@ describe('R77 plain-KVS guard: runtime keys written in the runtime world are cla
     const keys: string[] = w.kvs.rawKeys('');
     expect(keys.length).toBeGreaterThan(3);
     expect(unregisteredKeys(keys), 'keys written by shipped publication that no registry row classifies').toEqual([]);
-    w.kvs.rawSet('totally:unregistered:key', { x: 1 }); w.kvs.rawSet('phase4:timeline:cloud1', { x: 1 });
-    expect(unregisteredKeys(w.kvs.rawKeys(''))).toEqual(['phase4:timeline:cloud1', 'totally:unregistered:key']);
+    w.kvs.rawSet('totally:unregistered:key', { x: 1 }); w.kvs.rawSet('zz:foreign:cloud1', { x: 1 });
+    expect(unregisteredKeys(w.kvs.rawKeys(''))).toEqual(['totally:unregistered:key', 'zz:foreign:cloud1']);
   }, 120_000);
   it('classifier controls: exact and prefix matches pass; a near-miss and an empty/short literal do not', () => {
     expect(unregisteredKeys(['ft:delete:token:v1', 'snapshot:meta:t1', 'phase2.config.webhooks'])).toEqual([]);
