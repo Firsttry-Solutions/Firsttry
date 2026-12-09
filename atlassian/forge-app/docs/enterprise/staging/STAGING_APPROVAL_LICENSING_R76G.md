@@ -1,4 +1,4 @@
-# Staging approval package: LICENSING candidate at 16dbbc77 (R76G)
+# Staging approval package: LICENSING candidate at 6ec76d9e (R76G)
 
 Status: PREPARATION ONLY, written 2026-12-09 by agent STAGING. Nothing executed: no deploy, no Forge CLI login, no install, no `forge lint`, no billing, no spend, no external communication. No approval exists. Product code and `manifest.yml` are unchanged by this package (documents under `docs/enterprise/staging/` only). Evidence labels: IMPLEMENTED / LOCALLY_REACHABLE / CI_PROVEN / HOSTED / PRODUCTION / CUSTOMER; for cost figures MODEL / MEASURED_LOCAL / UNKNOWN. Sources: FORGE_CONTRACT_R76, CANDIDATE_CONFIGURATIONS_R76, HOSTED_ACCEPTANCE_READINESS, HOSTED_ACCEPTANCE_APPROVAL_PACKAGE (R75 draft; superseded here for the guard and manifest flow), LICENCE_HOSTED_CONTRACT_R76, LICENCE_NONPROD_VALIDATION_PLAN, G20_DELEGATED_AUDITOR_ACCESS, DELEGATED_EXPORT_ACCEPTANCE, KEY_PUBLICATION_AND_PINNING_R76, AUDIT_RETENTION_ECONOMICS_R76, SCALE_RESULTS_R76, FREE_VS_PAID_VS_ENTERPRISE_BLOCKERS_R76, UPGRADE_COMPATIBILITY, WORKLOAD_MEASUREMENT_R76, the guard README at `f03306e4`, and the private files r76f_release_blockers_by_track.md, econ_model.md, premium_entitlement_mapping.md.
 
@@ -8,21 +8,24 @@ This is the LICENSING_ENABLED package, NON-PRODUCTION ONLY (the guard refuses `-
 | Field | Value |
 |---|---|
 | Candidate | LICENSING_ENABLED (`licensingEnabled` = true) |
-| App SHA (frozen, origin/integration/r76g) | `16dbbc77ae64703b21f2f86dc96c903c56295f8e` |
+| App SHA (frozen, origin/integration/r76g) | `6ec76d9ed40ba5dbf637d1166b660cdd140ca014` |
 | Public app id | `21f0bae2-05f4-49ab-96a6-cc4f245bde86` (guard target `public`, marketplace key com.firsttry.audit-evidence-jira). The tracked manifest carries the private development id; the guard overlays the target id in its scratch workspace only |
 | Environment | staging, environment id `b4f77793-245c-413b-805f-50a3576ecb79`. EXCLUDED: production `1cbac178-8cf3-49cc-aa81-74f7401b96c6`; development `82bbb669-8bf7-4677-980d-1097d82b6c4a` unused |
 | Manifest | `manifest.nonprod-licence.yml`, sha256 `a257aae96739b9d5515708ed9637f10bc729682a134a8adfd167827f879a73ab` |
 | Generated licence-config sha256 (`src/build/licenceBuild.gen.ts`, `MANIFEST_LICENSING_ENABLED=true`) | `1bb0788ac33d400f17a20e512326d00378333c512fdf79c718414ee8b34022f8` |
-| Build digest (kind: source closure, NOT a compiled-bundle hash) | `5281fa7c1c4b8a5b0c27076b313d61b53e298039986cfc1d3cec902998d0496f` |
-| Gadget UI assets digest (guard `--print-assets-digest` method; output of `npm run build:gadget` at the SHA, 5 files) | `4fb7bab414af61156e49fc5c77ab7c7c0e5805c090cb6aeab599bf36ab562869` |
+| Build digest (kind: source closure, NOT a compiled-bundle hash) | `6ebc0879ea9083409f011eb4569e7391c2dd775b72ab1e6ad6b99dd34df3cb2a` |
+| Gadget UI assets digest (guard `--print-assets-digest` method; output of `npm run build:gadget` at the SHA, 5 files) | `a429d0d671bda99768c03e1fc5bfdf3f5d39e18f92bdac7e5abd74abd76c5dd9` |
 | package-lock.json sha256 | `f84e36364bb0e77d758bfa5cdd9dfa1e40621e16ef19d7cbbd8d02d42291b707` |
 | @forge/* versions (package-lock) | @forge/api 8.5.1, @forge/auth 1.0.0, @forge/bridge 7.4.0, @forge/egress 3.0.1, @forge/events 3.0.11, @forge/i18n 1.0.2, @forge/kvs 2.1.3, @forge/manifest 13.9.1, @forge/resolver 2.0.2, @forge/util 4.1.0 |
 | Release guard (full SHA, branch release/forge-release-guard-r76) | `f03306e49873642e1b9f8beacea27863a455799f` |
 | Vendor-controlled installation site | **NAME: <OWNER_TO_FILL>** (vendor-controlled Jira Cloud site, synthetic data only; the synthetic site is intentionally unnamed here) |
-| Binding file | `docs/enterprise/staging/BINDING_LICENSING_R76G.json`; `bindingDigest` `7be9adc146d27a2b6419a317a2cfca812eb63201d7a4093d6c371fdf45d6320e` |
+| Binding file | `docs/enterprise/staging/BINDING_LICENSING_R76G.json`; `bindingDigest` `678ef86f8c943784d4146713e155ff0cc9021648e2df62d4c8e651ac3d359ab9` |
 | Binding check | `node tools/release/candidate_binding.mjs verify --binding docs/enterprise/staging/BINDING_LICENSING_R76G.json --manifest manifest.nonprod-licence.yml` printed BINDING_OK on 2026-12-09 (negative control: the other candidate's manifest gives BINDING_MISMATCH, exit 1) |
 
 The binding file adds a `bindingExtension` object (staging environment id, assets digest, vendor site placeholder, CI placeholders). Those extra fields are NOT covered by `bindingDigest` (the tool digests only its own body) and `verify` ignores them; they are re-derived by hand at approval time.
+
+## 1a. Re-bind note and build identity
+Re-bound 2026-12-09 from 16dbbc77 to 6ec76d9ed40ba5dbf637d1166b660cdd140ca014 (one commit: build-time commit time is now normalised to canonical UTC Z form in tools/build_meta.mjs and gen_backend_build_identity.mjs; all digests above are recomputed at the new SHA). The build identity time is therefore normalised: values no longer vary between git versions (Z versus +00:00); do not compare identity bytes with builds from 16dbbc77 or earlier.
 
 ## 2. Scope and what is not included
 **In scope (if the owner approves):** the licensing-enabled manifest (the free manifest plus exactly `licensing:\n    enabled: true`, tracked as `manifest.nonprod-licence.yml`, byte-identical to `candidate_binding.mjs gen-licensing` output, checked 2026-12-09), `MANIFEST_LICENSING_ENABLED=true`, deployed to the staging environment through the guard with `--manifest` and installed with the documented non-production `--license active|inactive|trial` modes on a vendor-controlled synthetic-data site; hosted acceptance of the governance workflows W1 to W9 under entitlement, licence-state handling in resolver, scheduled and consumer contexts, the License API fallback, the stale window, and the G20 delegated-auditor and delegated-export paths.
@@ -31,18 +34,18 @@ The binding file adds a `bindingExtension` object (staging environment id, asset
 ## 3. Exact-SHA approval request (text for the owner)
 The owner may give this text, verbatim or amended, as written authorisation. THIS DOCUMENT DOES NOT STATE THAT APPROVAL EXISTS and nothing here has been approved.
 
-> I, <owner name>, authorise, at application SHA `16dbbc77ae64703b21f2f86dc96c903c56295f8e` exactly (origin/integration/r76g), a guarded NON-PRODUCTION STAGING deployment of the LICENSING candidate described in `docs/enterprise/staging/STAGING_APPROVAL_LICENSING_R76G.md` to the Forge app `21f0bae2-05f4-49ab-96a6-cc4f245bde86`, staging environment `b4f77793-245c-413b-805f-50a3576ecb79`, using release guard `f03306e49873642e1b9f8beacea27863a455799f`, manifest `manifest.nonprod-licence.yml` (sha256 `a257aae96739b9d5515708ed9637f10bc729682a134a8adfd167827f879a73ab`), gadget assets digest `4fb7bab414af61156e49fc5c77ab7c7c0e5805c090cb6aeab599bf36ab562869`, and installation on the vendor-controlled synthetic-data site <SITE NAME>, for the hosted acceptance procedure and within the cost ceilings and termination conditions of that document, by operator <OPERATOR>, for at most 7 days from the first deployment. This authorisation is void if the application HEAD advances past this SHA, any digest differs, or I revoke it in writing. It does NOT authorise production deployment, billing activation, any change to external or customer installations, external communication, spend beyond the stated ceilings, new scopes, the report:personal-data scope, the jira:globalPage module, or any change to the production manifest. Flags I additionally authorise on staging: <list or none>.
+> I, <owner name>, authorise, at application SHA `6ec76d9ed40ba5dbf637d1166b660cdd140ca014` exactly (origin/integration/r76g), a guarded NON-PRODUCTION STAGING deployment of the LICENSING candidate described in `docs/enterprise/staging/STAGING_APPROVAL_LICENSING_R76G.md` to the Forge app `21f0bae2-05f4-49ab-96a6-cc4f245bde86`, staging environment `b4f77793-245c-413b-805f-50a3576ecb79`, using release guard `f03306e49873642e1b9f8beacea27863a455799f`, manifest `manifest.nonprod-licence.yml` (sha256 `a257aae96739b9d5515708ed9637f10bc729682a134a8adfd167827f879a73ab`), gadget assets digest `a429d0d671bda99768c03e1fc5bfdf3f5d39e18f92bdac7e5abd74abd76c5dd9`, and installation on the vendor-controlled synthetic-data site <SITE NAME>, for the hosted acceptance procedure and within the cost ceilings and termination conditions of that document, by operator <OPERATOR>, for at most 7 days from the first deployment. This authorisation is void if the application HEAD advances past this SHA, any digest differs, or I revoke it in writing. It does NOT authorise production deployment, billing activation, any change to external or customer installations, external communication, spend beyond the stated ceilings, new scopes, the report:personal-data scope, the jira:globalPage module, or any change to the production manifest. Flags I additionally authorise on staging: <list or none>.
 
 ## 4. Preconditions checklist
 | # | Precondition | State |
 |---|---|---|
-| 1 | Frozen SHA `16dbbc77ae64703b21f2f86dc96c903c56295f8e` unchanged on origin/integration/r76g; authorisation lapses if it advances | <CONFIRM at approval time> |
+| 1 | Frozen SHA `6ec76d9ed40ba5dbf637d1166b660cdd140ca014` unchanged on origin/integration/r76g; authorisation lapses if it advances | <CONFIRM at approval time> |
 | 2 | Exact-SHA CI evidence table (section 5) filled and green | <FILL> |
 | 3 | `forge lint` on `manifest.nonprod-licence.yml` with the PUBLIC app id `21f0bae2-05f4-49ab-96a6-cc4f245bde86`, coordinator-side, on a SCRATCH COPY (never in a builder sandbox; the CLI needs login and this agent did not log in): copy the app directory to a scratch path, replace the manifest app id with the public id in the copy only, and use the licensing manifest as `manifest.yml` in that copy; zero errors required; record the output. Known function-key limits: keys at most 23 characters; each custom-entity index declares exactly one range attribute. Known earlier result: 33 deprecated-storage warnings | **NOT RUN** (result UNKNOWN) |
 | 4 | Binding verified: `node tools/release/candidate_binding.mjs verify --binding docs/enterprise/staging/BINDING_LICENSING_R76G.json --manifest manifest.nonprod-licence.yml` prints BINDING_OK on the checkout to be deployed | PASS 2026-12-09 in the staging worktree; repeat on the deploy checkout |
 | 5 | Release guard `f03306e49873642e1b9f8beacea27863a455799f` pinned, clean, tests green (`node --test ft_release_guard.test.mjs`, 22/22 recorded at the guard commit) | <CONFIRM> |
-| 6 | Guard verification dry run completes (`PLAN` and `workspace verified`) with the approval record present and the assets digest equal to `4fb7bab414af61156e49fc5c77ab7c7c0e5805c090cb6aeab599bf36ab562869` | <FILL> |
-| 7 | Built assets contain the application SHA (the guard refuses otherwise); local check: `app.js` contains `16dbbc77ae64703b21f2f86dc96c903c56295f8e` | PASS locally 2026-12-09 |
+| 6 | Guard verification dry run completes (`PLAN` and `workspace verified`) with the approval record present and the assets digest equal to `a429d0d671bda99768c03e1fc5bfdf3f5d39e18f92bdac7e5abd74abd76c5dd9` | <FILL> |
+| 7 | Built assets contain the application SHA (the guard refuses otherwise); local check: `app.js` contains `6ec76d9ed40ba5dbf637d1166b660cdd140ca014` | PASS locally 2026-12-09 |
 | 8 | Vendor-controlled installation site named by the owner, synthetic data only, Jira product; no customer site, no external installation | <OWNER_TO_FILL name> |
 | 9 | Operator named and cost plan (section 8) accepted, Developer Console usage view reachable | <OWNER_TO_FILL> |
 | 10 | Forge credentials (`FORGE_EMAIL`, `FORGE_API_TOKEN`) and CLI login held by the owner or coordinator only | <CONFIRM> |
@@ -54,27 +57,27 @@ The owner may give this text, verbatim or amended, as written authorisation. THI
 ## 5. Exact-SHA CI evidence (placeholders, to be filled from the orchestrator's results)
 | Check | Required evidence | Value (FILL from orchestrator; do not infer) |
 |---|---|---|
-| Exact-SHA CI run URL and conclusion at `16dbbc77ae64703b21f2f86dc96c903c56295f8e` | build, lint, vitest full suite, trust-facts / egress tests | <FILL run URL> / <FILL conclusion> |
+| Exact-SHA CI run URL and conclusion at `6ec76d9ed40ba5dbf637d1166b660cdd140ca014` | build, lint, vitest full suite, trust-facts / egress tests | <FILL run URL> / <FILL conclusion> |
 | Full-suite result (one integrated run) | pass / fail / skipped counts, expected-fail list unchanged | <FILL> |
 | `npx tsc --noEmit` | recorded baseline of 74 errors in unshipped modules (Q02) must not grow | <FILL> |
-| `npm run build:gadget` | exit 0 and ASSETS_SHA256 = `4fb7bab414af61156e49fc5c77ab7c7c0e5805c090cb6aeab599bf36ab562869` | MEASURED_LOCAL 2026-12-09 in the staging worktree: exit 0, no tracked changes after build; CI value <FILL> |
+| `npm run build:gadget` | exit 0 and ASSETS_SHA256 = `a429d0d671bda99768c03e1fc5bfdf3f5d39e18f92bdac7e5abd74abd76c5dd9` | MEASURED_LOCAL 2026-12-09 in the staging worktree: exit 0, no tracked changes after build; CI value <FILL> |
 | `tests/release/candidateBindingR76f.test.ts` | green | <FILL> |
-| Worktree identity | `git rev-parse HEAD` = `16dbbc77ae64703b21f2f86dc96c903c56295f8e`, clean | <FILL at approval time> |
+| Worktree identity | `git rev-parse HEAD` = `6ec76d9ed40ba5dbf637d1166b660cdd140ca014`, clean | <FILL at approval time> |
 
 ## 6. Deployment procedure via the release guard
 Describe-only; nothing here has been run, and no Forge CLI login was used.
-1. Pin: guard checkout at `f03306e49873642e1b9f8beacea27863a455799f` (`git -C <guard> rev-parse HEAD`), completely clean; candidate checkout at `16dbbc77ae64703b21f2f86dc96c903c56295f8e`, `atlassian/forge-app` clean, with `src/gadget-ui/dist` built from that SHA (`npm ci`, `node tools/gen_build_artifacts.mjs`, `npm run build:gadget`).
+1. Pin: guard checkout at `f03306e49873642e1b9f8beacea27863a455799f` (`git -C <guard> rev-parse HEAD`), completely clean; candidate checkout at `6ec76d9ed40ba5dbf637d1166b660cdd140ca014`, `atlassian/forge-app` clean, with `src/gadget-ui/dist` built from that SHA (`npm ci`, `node tools/gen_build_artifacts.mjs`, `npm run build:gadget`).
 2. Licence config: `node tools/gen_licence_build_config.mjs --manifest manifest.nonprod-licence.yml` so the gitignored `src/build/licenceBuild.gen.ts` carries `MANIFEST_LICENSING_ENABLED=true`. GAP: the guard copies `src/` as found and does NOT check that this generated file matches the selected manifest, and the file is gitignored so the clean-tree check cannot see it. Compensating control (operator, before `--execute`): `sha256sum src/build/licenceBuild.gen.ts` must equal the binding's `generatedLicenceConfigSha256`, and `candidate_binding.mjs verify` must print BINDING_OK.
-3. Digest: `node <guard>/atlassian/forge-app/tools/release/ft_release_guard.mjs --target public --env staging --expect-sha 16dbbc77ae64703b21f2f86dc96c903c56295f8e --expect-guard-sha f03306e49873642e1b9f8beacea27863a455799f --repo <candidate> --approval <approval JSON> --manifest manifest.nonprod-licence.yml --print-assets-digest` prints `ASSETS_SHA256=`; it must equal the binding. (The approval file must already exist for the guard to reach this point; the digest does not need the approval to be signed.)
+3. Digest: `node <guard>/atlassian/forge-app/tools/release/ft_release_guard.mjs --target public --env staging --expect-sha 6ec76d9ed40ba5dbf637d1166b660cdd140ca014 --expect-guard-sha f03306e49873642e1b9f8beacea27863a455799f --repo <candidate> --approval <approval JSON> --manifest manifest.nonprod-licence.yml --print-assets-digest` prints `ASSETS_SHA256=`; it must equal the binding. (The approval file must already exist for the guard to reach this point; the digest does not need the approval to be signed.)
 4. Approval record: a JSON file tracked (committed) in the GUARD repository, never in the application repository, created by the owner's act. Template (every value in angle brackets is for the owner; this document does not create it):
 ```json
 {
-  "applicationSha": "16dbbc77ae64703b21f2f86dc96c903c56295f8e",
+  "applicationSha": "6ec76d9ed40ba5dbf637d1166b660cdd140ca014",
   "target": "public",
   "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
   "environment": "staging",
   "environmentId": "b4f77793-245c-413b-805f-50a3576ecb79",
-  "assetsSha256": "4fb7bab414af61156e49fc5c77ab7c7c0e5805c090cb6aeab599bf36ab562869",
+  "assetsSha256": "a429d0d671bda99768c03e1fc5bfdf3f5d39e18f92bdac7e5abd74abd76c5dd9",
   "manifestPath": "manifest.nonprod-licence.yml",
   "manifestSha256": "<64-hex = binding manifestSha256>",
   "approvedBy": "<owner>",
@@ -86,6 +89,9 @@ Describe-only; nothing here has been run, and no Forge CLI login was used.
 6. Remote identity: `--verify-remote` checks app id, developer space, Marketplace association and the staging environment UUID using `FORGE_EMAIL` / `FORGE_API_TOKEN` supplied by the owner (not held by this agent; their availability is UNKNOWN to this document).
 7. Execution (owner or coordinator only, after written exact-SHA approval): the same command plus `--verify-remote --execute`. The guard runs `forge deploy --environment staging --non-interactive` inside the scratch workspace. `--approve-rule MAJOR_VERSION_RULE` is the only approve rule the guard accepts and is NOT pre-approved here; whether Forge classifies this deploy as major is UNKNOWN until the dry run on the platform.
 8. Install / upgrade on the vendor site (separate CLI actions by the owner; each is an installation change on a vendor-controlled site, not a customer site): `forge install --non-interactive -e staging -s <SITE> -p Jira --license <active|inactive|trial>` or `forge install --upgrade`. The CLI has to be logged in as the owner or coordinator; this agent did not log in.
+
+## 6a. Guard gap and compensating check
+GAP: the release guard copies `src/` as found, including the gitignored `src/build/licenceBuild.gen.ts`, and does NOT verify it against `--manifest`; the clean-tree check cannot see an ignored file. Compensating control, operator, before `--execute`: `sha256sum src/build/licenceBuild.gen.ts` must equal the binding's `generatedLicenceConfigSha256` (1bb0788ac33d400f17a20e512326d00378333c512fdf79c718414ee8b34022f8), and `candidate_binding.mjs verify` must print BINDING_OK.
 
 ## 7. Hosted acceptance plan
 ### 7.1 Order and baseline
@@ -218,7 +224,7 @@ Operator: the owner, or one operator named by the owner in the approval (<OWNER_
 | T5 | More than 100 error or retry log lines in a day, or a 429 storm lasting over 1 hour | Kill switch, then uninstall | within 2 h |
 | T6 | Any sign of customer data, a non-synthetic account, or an unexpected install on another site | Uninstall at once; report to the owner | immediately |
 | T7 | Any resolver, scheduled or consumer call that returns a result outside the expected-results tables below in a way that indicates a fail-open (a paid action allowed without entitlement, a cross-installation read, export of another installation) | Stop; preserve logs; do not retry; report as a material security finding | immediately |
-| T8 | Owner revokes approval or the candidate SHA advances beyond `16dbbc77ae64703b21f2f86dc96c903c56295f8e` | Stop and uninstall | immediately |
+| T8 | Owner revokes approval or the candidate SHA advances beyond `6ec76d9ed40ba5dbf637d1166b660cdd140ca014` | Stop and uninstall | immediately |
 Daily check (operator, once per UTC day, recorded in the evidence log): invocations per module, GB-s, KVS read and write volume, log volume, stored size. The first two days check twice (start and end of day).
 No app-side automatic expiry or spend cap is implemented, and no Forge-side hard spend cap is documented in the sources read (UNKNOWN); termination therefore rests on the operator actions above. A pre-agreed calendar reminder on days 1 to 7 is an owner convenience, not something this package creates.
 Optional bounded extras (each needs its own owner line item, not part of the default approval): the retention trim proof (about 1,050 synthetic audit events at the minimum cap of 1,000: about 3,150 writes, 2,100 reads and 0.6 MB stored, MODEL from the per-event measurement) and any collection larger than the vendor site's synthetic size. No xl or large-site scale run is proposed: SCALE_RESULTS_R76 is LOCAL_HARNESS only and states the xl FULL collection ends PARTIAL locally and the admin view of a 20,000-entry ledger returns RESPONSE_TOO_LARGE.
