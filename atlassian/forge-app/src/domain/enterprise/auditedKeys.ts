@@ -22,7 +22,7 @@ export const BEST_EFFORT_AUDIT_KEYS: Readonly<Record<string, string>> = Object.f
   ft_campAssign_v1: 'CAMPAIGN_ASSIGNED', ft_campRevise_v1: 'CAMPAIGN_REVISED', ft_campAdvanceRecurrence_v1: 'CAMPAIGN_RECURRENCE_ADVANCED',
   ft_remConfirmLink_v1: 'REMEDIATION_LINK_CONFIRMED', ft_remRejectLink_v1: 'REMEDIATION_LINK_REJECTED',
   ft_startCollectionJob_v1: 'COLLECTION_JOB_STARTED', ft_collectInventory_v1: 'INVENTORY_COLLECTED', ft_saveReviewViews_v1: 'REVIEW_VIEWS_SAVED', ft_designateBaseline_v1: 'REVIEW_BASELINE_DESIGNATED', ft_acknowledgeChanges_v1: 'DRIFT_ACKNOWLEDGED',
-  ft_exportInventorySnapshot_v1: 'INVENTORY_EXPORTED', ft_getConfigDocumentation_v1: 'CONFIG_DOCUMENTATION_EXPORTED', ft_getReviewReport_v1: 'REVIEW_REPORT_EXPORTED', ft_downloadBriefing_v1: 'BRIEFING_DOWNLOADED',
+  ft_exportInventorySnapshot_v1: 'INVENTORY_EXPORTED', ft_getConfigDocumentation_v1: 'CONFIG_DOCUMENTATION_EXPORTED', ft_getReviewReport_v1: 'REVIEW_REPORT_EXPORTED', ft_exportAccessIntelligence_v1: 'ACCESS_INTELLIGENCE_EXPORTED', ft_downloadBriefing_v1: 'BRIEFING_DOWNLOADED',
   ft_auditorDecisions_v1: 'DELEGATION_READ_DECISIONS', ft_auditorPacks_v1: 'DELEGATION_READ_PACKS', ft_auditorRemediation_v1: 'DELEGATION_READ_REMEDIATION', ft_auditorSnapshots_v1: 'DELEGATION_READ_SNAPSHOTS',
   refreshNow: 'COLLECTION_REFRESH_REQUESTED', exportTrustSnapshot: 'SNAPSHOT_EXPORTED',   // legacy resolvers, same hook
 });

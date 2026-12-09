@@ -342,6 +342,10 @@
         "keyCount": 3
       },
       {
+        "name": "access-intelligence",
+        "keyCount": 5
+      },
+      {
         "name": "remediation",
         "keyCount": 4
       },
@@ -378,7 +382,7 @@
         "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 115,
+    "enterpriseKeyCount": 120,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -478,15 +482,18 @@
       "ft_campMaterialize_v1",
       "ft_campTransition_v1",
       "ft_collectInventory_v1",
+      "ft_compareAccessConfig_v1",
       "ft_compareInventoryDocument_v1",
       "ft_createException_v1",
       "ft_createPolicyVersion_v1",
       "ft_declinePolicyUpgrade_v1",
       "ft_diffInventory_v1",
       "ft_downloadBriefing_v1",
+      "ft_exportAccessIntelligence_v1",
       "ft_exportInventorySnapshot_v1",
       "ft_exportOpen_v1",
       "ft_exportPage_v1",
+      "ft_getAccessAsOf_v1",
       "ft_getAppDisclosure_v1",
       "ft_getBeforeAfter_v1",
       "ft_getBriefing_v1",
@@ -497,6 +504,7 @@
       "ft_getDependencyImpact_v1",
       "ft_getDriftMonitor_v1",
       "ft_getEffectiveAccessReview_v1",
+      "ft_getEffectiveAccess_v1",
       "ft_getEvaluationPolicy_v1",
       "ft_getExceptionRegister_v1",
       "ft_getExceptionsView_v1",
@@ -516,6 +524,7 @@
       "ft_getSharingInventory_v1",
       "ft_getSigningKeys_v1",
       "ft_getSupportDetails_v1",
+      "ft_getUtilisationReview_v1",
       "ft_getVerificationPolicy_v1",
       "ft_identityConsentGet_v1",
       "ft_identityConsentSet_v1",
@@ -593,10 +602,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 203,
+      "srcDomainFiles": 208,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 473,
+    "bundleSize": 481,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -13794,7 +13803,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "gadget component ReviewPanel (mounted by RemediationSection.ts, main.ts); gadget component ReviewToolbar (mounted by main.ts)",
+      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, RemediationSection.ts, main.ts); gadget component ReviewToolbar (mounted by main.ts)",
       "entries": [
         {
           "spec": "g:ReviewPanel",
@@ -13802,6 +13811,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/accessIntelligence.ts",
             "src/gadget-ui/src/components/RemediationSection.ts",
             "src/gadget-ui/src/main.ts"
           ],

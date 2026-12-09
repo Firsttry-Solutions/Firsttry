@@ -27,8 +27,8 @@ const mod = (over: Partial<EnterpriseResolverModule> = {}): EnterpriseResolverMo
 });
 
 describe('the registry', () => {
-  it('R67: ENTERPRISE_MODULES holds the nine runtime modules with no gap; an EMPTY list still defines nothing, never evaluates the deps provider and does not throw', () => {
-    expect(ENTERPRISE_MODULES.map((m) => m.name)).toEqual(['storage', 'collection', 'campaigns', 'decisions', 'reporting', 'policy', 'inventory', 'changes-since-review', 'remediation', 'privacy', 'verification-policy', 'policy-upgrade', 'governance-views', 'auditor-access', 'roleadmin', 'audit-retention', 'signing-keys']);
+  it('R67: ENTERPRISE_MODULES holds the runtime modules with no gap; an EMPTY list still defines nothing, never evaluates the deps provider and does not throw', () => {
+    expect(ENTERPRISE_MODULES.map((m) => m.name)).toEqual(['storage', 'collection', 'campaigns', 'decisions', 'reporting', 'policy', 'inventory', 'changes-since-review', 'access-intelligence', 'remediation', 'privacy', 'verification-policy', 'policy-upgrade', 'governance-views', 'auditor-access', 'roleadmin', 'audit-retention', 'signing-keys']);
     expect(enterpriseGaps(ENTERPRISE_MODULES)).toEqual([]); expect(validateEnterpriseModules(ENTERPRISE_MODULES)).toEqual([]);
     const r = fakeResolver(); const provider = vi.fn();
     expect(registerEnterpriseModules(r, [], provider as never)).toEqual([]);

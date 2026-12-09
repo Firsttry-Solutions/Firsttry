@@ -32,6 +32,7 @@ import { syntheticInstallSecret as synSecret } from '../enterprise/syntheticActo
 import { WhereConditions } from '@forge/kvs';
 import { createInventoryModule } from '../../../src/resolvers/enterprise/modules/inventory';
 import { changesSinceReviewModule } from '../../../src/resolvers/enterprise/modules/changesSinceReview';
+import { createAccessIntelligenceModule } from '../../../src/resolvers/enterprise/modules/accessIntelligence';
 
 export { TINY, LICENSE, CLOUD_A };
 /** `auditors` (G20): ON registers the delegated-auditor module and switches ENTERPRISE_AUDITOR_ACCESS on; OFF registers the module with the switch OFF; absent: the module is not registered (all other acceptance worlds unchanged). */
@@ -57,6 +58,7 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   const storage = createStorageModule();
   const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, policyUpgradeModule, createInventoryModule(() => ({ fields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search?startAt=${a}&maxResults=${m}&expand=lastUsed,screensCount,contextsCount`) as any, trashedFields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search/trashed?startAt=${a}&maxResults=${m}`) as any, groups: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/group/bulk?startAt=${a}&maxResults=${m}`) as any, issueTypes: () => rt.world.jira.asUser().requestJira('/rest/api/3/issuetype') as any, filters: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/filter/search?startAt=${a}&maxResults=${m}&expand=sharePermissions`) as any, dashboards: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/dashboard/search?startAt=${a}&maxResults=${m}`) as any }))].map(declareWiring);
   modules.push(declareWiring(changesSinceReviewModule));   // R77 CR-14/A9/A10 (stored-evidence reads and two governance writes)
+  modules.push(createAccessIntelligenceModule());   // R77 access intelligence (stored-evidence reads)
   if (consentStore) modules.push(declareWiring(privacyModule));
   if (o.auditors) modules.push(declareWiring(createAuditorAccessModule()));
   if (o.auditRetention) modules.push(declareWiring(auditRetentionModule));

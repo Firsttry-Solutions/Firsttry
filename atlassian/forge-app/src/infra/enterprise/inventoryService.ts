@@ -127,7 +127,9 @@ import { descriptorOfRun } from './collectionEvaluation';
 import { computeDrift, DRIFT_LIMITATIONS, DIRECTION_RULES, DIRECTION_NOT_EVALUATED } from '../../domain/enterprise/drift/driftEngine';
 import { comparableSubsetHash, validateComparableSubset, type CommittedEvidenceDescriptor, type PermissionFacts } from '../../domain/enterprise/drift/comparableSubset';
 
-const facts = (p: ProjectAccess['browse']): PermissionFacts => ({ anyone: p.anyone, anyLoggedIn: p.anyLoggedIn, customerPortalOnly: p.customerPortalOnly, applicationRoles: [...p.applicationRoles].sort(), roles: [...p.roles].sort(), dynamicHolders: [...p.dynamicHolders].sort(), groups: [...p.groups].map((g) => ({ name: g.name, via: g.via })).sort((a, b) => (a.name + a.via < b.name + b.via ? -1 : 1)), directUserGrants: p.directUserGrants, roleUserActors: p.roleUserActors });
+/** Group entries are ordered exactly as `validateComparableSubset` requires (`name NUL via`); ordering by plain `name + via` differs when one name is a prefix of another (for example `dev` and `dev-ops`) and made the whole run unreadable for drift. */
+const groupOrder = (g: { name: string; via: string }): string => `${g.name}\u0000${g.via}`;
+export const permissionFactsOf = (p: ProjectAccess['browse']): PermissionFacts => ({ anyone: p.anyone, anyLoggedIn: p.anyLoggedIn, customerPortalOnly: p.customerPortalOnly, applicationRoles: [...p.applicationRoles].sort(), roles: [...p.roles].sort(), dynamicHolders: [...p.dynamicHolders].sort(), groups: [...p.groups].map((g) => ({ name: g.name, via: g.via })).sort((a, b) => (groupOrder(a) < groupOrder(b) ? -1 : groupOrder(a) > groupOrder(b) ? 1 : 0)), directUserGrants: p.directUserGrants, roleUserActors: p.roleUserActors });
 
 /** The newest committed run with the deep datasets: its evaluated projects (as the grant analysis builds them) and its coverage. */
 export async function deepRun(kv: KvStore) {
@@ -156,7 +158,7 @@ export async function deepDescriptor(kv: KvStore, runId: string, nowIso: string)
   const snap = await materializeShardedSnapshot(kv, runId); if (snap.status !== 'OK') return null;
   const g = snap.snapshot.accessGrants as { projects: ProjectAccess[] };
   const idByKey = new Map(base.subset.projects.map((p) => [p.keyLabel, p.projectId]));
-  const projectAccess = g.projects.flatMap((p) => { const id = idByKey.get(p.key); return id ? [{ projectId: id, browse: facts(p.browse), administer: facts(p.administer) }] : []; }).sort((a, b) => (a.projectId < b.projectId ? -1 : 1));
+  const projectAccess = g.projects.flatMap((p) => { const id = idByKey.get(p.key); return id ? [{ projectId: id, browse: permissionFactsOf(p.browse), administer: permissionFactsOf(p.administer) }] : []; }).sort((a, b) => (a.projectId < b.projectId ? -1 : 1));
   const subset = validateComparableSubset({ ...base.subset, projectAccess });
   if (!subset.ok) return null;
   return { ...base, subset: subset.value, subsetHash: comparableSubsetHash(subset.value), ref: { ...base.ref, contentHash: comparableSubsetHash(subset.value) } };
