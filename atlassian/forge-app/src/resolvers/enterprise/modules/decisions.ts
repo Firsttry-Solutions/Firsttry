@@ -62,7 +62,12 @@ const now = (d: DecisionsDeps) => d.clock.nowMs();
 const stamp = (d: DecisionsDeps) => isoFromMs(now(d));
 const refuse = (d: DecisionsDeps, code: string, reasons: string[] = []): Envelope => ({ ok: false, code, message: code, reasons, generatedAtUtc: stamp(d) });
 /** The installation's attribution reader (null when the deployment has no attribution secrets / the provider throws): keyed assignees are then UNAVAILABLE, never legacy. */
-function attributionReader(d: DecisionsDeps, tenantId: string): AttributionReadPort | null { try { return d.attribution ? d.attribution(tenantId) : null; } catch { return null; } }
+function attributionReader(d: DecisionsDeps, tenantId: string): AttributionReadPort | null {
+  let reader: AttributionReadPort | null = null; let failed = false;
+  try { reader = d.attribution ? d.attribution(tenantId) : null; } catch (e) { failed = true; /* AUDIT-ALLOW: return error status (null = UNAVAILABLE) below */ console.error(JSON.stringify({ marker: '[FT_DECISIONS_ATTRIBUTION_PROVIDER_FAILED]', errorName: e instanceof Error ? e.name : 'NON_ERROR' })); }
+  if (failed) return null;   // return error status: reported above; callers treat null as UNAVAILABLE, never legacy
+  return reader;
+}
 const plain = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v)) ? (v as Record<string, unknown>) : null);
 const unwired = (port: string): never => { throw new Error(`ENTERPRISE_ADAPTER_NOT_WIRED:${port}`); };
 

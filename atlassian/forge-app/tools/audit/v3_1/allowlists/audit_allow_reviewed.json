@@ -50,6 +50,10 @@
    "reason": "return error status (CHECK_FAILED) below"
   },
   {
+   "file": "src/resolvers/enterprise/modules/decisions.ts",
+   "reason": "return error status (null = UNAVAILABLE) below"
+  },
+  {
    "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
    "reason": "progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows"
   },
