@@ -54,5 +54,6 @@ export function forgeCollectionPorts(context: unknown): CollectionPorts {
     sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms)), random: randomFloat,
     deletionInProgress: async () => (await kvs.get(DELETE_JOB_KEY)) !== undefined,
     licenseRaw: c.license,
+    firstSlice: process.env.ENTERPRISE_FIRST_SLICE === 'ON',   // R77 TTV: deployment flag, default OFF
   };
 }

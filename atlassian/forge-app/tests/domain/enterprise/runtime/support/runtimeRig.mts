@@ -16,7 +16,7 @@ import type { AuditEvent } from '../../../../../src/domain/enterprise/sharedCont
 export const TINY = customSpec('small', { name: 'rt-tiny', users: 120, projects: 25, hiddenFromApp: 3, schemes: 3, shortPageRate: 0 });
 export const LICENSED = { active: true, isEvaluation: false } as const;
 
-export interface RigOptions { tenant?: TenantSpec; startMs?: number; pool?: JiraQuotaPool; license?: unknown; sizeClass?: 'small' | 'medium' | 'large' | 'xl' }
+export interface RigOptions { tenant?: TenantSpec; startMs?: number; pool?: JiraQuotaPool; license?: unknown; sizeClass?: 'small' | 'medium' | 'large' | 'xl'; firstSlice?: boolean }
 
 export function makeRuntime(o: RigOptions = {}) {
   const world: World = createWorld({ tenant: o.tenant ?? TINY, startMs: o.startMs, pool: o.pool, autoDrive: true, jira: { burst: false } });
@@ -42,6 +42,7 @@ export function makeRuntime(o: RigOptions = {}) {
     adminGrants: { permissionSchemes: () => world.jira.asUser().requestJira('/rest/api/3/permissionscheme?expand=all') as any, projectScheme: (k) => world.jira.asUser().requestJira(`/rest/api/3/project/${k}/permissionscheme`) as any, projectRoles: (k) => world.jira.asUser().requestJira(`/rest/api/3/project/${k}/role`) as any, projectRole: (k, id) => world.jira.asUser().requestJira(`/rest/api/3/project/${k}/role/${id}`) as any },
     emitAudit: async (e) => { audit.push(e); },
     ...(o.sizeClass ? { sizeClass: () => o.sizeClass as any } : {}),
+    ...(o.firstSlice ? { firstSlice: true } : {}),
   };
   const retry = { retry: (r: { retryAfterSeconds: number }) => ({ retry: { retryAfterSec: r.retryAfterSeconds } }) };
   const consumer = createConsumerEntry(() => ports, retry as any);

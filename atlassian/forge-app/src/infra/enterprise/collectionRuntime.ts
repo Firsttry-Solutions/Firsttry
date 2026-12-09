@@ -5,7 +5,7 @@
 import { sha256Hex } from '../../domain/enterprise/canonical';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
 import type { ChainPort, KvStore } from '../../domain/enterprise/kvPort';
-import { COLLECTION_PLATFORM_LIMITS, type SizeClassName } from '../../domain/enterprise/collection/policy';
+import { COLLECTION_PLATFORM_LIMITS, COLLECTION_POLICY, type SizeClassName } from '../../domain/enterprise/collection/policy';
 import { QuotaGovernor } from '../../domain/enterprise/collection/quotaGovernor';
 import { CollectionRunner, type RunReport, type RunnerDeps } from '../../domain/enterprise/collection/runner';
 import type { QueueAdapter } from '../../domain/enterprise/collection/queueAdapter';
@@ -56,6 +56,8 @@ export interface CollectionPorts {
   readonly appReadability?: Partial<Record<AppReadableKey, AppReadability>>;
   /** Harness only: kind of the scheduled job (default SHALLOW). */
   readonly scheduleCollectionKind?: 'SHALLOW' | 'FULL';
+  /** R77 TTV (default OFF; deployment flag ENTERPRISE_FIRST_SLICE=ON): administrator collections read cheap decision-bearing datasets first, publish sealed datasets before a quota wait, and resume after the installation's own hourly cap with a shorter jitter. Never applies to the scheduled path. */
+  readonly firstSlice?: boolean;
   emitAudit?(e: AuditEvent): Promise<void>;
   sizeClass?(): SizeClassName;
 }
@@ -67,7 +69,8 @@ export function buildCollectionRuntime(p: CollectionPorts, opts: { budgetKind: B
   const store = new EntityJobStore(p.entity);
   const queue: QueueAdapter = opts.wakeQueue ?? new ForgeQueueAdapter(p.queue);
   const sizeClass = p.sizeClass ?? ((): SizeClassName => 'small');
-  const executor = new CollectionExecutor({ kv: p.kv, store, clock: p.clock, chain: p.chain, jira: p.jira, adminListing: opts.contextKind === 'ADMIN_INITIATED' ? p.adminListing : undefined, adminGrants: opts.contextKind === 'ADMIN_INITIATED' ? p.adminGrants : undefined, appGrants: opts.contextKind === 'SCHEDULED_APP' ? p.appGrants : undefined, appReadability: opts.contextKind === 'SCHEDULED_APP' ? p.appReadability : undefined });
+  const firstSlice = p.firstSlice === true && opts.contextKind === 'ADMIN_INITIATED';
+  const executor = new CollectionExecutor({ kv: p.kv, store, clock: p.clock, chain: p.chain, jira: p.jira, adminListing: opts.contextKind === 'ADMIN_INITIATED' ? p.adminListing : undefined, adminGrants: opts.contextKind === 'ADMIN_INITIATED' ? p.adminGrants : undefined, appGrants: opts.contextKind === 'SCHEDULED_APP' ? p.appGrants : undefined, appReadability: opts.contextKind === 'SCHEDULED_APP' ? p.appReadability : undefined, firstSlice: firstSlice });
   const flagsOf = async () => { const f = await store.getFlags(); return { collectionEnabled: f.collectionEnabled, scheduleEnabled: f.scheduleEnabled }; };
   const runnerDeps: RunnerDeps = {
     store, clock: p.clock, queue, executor, holderId: p.newHolderId(), limits: COLLECTION_PLATFORM_LIMITS, budgetKind: opts.budgetKind, sizeClass,
@@ -76,7 +79,7 @@ export function buildCollectionRuntime(p: CollectionPorts, opts: { budgetKind: B
     ...(opts.budgetKind === 'ADMIN_UI' ? { estimator: new BatchLatencyEstimator(0.3, 4_000) } : {}),
     makeGovernor: (initial, classCap) => {
       // NOT YET APPLIED: the administrator cap (flags.maxPointsPerHour) should lower this class cap; the runner builds the governor synchronously and the flag read is asynchronous (reported limitation).
-      return new QuotaGovernor({ clock: p.clock, sleep: p.sleep, random: p.random, installationKey: p.tenantSlot, hourlyPointCap: classCap, initialState: initial });
+      return new QuotaGovernor({ clock: p.clock, sleep: p.sleep, random: p.random, installationKey: p.tenantSlot, hourlyPointCap: classCap, initialState: initial, ...(firstSlice ? { config: { localCapJitterMaxMs: COLLECTION_POLICY.firstSliceLocalCapJitterMaxMs } } : {}) });
     },
   };
   const runner = new CollectionRunner(runnerDeps);

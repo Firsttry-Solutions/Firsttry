@@ -42,6 +42,12 @@ export interface BatchExecutor {
   runBatch(ctx: BatchContext): Promise<BatchOutcome>;
   /** Seal the run and commit it through the Lane 1 writer under the fence. Idempotent: a second call after a crash is a no-op that reports COMMITTED. */
   commitRun(ctx: { job: JobRecord; holder: HolderRef }): Promise<{ readonly kind: 'COMMITTED' } | { readonly kind: 'FAIL'; readonly code: string }>;
+  /**
+   * R77 TTV (optional, default absent): called while the job still holds its lease and is about to park for a quota wait. May publish the datasets already SEALED as their own, separately
+   * identified, coverage-labelled run, so that the administrator has something verified to read during a wait that can last most of an hour. It never changes the job: the job continues and still
+   * commits its own full run. A result other than COMMITTED is reported, never hidden, and never fails the job.
+   */
+  commitInterim?(ctx: { job: JobRecord; checkpoint: Checkpoint; holder: HolderRef; budget: TimeBudget }): Promise<{ readonly kind: 'COMMITTED' | 'SKIPPED' | 'FAILED'; readonly runId?: string; readonly code?: string; readonly datasets?: readonly string[] }>;
 }
 
 export interface RunnerDeps {
@@ -214,6 +220,7 @@ export class CollectionRunner {
         continue;
       }
       if (out.kind === 'WAIT_QUOTA') {
+        await this.publishInterim(job, out.checkpoint, holder, budget, audit);
         const a = await this.applyTransition(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: out.resumeAfterMs, reasonCode: out.reason, checkpoint: out.checkpoint, points: spent, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
         if (!a.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit };
         return this.afterParked(a.job, execGeneration, batches, audit, 'WAITING_QUOTA');
@@ -228,6 +235,19 @@ export class CollectionRunner {
       await this.finishTerminal(f.job, execGeneration);
       return { outcome: this.outcomeOf(f.job), jobId: job.jobId, batches, audit, detail: out.code };
     }
+  }
+
+  /** R77 TTV: the optional interim publication before a quota wait. Never throws a non-platform error and never touches the job; the outcome is an audit event (published or failed), not silence. */
+  private async publishInterim(job: JobRecord, checkpoint: Checkpoint, holder: HolderRef, budget: TimeBudget, audit: AuditEvent[]): Promise<void> {
+    const ex = this.d.executor.commitInterim;
+    if (!ex || budget.remainingHardMs() < 6_000) return;
+    let r: Awaited<ReturnType<NonNullable<BatchExecutor['commitInterim']>>>;
+    try { r = await ex.call(this.d.executor, { job, checkpoint, holder, budget }); } catch (e) { r = { kind: 'FAILED', code: String((e as { code?: unknown })?.code ?? 'INTERIM_ERROR').slice(0, 60) }; }
+    if (r.kind === 'SKIPPED') return;
+    const now = msOf(this.d.clock);
+    const e: AuditEvent = { eventId: `evt_${sha256Hex(`${job.jobId}|first-slice|${r.runId ?? r.code ?? ''}|${r.kind}`).slice(0, 32)}`, occurredAtUtc: new Date(now).toISOString(), kind: r.kind === 'COMMITTED' ? 'FIRST_SLICE_PUBLISHED' : 'FIRST_SLICE_FAILED', actor: NO_ACTOR, capability: 'COLLECT', outcome: r.kind === 'COMMITTED' ? 'ALLOWED' : 'FAILED', subjectRef: r.runId ?? job.jobId, evidenceContentHash: null, reasonCode: r.kind === 'COMMITTED' ? (r.datasets ?? []).join(',').slice(0, 100) : (r.code ?? null) };
+    audit.push(e);
+    if (this.d.emitAudit) await this.d.emitAudit(e);
   }
 
   /** After WAIT_QUOTA or RETRY: a terminal escalation finishes the job; otherwise release the slot and push one delayed wake-up. */
