@@ -280,8 +280,9 @@ declare const __FT_BUILD_TIME__: string | undefined;
 })();
 
 // Import invoke from @forge/bridge (now bundled, not injected as global)
-import { invoke } from '@forge/bridge';
+import { invoke, view } from '@forge/bridge';
 import './styles.css';
+import { isAuditorPageContext, mountAuditorPage } from './auditorPage';
 
 // Import build info (injected by Vite)
 import { getBuildIdentifier } from './buildInfo';
@@ -3257,6 +3258,14 @@ function onDOMReady() {
         document.body.classList.add("ft-bridge-verified");
         console.log("[UI_BRIDGE_RUNTIME_CHECK] Bridge verified. Proceeding with full initialization.");
         
+        // R76G candidate (jira:globalPage, not deployed): the auditor page for a non-administrator replaces the administrator flow entirely; every other module keeps it.
+        let _ftAuditorPage = false; try { _ftAuditorPage = isAuditorPageContext(await view.getContext()); } catch { _ftAuditorPage = false; }
+        if (_ftAuditorPage) {
+          document.querySelectorAll<HTMLElement>('.container, #ft-boot-loading').forEach((n) => { n.hidden = true; });
+          const _ftApHost = document.createElement('main'); _ftApHost.id = 'ft-auditor-page'; document.body.appendChild(_ftApHost);
+          mountAuditorPage(_ftApHost, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
+          return;
+        }
         proceedWithBoot();
       } catch (err) {
         console.error("[UI_BRIDGE_RUNTIME_CHECK] Error awaiting bridge probe:", err);
