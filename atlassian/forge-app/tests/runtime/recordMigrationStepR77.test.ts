@@ -49,8 +49,8 @@ describe('maintenance step', () => {
     const busy = { ...w.c }; w.c.get = w.c.set = w.c.del = w.c.list = 0;
     await privacyMaintenanceStep({ erasure: w.erasure, recordMigration: { enabled: true } });
     const idle = { ...w.c };
-    expect(busy).toEqual({ get: 20, set: 6, del: 3, list: 5 });   // measured: 3 links = 2 writes each (bound put + seal), 1 v1 delete each; 4 family scans + 1 erasure status list
-    expect(idle).toEqual({ get: 5, set: 0, del: 0, list: 5 });    // idle pass: 0 writes, 5 reads, 5 lists
+    expect(busy).toEqual({ get: 22, set: 6, del: 3, list: 7 });   // measured: 3 links = 2 writes each (bound put + seal), 1 v1 delete each; 5 record-family scans + 1 policy-change scan + 1 erasure status list
+    expect(idle).toEqual({ get: 7, set: 0, del: 0, list: 7 });    // idle pass: 0 writes, 7 reads, 7 lists
     expect(busy.set).toBeLessThanOrEqual(w.recs.length * 3 + 8); expect(busy.get).toBeLessThanOrEqual(w.recs.length * 14 + 40);   // per link: bound put + seal (+ cursor); reads: record, v1, slot, keys
     expect(idle.set).toBe(0); expect(idle.del).toBe(0);
   });

@@ -95,3 +95,12 @@ export function recordActorVerdict(c: SlotCtx, rec: { contentHash: string; actor
   const vd = verifyBoundRecordActor(c, rec.contentHash, bound, key);
   return vd.state === 'ATTRIBUTED' && (rec.actor.kind !== 'PSEUDONYM' || vd.actorRef !== rec.actor.ref) ? v('ATTRIBUTION_MISMATCH', null, 'ENVELOPE_ACTOR_DIFFERS') : vd;
 }
+
+// ---- R77 ATTR: what a migration IS, stated once ------------------------------------------------------------------------------------------------------
+/**
+ * A migrated link is SEALED TODAY: the mac covers the installation, the record, the content hash, the actor, the nonce and the purpose under the subject key, so the link cannot be detached, moved or re-pointed AFTER migration.
+ * That is present-day protection of a mapping the installation already held. It is NOT evidence that the legacy v1 link was authentic when it was written (no record family except remediation history carries a commitment in its
+ * hashed payload that could prove that). Every report, DTO and document that mentions migration carries this basis; none may say a migrated link proves who acted historically.
+ */
+export const SEALING_BASIS = 'PRESENT_DAY_SEALING_NOT_HISTORICAL_PROOF' as const;
+export const SEALING_STATEMENT = 'Sealed at migration time: protects the link from now on. It does not prove that the legacy link was authentic when it was originally written.' as const;

@@ -9,12 +9,12 @@ import { closedAccounts, cycleMsFromHeader, dueForReport, type AccountRegister, 
 import type { StepBody } from './systemGovernanceSteps';
 import type { ActorService } from './actors';
 import { runAttributionMigration } from './attributionMigrationService';
-import { MIGRATABLE_FAMILIES, runRecordLinkMigration } from './decisionLinkMigrationService';
+import { MIGRATABLE_FAMILIES, runPolicyChangeLinkMigration, runRecordLinkMigration } from './decisionLinkMigrationService';
 import { createSlotLinkStore } from './attributionStore';
 import { erasureStatus } from './identityErasureService';
 import { resumePendingRedactions, type RedactionPorts } from './freeTextRedactionService';
 
-/** R77: default-OFF flag for the bounded maintenance pass that migrates the v1 actor links of the decision / approval / exception / verification families. Anything but the exact value ON is OFF. */
+/** R77: default-OFF flag for the bounded maintenance pass that migrates the v1 actor links of the decision / approval / exception / verification / policy-evaluation families and the verification-policy change links. Migration SEALS legacy links from now on; it is not proof that a legacy link was authentic when written (SEALING_BASIS). Anything but the exact value ON is OFF. */
 export const ATTRIBUTION_MIGRATION_FLAG = 'ENTERPRISE_ATTRIBUTION_MIGRATION';
 export const attributionMigrationEnabled = (env: Readonly<Record<string, string | undefined>> | undefined): boolean => env !== undefined && env !== null && typeof env === 'object' && env[ATTRIBUTION_MIGRATION_FLAG] === 'ON';
 /** Links examined per family per invocation (the pass is resumable from its persisted cursor). */
@@ -43,6 +43,11 @@ export async function privacyMaintenanceStep(p: PrivacyStepPorts): Promise<StepB
         else if (m.migrated > 0) parts.push(`recordLinkMigration.${kind}=COMPLETE migrated=${m.migrated}`);
       } catch { parts.push(`recordLinkMigration.${kind}=MIGRATION_PENDING:RESUME_MIGRATION`); }
     }
+    try {   // the verification-policy change links (`vpc_`): the last link family; same flag, budget, cursor and erasure deferral
+      const m = await runPolicyChangeLinkMigration({ kv: e.kv as never, links: e.links, slots: createSlotLinkStore(e.kv as never), keys: e.bindingKeys, scopeDigest: e.scopeDigest, maxLinks: p.recordMigration.maxLinks ?? RECORD_MIGRATION_MAX_LINKS, allowed: async () => { const s = await erasureStatus(e); return !('code' in s) && !s.open; } });
+      if (m.status === 'MIGRATION_PENDING') parts.push(`recordLinkMigration.POLICY_CHANGE=MIGRATION_PENDING:${m.blocked ?? m.nextAction} migrated=${m.migrated} skipped=${Object.values(m.skipped).reduce((a, b) => a + b, 0)}`);
+      else if (m.migrated > 0) parts.push(`recordLinkMigration.POLICY_CHANGE=COMPLETE migrated=${m.migrated}`);
+    } catch { parts.push('recordLinkMigration.POLICY_CHANGE=MIGRATION_PENDING:RESUME_MIGRATION'); }
   }
   if (p.redaction) {
     try { const m = await resumePendingRedactions(p.redaction); if (m.resumed > 0 || m.stillPending > 0) parts.push(`freeTextRedaction=resumed:${m.resumed} pending:${m.stillPending}`); }

@@ -53,7 +53,8 @@ const decisionRecordKey = (decision: UpgradeDecision, selectionHash: string, off
 };
 async function readDecision(kv: KvStore, decision: UpgradeDecision, selectionHash: string, offeredHash: string): Promise<GovernanceRecord | null> {
   const k = decisionRecordKey(decision, selectionHash, offeredHash);
-  const raw = await kv.get(k.key); if (raw === undefined) return null;
+  const cell = await kv.get(k.key); if (cell === undefined) return null;
+  let raw: unknown = cell; if (typeof cell === 'string') { try { raw = JSON.parse(cell); } catch { return null; } }   // R77 ATTR: an erased (unattributed) record is rewritten as a canonical JSON string
   const v = validateGovernanceRecord(raw);
   if (!v.ok || v.value.recordId !== k.recordId || v.value.kind !== 'POLICY_EVAL') return null;
   const p = v.value.payload as { event?: unknown; decision?: unknown };
