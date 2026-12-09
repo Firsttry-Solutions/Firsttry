@@ -72,6 +72,7 @@ export function healthDisplay(h: any): ReviewDisplay {
   return { id: 'health', title: 'Configuration health work queue', statement: h.statement, sections: [
     { heading: `Work queue (${h.items.length} of ${h.itemsTotal})`, rows: h.items.map((i: any) => row(i.basis === 'UNKNOWN' ? 'UNKNOWN' : i.priority === 'P1' ? 'ATTENTION' : 'OBSERVED', `${i.priority} ${i.title}`, `${i.why} Next: ${i.nextStep}`)) },
     { heading: 'Financial candidates', rows: [row(h.financial.inactiveAccountsObserved === null ? 'UNKNOWN' : 'OBSERVED', `Inactive accounts (state): ${h.financial.inactiveAccountsObserved ?? 'not available'}`, 'Candidates for a licence review only.'), row('UNKNOWN', 'Estimated savings', h.financial.reason)] },
+    { heading: 'How this queue is ordered', rows: [row('OBSERVED', 'Ordering basis', h.orderingBasis ?? 'Fixed rule, no score.')] },
   ] };
 }
 

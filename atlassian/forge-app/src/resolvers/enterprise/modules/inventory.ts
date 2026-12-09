@@ -150,7 +150,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
   };
   const health: EnterpriseHandler = async (request, call) => {
     if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
-    const h = await healthView(call.deps.kv, call.deps.clock.nowMs());
+    const h = await healthView(call.deps.kv, call.deps.clock.nowMs(), call.deps.campaigns);
     return ok(call, { ...h, display: withVisibility(healthDisplay(h), null) });
   };
 

@@ -120,6 +120,9 @@ export const advanceTrashed = (kv: KvStore, id: string, side: DraftSide, port: A
 
 // ---- dependency intelligence, drift monitor, health (R68 objective 4000: XP03/XP04/XP05/XP08) -------------------------------------------------------------------------------------------
 import type { ProjectAccess } from '../../domain/enterprise/grantAnalysis';
+import { readCampaignPriority } from './healthPriorityReader';
+import { ORDERING_BASIS } from '../../domain/enterprise/inventory/healthPriority';
+import type { CampaignRecordReader } from './decisionPorts';
 import { dependencyView, healthQueue, impactOf, HEALTH_STATEMENT, type ImpactKind } from '../../domain/enterprise/inventory/health';
 import { ACCOUNT_DATA_SOURCES, catalogCandidates, fieldCandidates } from '../../domain/enterprise/inventory/inventory';
 import { listIndex, readSnapshot } from './inventoryStore';
@@ -199,8 +202,9 @@ async function deepDrift(kv: KvStore, nowIso: string) {
     notices: d.notices.slice(0, 20).map((n) => ({ category: n.category, code: n.code, projectId: n.projectId, dataset: n.dataset })), limitations: [...DRIFT_LIMITATIONS, 'On-demand comparison of two committed runs; no schedule runs it and nothing says who made a change.'] };
 }
 
-export async function healthView(kv: KvStore, nowMs: number) {
+export async function healthView(kv: KvStore, nowMs: number, campaigns?: CampaignRecordReader) {
   const deep = await deepRun(kv);
+  const campaign = await readCampaignPriority(campaigns);
   const acc = await accountSectionAndGroups(kv);
   const idx = (await listIndex(kv)).entries; const last = idx.length > 0 ? await readSnapshot(kv, idx[idx.length - 1]) : null;
   const cand = last && last.fields ? fieldCandidates(last.fields, nowMs) : null;
@@ -208,13 +212,13 @@ export async function healthView(kv: KvStore, nowMs: number) {
   const dep = deep.status === 'OK' ? dependencyView(deep.projects) : null;
   const sev: Record<string, number> = {}; if (deep.status === 'OK') for (const f of deep.findings) sev[f.severity] = (sev[f.severity] ?? 0) + 1;
   const queue = healthQueue({
-    nowMs, run: deep.status === 'OK' ? { collectedAtMs: Date.parse(deep.collectedAtUtc), datasetStates: deep.datasetStates } : null,
+    campaign, nowMs, run: deep.status === 'OK' ? { collectedAtMs: Date.parse(deep.collectedAtUtc), datasetStates: deep.datasetStates } : null,
     findingsBySeverity: deep.status === 'OK' ? sev : null, projectsNotEvaluated: deep.status === 'OK' ? deep.projectsFailed : 0,
     sharedSchemes: dep ? dep.schemes.map((s) => ({ name: s.name, projectCount: s.projectCount })) : [],
     accounts: acc.status === 'OK' ? { total: acc.accounts.total, inactive: acc.accounts.inactive, state: acc.accounts.state } : null,
     inventory: last ? { duplicates: cand ? cand.duplicateNameCandidates.length : 0, noScreen: cand ? cand.noScreenCandidates.length : 0, fieldsState: last.payload.fields.state, seq: last.payload.seq, groupsNotInGrants: cc && cc.groupsNotInGrants ? cc.groupsNotInGrants.length : null, duplicateIssueTypes: cc ? cc.duplicateIssueTypes.length : 0 } : null,
   });
-  return { status: 'OK' as const, statement: HEALTH_STATEMENT, items: queue.slice(0, 50), itemsTotal: queue.length, evidence: deep.status === 'OK' ? { runId: deep.runId, collectedAtUtc: deep.collectedAtUtc } : null,
+  return { status: 'OK' as const, statement: HEALTH_STATEMENT, orderingBasis: ORDERING_BASIS, campaignPriority: { status: campaign.status, reviewableItems: campaign.reviewableCount, truncated: campaign.truncated }, items: queue.slice(0, 50), itemsTotal: queue.length, evidence: deep.status === 'OK' ? { runId: deep.runId, collectedAtUtc: deep.collectedAtUtc } : null,
     financial: { inactiveAccountsObserved: acc.status === 'OK' ? acc.accounts.inactive : null, estimatedSavings: 'UNKNOWN' as const, reason: 'Licence seat counts, product access and price are not read (they need a scope that is not granted); inactive means account state, not unused.' } };
 }
 
