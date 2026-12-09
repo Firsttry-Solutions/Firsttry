@@ -12,7 +12,19 @@
 
 This page is a pointer. The single support policy is [docs/SUPPORT.md](../SUPPORT.md).
 
-Summary (no guaranteed response time):
+## Support channels
+
+The only published channel is the provisional shared contact in `docs/CONTACTS.md`; it is not a monitored human support desk. Security reports: see [Vulnerability Disclosure](vulnerability-disclosure.md) and [SECURITY_CONTACT.md](SECURITY_CONTACT.md).
+
+## Response times
+
+No guaranteed response time is published (no SLA, no resolution-time commitment, no uptime commitment, no service credits). The owner-proposed targets (P1 4 business hours, P2 1 business day, P3 2, P4 3) are PROPOSED, NOT PUBLISHED COMMITMENTS and under evaluation; business hours and time zone are undecided.
+
+## Escalation
+
+There is no staffed escalation path or named backup responder today (owner decision pending). Security-incident duties toward Atlassian (notice within 24 hours via a P1 ECOHELP ticket, updates every 6 hours) are FirstTry internal calendar-hour obligations, not customer promises.
+
+## Summary (no guaranteed response time)
 
 - Ordinary support is best effort. The owner-proposed targets (P1 4 business hours, P2 1 business day, P3 2, P4 3) are PROPOSED, NOT PUBLISHED COMMITMENTS and under evaluation. Business hours and time zone are an undecided owner decision.
 - There is no SLA, no resolution-time commitment, no uptime commitment and no service credits. Availability depends on Atlassian Forge.
