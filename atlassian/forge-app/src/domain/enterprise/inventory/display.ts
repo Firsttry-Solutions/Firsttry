@@ -161,6 +161,7 @@ const sharingSection = (s: SharingSection, noun: string): ReviewSection[] => {
     ] },
     ...(s.sharedWithAllUsers.length > 0 ? [{ heading: `${noun} shared with all users (${s.sharedWithAllUsers.length} shown)`, rows: s.sharedWithAllUsers.map((x) => row('ATTENTION', `${x.name} (${x.id})`, 'Anyone with access to the site can open it. Check that this is intended.')) }] : []),
     ...(s.ownerNotActive.length > 0 ? [{ heading: `${noun} whose owner account is not active (${s.ownerNotActive.length} shown)`, rows: s.ownerNotActive.map((x) => row('ATTENTION', `${x.name} (${x.id})`, 'Nobody may maintain it. A lead only.')) }] : []),
+    { heading: `${noun}: what duplicate detection does not check`, rows: [row('UNKNOWN', 'Same query (JQL) or same content', 'Not checked: the query text is not stored, so two items with different names but the same query are not found, and two with the same name may differ.'), row('UNKNOWN', 'Which group an item is shared with', 'Not stored: only the kind of sharing is kept (group, project, role), so a group cannot be traced to its filters and dashboards here.')] },
     ...(s.duplicateNames.length > 0 ? [{ heading: `${noun} sharing a name (${s.duplicateNames.length} shown)`, rows: s.duplicateNames.map((d) => row('ATTENTION', d.name, `Ids: ${d.ids.join(', ')}. Same name only; they may differ.`)) }] : []),
   ];
 };

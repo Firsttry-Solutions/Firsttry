@@ -66,6 +66,7 @@ const asEntries = (d: InventoryDiff, s: DiffSectionName): SectionDiff<{ id: stri
 export const NOT_EVALUATED: ReadonlyArray<{ readonly what: string; readonly why: string }> = Object.freeze([
   { what: 'Old and new attribute values of a changed item', why: 'Only the names of the attributes that differ are stored in the comparison; the values before and after are not shown.' },
   { what: 'Who made a change, and when between the two versions', why: 'Only two observed versions are compared; no change history is read.' },
+  { what: 'Widened or narrowed direction of a change', why: 'Inventory snapshots hold no permission grants, so no direction is given here. Grant changes with a direction are in "Change between collections" (permission drift).' },
   { what: 'A section that was not complete on both sides', why: 'It is marked NOT_COMPARABLE; no change is inferred from missing data.' },
   ...UNAVAILABLE_SOURCES.map((u) => ({ what: u.dataset, why: `Not read: ${u.missing}` })),
 ]);

@@ -124,7 +124,7 @@ import { dependencyView, groupUsage, healthQueue, impactOf, HEALTH_STATEMENT, ty
 import { ACCOUNT_DATA_SOURCES, catalogCandidates, fieldCandidates } from '../../domain/enterprise/inventory/inventory';
 import { listIndex, readSnapshot } from './inventoryStore';
 import { descriptorOfRun } from './collectionEvaluation';
-import { computeDrift, DRIFT_LIMITATIONS } from '../../domain/enterprise/drift/driftEngine';
+import { computeDrift, DRIFT_LIMITATIONS, DIRECTION_RULES, DIRECTION_NOT_EVALUATED } from '../../domain/enterprise/drift/driftEngine';
 import { comparableSubsetHash, validateComparableSubset, type CommittedEvidenceDescriptor, type PermissionFacts } from '../../domain/enterprise/drift/comparableSubset';
 
 const facts = (p: ProjectAccess['browse']): PermissionFacts => ({ anyone: p.anyone, anyLoggedIn: p.anyLoggedIn, customerPortalOnly: p.customerPortalOnly, applicationRoles: [...p.applicationRoles].sort(), roles: [...p.roles].sort(), dynamicHolders: [...p.dynamicHolders].sort(), groups: [...p.groups].map((g) => ({ name: g.name, via: g.via })).sort((a, b) => (a.name + a.via < b.name + b.via ? -1 : 1)), directUserGrants: p.directUserGrants, roleUserActors: p.roleUserActors });
@@ -196,7 +196,7 @@ async function deepDrift(kv: KvStore, nowIso: string) {
   const d = computeDrift(a, b);
   return { status: d.status, from: { runId: older.rec.runId, collectedAtUtc: older.run.createdAtUtc }, to: { runId: newer.rec.runId, collectedAtUtc: newer.run.createdAtUtc }, driftHash: d.driftHash, summary: d.summary,
     itemsShown: Math.min(d.items.length, MAX_DRIFT_ITEMS_SHOWN), itemsTotal: d.items.length + d.omittedItems, items: d.items.slice(0, MAX_DRIFT_ITEMS_SHOWN).map((x) => ({ change: x.change, entity: x.entity, direction: x.direction, projectId: x.projectId, permission: x.permission, subject: x.subject })),
-    notices: d.notices.slice(0, 20).map((n) => ({ category: n.category, code: n.code, projectId: n.projectId, dataset: n.dataset })), limitations: [...DRIFT_LIMITATIONS, 'On-demand comparison of two committed runs; no schedule runs it and nothing says who made a change.'] };
+    notices: d.notices.slice(0, 20).map((n) => ({ category: n.category, code: n.code, projectId: n.projectId, dataset: n.dataset })), directionRules: DIRECTION_RULES, directionNotEvaluated: DIRECTION_NOT_EVALUATED, limitations: [...DRIFT_LIMITATIONS, 'On-demand comparison of two committed runs; no schedule runs it and nothing says who made a change.'] };
 }
 
 export async function healthView(kv: KvStore, nowMs: number) {

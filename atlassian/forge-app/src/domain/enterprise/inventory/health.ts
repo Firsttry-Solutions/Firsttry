@@ -91,11 +91,11 @@ export const GROUP_USAGE_NOT_SCANNED: ReadonlyArray<{ readonly surface: string; 
   { surface: 'Automation rules', why: 'Not read.' }, { surface: 'Boards and apps', why: 'Not read.' },
 ]);
 export const MAX_GROUP_USAGE_ITEMS = 100;
-export interface GroupUsageItem { readonly permission: 'BROWSE' | 'ADMINISTER'; readonly projectKey: string; readonly schemeName: string }
+export interface GroupUsageItem { readonly permission: 'BROWSE' | 'ADMINISTER'; readonly projectKey: string; readonly schemeName: string; readonly via: string }
 export function groupUsage(projects: readonly ProjectAccess[], name: string, projectsNotEvaluated: number) {
   const items: GroupUsageItem[] = [];
-  for (const p of projects) for (const [perm, a] of [['BROWSE', p.browse], ['ADMINISTER', p.administer]] as const) if (a.groups.some((g) => g.name === name)) items.push({ permission: perm, projectKey: p.key, schemeName: p.schemeName });
-  items.sort((x, y) => (x.projectKey < y.projectKey ? -1 : x.projectKey > y.projectKey ? 1 : x.permission < y.permission ? -1 : 1));
+  for (const p of projects) for (const [perm, a] of [['BROWSE', p.browse], ['ADMINISTER', p.administer]] as const) for (const g of a.groups) if (g.name === name) items.push({ permission: perm, projectKey: p.key, schemeName: p.schemeName, via: g.via });
+  items.sort((x, y) => (x.projectKey < y.projectKey ? -1 : x.projectKey > y.projectKey ? 1 : x.permission < y.permission ? -1 : x.permission > y.permission ? 1 : x.via < y.via ? -1 : x.via > y.via ? 1 : 0));
   const schemes = [...new Set(items.map((i) => i.schemeName))].sort();
   return {
     surfaces: [{ surface: 'Permission scheme grants (browse, administer)', state: projectsNotEvaluated > 0 ? 'INCOMPLETE' as const : 'OBSERVED' as const, count: items.length, projectCount: new Set(items.map((i) => i.projectKey)).size, schemeCount: schemes.length, schemes: schemes.slice(0, MAX_GROUP_USAGE_ITEMS), items: items.slice(0, MAX_GROUP_USAGE_ITEMS), truncated: items.length > MAX_GROUP_USAGE_ITEMS, projectsNotEvaluated }],
