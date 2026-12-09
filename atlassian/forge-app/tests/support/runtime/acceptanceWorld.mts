@@ -30,6 +30,7 @@ import { AuditCapableGovernanceStore } from './auditCapableStore.mts';
 import { counterRandom, scriptedTransport, syntheticInstallSecret, request, LICENSE, CLOUD_A, type ProbeScript } from '../enterprise/runtime.mts';
 import { syntheticInstallSecret as synSecret } from '../enterprise/syntheticActors.mts';
 import { WhereConditions } from '@forge/kvs';
+import { createMigrationModule } from '../../../src/resolvers/enterprise/modules/migration';
 import { createInventoryModule } from '../../../src/resolvers/enterprise/modules/inventory';
 
 export { TINY, LICENSE, CLOUD_A };
@@ -48,13 +49,14 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   const deps: EnterpriseDeps = createForgeEnterpriseDeps({
     kvs: (rt.world.kvs as any).kvs, kvStore: rt.kv, governance: governance as any, roleStore: roles, ...(o.auditors ? { auditorStore: auditors } : {}), ...(o.auditRetention ? { auditRetention } : {}), beginsWith: (p: string) => WhereConditions.beginsWith(p),
     requestMyPermissionsAsUser: () => transport.run(), random: counterRandom('acceptance'), clock: rt.ports.clock,
-    env: { ENTERPRISE_IDENTITY_PERSISTENCE: (o.identity ?? 'OFF') === 'ON' ? 'ON' : undefined, ENTERPRISE_AUDITOR_ACCESS: o.auditors === 'ON' ? 'ON' : undefined, ENTERPRISE_SIGNED_EXPORT: o.signedExport === 'ON' ? 'ON' : undefined, ENTERPRISE_SIGNING_ENVIRONMENT: o.signedExport === 'ON' ? (o.signingEnvironment === undefined ? 'staging' : o.signingEnvironment ?? undefined) : undefined, ...(o.extraEnv ?? {}) }, ...(o.signedExport ? { signingSecrets: signing.secrets, keyHistory: signing.keyHistory } : {}),
+    env: { ENTERPRISE_IDENTITY_PERSISTENCE: (o.identity ?? 'OFF') === 'ON' ? 'ON' : undefined, ENTERPRISE_AUDITOR_ACCESS: o.auditors === 'ON' ? 'ON' : undefined, ENTERPRISE_MIGRATION_READINESS: (o as { migration?: string }).migration === 'OFF' ? undefined : 'ON', ENTERPRISE_SIGNED_EXPORT: o.signedExport === 'ON' ? 'ON' : undefined, ENTERPRISE_SIGNING_ENVIRONMENT: o.signedExport === 'ON' ? (o.signingEnvironment === undefined ? 'staging' : o.signingEnvironment ?? undefined) : undefined, ...(o.extraEnv ?? {}) }, ...(o.signedExport ? { signingSecrets: signing.secrets, keyHistory: signing.keyHistory } : {}),
     ...(o.signedExport && o.chainSegment !== false ? { chainEntries: async () => { const out: any[] = []; let cursor: string | null = null; do { const p: any = await rt.kv.list('ft:chain:v2:e:', cursor, 50); for (const k of p.keys) out.push(await rt.kv.get(k)); cursor = p.nextCursor; } while (cursor); return out.sort((a, b) => a.chainIndex - b.chainIndex); } } : {}),
     ...(consentStore ? { identityConsent: consentStore } : {}),
     installActorSecret: (o.identity ?? 'OFF') === 'ON' || consentStore ? (synSecret ?? syntheticInstallSecret)('synthetic-install-secret-acceptance') : undefined,
   });
   const storage = createStorageModule();
   const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, policyUpgradeModule, createInventoryModule(() => ({ fields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search?startAt=${a}&maxResults=${m}&expand=lastUsed,screensCount,contextsCount`) as any, trashedFields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search/trashed?startAt=${a}&maxResults=${m}`) as any, groups: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/group/bulk?startAt=${a}&maxResults=${m}`) as any, issueTypes: () => rt.world.jira.asUser().requestJira('/rest/api/3/issuetype') as any, filters: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/filter/search?startAt=${a}&maxResults=${m}&expand=sharePermissions`) as any, dashboards: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/dashboard/search?startAt=${a}&maxResults=${m}`) as any }))].map(declareWiring);
+  modules.push(declareWiring(createMigrationModule()));   // R77 migration readiness (document based; flag ON in acceptance unless migration: 'OFF')
   if (consentStore) modules.push(declareWiring(privacyModule));
   if (o.auditors) modules.push(declareWiring(createAuditorAccessModule()));
   if (o.auditRetention) modules.push(declareWiring(auditRetentionModule));

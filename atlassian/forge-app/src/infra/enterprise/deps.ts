@@ -101,6 +101,8 @@ export interface ForgePorts {
   readonly platformInvocationId?: (request: unknown) => string | null;
 }
 
+export const MIGRATION_READINESS_FLAG_NAME = 'ENTERPRISE_MIGRATION_READINESS';
+export const MIGRATION_READINESS_ENABLED = (env: Readonly<Record<string, string | undefined>> | undefined): boolean => env !== undefined && env !== null && typeof env === 'object' && env[MIGRATION_READINESS_FLAG_NAME] === 'ON';
 export const AUDITOR_ACCESS_FLAG_NAME = 'ENTERPRISE_AUDITOR_ACCESS';
 /** Default OFF: anything but the exact value ON is OFF. */
 export const AUDITOR_ACCESS_ENABLED = (env: Readonly<Record<string, string | undefined>> | undefined): boolean => env !== undefined && env !== null && typeof env === 'object' && env[AUDITOR_ACCESS_FLAG_NAME] === 'ON';
@@ -143,6 +145,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     ...(forge.auditRetention ? { auditRetention: forge.auditRetention } : {}),
     ...(forge.auditorStore ? { auditors: forge.auditorStore } : {}),
     auditorAccessEnabled: () => AUDITOR_ACCESS_ENABLED(forge.env),
+    migrationReadinessEnabled: () => MIGRATION_READINESS_ENABLED(forge.env),
     ...(forge.roleSlots ? { roleSlots: forge.roleSlots } : forge.roleStore ? { roleSlots: createRoleSlotsProvider(forge.roleStore, forge.clock ?? { nowMs: () => Date.now() }) } : {}),
     ...(forge.licensing ? { licensing: { config: forge.licensing, ...(forge.loadLicenseObservation ? { loadObservation: forge.loadLicenseObservation } : {}) } } : {}),
     ...(forge.platformInvocationId ? { platformInvocationId: forge.platformInvocationId } : {}),

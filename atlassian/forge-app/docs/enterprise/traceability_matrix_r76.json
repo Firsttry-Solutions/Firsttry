@@ -335,6 +335,10 @@
         "keyCount": 23
       },
       {
+        "name": "migration",
+        "keyCount": 3
+      },
+      {
         "name": "remediation",
         "keyCount": 4
       },
@@ -371,7 +375,7 @@
         "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 112,
+    "enterpriseKeyCount": 115,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -555,6 +559,9 @@
       "ft_campVerifyIntegrity_v1",
       "ft_diffInventory_v1",
       "ft_getCollectionJobStatus_v1",
+      "ft_getMigrationIdRemap_v1",
+      "ft_getMigrationPlan_v1",
+      "ft_getMigrationReadiness_v1",
       "ft_listInventorySnapshots_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
@@ -583,10 +590,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 199,
+      "srcDomainFiles": 200,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 465,
+    "bundleSize": 467,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -626,7 +633,7 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 7,
+        "CUSTOMER_FACING": 10,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
         "PRIVILEGED_ADMIN": 3
@@ -634,7 +641,7 @@
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 9
+        "WORKFLOW_PENDING": 12
       }
     }
   },

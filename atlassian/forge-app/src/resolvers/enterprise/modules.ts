@@ -16,6 +16,7 @@ import { decisionsModule, approvalSeparationCheck, type DecisionsDeps } from './
 import { reportingModule } from './modules/reporting';
 import { policyModule } from './modules/policy';
 import { inventoryModule } from './modules/inventory';
+import { migrationModule } from './modules/migration';
 import { remediationModule } from './modules/remediation';
 import { privacyModule } from './modules/privacy';
 import { verificationPolicyModule } from './modules/verificationPolicy';
@@ -53,4 +54,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, signingKeysModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, migrationModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, signingKeysModule].map(declareWiring));

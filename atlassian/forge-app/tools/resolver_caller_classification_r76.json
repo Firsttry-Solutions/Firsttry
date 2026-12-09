@@ -70,6 +70,18 @@
     "pattern": "row\\('ft_getInstallMarker_v1', 'ADMIN', 'adminOnly', null, null, 'Reads the install marker"
    }
   },
+  "ft_getMigrationIdRemap_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "Candidate id remap between two inventory export files. Customer-facing read that needs a two-file picker screen; not built in this slice (the API is the deliverable), and the flag is OFF so a screen would show nothing for every site yet."
+  },
+  "ft_getMigrationPlan_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "Dry-run migration plan from two inventory export files (execution NONE, no write port). Customer-facing read that needs a two-file picker screen; not built in this slice (the API is the deliverable), and the flag is OFF so a screen would show nothing for every site yet."
+  },
+  "ft_getMigrationReadiness_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "Readiness report from two inventory export files (flag ENTERPRISE_MIGRATION_READINESS, default OFF). Customer-facing read that needs a two-file picker screen; not built in this slice (the API is the deliverable), and the flag is OFF so a screen would show nothing for every site yet."
+  },
   "ft_getRuntimeProof_v1": {
    "classification": "DIAGNOSTIC",
    "justification": "Runtime proof for support and release verification (administrator-gated in the handler); not a customer workflow. No control is added.",
