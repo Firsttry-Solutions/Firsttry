@@ -45,9 +45,10 @@ We notify affected customers when:
 
 | Phase | Timeline | Content |
 |-------|----------|---------|
-| **Initial notification** | Within 24 hours of confirmed incident | Incident nature, known impact, immediate actions |
-| **Status updates** | Every 48 hours during active incident | Remediation progress, updated impact assessment |
-| **Final report** | Within 14 days of resolution | Root cause, full timeline, preventive measures |
+| **Notice to Atlassian (internal obligation)** | Promptly and no later than 24 hours after identification, via a P1 ECOHELP ticket | Category, scope, data affected, containment, contacts |
+| **Updates to Atlassian (internal obligation)** | At least every 6 hours during containment | Containment progress, updated impact |
+| **Customer notice** | Owner decision; Atlassian recommends within 72 hours of identification. No customer timeline is promised | Incident nature, known impact, immediate actions |
+| **Final report** | Owner decision; no timeline promised | Root cause, full timeline, preventive measures |
 
 ### Notification channels
 
