@@ -180,7 +180,7 @@ FirstTry tests include explicit **determinism verification**:
 FirstTry has a documented incident response process in `docs/INCIDENT_RESPONSE.md`:
 - Security issues: Contact *general contact channel being set up*
 - Non-security bugs: GitHub issue
-- SLA: 24-hour response target
+- Support timing: best effort, no guaranteed response time (see SUPPORT.md)
 
 ### Vulnerability Disclosure
 

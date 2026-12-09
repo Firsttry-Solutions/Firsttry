@@ -745,6 +745,33 @@ const indexPath = path.join(SITE, 'index.html');
 fs.writeFileSync(indexPath, INDEX_HTML, 'utf8');
 console.log('  wrote site/index.html');
 
+// ── 13b. Legacy-route redirect stubs ──────────────────────────────────────────
+// The earlier deployment served /support/ and /security/. Keep those two URLs resolving (older documents may reference them)
+// by pointing them at the pages that now carry the content. Relative targets only; no new content.
+const LEGACY_ROUTES = [
+  { dir: 'support', target: '../operations/support-policy.html', title: 'Support' },
+  { dir: 'security', target: '../trust/security-overview.html', title: 'Security' },
+];
+for (const r of LEGACY_ROUTES) {
+  fs.mkdirSync(path.join(SITE, r.dir), { recursive: true });
+  const stub = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${r.title} | FirstTry Trust Center</title>
+  <meta http-equiv="refresh" content="0; url=${r.target}" />
+  <link rel="canonical" href="${r.target}" />
+</head>
+<body>
+  <p>This page has moved: <a href="${r.target}">${r.title}</a>.</p>
+</body>
+</html>
+`;
+  fs.writeFileSync(path.join(SITE, r.dir, 'index.html'), stub, 'utf8');
+  console.log(`  wrote site/${r.dir}/index.html (redirect stub)`);
+}
+
 // ── 14. Summary ────────────────────────────────────────────────────────────────
 function walkDir(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
