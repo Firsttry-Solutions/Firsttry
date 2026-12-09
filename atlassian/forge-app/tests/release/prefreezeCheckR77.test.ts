@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,5 +27,17 @@ describe('R77 prefreeze_check helpers (negative controls)', () => {
   it('the shipped tree has no superseded SHA in live surfaces', () => {
     const cfg = JSON.parse(execFileSync('cat', [join(APP, 'tools/release/prefreeze_superseded.json')], { encoding: 'utf8' }));
     expect(P.scanSuperseded(cfg.superseded, cfg.scanPaths, APP)).toEqual([]);
+  });
+  it('wording scan flags candidate names, honours the path allowlist and the Wording notice header', () => {
+    const d = mkdtempSync(join(tmpdir(), 'ft-pw-'));
+    const g = (...a) => execFileSync('git', a, { cwd: d });
+    g('init', '-q'); mkdirSync(join(d, 'site')); mkdirSync(join(d, 'docs/enterprise'), { recursive: true });
+    writeFileSync(join(d, 'site/a.html'), 'ok\nsee Candidate 7 here\n');
+    writeFileSync(join(d, 'site/b.html'), 'branch prep/candidate8\n');
+    writeFileSync(join(d, 'site/c.html'), 'Wording notice: historical\nCandidate 6\n');
+    writeFileSync(join(d, 'docs/enterprise/r.md'), 'Candidate 2\n'); writeFileSync(join(d, 'site/d.html'), 'clean Candidate list\n');
+    g('add', '.');
+    const cfg = { scanRoots: ['site', 'docs'], excludePathRegex: '(^|/)enterprise(/|$)', headerMarker: 'Wording notice', patterns: ['Candidate [0-9]+[a-z]?\\b', 'prep/candidate', 'dev/r77'] };
+    expect(P.scanWording(cfg, d, d).map((h) => h.split(':').slice(0, 2).join(':'))).toEqual(['site/a.html:2', 'site/b.html:1']);
   });
 });

@@ -43,6 +43,23 @@ export function scanSuperseded(shas, paths, cwd = APP) {
   return r.stdout.trim().split('\n').map((l) => l.split(':').slice(0, 2).join(':'));
 }
 
+/** Pure: customer-facing wording scan over tracked files. Returns "path:line: text" hits. */
+export function scanWording(cfg, cwd = APP, root = join(cwd, '..', '..')) {
+  const ex = new RegExp(cfg.excludePathRegex, 'i');
+  const pats = cfg.patterns.map((p) => new RegExp(p));
+  const r = spawnSync('git', ['ls-files', '-z', '--', ...cfg.scanRoots.map((s) => join(root, s))], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 });
+  if (r.status !== 0) throw new Error(`git ls-files failed: ${r.stderr}`);
+  const hits = [];
+  for (const f of r.stdout.split('\0').filter(Boolean)) {
+    if (ex.test(f) || !/\.(md|html|txt|json|css|js|xml)$/i.test(f)) continue;
+    let t; try { t = readFileSync(join(root, f), 'utf8'); } catch { continue; }
+    const lines = t.split('\n');
+    if (lines.slice(0, 40).some((l) => l.includes(cfg.headerMarker))) continue;
+    lines.forEach((l, i) => { if (pats.some((p) => p.test(l))) hits.push(`${f}:${i + 1}: ${l.trim().slice(0, 80)}`); });
+  }
+  return hits;
+}
+
 const checks = {
   c1_generated_docs() {
     const WATCH = ['docs/trust'];
@@ -126,6 +143,19 @@ const checks = {
     const hits = scanSuperseded([...cfg.superseded, ...extra], cfg.scanPaths);
     if (hits.length) throw new Error(`superseded candidate SHA(s) present in live surfaces:\n${hits.slice(0, 15).join('\n')}`);
     return `no superseded SHAs (${cfg.superseded.length + extra.length}) in ${cfg.scanPaths.length} live paths`;
+  },
+  c7_pages_rebuild() {
+    const root = join(APP, '..', '..');
+    run('tools/build_pages.sh', 'bash', [join(root, 'tools/build_pages.sh')]);
+    const st = spawnSync('git', ['status', '--porcelain', '--', 'site'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+    if (st) throw new Error(`committed site/ differs from a clean deterministic rebuild (rebuilt output left in tree; review and commit):\n${st.split('\n').slice(0, 30).join('\n')}`);
+    return 'site/ identical to a clean rebuild (tools/build_pages.sh)';
+  },
+  c8_customer_wording() {
+    const cfg = JSON.parse(readFileSync(join(APP, 'tools/release/prefreeze_superseded.json'), 'utf8')).wording;
+    const hits = scanWording(cfg);
+    if (hits.length) throw new Error(`internal candidate names in customer-facing content (${hits.length}); reword, or move the record under an excluded path / add a '${cfg.headerMarker}' header:\n${hits.slice(0, 15).join('\n')}`);
+    return `no internal candidate names in ${cfg.scanRoots.join(', ')} (allowlist: ${cfg.excludePathRegex})`;
   },
 };
 
