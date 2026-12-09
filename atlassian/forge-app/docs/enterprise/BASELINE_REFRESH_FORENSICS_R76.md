@@ -1,6 +1,6 @@
 # Baseline refresh forensics R76 (manifest.yml and package-lock.json)
 
-Candidate: `integration/r76g` at `6ec76d9ed40ba5dbf637d1166b660cdd140ca014`. Gate: step 10 of `tools/enterprise_docs_gate.sh` (`sha256sum -c docs/evidence/baselines/<file>.sha256`), run by `tools/pages_source_gates.sh` inside the workflow `Validate Pages Publication`. Evidence class: LOCALLY_REACHABLE source analysis (git history, lock parsing, `npm audit`); no hosted or Marketplace verification.
+Candidate: `integration/r76g` at `6ec76d9ed40ba5dbf637d1166b660cdd140ca014`. Gate: step 10 of `tools/enterprise_docs_gate.sh` (`sha256sum -c docs/evidence/baselines/<file>.sha256`), run by `../../tools/pages_source_gates.sh` (repository root tools directory) inside the workflow `Validate Pages Publication`. Evidence class: LOCALLY_REACHABLE source analysis (git history, lock parsing, `npm audit`); no hosted or Marketplace verification.
 
 ## 1. Which commits set the baselines
 - `manifest.yml.sha256` was last set by `ab65b5be` (2026-12-03, "Remove both scheduled triggers from the release candidate"): `62c07bd0...8bf4`. Matches the manifest at that commit.

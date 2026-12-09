@@ -64,7 +64,7 @@ Owner action: none urgent. Optional single pinned-exact bump PR with FORENSIC ha
 | trufflehog (unverified) | 49 | 49 |
 
 ### 3.3 Triage (values never recorded here)
-- Benign fixtures/placeholders: jwt.io sample JWT in `sanitize_text.test.ts` and `jwt-pattern-gate.yml`; a Stripe-style placeholder key in `p1_logging_safety.test.ts`; accountId sample in `gap1_pii_logging.test.ts`; a test-only RSA header string and AWS doc example key in scanner test fixtures; `Sec-WebSocket-Key` RFC sample; placeholder `postgresql://user:***@host/db`; pip vendored docs URLs; ~90 `generic-api-key` hits that are resolver key names (`..._v1`), `idempotencyKey`, `UI_RESOURCE_KEY`, and audit-state manifests.
+- Benign fixtures/placeholders: jwt.io sample JWT in `sanitize_text.test.ts` and `jwt-pattern-gate.yml`; a Stripe-style placeholder key in `p1_logging_safety.test.ts`; accountId sample in `gap1_pii_logging.test.ts`; a test-only RSA header string and AWS doc example key in scanner test fixtures; `Sec-WebSocket-Key` RFC sample; a placeholder database connection string with a masked password; pip vendored docs URLs; ~90 `generic-api-key` hits that are resolver key names (`..._v1`), `idempotencyKey`, `UI_RESOURCE_KEY`, and audit-state manifests.
 - **Not benign, two items:**
 
 ### 3.4 GENUINE exposures (owner action required; repo is public)
@@ -82,7 +82,7 @@ Neither item is detected by the F100 audit (see 3.5), which is why the audit rep
 
 ## 4. Skipped tests (3)
 
-Full suite in a scratch clone with `--reporter=json`: 8,492 tests, 8,483 pass, 0 fail, 9 skipped. 6 of the 9 are dist-gated (the scratch clone has no built `src/gadget-ui/dist/app.js`; they run in the candidate's build gates: `ui_fatal_customer_safety_contract`, three markers in `ui_v745_effective_kind_contract`, `resolver_callers_r76` built-bundle case, `no_fixture_in_release` built-bundle case). The candidate's reported 3 skips (with the bundle built) are exactly the scale-gated ones:
+Full suite in a scratch clone with `--reporter=json`: 8,492 tests, 8,483 pass, 0 fail, 9 skipped. 6 of the 9 are dist-gated (the scratch clone has no built the built gadget bundle (dist/app.js, generated); they run in the candidate's build gates: `ui_fatal_customer_safety_contract`, three markers in `ui_v745_effective_kind_contract`, `resolver_callers_r76` built-bundle case, `no_fixture_in_release` built-bundle case). The candidate's reported 3 skips (with the bundle built) are exactly the scale-gated ones:
 
 | Test | Gate | Disposition |
 |---|---|---|
