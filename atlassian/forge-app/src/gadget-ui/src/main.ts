@@ -357,7 +357,8 @@ import './snapshot_ui/snapshot_ui.css';
 // Prevents tree-shaker from dropping EnterpriseGovernancePanel and all ECL-1..8 engines
 import { renderEnterpriseGovernancePanel as EnterpriseGovernancePanel } from './components/EnterpriseGovernancePanel';
 import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
-import { renderCollectionPreflight } from './components/CollectionPreflightPanel';
+import { renderCollectionPreflight, renderPreflightState } from './components/CollectionPreflightPanel';
+import { classifyPreflightAnswer } from './preflightLoad';
 import { renderMonitoringSwitches } from './components/MonitoringSwitchesPanel';
 import { renderReview } from './components/ReviewPanel';
 import { renderReviewToolbar } from './components/ReviewToolbar';
@@ -3386,6 +3387,7 @@ async function proceedWithBoot() {
         // soon as it is visible. Implementation: collectFirstEvidence() at the end of this module.
         const firstRunBtn = document.getElementById('ft-first-run-collect-btn') as HTMLButtonElement | null;
         if (firstRunBtn) firstRunBtn.addEventListener('click', () => { void collectFirstEvidence(firstRunBtn, document.getElementById('ft-first-run-status')); });
+        if (firstRunBtn) void mountFirstRunPreflight(firstRunBtn);
         wireDeleteStoredEvidence();
         wirePrivacyErasure((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 B: privacy section next to the deletion UI
         wirePrivacyFreeText((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 PRIV4: free-text scan and certified redaction
@@ -5027,6 +5029,23 @@ if (document.readyState === 'loading') {
  * First evidence collection for a new installation (state NO_SNAPSHOT / INVALID_SNAPSHOT). Runs the same authenticated resolver action as the
  * access review in the AVAILABLE layout; that action writes the snapshot the dashboard reads. Reloads on success; on failure reports it and re-enables retry.
  */
+/** R77 D1: the server-built first-run preflight (what is read, saved and never done; what the last collection could read) above the first-collection button. Render only; no extra click is needed to read it. */
+async function mountFirstRunPreflight(anchor: HTMLElement): Promise<void> {
+  const place = anchor.parentElement; if (!place) return;
+  const host = document.createElement('div'); host.id = 'ft-first-run-preflight-mount'; place.insertAdjacentElement('beforebegin', host);
+  const load = async (): Promise<void> => {
+    host.replaceChildren(renderPreflightState('LOADING'));
+    let node: HTMLElement | null = null;
+    try {
+      const r = await safeInvoke('ft_getCollectionPreflight_v1', {}, FT_UI_REQ_ID);
+      const kind = classifyPreflightAnswer(r);
+      node = kind === 'RESULT' ? renderCollectionPreflight((r as { data: unknown }).data, { onRefresh: () => { void load(); } }) : kind === 'UNAUTHORISED' ? renderPreflightState('UNAUTHORISED') : null;
+    } catch { node = null; }
+    host.replaceChildren(node ?? renderPreflightState('UNAVAILABLE', { onRefresh: () => { void load(); } }));
+  };
+  await load();
+}
+
 async function collectFirstEvidence(btn: HTMLButtonElement, statusEl: HTMLElement | null): Promise<void> {
   if (btn.disabled) return;
   const say = (t: string) => { if (statusEl) statusEl.textContent = t; };

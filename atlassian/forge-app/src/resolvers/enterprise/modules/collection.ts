@@ -33,6 +33,7 @@ import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from
 import { buildCollectionRuntime, type CollectionPorts } from '../../../infra/enterprise/collectionRuntime';
 import { RunLedger, SCHEDULE_KEY } from '../../../infra/enterprise/scheduleRuntime';
 import { coverageRecordsOfRun } from '../../../infra/enterprise/collectionEvaluation';
+import { latestCommittedRun } from '../../../infra/enterprise/pumpMaintenance';
 import type { RunLedgerPayload } from '../../../domain/enterprise/collection/scheduling';
 import { healthConditionsOf, monitoringView, readPumpStatus } from '../../../infra/enterprise/pumpStatus';
 import { buildMonitoringHealth } from '../../../domain/enterprise/collection/monitoringHealth';
@@ -113,7 +114,13 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const st = await status(request, call) as { ok: boolean; data?: { flags: { collectionEnabled: boolean; scheduleEnabled: boolean }; activeJobs: unknown[]; lastCommittedRunId: string | null; view: { indicators: readonly string[]; datasets?: readonly unknown[] } } };
     if (!st.ok || !st.data) return st;
     const d = st.data;
-    return good(call, buildPreflight({ adminVerified: call.authz ? call.authz.adminCheck === 'VERIFIED_ADMIN' : null, entitlement: call.authz?.entitlement ?? null, collectionEnabled: d.flags.collectionEnabled, scheduleEnabled: d.flags.scheduleEnabled, activeJobCount: d.activeJobs.length, indicators: d.view.indicators, hasCommittedRun: d.lastCommittedRunId !== null, datasets: d.view.datasets }));
+    // R77 D1: the status view is built from the scheduled-run ledger only, so a manual (administrator) collection left it empty. The newest committed run of ANY context is read from storage (no Jira call) so the per-kind readability is not shown as "not tested" after a collection.
+    let datasets = d.view.datasets; let hasRun = d.lastCommittedRunId !== null;
+    if (!hasRun) {
+      const latest = await latestCommittedRun(call.deps.kv).catch(() => null);
+      if (latest) { hasRun = true; datasets = collectionStatusView({ records: await coverageRecordsOfRun(call.deps.kv, latest.runId), rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs: call.deps.clock.nowMs(), scheduler: null, control: null }).datasets; }
+    }
+    return good(call, buildPreflight({ adminVerified: call.authz ? call.authz.adminCheck === 'VERIFIED_ADMIN' : null, entitlement: call.authz?.entitlement ?? null, collectionEnabled: d.flags.collectionEnabled, scheduleEnabled: d.flags.scheduleEnabled, activeJobCount: d.activeJobs.length, indicators: d.view.indicators, hasCommittedRun: hasRun, datasets }));
   };
 
   /** First-run guide (UX-002): install -> preflight -> collect -> review -> export, from the preflight and the committed evidence. Reads no Jira data. */
