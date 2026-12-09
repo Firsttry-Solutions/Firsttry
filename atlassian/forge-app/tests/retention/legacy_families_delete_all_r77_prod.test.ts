@@ -90,4 +90,19 @@ describe('HOTFIX r77-prod-3-0-0: delete-all and the legacy plain-KVS families (r
     expect(r.status).not.toBe('DELETED');
     expect(state.kv.has('audit_snapshot:index:late') ? r.ok : true).not.toBe(true);
   }, 60_000);
+  it('hostile: an administrator context with NO tenant identity is refused (NO_TENANT_CONTEXT); the phase6 tenant-first keys are never reported PROVEN/DELETED and nothing is deleted', async () => {
+    const { seedAllLegacyFamilies } = await import('../support/legacyFamilySeeds.mts');
+    await seedAllLegacyFamilies();
+    state.kv.set('cloud-store-1:phase6_snapshot:x', { p: 1 }); state.fake.track('cloud-store-1:phase6_snapshot:x');
+    const { handler } = await import('../../src/gadget-resolver');
+    const noId = (payload: any) => (handler as any)({ call: { functionKey: 'ft_deleteSnapshots_v1', payload }, context: { accountId: 'admin-1' }, ...payload });
+    const before = [...state.kv.keys()].sort();
+    for (const payload of [{ action: 'PREVIEW' }, { action: 'CONFIRM', confirmationToken: 'a'.repeat(32), typedConfirmation: 'DELETE' }]) {
+      const out: any = await noId(payload);
+      expect(out).toMatchObject({ ok: false, reasonCode: 'NO_TENANT_CONTEXT' });
+      expect(out.status).not.toMatch(/DELETED|PREVIEW/); expect(out.completeness).not.toBe('PROVEN');
+    }
+    expect([...state.kv.keys()].sort(), 'nothing deleted').toEqual(before);
+    expect(before.filter((k) => /^cloud-store-1:phase6_/.test(k)).length).toBeGreaterThan(0);
+  });
 });

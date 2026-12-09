@@ -24,7 +24,7 @@ import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY } from '../../src/governance/hashCha
 const NOW = Date.UTC(2026, 12 - 1, 4, 3, 40, 0);
 const snapKey = (i: number) => `${SNAPSHOT_KEY_PREFIX}${NOW - i * 1000}`;
 const chainKey = (i: number) => `${CHAIN_ENTRY_PREFIX}${String(i).padStart(10, '0')}`;
-const A = { accountId: 'admin-1' };
+const A = { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' };
 const call = (p: any, ctx: any = A) => del({ payload: p, context: ctx });
 const put = (k: string, v: unknown = { v: 1 }) => { backing.set(k, v); state.fake.track(k); };
 const seed = (n: number) => {

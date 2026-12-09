@@ -27,7 +27,7 @@ import { SNAPSHOT_SCHEMA_VERSION, RULESET_VERSION } from '../../src/governance/s
 const NOW = Date.UTC(2026, 11, 3, 12, 0, 0);
 const DAY = 86_400_000;
 const key = (ms: number) => `${SNAPSHOT_KEY_PREFIX}${ms}`;
-const ADMIN = { accountId: 'admin-1' };
+const ADMIN = { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' };
 const payload = (n: number) => ({ users: [], roles: [], permissions: [], workflows: [], appInstalls: [], generatedUtc: new Date(NOW).toISOString(), schemaVersion: SNAPSHOT_SCHEMA_VERSION, ruleSetVersion: RULESET_VERSION, siteId: `site-${n}` });
 
 beforeEach(() => {
@@ -143,8 +143,8 @@ describe('defect 3: the confirmation is bound to the exact dataset and the admin
   });
   it('another administrator cannot use a token issued to this one', async () => {
     putSnapshot(NOW - 1000);
-    const t = ((await call({ action: 'PREVIEW' }, { accountId: 'admin-1' })) as any).confirmationToken;
-    const r: any = await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' }, { accountId: 'admin-2' });
+    const t = ((await call({ action: 'PREVIEW' }, { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' })) as any).confirmationToken;
+    const r: any = await call({ action: 'CONFIRM', confirmationToken: t, typedConfirmation: 'DELETE' }, { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-2' });
     expect(r.reasonCode).toBe('CONFIRMATION_INVALID');
     expect(backing.has(key(NOW - 1000))).toBe(true);
   });
