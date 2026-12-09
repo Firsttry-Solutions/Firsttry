@@ -802,13 +802,13 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/freeText.ts`
 
+### src/domain/enterprise/freeTextRedaction.ts {#freetextredaction-ts}
+
+**Path**: `src/domain/enterprise/freeTextRedaction.ts`
+
 ### src/domain/enterprise/governanceRecord.ts {#governancerecord-ts}
 
 **Path**: `src/domain/enterprise/governanceRecord.ts`
-
-### src/domain/enterprise/grantAnalysis.ts {#grantanalysis-ts}
-
-**Path**: `src/domain/enterprise/grantAnalysis.ts`
 
 
 ## Test Files
@@ -832,6 +832,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tests/analysis/impactScope.spec.ts {#impactscope-spec-ts}
 
 **Path**: `tests/analysis/impactScope.spec.ts`
+
+### tests/audit_scanner/f100_audit_fail_closed.test.ts {#f100_audit_fail_closed-test-ts}
+
+**Path**: `tests/audit_scanner/f100_audit_fail_closed.test.ts`
 
 ### tests/audit_scanner/silent_failure_catch_scan.test.ts {#silent_failure_catch_scan-test-ts}
 
@@ -888,10 +892,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tests/backbone_fix_a_correlation_echoing.test.ts {#backbone_fix_a_correlation_echoing-test-ts}
 
 **Path**: `tests/backbone_fix_a_correlation_echoing.test.ts`
-
-### tests/backbone_fix_b_proof_panel.test.ts {#backbone_fix_b_proof_panel-test-ts}
-
-**Path**: `tests/backbone_fix_b_proof_panel.test.ts`
 
 
 ## Tools
