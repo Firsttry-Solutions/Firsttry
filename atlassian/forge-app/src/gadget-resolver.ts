@@ -84,6 +84,7 @@ import { isJiraAdmin, forbiddenResult, ADMIN_REQUIRED_MESSAGE } from './security
 import { registerEnterpriseModules, runWithMandatoryAudit } from './resolvers/enterprise/registry';
 import { normalizeInstallation } from './domain/enterprise/assurance/authorize';
 import { randomUUID } from 'node:crypto';
+import { primeEvidenceRetention } from './infra/enterprise/evidenceRetentionForge';
 import { ENTERPRISE_MODULES } from './resolvers/enterprise/modules';
 import { createForgeEnterpriseDeps } from './infra/enterprise/deps';
 import { forgePorts } from './infra/enterprise/forgeRuntime';
@@ -117,6 +118,7 @@ const resolver = new Resolver();
 function safeResolver(name: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
   return async (req: any) => {
     try {
+      await primeEvidenceRetention();   // R77: the customer's raw-evidence retention for this invocation (never throws; default 90)
       return await handler(req);
     } catch (err: any) {
       const errMsg = err instanceof Error ? err.message : String(err);

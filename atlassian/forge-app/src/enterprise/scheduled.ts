@@ -22,6 +22,7 @@ import { currentVerificationPolicy } from '../infra/enterprise/verificationPolic
 import { createCorrectiveLinkPort } from '../infra/enterprise/correctiveLinkPort';
 import { remediationSubjectOf } from '../infra/enterprise/remediationSubject';
 import { EntityStore } from '../infra/enterprise/entityStore';
+import { primeEvidenceRetention } from '../infra/enterprise/evidenceRetentionForge';
 import { createAuditStore } from '../infra/enterprise/auditStore';
 import { createEntityAuditRetentionStore, type AuditRetentionConfigStore } from '../infra/enterprise/auditRetentionStore';
 import { privacyMaintenanceStep } from '../infra/enterprise/privacyMaintenanceStep';
@@ -69,6 +70,8 @@ export const composeMaintenance = (ports: CollectionPorts, context: unknown, gov
 const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }), createEntityAuditRetentionStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any })));
 
 /** R76: the licence fallback is attached here and only here, and only when the build switch is on (off in production: `withLicenceFallback` then returns the ports unchanged). It must run before the pump gate, so it wraps the ports, ahead of `composeMaintenance`. */
-export const composePorts = async (context: unknown): Promise<CollectionPorts> =>
-  withLicenceFallback(forgeCollectionPorts(context), context, LICENCE_FALLBACK_BUILD, () => ({ requestAtlassian: forgeRequestAtlassian }));
+export const composePorts = async (context: unknown): Promise<CollectionPorts> => {
+  await primeEvidenceRetention();   // R77: the customer's raw-evidence retention is enforced for this invocation (default 90 when unset or unreadable)
+  return withLicenceFallback(forgeCollectionPorts(context), context, LICENCE_FALLBACK_BUILD, () => ({ requestAtlassian: forgeRequestAtlassian }));
+};
 export const handler = createScheduledHandler(composePorts, productionMaintenance);

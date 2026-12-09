@@ -98,6 +98,10 @@ export interface EnterpriseDeps {
   /** R76 IDENT: the customer's identity-persistence consent record (control record `identity`, compare-and-set). Absent = consent can never be given (persistence stays OFF unless the pilot flag is set). */
   readonly identityConsent?: IdentityConsentStore;
   /** R76 AUDIT3: the stored audit-trail retention settings (absent: the defaults are enforced and the setting cannot be changed). */
+  /** R77: called once per invocation before the handler (primes the enforced raw-evidence retention). Must never throw. */
+  readonly beforeInvocation?: () => Promise<unknown>;
+  /** R77: the raw-evidence retention setting store (absent: the default 90 is enforced and the setting cannot be changed). */
+  readonly evidenceRetention?: import('../../infra/enterprise/evidenceRetentionStore').EvidenceRetentionConfigStore;
   readonly auditRetention?: import('../../infra/enterprise/auditRetentionStore').AuditRetentionConfigStore;
   /** R76 AUDITLOG: the persisted audit trail. Present: every key of MANDATORY_AUDIT_KEYS runs under the intent-first audit helper (fail closed before the mutation; COMPLETED_AUDIT_PENDING is never success). Absent: no persisted audit (doubles). */
   readonly audit?: import('../../infra/enterprise/auditStore').AuditStore;
@@ -286,6 +290,7 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
     }
     const guard = c.class === 'ADMIN_LICENSED' ? createLicensedAdminOnly(guardDeps) : createCapabilityGuard(guardDeps);
     const bound: ResolverHandler = async (request, authority) => {
+      if (deps.beforeInvocation) { try { await deps.beforeInvocation(); } catch (e) { void e; } }   // R77: the loader never throws; a failure keeps the default 90
       const ev = authority ? await resolveLicenceEvidence(deps.license, request) : null;   // R76f: the display entitlement comes from the same evidence the decision used (a memo-less second read is bounded by the adapter cache and lease)
       return runWithMandatoryAudit(deps, key, authority?.context.tenantId ?? null, authority?.context.invocationId ?? null, authority?.attribution?.storedActor ?? null, request, () => handler(request, {
         deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,
