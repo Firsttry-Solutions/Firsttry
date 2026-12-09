@@ -71,12 +71,12 @@ export interface VersionedHashCheck {
 export interface LegacyPolicy {
   /** the verifying side requires hv:2 (e.g. a record that must be new): an untagged record is refused */
   readonly requireV2?: boolean;
-  /** trusted cut-over compiled into the app (NOT read from the record): an untagged record whose time is at or after it is refused (fail closed when the time is unusable) */
+  /** fixed cut-over supplied by the verifying code (NOT read from the record; the shipped code supplies none: see hashProvenance for the installation-level boundary): an untagged record whose time is at or after it is refused (fail closed when the time is unusable) */
   readonly legacyCutoverUtc?: string | null;
   readonly recordTimeUtc?: string | number | null;
+  /** decision derived from TRUSTED provenance (shared/hashProvenance.legacyAllowed), not from the record: when allowed=false an untagged record is refused */
+  readonly provenance?: { readonly allowed: boolean; readonly reason: string };
 }
-/** Trusted cut-over compiled into the app (null = legacy records accepted, labelled). Set at release by the owner; records dated at or after it must be hv:2. */
-export const HASH_V2_LEGACY_CUTOVER_UTC: string | null = null;
 const NOTE_V2 = HASH_ASSURANCE_NOTE;
 const NOTE_V1 = `${HASH_ASSURANCE_NOTE} ${LEGACY_NO_RETRO_NOTE}`;
 
@@ -92,7 +92,7 @@ export function checkVersionedHash(declared: unknown, stored: unknown, v2: () =>
   if (typeof stored !== 'string' || stored.length === 0) return fail(declaredV2 ? 'hv:2' : 'hv:1-legacy', 'NO_STORED_HASH');
   if (declaredV2) return { ok: v2() === stored, version: 'hv:2', label: null, coverage: 'FULL_CONTENT', note: NOTE_V2 };
   if (declared === undefined || declared === null) {
-    if (policy.requireV2) return fail('hv:1-legacy', 'DOWNGRADE_REFUSED');
+    if (policy.requireV2 || (policy.provenance && !policy.provenance.allowed)) return fail('hv:1-legacy', 'DOWNGRADE_REFUSED');
     if (policy.legacyCutoverUtc) {
       const cut = Date.parse(policy.legacyCutoverUtc); const t = typeof policy.recordTimeUtc === 'number' ? policy.recordTimeUtc : Date.parse(String(policy.recordTimeUtc ?? ''));
       if (!Number.isFinite(cut) || !Number.isFinite(t) || t >= cut) return fail('hv:1-legacy', 'DOWNGRADE_REFUSED');

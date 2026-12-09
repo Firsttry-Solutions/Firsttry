@@ -18,8 +18,9 @@
  */
 
 import * as crypto from "crypto";
-import { HASH_V2_LEGACY_CUTOVER_UTC, type LegacyPolicy, HASH_VERSION_V2, sha256HexV2, legacySha256HexV1, checkVersionedHash, type VersionedHashCheck } from "../shared/canonicalV2";
+import { type LegacyPolicy, HASH_VERSION_V2, sha256HexV2, legacySha256HexV1, checkVersionedHash, type VersionedHashCheck } from "../shared/canonicalV2";
 import { ReviewError } from "./types";
+import { legacyAllowed, establishEpoch, type EpochView, type EpochStorePort, type MacOf } from "../shared/hashProvenance";
 
 // ============================================================================
 // Error Handling
@@ -125,13 +126,27 @@ export function createChainedReviewState(
   };
 }
 
+/**
+ * Writer: establishes the installation's v2-writer epoch for this chain (create-only, idempotent, concurrency-safe) BEFORE the first hv:2 state is produced, then creates the state.
+ * `family` identifies the chain (e.g. `access-review-chain`).
+ */
+export async function createChainedReviewStateWithEpoch(
+  port: EpochStorePort, family: string, i: { nowUtc: string; epochId: string; macOf?: MacOf },
+  reviewId: string, quarter: string, state: any, previousReviewHash: string | null = null, sequenceNumber: number = 1
+): Promise<ChainedReviewState> {
+  await establishEpoch(port, family, { nowUtc: i.nowUtc, startSeq: sequenceNumber, epochId: i.epochId, ...(i.macOf ? { macOf: i.macOf } : {}) });
+  return createChainedReviewState(reviewId, quarter, state, previousReviewHash, sequenceNumber);
+}
+
 export function verifyChainIntegrity(
   current: ChainedReviewState,
-  previous: ChainedReviewState | null
+  previous: ChainedReviewState | null,
+  /** trusted v2-writer provenance for this chain (shared/hashProvenance effectiveView); omitted = no provenance known (legacy accepted, labelled) */
+  view?: EpochView
 ): void {
   // Verify current state hash
   const computedStateHash = computeStateHash(current.state);
-  const hashCheck = checkStateHash(current.state, current.stateHash, { legacyCutoverUtc: HASH_V2_LEGACY_CUTOVER_UTC, recordTimeUtc: current.timestamp });
+  const hashCheck = checkStateHash(current.state, current.stateHash, { ...(view ? { provenance: legacyAllowed(view, { seq: current.sequenceNumber, timeMs: current.timestamp }) } : {}) });
   if (!hashCheck.ok) {
     throw new ChainValidationError(
       `State hash mismatch (${hashCheck.version}): ${computedStateHash} != ${current.stateHash}`
