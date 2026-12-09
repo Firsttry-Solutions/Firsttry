@@ -12,7 +12,7 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   ft_identityConsentSet_v1: 'IDENTITY_CONSENT_CHANGED', ft_privacyEraseConfirm_v1: 'IDENTITY_ERASURE_REQUESTED', ft_privacyFreeText_v1: 'FREE_TEXT_REDACTION_REQUESTED', ft_storageDeleteRuns_v1: 'EVIDENCE_DELETION_REQUESTED',
   // R76 AUDIT3: the remaining privileged mutations and exports of the coverage policy (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md)
   ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',
-  ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED',
+  ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED', ft_manageSigningKey_v1: 'SIGNING_KEY_CHANGED',
   saveMonitoringConfig: 'MONITORING_CONFIG_CHANGED',   // legacy resolver (src/gadget-resolver.ts), same hook
 });
 

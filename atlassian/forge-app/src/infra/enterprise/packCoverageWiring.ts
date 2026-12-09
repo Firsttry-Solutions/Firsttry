@@ -9,7 +9,7 @@
  */
 import { installationScopeDigest } from '../../domain/enterprise/attributionBinding';
 import { KEY_FAMILIES, auditHeadKey } from '../../domain/enterprise/storageKeys';
-import { recordActivation } from '../../domain/enterprise/keyHistory';
+import { recordActivation, recordRevocation } from '../../domain/enterprise/keyHistory';
 import type { PinnedHead, PendingCounts, ScopeDeclaration } from '../../domain/enterprise/reporting/packCoverage';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { PackCoverageDeps } from './exportSource';
@@ -135,5 +135,56 @@ export function createSigningKeyView(w: PackCoverageWiring): () => Promise<Signi
     if (w.keyHistory) { try { const r = await w.keyHistory.read(); history = r.keys.map((k) => ({ keyId: k.keyId, fingerprint: k.fingerprint, generation: k.generation, environment: k.environment ?? null, activatedAtUtc: k.activatedAtUtc, retiredAtUtc: k.retiredAtUtc, revokedAtUtc: k.revokedAtUtc, revocationReason: k.revocationReason, revocationStrict: k.revocationStrict })); historyReadable = true; } catch { history = null; } }
     const state: SigningState = !enabled ? 'SIGNING_OFF' : !environment ? 'ENVIRONMENT_UNSET' : unreadable ? 'KEY_UNREADABLE' : !info ? 'NO_KEY_YET' : 'READY';
     return { state, flagEnabled: enabled, environment, activeKey: info ? { keyId: info.keyId, fingerprint: info.fingerprint, fingerprintDisplay: displayFingerprint(info.fingerprint), generation: info.generation, algorithm: 'Ed25519', provisioning: w.provisioned && w.provisioned() ? 'OWNER_PROVISIONED' : 'APP_GENERATED' } : null, history, historyReadable };
+  };
+}
+
+/**
+ * R77 B17: administrator key lifecycle (STAGING keys only). Revocation is append-only public history (no secret is read or written); rotation creates the next generation of an APP-GENERATED key and records it at once.
+ * Every refusal is a stable code, never a storage error text. The handler (modules/signingKeys.ts) adds the typed-fingerprint confirmation; this port owns the state rules.
+ */
+export type SigningKeyAdminRefusal = 'SIGNING_OFF' | 'ENVIRONMENT_NOT_STAGING' | 'HISTORY_UNAVAILABLE' | 'KEY_STORE_UNAVAILABLE' | 'UNKNOWN_KEY' | 'KEY_NOT_STAGING' | 'ACTIVE_KEY_ROTATE_FIRST' | 'OWNER_PROVISIONED_KEY_NOT_ROTATABLE' | 'NO_ACTIVE_KEY' | 'FINGERPRINT_MISMATCH' | 'ROTATION_EXHAUSTED' | 'CONTENTION' | 'FAILED';
+export type SigningKeyAdminResult<T> = { ok: true; value: T } | { ok: false; code: SigningKeyAdminRefusal };
+export interface SigningKeyAdmin {
+  /** Fingerprint of the key a confirmation must name, or a refusal. */
+  revoke(input: { keyId: string; confirmFingerprint: string; reason: string; strict: boolean }): Promise<SigningKeyAdminResult<{ status: 'REVOKED' | 'ALREADY_REVOKED'; keyId: string; revokedAtUtc: string; strict: boolean }>>;
+  rotate(input: { confirmFingerprint: string }): Promise<SigningKeyAdminResult<{ keyId: string; fingerprint: string; generation: number; previousKeyId: string }>>;
+}
+const normHex = (x: unknown): string => (typeof x === 'string' ? x.replace(/\s+/g, '').toLowerCase() : '');
+/** A confirmation names the key by at least 16 leading hex characters of its fingerprint (the card shows 32 in groups). */
+export const confirmsFingerprint = (typed: unknown, fingerprint: string): boolean => { const t = normHex(typed); return /^[0-9a-f]{16,64}$/.test(t) && fingerprint.startsWith(t); };
+export function createSigningKeyAdmin(w: PackCoverageWiring): SigningKeyAdmin {
+  const store = (): KeyHistoryStore | null => (w.keyHistory as KeyHistoryStore | undefined) ?? null;
+  return {
+    async revoke(i) {
+      const h = store(); if (!h) return { ok: false, code: 'HISTORY_UNAVAILABLE' };
+      try {
+        const rec = await h.read(); const e = rec.keys.find((k) => k.keyId === i.keyId);
+        if (!e) return { ok: false, code: 'UNKNOWN_KEY' };
+        if (e.environment !== 'staging') return { ok: false, code: 'KEY_NOT_STAGING' };
+        if (!confirmsFingerprint(i.confirmFingerprint, e.fingerprint)) return { ok: false, code: 'FINGERPRINT_MISMATCH' };
+        const keys = w.secrets ? createReceiptKeyStore(w.secrets, w.random) : null; const active = keys ? await keys.info().catch(() => null) : null;
+        if (active && active.keyId === e.keyId && e.revokedAtUtc === null) return { ok: false, code: 'ACTIVE_KEY_ROTATE_FIRST' };   // revoking the key that still signs would make every new export fail verification
+        if (e.revokedAtUtc !== null && (!i.strict || e.revocationStrict)) return { ok: true, value: { status: 'ALREADY_REVOKED', keyId: e.keyId, revokedAtUtc: e.revokedAtUtc, strict: e.revocationStrict } };
+        const at = new Date(w.nowMs()).toISOString();
+        const next = await updateKeyHistory(h, (r) => recordRevocation(r, i.keyId, at, i.reason, i.strict));
+        const after = next.keys.find((k) => k.keyId === i.keyId) as NonNullable<typeof e>;
+        return { ok: true, value: { status: 'REVOKED', keyId: after.keyId, revokedAtUtc: after.revokedAtUtc as string, strict: after.revocationStrict } };
+      } catch (err) { return { ok: false, code: err instanceof Error && err.message === 'KEY_HISTORY_CONTENTION' ? 'CONTENTION' : 'FAILED' }; }
+    },
+    async rotate(i) {
+      if (!w.enabled()) return { ok: false, code: 'SIGNING_OFF' };
+      const environment = w.signingEnvironment ? w.signingEnvironment() : null; if (environment !== 'staging') return { ok: false, code: 'ENVIRONMENT_NOT_STAGING' };
+      const h = store(); if (!h) return { ok: false, code: 'HISTORY_UNAVAILABLE' };
+      if (!w.secrets) return { ok: false, code: 'KEY_STORE_UNAVAILABLE' };
+      if (w.provisioned && w.provisioned()) return { ok: false, code: 'OWNER_PROVISIONED_KEY_NOT_ROTATABLE' };
+      try {
+        const keys = createReceiptKeyStore(w.secrets, w.random); const cur = await keys.info(); if (!cur) return { ok: false, code: keys.readError() ? 'KEY_STORE_UNAVAILABLE' : 'NO_ACTIVE_KEY' };
+        if (!confirmsFingerprint(i.confirmFingerprint, cur.fingerprint)) return { ok: false, code: 'FINGERPRINT_MISMATCH' };
+        const next = await keys.rotate();
+        await updateKeyHistory(h, (r) => (r.keys.some((k) => k.keyId === cur.keyId) ? r : recordActivation(r, cur, new Date(w.nowMs()).toISOString(), 'staging')));   // make sure the retired key is in the history before the new one retires it
+        await updateKeyHistory(h, (r) => recordActivation(r, next, new Date(w.nowMs()).toISOString(), 'staging'));
+        return { ok: true, value: { keyId: next.keyId, fingerprint: next.fingerprint, generation: next.generation, previousKeyId: cur.keyId } };
+      } catch (err) { const m = err instanceof Error ? err.message : ''; return { ok: false, code: m === 'RECEIPT_KEY_ROTATION_EXHAUSTED' ? 'ROTATION_EXHAUSTED' : m === 'KEY_HISTORY_CONTENTION' ? 'CONTENTION' : 'FAILED' }; }
+    },
   };
 }

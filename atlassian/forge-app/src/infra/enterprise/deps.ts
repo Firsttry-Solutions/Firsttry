@@ -33,7 +33,7 @@ import { createRoleSlotsProvider } from './roleAssignmentStore';
 import type { AuditorGrantStore } from '../../domain/enterprise/auditorGrants';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import { createAuditStore } from './auditStore';
-import { createPackCoverageDeps, createSigningKeyView, signedExportEnabled, type PackCoverageWiring } from './packCoverageWiring';
+import { createPackCoverageDeps, createSigningKeyView, createSigningKeyAdmin, signedExportEnabled, type PackCoverageWiring } from './packCoverageWiring';
 import { withProvisionedSigningSeed, provisionedSeedPresent } from './provisionedSigningSeed';
 import { parseSigningEnvironment, SIGNING_ENVIRONMENT_VAR } from '../../domain/enterprise/signingEnvironment';
 import type { KeyHistoryStore } from './keyHistoryStore';
@@ -135,6 +135,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     authorizeFeature: (feature, request, requirement) => runtimeAuthorize(deps)(FEATURE_POLICY[feature].capability, request, { feature, attribution: 'NONE', separation: null, workClass: FEATURE_LAPSE_CLASS[feature] ?? 'NEW_PAID_WORK', ...requirement }),
     ...(forge.governance ? { governance: forge.governance } : {}),
     campaigns: createCampaignKv(forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith)),
+    signingKeyAdmin: createSigningKeyAdmin(signingWiring),   // R77 B17: staging-only revoke / rotate (administrator, typed confirmation, mandatory audit)
     signingKeys: createSigningKeyView(signingWiring),   // R76H: public key id, fingerprint and key history for an administrator (read only)
     ...(auditStore ? { audit: auditStore } : {}),   // R76 AUDITLOG: persisted audit trail; attribution is bound with the per-install secret only when persistence is on
     packCoverage: (installationId, scope) => createPackCoverageDeps(signingWiring, installationId, scope),   // R76G: default OFF (ENTERPRISE_SIGNED_EXPORT)
