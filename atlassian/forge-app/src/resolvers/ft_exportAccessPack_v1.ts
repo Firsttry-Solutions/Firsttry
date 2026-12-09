@@ -336,14 +336,16 @@ const snapshotFile = args[0];
 const snapshotData = JSON.parse(fs.readFileSync(snapshotFile, 'utf8'));
 
 // Compute canonical hash
-const canonicalString = JSON.stringify(snapshotData, Object.keys(snapshotData).sort());
+// recursive key sort (the former array replacer dropped nested keys). NOTE: this generator (buildExportFiles) is NOT called by the live handler; the live pack is built by export/evidencePack.ts (verify.mjs).
+const sortKeys = (x) => Array.isArray(x) ? x.map(sortKeys) : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => { o[k] = sortKeys(x[k]); return o; }, {}) : x;
+const canonicalString = JSON.stringify(sortKeys(snapshotData));
 const computedHash = crypto.createHash('sha256').update(canonicalString).digest('hex').substring(0, 16);
 
 console.log(\`Expected hash: ${snapshotHash}\`);
 console.log(\`Computed hash: \${computedHash}\`);
 
 if (computedHash === '${snapshotHash}') {
-  console.log('✓ VERIFIED: Snapshot integrity confirmed');
+  console.log('✓ DIGEST MATCHES: internal consistency check only (not a signature, not independently authenticated)');
   process.exit(0);
 } else {
   console.log('✗ FAILED: Snapshot has been modified');

@@ -62,6 +62,14 @@
    "reason": "confirmation revoke is best effort under the lock; the dataset fingerprint check still refuses a stale confirmation"
   },
   {
+   "file": "src/infra/storageWriteGuard.ts",
+   "reason": "a lazy or frozen test double that cannot be read or assigned is left unwrapped; guardStorageClient reports it by returning false"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "reason": "a pre-R77 prefix the platform refuses to list cannot hold a record (its write is refused); the receipt notes disclose the best-effort listing"
+  },
+  {
    "file": "src/resolvers/getOperationalState.ts",
    "reason": "probe-key cleanup only; the probe verdict above is already computed from the read-back and a leftover nonce key is harmless"
   }

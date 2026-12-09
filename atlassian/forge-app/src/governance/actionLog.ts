@@ -143,6 +143,8 @@ export async function logGovernanceAction(
  * Fail-closed semantics:
  * - If storage read fails for ANY reason -> throws with code "FT_ECL_AUDIT_LOG_READ_FAILED"
  * - If ANY record fails hash verification -> throws with code "FT_ECL_AUDIT_LOG_TAMPER_DETECTED"
+ *   (R77 wording note: the code name is kept because tests, stored migration fixtures and error-code consumers match on it. It means "a record does not match its recorded
+ *   digest" (internal consistency failure). The hash is unkeyed, so this is NOT proof of who changed what and NOT independently authenticated evidence.)
  * - Only returns [] if successful read finds zero action records
  * 
  * Tamper detection:

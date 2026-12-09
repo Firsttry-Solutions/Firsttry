@@ -320,7 +320,7 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 **Reason:** Forge deletes app storage on uninstall (per platform policy).
 
-**Implication:** All audit evidence, tenant configuration, and stored data is permanently deleted on uninstall.
+**Implication:** Do not assume that all stored data is removed on uninstall. What Atlassian removes is governed by its own documentation; app-level deletion is bounded by the deletion registry and receipt. Deletion claims are bounded by the deletion registry, the deletion receipt and the disclosed exceptions. In production 3.0.0 and Candidate 7, delete-all left 13 storage families (23 keys) behind while reporting DELETED. Candidate 8 corrects this, but the correction is not hosted-verified until proven; do not read any statement here as complete deletion.
 
 **Workaround:** Export data before uninstalling. Use FirstTry's export feature to download audit evidence.
 

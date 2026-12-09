@@ -129,7 +129,7 @@ export function formatEnterprisePanelsUI(state: EnterpriseSellabilityPanelState)
 - Ledger Created: ${state.lifecycle.ledgerCreatedAtUtc || "Unknown"}
 - Oldest Segment: ${state.lifecycle.oldestSegmentRetained || "None"}
 - Retention Policy: ${state.lifecycle.retentionPolicy}
-- Reset Detected: ${state.lifecycle.resetDetected ? "⚠️ Yes" : "No"}
+- Reset Detected: ${state.lifecycle.resetDetected ? "⚠️ Yes" : state.lifecycle.resetCheckIncomplete ? "Not determined" : "No"}
 ${state.lifecycle.resetMessage ? `- Reset Reason: ${state.lifecycle.resetMessage}` : ""}
     `);
   }

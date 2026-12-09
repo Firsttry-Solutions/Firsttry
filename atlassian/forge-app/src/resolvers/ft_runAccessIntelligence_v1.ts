@@ -233,7 +233,7 @@ export const handler = async (request: any): Promise<any> => {
       exportEligible: true,
       canonicalHash: snapshot?.canonicalHash || null,
       ...contentHashV2Alongside,
-      immutabilityStatement: "Timestamp recorded at snapshot creation (UTC) and cannot be modified.",
+      immutabilityStatement: "Timestamp recorded by the app at snapshot creation (UTC); the app does not modify it (application rule, not independently authenticated).",
       exportDeclaration: "This export contains governance evidence collected from a live Jira tenant.",
       schemaVersion: "L0",
       containsText: "Jira governance evidence snapshot (export for full details).",

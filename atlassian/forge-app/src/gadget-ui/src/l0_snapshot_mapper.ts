@@ -1659,7 +1659,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   delSummary.textContent = "Delete stored evidence";
   del.appendChild(delSummary);
   const delText = document.createElement("p");
-  delText.textContent = "Snapshots are kept for 90 days, with at most 100 in the history. A Jira administrator can delete the stored snapshots for this site now (a very large amount is deleted in several steps). Deleting removes the evidence from this app: it can no longer be read here. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule, which this app cannot shorten. Evidence packs you already downloaded are not affected.";
+  delText.textContent = "Legacy evidence snapshots are kept for 90 days, with at most 100 in the history; other stored records follow the retention shown in the deletion receipt. A Jira administrator can delete the stored records registered for this site now (a very large amount is deleted in several steps). Deleting removes those records from this app: they can no longer be read here. The signed receipt states what was checked and lists any record kept by design; a record the app cannot enumerate (outside its storage registry) is not covered. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule, which this app cannot shorten. Evidence packs you already downloaded are not affected.";
   del.appendChild(delText);
   const delPreview = document.createElement("button");
   delPreview.type = "button";

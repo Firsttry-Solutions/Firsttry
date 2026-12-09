@@ -2,6 +2,7 @@
  * Scheduled-trigger entry (hourly pump). Invoked by the platform as `handler(event, context)`. It does nothing unless an administrator opted in (default OFF) and the
  * installation is licensed; it makes no Jira call and has no administrator authority. See infra/enterprise/scheduleRuntime.ts for the order of steps.
  */
+import '../infra/storageWriteGuard.install';   // R77: persistent-write guard
 import { buildCollectionRuntime } from '../infra/enterprise/collectionRuntime';
 import { runScheduledPump, type MaintenanceMode } from '../infra/enterprise/scheduleRuntime';
 import type { CollectionPorts } from '../infra/enterprise/collectionRuntime';

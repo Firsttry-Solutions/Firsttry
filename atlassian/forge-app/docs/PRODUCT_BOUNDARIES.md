@@ -26,7 +26,7 @@ This document states what the app in `atlassian/forge-app/` does and does not do
 | Detect drift or compute a compliance score | Drift collection is not implemented (`FT_DRIFT_COLLECTION_NOT_IMPLEMENTED`); no score is computed or shown |
 | Delete stored data | No clean-up or retention job is wired to the manifest |
 | Hide user identity data | The scan reads display names and email addresses in memory; the stored record keeps account IDs |
-| Provide tamper-evident or signed exports | Digests are content digests computed and stored by the app |
+| Provide tamper-evident or signed exports | Digests are content digests computed and stored by the app. Several app-computed hashes covered top-level fields only (nested fields not covered) until hash version hv:2; legacy records keep that weaker coverage and re-hashing does not retroactively authenticate fields the original hash did not cover. The signed enterprise pack and its offline verifier use recursive canonicalisation. Internal hash consistency is not independently authenticated evidence. |
 | Seal or notarise a review | Seal Review is not available in this build |
 
 ## Who can do what

@@ -94,8 +94,9 @@ export async function recordWindowVerify(
 
     await kvs.set(key, JSON.stringify(updated));
   } catch (err) {
+    // R77 SILENT: the caller must learn that the verification result was NOT recorded (the stored status would otherwise stay at an older, possibly OK_VERIFIED, value).
     console.error(`[verifyAudit] Record error: ${err}`);
-    // Non-fatal: continue without storing
+    throw err;
   }
 }
 
@@ -123,6 +124,6 @@ export async function recordFullVerify(tenantKey: string, observedAtUtc: string)
     await kvs.set(key, JSON.stringify(updated));
   } catch (err) {
     console.error(`[verifyAudit] Record full verify error: ${err}`);
-    // Non-fatal
+    throw err;   // R77 SILENT: the caller must learn the result was not recorded
   }
 }
