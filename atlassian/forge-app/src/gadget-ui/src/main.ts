@@ -11,6 +11,7 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
 // ============================================================================
 // CSP VIOLATION LISTENER (INIT FIRST - must run before any other code)
 // ============================================================================
+import { mountMigrationReadiness } from './migrationReadiness';
 import { safeHref, safeAssetName } from './safeHref';
 import { initCSPViolationListener } from "./cspViolationListener";
 initCSPViolationListener();
@@ -3427,6 +3428,8 @@ async function proceedWithBoot() {
             try {
                 const _eclPanelEl = EnterpriseGovernancePanel();
                 _ftEclMount.appendChild(_eclPanelEl);
+                // R77 B12/B13/B16: limited migration readiness (two inventory files, names only). Render and call only; the server re-authorises every call and the switch is default OFF.
+                try { mountMigrationReadiness(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID)); } catch (mrErr: any) { console.error('[FT_MR] panel failed', mrErr); }
             } catch (eclWireErr: any) {
                 console.error('[FT_ECL] CRITICAL: Enterprise Governance Panel instantiation failed', eclWireErr);
             }

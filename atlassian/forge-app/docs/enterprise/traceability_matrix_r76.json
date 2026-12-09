@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "03bc42efdc31479d51932c371f2e0b03fc95eaef",
+  "asOfSha": "83bd22dcd1e5d214c8fc278760ae3037c8467080",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -338,6 +338,10 @@
         "keyCount": 23
       },
       {
+        "name": "migration",
+        "keyCount": 3
+      },
+      {
         "name": "changes-since-review",
         "keyCount": 3
       },
@@ -382,7 +386,7 @@
         "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 120,
+    "enterpriseKeyCount": 123,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -515,6 +519,9 @@
       "ft_getInventorySnapshot_v1",
       "ft_getItemStatus_v1",
       "ft_getLicenceCandidates_v1",
+      "ft_getMigrationIdRemap_v1",
+      "ft_getMigrationPlan_v1",
+      "ft_getMigrationReadiness_v1",
       "ft_getOutcomeEvidenceRow_v1",
       "ft_getPolicyUpgradeNotice_v1",
       "ft_getPolicyUpgradePreview_v1",
@@ -602,10 +609,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 208,
+      "srcDomainFiles": 209,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 485,
+    "bundleSize": 488,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -13803,7 +13810,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, RemediationSection.ts, main.ts); gadget component ReviewToolbar (mounted by main.ts)",
+      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, RemediationSection.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
       "entries": [
         {
           "spec": "g:ReviewPanel",
@@ -13813,7 +13820,8 @@
           "callers": [
             "src/gadget-ui/src/accessIntelligence.ts",
             "src/gadget-ui/src/components/RemediationSection.ts",
-            "src/gadget-ui/src/main.ts"
+            "src/gadget-ui/src/main.ts",
+            "src/gadget-ui/src/migrationReadiness.ts"
           ],
           "class": null,
           "capability": null,

@@ -103,6 +103,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getProjectReview_v1: 'EVIDENCE_ACCESS',
   ft_getReviewReport_v1: 'FREE_FLOOR',
   ft_getAppDisclosure_v1: 'EVIDENCE_ACCESS',
+  // R77 migration readiness (B12/B13/B16): document-based computation over two files in the request, like ft_compareInventoryDocument_v1; no stored evidence read, flag default OFF
+  ft_getMigrationReadiness_v1: 'EVIDENCE_VERIFICATION', ft_getMigrationPlan_v1: 'EVIDENCE_VERIFICATION', ft_getMigrationIdRemap_v1: 'EVIDENCE_VERIFICATION',
   ft_getConfigDocumentation_v1: 'FREE_FLOOR',
   ft_searchInventory_v1: 'EVIDENCE_ACCESS',
   // R77 access intelligence: reads of stored committed evidence only (no collection, no Jira call): readable in every licence state; the export is an export of existing evidence (free floor)

@@ -104,6 +104,8 @@ export interface EnterpriseDeps {
   /** G20: the delegated-auditor grant ledger store (fresh read per call) and the feature switch (default OFF: ENTERPRISE_AUDITOR_ACCESS exactly 'ON'). Absent store or switch = every auditor key refuses. */
   readonly auditors?: AuditorGrantStore;
   readonly auditorAccessEnabled?: () => boolean;
+  /** R77 B12/B13/B16: the migration-readiness switch (default OFF: ENTERPRISE_MIGRATION_READINESS exactly 'ON'). Absent = every migration key answers DISABLED. */
+  readonly migrationReadinessEnabled?: () => boolean;
   /** Licensing configuration (grace, transition) and the remembered lapse observation loader (read lazily, only for paid capabilities after an administrator is verified). */
   readonly licensing?: { readonly config: LicensingConfig; readonly loadObservation?: () => Promise<unknown> | unknown };
   /** Platform invocation id when the platform exposes one (UNVERIFIED); otherwise the authoriser derives a per-invocation id from the invocation sealer. */
