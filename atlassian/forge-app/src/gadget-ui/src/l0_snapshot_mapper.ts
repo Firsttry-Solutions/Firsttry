@@ -1746,6 +1746,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   priv.appendChild(privStatus);
   container.appendChild(priv);
 
+
   // Privacy: customer-controlled identity-persistence CONSENT (R76 IDENT). Default OFF; a Jira administrator turns it on after reading the purpose and consequences served by the server (never composed here),
   // and may turn it off at any time in any licence state. Presentation only: the resolver decides, validates and audits. Handlers are attached by main.ts (governance/identityConsent.ts); this module only builds DOM.
   const idc = document.createElement("details");
@@ -1788,6 +1789,36 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   idcStatus.setAttribute("aria-live", "polite");
   idc.appendChild(idcStatus);
   container.appendChild(idc);
+
+  // Privacy: free text typed into hashed governance records (R76 PRIV4). Scan = read; redaction = certified rewrite with the content-hash cascade. Handlers: main.ts (privacyFreeText.ts); this module only builds DOM.
+  const ftx = document.createElement("details");
+  ftx.className = "l0-privacy-freetext";
+  ftx.style.cssText = "margin-top:16px;font-size:13px;";
+  const ftxSummary = document.createElement("summary");
+  ftxSummary.textContent = "Privacy: free text in decisions and exceptions";
+  ftx.appendChild(ftxSummary);
+  const ftxText = document.createElement("p");
+  ftxText.textContent = "Justifications, rejection reasons, owner labels and instruction keys you typed are stored inside signed governance records. A scan can flag text that looks like an e-mail address, account id, @-mention or phone number; it cannot recognise a name. A Jira administrator can replace the flagged text (or, with \"All handled text\", every handled field) by a placeholder. The records are rebuilt, everything that refers to them is rebuilt with them, and a signed certificate is kept. Backups and files you already downloaded are not changed.";
+  ftx.appendChild(ftxText);
+  const ftxScan = document.createElement("button");
+  ftxScan.type = "button"; ftxScan.id = "ft-freetext-scan-btn"; ftxScan.textContent = "Scan for flagged text";
+  ftx.appendChild(ftxScan);
+  const ftxScope = document.createElement("select");
+  ftxScope.id = "ft-freetext-scope"; ftxScope.setAttribute("aria-label", "Which text to redact");
+  for (const [v, t] of [["FLAGGED", "Flagged text only"], ["ALL_TEXT", "All handled text"]]) { const o = document.createElement("option"); o.value = v; o.textContent = t; ftxScope.appendChild(o); }
+  ftx.appendChild(ftxScope);
+  const ftxInput = document.createElement("input");
+  ftxInput.type = "text"; ftxInput.id = "ft-freetext-confirm-input"; ftxInput.setAttribute("aria-label", "Type REDACT to confirm"); ftxInput.placeholder = "Type REDACT"; ftxInput.autocomplete = "off";
+  ftx.appendChild(ftxInput);
+  const ftxRedact = document.createElement("button");
+  ftxRedact.type = "button"; ftxRedact.id = "ft-freetext-redact-btn"; ftxRedact.textContent = "Redact text";
+  ftx.appendChild(ftxRedact);
+  const ftxStatus = document.createElement("p");
+  ftxStatus.id = "ft-freetext-status";
+  ftxStatus.setAttribute("role", "status");
+  ftxStatus.setAttribute("aria-live", "polite");
+  ftx.appendChild(ftxStatus);
+  container.appendChild(ftx);
 
   // Privacy: audit-trail RETENTION (R76 AUDIT3). The effective retention and any truncation warning are computed and returned by the server; this module only builds DOM (handlers: governance/auditRetention.ts).
   const art = document.createElement("details");

@@ -2030,14 +2030,18 @@
     "tests/runtime/identityErasure.test.ts",
     "tests/domain/enterprise/remediationHistory/erasure.test.ts",
     "tests/domain/enterprise/decisions/verificationModeErasure.test.ts",
-    "tests/domain/enterprise/privacy/privacySection.dom.test.ts"
+    "tests/domain/enterprise/privacy/privacySection.dom.test.ts",
+    "tests/domain/enterprise/privacy/freeTextRedactionR76.test.ts",
+    "tests/domain/enterprise/privacy/freeTextResolverR76.test.ts",
+    "tests/domain/enterprise/privacy/personalDataInventoryR76.test.ts"
    ],
    "entries": [
     "r:ft_privacyEraseList_v1",
     "r:ft_privacyErasePreview_v1",
     "r:ft_privacyEraseConfirm_v1",
     "r:ft_privacyEraseContinue_v1",
-    "r:ft_privacyEraseStatus_v1"
+    "r:ft_privacyEraseStatus_v1",
+    "r:ft_privacyFreeText_v1"
    ],
    "docs": [],
    "type": "CAPABILITY",

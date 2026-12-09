@@ -81,9 +81,9 @@ describe('discovery and erasure planning', () => {
     expect((await scanFreeText({ store: s, kv: lister(s) })).status).toBe('INCOMPLETE');
     void DISCOVERY_START;
   });
-  it('erasure plan: flagged fields are STILL_STORED and erased is the literal false; an incomplete scan adds NOT_ASSESSED, never clean', async () => {
+  it('erasure plan: flagged fields are REDACTION_AVAILABLE (still stored until the redaction runs) and erased is the literal false; an incomplete scan adds NOT_ASSESSED, never clean', async () => {
     const s = await seeded(); const done = planFreeTextErasure(await scanFreeText({ store: s, kv: lister(s) }));
-    expect(done.map((x) => [x.fieldId, x.state, x.erased])).toEqual([['DECISION_JUSTIFICATION', 'STILL_STORED_FLAGGED', false], ['EXCEPTION_JUSTIFICATION', 'STILL_STORED_FLAGGED', false]]);
+    expect(done.map((x) => [x.fieldId, x.state, x.erased])).toEqual([['DECISION_JUSTIFICATION', 'REDACTION_AVAILABLE', false], ['EXCEPTION_JUSTIFICATION', 'REDACTION_AVAILABLE', false]]);
     expect(planFreeTextErasure(await scanFreeText({ store: s, kv: lister(s), maxRecords: 1 })).some((x) => x.state === 'NOT_ASSESSED')).toBe(true);
   });
 });

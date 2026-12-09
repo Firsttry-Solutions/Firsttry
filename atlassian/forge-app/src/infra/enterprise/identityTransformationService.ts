@@ -154,6 +154,7 @@ export async function sealPendingLinks(writer: AttributionWriter, kind: Transfor
 export async function resumePendingLineage(ports: TransformPorts, root: string, target: string | null): Promise<TransformResult | null> {
   const cert = await readCertificate(ports.kv, root); if (cert === null) return null;
   if (cert === 'UNREADABLE') return { status: 'UNREADABLE', code: 'CERTIFICATE_UNREADABLE' };
+  if ((cert as { kind: string }).kind !== 'CAMPAIGN' && (cert as { kind: string }).kind !== 'REVIEW_ITEM') return null;   // R76 PRIV4: an item-text redaction certificate (kind ITEM_TEXT) is resumed by freeTextRedactionService, never by the person-erasure walk
   if (cert.state !== 'PENDING') return null;
   if (cert.targetDigest !== targetDigest(target)) return { status: 'MIGRATION_PENDING', code: 'PENDING_FOR_OTHER_TARGET', nextAction: 'RERUN_ERASURE_FOR_ORIGINAL_TARGET' };
   const headText = await ports.ckv.get(lineageHeadKey(cert.kind, root)); if (headText === null) return { status: 'UNREADABLE', code: 'LINEAGE_HEAD_MISSING' };

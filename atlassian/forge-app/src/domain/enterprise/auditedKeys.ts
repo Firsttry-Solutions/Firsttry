@@ -9,7 +9,7 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   ft_createPolicyVersion_v1: 'POLICY_VERSION_CREATED', ft_selectEvaluationPolicy_v1: 'POLICY_SELECTED', ft_setVerificationPolicy_v1: 'VERIFICATION_POLICY_SET', ft_acceptPolicyUpgrade_v1: 'POLICY_UPGRADE_ACCEPTED', ft_declinePolicyUpgrade_v1: 'POLICY_UPGRADE_DECLINED',
   ft_assignRole_v1: 'ROLE_GRANTED', ft_revokeRole_v1: 'ROLE_REVOKED',
   ft_auditorGrant_v1: 'DELEGATION_GRANT_CHANGED', ft_auditorExportOpen_v1: 'DELEGATION_USED_EXPORT',
-  ft_identityConsentSet_v1: 'IDENTITY_CONSENT_CHANGED', ft_privacyEraseConfirm_v1: 'IDENTITY_ERASURE_REQUESTED', ft_storageDeleteRuns_v1: 'EVIDENCE_DELETION_REQUESTED',
+  ft_identityConsentSet_v1: 'IDENTITY_CONSENT_CHANGED', ft_privacyEraseConfirm_v1: 'IDENTITY_ERASURE_REQUESTED', ft_privacyFreeText_v1: 'FREE_TEXT_REDACTION_REQUESTED', ft_storageDeleteRuns_v1: 'EVIDENCE_DELETION_REQUESTED',
   // R76 AUDIT3: the remaining privileged mutations and exports of the coverage policy (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md)
   ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',
   ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED',
@@ -35,7 +35,8 @@ export const AUDIT_ONLY_WHEN: Readonly<Record<string, (payload: Record<string, u
   ft_storageDeleteRuns_v1: (p) => p.action === 'EXECUTE',
   ft_storageRunRetention_v1: (p) => p.mode === 'EXECUTE',
   ft_auditRetention_v1: (p) => p.action === 'SET',
+  ft_privacyFreeText_v1: (p) => p.action === 'REDACT',
 });
 
 /** Privacy operations are recorded WITHOUT attribution: an erasure must not re-create the identity it erases (the one event is non-identifying, C1.5). */
-export const UNATTRIBUTED_AUDIT_KEYS: ReadonlySet<string> = new Set(['ft_privacyEraseConfirm_v1', 'ft_storageDeleteRuns_v1']);
+export const UNATTRIBUTED_AUDIT_KEYS: ReadonlySet<string> = new Set(['ft_privacyEraseConfirm_v1', 'ft_privacyFreeText_v1', 'ft_storageDeleteRuns_v1']);

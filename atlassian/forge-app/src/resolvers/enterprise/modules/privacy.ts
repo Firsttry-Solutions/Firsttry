@@ -8,6 +8,7 @@
  *  ft_privacyEraseConfirm_v1   {confirmationToken, typedConfirmation:'ERASE'}   opens the job (one at a time per installation) and runs a bounded step; replay is idempotent
  *  ft_privacyEraseContinue_v1  {}                                         resumes the open job (lease + compare-and-set); returns the receipt when verification closes it
  *  ft_privacyEraseStatus_v1    {}                                         job / confirmation state, counts only
+ *  ft_privacyFreeText_v1       {action:'SCAN', cursor?} | {action:'REDACT', scope:'FLAGGED'|'ALL_TEXT', typedConfirmation:'REDACT', cursor?}   free text inside hashed records: pattern scan (read) and certified redaction with the content-hash cascade (R76 PRIV4); REDACT is MANDATORY-audited without attribution
  *  ft_identityConsentGet_v1    {}                                         the customer's identity-persistence consent: effective state, reason, the consent TEXT (purpose, consequences, safeguards) and its hash
  *  ft_identityConsentSet_v1    {action:'ENABLE'|'DISABLE', ...}           ENABLE needs the text hash, purpose + consequence acknowledgements and the typed word ENABLE; DISABLE needs nothing and is never refused
  *                                                                         (R76 IDENT: default OFF, licence never sets it, any licence state may disable, audited, no identity stored in the record)
@@ -24,6 +25,9 @@ import { readConsentSafe } from '../../../infra/enterprise/identityConsentStore'
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
+import { redactFreeText, type RedactionPorts, type RunCursor } from '../../../infra/enterprise/freeTextRedactionService';
+import { DISCOVERY_START, planFreeTextErasure, scanFreeText, type DiscoveryCursor } from '../../../infra/enterprise/freeTextDiscovery';
+import type { RedactionScope } from '../../../domain/enterprise/freeTextRedaction';
 
 export interface PrivacyRuntime extends ErasurePorts { self(request: unknown): Promise<SelfResolution>; adminId(request: unknown): string | null }
 export interface PrivacyPorts { runtime(call: EnterpriseCall): PrivacyRuntime }
@@ -85,6 +89,35 @@ export function createPrivacyModule(ports?: PrivacyPorts): EnterpriseResolverMod
     if (noExtra(payloadOf(request), []).length > 0) return bad(call, 'INVALID_INPUT', 'No input is accepted.');
     return fromService(call, await erasureStatus(runtimeOf(call, request)) as never);
   }
+  // ---- free text inside hashed records (R76 PRIV4): scan (read) and certified redaction (mutation), same administrator + FREE-floor class as the erasure keys ----------------------------------------------
+  const FT_CONFIRM_WORD = 'REDACT';
+  const cursorOf = (v: unknown, shape: 'scan' | 'run'): DiscoveryCursor | RunCursor | null | 'INVALID' => {
+    if (v === undefined || v === null) return null;
+    if (typeof v !== 'object' || Array.isArray(v)) return 'INVALID';
+    const o = v as { familyIndex?: unknown; listCursor?: unknown }; const keys = Object.keys(o).sort().join(',');
+    if (o.listCursor !== null && (typeof o.listCursor !== 'string' || o.listCursor.length > 512)) return 'INVALID';
+    if (shape === 'run') return keys === 'listCursor' ? { listCursor: o.listCursor as string | null } : 'INVALID';
+    return keys === 'familyIndex,listCursor' && Number.isInteger(o.familyIndex) && (o.familyIndex as number) >= 0 && (o.familyIndex as number) <= 4 ? { familyIndex: o.familyIndex as number, listCursor: o.listCursor as string | null } : 'INVALID';
+  };
+  async function freeText(request: unknown, call: EnterpriseCall) {
+    const p = payloadOf(request);
+    if (noExtra(p, ['action', 'scope', 'cursor', 'typedConfirmation']).length > 0 || (p.action !== 'SCAN' && p.action !== 'REDACT')) return bad(call, 'INVALID_INPUT', 'action must be SCAN or REDACT.');
+    const rt = runtimeOf(call, request);
+    if (p.action === 'SCAN') {
+      if (p.scope !== undefined || p.typedConfirmation !== undefined) return bad(call, 'INVALID_INPUT', 'SCAN takes only an optional cursor.');
+      const c = cursorOf(p.cursor, 'scan'); if (c === 'INVALID') return bad(call, 'INVALID_INPUT', 'The cursor is not valid.');
+      const rep = await scanFreeText({ store: rt.store, kv: rt.kv as never }, (c as DiscoveryCursor | null) ?? DISCOVERY_START);
+      return ok(call, { ...rep, plan: planFreeTextErasure(rep), redactionAvailable: true, confirmWord: FT_CONFIRM_WORD });
+    }
+    if (p.scope !== 'FLAGGED' && p.scope !== 'ALL_TEXT') return bad(call, 'INVALID_INPUT', 'scope must be FLAGGED or ALL_TEXT.');
+    if (p.typedConfirmation !== FT_CONFIRM_WORD) return bad(call, 'CONFIRMATION_REQUIRED', `Type ${FT_CONFIRM_WORD} to confirm. Nothing was changed.`);
+    const c = cursorOf(p.cursor, 'run'); if (c === 'INVALID') return bad(call, 'INVALID_INPUT', 'The cursor is not valid.');
+    const full = rt.kv as RedactionPorts['kv'];
+    if (typeof full.get !== 'function' || typeof full.set !== 'function') return bad(call, 'REDACTION_STORE_UNAVAILABLE', 'Free-text redaction is not available in this deployment. Nothing was changed.');
+    const ports: RedactionPorts = { store: rt.store, kv: full, nowMs: () => rt.clock.nowMs(), signer: rt.transform ? rt.transform.signer : async () => null };
+    const rep = await redactFreeText(ports, { scope: p.scope as RedactionScope, cursor: c as RunCursor | null });
+    return ok(call, rep);
+  }
   // ---- identity-persistence consent (R76 IDENT) --------------------------------------------------------------------------------------------------------
   const CONSENT_MESSAGES: Readonly<Record<string, string>> = Object.freeze({
     ACTION_INVALID: 'Choose ENABLE or DISABLE.', CONSENT_TEXT_MISMATCH: 'The consent text changed or was not the one shown. Reload and read it again; nothing was changed.',
@@ -129,8 +162,8 @@ export function createPrivacyModule(ports?: PrivacyPorts): EnterpriseResolverMod
   const cls = { class: 'ADMIN' as const, capability: 'DELETE_EVIDENCE' as const };
   return {
     name: 'privacy',
-    resolvers: { ft_privacyEraseList_v1: list, ft_privacyErasePreview_v1: preview, ft_privacyEraseConfirm_v1: confirm, ft_privacyEraseContinue_v1: cont, ft_privacyEraseStatus_v1: status, ft_identityConsentGet_v1: consentGet, ft_identityConsentSet_v1: consentSet },
-    classification: { ft_privacyEraseList_v1: cls, ft_privacyErasePreview_v1: cls, ft_privacyEraseConfirm_v1: cls, ft_privacyEraseContinue_v1: cls, ft_privacyEraseStatus_v1: cls, ft_identityConsentGet_v1: cls, ft_identityConsentSet_v1: cls },
+    resolvers: { ft_privacyEraseList_v1: list, ft_privacyErasePreview_v1: preview, ft_privacyEraseConfirm_v1: confirm, ft_privacyEraseContinue_v1: cont, ft_privacyEraseStatus_v1: status, ft_identityConsentGet_v1: consentGet, ft_identityConsentSet_v1: consentSet, ft_privacyFreeText_v1: freeText },
+    classification: { ft_privacyEraseList_v1: cls, ft_privacyErasePreview_v1: cls, ft_privacyEraseConfirm_v1: cls, ft_privacyEraseContinue_v1: cls, ft_privacyEraseStatus_v1: cls, ft_identityConsentGet_v1: cls, ft_identityConsentSet_v1: cls, ft_privacyFreeText_v1: cls },
   };
 }
 export const privacyModule: EnterpriseResolverModule = createPrivacyModule();
