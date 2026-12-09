@@ -13,6 +13,7 @@ import { setJobStatus, setJobMeta } from '../../src/jobs/v565/jobStatus';
 import { appendChanges, updateSchedulerState, updateMetricsSnapshot } from '../../src/phase4/timeline';
 import { SnapshotStorage, SnapshotRunStorage } from '../../src/phase6/snapshot_storage';
 import { createSnapshotLock } from '../../src/phase6/distributed_lock';
+import { collectSnapshotCore } from '../../src/status/collectSnapshotCore';
 
 export const SEED_TENANT = 'cloud-store-1';
 export const SEED_CONTEXT = { cloudId: SEED_TENANT, installationId: 'inst-store-1' };
@@ -42,6 +43,7 @@ export async function seedAllLegacyFamilies(): Promise<string[]> {
     await new SnapshotStorage(SEED_TENANT, SEED_TENANT).createSnapshot({ tenant_id: SEED_TENANT, cloud_id: SEED_TENANT, snapshot_id: 'snap-1', snapshot_type: 'daily', payload: { projects: [{ name: 'Customer project' }] } } as any);
     await createSnapshotLock(SEED_TENANT, 'daily' as any, '2026-12-01').acquire();
   });
+  await run('collectSnapshotCore', () => collectSnapshotCore(SEED_CONTEXT, 'seed-req'));
   return failed;
 }
 /** The legacy families that own at least one of the stored keys. */

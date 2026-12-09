@@ -39,7 +39,8 @@ import { createReceiptKeyStore, type ReceiptKeyStore, type SigningMaterial } fro
 import { forgeSecretPort } from '../infra/enterprise/installSecret';
 import { randomBytes } from 'node:crypto';
 import { isRateLimited } from '../domain/enterprise/kvPort';
-import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS, tenantPrefixes } from '../domain/enterprise/legacyStorageFamilies';
+import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS, LEGACY_OPTIONAL_PREFIXES, tenantPrefixes } from '../domain/enterprise/legacyStorageFamilies';
+import { guardStats, UNDECLARED_MARKER_KEY } from '../infra/storageWriteGuard';
 import { resolveTenantIdentity } from '../core/tenant_identity';
 
 /** R66: the enterprise key families (every registered governance family plus the ftjob entity) are deleted by ONE extra stage (infra/enterprise/deletionWiring.ts) after the legacy keys; the legacy protocol and responses are unchanged when no enterprise data exists. */
@@ -153,6 +154,19 @@ const NONE: Dataset = { complete: false, fingerprint: '', snapshotCount: 0, keys
  * are removed by the final, ordinary deletion once the dataset is small enough to be authorised whole. The oldest live chain index is found by
  * bisection on strict reads (entries below it have been removed, entries at or above it are present).
  */
+/**
+ * Optional (best-effort) listing of a pre-R77 prefix that the platform's key pattern forbids writing (`t/`): a listing the platform refuses returns null and is disclosed in the receipt notes, it never fails the enumeration.
+ * R77 write guard linkage: an undeclared write observed in DETECT mode (marker record, or this process's counter) means records outside the registry may exist, so a deletion can never be PROVEN.
+ */
+async function listOptional(prefix: string): Promise<string[] | null> {
+  let keys: string[] | null = null;
+  try { keys = (await listPrefix(prefix, FINGERPRINT_MAX_PAGES)).keys; } catch { /* AUDIT-ALLOW: a pre-R77 prefix the platform refuses to list cannot hold a record (its write is refused); the receipt notes disclose the best-effort listing */ }
+  return keys;
+}
+async function undeclaredStorageObserved(): Promise<boolean> {
+  return guardStats().undeclared > 0 || (await kvs.get(UNDECLARED_MARKER_KEY)) !== undefined;
+}
+
 async function buildTranche(deadline: number): Promise<Dataset> {
   const head: any = await kvs.get(CHAIN_HEAD_KEY);
   if (!Number.isInteger(head?.lastIndex) || head.lastIndex < 0) return NONE;
@@ -186,6 +200,7 @@ async function buildDataset(tenantPfx: readonly string[] = []): Promise<Dataset>
     if (!complete) listingComplete = false;
     keys.forEach((k) => candidates.add(k));
   }
+  for (const prefix of LEGACY_OPTIONAL_PREFIXES) (await listOptional(prefix))?.forEach((k) => candidates.add(k));
   if (!listingComplete || candidates.size > MANIFEST_MAX_KEYS + 50) return buildTranche(deadline);
   const m = await membership();
   m.named.forEach((k) => candidates.add(k)); m.registered.forEach((k) => candidates.add(k)); m.chainKeys.forEach((k) => candidates.add(k));
@@ -203,7 +218,7 @@ async function buildDataset(tenantPfx: readonly string[] = []): Promise<Dataset>
   const snapshotKeys = keys.filter((k) => k.startsWith(SNAPSHOT_KEY_PREFIX));
   const chainPresent = keys.some((k) => k.startsWith(CHAIN_ENTRY_PREFIX));
   const enterprise = await previewEnterprise(enterpriseRuntime());
-  const completeness: Dataset['completeness'] = snapshotKeys.every((k) => m.registered.has(k)) && m.unregisteredChain === 0 && legacy === null && (!chainPresent || m.head !== null) && (!enterprise || enterprise.auth.entityListing) ? 'PROVEN' : 'IDENTIFIED_ONLY';
+  const completeness: Dataset['completeness'] = snapshotKeys.every((k) => m.registered.has(k)) && m.unregisteredChain === 0 && legacy === null && (!chainPresent || m.head !== null) && (!enterprise || enterprise.auth.entityListing) && !(await undeclaredStorageObserved()) ? 'PROVEN' : 'IDENTIFIED_ONLY';
   const fingerprint = sha(JSON.stringify(enterprise ? ['FULL', keys, hashes, ptr, legacy, completeness, enterprise.auth.fingerprint] : ['FULL', keys, hashes, ptr, legacy, completeness]));
   return { complete: true, fingerprint, snapshotCount: snapshotKeys.length, keys, hashes, ptr, legacy, mode: 'FULL', completeness, range: null, moreCollections: 0, ...(enterprise ? { enterprise } : {}) };
 }
@@ -359,6 +374,7 @@ async function runBatchCore(job: any): Promise<any> {
   const mm = await membership();
   for (const k of [...mm.chainKeys, ...mm.registered, ...mm.named]) if (!known.has(k)) sweep.add(k);
   for (const pf of [...PREFIXES, ...(Array.isArray(job.tenantPrefixes) ? job.tenantPrefixes.filter((x: unknown) => typeof x === 'string') : [])]) for (const k of (await listPrefix(pf, FINGERPRINT_MAX_PAGES)).keys) if (!known.has(k)) sweep.add(k);
+  for (const prefix of LEGACY_OPTIONAL_PREFIXES) (await listOptional(prefix))?.forEach((k) => { if (!known.has(k)) sweep.add(k); });
   const survivors = (await presentWithHash([...sweep])).present;
   survivors.forEach((_h, k) => kept.add(k));
   const chainSurvives = [...kept].some((k) => k.startsWith(CHAIN_ENTRY_PREFIX));

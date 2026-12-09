@@ -583,10 +583,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 198,
+      "srcDomainFiles": 199,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 460,
+    "bundleSize": 465,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

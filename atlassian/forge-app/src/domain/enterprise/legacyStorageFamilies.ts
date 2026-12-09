@@ -11,7 +11,7 @@
  */
 export const LEGACY_FAMILY_IDS = [
   'STATUS_LEDGER', 'BLOCK_LEDGER', 'AUDIT_SNAPSHOT', 'INSTALLATION_ID', 'VERIFY_AUDIT', 'ECL_ACTION_LOG', 'DRIFT_ACK', 'BASELINE', 'ATTESTATION_LEDGER',
-  'V565_JOBS', 'PHASE4_TIMELINE', 'PHASE6_SNAPSHOTS', 'STATUS_SNAPSHOTS'
+  'V565_JOBS', 'PHASE4_TIMELINE', 'PHASE6_SNAPSHOTS', 'STATUS_SNAPSHOTS', 'COLLECT_SNAPSHOTS'
 ] as const;
 export type LegacyFamilyId = typeof LEGACY_FAMILY_IDS[number];
 
@@ -49,14 +49,15 @@ export const LEGACY_FAMILIES: readonly LegacyFamily[] = Object.freeze<LegacyFami
   { id: 'PHASE4_TIMELINE', patterns: [P('phase4:'), P('phase2:metrics:')], content: 'Jira setting change events {setting key, description, previous value, current value (string, number, boolean or null)}, scheduler state, metrics snapshot used for change detection', writer: 'phase4/timeline.ts appendChanges, updateSchedulerState, updateMetricsSnapshot (scheduled/phase4_scheduler.ts, no shipped caller)', writerLive: false, readers: 'core/audit_snapshot/generateTrustSnapshot (exportTrustSnapshot), resolvers/governance_status', classification: 'CUSTOMER_EVIDENCE', personalData: 'POSSIBLE_FREE_TEXT', personalDataNote: 'values are Jira configuration values; a free-text setting could name a person', deletion: D },
   { id: 'PHASE6_SNAPSHOTS', patterns: [T('phase6_'), P('snapshot_lock:')], content: 'full Jira configuration snapshots (projects, fields, workflows, automation rules as JSON), run records, snapshot index, retention policy, retention origin; 90 s snapshot lock. Keys are TENANT-FIRST: <tenant>:phase6_snapshot:<id>', writer: 'phase6/snapshot_storage.ts (snapshot, run and retention-policy storage classes); phase6/distributed_lock.ts', writerLive: false, readers: 'phase6 admin page, snapshot exports (no shipped caller of the schedulers or the page)', classification: 'CUSTOMER_EVIDENCE', personalData: 'POSSIBLE_FREE_TEXT', personalDataNote: 'project, field, workflow and automation-rule names and descriptions are customer-authored free text; project leads are not requested', deletion: D },
   { id: 'STATUS_SNAPSHOTS', patterns: [P('statusSnapshot:'), P('evidenceSnapshot:'), P('runLedger:')], content: 'status snapshot {tenant key, scheduler timestamps, check results, health, permission reason}; run-ledger entries per collection attempt', writer: 'status/statusStorage.ts putStatusSnapshot (getStatusSnapshot resolver, any viewer); status/runLedger.ts (no shipped caller)', writerLive: true, readers: 'getStatusSnapshot, getSnapshotDebug, dashboard', classification: 'OPERATIONAL_TELEMETRY', personalData: 'NONE_BY_CONSTRUCTION', personalDataNote: 'tenant key (installation context), timestamps, enums; permissions.reasonIfFalse is application text', deletion: D },
+  { id: 'COLLECT_SNAPSHOTS', patterns: [P('ft:collect:v1:')], content: 'collection stub {snapshot id, time, HASHED tenant key, build SHA, three constant checks} plus latestId, latestAtUtc, lastSuccessUtc, count, lastError counters', writer: 'status/collectSnapshotCore.ts collectSnapshotCore (refreshNow resolver, administrator only); before R77 the keys were t/<hash>/snapshots/... and the write always threw INVALID_KEY', writerLive: true, readers: 'refreshNow response, dashboard counters', classification: 'OPERATIONAL_TELEMETRY', personalData: 'NONE_BY_CONSTRUCTION', personalDataNote: 'tenant key is hashed; the checks are constants (createDeterministicChecks)', deletion: D },
 ]);
 /**
- * Key spaces whose writer is reachable but CANNOT store anything: the key contains a character outside the documented Forge key pattern `^(?!\s+$)[a-zA-Z0-9:._\s#-]+$` (see shared/statusSchema.ts), so the write throws
- * INVALID_KEY (reproduced in tests/runtime/legacyFamiliesDeleteAllR77.test.ts on a store that enforces the pattern; hosted behaviour UNVERIFIED). They are deliberately NOT delete-all prefixes: listing a prefix that is itself
- * an invalid key can fail the whole enumeration. The write guard reports any attempt as an undeclared write.
+ * The pre-R77 collection key space `t/<hash>/snapshots/...`: "/" is outside the documented Forge key pattern, so its write threw INVALID_KEY (reproduced on a store enforcing the pattern; hosted behaviour UNVERIFIED).
+ * Nothing should exist there. Delete-all lists it OPTIONALLY: a listing the platform refuses is disclosed as an unenumerable legacy prefix and never fails the whole enumeration.
  */
+export const LEGACY_OPTIONAL_PREFIXES: readonly string[] = Object.freeze(['t/']);
 export const UNWRITABLE_KEY_SPACES = Object.freeze([
-  { prefix: 't/', writer: 'status/collectSnapshotCore.ts collectSnapshotCore (refreshNow resolver)', content: 'collection stub {snapshot id, time, hashed tenant key, build SHA, three constant checks} and counters; no customer data', reason: "'/' is outside the Forge key pattern" },
+  { prefix: 't/', writer: 'status/collectSnapshotCore.ts (before R77)', content: 'collection stub and counters; no customer data', reason: "'/' is outside the Forge key pattern; replaced by ft:collect:v1:" },
 ] as const);
 export const legacyFamilyById = (id: LegacyFamilyId): LegacyFamily => LEGACY_FAMILIES.find((f) => f.id === id) as LegacyFamily;
 
@@ -86,32 +87,32 @@ export type LegacyErasure = 'NO_PERSON_DATA_BY_DESIGN' | 'NOT_REACHED_DELETE_ALL
 const NP: LegacyErasure = 'NO_PERSON_DATA_BY_DESIGN', NR: LegacyErasure = 'NOT_REACHED_DELETE_ALL_ONLY';
 export const LEGACY_ERASURE_INVENTORY: Readonly<Record<LegacyFamilyId, LegacyErasure>> = Object.freeze({
   STATUS_LEDGER: NP, BLOCK_LEDGER: NP, AUDIT_SNAPSHOT: NP, INSTALLATION_ID: NP, VERIFY_AUDIT: NP, ECL_ACTION_LOG: NR, DRIFT_ACK: NR, BASELINE: NP, ATTESTATION_LEDGER: NR,
-  V565_JOBS: NP, PHASE4_TIMELINE: NR, PHASE6_SNAPSHOTS: NR, STATUS_SNAPSHOTS: NP,
+  V565_JOBS: NP, PHASE4_TIMELINE: NR, PHASE6_SNAPSHOTS: NR, STATUS_SNAPSHOTS: NP, COLLECT_SNAPSHOTS: NP,
 });
 /** Retention as it actually is in the writer (none of these families sets a TTL except the locks). */
 export type LegacyRetention = 'OVERWRITTEN_IN_PLACE' | 'PRUNED_TO_LAST_20' | 'UNBOUNDED_UNTIL_DELETE_ALL' | 'UNBOUNDED_BY_RETENTION_POLICY_ENFORCER';
 export const LEGACY_RETENTION_INVENTORY: Readonly<Record<LegacyFamilyId, LegacyRetention>> = Object.freeze({
   STATUS_LEDGER: 'OVERWRITTEN_IN_PLACE', BLOCK_LEDGER: 'UNBOUNDED_UNTIL_DELETE_ALL', AUDIT_SNAPSHOT: 'PRUNED_TO_LAST_20', INSTALLATION_ID: 'OVERWRITTEN_IN_PLACE', VERIFY_AUDIT: 'OVERWRITTEN_IN_PLACE', ECL_ACTION_LOG: 'UNBOUNDED_UNTIL_DELETE_ALL',
   DRIFT_ACK: 'UNBOUNDED_UNTIL_DELETE_ALL', BASELINE: 'OVERWRITTEN_IN_PLACE', ATTESTATION_LEDGER: 'UNBOUNDED_UNTIL_DELETE_ALL', V565_JOBS: 'UNBOUNDED_UNTIL_DELETE_ALL', PHASE4_TIMELINE: 'UNBOUNDED_UNTIL_DELETE_ALL',
-  PHASE6_SNAPSHOTS: 'UNBOUNDED_BY_RETENTION_POLICY_ENFORCER', STATUS_SNAPSHOTS: 'OVERWRITTEN_IN_PLACE',
+  PHASE6_SNAPSHOTS: 'UNBOUNDED_BY_RETENTION_POLICY_ENFORCER', STATUS_SNAPSHOTS: 'OVERWRITTEN_IN_PLACE', COLLECT_SNAPSHOTS: 'UNBOUNDED_UNTIL_DELETE_ALL',
 });
 /** Export: does the family reach an export, evidence pack or bundle. */
 export type LegacyExport = 'EXPORTED_BY_RESOLVER' | 'READ_INTO_EXPORT' | 'NEVER_EXPORTED';
 export const LEGACY_EXPORT_INVENTORY: Readonly<Record<LegacyFamilyId, LegacyExport>> = Object.freeze({
   STATUS_LEDGER: 'NEVER_EXPORTED', BLOCK_LEDGER: 'NEVER_EXPORTED', AUDIT_SNAPSHOT: 'EXPORTED_BY_RESOLVER', INSTALLATION_ID: 'NEVER_EXPORTED', VERIFY_AUDIT: 'READ_INTO_EXPORT', ECL_ACTION_LOG: 'NEVER_EXPORTED', DRIFT_ACK: 'NEVER_EXPORTED',
-  BASELINE: 'READ_INTO_EXPORT', ATTESTATION_LEDGER: 'READ_INTO_EXPORT', V565_JOBS: 'NEVER_EXPORTED', PHASE4_TIMELINE: 'READ_INTO_EXPORT', PHASE6_SNAPSHOTS: 'EXPORTED_BY_RESOLVER', STATUS_SNAPSHOTS: 'NEVER_EXPORTED',
+  BASELINE: 'READ_INTO_EXPORT', ATTESTATION_LEDGER: 'READ_INTO_EXPORT', V565_JOBS: 'NEVER_EXPORTED', PHASE4_TIMELINE: 'READ_INTO_EXPORT', PHASE6_SNAPSHOTS: 'EXPORTED_BY_RESOLVER', STATUS_SNAPSHOTS: 'NEVER_EXPORTED', COLLECT_SNAPSHOTS: 'NEVER_EXPORTED',
 });
 /** Recovery: what the app can do after a deletion. The app keeps no backup of its own; Atlassian's soft-delete and backup retention is the platform note in every deletion receipt. */
 export type LegacyRecovery = 'REGENERATED_ON_NEXT_USE' | 'NOT_REBUILDABLE_PAST_POINT_IN_TIME' | 'NOT_REBUILDABLE_NO_PRODUCER';
 export const LEGACY_RECOVERY_INVENTORY: Readonly<Record<LegacyFamilyId, LegacyRecovery>> = Object.freeze({
   STATUS_LEDGER: 'REGENERATED_ON_NEXT_USE', BLOCK_LEDGER: 'NOT_REBUILDABLE_NO_PRODUCER', AUDIT_SNAPSHOT: 'NOT_REBUILDABLE_PAST_POINT_IN_TIME', INSTALLATION_ID: 'REGENERATED_ON_NEXT_USE', VERIFY_AUDIT: 'NOT_REBUILDABLE_NO_PRODUCER',
   ECL_ACTION_LOG: 'NOT_REBUILDABLE_NO_PRODUCER', DRIFT_ACK: 'NOT_REBUILDABLE_NO_PRODUCER', BASELINE: 'NOT_REBUILDABLE_NO_PRODUCER', ATTESTATION_LEDGER: 'NOT_REBUILDABLE_NO_PRODUCER', V565_JOBS: 'NOT_REBUILDABLE_NO_PRODUCER',
-  PHASE4_TIMELINE: 'NOT_REBUILDABLE_NO_PRODUCER', PHASE6_SNAPSHOTS: 'NOT_REBUILDABLE_PAST_POINT_IN_TIME', STATUS_SNAPSHOTS: 'REGENERATED_ON_NEXT_USE',
+  PHASE4_TIMELINE: 'NOT_REBUILDABLE_NO_PRODUCER', PHASE6_SNAPSHOTS: 'NOT_REBUILDABLE_PAST_POINT_IN_TIME', STATUS_SNAPSHOTS: 'REGENERATED_ON_NEXT_USE', COLLECT_SNAPSHOTS: 'REGENERATED_ON_NEXT_USE',
 });
 /** Cost: storage cell writes per logical mutation, COUNTED FROM THE WRITER SOURCE (not measured on the platform), and listing queries the delete tool adds per pass (one per listed prefix). */
 export interface LegacyCost { readonly cellWritesPerMutation: number; readonly basis: 'COUNTED_FROM_WRITER_SOURCE'; readonly deleteListingQueriesPerPass: number }
 const C = (w: number, q: number): LegacyCost => Object.freeze({ cellWritesPerMutation: w, basis: 'COUNTED_FROM_WRITER_SOURCE' as const, deleteListingQueriesPerPass: q });
 export const LEGACY_COST_INVENTORY: Readonly<Record<LegacyFamilyId, LegacyCost>> = Object.freeze({
   STATUS_LEDGER: C(1, 0), BLOCK_LEDGER: C(4, 2), AUDIT_SNAPSHOT: C(2, 1), INSTALLATION_ID: C(1, 1), VERIFY_AUDIT: C(1, 1), ECL_ACTION_LOG: C(1, 1), DRIFT_ACK: C(1, 1), BASELINE: C(1, 0), ATTESTATION_LEDGER: C(1, 0),
-  V565_JOBS: C(3, 1), PHASE4_TIMELINE: C(3, 2), PHASE6_SNAPSHOTS: C(3, 2), STATUS_SNAPSHOTS: C(1, 3),
+  V565_JOBS: C(3, 1), PHASE4_TIMELINE: C(3, 2), PHASE6_SNAPSHOTS: C(3, 2), STATUS_SNAPSHOTS: C(1, 3), COLLECT_SNAPSHOTS: C(5, 1),
 });

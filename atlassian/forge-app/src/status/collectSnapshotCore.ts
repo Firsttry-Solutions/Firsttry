@@ -96,35 +96,26 @@ function hashTenantKey(tenantKey: string): string {
 }
 
 /**
- * Storage key helpers with tenant prefix
+ * Storage keys (R77). The earlier layout `t/<hash>/snapshots/...` contains "/", which is outside the Forge key pattern, so every write threw INVALID_KEY and nothing was ever stored.
+ * The key is now `ft:collect:v1:<tenant hash>:<kind>[:<encoded id>]`: the tenant hash is lower-case hex (no ":"), the kind is one of a fixed set, and the id is encoded INJECTIVELY
+ * (every character outside [A-Za-z0-9._-] becomes `#<2 hex digits>`, and "#" itself is encoded), so two different ids never share a key and no id can imitate another kind.
+ * The old `t/...` keys cannot exist on a key-pattern-faithful store; delete-all still lists that prefix optionally (legacyStorageFamilies LEGACY_OPTIONAL_PREFIXES).
  */
-function getStoragePrefix(tenantKeyHash: string): string {
-  return `t/${tenantKeyHash}`;
+export function encodeKeySegment(id: string): string {
+  return Array.from(id, (c) => (/[A-Za-z0-9._-]/.test(c) ? c : `#${c.codePointAt(0)!.toString(16).padStart(2, '0')}`)).join('');
 }
-
-function getSnapshotKey(prefix: string, snapshotId: string): string {
-  return `${prefix}/snapshots/byId/${snapshotId}`;
+export const COLLECT_KEY_PREFIX = 'ft:collect:v1:';
+export function getStoragePrefix(tenantKeyHash: string): string {
+  return `${COLLECT_KEY_PREFIX}${encodeKeySegment(tenantKeyHash)}`;
 }
-
-function getLatestIdKey(prefix: string): string {
-  return `${prefix}/snapshots/latestId`;
-}
-
-function getLatestAtUtcKey(prefix: string): string {
-  return `${prefix}/snapshots/latestAtUtc`;
-}
-
-function getLastSuccessUtcKey(prefix: string): string {
-  return `${prefix}/snapshots/lastSuccessUtc`;
-}
-
-function getCountKey(prefix: string): string {
-  return `${prefix}/snapshots/count`;
-}
-
-function getLastErrorKey(prefix: string): string {
-  return `${prefix}/snapshots/lastError`;
-}
+/** The pre-R77 layout (unwritable); kept only so tests and the delete tool can name it. */
+export const legacyCollectKey = (tenantKeyHash: string, tail: string): string => `t/${tenantKeyHash}/snapshots/${tail}`;
+export const getSnapshotKey = (prefix: string, snapshotId: string): string => `${prefix}:s:${encodeKeySegment(snapshotId)}`;
+const getLatestIdKey = (prefix: string): string => `${prefix}:latestId`;
+const getLatestAtUtcKey = (prefix: string): string => `${prefix}:latestAtUtc`;
+const getLastSuccessUtcKey = (prefix: string): string => `${prefix}:lastSuccessUtc`;
+const getCountKey = (prefix: string): string => `${prefix}:count`;
+const getLastErrorKey = (prefix: string): string => `${prefix}:lastError`;
 
 /**
  * Core snapshot collection and persistence function
