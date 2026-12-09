@@ -50,7 +50,7 @@ describe('new key families (all four are in every table the pure planner and the
     expect(() => templateKey('../x')).toThrow();
     expect(jobEntityKey('job_00000001')).toBe('ft:gov:v1:ejob:job_00000001'); expect(familyForKey(jobEntityKey('job_00000001'))).toBe('JOB_ENTITY');
     for (const bad of ['short', 'x'.repeat(65), 'a b c d e f g', '']) expect(() => jobEntityKey(bad)).toThrow();
-    expect([...CONTROL_RECORD_NAMES]).toEqual(['installation', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret']);
+    expect([...CONTROL_RECORD_NAMES]).toEqual(['installation', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret', 'acctreg']);
     expect(() => controlRecordKey('other' as never)).toThrow();
     expect(entitlementObservationKey()).toBe('ft:gov:v1:entl:state');
     for (const k of [templateKey(cid), jobEntityKey('job_00000001'), controlRecordKey('installation'), entitlementObservationKey()]) { expect(k).toMatch(/^[A-Za-z0-9:._-]+$/); expect(k.length).toBeLessThanOrEqual(KVS_KEY_MAX_LENGTH); }
@@ -102,8 +102,8 @@ describe('manifest: the ftjob entity, nothing else (scopes, egress, triggers unc
     expect(COLLECTION_POLICY.maxJobRecordBytes).toBeLessThanOrEqual(PLATFORM_LIMITS.kvsValueBytes);
     expect(validateJobRecord({}).ok).toBe(false);
   });
-  it('permissions are EXACTLY read:jira-user, read:jira-work, storage:app; no external egress, no web trigger, only the collection pump trigger and its consumer', () => {
-    expect(manifest.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
+  it('permissions are EXACTLY read:jira-user, read:jira-work, storage:app, report:personal-data (R76 PRIV4 candidate); no external egress, no web trigger, only the collection pump trigger and its consumer', () => {
+    expect(manifest.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app', 'report:personal-data']);
     expect(manifest.permissions.external).toBeUndefined();
     const raw = readFileSync(join(APP, 'manifest.yml'), 'utf8').replace(/^\s*#.*$/gm, '');
     // R66 integration B: the ONLY additions are the hourly collection pump (scheduledTrigger) and its queue consumer module; nothing else

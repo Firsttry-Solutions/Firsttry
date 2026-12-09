@@ -113,7 +113,7 @@ export const templateKey = (recordId: string): string => { const id = part(recor
 export const entitlementObservationKey = (): string => finish(`${KEY_FAMILIES.ENTITLEMENT_OBSERVATION.prefix}state`);
 /** Logical key of a collection job record in the ftjob entity; the job id is the run id (8 to 64 characters). */
 export const jobEntityKey = (jobId: string): string => { const id = part(jobId); if (id.length < 8 || id.length > 64) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.JOB_ENTITY.prefix}${id}`); };
-export const CONTROL_RECORD_NAMES = ['installation', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret'] as const;
+export const CONTROL_RECORD_NAMES = ['installation', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret', 'acctreg'] as const;
 export type ControlRecordName = typeof CONTROL_RECORD_NAMES[number];
 /** Logical key of an installation control record in the ftjob entity. */
 export const controlRecordKey = (name: ControlRecordName): string => { if (!(CONTROL_RECORD_NAMES as readonly string[]).includes(name)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.CONTROL_RECORD.prefix}${name}`); };

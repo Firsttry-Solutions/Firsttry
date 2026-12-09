@@ -12,6 +12,7 @@ import { createInstallSecretProvider, forgeSecretPort } from './installSecret';
 import { createEntityRoleStore } from './roleAssignmentStore';
 import { createEntityConsentStore } from './identityConsentStore';
 import { createEntityAuditRetentionStore } from './auditRetentionStore';
+import { createEntityAccountRegisterStore } from './accountRegister';
 import { createEntityAuditorStore } from './auditorGrantStore';
 import { createEntityKeyHistoryStore } from './keyHistoryStore';
 import { EntityStore } from './entityStore';
@@ -30,6 +31,7 @@ export function forgePorts(): ForgePorts {
     roleStore: lazy(() => createEntityRoleStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     identityConsent: lazy(() => createEntityConsentStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     auditRetention: lazy(() => createEntityAuditRetentionStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
+    accountRegister: lazy(() => createEntityAccountRegisterStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),   // R76 PRIV4 (candidate): used only with ENTERPRISE_PRIVACY_REPORTING=ON
     auditorStore: lazy(() => createEntityAuditorStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     keyHistory: lazy(() => createEntityKeyHistoryStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     installActorSecret: createInstallSecretProvider(forgeSecretPort(fencedKvs(kvs) as any), { bytes: (length: number) => Uint8Array.from(randomBytes(length)) }),   // consulted only when the customer has given identity-persistence consent (default OFF) or the pilot flag is ON

@@ -14,11 +14,11 @@ const NEW: any = parse(readFileSync('manifest.yml', 'utf8'));
 const keys = (o: any) => Object.keys(o ?? {}).sort();
 
 describe('manifest: candidate vs production 3.0.0', () => {
-  it('nothing that forces a MAJOR version changed: app id, runtime, scopes, permissions block, resources, no egress / external / CSP / web trigger / licensing / provider additions', () => {
+  it('R76 PRIV4 CANDIDATE: the ONLY change that forces a MAJOR version is the added scope report:personal-data (admin consent); app id, runtime, resources, no egress / external / CSP / web trigger / licensing / provider additions are unchanged', () => {
     expect(NEW.app.id).toBe(OLD.app.id);
     expect(NEW.app.runtime).toEqual(OLD.app.runtime);
-    expect(NEW.permissions).toEqual(OLD.permissions);
-    expect(NEW.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
+    expect({ ...NEW.permissions, scopes: OLD.permissions.scopes }).toEqual(OLD.permissions);   // nothing else in the permissions block changed
+    expect(NEW.permissions.scopes).toEqual([...OLD.permissions.scopes, 'report:personal-data']);   // the one MAJOR-forcing change (DOCUMENTED: adding a scope needs admin consent)
     expect(NEW.resources).toEqual(OLD.resources);
     for (const forbidden of ['external', 'fetch', 'content', 'egress', 'remotes', 'providers', 'webtrigger']) {
       expect(NEW.permissions?.[forbidden], `permissions.${forbidden}`).toBeUndefined();

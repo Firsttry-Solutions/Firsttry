@@ -43,7 +43,7 @@ export interface RetentionClassPolicy {
   readonly configurableWithinAuditPeriod: boolean;
   /** Storage key families of this class. */
   readonly keyFamilies: readonly KeyFamilyId[];
-  readonly personalData: 'NONE' | 'PSEUDONYM_INSIDE_RECORDS';
+  readonly personalData: 'NONE' | 'PSEUDONYM_INSIDE_RECORDS' | 'ACCOUNT_ID_REGISTER_CELL';
   /** True only if the class may keep personal data longer than the audit class. Always false. */
   readonly extendsPersonalDataRetention: false;
   readonly deletion: string;
@@ -69,8 +69,8 @@ export const RETENTION_POLICY: Readonly<Record<RetentionClassId, RetentionClassP
     keyFamilies: ['JOB_ENTITY'], personalData: 'NONE', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
   ERASURE_CONTROL: cls({ id: 'ERASURE_CONTROL', description: 'R76 identity-erasure control cell: pending confirmation, the open erasure job (holds the pseudonym being erased until the job is verified and closed) and a count-only tombstone of the last job.', defaultDays: 90, maxDays: 90, configurableWithinAuditPeriod: false,
     keyFamilies: ['ERASURE_JOB'], personalData: 'PSEUDONYM_INSIDE_RECORDS', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
-  CONTROL_DATA: cls({ id: 'CONTROL_DATA', description: 'Installation control record and kill-switch flags: never expire (an expiry would re-enable what an administrator disabled).', defaultDays: null, maxDays: null, configurableWithinAuditPeriod: false,
-    keyFamilies: ['CONTROL_RECORD'], personalData: 'NONE', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
+  CONTROL_DATA: cls({ id: 'CONTROL_DATA', description: 'Installation control record and kill-switch flags: never expire (an expiry would re-enable what an administrator disabled). CANDIDATE (privacy reporting, default OFF): the `acctreg` control record is the ONLY store of Atlassian account identifiers (minimum fields for the Atlassian reporting API; removed on a closed account, on administrator erasure of that person and by delete-all).', defaultDays: null, maxDays: null, configurableWithinAuditPeriod: false,
+    keyFamilies: ['CONTROL_RECORD'], personalData: 'ACCOUNT_ID_REGISTER_CELL', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
 });
 
 /** Total over the key families: a family added to the registry without a retention class does not compile. */

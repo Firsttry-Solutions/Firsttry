@@ -14,6 +14,7 @@
  *  - Role slots: an administrator holds every slot implicitly; a delegate holds exactly the slots of his stored assignments. Separation of duties is enforced on ActorRefs across ALL slots.
  * Ports not wired in EnterpriseDeps (`governance`, `campaigns`) make a handler throw ENTERPRISE_ADAPTER_NOT_WIRED:<port> (the guard turns it into the error envelope).
  */
+import { registeredOrOff, REGISTER_REFUSAL_CODE } from '../../../infra/enterprise/accountRegister';
 import { evaluateCompliance, hasRiskAcceptance } from '../../../domain/enterprise/verificationPolicy';
 import { currentVerificationPolicy } from '../../../infra/enterprise/verificationPolicy';
 import { randomUUID } from 'node:crypto';
@@ -262,6 +263,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
     if (!d.roles) return refuse(d, 'ROLE_STORE_UNAVAILABLE');
     if (!call.attribution || !call.attribution.persistable) return refuse(d, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
     const by = call.attribution.storedActor;
+    if (!(await registeredOrOff(d.actors, payload.accountId))) return refuse(d, REGISTER_REFUSAL_CODE);   // R76 PRIV4 (candidate): registered for personal-data reporting before the pseudonym is persisted
     const target = d.actors.derive(payload.accountId, true);   // call.attribution.persistable was verified above
     const sod = (await configOf(d)).sod;
     for (let attempt = 0; attempt < 3; attempt++) {

@@ -9,7 +9,7 @@ describe('app disclosure', () => {
   it('lists exactly the scopes in manifest.yml', () => {
     const block = manifest.split(/^permissions:/m)[1].split(/^\S/m)[0];
     const scopes = [...block.matchAll(/^\s+-\s+(\S+)\s*$/gm)].map((m) => m[1]);
-    const inScopes = scopes.slice(0, scopes.indexOf('storage:app') + 1);
+    const inScopes = scopes.slice(0, Math.max(scopes.indexOf('storage:app'), scopes.indexOf('report:personal-data')) + 1);   // R76 PRIV4 candidate: the permissions block ends with the last scope
     expect([...DISCLOSED_SCOPES.map((s) => s.scope)].sort()).toEqual([...inScopes].sort());
   });
   it('says there is no outbound network only while the manifest declares none, and has no write scope', () => {

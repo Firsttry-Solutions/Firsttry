@@ -105,7 +105,8 @@ function getJustification(scope) {
   const justifications = {
     'read:jira-user': 'Read access to current user context (/myself endpoint)',
     'read:jira-work': 'Read access to projects, issues, permissions for governance analysis',
-    'storage:app': 'Persistent storage for snapshots and audit ledgers'
+    'storage:app': 'Persistent storage for snapshots and audit ledgers',
+    'report:personal-data': 'Atlassian User privacy API (privacy.reportPersonalData): personal data reporting, default OFF'
   };
   return justifications[scope] || 'Required for app functionality';
 }

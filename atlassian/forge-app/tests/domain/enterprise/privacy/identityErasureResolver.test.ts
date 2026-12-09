@@ -17,7 +17,11 @@ import { recordKey, erasureJobKey } from '../../../../src/domain/enterprise/stor
 import { canonicalJson } from '../../../../src/domain/enterprise/canonical';
 import { ledgerKey, type LinkLedger } from '../../../../src/domain/enterprise/remediationDiscovery';
 import type { GovernanceStore } from '../../../../src/domain/enterprise/decisions/ports';
-import { dueForReport, closedAccounts, cycleMsFromHeader, DEFAULT_CYCLE_MS, type AccountRegister, type PrivacyReportPort } from '../../../../src/infra/enterprise/privacyReporting';
+import { dueForReport, closedAccounts, cycleMsFromHeader, DEFAULT_CYCLE_MS, DEFAULT_BACKOFF_MS, MAX_RETRY_AFTER_MS, createPrivacyHelperPort, privacyReportingEnabled, retryAfterMsFromHeader, type AccountRegister, type PrivacyHelper, type PrivacyReportPort } from '../../../../src/infra/enterprise/privacyReporting';
+import { createAccountRegisterService, createInMemoryAccountRegisterStore, registeredOrOff, withAccountRegister, REGISTER_MAX } from '../../../../src/infra/enterprise/accountRegister';
+import { composeReporting } from '../../../../src/infra/enterprise/privacyReportingWiring';
+import { createActorService } from '../../../../src/infra/enterprise/actors';
+import { vi } from 'vitest';
 import { makeFixture, scriptedTransport, request, licensedRequest, fakeResolver, CLOUD_A, CLOUD_B, T0 as RT0, testClock } from '../../../support/enterprise/runtime.mts';
 import { syntheticInstallSecret, syntheticActor, SYN_ADMIN, SYN_OTHER_ADMIN } from '../../../support/enterprise/syntheticActors.mts';
 import { createInMemoryRoleStore } from '../../../../src/infra/enterprise/roleAssignmentStore';
@@ -289,5 +293,124 @@ describe('role-assignment ledger (a pseudonym store outside the governance cells
     expect(activeSlots(r.ledger, { kind: 'PSEUDONYM', ref: ME } as never, RT0 + 1, undefined as never).slots).toEqual([]);
     expect(eraseActorFromRoleLedger(r.ledger, ME).changed).toBe(0);   // idempotent
     expect(EMPTY_ROLE_LEDGER.entries).toHaveLength(0);
+  });
+});
+
+
+// ---- R76 PRIV4 (CANDIDATE branch feature/priv4-manifest-r76h): the Atlassian personal-data reporting against a FAKE API. LOCALLY_REACHABLE only: nothing here talks to Atlassian. ---------------------------------
+describe('R76 PRIV4 candidate: personal-data reporting with a fake privacy API (default OFF in every shipped configuration)', () => {
+  const OTHER_ACCT = 'SYN_person_0007';
+  async function rig(accounts: string[] = [SYN_ADMIN, OTHER_ACCT]) {
+    const w = await world(); const store = createInMemoryAccountRegisterStore(); const svc = createAccountRegisterService(store, w.clock);
+    for (const a of accounts) expect(await svc.register(a)).toBe('OK');
+    const calls: string[][] = []; let script: (a: Array<{ accountId: string; updatedAt: string }>) => unknown = () => [];
+    const helper: PrivacyHelper = async (a) => { calls.push(a.map((x) => x.accountId)); const r = script(a); if (r instanceof Error) throw r; if (r && typeof r === 'object' && !Array.isArray(r)) throw r; return r as never; };
+    const pseudonymOf = async (id: string) => { const r = await w.fx.deps.actors.deriveForErasure!(id); return r.status === 'OK' && r.actor.kind === 'PSEUDONYM' ? r.actor.ref : r.status === 'NO_SECRET' ? '' : null; };
+    const reporting = { port: createPrivacyHelperPort(helper), register: svc, actors: w.fx.deps.actors as never, backoff: { get: () => svc.retryNotBefore(), set: (ms: number) => svc.setRetryNotBefore(ms) } };
+    const erasure = { store: w.store, kv: w.lister, links: w.links, clock: w.clock, random: (n: number) => new Uint8Array(n).fill(9), maxPages: 3, roles: w.roles, accountRegister: { eraseMatching: (ref: string | null) => svc.eraseMatching(ref, pseudonymOf) } };
+    const pump = () => privacyMaintenanceStep({ erasure, reporting });
+    return { w, store, svc, calls, setScript: (f: typeof script) => { script = f; }, pump, erasure, reporting, pseudonymOf };
+  }
+  const DAY = 86_400_000;
+
+  it('reports each registered account once per 7-day cycle, never before, then again after it', async () => {
+    const r = await rig();
+    expect(await r.pump()).toMatch(/report=2 /); expect(r.calls).toEqual([[OTHER_ACCT, SYN_ADMIN].sort()]);
+    for (let i = 0; i < 5; i++) { r.w.clock.advance(61_000); expect(await r.pump()).toBeNull(); }   // inside the cycle: nothing due, no call
+    expect(r.calls).toHaveLength(1);
+    r.w.clock.advance(7 * DAY); expect(await r.pump()).toMatch(/report=2 /); expect(r.calls).toHaveLength(2);
+  });
+  it('batches: at most 90 accounts per request; the rest on the next pump; nothing twice', async () => {
+    const accounts = Array.from({ length: 100 }, (_, i) => `SYN_bulk_${String(i).padStart(3, '0')}`); const r = await rig(accounts);
+    await r.pump(); await r.pump(); expect(r.calls.map((c) => c.length)).toEqual([90, 10]); expect(new Set(r.calls.flat()).size).toBe(100);
+    expect(await r.pump()).toBeNull();
+  });
+  it('closed: the pseudonym is re-derived server-side, the erasure job runs, the register row and every stored reference of that person are gone; no raw id reaches logs or the receipt', async () => {
+    const r = await rig(); const logs: string[] = []; const spies = (['log', 'error', 'warn', 'info'] as const).map((m) => vi.spyOn(console, m).mockImplementation((...a: unknown[]) => { logs.push(a.map(String).join(' ')); }));
+    r.setScript(() => [{ accountId: SYN_ADMIN, status: 'closed' }]);
+    expect(await r.pump()).toMatch(/closedQueued=1/);
+    expect((await r.svc.size())).toBe(1);   // the closed account's row was removed at once; the other stays
+    for (let i = 0; i < 12; i++) { r.w.clock.advance(61_000); await privacyMaintenanceStep({ erasure: r.erasure }); }
+    const text = await r.w.everything(); expect(text).not.toContain(ME); expect(text).toContain(OTHER);
+    expect(JSON.stringify(r.store.snapshot())).not.toContain(SYN_ADMIN); expect(JSON.stringify(r.store.snapshot())).toContain(OTHER_ACCT);
+    expect(logs.join('\n')).not.toMatch(new RegExp(`${SYN_ADMIN}|${OTHER_ACCT}|${ME}|${OTHER}|ap1_`)); spies.forEach((x) => x.mockRestore());
+  });
+  it('rate limit: a 429 with Retry-After is persisted as a back-off; no call during it; a 503 without header waits one hour; 400 / 500 use the default; the cap is 24 h; an HTTP date is not honoured', async () => {
+    const r = await rig();
+    r.setScript(() => ({ status: 429, headers: { get: (n: string) => (n.toLowerCase() === 'retry-after' ? '120' : null) } }));
+    expect(await r.pump()).toBe('report=UNAVAILABLE backoffMs=120000'); expect(r.calls).toHaveLength(1);
+    r.w.clock.advance(60_000); expect(await r.pump()).toBe('report=BACKOFF'); expect(r.calls).toHaveLength(1);        // honoured, also by a later invocation (persisted)
+    r.w.clock.advance(61_000); r.setScript(() => ({ status: 503, headers: { get: () => null } }));
+    expect(await r.pump()).toBe(`report=UNAVAILABLE backoffMs=${DEFAULT_BACKOFF_MS}`);
+    r.w.clock.advance(DEFAULT_BACKOFF_MS + 1000); r.setScript(() => ({ status: 500, headers: { get: () => '5' } }));
+    expect(await r.pump()).toBe(`report=UNAVAILABLE backoffMs=${DEFAULT_BACKOFF_MS}`);                              // 500: Retry-After is not trusted
+    expect(retryAfterMsFromHeader('999999999')).toBeNull(); expect(retryAfterMsFromHeader('9999999')).toBe(MAX_RETRY_AFTER_MS); expect(retryAfterMsFromHeader('Wed, 21 Oct 2026 07:28:00 GMT')).toBeNull(); expect(retryAfterMsFromHeader('-5')).toBeNull(); expect(retryAfterMsFromHeader('0')).toBe(0);
+    r.w.clock.advance(DEFAULT_BACKOFF_MS + 1000); r.setScript(() => []); expect(await r.pump()).toMatch(/report=2 /);   // recovers; the back-off is cleared
+    expect(await r.svc.retryNotBefore()).toBe(0);
+  });
+  it('failure recovery: a platform error keeps the register untouched and nothing is marked reported; a closed account is retried (never marked) when the erasure job is busy', async () => {
+    const r = await rig(); const before = JSON.stringify(r.store.snapshot().entries);
+    r.setScript(() => new Error('boom SYN_admin_0001')); expect(await r.pump()).toMatch(/UNAVAILABLE/); expect(JSON.stringify(r.store.snapshot().entries)).toBe(before);
+    r.w.clock.advance(DEFAULT_BACKOFF_MS + 1000);
+    // an open erasure job (killed mid-way) blocks starting the closure job: the account is deferred, NOT marked reported, kept in the register, and handled on a later pump once the job is done
+    const p = await happy(r.w, 'ALL'); r.w.store.killAfter = r.w.store.writes + 2; await r.w.call('ft_privacyEraseConfirm_v1', { confirmationToken: p.token, typedConfirmation: 'ERASE' });
+    r.setScript(() => [{ accountId: OTHER_ACCT, status: 'closed' }]);
+    expect(await r.pump()).toMatch(/closedQueued=0 closedRemoved=0 closedDeferred=1/);
+    const e1 = (await r.store.read()).entries.find((x) => x.accountId === OTHER_ACCT)!; expect(e1.lastReportedAtMs).toBeNull();            // not marked: asked again at the next pump
+    for (let i = 0; i < 12; i++) { r.w.clock.advance(61_000); await privacyMaintenanceStep({ erasure: r.erasure }); }                          // the open job completes
+    expect(await r.svc.size()).toBe(0);   // the completed ALL erasure removed every register row through the erasure hook (an erased person is not reported again)
+    expect(await r.pump()).toBeNull();
+  });
+  it('closed with NO install secret (no pseudonym was ever stored): only the register row is erased, immediately; unavailable secret defers', async () => {
+    const r = await rig(); const noSecret = createActorService({ flags: { identityPersistenceEnabled: () => false } as never, installSecret: null });
+    r.setScript(() => [{ accountId: SYN_ADMIN, status: 'closed' }]);
+    expect(await privacyMaintenanceStep({ erasure: r.erasure, reporting: { ...r.reporting, actors: noSecret } })).toMatch(/closedRemoved=1/);
+    expect((await r.store.read()).entries.map((e) => e.accountId)).toEqual([OTHER_ACCT]);
+  });
+  it('updated: nothing is erased (the app holds no copy to refresh), the row is kept and its updatedAt is refreshed so the same update is not repeated', async () => {
+    const r = await rig(); r.setScript(() => [{ accountId: OTHER_ACCT, status: 'updated' }]);
+    expect(await r.pump()).toMatch(/updated=1/); const e = (await r.store.read()).entries.find((x) => x.accountId === OTHER_ACCT)!; expect(e.updatedAtMs).toBe(r.w.clock.nowMs()); expect(await r.w.everything()).toContain(OTHER);
+  });
+  it('a response naming an account that was not asked is ignored (never erased)', async () => {
+    const r = await rig([SYN_ADMIN]); r.setScript(() => [{ accountId: OTHER_ACCT, status: 'closed' }, { accountId: 'unknown', status: 'closed' }]);
+    expect(await r.pump()).toMatch(/closedQueued=0/); expect(await r.w.everything()).toContain(OTHER); expect(await r.svc.size()).toBe(1);
+  });
+  it('administrator erasure of a person removes that person\'s register row (pseudonym matched server-side); an unreadable register is null, never "none"', async () => {
+    const r = await rig(); expect(await r.svc.eraseMatching(ME, r.pseudonymOf)).toBe(1); expect((await r.store.read()).entries.map((e) => e.accountId)).toEqual([OTHER_ACCT]);
+    expect(await r.svc.eraseMatching(null, r.pseudonymOf)).toBe(1); expect(await r.svc.size()).toBe(0);
+    const r2 = await rig(); r2.store.corrupt(); expect(await r2.svc.eraseMatching(ME, r2.pseudonymOf)).toBeNull(); expect(await r2.svc.size()).toBeNull();
+    const r3 = await rig(); expect(await r3.svc.eraseMatching(ME, async () => null)).toBeNull();
+  });
+});
+
+describe('R76 PRIV4 candidate: the register is the only accountId store and fails closed', () => {
+  const clock = { nowMs: () => 1_800_000_000_000 };
+  it('refuses unknown / malformed ids, is idempotent, bounded (FULL), and a failing store is UNAVAILABLE, never OK; errors and snapshots carry no id', async () => {
+    const store = createInMemoryAccountRegisterStore(); const svc = createAccountRegisterService(store, clock);
+    for (const bad of ['unknown', '', 'a b', 'x'.repeat(200), 42, null, undefined]) expect(await svc.register(bad as never), String(bad)).toBe('INVALID');
+    expect(await svc.register('SYN_a')).toBe('OK'); expect(await svc.register('SYN_a')).toBe('OK'); expect(await svc.size()).toBe(1); expect(store.snapshot().seq).toBe(1);   // one write
+    store.failNextWrites(1); expect(await svc.register('SYN_b')).toBe('UNAVAILABLE'); expect(await svc.size()).toBe(1);
+    store.corrupt(); expect(await svc.register('SYN_c')).toBe('UNAVAILABLE'); await expect(svc.markReported(['SYN_a'], 1)).rejects.toThrow('REGISTER_WRITE_FAILED');
+    const full = createInMemoryAccountRegisterStore({ v: 1, seq: 1, retryNotBeforeMs: 0, entries: Array.from({ length: REGISTER_MAX }, (_, i) => ({ accountId: `SYN_${String(i).padStart(4, '0')}`, updatedAtMs: 1, lastReportedAtMs: null })) });
+    expect(await createAccountRegisterService(full, clock).register('SYN_extra')).toBe('FULL');
+  });
+  it('concurrent registrations never lose or duplicate an entry: every OK is present exactly once', async () => {
+    const store = createInMemoryAccountRegisterStore(); const svc = createAccountRegisterService(store, clock);
+    const ids = Array.from({ length: 12 }, (_, i) => `SYN_c${i}`); const res = await Promise.all(ids.map((i) => svc.register(i)));
+    const present = (await store.read()).entries.map((e) => e.accountId);
+    expect(new Set(present).size).toBe(present.length); ids.forEach((id, i) => { if (res[i] === 'OK') expect(present).toContain(id); else expect(res[i]).toBe('UNAVAILABLE'); });
+  });
+  it('the persisting call sites are refused when registration is unavailable or full; with reporting OFF (no register on the actor service) nothing changes', async () => {
+    const base = createActorService({ flags: { identityPersistenceEnabled: () => true } as never, installSecret: null });
+    expect(base.register).toBeUndefined(); expect(await registeredOrOff(base, 'SYN_a')).toBe(true);
+    const store = createInMemoryAccountRegisterStore(); const svc = createAccountRegisterService(store, clock); const actors = withAccountRegister(base, svc);
+    expect(await registeredOrOff(actors, 'SYN_a')).toBe(true); store.failNextWrites(1); expect(await registeredOrOff(actors, 'SYN_b')).toBe(false); expect(await registeredOrOff(actors, 'unknown')).toBe(false);
+    expect(await registeredOrOff({ register: async () => { throw new Error('x'); } }, 'SYN_a')).toBe(false);
+  });
+  it('flag OFF: nothing is composed; ON needs the exact value; the deps actor service is the very same object without a register', async () => {
+    expect(privacyReportingEnabled(undefined)).toBe(false); expect(privacyReportingEnabled({})).toBe(false); expect(privacyReportingEnabled({ ENTERPRISE_PRIVACY_REPORTING: 'on' })).toBe(false); expect(privacyReportingEnabled({ ENTERPRISE_PRIVACY_REPORTING: '1' })).toBe(false); expect(privacyReportingEnabled({ ENTERPRISE_PRIVACY_REPORTING: 'ON' })).toBe(true);
+    expect(composeReporting({ env: {}, entities: null as never, clock, secrets: null as never, random: { bytes: (n) => new Uint8Array(n) }, helper: async () => [] })).toBeUndefined();
+    const off = makeFixture({ installSecret: syntheticInstallSecret('k'), env: {} }); expect(off.deps.actors.register).toBeUndefined();
+    const onNoStore = makeFixture({ installSecret: syntheticInstallSecret('k'), env: { ENTERPRISE_PRIVACY_REPORTING: 'ON' } }); expect(await onNoStore.deps.actors.register!('SYN_a')).toBe('UNAVAILABLE');   // ON without a store: every registration is refused (fail closed), never silently skipped
   });
 });

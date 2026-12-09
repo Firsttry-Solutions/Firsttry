@@ -14,6 +14,7 @@
  * grant's classes map to are allowed (VIEW_EVIDENCE is NEVER allowed, so the remediation-history section of a pack is exported as the viewer-scoped subset, which is empty until a viewer-authorised
  * Jira read is wired). Nothing here starts collection, analysis, a campaign or a remediation history; nothing reads the licence (free floor).
  */
+import { registeredOrOff, REGISTER_REFUSAL_CODE } from '../../../infra/enterprise/accountRegister';
 import type { AuditEvent, AuthDecision, Capability } from '../../../domain/enterprise/sharedContracts';
 import { planAuditorGrant, planAuditorRevoke, planAuditorReduce, type AuditorGrantEntry, type AuditorEvidenceClass } from '../../../domain/enterprise/auditorGrants';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
@@ -79,6 +80,7 @@ export function createAuditorAccessModule(): EnterpriseResolverModule {
     if (!d.auditors) return bad(call, 'AUDITOR_STORE_UNAVAILABLE');
     if (!call.attribution || !call.attribution.persistable || !call.auth) return { ok: false, status: 'IDENTITY_PERSISTENCE_NOT_APPROVED', retryable: false, debugCode: 'IDENTITY_PERSISTENCE_NOT_APPROVED', reason: 'Recording who holds auditor access needs identity recording to be enabled for this installation. No change was made.' };
     const by = call.attribution.storedActor; const tenantId = call.auth.tenantId;
+    if (!(await registeredOrOff(d.actors, p.accountId))) return bad(call, REGISTER_REFUSAL_CODE);   // R76 PRIV4 (candidate): registered for personal-data reporting before the pseudonym is persisted
     const target = d.actors.derive(p.accountId);
     for (let attempt = 0; attempt < 3; attempt++) {
       const ledger = await d.auditors.read(); const now = d.clock.nowMs();

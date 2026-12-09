@@ -18,7 +18,7 @@ describe('governance cells: ftgov entity, enumeration and delete-all', () => {
     expect(Object.keys(g.attributes).sort()).toEqual(['family', 'value', 'version']);
     expect(g.indexes).toEqual([{ name: 'by-family', range: ['family'] }]);
     expect(m.app.storage.entities).toHaveLength(3);
-    expect(m.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
+    expect(m.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app', 'report:personal-data']);
   });
   it('a cell written by the GovernanceStore is listed, read and deleted through the KvStore; campaign heads stay plain; deletion is PROVEN', async () => {
     const world = createWorld({ tenant: 'small', autoDrive: true });

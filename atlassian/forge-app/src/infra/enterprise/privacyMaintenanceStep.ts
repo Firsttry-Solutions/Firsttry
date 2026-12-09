@@ -5,7 +5,7 @@
  *     owner decision, docs/enterprise/PRIVACY_REPORTING_DESIGN.md). One bounded page per pump; due accounts are reported; a `closed` account is mapped to its pseudonym SERVER-SIDE and queued as a job (only when no job is open).
  */
 import { continueErasure, startClosureErasure, type ErasurePorts } from './identityErasureService';
-import { closedAccounts, cycleMsFromHeader, dueForReport, type AccountRegister, type PrivacyReportPort } from './privacyReporting';
+import { DEFAULT_BACKOFF_MS, closedAccounts, cycleMsFromHeader, dueForReport, type AccountRegister, type PrivacyReportPort } from './privacyReporting';
 import type { StepBody } from './systemGovernanceSteps';
 import type { ActorService } from './actors';
 import { runAttributionMigration } from './attributionMigrationService';
@@ -13,7 +13,7 @@ import { createSlotLinkStore } from './attributionStore';
 import { erasureStatus } from './identityErasureService';
 import { resumePendingRedactions, type RedactionPorts } from './freeTextRedactionService';
 
-export interface PrivacyStepPorts { readonly erasure: ErasurePorts; /** R76 PRIV4: resumes (bounded) the free-text redactions whose certificate is PENDING (FREE_FLOOR, like the erasure resume). Absent: not resumed here. */ readonly redaction?: RedactionPorts; readonly reporting?: { readonly port: PrivacyReportPort; readonly register: AccountRegister; readonly actors: Pick<ActorService, 'deriveForErasure'>; readonly cursor?: { get(): Promise<string | null>; set(c: string | null): Promise<void> } } }
+export interface PrivacyStepPorts { readonly erasure: ErasurePorts; /** R76 PRIV4: resumes (bounded) the free-text redactions whose certificate is PENDING (FREE_FLOOR, like the erasure resume). Absent: not resumed here. */ readonly redaction?: RedactionPorts; readonly reporting?: { readonly port: PrivacyReportPort; readonly register: AccountRegister & { markUpdated?(accountIds: readonly string[], atMs: number): Promise<void> }; /** R76 PRIV4: persisted back-off (ms instant; 0 = none). */ readonly backoff?: { get(): Promise<number>; set(untilMs: number): Promise<void> }; readonly actors: Pick<ActorService, 'deriveForErasure'>; readonly cursor?: { get(): Promise<string | null>; set(c: string | null): Promise<void> } } }
 
 export async function privacyMaintenanceStep(p: PrivacyStepPorts): Promise<StepBody> {
   const parts: string[] = [];
@@ -36,25 +36,39 @@ export async function privacyMaintenanceStep(p: PrivacyStepPorts): Promise<StepB
   const rep = p.reporting;
   if (rep) {
     const now = p.erasure.clock.nowMs();
-    const cursor = rep.cursor ? await rep.cursor.get() : null;
-    const pg = await rep.register.page(cursor, 90);
-    const due = dueForReport(pg.entries, now);
-    if (due.length > 0) {
-      const res = await rep.port.report(due.map((d) => ({ accountId: d.accountId, updatedAt: d.updatedAt })));
-      if (res.status === 'OK') {
-        await rep.register.markReported(due.map((d) => d.accountId), now);
-        void cycleMsFromHeader(res.cyclePeriodMs === undefined ? undefined : res.cyclePeriodMs / 1000);
-        let queued = 0, deferred = 0;
-        for (const id of closedAccounts(due, res.accounts)) {
-          const d = await rep.actors.deriveForErasure(id);
-          if (d.status !== 'OK' || d.actor.kind !== 'PSEUDONYM') { deferred++; continue; }   // never dropped: the account stays registered until its pseudonym can be derived
-          const s = await startClosureErasure(p.erasure, d.actor.ref);
-          if (s.ok && s.started) { await rep.register.remove(id); queued++; } else deferred++;
+    try {
+      // R76 PRIV4: a persisted back-off (Retry-After of a 429 / 503, or the default after an unavailable platform) is honoured across invocations; nothing is reported before it.
+      const until = rep.backoff ? await rep.backoff.get() : 0;
+      if (now < until) { parts.push('report=BACKOFF'); return parts.join(' '); }
+      // Due entries: the persisted cursor when a cursor port is supplied (one page per pump); otherwise the first due page within a bounded walk (the register is one bounded cell, so the walk is cheap).
+      let cursor = rep.cursor ? await rep.cursor.get() : null; let pg = await rep.register.page(cursor, 90); let due = dueForReport(pg.entries, now);
+      for (let hops = 0; !rep.cursor && due.length === 0 && pg.nextCursor !== null && hops < 12; hops++) { cursor = pg.nextCursor; pg = await rep.register.page(cursor, 90); due = dueForReport(pg.entries, now); }
+      if (due.length > 0) {
+        const res = await rep.port.report(due.map((d) => ({ accountId: d.accountId, updatedAt: d.updatedAt })));
+        if (res.status === 'OK') {
+          if (rep.backoff && until !== 0) await rep.backoff.set(0);
+          void cycleMsFromHeader(res.cyclePeriodMs === undefined ? undefined : res.cyclePeriodMs / 1000);
+          let queued = 0, deferred = 0, removed = 0; const retryNow = new Set<string>(); const updated: string[] = [];
+          for (const g of res.accounts) if (g.status === 'updated' && due.some((d) => d.accountId === g.accountId)) updated.push(g.accountId);
+          for (const id of closedAccounts(due, res.accounts)) {
+            const d = await rep.actors.deriveForErasure(id);
+            if (d.status === 'NO_SECRET' || d.status === 'INVALID_ACCOUNT') { await rep.register.remove(id); removed++; continue; }   // no pseudonym of any account was ever stored: only the register row itself is personal data, and it is erased now
+            if (d.status !== 'OK' || d.actor.kind !== 'PSEUDONYM') { deferred++; retryNow.add(id); continue; }   // never dropped and never marked reported: it is asked again on the next pump
+            const s = await startClosureErasure(p.erasure, d.actor.ref);
+            if (s.ok && s.started) { await rep.register.remove(id); queued++; } else { deferred++; retryNow.add(id); }   // another job is open: retried on the next pump
+          }
+          const reportedIds = due.map((d) => d.accountId).filter((id) => !retryNow.has(id));
+          if (updated.length > 0 && rep.register.markUpdated) await rep.register.markUpdated(updated, now);
+          await rep.register.markReported(reportedIds.filter((id) => !updated.includes(id)), now);
+          parts.push(`report=${due.length} closedQueued=${queued} closedRemoved=${removed} closedDeferred=${deferred} updated=${updated.length}`);
+        } else {
+          const wait = Math.max(0, res.retryAfterMs ?? DEFAULT_BACKOFF_MS);
+          if (rep.backoff) await rep.backoff.set(now + wait);
+          parts.push(`report=UNAVAILABLE backoffMs=${wait}`);
         }
-        parts.push(`report=${due.length} closedQueued=${queued} closedDeferred=${deferred}`);
-      } else parts.push('report=UNAVAILABLE');
-    }
-    if (rep.cursor) await rep.cursor.set(pg.nextCursor);
+      }
+      if (rep.cursor) await rep.cursor.set(pg.nextCursor);
+    } catch { parts.push('report=REGISTER_UNAVAILABLE'); }   // fixed code: the register is kept, nothing is claimed reported
   }
   return parts.length === 0 ? null : parts.join(' ');
 }

@@ -16,6 +16,7 @@
  * after a crash heals a lost event and never duplicates). Every mutation response carries `reevaluationTriggers` for the orchestrator (adaptive re-evaluation is signalled, not performed here).
  * Scheduled execution has no administrator authority: `advanceDueRecurrences` (for Integration B's scheduler) can only create DRAFT series instances, with no actor, under an entitlement check.
  */
+import { registeredOrOff, REGISTER_REFUSAL_CODE } from '../../../infra/enterprise/accountRegister';
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseKeyClassification, EnterpriseResolverModule } from '../registry';
 import { denialEnvelope } from '../licensedAdminOnly';
 import { issueAuthContext } from '../../../domain/enterprise/decisions/authz';
@@ -239,6 +240,7 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
         if (Number.isFinite(s) && Number.isFinite(e) && e - s > MAX_PERIOD_MS) return failEnv(p.deps, 'PERIOD_EXCEEDS_RETENTION', ['maximum 330 days']);
       }
       const ev = await readEvidence(p, pl.descriptorSnapshotId); if (ev.ok === false) return ev.env;
+      if (identityOn) for (const a of approvers) if (!(await registeredOrOff(p.deps.actors, a))) return failEnv(p.deps, 'IDENTITY_PERSISTENCE_NOT_APPROVED', ['APPROVER_REGISTER_UNAVAILABLE']);   // R76 PRIV4 (candidate): registered before the pseudonym is persisted
       const refs = identityOn ? approvers.map(a => p.deps.actors.derive(a as string, p.persistable).ref as string) : [];
       if (refs.some(r => typeof r !== 'string')) return failEnv(p.deps, 'IDENTITY_PERSISTENCE_NOT_APPROVED', ['APPROVER_REFERENCE_UNAVAILABLE']);   // never a null reference inside a hashed payload
       const created = await p.svc.createCampaign(p.ctx, { campaignKey: pl.campaignKey as string, template: pl.template as any, scope: pl.scope, descriptor: (ev as { descriptor: unknown }).descriptor, period: pl.period as any, series: pl.series as any, approvers: refs, requestId: pl.requestId as string, expectedEvidenceHash: pl.expectedEvidenceHash as string | undefined });
@@ -297,6 +299,7 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
         if (a.assignee.kind === 'ROLE_SLOT' && typeof a.assignee.slot === 'string') assignee = { kind: 'ROLE_SLOT', ref: a.assignee.slot };
         else if (a.assignee.kind === 'ACTOR' && typeof a.assignee.accountId === 'string' && ACCOUNT_INPUT.test(a.assignee.accountId)) {
           if (!identityOn || !p.persistable) { results.push({ itemId, ok: false, code: 'IDENTITY_PERSISTENCE_NOT_APPROVED' }); continue; }
+          if (!(await registeredOrOff(p.deps.actors, a.assignee.accountId))) { results.push({ itemId, ok: false, code: 'IDENTITY_REGISTER_UNAVAILABLE' }); continue; }   // R76 PRIV4 (candidate)
           const ref = p.deps.actors.derive(a.assignee.accountId, p.persistable).ref;
           if (typeof ref !== 'string') { results.push({ itemId, ok: false, code: 'IDENTITY_PERSISTENCE_NOT_APPROVED' }); continue; }   // never a null reference inside a hashed payload
           assignee = { kind: 'ACTOR', ref };

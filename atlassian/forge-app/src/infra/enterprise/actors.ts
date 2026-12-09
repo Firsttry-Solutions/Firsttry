@@ -41,6 +41,8 @@ export interface ActorService {
    * (never creates one). NO_SECRET = none exists, so no pseudonym of any account was ever stored; UNAVAILABLE = the secret could not be read (never reported as "nothing to erase").
    */
   deriveForErasure(accountId: unknown): Promise<{ status: 'OK'; actor: ActorRef } | { status: 'NO_SECRET' | 'UNAVAILABLE' | 'INVALID_ACCOUNT' }>;
+  /** R76 PRIV4 (candidate, privacy reporting ON only): registers the account for the Atlassian personal-data reporting API BEFORE a stable pseudonym of it is persisted. Absent = reporting is OFF (nothing is registered). */
+  register?(accountId: unknown): Promise<'OK' | 'UNAVAILABLE' | 'FULL' | 'INVALID'>;
 }
 
 const ACCOUNT_INPUT = /^[A-Za-z0-9:_.-]{1,128}$/;
@@ -54,7 +56,7 @@ export function createActorService(deps: { flags: IdentityFlags; installSecret: 
   };
   return Object.freeze({
     legacyEnabled: () => deps.flags.identityPersistenceEnabled(),
-    prepare: async (consented?: boolean): Promise<void> => { if (!on(consented) || deps.installSecret === null || typeof deps.installSecret.prepare !== 'function') return; try { await deps.installSecret.prepare(); } catch { /* reported as SECRET_UNAVAILABLE by resolve(): actorHmac() refuses until a prepare succeeded */ } },
+    prepare: async (consented?: boolean): Promise<void> => { if (!on(consented) || deps.installSecret === null || typeof deps.installSecret.prepare !== 'function') return; try { await deps.installSecret.prepare(); } catch { return; /* reported as SECRET_UNAVAILABLE by resolve(): actorHmac() refuses until a prepare succeeded */ } },
     deriveForErasure: async (accountId: unknown) => {
       if (typeof accountId !== 'string' || accountId === 'unknown' || !ACCOUNT_INPUT.test(accountId)) return { status: 'INVALID_ACCOUNT' as const };
       const p = deps.installSecret; if (p === null) return { status: 'NO_SECRET' as const };
