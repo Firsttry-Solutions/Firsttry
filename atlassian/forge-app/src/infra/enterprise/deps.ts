@@ -33,7 +33,9 @@ import { createRoleSlotsProvider } from './roleAssignmentStore';
 import type { AuditorGrantStore } from '../../domain/enterprise/auditorGrants';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import { createAuditStore } from './auditStore';
-import { createPackCoverageDeps, signedExportEnabled } from './packCoverageWiring';
+import { createPackCoverageDeps, createSigningKeyView, signedExportEnabled, type PackCoverageWiring } from './packCoverageWiring';
+import { withProvisionedSigningSeed, provisionedSeedPresent } from './provisionedSigningSeed';
+import { parseSigningEnvironment, SIGNING_ENVIRONMENT_VAR } from '../../domain/enterprise/signingEnvironment';
 import type { KeyHistoryStore } from './keyHistoryStore';
 import type { IdentityConsentStore } from './identityConsentStore';
 import { runtimeAuthorize } from './authContext';
@@ -94,6 +96,8 @@ export interface ForgePorts {
   readonly keyHistory?: KeyHistoryStore;
   /** R76G: secret storage for the receipt / pack signing key generations. Defaults to attributionSecrets (the same Forge secret storage in production). */
   readonly signingSecrets?: SecretPort;
+  /** R76H: live chain entries (hashChain listLiveChainEntries) for the chain segment of the owner pack; absent: the segment is declared ABSENT. */
+  readonly chainEntries?: (nowMs: number) => Promise<ReadonlyArray<{ chainIndex: number; previousHash: string; snapshotHash: string; chainHash: string }>>;
   readonly platformInvocationId?: (request: unknown) => string | null;
 }
 
@@ -114,6 +118,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
       binder: forge.installActorSecret ? { mac: (m: string) => (forge.installActorSecret as NonNullable<typeof forge.installActorSecret>).actorHmac().hmacSha256Hex(`ft-audbind:v1:${m}`) } : null,
       ...(forge.auditRetention ? { retention: async () => { const r = await (forge.auditRetention as NonNullable<typeof forge.auditRetention>).read(); return { ttlDays: r.ttlDays, cap: r.cap }; } } : {}),
       random: (n: number) => forge.random.bytes(n) }) : undefined;
+  const signingWiring: PackCoverageWiring = { enabled: () => signedExportEnabled(forge.env), secrets: forge.signingSecrets ?? forge.attributionSecrets ? withProvisionedSigningSeed((forge.signingSecrets ?? forge.attributionSecrets) as SecretPort, forge.env) : undefined, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(auditStore ? { audit: auditStore } : {}), ...(forge.keyHistory ? { keyHistory: forge.keyHistory } : {}), nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(), provisioned: () => provisionedSeedPresent(forge.env), signingEnvironment: () => parseSigningEnvironment(forge.env?.[SIGNING_ENVIRONMENT_VAR]), ...(forge.chainEntries ? { chainEntries: forge.chainEntries } : {}) };
   const deps: EnterpriseDeps = {
     kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),   // forgeRuntime passes a lazy store
     ...(forge.attributionSecrets ? { identityExtras: (installationId: string | null) => identityErasureExtras({ secrets: forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), installationId, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs() }) } : {}),
@@ -130,8 +135,9 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     authorizeFeature: (feature, request, requirement) => runtimeAuthorize(deps)(FEATURE_POLICY[feature].capability, request, { feature, attribution: 'NONE', separation: null, workClass: FEATURE_LAPSE_CLASS[feature] ?? 'NEW_PAID_WORK', ...requirement }),
     ...(forge.governance ? { governance: forge.governance } : {}),
     campaigns: createCampaignKv(forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith)),
+    signingKeys: createSigningKeyView(signingWiring),   // R76H: public key id, fingerprint and key history for an administrator (read only)
     ...(auditStore ? { audit: auditStore } : {}),   // R76 AUDITLOG: persisted audit trail; attribution is bound with the per-install secret only when persistence is on
-    packCoverage: (installationId, scope) => createPackCoverageDeps({ enabled: () => signedExportEnabled(forge.env), secrets: forge.signingSecrets ?? forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(auditStore ? { audit: auditStore } : {}), ...(forge.keyHistory ? { keyHistory: forge.keyHistory } : {}), nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs() }, installationId, scope),   // R76G: default OFF (ENTERPRISE_SIGNED_EXPORT)
+    packCoverage: (installationId, scope) => createPackCoverageDeps(signingWiring, installationId, scope),   // R76G: default OFF (ENTERPRISE_SIGNED_EXPORT)
     ...(forge.roleStore ? { roles: forge.roleStore } : {}),
     ...(forge.identityConsent ? { identityConsent: forge.identityConsent } : {}),
     ...(forge.auditRetention ? { auditRetention: forge.auditRetention } : {}),

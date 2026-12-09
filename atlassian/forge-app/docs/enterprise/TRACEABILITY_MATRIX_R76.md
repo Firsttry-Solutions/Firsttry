@@ -103,12 +103,12 @@ Rollup by epic (primary epic of each row; a row listing several epics appears on
 
 ## Computed reachability facts (re-derived from source at the SHA above)
 
-- Enterprise resolver keys registered: **110** in 15 modules (storage 4, collection 7, campaigns 14, decisions 14, reporting 9, policy 5, inventory 23, remediation 4, privacy 7, verification-policy 2, policy-upgrade 4, governance-views 3, auditor-access 12, roleadmin 1, audit-retention 1); shipped (non-registry) keys defined in `src/gadget-resolver.ts`: 26.
-- Enterprise keys invoked by a gadget source file: **96**; registered but never invoked by the gadget (API only): **14**: `ft_campAdvanceRecurrence_v1`, `ft_campCompletion_v1`, `ft_campGet_v1`, `ft_campProgress_v1`, `ft_campRevise_v1`, `ft_campVerifyIntegrity_v1`, `ft_diffInventory_v1`, `ft_getCollectionJobStatus_v1`, `ft_listInventorySnapshots_v1`, `ft_storageDeleteRuns_v1`, `ft_storagePublishStatus_v1`, `ft_storageReconcileDrafts_v1`, `ft_storageRunRetention_v1`, `ft_verifyInventoryDocument_v1`.
+- Enterprise resolver keys registered: **111** in 16 modules (storage 4, collection 7, campaigns 14, decisions 14, reporting 9, policy 5, inventory 23, remediation 4, privacy 7, verification-policy 2, policy-upgrade 4, governance-views 3, auditor-access 12, roleadmin 1, audit-retention 1, signing-keys 1); shipped (non-registry) keys defined in `src/gadget-resolver.ts`: 26.
+- Enterprise keys invoked by a gadget source file: **97**; registered but never invoked by the gadget (API only): **14**: `ft_campAdvanceRecurrence_v1`, `ft_campCompletion_v1`, `ft_campGet_v1`, `ft_campProgress_v1`, `ft_campRevise_v1`, `ft_campVerifyIntegrity_v1`, `ft_diffInventory_v1`, `ft_getCollectionJobStatus_v1`, `ft_listInventorySnapshots_v1`, `ft_storageDeleteRuns_v1`, `ft_storagePublishStatus_v1`, `ft_storageReconcileDrafts_v1`, `ft_storageRunRetention_v1`, `ft_verifyInventoryDocument_v1`.
 - Pump steps (`PUMP_STEP_TIERS`): R.sweepRetention (FREE_FLOOR), A.reconcileDrafts (FREE_FLOOR), D.expireDueExceptions (FREE_FLOOR), D.reevaluateAfterCollection (PAID), H.reconcileRemediationHistory (FREE_FLOOR), P.privacyMaintenance (FREE_FLOOR), P.backfillPriorityIndex (FREE_FLOOR), V.recordObservedVerification (PAID), E.evaluateExceptions (PAID), B.generateBriefings (PAID), C.advanceDueRecurrences (PAID). The hourly pump opt-in default is OFF; a gadget caller for the opt-in key `ft_setCollectionFlags_v1` exists: **true**.
 - Manifest declares a `licensing` block: **false**. Manifest functions: get-status-snapshot-fn -> gadget-resolver.handler (exported: true); ft-collection-pump-fn -> enterprise/scheduled.handler (exported: true); ft-collect-consumer-fn -> enterprise/consumer.handler (exported: true).
 - Free-floor features (`capabilityTiers.ts`): COLLECT_MANUAL, COVERAGE_VIEW, DELETE_STORED_EVIDENCE, EXPORT_PACK_V4, EXPORT_PACK_V5, EXPORT_STORED_EVIDENCE, OFFLINE_VERIFICATION, READ_STORED_EVIDENCE, RECHECK_LIFECYCLE. Paid features: APPROVAL_WORKFLOW, AUDIT_HISTORY, COLLECT_SCHEDULED, COMPARISON_DRIFT, EXCEPTION_WORKFLOW, REMEDIATION_DISCOVERY, REMEDIATION_TRACKING, RETENTION_CONFIGURATION, REVIEW_WORKFLOW.
-- Portability (XP21): `src/domain` 194 TS files, 0 import `@forge`. Static import closure of the shipped entries (backend handlers + gadget main): 450 source files.
+- Portability (XP21): `src/domain` 195 TS files, 0 import `@forge`. Static import closure of the shipped entries (backend handlers + gadget main): 454 source files.
 
 ## Gaps in the current matrix
 
@@ -138,7 +138,7 @@ The 139-row matrix and TRACEABILITY_E01_E16.md predate several owner directives 
 | R76-20 | Atlassian Enterprise Certified readiness register (desk research, no application) | E16 | NOT_A_CUSTOMER_FEATURE | R70 AEC gap register |
 | R76-21 | Customer verification policy: who must verify a correction (view free, edit paid, mandatory floors) | E12, E08 | CANDIDATE_REACHABLE | R76b customer verification policy; R76d reachability |
 
-Also recorded as gaps (not rows): (1) XP01-XP23 had statuses but no entry-point or tier mapping until now; (2) three-way mismatch risk: `TRACEABILITY_E01_E16.md` text still describes 45 and 74 keys in places while the registry now holds 110; the JSON here is the computed count; (3) the older matrix classes (CI_PROVEN, LOCAL_PROVEN ...) measure test evidence, not customer reachability: many LOCAL_PROVEN governance rows are API-only here.
+Also recorded as gaps (not rows): (1) XP01-XP23 had statuses but no entry-point or tier mapping until now; (2) three-way mismatch risk: `TRACEABILITY_E01_E16.md` text still describes 45 and 74 keys in places while the registry now holds 111; the JSON here is the computed count; (3) the older matrix classes (CI_PROVEN, LOCAL_PROVEN ...) measure test evidence, not customer reachability: many LOCAL_PROVEN governance rows are API-only here.
 
 ## Matrix by epic
 

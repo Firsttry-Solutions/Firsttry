@@ -1827,6 +1827,28 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   art.appendChild(artStatus);
   container.appendChild(art);
 
+  // Signing keys (R76H): READ ONLY view of the key that signs exports (public data from ft_getSigningKeys_v1; handlers: governance/signingKeys.ts). No key is created, rotated or revoked here.
+  const sgk = document.createElement("details");
+  sgk.className = "l0-signing-keys";
+  sgk.style.cssText = "margin-top:16px;font-size:13px;";
+  const sgkSummary = document.createElement("summary");
+  sgkSummary.textContent = "Signing key of exported evidence";
+  sgk.appendChild(sgkSummary);
+  for (const id of ["ft-sgk-state", "ft-sgk-key", "ft-sgk-history", "ft-sgk-note"]) {
+    const p = document.createElement("p");
+    p.id = id; if (id === "ft-sgk-state") p.textContent = "Loading the signing key information...";
+    sgk.appendChild(p);
+  }
+  const sgkBtn = document.createElement("button");
+  sgkBtn.type = "button"; sgkBtn.id = "ft-sgk-refresh-btn"; sgkBtn.textContent = "Refresh";
+  sgk.appendChild(sgkBtn);
+  const sgkStatus = document.createElement("p");
+  sgkStatus.id = "ft-sgk-status";
+  sgkStatus.setAttribute("role", "status");
+  sgkStatus.setAttribute("aria-live", "polite");
+  sgk.appendChild(sgkStatus);
+  container.appendChild(sgk);
+
   // Support footer - always visible in all states
   const footer = document.createElement("div");
   footer.className = "l0-dashboard-footer";

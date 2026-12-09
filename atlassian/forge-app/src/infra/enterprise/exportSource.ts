@@ -28,6 +28,7 @@ import { presentChunkIndexes, probeCommittedRun } from './reportingReaders';
 import { signPackCoverage } from '../../domain/enterprise/signingPurpose';
 import { signingKeyInfo, type SigningKeyInfo } from '../../domain/enterprise/receiptSignature';
 import { canonicalJson } from '../../domain/enterprise/canonical';
+import type { SigningEnvironment } from '../../domain/enterprise/signingEnvironment';
 import type { ChainSegmentInput, PackCoverageInput, PendingCounts, PinnedHead, ScopeDeclaration, SectionOverride } from '../../domain/enterprise/reporting/packCoverage';
 
 const LEGACY_RUN = /^ft:snapshot:governance:\d+$/;
@@ -52,6 +53,10 @@ export interface PackCoverageDeps {
   readonly installationDigest: string;
   readonly scope: ScopeDeclaration;
   readonly signingMaterial?: () => Promise<{ seedHex: string; generation: number } | null>;
+  /** R76H: environment label of the signing key (inside the signed scope). Absent: unlabelled (packs made before R76H). */
+  readonly signingEnvironment?: SigningEnvironment;
+  /** R76H: reason stated in the UNSIGNED signature file when no material is returned (default SIGNING_KEY_UNAVAILABLE; SIGNING_ENVIRONMENT_UNSET when the deployment carries no valid environment label). */
+  readonly unsignedReason?: string;
   /** Pinned ledger heads and pending counts. `periodEndUtc` (the end of the evidence period of the run): ledgers that only grow are pinned as of that instant so later appends (including the export's own audit event) cannot change the plan between open and page. */
   readonly heads?: (ctx?: { periodEndUtc: string }) => Promise<{ pinnedHeads: readonly PinnedHead[]; pending: PendingCounts }>;
   readonly chainSegment?: (link: { chainIndex: number; entryHash: string }) => Promise<ChainSegmentInput | null>;
@@ -160,11 +165,13 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       let withSeg = enterprise;
       if (enterprise.chainLink && cov.chainSegment && !overrides.chainSegment) { const seg = await cov.chainSegment(enterprise.chainLink); if (seg) withSeg = { ...enterprise, chainSegment: seg }; else overrides.chainSegment = { status: 'ABSENT', reason: 'CHAIN_SEGMENT_NOT_AVAILABLE' }; }
       else if (!withSeg.chainSegment && !overrides.chainSegment) overrides.chainSegment = { status: 'ABSENT', reason: 'CHAIN_SEGMENT_NOT_AVAILABLE' };
+      // R76H: the chain head of the segment is pinned in the signed manifest (the segment ends at the entry the run is linked to: entries up to it are immutable, so it cannot change between open and page).
+      if (withSeg.chainSegment && !snapshot.pinnedHeads.some((h) => h.ledger === 'CHAIN')) snapshot = { ...snapshot, pinnedHeads: [...snapshot.pinnedHeads, { ledger: 'CHAIN', head: withSeg.chainSegment.declaredHeadHash, count: withSeg.chainSegment.declaredHeadIndex + 1 }] };
       let material: { seedHex: string; generation: number } | null = null;
       try { material = cov.signingMaterial ? await cov.signingMaterial() : null; } catch { material = null; }
       if (material && cov.onKeyUse) { try { await cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation)); } catch { /* history is best effort; the signature itself stays valid */ } }
       const m = material;
-      const coverage: PackCoverageInput = { installationDigest: cov.installationDigest, scope: cov.scope, snapshot: { pinnedHeads: snapshot.pinnedHeads, pending: snapshot.pending }, overrides, sign: m ? (md, sd) => signPackCoverage(md, sd, m.seedHex, m.generation) : null, unsignedReason: 'SIGNING_KEY_UNAVAILABLE', reasons: { auditExcerpt: !deps.auditExcerpt ? 'AUDIT_EXCERPT_NOT_SOURCED_NOT_COMPLETE' : auditGap ? 'AUDIT_PERSISTED_FROM_FEATURE_ENABLE_HISTORICAL_GAP' : 'PRESENT' } };
+      const coverage: PackCoverageInput = { installationDigest: cov.installationDigest, scope: cov.signingEnvironment ? { ...cov.scope, signingEnvironment: cov.signingEnvironment } : cov.scope, snapshot: { pinnedHeads: snapshot.pinnedHeads, pending: snapshot.pending }, overrides, sign: m ? (md, sd) => signPackCoverage(md, sd, m.seedHex, m.generation) : null, unsignedReason: cov.unsignedReason ?? 'SIGNING_KEY_UNAVAILABLE', reasons: { auditExcerpt: !deps.auditExcerpt ? 'AUDIT_EXCERPT_NOT_SOURCED_NOT_COMPLETE' : auditGap ? 'AUDIT_PERSISTED_FROM_FEATURE_ENABLE_HISTORICAL_GAP' : 'PRESENT' } };
       return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: withSeg, coverage } };
     },
   };

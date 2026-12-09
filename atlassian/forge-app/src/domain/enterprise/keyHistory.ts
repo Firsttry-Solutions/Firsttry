@@ -9,6 +9,7 @@
  */
 import { fingerprintOfPublicKey, type SigningKeyInfo } from './receiptSignature';
 import type { KeyHistoryEntry } from './reporting/packCoverage';
+import type { SigningEnvironment } from './signingEnvironment';
 
 export const KEY_HISTORY_SCHEMA = 'ft.signing-key-history/1' as const;
 export const KEY_HISTORY_MAX = 16;
@@ -23,8 +24,8 @@ export function validateKeyHistory(v: unknown): { ok: true; value: KeyHistoryRec
   const seen = new Set<string>();
   for (const k of r.keys) {
     if (!k || typeof k !== 'object' || !KEY_ID.test(String(k.keyId)) || !HEX64.test(String(k.fingerprint)) || !String(k.fingerprint).startsWith(String(k.keyId).slice(3)) || !Number.isInteger(k.generation) || k.generation < 1 || !utc(k.activatedAtUtc)
-      || !(k.retiredAtUtc === null || utc(k.retiredAtUtc)) || !(k.revokedAtUtc === null || utc(k.revokedAtUtc)) || !(k.revocationReason === null || typeof k.revocationReason === 'string') || typeof k.revocationStrict !== 'boolean'
-      || Object.keys(k).some((x) => !['keyId', 'fingerprint', 'generation', 'activatedAtUtc', 'retiredAtUtc', 'revokedAtUtc', 'revocationReason', 'revocationStrict'].includes(x))) errors.push('KEY_HISTORY_ENTRY');
+      || !(k.retiredAtUtc === null || utc(k.retiredAtUtc)) || !(k.revokedAtUtc === null || utc(k.revokedAtUtc)) || !(k.environment === undefined || k.environment === 'staging' || k.environment === 'production') || !(k.revocationReason === null || typeof k.revocationReason === 'string') || typeof k.revocationStrict !== 'boolean'
+      || Object.keys(k).some((x) => !['keyId', 'fingerprint', 'generation', 'activatedAtUtc', 'retiredAtUtc', 'revokedAtUtc', 'revocationReason', 'revocationStrict', 'environment'].includes(x))) errors.push('KEY_HISTORY_ENTRY');
     else if (seen.has(k.keyId)) errors.push('KEY_HISTORY_DUPLICATE'); else seen.add(k.keyId);
   }
   return errors.length ? { ok: false, errors: [...new Set(errors)] } : { ok: true, value: r };
@@ -32,12 +33,12 @@ export function validateKeyHistory(v: unknown): { ok: true; value: KeyHistoryRec
 const bump = (r: KeyHistoryRecord, keys: KeyHistoryEntry[]): KeyHistoryRecord => ({ schema: KEY_HISTORY_SCHEMA, version: r.version + 1, keys });
 
 /** Idempotent: a key already recorded is unchanged. Any older ACTIVE key is marked retired at `atUtc` (rotation). */
-export function recordActivation(r: KeyHistoryRecord, info: SigningKeyInfo, atUtc: string): KeyHistoryRecord {
+export function recordActivation(r: KeyHistoryRecord, info: SigningKeyInfo, atUtc: string, environment?: SigningEnvironment): KeyHistoryRecord {
   if (fingerprintOfPublicKey(info.publicKey) !== info.fingerprint || !utc(atUtc)) throw new Error('KEY_HISTORY_INPUT_INVALID');
   if (r.keys.some((k) => k.keyId === info.keyId)) return r;
   if (r.keys.length >= KEY_HISTORY_MAX) throw new Error('KEY_HISTORY_FULL');
   const retired = r.keys.map((k) => (k.retiredAtUtc === null && k.generation < info.generation ? { ...k, retiredAtUtc: atUtc } : k));
-  return bump(r, [...retired, { keyId: info.keyId, fingerprint: info.fingerprint, generation: info.generation, activatedAtUtc: atUtc, retiredAtUtc: null, revokedAtUtc: null, revocationReason: null, revocationStrict: false }]);
+  return bump(r, [...retired, { keyId: info.keyId, fingerprint: info.fingerprint, generation: info.generation, activatedAtUtc: atUtc, retiredAtUtc: null, revokedAtUtc: null, revocationReason: null, revocationStrict: false, ...(environment ? { environment } : {}) }]);
 }
 export function recordRevocation(r: KeyHistoryRecord, keyId: string, atUtc: string, reason: string, strict: boolean): KeyHistoryRecord {
   if (!utc(atUtc) || typeof reason !== 'string' || reason.length === 0 || reason.length > 200) throw new Error('KEY_HISTORY_INPUT_INVALID');

@@ -14,6 +14,7 @@
  */
 import { contentHashOf, HEX64 } from '../canonical';
 import { signPackCoverage, verifyPackCoverage, type PurposeSignature, type PurposeVerdict } from '../signingPurpose';
+import type { SigningEnvironment } from '../signingEnvironment';
 
 export const COVERAGE_SCHEMA = 'ft.pack-coverage/1' as const;
 export const COVERAGE_SIGNATURE_SCHEMA = 'ft.pack-coverage-signature/1' as const;
@@ -27,7 +28,7 @@ export const SOURCE_COMPLETENESS = 'NOT_ESTABLISHED_BY_SIGNATURE' as const;
 
 export type SectionStatus = 'PRESENT' | 'ABSENT' | 'UNKNOWN';
 export interface SectionDeclaration { id: string; status: SectionStatus; reason: string; count: number; digest: string | null }
-export interface ScopeDeclaration { classes: readonly string[]; projectIds: readonly string[] | 'ALL'; campaignIds: readonly string[] | 'ALL'; viewerRestricted: boolean; delegationRef: unknown | null }
+export interface ScopeDeclaration { classes: readonly string[]; projectIds: readonly string[] | 'ALL'; campaignIds: readonly string[] | 'ALL'; viewerRestricted: boolean; delegationRef: unknown | null; /** R76H: environment of the signing key (staging | production); inside the signed scope digest. Absent on packs made before R76H. */ signingEnvironment?: SigningEnvironment }
 export interface PinnedHead { ledger: string; head: string | null; count: number }
 export interface PendingCounts { auditPending: number | null; migrationPending: number | null }
 export interface CoverageSnapshot { pinnedHeads: readonly PinnedHead[]; pending: PendingCounts }
@@ -49,7 +50,7 @@ export interface PackCoverageInput {
 const HEX = (s: unknown): s is string => typeof s === 'string' && HEX64.test(s);
 export const scopeDigestOf = (installationDigest: string, scope: ScopeDeclaration): string => contentHashOf({ kind: 'ft.pack-scope/1', installationDigest, scope: normaliseScope(scope) });
 export const manifestDigestOf = (manifest: unknown): string => contentHashOf(manifest);
-export const normaliseScope = (s: ScopeDeclaration) => ({ classes: [...s.classes].sort(), projectIds: s.projectIds === 'ALL' ? 'ALL' : [...s.projectIds].sort(), campaignIds: s.campaignIds === 'ALL' ? 'ALL' : [...s.campaignIds].sort(), viewerRestricted: !!s.viewerRestricted, delegationRef: s.delegationRef ?? null });
+export const normaliseScope = (s: ScopeDeclaration) => ({ classes: [...s.classes].sort(), projectIds: s.projectIds === 'ALL' ? 'ALL' : [...s.projectIds].sort(), campaignIds: s.campaignIds === 'ALL' ? 'ALL' : [...s.campaignIds].sort(), viewerRestricted: !!s.viewerRestricted, delegationRef: s.delegationRef ?? null, ...(s.signingEnvironment ? { signingEnvironment: s.signingEnvironment } : {}) });
 /** The canonical entry hash (see header). */
 export const entryHashOf = (previousHash: string, snapshotPayload: unknown): string => contentHashOf({ previousHash, snapshotPayload });
 
@@ -107,7 +108,7 @@ export { signPackCoverage, verifyPackCoverage };
 export type { PurposeVerdict };
 
 // ---- key history verdicts (C6.4) --------------------------------------------------------------------------------------------------------------------------
-export interface KeyHistoryEntry { keyId: string; fingerprint: string; generation: number; activatedAtUtc: string; retiredAtUtc: string | null; revokedAtUtc: string | null; revocationReason: string | null; revocationStrict: boolean }
+export interface KeyHistoryEntry { keyId: string; fingerprint: string; generation: number; activatedAtUtc: string; retiredAtUtc: string | null; revokedAtUtc: string | null; revocationReason: string | null; revocationStrict: boolean; /** R76H: environment label of the key (absent on entries recorded before R76H). */ environment?: SigningEnvironment }
 export type KeyStanding = 'KEY_NOT_REVOKED' | 'VERIFIED_BUT_KEY_LATER_REVOKED' | 'KEY_REVOKED' | 'KEY_UNKNOWN_IN_HISTORY';
 /** A pack signed at/after the revocation instant fails; before it is VERIFIED_BUT_KEY_LATER_REVOKED (always KEY_REVOKED for a strict/compromise revocation). signedAtUtc is signer-asserted: only strict revocation excludes back-dating. */
 export function keyStanding(keyId: string, signedAtUtc: string, history: readonly KeyHistoryEntry[] | null): { standing: KeyStanding; revokedAtUtc: string | null } {
