@@ -42,6 +42,7 @@
       "r:ft_collectInventory_v1": false,
       "r:ft_compareInventoryDocument_v1": false,
       "r:ft_deleteSnapshots_v1": true,
+      "r:ft_diffInventory_v1": false,
       "r:ft_downloadBriefing_v1": false,
       "r:ft_exportInventorySnapshot_v1": false,
       "r:ft_exportOpen_v1": false,
@@ -71,6 +72,7 @@
       "r:ft_getSharingInventory_v1": false,
       "r:ft_getSupportDetails_v1": false,
       "r:ft_getVerificationPolicy_v1": false,
+      "r:ft_listInventorySnapshots_v1": false,
       "r:ft_listPolicyVersions_v1": false,
       "r:ft_planChange_v1": false,
       "r:ft_privacyEraseConfirm_v1": false,
@@ -82,6 +84,7 @@
       "r:ft_queryHistory_v1": false,
       "r:ft_searchInventory_v1": false,
       "r:ft_startCollectionJob_v1": false,
+      "r:ft_verifyInventoryDocument_v1": false,
       "s:exportTrustSnapshot": true,
       "s:getStatusSnapshot": true,
       "s:refreshNow": true
@@ -475,6 +478,7 @@
       "ft_createException_v1",
       "ft_createPolicyVersion_v1",
       "ft_declinePolicyUpgrade_v1",
+      "ft_diffInventory_v1",
       "ft_downloadBriefing_v1",
       "ft_exportInventorySnapshot_v1",
       "ft_exportOpen_v1",
@@ -517,6 +521,7 @@
       "ft_listGovernanceExceptions_v1",
       "ft_listGovernanceRemediation_v1",
       "ft_listGovernanceRisks_v1",
+      "ft_listInventorySnapshots_v1",
       "ft_listPolicyVersions_v1",
       "ft_listRemediation_v1",
       "ft_listRoles_v1",
@@ -544,7 +549,8 @@
       "ft_setCollectionFlags_v1",
       "ft_setVerificationPolicy_v1",
       "ft_startCollectionJob_v1",
-      "ft_submitVerification_v1"
+      "ft_submitVerification_v1",
+      "ft_verifyInventoryDocument_v1"
     ],
     "gadgetUncalledEnterpriseKeys": [
       "ft_campAdvanceRecurrence_v1",
@@ -553,14 +559,11 @@
       "ft_campProgress_v1",
       "ft_campRevise_v1",
       "ft_campVerifyIntegrity_v1",
-      "ft_diffInventory_v1",
       "ft_getCollectionJobStatus_v1",
-      "ft_listInventorySnapshots_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
-      "ft_storageRunRetention_v1",
-      "ft_verifyInventoryDocument_v1"
+      "ft_storageRunRetention_v1"
     ],
     "manifestFunctions": [
       {
@@ -583,10 +586,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 197,
+      "srcDomainFiles": 199,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 459,
+    "bundleSize": 462,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -626,7 +629,7 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 7,
+        "CUSTOMER_FACING": 4,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
         "PRIVILEGED_ADMIN": 3
@@ -634,7 +637,7 @@
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 9
+        "WORKFLOW_PENDING": 6
       }
     }
   },
@@ -1873,7 +1876,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getDependencyImpact_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_getDependencyImpact_v1 <- gadget inventoryPanel.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_getDependencyImpact_v1",
@@ -1881,6 +1884,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/inventoryPanel.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN",
@@ -5645,7 +5649,7 @@
       ],
       "source": "TRACEABILITY_139_ROWS.md",
       "state": "CANDIDATE_REACHABLE",
-      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getBeforeAfter_v1, ft_getInventorySnapshot_v1.",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getBeforeAfter_v1, ft_diffInventory_v1, ft_getInventorySnapshot_v1.",
       "gates": [],
       "status139": "PARTIAL",
       "r64Status": "DEFERRED",
@@ -5655,6 +5659,10 @@
         "entries": [
           {
             "spec": "r:ft_getBeforeAfter_v1",
+            "inProductionTree": false
+          },
+          {
+            "spec": "r:ft_diffInventory_v1",
             "inProductionTree": false
           },
           {
@@ -5682,7 +5690,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getBeforeAfter_v1 <- gadget main.ts; resolver ft_diffInventory_v1 (no gadget caller); resolver ft_getInventorySnapshot_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_getBeforeAfter_v1 <- gadget main.ts; resolver ft_diffInventory_v1 <- gadget inventoryPanel.ts; resolver ft_getInventorySnapshot_v1 <- gadget main.ts",
       "entries": [
         {
           "spec": "r:ft_getBeforeAfter_v1",
@@ -5702,8 +5710,10 @@
           "spec": "r:ft_diffInventory_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/inventoryPanel.ts"
+          ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
           "tier": "FREE_FLOOR",
@@ -5916,7 +5926,7 @@
       ],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
       "state": "CANDIDATE_REACHABLE",
-      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getBeforeAfter_v1.",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getBeforeAfter_v1, ft_diffInventory_v1, ft_listInventorySnapshots_v1.",
       "gates": [],
       "status139": "PARTIAL",
       "r64Status": null,
@@ -5926,6 +5936,14 @@
         "entries": [
           {
             "spec": "r:ft_getBeforeAfter_v1",
+            "inProductionTree": false
+          },
+          {
+            "spec": "r:ft_diffInventory_v1",
+            "inProductionTree": false
+          },
+          {
+            "spec": "r:ft_listInventorySnapshots_v1",
             "inProductionTree": false
           }
         ],
@@ -5949,7 +5967,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getBeforeAfter_v1 <- gadget main.ts; resolver ft_diffInventory_v1 (no gadget caller); resolver ft_listInventorySnapshots_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_getBeforeAfter_v1 <- gadget main.ts; resolver ft_diffInventory_v1 <- gadget inventoryPanel.ts; resolver ft_listInventorySnapshots_v1 <- gadget inventoryPanel.ts",
       "entries": [
         {
           "spec": "r:ft_getBeforeAfter_v1",
@@ -5969,8 +5987,10 @@
           "spec": "r:ft_diffInventory_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/inventoryPanel.ts"
+          ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
           "tier": "FREE_FLOOR",
@@ -5981,8 +6001,10 @@
           "spec": "r:ft_listInventorySnapshots_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/inventoryPanel.ts"
+          ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
           "tier": "FREE_FLOOR",
@@ -12480,7 +12502,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_compareInventoryDocument_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_compareInventoryDocument_v1 <- gadget inventoryPanel.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_compareInventoryDocument_v1",
@@ -12488,6 +12510,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/inventoryPanel.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN",
@@ -12538,7 +12561,7 @@
       ],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
       "state": "CANDIDATE_REACHABLE",
-      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_exportInventorySnapshot_v1.",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_exportInventorySnapshot_v1, ft_verifyInventoryDocument_v1.",
       "gates": [],
       "status139": "PARTIAL",
       "r64Status": null,
@@ -12548,6 +12571,10 @@
         "entries": [
           {
             "spec": "r:ft_exportInventorySnapshot_v1",
+            "inProductionTree": false
+          },
+          {
+            "spec": "r:ft_verifyInventoryDocument_v1",
             "inProductionTree": false
           }
         ],
@@ -12570,7 +12597,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_exportInventorySnapshot_v1 <- gadget main.ts; resolver ft_verifyInventoryDocument_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_exportInventorySnapshot_v1 <- gadget main.ts; resolver ft_verifyInventoryDocument_v1 <- gadget inventoryPanel.ts",
       "entries": [
         {
           "spec": "r:ft_exportInventorySnapshot_v1",
@@ -12590,8 +12617,10 @@
           "spec": "r:ft_verifyInventoryDocument_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/inventoryPanel.ts"
+          ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
           "tier": "FREE_FLOOR",
