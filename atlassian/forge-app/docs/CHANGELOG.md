@@ -2,6 +2,16 @@
 
 All notable changes to documentation and release artifacts are recorded here.
 
+## Baseline update — 2026-12-09 — package-lock.json baseline updated for the dependency upgrade
+
+### Changed
+- `docs/evidence/baselines/package-lock.json.sha256` and `site/raw/evidence/baselines/package-lock.json.sha256`: `dd459f6c376bdc58...` is replaced by `37ce22684e0468aa...`, the SHA-256 of the `package-lock.json` committed in this change.
+
+### Evidence for this update (change management, per baselines/README.md)
+- Reason: the previous lock resolved 19 production-scope advisories (13 high, 1 critical, 5 moderate) that fail the repository npm-audit policy gate. The lock now resolves the dependency set already validated in Candidate 8c (`npm audit`: 0 vulnerabilities at every severity, full and production-only; the packaged UI lock also 0).
+- No audit policy, allowlist or ignore list was changed. `verify_no_vuln_lodash_versions.sh` moved from an exact 4.17.23 pin to a floor of 4.18.1 because 4.17.23 is itself within GHSA-r5fr-rjxr-66jc / GHSA-f23m-r3pf-42rh.
+- Per-advisory dispositions: firsttry-private/r77/prodmaint/19_main_dependency_advisories.md.
+
 ## Baseline correction — 2026-12-05 — package-lock.json baseline re-anchored
 
 ### Changed

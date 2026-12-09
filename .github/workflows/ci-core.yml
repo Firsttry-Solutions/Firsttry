@@ -35,7 +35,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "18"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: "atlassian/forge-app/package-lock.json"
 
@@ -74,6 +74,13 @@ jobs:
             exit 1
           fi
           echo "OK: repo clean after proof"
+
+      - name: Audit the packaged UI toolchain (src/gadget-ui lockfile; production and dev, moderate and above fail)
+        working-directory: atlassian/forge-app/src/gadget-ui
+        run: |
+          set -euo pipefail
+          npm ci
+          npm audit --audit-level=moderate
 
       - name: Verify UI naming contract (enforce non-bypassable)
         working-directory: atlassian/forge-app
