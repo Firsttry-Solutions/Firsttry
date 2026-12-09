@@ -10,7 +10,7 @@
  *  An old v1 link that has not been migrated is read as ATTRIBUTION_UNVERIFIED by readers: it can never be authority (dual-read). Erasure tombstones the bound link and destroys the subject key (attributionStore.ts).
  */
 import { timingSafeEqual } from 'node:crypto';
-import { macOf, validateStoredLink, type AttributionVerdict, type SlotCtx } from './attributionBinding';
+import { commitmentOf as boundCommitmentOf, macOf, validateStoredLink, verifySlot, type AttributionVerdict, type SlotCtx } from './attributionBinding';
 import { commitmentOf as commitmentV1, validateActorLink, type ActorLink } from './actorLink';
 import { ERASED_ACTOR_REF } from './roleAssignments';
 
@@ -65,4 +65,33 @@ export interface MigrationReport {
   /** v1 links of other record kinds: not in this migration class (counted, never blocking, never reported as migrated). */
   readonly outOfScope: number;
   readonly passComplete: boolean;
+}
+
+// ---- R77 C3: the DECISION family (decision records `dec_...`) ---------------------------------------------------------------------------------------
+/**
+ * Family choice (R77 C3): DECISION. One write path (decisions.ts putLinks), one record kind, one slot, no sibling coupling (approvals/exceptions/verifications are written through other services and are the next families).
+ * LIMIT (stated): unlike remediation history, a decision record carries NO commitment in its hashed payload and its envelope `actor` is outside the content hash, so nothing can authenticate a v1 link BEFORE migration.
+ * Migration is therefore a trust-on-migration assertion: the v1 link is accepted only when it is self-consistent, names this record, and agrees with the envelope actor; the bound link then protects it AFTER migration
+ * (mac over installation, record, content hash, actor, nonce, purpose under the subject key). It does not prove that the v1 link was authentic before migration.
+ */
+export const ACT_SLOT = 'act' as const;
+export const actCtx = (scopeDigest: string, recordId: string): SlotCtx => ({ scopeDigest, recordId, slotId: ACT_SLOT, purpose: HIST_PURPOSE });
+export function v1RecordLinkMatches(link: unknown, rec: { recordId: string; actor: { kind: string; ref?: string | null } }): { ok: true; link: ActorLink } | { ok: false; code: 'LINK_MALFORMED' | 'LINK_FOR_OTHER_RECORD' | 'RECORD_NOT_ATTRIBUTED' | 'ACTOR_MISMATCH' } {
+  const l = validateActorLink(link); if (!l) return { ok: false, code: 'LINK_MALFORMED' };
+  if (l.recordId !== rec.recordId) return { ok: false, code: 'LINK_FOR_OTHER_RECORD' };
+  if (rec.actor.kind !== 'PSEUDONYM' || typeof rec.actor.ref !== 'string' || rec.actor.ref === ERASED_ACTOR_REF) return { ok: false, code: 'RECORD_NOT_ATTRIBUTED' };
+  return l.actorRef === rec.actor.ref ? { ok: true, link: l } : { ok: false, code: 'ACTOR_MISMATCH' };
+}
+/** Verifies a bound record-actor link (no payload commitment exists for this family: the mac is the proof). The identity is returned ONLY for ATTRIBUTED. */
+export function verifyBoundRecordActor(c: SlotCtx, boundHash: string, stored: unknown, key: Uint8Array | null): AttributionVerdict {
+  if (c.slotId !== ACT_SLOT || c.purpose !== HIST_PURPOSE) return Object.freeze({ state: 'ATTRIBUTION_UNVERIFIED', actorRef: null, reason: 'INPUT_INVALID' });
+  const l = validateStoredLink(stored);
+  const commitment = l !== null && !('erased' in l) ? boundCommitmentOf(c, l.actorRef, l.nonce) : '0'.repeat(64);
+  return verifySlot(c, boundHash, commitment, stored, key);
+}
+/** What a reader reports for a decision record: the bound link when present (and agreeing with the envelope actor), a v1-only link as UNVERIFIED (never authority), nothing as LINK_MISSING. */
+export function recordActorVerdict(c: SlotCtx, rec: { contentHash: string; actor: { kind: string; ref?: string | null } }, bound: unknown, v1Present: boolean, key: Uint8Array | null): AttributionVerdict {
+  if (bound === null || bound === undefined) return v1Present ? V1_LEGACY_VERDICT : v('ATTRIBUTION_LINK_MISSING');
+  const vd = verifyBoundRecordActor(c, rec.contentHash, bound, key);
+  return vd.state === 'ATTRIBUTED' && (rec.actor.kind !== 'PSEUDONYM' || vd.actorRef !== rec.actor.ref) ? v('ATTRIBUTION_MISMATCH', null, 'ENVELOPE_ACTOR_DIFFERS') : vd;
 }

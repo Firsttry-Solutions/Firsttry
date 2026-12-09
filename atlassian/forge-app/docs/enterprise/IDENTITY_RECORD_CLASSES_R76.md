@@ -41,3 +41,13 @@ Campaign priority index, history pages/index, collection and publication queue p
 - `ownerSlot` free text cannot be recognised as a person; an administrator who typed a person's name in it must correct it through a remediation update. Not assessed by the scan.
 - Platform backups, replicas and already-downloaded packs/receipts are outside the app.
 - The original content hash retained in `transformedFrom` is not a pseudonym but proves a pre-erasure record existed.
+
+## 5. R77 C3: v1 actor-link migration status by family
+| Family | Link scheme today | Status |
+|---|---|---|
+| REMEDIATION history (`rem`) | bound `<recordId>.hist` (R76 PRIV3) | migration service `attributionMigrationService.ts`, wired in the privacy maintenance step |
+| **DECISION (`dec`)** | bound `<recordId>.act` (purpose `record-actor`) | **R77: `decisionLinkMigrationService.ts` (local, tested; NOT wired into the scheduled step: running it on live data is an owner action).** Chosen first because it has one write path (`putLinks`) and one record kind. New decision writes still create a v1 link; the migration converts them on its next pass. |
+| APPROVAL (`apr`), EXCEPTION (`exc`), VERIFICATION (`ver`) | v1 `{recordId, actorRef, nonce}` | next families, unmigrated: read as UNVERIFIED by a bound-aware reader |
+| Campaign creation fingerprint | unkeyed hash over pseudonyms | unmigrated |
+
+Limit of the DECISION migration: a decision carries no commitment in its hashed payload and its envelope `actor` is outside the content hash, so a v1 link cannot be authenticated before migration. Migration accepts a link only when it is self-consistent, names the record and agrees with the envelope actor, then seals it (mac over installation, record, content hash, actor, nonce, purpose; subject key). This protects the link afterwards; it is not proof that the v1 link was authentic before. Erasure tombstones the slot (`<recordId>.act`), unattributes the record and destroys the subject key; a tombstone is never re-linked. A v1-only link is reported UNVERIFIED with the identity withheld.
