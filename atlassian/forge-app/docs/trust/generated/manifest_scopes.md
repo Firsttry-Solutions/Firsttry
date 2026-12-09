@@ -14,6 +14,7 @@ This file documents the Forge permission scopes declared in the app manifest.
 | `read:jira-user` | Read user profile information from Jira |
 | `read:jira-work` | Read issue, project, and work data from Jira |
 | `storage:app` | Store app configuration and audit trail in Forge storage |
+| `report:personal-data` | See [access-scope-and-permissions.md](../access-scope-and-permissions.md) for details |
 
 
 ## Notes

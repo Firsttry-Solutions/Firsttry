@@ -245,7 +245,7 @@ Questions about permissions or scope usage?
 ### Scopes (Generated)
 
 **Manifest scopes:**
-- `read:jira-user, read:jira-work, storage:app`
+- `read:jira-user, read:jira-work, storage:app, report:personal-data`
 
 **Purpose:**
 - `read:jira-user`: Read user profile information
