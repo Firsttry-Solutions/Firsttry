@@ -12,7 +12,7 @@ This document describes release 3.0.0, which was published on the Atlassian Mark
 
 ## Purpose
 
-Each evidence snapshot is registered in an append-only SHA-256 hash chain that is stored in the customer's Forge storage. Each entry commits to the entry before it, so a verifier that recomputes the chain can find a changed snapshot payload, or a missing or reordered entry, within the retained range. The chain is stored by the app together with the data it covers; it is a content digest chain, not a signature and not proof against a person able to rewrite the app's storage.
+Each evidence snapshot is registered in an append-only SHA-256 hash chain that is stored in the customer's Forge storage. Each entry commits to the entry before it, so recomputing the chain from the stored entries would show a changed snapshot payload, or a missing or reordered entry, within the retained range. The chain is stored by the app together with the data it covers; it is a content digest chain, not a signature and not proof against a person able to rewrite the app's storage.
 
 ---
 

@@ -24,7 +24,7 @@ Large histories are deleted in stages, oldest first. The deletion is bound to th
 
 Evidence packs that were already downloaded are not affected. They are files held by the customer, who should delete them separately if needed.
 
-**What the delete tool does not cover.** In release 3.0.0 the delete tool does not remove every record the app stores: some operational and derived records (for example status snapshots, trust snapshot records, the installation identifier and first-snapshot metadata) can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. Release 2.2.0 does not collect audit evidence and does not include the delete tool. Atlassian removes the app's storage when the app is uninstalled (see below).
+**What the delete tool does not cover.** In release 3.0.0 the delete tool does not remove every record the app stores: some operational and derived records (for example status snapshots, trust snapshot records, the installation identifier and first-snapshot metadata) can remain even though the tool reports success. A correction is in preparation; it is not released and is not yet verified on a live site. The tool does not issue a signed deletion receipt, and its on-screen result is not proof that no record remains. Release 2.2.0 does not collect audit evidence and does not include the delete tool. Atlassian removes the app's storage when the app is uninstalled (see below).
 
 ---
 

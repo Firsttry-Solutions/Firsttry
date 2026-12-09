@@ -207,7 +207,7 @@
 <p>This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).</p>
 <hr>
 <h2 id="purpose">Purpose<a href="#purpose" class="anchor-link" aria-label="Link to section: Purpose">&#182;</a></h2>
-<p>Each evidence snapshot is registered in an append-only SHA-256 hash chain that is stored in the customer&#39;s Forge storage. Each entry commits to the entry before it, so a verifier that recomputes the chain can find a changed snapshot payload, or a missing or reordered entry, within the retained range. The chain is stored by the app together with the data it covers; it is a content digest chain, not a signature and not proof against a person able to rewrite the app&#39;s storage.</p>
+<p>Each evidence snapshot is registered in an append-only SHA-256 hash chain that is stored in the customer&#39;s Forge storage. Each entry commits to the entry before it, so recomputing the chain from the stored entries would show a changed snapshot payload, or a missing or reordered entry, within the retained range. The chain is stored by the app together with the data it covers; it is a content digest chain, not a signature and not proof against a person able to rewrite the app&#39;s storage.</p>
 <hr>
 <h2 id="chain-entries">Chain entries<a href="#chain-entries" class="anchor-link" aria-label="Link to section: Chain entries">&#182;</a></h2>
 <p>Each entry has these fields:</p>
