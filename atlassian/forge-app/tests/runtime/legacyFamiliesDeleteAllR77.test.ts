@@ -15,7 +15,7 @@ import { mkRtWorld } from '../support/runtimeA/rig.mts';
 import { handler } from '../../src/resolvers/ft_deleteSnapshots_v1';
 import { STORAGE_REGISTRY, unregisteredKeys } from '../../src/domain/enterprise/deletionCoverage';
 import { LEGACY_FAMILY_IDS, legacyFamilyOfKey } from '../../src/domain/enterprise/legacyStorageFamilies';
-import { seedAllLegacyFamilies, familiesPresent, SEED_TENANT } from '../support/legacyFamilySeeds';
+import { seedAllLegacyFamilies, familiesPresent, SEED_TENANT } from '../support/legacyFamilySeeds.mts';
 
 const CTX = { accountId: 'admin-store-account-id', cloudId: SEED_TENANT };
 const call = (payload: any, context: any = CTX) => handler({ payload, context });
