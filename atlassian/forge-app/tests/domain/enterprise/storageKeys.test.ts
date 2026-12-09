@@ -2,6 +2,7 @@
  * Lane 1 / storage key registry: documented prefixes, TTL class per family (raw 90 d vs audit-period <= 365 d), value-size budget, sharding helper,
  * and the deletion-coverage table every key family must appear in (the deletion tool itself is NOT changed here).
  */
+import { LEGACY_PREFIXES } from '../../../src/domain/enterprise/legacyStorageFamilies';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -144,7 +145,7 @@ describe('deletion-coverage table (declaration only; the deletion tool is unchan
     }
   });
   it('has no row for a prefix that is not a registered family or an existing evidence family, and no duplicates', () => {
-    const known = new Set<string>([...FAMILY_IDS.map(i => KEY_FAMILIES[i].prefix), SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX, 'snapshot:meta:']);   // snapshot:meta: = ensureFirstSnapshot per-tenant metadata (deleted with the evidence)
+    const known = new Set<string>([...FAMILY_IDS.map(i => KEY_FAMILIES[i].prefix), SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX, 'snapshot:meta:', ...LEGACY_PREFIXES]);   // R77: + the legacy plain-KVS families (legacyStorageFamilies.ts)   // snapshot:meta: = ensureFirstSnapshot per-tenant metadata (deleted with the evidence)
     const seen = new Set<string>();
     for (const r of DELETION_COVERAGE) {
       const id = `${r.match}:${r.pattern}`;

@@ -16,7 +16,8 @@ const ENTITY_FAMILIES: ReadonlySet<KeyFamilyId> = new Set(['JOB_ENTITY', 'CONTRO
 export const RECEIPT_SCOPE_NOTES: readonly string[] = Object.freeze([
   'ftlock (coordination lease entity) is not enumerated: it holds no evidence and is held by the deletion itself while it runs.',
   'Keys outside every registered family and legacy pattern cannot be discovered by prefix and are not covered.',
-  'Legacy status-ledger, first-run and installation-marker keys are outside the deletion tool by an earlier decision (see the storage registry).',
+  'First-run and installation-marker keys are outside the deletion tool by an earlier decision (see the storage registry); the backbone sentinel and scheduler-lock keys hold no evidence and are likewise outside it.',
+  'Legacy status, ledger, audit-snapshot, installation-id, verify-audit, governance-action, drift-acknowledgement, baseline, attestation, job, phase 4 timeline, phase 6 snapshot and status-snapshot keys are deleted with the evidence (R77 storage registry rows). Tenant-first phase 6 keys are discovered only under this installation\'s own tenant tokens (cloud id, installation id); records an earlier app version stored under another token cannot be discovered by prefix and are not covered.',
 ]);
 
 /** Point-read at most this many listed keys per family in the AFTER pass: a listing is eventually consistent and may report a key that no longer exists (a ghost); a key whose strict read is absent is not counted. Above the bound the raw listing count is used. */
