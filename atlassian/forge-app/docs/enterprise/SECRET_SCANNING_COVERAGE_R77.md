@@ -1,11 +1,11 @@
 # Secret scanning coverage (R77 SECIMP)
 
 Scope: permanent full-history secret scanning, supply-chain licence gate and SBOM.
-Workflow: `.github/workflows/security-history.yml` (weekly Monday 04:17 UTC, manual dispatch, PRs touching `tools/security/**`, `.gitleaks.toml`, the workflow itself).
-Scripts: `tools/security/` (repo root). Config: `.gitleaks.toml` (extends the full gitleaks default ruleset; no rule disabled).
+Workflow: `.github/workflows/security-history.yml` (weekly Monday 04:17 UTC, manual dispatch, PRs touching `repo-root/tools/security/**`, `.gitleaks.toml`, the workflow itself).
+Scripts: `repo-root/tools/security/` (repo root). Config: `.gitleaks.toml` (extends the full gitleaks default ruleset; no rule disabled).
 
 ## Gate semantics
-- `gitleaks-history`: `gitleaks detect --log-opts=--all --redact` over all refs. Any finding not in `tools/security/secret_allowlist.json` fails the job. Output is rule / file:line / commit / fingerprint only (`--redact`, summary strips raw fields).
+- `gitleaks-history`: `gitleaks detect --log-opts=--all --redact` over all refs. Any finding not in `repo-root/tools/security/secret_allowlist.json` fails the job. Output is rule / file:line / commit / fingerprint only (`--redact`, summary strips raw fields).
 - Allowlist: per-fingerprint entries only (`commit:file:rule:line`). Each needs classification in {SYNTHETIC_FIXTURE, RESOLVER_OR_SYMBOL_NAME_MATCH, EXPIRED_TOKEN}, justification (>=20 chars), reviewedBy, reviewedAt; optional expiry. `GENUINE_CREDENTIAL` and `UNRESOLVED` are rejected by the validator and therefore keep the gate RED. No path/regex allowlists exist, so no rule can be silenced wholesale.
 - `trufflehog-verified`: TruffleHog `--only-verified --fail` on history: fails only on credentials that a provider confirms are LIVE. Built in CI from the pinned module version `v3.82.13` (Go sumdb-verified) instead of a third-party action, because action SHAs could not be resolved from the restricted authoring environment (GitHub API/releases blocked). If the owner prefers `trufflesecurity/trufflehog`, pin it by full commit SHA resolved from an unrestricted machine.
 - `supply-chain`: licence gate + CycloneDX SBOM (see below).
@@ -29,5 +29,5 @@ The gate is RED by design: 1693 findings in 92 files / 131 commits (generic-api-
 A clean run is evidence of absence only for the covered patterns in reachable git history, not proof that no secret was ever exposed. Verification by TruffleHog transmits candidate credentials to their providers (read-only check); acceptable for CI, do not run it on third-party data.
 
 ## Licence gate and SBOM
-- `tools/security/check_licenses.mjs` reads `package-lock.json` (and `src/gadget-ui/package-lock.json`), production (non-dev) packages only, against `tools/security/licence_allowlist.json` (allowed SPDX ids, denied copyleft patterns, justified per-package exceptions). Unknown/missing/UNLICENSED/copyleft fail. Result at 8c: forge-app 164 prod packages PASS (MIT 99, Apache-2.0 30, BSD-2 10, BlueOak 6, ISC 5, BSD-3 1, 0BSD 1, Python-2.0 1, 10 `@forge/*` under Atlassian terms, 1 png-js missing field/MIT file; exceptions justified); gadget-ui 2 PASS.
+- `repo-root/tools/security/check_licenses.mjs` reads `package-lock.json` (and `src/gadget-ui/package-lock.json`), production (non-dev) packages only, against `repo-root/tools/security/licence_allowlist.json` (allowed SPDX ids, denied copyleft patterns, justified per-package exceptions). Unknown/missing/UNLICENSED/copyleft fail. Result at 8c: forge-app 164 prod packages PASS (MIT 99, Apache-2.0 30, BSD-2 10, BlueOak 6, ISC 5, BSD-3 1, 0BSD 1, Python-2.0 1, 10 `@forge/*` under Atlassian terms, 1 png-js missing field/MIT file; exceptions justified); gadget-ui 2 PASS.
 - SBOM: `npm sbom --sbom-format cyclonedx --omit dev --package-lock-only` -> `sbom.cdx.json` (CycloneDX 1.5; 145 components at 8c), validated by `sbom_validate.mjs` (parses, name/version/purl present), uploaded as CI artifact `sbom-and-licences`. Not committed (regenerable).
