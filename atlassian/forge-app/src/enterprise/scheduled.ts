@@ -24,7 +24,7 @@ import { remediationSubjectOf } from '../infra/enterprise/remediationSubject';
 import { EntityStore } from '../infra/enterprise/entityStore';
 import { createAuditStore } from '../infra/enterprise/auditStore';
 import { createEntityAuditRetentionStore, type AuditRetentionConfigStore } from '../infra/enterprise/auditRetentionStore';
-import { privacyMaintenanceStep } from '../infra/enterprise/privacyMaintenanceStep';
+import { privacyMaintenanceStep, attributionMigrationEnabled } from '../infra/enterprise/privacyMaintenanceStep';
 import { createActorLinkStore } from '../infra/enterprise/actorLinkStore';
 import { withLicenceFallback } from '../infra/enterprise/licenceComposition';
 import { LICENCE_FALLBACK_BUILD } from '../infra/enterprise/licenceBuildConfig';
@@ -56,7 +56,7 @@ export const composeMaintenance = (ports: CollectionPorts, context: unknown, gov
   const auditStore = createAuditStore({ store: governance, kv: ports.kv, binder: null, nowMs: () => ports.clock.nowMs(), ...(retention ? { retention: async () => { const r = await retention.read(); return { ttlDays: r.ttlDays, cap: r.cap }; } } : {}) });
   const idExtras = identityErasureExtras({ secrets: forgeSecretPort(fencedKvs(kvs) as any), random: { bytes: (n: number) => Uint8Array.from(randomBytes(n)) }, kv: ports.kv, installationId: normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext), nowMs: () => ports.clock.nowMs() });
   // R76 PRIV4: FREE_FLOOR resume of an interrupted free-text redaction, with the same system signer as the lineage transformation (no signer => it stays MIGRATION_PENDING).
-  const privacy = () => privacyMaintenanceStep({ ...(idExtras.transform ? { redaction: { store: governance, kv: idExtras.transform.kv, nowMs: idExtras.transform.nowMs, signer: idExtras.transform.signer } } : {}), erasure: { store: governance, ...(auditTenant ? { audit: { store: auditStore, tenantId: auditTenant } } : {}), kv: ports.kv, links: createActorLinkStore(ports.kv), clock: ports.clock, random: (n: number) => Uint8Array.from(randomBytes(n)), ...idExtras } });   // R76 B: FREE_FLOOR resume of an interrupted identity erasure
+  const privacy = () => privacyMaintenanceStep({ recordMigration: { enabled: attributionMigrationEnabled(process.env as Record<string, string | undefined>) }, ...(idExtras.transform ? { redaction: { store: governance, kv: idExtras.transform.kv, nowMs: idExtras.transform.nowMs, signer: idExtras.transform.signer } } : {}), erasure: { store: governance, ...(auditTenant ? { audit: { store: auditStore, tenantId: auditTenant } } : {}), kv: ports.kv, links: createActorLinkStore(ports.kv), clock: ports.clock, random: (n: number) => Uint8Array.from(randomBytes(n)), ...idExtras } });   // R76 B: FREE_FLOOR resume of an interrupted identity erasure
   const systemAudit = auditTenant === null ? undefined : async (e: { kind: string; operationId: string; count: number }): Promise<'RECORDED' | 'PENDING'> => {   // R76 AUDIT3: MANDATORY system mutation event (unattributed); an append that fails is parked in the outbox with its KNOWN outcome
     const input = { tenantId: auditTenant, class: 'MANDATORY' as const, kind: e.kind, outcome: 'ALLOWED' as const, subjectRef: null, operationId: e.operationId.length > 128 ? e.operationId.slice(0, 128) : e.operationId, reasonCode: `COUNT:${Math.min(e.count, 99999)}`, occurredAtUtc: new Date(ports.clock.nowMs()).toISOString() };
     const r = await auditStore.append(input).catch(() => ({ status: 'UNAVAILABLE' as const }));
