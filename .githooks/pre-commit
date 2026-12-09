@@ -3,6 +3,9 @@
 set -euo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
 
+# r77: block re-adding credential/PII artifact paths (not skippable by parity opt-out)
+[ -x "$REPO_ROOT/tools/security/forbidden_tracked_paths.sh" ] && bash "$REPO_ROOT/tools/security/forbidden_tracked_paths.sh" >/dev/null
+
 if [[ "${SKIP_FT:-}" == "1" ]]; then
   echo "[ft] WARNING: skipping pre-commit (SKIP_FT=1)"; exit 0
 fi
