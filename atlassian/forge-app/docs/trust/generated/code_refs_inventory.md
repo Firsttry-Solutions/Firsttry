@@ -362,6 +362,26 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/disclosure_types.ts`
 
+### src/domain/enterprise/access/accessIntelligence.ts {#accessintelligence-ts}
+
+**Path**: `src/domain/enterprise/access/accessIntelligence.ts`
+
+### src/domain/enterprise/access/attribution.ts {#attribution-ts}
+
+**Path**: `src/domain/enterprise/access/attribution.ts`
+
+### src/domain/enterprise/access/display.ts {#display-ts}
+
+**Path**: `src/domain/enterprise/access/display.ts`
+
+### src/domain/enterprise/access/pointInTime.ts {#pointintime-ts}
+
+**Path**: `src/domain/enterprise/access/pointInTime.ts`
+
+### src/domain/enterprise/access/utilisation.ts {#utilisation-ts}
+
+**Path**: `src/domain/enterprise/access/utilisation.ts`
+
 ### src/domain/enterprise/actionAttribution.ts {#actionattribution-ts}
 
 **Path**: `src/domain/enterprise/actionAttribution.ts`
@@ -561,6 +581,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/chainAnchor.ts {#chainanchor-ts}
 
 **Path**: `src/domain/enterprise/chainAnchor.ts`
+
+### src/domain/enterprise/changes/changesSinceReview.ts {#changessincereview-ts}
+
+**Path**: `src/domain/enterprise/changes/changesSinceReview.ts`
+
+### src/domain/enterprise/changes/display.ts {#display-ts}
+
+**Path**: `src/domain/enterprise/changes/display.ts`
 
 ### src/domain/enterprise/collection/admission.ts {#admission-ts}
 
@@ -781,34 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/exceptions/index.ts {#index-ts}
 
 **Path**: `src/domain/enterprise/exceptions/index.ts`
-
-### src/domain/enterprise/exceptions/ledgerStore.ts {#ledgerstore-ts}
-
-**Path**: `src/domain/enterprise/exceptions/ledgerStore.ts`
-
-### src/domain/enterprise/exceptions/materiality.ts {#materiality-ts}
-
-**Path**: `src/domain/enterprise/exceptions/materiality.ts`
-
-### src/domain/enterprise/exceptions/ports.ts {#ports-ts}
-
-**Path**: `src/domain/enterprise/exceptions/ports.ts`
-
-### src/domain/enterprise/exportScope.ts {#exportscope-ts}
-
-**Path**: `src/domain/enterprise/exportScope.ts`
-
-### src/domain/enterprise/familyInventories.ts {#familyinventories-ts}
-
-**Path**: `src/domain/enterprise/familyInventories.ts`
-
-### src/domain/enterprise/freeText.ts {#freetext-ts}
-
-**Path**: `src/domain/enterprise/freeText.ts`
-
-### src/domain/enterprise/freeTextRedaction.ts {#freetextredaction-ts}
-
-**Path**: `src/domain/enterprise/freeTextRedaction.ts`
 
 
 ## Test Files
