@@ -9,7 +9,7 @@
  */
 import { installationScopeDigest } from '../../domain/enterprise/attributionBinding';
 import { KEY_FAMILIES, auditHeadKey } from '../../domain/enterprise/storageKeys';
-import { recordActivation, recordRevocation } from '../../domain/enterprise/keyHistory';
+import { recordActivation, recordRevocation, exportKeyHistory } from '../../domain/enterprise/keyHistory';
 import type { PinnedHead, PendingCounts, ScopeDeclaration } from '../../domain/enterprise/reporting/packCoverage';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { PackCoverageDeps } from './exportSource';
@@ -39,6 +39,8 @@ export interface PackCoverageWiring {
   readonly signingEnvironment?: () => SigningEnvironment | null;
   /** R76H: true when the key is the owner-provisioned seed (encrypted variable) and not an app-generated one: shown to the administrator so the fingerprint can be compared with the published list. */
   readonly provisioned?: () => boolean;
+  /** R77: why a configured `production` label is not honoured (null when it is, or when no production label is configured). Public code only. */
+  readonly environmentRefusal?: () => string | null;
   /** R76H: the live (unexpired) chain entries in index order (src/governance/hashChain listLiveChainEntries; injected so this module has no Forge import). Absent: the chain segment is declared ABSENT. */
   readonly chainEntries?: (nowMs: number) => Promise<ReadonlyArray<{ chainIndex: number; previousHash: string; snapshotHash: string; chainHash: string }>>;
 }
@@ -124,6 +126,10 @@ export interface SigningKeyView {
   readonly activeKey: { readonly keyId: string; readonly fingerprint: string; readonly fingerprintDisplay: string; readonly generation: number; readonly algorithm: 'Ed25519'; readonly provisioning: 'OWNER_PROVISIONED' | 'APP_GENERATED' } | null;
   readonly history: ReadonlyArray<{ readonly keyId: string; readonly fingerprint: string; readonly generation: number; readonly environment: SigningEnvironment | null; readonly activatedAtUtc: string; readonly retiredAtUtc: string | null; readonly revokedAtUtc: string | null; readonly revocationReason: string | null; readonly revocationStrict: boolean }> | null;
   readonly historyReadable: boolean;
+  /** R77: public reason a production label is refused (null otherwise). */
+  readonly environmentRefusal: string | null;
+  /** R77: the public key history in the format of the offline verifiers' --key-history option (null when unreadable). Public data only. */
+  readonly historyExport: { readonly schema: string; readonly keys: unknown[]; readonly fingerprints: string[] } | null;
 }
 export function createSigningKeyView(w: PackCoverageWiring): () => Promise<SigningKeyView> {
   return async () => {
@@ -131,10 +137,10 @@ export function createSigningKeyView(w: PackCoverageWiring): () => Promise<Signi
     const keys = w.secrets ? createReceiptKeyStore(w.secrets, w.random) : null;
     let info: SigningKeyInfo | null = null; let unreadable = false;
     if (keys) { info = await keys.info().catch(() => null); unreadable = keys.readError() !== null; }
-    let history: SigningKeyView['history'] = null; let historyReadable = false;
-    if (w.keyHistory) { try { const r = await w.keyHistory.read(); history = r.keys.map((k) => ({ keyId: k.keyId, fingerprint: k.fingerprint, generation: k.generation, environment: k.environment ?? null, activatedAtUtc: k.activatedAtUtc, retiredAtUtc: k.retiredAtUtc, revokedAtUtc: k.revokedAtUtc, revocationReason: k.revocationReason, revocationStrict: k.revocationStrict })); historyReadable = true; } catch { history = null; } }
+    let history: SigningKeyView['history'] = null; let historyReadable = false; let historyExport: SigningKeyView['historyExport'] = null;
+    if (w.keyHistory) { try { const r = await w.keyHistory.read(); history = r.keys.map((k) => ({ keyId: k.keyId, fingerprint: k.fingerprint, generation: k.generation, environment: k.environment ?? null, activatedAtUtc: k.activatedAtUtc, retiredAtUtc: k.retiredAtUtc, revokedAtUtc: k.revokedAtUtc, revocationReason: k.revocationReason, revocationStrict: k.revocationStrict })); historyReadable = true; historyExport = exportKeyHistory(r) as SigningKeyView['historyExport']; } catch { history = null; } }
     const state: SigningState = !enabled ? 'SIGNING_OFF' : !environment ? 'ENVIRONMENT_UNSET' : unreadable ? 'KEY_UNREADABLE' : !info ? 'NO_KEY_YET' : 'READY';
-    return { state, flagEnabled: enabled, environment, activeKey: info ? { keyId: info.keyId, fingerprint: info.fingerprint, fingerprintDisplay: displayFingerprint(info.fingerprint), generation: info.generation, algorithm: 'Ed25519', provisioning: w.provisioned && w.provisioned() ? 'OWNER_PROVISIONED' : 'APP_GENERATED' } : null, history, historyReadable };
+    return { state, flagEnabled: enabled, environment, activeKey: info ? { keyId: info.keyId, fingerprint: info.fingerprint, fingerprintDisplay: displayFingerprint(info.fingerprint), generation: info.generation, algorithm: 'Ed25519', provisioning: w.provisioned && w.provisioned() ? 'OWNER_PROVISIONED' : 'APP_GENERATED' } : null, history, historyReadable, environmentRefusal: w.environmentRefusal ? w.environmentRefusal() : null, historyExport };
   };
 }
 

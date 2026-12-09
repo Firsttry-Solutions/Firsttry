@@ -5,6 +5,7 @@ import { seedExportWorld, exportBytes } from '../support/runtime/signedExportRig
 import { createInMemoryKeyHistoryStore } from '../../src/infra/enterprise/keyHistoryStore';
 import { MANDATORY_AUDIT_KEYS } from '../../src/domain/enterprise/auditedKeys';
 import { KEY_LAPSE_CLASS } from '../../src/domain/enterprise/licenceLapsePolicy';
+import { signingKeyInfo } from '../../src/domain/enterprise/receiptSignature';
 import { LICENSE } from '../support/enterprise/runtime.mts';
 import { CLOUD_A } from '../support/enterprise/runtime.mts';
 import { normalizeInstallation } from '../../src/domain/enterprise/assurance/authorize';
@@ -58,8 +59,8 @@ describe('ft_manageSigningKey_v1 (staging only)', () => {
     const strict = await w.a.call('ft_manageSigningKey_v1', { action: 'REVOKE', keyId: old.keyId, reason: 'compromised', strict: true, confirmFingerprint: old.fingerprint }, ADMIN); expect(strict.data).toMatchObject({ status: 'REVOKED', strict: true });
     const keyHistory2 = (await h.read()).keys; const r2 = verifyPack(first.zip!, { trustedFingerprints: [old.fingerprint], keyHistory: keyHistory2 }); expect(r2.ok).toBe(false); expect(r2.dimensions.AUTHENTICITY.status).toBe('KEY_REVOKED');
   }, 900_000);
-  it('production environment, owner-provisioned key and a missing history store are refused with stable codes and change nothing', async () => {
-    const prod = await seedExportWorld('km3', 'installation-km-prod', { signedExport: 'ON', signing: { secrets: memPort().port, keyHistory: createInMemoryKeyHistoryStore() }, extra: { signingEnvironment: 'production' } as any });
+  it('production environment (all guards satisfied), owner-provisioned key and a missing history store are refused with stable codes and change nothing', async () => {
+    const prod = await seedExportWorld('km3', 'installation-km-prod', { signedExport: 'ON', signing: { secrets: memPort().port, keyHistory: createInMemoryKeyHistoryStore() }, extra: { signingEnvironment: 'production', extraEnv: { ENTERPRISE_SIGNING_SEED_HEX: '7e'.repeat(32), ENTERPRISE_PRODUCTION_SIGNING: 'ON', ENTERPRISE_PRODUCTION_SIGNING_FINGERPRINT: signingKeyInfo('7e'.repeat(32), 1).fingerprint } } as any });   // TEST seed, not a real key
     const { zip } = await exportBytes(prod); const sig = await sigOf(zip!);
     expect(await prod.a.call('ft_manageSigningKey_v1', { action: 'ROTATE', confirmFingerprint: sig.fingerprint }, ADMIN)).toMatchObject({ ok: false, code: 'ENVIRONMENT_NOT_STAGING' });
     expect(await prod.a.call('ft_manageSigningKey_v1', { action: 'REVOKE', keyId: sig.keyId, reason: 'x', confirmFingerprint: sig.fingerprint }, ADMIN)).toMatchObject({ ok: false, code: 'KEY_NOT_STAGING' });

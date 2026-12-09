@@ -34,8 +34,8 @@ import type { AuditorGrantStore } from '../../domain/enterprise/auditorGrants';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import { createAuditStore } from './auditStore';
 import { createPackCoverageDeps, createSigningKeyView, createSigningKeyAdmin, signedExportEnabled, type PackCoverageWiring } from './packCoverageWiring';
-import { withProvisionedSigningSeed, provisionedSeedPresent } from './provisionedSigningSeed';
-import { parseSigningEnvironment, SIGNING_ENVIRONMENT_VAR } from '../../domain/enterprise/signingEnvironment';
+import { withProvisionedSigningSeed, provisionedSeedPresent, provisionedFingerprint } from './provisionedSigningSeed';
+import { resolveSigningEnvironment } from '../../domain/enterprise/signingEnvironment';
 import type { KeyHistoryStore } from './keyHistoryStore';
 import type { IdentityConsentStore } from './identityConsentStore';
 import { runtimeAuthorize } from './authContext';
@@ -118,7 +118,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
       binder: forge.installActorSecret ? { mac: (m: string) => (forge.installActorSecret as NonNullable<typeof forge.installActorSecret>).actorHmac().hmacSha256Hex(`ft-audbind:v1:${m}`) } : null,
       ...(forge.auditRetention ? { retention: async () => { const r = await (forge.auditRetention as NonNullable<typeof forge.auditRetention>).read(); return { ttlDays: r.ttlDays, cap: r.cap }; } } : {}),
       random: (n: number) => forge.random.bytes(n) }) : undefined;
-  const signingWiring: PackCoverageWiring = { enabled: () => signedExportEnabled(forge.env), secrets: forge.signingSecrets ?? forge.attributionSecrets ? withProvisionedSigningSeed((forge.signingSecrets ?? forge.attributionSecrets) as SecretPort, forge.env) : undefined, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(auditStore ? { audit: auditStore } : {}), ...(forge.keyHistory ? { keyHistory: forge.keyHistory } : {}), nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(), provisioned: () => provisionedSeedPresent(forge.env), signingEnvironment: () => parseSigningEnvironment(forge.env?.[SIGNING_ENVIRONMENT_VAR]), ...(forge.chainEntries ? { chainEntries: forge.chainEntries } : {}) };
+  const signingWiring: PackCoverageWiring = { enabled: () => signedExportEnabled(forge.env), secrets: forge.signingSecrets ?? forge.attributionSecrets ? withProvisionedSigningSeed((forge.signingSecrets ?? forge.attributionSecrets) as SecretPort, forge.env) : undefined, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(auditStore ? { audit: auditStore } : {}), ...(forge.keyHistory ? { keyHistory: forge.keyHistory } : {}), nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(), provisioned: () => provisionedSeedPresent(forge.env), signingEnvironment: () => resolveSigningEnvironment(forge.env, provisionedFingerprint(forge.env)).environment, environmentRefusal: () => resolveSigningEnvironment(forge.env, provisionedFingerprint(forge.env)).refusal, ...(forge.chainEntries ? { chainEntries: forge.chainEntries } : {}) };
   const deps: EnterpriseDeps = {
     kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),   // forgeRuntime passes a lazy store
     ...(forge.attributionSecrets ? { identityExtras: (installationId: string | null) => identityErasureExtras({ secrets: forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), installationId, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs() }) } : {}),

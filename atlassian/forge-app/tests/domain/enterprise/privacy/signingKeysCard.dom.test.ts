@@ -68,4 +68,13 @@ describe('signing key card (gadget)', () => {
     await boot(async (k) => { if (k === 'ft_manageSigningKey_v1') throw new Error('net'); return view({ activeKey: { keyId: 'rk_c49a184ac6210108', fingerprint: FP, fingerprintDisplay: 'x', generation: 1, algorithm: 'Ed25519', provisioning: 'APP_GENERATED' } }); });
     type('ft-sgk-confirm', FP.slice(0, 16)); await click('ft-sgk-rotate-btn'); expect(text('ft-sgk-status')).toMatch(/Reload to see the current state/);
   });
+
+  it('R77: a refused production label is explained (never as a generic unset), and the key history is shown for offline verification as read-only public text', async () => {
+    for (const [code, re] of [['PRODUCTION_SIGNING_NOT_ENABLED', /production signing is not enabled/], ['PRODUCTION_KEY_NOT_OWNER_PROVISIONED', /never generates a production key/], ['PRODUCTION_FINGERPRINT_NOT_APPROVED', /second-person fingerprint approval/], ['PRODUCTION_FINGERPRINT_MISMATCH', /does not match/], ['STAGING_KEY_REUSED_AS_PRODUCTION', /published staging key/]] as const) {
+      await boot(async () => view({ state: 'ENVIRONMENT_UNSET', environment: null, activeKey: null, history: [], environmentRefusal: code, historyExport: null })); expect(text('ft-sgk-state'), code).toMatch(re); expect((document.getElementById('ft-sgk-manage') as HTMLElement).hidden).toBe(true);
+    }
+    const ex = { schema: 'ft.signing-key-history/1', keys: [{ keyId: 'rk_c49a184ac6210108' }], fingerprints: [FP] };
+    await boot(async () => view({ historyExport: ex })); const ta = document.getElementById('ft-sgk-export') as HTMLTextAreaElement; expect(ta.readOnly).toBe(true); expect(JSON.parse(ta.value)).toEqual(ex);
+    await boot(async () => view({ historyExport: null })); expect((document.getElementById('ft-sgk-export') as HTMLTextAreaElement).value).toBe('');
+  });
 });

@@ -1873,6 +1873,17 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   const sgkBtn = document.createElement("button");
   sgkBtn.type = "button"; sgkBtn.id = "ft-sgk-refresh-btn"; sgkBtn.textContent = "Refresh";
   sgk.appendChild(sgkBtn);
+  // R77: public key history in the offline verifiers' --key-history format (read only text; copy and save as key-history.json).
+  const sgkExp = document.createElement("details");
+  sgkExp.id = "ft-sgk-export-wrap";
+  const sgkExpSum = document.createElement("summary"); sgkExpSum.textContent = "Key history for offline verification";
+  sgkExp.appendChild(sgkExpSum);
+  const sgkExpNote = document.createElement("p"); sgkExpNote.textContent = "Public data only. Save as key-history.json and pass it to the offline verifiers with --key-history so packs signed before a rotation or revocation are judged correctly.";
+  sgkExp.appendChild(sgkExpNote);
+  const sgkExpText = document.createElement("textarea"); sgkExpText.id = "ft-sgk-export"; sgkExpText.readOnly = true; sgkExpText.rows = 8; sgkExpText.style.cssText = "width:100%;font-family:monospace;font-size:12px;";
+  sgkExpText.setAttribute("aria-label", "Key history JSON");
+  sgkExp.appendChild(sgkExpText);
+  sgk.appendChild(sgkExp);
   // R77 B17: staging-key lifecycle controls (shown by governance/signingKeys.ts only for a staging key; typed fingerprint confirmation; handlers there).
   const sgkManage = document.createElement("div");
   sgkManage.id = "ft-sgk-manage"; sgkManage.hidden = true; sgkManage.style.cssText = "margin-top:12px;";
