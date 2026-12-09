@@ -55,6 +55,10 @@ export function createAuditorGuard(o: AuditorGuardOptions) {
       const inputs = buildAuthorizationInputs(request, { deriveActor: (a: string) => { accountId = a; return NO_ACTOR; }, probe: {} as never, roleSlots: [], policy: { roleDelegationEnabled: false }, nowMs: deps.clock.nowMs(), separation: null, resourceInstallation: null });
       const tenantId = inputs.installation.contextInstallation;
       if (accountId === null || tenantId === null) { record('DENIED', 'NO_VERIFIED_IDENTITY_OR_TENANT', null, 'AUDITOR_ACCESS_DENIED'); return AUDITOR_GENERIC; }
+      // Unlicensed-access modules (jira:globalPage with `unlicensedAccess`, optional, owner decision): an AUTHENTICATED unlicensed person is accepted ONLY through the same grant check as everyone else.
+      // Anonymous callers carry the shared placeholder id `unidentified` / accountType `anonymous` and JSM customers carry `customer`: both are refused before any ledger read (never a person, never grantable).
+      const ctx = (request as { context?: { accountType?: unknown } } | null)?.context; const acctType = ctx && typeof ctx === 'object' ? ctx.accountType : undefined;
+      if (accountId === 'unidentified' || acctType === 'anonymous' || acctType === 'customer') { record('DENIED', 'NOT_AN_AUTHENTICATED_PERSON', null, 'AUDITOR_ACCESS_DENIED'); return AUDITOR_GENERIC; }
       if (deps.actors.prepare) await deps.actors.prepare();
       const ephemeral = { hmacSha256Hex: (m: string) => sealer.seal(`auditor-ephemeral:v1|${m}`) };
       const resolution = deps.actors.resolve ? deps.actors.resolve(accountId, ephemeral) : null;
