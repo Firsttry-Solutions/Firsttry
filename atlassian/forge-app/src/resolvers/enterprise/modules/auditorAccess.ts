@@ -201,7 +201,7 @@ export function createAuditorAccessModule(): EnterpriseResolverModule {
     if (cov) {
       let material: { seedHex: string; generation: number } | null = null; try { material = cov.signingMaterial ? await cov.signingMaterial() : null; } catch { material = null; }
       extract = { ...extract, files: signScopedFiles(extract.files, extract.manifest.scopeDigest, { installationDigest: cov.installationDigest, material, unsignedReason: 'SIGNING_KEY_UNAVAILABLE' }) };
-      if (material && cov.onKeyUse) { try { await cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation)); } catch { /* best effort */ } }
+      if (material && cov.onKeyUse) { await Promise.resolve(cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation))).catch(() => false); }   // the key-history record is best effort; the signature itself stays valid and the export proceeds
     }
     const planned = planScopedExtract(extract);
     return planned.ok ? { extract, plan: planned.plan } : null;

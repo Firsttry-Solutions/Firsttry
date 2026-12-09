@@ -34,3 +34,24 @@ export function closedAccounts(sent: readonly ReportableAccount[], got: readonly
   const asked = new Set(sent.map((s) => s.accountId));
   return [...new Set(got.filter((g) => g.status === 'closed' && asked.has(g.accountId)).map((g) => g.accountId))];
 }
+
+/**
+ * R76 PRIV3: adapter from the Forge privacy helper (`privacy.reportPersonalData`, injected: this file imports nothing from Forge) to the PrivacyReportPort. DEFAULT OFF: the shipped runtime never constructs it
+ * (no `report:personal-data` scope, no account register). Any throw (platform 4xx/5xx/429/503, missing scope) is UNAVAILABLE so the caller keeps its register and retries; a malformed row is dropped; the
+ * helper does not expose the Cycle-Period header, so the 7-day default applies (UNVERIFIED otherwise).
+ */
+export const PRIVACY_REPORTING_ENABLED = false as const;
+export type PrivacyHelper = (accounts: Array<{ accountId: string; updatedAt: string }>) => Promise<ReadonlyArray<{ accountId?: unknown; status?: unknown }>>;
+export function createPrivacyHelperPort(helper: PrivacyHelper): PrivacyReportPort {
+  return {
+    async report(accounts) {
+      const send = accounts.filter((a) => reportable(a.accountId)).slice(0, MAX_ACCOUNTS_PER_REQUEST).map((a) => ({ accountId: a.accountId, updatedAt: a.updatedAt }));
+      if (send.length === 0) return { status: 'OK', accounts: [] };
+      try {
+        const res = await helper(send); const out: ReportedAccount[] = [];
+        for (const r of Array.isArray(res) ? res : []) if (typeof r.accountId === 'string' && (r.status === 'closed' || r.status === 'updated')) out.push({ accountId: r.accountId, status: r.status });
+        return { status: 'OK', accounts: out };
+      } catch { return { status: 'UNAVAILABLE' }; }
+    },
+  };
+}

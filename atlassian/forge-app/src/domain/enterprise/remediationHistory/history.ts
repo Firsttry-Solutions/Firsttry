@@ -14,6 +14,7 @@
  */
 import { NO_ACTOR, SYSTEM_JOB_ACTOR, parseActorRef, type ActorRef } from '../actorRef';
 import { commitmentOf, validateActorLink, type ActorLink } from '../actorLink';
+import { V1_LEGACY_VERDICT, histCtx, verifyBoundAttribution } from '../attributionMigration';
 import { HEX64, UTC_ISO_PATTERN, byteLength, canonicalJson, compileStrict, contentHashOf, parseUtcIso, sha256Hex } from '../canonical';
 import { PAYLOAD_VALIDATORS } from '../decisions/payloads';
 import { LIMITS } from '../decisions/constants';
@@ -213,9 +214,9 @@ export async function reconcileHistory(store: GovernanceStore, subject: HistoryS
   return t.status === 'COMMITTED' ? { status: 'APPENDED', appended: plan.appended, remaining: plan.remaining } : { status: 'CONFLICT', code: 'HISTORY_VERSION_CONFLICT', appended: 0, remaining: plan.appended + plan.remaining };
 }
 
-export type AttributionState = 'ATTRIBUTED' | 'ATTRIBUTION_ERASED' | 'ATTRIBUTION_MISMATCH' | 'ATTRIBUTION_LINK_MISSING' | 'NOT_PERSISTED' | 'NOT_RECORDED' | 'SYSTEM';
+export type AttributionState = 'ATTRIBUTED' | 'ATTRIBUTION_ERASED' | 'ATTRIBUTION_MISMATCH' | 'ATTRIBUTION_LINK_MISSING' | 'ATTRIBUTION_UNVERIFIED' | 'NOT_PERSISTED' | 'NOT_RECORDED' | 'SYSTEM';
 /**
- * Verify the attribution of one event SEPARATELY from the chain (the content hash excludes the actor). PROVES: the pseudonym on the record is the one the commitment in the hashed payload
+ * LEGACY (v1, unbound) structural check; production readers use verifyAttributionBound, which treats a v1-only link as UNVERIFIED. Verify the attribution of one event SEPARATELY from the chain (the content hash excludes the actor). PROVES: the pseudonym on the record is the one the commitment in the hashed payload
  * was made for (a swapped actor, or a swapped link, fails). DOES NOT PROVE: that the pseudonym is a particular person (the pseudonym derivation is the identity layer's), nor that the
  * server-side authority was sound; after erasure it proves nothing about the person, by design (ATTRIBUTION_ERASED).
  */
@@ -226,6 +227,30 @@ export function verifyAttribution(rec: GovernanceRecord, link: unknown): Attribu
   const l: ActorLink | null = link === null || link === undefined ? null : validateActorLink(link);
   if (!l) return link === null || link === undefined ? 'ATTRIBUTION_LINK_MISSING' : 'ATTRIBUTION_MISMATCH';
   return l.recordId === rec.recordId && l.actorRef === rec.actor.ref && commitmentOf(l) === p.attributionCommitment ? 'ATTRIBUTED' : 'ATTRIBUTION_MISMATCH';
+}
+
+/** R76 PRIV3 (C6.3): the BOUND attribution ports of a reader: the installation scope, the bound-link cell of a record, and the subject binding key (null = unavailable). */
+export interface BoundAttributionPort { readonly scopeDigest: string; getBound(recordId: string): Promise<unknown>; keyFor(actorRef: string): Promise<Uint8Array | null> }
+/**
+ * DUAL-READ verification. A BOUND link (mac over installation, record id, content hash, purpose) that verifies is the only way to ATTRIBUTED. An old v1 link without a bound link is read as
+ * ATTRIBUTION_UNVERIFIED (the pseudonym is structurally consistent but nothing binds it: never authority); a bound link that fails is UNVERIFIED / MISMATCH, never silently trusted by falling back to v1.
+ * Pending migration is therefore visible to a reader as UNVERIFIED, not as success.
+ */
+export async function verifyAttributionBound(rec: GovernanceRecord, v1Link: unknown, bound: BoundAttributionPort): Promise<AttributionState> {
+  const p = rec.payload as unknown as LinkEventPayload;
+  if (p.attribution !== 'ATTRIBUTED') return p.attribution;
+  if (rec.actor.kind !== 'PSEUDONYM') return 'ATTRIBUTION_ERASED';
+  const cell = await bound.getBound(rec.recordId);
+  if (cell !== null && cell !== undefined) {
+    const stored = cell as { actorRef?: unknown };
+    const key = typeof stored.actorRef === 'string' ? await bound.keyFor(stored.actorRef).catch(() => null) : null;
+    const vd = verifyBoundAttribution(histCtx(bound.scopeDigest, rec.recordId), rec.contentHash, p.attributionCommitment as string, cell, key);
+    if (vd.state === 'ATTRIBUTED') return rec.actor.ref === vd.actorRef ? 'ATTRIBUTED' : 'ATTRIBUTION_MISMATCH';   // the envelope actor must be the linked person
+    return vd.state === 'ATTRIBUTION_LINK_MISSING' ? 'ATTRIBUTION_UNVERIFIED' : vd.state;
+  }
+  if (v1Link === null || v1Link === undefined) return 'ATTRIBUTION_LINK_MISSING';
+  const l = validateActorLink(v1Link); if (!l) return 'ATTRIBUTION_MISMATCH';
+  return l.recordId === rec.recordId && l.actorRef === rec.actor.ref && commitmentOf(l) === p.attributionCommitment ? V1_LEGACY_VERDICT.state as 'ATTRIBUTION_UNVERIFIED' : 'ATTRIBUTION_MISMATCH';
 }
 
 export type HistoryState = 'ANCHORED' | 'PENDING' | 'FAILED' | 'INCOMPLETE';
@@ -243,10 +268,10 @@ export async function historyStatus(store: GovernanceStore, subjectId: string, l
 
 export interface HistoryEventView { eventId: string; sequence: number; event: LinkEventKind; issueId: string; eventAtUtc: string | null; anchoredAtUtc: string; authority: LinkEventPayload['authority']; policy: string | null; evidence: LinkEventPayload['evidence']; reviewItemId: string; attribution: AttributionState }
 /** The history in TRUE order: (actual event time, event id); an event of unknown time sorts last. Reconciliation time is never an event time. */
-export async function readHistory(store: GovernanceStore, subjectId: string, links: { get(recordId: string): Promise<unknown> }): Promise<{ status: 'OK'; expired: number; events: HistoryEventView[] } | { status: 'INVALID'; code: HistoryCode }> {
+export async function readHistory(store: GovernanceStore, subjectId: string, links: { get(recordId: string): Promise<unknown> }, bound?: BoundAttributionPort): Promise<{ status: 'OK'; expired: number; events: HistoryEventView[] } | { status: 'INVALID'; code: HistoryCode }> {
   const l = await loadHistory(store, subjectId); if (l.status === 'INVALID') return l;
   const events: HistoryEventView[] = [];
-  for (const r of l.history.records) { const p = r.payload as unknown as LinkEventPayload; events.push({ eventId: p.eventId, sequence: p.sequence, event: p.event, issueId: p.issueId, eventAtUtc: p.eventAtUtc, anchoredAtUtc: r.createdAtUtc, authority: p.authority, policy: p.policy, evidence: p.evidence, reviewItemId: p.reviewItemId, attribution: verifyAttribution(r, p.attribution === 'ATTRIBUTED' && r.actor.kind === 'PSEUDONYM' ? await links.get(r.recordId) : null) }); }
+  for (const r of l.history.records) { const p = r.payload as unknown as LinkEventPayload; events.push({ eventId: p.eventId, sequence: p.sequence, event: p.event, issueId: p.issueId, eventAtUtc: p.eventAtUtc, anchoredAtUtc: r.createdAtUtc, authority: p.authority, policy: p.policy, evidence: p.evidence, reviewItemId: p.reviewItemId, attribution: bound ? await verifyAttributionBound(r, p.attribution === 'ATTRIBUTED' && r.actor.kind === 'PSEUDONYM' ? await links.get(r.recordId) : null, bound) : verifyAttribution(r, p.attribution === 'ATTRIBUTED' && r.actor.kind === 'PSEUDONYM' ? await links.get(r.recordId) : null) }); }
   events.sort((a, b) => ((a.eventAtUtc ?? '￿') < (b.eventAtUtc ?? '￿') ? -1 : (a.eventAtUtc ?? '￿') > (b.eventAtUtc ?? '￿') ? 1 : a.eventId < b.eventId ? -1 : 1));
   return { status: 'OK', expired: l.history.expired, events };
 }

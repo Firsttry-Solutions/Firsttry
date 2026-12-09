@@ -43,6 +43,8 @@ export interface ErasurePorts {
   readonly bindingKeys?: BindingKeyStore;
   /** R76 AUDITLOG: the persisted audit trail: its attribution links are tombstoned (one non-identifying event) and its pending intents lose their actor. `tenantId` is the server-context installation. Absent: not covered, and the audit trail keeps its links. */
   readonly audit?: { readonly store: Pick<import('./auditStore').AuditStore, 'scrubAttribution' | 'attributionPopulation'>; readonly tenantId: string };
+  /** R76 PRIV3: installation scope digest (identityWiring); with bindingKeys it enables the attribution-binding migration in the maintenance step. */
+  readonly scopeDigest?: string;
   /** Random bytes (confirmation token, job id). */
   readonly random: (n: number) => Uint8Array;
   /** Pages processed per invocation and wall-clock budget (defaults 20 pages, 12 s). */
@@ -70,7 +72,7 @@ export function classStatesOf(rem: Counts | null, pendingMigrations: number): Cl
   const rows: ClassStateRow[] = [];
   for (const c of IDENTITY_RECORD_CLASSES) {
     if (c.erasure === 'BY_CONSTRUCTION' || !c.reported && c.erasure !== 'NOT_DETECTABLE') continue;
-    if (c.erasure === 'NOT_DETECTABLE') { if (c.id === 'REMEDIATION_OWNER_SLOT') rows.push({ classId: c.id, state: 'NOT_ASSESSED', remaining: null, complete: null }); continue; }
+    if (c.erasure === 'NOT_DETECTABLE') { if (c.reported) rows.push({ classId: c.id, state: 'NOT_ASSESSED', remaining: null, complete: null }); continue; }
     if (c.erasure === 'KEY_DELETE') continue;
     const id = c.id === 'CAMPAIGN_CREATION_FINGERPRINT_V1' ? 'CAMPAIGN_APPROVERS_V1' : c.id;
     const n = rem === null ? null : (rem.classes[id] ?? 0) + (c.id === 'ESCALATION_POLICY' || c.id === 'HUMAN_ESCALATION' ? 0 : 0);
@@ -82,7 +84,8 @@ export function classStatesOf(rem: Counts | null, pendingMigrations: number): Cl
 }
 export const NOT_COVERED: readonly string[] = Object.freeze([
   'Pseudonyms inside hashed campaign payloads are removed by an authorised, certified TRANSFORMATION of the record (the certificate, not the original signature, vouches for the new content). Where the transformation could not run (no signing key or attribution store) they are counted and reported, not erased. A free-text owner label (ownerSlot) cannot be recognised as a person and is not assessed.',
-  'Backups, replicas and soft-deleted copies kept by the Atlassian platform, and evidence packs or receipts you already downloaded.',
+  'Free text you typed (decision and exception justifications, rejection reasons, template names, owner labels) cannot be reliably recognised as personal data. It is not erased by this action: a pattern scan can FLAG likely e-mail addresses, account ids and @-mentions for your review, but text without such a shape, such as a name, is not detected. These fields are reported as NOT ASSESSED, never as clean.',
+  'Backups, replicas and soft-deleted copies kept by the Atlassian platform, and evidence packs, exports or receipts you already downloaded: copies you hold cannot be recalled by FirstTry.',
   'Audit events already emitted to external log sinks.',
 ]);
 

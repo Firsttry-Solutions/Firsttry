@@ -8,6 +8,9 @@ import { continueErasure, startClosureErasure, type ErasurePorts } from './ident
 import { closedAccounts, cycleMsFromHeader, dueForReport, type AccountRegister, type PrivacyReportPort } from './privacyReporting';
 import type { StepBody } from './systemGovernanceSteps';
 import type { ActorService } from './actors';
+import { runAttributionMigration } from './attributionMigrationService';
+import { createSlotLinkStore } from './attributionStore';
+import { erasureStatus } from './identityErasureService';
 
 export interface PrivacyStepPorts { readonly erasure: ErasurePorts; readonly reporting?: { readonly port: PrivacyReportPort; readonly register: AccountRegister; readonly actors: Pick<ActorService, 'deriveForErasure'>; readonly cursor?: { get(): Promise<string | null>; set(c: string | null): Promise<void> } } }
 
@@ -16,6 +19,15 @@ export async function privacyMaintenanceStep(p: PrivacyStepPorts): Promise<StepB
   const r = await continueErasure(p.erasure);
   if ('code' in r) { if (r.code !== 'NO_ERASURE_IN_PROGRESS') parts.push(`erasure=${r.code}`); }
   else parts.push(`erasure=${r.status}${r.outcome ? `:${r.outcome}` : ''}`);
+  // R76 PRIV3 (C6.3): bounded, resumable re-binding of the v1 remediation-history links. FREE_FLOOR (it only re-protects existing mappings). Pending is reported as pending, never as success.
+  const e = p.erasure;
+  if (e.bindingKeys && e.scopeDigest) {
+    try {
+      const m = await runAttributionMigration({ store: e.store, kv: e.kv as never, links: e.links, slots: createSlotLinkStore(e.kv as never), keys: e.bindingKeys, scopeDigest: e.scopeDigest, allowed: async () => { const s = await erasureStatus(e); return !('code' in s) && !s.open; } });
+      if (m.status === 'MIGRATION_PENDING') parts.push(`attributionMigration=MIGRATION_PENDING:${m.blocked ?? m.nextAction} migrated=${m.migrated}`);
+      else if (m.migrated > 0) parts.push(`attributionMigration=COMPLETE migrated=${m.migrated}`);
+    } catch { parts.push('attributionMigration=MIGRATION_PENDING:RESUME_MIGRATION'); }
+  }
   const rep = p.reporting;
   if (rep) {
     const now = p.erasure.clock.nowMs();
