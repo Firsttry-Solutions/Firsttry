@@ -25,8 +25,8 @@ Atlassian may use third-party subprocessors for Forge and Jira Cloud services. F
 **Authority**: Atlassian publishes the official list at:  
 🔗 [https://www.atlassian.com/legal/subprocessors](https://www.atlassian.com/legal/subprocessors) (pinned URL)
 
-**Content**: The subprocessor list includes (but is not limited to):
-- CDN providers (CloudFlare, Akamai, etc.)
+**Content**: Atlassian's list can include categories such as the following; consult Atlassian's list for the actual providers:
+- CDN providers
 - Logging and monitoring services
 - DDoS mitigation providers
 - Database and encryption key management services

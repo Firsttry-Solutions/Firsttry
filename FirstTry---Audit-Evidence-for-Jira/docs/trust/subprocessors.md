@@ -39,7 +39,7 @@ FirstTry App (Forge Runtime)
 FirstTry **does not use**:
 
 - ❌ Analytics providers (no Google Analytics, Mixpanel, Segment)
-- ❌ CDNs for customer data (no Cloudflare, Fastly)
+- ❌ CDNs for customer data (the app has no external egress)
 - ❌ External databases (no AWS RDS, MongoDB Atlas)
 - ❌ Logging services (no Datadog, Splunk, Sentry)
 - ❌ Support platforms (no Zendesk, Intercom)
@@ -98,10 +98,7 @@ Atlassian may use sub-subprocessors (e.g., AWS for infrastructure). For the comp
 
 - **Atlassian Subprocessor List:** https://www.atlassian.com/legal/sub-processors
 
-**Examples (as of 2026-03-04):**
-- Amazon Web Services (AWS) — Infrastructure
-- Cloudflare — CDN and DDoS protection
-- PagerDuty — Incident management
+FirstTry Solutions does not maintain a copy of this list and does not state which providers appear on it. Consult Atlassian's list for the current providers.
 
 **Note:** FirstTry does not control Atlassian's sub-subprocessors. Customers should review Atlassian's list directly.
 

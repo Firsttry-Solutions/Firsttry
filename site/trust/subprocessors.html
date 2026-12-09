@@ -232,6 +232,10 @@
 </tbody></table>
 <p>Customers use Atlassian Jira Cloud under their own agreements with Atlassian. Those agreements are separate from the Forge Data Processing Addendum, which is between FirstTry Solutions and Atlassian (<a href="https://developer.atlassian.com/platform/forge/resources/Forge-Data-Processing-Addendum.pdf">Forge DPA</a>).</p>
 <hr>
+<h2 id="cloudflare">Cloudflare<a href="#cloudflare" class="anchor-link" aria-label="Link to section: Cloudflare">&#182;</a></h2>
+<p>Cloudflare is not a FirstTry Solutions sub-processor of customer data. In release 3.0.0 (source 4628a279) and in the unreleased candidate 8c (02274e04) the app manifest declares no external (egress) permissions, and the app source contains no Cloudflare, R2 or S3 endpoint. The public documentation site is served from GitHub Pages, not from Cloudflare, and holds no customer data. Atlassian&#39;s own sub-processors are listed by Atlassian only; FirstTry Solutions does not state which providers appear on that list.</p>
+<p>Separately, the repository contains an optional benchmark-archive uploader for the author&#39;s own performance benchmark files that can target an S3-compatible bucket, including Cloudflare R2. It is not part of the Forge app and receives no data from the app or from customers.</p>
+<hr>
 <h2 id="atlassian-39-s-own-sub-processors">Atlassian&#39;s own sub-processors<a href="#atlassian-39-s-own-sub-processors" class="anchor-link" aria-label="Link to section: Atlassian&#39;s own sub-processors">&#182;</a></h2>
 <p>Atlassian publishes its list of sub-processors at <a href="https://www.atlassian.com/legal/sub-processors">https://www.atlassian.com/legal/sub-processors</a>. FirstTry Solutions does not control that list and does not keep a separate copy. Under section 1.9 of the Forge Data Processing Addendum, Atlassian must bind each sub-processor by written agreement and remains liable to FirstTry Solutions if a sub-processor fails to meet its data protection obligations.</p>
 <hr>
