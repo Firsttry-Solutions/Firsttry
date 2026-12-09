@@ -41,5 +41,8 @@ export function provisionedFingerprint(env: Readonly<Record<string, string | und
   const e = env as Record<string, string | undefined>; const seed = e[SIGNING_SEED_VAR] as string; const g = e[SIGNING_SEED_GENERATION_VAR];
   const gen = g === undefined || g === '' ? 1 : /^\d{1,2}$/.test(g) ? Number(g) : 0;
   if (!/^[0-9a-f]{64}$/.test(seed) || gen < 1 || gen > SECRET_GENERATIONS.RECEIPT_SIGNING) return null;
-  try { return signingKeyInfo(seed, gen).fingerprint; } catch { return null; }
+  try { return signingKeyInfo(seed, gen).fingerprint; } catch {
+    // AUDIT-ALLOW: a seed whose key cannot be derived has no usable fingerprint; the receipt key store then reports RECEIPT_KEY_UNAVAILABLE and the export is the explicit UNSIGNED format 6
+    return null;
+  }
 }

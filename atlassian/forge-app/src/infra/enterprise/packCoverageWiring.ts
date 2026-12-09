@@ -170,7 +170,8 @@ export function createSigningKeyAdmin(w: PackCoverageWiring): SigningKeyAdmin {
         if (!e) return { ok: false, code: 'UNKNOWN_KEY' };
         if (e.environment !== 'staging') return { ok: false, code: 'KEY_NOT_STAGING' };
         if (!confirmsFingerprint(i.confirmFingerprint, e.fingerprint)) return { ok: false, code: 'FINGERPRINT_MISMATCH' };
-        const keys = w.secrets ? createReceiptKeyStore(w.secrets, w.random) : null; const active = keys ? await keys.info().catch(() => null) : null;
+        const keys = w.secrets ? createReceiptKeyStore(w.secrets, w.random) : null; let active: Awaited<ReturnType<NonNullable<typeof keys>['info']>> | null = null;
+        if (keys) { try { active = await keys.info(); } catch { return { ok: false, code: 'KEY_STORE_UNAVAILABLE' }; } }   // fail closed: an unreadable key store cannot prove the key is not the active signer
         if (active && active.keyId === e.keyId && e.revokedAtUtc === null) return { ok: false, code: 'ACTIVE_KEY_ROTATE_FIRST' };   // revoking the key that still signs would make every new export fail verification
         if (e.revokedAtUtc !== null && (!i.strict || e.revocationStrict)) return { ok: true, value: { status: 'ALREADY_REVOKED', keyId: e.keyId, revokedAtUtc: e.revokedAtUtc, strict: e.revocationStrict } };
         const at = new Date(w.nowMs()).toISOString();

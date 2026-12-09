@@ -96,6 +96,10 @@
   {
    "file": "src/infra/enterprise/policyUpgradeService.ts",
    "reason": "a malformed stored decision cell is not a decision record; the same null is returned for an invalid or mismatching record (no decision found)"
+  },
+  {
+   "file": "src/infra/enterprise/provisionedSigningSeed.ts",
+   "reason": "a seed whose key cannot be derived has no usable fingerprint; the receipt key store then reports RECEIPT_KEY_UNAVAILABLE and the export is the explicit UNSIGNED format 6"
   }
  ]
 }
