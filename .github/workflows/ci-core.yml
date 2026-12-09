@@ -103,6 +103,9 @@ jobs:
 
       - name: Run tests (forge-app)
         working-directory: atlassian/forge-app
+        env:
+          # R77 C8: the UI bundle was built by the cold-install proof above; a missing bundle must FAIL dist-content tests, never skip or pass vacuously.
+          FT_REQUIRE_DIST: '1'
         run: |
           set -euo pipefail
           npm test

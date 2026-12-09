@@ -16,4 +16,11 @@ describe('CI Core workflow', () => {
     expect(steps.some((s) => (s as any)['continue-on-error'] === true)).toBe(false);
     expect(pkg.scripts.test).toMatch(/vitest/);
   });
+  it('R77 C8: the test step requires the built UI bundle (FT_REQUIRE_DIST=1), after the cold-install proof that builds it', () => {
+    const names = steps.map((s) => s.name ?? '');
+    const t = steps.findIndex((s) => /^Run tests \(forge-app\)/.test(s.name ?? ''));
+    expect(t).toBeGreaterThan(-1);
+    expect((steps[t] as any).env?.FT_REQUIRE_DIST).toBe('1');
+    expect(names.findIndex((n) => /cold-install proof/.test(n))).toBeLessThan(t);
+  });
 });
