@@ -25,6 +25,9 @@ import { DECISION_OUTCOMES as CAMPAIGN_OUTCOMES } from '../../domain/enterprise/
 import type { CampaignSignoffPort, EvidenceObservation, GovernanceStore, OutcomeEvidencePort, ReviewItemPort, ReviewItemView } from '../../domain/enterprise/decisions';
 import { decisionState, loadLedger, currentDecision, payloadOf, type DecisionPayload } from '../../domain/enterprise/decisions';
 import { compareFindings, MAX_FINDING_KEYS } from '../../resolvers/findingLifecycle';
+import { resolveAssignee, type AttributionPort } from '../../domain/enterprise/campaigns/attributionView';
+import { ERASED_ACTOR_REF } from '../../domain/enterprise/roleAssignments';
+import type { AssigneeRef } from '../../domain/enterprise/campaigns/types';
 
 /** The read side of Lane 3A's CampaignKv (its Forge adapter is Integration C's). */
 export interface CampaignRecordReader {
@@ -41,6 +44,19 @@ export const PRODUCT_SNAPSHOT_SCHEMA = 'ecl.snapshot@1';
 const DAY_MS = 86_400_000;
 const SIGNOFF_ITEM_BUDGET = 1000;
 const fail = (code: string): never => { throw new Error(code); };
+/** Typed reason / code when a keyed (v2) assignee cannot be resolved because the attribution port is absent or failing. NEVER treated as "no assignee" or as a legacy value. */
+export const ASSIGNEE_ATTRIBUTION_UNAVAILABLE = 'ASSIGNEE_ATTRIBUTION_UNAVAILABLE';
+
+/**
+ * The item's assignee as the decision contract needs it. Legacy plain ACTOR / ROLE_SLOT records resolve without the port; a keyed ACTOR_COMMITTED one resolves ONLY through
+ * the installation's attribution port (verified slot link). Unverifiable / erased / replayed links resolve to the ERASED sentinel (matches nobody). A committed assignee with
+ * no usable port is UNAVAILABLE: explicit, no fallback to any legacy interpretation.
+ */
+async function resolveItemAssignee(item: GovernanceRecord, port: AttributionPort | null | undefined): Promise<{ status: 'OK'; assignee: AssigneeRef | null } | { status: 'UNAVAILABLE' }> {
+  const a = itemPayloadOf(item).assignment?.assignee as { kind: string } | undefined;
+  if (a && a.kind === 'ACTOR_COMMITTED' && !port) return { status: 'UNAVAILABLE' };
+  try { return { status: 'OK', assignee: await resolveAssignee(item, port ?? null) }; } catch { return { status: 'UNAVAILABLE' }; }
+}
 
 function parseJson(text: string, code: string): unknown {
   try { return JSON.parse(text); } catch (e) { if (e instanceof SyntaxError) return fail(code); throw e; }
@@ -64,6 +80,8 @@ export const loadItemRecord = (r: CampaignRecordReader, rootId: string) => readR
 export interface ReviewItemPortOptions {
   /** When set (recordDecision only), the item is REVIEWABLE only if this actor is the item's ACTOR assignee. A ROLE_SLOT assignee never matches (no persisted role assignment exists). */
   readonly enforceAssignee?: ActorRef;
+  /** The installation's attribution port (resolves keyed ACTOR_COMMITTED assignees). Absent or null: keyed assignees are UNAVAILABLE (typed), never legacy. */
+  readonly attribution?: AttributionPort | null;
 }
 export { findingIdOfItem } from '../../domain/enterprise/campaigns/priorityIndex';
 import { findingIdOfItem } from '../../domain/enterprise/campaigns/priorityIndex';
@@ -84,8 +102,12 @@ export function createReviewItemPort(reader: CampaignRecordReader, opts: ReviewI
       if (t.ok === false) reasons.push(t.code);
       if (ip.projectId === null) reasons.push('ITEM_HAS_NO_PROJECT_IDENTITY');
       if (opts.enforceAssignee) {
-        const a = ip.assignment?.assignee;
-        if (!(a && a.kind === 'ACTOR' && opts.enforceAssignee.kind === 'PSEUDONYM' && a.ref === opts.enforceAssignee.ref)) reasons.push('REVIEWER_NOT_ASSIGNED');
+        const r = await resolveItemAssignee(item, opts.attribution);
+        if (r.status === 'UNAVAILABLE') reasons.push(ASSIGNEE_ATTRIBUTION_UNAVAILABLE);
+        else {
+          const a = r.assignee;
+          if (!(a && a.kind === 'ACTOR' && a.ref !== ERASED_ACTOR_REF && opts.enforceAssignee.kind === 'PSEUDONYM' && a.ref === opts.enforceAssignee.ref)) reasons.push('REVIEWER_NOT_ASSIGNED');
+        }
       }
       return {
         reviewItemId, campaignId: cp.rootRecordId, state: reasons.length === 0 ? 'REVIEWABLE' : 'NOT_REVIEWABLE', notReviewableReasons: [...new Set(reasons)].sort(),
@@ -132,7 +154,7 @@ export async function nextItemIds(reader: CampaignRecordReader, cursor: string |
 
 // ---- CampaignSignoffPort ----------------------------------------------------------------------------------------------------------------------------
 
-export function createCampaignSignoffPort(reader: CampaignRecordReader, store: GovernanceStore): CampaignSignoffPort {
+export function createCampaignSignoffPort(reader: CampaignRecordReader, store: GovernanceStore, attribution?: AttributionPort | null): CampaignSignoffPort {
   return {
     async getCampaignSignoff(campaignId: string) {
       if (typeof campaignId !== 'string' || !/^cmp_[0-9a-f]{32}$/.test(campaignId)) return null;
@@ -143,8 +165,10 @@ export function createCampaignSignoffPort(reader: CampaignRecordReader, store: G
       const actors = new Map<string, ActorRef>();
       for (const id of cp.itemRecordIds) {
         const item = await loadItemRecord(reader, id);
-        const a = item ? itemPayloadOf(item).assignment?.assignee : null;
-        if (a && a.kind === 'ACTOR') { const p = parseActorRef({ kind: 'PSEUDONYM', ref: a.ref }); if (p.ok) actors.set(a.ref, p.value); }
+        const r = item ? await resolveItemAssignee(item, attribution) : null;
+        if (r && r.status === 'UNAVAILABLE') return { campaignId, recordId: cp.rootRecordId, contentHash: rec.contentHash, state: 'NOT_OPEN', reviewerActors: [], attributionUnavailable: true };
+        const a = r && r.status === 'OK' ? r.assignee : null;
+        if (a && a.kind === 'ACTOR' && a.ref !== ERASED_ACTOR_REF) { const p = parseActorRef({ kind: 'PSEUDONYM', ref: a.ref }); if (p.ok) actors.set(a.ref, p.value); }
         const l = await loadLedger(store, { kind: 'ITEM', id });
         if (l.status === 'INVALID') return fail(`SIGNOFF_LEDGER_${l.code}`);
         for (const r of l.ledger.records) if (r.kind === 'DECISION' && r.actor.kind === 'PSEUDONYM') actors.set(r.actor.ref as string, r.actor);

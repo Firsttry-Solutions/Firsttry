@@ -32,6 +32,8 @@ export interface CampaignSignoffView {
   readonly state: 'OPEN_FOR_SIGNOFF' | 'NOT_OPEN';
   /** Every actor who reviewed items in the campaign. The approver must not be one of them. */
   readonly reviewerActors: readonly ActorRef[];
+  /** True when a keyed assignee could not be resolved (attribution port unavailable): the contributor set is NOT known, so no approval may be decided on it. */
+  readonly attributionUnavailable?: boolean;
 }
 export interface CampaignSignoffPort { getCampaignSignoff(campaignId: string): Promise<CampaignSignoffView | null> }
 

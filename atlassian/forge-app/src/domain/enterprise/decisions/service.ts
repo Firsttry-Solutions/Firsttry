@@ -185,6 +185,7 @@ export class DecisionService {
         } else {
           const view = await this.d.campaigns.getCampaignSignoff(subjectId);
           if (!view) return { ok: false, code: 'CAMPAIGN_NOT_FOUND' };
+          if (view.attributionUnavailable === true) return { ok: false, code: 'ASSIGNEE_ATTRIBUTION_UNAVAILABLE' };
           if (view.campaignId !== subjectId || view.recordId !== subjectId || view.contentHash !== targetContentHash || targetRecordId !== subjectId) return { ok: false, code: 'TARGET_HASH_MISMATCH' };
           if (view.state !== 'OPEN_FOR_SIGNOFF' && outcome === 'APPROVED') return { ok: false, code: 'CAMPAIGN_NOT_OPEN_FOR_SIGNOFF' };
           contributors = view.reviewerActors;
