@@ -71,6 +71,8 @@ export interface EnterpriseDeps {
   readonly packCoverage?: (installationId: string | null, scope: import('../../domain/enterprise/reporting/packCoverage').ScopeDeclaration) => import('../../infra/enterprise/exportSource').PackCoverageDeps | undefined;
   /** R76H: public signing-key view for an administrator (key id, fingerprint, environment, public key history); creates nothing, returns no secret. */
   readonly signingKeys?: () => Promise<import('../../infra/enterprise/packCoverageWiring').SigningKeyView>;
+  /** R77 B17: staging-only key lifecycle (revoke a recorded key, rotate an app-generated key); no secret is returned. Absent: the key is not manageable in this deployment. */
+  readonly signingKeyAdmin?: import('../../infra/enterprise/packCoverageWiring').SigningKeyAdmin;
   readonly clock: Clock;
   /** Provides the keyed-hash sealer for AuthContext sealing; called ONCE per invocation (a fresh per-invocation key); the secret stays behind this provider. */
   readonly sealer: () => AuthSealer;

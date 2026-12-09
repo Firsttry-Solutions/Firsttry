@@ -383,10 +383,10 @@
       },
       {
         "name": "signing-keys",
-        "keyCount": 1
+        "keyCount": 2
       }
     ],
-    "enterpriseKeyCount": 123,
+    "enterpriseKeyCount": 124,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -545,6 +545,7 @@
       "ft_listPolicyVersions_v1",
       "ft_listRemediation_v1",
       "ft_listRoles_v1",
+      "ft_manageSigningKey_v1",
       "ft_planChange_v1",
       "ft_privacyEraseConfirm_v1",
       "ft_privacyEraseContinue_v1",

@@ -1858,7 +1858,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   art.appendChild(artStatus);
   container.appendChild(art);
 
-  // Signing keys (R76H): READ ONLY view of the key that signs exports (public data from ft_getSigningKeys_v1; handlers: governance/signingKeys.ts). No key is created, rotated or revoked here.
+  // Signing keys (R76H): READ ONLY view of the key that signs exports (public data from ft_getSigningKeys_v1; handlers: governance/signingKeys.ts). Viewing never changes a key; the staging-only rotate / revoke controls call ft_manageSigningKey_v1.
   const sgk = document.createElement("details");
   sgk.className = "l0-signing-keys";
   sgk.style.cssText = "margin-top:16px;font-size:13px;";
@@ -1873,6 +1873,38 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   const sgkBtn = document.createElement("button");
   sgkBtn.type = "button"; sgkBtn.id = "ft-sgk-refresh-btn"; sgkBtn.textContent = "Refresh";
   sgk.appendChild(sgkBtn);
+  // R77: public key history in the offline verifiers' --key-history format (read only text; copy and save as key-history.json).
+  const sgkExp = document.createElement("details");
+  sgkExp.id = "ft-sgk-export-wrap";
+  const sgkExpSum = document.createElement("summary"); sgkExpSum.textContent = "Key history for offline verification";
+  sgkExp.appendChild(sgkExpSum);
+  const sgkExpNote = document.createElement("p"); sgkExpNote.textContent = "Public data only. Save as key-history.json and pass it to the offline verifiers with --key-history so packs signed before a rotation or revocation are judged correctly.";
+  sgkExp.appendChild(sgkExpNote);
+  const sgkExpText = document.createElement("textarea"); sgkExpText.id = "ft-sgk-export"; sgkExpText.readOnly = true; sgkExpText.rows = 8; sgkExpText.style.cssText = "width:100%;font-family:monospace;font-size:12px;";
+  sgkExpText.setAttribute("aria-label", "Key history JSON");
+  sgkExp.appendChild(sgkExpText);
+  sgk.appendChild(sgkExp);
+  // R77 B17: staging-key lifecycle controls (shown by governance/signingKeys.ts only for a staging key; typed fingerprint confirmation; handlers there).
+  const sgkManage = document.createElement("div");
+  sgkManage.id = "ft-sgk-manage"; sgkManage.hidden = true; sgkManage.style.cssText = "margin-top:12px;";
+  const sgkManageHead = document.createElement("strong");
+  sgkManageHead.textContent = "Rotate or revoke a staging key";
+  sgkManage.appendChild(sgkManageHead);
+  const sgkManageNote = document.createElement("p");
+  sgkManageNote.id = "ft-sgk-manage-note";
+  sgkManage.appendChild(sgkManageNote);
+  const sgkField = (id: string, label: string, el: HTMLElement) => { const l = document.createElement("label"); l.htmlFor = id; l.textContent = label + " "; el.id = id; const d = document.createElement("div"); d.appendChild(l); d.appendChild(el); sgkManage.appendChild(d); };
+  sgkField("ft-sgk-revoke-key", "Retired key to revoke", document.createElement("select"));
+  const sgkReason = document.createElement("input"); sgkReason.type = "text"; sgkReason.maxLength = 200;
+  sgkField("ft-sgk-revoke-reason", "Reason (kept in the key history)", sgkReason);
+  const sgkStrict = document.createElement("input"); sgkStrict.type = "checkbox";
+  sgkField("ft-sgk-revoke-strict", "Key was compromised: fail every document it ever signed", sgkStrict);
+  const sgkConfirm = document.createElement("input"); sgkConfirm.type = "text"; sgkConfirm.maxLength = 80; sgkConfirm.autocomplete = "off";
+  sgkField("ft-sgk-confirm", "Type the first 16 or more characters of the fingerprint of the key you are changing", sgkConfirm);
+  const sgkRevokeBtn = document.createElement("button"); sgkRevokeBtn.type = "button"; sgkRevokeBtn.id = "ft-sgk-revoke-btn"; sgkRevokeBtn.textContent = "Revoke selected key";
+  const sgkRotateBtn = document.createElement("button"); sgkRotateBtn.type = "button"; sgkRotateBtn.id = "ft-sgk-rotate-btn"; sgkRotateBtn.textContent = "Rotate active key";
+  sgkManage.appendChild(sgkRevokeBtn); sgkManage.appendChild(sgkRotateBtn);
+  sgk.appendChild(sgkManage);
   const sgkStatus = document.createElement("p");
   sgkStatus.id = "ft-sgk-status";
   sgkStatus.setAttribute("role", "status");
