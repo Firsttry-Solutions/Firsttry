@@ -129,6 +129,11 @@ export const DATA_ELEMENTS: readonly DataElement[] = Object.freeze([
     keyFamilies: ['AUDIT_RECORD' as KeyFamilyId], storedWhere: 'KVS family AUDIT_RECORD (ft:gov:v1:arec:): day shards d:<date> and one coverage watermark w.',
     retention: 'Storage TTL equal to the customer audit retention setting (at most 365 days, audit-period class); at most 5000 entries per day shard. Jira own retention of the audit log is not verified here.', deletion: DELETE_ALL + ' Identity erasure does NOT reach this family in this release (stated): only the TTL and delete-all remove the pseudonyms.',
     export: 'Not exported in this release.', whoCanRead: 'Jira administrators of the installation, through the change attribution view.', visibility: 'ADMINISTRATOR', leavesForge: 'Never.' }),
+  el({ id: 'DE-24', element: 'Extended inventory datasets (R77; flag ENTERPRISE_EXTENDED_DATASETS, default OFF; nothing is written while off)', description: 'One result per dataset (workflows, workflow schemes, issue type schemes, screens, screen schemes, field contexts, notification schemes, licence and application-role counts, group member counts, audit-log counts per day and category): object ids, names, small counts, coverage state and reason. Person data in the Jira responses (last-modified user, notification recipients, group members, audit authors) is dropped at normalisation and never stored.',
+    personalData: 'NOT_PERSONAL', classification: 'MCB', condition: 'Written only when the owner has approved the extended read scopes AND the administrator enabled the flag; a missing scope stores a NOT_PERMITTED state and no data. Object names that look like an account id or e-mail address are refused.',
+    keyFamilies: ['EXTENDED_DATASET' as KeyFamilyId], storedWhere: 'KVS family EXTENDED_DATASET (ft:gov:v1:xds:<dataset id>), one record per dataset.',
+    retention: 'Raw class (90 days) through the storage TTL; replaced by the next collection. Removed by delete-all.', deletion: DELETE_ALL,
+    export: 'Not exported in this release.', whoCanRead: 'Jira administrators of the installation.', visibility: 'ADMINISTRATOR', leavesForge: 'Never.' }),
 ]);
 
 export const dataElementById = (id: string): DataElement | null => DATA_ELEMENTS.find((e) => e.id === id) ?? null;

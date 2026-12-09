@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { collectAuditRecords, readAttribution, watermarkKey, dayKey, AUDIT_RECORD_FLAG, OVERLAP_MS, MAX_PAGES, PAGE_SIZE } from '../../../src/infra/enterprise/auditRecordSource';
 import { attributionFor, MAX_ATTRIBUTION_ENTRIES } from '../../../src/domain/enterprise/changeAttribution';
+import { derivePseudonym } from '../../../src/domain/enterprise/actorRef';
 import { KEY_FAMILIES } from '../../../src/domain/enterprise/storageKeys';
 import { MemKv, hmac, port, resp } from '../../support/r77/fakes';
 
@@ -9,7 +10,7 @@ const NOW = Date.UTC(2026, 11, 9, 12, 0, 0);
 const ON = { [AUDIT_RECORD_FLAG]: 'true' };
 const SCOPES = ['read:audit-log:jira', 'read:user:jira'];
 const rec = (id: number, o: Record<string, unknown> = {}) => ({ id, summary: 'User added to group', category: 'group management', eventSource: 'Jira Internal Directory', created: '2026-12-08T10:15:00.000+0000', authorKey: 'administrator', authorAccountId: '5ab8f18d741e9c2c7e9d4538', remoteAddress: '203.0.113.7', description: 'Optional description', objectItem: { id: 'u1', name: 'Carol Customer', typeName: 'USER', parentName: 'Jira Internal Directory' }, associatedItems: [{ id: 'jira-software-users', name: 'jira-software-users', typeName: 'GROUP' }], changedValues: [{ fieldName: 'email', changedFrom: 'user@atlassian.com', changedTo: 'newuser@atlassian.com' }], ...o });
-const env = (extra: object = {}) => ({ env: ON, grantedScopes: SCOPES, nowMs: NOW, hmac: hmac(), retentionTtlDays: 365, ...extra });
+const env = (extra: object = {}) => ({ env: ON, grantedScopes: SCOPES, nowMs: NOW, deriveActor: (id: string) => derivePseudonym(id, hmac()), retentionTtlDays: 365, ...extra });
 const body = (records: unknown[], total = records.length) => ({ limit: PAGE_SIZE, offset: 0, total, records });
 
 describe('registration and gate', () => {
@@ -48,7 +49,7 @@ describe('collection, minimisation, DTO', () => {
     expect(o.attribution.entries.map((e) => e.summary)).toEqual(['REDACTED', 'REDACTED']);
   });
   it('the same account gets the same pseudonym, different installations (keys) get different ones', async () => {
-    const mk = async (secret: string) => (await collectAuditRecords(new MemKv(), port(() => resp(200, body([rec(1)]))), env({ hmac: hmac(secret) }))).attribution.entries[0].actor;
+    const mk = async (secret: string) => (await collectAuditRecords(new MemKv(), port(() => resp(200, body([rec(1)]))), env({ deriveActor: (id: string) => derivePseudonym(id, hmac(secret)) }))).attribution.entries[0].actor;
     const a1 = await mk('A'), a2 = await mk('A'), b = await mk('B'); expect(a1).toEqual(a2); expect(a1).not.toEqual(b);
   });
   it('an absent or invalid author is NONE, not a guess', async () => {
@@ -112,7 +113,7 @@ describe('hostile', () => {
     expect(o.attribution.eventsSeen).toBe(300); expect(o.attribution.entries).toHaveLength(MAX_ATTRIBUTION_ENTRIES); expect(o.attribution.entriesTruncated).toBe(true);
   });
   it('installation isolation: separate stores and keys never share records or pseudonyms', async () => {
-    const a = new MemKv(), b = new MemKv(); await collectAuditRecords(a, port(() => resp(200, body([rec(1)]))), env({ hmac: hmac('A') })); await collectAuditRecords(b, port(() => resp(200, body([rec(2, { category: 'permissions' })]))), env({ hmac: hmac('B') }));
+    const a = new MemKv(), b = new MemKv(); await collectAuditRecords(a, port(() => resp(200, body([rec(1)]))), env({ deriveActor: (id: string) => derivePseudonym(id, hmac('A')) })); await collectAuditRecords(b, port(() => resp(200, body([rec(2, { category: 'permissions' })]))), env({ deriveActor: (id: string) => derivePseudonym(id, hmac('B')) }));
     const ra = await readAttribution(a, NOW), rb = await readAttribution(b, NOW); expect(ra.entries.map((e) => e.recordId)).toEqual(['1']); expect(rb.entries.map((e) => e.recordId)).toEqual(['2']);
     expect(await b.get(dayKey('2026-12-08'))).toMatchObject({ entries: [{ recordId: '2' }] });
   });

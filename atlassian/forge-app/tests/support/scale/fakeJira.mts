@@ -79,6 +79,8 @@ export class FakeJira {
   private readonly perSecond = new Map<string, number>();
 
   /** R68 inventory: the field catalogue served by /field/search and /field/search/trashed (empty unless a test sets it). `failAfterPages` makes the field listing answer 500 after that many pages. */
+  /** R77: the extended read endpoints (scopes absent from the shipped manifest). `scopeGranted` false = 403 like Jira without the scope; lists keyed by route label. */
+  extended: { scopeGranted: boolean; lists: Record<string, unknown[]>; groupTotals: Record<string, number>; auditRecords: unknown[]; roles: unknown[]; calls: string[] } = { scopeGranted: false, lists: {}, groupTotals: {}, auditRecords: [], roles: [], calls: [] };
   fieldData: { filters: unknown[]; dashboards: unknown[]; groups: unknown[]; issueTypes: unknown[]; fields: unknown[]; trashed: unknown[]; failAfterPages: number | null; pagesServed: number; rateLimitAfterPages: number | null } = { filters: [], dashboards: [], groups: [], issueTypes: [], fields: [], trashed: [], failAfterPages: null, pagesServed: 0, rateLimitAfterPages: null };
   private current: SyntheticTenant;
   constructor(private readonly ctx: HarnessContext, tenant: SyntheticTenant, opts: FakeJiraOptions = {}) {
@@ -149,6 +151,22 @@ export class FakeJira {
         return { status: 200, body: { startAt, maxResults: max, total: list.length, isLast: startAt + values.length >= list.length, values } };
       } };
     }
+    const EXT: Array<[RegExp, string]> = [[/^\/rest\/api\/3\/workflows\/search$/, 'workflows'], [/^\/rest\/api\/3\/workflowscheme$/, 'workflowSchemes'], [/^\/rest\/api\/3\/issuetypescheme$/, 'issueTypeSchemes'], [/^\/rest\/api\/3\/screens$/, 'screens'], [/^\/rest\/api\/3\/screenscheme$/, 'screenSchemes'], [/^\/rest\/api\/3\/notificationscheme$/, 'notificationSchemes']];
+    for (const [re, key] of EXT) if (re.test(p)) return { label: 'ext/' + key, latencyKey: 'groups', run: () => {
+      this.extended.calls.push(path); if (identity !== 'user' || !this.extended.scopeGranted) return { status: 403, body: {} };
+      const list = this.extended.lists[key] ?? []; const startAt = Number(q.get('startAt') ?? 0), max = Math.min(Number(q.get('maxResults') ?? 50), 100); const values = list.slice(startAt, startAt + max);
+      return { status: 200, body: { startAt, maxResults: max, total: list.length, isLast: startAt + values.length >= list.length, values } };
+    } };
+    if ((m = p.match(/^\/rest\/api\/3\/field\/([^/]+)\/context$/))) return { label: 'ext/fieldContexts', latencyKey: 'groups', run: () => {
+      this.extended.calls.push(path); if (identity !== 'user' || !this.extended.scopeGranted) return { status: 403, body: {} };
+      const list = this.extended.lists['fieldContexts:' + m![1]] ?? []; return { status: 200, body: { startAt: 0, maxResults: 50, total: list.length, isLast: true, values: list } };
+    } };
+    if (p === '/rest/api/3/applicationrole') return { label: 'ext/applicationrole', latencyKey: 'groups', run: () => { this.extended.calls.push(path); return identity !== 'user' || !this.extended.scopeGranted ? { status: 403, body: {} } : { status: 200, body: this.extended.roles }; } };
+    if (p === '/rest/api/3/group/member') return { label: 'ext/group/member', latencyKey: 'groups', run: () => { this.extended.calls.push(path); const g = String(q.get('groupId') ?? ''); return identity !== 'user' || !this.extended.scopeGranted ? { status: 403, body: {} } : g in this.extended.groupTotals ? { status: 200, body: { startAt: 0, maxResults: 1, total: this.extended.groupTotals[g], isLast: false, values: [{ accountId: 'SYN_member', displayName: 'Member Name', emailAddress: 'm@example.com' }] } } : { status: 404, body: {} }; } };
+    if (p === '/rest/api/3/auditing/record') return { label: 'ext/auditing', latencyKey: 'groups', run: () => {
+      this.extended.calls.push(path); if (identity !== 'user' || !this.extended.scopeGranted) return { status: 403, body: {} };
+      const off = Number(q.get('offset') ?? 0), lim = Math.min(Number(q.get('limit') ?? 1000), 1000); return { status: 200, body: { offset: off, limit: lim, total: this.extended.auditRecords.length, records: this.extended.auditRecords.slice(off, off + lim) } };
+    } };
     if (p === '/rest/api/3/project/search') {
       return { label: 'project/search', latencyKey: 'projects', run: () => {
         const startAt = Number(q.get('startAt') ?? 0), max = Math.min(Number(q.get('maxResults') ?? 50), 100);

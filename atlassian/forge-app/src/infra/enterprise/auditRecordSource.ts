@@ -1,13 +1,13 @@
 /**
  * Jira audit-record source (R77, flag ENTERPRISE_AUDIT_RECORD_SOURCE, default OFF). Reads GET /rest/api/3/auditing/record through an injected read-only port; NOT wired to any resolver, scheduler
  * or consumer. Requires read:audit-log:jira + read:user:jira (or the classic manage:jira-configuration, rejected by policy) at runtime: scope missing or 401/403 means NOT_PERMITTED, never an empty list.
- * Minimisation: author account ids become pseudonyms (derivePseudonym) and are not stored in the clear; authorKey, remoteAddress, objectItem names, associatedItems, changedValues and the description
+ * Minimisation: author account ids become pseudonyms through the injected deriveActor (the app's actor derivation, which yields NONE while identity persistence is not consented) and are not stored in the clear; authorKey, remoteAddress, objectItem names, associatedItems, changedValues and the description
  * are DROPPED. Storage: family AUDIT_RECORD, day shards plus one watermark, TTL = the customer's audit retention (<= 365 days). Incremental: the watermark advances only after a COMPLETE read and the next
  * read starts OVERLAP before it; records are deduplicated by Jira record id, so a replay or an overlap never duplicates.
  */
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { HttpResponseLike } from '../../domain/enterprise/collection/quotaGovernor';
-import { NO_ACTOR, containsDirectIdentifier, derivePseudonym, type ActorHmac, type ActorRef } from '../../domain/enterprise/actorRef';
+import { NO_ACTOR, containsDirectIdentifier, type ActorRef } from '../../domain/enterprise/actorRef';
 import { buildChangeAttribution, emptyAttribution, type AttributionEntry, type ChangeAttribution } from '../../domain/enterprise/changeAttribution';
 import { AUDIT_TTL_MAX_DAYS } from '../../domain/enterprise/auditRetention';
 import { auditRecordDayKey, auditRecordWatermarkKey } from '../../domain/enterprise/storageKeys';
@@ -17,20 +17,20 @@ export const AUDIT_RECORD_SCOPES = Object.freeze(['read:audit-log:jira', 'read:u
 export const CLASSIC_AUDIT_SCOPE = 'manage:jira-configuration';
 export const PAGE_SIZE = 100, MAX_PAGES = 20, OVERLAP_MS = 10 * 60_000, INITIAL_WINDOW_DAYS = 30, MAX_ENTRIES_STORED = 5000, DAY_MS = 86_400_000;
 export interface AuditReadPort { get(path: string): Promise<HttpResponseLike> }
-export interface AuditSourceContext { env: Readonly<Record<string, string | undefined>>; grantedScopes: readonly string[] | null; nowMs: number; hmac: ActorHmac; retentionTtlDays: number; outOfTime?: () => boolean }
+export interface AuditSourceContext { env: Readonly<Record<string, string | undefined>>; grantedScopes: readonly string[] | null; nowMs: number; deriveActor: (accountId: string) => ActorRef; retentionTtlDays: number; outOfTime?: () => boolean }
 export interface Watermark { readonly schema: 1; readonly coveredToMs: number; readonly coveredFromMs: number }
 export const watermarkKey = auditRecordWatermarkKey;
 export const dayKey = auditRecordDayKey;
 
 const cleanText = (v: unknown, max: number): string => { const s = typeof v === 'string' ? v.replace(/[^\x20-\x7e]/g, '').slice(0, max) : ''; return containsDirectIdentifier(s) || /@/.test(s) ? 'REDACTED' : s; };
-function toEntry(raw: unknown, hmac: ActorHmac): AttributionEntry | null {
+function toEntry(raw: unknown, derive: (accountId: string) => ActorRef): AttributionEntry | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as { id?: unknown; created?: unknown; category?: unknown; eventSource?: unknown; summary?: unknown; authorAccountId?: unknown; objectItem?: { typeName?: unknown } | null };
   if (!Number.isSafeInteger(o.id) || (o.id as number) < 0) return null;
   const ms = typeof o.created === 'string' ? Date.parse(o.created.replace(/([+-]\d{2})(\d{2})$/, '$1:$2')) : NaN;   // Jira writes +0000
   const cat = cleanText(o.category, 60); if (!Number.isFinite(ms) || cat === '') return null;
   let actor: ActorRef = NO_ACTOR;
-  if (typeof o.authorAccountId === 'string') { try { actor = derivePseudonym(o.authorAccountId, hmac); } catch { actor = NO_ACTOR; } }
+  if (typeof o.authorAccountId === 'string') { try { actor = derive(o.authorAccountId); } catch { actor = NO_ACTOR; } }
   const ot = cleanText(o.objectItem?.typeName, 40);
   return { recordId: String(o.id), createdUtc: new Date(ms).toISOString(), category: cat, eventSource: cleanText(o.eventSource, 60) || null, summary: cleanText(o.summary, 80), objectType: ot || null, actor };
 }
@@ -62,7 +62,7 @@ export async function collectAuditRecords(kv: KvStore, port: AuditReadPort, c: A
     if (recs === null) { if (pages === 0) return out(await view(kv, c, 'UNKNOWN', 'RESPONSE_SHAPE_UNEXPECTED'), 0, null, 1); state = 'PARTIAL'; reason = 'RESPONSE_SHAPE_UNEXPECTED'; break; }
     if (recs.length > PAGE_SIZE * 2) { if (pages === 0) return out(await view(kv, c, 'UNKNOWN', 'OVERSIZED_PAGE'), 0, null, 1); state = 'PARTIAL'; reason = 'OVERSIZED_PAGE'; break; }
     pages++;
-    for (const x of recs) { const e = toEntry(x, c.hmac); if (e === null) bad++; else found.set(e.recordId, e); }
+    for (const x of recs) { const e = toEntry(x, c.deriveActor); if (e === null) bad++; else found.set(e.recordId, e); }
     at += recs.length;
     const total = Number.isSafeInteger((b as { total?: unknown }).total) ? (b as { total: number }).total : null;
     if (recs.length === 0 || recs.length < PAGE_SIZE && total === null || total !== null && at >= total) break;

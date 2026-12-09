@@ -15,6 +15,7 @@ export const ERASURE_INVENTORY: Readonly<Record<KeyFamilyId, ErasureDisposition>
   CONTROL_RECORD: 'LEDGER_SCRUBBED', REMEDIATION_LINK: 'LEDGER_SCRUBBED', ACTOR_LINK: 'LINK_DELETED', ERASURE_JOB: 'CONTROL_CELL_REWRITTEN', AUDIT_EVENT: 'ATTRIBUTION_TOMBSTONED',
   /** R77: holds author PSEUDONYMS inside shard values; the erasure path does not reach it (stated), only TTL and delete-all remove it. */
   AUDIT_RECORD: R,
+  EXTENDED_DATASET: N,
 });
 
 /** How the family reaches an exported evidence pack / auditor export. */
@@ -29,6 +30,7 @@ export const EXPORT_INVENTORY: Readonly<Record<KeyFamilyId, ExportDisposition>> 
   AUDIT_EVENT: E,
   /** R77: Jira audit records are not part of any export in this release. */
   AUDIT_RECORD: X,
+  EXTENDED_DATASET: X,
 });
 
 /** Write amplification per mutation. `null` = NOT MEASURED in this slice (see docs/enterprise/OPERATING_COST_MEASUREMENTS_R76.md); never an estimate. */
@@ -40,5 +42,6 @@ export const OPERATING_COST_INVENTORY: Readonly<Record<KeyFamilyId, CostRow>> = 
   ENTITLEMENT_OBSERVATION: NM, JOB_ENTITY: NM, CAMPAIGN_PRIORITY_INDEX: NM, LICENCE_CACHE: NM, EXCEPTION_LEDGER: NM, CONTROL_RECORD: NM, REMEDIATION_LINK: NM, ACTOR_LINK: NM, ERASURE_JOB: NM, TRANSFORM_CERT: NM,
   /** Measured by tests/runtime/auditPersistenceR76.test.ts (counts cell writes of one append): event + idempotency marker + head = 3; +1 attribution link; MANDATORY adds 1 intent write (and 1 delete). */
   AUDIT_RECORD: NM,
+  EXTENDED_DATASET: NM,
   AUDIT_EVENT: Object.freeze({ cellWritesPerMutation: 3, basis: 'MEASURED_LOCAL_HARNESS: 3 cells per event, 4 with attribution link, MANDATORY +1 intent write and +1 delete' }),
 });

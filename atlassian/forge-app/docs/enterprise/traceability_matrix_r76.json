@@ -335,6 +335,10 @@
         "keyCount": 23
       },
       {
+        "name": "extended-datasets",
+        "keyCount": 3
+      },
+      {
         "name": "remediation",
         "keyCount": 4
       },
@@ -371,7 +375,7 @@
         "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 112,
+    "enterpriseKeyCount": 115,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -470,6 +474,7 @@
       "ft_campList_v1",
       "ft_campMaterialize_v1",
       "ft_campTransition_v1",
+      "ft_collectExtendedDatasets_v1",
       "ft_collectInventory_v1",
       "ft_compareInventoryDocument_v1",
       "ft_createException_v1",
@@ -482,6 +487,7 @@
       "ft_getAppDisclosure_v1",
       "ft_getBeforeAfter_v1",
       "ft_getBriefing_v1",
+      "ft_getChangeAttribution_v1",
       "ft_getCollectionPreflight_v1",
       "ft_getCollectionStatus_v1",
       "ft_getConfigDocumentation_v1",
@@ -492,6 +498,7 @@
       "ft_getEvaluationPolicy_v1",
       "ft_getExceptionRegister_v1",
       "ft_getExceptionsView_v1",
+      "ft_getExtendedCoverage_v1",
       "ft_getFirstRunGuide_v1",
       "ft_getGovernanceDashboard_v1",
       "ft_getHealthQueue_v1",
@@ -583,10 +590,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 200,
+      "srcDomainFiles": 201,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 459,
+    "bundleSize": 466,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

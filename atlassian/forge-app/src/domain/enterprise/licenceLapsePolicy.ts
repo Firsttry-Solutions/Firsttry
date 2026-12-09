@@ -103,6 +103,10 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getAppDisclosure_v1: 'EVIDENCE_ACCESS',
   ft_getConfigDocumentation_v1: 'FREE_FLOOR',
   ft_searchInventory_v1: 'EVIDENCE_ACCESS',
+  // R77 (flag-gated, default OFF; reads only)
+  ft_getExtendedCoverage_v1: 'EVIDENCE_ACCESS',
+  ft_getChangeAttribution_v1: 'EVIDENCE_ACCESS',
+  ft_collectExtendedDatasets_v1: 'FREE_FLOOR',
   // remediation
   ft_remDiscover_v1: 'NEW_PAID_WORK',
   ft_remRefresh_v1: 'NEW_PAID_WORK',
