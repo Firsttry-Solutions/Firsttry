@@ -22,7 +22,7 @@
      "transact": 2
     },
     "largestValueBytes": 49159,
-    "wallMs": 58
+    "wallMs": 42
    },
    "dashboardRead": {
     "status": "COMPLETED",
@@ -40,7 +40,7 @@
      "query": 1
     },
     "largestValueBytes": 49159,
-    "wallMs": 5
+    "wallMs": 4
    },
    "exportPack": {
     "status": "COMPLETED",
@@ -57,7 +57,7 @@
      "get": 3
     },
     "largestValueBytes": 49159,
-    "wallMs": 11
+    "wallMs": 9
    },
    "collectionAsUi25s": {
     "status": "COMPLETED",
@@ -77,7 +77,7 @@
      "transact": 2
     },
     "largestValueBytes": 49159,
-    "wallMs": 19
+    "wallMs": 13
    },
    "storedSnapshotBytes": 49211
   },
@@ -101,7 +101,7 @@
      "transact": 2
     },
     "largestValueBytes": 42894,
-    "wallMs": 40
+    "wallMs": 30
    },
    "dashboardRead": {
     "status": "COMPLETED",
@@ -136,7 +136,7 @@
      "get": 3
     },
     "largestValueBytes": 42894,
-    "wallMs": 9
+    "wallMs": 6
    },
    "collectionAsUi25s": {
     "status": "COMPLETED",
@@ -156,7 +156,7 @@
      "transact": 2
     },
     "largestValueBytes": 42894,
-    "wallMs": 38
+    "wallMs": 23
    },
    "storedSnapshotBytes": 42946
   },
@@ -180,7 +180,7 @@
      "transact": 2
     },
     "largestValueBytes": 419,
-    "wallMs": 211
+    "wallMs": 176
    },
    "dashboardRead": {
     "status": "COMPLETED",
@@ -216,7 +216,7 @@
      "entitySet": 1
     },
     "largestValueBytes": 0,
-    "wallMs": 39
+    "wallMs": 18
    },
    "storedSnapshotBytes": null
   },
@@ -246,7 +246,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12791,
-    "wallMs": 10
+    "wallMs": 7
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -295,7 +295,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12796,
-    "wallMs": 17
+    "wallMs": 19
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -315,7 +315,7 @@
     "jiraDirectReads": 8,
     "jiraProjectKey": 0,
     "responseBytes": 14377,
-    "wallMs": 14
+    "wallMs": 16
    }
   },
   "remediationList_990": {
@@ -331,7 +331,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 13006,
-    "wallMs": 65
+    "wallMs": 47
    },
    "page2Unlinked": {
     "visibleRows": 8,
@@ -344,7 +344,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12796,
-    "wallMs": 65
+    "wallMs": 45
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -364,7 +364,7 @@
     "jiraDirectReads": 8,
     "jiraProjectKey": 0,
     "responseBytes": 14377,
-    "wallMs": 53
+    "wallMs": 37
    }
   }
  }
