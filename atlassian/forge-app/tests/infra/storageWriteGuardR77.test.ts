@@ -59,11 +59,14 @@ describe('policy: declared vs undeclared keys (pure)', () => {
     expect(isDeclaredWrite({ kind: 'ENTITY', entityName: 'ftgov', key: `${KEY_FAMILIES.CAMPAIGN.prefix}x1` }), 'a plain-KVS family is not an ftgov cell').toBe(false);
     expect(isDeclaredWrite({ kind: 'ENTITY', entityName: 'ftnew', key: 'x' })).toBe(false); expect(isDeclaredWrite({ kind: 'ENTITY', key: 'scan' })).toBe(false);
   });
+  it('TRACK C: the privacy account register control id (acctreg) is a declared ftjob write, and a look-alike id is not', () => {
+    expect(isDeclaredWrite({ kind: 'ENTITY', entityName: 'ftjob', key: 'acctreg' })).toBe(true); expect(isDeclaredWrite({ kind: 'ENTITY', entityName: 'ftjob', key: 'acctreg2' })).toBe(false);
+  });
   it('the entity constants equal the manifest, the entity store and the lease modules (a drift fails here)', () => {
     const m: any = parse(readFileSync(join(__dirname, '../../manifest.yml'), 'utf8'));
     expect([...DECLARED_ENTITY_NAMES].sort()).toEqual(m.app.storage.entities.map((e: any) => e.name).sort());
     expect(FTLOCK_RECORD_IDS).toEqual([SCAN_LOCK_ID, LICENCE_LEASE_ID]);
-    expect([...FTJOB_CONTROL_IDS].sort()).toEqual(CONTROL_LOGICAL_KEYS.map((k) => k.slice(KEY_FAMILIES.CONTROL_RECORD.prefix.length)).map((n) => ({ installation: 'control', flags: 'flags', roles: 'roles', identity: 'identity', auditors: 'auditors', sigkeys: 'sigkeys', auditret: 'auditret' } as Record<string, string>)[n]).sort());
+    expect([...FTJOB_CONTROL_IDS].sort()).toEqual(CONTROL_LOGICAL_KEYS.map((k) => k.slice(KEY_FAMILIES.CONTROL_RECORD.prefix.length)).map((n) => ({ installation: 'control', flags: 'flags', roles: 'roles', identity: 'identity', auditors: 'auditors', sigkeys: 'sigkeys', auditret: 'auditret', acctreg: 'acctreg' } as Record<string, string>)[n]).sort());
   });
 });
 

@@ -11,7 +11,7 @@ export const DECLARED_ENTITY_NAMES: readonly string[] = Object.freeze(['ftgov', 
 /** ftlock record ids (infra/kvlock.ts SCAN_LOCK_ID, infra/enterprise/licenceCoordination.ts LICENCE_LEASE_ID). */
 export const FTLOCK_RECORD_IDS: readonly string[] = Object.freeze(['scan', 'licrefresh']);
 /** ftjob control record ids (infra/enterprise/entityStore.ts CONTROL_ENTITY_KEY values; pinned by a test). */
-export const FTJOB_CONTROL_IDS: readonly string[] = Object.freeze(['control', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret']);
+export const FTJOB_CONTROL_IDS: readonly string[] = Object.freeze(['control', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret', 'acctreg']);
 
 export type WriteKind = 'KVS' | 'SECRET' | 'ENTITY';
 export interface WriteDescriptor { readonly kind: WriteKind; readonly key: unknown; readonly entityName?: unknown }
