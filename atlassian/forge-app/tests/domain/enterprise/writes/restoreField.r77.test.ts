@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { approveRestore, cancelRestore, executeRestore, getRestore, proposeRestore, type PlanView } from '../../../../src/domain/enterprise/writes/restoreField';
+import { EFFECTS_HASH, approveRestore, cancelRestore, executeRestore, getRestore, proposeRestore, type PlanView } from '../../../../src/domain/enterprise/writes/restoreField';
 import { MAX_ITEMS_PER_DAY, MAX_ITEMS_PER_EXECUTION, WRITE_FLAG_RESTORE_FIELD, WRITE_RESOLVER_LAPSE_CLASS } from '../../../../src/domain/enterprise/writes/writePort';
 import { KEY_LAPSE_CLASS, lapseClassOfKey } from '../../../../src/domain/enterprise/licenceLapsePolicy';
 import { licenceWorkDecision, LICENCE_WORK_CLASSES } from '../../../../src/domain/enterprise/licenceFreshness';
@@ -10,9 +10,9 @@ import { actorOf, ctxOf, makeDeps } from '../../../support/r77/writeFakes';
 
 const A = 1, B = 2, C = 3;   // proposer, approver, bystander administrators
 const IDS = ['customfield_10001', 'customfield_10002', 'customfield_10003'];
-async function planned(h = makeDeps(), ids = IDS) { const p = await proposeRestore(h.deps, ctxOf(A), { fieldIds: ids }); if (!p.ok) throw new Error(`propose ${p.code}`); return { h, view: p.view }; }
+async function planned(h = makeDeps(), ids = IDS) { const p = await proposeRestore(h.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: ids }); if (!p.ok) throw new Error(`propose ${p.code}`); return { h, view: p.view }; }
 async function approved(h = makeDeps(), ids = IDS) { const { view } = await planned(h, ids); const a = await approveRestore(h.deps, ctxOf(B), { changeId: view.changeId, planHash: view.planHash }); if (!a.ok) throw new Error(`approve ${a.code}`); return { h, view: a.view }; }
-const confirmOf = (v: PlanView) => ({ planHash: v.planHash, actions: ['RESTORE_FIELD'], itemCount: v.items.length });
+const confirmOf = (v: PlanView) => ({ planHash: v.planHash, effectsHash: EFFECTS_HASH, actions: ['RESTORE_FIELD'], itemCount: v.items.length });
 const run = (h: ReturnType<typeof makeDeps>, v: PlanView, who = B) => executeRestore(h.deps, ctxOf(who), { changeId: v.changeId, mode: 'EXECUTE', confirm: confirmOf(v) });
 
 describe('governed restore of trashed fields: happy path and dry-run default', () => {
@@ -32,25 +32,25 @@ describe('governed restore of trashed fields: happy path and dry-run default', (
     expect(h.audit.events.filter((e) => e.kind !== 'WRITE_RESTORE_FIELD_DRY_RUN').every((e) => e.class === 'MANDATORY')).toBe(true);
   });
   it('idempotent proposal: the same plan from the same proposer returns the same change; a replayed execute after completion calls nothing', async () => {
-    const { h, view } = await approved(); const again = await proposeRestore(h.deps, ctxOf(A), { fieldIds: IDS }); expect(again.ok && again.view.changeId).toBe(view.changeId); expect(again.ok && again.created).toBe(false);
+    const { h, view } = await approved(); const again = await proposeRestore(h.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: IDS }); expect(again.ok && again.view.changeId).toBe(view.changeId); expect(again.ok && again.created).toBe(false);
     await run(h, view); const n = h.port.calls.length; const replay = await run(h, view); expect(replay.ok && replay.mode === 'EXECUTE' && replay.replayed).toBe(true); expect(h.port.calls).toHaveLength(n);
   });
 });
 
 describe('hostile: authority, separation of duties, replay, tampering', () => {
   it('flag OFF or kill switch off: nothing is read, stored or audited', async () => {
-    const off = makeDeps({ env: {} }); expect(await proposeRestore(off.deps, ctxOf(A), { fieldIds: IDS })).toMatchObject({ ok: false, code: 'WRITE_DISABLED' });
-    const odd = makeDeps({ env: { [WRITE_FLAG_RESTORE_FIELD]: 'TRUE' } }); expect(await proposeRestore(odd.deps, ctxOf(A), { fieldIds: IDS })).toMatchObject({ code: 'WRITE_DISABLED' });
+    const off = makeDeps({ env: {} }); expect(await proposeRestore(off.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: IDS })).toMatchObject({ ok: false, code: 'WRITE_DISABLED' });
+    const odd = makeDeps({ env: { [WRITE_FLAG_RESTORE_FIELD]: 'TRUE' } }); expect(await proposeRestore(odd.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: IDS })).toMatchObject({ code: 'WRITE_DISABLED' });
     expect(off.port.calls).toHaveLength(0); expect(off.store.rows.size).toBe(0); expect(off.audit.events).toHaveLength(0);
-    const ks = makeDeps({ kill: { allow: false } }); expect(await proposeRestore(ks.deps, ctxOf(A), { fieldIds: IDS })).toMatchObject({ code: 'KILL_SWITCH_OFF' }); expect(ks.port.calls).toHaveLength(0);
+    const ks = makeDeps({ kill: { allow: false } }); expect(await proposeRestore(ks.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: IDS })).toMatchObject({ code: 'KILL_SWITCH_OFF' }); expect(ks.port.calls).toHaveLength(0);
     const { h, view } = await approved(); h.env[WRITE_FLAG_RESTORE_FIELD] = 'false'; const before = h.port.calls.length;
     expect(await executeRestore(h.deps, ctxOf(B), { changeId: view.changeId, mode: 'EXECUTE', confirm: confirmOf(view) })).toMatchObject({ code: 'WRITE_DISABLED' }); expect(h.port.calls).toHaveLength(before);
     expect(await approveRestore(h.deps, ctxOf(B), { changeId: view.changeId, planHash: view.planHash })).toMatchObject({ code: 'WRITE_DISABLED' });
   });
   it('unauthorised callers (non-administrator, unattributed, system job) are refused with no Jira call and no change', async () => {
     const h = makeDeps(); const nonAdmin = ctxOf(A, { administrator: false });
-    expect(await proposeRestore(h.deps, nonAdmin, { fieldIds: IDS })).toMatchObject({ ok: false, code: 'NOT_ADMINISTRATOR' });
-    for (const bad of [{ kind: 'NONE', ref: null }, { kind: 'SYSTEM_JOB', ref: null }]) expect(await proposeRestore(h.deps, ctxOf(A, { actor: bad as any }), { fieldIds: IDS })).toMatchObject({ code: 'UNATTRIBUTED_ACTOR' });
+    expect(await proposeRestore(h.deps, nonAdmin, { acknowledgeEffects: EFFECTS_HASH, fieldIds: IDS })).toMatchObject({ ok: false, code: 'NOT_ADMINISTRATOR' });
+    for (const bad of [{ kind: 'NONE', ref: null }, { kind: 'SYSTEM_JOB', ref: null }]) expect(await proposeRestore(h.deps, ctxOf(A, { actor: bad as any }), { acknowledgeEffects: EFFECTS_HASH, fieldIds: IDS })).toMatchObject({ code: 'UNATTRIBUTED_ACTOR' });
     expect(h.port.calls).toHaveLength(0); expect(h.store.rows.size).toBe(0);
     const { h: h2, view } = await approved();
     expect(await approveRestore(h2.deps, ctxOf(C, { administrator: false }), { changeId: view.changeId, planHash: view.planHash })).toMatchObject({ code: 'NOT_ADMINISTRATOR' });
@@ -67,7 +67,7 @@ describe('hostile: authority, separation of duties, replay, tampering', () => {
   it('replayed approval is refused (twice, after completion) and an approval cannot be reused for another plan', async () => {
     const { h, view } = await approved(); expect(await approveRestore(h.deps, ctxOf(C), { changeId: view.changeId, planHash: view.planHash })).toMatchObject({ code: 'ALREADY_APPROVED' });
     await run(h, view); expect(await approveRestore(h.deps, ctxOf(C), { changeId: view.changeId, planHash: view.planHash })).toMatchObject({ code: 'NOT_APPROVABLE' });
-    const h2 = makeDeps({ ids: ['customfield_20001', 'customfield_20002'] }); const p1 = (await proposeRestore(h2.deps, ctxOf(A), { fieldIds: ['customfield_20001'] })) as any; const p2 = (await proposeRestore(h2.deps, ctxOf(A), { fieldIds: ['customfield_20002'] })) as any;
+    const h2 = makeDeps({ ids: ['customfield_20001', 'customfield_20002'] }); const p1 = (await proposeRestore(h2.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: ['customfield_20001'] })) as any; const p2 = (await proposeRestore(h2.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: ['customfield_20002'] })) as any;
     expect(await approveRestore(h2.deps, ctxOf(B), { changeId: p2.view.changeId, planHash: p1.view.planHash })).toMatchObject({ code: 'PLAN_HASH_MISMATCH' });
   });
   it('a tampered plan (stored items, hash or snapshot) is detected at approval and at execution; a wrong or missing confirmation writes nothing', async () => {
@@ -90,11 +90,11 @@ describe('hostile: authority, separation of duties, replay, tampering', () => {
   });
   it('input validation and blast radius: >cap, duplicates, injection-shaped ids, not-trashed and absent fields refuse the WHOLE plan (never trimmed)', async () => {
     const many = Array.from({ length: 11 }, (_, i) => `customfield_3${String(i).padStart(4, '0')}`); const h = makeDeps({ ids: many });
-    expect(await proposeRestore(h.deps, ctxOf(A), { fieldIds: many })).toMatchObject({ code: 'BLAST_RADIUS_EXCEEDED' });
-    expect(await proposeRestore(h.deps, ctxOf(A), { fieldIds: [] })).toMatchObject({ code: 'SELECTION_EMPTY' }); expect(await proposeRestore(h.deps, ctxOf(A), { fieldIds: [many[0], many[0]] })).toMatchObject({ code: 'SELECTION_DUPLICATE' });
-    for (const bad of ['customfield_1/../../x', 'customfield_', 'summary', 'customfield_1?x=1', 'customfield_12345678901', 7 as any]) expect(await proposeRestore(h.deps, ctxOf(A), { fieldIds: [bad] })).toMatchObject({ code: 'FIELD_ID_INVALID' });
-    h.port.fields.set(many[1], { state: 'ACTIVE', name: 'x' }); expect(await proposeRestore(h.deps, ctxOf(A), { fieldIds: [many[0], many[1]] })).toMatchObject({ code: 'NOT_TRASHED' });
-    expect(await proposeRestore(h.deps, ctxOf(A), { fieldIds: ['customfield_55555'] })).toMatchObject({ code: 'FIELD_NOT_FOUND' }); expect(h.port.restoreCalls).toHaveLength(0); expect(h.store.rows.size).toBe(0);
+    expect(await proposeRestore(h.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: many })).toMatchObject({ code: 'BLAST_RADIUS_EXCEEDED' });
+    expect(await proposeRestore(h.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: [] })).toMatchObject({ code: 'SELECTION_EMPTY' }); expect(await proposeRestore(h.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: [many[0], many[0]] })).toMatchObject({ code: 'SELECTION_DUPLICATE' });
+    for (const bad of ['customfield_1/../../x', 'customfield_', 'summary', 'customfield_1?x=1', 'customfield_12345678901', 7 as any]) expect(await proposeRestore(h.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: [bad] })).toMatchObject({ code: 'FIELD_ID_INVALID' });
+    h.port.fields.set(many[1], { state: 'ACTIVE', name: 'x' }); expect(await proposeRestore(h.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: [many[0], many[1]] })).toMatchObject({ code: 'NOT_TRASHED' });
+    expect(await proposeRestore(h.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: ['customfield_55555'] })).toMatchObject({ code: 'FIELD_NOT_FOUND' }); expect(h.port.restoreCalls).toHaveLength(0); expect(h.store.rows.size).toBe(0);
   });
   it('per-installation daily cap refuses beyond MAX_ITEMS_PER_DAY and releases the claim', async () => {
     const all = Array.from({ length: 60 }, (_, i) => `customfield_4${String(i).padStart(4, '0')}`); const h = makeDeps({ ids: all });
@@ -160,7 +160,7 @@ describe('hostile: drift, partial failure, rate limits, kill switch mid-batch, c
     expect(fin.state).toBe('COMPLETED'); expect(h.port.restoreCalls.filter((c) => c.id === IDS[0])).toHaveLength(1);
   });
   it('audit is mandatory: if it cannot be written the action does not happen; every event passes the audit-chain validator', async () => {
-    const h = makeDeps(); h.audit.failWith = new Error('down'); expect(await proposeRestore(h.deps, ctxOf(A), { fieldIds: IDS })).toMatchObject({ code: 'AUDIT_UNAVAILABLE' }); expect(h.store.rows.size).toBe(0);
+    const h = makeDeps(); h.audit.failWith = new Error('down'); expect(await proposeRestore(h.deps, ctxOf(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: IDS })).toMatchObject({ code: 'AUDIT_UNAVAILABLE' }); expect(h.store.rows.size).toBe(0);
     h.audit.failWith = null; const { view } = await planned(h); h.audit.failWith = new Error('down'); expect(await approveRestore(h.deps, ctxOf(B), { changeId: view.changeId, planHash: view.planHash })).toMatchObject({ code: 'AUDIT_UNAVAILABLE' });
     h.audit.failWith = null; await approveRestore(h.deps, ctxOf(B), { changeId: view.changeId, planHash: view.planHash }); h.audit.failWith = new Error('down'); h.audit.failKind = 'WRITE_RESTORE_FIELD_EXECUTION_STARTED';
     expect(await run(h, view)).toMatchObject({ code: 'AUDIT_UNAVAILABLE' }); expect(h.port.restoreCalls).toHaveLength(0); expect(((await getRestore(h.deps, ctxOf(C), { changeId: view.changeId })) as any).view.state).toBe('APPROVED');
@@ -182,7 +182,7 @@ describe('licence gating consistent with the lapse tables', () => {
     const expected: Record<string, [boolean, boolean, boolean]> = { LICENSED_FRESH: [true, true, true], STALE_WINDOW: [false, true, false], EXPIRED: [false, false, false], INACTIVE: [false, false, false], NEVER: [false, false, false] };
     for (const [name, ent] of Object.entries(states)) {
       const h = makeDeps(); const { view } = await planned(h);                       // proposed while licensed
-      const p = await proposeRestore(h.deps, ctxOf(A, { entitlement: ent }), { fieldIds: [IDS[0]] }); const ap = await approveRestore(h.deps, ctxOf(B, { entitlement: ent }), { changeId: view.changeId, planHash: view.planHash });
+      const p = await proposeRestore(h.deps, ctxOf(A, { entitlement: ent }), { acknowledgeEffects: EFFECTS_HASH, fieldIds: [IDS[0]] }); const ap = await approveRestore(h.deps, ctxOf(B, { entitlement: ent }), { changeId: view.changeId, planHash: view.planHash });
       const fresh = makeDeps(); const v2 = (await approved(fresh)).view; const ex = await executeRestore(fresh.deps, ctxOf(B, { entitlement: ent }), { changeId: v2.changeId, mode: 'EXECUTE', confirm: confirmOf(v2) });
       expect([p.ok, ap.ok, ex.ok], name).toEqual(expected[name]); if (!p.ok) expect(p.code).toBe('LICENCE_DENIED'); if (!ex.ok) expect(fresh.port.restoreCalls).toHaveLength(0);
       expect((await getRestore(h.deps, ctxOf(C, { entitlement: ent }), { changeId: view.changeId })).ok).toBe(true); expect(licenceWorkDecision(ent, 'FREE_FLOOR').allowed).toBe(true);
@@ -196,7 +196,7 @@ describe('installation isolation and personal data minimisation', () => {
     for (const call of [() => getRestore(h.deps, other(C), { changeId: view.changeId }), () => approveRestore(h.deps, other(C), { changeId: view.changeId, planHash: view.planHash }), () => executeRestore(h.deps, other(B), { changeId: view.changeId, mode: 'EXECUTE', confirm: confirmOf(view) }), () => cancelRestore(h.deps, other(C), { changeId: view.changeId })]) expect(await call()).toMatchObject({ code: 'CHANGE_NOT_FOUND' });
     const scA = scopeDigestOf('tenant-A'), scB = scopeDigestOf('tenant-B'); h.store.rows.set(`${scB}|${view.changeId}`, JSON.parse(JSON.stringify(h.store.rows.get(`${scA}|${view.changeId}`))));   // a record copied into B's key space
     expect(await getRestore(h.deps, other(C), { changeId: view.changeId })).toMatchObject({ code: 'CHANGE_NOT_FOUND' }); expect(h.port.restoreCalls).toHaveLength(0);
-    const pb = await proposeRestore(h.deps, other(A), { fieldIds: IDS }); expect(pb.ok && pb.view.changeId).not.toBe(view.changeId); expect(new Set(h.audit.events.map((e) => e.tenantId))).toEqual(new Set(['tenant-A', 'tenant-B']));
+    const pb = await proposeRestore(h.deps, other(A), { acknowledgeEffects: EFFECTS_HASH, fieldIds: IDS }); expect(pb.ok && pb.view.changeId).not.toBe(view.changeId); expect(new Set(h.audit.events.map((e) => e.tenantId))).toEqual(new Set(['tenant-A', 'tenant-B']));
   });
   it('personal data: identifier-shaped field names are redacted before storage; no e-mail, account id or display name reaches the record, the view or the audit input', async () => {
     const h = makeDeps(); h.port.fields.set(IDS[0], { state: 'TRASHED', name: 'Owner jane.doe@example.com' }); h.port.fields.set(IDS[1], { state: 'TRASHED', name: '5b10ac8d82e05b22cc7d4ef5' }); h.port.fields.set(IDS[2], { state: 'TRASHED', name: 'Cost centre' });
@@ -213,10 +213,44 @@ describe('static: nothing in the shipped app can reach the write workflow', () =
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   it('domain write files import no Forge, infra, resolver or network API; the port has exactly one write method', () => {
     for (const f of ['writePort.ts', 'restoreField.ts']) { const src = strip(readFileSync(join(root, 'src/domain/enterprise/writes', f), 'utf8')); expect(src, f).not.toMatch(/@forge|requestJira|\.asApp|\.asUser|\bfetch\s*\(|from '\.\.\/\.\.\/\.\.\/(infra|resolvers)/); }
-    const port = strip(readFileSync(join(root, 'src/domain/enterprise/writes/writePort.ts'), 'utf8')); expect([...port.matchAll(/^\s+(\w+)\(([^)]*)\): Promise<PortOutcome/gm)].map((m) => m[1])).toEqual(['readField', 'restoreField']);
+    const port = strip(readFileSync(join(root, 'src/domain/enterprise/writes/writePort.ts'), 'utf8')); const methods = [...port.matchAll(/^\s+(\w+)\(([^)]*)\): Promise<PortOutcome/gm)].map((m) => m[1]); expect(methods).toEqual(['readField', 'readAssociations', 'restoreField']); expect(methods.filter((m) => !/^read/.test(m))).toEqual(['restoreField']);
   });
   it('no file under src/ outside the writes folder imports it; no write key is registered; the mainline manifest still holds exactly three scopes', () => {
     for (const f of walk(join(root, 'src'))) { if (f.includes('/domain/enterprise/writes/')) continue; expect(readFileSync(f, 'utf8'), f).not.toMatch(/enterprise\/writes\/|ft_writeRestoreField/); }
     const m = readFileSync(join(root, 'manifest.yml'), 'utf8'); expect(m).toMatch(/scopes:\n {4}- read:jira-user\n {4}- read:jira-work\n {4}- storage:app\n\nresources:/); expect(m).not.toMatch(/write:|delete:|manage:/);
+  });
+});
+
+describe('effects acknowledgement, association capture and execution-time revalidation', () => {
+  it('the operator must acknowledge the exact effects list (verified AND unknown, including possible access widening) at proposal and at confirmation', async () => {
+    const h = makeDeps();
+    expect(await proposeRestore(h.deps, ctxOf(A), { fieldIds: IDS } as any)).toMatchObject({ ok: false, code: 'EFFECTS_NOT_ACKNOWLEDGED' });
+    expect(await proposeRestore(h.deps, ctxOf(A), { fieldIds: IDS, acknowledgeEffects: 'f'.repeat(64) })).toMatchObject({ code: 'EFFECTS_NOT_ACKNOWLEDGED' }); expect(h.port.calls).toHaveLength(0);
+    const { view } = await approved(h); expect(view.effectsHash).toBe(EFFECTS_HASH);
+    const byCode = Object.fromEntries(view.effects.map((e) => [e.code, e.status])); expect(byCode).toMatchObject({ VISIBLE_AGAIN: 'VERIFIED', DATA_RETURNS: 'VERIFIED', RETENTION_60_DAYS: 'VERIFIED', ACCESS_WIDENING: 'UNKNOWN', FILTERS_DASHBOARDS_JQL: 'UNKNOWN', AUTOMATION_AND_APPS: 'UNKNOWN', CONTEXT_SCREEN_DETAIL: 'UNKNOWN' });
+    expect(view.effects.find((e) => e.code === 'ACCESS_WIDENING')!.text).toMatch(/MAY widen access/);
+    for (const bad of [undefined, 'f'.repeat(64)]) expect(await executeRestore(h.deps, ctxOf(B), { changeId: view.changeId, mode: 'EXECUTE', confirm: { ...confirmOf(view), effectsHash: bad as any } })).toMatchObject({ code: 'EFFECTS_NOT_ACKNOWLEDGED' });
+    expect(h.port.restoreCalls).toHaveLength(0);
+  });
+  it('pre-change associations are captured in the hash-bound plan (UNKNOWN stays null, never "none"); an unreadable association refuses the plan', async () => {
+    const h = makeDeps(); h.port.assoc.set(IDS[0], { contextIds: ['2', '1'], projectIds: null, screenIds: [] });
+    const { view } = await planned(h); const it0 = view.items[0].before; expect(it0.contextIds).toEqual(['1', '2']); expect(it0.projectIds).toBeNull(); expect(it0.screenIds).toEqual([]); expect(it0.digest).toMatch(/^[0-9a-f]{32}$/);
+    const g = makeDeps(); g.port.script = (op) => (op === 'assoc' ? { status: 'FORBIDDEN' } : undefined); expect(await proposeRestore(g.deps, ctxOf(A), { fieldIds: IDS, acknowledgeEffects: EFFECTS_HASH })).toMatchObject({ code: 'JIRA_FORBIDDEN' }); expect(g.store.rows.size).toBe(0);
+  });
+  it('stale-plan rejection on association drift (a screen or context added or removed after the plan) before any write', async () => {
+    for (const change of [{ screenIds: ['10010', '10011'] }, { contextIds: [] }, { projectIds: ['10000'] }]) {
+      const { h, view } = await approved(); const base = { contextIds: ['10001'], projectIds: ['10000', '10002'], screenIds: ['10010'] }; h.port.assoc.set(IDS[1], { ...base, ...change });
+      expect(await run(h, view)).toMatchObject({ ok: false, code: 'STALE_SNAPSHOT', detail: IDS[1] }); expect(h.port.restoreCalls).toHaveLength(0);
+      expect(((await getRestore(h.deps, ctxOf(C), { changeId: view.changeId })) as any).view.state).toBe('STALE');
+    }
+  });
+  it('after each verified restore the exposure change is recorded (a widening is visible to the operator); unknown comparisons stay null', async () => {
+    const { h, view } = await approved(); h.port.script = (op, id, _n, p) => { if (op === 'assoc' && p.fields.get(id)?.state === 'ACTIVE') return { status: 'OK', value: id === IDS[0] ? { contextIds: ['10001'], projectIds: ['10000', '10002', '10003', '10004'], screenIds: ['10010', '10020'] } : { contextIds: null, projectIds: ['10000', '10002'], screenIds: ['10010'] } }; return undefined; };
+    const fin = ((await run(h, view)) as any).view as PlanView; expect(fin.state).toBe('COMPLETED');
+    expect(fin.items[0].exposureChange).toEqual({ contexts: 0, projects: 2, screens: 1 }); expect(fin.items[1].exposureChange).toEqual({ contexts: null, projects: 0, screens: 0 }); expect(fin.items[0].after!.projectIds).toHaveLength(4);
+  });
+  it('rate limit while reading associations at execution pauses nothing and writes nothing', async () => {
+    const { h, view } = await approved(); h.port.script = (op) => (op === 'assoc' ? { status: 'RATE_LIMITED', retryAfterSec: 30 } : undefined);
+    expect(await run(h, view)).toMatchObject({ ok: false, code: 'RATE_LIMITED', retryAfterSec: 30 }); expect(h.port.restoreCalls).toHaveLength(0);
   });
 });

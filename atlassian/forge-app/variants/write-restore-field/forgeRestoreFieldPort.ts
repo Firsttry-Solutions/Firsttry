@@ -5,7 +5,7 @@
  * `POST /rest/api/3/field/{customfield_N}/restore` (documented: 204, Administer Jira permission); every other path or verb throws before any request is made.
  */
 import api from '@forge/api';
-import type { FieldRestoreWritePort, FieldState, PortOutcome } from '../../src/domain/enterprise/writes/writePort';
+import { MAX_ASSOCIATION_IDS, type FieldAssociations, type FieldRestoreWritePort, type FieldState, type PortOutcome } from '../../src/domain/enterprise/writes/writePort';
 import { parseRetryAfter } from '../../src/domain/enterprise/collection/retryAfter';
 
 const { assumeTrustedRoute } = require('@forge/api') as { assumeTrustedRoute: (r: string) => unknown };
@@ -14,9 +14,14 @@ interface Resp { readonly ok: boolean; readonly status: number; readonly headers
 export const RESTORE_PATH = (id: string): string => `/rest/api/3/field/${id}/restore`;
 export const READ_TRASHED_PATH = (id: string): string => `/rest/api/3/field/search/trashed?id=${id}&maxResults=1`;
 export const READ_ACTIVE_PATH = (id: string): string => `/rest/api/3/field/search?id=${id}&maxResults=1`;
+export const ASSOC_PATHS = {
+  contexts: (id: string): string => `/rest/api/3/field/${id}/context?maxResults=${MAX_ASSOCIATION_IDS + 1}`,                    // documented: read:field:jira + read:custom-field-contextual-configuration:jira
+  projects: (id: string): string => `/rest/api/3/field/${id}/association/project?maxResults=${MAX_ASSOCIATION_IDS + 1}`,       // documented: read:jira-work | read:field:jira + read:field-configuration:jira
+  screens: (id: string): string => `/rest/api/3/field/${id}/screens?maxResults=${MAX_ASSOCIATION_IDS + 1}`,                    // documented: read:screen:jira + read:screen-tab:jira (+ project/avatar/category)
+};
 export const pathAllowed = (method: 'GET' | 'POST', path: string): boolean => typeof path === 'string' && path.length < 200 && (method === 'POST'
   ? /^\/rest\/api\/3\/field\/customfield_[0-9]{1,10}\/restore$/.test(path)
-  : /^\/rest\/api\/3\/field\/search(\/trashed)?\?id=customfield_[0-9]{1,10}&maxResults=1$/.test(path));
+  : /^\/rest\/api\/3\/field\/search(\/trashed)?\?id=customfield_[0-9]{1,10}&maxResults=1$/.test(path) || /^\/rest\/api\/3\/field\/customfield_[0-9]{1,10}\/(context|association\/project|screens)\?maxResults=[0-9]{1,3}$/.test(path));
 
 function classify(res: Resp, nowMs: () => number): Exclude<PortOutcome<never>, { status: 'OK' }> | null {
   if (res.ok) return null;
@@ -46,6 +51,20 @@ export function forgeRestoreFieldWritePort(nowMs: () => number = Date.now): Fiel
         const a = await send('GET', READ_ACTIVE_PATH(fieldId)); const ac = classify(a, nowMs); if (ac) return ac;
         const an = await firstName(a, fieldId); return { status: 'OK', value: an !== null ? { state: 'ACTIVE', name: an } : { state: 'ABSENT', name: '' } };
       } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; }
+    },
+    /** Each list is read independently; a list that cannot be read (403, malformed, error) is null = UNKNOWN. A 429 aborts the whole read so the workflow pauses instead of recording a false UNKNOWN. */
+    async readAssociations(fieldId: string): Promise<PortOutcome<FieldAssociations>> {
+      if (!FIELD_ID.test(fieldId)) throw new Error('WRITE_PATH_NOT_ALLOWED');
+      const one = async (path: string, pick: (v: any) => unknown): Promise<readonly string[] | null | 'LIMIT'> => {
+        try {
+          const r = await send('GET', path); if (r.status === 429) return 'LIMIT'; if (!r.ok) return null;
+          const body = (await r.json()) as { values?: unknown[] } | null; if (!body || !Array.isArray(body.values)) return null;
+          const ids = body.values.map(pick).filter((x): x is string | number => typeof x === 'string' || typeof x === 'number').map(String); return ids.slice(0, MAX_ASSOCIATION_IDS + 1);
+        } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return null; }
+      };
+      const [c, p, s] = [await one(ASSOC_PATHS.contexts(fieldId), (v) => v?.id), await one(ASSOC_PATHS.projects(fieldId), (v) => v?.projectId ?? v?.id), await one(ASSOC_PATHS.screens(fieldId), (v) => v?.id)];
+      if (c === 'LIMIT' || p === 'LIMIT' || s === 'LIMIT') return { status: 'RATE_LIMITED', retryAfterSec: null };
+      return { status: 'OK', value: { contextIds: c, projectIds: p, screenIds: s } };
     },
     async restoreField(fieldId: string, _idempotencyKey: string): Promise<PortOutcome<null>> {
       if (!FIELD_ID.test(fieldId)) throw new Error('WRITE_PATH_NOT_ALLOWED');

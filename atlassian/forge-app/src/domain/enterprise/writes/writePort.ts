@@ -32,9 +32,15 @@ export type PortOutcome<T> =
 
 export interface FieldState { readonly state: 'TRASHED' | 'ACTIVE' | 'ABSENT'; readonly name: string }
 
+/** Where a field is exposed (configuration ids only, never person data). `null` = the association could not be read (UNKNOWN), which is different from an empty list. Each list is capped by the adapter (MAX_ASSOCIATION_IDS). */
+export const MAX_ASSOCIATION_IDS = 100;
+export interface FieldAssociations { readonly contextIds: readonly string[] | null; readonly projectIds: readonly string[] | null; readonly screenIds: readonly string[] | null }
+
 /** The one write capability of this slice. `readField` is a read (pre-image, drift check, verification); `restoreField` is the only write. */
 export interface FieldRestoreWritePort {
   readField(fieldId: string): Promise<PortOutcome<FieldState>>;
+  /** Read of the contexts, projects and screens the field is tied to (pre-change capture, execution-time revalidation, post-change exposure report). */
+  readAssociations(fieldId: string): Promise<PortOutcome<FieldAssociations>>;
   restoreField(fieldId: string, idempotencyKey: string): Promise<PortOutcome<null>>;
 }
 

@@ -143,6 +143,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     ...(forge.auditRetention ? { auditRetention: forge.auditRetention } : {}),
     ...(forge.auditorStore ? { auditors: forge.auditorStore } : {}),
     auditorAccessEnabled: () => AUDITOR_ACCESS_ENABLED(forge.env),
+    flagEnv: () => forge.env ?? {},
     ...(forge.roleSlots ? { roleSlots: forge.roleSlots } : forge.roleStore ? { roleSlots: createRoleSlotsProvider(forge.roleStore, forge.clock ?? { nowMs: () => Date.now() }) } : {}),
     ...(forge.licensing ? { licensing: { config: forge.licensing, ...(forge.loadLicenseObservation ? { loadObservation: forge.loadLicenseObservation } : {}) } } : {}),
     ...(forge.platformInvocationId ? { platformInvocationId: forge.platformInvocationId } : {}),

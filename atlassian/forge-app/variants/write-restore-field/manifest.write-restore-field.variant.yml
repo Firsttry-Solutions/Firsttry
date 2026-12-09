@@ -136,6 +136,15 @@ permissions:
     - read:jira-user
     - read:jira-work
     - storage:app
+    - read:custom-field-contextual-configuration:jira
+    - read:field-configuration:jira
+    - read:field:jira
+    - read:project-category:jira
+    - read:project:jira
+    - read:screen-tab:jira
+    - read:screen:jira
+    - read:user:jira
+    - read:avatar:jira
     - write:field:jira
 
 resources:

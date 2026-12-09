@@ -590,7 +590,7 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 201,
+      "srcDomainFiles": 203,
       "srcDomainForgeImports": 0
     },
     "bundleSize": 466,
