@@ -1,0 +1,28 @@
+{
+  "schema": "firsttry.candidate-binding/1",
+  "digestScheme": "hv:2 (recursive canonical JSON, RFC 8785 profile); a binding without this field is legacy hv:1 whose digest covered top-level fields only",
+  "candidate": "FREE",
+  "licensingEnabled": false,
+  "appSha": "40a6fa8926783d8feae209d7e20ba296009d0c3c",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "environment": "staging",
+  "guardSha": "b13b39af71c051d574c7af86b6f1cc4103062293",
+  "manifestSha256": "a80f124ebd9c701b47b9440ac693a9e8009f12fe35401166bebb8d8c5fefdd46",
+  "generatedLicenceConfigSha256": "dd0570e3a73baafd39b54c06b90cefd600cd4a1cf7aa897a3d610a49dccfb88e",
+  "buildDigest": "41095d4d9e0cfd5fb5e09640dd7b422cc8a7050afc182806581c87818c3143ae",
+  "buildDigestKind": "SOURCE_CLOSURE (src excluding gadget-ui, + package-lock + tsconfig; licence config from the manifest)",
+  "packageLockSha256": "f84e36364bb0e77d758bfa5cdd9dfa1e40621e16ef19d7cbbd8d02d42291b707",
+  "forgeSdk": {
+    "@forge/api": "8.5.1",
+    "@forge/auth": "1.0.0",
+    "@forge/bridge": "7.4.0",
+    "@forge/egress": "3.0.1",
+    "@forge/events": "3.0.11",
+    "@forge/i18n": "1.0.2",
+    "@forge/kvs": "2.1.3",
+    "@forge/manifest": "13.9.1",
+    "@forge/resolver": "2.0.2",
+    "@forge/util": "4.1.0"
+  },
+  "bindingDigest": "502faa78543bd6ba8ec13de966dd380ad8b8432cfe3eb2fdd8bc0eb0610f3e49"
+}

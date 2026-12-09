@@ -1,0 +1,23 @@
+{
+  "_status": "UNSIGNED / NOT-APPROVED (approvalId generated for this request, not signed; expiresAt proposed): a TEMPLATE in the release guard's approval format. approvalId, expiresAt, approvedBy and approvedAt are owner-filled. It must be committed to the GUARD repository by the owner's act; this document does not create it.",
+  "applicationSha": "02274e041dcbd703b702fd70926792f941e588a5",
+  "target": "public",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "environment": "staging",
+  "environmentId": "b4f77793-245c-413b-805f-50a3576ecb79",
+  "assetsSha256": "edd60ea66bbfe40b2dc9dcadbe4dd2bf3475965d9aed7e6e6408b31e5eebab14",
+  "manifestPath": "manifest.nonprod-licence.yml",
+  "manifestSha256": "a257aae96739b9d5515708ed9637f10bc729682a134a8adfd167827f879a73ab",
+  "approvedBy": "<OWNER_TO_FILL>  (NOT-APPROVED)",
+  "approvedAt": "<ISO-8601 OWNER_TO_FILL>  (NOT-APPROVED)",
+  "approvalId": "4109625f-5671-4c1d-ad43-3a8885bc5a2b",
+  "expiresAt": "2026-12-12T11:50:11Z",
+  "guardSha": "b13b39af71c051d574c7af86b6f1cc4103062293",
+  "deployedManifestSha256": "a257aae96739b9d5515708ed9637f10bc729682a134a8adfd167827f879a73ab",
+  "licensingEnabled": true,
+  "digestScheme": "hv:2 (recursive canonical JSON, RFC 8785 profile); a binding without this field is legacy hv:1 whose digest covered top-level fields only",
+  "bindingDigest": "33ad803d50a47cb38c26151a369fe18e3a81361ab5dbe16ed24d0b7e711ce7d7",
+  "generatedLicenceConfigSha256": "1bb0788ac33d400f17a20e512326d00378333c512fdf79c718414ee8b34022f8",
+  "buildDigest": "bba0ec8dca3367a731f9c6a5b6c92da16da628e2a8d17d108a227d543d472368",
+  "packageLockSha256": "f84e36364bb0e77d758bfa5cdd9dfa1e40621e16ef19d7cbbd8d02d42291b707"
+}

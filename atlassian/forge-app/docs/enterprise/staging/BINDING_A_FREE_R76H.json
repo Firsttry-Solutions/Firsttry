@@ -1,0 +1,21 @@
+{
+  "_status": "UNSIGNED / NOT-APPROVED (approvalId generated for this request, not signed; expiresAt proposed): a TEMPLATE in the release guard's approval format. approvalId, expiresAt, approvedBy and approvedAt are owner-filled. It must be committed to the GUARD repository by the owner's act; this document does not create it.",
+  "applicationSha": "02274e041dcbd703b702fd70926792f941e588a5",
+  "target": "public",
+  "appId": "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
+  "environment": "staging",
+  "environmentId": "b4f77793-245c-413b-805f-50a3576ecb79",
+  "assetsSha256": "edd60ea66bbfe40b2dc9dcadbe4dd2bf3475965d9aed7e6e6408b31e5eebab14",
+  "approvedBy": "<OWNER_TO_FILL>  (NOT-APPROVED)",
+  "approvedAt": "<ISO-8601 OWNER_TO_FILL>  (NOT-APPROVED)",
+  "approvalId": "01f24398-297f-4a30-b160-77e754809ca1",
+  "expiresAt": "2026-12-12T11:50:11Z",
+  "guardSha": "b13b39af71c051d574c7af86b6f1cc4103062293",
+  "deployedManifestSha256": "181abc6c92f8faad20bcb8d74ef5c48badc558823f2e1857b9f023ebf80ef1c9",
+  "licensingEnabled": false,
+  "digestScheme": "hv:2 (recursive canonical JSON, RFC 8785 profile); a binding without this field is legacy hv:1 whose digest covered top-level fields only",
+  "bindingDigest": "778847a2baca464c29784a8b7559d1722286f2e4b2e033197015ab5777f057e9",
+  "generatedLicenceConfigSha256": "dd0570e3a73baafd39b54c06b90cefd600cd4a1cf7aa897a3d610a49dccfb88e",
+  "buildDigest": "2bc1fab255ad14c0bb43154808cad565c95eec3839895fdaecef34e0b011aa24",
+  "packageLockSha256": "f84e36364bb0e77d758bfa5cdd9dfa1e40621e16ef19d7cbbd8d02d42291b707"
+}
