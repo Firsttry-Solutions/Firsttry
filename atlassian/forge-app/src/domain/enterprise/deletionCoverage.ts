@@ -110,6 +110,11 @@ export const STORAGE_REGISTRY: readonly RegistryItem[] = Object.freeze([
 
 /** A storage key (or prefix literal found in source) is covered when a registry pattern is a prefix of it or it is a prefix of a registry pattern. */
 export const registryCovers = (literal: string): boolean => STORAGE_REGISTRY.some((r) => literal.startsWith(r.pattern) || r.pattern.startsWith(literal));
+/** Strict classification of STORED keys (R77): a stored key is classified only when it equals a registry KVS_KEY/ENTITY_RECORD pattern or starts with a KVS_PREFIX/ENTITY_FAMILY/family pattern. Returns the keys no registry row classifies (sorted). */
+export function unregisteredKeys(keys: readonly string[]): string[] {
+  const rows = STORAGE_REGISTRY.filter((r) => (r.store === 'KVS_PREFIX' || r.store === 'KVS_KEY' || r.store === 'ENTITY_FAMILY') && r.pattern.length > 0);
+  return keys.filter((k) => !rows.some((r) => (r.store === 'KVS_KEY' ? k === r.pattern : k.startsWith(r.pattern)))).slice().sort();
+}
 /** Registered key families that have no registry row, and registry rows that name no family: both must stay empty (asserted by a test). */
 export function registryGaps(): string[] {
   const gaps: string[] = [];
