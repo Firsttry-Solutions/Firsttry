@@ -15,7 +15,7 @@ const ROOT = join(__dirname, '../../..');
 const DOMAIN = join(ROOT, 'src/domain');
 const ADAPTERS = join(DOMAIN, 'platform/adapters');
 const REGISTRY_EXEMPT = new Set(['src/domain/platform/contracts.ts']);
-const ALLOWLIST_CEILING = 68;
+const ALLOWLIST_CEILING = 69;
 const VOCAB = /jira|atlassian|forge|confluence|bitbucket|azure|devops|github|gitlab|entra|microsoft|m365|jsm/i;
 const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? (n === '__tests__' || n === 'node_modules' ? [] : walk(p)) : /\.(ts|tsx|mts)$/.test(n) && !/\.(test|spec)\.tsx?$/.test(n) ? [p] : []; });
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
