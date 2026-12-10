@@ -19,3 +19,24 @@ Exit 0 only if every check passes; a check that cannot run is a FAIL.
 
 When a FAIL is a stale generated file the check leaves the regenerated output in the tree: review, commit, re-run. When cutting a new candidate, add the previous candidate SHA to `prefreeze_superseded.json`.
 Not covered (needs network or is slow): `forge lint` with the public app id (coordinator-side), full tsc/vitest suite, exact-SHA CI.
+
+## Release consistency check (run this FIRST; it covers what prefreeze did not)
+
+Prefreeze c1..c8 never ran `tools/pages_source_gates.sh`, so a changed `package-lock.json` with a stale `docs/evidence/baselines/package-lock.json.sha256` (step 10 of `enterprise_docs_gate.sh`) passed candidate preparation and failed only in the Validate Pages Publication workflow (Candidate 8e, hotfix3). `release_consistency_check.mjs` closes that gap: it maps what changed between a base ref and the head to the artifacts that must change with it, then runs the commands CI runs, in a throw-away scratch copy (your tree is not modified), impacted checks first, failing on the first stale artifact with its name and regenerate command.
+
+    cd atlassian/forge-app && npm run release:consistency -- --base origin/prep/candidate8f        # working tree incl. uncommitted edits
+    node tools/release/release_consistency_check.mjs --head <sha> --base <prev-sha> [--keep-going] [--only id,id] [--list] [--json] [--with-tsc] [--fix]
+
+| Check | Mirrors | Stale artifact it names |
+|---|---|---|
+| lock_baseline, manifest_baseline | `enterprise_docs_gate.sh` step 10 | `docs/evidence/baselines/*.sha256` (`--fix` rewrites with `sha256sum`) |
+| lock_sync | `npm ci` | `package-lock.json` vs `package.json` root dependencies |
+| manifest_fingerprint | `tests/ci/manifest_fingerprint.test.ts` | `docs/enterprise/MANIFEST_FINGERPRINT.json` (never auto-fixed: needs the version-class decision) |
+| pages_source_gates, pages_publication_tests | Validate Pages Publication, docs.yml | `site/` byte equality, trust-portal, claims, contacts, link gates |
+| prefreeze_c1..c6, c8 | this document, above | generated trust facts, traceability matrix, manifest and licence derivation, build artifacts, candidate binding, Marketplace Pack, superseded SHAs, wording |
+| validate_docs, ui_naming_contract, reviewer_demo_guard | docs-gate and ci-core, reviewer_demo_guard | docs validator, UI naming contract, reviewer demo scripts (shellcheck required) |
+| tsc (opt in `--with-tsc`) | ci-core type-check | type errors |
+
+A missing tool (`shellcheck`, `rg`, `jq`) is a FAIL unless `--allow-missing-tools` is given, in which case the check is reported NOT_RUN. When the checked head predates the release tooling (older candidates), the checker's own copy of `prefreeze_check.mjs`, its config and `candidate_binding.mjs` is injected into the scratch copy. `--fix` runs the deterministic regenerate commands in YOUR tree for failed checks (baselines, trust facts, Pages build); a baseline refresh is bookkeeping, not release approval: record it in `CHANGELOG.md` and a forensics note.
+
+Not covered (network, live or slow): `forge lint`, full vitest, cold install proof, `npm audit` (security-lite, ci-core gadget-ui audit), Marketplace readiness audit phase 10, production proof gate, secret and JWT history scans, and the measured operating-cost results (`docs/enterprise/OPERATING_COST_MEASUREMENTS_R76.*`, no offline generator exists). Branding and placeholder validators run only on manual dispatch and already fail on the lineage; they are not wired in.
