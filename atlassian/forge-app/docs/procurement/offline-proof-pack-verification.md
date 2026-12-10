@@ -5,7 +5,9 @@
 **Last Updated**: Not recorded in this page (see git history)  
 **Review Cycle**: Not yet established  
 
-A security reviewer or procurement auditor can independently verify the production readiness evidence without network access and without trusting the CI system.
+> **Scope (2026-12-10).** This page is about the build and release proof pack produced by the repository's own audit scripts. It is not about customer evidence packs exported by the app, and nothing here shows who produced a pack: a proof pack is only as trustworthy as the place its pack hash was recorded, and a pack plus its recorded hash held together can be rebuilt by anyone with write access to both. "Tamper-evident" below means a changed file no longer matches a hash recorded elsewhere.
+
+A security reviewer or procurement auditor can re-check the production readiness evidence without network access and without trusting the CI system.
 
 ## Proof Pack identity: PRESEAL vs FINAL
 
@@ -26,7 +28,7 @@ The sealed log (`09_release/run_prod_ready_audit.full.log`) contains exactly two
 
 
 
-A **Proof Pack** is a directory produced by `run_prod_ready_audit.sh` containing every evidence artifact generated during the audit: test results, build outputs, UI marker reports, scope justifications, enterprise audit data, and the full execution log. It is tamper-evident: any modification to any sealed file causes verification to fail.
+A **Proof Pack** is a directory produced by `run_prod_ready_audit.sh` containing every evidence artifact generated during the audit: test results, build outputs, UI marker reports, scope justifications, enterprise audit data, and the full execution log. A change to any sealed file causes verification to fail against the recorded pack hash; that detects change only where the hash was recorded somewhere the change could not also reach.
 
 The integrity chain is:
 
@@ -44,7 +46,7 @@ An auditor re-runs this chain independently using only standard Unix tools (`sha
 
 | Status | Files | Notes |
 |---|---|---|
-| **SEALED** | Every file listed in `09_release/prod_ready_manifest_hash_inputs.txt` | Tamper-evident; any modification fails verification |
+| **SEALED** | Every file listed in `09_release/prod_ready_manifest_hash_inputs.txt` | A modification fails verification against the recorded pack hash |
 | **UNSEALED** | `stdout.txt`, `stderr.txt` | Diagnostic only; excluded from hash commitment by design |
 | **NOT HASHED** (but listed) | `09_release/prod_ready_manifest_sha256.txt`, `09_release/prod_ready_packhash.txt` | Self-reference exclusion; still enumerated in `manifest_files.txt` for completeness |
 

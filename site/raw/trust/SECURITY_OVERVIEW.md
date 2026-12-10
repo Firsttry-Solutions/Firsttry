@@ -2,7 +2,7 @@
 
 **Version**: 4.4.2  
 **Owner**: FirstTry  
-**Last Updated**: 2026-11-30  
+**Last Updated**: 2026-12-10  
 **Review Cycle**: On change  
 **Doc ID**: FT-TRUST-001  
 
@@ -31,6 +31,8 @@ A Jira administrator uses a dashboard gadget to view records the app holds and t
 ## Integrity of stored data and exports
 
 - Exports contain SHA-256 content digests. A digest lets a recipient detect accidental change to a file.
+- Version 3.0.0 evidence packs and the app's chain of snapshot digests are integrity records only. The packs carry no signature, and the chain is stored in the same Forge storage as the data, so neither is independent evidence that nothing was changed by someone with access to that storage or to a pack.
+- Signing of packs exists in development builds only, is switched off, and has no published production key; no released version issues packs with a signature.
 - A digest is not a signature. Someone who can edit an exported file, or the app's storage, can also recompute the digest. Exports therefore do not protect against deliberate change by such a person.
 
 ## Assurance

@@ -1,5 +1,7 @@
 # Marketplace Reviewer Proof Run Summary
 
+> **Superseded (2026-12-10).** This document describes an earlier or planned design and is not a statement about the released app. Do not use it as evidence for the Marketplace listing, pricing or procurement answers. Its statements about immutable or tamper-evident records, hash chains, independent verification, complete deletion, access governance, compliance programmes or service levels are unsupported. The supported statements are in `atlassian/forge-app/docs/trust/CLAIMS_REGISTER.md` and `docs/MARKETPLACE_LISTING.md`.
+
 **Date**: 2026-03-09  
 **Release**: v2.14.0  
 **Status**: ✅ **COMPLETE — ALL PHASES PASSING**
