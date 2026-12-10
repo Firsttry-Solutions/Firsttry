@@ -53,6 +53,7 @@ export const PLANNER_COVERAGE: Readonly<Record<KeyFamilyId, 'RUN_SCOPE' | 'INSTA
   AUDIT_RECORD: 'INSTALLATION_SCOPE',
   EXTENDED_DATASET: 'INSTALLATION_SCOPE',
   WRITE_CHANGE: 'INSTALLATION_SCOPE',
+  CONFIG_SNAPSHOT: 'INSTALLATION_SCOPE',
 });
 
 /** History id of a run's history (deterministic, within the 64-character id limit). */

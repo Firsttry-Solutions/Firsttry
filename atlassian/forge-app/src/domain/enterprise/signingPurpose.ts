@@ -17,7 +17,7 @@ import { createPublicKey, sign as edSign, verify as edVerify } from 'node:crypto
 import { canonicalJson } from './canonical';
 import { SIGNATURE_ALG, privateKeyFromSeedHex, signingKeyInfo, fingerprintOfPublicKey, keyIdOfPublicKey } from './receiptSignature';
 
-export const SIGNING_PURPOSES = ['receipt-v1', 'pack-coverage-v1', 'redaction-v1', 'scoped-extract-v1'] as const;
+export const SIGNING_PURPOSES = ['receipt-v1', 'pack-coverage-v1', 'redaction-v1', 'scoped-extract-v1', 'config-snapshot-v1'] as const;
 export type SigningPurpose = typeof SIGNING_PURPOSES[number];
 export const SIGN_DOMAIN_PREFIX = 'ft.sign.v1\n' as const;
 const HEX64 = /^[0-9a-f]{64}$/; const HEX128 = /^[0-9a-f]{128}$/; const KEY_ID = /^rk_[0-9a-f]{16}$/;

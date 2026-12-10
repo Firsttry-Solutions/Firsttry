@@ -78,7 +78,7 @@ if [[ -d "src" ]]; then
         RUNTIME_URLS+=("$FILE:$LINE_NUM:$URL")
       fi
     fi
-  done < <(grep -rn $EXCLUDE_ARGS -E "$PATTERNS" src/ 2>/dev/null | head -200 || true)
+  done < <(grep -rn $EXCLUDE_ARGS -E "$PATTERNS" src/ 2>/dev/null | LC_ALL=C sort -t: -k1,1 -k2,2n || true)  # no head cap: a cap made the count depend on filesystem traversal order
 fi
 
 echo "  Scanning non-runtime paths (tests, docs, tools, .github)..."
@@ -106,7 +106,7 @@ if [[ -d "src" ]]; then
         NONRUNTIME_URLS+=("$FILE:$LINE_NUM:$URL")
       fi
     fi
-  done < <(grep -rn $EXCLUDE_ARGS -E "$PATTERNS" src/ 2>/dev/null | head -200 || true)
+  done < <(grep -rn $EXCLUDE_ARGS -E "$PATTERNS" src/ 2>/dev/null | LC_ALL=C sort -t: -k1,1 -k2,2n || true)  # no head cap: a cap made the count depend on filesystem traversal order
 fi
 
 # Scan other non-runtime directories
@@ -127,7 +127,7 @@ for dir in tests docs tools .github; do
           NONRUNTIME_URLS+=("$FILE:$LINE_NUM:$URL")
         fi
       fi
-    done < <(grep -rn $EXCLUDE_ARGS -E "$PATTERNS" "$dir/" 2>/dev/null | head -200 || true)
+    done < <(grep -rn $EXCLUDE_ARGS -E "$PATTERNS" "$dir/" 2>/dev/null | LC_ALL=C sort -t: -k1,1 -k2,2n || true)  # no head cap: a cap made the count depend on filesystem traversal order
   fi
 done
 
