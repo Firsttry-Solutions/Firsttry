@@ -47,7 +47,7 @@ export function createLicenceEvidenceSource(d: LicenceEvidenceDeps) {
   const memo = new WeakMap<object, Promise<LicenceEvidence>>();
   const evidence = (request: unknown): Promise<LicenceEvidence> => {
     if (request === null || typeof request !== 'object') return obtainLicenceEvidence(undefined, 'RESOLVER', d);
-    let p = memo.get(request); if (!p) { p = obtainLicenceEvidence(ctxOf(request), 'RESOLVER', d); memo.set(request, p); }
+    let p = memo.get(request); if (p === undefined) { p = obtainLicenceEvidence(ctxOf(request), 'RESOLVER', d); memo.set(request, p); }
     return p;
   };
   return Object.freeze({ read: ctxOf, evidence });

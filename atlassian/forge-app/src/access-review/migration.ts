@@ -193,7 +193,6 @@ export class MigrationEngine {
   executeMigration(migration: SchemaMigration, data: any): MigrationExecutionRecord {
     const startTime = Date.now();
     let success = false;
-    let error: string | undefined;
     let recordsAffected = 0;
 
     try {
@@ -219,7 +218,6 @@ export class MigrationEngine {
       duration,
       success,
       recordsAffected,
-      error,
       checksum,
       appliedToVersion: this.state.currentVersion,
     };

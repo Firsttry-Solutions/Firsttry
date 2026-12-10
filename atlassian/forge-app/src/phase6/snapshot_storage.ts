@@ -375,7 +375,7 @@ export class SnapshotStorage {
     const indexKey = getSnapshotIndexKey(this.tenantId, snapshot.snapshot_type, 0);
     
     const existingData = await kvs.get(indexKey);
-    let ids: string[] = existingData ? JSON.parse(existingData as string) : [];
+    const ids: string[] = existingData ? JSON.parse(existingData as string) : [];
     
     ids.push(snapshot.snapshot_id);
     await kvs.set(indexKey, JSON.stringify(ids));

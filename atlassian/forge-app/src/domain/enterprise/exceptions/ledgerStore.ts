@@ -145,7 +145,7 @@ async function run(deps: LedgerDeps, pol: LedgerPersistPolicy, obs: Observation)
 
   // progress hint (valid only for this run on this base version); a different uncommitted run's orphans are deleted, bounded
   const stored = await kv.get(exlProgressKey()) as Progress | undefined;
-  let P: Progress = stored && stored.schemaVersion === 1 && stored.runId === runId && stored.baseVersion === V ? stored : { schemaVersion: 1, runId, baseVersion: V, done: {}, outputs: {}, counts: { candidates: 0, suppressed: 0, quietSuppressed: 0 }, pruned: 0 };
+  const P: Progress = stored && stored.schemaVersion === 1 && stored.runId === runId && stored.baseVersion === V ? stored : { schemaVersion: 1, runId, baseVersion: V, done: {}, outputs: {}, counts: { candidates: 0, suppressed: 0, quietSuppressed: 0 }, pruned: 0 };
   let gcBudget = pol.gcDeletesPerInvocation;
   if (stored && P !== stored) { gcBudget -= await deleteBuckets(kv, stored.done, stored.outputs, runKeyOf(stored.runId), gcBudget, M); }
 

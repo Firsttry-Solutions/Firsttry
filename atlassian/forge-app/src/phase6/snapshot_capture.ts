@@ -295,24 +295,20 @@ export class SnapshotCapturer {
    * Call Jira API with timeout and error handling
    */
   private async callJiraAPI(endpoint: string): Promise<any> {
-    try {
-      const response = await api.asUser().requestJira(endpoint as any, {
-        timeout: API_CALL_TIMEOUT,
-      } as any);
-      
-      if (response.status === 429) {
-        this.rateLimitHits++;
-        throw new Error('Rate limited');
-      }
-      
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-
-      return response.json();
-    } catch (error: any) {
-      throw error;
+    const response = await api.asUser().requestJira(endpoint as any, {
+      timeout: API_CALL_TIMEOUT,
+    } as any);
+    
+    if (response.status === 429) {
+      this.rateLimitHits++;
+      throw new Error('Rate limited');
     }
+    
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    return response.json();
   }
 
   /**

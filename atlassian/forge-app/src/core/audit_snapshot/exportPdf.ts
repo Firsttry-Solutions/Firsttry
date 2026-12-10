@@ -43,116 +43,112 @@ async function checkPdfLibAvailable(): Promise<boolean> {
 }
 
 async function generatePdfWithLibrary(snapshot: TrustSnapshot, record: SnapshotRecord): Promise<Buffer> {
-  try {
-    const PDFDocument = (await import('pdfkit')).default;
-    const chunks: Buffer[] = [];
+  const PDFDocument = (await import('pdfkit')).default;
+  const chunks: Buffer[] = [];
 
-    const doc = new PDFDocument({
-      size: 'A4',
-      margin: 50,
-    });
+  const doc = new PDFDocument({
+    size: 'A4',
+    margin: 50,
+  });
 
-    // Collect output
-    doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+  // Collect output
+  doc.on('data', (chunk: Buffer) => chunks.push(chunk));
 
-    // Title
-    doc.fontSize(18).font('Helvetica-Bold').text('Trust Snapshot', { underline: true });
-    doc.fontSize(10).text('');
+  // Title
+  doc.fontSize(18).font('Helvetica-Bold').text('Trust Snapshot', { underline: true });
+  doc.fontSize(10).text('');
 
-    // Snapshot ID and Hash
-    doc.fontSize(10).font('Helvetica-Bold').text('Evidence Identity:');
-    doc.fontSize(9).font('Helvetica').text(`Snapshot ID: ${record.snapshotId}`);
-    doc.fontSize(9).text(`JSON SHA256: ${record.jsonSha256}`);
-    doc.fontSize(9).text(`Generated: ${record.generatedAtISO}`);
-    doc.fontSize(10).text('');
+  // Snapshot ID and Hash
+  doc.fontSize(10).font('Helvetica-Bold').text('Evidence Identity:');
+  doc.fontSize(9).font('Helvetica').text(`Snapshot ID: ${record.snapshotId}`);
+  doc.fontSize(9).text(`JSON SHA256: ${record.jsonSha256}`);
+  doc.fontSize(9).text(`Generated: ${record.generatedAtISO}`);
+  doc.fontSize(10).text('');
 
-    // Operational State
-    doc.fontSize(10).font('Helvetica-Bold').text('Operational State:');
-    doc.fontSize(9).font('Helvetica').text(`Status: ${snapshot.operationalState.status}`);
-    if (snapshot.operationalState.lastSuccessfulRunAtISO) {
-      doc.fontSize(9).text(`Last Successful Run: ${snapshot.operationalState.lastSuccessfulRunAtISO}`);
-    }
-    if (snapshot.operationalState.consecutiveDaysOperational !== null) {
-      doc.fontSize(9).text(`Days Operational: ${snapshot.operationalState.consecutiveDaysOperational}`);
-    }
-    doc.fontSize(10).text('');
-
-    // Monitoring Continuity
-    doc.fontSize(10).font('Helvetica-Bold').text('Monitoring Continuity:');
-    doc.fontSize(9).font('Helvetica').text(`Scheduler Active: ${snapshot.monitoringContinuity.schedulerActive}`);
-    if (snapshot.monitoringContinuity.lastRunAtISO) {
-      doc.fontSize(9).text(`Last Run: ${snapshot.monitoringContinuity.lastRunAtISO}`);
-    }
-    doc.fontSize(9).text(`Data Completeness: ${snapshot.monitoringContinuity.dataCompleteness}`);
-    doc.fontSize(10).text('');
-
-    // Configuration Risk
-    doc.fontSize(10).font('Helvetica-Bold').text('Configuration Risk Summary:');
-    doc.fontSize(9).font('Helvetica').text(`Risk Band: ${snapshot.configurationRiskSummary.riskBand}`);
-    doc.fontSize(9).text(`Metrics Included: ${snapshot.configurationRiskSummary.metricsIncluded.join(', ') || '(none)'}`);
-    if (snapshot.configurationRiskSummary.evaluatedAtISO) {
-      doc.fontSize(9).text(`Evaluated: ${snapshot.configurationRiskSummary.evaluatedAtISO}`);
-    }
-    doc.fontSize(10).text('');
-
-    // Change Summary
-    doc.fontSize(10).font('Helvetica-Bold').text('Change Summary (Last 30 Days):');
-    doc.fontSize(9).font('Helvetica').text(`Event Count: ${snapshot.changeSummary.eventCount}`);
-    if (snapshot.changeSummary.categoriesPresent.length > 0) {
-      doc.fontSize(9).text(`Categories: ${snapshot.changeSummary.categoriesPresent.join(', ')}`);
-    }
-    if (snapshot.changeSummary.lastChangeAtISO) {
-      doc.fontSize(9).text(`Last Change: ${snapshot.changeSummary.lastChangeAtISO}`);
-    }
-    doc.fontSize(10).text('');
-
-    // App Behavior Guarantees
-    doc.fontSize(10).font('Helvetica-Bold').text('App Behavior Guarantees:');
-    doc.fontSize(9).font('Helvetica').text(`Read-Only: ${snapshot.appBehaviorGuarantees.readOnly}`);
-    doc.fontSize(9).text(`No Jira Writes: ${snapshot.appBehaviorGuarantees.noJiraWrites}`);
-    doc.fontSize(9).text(`No Config Changes: ${snapshot.appBehaviorGuarantees.noConfigChanges}`);
-    doc.fontSize(9).text(`No Enforcement: ${snapshot.appBehaviorGuarantees.noEnforcement}`);
-    doc.fontSize(10).text('');
-
-    // Versioning
-    doc.fontSize(10).font('Helvetica-Bold').text('Versioning:');
-    doc.fontSize(9).font('Helvetica').text(`App Version: ${snapshot.versioning.appVersion}`);
-    doc.fontSize(9).text(`Environment: ${snapshot.versioning.environment}`);
-    doc.fontSize(10).text('');
-
-    // Completeness
-    doc.fontSize(10).font('Helvetica-Bold').text('Completeness:');
-    doc.fontSize(9).font('Helvetica').text(`Status: ${snapshot.completeness}`);
-
-    // Issues (if any)
-    if (snapshot.issues.length > 0) {
-      doc.fontSize(10).text('');
-      doc.fontSize(10).font('Helvetica-Bold').text('Issues:');
-      for (const issue of snapshot.issues) {
-        doc.fontSize(9).font('Helvetica').text(`• ${issue.source}: ${issue.reason} (${issue.errorCode})`);
-      }
-    }
-
-    // Footer
-    doc.fontSize(8).text('');
-    doc.text('Generated by FirstTry — Read-only evidence export', { align: 'center' });
-
-    doc.end();
-
-    return new Promise((resolve, reject) => {
-      doc.on('end', () => {
-        const buffer = Buffer.concat(chunks);
-        if (buffer.length > 900 * 1024) {
-          reject(new Error('PDF exceeds 900 KB size limit'));
-        } else {
-          resolve(buffer);
-        }
-      });
-      doc.on('error', reject);
-    });
-  } catch (error) {
-    throw error;
+  // Operational State
+  doc.fontSize(10).font('Helvetica-Bold').text('Operational State:');
+  doc.fontSize(9).font('Helvetica').text(`Status: ${snapshot.operationalState.status}`);
+  if (snapshot.operationalState.lastSuccessfulRunAtISO) {
+    doc.fontSize(9).text(`Last Successful Run: ${snapshot.operationalState.lastSuccessfulRunAtISO}`);
   }
+  if (snapshot.operationalState.consecutiveDaysOperational !== null) {
+    doc.fontSize(9).text(`Days Operational: ${snapshot.operationalState.consecutiveDaysOperational}`);
+  }
+  doc.fontSize(10).text('');
+
+  // Monitoring Continuity
+  doc.fontSize(10).font('Helvetica-Bold').text('Monitoring Continuity:');
+  doc.fontSize(9).font('Helvetica').text(`Scheduler Active: ${snapshot.monitoringContinuity.schedulerActive}`);
+  if (snapshot.monitoringContinuity.lastRunAtISO) {
+    doc.fontSize(9).text(`Last Run: ${snapshot.monitoringContinuity.lastRunAtISO}`);
+  }
+  doc.fontSize(9).text(`Data Completeness: ${snapshot.monitoringContinuity.dataCompleteness}`);
+  doc.fontSize(10).text('');
+
+  // Configuration Risk
+  doc.fontSize(10).font('Helvetica-Bold').text('Configuration Risk Summary:');
+  doc.fontSize(9).font('Helvetica').text(`Risk Band: ${snapshot.configurationRiskSummary.riskBand}`);
+  doc.fontSize(9).text(`Metrics Included: ${snapshot.configurationRiskSummary.metricsIncluded.join(', ') || '(none)'}`);
+  if (snapshot.configurationRiskSummary.evaluatedAtISO) {
+    doc.fontSize(9).text(`Evaluated: ${snapshot.configurationRiskSummary.evaluatedAtISO}`);
+  }
+  doc.fontSize(10).text('');
+
+  // Change Summary
+  doc.fontSize(10).font('Helvetica-Bold').text('Change Summary (Last 30 Days):');
+  doc.fontSize(9).font('Helvetica').text(`Event Count: ${snapshot.changeSummary.eventCount}`);
+  if (snapshot.changeSummary.categoriesPresent.length > 0) {
+    doc.fontSize(9).text(`Categories: ${snapshot.changeSummary.categoriesPresent.join(', ')}`);
+  }
+  if (snapshot.changeSummary.lastChangeAtISO) {
+    doc.fontSize(9).text(`Last Change: ${snapshot.changeSummary.lastChangeAtISO}`);
+  }
+  doc.fontSize(10).text('');
+
+  // App Behavior Guarantees
+  doc.fontSize(10).font('Helvetica-Bold').text('App Behavior Guarantees:');
+  doc.fontSize(9).font('Helvetica').text(`Read-Only: ${snapshot.appBehaviorGuarantees.readOnly}`);
+  doc.fontSize(9).text(`No Jira Writes: ${snapshot.appBehaviorGuarantees.noJiraWrites}`);
+  doc.fontSize(9).text(`No Config Changes: ${snapshot.appBehaviorGuarantees.noConfigChanges}`);
+  doc.fontSize(9).text(`No Enforcement: ${snapshot.appBehaviorGuarantees.noEnforcement}`);
+  doc.fontSize(10).text('');
+
+  // Versioning
+  doc.fontSize(10).font('Helvetica-Bold').text('Versioning:');
+  doc.fontSize(9).font('Helvetica').text(`App Version: ${snapshot.versioning.appVersion}`);
+  doc.fontSize(9).text(`Environment: ${snapshot.versioning.environment}`);
+  doc.fontSize(10).text('');
+
+  // Completeness
+  doc.fontSize(10).font('Helvetica-Bold').text('Completeness:');
+  doc.fontSize(9).font('Helvetica').text(`Status: ${snapshot.completeness}`);
+
+  // Issues (if any)
+  if (snapshot.issues.length > 0) {
+    doc.fontSize(10).text('');
+    doc.fontSize(10).font('Helvetica-Bold').text('Issues:');
+    for (const issue of snapshot.issues) {
+      doc.fontSize(9).font('Helvetica').text(`• ${issue.source}: ${issue.reason} (${issue.errorCode})`);
+    }
+  }
+
+  // Footer
+  doc.fontSize(8).text('');
+  doc.text('Generated by FirstTry — Read-only evidence export', { align: 'center' });
+
+  doc.end();
+
+  return new Promise((resolve, reject) => {
+    doc.on('end', () => {
+      const buffer = Buffer.concat(chunks);
+      if (buffer.length > 900 * 1024) {
+        reject(new Error('PDF exceeds 900 KB size limit'));
+      } else {
+        resolve(buffer);
+      }
+    });
+    doc.on('error', reject);
+  });
 }
 
 function generateSimplePdf(snapshot: TrustSnapshot, record: SnapshotRecord): Buffer {

@@ -109,7 +109,7 @@ export const handler = async (request: any): Promise<any> => {
     // Which snapshot: an explicit id from the history list (must be a governance snapshot key), otherwise the latest.
     const requested = request?.payload?.snapshotId ?? request?.snapshotId;
     const meta: any = await readLive('ft:snapshot:last:v1');
-    let key: string | null = typeof requested === 'string' && /^ft:snapshot:governance:\d+$/.test(requested) ? requested : (typeof meta?.snapshotId === 'string' && /^ft:snapshot:governance:\d+$/.test(meta.snapshotId) ? meta.snapshotId : null);
+    const key: string | null = typeof requested === 'string' && /^ft:snapshot:governance:\d+$/.test(requested) ? requested : (typeof meta?.snapshotId === 'string' && /^ft:snapshot:governance:\d+$/.test(meta.snapshotId) ? meta.snapshotId : null);
     if (!key) return { ok: false, status: 'FAILED', reasonCode: 'NO_SNAPSHOT', reason: 'No evidence snapshot exists yet. Select Refresh now to collect evidence first.' };
     const snapshot: any = await readLive(key);
     if (!snapshot) return { ok: false, status: 'FAILED', reasonCode: 'SNAPSHOT_NOT_FOUND', reason: 'The requested snapshot is no longer available.' };
