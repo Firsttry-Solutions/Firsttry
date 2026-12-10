@@ -25,7 +25,7 @@ const NONCE = /^[0-9a-f]{32}$/;
 export const ATTESTATION_STATEMENT = 'An attestation records that a person sealed a specific stored run judged against a specific policy version, and that a different person attested or rejected that seal. It is not a certification, not an audit opinion and not a statement that the review was adequate or that any regulation is met.';
 export const ATTESTATION_LIMITS: readonly string[] = Object.freeze([
   'The ledger is hash-linked and recomputable offline, but it is not signed: a person who can write to the installation storage could rebuild a self-consistent ledger. It detects accidental or naive change, not a determined insider.',
-  'Separation of duties is checked on per-seal commitments of the acting pseudonym: it shows the two entries came from different pseudonyms, not that they are different people in the real world (one person with two Jira accounts is not detected).',
+  'Separation of duties is checked on per-seal commitments of the acting pseudonym: it shows the two entries came from different pseudonyms, not that they are different people in the real world (one person with two accounts is not detected).',
   'The run content hash binds the attestation to the stored dataset content the format 5 evidence pack carries for that run. The attestation does not extend the pack and is not a file in it; the raw evidence behind the run expires under the retention policy (90 days by default), the ledger entry does not.',
   'The chain anchor state is the state when the entry was written; it is not re-verified by the export.',
   'Persisting a person-derived pseudonym is switched off until the identity approval is given: with it off, nothing can be sealed or attested.',
