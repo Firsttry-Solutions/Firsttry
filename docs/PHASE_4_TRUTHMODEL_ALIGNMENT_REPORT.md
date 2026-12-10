@@ -8,7 +8,7 @@
 
 ## EXECUTIVE SUMMARY
 
-This phase implements a **deterministic, single-source-of-truth state machine** for the FirstTry Governance Dashboard, aligns copy with actual operational behavior (Option 2: scheduled triggers + snapshots), and makes the proof-loop marker verification **reliable and non-flaky**.
+This phase implements a **deterministic, single-source-of-truth state machine** for FirstTry - Audit Evidence Snapshot for Jira, aligns copy with actual operational behavior (Option 2: scheduled triggers + snapshots), and makes the proof-loop marker verification **reliable and non-flaky**.
 
 ### Key Achievements
 
