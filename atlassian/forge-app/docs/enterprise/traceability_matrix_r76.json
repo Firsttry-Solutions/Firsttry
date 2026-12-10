@@ -339,7 +339,7 @@
       },
       {
         "name": "extended-datasets",
-        "keyCount": 3
+        "keyCount": 4
       },
       {
         "name": "write-restore-field",
@@ -398,7 +398,7 @@
         "keyCount": 2
       }
     ],
-    "enterpriseKeyCount": 135,
+    "enterpriseKeyCount": 136,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -604,6 +604,7 @@
       "ft_campProgress_v1",
       "ft_campRevise_v1",
       "ft_campVerifyIntegrity_v1",
+      "ft_compareExtendedDatasets_v1",
       "ft_designateBaseline_v1",
       "ft_getChangesSinceReview_v1",
       "ft_getCollectionJobStatus_v1",
@@ -633,10 +634,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 232,
+      "srcDomainFiles": 233,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 513,
+    "bundleSize": 514,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -676,7 +677,7 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 5,
+        "CUSTOMER_FACING": 6,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
         "PRIVILEGED_ADMIN": 5
@@ -684,7 +685,7 @@
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 9
+        "WORKFLOW_PENDING": 10
       }
     }
   },
