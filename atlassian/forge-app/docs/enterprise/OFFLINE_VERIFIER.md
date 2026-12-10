@@ -6,7 +6,7 @@ self-consistent pack. A verifier copy inside a pack cannot vouch for itself; use
 
 ```
 node verify.mjs <evidence-pack.zip>            exit 0 INTEGRITY_VERIFIED, 1 VERIFICATION_FAILED, 2 usage error
-node verify.mjs --json <evidence-pack.zip>     the same result as JSON: result, ok, failures, formatVersion, integrityClaim, fields, statuses
+node verify.mjs --json <evidence-pack.zip>     the same result as JSON: result, ok, failures, formatVersion, integrityClaim, authenticityAssessed, fields, statuses
 ```
 
 A successful run prints the **verified fields** (recomputed by that run) and the **not verified fields** (nothing is claimed for them). A failed run prints failures
@@ -111,3 +111,5 @@ The word "unsigned" appears only for `NOT_SIGNED` (formats before 6, and format 
 | SIGNATURE_INVALID, KEY_NOT_TRUSTED, KEY_REVOKED, ENVIRONMENT_MISMATCH, KEY_ENVIRONMENT_MISMATCH, KEY_NOT_YET_VALID, KEY_RETIRED | authenticity is not established; the run fails and reports no verified fields |
 
 Whenever a signature verifies, the extra verified field `COVERAGE_SIGNATURE` is listed. A signature never establishes source accuracy, source completeness, actor identity or entitlement, compliance status or any real customer outcome.
+
+The failure code `AUTH_REQUIRED_BUT_UNSIGNED` keeps its name and is still emitted when `--require-signed` or a trusted key is demanded and the pack carries no verified signature. For an unsupported format or unreadable input it does not mean the pack is unsigned: the result has `authenticityAssessed: false`, `dimensions.AUTHENTICITY.status` is `NOT_ASSESSED` and the failure detail says authenticity could not be assessed. Consumers that must distinguish the two should read `authenticityAssessed`; the code is unchanged for compatibility.

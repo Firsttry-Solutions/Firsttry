@@ -864,7 +864,7 @@ export function verifyPack(buf, opts = {}) {
   const ok = failures.length === 0 && manifest !== null && typeof version === 'number';
   // Fields are reported only for a pack that passed every check: a failed run claims nothing.
   return {
-    ok: failures.length === 0, failures, evidenceSha256: manifest ? manifest.evidenceCanonicalSha256 : null, formatVersion: typeof version === 'number' ? version : null, integrityClaim: INTEGRITY_CLAIM,
+    ok: failures.length === 0, failures, authenticityAssessed: SUPPORTED_FORMATS.includes(version) && (version < 6 || !!enterpriseOut.authenticity), evidenceSha256: manifest ? manifest.evidenceCanonicalSha256 : null, formatVersion: typeof version === 'number' ? version : null, integrityClaim: INTEGRITY_CLAIM,
     dimensions: dimensionsOf(version, failures, enterpriseOut, opts, manifest), fields: ok ? fieldsFor(version, enterpriseOut) : null, statuses: ok && version >= 5 ? { drift: enterpriseOut.drift, chain: enterpriseOut.chain } : null,
   };
 }

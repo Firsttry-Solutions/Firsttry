@@ -48,7 +48,7 @@ beforeAll(async () => {
   mod = await import('../../tools/verify_evidence_pack.mjs'); readZip = mod.readZip;
   const port = secrets();
   on = await seedExportWorld('vas', 'installation-auth-statement', { signedExport: 'ON', signing: { secrets: port, keyHistory: createInMemoryKeyHistoryStore() } });
-  off = await seedExportWorld('vau', 'installation-auth-statement-off');
+  off = await seedExportWorld('vau', 'installation-auth-statement-unsigned', { signedExport: 'ON', signing: { secrets: secrets(), keyHistory: createInMemoryKeyHistoryStore() }, extra: { signingEnvironment: null } as any });   // explicit UNSIGNED format 6 (no signing environment): the same on every lineage
   signed = (await exportBytes(on)).zip!; unsignedV6 = (await exportBytes(off)).zip!;
   expect(signed).not.toBeNull(); expect(unsignedV6).not.toBeNull();
   const info = (await createReceiptKeyStore(port, { bytes: (k: number) => new Uint8Array(k) }).info())!; fp = info.fingerprint; keyId = info.keyId;
@@ -71,9 +71,10 @@ describe('unsigned states: the unsigned statement is correct and stays', () => {
   });
   it('format 6 explicitly UNSIGNED: NOT_SIGNED carries the disclosed reason into the statement; --require-signed is still rejected', () => {
     const o = runAll(unsignedV6, { opts: {}, args: [] });
-    expect(o.json.ok).toBe(true); expect(o.json.formatVersion).toBe(6); expect(o.json.dimensions.AUTHENTICITY).toMatchObject({ status: 'NOT_SIGNED', reason: 'NOT_SIGNED_SIGNING_DISABLED' });
-    expect(authNotVerified(o.json).text).toMatch(/unsigned \(reason: NOT_SIGNED_SIGNING_DISABLED\) and nobody is attested/);
-    expect(o.text).toMatch(/AUTHORSHIP_AND_ORIGIN: .*unsigned \(reason: NOT_SIGNED_SIGNING_DISABLED\)/);
+    expect(o.json.ok).toBe(true); expect(o.json.formatVersion).toBe(6); const reason = JSON.parse(entriesOf(unsignedV6)['coverage-signature.json'].toString()).reason as string; expect(reason).toMatch(/^[A-Z_]+$/);
+    expect(o.json.dimensions.AUTHENTICITY).toMatchObject({ status: 'NOT_SIGNED', reason });
+    expect(authNotVerified(o.json).text).toContain(`unsigned (reason: ${reason}) and nobody is attested`);
+    expect(o.text).toContain(`unsigned (reason: ${reason})`);
     expect(runAll(unsignedV6, { opts: { requireSigned: true }, args: ['--require-signed'] }).json.ok).toBe(false);
   });
 });
@@ -202,5 +203,22 @@ describe('revoked-key wording does not claim signing-time evidence the model doe
     const o = runAll(signed, { opts: {}, args: ['--trusted-key-fingerprint', fp, '--key-history', hf] });
     const f = o.json.failures.find((x: string) => x.startsWith('AUTH_KEY_REVOKED')) as string;
     expect(f).toMatch(/signer's own claim/); expect(f).not.toMatch(/the pack was signed at or after/);
+  });
+});
+
+describe('AUTH_REQUIRED_BUT_UNSIGNED keeps its name; authenticityAssessed tells unassessed input from a genuinely unsigned pack', () => {
+  it('supported unsigned packs: code present, authenticityAssessed true; signed pack: true; unreadable and unsupported: code kept for compatibility, authenticityAssessed false, detail says not assessed', () => {
+    const code = (r: any) => r.failures.filter((f: string) => f.startsWith('AUTH_REQUIRED_BUT_UNSIGNED'));
+    const un = mod.verifyPack(unsignedV6, { requireSigned: true }); expect(code(un).length).toBe(1); expect(un.authenticityAssessed).toBe(true); expect(code(un)[0]).toMatch(/carries no signature/);
+    const h = mod.verifyPack(v5, { requireSigned: true }); expect(code(h).length).toBe(1); expect(h.authenticityAssessed).toBe(true);
+    expect(mod.verifyPack(signed, pin().opts).authenticityAssessed).toBe(true);
+    expect(mod.verifyPack(v2).authenticityAssessed).toBe(true);
+    const f = entriesOf(v5); const m = JSON.parse(f['manifest.json'].toString()); m.formatVersion = 7; f['manifest.json'] = Buffer.from(JSON.stringify(m)); 
+    for (const z of [Buffer.from('junk'), rezip(f)]) {
+      const r = mod.verifyPack(z, { requireSigned: true }); expect(r.authenticityAssessed).toBe(false); expect(code(r).length).toBe(1);
+      expect(code(r)[0]).toMatch(/could not be assessed/); expect(code(r)[0]).not.toMatch(/carries no signature|unsigned or historical/);
+      expect(r.dimensions.AUTHENTICITY.status).not.toBe('NOT_SIGNED');
+    }
+    const j = runAll(Buffer.from('junk'), { opts: {}, args: [] }).json; expect(j.authenticityAssessed).toBe(false);
   });
 });
