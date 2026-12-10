@@ -24,6 +24,8 @@ function fixture(extra: Record<string, string> = {}, { omit = [] as string[], re
   const put = (rel, txt) => { mkdirSync(dirname(join(d, rel)), { recursive: true }); writeFileSync(join(d, rel), txt); };
   put(M.FROZEN_FILE, resolverText ?? real);
   if (!omit.includes('notice')) put(M.NOTICE_FILE, readFileSync(join(ROOT, M.NOTICE_FILE), 'utf8'));
+  put(M.AUTH_FILE, readFileSync(join(ROOT, M.AUTH_FILE), 'utf8'));
+  put(M.SUPERSEDED_SIBLING, readFileSync(join(ROOT, M.SUPERSEDED_SIBLING), 'utf8'));
   put(`${M.MIRROR_DIR}/manifest.yml`, 'app:\n  id: x\n');
   put('.github/workflows/ci.yml', 'name: ci\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm ci --prefix atlassian/forge-app\n');
   put('atlassian/forge-app/package.json', '{"name":"app","scripts":{"build":"tsc"}}\n');
@@ -63,6 +65,35 @@ describe('R77-CONV-11 mirror isolation: real tree', () => {
   it('the notice is in the mirror and states frozen, historical, not built or deployed, and names the defect id', () => {
     const t = readFileSync(join(ROOT, M.NOTICE_FILE), 'utf8');
     for (const re of M.NOTICE_REQUIRED) expect(t).toMatch(re);
+  });
+});
+
+describe('R77-CONV-11 superseded deployment instructions (owner decision: mirror prohibited as deployment source)', () => {
+  it('AUTHORITATIVE_SOURCE.md starts with the SUPERSEDED banner and the original text below it is byte-identical to the pinned original', () => {
+    const txt = readFileSync(join(ROOT, M.AUTH_FILE), 'utf8');
+    expect(txt.startsWith('<!-- BEGIN SUPERSEDED BANNER')).toBe(true);
+    const i = txt.indexOf(M.BANNER_END);
+    expect(i).toBeGreaterThan(0);
+    expect(txt.slice(0, i)).toMatch(/SUPERSEDED - DO NOT DEPLOY/);
+    expect(txt.slice(0, i)).toMatch(/prohibited as a future authorised deployment source/);
+    const orig = txt.slice(i + M.BANNER_END.length);
+    expect(createHash('sha256').update(orig).digest('hex')).toBe(M.AUTH_ORIGINAL_SHA256);
+    expect(orig).toMatch(/AUTHORITATIVE MARKETPLACE RELEASE SOURCE/);
+  });
+  it('the sibling file records evidence and unknowns and does not claim the mirror was never deployed', () => {
+    const t = readFileSync(join(ROOT, M.SUPERSEDED_SIBLING), 'utf8');
+    expect(t).toMatch(/does not record which directory/i);
+    expect(t).toMatch(/Unknown/);
+    expect(t).toMatch(/Nothing here asserts that this tree was never deployed/);
+  });
+  it('removing the banner, editing the preserved original, or deleting the sibling fails the guard', () => {
+    const real = readFileSync(join(ROOT, M.AUTH_FILE), 'utf8');
+    const orig = real.slice(real.indexOf(M.BANNER_END) + M.BANNER_END.length);
+    expect(rules(M.checkMirrorIsolation(fixture({ [M.AUTH_FILE]: orig })))).toContain('superseded-banner-missing');
+    expect(rules(M.checkMirrorIsolation(fixture({ [M.AUTH_FILE]: real.replace('Freeze lock generation', 'Freeze lock generation (edited)') })))).toContain('superseded-original-modified');
+    expect(rules(M.checkMirrorIsolation(fixture({ [M.AUTH_FILE]: real.replace('SUPERSEDED - DO NOT DEPLOY', 'note') })))).toContain('superseded-banner-missing');
+    const d = fixture(); rmSync(join(d, M.SUPERSEDED_SIBLING));
+    expect(rules(M.checkMirrorIsolation(d))).toContain('superseded-sibling-missing');
   });
 });
 
