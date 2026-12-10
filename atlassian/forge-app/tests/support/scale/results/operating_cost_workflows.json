@@ -23,13 +23,13 @@
      "transact": 2
     },
     "largestValueBytes": 49159,
-    "wallMs": 56
+    "wallMs": 91
    },
    "dashboardRead": {
     "status": "COMPLETED",
-    "virtualInvocationMs": 290,
+    "virtualInvocationMs": 310,
     "responseBytes": 20615,
-    "kvsReads": 7,
+    "kvsReads": 8,
     "kvsWrites": 0,
     "bytesRead": 55124,
     "bytesWritten": 0,
@@ -37,17 +37,18 @@
     "jiraPoints": 2,
     "queuePushes": 0,
     "opsByKind": {
+     "entityGet": 1,
      "get": 6,
      "query": 1
     },
     "largestValueBytes": 49159,
-    "wallMs": 5
+    "wallMs": 10
    },
    "exportPack": {
     "status": "COMPLETED",
-    "virtualInvocationMs": 210,
+    "virtualInvocationMs": 230,
     "responseBytes": 309397,
-    "kvsReads": 3,
+    "kvsReads": 4,
     "kvsWrites": 0,
     "bytesRead": 99842,
     "bytesWritten": 0,
@@ -55,15 +56,16 @@
     "jiraPoints": 2,
     "queuePushes": 0,
     "opsByKind": {
+     "entityGet": 1,
      "get": 3
     },
     "largestValueBytes": 49159,
-    "wallMs": 13
+    "wallMs": 16
    },
    "collectionAsUi25s": {
     "status": "COMPLETED",
-    "virtualInvocationMs": 5615,
-    "kvsReads": 10,
+    "virtualInvocationMs": 5635,
+    "kvsReads": 11,
     "kvsWrites": 5,
     "bytesRead": 49159,
     "bytesWritten": 53732,
@@ -71,6 +73,7 @@
     "jiraPoints": 1571,
     "queuePushes": 0,
     "opsByKind": {
+     "entityGet": 1,
      "get": 8,
      "entitySet": 1,
      "query": 2,
@@ -78,16 +81,16 @@
      "transact": 2
     },
     "largestValueBytes": 49159,
-    "wallMs": 32
+    "wallMs": 24
    },
    "storedSnapshotBytes": 49211
   },
   "product_medium": {
    "collectionAsync900s": {
     "status": "COMPLETED",
-    "virtualInvocationMs": 23169,
+    "virtualInvocationMs": 23189,
     "responseBytes": 790,
-    "kvsReads": 10,
+    "kvsReads": 11,
     "kvsWrites": 5,
     "bytesRead": 42894,
     "bytesWritten": 46746,
@@ -95,6 +98,7 @@
     "jiraPoints": 13723,
     "queuePushes": 0,
     "opsByKind": {
+     "entityGet": 1,
      "get": 8,
      "entitySet": 1,
      "query": 2,
@@ -102,13 +106,13 @@
      "transact": 2
     },
     "largestValueBytes": 42894,
-    "wallMs": 49
+    "wallMs": 54
    },
    "dashboardRead": {
     "status": "COMPLETED",
-    "virtualInvocationMs": 290,
+    "virtualInvocationMs": 310,
     "responseBytes": 10518,
-    "kvsReads": 7,
+    "kvsReads": 8,
     "kvsWrites": 0,
     "bytesRead": 47899,
     "bytesWritten": 0,
@@ -116,17 +120,18 @@
     "jiraPoints": 2,
     "queuePushes": 0,
     "opsByKind": {
+     "entityGet": 1,
      "get": 6,
      "query": 1
     },
     "largestValueBytes": 42894,
-    "wallMs": 3
+    "wallMs": 2
    },
    "exportPack": {
     "status": "COMPLETED",
-    "virtualInvocationMs": 210,
+    "virtualInvocationMs": 230,
     "responseBytes": 278773,
-    "kvsReads": 3,
+    "kvsReads": 4,
     "kvsWrites": 0,
     "bytesRead": 87073,
     "bytesWritten": 0,
@@ -134,15 +139,16 @@
     "jiraPoints": 2,
     "queuePushes": 0,
     "opsByKind": {
+     "entityGet": 1,
      "get": 3
     },
     "largestValueBytes": 42894,
-    "wallMs": 12
+    "wallMs": 7
    },
    "collectionAsUi25s": {
     "status": "COMPLETED",
-    "virtualInvocationMs": 23169,
-    "kvsReads": 10,
+    "virtualInvocationMs": 23189,
+    "kvsReads": 11,
     "kvsWrites": 5,
     "bytesRead": 42894,
     "bytesWritten": 46746,
@@ -150,6 +156,7 @@
     "jiraPoints": 13723,
     "queuePushes": 0,
     "opsByKind": {
+     "entityGet": 1,
      "get": 8,
      "entitySet": 1,
      "query": 2,
@@ -157,16 +164,16 @@
      "transact": 2
     },
     "largestValueBytes": 42894,
-    "wallMs": 44
+    "wallMs": 32
    },
    "storedSnapshotBytes": 42946
   },
   "product_large": {
    "collectionAsync900s": {
     "status": "COMPLETED",
-    "virtualInvocationMs": 222676,
+    "virtualInvocationMs": 222696,
     "responseBytes": 387,
-    "kvsReads": 9,
+    "kvsReads": 10,
     "kvsWrites": 4,
     "bytesRead": 0,
     "bytesWritten": 644,
@@ -174,6 +181,7 @@
     "jiraPoints": 156868,
     "queuePushes": 0,
     "opsByKind": {
+     "entityGet": 1,
      "get": 8,
      "entitySet": 1,
      "query": 1,
@@ -181,7 +189,7 @@
      "transact": 2
     },
     "largestValueBytes": 419,
-    "wallMs": 314
+    "wallMs": 206
    },
    "dashboardRead": {
     "status": "COMPLETED",
@@ -200,7 +208,7 @@
      "set": 1
     },
     "largestValueBytes": 419,
-    "wallMs": 2
+    "wallMs": 1
    },
    "exportPack": null,
    "collectionAsUi25s": {
@@ -219,7 +227,7 @@
      "entitySet": 1
     },
     "largestValueBytes": 0,
-    "wallMs": 29
+    "wallMs": 21
    },
    "storedSnapshotBytes": null
   },
@@ -236,7 +244,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 13001,
-    "wallMs": 23
+    "wallMs": 28
    },
    "page2Unlinked": {
     "visibleRows": 8,
@@ -249,7 +257,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12791,
-    "wallMs": 7
+    "wallMs": 12
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -269,7 +277,7 @@
     "jiraDirectReads": 8,
     "jiraProjectKey": 0,
     "responseBytes": 14372,
-    "wallMs": 5
+    "wallMs": 10
    }
   },
   "remediationList_300": {
@@ -298,7 +306,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12796,
-    "wallMs": 23
+    "wallMs": 22
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -318,7 +326,7 @@
     "jiraDirectReads": 8,
     "jiraProjectKey": 0,
     "responseBytes": 14377,
-    "wallMs": 23
+    "wallMs": 18
    }
   },
   "remediationList_990": {
@@ -334,7 +342,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 13006,
-    "wallMs": 55
+    "wallMs": 57
    },
    "page2Unlinked": {
     "visibleRows": 8,
@@ -347,7 +355,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12796,
-    "wallMs": 63
+    "wallMs": 55
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -367,7 +375,7 @@
     "jiraDirectReads": 8,
     "jiraProjectKey": 0,
     "responseBytes": 14377,
-    "wallMs": 42
+    "wallMs": 53
    }
   }
  }

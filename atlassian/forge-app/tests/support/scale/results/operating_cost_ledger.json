@@ -54,7 +54,7 @@
       "transact": 1
      },
      "largestValueBytes": 31433,
-     "wallMs": 111
+     "wallMs": 82
     },
     {
      "eStatus": "DONE",
@@ -76,7 +76,7 @@
       "transact": 1
      },
      "largestValueBytes": 47044,
-     "wallMs": 79
+     "wallMs": 74
     },
     {
      "eStatus": "DONE",
@@ -99,7 +99,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 58
+     "wallMs": 87
     },
     {
      "eStatus": "DONE",
@@ -118,7 +118,7 @@
       "query": 6
      },
      "largestValueBytes": 73183,
-     "wallMs": 1
+     "wallMs": 2
     }
    ],
    "steadyPump": {
@@ -180,7 +180,7 @@
      "set": 3
     },
     "largestValueBytes": 73183,
-    "wallMs": 19
+    "wallMs": 22
    },
    "secondRunPumpsToConverge": 5,
    "secondRunPumps": [
@@ -204,7 +204,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 76
+     "wallMs": 90
     },
     {
      "eStatus": "DONE",
@@ -226,7 +226,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 80
+     "wallMs": 86
     },
     {
      "eStatus": "DONE",
@@ -248,7 +248,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 82
+     "wallMs": 89
     },
     {
      "eStatus": "DONE",
@@ -271,7 +271,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 120
+     "wallMs": 128
     },
     {
      "eStatus": "DONE",
@@ -290,7 +290,7 @@
       "query": 6
      },
      "largestValueBytes": 73183,
-     "wallMs": 1
+     "wallMs": 2
     }
    ],
    "ledgerNamespaceBytesAfterSecondRun": 1682933

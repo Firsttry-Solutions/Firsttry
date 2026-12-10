@@ -578,6 +578,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/collection/firstRun.ts`
 
+### src/domain/enterprise/collection/firstRunDisclosure.ts {#firstrundisclosure-ts}
+
+**Path**: `src/domain/enterprise/collection/firstRunDisclosure.ts`
+
 ### src/domain/enterprise/collection/index.ts {#index-ts}
 
 **Path**: `src/domain/enterprise/collection/index.ts`
@@ -754,6 +758,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/evidenceRef.ts`
 
+### src/domain/enterprise/evidenceRetention.ts {#evidenceretention-ts}
+
+**Path**: `src/domain/enterprise/evidenceRetention.ts`
+
+### src/domain/enterprise/evidenceTtl.ts {#evidencettl-ts}
+
+**Path**: `src/domain/enterprise/evidenceTtl.ts`
+
 ### src/domain/enterprise/exceptionStatus.ts {#exceptionstatus-ts}
 
 **Path**: `src/domain/enterprise/exceptionStatus.ts`
@@ -797,18 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/familyInventories.ts {#familyinventories-ts}
 
 **Path**: `src/domain/enterprise/familyInventories.ts`
-
-### src/domain/enterprise/freeText.ts {#freetext-ts}
-
-**Path**: `src/domain/enterprise/freeText.ts`
-
-### src/domain/enterprise/freeTextRedaction.ts {#freetextredaction-ts}
-
-**Path**: `src/domain/enterprise/freeTextRedaction.ts`
-
-### src/domain/enterprise/governanceRecord.ts {#governancerecord-ts}
-
-**Path**: `src/domain/enterprise/governanceRecord.ts`
 
 
 ## Test Files
