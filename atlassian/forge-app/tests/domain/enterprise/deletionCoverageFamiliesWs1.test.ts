@@ -15,7 +15,7 @@ const PINNED: Record<string, string> = {
   POLICY_VERSION: D,   // also holds _review-baseline, _drift-ack and _review-attestation (WS1): same family, same deletion
   EVIDENCE_REF: D, LINEAGE_HEAD: D, DATASET_CHUNK: D, DATASET_MANIFEST: D, RUN_MANIFEST: D, JOB_STATE: D, HISTORY_PAGE: D, HISTORY_INDEX: D, RUN_CHECKPOINT: D,
   TEMPLATE: D, ENTITLEMENT_OBSERVATION: D, JOB_ENTITY: D, ACTOR_LINK: D, EXCEPTION_LEDGER: D, REMEDIATION_LINK: D, ERASURE_JOB: D, TRANSFORM_CERT: D, CAMPAIGN_PRIORITY_INDEX: D,
-  LICENCE_CACHE: D, AUDIT_EVENT: D, AUDIT_RECORD: D, EXTENDED_DATASET: D, WRITE_CHANGE: D, CONTROL_RECORD: D,
+  LICENCE_CACHE: D, AUDIT_EVENT: D, AUDIT_RECORD: D, EXTENDED_DATASET: D, WRITE_CHANGE: D, CONTROL_RECORD: D, CONFIG_SNAPSHOT: D,
 };
 const rowOf = (id: string) => STORAGE_REGISTRY.find((r) => r.id === `FAMILY:${id}`);
 const walk = (d: string, out: string[] = []): string[] => { for (const n of readdirSync(d)) { if (n === 'gadget-ui' || n === '__tests__' || n === 'node_modules') continue; const p = join(d, n); if (statSync(p).isDirectory()) walk(p, out); else if (/\.(ts|mts)$/.test(n)) out.push(p); } return out; };
