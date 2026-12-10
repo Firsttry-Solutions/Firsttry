@@ -283,7 +283,12 @@ export async function executeTrash(deps: WorkflowDeps, ctx: WriteContext, input:
     const a = await audit(deps, ctx, 'WRITE_TRASH_FIELD_EXECUTION_FINISHED', state === 'COMPLETED' ? 'ALLOWED' : state === 'PAUSED' ? 'INTERRUPTED' : 'FAILED', r.changeId, `end:${state}:${deps.nowMs()}`, reason ? reason.slice(0, 64) : null);
     return a ? a : { ok: true, mode: 'EXECUTE', replayed: false, view: viewOf(fin) };
   };
-  const stopWith = async (a: Refusal): Promise<Refusal> => { await finish(r.items.some((i) => i.status === 'TRASHED_VERIFIED') ? 'PARTIAL' : 'FAILED', 'AUDIT_UNAVAILABLE').catch(() => undefined); return a; };
+  const stopWith = async (a: Refusal): Promise<Refusal> => {
+    try { await finish(r.items.some((i) => i.status === 'TRASHED_VERIFIED') ? 'PARTIAL' : 'FAILED', 'AUDIT_UNAVAILABLE'); } catch {
+      // AUDIT-ALLOW: the run is already stopping with the refusal `a` returned below; a failed final status write does not change that outcome
+    }
+    return a;
+  };
   try {
     for (const it of r.items) {
       if (it.status === 'TRASHED_VERIFIED') continue;
