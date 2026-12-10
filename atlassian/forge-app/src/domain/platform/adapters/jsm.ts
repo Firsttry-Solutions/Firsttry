@@ -6,7 +6,7 @@
  *  - GET /rest/servicedeskapi/servicedesk                             {values:[{id,projectId,projectName,projectKey,_links}], start,limit,size,isLastPage}   re-fetched 2026-12-10 (fields); scope read:servicedesk:jira-service-management
  *  - GET /rest/servicedeskapi/servicedesk/{id}/requesttype            {values:[{id,name,description,helpText,issueTypeId,serviceDeskId,portalId,groupIds,icon}], ...}  re-fetched 2026-12-10; scope read:requesttype:jira-service-management
  *  - GET /rest/servicedeskapi/organization                            {values:[{id,name,scimManaged}], ...}                                                 re-fetched 2026-12-10; scope read:organization:jira-service-management
- *  Docs: https://developer.atlassian.com/cloud/jira/service-desk/rest/api-group-servicedesk/ , .../api-group-requesttype/ , .../api-group-organization/
+ *  Docs: developer.atlassian.com/cloud/jira/service-desk/rest/api-group-servicedesk/ , .../api-group-requesttype/ , .../api-group-organization/
  * UNVERIFIED: any REST field that exposes a project's customer-access setting (Public sign-up / Open / Closed). It is an administrator setting in the product UI; the policy therefore takes it as an
  * INPUT (`accessSettings`) and reports UNKNOWN when absent. Request types hidden from non-admin readers are not returned by the API, so a non-admin read is never COMPLETE.
  * `groupIds` are request-type GROUPS shown on the portal (a display category), NOT an access restriction: they are never read as one.

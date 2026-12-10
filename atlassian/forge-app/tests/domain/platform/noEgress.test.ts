@@ -40,6 +40,9 @@ describe('no egress / no @forge/network', () => {
       for (const re of [/\bfetch\s*\(/, /XMLHttpRequest/, /new\s+WebSocket/, /process\.env/, /requestJira|requestConfluence|requestBitbucket|asApp\(\)|asUser\(\)/]) expect(re.test(s), `${relative(ROOT, f)} ${re}`).toBe(false);
     }
   });
+  it('src/domain/platform carries no scheme URL literal (the runtime URL allowlist gate stays unchanged; documentation URLs live in docs/)', () => {
+    for (const f of walk(join(ROOT, 'src/domain/platform'))) expect(/https?:\/\//.test(readFileSync(f, 'utf8')), relative(ROOT, f)).toBe(false);
+  });
   it('every ReadTransport implementation in the fixtures is an in-memory object (no socket, no file, no timer)', () => {
     for (const f of walk(join(ROOT, 'tests/support/platform'))) { const s = strip(readFileSync(f, 'utf8')); for (const re of [/setTimeout|setInterval/, /from\s+['"](node:)?(fs|net|http|https|child_process)['"]/]) expect(re.test(s), `${relative(ROOT, f)} ${re}`).toBe(false); }
   });

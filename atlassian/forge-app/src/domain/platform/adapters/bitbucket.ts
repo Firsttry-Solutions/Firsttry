@@ -2,7 +2,7 @@
  * WS6 (XP22, rank 2) Bitbucket Cloud workspace-permission MAPPER over fake fixtures. FIXTURE CONTRACT ONLY: no platform support is claimed, no listing or licensing path exists
  * (informational-listing-only for Bitbucket Forge apps: priv/xplat/bitbucket_cloud_feasibility.md section 7, gate G-BB).
  *
- * Three documented payload families (Bitbucket Cloud REST v2; docs https://developer.atlassian.com/cloud/bitbucket/rest/ , dedicated scopes read:workspace:bitbucket, read:repository:bitbucket,
+ * Three documented payload families (Bitbucket Cloud REST v2; docs developer.atlassian.com/cloud/bitbucket/rest/ , dedicated scopes read:workspace:bitbucket, read:repository:bitbucket,
  * read:permission:bitbucket per the research note; the API pages were NOT re-fetched in this session: the fetch returned a title-only page, so every field below is UNVERIFIED against the live docs):
  *   WORKSPACE_MEMBERSHIPS    GET /2.0/workspaces/{workspace}/permissions                       values[{type:'workspace_membership', permission:'owner'|'collaborator'|'member', user:{type:'user',uuid,...}, workspace:{type:'workspace',uuid,slug}}]
  *   WORKSPACE_REPOSITORIES   GET /2.0/workspaces/{workspace}/permissions/repositories           values[{type:'repository_permission', permission:'admin'|'write'|'read', user, repository:{type:'repository',uuid,full_name}}]
