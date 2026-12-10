@@ -2,6 +2,8 @@
  * Account and licence utilisation (R77 AI-5). Pure; counts only. "Inactive" is the account state Jira reports (the active flag); last-active/login, product access, seat counts and price are NOT read with the
  * current scopes and stay UNKNOWN. There is no savings figure, no currency and no account identifier anywhere in this model.
  */
+/** The account type that is the platform's own (directly managed) accounts: the key of `byType` / `activeByType` that holds them. Neutral domain code reads it through this constant instead of naming the platform. */
+export const PRIMARY_ACCOUNT_TYPE = 'atlassian' as const;
 export interface AccountCounts { readonly total: number; readonly active: number; readonly inactive: number; readonly byType: { readonly atlassian: number; readonly customer: number; readonly app: number; readonly other: number }; readonly activeByType: { readonly atlassian: number; readonly customer: number; readonly app: number; readonly other: number } }
 export interface RunPoint { readonly runId: string; readonly collectedAtUtc: string; readonly state: 'COMPLETE' | 'PARTIAL' | 'UNKNOWN'; readonly counts: AccountCounts }
 export const MAX_SERIES = 12;

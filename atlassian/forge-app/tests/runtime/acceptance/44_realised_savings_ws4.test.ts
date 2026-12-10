@@ -25,7 +25,7 @@ describe('XP09 realised change between two committed collections', () => {
     const [b, f] = lst.collections.map((c: any) => c.runId); const compare = { beforeRunId: b, afterRunId: f };
 
     const bare = (await a.call('ft_getLicenceReview_v1', { compare }, who)).data.realised;
-    expect(bare).toMatchObject({ state: 'MEASURED', reduction: 3, figure: null, figureReason: 'PRICE_NOT_ENTERED' }); expect(bare.delta).toMatchObject({ activeAtlassian: -3, active: -3, inactiveState: 3, total: 0 });
+    expect(bare).toMatchObject({ state: 'MEASURED', reduction: 3, figure: null, figureReason: 'PRICE_NOT_ENTERED' }); expect(bare.delta).toMatchObject({ activePrimary: -3, active: -3, inactiveState: 3, total: 0 });
     expect(JSON.stringify(bare)).not.toMatch(/\bEUR\b|\bUSD\b/);
     const priceOnly = (await a.call('ft_getLicenceReview_v1', { compare, price: PRICE }, who)).data.realised; expect(priceOnly).toMatchObject({ figure: null, figureReason: 'SEAT_ASSUMPTION_NOT_STATED' });
     const full2 = (await a.call('ft_getLicenceReview_v1', { compare, price: PRICE, assumeActiveHoldSeats: true }, who)).data;
@@ -60,6 +60,6 @@ describe('XP09 realised change between two committed collections', () => {
     const mk = (name: string) => makeAcceptance({ identity: 'ON', tenant: customSpec('small', { name, users: 40, projects: 6, hiddenFromApp: 0, schemes: 2, shortPageRate: 0 } as never) as never });
     const a = mk('ws4b'); await full(a, 'ws4b-full-0001'); await a.rt.world.advance(13 * 3_600_000); await full(a, 'ws4b-full-0002');
     const ids = (await a.call('ft_getLicenceReview_v1', {}, who)).data.collections.map((c: any) => c.runId);
-    expect((await a.call('ft_getLicenceReview_v1', { compare: { beforeRunId: ids[0], afterRunId: ids[1] } }, who)).data.realised).toMatchObject({ state: 'MEASURED', reduction: 0, delta: { activeAtlassian: 0 } });   // no change is 0, not UNKNOWN
+    expect((await a.call('ft_getLicenceReview_v1', { compare: { beforeRunId: ids[0], afterRunId: ids[1] } }, who)).data.realised).toMatchObject({ state: 'MEASURED', reduction: 0, delta: { activePrimary: 0 } });   // no change is 0, not UNKNOWN
   }, 600000);
 });
