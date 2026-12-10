@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "401fc822d0bff44943fd10c367767f828b1910ef",
+  "asOfSha": "d453f92cda2bc718709e89004c2b767cb898affa",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -639,7 +639,7 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 233,
+      "srcDomainFiles": 234,
       "srcDomainForgeImports": 0
     },
     "bundleSize": 516,
