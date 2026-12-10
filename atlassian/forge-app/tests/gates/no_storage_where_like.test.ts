@@ -9,7 +9,8 @@
  * Rationale:
  * - Forge Storage API doesn't have 'like' operator
  * - storage.query().where() pattern is invalid
- * - Correct pattern: storage.list({ prefix })
+ * - Correct pattern: enumerate through the shared helper infra/list_by_prefix (kvs.query with a BEGINS_WITH clause, limit and cursor);
+ *   snapshot_storage.ts never builds a query itself
  * - Production errors: "Variable $where got invalid value ..."
  */
 
@@ -56,7 +57,7 @@ describe('[GATE] No Forge Storage where/like patterns', () => {
     expect(hasWhereMethod).toBe(false);
   });
 
-  test('PASS: storage.list() usage is correct', () => {
+  test('PASS: prefix enumeration goes through the shared list_by_prefix helper', () => {
     const file = 'src/phase6/snapshot_storage.ts';
     if (!fs.existsSync(file)) {
       console.warn(`File not found: ${file}, skipping test`);
@@ -66,14 +67,14 @@ describe('[GATE] No Forge Storage where/like patterns', () => {
 
     const content = fs.readFileSync(file, 'utf-8');
 
-    // storage.list should be the correct pattern used
-    const hasStorageList = content.includes('storage.list(');
-    const hasListWithPrefix = content.includes('storage.list({ prefix');
+    // Enumeration must go through the shared KVS helper (the only place that builds the BEGINS_WITH query)
+    const usesSharedHelper = /import \{ listByPrefix \} from '\.\.\/infra\/list_by_prefix';/.test(content);
+    const usesLegacyList = content.includes('storage.list(');
 
-    console.log('[GATE_STORAGE_AUDIT] Uses storage.list():', hasStorageList);
-    console.log('[GATE_STORAGE_AUDIT] Uses storage.list({ prefix }):', hasListWithPrefix);
+    console.log('[GATE_STORAGE_AUDIT] Uses shared list_by_prefix helper:', usesSharedHelper);
 
-    expect(hasStorageList || !content.includes('storageListByPrefix')).toBe(true);
+    expect(usesLegacyList).toBe(false);
+    expect(usesSharedHelper || !content.includes('storageListByPrefix')).toBe(true);
   });
 
   test('PASS: Error handling for storage list operations', () => {

@@ -1,0 +1,77 @@
+{
+  "description": "Phrases that must never appear in PUBLIC documentation output or in the sources it is built from. Each entry is a claim the app or the project cannot support (see the claims audit of 2026-11-30). Patterns are JavaScript regular expressions matched case-insensitively (unless caseSensitive is true) against text that has been normalised: HTML entities and %XX decoded, zero-width characters removed, NFKC, look-alike Greek/Cyrillic letters mapped to Latin, non-ASCII hyphens and dashes folded to '-', Unicode tag characters and combining marks removed, HTML attribute values scanned as text, HTML tags and comments and Markdown emphasis removed, line wraps and hyphenated line breaks joined, whitespace collapsed. To state something new, first prove it, then change this file in the same reviewed change. allowedSentences lists the exact sentences, and only those, that may contain a denylisted word: they are removed before matching. The only entry is the registered statement of withdrawn phrases that tools/truth_claims_gate.mjs requires the claims register to cover.",
+  "patterns": [
+    {
+      "id": "SLA_ACRONYM",
+      "caseSensitive": true,
+      "pattern": "\\bSLAs?\\b(?!\\.md)"
+    },
+    {
+      "id": "SLA_TEXT",
+      "pattern": "service[- ]level (?:agreement|commitment|objective)|\\bSLOs?\\b|\\bservice credits?\\b|\\bsla\\b(?!\\.(?:html|md))|\\bthree nines\\b|\\bfour nines\\b"
+    },
+    {
+      "id": "UPTIME",
+      "pattern": "\\buptime\\b|\\b99(?:\\.\\d+)? ?(?:%|percent|per cent)|\\b99\\.\\d|\\bfive nines\\b|\\bhigh availability\\b"
+    },
+    {
+      "id": "RESPONSE_TIMES",
+      "pattern": "within (?:\\d+|one|two|three|four|five|eight|twelve|twenty[- ]four|forty[- ]eight|seventy[- ]two)\\b|\\b\\d+[- ]?(?:h|hr|hrs|hour|hours)\\b|business (?:hours?|days?)\\b|working (?:hours?|days?)\\b|response[- ]times?\\b|\\bRTO\\b|\\bRPO\\b|\\bnext[- ]business[- ]day\\b|\\b24 ?[x/] ?7\\b|within (?:a|an|the) (?:day|week|hour|month|year|working)|same[- ]day|next[- ]day|around the clock|\\bpromptly\\b|\\bby return\\b"
+    },
+    {
+      "id": "IMMUTABILITY",
+      "pattern": "immutab|append[- ]?only|\\bWORM\\b|write[- ]?once|unalterable|cannot be (?:altered|modified|changed)"
+    },
+    {
+      "id": "TAMPER",
+      "pattern": "tamper[- ]?(?:proof|evident|evidence|resistan|protect|seal)"
+    },
+    {
+      "id": "SIGNING",
+      "pattern": "\\bsigned\\b(?!-in)|digitally sign|cryptographically sign|hash[- ]?chain|\\bnonce\\b|\\bnotari[sz]"
+    },
+    {
+      "id": "ENCRYPTION_DETAIL",
+      "pattern": "\\bAES\\b|AES[- ]?\\d+|TLS ?v?1\\.[0-3]|\\bFIPS\\b|\\bKMS\\b|\\bHSTS\\b|encrypted (?:at rest )?(?:using|with|by the app)|end[- ]to[- ]end encrypt"
+    },
+    {
+      "id": "RETENTION_NUMBERS",
+      "pattern": "\\b(?:\\d+|one|two|three|four|five|six|seven|ten|twelve|fourteen|twenty[- ]one|twenty[- ]eight|thirty|sixty|ninety)[- ](?:day|week|month|year)s?\\b|automatically (?:deleted|removed|purged)|auto[- ]delet|deleted (?:immediately|on request)|purged"
+    },
+    {
+      "id": "ENTITY",
+      "pattern": "FirstTry,? (?:Inc|LLC|Ltd|Limited|Technologies|Corp)\\b|governing law|jurisdiction|\\bDelaware\\b|registered (?:office|address)"
+    },
+    {
+      "id": "COMPLIANCE",
+      "pattern": "\\bcertif(?:ied|ication|ications|y|ies)\\b|SOC[ -]?(?:2|II)\\b|\\bSOC ?1\\b|ISO[ /-]*(?:IEC[ /-]*)?27\\d{3}|\\bGDPR\\b|\\bCCPA\\b|audit[- ]?ready|\\bcompliant\\b|\\bcompliance with\\b|\\bHIPAA\\b|\\bFedRAMP\\b|cloud fortified|\\bCAIQ\\b|\\bPCI\\b|enterprise[- ]grade|SOC[ -]?Type[ -]?(?:2|II|1|I)\\b|service organi[sz]ation control"
+    },
+    {
+      "id": "CONTRADICTED_TOOLING",
+      "pattern": "\\bWinston\\b|\\bTrivy\\b|\\bSBOM\\b|CycloneDX|strict mode|\\b18 (?:threat )?scenarios"
+    },
+    {
+      "id": "SECURITY_TXT",
+      "pattern": "security\\.txt|\\.well-known"
+    },
+    {
+      "id": "UNRELEASED_FEATURE",
+      "pattern": "Permission Impact|Seal Review"
+    },
+    {
+      "id": "NO_PII",
+      "pattern": "\\bno pii\\b|no subprocessors|\\bguaranteed?\\b"
+    },
+    {
+      "id": "UNVERIFIED_CONTACT_PATH",
+      "pattern": "firsttry ?[\\[(]?(?:\\.|dot)[\\])]? ?(?:run|solutions|io|app|dev|com)\\b|\\btel:|\\+\\d[\\d ().-]{7,}\\d|\\(\\d{3}\\) ?\\d{3}[- ]\\d{4}|\\b\\d{3}[-. ]\\d{3}[-. ]\\d{4}\\b|forms\\.gle|docs\\.google\\.com/forms|\\[at\\]|\\(at\\)|\\{at\\}|\\b[a-z0-9._-]+ at [a-z0-9-]+ dot [a-z]{2,}\\b"
+    },
+    {
+      "id": "VULN_CHANNEL",
+      "pattern": "github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:issues|discussions|security|pulls)|private (?:vulnerability|security) (?:reporting|report)|security advisor(?:y|ies)|report a vulnerability|responsible disclosure|safe harbou?r|bug bounty"
+    }
+  ],
+  "allowedSentences": [
+    "This documentation does not state that the app is certified, compliant or cloud fortified, that data is automatically deleted, that the app handles no PII, that there are no subprocessors, or that anything is guaranteed."
+  ]
+}

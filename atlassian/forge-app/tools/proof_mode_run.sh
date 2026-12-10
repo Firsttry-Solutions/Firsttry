@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EVIDENCE_DIR="/tmp/ft_proof_mode_$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$EVIDENCE_DIR"
 echo "$EVIDENCE_DIR" | tee "$EVIDENCE_DIR/EVIDENCE_DIR.txt"

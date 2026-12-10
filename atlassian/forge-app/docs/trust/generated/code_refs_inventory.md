@@ -74,10 +74,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/access-review/rbac.ts`
 
-### src/access-review/residency.ts {#residency-ts}
-
-**Path**: `src/access-review/residency.ts`
-
 ### src/access-review/reviewPack.ts {#reviewpack-ts}
 
 **Path**: `src/access-review/reviewPack.ts`
@@ -502,6 +498,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/export/diagnosticBundle.ts`
 
+### src/export/evidencePack.ts {#evidencepack-ts}
+
+**Path**: `src/export/evidencePack.ts`
+
 ### src/export/executiveSummary.ts {#executivesummary-ts}
 
 **Path**: `src/export/executiveSummary.ts`
@@ -517,6 +517,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/export/reviewPackCanonical.ts {#reviewpackcanonical-ts}
 
 **Path**: `src/export/reviewPackCanonical.ts`
+
+### src/export/simplePdf.ts {#simplepdf-ts}
+
+**Path**: `src/export/simplePdf.ts`
+
+### src/export/verifierSource.generated.ts {#verifiersource-generated-ts}
+
+**Path**: `src/export/verifierSource.generated.ts`
 
 ### src/exports/drift_export.ts {#drift_export-ts}
 
@@ -630,6 +638,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/gadget-ui/src/entryProof.ts`
 
+### src/gadget-ui/src/evidence_summary.ts {#evidence_summary-ts}
+
+**Path**: `src/gadget-ui/src/evidence_summary.ts`
+
 ### src/gadget-ui/src/exportPayload.ts {#exportpayload-ts}
 
 **Path**: `src/gadget-ui/src/exportPayload.ts`
@@ -669,6 +681,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/gadget-ui/src/runtime/ui_build_meta.ts {#ui_build_meta-ts}
 
 **Path**: `src/gadget-ui/src/runtime/ui_build_meta.ts`
+
+### src/gadget-ui/src/safeHref.ts {#safehref-ts}
+
+**Path**: `src/gadget-ui/src/safeHref.ts`
+
+### src/gadget-ui/src/serve_identity.ts {#serve_identity-ts}
+
+**Path**: `src/gadget-ui/src/serve_identity.ts`
 
 ### src/gadget-ui/src/snapshotActionModel.ts {#snapshotactionmodel-ts}
 
@@ -789,26 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/index.ts {#index-ts}
 
 **Path**: `src/index.ts`
-
-### src/ingest.ts {#ingest-ts}
-
-**Path**: `src/ingest.ts`
-
-### src/ingest_timeline.ts {#ingest_timeline-ts}
-
-**Path**: `src/ingest_timeline.ts`
-
-### src/jira_ingest.ts {#jira_ingest-ts}
-
-**Path**: `src/jira_ingest.ts`
-
-### src/jobs/v565/jobStatus.ts {#jobstatus-ts}
-
-**Path**: `src/jobs/v565/jobStatus.ts`
-
-### src/jobs/v565/snapshotMasterEnqueueAdapter.ts {#snapshotmasterenqueueadapter-ts}
-
-**Path**: `src/jobs/v565/snapshotMasterEnqueueAdapter.ts`
 
 
 ## Test Files

@@ -151,7 +151,8 @@ export const run = async (event?: any): Promise<void> => {
       executionContext: "APP",
       trigger: "SCHEDULED",
       dryRun: false,
-      context: event,
+      // Forge scheduled-trigger events carry tenant identifiers in event.context; the event object itself does not.
+      context: event?.context,
     });
 
     console.log("FT_PROOF_SCHEDULE_SUCCESS_v1 weekKey=" + weekKey + " jobId=" + jobId);

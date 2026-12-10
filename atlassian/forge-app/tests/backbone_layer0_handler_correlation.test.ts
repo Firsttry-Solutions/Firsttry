@@ -10,7 +10,6 @@
  * If any test fails, the correlation contract is broken and gadget logs won't be grepable.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 /**
  * BACKBONE LAYER 0: HANDLER-LEVEL CORRELATION + TRACE ENFORCEMENT TESTS
  * 

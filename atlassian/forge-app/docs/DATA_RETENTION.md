@@ -1,5 +1,7 @@
 # Data Retention Documentation
 
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
 **App Name**: FirstTry Governance - Atlassian Dual-Layer Integration  
 **Last Updated**: 2025-12-22  
 **Purpose**: Data lifecycle, retention policies, and deletion procedures  
@@ -84,7 +86,7 @@ This app stores in Forge Storage API:
 **Action Required**: Customer must manually delete data before uninstalling if they require removal of stored artifacts.
 
 **Process**:
-1. Use admin UI export feature to backup data (if desired).
+1. Use the gadget export (Jira administrators) to back up the stored record (if desired).
 2. Uninstall app via Jira admin console.
 3. Forge Storage data **persists** after uninstall.
 4. Contact Atlassian support to request Forge Storage deletion (if needed).
@@ -93,7 +95,7 @@ This app stores in Forge Storage API:
 
 ### How to delete data (customer steps)
 
-1. Export required reports via the admin UI (see `EXPORT_FORMAT.md`).
+1. Export the stored record from the gadget (see `EXPORT_FORMAT.md`).
 2. Uninstall the app from the Jira admin console.
 3. Contact Atlassian support with a request to delete Forge Storage for the app, including the app id `ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc` and the tenant cloudId.
 4. Keep a copy of the support request and response for audit evidence.
@@ -102,7 +104,7 @@ Template support request (copy-paste):
 ```
 Subject: Request to delete Forge Storage for FirstTry app
 
-Please delete Forge Storage for app id ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc for tenant the site identifier (cloudId). The customer has uninstalled the app and requests permanent deletion of app storage. Contact: contact.us@opsiq.solutions
+Please delete Forge Storage for app id ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc for tenant the site identifier (cloudId). The customer has uninstalled the app and requests permanent deletion of app storage. Contact: *general contact channel being set up*
 ```
 
 **Notes**: The platform (Atlassian) controls storage deletion timelines; the timeline is UNKNOWN and depends on Atlassian support processes.
@@ -141,8 +143,7 @@ App does **not** provide:
 ### Export Formats
 
 **Available**:
-- JSON export (via admin UI)
-- PDF export (via admin UI, if implemented)
+- ZIP export of the stored scan record (via the gadget, Jira administrators only)
 
 **Location**: Browser download (not stored server-side)
 
@@ -171,11 +172,11 @@ App does **not** provide:
 ### Data Minimization
 
 ✅ **Implemented**: App stores only metadata (IDs, timestamps, counts)  
-✅ **No PII**: No email addresses, account names, or personal identifiers  
+The stored scan record keeps counts and Jira account IDs (personal identifiers); user display names and email addresses are read in memory during the scan and are not part of the stored record  
 
 ### Right to Access
 
-**Process**: Customer exports data via admin UI  
+**Process**: A Jira administrator exports the stored record from the gadget  
 **Format**: JSON (machine-readable)  
 
 ### Right to Deletion

@@ -9,7 +9,7 @@
 ### Step 1: Access Jira Settings
 
 1. Go to **Jira Settings** > **Apps** > **Manage Apps**
-2. Search for "FirstTry - Audit Evidence Snapshot for Jira"
+2. Search for "FirstTry Evidence – Audit Evidence for Jira"
 3. Click **Uninstall**
 4. Confirm uninstall
 
@@ -96,5 +96,5 @@ If you wish to reinstall later, evidence collection restarts from scratch.
 
 ## Questions?
 
-Contact: `contact@firsttry.run`
+Contact: *general contact channel being set up*
 

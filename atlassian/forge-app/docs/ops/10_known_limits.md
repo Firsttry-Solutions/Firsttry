@@ -1,10 +1,13 @@
 # Known Limits — Explicit Non-Goals, Constraints, Boundaries
 
-**Doc ID**: FT-OPS-010  
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Quarterly  
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
+**Doc ID:** FT-OPS-010  
+**Version:** 1.0.0  
+**Owner:** *contact channel being set up*  
+**Last Updated:** 2026-03-01  
+**Review Cycle:** Quarterly  
+
 ## Audience
 
 Operators, buyers, and evaluators understanding FirstTry's explicit boundaries.
@@ -131,9 +134,9 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 ---
 
-### FirstTry does NOT store account IDs, names or e-mail addresses of Jira users
+### FirstTry does NOT store PII or sensitive customer data intentionally
 
-**Reason:** Design principle: Minimal data collection. Account IDs, display names and e-mail addresses are read in memory during an administrator-initiated collection and are not stored, logged or exported. Stored evidence holds counts by account type, project keys and names, group and role names, and findings. Jira itself may contain personal data.
+**Reason:** Design principle: Minimal data collection. Audit evidence contains metadata (issue IDs, user IDs), not full issue content or PII unless explicitly logged for audit.
 
 **Implication:** FirstTry is not a data warehouse. It does not archive full Jira datasets.
 
@@ -143,7 +146,7 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 ### FirstTry does NOT implement role-based access control (RBAC) beyond Jira permissions
 
-**Reason:** Collection, export and deletion require the Jira global ADMINISTER permission, which the app checks on the server on every call. FirstTry does not add separate permission layers.
+**Reason:** Forge apps inherit Jira permissions. Users with Jira Admin can access app admin features. FirstTry does not add separate permission layers.
 
 **Implication:** Any Jira Admin can access FirstTry admin features. Cannot restrict FirstTry access to subset of admins.
 
@@ -173,13 +176,13 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 ---
 
-### FirstTry does NOT offer negotiated or custom data processing agreements
+### FirstTry does NOT guarantee GDPR Data Processing Agreement (DPA) beyond standard terms
 
-**Reason:** A standard Data Processing Agreement is published in the Trust Center. Its text should be reviewed by qualified legal counsel before reliance.
+**Reason:** Standard DPA provided in terms of service. Custom DPAs require legal review (not available for free tier).
 
-**Implication:** GDPR obligations depend on the customer's own data processing policies and the published Data Processing Agreement.
+**Implication:** GDPR compliance depends on customer's own data processing policies and FirstTry's standard DPA.
 
-**Workaround:** Review the Terms of Service, Privacy Policy and Data Processing Agreement in the Trust Center. Questions can be sent to contact.us@opsiq.solutions.
+**Workaround:** Review FirstTry terms of service and privacy policy. For custom DPA, contact *legal contact channel being set up* (enterprise customers only).
 
 ---
 
@@ -199,9 +202,9 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 **Reason:** Forge function execution model is request-response, not event-driven streaming.
 
-**Implication:** The app has no egress, no remote endpoints, no web triggers and no scheduled triggers. It cannot push updates to external systems, and it collects evidence only when a Jira administrator selects "Refresh now".
+**Implication:** Cannot push updates to external systems in real-time. No webhook support for continuous sync.
 
-**Workaround:** Download an evidence pack and process it with your own tools.
+**Workaround:** Implement polling from external systems (call FirstTry API on schedule), or use Jira webhooks to trigger external processing.
 
 ---
 
@@ -265,7 +268,7 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 **Implication:** No hotline for emergencies.
 
-**Workaround:** Use e-mail (contact.us@opsiq.solutions). Response is best effort, normally within 2 business days, as documented in the support policy.
+**Workaround:** Use email (*security contact channel being set up* for P0/P1), GitHub issues for P2/P3. Response SLA documented in support policy.
 
 ---
 

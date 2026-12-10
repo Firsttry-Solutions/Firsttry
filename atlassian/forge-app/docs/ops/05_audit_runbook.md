@@ -1,10 +1,11 @@
 # Audit Runbook — Deterministic Audit, 5x Stability, Artifacts
 
-**Doc ID**: FT-OPS-005  
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Quarterly  
+**Doc ID:** FT-OPS-005  
+**Version:** 1.0.0  
+**Owner:** *contact channel being set up*  
+**Last Updated:** 2026-03-01  
+**Review Cycle:** Quarterly  
+
 ## Audience
 
 Operators, reviewers, and auditors running and interpreting the FirstTry enterprise audit v3.1.
@@ -870,7 +871,7 @@ The Marketplace Pack Verifier ensures all required privacy and security document
 - **Content**: Docs have proper structure (H1, dates, required headings)
 - **Linkability**: Docs are referenced in navigation (mkdocs.yml, README.md)
 - **Integrity**: Internal links work, no broken references
-- **Completeness**: No unfinished-work or filler markers in required sections
+- **Completeness**: No TODO/PLACEHOLDER/XXX tokens in required sections
 
 **Prerequisites:**
 - Real-world capability gates must be PASS (see previous section)
@@ -943,8 +944,8 @@ PASS
 ✓ Content completeness verified
 
 MARKETPLACE URLS (pasteable):
-  - privacy-policy.md: https://firsttry-solutions.github.io/Firsttry/privacy/
-  - security.md: https://firsttry-solutions.github.io/Firsttry/security/
+  - privacy-policy.md: https://firsttry.example.com/trust/privacy-policy
+  - security.md: https://firsttry.example.com/trust/security
   ...
 ```
 
@@ -968,7 +969,7 @@ MISSING DOCS (3):
 
 CONTENT ISSUES (5):
   - docs/trust/privacy-policy.md: missing 'Last updated: YYYY-MM-DD'
-  - docs/trust/security.md: contains an unfinished-work marker
+  - docs/trust/security.md: contains 'TODO'
   - docs/trust/subprocessors.md: missing heading 'Updates'
   ...
 
@@ -976,7 +977,7 @@ REMEDIATION:
 1. Create missing docs in docs/trust/ with required structure
 2. Add links to navigation files (mkdocs.yml or docs/README.md)
 3. Fix broken internal links (see link_report.txt)
-4. Remove unfinished-work and filler markers from docs
+4. Remove TODO/PLACEHOLDER/XXX tokens from docs
 5. Add missing required headings (see content_report.txt)
 ```
 
@@ -1005,7 +1006,7 @@ REMEDIATION:
 {
   "issues": [
     "docs/trust/privacy-policy.md: missing 'Last updated: YYYY-MM-DD'",
-    "docs/trust/security.md: contains an unfinished-work marker"
+    "docs/trust/security.md: contains 'TODO'"
   ],
   "content_completeness_pass": false
 }
@@ -1019,7 +1020,7 @@ REMEDIATION:
 ```json
 {
   "broken_links": ["docs/trust/security.md: ../nonexistent.md"],
-  "insecure_external_links": ["docs/trust/privacy.md: http://insecure-link.invalid"],
+  "insecure_external_links": ["docs/trust/privacy.md: http://example.com"],
   "link_integrity_pass": false
 }
 ```
@@ -1125,23 +1126,23 @@ Either:
 1. Fix the link target: `../architecture.md` → `ARCHITECTURE.md`
 2. Or create the missing target file
 
-#### Issue: Content contains unfinished-work or filler markers
+#### Issue: Content contains TODO/PLACEHOLDER
 
 **Symptom:**
 ```
 CONTENT ISSUES (2):
-  - docs/trust/privacy-policy.md: contains an unfinished-work marker
-  - docs/trust/security.md: contains a filler marker
+  - docs/trust/privacy-policy.md: contains 'TODO'
+  - docs/trust/security.md: contains 'PLACEHOLDER'
 ```
 
 **Fix:** Search and replace forbidden tokens:
 ```bash
 cd docs/trust
-grep -rn "<marker>" *.md        # Find occurrences of a marker the audit reports
+grep -r "TODO" *.md        # Find occurrences
 # Then edit files to replace with actual content
 ```
 
-Forbidden tokens: the unfinished-work and filler markers listed in `tools/audit_trust_portal_source_full.mjs`
+Forbidden tokens: `TODO`, `TBD`, `PLACEHOLDER`, `FILL_ME`, `XXX`, `coming soon`
 
 #### Issue: Missing required heading
 
@@ -1175,7 +1176,7 @@ The marketplace pack verifier is **offline-only** and cannot verify:
 - ✅ Content structure meets basic requirements
 - ✅ Docs are linked in navigation
 - ✅ Internal links are not broken
-- ✅ No obvious incomplete sections (unfinished-work marks)
+- ✅ No obvious incomplete sections (TODO marks)
 
 ### Integration with CI
 

@@ -38,9 +38,25 @@ export interface RiskEvent {
   readonly timestampUtc: string | null;
 }
 
+/**
+ * Score semantics. governanceScore = points EARNED by components that were evaluated and passed (out of 100). A component that could not
+ * be evaluated earns nothing and is reported NOT_EVALUATED (not PASS, and not a failure). evaluatedPoints says how many of the 100 points
+ * were assessable at all; assessmentComplete is false whenever any component is NOT_EVALUATED.
+ */
+export type ComponentState = 'PASS' | 'FAIL' | 'NOT_EVALUATED';
+
 export interface ExecutiveMetrics {
-  readonly governanceScore: number;               // 0–100, integer
-  readonly scoreComponents: Readonly<{
+  readonly governanceScore: number;               // points earned, 0–100, integer
+  readonly evaluatedPoints: number;               // points that were assessable (sum of weights of evaluated components)
+  readonly assessmentComplete: boolean;           // true only when every component was evaluated
+  readonly componentStates: Readonly<{
+    snapshotFresh: ComponentState;
+    driftClear: ComponentState;
+    reviewsClosed: ComponentState;
+    proofPresent: ComponentState;
+  }>;
+  readonly componentNotes: Readonly<Record<'snapshotFresh' | 'driftClear' | 'reviewsClosed' | 'proofPresent', string>>;
+  readonly scoreComponents: Readonly<{            // true only for PASS
     snapshotFresh: boolean;
     driftClear: boolean;
     reviewsClosed: boolean;
@@ -48,7 +64,8 @@ export interface ExecutiveMetrics {
   }>;
   readonly topRiskEvents: readonly RiskEvent[];   // up to 5, deterministic order
   readonly auditReady: boolean;                   // yes only if all 4 components pass
-  readonly lastExportHash: string | null;         // SHA of last generate_export event or snapshot integrity
+  readonly lastExportHash: string | null;         // hash of the last recorded export event only (null when no export has been recorded)
+  readonly snapshotIntegrityHash: string | null; // integrity hash of the latest snapshot (not an export hash)
   readonly snapshotAgeMs: number | null;          // age of snapshot at compute time
   readonly computedAtUtc: string;                 // ISO timestamp of computation
 }
@@ -89,16 +106,18 @@ export function computeExecutiveMetrics(state: any): ExecutiveMetrics {
   // driftAcknowledgements: Record<string, DriftAckRecord | null>
   // null value = drift exists but NOT acknowledged = open
   const driftAcks: Record<string, any> | null | undefined = state.driftAcknowledgements;
-  let driftClear = true;  // no drifts known = no open drifts
+  // Drift is only 'clear' when drift was actually evaluated against a baseline (state.driftEvaluated === true). Absence of drift records
+  // while no evaluation has happened is NOT_EVALUATED, never a pass.
   let openDriftIds: string[] = [];
-
   if (driftAcks && typeof driftAcks === 'object') {
     openDriftIds = Object.entries(driftAcks)
       .filter(([, rec]) => rec === null || rec === undefined)
       .map(([id]) => id)
       .sort(); // deterministic ordering
-    driftClear = openDriftIds.length === 0;
   }
+  const driftEvaluated = state.driftEvaluated === true || openDriftIds.length > 0;
+  let driftState: ComponentState = !driftEvaluated ? 'NOT_EVALUATED' : openDriftIds.length === 0 ? 'PASS' : 'FAIL';
+  const driftClear = driftState === 'PASS';
 
   // ── 3. REVIEWS CLOSED ───────────────────────────────────────────────────
   // governanceActions: GovernanceActionRecord[] – last 20 most recent actions
@@ -111,6 +130,7 @@ export function computeExecutiveMetrics(state: any): ExecutiveMetrics {
     (a) => a && a.actionType === 'close_review'
   );
   const reviewsClosed = closeReviewActions.length > 0;
+  const reviewsState: ComponentState = reviewsClosed ? 'PASS' : 'FAIL';
 
   // Last export hash: from the most recent generate_export action or snapshot integrity
   let lastExportHash: string | null = null;
@@ -126,35 +146,49 @@ export function computeExecutiveMetrics(state: any): ExecutiveMetrics {
       : null;
   }
 
-  // ── 4. PROOF PRESENT ─────────────────────────────────────────────────────
-  // Proof = at least one snapshot in enterpriseContract.snapshots has an integrity.value
+  // ── 4. PROOF (VERIFIED INTEGRITY) ────────────────────────────────────────
+  // A hash being present is not assurance. Credit requires chain verification (state.chainVerified === true). Hash present with a failed
+  // verification is a FAIL; hash present with no verification result is NOT_EVALUATED; no hash at all is a FAIL.
   const snapshots: any[] = state.enterpriseContract?.snapshots ?? [];
-  let proofPresent = false;
+  let hashPresent = false;
   let firstIntegrityHash: string | null = null;
 
   for (const snap of snapshots) {
     const hashVal = snap?.integrity?.value;
     if (typeof hashVal === 'string' && hashVal.length > 0) {
-      proofPresent = true;
+      hashPresent = true;
       firstIntegrityHash = hashVal;
       break; // deterministic: use first found
     }
   }
+  const chainVerified: boolean | null = state.chainVerified === true ? true : state.chainVerified === false ? false : null;
+  const proofState: ComponentState = !hashPresent ? 'FAIL' : chainVerified === true ? 'PASS' : chainVerified === false ? 'FAIL' : 'NOT_EVALUATED';
+  const proofPresent = proofState === 'PASS';
 
   // Fall back to export hash if no snapshot integrity
-  if (!lastExportHash && firstIntegrityHash) {
-    lastExportHash = `${firstIntegrityHash.substring(0, 16)} (snapshot integrity)`;
-  }
+  // lastExportHash is ONLY the hash of a recorded export event. A snapshot integrity hash is a different thing and is exposed separately.
+  const snapshotIntegrityHash: string | null = firstIntegrityHash;
 
   // ── GOVERNANCE SCORE ─────────────────────────────────────────────────────
+  const freshState: ComponentState = snapshotFresh ? 'PASS' : 'FAIL';
+  const states = { snapshotFresh: freshState, driftClear: driftState, reviewsClosed: reviewsState, proofPresent: proofState } as const;
+  const weights = { snapshotFresh: WEIGHT_SNAPSHOT_FRESH, driftClear: WEIGHT_DRIFT_CLEAR, reviewsClosed: WEIGHT_REVIEWS_CLOSED, proofPresent: WEIGHT_PROOF_PRESENT } as const;
   let score = 0;
-  if (snapshotFresh)  score += WEIGHT_SNAPSHOT_FRESH;
-  if (driftClear)     score += WEIGHT_DRIFT_CLEAR;
-  if (reviewsClosed)  score += WEIGHT_REVIEWS_CLOSED;
-  if (proofPresent)   score += WEIGHT_PROOF_PRESENT;
+  let evaluatedPoints = 0;
+  for (const k of Object.keys(states) as Array<keyof typeof states>) {
+    if (states[k] !== 'NOT_EVALUATED') evaluatedPoints += weights[k];
+    if (states[k] === 'PASS') score += weights[k];
+  }
+  const assessmentComplete = evaluatedPoints === 100;
+  const componentNotes = {
+    snapshotFresh: snapshotFresh ? 'Evidence collected within 7 days' : 'No current evidence (missing or older than 7 days)',
+    driftClear: driftState === 'NOT_EVALUATED' ? 'Not evaluated: no baseline comparison has been performed' : driftState === 'PASS' ? 'Drift evaluated; none unacknowledged' : 'Unacknowledged drift present',
+    reviewsClosed: reviewsClosed ? 'A review cycle was completed' : 'No completed review cycle recorded',
+    proofPresent: proofState === 'PASS' ? 'Integrity chain verified' : proofState === 'NOT_EVALUATED' ? 'Not evaluated: a hash exists but chain verification has not been performed' : hashPresent ? 'Chain verification failed' : 'No integrity hash recorded',
+  } as const;
 
   // ── AUDIT READINESS ──────────────────────────────────────────────────────
-  const auditReady = snapshotFresh && driftClear && reviewsClosed && proofPresent;
+  const auditReady = assessmentComplete && snapshotFresh && driftClear && reviewsClosed && proofPresent;
 
   // ── TOP 5 RISK EVENTS (deterministic sort) ───────────────────────────────
   const riskEvents: RiskEvent[] = [];
@@ -188,11 +222,15 @@ export function computeExecutiveMetrics(state: any): ExecutiveMetrics {
     });
   }
 
+  if (driftState === 'NOT_EVALUATED') {
+    riskEvents.push({ id: 'DRIFT_NOT_EVALUATED', category: 'NOT_EVALUATED', description: 'Drift has not been evaluated (no baseline comparison)', timestampUtc: null });
+  }
+
   if (!proofPresent) {
     riskEvents.push({
       id: 'NO_PROOF',
       category: 'NO_PROOF',
-      description: 'No snapshot integrity hash available — proof bundle may be absent',
+      description: proofState === 'NOT_EVALUATED' ? 'Integrity chain has not been verified' : 'Integrity proof absent or failed verification',
       timestampUtc: null,
     });
   }
@@ -204,10 +242,15 @@ export function computeExecutiveMetrics(state: any): ExecutiveMetrics {
 
   return {
     governanceScore:    score,
+    evaluatedPoints,
+    assessmentComplete,
+    componentStates:    Object.freeze({ ...states }),
+    componentNotes:     Object.freeze({ ...componentNotes }),
     scoreComponents:    Object.freeze({ snapshotFresh, driftClear, reviewsClosed, proofPresent }),
     topRiskEvents:      Object.freeze(topRiskEvents),
     auditReady,
     lastExportHash,
+    snapshotIntegrityHash,
     snapshotAgeMs,
     computedAtUtc:      new Date().toISOString(),
   };

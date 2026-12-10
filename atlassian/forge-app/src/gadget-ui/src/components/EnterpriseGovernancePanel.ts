@@ -32,14 +32,14 @@ type EclEnterpriseState = {
   ok: boolean;                          // must be true for LOADED
   generatedUtc: string;                 // ISO
   ecl: {
-    ECL1: { pass: boolean; reason: string };
-    ECL2: { pass: boolean; reason: string };
-    ECL3: { pass: boolean; reason: string };
-    ECL4: { pass: boolean; reason: string };
-    ECL5: { pass: boolean; reason: string };
-    ECL6: { pass: boolean; reason: string };
-    ECL7: { pass: boolean; reason: string };
-    ECL8: { pass: boolean; reason: string };
+    ECL1: { pass: boolean; reason: string; status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    ECL2: { pass: boolean; reason: string; status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    ECL3: { pass: boolean; reason: string; status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    ECL4: { pass: boolean; reason: string; status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    ECL5: { pass: boolean; reason: string; status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    ECL6: { pass: boolean; reason: string; status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    ECL7: { pass: boolean; reason: string; status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
+    ECL8: { pass: boolean; reason: string; status?: 'PASS' | 'FAIL' | 'NOT_READY' | 'NOT_EVALUATED' | 'ERROR' };
   };
   proofs: {
     snapshotKind: 'SEED' | 'GOVERNANCE' | 'UNKNOWN';
@@ -103,6 +103,13 @@ function renderEngineFailed(container: HTMLElement, reason?: string): void {
   container.appendChild(marker);
 }
 
+/** Display state of a control: the backend status when present, otherwise derived from pass. A prerequisite that is not met is NOT READY, never FAIL. */
+function eclDisplayStatus(entry: { pass: boolean; status?: string } | undefined): string {
+  if (!entry) return 'NOT EVALUATED';
+  const st = entry.status ?? (entry.pass ? 'PASS' : 'FAIL');
+  return st === 'NOT_READY' ? 'NOT READY' : st === 'NOT_EVALUATED' ? 'NOT EVALUATED' : st;
+}
+
 /**
  * Render a status badge.
  */
@@ -119,7 +126,7 @@ function statusBadge(status: string): HTMLSpanElement {
   if (status === 'PASS' || status === 'LOW' || status === 'NONE') {
     badge.style.background = '#e8f5e9';
     badge.style.color = '#2e7d32';
-  } else if (status === 'PARTIAL' || status === 'MEDIUM') {
+  } else if (status === 'PARTIAL' || status === 'MEDIUM' || status === 'NOT READY' || status === 'NOT EVALUATED') {
     badge.style.background = '#fff8e1';
     badge.style.color = '#f57f17';
   } else if (status === 'FAIL' || status === 'CRITICAL' || status === 'HIGH') {
@@ -212,7 +219,7 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
 
     const tdStatus = document.createElement('td');
     tdStatus.style.padding = '5px 6px';
-    tdStatus.appendChild(statusBadge(entry.pass ? 'PASS' : 'FAIL'));
+    tdStatus.appendChild(statusBadge(eclDisplayStatus(entry)));
     tr.appendChild(tdStatus);
 
     const tdReason = document.createElement('td');
@@ -251,7 +258,7 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
   }
   proofTable.appendChild(kindTr);
 
-  const eligibleTr = tableRow('exportEligible', p.exportEligible ? 'YES' : `NO — ${p.exportReasonCode}`);
+  const eligibleTr = tableRow('Attested export (sealed, verified package)', p.exportEligible ? 'AVAILABLE' : `NOT AVAILABLE — ${p.exportReasonCode}. The Evidence Pack download is a separate, unattested export of the latest snapshot.`);
   if (!p.exportEligible) (eligibleTr.children[1] as HTMLElement).style.color = '#c62828';
   proofTable.appendChild(eligibleTr);
 
@@ -557,12 +564,10 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
 
           const tdStatus = document.createElement('td');
           tdStatus.style.cssText = 'padding:6px 10px;font-family:monospace;';
-          if (entry && entry.pass === true) {
-            tdStatus.textContent = '\u2713 PASS';
-            tdStatus.style.color = '#2e7d32';
-          } else {
-            tdStatus.textContent = '\u2717 NOT READY';
-            tdStatus.style.color = '#c62828';
+          {
+            const disp = eclDisplayStatus(entry);
+            tdStatus.textContent = (disp === 'PASS' ? '\u2713 ' : disp === 'FAIL' || disp === 'ERROR' ? '\u2717 ' : '\u25CB ') + disp;
+            tdStatus.style.color = disp === 'PASS' ? '#2e7d32' : disp === 'FAIL' || disp === 'ERROR' ? '#c62828' : '#8a6d00';
           }
           tr.appendChild(tdStatus);
 
@@ -589,7 +594,7 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
 
         const proofLines: [string, string][] = [
           ['Snapshot Kind', proofs.snapshotKind || 'UNKNOWN'],
-          ['Export Eligible', proofs.exportEligible === true ? 'Yes' : 'No'],
+          ['Attested export (sealed, verified package)', proofs.exportEligible === true ? 'Available' : 'Not available'],
           ['Export Reason', proofs.exportReasonCode || '\u2014'],
           ['Chain Length', String(proofs.chainLength ?? 0)],
           ['Chain Verified', proofs.chainVerified === true ? 'Yes' : proofs.chainVerified === false ? 'No' : '\u2014'],

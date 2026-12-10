@@ -1,10 +1,11 @@
 # Release Procedure — Versioning, Tagging, Change Control
 
-**Doc ID**: FT-OPS-008  
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Quarterly  
+**Doc ID:** FT-OPS-008  
+**Version:** 1.0.0  
+**Owner:** *contact channel being set up*  
+**Last Updated:** 2026-03-01  
+**Review Cycle:** Quarterly  
+
 ## Audience
 
 Release managers and maintainers creating new FirstTry releases.
@@ -241,7 +242,7 @@ Audit evidence: [Link to CI artifacts]
 Git tag: v1.0.1
 Deployment ID: abcdef1234567890
 
-For questions: contact.us@opsiq.solutions
+For questions: *contact channel being set up*
 ```
 
 ## Post-Release Checklist

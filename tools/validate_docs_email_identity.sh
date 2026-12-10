@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export LC_ALL=C
-REQ="contact@firsttry.run"
+ALLOW_JSON="docs/CONTACTS_VERIFIED.json"
+# Verified addresses come ONLY from the owner-maintained allowlist (initially empty). The former requirement that the legacy
+# address contact@firsttry.run be the canonical contact is obsolete: that domain is unverified/expired.
+VERIFIED="$(node -e 'const f=process.argv[1];const d=JSON.parse(require("fs").readFileSync(f,"utf8"));for(const e of d.verified_contacts||[])console.log(e.address)' "$ALLOW_JSON")"
 
-# Validator: enforce contact@firsttry.run as sole non-example email in live docs
+# Validator: only owner-verified addresses (docs/CONTACTS_VERIFIED.json) or example.com placeholders may appear in live docs
 # Exclusion: docs/audit_reports/** (deterministic path-based, non-bypassable)
 # Rationale: Audit reports document enforcement metadata; not live user-facing docs
 
@@ -27,9 +30,9 @@ if [ -z "$emails" ]; then
 fi
 
 # Allow only:
-# - canonical contact@firsttry.run
+# - addresses in docs/CONTACTS_VERIFIED.json
 # - *.example.com (test placeholders)
-bad=$(echo "$emails" | grep -vE "^${REQ}$" | grep -vE "example\.com$" || true)
+bad=$(echo "$emails" | grep -vxF -f <(printf '%s\n' "$VERIFIED" | sed '/^$/d; s/$//' ; echo "__none__") | grep -vE "example\.com$" || true)
 
 if [ -n "$bad" ]; then
   echo "FAIL DOC EMAIL IDENTITY: forbidden emails in live docs"
