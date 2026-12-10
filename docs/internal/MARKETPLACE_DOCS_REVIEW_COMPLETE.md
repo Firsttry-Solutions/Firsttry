@@ -132,7 +132,7 @@ Comprehensive review of all marketplace-facing documentation completed. All file
 
 - ✅ All documentation in English
 - ✅ No placeholder text remaining
-- ✅ No TODO/FIXME markers in customer docs
+- ✅ No open-work markers in customer docs
 - ✅ All external links verified and working
 - ✅ No unqualified performance claims
 - ✅ Privacy/security documents published
