@@ -137,3 +137,39 @@ describe('display', () => {
     expect(JSON.stringify(texts[3])).toMatch(/NOT READABLE/); expect(JSON.stringify(texts[4])).toMatch(/policy CHANGED/); expect(JSON.stringify(texts[6])).toMatch(/Do not rely/); expect(JSON.stringify(texts[5])).toMatch(/says nothing about whether a review took place/);
   });
 });
+
+describe('LIMITED anchor assurance (owner decision): provisional sealing allowed, attestation and verified claims blocked, reject always possible', () => {
+  const unver = (state: 'ANCHOR_UNVERIFIABLE' | 'ANCHOR_EXPIRED' | 'ANCHOR_NOT_RECORDED') => bind({ runAnchorState: state });
+  it('seal with a non-verified anchor is allowed and its view is LIMITED; a verified anchor is VERIFIED; a TAMPERED anchor refuses sealing', () => {
+    for (const st of ['ANCHOR_UNVERIFIABLE', 'ANCHOR_EXPIRED', 'ANCHOR_NOT_RECORDED'] as const) {
+      const p = planSeal([], A, NONCE, unver(st), T(1)); expect(p.ok).toBe(true); if (!p.ok) return;
+      expect(verifyAttestationLedger([p.entry]).seals[0]).toMatchObject({ runAnchorStateAtSeal: st, anchorAssurance: 'LIMITED', decisionAssurance: null });
+    }
+    expect(verifyAttestationLedger(sealed()).seals[0]).toMatchObject({ anchorAssurance: 'VERIFIED' });
+    expect(planSeal([], A, NONCE, bind({ runAnchorState: 'ANCHOR_TAMPERED' }), T(1))).toEqual({ ok: false, code: 'ANCHOR_TAMPERED' });
+  });
+  it('ATTEST needs the anchor verified now (any other state refused ANCHOR_NOT_VERIFIED); REJECT works in every anchor state including tampered', () => {
+    const es = sealed();
+    for (const st of ['ANCHOR_UNVERIFIABLE', 'ANCHOR_EXPIRED', 'ANCHOR_NOT_RECORDED', 'ANCHOR_TAMPERED'] as const) {
+      expect(planDecision(es, B, 1, 'ATTEST', bind({ runAnchorState: st }), T(2)), st).toEqual({ ok: false, code: 'ANCHOR_NOT_VERIFIED' });
+      const r = planDecision(es, B, 1, 'REJECT', bind({ runAnchorState: st }), T(2)); expect(r.ok, st).toBe(true);
+      if (r.ok) expect(verifyAttestationLedger([...es, r.entry]).seals[0]).toMatchObject({ state: 'REJECTED', decisionAssurance: 'LIMITED', decisionAnchorState: st });
+    }
+    const ok = planDecision(es, B, 1, 'ATTEST', bind(), T(2)); expect(ok.ok).toBe(true);
+  });
+  it('a pack match is MATCH only for an ATTESTED seal decided under a VERIFIED anchor; open, rejected or limited seals give MATCH_LIMITED', () => {
+    const doc = (es: AttestationEntry[]) => buildAttestationExport(es, T(9));
+    expect(sealMatchesPack(doc(attested('ATTEST')), 'job_run00001', H('a'))).toBe('MATCH');
+    expect(sealMatchesPack(doc(sealed()), 'job_run00001', H('a'))).toBe('MATCH_LIMITED');
+    expect(sealMatchesPack(doc(attested('REJECT')), 'job_run00001', H('a'))).toBe('MATCH_LIMITED');
+    const lim = planSeal([], A, NONCE, unver('ANCHOR_UNVERIFIABLE'), T(1)); if (!lim.ok) throw new Error('x');
+    expect(sealMatchesPack(doc([lim.entry]), 'job_run00001', H('a'))).toBe('MATCH_LIMITED');
+    expect(sealMatchesPack(doc(attested('ATTEST')), 'job_run00001', H('e'))).toBe('MISMATCH');
+  });
+  it('a LEGACY attestation decided under an unverified anchor is shown as LIMITED and never as a verified match', () => {
+    const es = sealed(); const bad = createAttestationEntry({ seq: 2, action: 'ATTEST', sealSeq: 1, runId: es[0].runId, runContentHash: es[0].runContentHash, policy: es[0].policy, runAnchorState: 'ANCHOR_UNVERIFIABLE', actorCommitment: commitmentOf(1, B, es[0].nonce as string), atUtc: T(2), nonce: null }, es[0]);
+    const v = verifyAttestationLedger([...es, bad]); expect(v.seals[0]).toMatchObject({ state: 'ATTESTED', decisionAssurance: 'LIMITED' });
+    expect(sealMatchesPack(buildAttestationExport([...es, bad], T(9)), 'job_run00001', H('a'))).toBe('MATCH_LIMITED');
+    expect(JSON.stringify(attestationDisplay({ ledgerOk: true, reasons: [], headSeq: 2, total: 2, seals: [{ ...v.seals[0], bindingNow: null }] }))).toMatch(/Attested \(LIMITED/);
+  });
+});

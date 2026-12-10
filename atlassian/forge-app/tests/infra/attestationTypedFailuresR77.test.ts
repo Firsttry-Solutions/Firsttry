@@ -74,10 +74,12 @@ describe('catch 1: unreadable chain anchor -> ANCHOR_UNVERIFIABLE (never verifie
     expect(r.diagnostics).toEqual([{ code: 'ANCHOR_READ_FAILED', cause: 'READ_THREW', detail: 'StorageTimeoutError' }]);
     noSensitive(r.diagnostics); expect(JSON.stringify([...kv.data.values()])).not.toContain('SECRET');
   });
-  it('decideSeal with an unreadable anchor records ANCHOR_UNVERIFIABLE on the decision (never VERIFIED)', async () => {
+  it('decideSeal with an unreadable anchor REFUSES ATTEST (ANCHOR_NOT_VERIFIED, nothing written) but a REJECT is recorded as ANCHOR_UNVERIFIABLE (never VERIFIED)', async () => {
     const kv = memoryKv(); const t = '2026-12-01T00:00:00.000Z';
-    expect((await sealReview(kv, t, 'ap1_sealer', { runId: RUN, expectedSeq: 0 }, okPorts)).status).toBe('APPLIED');
-    const d = await decideSeal(kv, t, 'ap1_other', { sealSeq: 1, outcome: 'ATTEST', expectedSeq: 1 }, { anchorOf: async () => { throw new StorageTimeoutError(); } });
+    expect((await sealReview(kv, t, 'ap1_sealer', { runId: RUN, expectedSeq: 0 }, okPorts)).status).toBe('APPLIED'); const before = kv.data.size;
+    const bad = { anchorOf: async () => { throw new StorageTimeoutError(); } };
+    expect(await decideSeal(kv, t, 'ap1_other', { sealSeq: 1, outcome: 'ATTEST', expectedSeq: 1 }, bad)).toMatchObject({ status: 'REFUSED', code: 'ANCHOR_NOT_VERIFIED' }); expect(kv.data.size).toBe(before);
+    const d = await decideSeal(kv, t, 'ap1_other', { sealSeq: 1, outcome: 'REJECT', expectedSeq: 1 }, bad);
     expect(d.status).toBe('APPLIED'); if (d.status === 'REFUSED') return;
     expect(d.entry.runAnchorState).toBe('ANCHOR_UNVERIFIABLE'); expect(d.diagnostics?.[0]?.code).toBe('ANCHOR_READ_FAILED');
   });
