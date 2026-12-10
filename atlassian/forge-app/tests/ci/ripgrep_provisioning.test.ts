@@ -63,9 +63,33 @@ describe('pinned ripgrep provisioning (fail closed)', () => {
   it('uses a preinstalled rg without downloading, and fails closed when none exists and the archive is bad', () => {
     const bin = join(tmp, 'pbin'); mkdirSync(bin); writeFileSync(join(bin, 'rg'), '#!/bin/sh\necho "ripgrep 14.1.1 (preinstalled)"\n'); chmodSync(join(bin, 'rg'), 0o755);
     const ok = run({ RG_SKIP_PREINSTALLED: '0', PATH: `${bin}:${process.env.PATH}`, RG_PIN_URL: `file://${join(tmp, 'absent.tar.gz')}` });
-    expect(ok.status).toBe(0); expect(ok.out).toMatch(/already present/);
+    expect(ok.status).toBe(0); expect(ok.out).toMatch(/RG_ROUTE=PREINSTALLED RG_VERSION=14\.1\.1 CHECKSUM_VERIFIED=no/);
     const noRg = run({ RG_PIN_URL: `file://${good}`, RG_PIN_SHA256: '1'.repeat(64) });
     expect(noRg.status).not.toBe(0);
+  });
+  describe('preinstalled compatibility policy (minimum version, parseable)', () => {
+    const pre = (name: string, banner: string) => { const d = join(tmp, `pre-${name}`); mkdirSync(d, { recursive: true }); writeFileSync(join(d, 'rg'), `#!/bin/sh\necho "${banner}"\n`); chmodSync(join(d, 'rg'), 0o755); return d; };
+    const withPre = (d: string, extra: Record<string, string> = {}) => run({ RG_SKIP_PREINSTALLED: '0', PATH: `${d}:${process.env.PATH}`, RG_PIN_URL: `file://${good}`, RG_PIN_SHA256: sha(good), ...extra });
+    it('accepts a preinstalled rg at or above the minimum (12.0.0) and records route PREINSTALLED, not checksum-verified', () => {
+      for (const v of ['12.0.0', '13.0.0', '14.1.0 (rev 4649aa9700)']) { const r = withPre(pre(`ok${v.length}`, `ripgrep ${v}`)); expect(r.status, v).toBe(0); expect(r.out).toMatch(/RG_ROUTE=PREINSTALLED/); expect(r.out).toMatch(/CHECKSUM_VERIFIED=no/); expect(r.out).not.toMatch(/SHA-256 verified/); }
+    });
+    it('a too-old preinstalled rg is NOT accepted: falls through to the pinned download (route PINNED_DOWNLOAD, checksum verified)', () => {
+      const r = withPre(pre('old', 'ripgrep 11.0.2')); expect(r.status).toBe(0);
+      expect(r.out).toMatch(/older than the required minimum 12\.0\.0/); expect(r.out).toMatch(/RG_ROUTE=PINNED_DOWNLOAD RG_VERSION=14\.1\.1 CHECKSUM_VERIFIED=yes/); expect(existsSync(join(r.dir, 'rg'))).toBe(true);
+    });
+    it('a too-old preinstalled rg plus a bad pinned archive FAILS closed', () => {
+      const r = withPre(pre('old2', 'ripgrep 0.10.0'), { RG_PIN_SHA256: '2'.repeat(64) }); expect(r.status).not.toBe(0); expect(r.out).toMatch(/SHA-256 mismatch/);
+    });
+    it('an unparseable preinstalled version is NOT accepted (falls through; fails closed if the pinned path fails)', () => {
+      for (const banner of ['grep (GNU grep) 3.11', 'ripgrep', 'ripgrep dev-build', 'ripgrep 14.1']) {
+        const d = pre(`bad${banner.length}`, banner);
+        const r = withPre(d); expect(r.status, banner).toBe(0); expect(r.out, banner).toMatch(/unparseable version/); expect(r.out).toMatch(/RG_ROUTE=PINNED_DOWNLOAD/);
+        const f = withPre(d, { RG_PIN_SHA256: '3'.repeat(64) }); expect(f.status, banner).not.toBe(0);
+      }
+    });
+    it('the minimum can be raised (RG_MIN_VERSION) and a preinstalled rg below it is rejected', () => {
+      const r = withPre(pre('min', 'ripgrep 13.0.0'), { RG_MIN_VERSION: '14.0.0' }); expect(r.out).toMatch(/older than the required minimum 14\.0\.0/); expect(r.out).toMatch(/PINNED_DOWNLOAD/);
+    });
   });
   it('the committed pin is a 64-hex SHA-256 of a versioned upstream release URL', () => {
     const s = readFileSync(script, 'utf8');
