@@ -39,6 +39,11 @@ describe('pinned ripgrep provisioning (fail closed)', () => {
     const r = run({ RG_PIN_URL: `file://${good}`, RG_PIN_SHA256: sha(good) });
     expect(r.status).toBe(0); expect(r.out).toMatch(/SHA-256 verified/); expect(existsSync(join(r.dir, 'rg'))).toBe(true);
   });
+  it('exports the install directory through GITHUB_PATH so later workflow steps can run rg (a child process cannot change the calling shell PATH)', () => {
+    const gp = join(tmp, 'github_path'); writeFileSync(gp, '');
+    const r = run({ RG_PIN_URL: `file://${good}`, RG_PIN_SHA256: sha(good), GITHUB_PATH: gp });
+    expect(r.status).toBe(0); expect(readFileSync(gp, 'utf8').trim()).toBe(r.dir);
+  });
   it('FAILS (non-zero, nothing installed) on a checksum mismatch', () => {
     const r = run({ RG_PIN_URL: `file://${good}`, RG_PIN_SHA256: '0'.repeat(64) });
     expect(r.status).not.toBe(0); expect(r.out).toMatch(/SHA-256 mismatch/); expect(existsSync(join(r.dir, 'rg'))).toBe(false);
@@ -76,6 +81,8 @@ describe('pinned ripgrep provisioning (fail closed)', () => {
         expect(t, f).toMatch(/bash scripts\/ci\/provision_ripgrep\.sh/);
         const step = t.slice(t.indexOf('Install ripgrep')).split(/\n\s*- /)[0];
         expect(step, f).not.toMatch(/continue-on-error|\|\|\s*true/);
+        // The provisioned rg is only on PATH for LATER steps (GITHUB_PATH); a bare rg call in the same step fails with 127 (seen in run 48613699810).
+        expect(step.split('\n').filter((l) => /^\s*rg(\s|$)/.test(l)), f).toEqual([]);
       }
     }
   });
