@@ -33,6 +33,7 @@ const countSites = (src: string): number => (src.match(SET_RE) ?? []).length;
 const REGISTERED: Readonly<Record<string, number>> = {
   'domain/enterprise/exceptions/escalation.ts': 3,
   'domain/enterprise/exceptions/ledgerStore.ts': 5,
+  'domain/enterprise/auditEventPort.ts': 2,   // AUDIT_RECORD family (arec:w watermark, arec:d day cells), flag OFF, registered
   'domain/enterprise/kvPort.ts': 1,
   'domain/enterprise/publication.ts': 1,
   'gadget-resolver.ts': 1,
@@ -66,6 +67,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'jobs/v565/snapshotMasterEnqueueAdapter.ts': 1,
   'lifecycle/seedSnapshot.ts': 3,
   'resolvers/ensureFirstSnapshot.ts': 1,
+  'resolvers/enterprise/modules/extendedDatasets.ts': 1,   // EXTENDED_DATASET family (xds:), flag OFF, registered
   'resolvers/enterprise/modules/inventory.ts': 1,
   'resolvers/enterprise/modules/policy.ts': 2,
   'resolvers/enterprise/modules/storage.ts': 1,

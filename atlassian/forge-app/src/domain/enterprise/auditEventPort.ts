@@ -29,7 +29,7 @@ export interface AuditEventSource {
   readonly acceptedScopeSets: ReadonlyArray<readonly string[]>;
   fetchPage(r: AuditPageRequest): Promise<AuditPageResult>;
 }
-export interface AuditSourceContext { env: Readonly<Record<string, string | undefined>>; grantedScopes: readonly string[] | null; nowMs: number; deriveActor: (accountId: string) => ActorRef; retentionTtlDays: number; outOfTime?: () => boolean }
+export interface AuditSourceContext { env: Readonly<Record<string, string | undefined>>; grantedScopes: readonly string[] | null; nowMs: number; deriveActor: (sourceActorId: string) => ActorRef; retentionTtlDays: number; outOfTime?: () => boolean }
 export interface Watermark { readonly schema: 1; readonly coveredToMs: number; readonly coveredFromMs: number }
 export interface CollectOutcome { readonly attribution: ChangeAttribution; readonly newlyStored: number; readonly retryAfterSeconds: number | null; readonly callsMade: number }
 
@@ -73,7 +73,7 @@ export async function collectAuditEvents(kv: KvStore, source: AuditEventSource, 
 }
 
 /** Final validation of an adapter event (defence in depth: an adapter bug cannot put a raw identifier or an unbounded string into storage). */
-function toEntry(ev: NeutralAuditEvent, derive: (accountId: string) => ActorRef): AttributionEntry | null {
+function toEntry(ev: NeutralAuditEvent, derive: (sourceActorId: string) => ActorRef): AttributionEntry | null {
   if (!ev || typeof ev !== 'object' || !isValidEventId(ev.eventId)) return null;
   const ms = typeof ev.createdUtc === 'string' ? Date.parse(ev.createdUtc) : NaN; const cat = cleanText(ev.category, 60);
   if (!Number.isFinite(ms) || cat === '') return null;

@@ -9,7 +9,7 @@ import { derivePseudonym } from '../../../src/domain/enterprise/actorRef';
 import { KEY_FAMILIES } from '../../../src/domain/enterprise/storageKeys';
 import type { KvStore } from '../../../src/domain/enterprise/kvPort';
 import { MemKv, hmac, resp } from '../../support/r77/fakes';
-import { CANON, SENT, WS, jiraRecord, weEvent, type CanonEvent } from '../../support/r77/auditFixtures';
+import { CANON, SENT, WS, jiraRecord, weEvent, type CanonEvent } from '../../support/r77/auditFixtures.mts';
 
 const NOW = Date.UTC(2026, 11, 9, 12, 0, 0);
 const SCOPES = ['read:audit-log:jira', 'read:user:jira'];
