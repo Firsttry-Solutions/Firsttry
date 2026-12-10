@@ -170,7 +170,7 @@ export async function proposeRestore(deps: WorkflowDeps, ctx: WriteContext, inpu
 async function load(deps: WorkflowDeps, ctx: WriteContext, changeId: string): Promise<StoredChange<ChangeRecord> | Refusal> {
   if (typeof changeId !== 'string' || !/^wc_[0-9a-f]{32}$/.test(changeId)) return refuse('CHANGE_ID_INVALID');
   const scope = scopeDigestOf(ctx.tenantId); const s = await deps.store.get(scope, changeId);
-  if (!s || s.record.plan.scope !== scope) return refuse('CHANGE_NOT_FOUND');   // another installation's record is indistinguishable from none
+  if (!s || s.record.plan.scope !== scope || s.record.schema !== CHANGE_SCHEMA || s.record.plan?.capability !== WRITE_CAPABILITY_RESTORE_FIELD) return refuse('CHANGE_NOT_FOUND');   // a record of another capability in the shared change family is indistinguishable from none   // another installation's record is indistinguishable from none
   return s;
 }
 const tampered = (r: ChangeRecord): boolean => planHashOf(r.plan) !== r.planHash || snapshotHashOf(r.plan.items) !== r.plan.snapshotHash || changeIdOf(r.plan.scope, r.planHash) !== r.changeId

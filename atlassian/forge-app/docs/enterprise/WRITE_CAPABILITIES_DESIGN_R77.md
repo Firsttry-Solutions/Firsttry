@@ -52,3 +52,6 @@ Per capability: the exact operation and scope set (above), staging proof that th
 
 ## 7. Not implemented (by design, pending owner approval)
 Any write port, resolver, scope, UI control, pre-image store, approval binding to `planHash`, execution engine or kill-switch wiring for writes.
+
+## 8. Later slices on branch dev/r77-write-caps
+C1: WRITE_CAPABILITY_CREATE_TASK_R77.md; C2: WRITE_CAPABILITY_RESTORE_FIELD_R77.md; C3 (trash half only, permanent delete not implemented): WRITE_CAPABILITY_TRASH_FIELD_R77.md. All default OFF, BRANCH_PROVEN only, none customer-reachable. C4-C9 not started (C4 needs a member pre-image store that holds person identifiers: a privacy and owner decision first).

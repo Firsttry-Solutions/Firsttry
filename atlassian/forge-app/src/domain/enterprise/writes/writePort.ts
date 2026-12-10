@@ -10,11 +10,17 @@ import type { LicenceWorkClass } from '../licenceFreshness';
 export const WRITE_CAPABILITY_RESTORE_FIELD = 'RESTORE_FIELD' as const;
 /** Kill-switch flag (app environment variable). Absent or any value other than the exact string `true` is OFF. */
 export const WRITE_FLAG_RESTORE_FIELD = 'ENTERPRISE_WRITE_RESTORE_FIELD' as const;
+/** C3 (trash a custom field). Own kill-switch flag; default OFF. */
+export const WRITE_CAPABILITY_TRASH_FIELD = 'TRASH_FIELD' as const;
+export const WRITE_FLAG_TRASH_FIELD = 'ENTERPRISE_WRITE_TRASH_FIELD' as const;
 export const writeFlagEnabled = (env: Readonly<Record<string, string | undefined>>, flag: string = WRITE_FLAG_RESTORE_FIELD): boolean => env[flag] === 'true';
 
 /** Blast-radius bounds (documented in the design doc, section 3 rule 6: never a site-wide wildcard). */
 export const MAX_ITEMS_PER_EXECUTION = 10;
 export const MAX_ITEMS_PER_DAY = 50;
+/** C3 is HIGH risk (field data becomes inaccessible): caps are lower than C2's. */
+export const TRASH_MAX_ITEMS_PER_EXECUTION = 5;
+export const TRASH_MAX_ITEMS_PER_DAY = 20;
 export const PLAN_TTL_MS = 24 * 3_600_000;
 export const APPROVAL_TTL_MS = 4 * 3_600_000;
 export const EXECUTION_LEASE_MS = 120_000;
@@ -65,6 +71,15 @@ export const WRITE_RESOLVER_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClas
   ft_writeRestoreFieldDisable_v1: 'FREE_FLOOR',           // the kill switch works in every licence state
   ft_writeRestoreFieldCancel_v1: 'FREE_FLOOR',            // reducing activity works in every licence state
   ft_writeRestoreFieldGet_v1: 'EVIDENCE_ACCESS',          // reads the stored record
+});
+
+/** C3 resolver keys (not registered: same status as C1; at activation these rows move into KEY_LAPSE_CLASS and the registry in one reviewed change). */
+export const WRITE_TRASH_RESOLVER_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Object.freeze({
+  ft_writeTrashFieldPropose_v1: 'NEW_PAID_WORK',
+  ft_writeTrashFieldApprove_v1: 'CONTINUE_AUTHORISED_WORK',
+  ft_writeTrashFieldExecute_v1: 'NEW_PAID_WORK',
+  ft_writeTrashFieldCancel_v1: 'FREE_FLOOR',
+  ft_writeTrashFieldGet_v1: 'EVIDENCE_ACCESS',
 });
 
 export interface WriteContext {
