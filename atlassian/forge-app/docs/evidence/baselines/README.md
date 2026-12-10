@@ -49,3 +49,5 @@ Baselines are retained indefinitely as part of the repository history. Historica
 
 ## R76 baseline refresh (2026-12-09, owner-authorised, forensically verified)
 `manifest.yml.sha256` and `package-lock.json.sha256` refreshed after the verification in `docs/enterprise/BASELINE_REFRESH_FORENSICS_R76.md` (candidate `integration/r76g` 6ec76d9e). Scopes unchanged; no egress, licensing block or web trigger; new storage entities, one hourly scheduled trigger and one queue consumer; `@forge/api` 8.5.1, `@forge/events` 3.0.11, `@forge/kvs` 2.1.3.
+
+(selftest 05:39Z: throwaway docs-only commit to verify exact-SHA candidate CI trigger; branch to be deleted)
