@@ -55,7 +55,7 @@ function sortArrayByKey(arr: any[], keyField: string): any[] {
  */
 export function canonicalize(obj: any): any {
   // First, deep sort all keys
-  let result = sortObjectKeys(obj);
+  const result = sortObjectKeys(obj);
 
   // Then, handle special array sorting
   if (typeof result === 'object' && result !== null && !Array.isArray(result)) {

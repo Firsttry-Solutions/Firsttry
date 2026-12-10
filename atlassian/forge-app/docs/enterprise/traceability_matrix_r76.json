@@ -358,6 +358,10 @@
         "keyCount": 5
       },
       {
+        "name": "licence-review",
+        "keyCount": 2
+      },
+      {
         "name": "remediation",
         "keyCount": 4
       },
@@ -398,7 +402,7 @@
         "keyCount": 2
       }
     ],
-    "enterpriseKeyCount": 135,
+    "enterpriseKeyCount": 137,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -509,6 +513,7 @@
       "ft_evidenceRetention_v1",
       "ft_exportAccessIntelligence_v1",
       "ft_exportInventorySnapshot_v1",
+      "ft_exportLicenceReview_v1",
       "ft_exportOpen_v1",
       "ft_exportPage_v1",
       "ft_getAccessAsOf_v1",
@@ -535,6 +540,7 @@
       "ft_getInventorySnapshot_v1",
       "ft_getItemStatus_v1",
       "ft_getLicenceCandidates_v1",
+      "ft_getLicenceReview_v1",
       "ft_getMigrationIdRemap_v1",
       "ft_getMigrationPlan_v1",
       "ft_getMigrationReadiness_v1",
@@ -636,7 +642,7 @@
       "srcDomainFiles": 233,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 513,
+    "bundleSize": 516,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -13834,7 +13840,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, RemediationSection.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
+      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, RemediationSection.ts, licenceReview.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
       "entries": [
         {
           "spec": "g:ReviewPanel",
@@ -13844,6 +13850,7 @@
           "callers": [
             "src/gadget-ui/src/accessIntelligence.ts",
             "src/gadget-ui/src/components/RemediationSection.ts",
+            "src/gadget-ui/src/licenceReview.ts",
             "src/gadget-ui/src/main.ts",
             "src/gadget-ui/src/migrationReadiness.ts"
           ],

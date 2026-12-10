@@ -103,6 +103,12 @@ jobs:
           node tools/gen_build_artifacts.mjs
           npm run type-check
 
+      - name: Lint (project-pinned ESLint, flat config, ratchet; any new finding fails)
+        working-directory: atlassian/forge-app
+        run: |
+          set -euo pipefail
+          npm run lint
+
       - name: Run tests (forge-app)
         working-directory: atlassian/forge-app
         env:

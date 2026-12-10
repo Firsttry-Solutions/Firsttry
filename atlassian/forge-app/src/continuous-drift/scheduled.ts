@@ -69,7 +69,7 @@ export const run = async (): Promise<void> => {
         console.error("[FT_PROOF_DRIFT_STORAGE_API_FAIL]", { marker:"FT_PROOF_DRIFT_STORAGE_API_FAIL", err: String(storageErr) });
         throw storageErr;
       }
-      let config: MonitoringConfig = { allowedDomains: [], webhooks: {} };
+      const config: MonitoringConfig = { allowedDomains: [], webhooks: {} };
 
       if (configStr) {
         const webhookConfig = JSON.parse(configStr);

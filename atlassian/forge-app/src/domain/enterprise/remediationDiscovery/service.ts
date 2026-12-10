@@ -113,7 +113,7 @@ export class RemediationDiscoveryService {
   private async load(itemId: string, item: ReviewItemView): Promise<{ ledger: LinkLedger; version: number }> {
     const { key, scoped } = await this.subject(item);
     let cell = await this.d.store.get(key);
-    let version = cell?.version ?? 0;
+    const version = cell?.version ?? 0;
     // no authoritative cell yet: a state written per review item before the shared state existed seeds it (create-only on the next save)
     if (!cell && scoped) cell = await this.d.store.get(ledgerKey(itemId));
     if (!cell) return { ledger: { v: 1, reviewItemId: itemId, findingId: item.findingId, projectId: item.projectId, links: [], observations: [], events: [] }, version: 0 };
@@ -201,7 +201,7 @@ export class RemediationDiscoveryService {
     // readable is dropped and the correlation is recomputed over what the viewer can read NOW (one pass; deleted and hidden are indistinguishable, both are simply absent).
     const pool = g.issues.filter(i => !rejected.has(i.issueId));
     const run = (issues: readonly IssueView[]): Correlation => (ctx ? correlateContext(f, ctx, issues, g.anchors) : correlate(f, issues));
-    let corr = run(pool); let fresh = new Map<string, IssueView>(); let gone = new Set<string>();
+    let corr = run(pool); const fresh = new Map<string, IssueView>(); const gone = new Set<string>();
     const verify = async (c: Correlation): Promise<void> => {
       for (const cand of c.candidates.slice(0, LIMITS.MAX_VERIFIED_CANDIDATES)) {
         if (fresh.has(cand.issue.issueId) || gone.has(cand.issue.issueId)) continue;

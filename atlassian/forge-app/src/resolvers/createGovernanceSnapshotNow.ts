@@ -55,7 +55,7 @@ export async function createGovernanceSnapshotNow_resolver(
 
   try {
     // Guard: verify tenant identity
-    const tenantIdentity = await resolveTenantIdentity(context);
+    const tenantIdentity = resolveTenantIdentity(context);
     if (!tenantIdentity || !tenantIdentity.cloudId) {
       const err = new Error('Tenant identity unavailable');
       const errorCode: ErrorCode = "TENANT_CONTEXT_MISSING";

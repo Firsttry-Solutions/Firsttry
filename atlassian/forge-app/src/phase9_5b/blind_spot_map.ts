@@ -156,7 +156,7 @@ export function deriveBlindSpots(input: BlindSpotInput): BlindSpotMap {
       // Gap between last success and this run
       if (runTime > lastTime) {
         let gapStart = lastSuccessfulTime;
-        let gapEnd = run.scheduled_at;
+        const gapEnd = run.scheduled_at;
 
         // Ensure gap doesn't extend before analysis window start
         if (new Date(gapStart) < new Date(analysis_window.start)) {

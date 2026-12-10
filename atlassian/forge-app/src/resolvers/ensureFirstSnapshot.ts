@@ -140,7 +140,7 @@ export async function ensureFirstSnapshot(input?: any): Promise<EnsureFirstSnaps
     const tenantKey = await resolveTenantKey(input?.context);
     if (!tenantKey) {
       const errorMsg = "Tenant key not available";
-      const errorCode: "TENANT_CONTEXT_MISSING" = "TENANT_CONTEXT_MISSING";
+      const errorCode = "TENANT_CONTEXT_MISSING" as const;
       
       emitResolverErrorLog(
         traceIdStable,

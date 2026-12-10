@@ -18,6 +18,7 @@ import { policyModule } from './modules/policy';
 import { inventoryModule } from './modules/inventory';
 import { changesSinceReviewModule } from './modules/changesSinceReview';
 import { accessIntelligenceModule } from './modules/accessIntelligence';
+import { licenceReviewModule } from './modules/licenceReview';
 import { migrationModule } from './modules/migration';
 import { extendedDatasetsModule } from './modules/extendedDatasets';
 import { writeRestoreFieldModule } from './modules/writeRestoreField';
@@ -59,4 +60,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, writeRestoreFieldModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, writeRestoreFieldModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule].map(declareWiring));

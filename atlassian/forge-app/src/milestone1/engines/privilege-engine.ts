@@ -32,7 +32,7 @@ export async function buildPrivilegeBoundaryDeclaration(
 ): Promise<PrivilegeBoundary> {
   try {
     let jiraAdmin = false;
-    let orgAdmin = false;
+    const orgAdmin = false;
     const accessibleScopes: string[] = [];
     const inaccessibleScopes: string[] = [];
 
