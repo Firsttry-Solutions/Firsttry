@@ -12,6 +12,7 @@
  */
 
 import * as crypto from 'crypto';
+import { isValidTenantToken } from '../core/tenant_identity';
 
 export type TenantKeyInfo = {
   tenantKey: string;
@@ -38,22 +39,22 @@ export function resolveTenantKey(context: any): TenantKeyInfo {
   let source: string = 'UNKNOWN';
 
   // Priority 1: installationId
-  if (context.installationId && typeof context.installationId === 'string') {
-    tenantKey = context.installationId;
+  if (isValidTenantToken(context.installationId)) {
+    tenantKey = context.installationId.trim();
     source = 'installationId';
   }
   // Priority 2: cloudId
-  else if (context.cloudId && typeof context.cloudId === 'string') {
-    tenantKey = context.cloudId;
+  else if (isValidTenantToken(context.cloudId)) {
+    tenantKey = context.cloudId.trim();
     source = 'cloudId';
   }
   // Priority 3: siteUrl or hostUrl
-  else if (context.siteUrl && typeof context.siteUrl === 'string') {
-    tenantKey = context.siteUrl;
+  else if (isValidTenantToken(context.siteUrl)) {
+    tenantKey = context.siteUrl.trim();
     source = 'siteUrl';
   }
-  else if (context.hostUrl && typeof context.hostUrl === 'string') {
-    tenantKey = context.hostUrl;
+  else if (isValidTenantToken(context.hostUrl)) {
+    tenantKey = context.hostUrl.trim();
     source = 'hostUrl';
   }
 

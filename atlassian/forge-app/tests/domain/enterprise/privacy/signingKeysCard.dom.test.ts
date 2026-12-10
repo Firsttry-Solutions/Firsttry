@@ -1,0 +1,43 @@
+// @vitest-environment jsdom
+/** R76H gadget signing-key card: rendered by the REAL dashboard renderer, wired by wireSigningKeys; every value comes from the server as text, read only, no timers, only the registered key. */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { renderL0Dashboard, mapL0SnapshotResponse } from '../../../../src/gadget-ui/src/l0_snapshot_mapper';
+import { wireSigningKeys } from '../../../../src/gadget-ui/src/governance/signingKeys';
+import { ENTERPRISE_MODULES } from '../../../../src/resolvers/enterprise/modules';
+import { KEY_LAPSE_CLASS } from '../../../../src/domain/enterprise/licenceLapsePolicy';
+
+const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); };
+const text = (id: string) => document.getElementById(id)!.textContent ?? '';
+const FP = 'c49a184ac62101087ceb5ba9dea5aaea4032e99bca81094590637d5a2cc43da5';
+const view = (over: Record<string, unknown> = {}) => ({ ok: true, data: { state: 'READY', flagEnabled: true, environment: 'staging', activeKey: { keyId: 'rk_c49a184ac6210108', fingerprint: FP, fingerprintDisplay: 'c49a184a c6210108 7ceb5ba9 dea5aaea', generation: 2, algorithm: 'Ed25519', provisioning: 'OWNER_PROVISIONED' },
+  history: [{ keyId: 'rk_0000000000000001', fingerprint: '1'.repeat(64), generation: 1, environment: 'staging', activatedAtUtc: '2026-12-01T00:00:00.000Z', retiredAtUtc: '2026-12-05T00:00:00.000Z', revokedAtUtc: '2026-12-06T00:00:00.000Z', revocationReason: 'hygiene', revocationStrict: true }, { keyId: 'rk_c49a184ac6210108', fingerprint: FP, generation: 2, environment: 'staging', activatedAtUtc: '2026-12-05T00:00:00.000Z', retiredAtUtc: null, revokedAtUtc: null, revocationReason: null, revocationStrict: false }], historyReadable: true, statement: 'A signature proves unchanged files.', ...over } });
+const boot = async (invoke: (k: string, p: any) => Promise<any>) => { document.body.innerHTML = ''; document.body.appendChild(renderL0Dashboard(mapL0SnapshotResponse({}))); wireSigningKeys(invoke); await flush(); };
+
+describe('signing key card (gadget)', () => {
+  it('shows the active key id, fingerprint, environment, source and the history with revocation standing; nothing but the registered read key is invoked', async () => {
+    const calls: Array<[string, any]> = [];
+    await boot(async (k, p) => { calls.push([k, p]); return view(); });
+    expect(document.querySelector('details.l0-signing-keys')).not.toBeNull(); expect(calls).toEqual([['ft_getSigningKeys_v1', {}]]);
+    expect(text('ft-sgk-state')).toMatch(/Signed exports are on/); expect(text('ft-sgk-state')).toMatch(/Environment label: staging/);
+    expect(text('ft-sgk-key')).toContain('rk_c49a184ac6210108'); expect(text('ft-sgk-key')).toContain(FP); expect(text('ft-sgk-key')).toContain('c49a184a c6210108 7ceb5ba9 dea5aaea'); expect(text('ft-sgk-key')).toMatch(/provided by the app owner/);
+    expect(text('ft-sgk-history')).toMatch(/revoked at 2026-12-06T00:00:00.000Z \(strict: every document of this key fails verification\): hygiene/); expect(text('ft-sgk-history')).toMatch(/active/);
+    expect(text('ft-sgk-note')).toBe('A signature proves unchanged files.');
+    const src = readFileSync('src/gadget-ui/src/governance/signingKeys.ts', 'utf8'); expect([...new Set([...src.matchAll(/'(ft_[A-Za-z]+_v1)'/g)].map((m) => m[1]))]).toEqual(['ft_getSigningKeys_v1']);
+    expect(/setTimeout|setInterval|requestAnimationFrame|innerHTML|localStorage|sessionStorage|compareAndSet/.test(src)).toBe(false);
+    expect(new Set(ENTERPRISE_MODULES.flatMap((m) => Object.keys(m.resolvers))).has('ft_getSigningKeys_v1')).toBe(true); expect(KEY_LAPSE_CLASS.ft_getSigningKeys_v1).toBe('FREE_FLOOR');
+  });
+  it('states every non-ready state explicitly (off, environment unset, no key yet, unreadable) and the empty history', async () => {
+    for (const [state, re] of [['SIGNING_OFF', /switched off.*not signed/], ['ENVIRONMENT_UNSET', /no environment label.*unsigned/], ['NO_KEY_YET', /no signing key exists yet/], ['KEY_UNREADABLE', /could not be read.*unsigned/]] as const) {
+      await boot(async () => view({ state, activeKey: null, history: [], environment: null })); expect(text('ft-sgk-state')).toMatch(re); expect(text('ft-sgk-key')).toBe('No active signing key.'); expect(text('ft-sgk-history')).toBe('No key has signed an export yet.');
+    }
+    await boot(async () => view({ history: null, historyReadable: false })); expect(text('ft-sgk-history')).toBe('The key history could not be read.');
+  });
+  it('server-supplied text is never interpreted as markup; a refusal or a thrown call shows an explicit message and no stale key; Refresh calls the resolver once more', async () => {
+    await boot(async () => view({ activeKey: { keyId: '<img src=x onerror=alert(1)>', fingerprint: FP, fingerprintDisplay: 'x', generation: 1, algorithm: 'Ed25519', provisioning: 'APP_GENERATED' } }));
+    expect(document.querySelector('#ft-sgk-key img')).toBeNull(); expect(text('ft-sgk-key')).toContain('<img src=x onerror=alert(1)>'); expect(text('ft-sgk-key')).toMatch(/generated by the app/);
+    await boot(async () => ({ ok: false, code: 'FORBIDDEN', message: 'Only Jira administrators can view this.' })); expect(text('ft-sgk-state')).toBe('Unavailable.'); expect(text('ft-sgk-status')).toMatch(/Only Jira administrators/); expect(text('ft-sgk-key')).toBe('');
+    await boot(async () => { throw new Error('network'); }); expect(text('ft-sgk-state')).toBe('Unavailable.'); expect(text('ft-sgk-status')).toMatch(/could not be completed/);
+    let n = 0; await boot(async () => { n++; return view(); }); (document.getElementById('ft-sgk-refresh-btn') as HTMLElement).click(); await flush(); expect(n).toBe(2);
+  });
+});

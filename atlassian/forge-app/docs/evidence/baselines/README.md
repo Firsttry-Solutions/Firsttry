@@ -39,7 +39,13 @@ Baselines are retained indefinitely as part of the repository history. Historica
 
 ---
 
-**Version**: 5.0.0  
+**Version**: 4.4.2  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
+**Last Updated**: 2026-02-26  
 **Review Cycle**: Annual (changes trigger interim updates via change management policy)
+
+## R18 baseline change (2026-12-02)
+`manifest.yml.sha256` updated for two reviewed manifest edits: runtime `nodejs20.x` to `nodejs22.x` (candidate, not validated on a Forge environment) and the gadget description no longer claims "real-time".
+
+## R76 baseline refresh (2026-12-09, owner-authorised, forensically verified)
+`manifest.yml.sha256` and `package-lock.json.sha256` refreshed after the verification in `docs/enterprise/BASELINE_REFRESH_FORENSICS_R76.md` (candidate `integration/r76g` 6ec76d9e). Scopes unchanged; no egress, licensing block or web trigger; new storage entities, one hourly scheduled trigger and one queue consumer; `@forge/api` 8.5.1, `@forge/events` 3.0.11, `@forge/kvs` 2.1.3.

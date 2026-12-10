@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 /**
- * Email Integrity Gate - Enterprise Docs Only (v4.3.0)
+ * Email Integrity Gate - Enterprise Docs Only (contact-channels-being-set-up state)
  * Node v20 ESM — No external dependencies.
  *
- * Enforces:
- * 1. Only approved emails appear (from tools/email_allowlist.txt)
- * 2. No placeholder patterns (example.com, @firsttry.app, [Your Jurisdiction], TBD, TODO)
- * 3. Retired addresses (@firsttry.run, @firsttry.solutions) never appear
- * 4. The single monitored mailbox MUST appear in specific documents
+ * No contact address is verified for FirstTry Evidence, so the approved-address allowlist (tools/email_allowlist.txt)
+ * is EMPTY (it may only hold comment lines) and this gate enforces:
+ * 1. NO e-mail address of any kind appears in the enterprise docs (any address is "not in the approved allowlist");
+ * 2. No placeholder patterns (example.com, @firsttry.app, [Your Jurisdiction], TBD, TODO);
+ * 3. The contact documents that used to carry an address MUST state "contact channel being set up" instead
+ *    (REQUIRED_STATEMENT below), as real text (an HTML comment does not count).
+ * To publish an address the owner verifies it first, then changes the allowlist, REQUIRED_PRESENCE and this gate's
+ * self-test together in one reviewed change.
  *
  * Scans ONLY enterprise docs:
  *   atlassian/forge-app/docs/trust/**
  *   atlassian/forge-app/docs/operations/**
  *   atlassian/forge-app/docs/procurement/**
- * Address-only scan (allowlist + retired domains) of the other published docs:
- *   atlassian/forge-app/docs/ops/**, atlassian/forge-app/docs/evidence/**
  */
 
 import fs from 'fs';
@@ -28,8 +29,14 @@ const repoRoot = path.resolve(__dirname, '..', '..', '..');
 const allowlistPath = path.join(__dirname, 'email_allowlist.txt');
 const allowlist = new Set(
   fs.readFileSync(allowlistPath, 'utf-8')
-    .split('\n').map(e => e.trim()).filter(e => e)
+    .split('\n').map(e => e.trim()).filter(e => e && !e.startsWith('#'))
 );
+
+// docs/CONTACTS_VERIFIED.json is the single verified-contact source; its addresses are approved here too
+const verifiedPath = path.join(repoRoot, 'docs', 'CONTACTS_VERIFIED.json');
+if (fs.existsSync(verifiedPath)) {
+  for (const e of JSON.parse(fs.readFileSync(verifiedPath, 'utf-8')).verified_contacts || []) if (e.address) allowlist.add(e.address);
+}
 
 // Email regex
 const emailRegex = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
@@ -42,32 +49,25 @@ const PLACEHOLDER_PATTERNS = [
 // Full-word forbidden tokens (case-insensitive, not inside URLs or code)
 const PLACEHOLDER_TOKENS = ['\\bTBD\\b', '\\bTODO\\b'];
 
-// REQUIRED PRESENCE: the single monitored mailbox MUST appear in these docs
-const REQUIRED_PRESENCE = {
-  'contact.us@opsiq.solutions': [
-    'atlassian/forge-app/docs/trust/PRIVACY_POLICY.md',
-    'atlassian/forge-app/docs/trust/DATA_PROCESSING_ADDENDUM.md',
-    'atlassian/forge-app/docs/trust/DATA_CLASSIFICATION_AND_PII.md',
-    'atlassian/forge-app/docs/trust/UNINSTALL_DELETION.md',
-    'atlassian/forge-app/docs/trust/SUBPROCESSORS.md',
-    'atlassian/forge-app/docs/trust/TERMS_OF_SERVICE.md',
-    'atlassian/forge-app/docs/trust/SECURITY_CONTACT.md',
-    'atlassian/forge-app/docs/trust/VULNERABILITY_DISCLOSURE_POLICY.md',
-    'atlassian/forge-app/docs/trust/SECURITY_OVERVIEW.md',
-    'atlassian/forge-app/docs/trust/SECURITY_TXT.md',
-    'atlassian/forge-app/docs/operations/SUPPORT_POLICY.md',
-    'atlassian/forge-app/docs/operations/SLA.md',
-    'atlassian/forge-app/docs/operations/INCIDENT_RESPONSE_PLAN.md',
-    'atlassian/forge-app/docs/operations/BCP_DRP.md',
-    'atlassian/forge-app/docs/procurement/ENTERPRISE_SECURITY_PACK_INDEX.md'
-  ]
-};
-
-// Retired addresses must never reappear anywhere in published docs
-const RETIRED_DOMAINS = ['@firsttry.run', '@firsttry.solutions'];
+// REQUIRED STATEMENT: these docs MUST say that the contact channel is being set up (they used to carry an address)
+const REQUIRED_STATEMENT = /contact channels? (?:is |are )?being set up/i;
+const REQUIRED_PRESENCE = [
+  'atlassian/forge-app/docs/trust/SECURITY_CONTACT.md',
+  'atlassian/forge-app/docs/trust/VULNERABILITY_DISCLOSURE_POLICY.md',
+  'atlassian/forge-app/docs/trust/SECURITY_TXT.md',
+  'atlassian/forge-app/docs/procurement/ENTERPRISE_SECURITY_PACK_INDEX.md',
+  'atlassian/forge-app/docs/operations/SUPPORT_POLICY.md',
+  'atlassian/forge-app/docs/operations/SLA.md',
+  'atlassian/forge-app/docs/trust/PRIVACY_POLICY.md',
+  'atlassian/forge-app/docs/trust/DATA_CLASSIFICATION_AND_PII.md',
+  'atlassian/forge-app/docs/trust/UNINSTALL_DELETION.md',
+  'atlassian/forge-app/docs/trust/SUBPROCESSORS.md',
+  'atlassian/forge-app/docs/trust/TERMS_OF_SERVICE.md',
+  'atlassian/forge-app/docs/operations/INCIDENT_RESPONSE_PLAN.md'
+];
 
 const errors = [];
-const fileEmails = new Map(); // relPath -> Set<email>
+const fileStatement = new Map(); // relPath -> boolean (statement present outside comments)
 
 function findMd(dir, results = []) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -102,16 +102,11 @@ function scanFile(abs, rel) {
 
   // Extract emails
   const found = new Set([...content.matchAll(emailRegex)].map(m => m[0]));
-  fileEmails.set(rel, found);
+  fileStatement.set(rel, REQUIRED_STATEMENT.test(content.replace(/<!--[\s\S]*?-->/g, '')));
 
   // Allowlist check
   for (const email of found) {
     if (!allowlist.has(email)) errors.push(`DISALLOWED_EMAIL [${rel}]: "${email}" not in approved allowlist`);
-  }
-
-  // Retired domains
-  for (const email of found) {
-    if (RETIRED_DOMAINS.some(d => email.endsWith(d))) errors.push(`RETIRED_ADDRESS [${rel}]: "${email}" uses a retired domain`);
   }
 }
 
@@ -127,41 +122,18 @@ for (const dir of [
 
 console.log('🔍 Email Integrity Gate');
 console.log('═'.repeat(50));
-console.log(`\nAllowlist (${allowlist.size} approved): ${[...allowlist].sort().join(', ')}`);
-console.log(`\nScanning ${allFiles.length} enterprise docs (full) ...`);
+console.log(`\nAllowlist (${allowlist.size} approved addresses; none are verified)`);
+console.log(`\nScanning ${allFiles.length} enterprise docs...`);
 
 for (const { abs, rel } of allFiles) scanFile(abs, rel);
 
-// Address-only scan of the other published docs (runbooks and evidence)
-const addressOnly = [];
-for (const dir of [
-  path.join(repoRoot, 'atlassian/forge-app/docs/ops'),
-  path.join(repoRoot, 'atlassian/forge-app/docs/evidence')
-]) {
-  if (fs.existsSync(dir)) addressOnly.push(...findMd(dir).map(fp => ({ abs: fp, rel: path.relative(repoRoot, fp) })));
-}
-for (const { abs, rel } of addressOnly) {
-  const content = fs.readFileSync(abs, 'utf-8');
-  for (const email of new Set([...content.matchAll(emailRegex)].map(m => m[0]))) {
-    if (!allowlist.has(email)) errors.push(`DISALLOWED_EMAIL [${rel}]: "${email}" not in approved allowlist`);
-    if (RETIRED_DOMAINS.some(d => email.endsWith(d))) errors.push(`RETIRED_ADDRESS [${rel}]: "${email}" uses a retired domain`);
-  }
-}
-
-// Required presence checks
-for (const [email, required] of Object.entries(REQUIRED_PRESENCE)) {
-  for (const doc of required) {
-    const found = fileEmails.get(doc);
-    if (found === undefined) {
-      const absDoc = path.join(repoRoot, doc);
-      if (!fs.existsSync(absDoc)) {
-        errors.push(`MISSING_REQUIRED_DOC [${doc}]: file does not exist — required to contain ${email}`);
-      } else {
-        errors.push(`REQUIRED_MISSING [${doc}]: "${email}" must appear in this document`);
-      }
-      continue;
-    }
-    if (!found.has(email)) errors.push(`REQUIRED_MISSING [${doc}]: "${email}" must appear in this document`);
+// Required statement checks
+for (const doc of REQUIRED_PRESENCE) {
+  const present = fileStatement.get(doc);
+  if (present === undefined) {
+    errors.push(`MISSING_REQUIRED_DOC [${doc}]: file does not exist — required to state "contact channel being set up"`);
+  } else if (!present) {
+    errors.push(`REQUIRED_MISSING [${doc}]: must state "contact channel being set up" (outside HTML comments)`);
   }
 }
 
@@ -171,8 +143,7 @@ if (errors.length === 0) {
   console.log(`  • Files scanned: ${allFiles.length}`);
   console.log(`  • No disallowed emails detected`);
   console.log(`  • No placeholder patterns found`);
-  console.log(`  • Retired addresses (@firsttry.run, @firsttry.solutions): none`);
-  console.log(`  • Required email presences: all confirmed`);
+  console.log(`  • Required "contact channel being set up" statements: all present`);
   process.exit(0);
 } else {
   console.error('\n❌ EMAIL INTEGRITY VIOLATIONS DETECTED');

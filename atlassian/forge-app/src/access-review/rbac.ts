@@ -11,7 +11,7 @@
  * - Marker: [FT_RBAC_DELEGATION_FREEZE_COMPLETE]
  */
 
-import { ReviewError, ReviewErrorCode } from "./types";
+import { ReviewError } from "./types";
 import * as crypto from "crypto";
 
 // ============================================================================
@@ -20,9 +20,8 @@ import * as crypto from "crypto";
 
 export class RBACError extends ReviewError {
   constructor(message: string, public reason: string) {
-    super(message);
+    super("RBAC_ERROR", message);
     this.name = "RBACError";
-    this.code = "RBAC_ERROR" as ReviewErrorCode;
   }
 }
 
@@ -327,7 +326,7 @@ export function buildRBACContext(
     accountId,
     role,
     groups: [role],
-    isReviewerInSnapshot,
+    isReviewerInSnapshot: isInSnapshot,
     delegatedScopes,
     timestamp: Date.now(),
   };

@@ -40,7 +40,7 @@ fi
 # === STEP 2: Verify required tools exist and are tracked ===
 REQUIRED_TOOLS=(
   "tools/verify_bundle_provenance.sh"
-  "tools/strip_and_hash.js"
+  "tools/strip_and_hash.mjs"
   "tools/verify_runtime_acceptance_gate.sh"
   "tools/truth_table_check.mjs"
   "tools/verify_storage_state_rest_proof.mjs"
@@ -257,7 +257,7 @@ done < "$RUN_DIR/25_git_status_postbuild.txt"
 echo "✓ Post-build dirty files within whitelist" | tee "$RUN_DIR/25_whitelist_ok.txt"
 
 # === STEP 10: Cleanup (revert generated, don't delete) ===
-cd /workspaces/Firsttry
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 git checkout -- atlassian/forge-app/src/gadget-ui/src/ui_build_meta.ts || true
 rm -rf atlassian/forge-app/src/gadget-ui/dist || true
 
