@@ -4,6 +4,7 @@
  *
  *  ft_getExtendedCoverage_v1    ADMIN VIEW_EVIDENCE  {}                    coverage of the extended datasets from stored results (no Jira call); flag state stated.
  *  ft_collectExtendedDatasets_v1 ADMIN COLLECT       {datasets?: string[]}  one bounded read of the named (default all) datasets, flag-gated; fan-out datasets use the newest saved inventory.
+ *  ft_compareExtendedDatasets_v1 ADMIN VIEW_EVIDENCE {datasets?: string[]}  R77 CFG-CMP, flag ENTERPRISE_CONFIG_COMPARISON ('ON', default OFF): previous vs current capture per dataset, COMPLETE-only comparison, no Jira call.
  *  ft_getChangeAttribution_v1   ADMIN VIEW_EVIDENCE  {collect?: boolean}    who changed configuration according to the Jira audit records (pseudonyms), with its coverage statement; `collect` reads new records first (flag ENTERPRISE_AUDIT_RECORD_SOURCE).
  * Flags are environment variables of the app (default absent = OFF). No write to Jira, no egress, no scope on the shipped manifest (the variant manifest adds them).
  */
@@ -14,10 +15,11 @@ import { collectAuditRecords, readAttribution, AUDIT_RECORD_FLAG } from '../../.
 import { EXTENDED_DATASET_IDS, EXTENDED_DATASETS_FLAG, extendedCoverageDto, extendedDatasetsEnabled, planOf, type ExtendedDatasetId, type ExtendedResult } from '../../../domain/enterprise/inventory/extendedDatasets';
 import { extendedCoverageDisplay, attributionDisplay } from '../../../domain/enterprise/inventory/extendedDisplay';
 import { emptyAttribution, type ChangeAttribution } from '../../../domain/enterprise/changeAttribution';
-import { extendedDatasetKey, ttlFor } from '../../../domain/enterprise/storageKeys';
+import { extendedDatasetKey, extendedDatasetPrevKey, ttlFor } from '../../../domain/enterprise/storageKeys';
 import { listIndex, readSnapshot } from '../../../infra/enterprise/inventoryStore';
 import { effectiveConsent } from '../../../domain/enterprise/identityConsent';
 import { readConsentSafe } from '../../../infra/enterprise/identityConsentStore';
+import { compareExtendedCaptures, comparisonDisplay, type Capture } from '../../../domain/enterprise/inventory/extendedComparison';
 import { AUDIT_TTL_DEFAULT_DAYS } from '../../../domain/enterprise/auditRetention';
 
 type Json = Record<string, unknown>;
@@ -65,9 +67,37 @@ export function createExtendedDatasetsModule(deps: ExtendedDeps): EnterpriseReso
       const subjects = pl.fanOut ? await subjectsOf(call, id) : undefined;
       const r = slim(await collectExtended(id, port, { env, grantedScopes: deps.grantedScopes(), subjects, outOfTime: () => call.deps.clock.nowMs() - t0 > 20_000 }));
       results.push(r);
-      if (r.state !== 'DISABLED') await call.deps.kv.set(extendedDatasetKey(id), { schema: 'ft.extended-dataset@1', collectedAtUtc: at(call), result: r } satisfies Stored, { ttl: ttlFor('EXTENDED_DATASET') });
+      if (r.state !== 'DISABLED') {
+        // R77 CFG-CMP (flag ENTERPRISE_CONFIG_COMPARISON, default OFF: nothing extra is written while off). The record being replaced becomes the previous capture only when it holds data
+        // (COMPLETE or PARTIAL), so a denied or unreadable run never destroys the last usable baseline.
+        if ((() => { try { return call.deps.configComparisonEnabled?.() === true; } catch { return false; } })()) {
+          const old = (await call.deps.kv.get(extendedDatasetKey(id))) as Stored | undefined;
+          if (old && old.schema === 'ft.extended-dataset@1' && old.result?.id === id && (old.result.state === 'COMPLETE' || old.result.state === 'PARTIAL')) await call.deps.kv.set(extendedDatasetPrevKey(id), old, { ttl: ttlFor('EXTENDED_DATASET') });
+        }
+        await call.deps.kv.set(extendedDatasetKey(id), { schema: 'ft.extended-dataset@1', collectedAtUtc: at(call), result: r } satisfies Stored, { ttl: ttlFor('EXTENDED_DATASET') });
+      }
     }
     return ok(call, { status: 'DONE', results: results.map((r) => ({ id: r.id, state: r.state, reason: r.reason, readCount: r.readCount, unreadable: r.unreadable, retryAfterSeconds: r.retryAfterSeconds, missingScopes: r.missingScopes })), dto: extendedCoverageDto(true, results), display: extendedCoverageDisplay({ ...extendedCoverageDto(true, results), auditRecordSource: env[AUDIT_RECORD_FLAG] === 'true' ? 'ENABLED' : 'DISABLED' }) });
+  };
+    const asCapture = (v: unknown, id: ExtendedDatasetId): Capture | null => {
+    const o = plain(v); const r = plain(o?.result);
+    if (!o || !r || o.schema !== 'ft.extended-dataset@1' || r.id !== id || typeof r.state !== 'string' || !Array.isArray(r.items)) return null;
+    return { collectedAtUtc: typeof o.collectedAtUtc === 'string' ? o.collectedAtUtc : null, state: r.state as Capture['state'], reason: typeof r.reason === 'string' ? r.reason : null, items: r.items };
+  };
+  const compare: EnterpriseHandler = async (request, call) => {
+    const on = (() => { try { return call.deps.configComparisonEnabled?.() === true; } catch { return false; } })();
+    if (!on) return ok(call, { status: 'DISABLED', reason: 'FLAG_OFF' });   // nothing is read or computed
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'datasets')) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+    let ids: ExtendedDatasetId[] = [...EXTENDED_DATASET_IDS];
+    if (p.datasets !== undefined) {
+      if (!Array.isArray(p.datasets) || p.datasets.length === 0 || p.datasets.length > EXTENDED_DATASET_IDS.length || !p.datasets.every((d) => typeof d === 'string' && (EXTENDED_DATASET_IDS as readonly string[]).includes(d))) return bad(call, 'REQUEST_INVALID', ['DATASETS_INVALID']);
+      ids = [...new Set(p.datasets as ExtendedDatasetId[])];
+    }
+    const caps: Partial<Record<ExtendedDatasetId, { before: Capture | null; after: Capture | null }>> = {};
+    for (const id of ids) caps[id] = { before: asCapture(await call.deps.kv.get(extendedDatasetPrevKey(id)), id), after: asCapture(await call.deps.kv.get(extendedDatasetKey(id)), id) };
+    const c = compareExtendedCaptures(caps, ids);
+    return ok(call, { status: c.status, comparison: c, display: comparisonDisplay(c) });
   };
   const attribution: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
@@ -85,8 +115,8 @@ export function createExtendedDatasetsModule(deps: ExtendedDeps): EnterpriseReso
   };
   return {
     name: 'extended-datasets',
-    resolvers: { ft_getExtendedCoverage_v1: coverage, ft_collectExtendedDatasets_v1: collect, ft_getChangeAttribution_v1: attribution },
-    classification: { ft_getExtendedCoverage_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_collectExtendedDatasets_v1: { class: 'ADMIN', capability: 'COLLECT' }, ft_getChangeAttribution_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' } },
+    resolvers: { ft_getExtendedCoverage_v1: coverage, ft_collectExtendedDatasets_v1: collect, ft_compareExtendedDatasets_v1: compare, ft_getChangeAttribution_v1: attribution },
+    classification: { ft_getExtendedCoverage_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_collectExtendedDatasets_v1: { class: 'ADMIN', capability: 'COLLECT' }, ft_compareExtendedDatasets_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getChangeAttribution_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' } },
   };
 }
 

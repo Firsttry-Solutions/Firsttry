@@ -37,6 +37,11 @@
    "status": "WORKFLOW_PENDING",
    "justification": "Verifies a campaign record chain. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
   },
+  "ft_compareExtendedDatasets_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Read of the previous-versus-current comparison of the extended configuration datasets (flag ENTERPRISE_CONFIG_COMPARISON, default OFF, API only). No gadget screen in this slice and the flag is OFF, so a screen would show nothing for every site yet."
+  },
   "ft_designateBaseline_v1": {
    "category": "PRIVILEGED_ADMIN",
    "status": "WORKFLOW_PENDING",
