@@ -105,6 +105,8 @@ export const erasureJobKey = (): string => finish(`${KEY_FAMILIES.ERASURE_JOB.pr
 export const auditRecordWatermarkKey = (): string => finish(`${KEY_FAMILIES.AUDIT_RECORD.prefix}w`);
 export const auditRecordDayKey = (day: string): string => { if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.AUDIT_RECORD.prefix}d:${day}`); };
 export const extendedDatasetKey = (id: string): string => finish(`${KEY_FAMILIES.EXTENDED_DATASET.prefix}${part(id)}`);
+/** R77 CFG-CMP: the previous capture of one extended dataset (same family EXTENDED_DATASET, so retention, erasure and export already cover it). */
+export const extendedDatasetPrevKey = (id: string): string => finish(`${KEY_FAMILIES.EXTENDED_DATASET.prefix}${part(id)}.prev`);
 export const licenceCacheKey = (): string => finish(`${KEY_FAMILIES.LICENCE_CACHE.prefix}cache`);
 export const remediationLinkKey = (reviewItemId: string): string => finish(`${KEY_FAMILIES.REMEDIATION_LINK.prefix}${part(reviewItemId)}`);
 export const transformCertKey = (rootRecordId: string): string => finish(`${KEY_FAMILIES.TRANSFORM_CERT.prefix}${part(rootRecordId)}`);

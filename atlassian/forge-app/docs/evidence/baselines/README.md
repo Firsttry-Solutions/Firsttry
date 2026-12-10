@@ -52,3 +52,6 @@ Baselines are retained indefinitely as part of the repository history. Historica
 
 ## Advisory baseline refresh: css-what 8.1.0 (2026-12-10)
 `package-lock.json.sha256` refreshed after the `css-what` override (package.json `overrides`: `css-what` 8.1.0) for GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff. Verified: the lockfile diff contains only the `node_modules/css-what` entry (6.2.2 to 8.1.0; engines node >=20.19.0, funding type) and its integrity equals `npm view css-what@8.1.0 dist.integrity`. `manifest.yml.sha256` unchanged. `css-what` is tooling-only (cheerio/css-select, via @forge/manifest) and never in a backend handler bundle.
+
+## Lint toolchain baseline refresh (2026-12-10)
+`package-lock.json.sha256` refreshed after adding the lint toolchain (devDependencies eslint 10.16.0, @eslint/js, typescript-eslint, globals; override eslint>ajv 6.15.0). Verified: the lockfile diff against the previous integration head only adds entries (no removed lines); `css-what` stays 8.1.0 (override intact); `npm audit` (all and --omit=dev) reports 0 vulnerabilities. `manifest.yml.sha256` unchanged.

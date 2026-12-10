@@ -2,7 +2,7 @@
  * Display models (R68 objective 4000): the server turns each review into ONE generic, render-only shape so the admin gadget contains no review logic. Every row carries a state word
  * (never colour alone), and UNKNOWN / NOT_AVAILABLE are first-class. Pure.
  */
-export type RowState = 'OBSERVED' | 'ATTENTION' | 'UNKNOWN' | 'NOT_AVAILABLE';
+export type RowState = 'OBSERVED' | 'ATTENTION' | 'UNKNOWN' | 'NOT_AVAILABLE' | 'PARTIAL' | 'NOT_PERMITTED';   // PARTIAL / NOT_PERMITTED: the explicit states the gadget's stateExplain vocabulary renders (R77 CX)
 export interface ReviewRow { readonly state: RowState; readonly label: string; readonly detail: string }
 export interface ReviewSection { readonly heading: string; readonly rows: readonly ReviewRow[] }
 export interface ReviewDisplay { readonly id: string; readonly title: string; readonly statement: string; readonly sections: readonly ReviewSection[] }

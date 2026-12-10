@@ -61,7 +61,7 @@ export async function getCurrentShardId(orgKey: string, dateStr: string): Promis
   try {
     const counterKey = makeStorageKey(orgKey, "rawshard", dateStr, "current");
     
-    let currentShardId: string = await storage.get(counterKey) || '0';
+    const currentShardId: string = await storage.get(counterKey) || '0';
     
     // Check if current shard is full
     const shardCountKey = makeStorageKey(orgKey, "rawshard", dateStr, currentShardId, "count");

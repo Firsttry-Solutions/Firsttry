@@ -101,7 +101,7 @@ Forge storage is app-scoped and isolated. Only this App can access its own stora
 - The app cannot shorten that period.
 
 **Deletion while the app is installed**:
-- A Jira administrator can delete the stored evidence snapshots from the app ("Delete stored evidence"). The evidence is removed from the app and can no longer be read by it. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule; the app cannot shorten that either.
+- A Jira administrator can start a staged deletion of stored evidence from the app ("Delete stored evidence"). In version 3.0.0 it does not remove every stored record type: some legacy storage families are left, and its status could read as deleted while they remained. The deletion receipt lists what remains. A corrected deletion exists in development builds only and is not part of any released version; it has not been checked on a live Jira site. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule; the app cannot shorten that either.
 - Evidence packs (ZIP files) that were downloaded earlier are independent files outside the app's storage and are not affected by either deletion or uninstallation.
 - Evidence snapshots expire automatically 90 days after they are written (platform time-to-live); expired data can remain physically present for up to 48 hours before Atlassian removes it, and the app does not read it.
 

@@ -62,6 +62,7 @@
     "gen:backend-build-identity": "node tools/gen_backend_build_identity.mjs",
     "release:freeze-lock": "node scripts/release_freeze_lock.mjs",
     "release:consistency": "node tools/release/release_consistency_check.mjs",
+    "release:branches": "node tools/release/branch_registry_check.mjs",
     "verify:ui-naming": "bash tools/verify_ui_naming_contract.sh",
     "verify:contracts": "npm run verify:ui-naming && npm run verify:error-envelope",
     "verify:error-envelope": "bash tools/verify_error_envelope_contract.sh",
@@ -69,7 +70,7 @@
     "verify:no-window-invoke": "bash tools/verify_no_window_invoke.sh",
     "verify:deps:no-vuln-lodash": "bash tools/verify_no_vuln_lodash_versions.sh",
     "verify:build-identity": "bash tools/verify_build_identity_pack.sh",
-    "lint": "echo \"lint: not configured (intentional)\"",
+    "lint": "node tools/lint_ratchet.mjs",
     "build": "npm run build:gadget",
     "pw": "npm run test:prod-dashboard",
     "predeploy:prod": "npm run gen:backend-build-identity && node tools/build_meta.mjs && npm run test && npm run build:gadget && echo \"UI build ready for deploy\"",
@@ -94,19 +95,25 @@
     "dashboard:state:verify": "node e2e/scripts/verify_storage_state.mjs",
     "prod:verify-deploy-upgrade": "bash tools/ft_verify_deploy_upgrade_prod.sh",
     "dashboard:playwright:proof": "bash scripts/proof/run_dashboard_playwright.sh",
-    "proof": "bash tools/proof_mode_run.sh"
+    "proof": "bash tools/proof_mode_run.sh",
+    "lint:eslint": "eslint src tools",
+    "lint:baseline": "node tools/lint_ratchet.mjs --update"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.58.2",
     "@types/jest": "30.0.0",
     "@types/node": "20.19.30",
     "@types/pdfkit": "0.17.4",
     "@types/react": "18.3.27",
     "@vitest/ui": "4.1.12",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
     "http-server": "14.1.1",
     "jsdom": "29.1.1",
     "playwright": "1.58.2",
     "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
     "vitest": "4.1.12",
     "yaml": "2.9.1"
   },
@@ -122,6 +129,9 @@
   "overrides": {
     "@isaacs/brace-expansion": "5.0.1",
     "ajv": "8.18.0",
+    "eslint": {
+      "ajv": "6.15.0"
+    },
     "css-what": "8.1.0",
     "rollup": "4.59.0",
     "glob": "14.0.7",

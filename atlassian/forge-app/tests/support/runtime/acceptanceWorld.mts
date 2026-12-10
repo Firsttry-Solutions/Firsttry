@@ -36,7 +36,9 @@ import { WhereConditions } from '@forge/kvs';
 import { createMigrationModule } from '../../../src/resolvers/enterprise/modules/migration';
 import { createInventoryModule } from '../../../src/resolvers/enterprise/modules/inventory';
 import { changesSinceReviewModule } from '../../../src/resolvers/enterprise/modules/changesSinceReview';
+import { attestationModule } from '../../../src/resolvers/enterprise/modules/attestation';
 import { createAccessIntelligenceModule } from '../../../src/resolvers/enterprise/modules/accessIntelligence';
+import { createLicenceReviewModule } from '../../../src/resolvers/enterprise/modules/licenceReview';
 import { createExtendedDatasetsModule } from '../../../src/resolvers/enterprise/modules/extendedDatasets';
 
 export { TINY, LICENSE, CLOUD_A };
@@ -67,6 +69,8 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   const storage = createStorageModule();
   const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, policyUpgradeModule, createInventoryModule(() => ({ fields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search?startAt=${a}&maxResults=${m}&expand=lastUsed,screensCount,contextsCount`) as any, trashedFields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search/trashed?startAt=${a}&maxResults=${m}`) as any, groups: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/group/bulk?startAt=${a}&maxResults=${m}`) as any, issueTypes: () => rt.world.jira.asUser().requestJira('/rest/api/3/issuetype') as any, filters: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/filter/search?startAt=${a}&maxResults=${m}&expand=sharePermissions`) as any, dashboards: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/dashboard/search?startAt=${a}&maxResults=${m}`) as any }))].map(declareWiring);
   modules.push(declareWiring(changesSinceReviewModule));   // R77 CR-14/A9/A10 (stored-evidence reads and two governance writes)
+  modules.push(declareWiring(attestationModule));   // R77 WS1 G11: attestation ledger (stored-evidence reads, two person-attributed governance writes, free-floor export)
+  modules.push(createLicenceReviewModule());   // R77 FEAT-FIN licence review (stored-evidence reads)
   modules.push(createAccessIntelligenceModule());   // R77 access intelligence (stored-evidence reads)
   modules.push(declareWiring(createMigrationModule()));   // R77 migration readiness (document based; flag ON in acceptance unless migration: 'OFF')
   modules.push(declareWiring(createExtendedDatasetsModule({ readPort: () => ({ get: (path: string) => rt.world.jira.asUser().requestJira(path) as any }), env: () => process.env, grantedScopes: () => null })));   // R77: flag-gated, default OFF

@@ -96,6 +96,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_saveReviewViews_v1: 'NEW_PAID_WORK',
   // R77 CR-14/A9/A10: the list reads stored committed evidence (readable in every licence state); designation and acknowledgement are new governance writes
   ft_getChangesSinceReview_v1: 'EVIDENCE_ACCESS', ft_designateBaseline_v1: 'NEW_PAID_WORK', ft_acknowledgeChanges_v1: 'NEW_PAID_WORK',
+  // R77 WS1 G11: the ledger is stored evidence (readable and exportable in every licence state); sealing and attesting are new governance writes
+  ft_getAttestationLedger_v1: 'EVIDENCE_ACCESS', ft_sealReview_v1: 'NEW_PAID_WORK', ft_attestSeal_v1: 'NEW_PAID_WORK', ft_exportAttestationLedger_v1: 'FREE_FLOOR',
   ft_getBeforeAfter_v1: 'EVIDENCE_ACCESS',
   ft_planChange_v1: 'EVIDENCE_ACCESS',
   ft_getLicenceCandidates_v1: 'EVIDENCE_ACCESS',
@@ -108,10 +110,12 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getConfigDocumentation_v1: 'FREE_FLOOR',
   ft_searchInventory_v1: 'EVIDENCE_ACCESS',
   // R77 access intelligence: reads of stored committed evidence only (no collection, no Jira call): readable in every licence state; the export is an export of existing evidence (free floor)
-  ft_getEffectiveAccess_v1: 'EVIDENCE_ACCESS', ft_getAccessAsOf_v1: 'EVIDENCE_ACCESS', ft_compareAccessConfig_v1: 'EVIDENCE_ACCESS', ft_getUtilisationReview_v1: 'EVIDENCE_ACCESS', ft_exportAccessIntelligence_v1: 'FREE_FLOOR',
+  ft_getEffectiveAccess_v1: 'EVIDENCE_ACCESS', ft_getAccessAsOf_v1: 'EVIDENCE_ACCESS', ft_compareAccessConfig_v1: 'EVIDENCE_ACCESS', ft_getUtilisationReview_v1: 'EVIDENCE_ACCESS', ft_exportAccessIntelligence_v1: 'FREE_FLOOR', ft_getLicenceReview_v1: 'EVIDENCE_ACCESS', ft_exportLicenceReview_v1: 'FREE_FLOOR',
   // R77 (flag-gated, default OFF; reads only)
   ft_getExtendedCoverage_v1: 'EVIDENCE_ACCESS',
   ft_getChangeAttribution_v1: 'EVIDENCE_ACCESS',
+  // R77 CFG-CMP (flag ENTERPRISE_CONFIG_COMPARISON, default OFF): reads two stored captures only, no collection, no Jira call
+  ft_compareExtendedDatasets_v1: 'EVIDENCE_ACCESS',
   ft_collectExtendedDatasets_v1: 'FREE_FLOOR',
   // R77 WRITE C2 (restore a trashed field; default OFF, not wired in production): the table is WRITE_RESOLVER_LAPSE_CLASS in writes/writePort.ts, pinned equal by a test
   ft_writeRestoreFieldPropose_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_writeRestoreFieldExecute_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldEnable_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldDisable_v1: 'FREE_FLOOR', ft_writeRestoreFieldCancel_v1: 'FREE_FLOOR', ft_writeRestoreFieldGet_v1: 'EVIDENCE_ACCESS',

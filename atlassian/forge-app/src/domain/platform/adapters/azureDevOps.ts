@@ -144,7 +144,7 @@ export class AzureDevOpsAdapter implements CollectionAdapter {
     if (unresolved) { diagnostics.push({ dataset: 'identities', code: 'IDENTITY_UNRESOLVED', detail: `count=${unresolved}` }); cov.identities = worstCoverage([cov.identities, 'PARTIAL']); }
 
     // 7. audit log (optional)
-    let auditPayload: unknown[] = []; let auditCov: Coverage | null = null; let auditReason: string | null = null;
+    const auditPayload: unknown[] = []; let auditCov: Coverage | null = null; let auditReason: string | null = null;
     if (this.opts.includeAudit) {
       const since = this.opts.auditSinceUtc ?? null;
       const ra = await collectPages(T, { service: 'auditservice', dataset: 'audit', path: '/_apis/audit/auditlog', query: { 'api-version': `${API}-preview.1`, batchSize: 200, skipAggregation: 'true', ...(since ? { startTime: since } : {}) } }, b => asArray(own(b, 'decoratedAuditLogEntries')) ?? asArray(own(own(b, 'value'), 'decoratedAuditLogEntries')), limits,

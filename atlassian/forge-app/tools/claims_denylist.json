@@ -69,6 +69,18 @@
     {
       "id": "VULN_CHANNEL",
       "pattern": "github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:issues|discussions|security|pulls)|private (?:vulnerability|security) (?:reporting|report)|security advisor(?:y|ies)|report a vulnerability|responsible disclosure|safe harbou?r|bug bounty"
+    },
+    {
+      "id": "INDEPENDENT_VERIFIABILITY",
+      "pattern": "independently[- ](?:verifiable|verified|authenticated|checkable)"
+    },
+    {
+      "id": "ACCESS_GOVERNANCE",
+      "pattern": "access[- ]governance|governs? (?:jira )?access"
+    },
+    {
+      "id": "DELETION_OVERCLAIM",
+      "pattern": "\\bdeletes? all\\b|\\bdeleted all\\b|\\bdeletes? everything\\b|\\ball (?:stored |your )?(?:evidence|data|records) (?:is|are|will be|gets?) (?:deleted|removed|erased)|\\badministrators? can (?:delete|remove|erase)\\b|\\bcan (?:delete|erase) (?:it|all|your|everything)\\b|\\bfull(?:y)? (?:delet|eras)"
     }
   ],
   "allowedSentences": [

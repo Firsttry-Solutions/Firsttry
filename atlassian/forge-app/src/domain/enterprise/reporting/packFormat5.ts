@@ -365,7 +365,7 @@ export function readmeTextV5(): string {
     '  CHAIN_ENTRY_RECOMPUTED         only when the pack records the chain anchor entry; reported otherwise as ANCHOR_NOT_IN_PACK or CHAIN_NOT_RECOMPUTED_IN_PACK',
     '',
     'Not verified fields (not recomputed; nothing is claimed for them):',
-    '  AUTHORSHIP_AND_ORIGIN          who created the pack; nobody is attested',
+    '  AUTHORSHIP_AND_ORIGIN          who created the pack; nobody is attested; for format 6 packs the AUTHENTICITY line of the verifier output states exactly what the coverage signature establishes',
     '  JIRA_STATE                     that the evidence matches the Jira site, including the coverage states as recorded by the producer',
     '  VERIFIER_SELF                  the verify.mjs inside the pack',
     '  REPORT_AND_README_TEXT         report.pdf beyond the bound statements, and this README, are hash-listed only',

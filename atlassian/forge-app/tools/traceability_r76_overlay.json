@@ -461,7 +461,8 @@
    "type": "CAPABILITY",
    "entries": [
     "r:ft_getBeforeAfter_v1",
-    "r:ft_diffInventory_v1"
+    "r:ft_diffInventory_v1",
+    "r:ft_compareExtendedDatasets_v1"
    ],
    "competitor": [
     "P08",
@@ -1498,15 +1499,19 @@
    "entries": [
     "r:ft_getBeforeAfter_v1",
     "r:ft_diffInventory_v1",
-    "r:ft_listInventorySnapshots_v1"
+    "r:ft_listInventorySnapshots_v1",
+    "r:ft_compareExtendedDatasets_v1"
    ],
    "impl": [
     "src/domain/enterprise/inventory/inventory.ts",
-    "src/infra/enterprise/inventoryStore.ts"
+    "src/infra/enterprise/inventoryStore.ts",
+    "src/domain/enterprise/inventory/extendedComparison.ts"
    ],
    "tests": [
     "tests/runtime/acceptance/10_inventory.test.ts",
-    "tests/runtime/acceptance/16_views_report.test.ts"
+    "tests/runtime/acceptance/16_views_report.test.ts",
+    "tests/runtime/acceptance/r77_config_comparison.test.ts",
+    "tests/domain/enterprise/inventory/configComparisonPanel.dom.test.ts"
    ],
    "competitor": [
     "P06",
@@ -1563,11 +1568,14 @@
    ],
    "impl": [
     "src/domain/enterprise/inventory/health.ts",
-    "src/domain/enterprise/inventory/views.ts"
+    "src/domain/enterprise/inventory/views.ts",
+    "src/domain/enterprise/inventory/configHealthRules.ts"
    ],
    "tests": [
     "tests/domain/enterprise/inventory/healthQuality.test.ts",
-    "tests/runtime/acceptance/16_views_report.test.ts"
+    "tests/runtime/acceptance/16_views_report.test.ts",
+    "tests/domain/enterprise/inventory/configHealthRules.ws2.test.ts",
+    "tests/runtime/acceptance/ws2_config_intelligence.test.ts"
    ],
    "competitor": [
     "OPT"
@@ -1583,10 +1591,13 @@
    ],
    "impl": [
     "src/domain/enterprise/inventory/sharing.ts",
-    "src/domain/enterprise/inventory/inventory.ts"
+    "src/domain/enterprise/inventory/inventory.ts",
+    "src/domain/enterprise/inventory/configHealthRules.ts"
    ],
    "tests": [
-    "tests/runtime/acceptance/20_sharing_project.test.ts"
+    "tests/runtime/acceptance/20_sharing_project.test.ts",
+    "tests/domain/enterprise/inventory/configHealthRules.ws2.test.ts",
+    "tests/runtime/acceptance/ws2_config_intelligence.test.ts"
    ],
    "competitor": [
     "P08",
@@ -1778,9 +1789,21 @@
    "epics": [
     "E04"
    ],
-   "entries": [],
-   "impl": [],
-   "tests": [],
+   "entries": [
+    "r:ft_getMigrationPlan_v1",
+    "r:ft_getMigrationReadiness_v1",
+    "r:ft_getMigrationIdRemap_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/inventory/equivalencePlan.ts",
+    "src/domain/enterprise/inventory/migration.ts",
+    "src/domain/enterprise/inventory/transfer.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/inventory/equivalencePlan.ws2.test.ts",
+    "tests/runtime/acceptance/ws2_config_intelligence.test.ts",
+    "tests/runtime/acceptance/41_migration_readiness_r77.test.ts"
+   ],
    "competitor": [
     "CMJ",
     "REVYZ"

@@ -182,7 +182,7 @@ const tampered = (r: ChangeRecord): boolean => planHashOf(r.plan) !== r.planHash
 export async function approveRestore(deps: WorkflowDeps, ctx: WriteContext, input: { readonly changeId: string; readonly planHash: string }): Promise<Result<{ readonly view: PlanView }>> {
   const g = await gate(deps, ctx, 'ft_writeRestoreFieldApprove_v1', true); if (g) { if (ctx?.tenantId) await deniedAudit(deps, ctx, 'WRITE_RESTORE_FIELD_APPROVE', 'wc_denied', g.code); return g; }
   const s = await load(deps, ctx, input?.changeId); if ('ok' in s) return s;
-  let cur = s; const r = cur.record;
+  const cur = s; const r = cur.record;
   if (tampered(r)) return refuse('PLAN_TAMPERED');
   if (r.state === 'APPROVED') return refuse('ALREADY_APPROVED');                       // replayed approval
   if (r.state !== 'PLANNED') return refuse('NOT_APPROVABLE', { detail: r.state });

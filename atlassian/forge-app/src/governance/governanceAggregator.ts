@@ -171,9 +171,9 @@ export async function aggregateGovernanceState(clock: Clock = SystemClock): Prom
   // Without live snapshot data available in this resolver, we provide the
   // structural governance state and mark controls as unavailable if no
   // baseline/chain is present.
-  let controlMapping: ControlMappingResult | null = null;
-  let riskPosture: RiskPostureResult | null = null;
-  let exportPayload: ExportPayload | null = null;
+  const controlMapping: ControlMappingResult | null = null;
+  const riskPosture: RiskPostureResult | null = null;
+  const exportPayload: ExportPayload | null = null;
 
   // No drift analysis, control mapping, risk posture or export payload is derived here. Baseline comparison of snapshot payloads is not
   // implemented in this build, so building them from a placeholder 'no drift' result would present an unperformed check as a clean result.

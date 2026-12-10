@@ -51,9 +51,9 @@ export function renderProcurementAssurance(): HTMLElement {
     within your Atlassian Jira Cloud instance via the Forge platform. This is verified by
     static network surface scan on every build.</p>
 
-    <p style="margin:0 0 10px 0"><strong>Deterministic Audit Evidence:</strong>
-    All governance snapshots, hash chains, attestation records, and export artifacts are produced
-    by deterministic engines using canonical SHA-256 hashing. Evidence is reproducible.
+    <p style="margin:0 0 10px 0"><strong>Deterministic Digests:</strong>
+    Snapshots, the snapshot digest chain, attestation records, and export artifacts are produced
+    by deterministic engines using canonical SHA-256 hashing, so the same input gives the same digest.
     Content digests (SHA-256) allow an internal consistency check; they are not signatures and not
     independently authenticated evidence, and digests recorded before hv:2 cover top-level fields only.</p>
 
@@ -70,11 +70,13 @@ export function renderProcurementAssurance(): HTMLElement {
     Uninstalling this application removes access to Jira data and terminates all scheduled
     processes. Stored data lifecycle is governed by Atlassian Forge platform policies.</p>
 
-    <p style="margin:0 0 10px 0"><strong>Enterprise Governance Architecture:</strong>
-    This application implements the ECL Enterprise Governance Architecture, including:
-    canonical JSON serialization (SHA-256), append-only hash chain, sealed attestation ledger,
-    baseline versioning, drift risk engine, control mapping, and risk posture engine.
-    All engines are fail-closed: incomplete input causes halt, not silent degradation.</p>
+    <p style="margin:0 0 10px 0"><strong>Evidence building blocks:</strong>
+    This application records evidence for an administrator to review. Its building blocks are
+    canonical JSON serialization (SHA-256), a SHA-256 digest chain, an attestation record,
+    baseline versioning, a drift risk engine, control mapping, and a risk posture engine.
+    The digest chain and the records are stored in the same Forge storage as the data they describe,
+    carry no signature and have no external anchor, so they show consistency, not that nobody with
+    storage access changed them. The app does not enforce or change access in Jira.</p>
 
     <p style="margin:0"><strong>Certification Disclaimer:</strong>
     Control mappings reference SOC 2 and ISO/IEC 27001 control identifiers by static rule for

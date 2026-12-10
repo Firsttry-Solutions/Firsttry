@@ -68,6 +68,8 @@ export function mountMigrationReadiness(host: HTMLElement, invoke: MrInvoke, dep
     const headline = key === 'ft_getMigrationReadiness_v1' ? HEAD[d.status] : key === 'ft_getMigrationPlan_v1' ? 'Dry-run plan: nothing was changed and FirstTry has no way to change anything. A plan is not an instruction.' : 'Candidate id table: names matched one-to-one. It is not an equivalence; review before using any target id.';
     if (headline) out.appendChild(el('p', { role: 'status', 'data-ft-headline': '1', style: 'font-size:13px;font-weight:600;margin:4px 0;' }, headline));
     out.appendChild(node);
+    const eqNode = key === 'ft_getMigrationPlan_v1' && d.equivalenceDisplay ? renderReview(d.equivalenceDisplay) : null;   // WS2 XP16: per-section equivalence plan (candidates only), server text
+    if (eqNode) out.appendChild(eqNode);
     const lg = el('details', { 'data-ft-legend': '1', style: 'margin:4px 0 8px 0;font-size:12px;' }); lg.appendChild(el('summary', { style: 'cursor:pointer;min-height:24px;' }, 'What these states mean'));
     const dlist = el('dl'); for (const [t, m] of LEGEND) { dlist.appendChild(el('dt', { style: 'font-weight:600;' }, t)); dlist.appendChild(el('dd', { style: 'margin:0 0 4px 16px;' }, m)); } lg.appendChild(dlist); out.appendChild(lg);
     dl.replaceChildren(btn('Download this result (JSON)', () => (deps.download ?? browserDownload)(`firsttry-${key.replace(/^ft_get|_v1$/g, '').toLowerCase()}.json`, JSON.stringify(d, null, 2), 'application/json')));

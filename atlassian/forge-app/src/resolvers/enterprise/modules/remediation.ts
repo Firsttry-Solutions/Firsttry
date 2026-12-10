@@ -47,7 +47,7 @@ const LIST_VIEW_REQUESTS = LIMITS.LIST_VIEW_REQUESTS;
  */
 function readThrough(r: CampaignRecordReader): CampaignRecordReader {
   const seen = new Map<string, Promise<string | null>>();
-  return { get: (key) => { let p = seen.get(key); if (!p) { p = r.get(key); seen.set(key, p); p.catch(() => seen.delete(key)); } return p; }, listKeys: (prefix, cursor, limit) => r.listKeys(prefix, cursor, limit) };
+  return { get: (key) => { let p = seen.get(key); if (p === undefined) { p = r.get(key); seen.set(key, p); p.catch(() => seen.delete(key)); } return p; }, listKeys: (prefix, cursor, limit) => r.listKeys(prefix, cursor, limit) };
 }
 /** Item records read in parallel while building the cheap index (bounded fan-out). */
 const INDEX_CHUNK = 25;

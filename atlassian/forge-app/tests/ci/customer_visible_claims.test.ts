@@ -22,7 +22,7 @@ const EXTRA: Array<{ id: string; re: RegExp }> = [
 const NEG = /\b(not|no|never|neither|nor|cannot|without|nothing|isn't|doesn't|don't)\b/i;
 export function claimsIn(text: string): string[] {
   const out = findProhibitedClaims(text).map((f) => `${f.rule}: ${f.match} in "${text.slice(Math.max(0, f.index - 40), f.index + 60).replace(/\s+/g, ' ')}"`);
-  for (const x of EXTRA) { const m = x.re.exec(text); if (m) { const before = text.slice(0, m.index); const clause = before.slice(Math.max(before.lastIndexOf('.'), before.lastIndexOf('\n')) + 1); if (!NEG.test(clause)) out.push(`${x.id}: ${m[0]} in "${text.slice(Math.max(0, m.index - 40), m.index + 60).replace(/\s+/g, ' ')}"`); } }
+  for (const x of EXTRA) { const m = x.re.exec(text); if (m) { const before = text.slice(0, m.index); const clause = before.slice(Math.max(before.lastIndexOf('.'), before.lastIndexOf('\n')) + 1); if (!NEG.test(clause + m[0])) out.push(`${x.id}: ${m[0]} in "${text.slice(Math.max(0, m.index - 40), m.index + 60).replace(/\s+/g, ' ')}"`); } }
   return out;
 }
 const FILES = [
@@ -30,6 +30,9 @@ const FILES = [
   ...readdirSync(join(ROOT, 'src/domain/enterprise/inventory')).filter((n) => /\.ts$/.test(n)).map((n) => `src/domain/enterprise/inventory/${n}`),
   ...['firstRun', 'preflight', 'jobGuidance', 'supportDetails'].map((n) => `src/domain/enterprise/collection/${n}.ts`),
   'src/domain/enterprise/policyUpgrade.ts',
+  // R77 WS4 (M07): the financial / licence review surfaces carry money-adjacent wording and are scanned too
+  ...readdirSync(join(ROOT, 'src/domain/enterprise/finance')).filter((n) => /\.ts$/.test(n)).map((n) => `src/domain/enterprise/finance/${n}`),
+  'src/gadget-ui/src/licenceReview.ts', 'src/resolvers/enterprise/modules/licenceReview.ts',
 ];
 const literals = (src: string): string[] => [...src.matchAll(/'((?:[^'\\\n]|\\.){12,})'|"((?:[^"\\\n]|\\.){12,})"|`((?:[^`\\]|\\.){12,})`/g)].map((m) => m[1] ?? m[2] ?? m[3]).filter((s) => /\s/.test(s) && !/^(\.\.?\/|[a-z-]+\/)/.test(s) && !s.includes('${') && !/&&|===|=>|\?\.|\s\?\s/.test(s) && !/[{};=]/.test(s.slice(0, 3)));
 
@@ -53,4 +56,46 @@ describe('claims in customer-visible strings', () => {
     for (const k of keys) { const r: any = await a.call(k, {}, who); const t = r?.ok ? JSON.stringify(r.data) : ''; if (t) seen++; for (const s of t.match(/"(?:[^"\\]|\\.){12,}"/g) ?? []) for (const h of claimsIn(JSON.parse(s))) hits.push(`${k}: ${h}`); }
     expect(seen).toBeGreaterThanOrEqual(10); expect(hits).toEqual([]);
   }, 300000);
+});
+
+// ---- R77 WS4 (M07): financial wording. A saving, a currency figure or a non-use statement may only appear with its qualifier. ----
+const FINANCE: Array<{ id: string; re: RegExp }> = [
+  { id: 'PROMISED_SAVING', re: /\b(you (will|can|would) save|will save you|saves? you|guaranteed (saving|reduction)|expected saving|projected saving|roi\b|payback)\b/i },
+  { id: 'INACTIVE_MEANS_UNUSED', re: /\binactive\b[^.\n]{0,60}\b(means?|equals?|is|are|=) (un-?used|not used|idle|wasted)\b/i },
+  { id: 'UNUSED_AS_FACT', re: /\b(unused|idle|wasted) (seats?|licen[cs]es?|accounts?)\b/i },
+  { id: 'VERIFIED_FIGURE', re: /\b(verified|confirmed|audited|certified) (saving|cost|spend|figure|reduction)s?\b/i },
+];
+export function financeClaimsIn(text: string): string[] {
+  const out: string[] = [];
+  for (const x of FINANCE) { const m = x.re.exec(text); if (m) { const before = text.slice(0, m.index); const clause = before.slice(Math.max(before.lastIndexOf('.'), before.lastIndexOf('\n')) + 1); if (!NEG.test(clause + m[0])) out.push(`${x.id}: ${m[0]} in "${text.slice(Math.max(0, m.index - 40), m.index + 60).replace(/\s+/g, ' ')}"`); } }
+  return out;
+}
+describe('M07 financial wording (WS4)', () => {
+  it('negative controls: the finance rules block promises, inactive=unused, unused-as-fact and verified figures, and let explicit negations through', () => {
+    for (const s of ['You will save 40 seats.', 'Guaranteed saving of 120 EUR.', 'Inactive means unused.', 'Remove the unused seats today.', 'A verified saving of 10.', 'Payback in two months.']) expect(financeClaimsIn(s).length, s).toBeGreaterThan(0);
+    for (const s of ['This is not a verified saving.', 'Inactive does not mean unused.', 'No account is called unused on activity.', 'It is not a guaranteed saving.', 'An active account may be unused.']) expect(financeClaimsIn(s), s).toEqual([]);
+  });
+  it('string literals of the finance model, the licence review module and panel carry no financial promise', () => {
+    const hits: string[] = [];
+    for (const f of FILES.filter((x) => /finance\/|licenceReview/.test(x))) for (const s of literals(readFileSync(join(ROOT, f), 'utf8'))) for (const h of [...claimsIn(s), ...financeClaimsIn(s)]) hits.push(`${f}: ${h}`);
+    expect(hits).toEqual([]);
+  });
+  it('the shipped docs about the financial review and the billing decision carry no unsupported or financial claim', () => {
+    const hits: string[] = [];
+    for (const f of ['docs/enterprise/FINANCIAL_OPTIMISATION_R77.md', 'docs/enterprise/BILLING_DECISION_RECORD_L07.md']) for (const para of readFileSync(join(ROOT, f), 'utf8').split(/\n+/)) for (const h of [...claimsIn(para), ...financeClaimsIn(para)]) hits.push(`${f}: ${h}`);
+    expect(hits).toEqual([]);
+  });
+  it('rendered licence review (no price, price, compare with figure, compare UNKNOWN) and its exports carry no unsupported or financial claim', async () => {
+    const a = makeAcceptance({ identity: 'ON', tenant: customSpec('small', { name: 'claimsfin', users: 40, projects: 6, hiddenFromApp: 0, schemes: 3, shortPageRate: 0 }) as never });
+    const who = { accountId: 'SYN_admin' };
+    const full = async (id: string) => { for (let i = 0; i < 60; i++) { const r: any = await a.call('ft_startCollectionJob_v1', { clientRequestId: id, collectionKind: 'FULL' }, who); if (r?.data?.job?.terminal) break; await a.rt.world.advance(30_000); } };
+    await full('claimsfin-0001'); await a.rt.world.advance(13 * 3_600_000); await full('claimsfin-0002');
+    const ids = ((await a.call('ft_getLicenceReview_v1', {}, who)) as any).data.collections.map((c: any) => c.runId); const price = { amount: '10.00', currency: 'EUR', period: 'MONTH' };
+    const cmp = { beforeRunId: ids[0], afterRunId: ids[1] };
+    const reqs: Array<[string, Record<string, unknown>]> = [['ft_getLicenceReview_v1', {}], ['ft_getLicenceReview_v1', { price, assumeInactiveHoldSeats: true }], ['ft_getLicenceReview_v1', { compare: cmp, price, assumeActiveHoldSeats: true }],
+      ['ft_getLicenceReview_v1', { compare: { beforeRunId: ids[1], afterRunId: ids[0] }, price, assumeActiveHoldSeats: true }], ['ft_exportLicenceReview_v1', { format: 'JSON', compare: cmp, price, assumeActiveHoldSeats: true }], ['ft_exportLicenceReview_v1', { format: 'CSV', compare: cmp, price, assumeActiveHoldSeats: true }]];
+    const hits: string[] = []; let seen = 0;
+    for (const [k, p] of reqs) { const r: any = await a.call(k, p, who); const t = r?.ok ? JSON.stringify(r.data) : ''; if (t) seen++; for (const sx of t.match(/"(?:[^"\\]|\\.){12,}"/g) ?? []) { const v = JSON.parse(sx); for (const h of [...claimsIn(v), ...financeClaimsIn(v)]) hits.push(`${k}: ${h}`); } }
+    expect(seen).toBe(reqs.length); expect(hits).toEqual([]);
+  }, 600000);
 });

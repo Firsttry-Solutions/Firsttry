@@ -1,7 +1,7 @@
 # Screenshot Plan
 
 **For**: Atlassian Marketplace Listing
-**Status (2026-11-29)**: Earlier versions planned screenshots of a compliance score, JSON/CSV export buttons, a scheduled-pipeline configuration panel with cleanup status, "automatic daily snapshots" and "90-day data retention", and quoted a testimonial from a "Marketplace Reviewer". None of those features exist in this build and no such testimonial is on record; they were removed. Screenshots must be captured from a real run of the shipped build; none are held in this repository for this build.
+**Status (2026-11-29)**: Earlier versions planned screenshots of a compliance score, JSON/CSV export buttons, a scheduled-pipeline configuration panel with cleanup status, "automatic daily snapshots" and "fixed-period data retention", and quoted a testimonial from a "Marketplace Reviewer". None of those features exist in this build and no such testimonial is on record; they were removed. Screenshots must be captured from a real run of the shipped build; none are held in this repository for this build.
 
 ---
 
@@ -22,7 +22,7 @@
 
 - A compliance score, compliance status or "real-time" status.
 - Scheduled or automatic evidence collection, drift detection, or data retention periods.
-- JSON/CSV export options, a scheduled-pipeline settings panel, or a Seal Review control.
+- JSON/CSV export options, a scheduled-pipeline settings panel, or a review-sealing control.
 - Testimonials or reviewer quotes that are not on record.
 
 ## Visual Guidelines

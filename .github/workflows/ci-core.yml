@@ -29,7 +29,9 @@ jobs:
   forge-app-tests:
     name: Forge App Unit Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # TEMPORARY (R77 CI runtime): 90 min. Run 48514278731 was cancelled at the previous 60 min cap while a normal run takes ~42 min; the same stages vary 600-1050 s between runners. This is a headroom
+    # measure, not a fix for slowness: re-evaluate (target <= 60) once the duplicated suite run below has been measured in CI. Public repo: hosted-runner minutes are free; the maximum job timeout is 6 h.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,15 +39,21 @@ jobs:
 
       - name: Install ripgrep (required by repository gates)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ripgrep
-          rg --version
+          set -euo pipefail
+          # Pinned, SHA-256-verified, fail-closed (see docs/ops/06_ci_and_artifacts.md); no apt dependency.
+          bash scripts/ci/provision_ripgrep.sh
+          # PATH for later steps is exported via GITHUB_PATH by the script (a child process cannot change this shell's PATH); the script already ran the installed rg --version.
 
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: "atlassian/forge-app/package-lock.json"
+
+      - name: Forbidden tracked paths guard (credential/PII artifacts; not bypassable by git commit --no-verify)
+        run: |
+          set -euo pipefail
+          bash tools/security/forbidden_tracked_paths.sh
 
       - name: Verify lockfile exists (fast fail)
         working-directory: atlassian/forge-app
@@ -90,18 +98,18 @@ jobs:
           set -euo pipefail
           bash tools/verify_ui_naming_contract.sh
 
-      - name: Verify Layer-0 Backbone infrastructure (non-bypassable gate)
-        working-directory: atlassian/forge-app
-        run: |
-          set -euo pipefail
-          npm run verify:backbone:l0
-
       - name: TypeScript type-check (tsc --noEmit; strict flags unchanged, zero errors required)
         working-directory: atlassian/forge-app
         run: |
           set -euo pipefail
           node tools/gen_build_artifacts.mjs
           npm run type-check
+
+      - name: Lint (project-pinned ESLint, flat config, ratchet; any new finding fails)
+        working-directory: atlassian/forge-app
+        run: |
+          set -euo pipefail
+          npm run lint
 
       - name: Run tests (forge-app)
         working-directory: atlassian/forge-app
@@ -110,7 +118,27 @@ jobs:
           FT_REQUIRE_DIST: '1'
         run: |
           set -euo pipefail
-          npm test
+          # Reuse evidence for the Layer-0 gate (tools/ci/suite_reuse.mjs): identity of source, locks, installed tree, generated files, dist, strict config and THIS job is recorded before the suite and
+          # re-derived after it; the marker is written only if the suite passed and nothing it depends on changed. If a precondition fails, no marker is written and the suite still runs (full, unchanged).
+          MARKER="$RUNNER_TEMP/ft_suite_reuse.marker"; REPORT="$RUNNER_TEMP/ft_vitest_report.json"
+          rm -f "$MARKER" "$MARKER.pre" "$REPORT"
+          if node tools/ci/suite_reuse.mjs begin "$MARKER"; then
+            npm test -- --reporter=default --reporter=json --outputFile.json="$REPORT"
+            node tools/ci/suite_reuse.mjs record "$MARKER" "$REPORT" || echo "[suite_reuse] marker not written; the Layer-0 gate will run its own suite"
+          else
+            echo "[suite_reuse] reuse preconditions not met; no marker"
+            npm test
+          fi
+
+      - name: Verify Layer-0 Backbone infrastructure (non-bypassable gate)
+        working-directory: atlassian/forge-app
+        env:
+          # Reuse of the strict full-suite pass recorded by the previous step. suite_reuse.mjs check re-derives the whole identity (source tree, locks, installed tree, generated files, dist, strict config, run id/attempt/job); any difference => the suite runs here as before.
+          FT_REQUIRE_DIST: '1'
+          FT_L0_SUITE_MARKER: ${{ runner.temp }}/ft_suite_reuse.marker
+        run: |
+          set -euo pipefail
+          npm run verify:backbone:l0
 
       - name: Setup Python for audit
         uses: actions/setup-python@v5

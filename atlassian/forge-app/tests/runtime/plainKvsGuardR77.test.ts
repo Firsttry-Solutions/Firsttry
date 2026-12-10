@@ -40,6 +40,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'governance/hashChain.ts': 8,
   'infra/enterprise/ackNoteRedaction.ts': 1,   // POLICY_VERSION keys (ack entries), ttlFor('POLICY_VERSION')
   'infra/enterprise/actorLinkStore.ts': 1,
+  'infra/enterprise/attestationService.ts': 2,   // POLICY_VERSION keys (_review-attestation, create-only) + unattributeActor rewrite is the same family
   'infra/enterprise/attributionMigrationService.ts': 1,
   'infra/enterprise/attributionStore.ts': 3,
   'infra/enterprise/autoVerificationStep.ts': 3,
@@ -67,7 +68,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'jobs/v565/snapshotMasterEnqueueAdapter.ts': 1,
   'lifecycle/seedSnapshot.ts': 3,
   'resolvers/ensureFirstSnapshot.ts': 1,
-  'resolvers/enterprise/modules/extendedDatasets.ts': 1,   // EXTENDED_DATASET family (xds:), flag OFF, registered
+  'resolvers/enterprise/modules/extendedDatasets.ts': 2,   // EXTENDED_DATASET family (xds:), flag OFF, registered; +1 previous-capture rotation (R77 CFG-CMP, flag ENTERPRISE_CONFIG_COMPARISON)
   'resolvers/enterprise/modules/inventory.ts': 1,
   'resolvers/enterprise/modules/policy.ts': 2,
   'resolvers/enterprise/modules/storage.ts': 1,

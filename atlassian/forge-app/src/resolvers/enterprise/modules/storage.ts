@@ -35,7 +35,6 @@ const validRunId = (v: unknown): v is string => typeof v === 'string' && RUN_ID.
 export function createStorageModule(ports?: StoragePorts): EnterpriseResolverModule {
   const runtimeOf = (call: EnterpriseCall): StorageRuntime => {
     if (ports) return ports.runtime(call);
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     return (require('../../../infra/enterprise/storageRuntime') as typeof import('../../../infra/enterprise/storageRuntime')).createStorageRuntime(call.deps.clock);
   };
   const withFence = async <T>(rt: StorageRuntime, call: EnterpriseCall, purpose: string, fn: (fence: { token: number; check(): Promise<boolean> }) => Promise<T>): Promise<T | ReturnType<typeof bad>> => {

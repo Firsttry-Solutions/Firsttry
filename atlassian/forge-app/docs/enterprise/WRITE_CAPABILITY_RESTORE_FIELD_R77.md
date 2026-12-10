@@ -29,7 +29,7 @@ Controls table
 | Privacy | pseudonymous actor refs only; field names that look like an e-mail or account id are stored as `[REDACTED]`; views show 8-character actor labels |
 
 ## 2. What Atlassian logs (disclosure shown in every plan)
-Jira records the restore in its audit log under the approving administrator's account (the call is made as that user). The exact event name and retention are UNVERIFIED until a hosted run. Atlassian also keeps platform request and app invocation logs that FirstTry cannot see. FirstTry's own tamper-evident audit holds pseudonyms only.
+Jira records the restore in its audit log under the approving administrator's account (the call is made as that user). The exact event name and retention are UNVERIFIED until a hosted run. Atlassian also keeps platform request and app invocation logs that FirstTry cannot see. FirstTry's own audit record (an app-computed SHA-256 chain in the app's storage, not independent tamper evidence) holds pseudonyms only.
 
 ## 3. Scopes, manifest variant, consent
 | Scope | Purpose | Status |

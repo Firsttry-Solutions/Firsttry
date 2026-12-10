@@ -1,5 +1,7 @@
 # Data Processing
 
+> **Implementation status (2026-12-10).** This document was written for an earlier design and has not been reconciled with the released app. Its statements about deleting scan results, deletion on request, scheduled collection or audit-ready output are not supported. The supported statements are in UNINSTALL_DELETION.md and CLAIMS_REGISTER.md.
+
 **Version**: Not versioned (supporting page outside the versioned enterprise pack)  
 **Owner**: FirstTry (named owner pending)  
 **Last Updated**: Not recorded in this page (see git history)  
@@ -71,7 +73,7 @@ FirstTry processes data for these exclusive purposes:
 
 ### 2. Compliance reporting
 
-- Generate audit-ready HTML reports
+- Generate HTML reports (not a certification or a statement of audit readiness)
 - Produce evidence artifacts (timestamps, entity counts, hashes)
 - Create remediation guidance
 

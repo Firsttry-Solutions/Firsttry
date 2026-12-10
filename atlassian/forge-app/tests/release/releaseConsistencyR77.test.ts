@@ -26,7 +26,7 @@ function consistentFixture({ nodeModules = false } = {}) {
 }
 const check = (dir, only, extra = {}) => R.runChecks({ root: dir, only, ...extra });
 const BASELINES = ['lock_baseline', 'manifest_baseline', 'lock_sync'];
-afterAll(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); });
+afterAll(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); }, 120000); // each scratch copy is a full checkout; removing them can exceed vitest's 10s default hook timeout on a loaded machine
 
 describe('impact map', () => {
   it('maps package-lock.json to its integrity baseline check and manifest.yml to baseline, fingerprint and binding checks', () => {

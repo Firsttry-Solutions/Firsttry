@@ -16,6 +16,8 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   // R76 AUDIT3: the remaining privileged mutations and exports of the coverage policy (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md)
   ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',
   ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED', ft_manageSigningKey_v1: 'SIGNING_KEY_CHANGED', ft_evidenceRetention_v1: 'EVIDENCE_RETENTION_CHANGED',
+  // R77 WS1 G11: sealing and attesting a review are mandatory-class governance writes
+  ft_sealReview_v1: 'ATTESTATION_SEALED', ft_attestSeal_v1: 'ATTESTATION_DECIDED',
   saveMonitoringConfig: 'MONITORING_CONFIG_CHANGED',   // legacy resolver (src/gadget-resolver.ts), same hook
 });
 
@@ -25,8 +27,9 @@ export const BEST_EFFORT_AUDIT_KEYS: Readonly<Record<string, string>> = Object.f
   ft_campAssign_v1: 'CAMPAIGN_ASSIGNED', ft_campRevise_v1: 'CAMPAIGN_REVISED', ft_campAdvanceRecurrence_v1: 'CAMPAIGN_RECURRENCE_ADVANCED',
   ft_remConfirmLink_v1: 'REMEDIATION_LINK_CONFIRMED', ft_remRejectLink_v1: 'REMEDIATION_LINK_REJECTED',
   ft_startCollectionJob_v1: 'COLLECTION_JOB_STARTED', ft_collectInventory_v1: 'INVENTORY_COLLECTED', ft_saveReviewViews_v1: 'REVIEW_VIEWS_SAVED', ft_collectExtendedDatasets_v1: 'EXTENDED_DATASETS_COLLECTED', ft_designateBaseline_v1: 'REVIEW_BASELINE_DESIGNATED', ft_acknowledgeChanges_v1: 'DRIFT_ACKNOWLEDGED',
-  ft_exportInventorySnapshot_v1: 'INVENTORY_EXPORTED', ft_getConfigDocumentation_v1: 'CONFIG_DOCUMENTATION_EXPORTED', ft_getReviewReport_v1: 'REVIEW_REPORT_EXPORTED', ft_exportAccessIntelligence_v1: 'ACCESS_INTELLIGENCE_EXPORTED', ft_downloadBriefing_v1: 'BRIEFING_DOWNLOADED',
+  ft_exportInventorySnapshot_v1: 'INVENTORY_EXPORTED', ft_getConfigDocumentation_v1: 'CONFIG_DOCUMENTATION_EXPORTED', ft_getReviewReport_v1: 'REVIEW_REPORT_EXPORTED', ft_exportAccessIntelligence_v1: 'ACCESS_INTELLIGENCE_EXPORTED', ft_exportLicenceReview_v1: 'LICENCE_REVIEW_EXPORTED', ft_downloadBriefing_v1: 'BRIEFING_DOWNLOADED',
   ft_auditorDecisions_v1: 'DELEGATION_READ_DECISIONS', ft_auditorPacks_v1: 'DELEGATION_READ_PACKS', ft_auditorRemediation_v1: 'DELEGATION_READ_REMEDIATION', ft_auditorSnapshots_v1: 'DELEGATION_READ_SNAPSHOTS',
+  ft_exportAttestationLedger_v1: 'ATTESTATION_LEDGER_EXPORTED',
   refreshNow: 'COLLECTION_REFRESH_REQUESTED', exportTrustSnapshot: 'SNAPSHOT_EXPORTED',   // legacy resolvers, same hook
 });
 

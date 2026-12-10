@@ -47,7 +47,7 @@
    "exportPack": {
     "status": "COMPLETED",
     "virtualInvocationMs": 230,
-    "responseBytes": 310397,
+    "responseBytes": 317229,
     "kvsReads": 4,
     "kvsWrites": 0,
     "bytesRead": 99910,
@@ -130,7 +130,7 @@
    "exportPack": {
     "status": "COMPLETED",
     "virtualInvocationMs": 230,
-    "responseBytes": 279773,
+    "responseBytes": 286605,
     "kvsReads": 4,
     "kvsWrites": 0,
     "bytesRead": 87141,
