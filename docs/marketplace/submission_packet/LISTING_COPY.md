@@ -1,49 +1,34 @@
-# FirstTry Marketplace Listing Copy
+# FirstTry Marketplace Listing Copy (repository reference text)
+
+> **Scope (2026-12-10).** This text was corrected to the statements the repository supports (`docs/MARKETPLACE_LISTING.md`, `atlassian/forge-app/docs/trust/CLAIMS_REGISTER.md` C001-C010). It describes released version 3.0.0. The Marketplace listing itself is edited by the owner in the Partner Portal and is not changed by this file. Do not add wording beyond it; a release that changes what the app does needs this file, the claims register and the claims denylist changed together.
 
 ## App Title
-FirstTry - Read-Only Jira Governance
+FirstTry - Read-Only Jira Access Review
 
 ## Short Description
-SafeReview for Jira: Deterministic read-only governance app with verified no-mutation, no-egress architecture.
+Read-only Jira access review: dated snapshots, findings to check and evidence packs with an offline integrity check.
 
 ## Full Description
-FirstTry is a read-only Jira governance application designed for enterprise compliance and transparency.
+FirstTry helps a Jira administrator run an access review on demand. Nothing is collected until an administrator starts it.
 
-### Proven Safety
-- **Read-Only Scope**: Verified manifest - accesses only read:jira-user, read:jira-work, and app storage
-- **No Network Egress**: Source code scanned - no external network calls
-- **No Jira Mutations**: Source code scanned - database remains read-only
-- **Transparent Architecture**: All proofs provided and independently verifiable
+### What it does
+- **Dated snapshots**: account counts by type, projects, groups, roles and permission schemes, stored in the app's own Forge storage.
+- **Findings to check**: configurations worth reviewing, such as projects any signed-in user can browse. Findings are prompts, not verdicts.
+- **Evidence pack**: a ZIP with a report, CSV files, a SHA-256 manifest and an offline checking script. The check shows the files are unchanged and consistent with each other. The pack is unsigned, so it does not show who made it.
+- **Deletion**: an administrator can start a staged deletion. In 3.0.0 it does not remove every stored record type; a correction is being prepared.
 
-### Key Features
-- Deterministic governance workflows
-- Audit trail of all review decisions
-- Non-invasive dashboard gadget integration
-- Narrow, read-only Jira scope restriction
-
-### Use Cases
-- Jira instance compliance monitoring
-- Read-only governance app testing
-- Transparent permission verification
-- Enterprise security validation
+### What it does not do
+- It reads only the projects the app can see and does not verify that every project was read. Nested groups, issue-level security and per-user access are not evaluated.
+- It does not change Jira, enforce access, approve access or monitor continuously.
+- No security or compliance attestation is claimed.
 
 ### Technical Details
-- **Architecture**: Forge app whose Jira scopes are read-only (read:jira-user, read:jira-work) plus app-private storage (storage:app); see manifest.yml
-- **Data Access**: Jira users, work data (read-only), isolated app storage
-- **Network**: No external API calls, no data exfiltration
-- **Dashboard**: Optional gadget for governance status display
-- **Performance**: Deterministic query patterns, no resource mutation
-
-### Security & Compliance
-✅ Verified read-only scope  
-✅ Verified no network egress  
-✅ Verified no Jira data mutation  
-✅ Complete audit trail  
-✅ Source code transparency  
+- **Scopes**: read:jira-user, read:jira-work and storage:app only; see manifest.yml
+- **Network**: no external permissions and no remote module are declared
+- **Data**: the app stores evidence snapshots and history in its own Atlassian-hosted storage
 
 ---
 
-**Category**: Governance & Compliance  
+**Category**: to be chosen by the owner  
 **Type**: Forge App  
-**Support**: [link to support docs]  
-**Status**: Production Ready
+**Support**: [link to support docs]

@@ -53,7 +53,7 @@ const pinned = (file: string, sentence: string): boolean => PINNED.some((p) => p
 const SCAN: string[] = [
   ...walk(join(APP, 'docs/trust')), ...walk(join(APP, 'docs/enterprise')), ...walk(join(APP, 'docs/procurement')), ...walk(join(APP, 'docs/enterprise-pack')), ...walk(join(APP, 'docs/operations')),
   ...walk(join(APP, 'marketplace')),
-  ...['docs/MARKETPLACE_LISTING.md', 'docs/privacy.md', 'docs/security.md', 'docs/index.md', 'README.md', 'atlassian/forge-app/README.md'].map((f) => join(REPO, f)),
+  ...['docs/MARKETPLACE_LISTING.md', 'docs/marketplace/submission_packet/LISTING_COPY.md', 'docs/privacy.md', 'docs/security.md', 'docs/index.md', 'README.md', 'atlassian/forge-app/README.md'].map((f) => join(REPO, f)),
 ].filter((p) => existsSync(p) && !EXCLUDED.test(p));
 
 describe('public documents carry no re-introduced overclaim (sentence level)', () => {
@@ -67,7 +67,7 @@ describe('public documents carry no re-introduced overclaim (sentence level)', (
   });
   it('the scan covers the trust, enterprise, procurement, marketplace and README documents', () => {
     expect(SCAN.length).toBeGreaterThan(100);
-    for (const f of ['atlassian/forge-app/docs/trust/EXPORT_SPEC.md', 'atlassian/forge-app/docs/enterprise/PRIVACY_ASSESSMENT_ENTERPRISE.md', 'docs/MARKETPLACE_LISTING.md', 'docs/privacy.md']) expect(SCAN.map(rel)).toContain(f);
+    for (const f of ['atlassian/forge-app/docs/trust/EXPORT_SPEC.md', 'atlassian/forge-app/docs/enterprise/PRIVACY_ASSESSMENT_ENTERPRISE.md', 'docs/MARKETPLACE_LISTING.md', 'docs/marketplace/submission_packet/LISTING_COPY.md', 'docs/privacy.md']) expect(SCAN.map(rel)).toContain(f);
   });
   it('no scanned document makes an unscoped overclaim', () => {
     const hits: string[] = [];

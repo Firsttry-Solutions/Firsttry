@@ -1,7 +1,10 @@
 # Marketplace Listing Copy
 
+> **Release scope (2026-12-10).** This copy was verified against the pre-3.0.0 build of 2026-11-29. Version 3.0.0 differs (evidence packs with an offline check, a chain of snapshot digests, an administrator deletion function, `read:jira-user` and `storage:app` scopes). For what may be said about 3.0.0 and the unreleased integration tree, use `docs/MARKETPLACE_LISTING.md` and `atlassian/forge-app/docs/trust/CLAIMS_REGISTER.md` (C007-C010); do not publish copy that goes beyond them.
+
+
 **For**: Atlassian Marketplace
-**Status**: Text below describes the behaviour of the `atlassian/forge-app/` build as verified in the code on 2026-11-29 (mock-integration level; no live-Jira run of this build is recorded). It replaces earlier copy that described automatic daily collection, compliance tracking, workflow coverage and 90-day clean-up, none of which this build does. Do not publish copy that goes beyond this text without checking it against the code.
+**Status**: Text below describes the behaviour of the `atlassian/forge-app/` build as verified in the code on 2026-11-29 (mock-integration level; no live-Jira run of this build is recorded). It replaces earlier copy that described automatic daily collection, compliance tracking, workflow coverage and fixed-period clean-up, none of which this build does. Do not publish copy that goes beyond this text without checking it against the code.
 
 ---
 
@@ -42,9 +45,9 @@ The result is stored in the app's Forge storage as a point-in-time record: the n
 ### What It Does Not Do
 
 - It does not collect evidence on a schedule that a customer can rely on. The app declares two scheduled triggers; the daily one records a failed run (drift collection is not implemented) and the weekly one is off unless an administrator enables it, and what it stores is not shown or exported.
-- It does not track compliance or compute a compliance score, and it does not state that a site is compliant with any standard.
+- It does not track compliance or compute a compliance score, and it does not state that a site meets any standard.
 - It does not read workflow definitions, permission schemes, issue content, comments or attachments.
-- It does not provide tamper-evident or signed exports; the integrity values in an export are content digests computed by the app. Several app-computed hashes covered top-level fields only (nested fields not covered) until hv:2, and re-hashing legacy records does not retroactively authenticate them.
+- Its exports are neither protected against deliberate change nor carry a signature; the integrity values in an export are content digests computed by the app. Several app-computed hashes covered top-level fields only (nested fields not covered) until hv:2, and re-hashing legacy records does not retroactively authenticate them.
 - It does not delete stored records; no retention or clean-up job is active.
 
 ### Data the App Reads
@@ -75,7 +78,7 @@ User accounts (including display name and email address, read in memory while th
 
 **Support**: Documentation and support channels are being set up and are not yet available (contact channel being set up; no address is published).
 
-(Support response times are stated only in the support policy, which is a legal text under owner review.)
+(Support commitments are stated only in the support policy, which is a legal text under owner review.)
 
 ---
 
