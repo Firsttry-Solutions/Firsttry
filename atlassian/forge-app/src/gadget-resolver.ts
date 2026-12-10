@@ -1478,7 +1478,6 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                       algorithm: "sha256",
                       value: integrityHash,
                 ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
-                      ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
                     },
                     scope: {
                       included: EVIDENCE_SCOPE_INCLUDED,
@@ -1781,6 +1780,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
               integrity: {
                 algorithm: "sha256",
                 value: integrityHash,
+                ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
               },
               scope: {
                 included: EVIDENCE_SCOPE_INCLUDED,
