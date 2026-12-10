@@ -29,7 +29,7 @@ export const MAX_BRIEFING_BYTES = PLATFORM_LIMITS.kvsValueBytes;
 const enc = new TextEncoder();
 /** Deterministic truncation: while over budget, halve the largest section's statements and count them in `notShown`. Never silent. */
 export function fitToBudget(sections: BriefingSection[], max: number = MAX_BRIEFING_BYTES): BriefingSection[] {
-  let cur = sections.map(s => ({ ...s, notCovered: [...s.notCovered] }));
+  const cur = sections.map(s => ({ ...s, notCovered: [...s.notCovered] }));
   const size = () => enc.encode(canonicalJson(cur)).length;
   while (size() > max) {
     let big = 0; cur.forEach((s, k) => { if (s.statements.length > cur[big].statements.length) big = k; });

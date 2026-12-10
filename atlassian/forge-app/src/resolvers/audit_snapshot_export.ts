@@ -49,7 +49,7 @@ export async function exportTrustSnapshot(
 
   try {
     // Guard: verify tenant identity (same as governance_status resolver)
-    const tenantIdentity = await resolveTenantIdentity(context);
+    const tenantIdentity = resolveTenantIdentity(context);
     if (!tenantIdentity || !tenantIdentity.cloudId) {
       const err = new Error('Tenant identity unavailable');
       const errorCode: ErrorCode = "TENANT_CONTEXT_MISSING";

@@ -26,7 +26,7 @@ export async function checkStorageProof(args: {
   const { keysToCheck } = args;
   const checkedAtIso = new Date().toISOString();
   const errors: string[] = [];
-  let foundKeys: string[] = [];
+  const foundKeys: string[] = [];
 
   // If no keys provided, return UNKNOWN state
   if (!keysToCheck || keysToCheck.length === 0) {

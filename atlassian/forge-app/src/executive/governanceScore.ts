@@ -116,7 +116,7 @@ export function computeExecutiveMetrics(state: any): ExecutiveMetrics {
       .sort(); // deterministic ordering
   }
   const driftEvaluated = state.driftEvaluated === true || openDriftIds.length > 0;
-  let driftState: ComponentState = !driftEvaluated ? 'NOT_EVALUATED' : openDriftIds.length === 0 ? 'PASS' : 'FAIL';
+  const driftState: ComponentState = !driftEvaluated ? 'NOT_EVALUATED' : openDriftIds.length === 0 ? 'PASS' : 'FAIL';
   const driftClear = driftState === 'PASS';
 
   // ── 3. REVIEWS CLOSED ───────────────────────────────────────────────────

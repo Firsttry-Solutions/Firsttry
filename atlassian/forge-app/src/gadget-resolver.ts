@@ -247,7 +247,7 @@ resolver.define('ft_getRuntimeProof_v1', safeResolver('ft_getRuntimeProof_v1', f
 // ECL-5: Trust panel proof resolver
 resolver.define('ft_getTrustPanelProof_v1', safeResolver('ft_getTrustPanelProof_v1', async () => {
   try {
-    return await getTrustPanelData();
+    return getTrustPanelData();
   } catch (err: any) {
     const debugCode = 'FT_TRUST_PANEL_PROOF_ERR';
     console.log(`[FT_PROOF] RESOLVER_FAIL_ft_getTrustPanelProof_v1=1 code=${debugCode}`);
@@ -1308,7 +1308,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
     }));
     
     // Log version proof at start of resolver invocation
-    let buildSha = BACKEND_BUILD_SHA || "UNSET";
+    const buildSha = BACKEND_BUILD_SHA || "UNSET";
     console.log(JSON.stringify({
       marker: "[FT_L0_DASHBOARD] VERSION_PROOF",
       release: FT_RELEASE_VERSION,
@@ -2247,7 +2247,7 @@ export async function ft_getRuntimeProof_v1(request: any): Promise<any> {
     }
     
     // Build @forge/api introspection
-    let apiShape = {
+    const apiShape = {
       type: typeof api,
       hasAsApp: typeof api?.asApp === "function",
       keys: [] as string[],
@@ -2314,7 +2314,7 @@ export async function ft_uiLogRelay_v1(request: any): Promise<{ ok: boolean }> {
     const marker = payload.marker || "UNKNOWN_MARKER";
     const ui_git_sha = payload.ui_git_sha || "MISSING";
     const ui_req_id = payload.ui_req_id || "MISSING";
-    let extra = payload.extra;
+    const extra = payload.extra;
 
     // Validate required fields are present
     const presentKeys = Object.keys(payload);

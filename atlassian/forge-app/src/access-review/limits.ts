@@ -324,16 +324,7 @@ export interface AbuseAlert {
   contextId: string;
 }
 
-export interface AbuseTelemetry {
-  rateLimitViolations: number;
-  exportSizeViolations: number;
-  entityCountViolations: number;
-  timeBudgetViolations: number;
-  memoryViolations: number;
-  alerts: AbuseAlert[];
-}
-
-export class AbuseTelemetry implements AbuseTelemetry {
+export class AbuseTelemetry {
   rateLimitViolations = 0;
   exportSizeViolations = 0;
   entityCountViolations = 0;
