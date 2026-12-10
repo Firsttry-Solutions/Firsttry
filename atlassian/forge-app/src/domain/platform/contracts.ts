@@ -11,7 +11,7 @@ import { createHash } from 'crypto';
 import { contentHashOf, fail, parseUtcIso, type Validation } from '../enterprise/canonical';
 import { containsDirectIdentifier, derivePseudonym, parseActorRef, type ActorHmac, type ActorRef } from '../enterprise/actorRef';
 
-export const PLATFORM_IDS = ['JIRA_CLOUD', 'AZURE_DEVOPS', 'CONFLUENCE_CLOUD', 'GITHUB', 'ENTRA_ID'] as const;
+export const PLATFORM_IDS = ['JIRA_CLOUD', 'AZURE_DEVOPS', 'CONFLUENCE_CLOUD', 'GITHUB', 'ENTRA_ID', 'JSM_CLOUD', 'BITBUCKET_CLOUD', 'M365', 'GITLAB'] as const;
 export type PlatformId = (typeof PLATFORM_IDS)[number];
 
 /** Same four states as the existing pack coverage vocabulary. */
