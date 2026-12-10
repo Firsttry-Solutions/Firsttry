@@ -16,6 +16,7 @@ import { platformWrites, type PlatformOperationKeyed } from '../../../shared/wri
 import {
   APPROVAL_TTL_MS, DEFAULT_PAUSE_SEC, EXECUTION_LEASE_MS, MAX_ITEMS_PER_DAY, MAX_ITEMS_PER_EXECUTION, MAX_PAUSE_SEC, PLAN_TTL_MS, WRITE_CAPABILITY_RESTORE_FIELD, WRITE_FLAG_RESTORE_FIELD, WRITE_RESOLVER_LAPSE_CLASS,
   writeFlagEnabled, MAX_ASSOCIATION_IDS, type FieldAssociations, type FieldRestoreWritePort, type PortOutcome, type FieldState, type StoredChange, type WriteAuditPort, type WriteChangeStore, type WriteContext,
+  bestEffortReplace, errorClassOf,
 } from './writePort';
 
 export const CHANGE_SCHEMA = 'ft.writeChange.restoreField@1' as const;
@@ -40,6 +41,8 @@ export interface ChangeRecord {
   readonly schema: typeof CHANGE_SCHEMA; readonly changeId: string; readonly state: ChangeState; readonly reason: string | null; readonly plan: PlanBody; readonly planHash: string;
   readonly proposer: ActorRef; readonly approver: ActorRef | null; readonly createdAtMs: number; readonly planExpiresAtMs: number; readonly approvedAtMs: number | null; readonly approvalExpiresAtMs: number | null;
   readonly leaseUntilMs: number | null; readonly resumeAfterMs: number | null; readonly dailyReserved: boolean; readonly items: readonly ItemRecord[]; readonly rollback: RollbackPlan | null;
+  /** Set in the SAME write that records a terminal state and cleared once its final audit event is appended: while set, the outcome is recorded but the final audit event is missing (repaired by the next execute call). */
+  readonly finalAuditPending?: ChangeState;
 }
 
 export type Refusal = { readonly ok: false; readonly code: string; readonly detail?: string; readonly licenceCode?: string; readonly retryAfterSec?: number };
@@ -47,7 +50,7 @@ export interface PlanView { readonly changeId: string; readonly state: ChangeSta
   readonly items: readonly { readonly seq: number; readonly fieldId: string; readonly name: string; readonly preState: 'TRASHED'; readonly status: ItemStatus; readonly detail: string | null; readonly before: AssocSnapshot; readonly after: AssocSnapshot | null; readonly exposureChange: { readonly contexts: number | null; readonly projects: number | null; readonly screens: number | null } | null }[];
   readonly effects: typeof RESTORE_EFFECTS; readonly effectsHash: string;
   readonly mode: 'DRY_RUN_DEFAULT'; readonly separationOfDuties: 'APPROVER_MUST_DIFFER_FROM_PROPOSER'; readonly scopes: typeof SCOPES_REQUIRED; readonly disclosure: typeof WRITE_DISCLOSURE; readonly rollback: RollbackPlan;
-  readonly proposer: string; readonly approver: string | null; readonly planExpiresAtMs: number; readonly approvalExpiresAtMs: number | null; readonly resumeAfterMs: number | null }
+  readonly proposer: string; readonly approver: string | null; readonly planExpiresAtMs: number; readonly approvalExpiresAtMs: number | null; readonly resumeAfterMs: number | null; readonly finalAuditPending?: ChangeState }
 export type Ok<T> = { readonly ok: true } & T;
 export type Result<T> = Ok<T> | Refusal;
 
@@ -123,7 +126,7 @@ const viewOf = (r: ChangeRecord): PlanView => ({
   items: r.plan.items.map((p, i) => ({ seq: p.seq, fieldId: p.fieldId, name: p.name, preState: p.preState, status: r.items[i].status, detail: r.items[i].detail, before: p.associations, after: r.items[i].after, exposureChange: exposureOf(p.associations, r.items[i].after) })),
   effects: RESTORE_EFFECTS, effectsHash: EFFECTS_HASH, mode: 'DRY_RUN_DEFAULT', separationOfDuties: 'APPROVER_MUST_DIFFER_FROM_PROPOSER', scopes: SCOPES_REQUIRED, disclosure: WRITE_DISCLOSURE,
   rollback: r.rollback ?? (r.state === 'PLANNED' || r.state === 'APPROVED' ? rollbackPlanFor(r.planHash, r.plan.items) : (rollbackIfAny(r) ?? rollbackPlanFor(r.planHash, []))), proposer: r.proposer.kind === 'PSEUDONYM' ? `actor:${r.proposer.ref.slice(0, 8)}` : 'actor:none',
-  approver: r.approver ? (r.approver.kind === 'PSEUDONYM' ? `actor:${r.approver.ref.slice(0, 8)}` : 'actor:none') : null, planExpiresAtMs: r.planExpiresAtMs, approvalExpiresAtMs: r.approvalExpiresAtMs, resumeAfterMs: r.resumeAfterMs,
+  approver: r.approver ? (r.approver.kind === 'PSEUDONYM' ? `actor:${r.approver.ref.slice(0, 8)}` : 'actor:none') : null, planExpiresAtMs: r.planExpiresAtMs, approvalExpiresAtMs: r.approvalExpiresAtMs, resumeAfterMs: r.resumeAfterMs, ...(r.finalAuditPending ? { finalAuditPending: r.finalAuditPending } : {}),
 });
 
 const portRefusal = (o: Exclude<PortOutcome<unknown>, { status: 'OK' }>, what: string): Refusal =>
@@ -207,6 +210,12 @@ export async function executeRestore(deps: WorkflowDeps, ctx: WriteContext, inpu
   const mode = input.mode ?? 'DRY_RUN'; if (mode !== 'DRY_RUN' && mode !== 'EXECUTE') return refuse('MODE_INVALID');
   let cur = s0; let r = cur.record; const scope = r.plan.scope; const now0 = deps.nowMs();
   if (tampered(r)) return refuse('PLAN_TAMPERED');
+  if (r.finalAuditPending !== undefined && mode === 'EXECUTE' && (r.state === 'COMPLETED' || r.state === 'PARTIAL' || r.state === 'FAILED')) {   // audit repair: the outcome is recorded but its final audit event is missing
+    const ra = await audit(deps, ctx, 'WRITE_RESTORE_FIELD_EXECUTION_FINISHED', r.state === 'COMPLETED' ? 'ALLOWED' : 'FAILED', r.changeId, `repair:${r.state}`, r.reason ? r.reason.slice(0, 64) : null);
+    if (ra) return { ...ra, detail: 'FINAL_AUDIT_STILL_PENDING' };
+    const { finalAuditPending: _cleared, ...clean } = r; void _cleared;
+    if (await bestEffortReplace(deps.store, scope, r.changeId, clean as ChangeRecord, cur.version)) r = clean as ChangeRecord;
+  }
   if (r.state === 'COMPLETED' || r.state === 'PARTIAL' || r.state === 'FAILED') return mode === 'EXECUTE' ? { ok: true, mode: 'EXECUTE', replayed: true, view: viewOf(r) } : { ok: true, mode: 'DRY_RUN', wouldRestore: [], view: viewOf(r) };   // idempotent replay: no port call
   if (TERMINAL_STATES.includes(r.state)) return refuse('NOT_EXECUTABLE', { detail: r.state });
   if (r.state === 'PLANNED') return refuse('NOT_APPROVED');
@@ -216,7 +225,7 @@ export async function executeRestore(deps: WorkflowDeps, ctx: WriteContext, inpu
   if (r.state === 'EXECUTING' && r.leaseUntilMs !== null && now0 < r.leaseUntilMs) return refuse('ALREADY_EXECUTING');
   if (r.state === 'PAUSED' && r.resumeAfterMs !== null && now0 < r.resumeAfterMs) return refuse('RATE_LIMITED', { retryAfterSec: Math.ceil((r.resumeAfterMs - now0) / 1000) });
   const todo = r.items.filter((i) => i.status !== 'RESTORED_VERIFIED');
-  if (todo.length === 0) return refuse('NOTHING_TO_DO');
+  if (todo.length === 0 && r.state !== 'EXECUTING') return refuse('NOTHING_TO_DO');   // an EXECUTING record whose items are all verified is finalised by this call (a previous final write was lost)
 
   // Drift check BEFORE any write: every remaining pre-image must still hold. An item whose outcome is unknown (a previous attempt may have applied) is reconciled by the read, never re-sent blindly.
   const reconciled = new Set<string>();
@@ -259,17 +268,18 @@ export async function executeRestore(deps: WorkflowDeps, ctx: WriteContext, inpu
   const setItem = (seq: number, status: ItemStatus, detail: string | null, after: AssocSnapshot | null = null): ChangeRecord => ({ ...r, leaseUntilMs: deps.nowMs() + EXECUTION_LEASE_MS, items: r.items.map((i) => (i.seq === seq ? { ...i, status, detail, after: after ?? i.after } : i)) });
   const finish = async (state: ChangeState, reason: string | null, resumeAfterMs: number | null = null): Promise<Result<ExecuteResult>> => {
     const done = r.items.filter((i) => i.status === 'RESTORED_VERIFIED');
+    const terminal = state !== 'PAUSED';
     const items = state === 'PAUSED' ? r.items : r.items.map((i) => (i.status === 'PENDING' || i.status === 'ATTEMPTING' ? { ...i, status: 'NOT_ATTEMPTED' as const } : i));
     const fin: ChangeRecord = { ...r, state, reason, items, leaseUntilMs: null, resumeAfterMs, rollback: done.length ? rollbackPlanFor(r.planHash, done) : null };
-    await persist(fin);
+    await persist(terminal ? { ...fin, finalAuditPending: state } : fin);
     const a = await audit(deps, ctx, 'WRITE_RESTORE_FIELD_EXECUTION_FINISHED', state === 'COMPLETED' ? 'ALLOWED' : state === 'PAUSED' ? 'INTERRUPTED' : 'FAILED', r.changeId, `end:${state}:${deps.nowMs()}`, reason ? reason.slice(0, 64) : null);
-    return a ? a : { ok: true, mode: 'EXECUTE', replayed: false, view: viewOf(fin) };
+    if (a) return { ...a, detail: terminal ? 'OUTCOME_RECORDED_FINAL_AUDIT_MISSING' : a.detail };   // the outcome is recorded (see finalAuditPending); only its final audit event is missing
+    if (terminal) { const { finalAuditPending: _cleared, ...clean } = r; void _cleared; if (await bestEffortReplace(deps.store, scope, r.changeId, clean as ChangeRecord, cur.version)) { cur = { record: clean as ChangeRecord, version: cur.version + 1 }; r = clean as ChangeRecord; } }
+    return { ok: true, mode: 'EXECUTE', replayed: false, view: viewOf(fin) };
   };
   const stopWith = async (a: Refusal): Promise<Refusal> => {
-    try { await finish(r.items.some((i) => i.status === 'RESTORED_VERIFIED') ? 'PARTIAL' : 'FAILED', 'AUDIT_UNAVAILABLE'); } catch {
-      // AUDIT-ALLOW: the run is already stopping with the refusal `a` returned below; a failed final status write does not change that outcome
-    }
-    return a;
+    try { await finish(r.items.some((i) => i.status === 'RESTORED_VERIFIED') ? 'PARTIAL' : 'FAILED', 'AUDIT_UNAVAILABLE'); return a; }
+    catch (e) { return { ...a, detail: `${a.detail ?? ''}${a.detail ? ';' : ''}FINAL_STATUS_WRITE_FAILED:${e instanceof Conflict ? 'CONCURRENT_MODIFICATION' : 'STORE_ERROR'}` }; }   // reported, never swallowed: the record keeps its lease and is reconciled by a read
   };
   try {
     for (const it of r.items) {
@@ -301,8 +311,9 @@ export async function executeRestore(deps: WorkflowDeps, ctx: WriteContext, inpu
     }
     return await finish('COMPLETED', null);
   } catch (e) {
-    if (e instanceof Conflict) return refuse('CONCURRENT_MODIFICATION');
-    throw e;
+    if (e instanceof Conflict) return refuse('CONCURRENT_MODIFICATION', { detail: 'RECONCILE_BY_READ_IF_A_WRITE_WAS_ATTEMPTED' });
+    // a store or port failure after the claim: the platform write may or may not have been applied. Never an exception, never a success: the record keeps its lease and the next call reconciles by a read.
+    return refuse('NEEDS_RECONCILIATION', { detail: `RECORD_OR_PORT_ERROR:${errorClassOf(e)}` });
   }
 }
 const rollbackIfAny = (r: ChangeRecord): RollbackPlan | null => { const d = r.items.filter((i) => i.status === 'RESTORED_VERIFIED'); return d.length ? rollbackPlanFor(r.planHash, d) : null; };

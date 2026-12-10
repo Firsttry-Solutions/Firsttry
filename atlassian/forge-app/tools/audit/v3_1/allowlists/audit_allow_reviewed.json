@@ -124,14 +124,6 @@
   {
    "file": "src/domain/enterprise/writes/restoreField.ts",
    "reason": "a failed append of a non-mandatory audit class is tolerated by design; a MANDATORY class refuses with AUDIT_UNAVAILABLE before any change"
-  },
-  {
-   "file": "src/domain/enterprise/writes/restoreField.ts",
-   "reason": "the run is already stopping with the refusal `a` returned below; a failed final status write does not change that outcome"
-  },
-  {
-   "file": "src/domain/enterprise/writes/trashField.ts",
-   "reason": "the run is already stopping with the refusal `a` returned below; a failed final status write does not change that outcome"
   }
  ]
 }

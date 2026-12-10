@@ -154,7 +154,7 @@ describe('hostile: drift, partial failure, rate limits, kill switch mid-batch, c
   });
   it('an executing change whose lease has not expired is not started a second time; after the lease it resumes without resending verified items', async () => {
     const { h, view } = await approved(); h.port.script = (op, id) => { if (op === 'restore' && id === IDS[1]) throw new Error('process died'); return undefined; };
-    await expect(run(h, view)).rejects.toThrow('process died'); const sc = scopeDigestOf('tenant-A');
+    expect(await run(h, view)).toMatchObject({ ok: false, code: 'NEEDS_RECONCILIATION', detail: 'RECORD_OR_PORT_ERROR:Error' }); const sc = scopeDigestOf('tenant-A');   // typed, never an exception; the message ('process died') is not copied
     expect((h.store.rows.get(`${sc}|${view.changeId}`)!.record as any).state).toBe('EXECUTING'); h.port.script = null;
     expect(await run(h, view)).toMatchObject({ code: 'ALREADY_EXECUTING' }); h.clock.t += 121_000; const fin = ((await run(h, view)) as any).view as PlanView;
     expect(fin.state).toBe('COMPLETED'); expect(h.port.restoreCalls.filter((c) => c.id === IDS[0])).toHaveLength(1);
