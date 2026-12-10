@@ -83,7 +83,7 @@ describe('C4 isolation: no storage, no Jira adapter, no reachability, no scope',
     for (const imp of [...src.matchAll(/from '([^']+)'/g)].map((m) => m[1])) expect(['../actorRef', '../auditEvent', '../canonical', '../retention']).toContain(imp);
     expect(src).not.toMatch(/@forge|kvs|storage\.|fetch\(|requestJira|Date\.now|new Date\(|Math\.random|crypto/);
     const offenders = walk(join(root, 'src')).filter((p) => /\.(ts|tsx|js|mjs)$/.test(p) && !p.includes('/domain/enterprise/writes/') && /groupMemberPreimage/.test(readFileSync(p, 'utf8'))); expect(offenders).toEqual([]);
-    expect(readdirSync(join(root, 'src/domain/enterprise/writes')).filter((f) => /group/i.test(f))).toEqual(['groupMemberPreimage.ts']);
+    expect(readdirSync(join(root, 'src/domain/enterprise/writes')).filter((f) => /group/i.test(f)).sort()).toEqual(['groupMemberPreimage.ts', 'groupMemberRestorableTier.ts']);   // the second is the design-only, refused RESTORABLE-IDENTIFIER tier (c4RestorableTier.r77.test.ts)
   });
   it('the manifest keeps exactly its three scopes (no group scope), and no manifest or variant mentions the C4 flag', () => {
     const manifest = readFileSync(join(root, 'manifest.yml'), 'utf8'); const scopes = manifest.slice(manifest.indexOf('scopes:')).split('\n').filter((l) => /^\s+- (read|write|storage|manage|delete)/.test(l)).map((l) => l.trim());

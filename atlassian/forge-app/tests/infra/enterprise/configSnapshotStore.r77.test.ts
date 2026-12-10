@@ -1,5 +1,7 @@
 /** Durable snapshot store adapter (R77 owner decision 3): fake KvStore, SYNTHETIC data and keys only, flag default OFF, create-only, tenant-scoped, integrity on read. BRANCH_PROVEN: no Forge storage was touched. */
 import { describe, it, expect } from 'vitest';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import type { KvStore } from '../../../src/domain/enterprise/kvPort';
 import { createKvConfigSnapshotStore, createSavedExtendedDatasetsSource, configSnapshotStoreEnabled } from '../../../src/infra/enterprise/configSnapshotStore';
 import { KEY_FAMILIES, familyForKey, ttlFor, extendedDatasetKey, configSnapshotHeaderKey, configSnapshotPayloadKey } from '../../../src/domain/enterprise/storageKeys';
@@ -82,5 +84,15 @@ describe('source over the saved ft_collectExtendedDatasets_v1 results (reuse of 
     expect(r).toMatchObject({ ok: true, coverage: { workflows: 'COMPLETE', screens: 'PARTIAL', workflowSchemes: 'NOT_PERMITTED', fields: 'UNKNOWN' }, collectedAtUtc: '2026-12-10T07:00:00Z', objectsStored: 3 });
     const h = [...kv.m.entries()].find(([k]) => k.endsWith(':h') && k.includes('snap_00000000000000ee'))![1] as any; expect(JSON.stringify(h)).not.toMatch(/Software workflow/);   // names live in payloads, not in the header
     const payloads = [...kv.m.entries()].filter(([k]) => k.includes('snap_00000000000000ee') && k.includes(':p:')); expect(payloads).toHaveLength(3); expect(JSON.stringify(payloads)).toMatch(/Software workflow/);
+  });
+});
+
+describe('not wired: nothing in the shipped app uses the store, the collector or the source', () => {
+  const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
+  it('no module in src/ imports configSnapshotStore or snapshotCollector (no resolver, no handler, no deps wiring); the manifest holds exactly its three scopes; the flag is not set anywhere in the manifest', () => {
+    const root = join(__dirname, '../../..'); const src = join(root, 'src');
+    const offenders = walk(src).filter((p) => /\.(ts|tsx|js|mjs)$/.test(p) && !p.endsWith('/infra/enterprise/configSnapshotStore.ts') && !p.includes('/domain/enterprise/writes/') && /configSnapshotStore|snapshotCollector|createKvConfigSnapshotStore/.test(readFileSync(p, 'utf8')));
+    expect(offenders).toEqual([]);
+    const m = readFileSync(join(root, 'manifest.yml'), 'utf8'); expect(m).not.toMatch(/ENTERPRISE_SNAPSHOT_COLLECTOR|ENTERPRISE_HISTORICAL_RECOVERY/); expect(m.slice(m.indexOf('scopes:')).split('\n').filter((l) => /^\s+- (read|write|storage|manage|delete)/.test(l)).map((l) => l.trim())).toEqual(['- read:jira-user', '- read:jira-work', '- storage:app']);
   });
 });

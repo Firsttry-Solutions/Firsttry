@@ -10,6 +10,9 @@
  *   RESTORABLE_IDENTIFIER  actual account ids, which an automated re-add needs. NOT AUTHORISED: refused here unconditionally. Opening it needs a separate owner authorisation, a customer consent record, a storage
  *                        and encryption decision and a deletion-registry entry; none of those exist, so this module has no code path that accepts it.
  * C4 therefore stays NOT reversible by design (design doc section 1, row C4): the plan states it, and the pre-image supports verification and erasure, never an automated re-add.
+ * KEYED PSEUDONYMS ARE NOT A COMPLETE MEMBERSHIP-RESTORATION CAPABILITY: they are one-way and can never re-add a member. C4 is NOT permanently narrowed to count-only/pseudonym-only: the isolated design of the future
+ * RESTORABLE-IDENTIFIER tier (tenant-specific encryption, restricted access, purpose limitation, retention, deletion, export, erasure, independent approval, recovery limitations, and the privacy/legal/DPA
+ * assessment required before activation) is groupMemberRestorableTier.ts. That tier stays refused and unreachable at runtime: its flag cannot open an authorisation gate that is a constant `false`.
  */
 import { containsDirectIdentifier, ACTOR_REF_PATTERN } from '../actorRef';
 import { scopeDigestOf } from '../auditEvent';
@@ -28,6 +31,12 @@ export const C4_PREIMAGE_MAX_RETENTION_DAYS = 30;
 export const C4_PREIMAGE_RETENTION_CEILING_DAYS = RETENTION_POLICY.GOVERNANCE_RECORDS.maxDays as number;
 export const C4_MAX_MEMBERS_PER_PREIMAGE = 50;
 export const C4_MAX_GROUPS_PER_PLAN = 5;
+/** A plan may carry at most C4_MAX_GROUPS_PER_PLAN pre-images, at most one per group. */
+export function validatePlanPreimageSet(list: readonly MemberPreimage[]): { readonly ok: boolean; readonly code?: string } {
+  if (!Array.isArray(list) || list.length > C4_MAX_GROUPS_PER_PLAN) return { ok: false, code: 'TOO_MANY_GROUPS' };
+  if (new Set(list.map((p) => p.groupRef)).size !== list.length) return { ok: false, code: 'DUPLICATE_GROUP' };
+  return { ok: true };
+}
 
 const HEX64 = /^[0-9a-f]{64}$/; const CHANGE_ID = /^wc_[0-9a-f]{32}$/; const GROUP_REF = /^grp_[0-9a-f]{32}$/;
 /** Key names that denote a person or contact data: refused anywhere in a record. */
@@ -84,5 +93,6 @@ export function erasePseudonymFromPreimage(p: MemberPreimage, ref: string): { re
 /** The contract's own self-description, asserted by the tests and mirrored in the design document. */
 export const C4_PRIVACY_CONTRACT = Object.freeze({
   flag: C4_PREIMAGE_FLAG, defaultState: 'OFF' as const, authorisedTiers: C4_AUTHORISED_TIERS, unauthorisedTiers: C4_UNAUTHORISED_TIERS, maxRetentionDays: C4_PREIMAGE_MAX_RETENTION_DAYS,
+  keyedPseudonymsAreCompleteRestoration: false as const, restorableTier: Object.freeze({ status: 'DESIGN_ONLY_REFUSED' as const, authorised: false as const, design: 'groupMemberRestorableTier.ts', permanentlyNarrowed: false as const }),
   stores: 'NOTHING' as const, personIdentifiersCollected: false as const, reversibleByAutomation: false as const, requiresSeparateAuthorisationFor: Object.freeze(['RESTORABLE_IDENTIFIER tier', 'storage location and encryption', 'deletion-registry entry', 'consent record', 'any Jira adapter'] as const),
 });
