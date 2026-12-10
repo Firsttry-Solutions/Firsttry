@@ -8,6 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { createHash } from 'crypto';
+import { computeSnapshotIntegrityHash } from '../src/shared/snapshotIntegrity';
 
 // ─── Inline replica of the resolution logic from gadget-resolver.ts ─────────
 
@@ -15,19 +16,9 @@ function isHex64(s: any): boolean {
   return typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
 }
 
+// CONV-02: the resolver now computes this through the shared hv:2 function (recursive canonical form); the replica follows it.
 function computeIntegrityHash(snapshotData: any): string {
-  try {
-    const canonicalInput = {
-      snapshotId: snapshotData.snapshotId,
-      createdAtUtc: snapshotData.createdAtUtc,
-      schemaVersion: snapshotData.schemaVersion,
-      data: snapshotData.data,
-    };
-    const canonicalJson = JSON.stringify(canonicalInput, Object.keys(canonicalInput).sort());
-    return createHash('sha256').update(canonicalJson, 'utf8').digest('hex');
-  } catch {
-    return '0000000000000000000000000000000000000000000000000000000000000000';
-  }
+  return computeSnapshotIntegrityHash(snapshotData) ?? '';
 }
 
 /** Replica of canonicalHashNormalized selection logic from gadget-resolver.ts */
