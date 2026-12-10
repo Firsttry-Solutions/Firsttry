@@ -78,3 +78,13 @@ vi.mock('@forge/api', () => {
 export function resetAllMocks() {
   vi.clearAllMocks();
 }
+
+// Default @forge/kvs mock for suites that predate the KVS work: a faithful fake (tests/__mocks__/kvs-fake.ts) whose records live in whatever
+// @forge/api storage mock the suite installed, so snapshot reads and writes stay visible to the suite's own in-memory store.
+vi.mock('@forge/kvs', async () => {
+  const mod: any = await import('@forge/api');
+  const { createFakeKvs } = await import('./tests/__mocks__/kvs-fake');
+  const { unguardedClient } = await import('./src/infra/storageWriteGuard');   // R77: the fake persists INTO the storage mock; that internal hop is not a product write
+  const fake = createFakeKvs(() => unguardedClient(mod.storage ?? mod.default?.storage));
+  return { kvs: fake.kvs, default: fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME', CREATED_AT: 'CREATED_AT', UPDATED_AT: 'UPDATED_AT' }, WhereConditions: { beginsWith: (x: string) => x }, Filter: fake.Filter, FilterConditions: fake.FilterConditions };
+});

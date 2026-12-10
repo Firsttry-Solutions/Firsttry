@@ -4,7 +4,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+# FT_FACTS_APP_ROOT lets tests point the extractor at a fixture app directory; the default is this app.
+REPO_ROOT="${FT_FACTS_APP_ROOT:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
 
 # Evidence directory
 E="${1:-/tmp/ft_marketplace_gap_closure_latest}"
@@ -25,7 +26,8 @@ SCOPES=()
 if [[ -f "$MANIFEST_PATH" ]]; then
   # Extract scopes using yq or grep
   if command -v yq &>/dev/null; then
-    SCOPES_RAW=$(yq '.permissions.scopes[]' "$MANIFEST_PATH" 2>/dev/null | tr -d '"' || echo "")
+    # yq flavours differ (jq-based yq prints JSON strings with quotes, mikefarah yq prints raw scalars): normalise to raw.
+    SCOPES_RAW=$(yq '.permissions.scopes[]' "$MANIFEST_PATH" 2>/dev/null | sed -e 's/^"//' -e 's/"$//' || echo "")
   else
     # Fallback: grep-based extraction (stop at next top-level key)
     SCOPES_RAW=$(grep -A 20 'permissions:' "$MANIFEST_PATH" | grep -A 10 'scopes:' | grep '^\s*-' | grep -v 'key:' | sed 's/^\s*-\s*//' || echo "")
@@ -41,10 +43,13 @@ echo "  Scopes found: ${#SCOPES[@]}"
 HAS_WEBTRIGGER=false
 HAS_SCHEDULED=false
 if [[ -f "$MANIFEST_PATH" ]]; then
-  if grep -q 'webtrigger:' "$MANIFEST_PATH"; then
+  # Module presence is decided by the module KEY under "modules:" (two-space indent, not a comment), never by a substring
+  # such as "function:" (every Forge app declares functions) or "trigger:". webtrigger = an externally callable URL;
+  # scheduledTrigger = a Forge scheduled job. tests/docs/trust_facts_determinism.test.ts cross-checks this with a YAML parser.
+  if grep -Eq '^  webtrigger:' "$MANIFEST_PATH"; then
     HAS_WEBTRIGGER=true
   fi
-  if grep -q 'scheduled:' "$MANIFEST_PATH" || grep -q 'trigger:' "$MANIFEST_PATH"; then
+  if grep -Eq '^  scheduledTrigger:' "$MANIFEST_PATH"; then
     HAS_SCHEDULED=true
   fi
 fi

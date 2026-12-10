@@ -1,56 +1,14 @@
-# Resolver Inventory
+# Resolver Inventory (withdrawn)
 
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Annual (Updated when the resolver list changes)
+**Version**: 4.4.2  
+**Owner**: FirstTry  
+**Last Updated**: 2026-11-30  
+**Review Cycle**: On change  
 **Doc ID**: FT-TRUST-008  
 
-This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).
-
 ---
 
-## Overview
+> **Withdrawn on 2026-11-30.** The earlier text described controls, commitments or mechanisms that could not be supported by evidence. The earlier text has been removed rather than corrected. Nothing on this page is a statement about the app.
 
-This inventory lists the Forge function that the app exposes and the categories of Jira data it reads. It supports the claim that the app performs no write operations against Jira.
+For what the app does today and does not do, see the Security Overview and the Limitations and Customer Responsibilities pages.
 
----
-
-## Forge function
-
-The app declares one Forge function, `get-status-snapshot-fn`, used by both the dashboard gadget and the administration page. The manifest declares no web trigger, no scheduled trigger and no remote.
-
----
-
-## Authorisation of resolver calls
-
-Collection ("Refresh now"), evidence-pack export and deletion require the Jira global ADMINISTER permission. The resolver checks it on every call with `GET /rest/api/3/mypermissions` using the invoking user's identity. Any error denies the call.
-
----
-
-## Jira data read
-
-| Data | Purpose |
-|------|---------|
-| Jira user list (account ID, display name, e-mail address, account type) | Count and classify accounts; held in memory only, never stored, logged or exported |
-| Projects | Project inventory and findings |
-| Project roles | Findings |
-| Groups | Findings |
-| Permission schemes | Findings |
-| Invoking user's permissions | Authorise calls |
-
-The app declares three scopes: `read:jira-user`, `read:jira-work` and `storage:app`. The scope `storage:app` allows the app to use Forge storage. The app requests no write scope for Jira.
-
----
-
-## HTTP methods
-
-The app makes only GET requests to Jira. It makes no POST, PUT, PATCH or DELETE request to Jira.
-
----
-
-## References
-
-- [Security](SECURITY_OVERVIEW.md)
-- [Data Flow](DATA_FLOW.md)
-- [Architecture](ARCHITECTURE.md)

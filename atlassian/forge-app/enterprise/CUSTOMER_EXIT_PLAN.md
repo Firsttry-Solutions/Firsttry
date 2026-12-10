@@ -9,7 +9,7 @@
 ### Step 1: Access Jira Settings
 
 1. Go to **Jira Settings** > **Apps** > **Manage Apps**
-2. Search for "FirstTry - Audit Evidence Snapshot for Jira"
+2. Search for "FirstTry Evidence – Audit Evidence for Jira"
 3. Click **Uninstall**
 4. Confirm uninstall
 
@@ -51,7 +51,7 @@ Before uninstalling, you can export all governance evidence:
 | Scheduled jobs stopped | Immediately |
 | Evidence marked for deletion | Day 1 |
 | Active data removed from Forge Storage | Day 90 |
-| Complete deletion | Day 90 |
+| Deletion status | Per Atlassian's documented lifecycle; no complete-deletion guarantee (bounded by registry, receipt and disclosed exceptions) |
 
 ---
 
@@ -88,7 +88,7 @@ Since FirstTry only reads Jira metadata, you can recreate evidence by:
 If you uninstall FirstTry:
 - **Support**: No further support provided (app is uninstalled)
 - **Reactivation**: You can reinstall from Marketplace at any time
-- **Data**: Previous evidence is deleted after 90 days
+- **Data**: Removal follows Atlassian's documented lifecycle for Forge-hosted storage; no deletion timeline or completeness is guaranteed
 
 If you wish to reinstall later, evidence collection restarts from scratch.
 
@@ -96,5 +96,5 @@ If you wish to reinstall later, evidence collection restarts from scratch.
 
 ## Questions?
 
-Contact: `contact@firsttry.run`
+Contact: *general contact channel being set up*
 

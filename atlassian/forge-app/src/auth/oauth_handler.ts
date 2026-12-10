@@ -96,7 +96,7 @@ export async function refreshAccessToken(
     // For now, this is a placeholder that would be implemented when OAuth is integrated
     
     // Expected behavior:
-    // 1. POST to https://api.atlassian.com/oauth/token
+    // 1. POST to the Atlassian OAuth token endpoint (not wired; no external egress is declared in manifest.yml)
     // 2. Include grant_type: 'refresh_token'
     // 3. Include refresh_token parameter
     // 4. Return new access_token with new expires_at

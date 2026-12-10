@@ -38,7 +38,7 @@ echo "Git state: OK (HEAD=$(cat "$RUN_DIR/01_git_head.txt"))"
 # STEP 2: Secret Scan (high-entropy patterns only, no false positives)
 # ============================================================================
 echo "[STEP 2] Scanning tracked files for high-entropy tokens..."
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 FOUND_SECRETS=0
 

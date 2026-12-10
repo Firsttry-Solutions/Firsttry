@@ -65,7 +65,7 @@ run_manifest() {
 
   for pat in "${export_patterns[@]}"; do
     local hits
-    hits=$(rg -rl --glob '!**/node_modules/**' "$pat" "${repo_dir}/src" 2>/dev/null || true)
+    hits=$(rg -l --glob '!**/node_modules/**' "$pat" "${repo_dir}/src" 2>/dev/null || true)
     if [[ -n "$hits" ]]; then
       found_files+="$hits"$'\n'
     fi
@@ -101,7 +101,7 @@ run_manifest() {
 
   if [[ -z "$handler_file" ]]; then
     # Try to find any resolver that imports export functions
-    handler_file=$(rg -rl --glob 'src/resolvers/*.ts' \
+    handler_file=$(rg -l --glob 'src/resolvers/*.ts' \
       'reviewPack\|exportPack\|packHash\|computePackHash' \
       "${repo_dir}/src" 2>/dev/null | head -1 || true)
   fi
@@ -117,6 +117,24 @@ run_manifest() {
   local handler_module
   handler_module=$(basename "$handler_file" .ts)
   manifest_handler=$(grep -E "handler:.*${handler_module}" "$manifest" | head -1 | awk '{print $2}' || echo "")
+
+  if [[ -z "$manifest_handler" ]]; then
+    # F100 R76h: Forge manifest handlers name an entry module (e.g. gadget-resolver.handler), not each resolver. A resolver such as
+    # ft_exportAccessPack_v1 is reachable when a manifest entry module imports it. Resolve that binding instead of flagging a false MEDIUM.
+    local entry_hit=""
+    while read -r h; do
+      local entry_mod="${h%.*}"
+      for ext in ts tsx js; do
+        local entry_file="${repo_dir}/src/${entry_mod}.${ext}"
+        if [[ -f "$entry_file" ]] && grep -Eq "from ['\"][^'\"]*/${handler_module}['\"]" "$entry_file"; then
+          entry_hit="${h} (imports ${handler_module})"; break 2
+        fi
+      done
+    done < <(grep -E '^[[:space:]]*handler:' "$manifest" | awk '{print $2}')
+    if [[ -n "$entry_hit" ]]; then
+      manifest_handler="$entry_hit"
+    fi
+  fi
 
   if [[ -z "$manifest_handler" ]]; then
     # Try broader scan against all handlers in manifest

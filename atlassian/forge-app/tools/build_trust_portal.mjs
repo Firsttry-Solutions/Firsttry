@@ -41,44 +41,43 @@ const {
   publish_root:        PUBLISH_ROOT,
   portal_nav:          NAV,
   publish_dirs,
-  publish_exclude = [],
-  policy_routes   = [],
-  release_notice  = '',
 } = manifest;
-const CONTACT_EMAIL = manifest.metadata_contract && manifest.metadata_contract.contact;
-if (!CONTACT_EMAIL) {
-  console.error('FAIL: manifest missing metadata_contract.contact');
-  process.exit(1);
-}
 
 if (!VERSION || !PORTAL_TITLE || !Array.isArray(NAV) || !NAV.length) {
   console.error('FAIL: manifest missing required portal fields (portal_version / portal_title / portal_nav)');
   process.exit(1);
 }
 
-const TODAY = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-const SITE  = path.join(REPO_ROOT, PUBLISH_ROOT);
+// Deterministic output: NO wall-clock value may enter the published artifact (tools/build_pages.sh rebuilds and
+// byte-compares). Dates shown on pages come only from the source documents themselves.
+// FT_PAGES_OUT (absolute path) overrides the output directory; the default is manifest.publish_root under the repo root.
+const SITE  = process.env.FT_PAGES_OUT
+  ? path.resolve(process.env.FT_PAGES_OUT)
+  : path.join(REPO_ROOT, PUBLISH_ROOT);
 
 console.log(`build_trust_portal.mjs — ${PORTAL_TITLE} v${VERSION}`);
 console.log(`  repo root : ${REPO_ROOT}`);
 console.log(`  output    : ${SITE}`);
 
 // ── 1. Clean + mkdir ──────────────────────────────────────────────────────────
-execSync(`rm -rf "${SITE}" _site`, { cwd: REPO_ROOT });
+fs.rmSync(SITE, { recursive: true, force: true });
 fs.mkdirSync(path.join(SITE, 'assets'), { recursive: true });
 
 // ── 2. Copy raw markdown to site/raw/ (transparency + "View raw" links) ───────
-for (const srcDir of publish_dirs) {
-  const fullSrc = path.join(REPO_ROOT, srcDir);
-  const rawDest = path.join(SITE, 'raw', path.basename(srcDir));
-  fs.mkdirSync(rawDest, { recursive: true });
-  execSync(`cp -r "${fullSrc}/." "${rawDest}/"`);
-  // Auto-generated, non-customer-facing mirrors are not published (publish_exclude in the manifest)
-  for (const ex of publish_exclude) {
-    if (ex.startsWith(srcDir + '/')) execSync(`rm -rf "${path.join(rawDest, ex.slice(srcDir.length + 1))}"`);
+// Only the documents listed in the manifest navigation are copied (never a whole source directory), so a stale or
+// unreviewed file that sits next to them in the source tree can never be published.
+const rawSeen = new Set();
+for (const group of NAV) {
+  for (const item of group.items) {
+    if (rawSeen.has(item.src)) continue;
+    rawSeen.add(item.src);
+    const fullSrc = path.join(REPO_ROOT, item.src);
+    const rawDest = path.join(SITE, 'raw', path.basename(path.dirname(item.src)));
+    fs.mkdirSync(rawDest, { recursive: true });
+    fs.copyFileSync(fullSrc, path.join(rawDest, path.basename(item.src)));
   }
-  console.log(`  raw: ${srcDir}/ → site/raw/${path.basename(srcDir)}/`);
 }
+console.log(`  raw: ${rawSeen.size} manifest-listed source documents -> site/raw/`);
 
 // ── 3. Utilities ──────────────────────────────────────────────────────────────
 function escHtml(str) {
@@ -111,27 +110,6 @@ function relHome(fromRoute) {
 /** Relative prefix ending with '/' pointing at site root from a given route. */
 function relRoot(fromRoute) {
   return relHome(fromRoute).replace('index.html', '');
-}
-
-// ── 3b. Markdown link rewriting ───────────────────────────────────────────────
-// Relative links to .md sources are rewritten to the portal route of that source, else to the published raw copy,
-// else (unpublished source) to the file in the GitHub repository.
-const GITHUB_BLOB = 'https://github.com/Firsttry-Solutions/Firsttry/blob/main/';
-const SRC_TO_ROUTE = new Map();
-for (const g of NAV) for (const i of g.items) SRC_TO_ROUTE.set(path.posix.normalize(i.src), i.route);
-
-function rewriteMdLinks(html, item) {
-  const baseDir = path.posix.dirname(item.src);
-  return html.replace(/href="([^"#]+\.md)(#[^"]*)?"/g, (m, href, frag = '') => {
-    if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//')) return m;
-    const target = path.posix.normalize(path.posix.join(baseDir, href));
-    const route = SRC_TO_ROUTE.get(target);
-    if (route) return `href="${relPath(item.route, route)}${frag}"`;
-    const excluded = publish_exclude.some(ex => target.startsWith(ex + '/'));
-    const dir = publish_dirs.find(d => target.startsWith(d + '/'));
-    if (dir && !excluded) return `href="${relPath(item.route, 'raw/' + path.posix.basename(dir) + target.slice(dir.length))}${frag}"`;
-    return `href="${GITHUB_BLOB}${target}${frag}"`;
-  });
 }
 
 // ── 4. Extract front-matter metadata fields ────────────────────────────────────
@@ -244,7 +222,7 @@ function buildPageHtml(item, mdContent) {
   const activeRoute = item.route;
   const meta        = extractFrontMatter(mdContent);
   const cleanedMd   = stripMetaLines(mdContent);
-  const bodyHtml    = addHeadingAnchors(rewriteMdLinks(marked.parse(cleanedMd), item));
+  const bodyHtml    = addHeadingAnchors(marked.parse(cleanedMd));
   const metaCard    = buildDocMetaCard(item, meta);
   const sidebar     = buildSidebar(activeRoute);
   const breadcrumbs = buildBreadcrumbs(item, activeRoute);
@@ -278,7 +256,7 @@ function buildPageHtml(item, mdContent) {
         </article>
       </main>
       <footer id="page-footer">
-        <p>Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} | ${escHtml(PORTAL_TITLE)} | Contact: <a href="mailto:${escHtml(CONTACT_EMAIL)}">${escHtml(CONTACT_EMAIL)}</a></p>
+        <p>Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} | ${escHtml(PORTAL_TITLE)} | Contact: security contact channel being set up</p>
       </footer>
     </div>
     ${metaPanel}
@@ -676,8 +654,8 @@ console.log('  wrote site/assets/portal.js');
 // ── 13. index.html — executive landing page ───────────────────────────────────
 // Quick-link cards: 5 key docs
 const QUICK_LINKS = [
-  { icon: '&#128196;', route: 'procurement/enterprise-pack-index.html',  id: 'FT-PROC-001', label: 'Enterprise Pack Index' },
-  { icon: '&#128274;', route: 'security/index.html',                     id: 'FT-TRUST-001', label: 'Security' },
+  { icon: '&#128196;', route: 'procurement/enterprise-pack-index.html',  id: 'FT-PROC-001', label: 'Documentation Index' },
+  { icon: '&#128196;', route: 'trust/security-overview.html',            id: 'FT-TRUST-001', label: 'Security Overview' },
   { icon: '&#128221;', route: 'procurement/security-questionnaire.html', id: 'FT-PROC-002', label: 'Security Questionnaire' },
   { icon: '&#9745;',   route: 'procurement/control-mapping-matrix.html', id: 'FT-PROC-003', label: 'Control Mapping' },
   { icon: '&#128202;', route: 'evidence/retention-policy.html',          id: 'FT-EVID-001', label: 'Evidence Index' },
@@ -686,17 +664,6 @@ const QUICK_LINKS = [
 const quickCardsHtml = QUICK_LINKS.map(l =>
   `<a href="${escHtml(l.route)}" class="quick-card"><span class="ci">${l.icon}</span><span class="ct">${escHtml(l.label)}</span><span class="cd">${escHtml(l.id)}</span></a>`
 ).join('\n        ');
-
-const policyCardsHtml = policy_routes.map(p =>
-  `<a href="${escHtml(p.href)}" class="quick-card"><span class="ci">&#128220;</span><span class="ct">${escHtml(p.title)}</span><span class="cd">/${escHtml(p.href)}</span></a>`
-).join('\n        ');
-const policiesSectionHtml = policy_routes.length ? `<div class="nav-section">
-      <h2>Policies</h2>
-      <div class="quick-links-grid">
-        ${policyCardsHtml}
-      </div>
-    </div>` : '';
-const releaseNoticeHtml = release_notice ? `<p style="margin:12px 0;font-size:.9rem">${escHtml(release_notice)}</p>` : '';
 
 // Nav section grids (skip Overview group — already shown in quick links)
 const navSectionsHtml = NAV.filter(g => g.group !== 'Overview').map(group => {
@@ -727,19 +694,13 @@ const INDEX_HTML = `<!DOCTYPE html>
   </div>
   <div class="index-body">
     <div class="badge-row">
-      <span class="badge">No certifications claimed</span>
-      <span class="badge green">Read-only Forge app</span>
-      <span class="badge green">Fail-closed validation</span>
-      <span class="badge amber">Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} | ${escHtml(TODAY)} UTC</span>
+      <span class="badge">Documentation only</span>
+      <span class="badge amber">Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)}</span>
     </div>
     <div class="badge-row" style="margin-top:8px">
       <a href="https://github.com/Firsttry-Solutions/Firsttry/tree/main/atlassian/forge-app/docs" class="pack-cta" target="_blank" rel="noopener">&#128196;&nbsp; Browse Raw Docs</a>
-      <a href="procurement/enterprise-pack-index.html" class="pack-cta pack-cta-outline">&#128274;&nbsp; Start Here: Enterprise Pack Index</a>
+      <a href="procurement/enterprise-pack-index.html" class="pack-cta pack-cta-outline">&#128196;&nbsp; Start Here: Documentation Index</a>
     </div>
-
-    ${releaseNoticeHtml}
-
-    ${policiesSectionHtml}
 
     <div class="nav-section">
       <h2>Start Here</h2>
@@ -752,24 +713,28 @@ const INDEX_HTML = `<!DOCTYPE html>
 
     <div class="contact-block">
       <h3>Contact</h3>
+      <p>Contact channel being set up. No contact address is published; none has been verified by the owner.</p>
       <ul>
-        <li>Support, privacy and data requests, security reports and general enquiries: <a href="mailto:${escHtml(CONTACT_EMAIL)}">${escHtml(CONTACT_EMAIL)}</a></li>
+        <li>General enquiries: contact channel being set up</li>
+        <li>Support: support contact channel being set up</li>
+        <li>Security disclosures: security contact channel being set up</li>
+        <li>Privacy requests: privacy contact channel being set up</li>
       </ul>
     </div>
 
     <div class="nav-section">
       <h2>Disclaimers</h2>
       <ul class="disclaimer-list">
-        <li>No certifications claimed &mdash; documentation and evidence artifacts only</li>
-        <li>Documentation only &mdash; this site describes the app and does not change it</li>
-        <li>Platform dependent &mdash; Atlassian Forge provides data residency, encryption, and uptime SLA</li>
-        <li>Fail-closed design &mdash; all CI validation gates exit non-zero on any error</li>
+        <li>These pages describe what the app does today. They are not a contract and make no commitment on service levels, reply times, retention or deletion.</li>
+        <li>No security or compliance attestation or third-party assurance report is claimed.</li>
+        <li>The app runs on Atlassian Forge; Atlassian provides the hosting platform and its storage.</li>
+        <li>Pages marked withdrawn were removed on 2026-11-30 because their content could not be supported by evidence.</li>
       </ul>
     </div>
 
     <p style="font-size:.78rem;color:var(--muted);margin-top:32px">
       Repository: <a href="https://github.com/Firsttry-Solutions/Firsttry">Firsttry-Solutions/Firsttry</a>
-      &nbsp;|&nbsp; Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)} &nbsp;|&nbsp; Validated: ${escHtml(TODAY)} UTC
+      &nbsp;|&nbsp; Portal Pack Version: ${escHtml(PACK_VERSION || VERSION)}
     </p>
   </div>
   <script src="assets/portal.js"></script>
@@ -779,6 +744,33 @@ const INDEX_HTML = `<!DOCTYPE html>
 const indexPath = path.join(SITE, 'index.html');
 fs.writeFileSync(indexPath, INDEX_HTML, 'utf8');
 console.log('  wrote site/index.html');
+
+// ── 13b. Legacy-route redirect stubs ──────────────────────────────────────────
+// The earlier deployment served /support/ and /security/. Keep those two URLs resolving (older documents may reference them)
+// by pointing them at the pages that now carry the content. Relative targets only; no new content.
+const LEGACY_ROUTES = [
+  { dir: 'support', target: '../operations/support-policy.html', title: 'Support' },
+  { dir: 'security', target: '../trust/security-overview.html', title: 'Security' },
+];
+for (const r of LEGACY_ROUTES) {
+  fs.mkdirSync(path.join(SITE, r.dir), { recursive: true });
+  const stub = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${r.title} | FirstTry Trust Center</title>
+  <meta http-equiv="refresh" content="0; url=${r.target}" />
+  <link rel="canonical" href="${r.target}" />
+</head>
+<body>
+  <p>This page has moved: <a href="${r.target}">${r.title}</a>.</p>
+</body>
+</html>
+`;
+  fs.writeFileSync(path.join(SITE, r.dir, 'index.html'), stub, 'utf8');
+  console.log(`  wrote site/${r.dir}/index.html (redirect stub)`);
+}
 
 // ── 14. Summary ────────────────────────────────────────────────────────────────
 function walkDir(dir, out = []) {

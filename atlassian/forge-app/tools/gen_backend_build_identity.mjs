@@ -97,6 +97,8 @@ try {
     console.error(`[BACKEND_BUILD_IDENTITY] FAIL: Invalid ISO-8601 format: ${buildTimeUtc}`);
     process.exit(1);
   }
+  // Canonical UTC 'Z' form: git's %cI differs by version ('Z' vs '+00:00') and committer zone; the identity must not.
+  buildTimeUtc = new Date(buildTimeUtc).toISOString().replace(/\.\d{3}Z$/, 'Z');
   console.log(`[BACKEND_BUILD_IDENTITY] ✓ build_time_utc=${buildTimeUtc}`);
 
   // ============================================================================

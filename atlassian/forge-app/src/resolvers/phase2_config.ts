@@ -29,9 +29,12 @@
  * - [FT_PHASE2_CONFIG_SAVED]: Successful save
  * - [FT_PHASE2_CONFIG_REJECTED]: Rejected save with reason
  * - [FT_PHASE2_ADMIN_REQUIRED]: Authorization check failed
+ *
+ * @deprecated R76: no gadget caller invokes getMonitoringConfig / saveMonitoringConfig (src/ui/adminConfig.tsx is not mounted) and the manifest declares no external fetch, so webhooks cannot be delivered. See docs/enterprise/RESOLVER_CALLER_RECONCILIATION_R76.md.
  */
 
-import api, { storage } from '@forge/api';
+import api from '@forge/api';
+import { kvs } from '@forge/kvs';
 import { failClosed } from '../shared/failClosed';
 
 const STORAGE_KEY = 'phase2.config.webhooks';
@@ -116,7 +119,7 @@ function isValidSlackWebhook(url: string): boolean {
 }
 
 /**
- * Extract origin from URL (e.g., https://example.com/path -> https://example.com)
+ * Extract origin from URL (e.g., a URL with a path -> its scheme and host)
  */
 function getOriginFromUrl(urlStr: string): string | null {
   try {
@@ -144,7 +147,7 @@ function isValidGenericWebhook(url: string): boolean {
  */
 export async function getMonitoringConfig(): Promise<MonitoringConfig> {
   try {
-    const stored = await storage.get(STORAGE_KEY);
+    const stored = await kvs.get<string>(STORAGE_KEY);
     if (!stored) {
       return {
         allowedDomains: [],
@@ -256,7 +259,7 @@ export async function saveMonitoringConfig(config: MonitoringConfig): Promise<vo
     },
   };
 
-  await storage.set(STORAGE_KEY, JSON.stringify(canonical));
+  await kvs.set(STORAGE_KEY, JSON.stringify(canonical));
   console.log('[FT_PHASE2_CONFIG_SAVED]', {
     domainsCount: validatedDomains.length,
     hasSlack: !!slackUrl,

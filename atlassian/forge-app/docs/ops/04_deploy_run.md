@@ -1,10 +1,11 @@
 # Deploy and Run — Install App, Verify, Smoke Test
 
-**Doc ID**: FT-OPS-004  
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Quarterly  
+**Doc ID:** FT-OPS-004  
+**Version:** 1.0.0  
+**Owner:** *contact channel being set up*  
+**Last Updated:** 2026-03-01  
+**Review Cycle:** Quarterly  
+
 ## Audience
 
 Operators deploying FirstTry to a Jira site for the first time or upgrading existing installation.
@@ -286,6 +287,6 @@ After deployment, proceed to:
 ## Notes
 
 - **Production deployments require audit pass.** Run stability 5x harness before deploy.
-- **Storage persists across deployments.** Data survives upgrades but is deleted on uninstall.
+- **Storage persists across deployments.** Data survives upgrades but removal on uninstall follows Atlassian's documented lifecycle; this document makes no claim of complete deletion. See trust/UNINSTALL_DELETION.md.
 - **Manifest changes trigger reinstall.** Scope changes require user re-consent.
 - **Log retention is 7 days.** Download logs immediately after incidents.

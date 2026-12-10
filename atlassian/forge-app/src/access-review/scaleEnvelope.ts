@@ -11,7 +11,7 @@
  * - Marker: [FT_SCALE_ENVELOPE_COMPLETE]
  */
 
-import { ReviewError, ReviewErrorCode } from "./types";
+import { ReviewError } from "./types";
 
 // ============================================================================
 // Error Handling
@@ -24,9 +24,8 @@ export class ScaleEnvelopeError extends ReviewError {
     public current: number,
     public limit: number
   ) {
-    super(message);
+    super("SCALE_ENVELOPE_EXCEEDED", message);
     this.name = "ScaleEnvelopeError";
-    this.code = "SCALE_ENVELOPE_EXCEEDED" as ReviewErrorCode;
   }
 }
 

@@ -11,6 +11,7 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
 // ============================================================================
 // CSP VIOLATION LISTENER (INIT FIRST - must run before any other code)
 // ============================================================================
+import { safeHref, safeAssetName } from './safeHref';
 import { initCSPViolationListener } from "./cspViolationListener";
 initCSPViolationListener();
 
@@ -80,6 +81,7 @@ import { validateNonLegacyFlow, validateResponseNoLegacyMode, validateNoUnknownS
 // LAYER-0 SNAPSHOT MAPPER (NEW: Dumb reader pattern for marketplace)
 // ============================================================================
 import { mapL0SnapshotResponse, renderL0Dashboard, type L0DashboardState } from "./l0_snapshot_mapper";
+import { evaluateServeIdentity } from "./serve_identity";
 
 // ============================================================================
 // ENTERPRISE DASHBOARD UI V1 (Task 2: Read-only snapshot display)
@@ -266,10 +268,10 @@ declare const __FT_BUILD_TIME__: string | undefined;
     marker: 'UI_ENTRY_RUNTIME_PROOF',
     ui_git_sha,
     ui_git_time,
-    ui_entry_bundle_url,
+    ui_entry_bundle_url: ui_entry_bundle_url ? safeAssetName(ui_entry_bundle_url) : null,
     ui_entry_bundle_hash,
-    script_srcs: scripts,
-    href: window.location.href,
+    script_srcs: scripts.map(x => safeAssetName(x)),
+    href: safeHref(),
     iso: new Date().toISOString(),
   };
 
@@ -354,6 +356,24 @@ import './snapshot_ui/snapshot_ui.css';
 // ECL-ENTERPRISE-HARDENING: Hard import — forces module into bundle (FT_ECL_UI_RENDER_GUARD_V1)
 // Prevents tree-shaker from dropping EnterpriseGovernancePanel and all ECL-1..8 engines
 import { renderEnterpriseGovernancePanel as EnterpriseGovernancePanel } from './components/EnterpriseGovernancePanel';
+import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
+import { renderCollectionPreflight } from './components/CollectionPreflightPanel';
+import { renderMonitoringSwitches } from './components/MonitoringSwitchesPanel';
+import { renderReview } from './components/ReviewPanel';
+import { renderReviewToolbar } from './components/ReviewToolbar';
+import { renderRemediationSection } from './components/RemediationSection';
+import { wirePrivacyErasure } from './privacyErasure';
+import { wirePrivacyFreeText } from './privacyFreeText';
+import { wireIdentityConsent } from './governance/identityConsent';
+import { wireAuditRetention } from './governance/auditRetention';
+import { wireSigningKeys } from './governance/signingKeys';
+import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
+import { mountGovernanceSections } from './governanceSections';
+import { mountGovernanceWorkflows } from './governance/workflows';
+import { mountGovernanceAdmin } from './governance';
+import { downloadJson, receiptFingerprintText } from './receiptDisplay';
+import { renderFirstRun } from './components/FirstRunPanel';
+import { runExport, webHasher } from './components/ExportAction';
 
 // Import shared status schema and normalizer (CRITICAL to prevent UI crashes)
 import { normalizeStatusV1, EMPTY_STATUS_V1, GovernanceStatusV1 } from '../../shared/statusSchema';
@@ -413,7 +433,7 @@ try {
   console.log(`[UI_IDENTITY_RESOLVED] ${formatUiIdentity(UI_IDENTITY)}`);
   
   // NOTE: Identity anchor is now embedded via block comment appended by postbuild.mjs
-  // This ensures all anchor verification happens via provenance gates (strip_and_hash.js)
+  // This ensures all anchor verification happens via provenance gates (strip_and_hash.mjs)
   // No inline anchor needed
   
 } catch (err) {
@@ -1366,6 +1386,7 @@ async function loadStatus() {
             'INITIALIZING': 'initializing',
             'RUNNING': 'running',
             'DEGRADED': 'degraded',
+            'STALLED': 'error',
             'ERROR': 'error'
         }[statusValue] || 'initializing';
         setHTML('kpi-status', `<span class="status-pill ${pillClass}">${statusValue}</span>`);
@@ -1403,7 +1424,7 @@ async function loadStatus() {
         
         // Degraded reason (only show if degraded)
         const degradedReasonEl = document.getElementById('kpi-degraded-reason');
-        if (data.systemStatus === 'DEGRADED' && data.degradedReason) {
+        if ((data.systemStatus === 'DEGRADED' || data.systemStatus === 'INITIALIZING' || data.systemStatus === 'STALLED') && data.degradedReason) {
             setText('kpi-degraded-reason', data.degradedReason);
             if (degradedReasonEl) degradedReasonEl.classList.add('visible');
         } else {
@@ -2301,7 +2322,7 @@ window.copySummary = async function() {
     try {
         const payload = buildExportPayload();
         if (!payload) {
-            showExportToast('err', 'Export unavailable: no data loaded yet. Refresh after the next scheduled check.');
+            showExportToast('err', 'Export unavailable: no evidence has been collected yet. Select Refresh now to collect it.');
             return;
         }
 
@@ -2326,7 +2347,7 @@ window.downloadJSON = async function() {
     try {
         const payload = buildExportPayload();
         if (!payload) {
-            showExportToast('err', 'Export unavailable: no data loaded yet. Refresh after the next scheduled check.');
+            showExportToast('err', 'Export unavailable: no evidence has been collected yet. Select Refresh now to collect it.');
             return;
         }
 
@@ -2373,7 +2394,7 @@ window.downloadCSV = async function() {
     try {
         const payload = buildExportPayload();
         if (!payload) {
-            showExportToast('err', 'Export unavailable: no data loaded yet. Refresh after the next scheduled check.');
+            showExportToast('err', 'Export unavailable: no evidence has been collected yet. Select Refresh now to collect it.');
             return;
         }
 
@@ -3140,61 +3161,17 @@ function wireExportButtons() {
  * This makes CDN staleness VISIBLE without DevTools.
  */
 (function initializeServeMismatchDetector() {
+  // Console-only. Never rendered into the customer interface: the result is not customer information and the raw script URLs contain
+  // encoded installation context. Only a sanitised status (no URLs) is relayed to backend logs.
   try {
-    // 1. Get runtime SHA from bundled code
-    const runtimeSha = UI_GIT_SHA || 'UNKNOWN';
-    
-    // 2. Find the loaded app.<SHA>.js script
-    let loadedEntry = null;
-    let filenameShaPart = null;
-    
-    for (const script of document.scripts) {
-      if (script.src && script.src.includes('/app.')) {
-        // Extract the part after /app. and before .js
-        // Examples: /app.f1c06fb.js, http://cdn.../app.f1c06fb.js
-        const match = script.src.match(/\/app\.([0-9a-f]+)\.js/);
-        if (match && match[1]) {
-          loadedEntry = script.src;
-          filenameShaPart = match[1];
-          break;
-        }
-      }
-    }
-    
-    // 3. Compare runtime SHA with filename SHA
-    const isMatch = runtimeSha === filenameShaPart;
-    
-    // 4. Create proof object for console logging
-    const proofObj = {
-      runtime_sha: runtimeSha,
-      loaded_entry: loadedEntry,
-      filename_sha: filenameShaPart,
-      match: isMatch,
-      ui_req_id: FT_UI_REQ_ID
-    };
-    
-    // 5. Render appropriate banner
-    // CSS styles are already loaded from static ft_styles.css file
-    let banner = document.createElement('div');
-    banner.id = 'ft-serve-mismatch-banner';
-    
-    if (isMatch) {
-      // GREEN/BLUE: All good
-      banner.className = 'ft-serve-mismatch-banner ok';
-      banner.textContent = `[UI_SERVE_OK] runtime=${runtimeSha} loaded=${filenameShaPart} url=${loadedEntry} uiReqId=${FT_UI_REQ_ID}`;
-      console.log('[UI_SERVE_OK]', proofObj);
+    const result = evaluateServeIdentity({
+      runtimeSha: UI_GIT_SHA || 'UNKNOWN',
+      scriptSrcs: Array.from(document.scripts).map(sc => sc.src || '').filter(Boolean),
+    });
+    if (result.status === 'MISMATCH') {
+      console.error('[UI_SERVE_MISMATCH]', { status: result.status, filenameCheck: result.filenameCheck, reason: result.reason, ui_req_id: FT_UI_REQ_ID });
     } else {
-      // RED: Mismatch detected (CDN is serving stale code)
-      banner.className = 'ft-serve-mismatch-banner mismatch';
-      banner.textContent = `[UI_SERVE_MISMATCH] runtime=${runtimeSha} loaded=${filenameShaPart} url=${loadedEntry} uiReqId=${FT_UI_REQ_ID}`;
-      console.error('[UI_SERVE_MISMATCH]', proofObj);
-    }
-    
-    // Inject banner at top of document
-    if (document.body) {
-      document.body.insertBefore(banner, document.body.firstChild);
-    } else {
-      document.documentElement.insertBefore(banner, document.documentElement.firstChild);
+      console.log('[UI_SERVE_IDENTITY]', { status: result.status, filenameCheck: result.filenameCheck, ui_req_id: FT_UI_REQ_ID });
     }
   } catch (err) {
     console.error('[SERVE_MISMATCH_DETECTOR]', err);
@@ -3218,11 +3195,11 @@ function logUiBuildIdentityProof() {
     const ui_bundle_hash = proof?.ui_entry_bundle_hash ?? null;
     const repo_git_sha_short = proof?.ui_git_sha ?? null;
     const executing_script_url = proof?.ui_entry_bundle_url ?? null;
-    const windowHref = window.location.href;
+    const windowHref = safeHref();
     
     // Collect all script srcs
     const allScriptSrcs = Array.from(document.querySelectorAll('script[src]'))
-      .map((s: any) => s.src || '')
+      .map((s: any) => (s.src ? safeAssetName(s.src) : ''))
       .filter((s: string) => s.length > 0);
     
     // Verify consistency: if we have both bundle hash and URL, ensure URL contains hash
@@ -3234,7 +3211,7 @@ function logUiBuildIdentityProof() {
     console.log('[UI_BUILD_IDENTITY_PROOF]', {
       repo_git_sha_short,
       ui_bundle_hash,
-      executing_script_url,
+      executing_script_url: executing_script_url ? safeAssetName(executing_script_url) : null,
       windowHref,
       allScriptSrcs: allScriptSrcs.slice(0, 5), // Limit to first 5 for readability
       identity_consistent,
@@ -3404,6 +3381,19 @@ async function proceedWithBoot() {
         document.body.innerHTML = '';
         document.body.appendChild(dashboard);
 
+        // First evidence collection ("Refresh now") for NO_SNAPSHOT / INVALID_SNAPSHOT: wired immediately after render so the button works as
+        // soon as it is visible. Implementation: collectFirstEvidence() at the end of this module.
+        const firstRunBtn = document.getElementById('ft-first-run-collect-btn') as HTMLButtonElement | null;
+        if (firstRunBtn) firstRunBtn.addEventListener('click', () => { void collectFirstEvidence(firstRunBtn, document.getElementById('ft-first-run-status')); });
+        wireDeleteStoredEvidence();
+        wirePrivacyErasure((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 B: privacy section next to the deletion UI
+        wirePrivacyFreeText((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 PRIV4: free-text scan and certified redaction
+        wireIdentityConsent((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 IDENT: customer-controlled identity-persistence consent card
+        wireSigningKeys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76H: read-only signing key id / fingerprint / history card (compare with the published list)
+        wireAuditRetention((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 AUDIT3: audit-log retention card (computed effective retention, truncation warning, bounded settings)
+        document.querySelectorAll<HTMLButtonElement>('.ft-history-export-btn').forEach(b => b.addEventListener('click', () => { void downloadEvidencePack(b.getAttribute('data-snapshot-id') || '', b, document.getElementById('ft-history-export-status')); }));
+
+
         // ================================================================
         // ECL-ENTERPRISE-HARDENING: Mount panel into dedicated visible placeholder
         // FT_ECL_UI_RENDER_GUARD_V1 — ACTIVE boot path (proceedWithBoot)
@@ -3411,7 +3401,11 @@ async function proceedWithBoot() {
         // ================================================================
         console.log('[FT_PROOF] UI_ECL_PANEL_RENDER_INTENT=1');
         const _ftEclMount = document.getElementById('ft-ecl-enterprise-mount');
-        if (!_ftEclMount) {
+        if (!_ftEclMount && dashState.status !== 'AVAILABLE') {
+            // The governance mount exists only in the AVAILABLE layout. NO_SNAPSHOT / INVALID_SNAPSHOT / HARD_ERROR (including a new
+            // installation's first run) render without it by design, so there is nothing to mount. Not an error.
+            console.info('[FT_PROOF] UI_ECL_MOUNT_NOT_APPLICABLE_FOR_STATUS=' + String(dashState.status));
+        } else if (!_ftEclMount) {
             // Phase4.1.1: screen-aware mount guard — scope screen has no ECL mount
             const isScopeScreen = !!(document.body && document.body.innerText &&
                 document.body.innerText.includes('Scope Boundaries & Explicit Non-Goals'));
@@ -3431,6 +3425,232 @@ async function proceedWithBoot() {
                 _ftEclMount.appendChild(_eclPanelEl);
             } catch (eclWireErr: any) {
                 console.error('[FT_ECL] CRITICAL: Enterprise Governance Panel instantiation failed', eclWireErr);
+            }
+            // Collection guidance (UX-001): the server-built guidance of the newest active collection job. Render only; administrators only (a refusal renders nothing).
+            try {
+                const _cgHost = document.createElement('div');
+                _cgHost.id = 'ft-collection-guidance-mount';
+                _ftEclMount.appendChild(_cgHost);
+                let _frStatus: HTMLElement | null = null; let _monMsg = '';
+                let _showAll: (() => void) | null = null; let _takeSnapshot: (() => void) | null = null;
+                const _cgLoad = async (): Promise<void> => {
+                    const r = await safeInvoke('ft_getCollectionStatus_v1', {}, FT_UI_REQ_ID);
+                    const jobs = r && r.ok && r.data && Array.isArray(r.data.activeJobs) ? r.data.activeJobs : [];
+                    let node = jobs.length > 0 ? renderCollectionGuidance(jobs[0].guidance, { onRefresh: () => { void _cgLoad(); } }) : null;
+                    if (!node && jobs.length === 0) {
+                        // No active job: show the server-built first-run preflight (UX-002). Render only.
+                        const pf = await safeInvoke('ft_getCollectionPreflight_v1', {}, FT_UI_REQ_ID);
+                        node = pf && pf.ok ? renderCollectionPreflight(pf.data, { onRefresh: () => { void _cgLoad(); } }) : null;
+                    }
+                    // The guide from install to the first trustworthy result (server-built). It is shown above the collection guidance; its actions call the controls below.
+                    const gr = await safeInvoke('ft_getFirstRunGuide_v1', {}, FT_UI_REQ_ID);
+                    const _exportRunId: string | null = gr && gr.ok && typeof gr.data.exportRunId === 'string' ? gr.data.exportRunId : null;
+                    const guide = gr && gr.ok ? renderFirstRun(gr.data, {
+                        START_COLLECTION: () => { void (async () => {
+                            const id = `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+                            for (let n = 0; n < 40; n++) {
+                                const r = await safeInvoke('ft_startCollectionJob_v1', { clientRequestId: id, collectionKind: 'FULL' }, FT_UI_REQ_ID);
+                                if (!(r && r.ok && r.data)) { if (_frStatus) _frStatus.textContent = String((r && (r.nextStep || r.reason)) || 'The collection could not be started.'); return; }
+                                if (r.data.continuation === 'CALL_AGAIN_WITH_SAME_CLIENT_REQUEST_ID') { if (_frStatus) _frStatus.textContent = 'Collecting... this continues by itself.'; continue; }
+                                break;
+                            }
+                            await _cgLoad();
+                        })().catch(() => { if (_frStatus) _frStatus.textContent = 'The collection could not be started.'; }); },
+                        SHOW_REVIEWS: () => { if (_showAll) _showAll(); }, TAKE_SNAPSHOT: () => { if (_takeSnapshot) _takeSnapshot(); },
+                        EXPORT_EVIDENCE: () => { void (async () => {
+                            const out = await runExport({ invoke: (k, p) => safeInvoke(k, p, FT_UI_REQ_ID), runRef: _exportRunId ?? '', hasher: webHasher(window.crypto.subtle), onProgress: (t) => { if (_frStatus) _frStatus.textContent = t; } });
+                            if (!out.ok) { if (_frStatus) _frStatus.textContent = out.message; return; }
+                            const url = URL.createObjectURL(new Blob([out.bytes as unknown as BlobPart], { type: 'application/zip' }));
+                            const a = document.createElement('a'); a.href = url; a.download = out.filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+                            if (_frStatus) _frStatus.textContent = `Evidence pack downloaded (${out.filename}, ${out.fileCount} files). SHA-256 ${out.sha256.slice(0, 16)}... Verify it offline with the FirstTry verifier.`;
+                        })().catch(() => { if (_frStatus) _frStatus.textContent = 'The export could not be completed. Nothing was downloaded.'; }); },
+                    }) : null;
+                    _frStatus = guide ? guide.status : null;
+                    // Monitoring switches (R76): the server's switch catalogue and the pump's failure status; a change goes to the server, which authorises, audits and applies it.
+                    const _monVersion = r && r.ok && r.data && r.data.flags ? r.data.flags.version : null;
+                    const _mon = r && r.ok && r.data && _monVersion !== null ? renderMonitoringSwitches(r.data.monitoring, { onChange: (patch) => { void (async () => {
+                        const res = await safeInvoke('ft_setCollectionFlags_v1', { expectedVersion: _monVersion, ...patch }, FT_UI_REQ_ID);
+                        _monMsg = res && res.ok ? 'Saved. The change applies from the next scheduled run.' : String((res && (res.nextStep || res.reason || res.message)) || 'The change could not be saved.');
+                        await _cgLoad();
+                    })().catch(() => { _monMsg = 'The change could not be saved.'; void _cgLoad(); }); } }) : null;
+                    if (_mon && _monMsg) { _mon.status.textContent = _monMsg; _monMsg = ''; }
+                    _cgHost.replaceChildren(...(guide ? [guide.root] : []), ...(_mon ? [_mon.root] : []), ...(node ? [node] : []));
+                };
+                void _cgLoad().catch(() => { _cgHost.replaceChildren(); });
+                // Administrator reviews: a view picker, saved views, the inventory file, the before/after report and a file comparison. On request only; every display is server-built.
+                const _rvHost = document.createElement('div');
+                _rvHost.id = 'ft-admin-reviews-mount';
+                const _rvOut = document.createElement('div'); _rvOut.setAttribute('aria-live', 'polite');
+                const _rvStatusRef: { el: HTMLElement | null } = { el: null };
+                const _say = (t: string) => { if (_rvStatusRef.el) _rvStatusRef.el.textContent = t; };
+                const _download = (name: string, text: string, type: string) => { const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); };
+                const _showKeys = async (keys: string[]) => {
+                    const nodes: HTMLElement[] = []; let refusal = '';
+                    for (const key of keys) {
+                        const r = await safeInvoke(key, {}, FT_UI_REQ_ID);
+                        const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                        if (n) nodes.push(n); else if (r && !r.ok && typeof r.nextStep === 'string' && !refusal) refusal = `${String(r.reason)} ${String(r.nextStep)}`;
+                    }
+                    if (nodes.length === 0 && refusal) { const p = document.createElement('p'); p.textContent = refusal; nodes.push(p); }
+                    _rvOut.replaceChildren(...nodes);
+                };
+                const _loadToolbar = async (): Promise<void> => {
+                    const vr = await safeInvoke('ft_getReviewViews_v1', {}, FT_UI_REQ_ID);
+                    const tb = vr && vr.ok ? renderReviewToolbar(vr.data, {
+                        onShow: (v) => { void _showKeys(v.reviews.map((r) => r.key)).catch(() => _rvOut.replaceChildren()); },
+                        onSave: (name, ids, seq) => { void (async () => {
+                            const cur = vr.data.saved.map((v: any) => ({ name: v.name, reviews: v.reviews.map((r: any) => r.id) }));
+                            const r = await safeInvoke('ft_saveReviewViews_v1', { views: [...cur, { name, reviews: ids }], expectedSeq: seq }, FT_UI_REQ_ID);
+                            if (r && r.ok) { _say('View saved.'); await _loadToolbar(); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.reason)) || 'The view could not be saved.'));
+                        })().catch(() => _say('The view could not be saved.')); },
+                        onDownloadSnapshot: () => { void (async () => {
+                            const r = await safeInvoke('ft_exportInventorySnapshot_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data)) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : r.code)) || 'No inventory version to export. Take a snapshot first.')); return; }
+                            _download(String(r.data.filename), JSON.stringify(r.data.document), 'application/json'); _say(`Inventory file downloaded (${String(r.data.filename)}). It is not a backup and cannot be restored by this app.`);
+                        })().catch(() => _say('The file could not be prepared.')); },
+                        onProject: (key, asText) => { void (async () => {
+                            const r = await safeInvoke('ft_getProjectReview_v1', { key }, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data)) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The project review could not be shown.')); return; }
+                            if (asText) { _download(`project-review-${key}.txt`, String(r.data.text), 'text/plain'); _say('Project review downloaded as text.'); return; }
+                            const n = renderReview(r.data.display);
+                            if (n) { _rvOut.replaceChildren(n); _say('Project review shown below.'); } else _say('The project review could not be shown.');
+                        })().catch(() => _say('The project review could not be shown.')); },
+                        onReport: (asJson, projectKeys) => { void (async () => {
+                            _say('Preparing the review report. This can take a moment.');
+                            const r = await safeInvoke('ft_getReviewReport_v1', projectKeys.length > 0 ? { projectKeys } : {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && typeof r.data.text === 'string')) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The review report could not be prepared.')); return; }
+                            if (asJson) _download(String(r.data.filename).replace(/\.txt$/, '.json'), JSON.stringify(r.data.document), 'application/json'); else _download(String(r.data.filename), String(r.data.text), 'text/plain');
+                            _say('Review report downloaded. It lists what was not read. It is not a certification.');
+                        })().catch(() => _say('The review report could not be prepared.')); },
+                        onSearch: (query) => { void (async () => {
+                            const r = await safeInvoke('ft_searchInventory_v1', { query }, FT_UI_REQ_ID);
+                            const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Search results shown below. A section that is not complete can hide a match.'); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The search could not be run. Take a snapshot first.'));
+                        })().catch(() => _say('The search could not be run.')); },
+                        onDocumentation: (asJson) => { void (async () => {
+                            const r = await safeInvoke('ft_getConfigDocumentation_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && typeof r.data.text === 'string')) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'No inventory version to document. Take a snapshot first.')); return; }
+                            if (asJson) _download(String(r.data.filename).replace(/\.txt$/, '.json'), JSON.stringify(r.data.document), 'application/json'); else _download(String(r.data.filename), String(r.data.text), 'text/plain');
+                            _say('Configuration documentation downloaded. It lists what was not read. It is not a backup or a certification.');
+                        })().catch(() => _say('The documentation could not be prepared.')); },
+                        onSupport: () => { void (async () => {
+                            const r = await safeInvoke('ft_getSupportDetails_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && typeof r.data.text === 'string')) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : r.code)) || 'The support details could not be prepared.')); return; }
+                            _download('firsttry-support-details.txt', String(r.data.text), 'text/plain'); _say('Support details downloaded. Attach the file to your support request. It holds no Jira content or personal data.');
+                        })().catch(() => _say('The support details could not be prepared.')); },
+                        onDownloadReport: () => { void (async () => {
+                            const r = await safeInvoke('ft_getBeforeAfter_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && r.data.status === 'OK')) { _say('Take at least two field inventory snapshots first.'); return; }
+                            _download(String(r.data.filename), String(r.data.reportText), 'text/plain'); _say('Before/after report downloaded.');
+                        })().catch(() => _say('The report could not be prepared.')); },
+                        onPlan: (kind, name, action) => { void (async () => {
+                            const r = await safeInvoke('ft_planChange_v1', { kind, name, action }, FT_UI_REQ_ID);
+                            const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Plan shown below. It is a dry run: nothing was changed.'); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The plan could not be made. Check the name.'));
+                        })().catch(() => _say('The plan could not be made.')); },
+                        onCompareFile: (text) => { void (async () => {
+                            let doc: unknown; try { doc = JSON.parse(text); } catch (e) { _say('That file is not valid JSON.'); return; }
+                            const r = await safeInvoke('ft_compareInventoryDocument_v1', { document: doc }, FT_UI_REQ_ID);
+                            const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Comparison shown below. Names on both sides are candidates only.'); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The file could not be compared.'));
+                        })().catch(() => _say('The file could not be compared.')); },
+                    }) : null;
+                    _rvStatusRef.el = tb ? tb.status : null;
+                    _rvHost.replaceChildren(...(tb ? [tb.root] : []), _rvOut);
+                };
+                _rvHost.appendChild(_rvOut);
+                _ftEclMount.appendChild(_rvHost);
+                // R76d: exceptions view, management briefing reader and verification policy (render only; every call is re-authorised by the server).
+                mountGovernanceSections(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
+                // R76f: executable governance workflows (campaign creation, decisions, approvals, exceptions, independent verification). Render and call only; the server re-authorises every call.
+                mountGovernanceWorkflows(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
+                // R76 final closure (GOVB): role management, remediation plans, evaluation policy and governance records (render + wiring; the server re-authorises every call).
+                mountGovernanceAdmin(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
+                // R76c: evaluation-policy update notice for administrators (render only; the server decides whether a notice exists, what is missing, who may confirm). Hidden when there is nothing to say.
+                try {
+                    const _puText = (r: any, fallback: string): string => String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.message && r.message !== r.code ? r.message : (r.reasons && r.reasons[0]) || r.code))) || fallback);
+                    const _puLoad = async (preview: boolean) => {
+                        const n = await safeInvoke('ft_getPolicyUpgradeNotice_v1', {}, FT_UI_REQ_ID);
+                        if (!(n && n.ok && n.data)) { _pu.showNotice(null); return; }
+                        _pu.showNotice(n.data);
+                        if (preview || (n.data as any).noticeState === 'AVAILABLE') { const p = await safeInvoke('ft_getPolicyUpgradePreview_v1', {}, FT_UI_REQ_ID); _pu.showPreview(p && p.ok ? p.data : null); }
+                    };
+                    const _pu = renderPolicyUpgradePanel({
+                        onPreview: () => { void _puLoad(true).catch(() => { _pu.showOutcome('The policy update could not be read.'); }); },
+                        onAccept: (expectedSelection, offeredPolicyHash) => {
+                            void (async () => {
+                                const r = await safeInvoke('ft_acceptPolicyUpgrade_v1', { expectedSelection, offeredPolicyHash }, FT_UI_REQ_ID);
+                                if (r && r.ok && r.data) {
+                                    const ra = (r.data as any).reassessment; const p = (r.data as any).policy;
+                                    const re = ra && ra.status === 'RECORDED' ? ` The stored collection was re-assessed as a new assessment: ${Number(ra.findings) || 0} finding(s).` : ' The next collection is assessed under the new version.';
+                                    _pu.showOutcome(`Evaluation policy upgraded to version ${p ? Number(p.version) : ''}. Earlier assessments are unchanged.${re}`);
+                                } else _pu.showOutcome(_puText(r, 'The upgrade could not be completed. Nothing was changed.'));
+                                await _puLoad(false);
+                            })().catch(() => { _pu.showOutcome('The upgrade could not be completed. Nothing was changed.'); });
+                        },
+                        onDecline: (expectedSelection, offeredPolicyHash) => {
+                            void (async () => {
+                                const r = await safeInvoke('ft_declinePolicyUpgrade_v1', { expectedSelection, offeredPolicyHash }, FT_UI_REQ_ID);
+                                _pu.showOutcome(r && r.ok ? 'Your selected policy is kept. This update is not announced again until a newer FirstTry policy is available.' : _puText(r, 'The decision could not be recorded.'));
+                                await _puLoad(false);
+                            })().catch(() => { _pu.showOutcome('The decision could not be recorded.'); });
+                        },
+                    });
+                    _ftEclMount.insertBefore(_pu.root, _rvHost);
+                    void _puLoad(false).catch(() => { _pu.showNotice(null); });
+                } catch (puErr: any) {
+                    console.info('[FT_PROOF] UI_POLICY_UPGRADE_NOT_RENDERED=1');
+                }
+                void _loadToolbar().catch(() => { _rvHost.replaceChildren(_rvOut); });
+                // The snapshot control (resumable read): pressing it again continues a paused read.
+                const _snBtn = document.createElement('button');
+                _snBtn.type = 'button'; _snBtn.textContent = 'Take field inventory snapshot';
+                _snBtn.setAttribute('style', 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:8px 0;');
+                const _snOut = document.createElement('p'); _snOut.setAttribute('role', 'status'); _snOut.setAttribute('aria-live', 'polite');
+                let _snPendingId: string | null = null;   // kept while a read is paused, so pressing the button again CONTINUES it
+                _snBtn.addEventListener('click', () => {
+                    _snBtn.disabled = true;
+                    void (async () => {
+                        const id = _snPendingId ?? `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`; _snPendingId = id;
+                        for (let n = 0; n < 40; n++) {
+                            const r = await safeInvoke('ft_collectInventory_v1', { clientRequestId: id }, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data)) { _snPendingId = null; _snOut.textContent = 'The snapshot could not be taken. Nothing was saved.'; return; }
+                            if (r.data.status === 'IN_PROGRESS') { _snOut.textContent = `Reading: ${String(r.data.progress.fieldsRead)} fields, ${String(r.data.progress.groupsRead)} groups so far.`; continue; }
+                            if (r.data.status === 'WAITING_QUOTA') { _snOut.textContent = `Jira asked to wait. Press the button again in about ${String(r.data.retryAfterSeconds)} seconds to continue; nothing is lost.`; return; }
+                            _snPendingId = null; _snOut.textContent = `Snapshot version ${String(r.data.seq)} saved (fields: ${String(r.data.fieldsState)}).`; await _loadToolbar(); return;
+                        }
+                        _snOut.textContent = 'The read is taking many steps. Press the button again to continue.';
+                    })().catch(() => { _snOut.textContent = 'The snapshot could not be taken. Nothing was saved.'; }).finally(() => { _snBtn.disabled = false; });
+                });
+                // Existing corrective Jira tasks for one finding (read-only; every call is re-authorised and reads Jira as the viewer).
+                {
+                    const _remRun = async (key: string, payload: Record<string, unknown>, id: string): Promise<void> => {
+                        const r = await safeInvoke(key, payload, FT_UI_REQ_ID);
+                        if (r && r.ok && r.data && key !== 'ft_remRejectLink_v1' && key !== 'ft_remConfirmLink_v1') { _rem.show(r.data, id); return; }
+                        if (r && r.ok) { await _remRun('ft_remDiscover_v1', { reviewItemId: id }, id); return; }
+                        _rem.status.textContent = String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The request could not be completed.');
+                    };
+                    const _remList = async (page: string | null): Promise<void> => {
+                        const r = await safeInvoke('ft_remDiscover_v1', page ? { list: true, page } : { list: true }, FT_UI_REQ_ID);
+                        if (r && r.ok && r.data) { _rem.showList(r.data, page !== null); return; }
+                        _rem.status.textContent = String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The findings could not be listed.');
+                    };
+                    const _remKey = (): string => `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+                    const _rem = renderRemediationSection({
+                        onLoad: (page) => { void _remList(page).catch(() => { _rem.status.textContent = 'The findings could not be listed.'; }); },
+                        onFind: (id) => { void _remRun('ft_remDiscover_v1', { reviewItemId: id }, id).catch(() => { _rem.status.textContent = 'The corrective tasks could not be read.'; }); },
+                        onRefresh: (id) => { void _remRun('ft_remRefresh_v1', { reviewItemId: id }, id).catch(() => { _rem.status.textContent = 'The progress check could not be completed.'; }); },
+                        onConfirm: (id, issueId) => { void _remRun('ft_remConfirmLink_v1', { reviewItemId: id, issueId, idempotencyKey: _remKey() }, id).catch(() => { _rem.status.textContent = 'The task could not be confirmed.'; }); },
+                        onReject: (id) => { void _remRun('ft_remRejectLink_v1', { reviewItemId: id, idempotencyKey: _remKey() }, id).catch(() => { _rem.status.textContent = 'The link could not be rejected.'; }); },
+                    });
+                    _rvHost.appendChild(_rem.root);
+                    void _remList(null).catch(() => { _rem.status.textContent = 'The findings could not be listed.'; });
+                }
+                _rvHost.prepend(_snBtn, _snOut);
+                _takeSnapshot = () => { _snBtn.click(); };
+                _showAll = () => { void _showKeys(['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getLicenceCandidates_v1', 'ft_getSharingInventory_v1', 'ft_getAppDisclosure_v1', 'ft_getInventorySnapshot_v1', 'ft_getBeforeAfter_v1']).catch(() => _rvOut.replaceChildren()); };
+            } catch (cgErr: any) {
+                console.info('[FT_PROOF] UI_COLLECTION_GUIDANCE_NOT_RENDERED=1');
             }
         }
         // ECL-ENTERPRISE-HARDENING END
@@ -3886,10 +4106,10 @@ async function proceedWithBoot() {
             if (!reviewData) {
               // [FT_PROOF_UI_SEAL_STATE_RESOLVED] — resolve to NOT_SEALED, never hang in loading
               sealStatusDiv.textContent = "Not sealed (review is mutable)";
-              sealReviewButton.disabled = false;
+              sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
               sealReviewButton.style.display = "inline-block";
-              sealReviewButton.style.cursor = 'pointer';
-              sealReviewButton.style.opacity = '1';
+              sealReviewButton.style.cursor = 'not-allowed';
+              sealReviewButton.style.opacity = '0.6';
               console.log('[FT_PROOF_UI_SEAL_STATE_RESOLVED]', JSON.stringify({ state: 'NOT_SEALED', reviewData: null, ts: new Date().toISOString() }));
               return;
             }
@@ -3955,7 +4175,7 @@ async function proceedWithBoot() {
                 sealStatusDiv.textContent = "❌ Error: No review ID available for sealing.";
                 sealStatusDiv.style.color = "#f44336";
                 sealReviewButton.textContent = originalText;
-                sealReviewButton.disabled = false;
+                sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
                 return;
               }
 
@@ -3992,14 +4212,14 @@ async function proceedWithBoot() {
                 sealStatusDiv.textContent = 'Seal unavailable. Review state could not be updated.';
                 sealStatusDiv.style.color = "#f44336";
                 sealReviewButton.textContent = originalText;
-                sealReviewButton.disabled = false;
+                sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
               }
             } catch (error: any) {
               console.error('[REVIEW_SEAL_EXCEPTION]', error);
               sealStatusDiv.textContent = 'Seal unavailable. Service error during seal operation.';
               sealStatusDiv.style.color = "#f44336";
               sealReviewButton.textContent = originalText;
-              sealReviewButton.disabled = false;
+              sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
             }
           });
         }
@@ -4331,7 +4551,7 @@ async function proceedWithBoot() {
                   const url = URL.createObjectURL(blob);
                   const link = document.createElement('a');
                   link.href = url;
-                  link.download = `ft-access-pack-${_exportSnapshotId}.zip`;
+                  link.download = exportData.filename || 'firsttry-evidence-pack.zip';
                   document.body.appendChild(link);
                   link.click();
                   document.body.removeChild(link);
@@ -4413,6 +4633,7 @@ async function proceedWithBoot() {
           }
         }
         
+
         // RELAY: Send dashboard rendered marker with status and reason code
         // ========================================================================
         relayMarkerToBackend('L0_DASHBOARD_RENDERED', {
@@ -4445,36 +4666,13 @@ async function proceedWithBoot() {
       }
     })();
     
-    // ========================================================================
-    // L0.C: RENDER ENTRY RUNTIME PROOF BANNER (top of page)
-    // ========================================================================
+    // L0.C: Entry runtime proof is console-only. It is not rendered into the customer interface: the script URLs it lists contain encoded
+    // installation context and the bundle/identity details are support information, not customer content.
     try {
-        // CSS styles are already loaded from static ft_styles.css file
         const proof = (window as any).__FT_RUNTIME_ENTRY_PROOF__;
-        const entryProofText = formatEntryProofForBanner();
-        const bundleHash = proof?.ui_entry_bundle_hash || 'UNKNOWN';
-        const gitSha = proof?.ui_git_sha || 'UNSET';
-        const scripts = proof?.script_srcs || [];
-        
-        const mainSection = document.querySelector('main') || document.body;
-        const bannerDiv = document.createElement('div');
-        bannerDiv.id = 'ui-entry-proof-banner';
-        bannerDiv.className = 'ft-ui-entry-runtime-proof-banner';
-        
-        const strong = document.createElement('strong');
-        strong.textContent = '[UI_ENTRY_RUNTIME_PROOF]';
-        bannerDiv.appendChild(strong);
-        
-        bannerDiv.appendChild(document.createTextNode(` UI_ENTRY_BUNDLE_HASH=${bundleHash} | UI_GIT_SHA=${gitSha} | ${entryProofText}`));
-        
-        const br = document.createElement('br');
-        bannerDiv.appendChild(br);
-        
-        bannerDiv.appendChild(document.createTextNode(`Scripts: ${scripts.join(' | ') || '(none)'}`));
-        
-        mainSection.insertBefore(bannerDiv, mainSection.firstChild);
+        console.log('[UI_ENTRY_RUNTIME_PROOF]', JSON.stringify({ ui_entry_bundle_hash: proof?.ui_entry_bundle_hash || 'UNKNOWN', ui_git_sha: proof?.ui_git_sha || 'UNSET' }));
     } catch (err) {
-        console.error('[UI_ENTRY_PROOF_BANNER_ERROR]', err);
+        console.error('[UI_ENTRY_PROOF_ERROR]', err);
     }
     
     // Add build info footer (UI + Backend version proof)
@@ -4482,24 +4680,10 @@ async function proceedWithBoot() {
     if (buildFooter) {
         const uiBuild = getBuildIdentifier();
         
-        // Collect loaded script URLs for cache-bust verification in footer
-        const scriptUrls: string[] = [];
-        for (const script of document.scripts) {
-            if (script.src) {
-                scriptUrls.push(script.src);
-            }
-        }
-        
-        // BACKBONE LAYER 0: Always show UI_BUILD_MARKER first for cache-busting visibility
-        // Include SHA, time, and loaded script URL(s) for immediate cache-bust verification
+        // Build info footer: short build identifier only. No script URLs (they embed encoded installation context) and no request ids.
         const initialMarker = document.createElement('div');
         initialMarker.className = 'proof-marker';
-        initialMarker.innerHTML = `
-            <strong>UI Build Info:</strong><br/>
-            GIT_SHA: <code>${UI_GIT_SHA}</code> | Time: <code>${UI_BUILD_TIME_UTC}</code><br/>
-            Loaded Scripts: <code>${scriptUrls.join('; ')}</code><br/>
-            UI Request ID: <code>${FT_UI_REQ_ID}</code>
-        `;
+        initialMarker.textContent = `Build ${String(UI_GIT_SHA || '').slice(0, 7)}`;
         buildFooter.appendChild(initialMarker);
         
         // Clear and rebuild footer with fresh marker
@@ -4833,4 +5017,184 @@ if (document.readyState === 'loading') {
 } else {
     // DOM already loaded
     onDOMReady();
+}
+
+
+/**
+ * First evidence collection for a new installation (state NO_SNAPSHOT / INVALID_SNAPSHOT). Runs the same authenticated resolver action as the
+ * access review in the AVAILABLE layout; that action writes the snapshot the dashboard reads. Reloads on success; on failure reports it and re-enables retry.
+ */
+async function collectFirstEvidence(btn: HTMLButtonElement, statusEl: HTMLElement | null): Promise<void> {
+  if (btn.disabled) return;
+  const say = (t: string) => { if (statusEl) statusEl.textContent = t; };
+  btn.disabled = true;
+  btn.textContent = 'Collecting evidence…';
+  say('Collecting read-only access evidence. This can take a minute on a large site.');
+  try {
+    ensureCorrelationId();
+    const result = await safeInvoke('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' }, FT_UI_REQ_ID) as any;
+    if (result && result.envelopeKind === 'FT_ACTION_RESULT_V1' && result.ok === true && result.phase1Proof) {
+      say('Evidence collected. Loading the dashboard…');
+      btn.textContent = 'Done';
+      setTimeout(() => { location.reload(); }, 800);
+      return;
+    }
+    if (result?.error?.code === 'FORBIDDEN') {
+      say('Only Jira administrators can collect evidence. Ask a Jira administrator to select Refresh now.');
+      btn.disabled = false;
+      btn.textContent = 'Refresh now';
+      return;
+    }
+    const ref = String(result?.traceId || result?.error?.traceId || '').slice(0, 40);
+    console.log('[FT_FIRST_RUN_COLLECT_FAILED]', JSON.stringify({ code: result?.error?.code || null, ui_req_id: FT_UI_REQ_ID }));
+    say('Evidence collection did not complete. Select Refresh now to try again.' + (ref ? ` (reference ${ref})` : ''));
+  } catch (e) {
+    console.log('[FT_FIRST_RUN_COLLECT_EXCEPTION]', String((e as any)?.message || e).slice(0, 120));
+    say('Evidence collection did not complete. Select Refresh now to try again.');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Refresh now';
+}
+
+
+/** Download an Evidence Pack for a specific stored snapshot (administrators only; enforced by the backend). */
+async function downloadEvidencePack(snapshotId: string, btn: HTMLButtonElement, statusEl: HTMLElement | null): Promise<void> {
+  if (btn.disabled) return;
+  const say = (t: string) => { if (statusEl) statusEl.textContent = t; };
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Preparing…';
+  say('Preparing the evidence pack…');
+  try {
+    ensureCorrelationId();
+    const result = await safeInvoke('ft_getDashboardState_v1', { action: 'EXPORT_PHASE1_PACK', snapshotId }, FT_UI_REQ_ID) as any;
+    const data = result?.data || result;
+    if (result?.envelopeKind === 'FT_ACTION_RESULT_V1' && result.ok === true && data?.zipBase64) {
+      const bin = atob(data.zipBase64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = data.filename || 'firsttry-evidence-pack.zip';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      say(`Evidence pack downloaded (${data.filename || 'zip'}). SHA-256 ${String(data.zipSha256 || '').slice(0, 16)}…`);
+    } else if (result?.error?.code === 'FORBIDDEN') {
+      say('Only Jira administrators can download evidence packs.');
+    } else {
+      say(String(result?.reason || 'The evidence pack could not be prepared.').slice(0, 200));
+    }
+  } catch (e) {
+    console.log('[FT_PACK_DOWNLOAD_EXCEPTION]', String((e as any)?.message || e).slice(0, 120));
+    say('The evidence pack could not be prepared.');
+  }
+  btn.disabled = false;
+  btn.textContent = label;
+}
+
+
+/**
+ * Stored-evidence deletion UI. Presentation only: the resolver decides who may delete, validates the confirmation and performs the
+ * deletion in bounded steps. The server keeps an open deletion job until it has verified that nothing is left, so a deletion that was
+ * interrupted (page closed or reloaded, connection lost, a partial failure) can always be finished with "Resume deletion". Resuming runs
+ * the server's existing CONTINUE operation for the job that was already confirmed; it asks for no second confirmation and cannot widen
+ * what was authorised, because the server only continues the open job. Collection stays refused until the job is finished.
+ */
+function wireDeleteStoredEvidence(): void {
+  const previewBtn = document.getElementById('ft-delete-preview-btn') as HTMLButtonElement | null;
+  const input = document.getElementById('ft-delete-confirm-input') as HTMLInputElement | null;
+  const confirmBtn = document.getElementById('ft-delete-confirm-btn') as HTMLButtonElement | null;
+  const resumeBtn = document.getElementById('ft-delete-resume-btn') as HTMLButtonElement | null;
+  const statusEl = document.getElementById('ft-delete-status');
+  if (!previewBtn || !input || !confirmBtn || !resumeBtn || !statusEl) return;
+  let token = '';
+  const say = (t: string) => { statusEl.textContent = t.slice(0, 600); };
+  const resetConfirm = () => { token = ''; input.value = ''; input.hidden = true; confirmBtn.hidden = true; };
+  const REVIEW_AGAIN = ' Select "Review what will be deleted" to start again.';
+
+  /** Keeps asking the server to continue while it reports bounded progress. */
+  const settle = async (first: any): Promise<any> => {
+    let r = first;
+    for (let i = 0; r?.status === 'IN_PROGRESS' && r?.phase !== 'AWAITING_SETTLE' && i < 60; i++) {   // R76: while storage listings settle the server asks the caller to WAIT; looping would only burn the read quota
+      say(`Deleting… ${Number(r.deleted) || 0} removed so far.`);
+      r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONTINUE' }, FT_UI_REQ_ID) as any;
+    }
+    return r;
+  };
+  /** Reports the outcome accurately and shows "Resume deletion" whenever a job may still be open. */
+  // R76d: a terminal answer carries the signed receipt (counts only); the app keeps no copy, so it is offered for download here together with the signing key fingerprint to compare out of band.
+  const receiptBtn = document.getElementById('ft-delete-receipt-btn') as HTMLButtonElement | null; const fpEl = document.getElementById('ft-delete-fingerprint');
+  let _delReceipt: unknown = null;
+  receiptBtn?.addEventListener('click', () => { if (_delReceipt !== null) downloadJson(document, 'firsttry-deletion-receipt.json', _delReceipt); });
+  const show = (r: any, startedHere: boolean) => {
+    resumeBtn.hidden = true;
+    if (r && typeof r === 'object' && r.receipt && typeof r.receipt === 'object' && receiptBtn && fpEl) { _delReceipt = r.receipt; receiptBtn.hidden = false; fpEl.textContent = receiptFingerprintText(r.receipt); fpEl.hidden = false; }
+    if (r?.status === 'DELETED') { say(`${String(r.note || 'The registered stored records were deleted and read back as absent. The signed receipt lists what was checked and any record kept by design.')} Reload this page to refresh the dashboard.`); return; }
+    if (r?.status === 'DELETED_IDENTIFIED') { say(`${String(r.reason || 'The identified records were deleted. Completeness could not be proven, so records the app could not enumerate may remain; see the receipt for the limits.')} Reload this page to refresh the dashboard.`); return; }
+    if (r?.status === 'TRANCHE_DELETED') { say(String(r.reason || 'The oldest part of the stored evidence was deleted. More remains, and the deletion is not complete.') + REVIEW_AGAIN); return; }
+    if (r?.status === 'IN_PROGRESS' && r?.phase === 'AWAITING_SETTLE') { say(String(r.reason || 'Deletion finished; waiting for storage listings to settle before the verification.')); resumeBtn.hidden = false; return; }
+    if (r?.status === 'IN_PROGRESS') { say(`Deletion is still in progress (${Number(r.deleted) || 0} removed so far). Select "Resume deletion" to continue.`); resumeBtn.hidden = false; return; }
+    if (r?.reasonCode === 'RECORDS_OUTSIDE_AUTHORISATION') { resumeBtn.hidden = true; say(`${String(r.reason || 'Some stored records were not part of what you authorised and were kept.')}${REVIEW_AGAIN}`); return; }
+    if (r?.status === 'PARTIAL') { say(`${String(r.reason || 'Some stored evidence could not be deleted.')} Select "Resume deletion" to try again.`); resumeBtn.hidden = false; return; }
+    if (r?.reasonCode === 'NO_DELETION_IN_PROGRESS') { say('There is no deletion in progress. If one just finished, reload this page to refresh the dashboard.'); return; }
+    if (r?.status === 'ERROR' && startedHere) { say('The connection was interrupted, so it is not known whether the deletion finished. Select "Resume deletion"; it only continues a deletion that was already confirmed.'); resumeBtn.hidden = false; return; }
+    say(String(r?.reason || 'The request could not be completed.'));
+  };
+
+  previewBtn.addEventListener('click', async () => {
+    if (previewBtn.disabled) return;
+    previewBtn.disabled = true;
+    try {
+      const r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'PREVIEW' }, FT_UI_REQ_ID) as any;
+      if (r?.status === 'IN_PROGRESS') {
+        resetConfirm();
+        say(`A deletion is already in progress (${Number(r.deleted) || 0} removed so far). Select "Resume deletion" to finish it. New evidence cannot be collected until it is finished.`);
+        resumeBtn.hidden = false;
+      } else if (r?.ok && typeof r.confirmationToken === 'string') {
+        resumeBtn.hidden = true;
+        token = r.confirmationToken;
+        const more = r.mode === 'TRANCHE' ? ` This is the oldest part of a large amount of stored evidence; ${Number(r.moreCollections) || 0} more collection(s) will remain and can be deleted by reviewing again.` : '';
+        const legacy = r.mode !== 'TRANCHE' && r.completeness === 'IDENTIFIED_ONLY' ? ' It includes records from an earlier version, so it cannot be proven that nothing older remains afterwards.' : '';
+        say(`${r.snapshotCount} stored snapshot(s) will be deleted.${more}${legacy} Type DELETE and confirm within ${r.expiresInMinutes} minutes.`);
+        input.hidden = false;
+        confirmBtn.hidden = false;
+      } else {
+        resetConfirm();
+        say(String(r?.reason || 'Only Jira administrators can delete stored evidence.'));
+      }
+    } catch { say('The request could not be completed. Try again.'); }
+    finally { previewBtn.disabled = false; }
+  });
+
+  confirmBtn.addEventListener('click', async () => {
+    if (confirmBtn.disabled) return;
+    if (token === '') { say(`There is no active confirmation.${REVIEW_AGAIN}`); return; }   // a spent or refused confirmation is never sent again
+    confirmBtn.disabled = true;
+    try {
+      const sent = token;
+      const first = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: sent, typedConfirmation: input.value.trim() }, FT_UI_REQ_ID) as any;
+      resetConfirm();     // the token is spent or refused; a new one needs a new review
+      if (first?.reasonCode === 'DELETION_ALREADY_IN_PROGRESS') {
+        // A confirmation never resumes a deletion. The administrator is shown the explicit action instead.
+        say(String(first.reason || 'A deletion is already in progress. Select "Resume deletion" to finish it.'));
+        resumeBtn.hidden = false;
+        return;
+      }
+      // Only a confirmation the server accepted and turned into a deletion job (jobStarted) is followed by CONTINUE calls.
+      const r = first?.jobStarted === true ? await settle(first) : first;
+      if (r?.status === 'FAILED') { resumeBtn.hidden = true; say(`${String(r.reason || 'The request could not be completed.')}${REVIEW_AGAIN}`); }
+      else show(r, true);
+    } catch { say('The request could not be completed. If you confirmed a deletion, select "Resume deletion".'); resumeBtn.hidden = false; }
+    finally { confirmBtn.disabled = false; }
+  });
+
+  resumeBtn.addEventListener('click', async () => {
+    if (resumeBtn.disabled) return;
+    resumeBtn.disabled = true;
+    try {
+      say('Resuming deletion…');
+      const r = await settle(await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONTINUE' }, FT_UI_REQ_ID) as any);
+      show(r, true);
+    } catch { say('The connection was interrupted. Select "Resume deletion" to try again.'); resumeBtn.hidden = false; }
+    finally { resumeBtn.disabled = false; }
+  });
 }
