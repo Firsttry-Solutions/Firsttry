@@ -21,7 +21,7 @@ import { readConsentSafe } from '../../../infra/enterprise/identityConsentStore'
 import { AUDIT_TTL_DEFAULT_DAYS } from '../../../domain/enterprise/auditRetention';
 
 type Json = Record<string, unknown>;
-export interface ExtendedDeps { readPort: () => { get(path: string): Promise<import('../../../domain/enterprise/collection/quotaGovernor').HttpResponseLike> }; env: () => Readonly<Record<string, string | undefined>>; grantedScopes: () => readonly string[] | null }
+export interface ExtendedDeps { readPort: () => { get(path: string): Promise<import('../../../domain/enterprise/collection/quotaGovernor').HttpResponseLike> }; env: (call: EnterpriseCall) => Readonly<Record<string, string | undefined>>; grantedScopes: () => readonly string[] | null }
 const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
 const payloadOf = (r: unknown): Json => plain(plain(r)?.payload) ?? {};
 const at = (c: EnterpriseCall) => new Date(c.deps.clock.nowMs()).toISOString();
@@ -40,8 +40,8 @@ const slim = (r: ExtendedResult): ExtendedResult => (r.items.length <= MAX_STORE
 export function createExtendedDatasetsModule(deps: ExtendedDeps): EnterpriseResolverModule {
   const coverage: EnterpriseHandler = async (request, call) => {
     if (Object.keys(payloadOf(request)).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
-    const flag = extendedDatasetsEnabled(deps.env());
-    const dto = { ...extendedCoverageDto(flag, flag ? await readStored(call) : []), auditRecordSource: deps.env()[AUDIT_RECORD_FLAG] === 'true' ? 'ENABLED' : 'DISABLED' };
+    const flag = extendedDatasetsEnabled(deps.env(call));
+    const dto = { ...extendedCoverageDto(flag, flag ? await readStored(call) : []), auditRecordSource: deps.env(call)[AUDIT_RECORD_FLAG] === 'true' ? 'ENABLED' : 'DISABLED' };
     return ok(call, { ...dto, display: extendedCoverageDisplay(dto) });
   };
   const subjectsOf = async (call: EnterpriseCall, id: ExtendedDatasetId): Promise<string[]> => {
@@ -57,7 +57,7 @@ export function createExtendedDatasetsModule(deps: ExtendedDeps): EnterpriseReso
       if (!Array.isArray(p.datasets) || p.datasets.length === 0 || p.datasets.length > EXTENDED_DATASET_IDS.length || !p.datasets.every((d) => typeof d === 'string' && (EXTENDED_DATASET_IDS as readonly string[]).includes(d))) return bad(call, 'REQUEST_INVALID', ['DATASETS_INVALID']);
       ids = [...new Set(p.datasets as ExtendedDatasetId[])];
     }
-    const env = deps.env();
+    const env = deps.env(call);
     if (!extendedDatasetsEnabled(env)) return ok(call, { status: 'DISABLED', reason: 'FLAG_OFF', results: [] });   // no Jira call, nothing written
     const port = deps.readPort(); const t0 = call.deps.clock.nowMs(); const results: ExtendedResult[] = [];
     for (const id of ids) {
@@ -72,7 +72,7 @@ export function createExtendedDatasetsModule(deps: ExtendedDeps): EnterpriseReso
   const attribution: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
     if (Object.keys(p).some((k) => k !== 'collect') || (p.collect !== undefined && typeof p.collect !== 'boolean')) return bad(call, 'REQUEST_INVALID', ['REQUEST_INVALID_FIELD']);
-    const env = deps.env();
+    const env = deps.env(call);
     const show = (a: ChangeAttribution, extra: object = {}) => ok(call, { ...a, ...extra, display: attributionDisplay(a) });
     if (env[AUDIT_RECORD_FLAG] !== 'true') return show(emptyAttribution('DISABLED', 'FLAG_OFF'));
     if (p.collect === true) {
@@ -93,5 +93,5 @@ export function createExtendedDatasetsModule(deps: ExtendedDeps): EnterpriseReso
 /** Production module: the Forge adapter is loaded lazily (only an administrator-context call reaches it); flags come from the app's environment (absent = OFF); the granted scopes are not observable at runtime, so the 401/403 of the call decides. */
 export const extendedDatasetsModule: EnterpriseResolverModule = createExtendedDatasetsModule({
   readPort: () => (require('../../../infra/enterprise/extendedForgePort') as typeof import('../../../infra/enterprise/extendedForgePort')).forgeExtendedReadPort(),
-  env: () => forgeEnvironment(), grantedScopes: () => null,
+  env: (call) => call.deps.flagEnv?.() ?? {}, grantedScopes: () => null,
 });

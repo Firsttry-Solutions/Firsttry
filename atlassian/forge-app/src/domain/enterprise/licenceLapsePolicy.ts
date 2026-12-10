@@ -113,6 +113,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getExtendedCoverage_v1: 'EVIDENCE_ACCESS',
   ft_getChangeAttribution_v1: 'EVIDENCE_ACCESS',
   ft_collectExtendedDatasets_v1: 'FREE_FLOOR',
+  // R77 WRITE C2 (restore a trashed field; default OFF, not wired in production): the table is WRITE_RESOLVER_LAPSE_CLASS in writes/writePort.ts, pinned equal by a test
+  ft_writeRestoreFieldPropose_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_writeRestoreFieldExecute_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldEnable_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldDisable_v1: 'FREE_FLOOR', ft_writeRestoreFieldCancel_v1: 'FREE_FLOOR', ft_writeRestoreFieldGet_v1: 'EVIDENCE_ACCESS',
   // remediation
   ft_remDiscover_v1: 'NEW_PAID_WORK',
   ft_remRefresh_v1: 'NEW_PAID_WORK',

@@ -4,7 +4,7 @@
  *  - the feature flag defaults to OFF (`ENTERPRISE_EXTENDED_DATASETS` must be exactly 'true');
  *  - manifest.yml on this branch is unchanged (three scopes); the scope variants live only in dev/r77-scopes-manifest;
  *  - without the scope a dataset is NOT_PERMITTED (or DISABLED while the flag is off), never COMPLETE, never an empty list shown as "none".
- * Scope sets are DOCUMENTED: x-atlassian-oauth2-scopes of the official Jira Cloud OpenAPI v3 (spec 1001.0.0-SNAPSHOT-63fefbc9, the Jira Cloud platform swagger-v3.v3.json published on developer.atlassian.com).
+ * Scope sets are DOCUMENTED: x-atlassian-oauth2-scopes of the official Jira Cloud OpenAPI v3 (spec 1001.0.0-SNAPSHOT-63fefbc9, the Jira Cloud platform swagger-v3 document on developer.atlassian.com).
  * The granular scopes are marked Beta there; whether Forge accepts them without the classic scope is UNVERIFIED until a staging run.
  */
 import { containsDirectIdentifier } from '../actorRef';

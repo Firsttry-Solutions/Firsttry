@@ -342,6 +342,10 @@
         "keyCount": 3
       },
       {
+        "name": "write-restore-field",
+        "keyCount": 7
+      },
+      {
         "name": "migration",
         "keyCount": 3
       },
@@ -390,7 +394,7 @@
         "keyCount": 2
       }
     ],
-    "enterpriseKeyCount": 127,
+    "enterpriseKeyCount": 134,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -578,7 +582,14 @@
       "ft_setVerificationPolicy_v1",
       "ft_startCollectionJob_v1",
       "ft_submitVerification_v1",
-      "ft_verifyInventoryDocument_v1"
+      "ft_verifyInventoryDocument_v1",
+      "ft_writeRestoreFieldApprove_v1",
+      "ft_writeRestoreFieldCancel_v1",
+      "ft_writeRestoreFieldDisable_v1",
+      "ft_writeRestoreFieldEnable_v1",
+      "ft_writeRestoreFieldExecute_v1",
+      "ft_writeRestoreFieldGet_v1",
+      "ft_writeRestoreFieldPropose_v1"
     ],
     "gadgetUncalledEnterpriseKeys": [
       "ft_acknowledgeChanges_v1",
@@ -617,10 +628,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 225,
+      "srcDomainFiles": 229,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 501,
+    "bundleSize": 506,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

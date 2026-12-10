@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { collectExtended, MAX_FANOUT } from '../../../src/infra/enterprise/extendedDatasetCollector';
 import { EXTENDED_DATASET_PLAN, EXTENDED_DATASETS_FLAG, extendedDatasetsEnabled, extendedCoverageDto, scopeDecision, planOf, type ExtendedDatasetId, type ExtendedResult } from '../../../src/domain/enterprise/inventory/extendedDatasets';
-import { port, resp } from '../../support/r77/fakes';
+import { port, resp } from '../../support/r77/fakes.mts';
 
 const ON = { [EXTENDED_DATASETS_FLAG]: 'true' };
 const page = (values: unknown[], extra: object = {}) => ({ startAt: 0, maxResults: 50, total: values.length, isLast: true, values, ...extra });

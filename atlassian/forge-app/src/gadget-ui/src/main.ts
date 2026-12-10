@@ -370,6 +370,7 @@ import { wirePrivacyFreeText } from './privacyFreeText';
 import { wireIdentityConsent } from './governance/identityConsent';
 import { wireAuditRetention } from './governance/auditRetention';
 import { wireSigningKeys } from './governance/signingKeys';
+import { wireWriteRestore } from './governance/writeRestore';
 import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
 import { mountGovernanceSections } from './governanceSections';
 import { mountAccessIntelligence } from './accessIntelligence';
@@ -3394,6 +3395,7 @@ async function proceedWithBoot() {
         wirePrivacyErasure((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 B: privacy section next to the deletion UI
         wirePrivacyFreeText((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 PRIV4: free-text scan and certified redaction
         wireIdentityConsent((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 IDENT: customer-controlled identity-persistence consent card
+        wireWriteRestore((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 WRITE C2: closed section, requests nothing until opened; off by default, not wired in the shell
         wireSigningKeys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76H: read-only signing key id / fingerprint / history card (compare with the published list)
         wireAuditRetention((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 AUDIT3: audit-log retention card (computed effective retention, truncation warning, bounded settings)
         document.querySelectorAll<HTMLButtonElement>('.ft-history-export-btn').forEach(b => b.addEventListener('click', () => { void downloadEvidencePack(b.getAttribute('data-snapshot-id') || '', b, document.getElementById('ft-history-export-status')); }));

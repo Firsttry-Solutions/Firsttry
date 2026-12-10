@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-24 elements. Classification: MCB 14, NON_BLOCKING 10.
+25 elements. Classification: MCB 15, NON_BLOCKING 10.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -51,6 +51,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-21 | Identity-erasure control cell (R76 B): pending confirmation, open erasure job, last-job tombstone | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-22 | Persisted audit trail (R76): installation-wide hash-chained events of material operations, with an erasable attribution link | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-23 | Jira audit-record attribution (R77; flag ENTERPRISE_AUDIT_RECORD_SOURCE, default OFF; nothing is written while off) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
+| DE-25 | Governed change records of the field restore (R77 WRITE C2; flag ENTERPRISE_WRITE_RESTORE_FIELD, default OFF; nothing is written while off or unwired) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-24 | Extended inventory datasets (R77; flag ENTERPRISE_EXTENDED_DATASETS, default OFF; nothing is written while off) | NOT_PERSONAL | MCB | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
@@ -372,6 +373,20 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Identity erasure does NOT reach this family in this release (stated): only the TTL and delete-all remove the pseudonyms.
 - Export: Not exported in this release.
 - Who can read: Jira administrators of the installation, through the change attribution view.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
+
+## DE-25 Governed change records of the field restore (R77 WRITE C2; flag ENTERPRISE_WRITE_RESTORE_FIELD, default OFF; nothing is written while off or unwired)
+
+- What it is: Per change: custom field ids, a bounded field name (identifier-shaped text replaced by [REDACTED]) and its salted digest, the ids of contexts, projects and screens the field is tied to, the plan hash, state and per-item outcome, a rollback plan, and the PROPOSER and APPROVER as per-installation pseudonyms. No account id, name or e-mail address.
+- Personal data: UNRESOLVED_PSEUDONYM
+- Classification: MCB. Condition: Written only when the owner has approved the write capability, the flag is ON and an administrator proposes a change; the pseudonym is the same derivation as DE-17 and requires the identity-persistence consent.
+- Key families: WRITE_CHANGE
+- Where stored: KVS family WRITE_CHANGE (ft:gov:v1:wchg:): append-only version slots per change and per-day item counters.
+- Retention: Storage TTL 365 days (audit-period class); every slot carries the TTL.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Identity erasure does NOT reach this family in this release (stated): only the TTL and delete-all remove the pseudonyms.
+- Export: Not exported in this release.
+- Who can read: Jira administrators of the installation, through the restore workflow screens.
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.
 
