@@ -107,6 +107,54 @@ function canonicalJson(obj: Record<string, any>): string {
   return json.replace(/\r\n/g, "\n");
 }
 
+// ============================================================================
+// R77-CONV-12: versioned block format (blockSchemaVersion 2) and full-chain verification
+// ============================================================================
+//
+// Stored-data compatibility (never rewritten):
+//   LEGACY v1 blocks carry no blockSchemaVersion. Their previousBlockKey is the HEAD key (not the previous block), the head record is a copy of the block
+//   WITHOUT payload, and chainHash = sha256(payloadHash + "\n" + prevChainHash), which binds neither sequenceId, segmentId, observedAtUtc, blockType nor the link.
+//   They are verified read-only, with the weaker guarantee LEDGER_GUARANTEE_LEGACY_V1 (see below); no stored block is ever re-hashed or rewritten.
+//   v2 blocks carry blockSchemaVersion: 2, the real previous block key, the payload also in the head, and a chainHash bound to every field (chainHashV2).
+// A chain is v1 blocks followed by v2 blocks. A v1 block that appears AFTER a v2 block (walking back from the head: v1 then v2) is refused (no downgrade).
+
+export const LEDGER_BLOCK_SCHEMA_V2 = 2 as const;
+export type LedgerGuarantee = "FULL_V2" | "LEGACY_V1" | "MIXED_LEGACY_V1_AND_V2";
+export const LEDGER_GUARANTEE_NOTES: Record<LedgerGuarantee, string> = {
+  FULL_V2: "Every block: payload hash, chain hash and every bound field (type, sequence, segment, time, tenant, previous link) re-verified.",
+  LEGACY_V1:
+    "WEAKER GUARANTEE (legacy v1 blocks): payload hash and chain hash re-verified and the predecessor located by sequence number (the stored link points at the head, not the predecessor); " +
+    "blockType, sequenceId, segmentId, observedAtUtc and the stored link are not covered by the v1 chain hash and are not authenticated. Stored blocks are never rewritten.",
+  MIXED_LEGACY_V1_AND_V2: "v2 blocks verified in full; the legacy v1 blocks below them carry only the weaker v1 guarantee (see LEGACY_V1). The first v2 block binds the last legacy chain hash.",
+};
+const CHAIN_DOMAIN_V2 = "ft-ledger-chain@2";
+
+export type LedgerVerifyStatus = "OK_VERIFIED" | "DEGRADED_STORAGE_READ" | "FAIL_MISMATCH";
+
+function ledgerPrefix(tenantKey: string): string {
+  return `ft:ledger:v1:${sanitizeKey(tenantKey)}`;
+}
+
+/** Key a block is stored under (also used as the real predecessor link of the next block). */
+export function ledgerBlockKey(tenantKey: string, segmentId: string, sequenceId: number): string {
+  return `${ledgerPrefix(tenantKey)}:s:${segmentId}:b:${sequenceId}`;
+}
+
+/** v2 chain hash: bound to the block type, position, time, tenant, payload hash, the real previous link and the previous chain hash. */
+export function chainHashV2(f: { tenantKey: string; blockType: string; sequenceId: number; segmentId: string; observedAtUtc: string; payloadHash: string; previousBlockKey: string | null; prevChainHash: string }): string {
+  const binding = canonicalJsonV2({
+    tenant: sanitizeKey(f.tenantKey),
+    blockType: f.blockType,
+    sequenceId: f.sequenceId,
+    segmentId: f.segmentId,
+    observedAtUtc: f.observedAtUtc,
+    payloadHash: f.payloadHash,
+    previousBlockKey: f.previousBlockKey,
+    prevChainHash: f.prevChainHash,
+  });
+  return hashSha256(CHAIN_DOMAIN_V2 + "\n" + binding);
+}
+
 /**
  * Extract quarter from ISO UTC time: YYYYQ#
  */
@@ -198,15 +246,20 @@ export async function appendLedgerBlock_v1(input: LedgerAppendInput, clock: Cloc
     const canonicalPayload = canonicalJson(payload);
     const payloadHash = hashSha256(canonicalPayload);
 
+    if (head && (!Number.isSafeInteger(head.sequenceId) || head.sequenceId < 1 || typeof head.segmentId !== "string" || typeof head.chainHash !== "string")) {
+      throw new Error('FT_LEDGER_HEAD_MALFORMED: ledger head has no usable sequenceId/segmentId/chainHash; refusing to extend the chain');
+    }
     const sequenceId = (head?.sequenceId || 0) + 1;
     const segmentId = getQuarterFromUtc(now);
 
-    // Compute chain hash
+    // R77-CONV-12: the previous link is the REAL previous block key (v1 stored the head key here), whether the head is a v1 or a v2 block.
+    const previousBlockKey: string | null = head ? ledgerBlockKey(tenantKey, head.segmentId, head.sequenceId) : null;
     const prevChainHash = head?.chainHash || "";
-    const chainHash = hashSha256(payloadHash + "\n" + prevChainHash);
+    const chainHash = chainHashV2({ tenantKey, blockType: input.blockType, sequenceId, segmentId, observedAtUtc: now, payloadHash, previousBlockKey, prevChainHash });
 
-    // Build new block
+    // Build new block (blockSchemaVersion 2)
     const newBlock = {
+      blockSchemaVersion: LEDGER_BLOCK_SCHEMA_V2,
       blockType: input.blockType,
       sequenceId,
       segmentId,
@@ -214,18 +267,15 @@ export async function appendLedgerBlock_v1(input: LedgerAppendInput, clock: Cloc
       payloadHash,
       chainHash,
       payload,
-      previousBlockKey: head ? headKey : null,
+      previousBlockKey,
     };
 
     // FT_PROOF_LEDGER_WRITE_ORDER_v1: Write block first, then head/meta
-    const blockKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:s:${segmentId}:b:${sequenceId}`;
+    const blockKey = ledgerBlockKey(tenantKey, segmentId, sequenceId);
     await kvs.set(blockKey, JSON.stringify(newBlock));
 
-    // Update head
-    const newHead = {
-      ...newBlock,
-      payload: undefined, // Exclude payload from head
-    };
+    // Update head (v2: the head is a full copy of the block, payload included, so it can be verified without a second read)
+    const newHead = { ...newBlock };
     await kvs.set(headKey, JSON.stringify(newHead));
 
     // Update metadata
@@ -273,55 +323,137 @@ async function pruneOldSegments(tenantKey: string, keptSegments: string[]): Prom
 /**
  * Window verification (last N blocks)
  * FT_PROOF_LEDGER_STATUS_RULES_v1
+ *
+ * R77-CONV-12: walks the REAL chain from the head: every block's payload hash and chain hash are recomputed, every previous link is checked against the
+ * predecessor it points to, sequence numbers must descend by one to genesis, and v1/v2 ordering is enforced. Legacy v1 blocks verify read-only with the
+ * weaker guarantee reported in detail.guarantee. `limit` bounds the number of blocks verified from the head (the predecessor of the last one is read only
+ * to obtain its stored chain hash).
  */
-export async function verifyLedgerWindow_v1(tenantKey: string, limit: number = 50): Promise<{ status: "OK_VERIFIED" | "DEGRADED_STORAGE_READ" | "FAIL_MISMATCH"; detail?: any }> {
-  try {
-    const headKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:head`;
-    const headData = await kvs.get(headKey);
+export async function verifyLedgerWindow_v1(
+  tenantKey: string,
+  limit: number = 50,
+): Promise<{ status: LedgerVerifyStatus; detail?: any }> {
+  const prefix = ledgerPrefix(tenantKey);
+  const headKey = `${prefix}:head`;
+  const metaKey = `${prefix}:meta`;
+  const mismatch = (block: number | undefined, reason: string, extra: Record<string, unknown> = {}) => ({ status: "FAIL_MISMATCH" as const, detail: { block, reason, ...extra } });
 
-    if (!headData) {
-      return { status: "OK_VERIFIED", detail: "Empty ledger" };
+  const readRecord = async (key: string): Promise<any | null> => {
+    const raw = await kvs.get(key);
+    if (raw === undefined || raw === null || raw === "") return null;
+    if (typeof raw !== "string") return raw;   // already structured (non-JSON-faithful stores)
+    try { return JSON.parse(raw); } catch { return { __unparseable: true }; }
+  };
+  const sameCanonical = (a: any, b: any): boolean => { try { return canonicalJsonV2(a) === canonicalJsonV2(b); } catch { return false; } };
+
+  try {
+    let headRec: any;
+    try { headRec = await readRecord(headKey); } catch (err) { return { status: "DEGRADED_STORAGE_READ", detail: { error: String(err) } }; }
+    if (!headRec) return { status: "OK_VERIFIED", detail: "Empty ledger" };
+    if (headRec.__unparseable) return mismatch(undefined, "Head record is not valid JSON");
+
+    // Resolve the head to a full block (with payload).
+    let current: any;
+    if (headRec.blockSchemaVersion === LEDGER_BLOCK_SCHEMA_V2) {
+      if (!Number.isSafeInteger(headRec.sequenceId) || typeof headRec.segmentId !== "string") return mismatch(headRec.sequenceId, "Head record malformed");
+      const blk = await readRecord(ledgerBlockKey(tenantKey, headRec.segmentId, headRec.sequenceId)).catch((err) => ({ __storage: String(err) }));
+      if (blk?.__storage) return { status: "DEGRADED_STORAGE_READ", detail: { error: blk.__storage } };
+      if (!blk) return mismatch(headRec.sequenceId, "Head block record missing");
+      if (!sameCanonical(blk, headRec)) return mismatch(headRec.sequenceId, "Head record differs from its stored block");
+      current = blk;
+    } else if (headRec.payload && typeof headRec.payload === "object") {
+      current = headRec;   // legacy head that carries its payload
+    } else {
+      // legacy v1 head: stored WITHOUT payload; the payload lives in the block record the head was copied from
+      if (!Number.isSafeInteger(headRec.sequenceId) || typeof headRec.segmentId !== "string") return mismatch(headRec.sequenceId, "Legacy head record malformed");
+      const blk = await readRecord(ledgerBlockKey(tenantKey, headRec.segmentId, headRec.sequenceId)).catch((err) => ({ __storage: String(err) }));
+      if (blk?.__storage) return { status: "DEGRADED_STORAGE_READ", detail: { error: blk.__storage } };
+      if (!blk) return mismatch(headRec.sequenceId, "Head block record missing");
+      for (const f of ["blockType", "sequenceId", "segmentId", "observedAtUtc", "payloadHash", "chainHash"]) {
+        if (blk[f] !== headRec[f]) return mismatch(headRec.sequenceId, `Head record differs from its stored block (${f})`);
+      }
+      current = blk;
     }
 
-    let current = JSON.parse(headData as string);
-    let verified = 0;
+    let metaSegments: string[] | null = null;   // loaded lazily, only legacy predecessor lookup needs it
+    const loadSegments = async (): Promise<string[]> => {
+      if (metaSegments) return metaSegments;
+      const m = await readRecord(metaKey);
+      metaSegments = Array.isArray(m?.segments) ? m.segments.filter((x: unknown) => typeof x === "string") : [];
+      return metaSegments;
+    };
+
+    const headSequenceId = current.sequenceId;
+    let verified = 0, v2Blocks = 0, legacyBlocks = 0, sawLegacy = false, chainComplete = false;
+    let expectedSeq: number = headSequenceId;
 
     while (current && verified < limit) {
-      const canonicalPayload = canonicalJson(current.payload || {});
-      const expectedPayloadHash = hashSha256(canonicalPayload);
+      const seq = current.sequenceId;
+      const isV2 = current.blockSchemaVersion === LEDGER_BLOCK_SCHEMA_V2;
+      if (current.blockSchemaVersion !== undefined && !isV2) return mismatch(seq, "Unknown block schema version", { blockSchemaVersion: current.blockSchemaVersion });
+      if (!Number.isSafeInteger(seq) || seq < 1 || seq !== expectedSeq) return mismatch(seq, "Sequence discontinuity", { expected: expectedSeq });
+      if (isV2 && sawLegacy) return mismatch(seq, "Version order violated: a v2 block sits below a legacy block (downgrade refused)");
+      if (!current.payload || typeof current.payload !== "object") return mismatch(seq, "Payload missing");
+      if (typeof current.payloadHash !== "string" || typeof current.chainHash !== "string") return mismatch(seq, "Block hashes missing");
 
-      if (expectedPayloadHash !== current.payloadHash) {
-        return { status: "FAIL_MISMATCH", detail: { block: current.sequenceId, reason: "Payload hash mismatch" } };
-      }
+      let expectedPayloadHash: string;
+      try { expectedPayloadHash = hashSha256(canonicalJson(current.payload)); } catch (e) { return mismatch(seq, "Payload cannot be canonicalised", { error: String(e) }); }
+      if (expectedPayloadHash !== current.payloadHash) return mismatch(seq, "Payload hash mismatch");
 
-      if (current.previousBlockKey) {
-        try {
-          const prevData = await kvs.get(current.previousBlockKey);
-          if (!prevData) {
-            return { status: "FAIL_MISMATCH", detail: { block: current.sequenceId, reason: "Previous block missing" } };
-          }
-          current = JSON.parse(prevData as string);
-          verified++;
-        } catch (err) {
-          return { status: "DEGRADED_STORAGE_READ", detail: { error: `Failed to read previous block: ${err}` } };
+      let pred: any = null;
+      let prevChainHash = "";
+      if (isV2) {
+        const link = current.previousBlockKey;
+        if (seq === 1) {
+          if (link !== null) return mismatch(seq, "Genesis block has a previous link");
+        } else {
+          const m = typeof link === "string" && link.startsWith(`${prefix}:s:`) ? /:s:([^:]+):b:(\d+)$/.exec(link) : null;
+          if (!m || Number(m[2]) !== seq - 1 || link !== ledgerBlockKey(tenantKey, m[1], seq - 1)) return mismatch(seq, "Previous link is not the previous block key", { previousBlockKey: link });
+          try { pred = await readRecord(link); } catch (err) { return { status: "DEGRADED_STORAGE_READ", detail: { error: `Failed to read previous block: ${err}` } }; }
+          if (!pred) return mismatch(seq, "Previous block missing");
+          if (pred.__unparseable) return mismatch(seq - 1, "Block record is not valid JSON");
+          if (pred.sequenceId !== seq - 1 || pred.segmentId !== m[1]) return mismatch(seq, "Previous link does not match the block it points to");
+          if (typeof pred.chainHash !== "string") return mismatch(seq - 1, "Block hashes missing");
+          prevChainHash = pred.chainHash;
         }
+        const expectedChain = chainHashV2({ tenantKey, blockType: current.blockType, sequenceId: seq, segmentId: current.segmentId, observedAtUtc: current.observedAtUtc, payloadHash: current.payloadHash, previousBlockKey: link ?? null, prevChainHash });
+        if (expectedChain !== current.chainHash) return mismatch(seq, "Chain hash mismatch");
+        v2Blocks++;
       } else {
-        break;
+        sawLegacy = true;
+        if (seq > 1) {
+          // The stored v1 link points at the head, so the predecessor is located by sequence number: own segment first, then the recorded segments.
+          try {
+            const candidates = [current.segmentId, ...(await loadSegments())].filter((x, i, a) => typeof x === "string" && a.indexOf(x) === i);
+            for (const seg of candidates) { const r = await readRecord(ledgerBlockKey(tenantKey, seg, seq - 1)); if (r) { pred = r; break; } }
+          } catch (err) { return { status: "DEGRADED_STORAGE_READ", detail: { error: `Failed to read previous block: ${err}` } }; }
+          if (!pred) return mismatch(seq, "Previous block missing");
+          if (pred.__unparseable) return mismatch(seq - 1, "Block record is not valid JSON");
+          if (pred.sequenceId !== seq - 1) return mismatch(seq, "Previous block sequence mismatch");
+          if (typeof pred.chainHash !== "string") return mismatch(seq - 1, "Block hashes missing");
+          prevChainHash = pred.chainHash;
+        }
+        if (hashSha256(current.payloadHash + "\n" + prevChainHash) !== current.chainHash) return mismatch(seq, "Chain hash mismatch");
+        legacyBlocks++;
       }
+
+      verified++;
+      if (seq === 1) { chainComplete = true; break; }
+      current = pred;
+      expectedSeq = seq - 1;
     }
 
-    return { status: "OK_VERIFIED" };
+    const guarantee: LedgerGuarantee = legacyBlocks === 0 ? "FULL_V2" : v2Blocks === 0 ? "LEGACY_V1" : "MIXED_LEGACY_V1_AND_V2";
+    return { status: "OK_VERIFIED", detail: { guarantee, guaranteeNote: LEDGER_GUARANTEE_NOTES[guarantee], blocksVerified: verified, v2Blocks, legacyBlocks, headSequenceId, chainComplete } };
   } catch (err) {
     return { status: "DEGRADED_STORAGE_READ", detail: { error: String(err) } };
   }
 }
 
 /**
- * Full ledger verification
+ * Full ledger verification (every block from the head to genesis)
  * FT_PROOF_LEDGER_STATUS_RULES_v1
  */
-export async function verifyLedgerFull_v1(tenantKey: string): Promise<{ status: "OK_VERIFIED" | "DEGRADED_STORAGE_READ" | "FAIL_MISMATCH"; detail?: any }> {
-  // Full is same as window with no limit for now
+export async function verifyLedgerFull_v1(tenantKey: string): Promise<{ status: LedgerVerifyStatus; detail?: any }> {
   return verifyLedgerWindow_v1(tenantKey, Number.MAX_SAFE_INTEGER);
 }
-
