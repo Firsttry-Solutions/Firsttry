@@ -26,7 +26,10 @@ function consistentFixture({ nodeModules = false } = {}) {
 }
 const check = (dir, only, extra = {}) => R.runChecks({ root: dir, only, ...extra });
 const BASELINES = ['lock_baseline', 'manifest_baseline', 'lock_sync'];
-afterAll(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); });
+// CI evidence (R77 CI runtime): this hook removes ~10 scratch repositories, three of them with a hard-linked copy of node_modules. Measured on an idle 4-core host it takes 7.3 s of the 10 s default
+// hookTimeout; with CPU and disk contention it took 13.2 s (same host, same tree). Core run 48499030363 failed here with "Hook timed out in 10000ms" at this line. The cleanup is correct work
+// that cannot be skipped, so this hook alone gets a bounded timeout; the global hookTimeout is unchanged.
+afterAll(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); }, 120000);
 
 describe('impact map', () => {
   it('maps package-lock.json to its integrity baseline check and manifest.yml to baseline, fingerprint and binding checks', () => {

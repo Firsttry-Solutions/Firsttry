@@ -29,7 +29,9 @@ jobs:
   forge-app-tests:
     name: Forge App Unit Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # TEMPORARY (R77 CI runtime): 90 min. Run 48514278731 was cancelled at the previous 60 min cap while a normal run takes ~42 min; the same stages vary 600-1050 s between runners. This is a headroom
+    # measure, not a fix for slowness: re-evaluate (target <= 60) once the duplicated suite run below has been measured in CI. Public repo: hosted-runner minutes are free; the maximum job timeout is 6 h.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,8 +39,16 @@ jobs:
 
       - name: Install ripgrep (required by repository gates)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ripgrep
+          set -euo pipefail
+          # Run 48497747907 failed here with "E: Unable to locate package ripgrep" after a silent (-qq) `apt-get update` on a runner whose package index was not usable at that moment.
+          # Retry update+install with visible output, then fail closed: ripgrep stays mandatory.
+          ok=0
+          for attempt in 1 2 3 4; do
+            if sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y -o Acquire::Retries=3 ripgrep; then ok=1; break; fi
+            echo "ripgrep install attempt ${attempt} failed; retrying in $((attempt * 10))s" >&2
+            sleep $((attempt * 10))
+          done
+          [ "$ok" = "1" ] || { echo "ERROR: ripgrep could not be installed after 4 attempts" >&2; exit 1; }
           rg --version
 
       - uses: actions/setup-node@v4
@@ -90,12 +100,6 @@ jobs:
           set -euo pipefail
           bash tools/verify_ui_naming_contract.sh
 
-      - name: Verify Layer-0 Backbone infrastructure (non-bypassable gate)
-        working-directory: atlassian/forge-app
-        run: |
-          set -euo pipefail
-          npm run verify:backbone:l0
-
       - name: TypeScript type-check (tsc --noEmit; strict flags unchanged, zero errors required)
         working-directory: atlassian/forge-app
         run: |
@@ -117,6 +121,17 @@ jobs:
         run: |
           set -euo pipefail
           npm test
+          # Evidence for the Layer-0 gate below: this exact commit passed the full suite in strict mode on a clean tree (the gate re-verifies commit and cleanliness before reusing it).
+          [ -z "$(git status --porcelain)" ] && git rev-parse HEAD > "$RUNNER_TEMP/ft_full_suite_strict_pass.sha" || true
+
+      - name: Verify Layer-0 Backbone infrastructure (non-bypassable gate)
+        working-directory: atlassian/forge-app
+        env:
+          # Reuse of the strict full-suite pass recorded by the previous step (commit + clean-tree checked inside the script; absent/stale/dirty => the suite runs here as before).
+          FT_L0_SUITE_MARKER: ${{ runner.temp }}/ft_full_suite_strict_pass.sha
+        run: |
+          set -euo pipefail
+          npm run verify:backbone:l0
 
       - name: Setup Python for audit
         uses: actions/setup-python@v5

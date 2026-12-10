@@ -9,7 +9,7 @@ const pkg = JSON.parse(readFileSync(join(__dirname, '../../package.json'), 'utf8
 describe('CI Core workflow', () => {
   const job = wf.jobs['forge-app-tests']; const steps: Array<{ name?: string; run?: string }> = job.steps;
   it('triggers on push and pull_request for app changes', () => { expect(wf.on.push.paths).toContain('atlassian/forge-app/**'); expect(wf.on.pull_request.paths).toContain('atlassian/forge-app/**'); });
-  it('is a named required-style job with a timeout and Node 22', () => { expect(job.name).toBe('Forge App Unit Tests'); expect(job['timeout-minutes']).toBeLessThanOrEqual(60); expect(JSON.stringify(steps)).toMatch(/node-version.*22/); });
+  it('is a named required-style job with a timeout and Node 22', () => { expect(job.name).toBe('Forge App Unit Tests'); expect(job['timeout-minutes']).toBeLessThanOrEqual(90); /* temporary R77 CI-runtime cap; was 60, see ci-core.yml comment */ expect(JSON.stringify(steps)).toMatch(/node-version.*22/); });
   it('runs the unit tests, the backbone gate and the enterprise audit, with no step allowed to fail silently', () => {
     const text = steps.map((s) => `${s.name ?? ''}\n${s.run ?? ''}`).join('\n');
     expect(text).toMatch(/npm test/); expect(text).toMatch(/verify:backbone:l0/); expect(text).toMatch(/enterprise audit/i);
