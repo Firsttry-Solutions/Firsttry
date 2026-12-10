@@ -13,7 +13,7 @@ import { createGovernedEngine, hasOnlyKeys, isPlainObject, BLOCKED_BY_PERMISSION
 import { permissionSchemeSpec, normalisePermissionItem, type PermissionSchemeWritePort } from './permissionScheme';
 import { projectRoleSpec, normaliseRoleItem, type ProjectRoleWritePort } from './projectRoleActors';
 import type { FieldRestoreWritePort, PortOutcome } from './writePort';
-import { descriptorDigestOf, loadAndVerifySnapshot, type SnapshotObject, type SnapshotPolicy, type SnapshotRequirement, type SnapshotStorePort } from './snapshotProvenance';
+import { descriptorDigestOf, loadAndVerifySnapshot, type SnapshotRef, type SnapshotPolicy, type SnapshotRequirement, type SnapshotStorePort } from './snapshotProvenance';
 import { scopeDigestOf } from '../auditEvent';
 
 export const WRITE_CAPABILITY_CONFIG_RESTORE = 'CONFIG_RESTORE' as const;
@@ -25,7 +25,7 @@ export type RestoreComponent = typeof RESTORE_COMPONENTS[number];
 /** One sub-port per component; the write methods are exactly those the components already expose (the field port's `restoreField`, C5 `addGrant`, C6 `addGroupActor` plus the components' removals used only by inverse descriptions). */
 export interface ConfigRestoreWritePort {
   readonly fields: FieldRestoreWritePort; readonly permissions: PermissionSchemeWritePort; readonly roles: ProjectRoleWritePort;
-  /** Read-only snapshot store port and the installation's snapshot policy (maximum age, signature requirement, trusted fingerprints). A missing or invalid policy refuses every plan (SNAPSHOT_POLICY_INVALID). */
+  /** Read-only snapshot store port and the installation's snapshot policy (maximum age, trusted fingerprints, key history, environment; a valid trusted signature is always required). A missing or invalid policy refuses every plan (SNAPSHOT_POLICY_INVALID). */
   readonly snapshots: SnapshotStorePort; readonly snapshotPolicy: SnapshotPolicy;
 }
 /** The snapshot dataset each re-creating component depends on. A restore of an object needs its dataset COMPLETE: absence from a partial dataset proves nothing. */
@@ -37,8 +37,8 @@ const FIELD_ID = /^customfield_[0-9]{1,10}$/; const SNAP_ID = /^snap_[0-9a-f]{8,
 
 export const RESTORE_EFFECTS: readonly Effect[] = Object.freeze([
   { code: 'RE_CREATION_NOT_ROLLBACK', status: 'VERIFIED', source: 'DESIGN_R77_S3_RULE9', text: 'A restore re-creates only what the plan lists, from what was recorded. It is not a rollback of everything that changed since, and FirstTry never claims a faithful restore.' },
-  { code: 'SNAPSHOT_PROVENANCE_VERIFIED', status: 'VERIFIED', source: 'CODE', text: 'The named snapshot was loaded from the snapshot store and verified before this plan was made and again before execution: it belongs to this installation, hashes to the digest named here, is not older than the configured maximum age, holds no person data, and every dataset this restore depends on is COMPLETE; every object to re-create and its descriptor were recorded in it.' },
-  { code: 'SNAPSHOT_ORIGIN', status: 'UNKNOWN', source: null, text: 'The digest proves the stored snapshot is unchanged and was recorded for this installation. Who produced it is proven only when a signature verifies against a fingerprint obtained independently; the plan context states which case applies.' },
+  { code: 'SNAPSHOT_PROVENANCE_VERIFIED', status: 'VERIFIED', source: 'CODE', text: 'The named snapshot was loaded from the snapshot store and verified before this plan was made and again before execution: it belongs to this installation, application and environment, carries a valid signature of a trusted key that was in good standing when it was collected, hashes to the digest named here, is not older than the configured maximum age (default 24 hours; older ones need the separate historical-recovery workflow), holds no person data, every dataset this restore depends on is COMPLETE, and every object to re-create, its recorded dependencies and its stored descriptor payload (re-hashed against the sealed digest) were present.' },
+  { code: 'SNAPSHOT_ORIGIN', status: 'UNKNOWN', source: null, text: 'The signature proves the snapshot is unchanged since a holder of the trusted key signed it. It does not prove that the collection read Jira completely and correctly, or that the key was never misused before a revocation was recorded; the recorded key standing is part of this plan.' },
   { code: 'COMPONENT_EFFECTS_APPLY', status: 'VERIFIED', source: 'CODE', text: 'Every effect of the component capabilities (field restore, permission grant, project role actor) applies to its items; those lists are part of this acknowledgement.' },
   { code: 'INTERLEAVING_CHANGES', status: 'UNKNOWN', source: null, text: 'Changes made in Jira after the snapshot are not reconciled; a restored object may conflict with later configuration.' },
   { code: 'NOT_A_BACKUP', status: 'VERIFIED', source: null, text: 'FirstTry is not a backup product and holds no copy of the configuration beyond the descriptors in this plan.' },
@@ -75,14 +75,14 @@ const spec: CapabilitySpec<ConfigRestoreWritePort> = {
     return { ok: true, items, context: { snapshotId: cx.snapshotId, snapshotDigest: cx.snapshotDigest, digestVerifiedAgainstStore: false, kind: 'RECREATION_NOT_ROLLBACK' } };
   },
   async verifyContext(port, tenantId, nowMs, context, items) {
-    const cx = context as { snapshotId: string; snapshotDigest: string }; const scope = scopeDigestOf(tenantId); const byDataset = new Map<string, SnapshotObject[]>();
+    const cx = context as { snapshotId: string; snapshotDigest: string }; const scope = scopeDigestOf(tenantId); const byDataset = new Map<string, SnapshotRef[]>();
     for (const it of items) { const ds = RESTORE_DATASET_OF[asChange(it).component]; const list = byDataset.get(ds) ?? []; list.push({ ref: it.ref, descriptorDigest: descriptorDigestOf(scope, it.ref, asChange(it).inner) }); byDataset.set(ds, list); }
     const requirements: SnapshotRequirement[] = [...byDataset.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([datasetId, objects]) => ({ datasetId, objects }));
     const v = await loadAndVerifySnapshot(port.snapshots, { tenantId, snapshotId: cx.snapshotId, snapshotDigest: cx.snapshotDigest, nowMs, policy: port.snapshotPolicy, requirements });
     if ('code' in v) return v.detail === undefined ? { ok: false, code: v.code } : { ok: false, code: v.code, detail: v.detail };
     const e = v.evidence;
     return { ok: true, context: { snapshotId: cx.snapshotId, snapshotDigest: cx.snapshotDigest, digestVerifiedAgainstStore: true, kind: 'RECREATION_NOT_ROLLBACK',
-      snapshot: { collectedAtUtc: e.collectedAtUtc, runId: e.runId, signature: e.signature, objectsMatched: e.objectsMatched, coverage: Object.fromEntries(requirements.map((q) => [q.datasetId, e.coverage[q.datasetId]])) } } };
+      snapshot: { collectedAtUtc: e.collectedAtUtc, runId: e.runId, provenance: e.provenance, signature: e.signature, signerKeyId: e.signerKeyId, keyStanding: e.keyStanding, environment: e.environment, application: e.application, objectsMatched: e.objectsMatched, coverage: Object.fromEntries(requirements.map((q) => [q.datasetId, e.coverage[q.datasetId]])) } } };
   },
   async read(port, item): Promise<PortOutcome<TargetImage>> {
     const c = asChange(item);
