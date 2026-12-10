@@ -49,11 +49,11 @@ No price and no saving exists without OWNER_ENTERED input; with none, no REQUEST
 | Gadget panel: labelled, validates before calling, sends only what was typed, renders PARTIAL / NOT_PERMITTED and every error state, unsigned wording on download | `tests/domain/enterprise/finance/licenceReviewPanel.dom.test.ts` |
 | Three data classes separate in display, CSV and JSON | unit "three data classes" |
 | Output bounded (50 roles, cut disclosed) | 43 (test 5) |
-| No account identifier or group name returned | unit "carries no personal data", 43 (test 2) |
+| No account identifier or group name returned | unit test on returned identifiers (`licenceReview.test.ts`), 43 (test 2) |
 
 ## Matrix mapping (from `TRACEABILITY_MATRIX_R76.md` and `REQUIREMENTS_EXTENSION_X01_X23.md`; no ID invented)
 - XP08 User + licence optimisation: advanced within PARTIAL (seat counts per application role and inactive-state candidates, owner-priced, when the flag-gated datasets exist). Last activity and product access stay UNKNOWN.
-- XP09 Financial value / realised savings measurement: moves from NOT_STARTED to PARTIAL at most: a potential-cost model from an owner-entered price. REALISED savings measurement is NOT implemented and NOT claimed.
+- XP09 Financial value / realised savings measurement: PARTIAL. FEAT-FIN gave a potential-cost model from an owner-entered price; R77 WS4 adds the observed before/after change of two committed collections (see the XP09 section below). A VERIFIED or billed saving is still NOT implemented and NOT claimed.
 - Pain/competitor row P09 (licence cost from inactive users): addressed as a candidate list with stated limits. No competitor comparison is made.
 - Related read-only prerequisites already in the matrix: F04, G18 (counts). The generated traceability matrix status text was NOT edited by this change; the owner decides when XP08/XP09 status text changes.
 
@@ -64,3 +64,12 @@ No price and no saving exists without OWNER_ENTERED input; with none, no REQUEST
 - Licence data can be older than the account counts; the collection time is shown.
 - "Inactive" is the state Jira reports, not non-use. No claim of realised or verified saving is made anywhere.
 - No hosted, customer or production evidence exists. Hosted proof would be needed for real Jira application-role responses and real permission behaviour.
+
+## XP09 realised change between two committed collections (R77 WS4, additive)
+Status: IMPLEMENTED / BRANCH_PROVEN in the same synthetic harness. No hosted, customer or production proof. No new resolver key, scope, storage key or manifest change: it is an optional `compare` argument of `ft_getLicenceReview_v1` and `ft_exportLicenceReview_v1`.
+- Request: `compare: {beforeRunId, afterRunId}` (two different run ids from the `collections` list the review already returns: the newest committed, readable collections, at most 12) and, for a figure, `price` plus `assumeActiveHoldSeats: true`. Nothing is stored.
+- Measure: the change in ACTIVE Atlassian-type accounts as Jira reports them, `after - before`, from the stored account counts of the two runs (class OBSERVED_DELTA). It is not a count of billed seats; last activity is not read, so "inactive" is never "unused".
+- UNKNOWN (no delta, no figure, reasons named) when either end is not among the committed window, is not COMPLETE, does not reconcile, has a count outside the safe range, or when the second collection is not strictly later. Two unchanged collections are a measured 0, not UNKNOWN.
+- Figure: only with an owner-typed price AND the owner-stated assumption that each such account holds one billed seat; exact BigInt `reduction x price`, labelled `OBSERVED CHANGE, OWNER-PRICED, UNVERIFIED` (class OWNER_PRICED_DELTA_UNVERIFIED). An increase in accounts gives `0.00` and says so; a negative figure never exists. No price is built in.
+- Not claimed: attribution to any action, a verified or billed saving, offsetting joiners (only the net change is visible), cumulative savings over time, comparison with Atlassian billing.
+- Evidence: `tests/domain/enterprise/finance/realisedSavings.test.ts` (model, parsing, hostile counts, CSV), `tests/domain/enterprise/finance/licenceReviewCompare.dom.test.ts` (panel), `tests/runtime/acceptance/44_realised_savings_ws4.test.ts` (two real collections through the registry, accounts deactivated in the fake Jira between them, export hash and audit), `tests/ci/customer_visible_claims.test.ts` (financial wording).
