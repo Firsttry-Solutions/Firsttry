@@ -98,7 +98,7 @@ export const planHashOf = (body: PlanBody): string => sha256Hex(canonicalJson(bo
 const snapshotHashOf = (items: readonly PlanItem[]): string => sha256Hex(canonicalJson(items.map((i) => ({ fieldId: i.fieldId, nameDigest: i.nameDigest, preState: i.preState, assoc: i.associations.digest }))));
 const nameDigestOf = (scope: string, raw: string): string => sha256Hex(`ft-write-name:v1:${scope}\n${raw}`).slice(0, 32);
 /** Field names are configuration, but can carry a person's name or address: identifier-shaped text is replaced, the rest is bounded. */
-const safeName = (raw: string): string => { const t = String(raw ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120); return containsDirectIdentifier(t) ? '[REDACTED]' : t; };
+const safeName = (raw: string): string => { const t = Array.from(String(raw ?? ''), (ch) => { const c = ch.charCodeAt(0); return c <= 0x1f || c === 0x7f ? ' ' : ch; }).join('').trim().slice(0, 120); return containsDirectIdentifier(t) ? '[REDACTED]' : t; };
 const dayKeyOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 const utc = (ms: number): string => new Date(ms).toISOString();
 const clampPauseSec = (s: number | null): number => (s === null || !Number.isFinite(s) || s < 1 ? DEFAULT_PAUSE_SEC : Math.min(Math.floor(s), MAX_PAUSE_SEC));
@@ -185,7 +185,7 @@ const tampered = (r: ChangeRecord): boolean => planHashOf(r.plan) !== r.planHash
 export async function approveTrash(deps: WorkflowDeps, ctx: WriteContext, input: { readonly changeId: string; readonly planHash: string }): Promise<Result<{ readonly view: PlanView }>> {
   const g = await gate(deps, ctx, 'ft_writeTrashFieldApprove_v1', true); if (g) { if (ctx?.tenantId) await deniedAudit(deps, ctx, 'WRITE_TRASH_FIELD_APPROVE', 'wc_denied', g.code); return g; }
   const s = await load(deps, ctx, input?.changeId); if ('ok' in s) return s;
-  let cur = s; const r = cur.record;
+  const cur = s; const r = cur.record;
   if (tampered(r)) return refuse('PLAN_TAMPERED');
   if (r.state === 'APPROVED') return refuse('ALREADY_APPROVED');                       // replayed approval
   if (r.state !== 'PLANNED') return refuse('NOT_APPROVABLE', { detail: r.state });
