@@ -100,6 +100,14 @@
   {
    "file": "src/infra/enterprise/provisionedSigningSeed.ts",
    "reason": "a seed whose key cannot be derived has no usable fingerprint; the receipt key store then reports RECEIPT_KEY_UNAVAILABLE and the export is the explicit UNSIGNED format 6"
+  },
+  {
+   "file": "src/infra/enterprise/extendedDatasetCollector.ts",
+   "reason": "an unreadable response body is undefined, which every caller maps to a RESPONSE_SHAPE_UNEXPECTED, unreadable or counted-bad result and never to data"
+  },
+  {
+   "file": "src/infra/enterprise/workspaceEventsSource.ts",
+   "reason": "a malformed workspace segment makes the next link unusable (undefined): the page chain stops as unsafe-cursor and is reported, never followed"
   }
  ]
 }

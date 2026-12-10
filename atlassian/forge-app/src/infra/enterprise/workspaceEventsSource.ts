@@ -32,7 +32,10 @@ function nextCursor(b: { meta?: { next?: unknown } | null; links?: { next?: unkn
   if (l === undefined || l === null) return null;
   if (typeof l !== 'string' || l.length > 2048) return undefined;
   const mm = /^(?:https:\/\/api\.atlassian\.com)?(\/audit-log\/v1\/workspaces\/([^/?#]+)\/events)\?(.*)$/.exec(l); if (!mm) return undefined;
-  let ws: string; try { ws = decodeURIComponent(mm[2]); } catch { return undefined; }
+  let ws: string; try { ws = decodeURIComponent(mm[2]); } catch {
+    // AUDIT-ALLOW: a malformed workspace segment makes the next link unusable (undefined): the page chain stops as unsafe-cursor and is reported, never followed
+    return undefined;
+  }
   if (ws !== workspaceId) return undefined;
   const c = new URLSearchParams(mm[3]).get('cursor'); return isSafeCursor(c) ? c : undefined;
 }
