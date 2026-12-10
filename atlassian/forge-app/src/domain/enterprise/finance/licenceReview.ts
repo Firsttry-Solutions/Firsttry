@@ -8,6 +8,8 @@
 import type { ExtendedEntry, ExtendedResult } from '../inventory/extendedDatasets';
 import type { AccountCounts } from '../access/utilisation';
 import { reconcile } from '../access/utilisation';
+import type { RunPoint } from '../access/utilisation';
+import { buildRealisedSavings, parseCompare, REALISED_LABEL, type CompareRequest, type RealisedSavings } from './realisedSavings';
 import type { ReviewDisplay, ReviewRow, ReviewSection, RowState } from '../inventory/display';
 
 export const PERIODS = ['MONTH', 'YEAR'] as const;
@@ -27,15 +29,21 @@ export const INTEGRITY_UNPINNED = 'The content hash was computed by the app over
 export const MODEL_DISCLAIMER = 'This is arithmetic on the price you entered and counts stored from Jira. It is not a saving, not a quote, and not a statement of what Atlassian will bill. Plan tiers, discounts, product bundles, contract terms and whether any seat can actually be released are not known to FirstTry.';
 
 export interface PriceInput { readonly amountMinor: number; readonly currency: string; readonly period: Period }
-export interface PriceRequest { readonly price: PriceInput | null; readonly assumeInactiveHoldSeats: boolean }
+export interface PriceRequest { readonly price: PriceInput | null; readonly assumeInactiveHoldSeats: boolean; /** XP09: present only when the administrator asked to compare two committed collections. */ readonly compare?: CompareRequest; readonly assumeActiveHoldSeats?: true }
 export type ParsedRequest = { ok: true; value: PriceRequest } | { ok: false; reasons: string[] };
 
 /** Strict request parse. `price` is `{amount:'12.50', currency:'EUR', period:'MONTH'|'YEAR'}`; the amount is a decimal STRING (no float), at most 2 decimals, greater than 0. */
 export function parseLicenceRequest(p: Record<string, unknown>): ParsedRequest {
-  if (!Object.keys(p).every((k) => k === 'price' || k === 'assumeInactiveHoldSeats')) return { ok: false, reasons: ['REQUEST_UNKNOWN_FIELD'] };
+  if (!Object.keys(p).every((k) => k === 'price' || k === 'assumeInactiveHoldSeats' || k === 'compare' || k === 'assumeActiveHoldSeats')) return { ok: false, reasons: ['REQUEST_UNKNOWN_FIELD'] };
   if (p.assumeInactiveHoldSeats !== undefined && typeof p.assumeInactiveHoldSeats !== 'boolean') return { ok: false, reasons: ['ASSUMPTION_INVALID'] };
+  if (p.assumeActiveHoldSeats !== undefined && typeof p.assumeActiveHoldSeats !== 'boolean') return { ok: false, reasons: ['ASSUMPTION_INVALID'] };
   const assume = p.assumeInactiveHoldSeats === true;
-  if (p.price === undefined || p.price === null) return assume ? { ok: false, reasons: ['ASSUMPTION_NEEDS_PRICE'] } : { ok: true, value: { price: null, assumeInactiveHoldSeats: false } };
+  const activeAssume = p.assumeActiveHoldSeats === true;
+  let compare: CompareRequest | undefined;
+  if (p.compare !== undefined) { const c = parseCompare(p.compare); if ('reasons' in c) return { ok: false, reasons: c.reasons }; compare = c.value; }
+  if (activeAssume && compare === undefined) return { ok: false, reasons: ['ASSUMPTION_NEEDS_COMPARE'] };
+  const extra = { ...(compare ? { compare } : {}), ...(activeAssume ? { assumeActiveHoldSeats: true as const } : {}) };
+  if (p.price === undefined || p.price === null) return assume || activeAssume ? { ok: false, reasons: ['ASSUMPTION_NEEDS_PRICE'] } : { ok: true, value: { price: null, assumeInactiveHoldSeats: false, ...extra } };
   const o = p.price;
   if (typeof o !== 'object' || Array.isArray(o) || !Object.keys(o as object).every((k) => k === 'amount' || k === 'currency' || k === 'period')) return { ok: false, reasons: ['PRICE_INVALID'] };
   const { amount, currency, period } = o as Record<string, unknown>;
@@ -44,7 +52,7 @@ export function parseLicenceRequest(p: Record<string, unknown>): ParsedRequest {
   if (!Number.isSafeInteger(minor) || minor <= 0 || minor > MAX_PRICE_MINOR) return { ok: false, reasons: ['PRICE_AMOUNT_OUT_OF_RANGE'] };
   if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) return { ok: false, reasons: ['PRICE_CURRENCY_INVALID'] };
   if (typeof period !== 'string' || !(PERIODS as readonly string[]).includes(period)) return { ok: false, reasons: ['PRICE_PERIOD_INVALID'] };
-  return { ok: true, value: { price: { amountMinor: minor, currency, period: period as Period }, assumeInactiveHoldSeats: assume } };
+  return { ok: true, value: { price: { amountMinor: minor, currency, period: period as Period }, assumeInactiveHoldSeats: assume, ...extra } };
 }
 export const formatMinor = (m: number | bigint): string => { const b = BigInt(m); return `${b / 100n}.${String(b % 100n).padStart(2, '0')}`; };
 
@@ -56,6 +64,8 @@ export interface LicenceReviewInput {
   readonly licenceCollectedAtUtc?: string | null;
   readonly groupCounts: ExtendedResult | null;
   readonly request: PriceRequest;
+  /** Newest committed, readable collections (the existing utilisation series). Optional so older callers are unchanged. */
+  readonly series?: readonly RunPoint[];
 }
 export interface RoleRow { readonly key: string; readonly name: string; readonly usersCounted: number | null; readonly seats: number | null; readonly unlimited: boolean; readonly unassignedSeats: number | null; readonly overSeats: number | null }
 export interface Candidate { readonly id: 'UNASSIGNED_SEATS' | 'INACTIVE_STATE_ACCOUNTS'; readonly count: number | null; readonly countBasis: 'EXACT' | 'LOWER_BOUND' | 'UNKNOWN'; readonly includedInRange: boolean; readonly why: string }
@@ -70,6 +80,10 @@ export interface LicenceReviewModel {
   readonly dataClasses: typeof DATA_CLASSES
   readonly assumptions: readonly string[]
   readonly range: Range | null
+  /** The collections an administrator can pick for a comparison (ids and times only), newest last. */
+  readonly collections?: readonly { readonly runId: string; readonly collectedAtUtc: string; readonly coverage: 'COMPLETE' | 'PARTIAL' | 'UNKNOWN' }[]
+  /** XP09: present only when a comparison was requested. */
+  readonly realised?: RealisedSavings
   readonly unknown: readonly { readonly datum: string; readonly reason: string }[]
 }
 
@@ -128,7 +142,10 @@ export function buildLicenceReview(i: LicenceReviewInput): LicenceReviewModel {
     const total = blockers.length > 0 ? null : inc.reduce((s, c) => s + (c.count ?? 0), 0);
     range = { from: '0.00', to: total === null ? null : formatMinor(BigInt(total) * BigInt(p.amountMinor)), toReason, currency: p.currency, period: p.period, label: POTENTIAL_LABEL };
   }
-  return { accounts, licence: lic, groups, candidates, priceEntered: p !== null, ownerEntered: { price: p ? { amount: formatMinor(p.amountMinor), currency: p.currency, period: p.period } : null, assumeInactiveHoldSeats: i.request.assumeInactiveHoldSeats }, dataClasses: DATA_CLASSES, assumptions, range, unknown: FIXED_UNKNOWN };
+  const series = i.series ?? [];
+  return { accounts, licence: lic, groups, candidates, priceEntered: p !== null, ownerEntered: { price: p ? { amount: formatMinor(p.amountMinor), currency: p.currency, period: p.period } : null, assumeInactiveHoldSeats: i.request.assumeInactiveHoldSeats }, dataClasses: DATA_CLASSES, assumptions, range, unknown: FIXED_UNKNOWN,
+    ...(i.series ? { collections: series.map((x) => ({ runId: x.runId, collectedAtUtc: x.collectedAtUtc, coverage: x.state })) } : {}),
+    ...(i.request.compare ? { realised: buildRealisedSavings(series, i.request.compare, p, i.request.assumeActiveHoldSeats === true) } : {}) };
 }
 
 // ---- display (server-built; the gadget only renders) ----
@@ -159,8 +176,18 @@ export function licenceReviewDisplay(m: LicenceReviewModel): ReviewDisplay {
     ? [row('NOT_AVAILABLE', 'Price per seat: not entered', `${PRICE_NOT_ENTERED} ${DATA_CLASSES.OWNER_ENTERED}`)]
     : [row('UNKNOWN', `Price per seat you entered: ${m.ownerEntered.price.amount} ${m.ownerEntered.price.currency} per ${m.ownerEntered.price.period.toLowerCase()}`, `${DATA_CLASSES.OWNER_ENTERED}`),
        row('UNKNOWN', `Seats held by inactive-state accounts: ${m.ownerEntered.assumeInactiveHoldSeats ? 'assumed by you' : 'not assumed'}`, 'FirstTry cannot confirm this either way.')] };
+  const rs = m.realised;
+  const colls: ReviewRow[] = (m.collections ?? []).length === 0 ? [] : [row('OBSERVED', `Committed collections you can compare: ${(m.collections ?? []).length}`, (m.collections ?? []).map((c) => `${c.runId} at ${c.collectedAtUtc} (${c.coverage})`).join('; '))];
+  const real: ReviewSection | null = rs ? { heading: `Change between two collections (${REALISED_LABEL}) [OBSERVED_DELTA / OWNER_PRICED_DELTA_UNVERIFIED]`, rows: [
+    row(rs.before.found ? 'OBSERVED' : 'UNKNOWN', `Before: ${rs.before.runId}`, rs.before.found ? `Collected ${rs.before.collectedAtUtc}; coverage ${rs.before.coverage}; counts ${rs.before.reconciles ? 'reconcile' : 'do not reconcile'}.` : 'Not among the newest committed collections.'),
+    row(rs.after.found ? 'OBSERVED' : 'UNKNOWN', `After: ${rs.after.runId}`, rs.after.found ? `Collected ${rs.after.collectedAtUtc}; coverage ${rs.after.coverage}; counts ${rs.after.reconciles ? 'reconcile' : 'do not reconcile'}.` : 'Not among the newest committed collections.'),
+    ...(rs.delta === null ? [row('UNKNOWN', 'Change: UNKNOWN', `No change is stated because ${rs.unknownReasons.join(', ')}. A comparison needs two committed, COMPLETE, reconciling collections with the second strictly later.`)]
+      : [row('OBSERVED', `Active Atlassian-type accounts: ${rs.delta.activeAtlassian >= 0 ? '+' : ''}${rs.delta.activeAtlassian}`, `Total active accounts ${rs.delta.active >= 0 ? '+' : ''}${rs.delta.active}; inactive-state accounts ${rs.delta.inactiveState >= 0 ? '+' : ''}${rs.delta.inactiveState}; total accounts ${rs.delta.total >= 0 ? '+' : ''}${rs.delta.total}. Inactive-state means the state Jira reports, not that the person stopped using Jira.`)]),
+    rs.figure ? row('ATTENTION', `${REALISED_LABEL}: ${rs.figure.amount} ${rs.figure.currency} per ${rs.figure.period.toLowerCase()}`, `${rs.figure.basis} Not a verified saving and not an Atlassian billing figure.`)
+      : row('NOT_AVAILABLE', 'No currency figure', rs.figureReason === 'PRICE_NOT_ENTERED' ? PRICE_NOT_ENTERED : rs.figureReason === 'SEAT_ASSUMPTION_NOT_STATED' ? 'You entered a price but did not state that each active Atlassian-type account holds one billed seat, so no figure is shown.' : 'The change is UNKNOWN, so no figure is shown.'),
+    ...rs.limits.map((t, n) => row('UNKNOWN', `Limit ${n + 1}`, t))] } : null;
   const unk: ReviewSection = { heading: 'Not read', rows: m.unknown.map((u) => row('UNKNOWN', u.datum, u.reason)) };
-  return { id: 'licencereview', title: 'Licence and seat review', statement: 'Three kinds of data are kept apart: OWNER_ENTERED (what you typed), OBSERVED (counts read from Jira and already stored) and POTENTIAL_UNVERIFIED (arithmetic on both; not a saving). Nothing is collected or changed, no account is named, and no figure here is a verified saving.', sections: [own, acc, lic, grp, cand, cost, unk] };
+  return { id: 'licencereview', title: 'Licence and seat review', statement: 'Three kinds of data are kept apart: OWNER_ENTERED (what you typed), OBSERVED (counts read from Jira and already stored) and POTENTIAL_UNVERIFIED (arithmetic on both; not a saving). Nothing is collected or changed, no account is named, and no figure here is a verified saving.', sections: [own, acc, ...(colls.length ? [{ heading: 'Committed collections [OBSERVED]', rows: colls }] : []), lic, grp, cand, cost, ...(real ? [real] : []), unk] };
 }
 
 // ---- CSV (RFC 4180; spreadsheet formula characters neutralised) ----
@@ -176,6 +203,7 @@ export function licenceReviewCsv(m: LicenceReviewModel, contentHash: string): st
   rows.push(['NOTICE', 'figures', m.range ? POTENTIAL_LABEL : 'NO_PRICE_ENTERED', null, m.range ? MODEL_DISCLAIMER : PRICE_NOT_ENTERED]);
   rows.push(['NOTICE', 'integrity', 'UNPINNED_HASH', contentHash, INTEGRITY_UNPINNED]);
   if (m.ownerEntered.price) rows.push(['REQUEST', 'price_per_seat', 'OWNER_ENTERED', m.ownerEntered.price.amount, `${m.ownerEntered.price.currency} per ${m.ownerEntered.price.period.toLowerCase()}; typed by the administrator, not read from Jira or Atlassian`], ['REQUEST', 'assume_inactive_hold_seats', 'OWNER_ENTERED', m.ownerEntered.assumeInactiveHoldSeats ? 'true' : 'false', 'stated by the administrator; FirstTry cannot confirm it']);
+  if (m.realised && m.ownerEntered.price) rows.push(['REQUEST', 'assume_active_hold_seats', 'OWNER_ENTERED', m.realised.assumedActiveHoldSeats ? 'true' : 'false', 'stated by the administrator for the comparison; FirstTry cannot confirm it']);
   if (m.accounts.counts) { const c = m.accounts.counts; rows.push(['ACCOUNTS', 'total', m.accounts.state, c.total, `collection ${m.accounts.runId}`], ['ACCOUNTS', 'active', m.accounts.state, c.active, ''], ['ACCOUNTS', 'inactive_state', m.accounts.state, c.inactive, 'state reported by Jira, not unused'], ['ACCOUNTS', 'atlassian_inactive_state', m.accounts.state, m.candidates.find((x) => x.id === 'INACTIVE_STATE_ACCOUNTS')?.count ?? null, '']); }
   else rows.push(['ACCOUNTS', 'total', 'NOT_AVAILABLE', null, 'no committed collection']);
   rows.push(['LICENCE', 'coverage', m.licence.state, null, COV_TEXT[m.licence.state]]);
@@ -183,7 +211,16 @@ export function licenceReviewCsv(m: LicenceReviewModel, contentHash: string): st
   rows.push(['GROUPS', 'member_counts', m.groups.state, m.groups.groupsRead, m.groups.zeroMember === null ? COV_TEXT[m.groups.state] : `${m.groups.zeroMember} with no members`]);
   for (const c of m.candidates) rows.push(['CANDIDATE', c.id, c.countBasis, c.count, c.why]);
   if (m.range) rows.push(['COST_MODEL', `${m.range.currency}_per_${m.range.period.toLowerCase()}_from`, POTENTIAL_LABEL, m.range.from, 'nothing is verified'], ['COST_MODEL', `${m.range.currency}_per_${m.range.period.toLowerCase()}_to`, m.range.to === null ? 'UNKNOWN' : POTENTIAL_LABEL, m.range.to, m.range.toReason ?? 'price entered by the administrator times included candidates'], ...m.assumptions.map((t, n): Array<string | number | null> => ['ASSUMPTION', String(n + 1), 'STATED', null, t]));
+  if (m.realised) {
+    const r = m.realised, d = r.delta;
+    rows.push(['REALISED', 'before_run', r.before.found ? r.before.coverage : 'NOT_FOUND', r.before.runId, r.before.collectedAtUtc ?? 'not among the newest committed collections'], ['REALISED', 'after_run', r.after.found ? r.after.coverage : 'NOT_FOUND', r.after.runId, r.after.collectedAtUtc ?? 'not among the newest committed collections']);
+    if (d === null) rows.push(['REALISED', 'change', 'UNKNOWN', null, r.unknownReasons.join('; ')]);
+    else { const dir = (n: number): string => (n < 0 ? 'DECREASE' : n > 0 ? 'INCREASE' : 'NO_CHANGE'); // magnitude plus a word: a signed cell would be neutralised as a formula character
+      rows.push(['REALISED', 'active_atlassian_change_abs', 'OBSERVED_DELTA', Math.abs(d.activeAtlassian), `${dir(d.activeAtlassian)} after minus before; account state reported by Jira, not billed seats`], ['REALISED', 'active_change_abs', 'OBSERVED_DELTA', Math.abs(d.active), dir(d.active)], ['REALISED', 'inactive_state_change_abs', 'OBSERVED_DELTA', Math.abs(d.inactiveState), `${dir(d.inactiveState)}; state reported by Jira, not unused`], ['REALISED', 'total_change_abs', 'OBSERVED_DELTA', Math.abs(d.total), dir(d.total)]); }
+    rows.push(r.figure ? ['REALISED_FIGURE', `${r.figure.currency}_per_${r.figure.period.toLowerCase()}`, REALISED_LABEL, r.figure.amount, r.figure.basis] : ['REALISED_FIGURE', 'currency_figure', 'NOT_AVAILABLE', null, r.figureReason ?? '']);
+    for (const t of r.limits) rows.push(['REALISED_LIMIT', 'limit', 'UNKNOWN', null, t]);
+  }
   for (const u of m.unknown) rows.push(['NOT_READ', u.datum, 'UNKNOWN', null, u.reason]);
-  const CLS: Readonly<Record<string, string>> = { NOTICE: 'NOTICE', ACCOUNTS: 'OBSERVED', LICENCE: 'OBSERVED', ROLE: 'OBSERVED', GROUPS: 'OBSERVED', CANDIDATE: 'OBSERVED', REQUEST: 'OWNER_ENTERED', COST_MODEL: 'POTENTIAL_UNVERIFIED', ASSUMPTION: 'POTENTIAL_UNVERIFIED', NOT_READ: 'NOT_READ' };
+  const CLS: Readonly<Record<string, string>> = { NOTICE: 'NOTICE', ACCOUNTS: 'OBSERVED', LICENCE: 'OBSERVED', ROLE: 'OBSERVED', GROUPS: 'OBSERVED', CANDIDATE: 'OBSERVED', REQUEST: 'OWNER_ENTERED', REALISED: 'OBSERVED_DELTA', REALISED_FIGURE: 'OWNER_PRICED_DELTA_UNVERIFIED', REALISED_LIMIT: 'NOTICE', COST_MODEL: 'POTENTIAL_UNVERIFIED', ASSUMPTION: 'POTENTIAL_UNVERIFIED', NOT_READ: 'NOT_READ' };
   return rows.map((r, n) => (n === 0 ? r : [...r, CLS[String(r[0])] ?? 'NOTICE']).map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

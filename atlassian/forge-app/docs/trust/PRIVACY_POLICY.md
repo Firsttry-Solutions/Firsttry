@@ -2,7 +2,7 @@
 
 **Version**: 4.4.2  
 **Owner**: FirstTry  
-**Last Updated**: 2026-11-30  
+**Last Updated**: 2026-12-10  
 **Review Cycle**: On change  
 **Doc ID**: FT-TRUST-004  
 
@@ -22,7 +22,7 @@ Jira user data can include account IDs, display names and email addresses. In ve
 
 ## Retention and deletion
 
-The app does not provide a customer-facing function to delete stored data. Data in Forge hosted storage persists until it is deleted by the app or removed under Atlassian's documented lifecycle; see the Uninstall and Data Handling page. No retention period is stated here.
+From version 3.0.0 an administrator can start a staged deletion of the evidence the app stores. That version did not remove some legacy storage families, so the deletion does not remove everything the app has stored; the deletion receipt lists what remains. A corrected function exists in development builds only and is not part of any released version. Versions before 3.0.0 have no such function. Data in Forge hosted storage persists until it is deleted by the app or removed under Atlassian's documented lifecycle; see the Uninstall and Data Handling page. No retention period is stated here.
 
 ## Contact
 

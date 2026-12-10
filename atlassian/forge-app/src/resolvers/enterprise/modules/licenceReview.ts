@@ -1,8 +1,9 @@
 /**
  * licenceReviewModule (R77 FEAT-FIN; XP08 candidates, XP09 financial value). Administrator-only READS of already stored evidence: no Jira call, no collection, no write, no new scope, no new storage key, no account identifier.
  *
- *  ft_getLicenceReview_v1     ADMIN VIEW_EVIDENCE   {} | {price:{amount:'12.50',currency:'EUR',period:'MONTH'|'YEAR'} [,assumeInactiveHoldSeats:boolean]}   account counts, seats by application role and group member counts (when the flag-gated
+ *  ft_getLicenceReview_v1     ADMIN VIEW_EVIDENCE   {} | {price:{amount:'12.50',currency:'EUR',period:'MONTH'|'YEAR'} [,assumeInactiveHoldSeats:boolean] [,compare:{beforeRunId,afterRunId} [,assumeActiveHoldSeats:boolean]]}   account counts, seats by application role and group member counts (when the flag-gated
  *                             collection stored them), review candidates and, ONLY when the administrator entered a price, a POTENTIAL, UNVERIFIED range with its assumptions. Nothing is stored, including the price.
+ *                             XP09: with `compare` it also returns `realised`, the before/after DELTA of two committed collections' stored account counts (UNKNOWN unless both are COMPLETE and reconcile); a currency figure only with an entered price AND the stated seat assumption.
  *  ft_exportLicenceReview_v1  ADMIN EXPORT_EVIDENCE {format:'JSON'|'CSV', ...the same arguments}   hash-bound document (JSON) or CSV of the same view. UNSIGNED: the hash proves internal consistency only.
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
@@ -37,7 +38,7 @@ export function createLicenceReviewModule(): EnterpriseResolverModule {
     const flag = flagOf(c);
     const lic = flag ? await storedOf(c, 'licence') : null, grp = flag ? await storedOf(c, 'groupMemberCounts') : null;
     return buildLicenceReview({ accounts: last ? { runId: last.runId, collectedAtUtc: last.collectedAtUtc, state: last.state, counts: last.counts } : null, flagEnabled: flag,
-      licence: lic?.result ?? null, licenceCollectedAtUtc: lic?.collectedAtUtc ?? null, groupCounts: grp?.result ?? null, request });
+      licence: lic?.result ?? null, licenceCollectedAtUtc: lic?.collectedAtUtc ?? null, groupCounts: grp?.result ?? null, request, series: u.series });
   };
 
   const review: EnterpriseHandler = async (request, call) => {
@@ -55,7 +56,7 @@ export function createLicenceReviewModule(): EnterpriseResolverModule {
     if (m.accounts.counts === null && m.licence.state !== 'COMPLETE' && m.licence.state !== 'PARTIAL') return bad(call, 'NOTHING_TO_EXPORT', ['NO_EVIDENCE']);
     const pr = p.value.price;
     const body = { schema: 'ft.licence-review-export@1', generatedAtUtc: at(call), integrity: { hash: 'SHA-256', canonicalisation: 'JSON, object keys sorted, no whitespace', anchored: false, signed: false, statement: INTEGRITY_UNPINNED },
-      request: { price: pr === null ? null : { amount: formatMinor(pr.amountMinor), currency: pr.currency, period: pr.period }, assumeInactiveHoldSeats: p.value.assumeInactiveHoldSeats }, result: m };
+      request: { price: pr === null ? null : { amount: formatMinor(pr.amountMinor), currency: pr.currency, period: pr.period }, assumeInactiveHoldSeats: p.value.assumeInactiveHoldSeats, ...(p.value.compare ? { compare: p.value.compare, assumeActiveHoldSeats: p.value.assumeActiveHoldSeats === true } : {}) }, result: m };
     const contentHash = sha256Hex(canonicalJson(body));
     const occurredAtUtc = at(call); const eventId = sha256Hex(canonicalJson({ kind: 'LICENCE_REVIEW_EXPORTED', occurredAtUtc, format, contentHash })).slice(0, 32);
     emit({ eventId, occurredAtUtc, kind: 'LICENCE_REVIEW_EXPORTED', actor: NO_ACTOR, capability: 'EXPORT_EVIDENCE', outcome: 'ALLOWED', subjectRef: contentHash.slice(0, 16), evidenceContentHash: null, reasonCode: 'EXPORTED' });

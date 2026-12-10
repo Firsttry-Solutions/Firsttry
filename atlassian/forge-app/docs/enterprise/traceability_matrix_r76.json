@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "52958cf2b1608dc6d40b28a7032cc9fc9e31f54c",
+  "asOfSha": "8f91890f7cd85d453db3d3cc7f4dd5d59e123d37",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -224,9 +224,9 @@
       "CANDIDATE_REACHABLE": 92,
       "IMPLEMENTED_UNREACHABLE": 6,
       "DEFAULT_OFF": 33,
-      "DESIGN_ONLY": 3,
+      "DESIGN_ONLY": 4,
       "PLANNED": 3,
-      "NOT_STARTED": 11,
+      "NOT_STARTED": 10,
       "NOT_A_CUSTOMER_FEATURE": 35
     },
     "byMaturityDimension": {
@@ -640,10 +640,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 241,
+      "srcDomainFiles": 242,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 517,
+    "bundleSize": 518,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -914,8 +914,9 @@
       "derivedStates": {
         "CANDIDATE_REACHABLE": 4,
         "DEFAULT_OFF": 1,
+        "DESIGN_ONLY": 1,
         "NOT_A_CUSTOMER_FEATURE": 18,
-        "NOT_STARTED": 2
+        "NOT_STARTED": 1
       }
     }
   ],
@@ -10491,8 +10492,8 @@
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "None.",
-      "remainingWork": "None.",
+      "knownLimitations": "Not independent tamper evidence: the chain is an app-computed SHA-256 integrity chain in the same Forge storage as the data, unsigned, with no external anchor (docs/trust/CLAIMS_REGISTER.md C007).",
+      "remainingWork": "Not independent tamper evidence: the chain is an app-computed SHA-256 integrity chain in the same Forge storage as the data, unsigned, with no external anchor (docs/trust/CLAIMS_REGISTER.md C007).",
       "commercialRelevance": "FREE_FLOOR",
       "maturityLabel": "LOCALLY_REACHABLE"
     },
@@ -10795,8 +10796,8 @@
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "Hosted delete-all not run (checklist area deletion).",
-      "remainingWork": "Hosted delete-all not run (checklist area deletion).",
+      "knownLimitations": "3.0.0 omitted 13 legacy plain-KVS families (could report DELETED while records remained); the corrected tool (`src/domain/enterprise/legacyStorageFamilies.ts`) is on the integration tree only, not released (C009). Hosted delete-all not run (checklist area deletion).",
+      "remainingWork": "3.0.0 omitted 13 legacy plain-KVS families (could report DELETED while records remained); the corrected tool (`src/domain/enterprise/legacyStorageFamilies.ts`) is on the integration tree only, not released (C009). Hosted delete-all not run (checklist area deletion).",
       "commercialRelevance": "FREE_FLOOR",
       "maturityLabel": "PRODUCTION_DEPLOYED"
     },
@@ -12240,8 +12241,8 @@
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "In-app strings are gated; trust documents and the Marketplace listing are not reconciled with the new code (legal review, public sites untouched).",
-      "remainingWork": "In-app strings are gated; trust documents and the Marketplace listing are not reconciled with the new code (legal review, public sites untouched).",
+      "knownLimitations": "In-app strings are gated, now including the financial and licence review surfaces and their financial wording (R77 WS4); trust documents and the Marketplace listing are not reconciled with the new code (legal review, public sites untouched).",
+      "remainingWork": "In-app strings are gated, now including the financial and licence review surfaces and their financial wording (R77 WS4); trust documents and the Marketplace listing are not reconciled with the new code (legal review, public sites untouched).",
       "commercialRelevance": "N/A (process or gate)",
       "maturityLabel": "NOT_IMPLEMENTED"
     },
@@ -14636,7 +14637,9 @@
         "PRODUCTION_DEPLOYED": false,
         "CUSTOMER_VALIDATED": false
       },
-      "implementation": [],
+      "implementation": [
+        "docs/enterprise/BILLING_DECISION_RECORD_L07.md"
+      ],
       "implInShippedBundle": "n/a",
       "docs": [],
       "entryPoint": "none",
@@ -14649,14 +14652,15 @@
         "role": "n/a"
       },
       "localEvidence": [
+        "tests/ci/billing_decision_record_l07.test.ts",
         "tests/ci/runtime_url_allowlist.test.ts",
         "tests/domain/enterprise/assurance/licensing.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "No external billing or egress exists; the decision record is not written.",
-      "remainingWork": "No external billing or egress exists; the decision record is not written.",
+      "knownLimitations": "No external billing or egress exists; the decision record is written (R77 WS4) and guarded by a test; it is not an owner sign-off, and enabling `licensing` in the manifest and the edition mapping stay undecided.",
+      "remainingWork": "No external billing or egress exists; the decision record is written (R77 WS4) and guarded by a test; it is not an owner sign-off, and enabling `licensing` in the manifest and the edition mapping stay undecided.",
       "commercialRelevance": "N/A (process or gate)",
       "maturityLabel": "NOT_IMPLEMENTED"
     },
@@ -15182,7 +15186,7 @@
       "state": "NOT_STARTED",
       "stateReason": "Unwired legacy entitlement model is not reconciled; no work done.",
       "gates": [],
-      "status139": "NOT_STARTED",
+      "status139": "PARTIAL",
       "r64Status": "NOT STARTED",
       "productionDeployed": false,
       "productionTreeCheck": {
@@ -15216,12 +15220,15 @@
         "attribution": [],
         "role": "n/a"
       },
-      "localEvidence": [],
+      "localEvidence": [
+        "tests/ci/entitlement_model_reconciliation_r77.test.ts",
+        "tests/ci/entitlement_no_second_model_l16.test.ts"
+      ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "Unwired legacy entitlement model not reconciled.",
-      "remainingWork": "Unwired legacy entitlement model not reconciled.",
+      "knownLimitations": "Reconciled on this branch (R77 A12, WS4): the legacy model is one documented retention-only adapter resolving every tenant to baseline, and the import graph proves it is unreachable from any gating path. Not done: the dev/forge-licensing Advanced-edition mapping (other lineage) and the final edition-to-tier mapping (billing question B2).",
+      "remainingWork": "Reconciled on this branch (R77 A12, WS4): the legacy model is one documented retention-only adapter resolving every tenant to baseline, and the import graph proves it is unreachable from any gating path. Not done: the dev/forge-licensing Advanced-edition mapping (other lineage) and the final edition-to-tier mapping (billing question B2).",
       "commercialRelevance": "N/A",
       "maturityLabel": "NOT_IMPLEMENTED"
     },
@@ -15602,10 +15609,10 @@
         "P09"
       ],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
-      "state": "NOT_STARTED",
-      "stateReason": "No implementation and no entry point.",
+      "state": "DESIGN_ONLY",
+      "stateReason": "Code or design exists but no declared entry point resolves.",
       "gates": [],
-      "status139": "NOT_STARTED",
+      "status139": "PARTIAL",
       "r64Status": null,
       "productionDeployed": false,
       "productionTreeCheck": {
@@ -15641,7 +15648,7 @@
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "NOT_STARTED: savings are reported as UNKNOWN (licence seats and price are not read; NEEDS_NEW_SCOPE)",
+      "knownLimitations": "PARTIAL: LOCAL_PROVEN before/after DELTA of two committed collections' stored account counts (`ft_getLicenceReview_v1` with `compare`; `src/domain/enterprise/finance/realisedSavings.ts`; tests `tests/domain/enterprise/finance/realisedSavings.test.ts`, `test...",
       "remainingWork": "See the status text; hosted evaluation outstanding for every XP row.",
       "commercialRelevance": "PREMIUM_CANDIDATE (proposed)",
       "maturityLabel": "NOT_IMPLEMENTED"

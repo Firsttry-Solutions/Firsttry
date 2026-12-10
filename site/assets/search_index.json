@@ -24,7 +24,7 @@
       "Assurance",
       "Reporting a problem"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-001 --- Last reviewed 2026-11-30 against the app code and Atlassian's developer documentation (page dates are given be"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-10 Review Cycle : On change Doc ID : FT-TRUST-001 --- Last reviewed 2026-11-30 against the app code and Atlassian's developer documentation (page dates are given be"
   },
   {
     "title": "Security Contact",
@@ -57,7 +57,7 @@
       "Retention and deletion",
       "Contact"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-004 --- This page states what personal data the app handles. It is a factual description, not a contract and not a leg"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-10 Review Cycle : On change Doc ID : FT-TRUST-004 --- This page states what personal data the app handles. It is a factual description, not a contract and not a leg"
   },
   {
     "title": "Subprocessors",
@@ -140,7 +140,7 @@
       "Dependency on Atlassian",
       "Customer responsibilities"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-013 --- Last reviewed 2026-11-30 against the app code. - It gives a Jira administrator records and exports that the ad"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-10 Review Cycle : On change Doc ID : FT-TRUST-013 --- Last reviewed 2026-11-30 against the app code. - It gives a Jira administrator records and exports that the ad"
   },
   {
     "title": "Claims Register",
@@ -148,7 +148,7 @@
     "doc_id": "FT-TRUST-014",
     "group": "Trust Center",
     "headings": [],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-014 --- This register lists selected statements made on this site, each with its proof. It is not a complete list of t"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-10 Review Cycle : On change Doc ID : FT-TRUST-014 --- This register lists selected statements made on this site, each with its proof. It is not a complete list of t"
   },
   {
     "title": "Uninstall and Data Handling",
@@ -161,7 +161,7 @@
       "Uninstall",
       "Exports"
     ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-015 --- Last reviewed 2026-11-30. The app stores its records in its own Forge hosted storage on your Jira site. Atlass"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-10 Review Cycle : On change Doc ID : FT-TRUST-015 --- Last reviewed 2026-11-30. The app stores its records in its own Forge hosted storage on your Jira site. Atlass"
   },
   {
     "title": "Export",
@@ -169,7 +169,7 @@
     "doc_id": "FT-TRUST-016",
     "group": "Trust Center",
     "headings": [],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-TRUST-016 --- An administrator can export what the app holds. What is exported depends on the installed version. - Some vers"
+    "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-10 Review Cycle : On change Doc ID : FT-TRUST-016 --- An administrator can export what the app holds. What is exported depends on the installed version. - Some vers"
   },
   {
     "title": "Ledger and Integrity Specification (withdrawn)",
