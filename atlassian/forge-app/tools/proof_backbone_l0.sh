@@ -12,14 +12,14 @@ echo "================================"
 
 echo ""
 echo "Step 1: Running test suite..."
-# CI de-duplication (R77 CI runtime). CI runs the identical `npm test` immediately before this gate, in strict mode (FT_REQUIRE_DIST=1, which only turns skips into failures), and records the
-# commit it passed on in the file named by FT_L0_SUITE_MARKER. The suite is skipped HERE only when ALL hold: the marker file exists, it names exactly the current HEAD, and the working tree is
-# clean (so the tree that passed is byte-for-byte the tree being gated). Anything else (marker unset, missing, stale, dirty tree) runs the full suite, as before. Local runs never set the marker.
+# CI de-duplication (R77 CI runtime). The strict CI "Run tests" step records a marker (tools/ci/suite_reuse.mjs) after the identical `npm test` passes in THIS job. The suite is skipped HERE only if
+# `suite_reuse.mjs check` accepts: same run id/attempt/job/workspace, marker under RUNNER_TEMP, and source tree, lockfiles, installed tree, node/npm, generated files, dist and strict configuration all
+# equal to what the suite ran against. A matching commit alone authorises nothing. On any rejection (marker unset, missing, stale, any dimension changed) the full suite runs, exactly as before.
 SUITE_MARKER="${FT_L0_SUITE_MARKER:-}"
-if [ -n "$SUITE_MARKER" ] && [ -f "$SUITE_MARKER" ] \
-   && [ "$(cat "$SUITE_MARKER")" = "$(git rev-parse HEAD)" ] && [ -z "$(git status --porcelain)" ]; then
-  echo "[L0_SUITE_REUSE] full suite already passed on this exact commit and clean tree ($(git rev-parse HEAD)) in the strict CI test step; not re-running it"
+if [ -n "$SUITE_MARKER" ] && node tools/ci/suite_reuse.mjs check "$SUITE_MARKER"; then
+  echo "[L0_SUITE_REUSE] identical strict full-suite pass from this job accepted; not re-running it"
 else
+  [ -z "$SUITE_MARKER" ] || echo "[L0_SUITE_REUSE] not reused; running the full suite"
   npm test
 fi
 
