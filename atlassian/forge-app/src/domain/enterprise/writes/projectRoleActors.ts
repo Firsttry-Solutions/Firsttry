@@ -26,7 +26,7 @@ export const ROLE_EFFECTS: readonly Effect[] = Object.freeze([
   { code: 'DEPENDENT_SCHEMES', status: 'UNKNOWN', source: null, text: 'Which schemes, workflow conditions, automation rules and filters reference the role is not read; their behaviour may change.' },
   { code: 'NOT_A_BACKUP', status: 'VERIFIED', source: null, text: 'FirstTry holds no copy of the role membership. The inverse is the exact group actor recorded in the plan, run as a new governed plan.' },
 ] as const);
-const KEY = /^[A-Z][A-Z0-9_]{1,9}$/; const ID = /^[0-9]{1,10}$/; const GROUP = /^[A-Za-z0-9 _.:\-]{1,100}$/; const PERSON_KEYS = ['accountId', 'user', 'userId', 'users', 'email', 'actorUsers'];
+const KEY = /^[A-Z][A-Z0-9_]{1,9}$/; const ID = /^[0-9]{1,10}$/; const GROUP = /^[A-Za-z0-9 _.:-]{1,100}$/; const PERSON_KEYS = ['accountId', 'user', 'userId', 'users', 'email', 'actorUsers'];
 export function normaliseRoleItem(raw: unknown): { ok: true; item: TargetItem } | { ok: false; code: string } {
   if (!isPlainObject(raw)) return { ok: false, code: 'ITEM_INVALID' };
   if (Object.keys(raw).some((k) => PERSON_KEYS.includes(k))) return { ok: false, code: 'PERSON_ACTOR_REFUSED' };

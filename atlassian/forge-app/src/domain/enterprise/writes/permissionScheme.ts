@@ -35,7 +35,7 @@ export const PERMISSION_EFFECTS: readonly Effect[] = Object.freeze([
   { code: 'NOT_A_BACKUP', status: 'VERIFIED', source: null, text: 'FirstTry holds no copy of the scheme. The inverse is the exact grant recorded in the plan, run as a new governed plan.' },
 ] as const);
 
-const SCHEME_ID = /^[0-9]{1,10}$/; const PERMISSION = /^[A-Z][A-Z0-9_]{1,63}$/; const PARAM = /^[A-Za-z0-9 _.:\-]{1,100}$/;
+const SCHEME_ID = /^[0-9]{1,10}$/; const PERMISSION = /^[A-Z][A-Z0-9_]{1,63}$/; const PARAM = /^[A-Za-z0-9 _.:-]{1,100}$/;
 export function normalisePermissionItem(raw: unknown): { ok: true; item: TargetItem } | { ok: false; code: string } {
   if (!isPlainObject(raw) || !hasOnlyKeys(raw, ['op', 'schemeId', 'permission', 'holder'])) return { ok: false, code: 'ITEM_INVALID' };
   const { op, schemeId, permission, holder } = raw;
