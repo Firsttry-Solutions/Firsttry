@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-22 elements. Classification: MCB 12, NON_BLOCKING 10.
+24 elements. Classification: MCB 14, NON_BLOCKING 10.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -50,6 +50,8 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-20 | Deletion receipt (R76): counts-only, content-hashed record of what a deletion or erasure did | NOT_STORED | NON_BLOCKING | ADMINISTRATOR |
 | DE-21 | Identity-erasure control cell (R76 B): pending confirmation, open erasure job, last-job tombstone | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-22 | Persisted audit trail (R76): installation-wide hash-chained events of material operations, with an erasable attribution link | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
+| DE-23 | Jira audit-record attribution (R77; flag ENTERPRISE_AUDIT_RECORD_SOURCE, default OFF; nothing is written while off) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
+| DE-24 | Extended inventory datasets (R77; flag ENTERPRISE_EXTENDED_DATASETS, default OFF; nothing is written while off) | NOT_PERSONAL | MCB | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
 
@@ -358,4 +360,32 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Who can read: Jira administrators of the installation and an explicitly delegated auditor within the delegated scope.
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Only inside a pack the administrator or an authorised delegate downloads.
+
+## DE-23 Jira audit-record attribution (R77; flag ENTERPRISE_AUDIT_RECORD_SOURCE, default OFF; nothing is written while off)
+
+- What it is: Per Jira audit record read through the audit-record API: Jira record id, UTC time, category, event source, a bounded summary (identifier-shaped text replaced), object type and the AUTHOR AS A PER-INSTALL PSEUDONYM. The author account id, authorKey, remote address, object and associated item names, changed values and description are dropped at normalisation and never stored.
+- Personal data: UNRESOLVED_PSEUDONYM
+- Classification: MCB. Condition: Written only when the owner has approved the extended read scopes AND the administrator enabled the source; the scope is checked at runtime and a missing scope stores nothing. The pseudonym is the same derivation as DE-17.
+- Key families: AUDIT_RECORD
+- Where stored: KVS family AUDIT_RECORD (ft:gov:v1:arec:): day shards d:<date> and one coverage watermark w.
+- Retention: Storage TTL equal to the customer audit retention setting (at most 365 days, audit-period class); at most 5000 entries per day shard. Jira own retention of the audit log is not verified here.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Identity erasure does NOT reach this family in this release (stated): only the TTL and delete-all remove the pseudonyms.
+- Export: Not exported in this release.
+- Who can read: Jira administrators of the installation, through the change attribution view.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
+
+## DE-24 Extended inventory datasets (R77; flag ENTERPRISE_EXTENDED_DATASETS, default OFF; nothing is written while off)
+
+- What it is: One result per dataset (workflows, workflow schemes, issue type schemes, screens, screen schemes, field contexts, notification schemes, licence and application-role counts, group member counts, audit-log counts per day and category): object ids, names, small counts, coverage state and reason. Person data in the Jira responses (last-modified user, notification recipients, group members, audit authors) is dropped at normalisation and never stored.
+- Personal data: NOT_PERSONAL
+- Classification: MCB. Condition: Written only when the owner has approved the extended read scopes AND the administrator enabled the flag; a missing scope stores a NOT_PERMITTED state and no data. Object names that look like an account id or e-mail address are refused.
+- Key families: EXTENDED_DATASET
+- Where stored: KVS family EXTENDED_DATASET (ft:gov:v1:xds:<dataset id>), one record per dataset.
+- Retention: Raw class (90 days) through the storage TTL; replaced by the next collection. Removed by delete-all.
+- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.
+- Export: Not exported in this release.
+- Who can read: Jira administrators of the installation.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
 

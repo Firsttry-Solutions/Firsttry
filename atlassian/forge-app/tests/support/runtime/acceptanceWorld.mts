@@ -35,6 +35,7 @@ import { createMigrationModule } from '../../../src/resolvers/enterprise/modules
 import { createInventoryModule } from '../../../src/resolvers/enterprise/modules/inventory';
 import { changesSinceReviewModule } from '../../../src/resolvers/enterprise/modules/changesSinceReview';
 import { createAccessIntelligenceModule } from '../../../src/resolvers/enterprise/modules/accessIntelligence';
+import { createExtendedDatasetsModule } from '../../../src/resolvers/enterprise/modules/extendedDatasets';
 
 export { TINY, LICENSE, CLOUD_A };
 /** `auditors` (G20): ON registers the delegated-auditor module and switches ENTERPRISE_AUDITOR_ACCESS on; OFF registers the module with the switch OFF; absent: the module is not registered (all other acceptance worlds unchanged). */
@@ -65,6 +66,7 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   modules.push(declareWiring(changesSinceReviewModule));   // R77 CR-14/A9/A10 (stored-evidence reads and two governance writes)
   modules.push(createAccessIntelligenceModule());   // R77 access intelligence (stored-evidence reads)
   modules.push(declareWiring(createMigrationModule()));   // R77 migration readiness (document based; flag ON in acceptance unless migration: 'OFF')
+  modules.push(declareWiring(createExtendedDatasetsModule({ readPort: () => ({ get: (path: string) => rt.world.jira.asUser().requestJira(path) as any }), env: () => process.env, grantedScopes: () => null })));   // R77: flag-gated, default OFF
   if (consentStore) modules.push(declareWiring(privacyModule));
   if (o.auditors) modules.push(declareWiring(createAuditorAccessModule()));
   if (o.auditRetention) modules.push(declareWiring(auditRetentionModule));

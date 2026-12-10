@@ -12,7 +12,7 @@ import {
 } from '../../../../src/domain/enterprise/runKeys';
 import { publishDatasets } from '../../../../src/domain/enterprise/publication';
 import {
-  KEY_FAMILIES, DELETION_COVERAGE, auditHeadKey, recordKey, runCheckpointKey, historyIndexKey, historyPageKey, evidenceRefKey, lineageHeadKey, policyVersionKey, actorLinkKey, transformCertKey, erasureJobKey, exlHeadKey, remediationLinkKey, chunkKey, jobKey, jobEntityKey, manifestKey, ttlOrNull, templateKey, entitlementObservationKey, licenceCacheKey, controlRecordKey,
+  KEY_FAMILIES, DELETION_COVERAGE, auditHeadKey, auditRecordWatermarkKey, extendedDatasetKey, recordKey, runCheckpointKey, historyIndexKey, historyPageKey, evidenceRefKey, lineageHeadKey, policyVersionKey, actorLinkKey, transformCertKey, erasureJobKey, exlHeadKey, remediationLinkKey, chunkKey, jobKey, jobEntityKey, manifestKey, ttlOrNull, templateKey, entitlementObservationKey, licenceCacheKey, controlRecordKey,
   type KeyFamilyId,
 } from '../../../../src/domain/enterprise/storageKeys';
 import { RECORD_KINDS, createGovernanceRecord } from '../../../../src/domain/enterprise/governanceRecord';
@@ -51,6 +51,8 @@ async function populated(w = mkWorld()) {
     await kv.set(transformCertKey('dec_' + 'a'.repeat(32)), { stub: 'transformation certificate' }, ttl);
     await kv.set(exlHeadKey(), { stub: 'exception ledger head' }, ttl);
     await kv.set(auditHeadKey(), { stub: 'audit trail head (R76)' }, ttl);
+    await kv.set(auditRecordWatermarkKey(), { stub: 'jira audit-record watermark (R77, flag OFF in product)' }, ttl);
+    await kv.set(extendedDatasetKey('workflows'), { stub: 'extended dataset (R77, flag OFF in product)' }, { ttl: { unit: 'DAYS', value: 90 } });
     await kv.set(remediationLinkKey('rvw_' + 'a'.repeat(32)), { stub: 'remediation link ledger' }, ttl);
     await kv.set(erasureJobKey(), { stub: 'identity erasure control cell' }, { ttl: { unit: 'DAYS', value: 90 } });
     await kv.set(priorityShardKey('cmp_' + 'a'.repeat(32), 0), { stub: 'campaign priority index shard' }, ttl);   // R76

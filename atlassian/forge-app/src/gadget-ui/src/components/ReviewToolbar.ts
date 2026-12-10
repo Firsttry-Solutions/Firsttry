@@ -5,7 +5,7 @@
  */
 export interface ViewView { readonly name: string; readonly reviews: ReadonlyArray<{ readonly id: string; readonly key: string; readonly title: string }> }
 export interface ViewsModel { readonly builtIn: readonly ViewView[]; readonly saved: readonly ViewView[]; readonly catalogue: ReadonlyArray<{ readonly id: string; readonly title: string }>; readonly seq: number }
-export interface ToolbarHandlers { onShow(view: ViewView): void; onSave(name: string, reviewIds: string[], expectedSeq: number): void; onDownloadSnapshot(): void; onDownloadReport(): void; onCompareFile(text: string): void; onPlan(kind: string, name: string, action: string): void; onProject(key: string, asText: boolean): void; onSupport(): void; onReport(asJson: boolean, projectKeys: string[]): void; onSearch(query: string): void; onDocumentation(asJson: boolean): void }
+export interface ToolbarHandlers { onShow(view: ViewView): void; onSave(name: string, reviewIds: string[], expectedSeq: number): void; onDownloadSnapshot(): void; onDownloadReport(): void; onCompareFile(text: string): void; onPlan(kind: string, name: string, action: string): void; onProject(key: string, asText: boolean): void; onSupport(): void; onReport(asJson: boolean, projectKeys: string[]): void; onSearch(query: string): void; onDocumentation(asJson: boolean): void; onExtended?(collect: boolean): void; onAttribution?(collect: boolean): void }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e;
 };
@@ -66,6 +66,12 @@ export function renderReviewToolbar(m: unknown, h: ToolbarHandlers): { root: HTM
   const dTxt = el('button', { type: 'button', style: BTN }, 'Download configuration documentation (text)'); dTxt.addEventListener('click', () => h.onDocumentation(false));
   const dJson = el('button', { type: 'button', style: BTN }, 'Download configuration documentation (JSON)'); dJson.addEventListener('click', () => h.onDocumentation(true));
   srch.append(sLabel, sIn, sBtn, dTxt, dJson); root.appendChild(srch);
+  if (h.onExtended && h.onAttribution) {   // R77: shown on every build; the keys answer DISABLED / NOT_PERMITTED truthfully while the flags or scopes are absent
+    const ext = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;' }); ext.appendChild(el('legend', {}, 'Extended configuration datasets and change attribution'));
+    const mk = (label: string, f: () => void) => { const b = el('button', { type: 'button', style: BTN }, label); b.addEventListener('click', f); return b; };
+    ext.append(mk('Show extended dataset coverage', () => h.onExtended!(false)), mk('Read extended datasets now', () => h.onExtended!(true)), mk('Show who changed configuration', () => h.onAttribution!(false)), mk('Read Jira audit records now', () => h.onAttribution!(true)));
+    root.appendChild(ext);
+  }
   root.append(dl, rp, sp, el('br'), fl, fi, status);
   return { root, status };
 }

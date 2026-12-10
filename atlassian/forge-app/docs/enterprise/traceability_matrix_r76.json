@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "fbf3c618c0e6eb498240fba48c89b000595f63ee",
+  "asOfSha": "140292996cfb4b94fa5a85282bd64f11b72399e4",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -338,6 +338,10 @@
         "keyCount": 23
       },
       {
+        "name": "extended-datasets",
+        "keyCount": 3
+      },
+      {
         "name": "migration",
         "keyCount": 3
       },
@@ -386,7 +390,7 @@
         "keyCount": 2
       }
     ],
-    "enterpriseKeyCount": 124,
+    "enterpriseKeyCount": 127,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -485,6 +489,7 @@
       "ft_campList_v1",
       "ft_campMaterialize_v1",
       "ft_campTransition_v1",
+      "ft_collectExtendedDatasets_v1",
       "ft_collectInventory_v1",
       "ft_compareAccessConfig_v1",
       "ft_compareInventoryDocument_v1",
@@ -501,6 +506,7 @@
       "ft_getAppDisclosure_v1",
       "ft_getBeforeAfter_v1",
       "ft_getBriefing_v1",
+      "ft_getChangeAttribution_v1",
       "ft_getCollectionPreflight_v1",
       "ft_getCollectionStatus_v1",
       "ft_getConfigDocumentation_v1",
@@ -512,6 +518,7 @@
       "ft_getEvaluationPolicy_v1",
       "ft_getExceptionRegister_v1",
       "ft_getExceptionsView_v1",
+      "ft_getExtendedCoverage_v1",
       "ft_getFirstRunGuide_v1",
       "ft_getGovernanceDashboard_v1",
       "ft_getHealthQueue_v1",
@@ -610,10 +617,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 221,
+      "srcDomainFiles": 225,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 494,
+    "bundleSize": 501,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

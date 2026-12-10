@@ -3530,6 +3530,18 @@ async function proceedWithBoot() {
                             if (asJson) _download(String(r.data.filename).replace(/\.txt$/, '.json'), JSON.stringify(r.data.document), 'application/json'); else _download(String(r.data.filename), String(r.data.text), 'text/plain');
                             _say('Review report downloaded. It lists what was not read. It is not a certification.');
                         })().catch(() => _say('The review report could not be prepared.')); },
+                        onExtended: (collect) => { void (async () => {
+                            const r = await safeInvoke(collect ? 'ft_collectExtendedDatasets_v1' : 'ft_getExtendedCoverage_v1', {}, FT_UI_REQ_ID);
+                            const disp = r && r.ok && r.data ? (collect && r.data.status === 'DISABLED' ? null : r.data.display) : null;
+                            if (collect && r && r.ok && r.data && r.data.status === 'DISABLED') { _say('Reading the extended datasets is switched off for this installation. Nothing was read.'); return; }
+                            const n = disp ? renderReview(disp) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Extended dataset coverage shown below. A dataset that is not complete says what is not known.'); } else _say('The extended dataset coverage could not be shown.');
+                        })().catch(() => _say('The extended dataset coverage could not be shown.')); },
+                        onAttribution: (collect) => { void (async () => {
+                            const r = await safeInvoke('ft_getChangeAttribution_v1', collect ? { collect: true } : {}, FT_UI_REQ_ID);
+                            const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Change attribution shown below. Absence of a record is not proof that nothing changed.'); } else _say('The change attribution could not be shown.');
+                        })().catch(() => _say('The change attribution could not be shown.')); },
                         onSearch: (query) => { void (async () => {
                             const r = await safeInvoke('ft_searchInventory_v1', { query }, FT_UI_REQ_ID);
                             const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
