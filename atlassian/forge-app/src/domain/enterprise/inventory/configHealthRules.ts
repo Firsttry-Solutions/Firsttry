@@ -50,12 +50,13 @@ export interface HealthRulesReport {
 const norm = (n: string): string => n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const ID_RE = /^[A-Za-z0-9_.:-]{1,100}$/;
 const labelOf = (id: ExtendedDatasetId): string => EXTENDED_DATASET_PLAN.find((p) => p.id === id)?.label ?? id;
+const stripControl = (v: string): string => { let out = ''; for (const ch of v) { const c = ch.charCodeAt(0); if (c > 0x1f && (c < 0x7f || c > 0x9f)) out += ch; } return out; };   // same set as [\u0000-\u001f\u007f-\u009f]
 const entry = (raw: unknown): ExtendedEntry | null => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const o = raw as Record<string, unknown>;
   if (typeof o.i !== 'string' || !ID_RE.test(o.i) || typeof o.n !== 'string') return null;
   const num = (v: unknown): number | null => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null);
-  return { i: o.i, n: o.n.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').slice(0, 120), a: num(o.a), b: num(o.b), c: typeof o.c === 'string' ? o.c.slice(0, 60) : null };
+  return { i: o.i, n: stripControl(o.n).slice(0, 120), a: num(o.a), b: num(o.b), c: typeof o.c === 'string' ? o.c.slice(0, 60) : null };
 };
 const byId = (a: RuleItem, b: RuleItem): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
