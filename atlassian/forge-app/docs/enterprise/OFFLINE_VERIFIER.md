@@ -1,12 +1,12 @@
 # Offline evidence pack verifier: what it verifies and what it does not
 
 `verify.mjs` (source: `tools/verify_evidence_pack.mjs`, embedded in every pack) is a single Node 18+ file without dependencies. It verifies **integrity and internal
-consistency**. It does not prove authorship, authenticity, origin or any regulatory status: a pack is unsigned, and anyone able to rebuild every file can produce a
+consistency**. It does not prove authorship, authenticity, origin or any regulatory status unless the pack is format 6 and carries a valid coverage signature checked against a key fingerprint you obtained independently (see Authenticity states below). A pack that is unsigned (every format before 6, and a format 6 pack whose signature file says UNSIGNED) proves nothing about origin, and anyone able to rebuild every file can produce a
 self-consistent pack. A verifier copy inside a pack cannot vouch for itself; use a copy obtained independently of the pack when the pack is not trusted.
 
 ```
 node verify.mjs <evidence-pack.zip>            exit 0 INTEGRITY_VERIFIED, 1 VERIFICATION_FAILED, 2 usage error
-node verify.mjs --json <evidence-pack.zip>     the same result as JSON: result, ok, failures, formatVersion, integrityClaim, fields, statuses
+node verify.mjs --json <evidence-pack.zip>     the same result as JSON: result, ok, failures, formatVersion, integrityClaim, authenticityAssessed, fields, statuses
 ```
 
 A successful run prints the **verified fields** (recomputed by that run) and the **not verified fields** (nothing is claimed for them). A failed run prints failures
@@ -45,7 +45,7 @@ Failure codes for the format 5 checks: `SIGNOFF_TARGET_MALFORMED`, `SIGNOFF_TARG
 
 | id | why |
 |---|---|
-| AUTHORSHIP_AND_ORIGIN | unsigned; nobody is attested |
+| AUTHORSHIP_AND_ORIGIN | the text depends on the authenticity state (see Authenticity states): unsigned packs say that nobody is attested; a pack with a valid coverage signature says only that the holder of the signing key signed the coverage manifest |
 | JIRA_STATE | the evidence is not compared with Jira, including coverage states as recorded by the producer |
 | VERIFIER_SELF | the `verify.mjs` in the pack is hash-listed only |
 | REPORT_AND_README_TEXT | `report.pdf` beyond the bound statements and `README.txt` are hash-listed only |
@@ -95,3 +95,21 @@ Limits (constants `ZIP_LIMITS` in the verifier): `MAX_ENTRIES` 5100 (a format 5 
 
 Formats 2, 3 and 4 verify exactly as before. The verifiers shipped with earlier releases reject a format 5 pack with `UNSUPPORTED_FORMAT` and never print
 `INTEGRITY_VERIFIED`. Pack bytes of format 5 include the verifier, so a change of the verifier source changes the pack size.
+
+## Authenticity states
+
+The result carries `dimensions.AUTHENTICITY` (`status`, `statement`) and, in `fields.notVerified`, the `AUTHORSHIP_AND_ORIGIN` entry; both use the same statement, so the human-readable output and the JSON output never disagree.
+The word "unsigned" appears only for `NOT_SIGNED` (formats before 6, and format 6 with an explicit UNSIGNED signature file and its reason).
+
+| status | what is stated |
+|---|---|
+| NOT_SIGNED | unsigned; nobody is attested; who created the pack is not established |
+| UNVERIFIED_KEY_PROVENANCE | the signature is valid for the embedded key, but no trusted fingerprint was supplied, so nothing is established about who holds the key |
+| VERIFIED | the holder of a key whose fingerprint is in the supplied trusted set signed this exact coverage manifest (the signing time is the signer's own claim) |
+| VERIFIED_BUT_KEY_LATER_REVOKED | as VERIFIED, and the key was revoked after the generation time stated in the manifest; that time is the signer's own claim and is not independently timestamped, so treat the key as lapsed |
+| NOT_ASSESSED | unreadable input, unreadable manifest, or a format this verifier does not support: nothing is stated about signing, authorship or origin (never reported as unsigned) |
+| SIGNATURE_INVALID, KEY_NOT_TRUSTED, KEY_REVOKED, ENVIRONMENT_MISMATCH, KEY_ENVIRONMENT_MISMATCH, KEY_NOT_YET_VALID, KEY_RETIRED | authenticity is not established; the run fails and reports no verified fields |
+
+Whenever a signature verifies, the extra verified field `COVERAGE_SIGNATURE` is listed. A signature never establishes source accuracy, source completeness, actor identity or entitlement, compliance status or any real customer outcome.
+
+The failure code `AUTH_REQUIRED_BUT_UNSIGNED` keeps its name and is still emitted when `--require-signed` or a trusted key is demanded and the pack carries no verified signature. For an unsupported format or unreadable input it does not mean the pack is unsigned: the result has `authenticityAssessed: false`, `dimensions.AUTHENTICITY.status` is `NOT_ASSESSED` and the failure detail says authenticity could not be assessed. Consumers that must distinguish the two should read `authenticityAssessed`; the code is unchanged for compatibility.
