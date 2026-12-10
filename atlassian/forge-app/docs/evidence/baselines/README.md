@@ -49,3 +49,6 @@ Baselines are retained indefinitely as part of the repository history. Historica
 
 ## R76 baseline refresh (2026-12-09, owner-authorised, forensically verified)
 `manifest.yml.sha256` and `package-lock.json.sha256` refreshed after the verification in `docs/enterprise/BASELINE_REFRESH_FORENSICS_R76.md` (candidate `integration/r76g` 6ec76d9e). Scopes unchanged; no egress, licensing block or web trigger; new storage entities, one hourly scheduled trigger and one queue consumer; `@forge/api` 8.5.1, `@forge/events` 3.0.11, `@forge/kvs` 2.1.3.
+
+## R77 css-what baseline refresh (2026-12-10, owner-authorised)
+`package-lock.json.sha256` refreshed for one reviewed lock change: transitive `css-what` 6.2.2 to 8.1.0 via the single `overrides` entry `"css-what": "8.1.0"` in `package.json` (advisory remediation; build and dev chain only, not in the shipped handler bundles). The lock diff contains only that package (version, resolved, integrity, engines `node >=20.19.0`, funding type). `manifest.yml.sha256` unchanged. Registry integrity of css-what 8.1.0 verified against `npm view` (sha512-P7VMq265...GgQ==).
