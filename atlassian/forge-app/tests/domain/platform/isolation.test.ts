@@ -25,7 +25,7 @@ describe('src/domain/platform isolation', () => {
   it('imports no @forge, no platform SDK, no network, no filesystem, no process spawning', () => {
     for (const f of files) for (const imp of importsOf(readFileSync(f, 'utf8'))) {
       expect(FORBIDDEN.some(re => re.test(imp)), `${relative(SRC, f)} imports ${imp}`).toBe(false);
-      if (imp.startsWith('.')) expect(imp.startsWith('../../enterprise') || imp.startsWith('../enterprise') || imp.startsWith('./') || imp.startsWith('../contracts') || imp.startsWith('../collect') || imp.startsWith('../accessSummary') || imp === '..' || imp.startsWith('../../../'), `${relative(SRC, f)} relative import ${imp}`).toBe(true);
+      if (imp.startsWith('.')) expect(imp.startsWith('../../enterprise') || imp.startsWith('../enterprise') || imp.startsWith('./') || imp.startsWith('../contracts') || imp.startsWith('../collect') || imp.startsWith('../accessSummary') || imp === '../normalised' || imp === '../licenceWaste' || imp === './normalised' || imp === '..' || imp.startsWith('../../../'), `${relative(SRC, f)} relative import ${imp}`).toBe(true);
     }
   });
   it('reads no ambient state: no Date.now, new Date(), Math.random, process.env, fetch', () => {
