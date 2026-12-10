@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "182640bfb2a60b67a42361a965db6cede82744f8",
+  "asOfSha": "982ec58df5cd6d8a1ce66ad66a1c6d2d04d279a6",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -40,6 +40,7 @@
       "m:governance-dashboard-gadget-v2": true,
       "p:H.reconcileRemediationHistory": false,
       "r:ft_collectInventory_v1": false,
+      "r:ft_compareExtendedDatasets_v1": false,
       "r:ft_compareInventoryDocument_v1": false,
       "r:ft_deleteSnapshots_v1": true,
       "r:ft_diffInventory_v1": false,
@@ -66,6 +67,9 @@
       "r:ft_getHygieneView_v1": false,
       "r:ft_getInventorySnapshot_v1": false,
       "r:ft_getLicenceCandidates_v1": false,
+      "r:ft_getMigrationIdRemap_v1": false,
+      "r:ft_getMigrationPlan_v1": false,
+      "r:ft_getMigrationReadiness_v1": false,
       "r:ft_getProjectReview_v1": false,
       "r:ft_getReviewReport_v1": false,
       "r:ft_getReviewViews_v1": false,
@@ -127,10 +131,14 @@
       "src/domain/enterprise/governanceRecord.ts": false,
       "src/domain/enterprise/grantAnalysis.ts": false,
       "src/domain/enterprise/inventory/changePlan.ts": false,
+      "src/domain/enterprise/inventory/configHealthRules.ts": false,
       "src/domain/enterprise/inventory/disclosure.ts": false,
       "src/domain/enterprise/inventory/documentation.ts": false,
+      "src/domain/enterprise/inventory/equivalencePlan.ts": false,
+      "src/domain/enterprise/inventory/extendedComparison.ts": false,
       "src/domain/enterprise/inventory/health.ts": false,
       "src/domain/enterprise/inventory/inventory.ts": false,
+      "src/domain/enterprise/inventory/migration.ts": false,
       "src/domain/enterprise/inventory/report.ts": false,
       "src/domain/enterprise/inventory/sharing.ts": false,
       "src/domain/enterprise/inventory/transfer.ts": false,
@@ -221,17 +229,17 @@
   "summary": {
     "totalRows": 183,
     "byState": {
-      "CANDIDATE_REACHABLE": 92,
+      "CANDIDATE_REACHABLE": 93,
       "IMPLEMENTED_UNREACHABLE": 6,
       "DEFAULT_OFF": 33,
       "DESIGN_ONLY": 3,
       "PLANNED": 3,
-      "NOT_STARTED": 11,
+      "NOT_STARTED": 10,
       "NOT_A_CUSTOMER_FEATURE": 35
     },
     "byMaturityDimension": {
-      "IMPLEMENTED": 131,
-      "LOCALLY_REACHABLE": 91,
+      "IMPLEMENTED": 132,
+      "LOCALLY_REACHABLE": 92,
       "CI_PROVEN": 0,
       "HOSTED_PROVEN": 0,
       "PRODUCTION_DEPLOYED": 8,
@@ -239,8 +247,8 @@
     },
     "byHighestMaturity": {
       "IMPLEMENTED": 40,
-      "LOCALLY_REACHABLE": 83,
-      "NOT_IMPLEMENTED": 52,
+      "LOCALLY_REACHABLE": 84,
+      "NOT_IMPLEMENTED": 51,
       "PRODUCTION_DEPLOYED": 8
     },
     "productionDeployedRows": [
@@ -294,7 +302,7 @@
       "XP": 23
     },
     "byTier": {
-      "FREE_FLOOR": 85,
+      "FREE_FLOOR": 86,
       "FREE_FLOOR + FREE_FLOOR+PAID (per step)": 1,
       "FREE_FLOOR + PAID": 5,
       "FREE_FLOOR+PAID (per step)": 5,
@@ -302,7 +310,7 @@
       "PAID": 29,
       "PAID + FREE_FLOOR": 1,
       "PROPOSED: FREE_FLOOR": 1,
-      "PROPOSED: PAID": 13,
+      "PROPOSED: PAID": 12,
       "n/a": 42
     },
     "originalRows139": 139
@@ -504,6 +512,7 @@
       "ft_collectExtendedDatasets_v1",
       "ft_collectInventory_v1",
       "ft_compareAccessConfig_v1",
+      "ft_compareExtendedDatasets_v1",
       "ft_compareInventoryDocument_v1",
       "ft_createException_v1",
       "ft_createPolicyVersion_v1",
@@ -610,7 +619,6 @@
       "ft_campProgress_v1",
       "ft_campRevise_v1",
       "ft_campVerifyIntegrity_v1",
-      "ft_compareExtendedDatasets_v1",
       "ft_designateBaseline_v1",
       "ft_getChangesSinceReview_v1",
       "ft_getCollectionJobStatus_v1",
@@ -640,10 +648,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 234,
+      "srcDomainFiles": 236,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 517,
+    "bundleSize": 519,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -683,7 +691,7 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 6,
+        "CUSTOMER_FACING": 5,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
         "PRIVILEGED_ADMIN": 5
@@ -691,7 +699,7 @@
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 10
+        "WORKFLOW_PENDING": 9
       }
     }
   },
@@ -750,9 +758,9 @@
       "keysInE01E16Doc": "evaluation after a scheduled run (POLICY_EVALUATION, DRIFT records); `ft_listGovernanceRisks_v1` (paid, COMPARISON_DRIFT)",
       "memberRows": 13,
       "derivedStates": {
-        "CANDIDATE_REACHABLE": 8,
+        "CANDIDATE_REACHABLE": 9,
         "DESIGN_ONLY": 1,
-        "NOT_STARTED": 3,
+        "NOT_STARTED": 2,
         "PLANNED": 1
       }
     },
@@ -2022,7 +2030,8 @@
       },
       "implementation": [
         "src/domain/enterprise/inventory/sharing.ts",
-        "src/domain/enterprise/inventory/inventory.ts"
+        "src/domain/enterprise/inventory/inventory.ts",
+        "src/domain/enterprise/inventory/configHealthRules.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
@@ -2071,7 +2080,9 @@
         "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
-        "tests/runtime/acceptance/20_sharing_project.test.ts"
+        "tests/domain/enterprise/inventory/configHealthRules.ws2.test.ts",
+        "tests/runtime/acceptance/20_sharing_project.test.ts",
+        "tests/runtime/acceptance/ws2_config_intelligence.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
@@ -5703,7 +5714,7 @@
       ],
       "source": "TRACEABILITY_139_ROWS.md",
       "state": "CANDIDATE_REACHABLE",
-      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getBeforeAfter_v1, ft_diffInventory_v1, ft_getInventorySnapshot_v1.",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getBeforeAfter_v1, ft_diffInventory_v1, ft_compareExtendedDatasets_v1, ft_getInventorySnapshot_v1.",
       "gates": [],
       "status139": "PARTIAL",
       "r64Status": "DEFERRED",
@@ -5717,6 +5728,10 @@
           },
           {
             "spec": "r:ft_diffInventory_v1",
+            "inProductionTree": false
+          },
+          {
+            "spec": "r:ft_compareExtendedDatasets_v1",
             "inProductionTree": false
           },
           {
@@ -5744,7 +5759,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getBeforeAfter_v1 <- gadget main.ts; resolver ft_diffInventory_v1 <- gadget inventoryPanel.ts; resolver ft_getInventorySnapshot_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_getBeforeAfter_v1 <- gadget main.ts; resolver ft_diffInventory_v1 <- gadget inventoryPanel.ts; resolver ft_compareExtendedDatasets_v1 <- gadget configComparisonPanel.ts; resolver ft_getInventorySnapshot_v1 <- gadget main.ts",
       "entries": [
         {
           "spec": "r:ft_getBeforeAfter_v1",
@@ -5767,6 +5782,20 @@
           "reach": "UI",
           "callers": [
             "src/gadget-ui/src/governance/inventoryPanel.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
+        {
+          "spec": "r:ft_compareExtendedDatasets_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/configComparisonPanel.ts"
           ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
@@ -5980,7 +6009,7 @@
       ],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
       "state": "CANDIDATE_REACHABLE",
-      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getBeforeAfter_v1, ft_diffInventory_v1, ft_listInventorySnapshots_v1.",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getBeforeAfter_v1, ft_diffInventory_v1, ft_listInventorySnapshots_v1, ft_compareExtendedDatasets_v1.",
       "gates": [],
       "status139": "PARTIAL",
       "r64Status": null,
@@ -5998,6 +6027,10 @@
           },
           {
             "spec": "r:ft_listInventorySnapshots_v1",
+            "inProductionTree": false
+          },
+          {
+            "spec": "r:ft_compareExtendedDatasets_v1",
             "inProductionTree": false
           }
         ],
@@ -6017,11 +6050,12 @@
       },
       "implementation": [
         "src/domain/enterprise/inventory/inventory.ts",
-        "src/infra/enterprise/inventoryStore.ts"
+        "src/infra/enterprise/inventoryStore.ts",
+        "src/domain/enterprise/inventory/extendedComparison.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getBeforeAfter_v1 <- gadget main.ts; resolver ft_diffInventory_v1 <- gadget inventoryPanel.ts; resolver ft_listInventorySnapshots_v1 <- gadget inventoryPanel.ts",
+      "entryPoint": "resolver ft_getBeforeAfter_v1 <- gadget main.ts; resolver ft_diffInventory_v1 <- gadget inventoryPanel.ts; resolver ft_listInventorySnapshots_v1 <- gadget inventoryPanel.ts; resolver ft_compareExtendedDatasets_v1 <- gadget configComparisonPanel.ts",
       "entries": [
         {
           "spec": "r:ft_getBeforeAfter_v1",
@@ -6064,6 +6098,20 @@
           "tier": "FREE_FLOOR",
           "attribution": "NONE",
           "gates": []
+        },
+        {
+          "spec": "r:ft_compareExtendedDatasets_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/configComparisonPanel.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
         }
       ],
       "authorisation": {
@@ -6080,8 +6128,10 @@
         "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
+        "tests/domain/enterprise/inventory/configComparisonPanel.dom.test.ts",
         "tests/runtime/acceptance/10_inventory.test.ts",
-        "tests/runtime/acceptance/16_views_report.test.ts"
+        "tests/runtime/acceptance/16_views_report.test.ts",
+        "tests/runtime/acceptance/r77_config_comparison.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
@@ -6107,49 +6157,119 @@
         "REVYZ"
       ],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
-      "state": "NOT_STARTED",
-      "stateReason": "No implementation and no entry point.",
+      "state": "CANDIDATE_REACHABLE",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getMigrationPlan_v1, ft_getMigrationReadiness_v1, ft_getMigrationIdRemap_v1.",
       "gates": [],
-      "status139": "NOT_STARTED",
+      "status139": "PARTIAL",
       "r64Status": null,
       "productionDeployed": false,
       "productionTreeCheck": {
         "productionSha": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
-        "entries": [],
+        "entries": [
+          {
+            "spec": "r:ft_getMigrationPlan_v1",
+            "inProductionTree": false
+          },
+          {
+            "spec": "r:ft_getMigrationReadiness_v1",
+            "inProductionTree": false
+          },
+          {
+            "spec": "r:ft_getMigrationIdRemap_v1",
+            "inProductionTree": false
+          }
+        ],
         "treeEntriesPresent": false,
-        "implementationFilesInProductionTree": "n/a",
+        "implementationFilesInProductionTree": "NONE",
         "r64StatusClaim": null,
         "r64Consistency": "CONSISTENT"
       },
       "releasedIn": "NOT VERIFIED IN PRODUCTION 3.0.0 (candidate source and/or not a customer-reachable ungated entry)",
       "maturity": {
-        "IMPLEMENTED": false,
-        "LOCALLY_REACHABLE": false,
+        "IMPLEMENTED": true,
+        "LOCALLY_REACHABLE": true,
         "CI_PROVEN": false,
         "HOSTED_PROVEN": false,
         "PRODUCTION_DEPLOYED": false,
         "CUSTOMER_VALIDATED": false
       },
-      "implementation": [],
-      "implInShippedBundle": "n/a",
+      "implementation": [
+        "src/domain/enterprise/inventory/equivalencePlan.ts",
+        "src/domain/enterprise/inventory/migration.ts",
+        "src/domain/enterprise/inventory/transfer.ts"
+      ],
+      "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "none",
-      "entries": [],
+      "entryPoint": "resolver ft_getMigrationPlan_v1 <- gadget migrationReadiness.ts; resolver ft_getMigrationReadiness_v1 <- gadget migrationReadiness.ts; resolver ft_getMigrationIdRemap_v1 <- gadget migrationReadiness.ts",
+      "entries": [
+        {
+          "spec": "r:ft_getMigrationPlan_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/migrationReadiness.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
+        {
+          "spec": "r:ft_getMigrationReadiness_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/migrationReadiness.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
+        {
+          "spec": "r:ft_getMigrationIdRemap_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/migrationReadiness.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        }
+      ],
       "authorisation": {
-        "tier": "PROPOSED: PAID",
-        "capabilities": [],
-        "classes": [],
-        "attribution": [],
-        "role": "n/a"
+        "tier": "FREE_FLOOR",
+        "capabilities": [
+          "VIEW_EVIDENCE"
+        ],
+        "classes": [
+          "ADMIN"
+        ],
+        "attribution": [
+          "NONE"
+        ],
+        "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
-      "localEvidence": [],
+      "localEvidence": [
+        "tests/domain/enterprise/inventory/equivalencePlan.ws2.test.ts",
+        "tests/runtime/acceptance/41_migration_readiness_r77.test.ts",
+        "tests/runtime/acceptance/ws2_config_intelligence.test.ts"
+      ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "NOT_STARTED",
+      "knownLimitations": "PARTIAL: WS2 (R77) BRANCH_PROVEN read-only comparison of TWO verified inventory documents (`ft_getMigrationReadiness_v1`, `ft_getMigrationPlan_v1`, `ft_getMigrationIdRemap_v1`, flag ENTERPRISE_MIGRATION_READINESS default OFF; gadget panel `migrationReadines...",
       "remainingWork": "See the status text; hosted evaluation outstanding for every XP row.",
-      "commercialRelevance": "ENTERPRISE (proposed premium candidate)",
-      "maturityLabel": "NOT_IMPLEMENTED"
+      "commercialRelevance": "FREE_FLOOR",
+      "maturityLabel": "LOCALLY_REACHABLE"
     },
     {
       "id": "G13",
@@ -6293,7 +6413,8 @@
       },
       "implementation": [
         "src/domain/enterprise/inventory/health.ts",
-        "src/domain/enterprise/inventory/views.ts"
+        "src/domain/enterprise/inventory/views.ts",
+        "src/domain/enterprise/inventory/configHealthRules.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
@@ -6360,8 +6481,10 @@
         "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
+        "tests/domain/enterprise/inventory/configHealthRules.ws2.test.ts",
         "tests/domain/enterprise/inventory/healthQuality.test.ts",
-        "tests/runtime/acceptance/16_views_report.test.ts"
+        "tests/runtime/acceptance/16_views_report.test.ts",
+        "tests/runtime/acceptance/ws2_config_intelligence.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
@@ -13841,7 +13964,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, RemediationSection.ts, licenceReview.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
+      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, RemediationSection.ts, configComparisonPanel.ts, licenceReview.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
       "entries": [
         {
           "spec": "g:ReviewPanel",
@@ -13851,6 +13974,7 @@
           "callers": [
             "src/gadget-ui/src/accessIntelligence.ts",
             "src/gadget-ui/src/components/RemediationSection.ts",
+            "src/gadget-ui/src/governance/configComparisonPanel.ts",
             "src/gadget-ui/src/licenceReview.ts",
             "src/gadget-ui/src/main.ts",
             "src/gadget-ui/src/migrationReadiness.ts"
