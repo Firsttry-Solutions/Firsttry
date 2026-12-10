@@ -55,14 +55,24 @@ EXTERNAL_REFS=()
 
 echo "  Scanning for external egress..."
 
-# Search for fetch/axios/request/https patterns in src/ (limit to first 100 matches)
+# Detect outbound calls to absolute external URLs in runtime sources.
+# Deterministic: explicit sorted file list (C locale), no dependence on directory
+# traversal order, no truncation of matches, and node_modules/dist/tests excluded.
+# A bare URL literal (comment, doc string, placeholder) is NOT egress and is
+# inventoried separately by inventory_external_urls.sh; only a call that passes an
+# absolute http(s) URL to a network primitive counts here.
 if [[ -d "src" ]]; then
   while IFS= read -r match; do
     EXTERNAL_REFS+=("$match")
-    # Extract URL if possible
-    URL=$(echo "$match" | grep -oP 'https?://[^\s"'\'']+' || true)
+    URL=$(echo "$match" | grep -oP 'https?://[^\s"'\'']+' | head -1 || true)
     [[ -n "$URL" ]] && EXTERNAL_URLS+=("$URL")
-  done < <(grep -rn --include="*.ts" --include="*.js" -E '(fetch|axios|request|https?://)' src/ 2>/dev/null | head -100 || true)
+  done < <(
+    find src -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' \) \
+      -not -path '*/node_modules/*' -not -path '*/dist/*' -not -path '*/__tests__/*' \
+      -not -name '*.test.*' -not -name '*.spec.*' -print0 \
+      | LC_ALL=C sort -z \
+      | xargs -0 -r grep -nH -E '(fetch|axios(\.[a-z]+)?|request|XMLHttpRequest[^(]*open)[[:space:]]*\([[:space:]]*[`'"'"'"]https?://' 2>/dev/null || true
+  )
 fi
 
 # Deduplicate URLs
