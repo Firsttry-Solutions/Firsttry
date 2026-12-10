@@ -62,6 +62,7 @@
     "gen:backend-build-identity": "node tools/gen_backend_build_identity.mjs",
     "release:freeze-lock": "node scripts/release_freeze_lock.mjs",
     "release:consistency": "node tools/release/release_consistency_check.mjs",
+    "release:branches": "node tools/release/branch_registry_check.mjs",
     "verify:ui-naming": "bash tools/verify_ui_naming_contract.sh",
     "verify:contracts": "npm run verify:ui-naming && npm run verify:error-envelope",
     "verify:error-envelope": "bash tools/verify_error_envelope_contract.sh",

@@ -67,7 +67,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'jobs/v565/snapshotMasterEnqueueAdapter.ts': 1,
   'lifecycle/seedSnapshot.ts': 3,
   'resolvers/ensureFirstSnapshot.ts': 1,
-  'resolvers/enterprise/modules/extendedDatasets.ts': 1,   // EXTENDED_DATASET family (xds:), flag OFF, registered
+  'resolvers/enterprise/modules/extendedDatasets.ts': 2,   // EXTENDED_DATASET family (xds:), flag OFF, registered; +1 previous-capture rotation (R77 CFG-CMP, flag ENTERPRISE_CONFIG_COMPARISON)
   'resolvers/enterprise/modules/inventory.ts': 1,
   'resolvers/enterprise/modules/policy.ts': 2,
   'resolvers/enterprise/modules/storage.ts': 1,

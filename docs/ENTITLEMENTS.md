@@ -1,5 +1,7 @@
 # PHASE P7: ENTITLEMENTS & USAGE METERING
 
+> **Status (R77 WS4, L16): LEGACY DESIGN RECORD, NOT A LIVE ENTITLEMENT MODEL.** Nothing below is sold, priced or selectable. The plan source is `ENTITLEMENT_SOURCE = 'none'`, so every tenant resolves to `baseline`. The only runtime reader of `src/entitlements/*` is the retention-maximum adapter in `src/phase6/snapshot_storage.ts`; the model that gates behaviour is the Forge licence read plus the FREE/PAID capability table (`src/domain/enterprise/entitlement.ts`, `capabilityTiers.ts`). Prices, export limits and the Pro and Enterprise rows in this file are design notes and are not offered anywhere. Proof that no second model is reachable: `atlassian/forge-app/tests/ci/entitlement_no_second_model_l16.test.ts`. Billing position: `atlassian/forge-app/docs/enterprise/BILLING_DECISION_RECORD_L07.md`.
+
 ## Contract & Guarantees
 
 **Objective:** Introduce an enterprise entitlement model for regulated cloud monetization WITHOUT requiring user actions, WITHOUT affecting correctness, and WITHOUT exceeding regulatory boundaries.

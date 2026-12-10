@@ -196,7 +196,7 @@ To report a security vulnerability:
 ### Not Currently Implemented
 
 - **No data export API**: Snapshot export not available
-- **No manual deletion**: Cannot delete individual snapshots (uninstall app to delete all data)
+- **Deletion is partial in 3.0.0**: An administrator can start a staged deletion of all stored evidence, not of individual snapshots. That version leaves some legacy storage families, so it does not remove everything the app stored; a correction exists in development builds only and is not released. Atlassian's uninstall lifecycle applies to what remains.
 - **No access logs**: App does not log user access to dashboard gadget
 
 ### Forge Platform Limitations
