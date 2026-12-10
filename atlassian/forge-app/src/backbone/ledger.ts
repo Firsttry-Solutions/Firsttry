@@ -394,7 +394,10 @@ export async function verifyLedgerWindow_v1(
       if (!Number.isSafeInteger(seq) || seq < 1 || seq !== expectedSeq) return mismatch(seq, "Sequence discontinuity", { expected: expectedSeq });
       if (isV2 && sawLegacy) return mismatch(seq, "Version order violated: a v2 block sits below a legacy block (downgrade refused)");
       if (!current.payload || typeof current.payload !== "object") return mismatch(seq, "Payload missing");
-      if (typeof current.payloadHash !== "string" || typeof current.chainHash !== "string") return mismatch(seq, "Block hashes missing");
+      if (typeof current.payloadHash !== "string") return mismatch(seq, "Block hashes missing");
+      // A legacy GENESIS block stored without a chainHash (hand-seeded or very old data) is read compatibly: only its payload hash can be checked (weaker guarantee).
+      const legacyGenesisNoChain = current.blockSchemaVersion === undefined && seq === 1 && current.chainHash === undefined;
+      if (typeof current.chainHash !== "string" && !legacyGenesisNoChain) return mismatch(seq, "Block hashes missing");
 
       let expectedPayloadHash: string;
       try { expectedPayloadHash = hashSha256(canonicalJson(current.payload)); } catch (e) { return mismatch(seq, "Payload cannot be canonicalised", { error: String(e) }); }
@@ -433,7 +436,7 @@ export async function verifyLedgerWindow_v1(
           if (typeof pred.chainHash !== "string") return mismatch(seq - 1, "Block hashes missing");
           prevChainHash = pred.chainHash;
         }
-        if (hashSha256(current.payloadHash + "\n" + prevChainHash) !== current.chainHash) return mismatch(seq, "Chain hash mismatch");
+        if (!legacyGenesisNoChain && hashSha256(current.payloadHash + "\n" + prevChainHash) !== current.chainHash) return mismatch(seq, "Chain hash mismatch");
         legacyBlocks++;
       }
 

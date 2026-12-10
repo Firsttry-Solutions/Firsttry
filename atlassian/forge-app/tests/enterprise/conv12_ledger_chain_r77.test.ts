@@ -278,3 +278,16 @@ describe('CONV-12 mixed chains: legacy v1 blocks followed by v2 blocks', () => {
     await expect(appendLedgerBlock_v1({ snapshot: snap(T, 5), snapshotHash: 'z', blockType: 'SNAPSHOT' }, clockAt('2026-01-09T00:00:00.000Z'))).rejects.toThrow();
   });
 });
+
+describe('CONV-12 read-compat: legacy genesis stored without chainHash', () => {
+  it('verifies on payload hash alone (weaker guarantee); a tampered payloadHash still fails; a non-genesis block without chainHash fails', async () => {
+    const payload = { schemaVersion: 'ft-ledger-snapshot@1', snapshotHash: 'legacy', totalChanges: 0, riskScore: 0, shadowAdmins: 0, unresolvedDrifts: 0 };
+    const payloadHash = sha(canonicalJsonV2(payload));
+    store.set('ft:ledger:v1:g1:head', JSON.stringify({ blockType: 'SNAPSHOT', sequenceId: 1, payloadHash, payload, previousBlockKey: null }));
+    expect(await verifyLedgerFull_v1('g1')).toMatchObject({ status: 'OK_VERIFIED', detail: { guarantee: 'LEGACY_V1' } });
+    store.set('ft:ledger:v1:g2:head', JSON.stringify({ blockType: 'SNAPSHOT', sequenceId: 1, payloadHash: 'tampered', payload, previousBlockKey: null }));
+    expect((await verifyLedgerFull_v1('g2')).status).toBe('FAIL_MISMATCH');
+    store.set('ft:ledger:v1:g3:head', JSON.stringify({ blockType: 'SNAPSHOT', sequenceId: 2, segmentId: '2026Q1', payloadHash, payload, previousBlockKey: 'ft:ledger:v1:g3:head' }));
+    expect((await verifyLedgerFull_v1('g3')).status).toBe('FAIL_MISMATCH');
+  });
+});
