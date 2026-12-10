@@ -19,6 +19,8 @@ on:
       - "!atlassian/forge-app/docs/**"
       - "!.github/workflows/docs.yml"
   workflow_dispatch:
+  # Called by ci-core-candidate.yml so release candidate branches get an exact-SHA run with no path filter.
+  workflow_call:
 
 permissions:
   contents: read
