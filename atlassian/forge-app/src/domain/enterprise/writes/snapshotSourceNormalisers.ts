@@ -52,13 +52,15 @@ export function normalisePermissionSchemesBody(body: unknown): Normalised | null
 }
 
 /** Body of GET /rest/api/3/project/{key}/role/{id}: `{ actors: [{ type, actorGroup: { name, groupId } | actorUser: {...} }] }`. A user actor is counted only: its accountId is never read. */
-export function normaliseRoleActorsBody(projectKey: string, roleId: string, body: unknown): Normalised | null {
+/** The wire type names of a user actor and a group actor are supplied by the source adapter (the platform vocabulary stays out of the domain). */
+export interface RoleActorTypes { readonly user: string; readonly group: string }
+export function normaliseRoleActorsBody(projectKey: string, roleId: string, body: unknown, types: RoleActorTypes): Normalised | null {
   if (!isObj(body) || !Array.isArray(body.actors)) return null;
   const objects: SourceObject[] = []; const seen = new Set<string>(); let unreadable = 0, personExcluded = 0;
   for (const a of body.actors) {
     if (!isObj(a)) { unreadable += 1; continue; }
-    if (a.type === 'atlassian-user-role-actor' || 'actorUser' in a) { personExcluded += 1; continue; }
-    if (a.type !== 'atlassian-group-role-actor' || !isObj(a.actorGroup)) { unreadable += 1; continue; }
+    if (a.type === types.user || 'actorUser' in a) { personExcluded += 1; continue; }
+    if (a.type !== types.group || !isObj(a.actorGroup)) { unreadable += 1; continue; }
     const g = a.actorGroup; const groupId = typeof g.groupId === 'string' ? g.groupId : typeof g.name === 'string' ? g.name : null;
     if (groupId === null) { unreadable += 1; continue; }
     const n = normaliseRoleItem({ op: 'ADD_GROUP_ACTOR', projectKey, roleId, groupId });

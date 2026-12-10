@@ -8,7 +8,7 @@ import type { KvStore } from '../../../src/domain/enterprise/kvPort';
 import type { HttpResponseLike } from '../../../src/domain/enterprise/collection/quotaGovernor';
 import { createJiraSnapshotSource, composeSources, SNAPSHOT_SOURCE_LIMITS, SNAPSHOT_SOURCE_PATH_PATTERNS, type SnapshotReadPort } from '../../../src/infra/enterprise/snapshotJiraSource';
 import { createKvConfigSnapshotStore, createSavedExtendedDatasetsSource } from '../../../src/infra/enterprise/configSnapshotStore';
-import { fieldsDatasetOf, normalisePermissionSchemesBody, normaliseRoleActorsBody } from '../../../src/domain/enterprise/writes/snapshotSourceNormalisers';
+import { fieldsDatasetOf, normalisePermissionSchemesBody, normaliseRoleActorsBody as normaliseRoleActorsBodyRaw } from '../../../src/domain/enterprise/writes/snapshotSourceNormalisers';
 import { collectSnapshot } from '../../../src/domain/enterprise/writes/snapshotCollector';
 import { loadAndVerifySnapshot } from '../../../src/domain/enterprise/writes/snapshotProvenance';
 import { configRestoreSpec } from '../../../src/domain/enterprise/writes/configRestore';
@@ -17,6 +17,7 @@ import { saveSnapshot, appendBatch, refOf } from '../../../src/infra/enterprise/
 import { buildInventoryPayload } from '../../../src/domain/enterprise/inventory/inventory';
 import { pathAllowed } from '../../../src/infra/enterprise/extendedForgePort';
 import { C9_POLICY, C9_SEED } from '../../support/r77/governedFixtures.mts';
+const normaliseRoleActorsBody = (k: string, r: string, b: unknown) => normaliseRoleActorsBodyRaw(k, r, b, { user: 'atlassian-user-role-actor', group: 'atlassian-group-role-actor' });
 
 class Kv implements KvStore {
   m = new Map<string, unknown>();

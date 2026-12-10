@@ -15,6 +15,7 @@ import { fieldsDatasetOf, normalisePermissionSchemesBody, normaliseRoleActorsBod
 import type { PortOutcome } from '../../domain/enterprise/writes/writePort';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { listIndex, readSnapshot } from './inventoryStore';
+const ROLE_ACTOR_TYPES = { user: 'atlassian-user-role-actor', group: 'atlassian-group-role-actor' } as const;   // wire names of the source platform, kept in the adapter, not the domain
 
 export interface SnapshotReadPort { get(path: string): Promise<HttpResponseLike> }
 export const SNAPSHOT_SOURCE_PATHS = Object.freeze({
@@ -89,7 +90,7 @@ export function createJiraSnapshotSource(d: JiraSnapshotSourceDeps): SnapshotSou
         if (late() || requests >= L.maxRequests) { partial = true; break outer; }
         requests += 1; const ar = await d.port().get(SNAPSHOT_SOURCE_PATHS.projectRole(key, roleId));
         if (!ar.ok) { unreadable += 1; continue; }
-        const n = normaliseRoleActorsBody(key, roleId, await json(ar)); if (n === null) { unreadable += 1; continue; }
+        const n = normaliseRoleActorsBody(key, roleId, await json(ar), ROLE_ACTOR_TYPES); if (n === null) { unreadable += 1; continue; }
         objects.push(...n.objects); unreadable += n.unreadable; personExcluded += n.personExcluded;
         if (objects.length > MAX_SOURCE_OBJECTS) { partial = true; break outer; }
       }
