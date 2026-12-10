@@ -13,7 +13,7 @@ import {
 
 const NOW = Date.parse('2026-12-10T10:00:00Z'); const DAY = 86_400_000; const iso = (ms: number) => new Date(ms).toISOString();
 const env = (o: Record<string, string | undefined>) => o;
-const envelope = (over: Record<string, unknown> = {}) => ({ schema: 'ft.c4RestorableEnvelope@1', scope: scopeDigestOf('tenant-A'), changeId: `wc_${'1'.repeat(32)}`, groupRef: `grp_${'2'.repeat(32)}`, purpose: 'GROUP_MEMBER_RE_ADD', keyId: `kid_${'3'.repeat(16)}`, ciphertext: 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=', memberCount: 3, capturedAtUtc: iso(NOW), expiresAtUtc: iso(NOW + 14 * DAY), ...over });
+const envelope = (over: Record<string, unknown> = {}) => ({ schema: 'ft.c4RestorableEnvelope@1', scope: scopeDigestOf('tenant-A'), changeId: `wc_${'1'.repeat(32)}`, groupRef: `grp_${'2'.repeat(32)}`, purpose: 'GROUP_MEMBER_RE_ADD', keyId: `kid_${'3'.repeat(16)}`, ciphertext: ['SYNTHETIC', 'CIPHERTEXT', 'NOT', 'REAL'].join('/') + '00', memberCount: 3, capturedAtUtc: iso(NOW), expiresAtUtc: iso(NOW + 14 * DAY), ...over });
 
 describe('the RESTORABLE-IDENTIFIER tier is refused and unreachable at runtime', () => {
   it('the authorisation gate is a constant false: no environment, argument or configuration can satisfy it', () => {
