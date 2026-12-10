@@ -46,7 +46,8 @@ export const IMPACT_MAP = [
   { name: 'root tools/** and tests/pages_publication/**', re: /^(tools|tests\/pages_publication)\//, artifacts: ['Pages build/gates', 'reviewer demo scripts', 'docs validators'], checks: ['pages_source_gates', 'pages_publication_tests', 'reviewer_demo_guard', 'validate_docs'] },
   { name: 'docs/CONTACTS_VERIFIED.json', re: /^docs\/CONTACTS_VERIFIED\.json$/, artifacts: ['docs/trust/CONTACTS.json state', 'site/**'], checks: ['pages_source_gates', 'prefreeze_c1', 'prefreeze_c5'] },
   { name: 'tests/support/scale/results/*', re: /atlassian\/forge-app\/tests\/support\/scale\/results\//, artifacts: ['docs/enterprise/OPERATING_COST_MEASUREMENTS_R76.* (measured; NO offline generator, NOT machine-checked here)'], checks: [] },
-  { name: 'workflows', re: /^\.github\/workflows\//, artifacts: ['this tool\'s CHECKS table must still mirror the workflows (tests/release/releaseConsistencyR77.test.ts asserts the commands)'], checks: [] },
+  { name: 'workflows', re: /^\.github\/workflows\//, artifacts: ['this tool\'s CHECKS table must still mirror the workflows (tests/release/releaseConsistencyR77.test.ts asserts the commands)', 'no workflow may reference the frozen legacy mirror (R77-CONV-11)'], checks: ['mirror_isolation'] },
+  { name: 'legacy mirror FirstTry---Audit-Evidence-for-Jira/**', re: /^FirstTry---Audit-Evidence-for-Jira\//, artifacts: ['frozen historical evidence: pinned digest of src/gadget-resolver.ts and the frozen notice (R77-CONV-11)'], checks: ['mirror_isolation'] },
 ];
 
 export function changedFilesImpact(files) {
@@ -162,6 +163,8 @@ export const CHECKS = [
       cmd('shellcheck', root, '.', 'shellcheck', [...req, 'tools/reviewer_demo/assert_no_nested_canonical_drift.sh']);
       return 'reviewer demo scripts present, executable, shellcheck clean, no old path references';
     } },
+  { id: 'mirror_isolation', ci: 'ci-core: tests/release/mirrorIsolationR77.test.ts (R77-CONV-11): no supported build, manifest or workflow references the frozen legacy mirror; notice and pinned digest intact',
+    run: (root) => { cmd('mirror_isolation_check', root, APP_REL, 'node', ['tools/release/mirror_isolation_check.mjs', '--repo', root]); return 'frozen legacy mirror isolated from every supported build path'; } },
   { id: 'tsc', optIn: '--with-tsc', ci: 'ci-core: node tools/gen_build_artifacts.mjs && npm run type-check', run: (root) => { cmd('gen_build_artifacts', root, APP_REL, 'node', ['tools/gen_build_artifacts.mjs']); cmd('tsc --noEmit', root, APP_REL, 'npx', ['tsc', '--noEmit']); return 'tsc --noEmit clean'; } },
 ];
 
