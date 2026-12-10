@@ -40,15 +40,8 @@ jobs:
       - name: Install ripgrep (required by repository gates)
         run: |
           set -euo pipefail
-          # Run 48497747907 failed here with "E: Unable to locate package ripgrep" after a silent (-qq) `apt-get update` on a runner whose package index was not usable at that moment.
-          # Retry update+install with visible output, then fail closed: ripgrep stays mandatory.
-          ok=0
-          for attempt in 1 2 3 4; do
-            if sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y -o Acquire::Retries=3 ripgrep; then ok=1; break; fi
-            echo "ripgrep install attempt ${attempt} failed; retrying in $((attempt * 10))s" >&2
-            sleep $((attempt * 10))
-          done
-          [ "$ok" = "1" ] || { echo "ERROR: ripgrep could not be installed after 4 attempts" >&2; exit 1; }
+          # Pinned, SHA-256-verified, fail-closed (see docs/ops/06_ci_and_artifacts.md); no apt dependency.
+          bash scripts/ci/provision_ripgrep.sh
           rg --version
 
       - uses: actions/setup-node@v4
