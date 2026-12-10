@@ -22,7 +22,7 @@ export interface AllowedOperation {
   readonly scopes: readonly string[];
 }
 const N = '[0-9]{1,10}'; const PKEY = '[A-Z][A-Z0-9_]{1,9}'; const CF = 'customfield_[0-9]{1,10}';
-const NAME = /^[A-Za-z0-9 _.:\-]{1,100}$/; const GID = /^[A-Za-z0-9\-]{1,64}$/; const PAGE = /^[0-9]{1,3}$/;
+const NAME = /^[A-Za-z0-9 _.:-]{1,100}$/; const GID = /^[A-Za-z0-9-]{1,64}$/; const PAGE = /^[0-9]{1,3}$/;
 const R = (re: string): RegExp => new RegExp(`^/rest/api/3/${re}$`);
 const op = (capability: WriteCapabilityId, id: string, method: HttpMethod, path: RegExp, scopes: readonly string[], o: { query?: Record<string, RegExp>; body?: boolean; bodyKeys?: readonly string[] } = {}): AllowedOperation =>
   Object.freeze({ id, capability, method, path, scopes: Object.freeze([...scopes]), query: Object.freeze(o.query ?? {}), body: o.body ?? false, bodyKeys: o.bodyKeys, kind: method === 'GET' ? 'READ' : 'WRITE' } as AllowedOperation);
@@ -112,7 +112,7 @@ const MAX_PATH = 200;
 export function checkRequest(capability: string, req: JiraWriteRequest): Decision {
   if (!CAPS.includes(capability)) return { allowed: false, code: 'CAPABILITY_UNKNOWN' };
   if (capability === 'C4') return { allowed: false, code: 'CAPABILITY_HELD' };
-  if (!req || typeof req.path !== 'string' || typeof req.method !== 'string' || req.path.length > MAX_PATH || /[\s%?#\\\u0000-\u001f]/.test(req.path) || req.path.includes('..')) return { allowed: false, code: 'REQUEST_MALFORMED' };
+  if (!req || typeof req.path !== 'string' || typeof req.method !== 'string' || req.path.length > MAX_PATH || /[\s%?#\\]/.test(req.path) || Array.from(req.path).some((ch) => ch.charCodeAt(0) <= 0x1f) || req.path.includes('..')) return { allowed: false, code: 'REQUEST_MALFORMED' };
   const cands = JIRA_WRITE_ALLOWLIST.filter((o) => o.capability === capability && o.method === req.method && o.path.test(req.path));
   if (cands.length === 0) return { allowed: false, code: 'METHOD_OR_PATH_NOT_ALLOWED' };
   const o = cands[0];
