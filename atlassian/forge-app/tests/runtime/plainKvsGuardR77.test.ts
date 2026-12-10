@@ -40,6 +40,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'governance/hashChain.ts': 8,
   'infra/enterprise/ackNoteRedaction.ts': 1,   // POLICY_VERSION keys (ack entries), ttlFor('POLICY_VERSION')
   'infra/enterprise/actorLinkStore.ts': 1,
+  'infra/enterprise/attestationService.ts': 2,   // POLICY_VERSION keys (_review-attestation, create-only) + unattributeActor rewrite is the same family
   'infra/enterprise/attributionMigrationService.ts': 1,
   'infra/enterprise/attributionStore.ts': 3,
   'infra/enterprise/autoVerificationStep.ts': 3,

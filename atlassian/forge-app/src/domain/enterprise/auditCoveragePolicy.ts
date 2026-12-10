@@ -27,7 +27,7 @@ const ROUTINE_READ_KEYS: readonly string[] = Object.freeze([
   'ft_campCompletion_v1', 'ft_campGet_v1', 'ft_campListItems_v1', 'ft_campListTemplates_v1',
   'ft_campList_v1', 'ft_campProgress_v1', 'ft_campVerifyIntegrity_v1', 'ft_compareInventoryDocument_v1',
   'ft_compareAccessConfig_v1', 'ft_diffInventory_v1', 'ft_exportPage_v1', 'ft_getAppDisclosure_v1', 'ft_getBeforeAfter_v1',
-  'ft_getBriefing_v1', 'ft_getChangesSinceReview_v1', 'ft_getCollectionJobStatus_v1', 'ft_getCollectionPreflight_v1', 'ft_getCollectionStatus_v1',
+  'ft_getAttestationLedger_v1', 'ft_getBriefing_v1', 'ft_getChangesSinceReview_v1', 'ft_getCollectionJobStatus_v1', 'ft_getCollectionPreflight_v1', 'ft_getCollectionStatus_v1',
   'ft_getControlEvidenceMap_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getAccessAsOf_v1', 'ft_getEffectiveAccess_v1', 'ft_getUtilisationReview_v1', 'ft_getLicenceReview_v1',
   'ft_getEvaluationPolicy_v1', 'ft_getExceptionRegister_v1', 'ft_getExceptionsView_v1', 'ft_getExtendedCoverage_v1', 'ft_compareExtendedDatasets_v1', 'ft_getChangeAttribution_v1', 'ft_writeRestoreFieldGet_v1', 'ft_getFirstRunGuide_v1',
   'ft_getGovernanceDashboard_v1', 'ft_getHealthQueue_v1', 'ft_getHygieneView_v1', 'ft_getInventorySnapshot_v1', 'ft_getMigrationIdRemap_v1', 'ft_getMigrationPlan_v1', 'ft_getMigrationReadiness_v1',
