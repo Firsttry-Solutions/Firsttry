@@ -91,12 +91,18 @@ export const snapshotHandler: any = async (req: any) => {
 
     const { snapshotId, endpoint } = route;
 
+    // Storage keys are tenant-bound (siteId first); the site comes from the platform request context and the handler fails closed without it.
+    const siteId: string | undefined = req.context?.cloudId;
+    if (typeof siteId !== 'string' || siteId.trim() === '') {
+      return createResponse(400, null, 'Site context unavailable');
+    }
+
     // Check snapshot completeness early
-    const completeness = await checkSnapshotCompleteness(snapshotId);
+    const completeness = await checkSnapshotCompleteness(siteId, snapshotId);
 
     // GET /snapshot/{id}
     if (method === 'GET' && !endpoint) {
-      const snapshot = await getSnapshot(snapshotId);
+      const snapshot = await getSnapshot(siteId, snapshotId);
       if (!snapshot) {
         return createResponse(404, null, `Snapshot ${snapshotId} not found`);
       }
@@ -118,7 +124,7 @@ export const snapshotHandler: any = async (req: any) => {
         return createResponse(409, null, 'Access report not available');
       }
 
-      const accessReport = await getAccessReport(snapshotId);
+      const accessReport = await getAccessReport(siteId, snapshotId);
       if (!accessReport) {
         return createResponse(409, null, 'Access report incomplete');
       }
@@ -136,7 +142,7 @@ export const snapshotHandler: any = async (req: any) => {
         return createResponse(409, null, 'Configuration inventory not available');
       }
 
-      const inventory = await getConfigInventory(snapshotId);
+      const inventory = await getConfigInventory(siteId, snapshotId);
       if (!inventory) {
         return createResponse(409, null, 'Configuration inventory incomplete');
       }
@@ -154,7 +160,7 @@ export const snapshotHandler: any = async (req: any) => {
         return createResponse(409, null, 'Dependency graph not available');
       }
 
-      const dependencyGraph = await getDependencyGraph(snapshotId);
+      const dependencyGraph = await getDependencyGraph(siteId, snapshotId);
       if (!dependencyGraph) {
         return createResponse(409, null, 'Dependency graph incomplete');
       }
@@ -173,10 +179,10 @@ export const snapshotHandler: any = async (req: any) => {
       }
 
       // Try to get cached, otherwise derive
-      let coverage = await getCachedAuditCoverage(snapshotId);
+      let coverage = await getCachedAuditCoverage(siteId, snapshotId);
       if (!coverage) {
-        const inventory = await getConfigInventory(snapshotId);
-        const snapshot = await getSnapshot(snapshotId);
+        const inventory = await getConfigInventory(siteId, snapshotId);
+        const snapshot = await getSnapshot(siteId, snapshotId);
         if (!snapshot) {
           return createResponse(409, null, 'Cannot derive audit coverage');
         }
@@ -198,9 +204,9 @@ export const snapshotHandler: any = async (req: any) => {
       }
 
       // Try to get cached, otherwise derive
-      let boundary = await getCachedPrivilegeBoundary(snapshotId);
+      let boundary = await getCachedPrivilegeBoundary(siteId, snapshotId);
       if (!boundary) {
-        const snapshot = await getSnapshot(snapshotId);
+        const snapshot = await getSnapshot(siteId, snapshotId);
         if (!snapshot) {
           return createResponse(409, null, 'Cannot derive privilege boundary');
         }
@@ -225,11 +231,11 @@ export const snapshotHandler: any = async (req: any) => {
         return createResponse(409, null, 'Snapshot incomplete - cannot export');
       }
 
-      const snapshot = await getSnapshot(snapshotId);
-      const accessReport = await getAccessReport(snapshotId);
-      const dependencyGraph = await getDependencyGraph(snapshotId);
-      const auditCoverage = await getCachedAuditCoverage(snapshotId);
-      const privilegeBoundary = await getCachedPrivilegeBoundary(snapshotId);
+      const snapshot = await getSnapshot(siteId, snapshotId);
+      const accessReport = await getAccessReport(siteId, snapshotId);
+      const dependencyGraph = await getDependencyGraph(siteId, snapshotId);
+      const auditCoverage = await getCachedAuditCoverage(siteId, snapshotId);
+      const privilegeBoundary = await getCachedPrivilegeBoundary(siteId, snapshotId);
 
       if (!snapshot || !accessReport || !dependencyGraph || !auditCoverage || !privilegeBoundary) {
         return createResponse(409, null, 'Missing required data for export');

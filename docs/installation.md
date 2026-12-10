@@ -169,7 +169,7 @@ To remove FirstTry:
 
 If installation issues persist:
 
-1. Consult [docs/marketplace/MARKETPLACE_SUPPORT_SLA.md](../marketplace/MARKETPLACE_SUPPORT_SLA.md)
+1. Consult [docs/marketplace/MARKETPLACE_SUPPORT_SLA.md](marketplace/MARKETPLACE_SUPPORT_SLA.md)
 2. Check [troubleshooting.md](troubleshooting.md) for common issues
 3. File an issue on [GitHub Issues](https://github.com/firsttry-io/jira-audit-app/issues)
 4. Contact security team: [security@firsttry.solutions](mailto:security@firsttry.solutions) (for security-related issues only)
@@ -183,7 +183,7 @@ After successful installation:
 1. **Read the User Guide** — [user-guide.md](user-guide.md) covers all features in detail
 2. **Explore Audit Metrics** — Navigate to an issue and review the FirstTry interface
 3. **Customize Preferences** — Adjust display settings to your workflow
-4. **Learn About Data** — See [docs/MARKETPLACE_DATA_FLOW.md](../marketplace/MARKETPLACE_DATA_FLOW.md) for how FirstTry processes and stores data
+4. **Learn About Data** — See [docs/MARKETPLACE_DATA_FLOW.md](marketplace/MARKETPLACE_DATA_FLOW.md) for how FirstTry processes and stores data
 
 ---
 

@@ -50,7 +50,7 @@ All 5 marketplace readiness blockers have been successfully resolved and verifie
 - ✅ Legal/compliance terms verified against audit findings
 - ✅ Commit: b8106634
 
-**Deliverable**: [docs/internal/MARKETPLACE_DOCS_REVIEW_COMPLETE.md](docs/internal/MARKETPLACE_DOCS_REVIEW_COMPLETE.md)
+**Deliverable**: [docs/internal/MARKETPLACE_DOCS_REVIEW_COMPLETE.md](internal/MARKETPLACE_DOCS_REVIEW_COMPLETE.md)
 
 ### 3. Essential User Documentation
 
@@ -77,7 +77,7 @@ All 5 marketplace readiness blockers have been successfully resolved and verifie
 - ✅ Artifact retention policies
 - ✅ Commit: bbc844b5
 
-**Deliverable**: [docs/CI_OPTIMIZATION_REPORT.md](docs/CI_OPTIMIZATION_REPORT.md)
+**Deliverable**: [docs/CI_OPTIMIZATION_REPORT.md](CI_OPTIMIZATION_REPORT.md)
 
 ### 5. Audit Residual Risks Final Assessment
 
@@ -91,7 +91,7 @@ All 5 marketplace readiness blockers have been successfully resolved and verifie
 - ✅ Customer communication guidance
 - ✅ Commit: 14947df3
 
-**Deliverable**: [docs/AUDIT_RESIDUAL_RISKS_FINAL.md](docs/AUDIT_RESIDUAL_RISKS_FINAL.md)
+**Deliverable**: [docs/AUDIT_RESIDUAL_RISKS_FINAL.md](AUDIT_RESIDUAL_RISKS_FINAL.md)
 
 ---
 
@@ -139,25 +139,25 @@ All 5 marketplace readiness blockers have been successfully resolved and verifie
 ## How to Use These Deliverables
 
 ### For Users Installing FirstTry
-→ Direct to: [Installation Guide](docs/installation.md)
+→ Direct to: [Installation Guide](installation.md)
 
 ### For Users Learning Features
-→ Direct to: [User Guide](docs/user-guide.md)
+→ Direct to: [User Guide](user-guide.md)
 
 ### For Users Experiencing Issues
-→ Direct to: [Troubleshooting Guide](docs/troubleshooting.md)
+→ Direct to: [Troubleshooting Guide](troubleshooting.md)
 
 ### For Developers / Integrators
-→ Direct to: [Architecture Guide](docs/architecture.md)
+→ Direct to: [Architecture Guide](architecture.md)
 
 ### For Marketplace Reviewers
-→ Reference: [Marketplace Review Sign-Off](docs/internal/MARKETPLACE_DOCS_REVIEW_COMPLETE.md)
+→ Reference: [Marketplace Review Sign-Off](internal/MARKETPLACE_DOCS_REVIEW_COMPLETE.md)
 
 ### For Enterprise Security/Audit Teams
-→ Reference: [Residual Risks Assessment](docs/AUDIT_RESIDUAL_RISKS_FINAL.md)
+→ Reference: [Residual Risks Assessment](AUDIT_RESIDUAL_RISKS_FINAL.md)
 
 ### For DevOps/Platform Teams
-→ Reference: [CI Optimization Report](docs/CI_OPTIMIZATION_REPORT.md)
+→ Reference: [CI Optimization Report](CI_OPTIMIZATION_REPORT.md)
 
 ---
 
@@ -181,7 +181,7 @@ All 5 marketplace readiness blockers have been successfully resolved and verifie
 - ✅ Residual risk acknowledgments
 
 **Recommended Next Steps**:
-1. Final review of [MARKETPLACE_DOCS_REVIEW_COMPLETE.md](docs/internal/MARKETPLACE_DOCS_REVIEW_COMPLETE.md)
+1. Final review of [MARKETPLACE_DOCS_REVIEW_COMPLETE.md](internal/MARKETPLACE_DOCS_REVIEW_COMPLETE.md)
 2. Submit to Atlassian Marketplace
 3. Address any reviewer feedback
 4. Publish to marketplace

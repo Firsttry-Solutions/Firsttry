@@ -78,6 +78,29 @@ html_pat = re.compile(r'href=(["\'])([^"\']+)\1')
 broken = []
 checked = 0
 
+# GitHub Pages project site: links of the form /Firsttry/<slug>/ are site URLs (baseurl /Firsttry), not
+# repository paths. They are verified, not skipped: the slug must resolve to a docs page that exists,
+# either through its front-matter permalink or as docs/<slug>.md|.html or docs/<slug>/index.*.
+SITE_BASE = "/Firsttry"
+permalinks = set()
+for q in docs.glob("*.md"):
+    try:
+        head = q.read_text(errors="ignore").split("---", 2)
+    except Exception:
+        continue
+    if len(head) >= 3 and q.read_text(errors="ignore").startswith("---"):
+        m = re.search(r"^permalink:\s*(\S+)\s*$", head[1], re.M)
+        if m:
+            permalinks.add(m.group(1).rstrip("/") or "/")
+
+def site_target_exists(site_path):
+    slug = site_path.strip("/")
+    if slug == "":
+        return "/" in permalinks or (docs / "index.md").exists() or (docs / "index.html").exists()
+    if ("/" + slug) in permalinks:
+        return True
+    return any(c.exists() for c in (docs / f"{slug}.md", docs / f"{slug}.html", docs / slug / "index.md", docs / slug / "index.html", docs / slug / "README.md"))
+
 for p in sorted(docs.rglob("*")):
     if p.suffix.lower() not in [".md", ".html"]:
         continue
@@ -110,6 +133,10 @@ for p in sorted(docs.rglob("*")):
             continue
         
         # Resolve target
+        if url_path == SITE_BASE or url_path.startswith(SITE_BASE + "/"):
+            if not site_target_exists(url_path[len(SITE_BASE):]):
+                broken.append((str(p.relative_to(root)), url, "SITE_URL_NO_PAGE"))
+            continue
         if url_path.startswith("/"):
             target = root / url_path.lstrip("/")
         else:
@@ -151,6 +178,10 @@ for p in sorted(docs.rglob("*")):
             continue
         
         # Resolve target
+        if url_path == SITE_BASE or url_path.startswith(SITE_BASE + "/"):
+            if not site_target_exists(url_path[len(SITE_BASE):]):
+                broken.append((str(p.relative_to(root)), url, "SITE_URL_NO_PAGE"))
+            continue
         if url_path.startswith("/"):
             target = root / url_path.lstrip("/")
         else:

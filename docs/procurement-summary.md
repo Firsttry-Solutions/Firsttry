@@ -11,10 +11,10 @@ This summary is designed to reduce security/procurement friction. It contains on
 - No external vendor-operated data storage.
 
 ## Outbound network
-- No outbound network calls are introduced by policy and guarded by scripts (see [scripts/proof/guard_no_new_outbound.sh](../../scripts/proof/guard_no_new_outbound.sh)).
+- No outbound network calls are introduced by policy and guarded by scripts (see [scripts/proof/guard_no_new_outbound.sh](../scripts/proof/guard_no_new_outbound.sh)).
 
 ## Scopes
-- Scope set is locked and regression-guarded (see [atlassian/forge-app/tests/security/scopeAllowlist.spec.ts](../atlassian/forge-app/tests/security/scopeAllowlist.spec.ts) and [scripts/proof/verify_scope_set_unchanged.sh](../../scripts/proof/verify_scope_set_unchanged.sh)).
+- Scope set is locked and regression-guarded (see [atlassian/forge-app/tests/security/scopeAllowlist.spec.ts](../atlassian/forge-app/tests/security/scopeAllowlist.spec.ts) and [scripts/proof/verify_scope_set_unchanged.sh](../scripts/proof/verify_scope_set_unchanged.sh)).
 
 ## Retention
 - Retention is implemented via deterministic storage patterns (e.g., ring buffers where applicable).

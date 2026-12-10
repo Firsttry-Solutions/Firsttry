@@ -36,7 +36,7 @@ npm test
 **Wiring Evidence** (from test output):
 - [FT_SCOPE_ALLOWLIST_ENFORCED] - scope immutability enforced
 - [FT_SCOPE_REGRESSION_TEST_PASS] - scope regression tests passing
-- [FT_TENANT_ISOLATION_ACTIVE] - tenant isolation verified
+- [FT_TENANT_ISOLATION_ACTIVE] - tenant isolation guard passed (code-level static checks)
 - ✅ GAPS A-F ENFORCEMENT: ALL TESTS PASSED
 
 **Verdict**: ✅ **CR1 PASS** - npm test completed successfully with comprehensive gap enforcement verification.

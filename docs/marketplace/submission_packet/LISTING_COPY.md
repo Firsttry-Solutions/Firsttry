@@ -1,7 +1,7 @@
 # FirstTry Marketplace Listing Copy
 
 ## App Title
-FirstTry - Read-Only Jira Governance
+FirstTry - Audit Evidence Snapshot for Jira
 
 ## Short Description
 SafeReview for Jira: Deterministic read-only governance app with verified no-mutation, no-egress architecture.
