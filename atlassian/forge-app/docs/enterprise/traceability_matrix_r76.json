@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "182640bfb2a60b67a42361a965db6cede82744f8",
+  "asOfSha": "ca00dac5fa056dbe2a2dda2919c045954afac113",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -640,10 +640,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 234,
+      "srcDomainFiles": 235,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 517,
+    "bundleSize": 518,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -10492,8 +10492,8 @@
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "None.",
-      "remainingWork": "None.",
+      "knownLimitations": "Not independent tamper evidence: the chain is an app-computed SHA-256 integrity chain in the same Forge storage as the data, unsigned, with no external anchor (docs/trust/CLAIMS_REGISTER.md C007).",
+      "remainingWork": "Not independent tamper evidence: the chain is an app-computed SHA-256 integrity chain in the same Forge storage as the data, unsigned, with no external anchor (docs/trust/CLAIMS_REGISTER.md C007).",
       "commercialRelevance": "FREE_FLOOR",
       "maturityLabel": "LOCALLY_REACHABLE"
     },
@@ -10796,8 +10796,8 @@
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "Hosted delete-all not run (checklist area deletion).",
-      "remainingWork": "Hosted delete-all not run (checklist area deletion).",
+      "knownLimitations": "3.0.0 omitted 13 legacy plain-KVS families (could report DELETED while records remained); the corrected tool (`src/domain/enterprise/legacyStorageFamilies.ts`) is on the integration tree only, not released (C009). Hosted delete-all not run (checklist area deletion).",
+      "remainingWork": "3.0.0 omitted 13 legacy plain-KVS families (could report DELETED while records remained); the corrected tool (`src/domain/enterprise/legacyStorageFamilies.ts`) is on the integration tree only, not released (C009). Hosted delete-all not run (checklist area deletion).",
       "commercialRelevance": "FREE_FLOOR",
       "maturityLabel": "PRODUCTION_DEPLOYED"
     },
