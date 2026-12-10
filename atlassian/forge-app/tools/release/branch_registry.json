@@ -1,2848 +1,1066 @@
 {
- "_doc": "Machine-readable branch classification (R77). Checked by tools/release/branch_registry_check.mjs. Never edit a tip to make the check pass: reclassify with evidence. Statuses: ACTIVE_MAINTAINED, FROZEN_RELEASE, PRODUCTION_MAINTENANCE, INTEGRATED_AND_SUPERSEDED, HISTORICAL_EVIDENCE, EXPERIMENTAL_OR_ABANDONED.",
+ "schema": 2,
  "asOf": "2026-12-10",
- "branches": [
+ "_doc": "Compact branch registry (R77). Checked by tools/release/branch_registry_check.mjs. ACTIVE_MAINTAINED needs no tip. FROZEN_RELEASE, PRODUCTION_MAINTENANCE and UNRECONCILED are explicit (tip + verdict). obsolete[] groups hold immutable tips (no upkeep): INTEGRATED_AND_SUPERSEDED (needs successor in HEAD), HISTORICAL_EVIDENCE and EXPERIMENTAL_OR_ABANDONED (evidence stated). authorised[] records legitimate reconciliations or shared ancestry (sha, reason, approver); a tip contained in HEAD and not covered by an authorised sha (the tip may be an ancestor of it) fails. Ancestry and cherry-pick trailers are provenance, not proof of correctness: UNRECONCILED means the content has not been reconciled against requirements.",
+ "defaultClass": "UNRECONCILED",
+ "rules": [
   {
-   "name": "accept/candidate4-interrupted-draft-r70",
-   "tip": "3ec449753b33c49ca615070082c1fc300a58c9af",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
+   "match": "^(verify|verification)/",
+   "class": "HISTORICAL_EVIDENCE"
   },
   {
-   "name": "candidate/enterprise-staging-2-79a1a5df",
-   "tip": "79a1a5dfba2066627138950b5a8392acc64a6cb6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
+   "match": "^archive/",
+   "class": "HISTORICAL_EVIDENCE"
   },
   {
-   "name": "candidate/enterprise-staging-3-36af21ae",
-   "tip": "36af21aee8ceb5443fe1230c48f8f45bbea9017a",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
+   "match": "^(prep/candidate|release/candidate-)",
+   "class": "FROZEN_RELEASE"
   },
   {
-   "name": "candidate/enterprise-staging-4-fdd03c2e",
-   "tip": "fdd03c2e7365e370d392b9d0157f22f08cf39bee",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "candidate/enterprise-staging-449c518c",
-   "tip": "449c518c878f8e654f65d0c66662141b2d02d598",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "checkpoint/r18-8edd5f03",
-   "tip": "8edd5f0340fdbe2ce43a77fceafe25bfc6fc083f",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "checkpoint/r19-d565f1a9",
-   "tip": "d565f1a9ec193edc931261d5286085d8731554b1",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "checkpoint/r20-29cad317",
-   "tip": "29cad317e1fed8bf39a07bf55ad28031846aefe1",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "chore/artifact-actions-v4",
-   "tip": "5991126bcac629304c6e88a33ca1483b7b3ee237",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "chore/audit-helper-no-set-output",
-   "tip": "8ccfbaa0ec09f6bc96f4cb20cdd1bd1ee4bdf206",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "chore/ci-parity-runner",
-   "tip": "509d59e6b7d82940dc1539a3c52c5d45af43e8c0",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "chore/docs-gate-harden-20260112T160021Z",
-   "tip": "459d65ccadf9c79212db583f088796bc06c6cd31",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "chore/ft-perf-guardrails",
-   "tip": "817301440264b600182fd258e65463ebb77dd2d5",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "chore/pdf-report-v2",
-   "tip": "694231af64a0d3bd671ed1b3b38f6051695c4aaf",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "ci-gate-hotfix",
-   "tip": "05b37085960fa68612a8f4580c90854e3b569b98",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "ci/forge-acceptance-auth",
-   "tip": "75151631cb4644dc3c7e235f91dc5ba7e46423c6",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+2); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "ci/node22-r17",
-   "tip": "a67140f7f1f5f52615baf19e0896ba176a10136f",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "ci/readiness-install-ripgrep",
-   "tip": "97efd5f28057f739a0dc55db59c3380ca9daf1f4",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+2); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "ci/reliability-r15",
-   "tip": "dea7e48f20ec16a112ccc9f743315d50c32e8016",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "claude/firsttry-cloudflare-recovery-2tjt5n",
-   "tip": "23c52cb6f800565a1b8e867231763eb08c89c6ba",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+21); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "clean/forge-deploy-audit",
-   "tip": "4bee9fbc1c6d6735e3148e4fa267036524c46816",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/forge-licensing",
-   "tip": "dcf7cbbc1507b5e7b8556bbb7976e27961f57102",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+3); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/kvs-storage-ttl",
-   "tip": "f435ed057388c2565115caa2beb01e5ac44ccd94",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+2); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-access",
-   "tip": "a83f7198133a9dc985e9cd757e7a033eda40d2c4",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-advisory-lineage",
-   "tip": "a5d5c7088fcb302ce6a24612de3880adb5efb954",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-advisory-main-deps",
-   "tip": "4fb7a7dfbe280a757ee9274aad9ab5d51c16659d",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "f3351e9c1ee6fcf0a92b71ef8ca2b631d65c07e9",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "main restoration stack stage"
-  },
+   "match": "^hotfix/",
+   "class": "PRODUCTION_MAINTENANCE"
+  }
+ ],
+ "active": [
   {
    "name": "dev/r77-advisory-main-deps-baseline",
-   "tip": "f3351e9c1ee6fcf0a92b71ef8ca2b631d65c07e9",
-   "status": "ACTIVE_MAINTAINED",
    "note": "main restoration head (fast-forward of main)"
   },
   {
-   "name": "dev/r77-attribution",
-   "tip": "a6fe93f739f75e9d807dba4a6bd37d1b0054d4a7",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-audit-port",
-   "tip": "ae1f31f4ee3203d927a437cd2ba8d758abd94a31",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-c8-hash",
-   "tip": "45508132b65df495b0054b53964b452d670ffed6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-c8-storage",
-   "tip": "925248602c0e3551b07c24de78b6203278386c80",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-c8-wording",
-   "tip": "961c0b2db621f75a6c54d81926b32f32e84f05e6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-candidate-8g-proposal",
-   "tip": "d42876c2be40cb7432c2a1a240506899c33249a3",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-convergence-controls",
-   "tip": "19f9920fd402887c3ab4e1150085022ff169e0f4",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "cherry-pick",
-    "commits": [
-     "19f9920fd402887c3ab4e1150085022ff169e0f4"
-    ]
-   },
-   "note": "content cherry-picked (-x) into lineage-int"
-  },
-  {
-   "name": "dev/r77-cx",
-   "tip": "6ba5fff4794d57373f7b63391bc23c4eb046ffb7",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-decisionports",
-   "tip": "da9c1d7214939274c699e0ba4078139592fc8b81",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-delete-notenant",
-   "tip": "3c43ecbf8ef73145a30552f754583fb041510921",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-delete-notenant-hotfix",
-   "tip": "d960724b24c8ca766f10d2ba6599267bc0a7d3e6",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+3); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-delete-notenant-hotfix2",
-   "tip": "fa4c4fc928c6461b5f3128553d82e67c0b29ba86",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+4); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-delete-notenant-hotfix3",
-   "tip": "aef611327ebe957e1f9c67449a8fcd45fd3d1d59",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+5); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-delete-notenant-hotfix4",
-   "tip": "9c9a196b1ba3f104f8e6ec87de0b5a030268acd7",
-   "status": "PRODUCTION_MAINTENANCE",
-   "note": "production hotfix 9c9a196b (deletion/hash hotfix lineage)",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-evidence",
-   "tip": "f0faa33dc27fd8545ecd5b06bbde06829177549c",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-feat-changes",
-   "tip": "67c7ebd543362be66e16a1ed71d7ac06ae5bc1b3",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
    "name": "dev/r77-feat-config-inventory",
-   "tip": "2f2277b0a566d9a5d45a5496bc150dda0077cb7b",
-   "status": "ACTIVE_MAINTAINED",
    "note": "pending merge into lineage-int (Core rerun outstanding)"
   },
   {
-   "name": "dev/r77-feat-coverage",
-   "tip": "99ba7dfa1e44ad6e26ac7d082f3121acf38a59d0",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-feat-evidence",
-   "tip": "e27eb7d396db33c1da594ca3a5cd61fb134450ab",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-feat-finance",
-   "tip": "38545c99e0f963a244ed808802074840922e8695",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-feat-migration",
-   "tip": "655a77638471d38865d4552296991422220e26c2",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-fingerprint",
-   "tip": "90e3cca15c6d34f42929d925aa177db09ea43999",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-future",
-   "tip": "7130583647f0b13fd9457ffa95c1bc96d76c3e2d",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-future-fix",
-   "tip": "a2efaf1703357b7e1760590a91100598bd337e48",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-guard-digest",
-   "tip": "b13b39af71c051d574c7af86b6f1cc4103062293",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+17); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-hardening",
-   "tip": "8373286b637fb5d03f57177784fe0909c1e64e22",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-hash-cutover",
-   "tip": "dd17a1297081ec6a8b7445a0813f741959e902ea",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-hashv2",
-   "tip": "7fc8748a450ce46569302553aa55bc6ceecc1d4e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-inventory",
-   "tip": "f8e8c418f8aa7cb29d624b83cbd9498c3e5c5719",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-lineage",
-   "tip": "6bb46be065e5a339904c65d53e7d6d23be667409",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
    "name": "dev/r77-lineage-int",
-   "tip": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "status": "ACTIVE_MAINTAINED",
    "note": "integration lineage (future release line)"
   },
   {
-   "name": "dev/r77-lint-ts",
-   "tip": "800127eed9406750c1176a6c0217868aa9fae97c",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-main-deps",
-   "tip": "77643067e7b3cff1d97a4457ddff88c12eb88675",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "f3351e9c1ee6fcf0a92b71ef8ca2b631d65c07e9",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "main restoration stack stage"
-  },
-  {
-   "name": "dev/r77-main-gates",
-   "tip": "12f274273305e6617adda49a44f72bd58c7398c2",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "f3351e9c1ee6fcf0a92b71ef8ca2b631d65c07e9",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "main restoration stack stage"
-  },
-  {
-   "name": "dev/r77-main-listingcopy",
-   "tip": "625f64d63c96f9fb50f871322740a6ac0037c8a5",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "f3351e9c1ee6fcf0a92b71ef8ca2b631d65c07e9",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "main restoration stack stage"
-  },
-  {
-   "name": "dev/r77-main-restore",
-   "tip": "70704127cbe46598aab39e3c83fc95111871f495",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "f3351e9c1ee6fcf0a92b71ef8ca2b631d65c07e9",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "main restoration stack stage"
-  },
-  {
-   "name": "dev/r77-mutation",
-   "tip": "306c63b7b24e97d8a4293ff22e66ba3ca6ddcbfd",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-onboarding",
-   "tip": "c9c8fecd7f967300502a7a49349ac699da136838",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-prefreeze",
-   "tip": "1574fbf86c0aa2edd1335f6c608cb5d51b831925",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-pubdocs",
-   "tip": "c98d171c7e7a2f49a062d9f01255bd73d1ad6db3",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+25); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-pubdocs-stacked",
-   "tip": "76c8ce98b92720cfe6e1891546e7fa13533108b5",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+29); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-rcselftest-plain",
-   "tip": "8b762379aead60e7c9fa33f7ba4aa01ef6adc47c",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-release-consistency",
-   "tip": "92c96f42d01e4818d4d7fae62190c6d0071eb6e9",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "cherry-pick",
-    "commits": [
-     "2b4171960a4f0e4906e16321d3f4faa63b0150d7",
-     "92c96f42d01e4818d4d7fae62190c6d0071eb6e9"
-    ]
-   },
-   "note": "content cherry-picked (-x) into lineage-int"
-  },
-  {
-   "name": "dev/r77-retention",
-   "tip": "fcecb1f1ac08acf299e46dd281a0cb38a285cf41",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-retention-ctx",
-   "tip": "8eae9d0d52e347faf99fb0031626d9680c26e08f",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-scopes",
-   "tip": "cbe6794d73af00ef012c8b15b4db9ca09ac1d2bc",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-scopes-manifest",
-   "tip": "d19d0c55faa4ec074dd1a3152cd2ab149d25f465",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+3); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-seccleanup",
-   "tip": "3ff9a2afe0b47fa607846368433d21d116b49ce4",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+1); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-security",
-   "tip": "198102ffe652d910a88696732490f5c1c07405f0",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-silent",
-   "tip": "02df9b3ecfc7919b403dcf039b0411be107b516e",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+3); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-silent-fix",
-   "tip": "686b4c4708c017724b11888880243552c41692c2",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-skips",
-   "tip": "9a1f62eae41c514da9902fdcc30ba88a9a95d1cb",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-storage",
-   "tip": "f7520e9b67b866933dab662412426fc7164fe4a4",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+2); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-storage-fix",
-   "tip": "c4dd423e6eb40800e19e25519b72af6d849098d1",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-subprocessors",
-   "tip": "8c80471dcd9398e5791a0d9c21ed92d4d0b86d98",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+26); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "dev/r77-ttv",
-   "tip": "863454378790a915f49996f0f3ae6e98d3fffd82",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "dev/r77-verifier-authenticity",
-   "tip": "44d7ad7d577966699c5981f903eb513fd8e6514a",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
    "name": "dev/r77-write-caps",
-   "tip": "4973f1a4b828dc986e07982974b801550653c591",
-   "status": "ACTIVE_MAINTAINED",
    "note": "write capabilities C1-C3; inherits lineage-int by merge commits"
   },
   {
    "name": "dev/r77-write-caps-c5",
-   "tip": "7070b84230cbff40a0044d4ee99518ed279c07c2",
-   "status": "ACTIVE_MAINTAINED",
    "note": "pending merge into write-caps (Core rerun outstanding)"
   },
   {
-   "name": "dev/r77-xplat",
-   "tip": "b76d17ab74f9dc8b9bb6d48ec0867c71e3d803e6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "docs/coverage-limitation",
-   "tip": "bc2e0cc60c2d7c743d42a6337cf36b04d57a7431",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+14); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "docs/current-release-notice",
-   "tip": "fc85852d47f3d447de01c435ffcd11101d7f514a",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+14); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "docs/final-contracting-party",
-   "tip": "cf55dadbd02e7f30dad0667ec3c16d42d9bfe138",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "b2a2ea023c045fc7d0b1e1ccd49ef7b8589c6231",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "already in main"
-  },
-  {
-   "name": "docs/getting-started",
-   "tip": "b3f0eebbd7452d9cac8b5c7802f209c0e28dada7",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "b2a2ea023c045fc7d0b1e1ccd49ef7b8589c6231",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "already in main"
-  },
-  {
-   "name": "docs/licence-privacy-r74",
-   "tip": "ef1405f54eb0bf9d6618bfd4488fdd0ebb6cf013",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "docs/package-lock-baseline-reanchor",
-   "tip": "02389d8fcda082d5aa56c6a32ab64f0d8cfad672",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "b2a2ea023c045fc7d0b1e1ccd49ef7b8589c6231",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "already in main"
-  },
-  {
-   "name": "docs/policy-urls-and-trust-center-3.0.0",
-   "tip": "cfdc91dc436c5cb792a05f9b0ed76b5e4ee66aa1",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "b2a2ea023c045fc7d0b1e1ccd49ef7b8589c6231",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "already in main"
-  },
-  {
-   "name": "docs/procurement-support-r76d",
-   "tip": "2a3c99ad2ed162f830f3a32aaccac9a732b5457e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "docs/release-status-3-0-0",
-   "tip": "2bf038fbbac8712f6fab1da1936c34b0a7d045f5",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "b2a2ea023c045fc7d0b1e1ccd49ef7b8589c6231",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "already in main"
-  },
-  {
-   "name": "docs/terms-dpa-contract-mechanism",
-   "tip": "d8ff72b9c57e04c334062a62974dee1987c93788",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "b2a2ea023c045fc7d0b1e1ccd49ef7b8589c6231",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "already in main"
-  },
-  {
-   "name": "docs/traceability-matrix-r76c",
-   "tip": "59423a97fae062e1cf241db97ea70de79d75eee3",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "docs/trust-closure-r21",
-   "tip": "c168bdefa7f05361dd1c8e781c66f6aa13ce892e",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+1); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "docs/trust-containment-pr",
-   "tip": "f566f442ce9bb6b1526c73485bd67643b3126530",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "docs/trust-final-r21",
-   "tip": "4a4eea7d7ec44f248455dbc7a66f3fca41440dfa",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+5); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "docs/trust-integrity-r15",
-   "tip": "0599d2e3ebb64e6964b39b997570c8e755dceec9",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "docs/trust-publication-candidate",
-   "tip": "d182ecfb6be65be39aa2441a35031884319b518b",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+1); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "docs/upgrade-to-3-0-0",
-   "tip": "aa64e7fac6af58ecfda75c8a3e87a1e84596a35d",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+16); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "docs/upgrade-to-3-0-0-stacked",
-   "tip": "836f3d28bddbac60c2a319c0e709fe8585fac0ff",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "b2a2ea023c045fc7d0b1e1ccd49ef7b8589c6231",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "already in main"
-  },
-  {
-   "name": "enterprise/integration",
-   "tip": "e69155b23d8be418cf338618f4768a85d1576205",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/integration-r65",
-   "tip": "19078d42c34941a631b7ec7e4ee4b59724fd39e8",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/integration-r66",
-   "tip": "3391377ecf69e6616bb09577b0e052ff71339341",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/integration-r67",
-   "tip": "fdd03c2e7365e370d392b9d0157f22f08cf39bee",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/lane1-foundation",
-   "tip": "6c4ca2456ec360b2e2fcec472506dff45cd6f7e1",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/lane1-publication",
-   "tip": "1b4b30bca13075735c10bcf34e3fced4330e264e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/lane2-collection",
-   "tip": "96aec6fe55a2dbfdf0256b7a6d7c2ada961af3a8",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/lane3a-campaigns",
-   "tip": "a777a47afccde7309bbd09c219fd61961ed8c153",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/lane3b-decisions",
-   "tip": "b505389dcaf164f87b01198acf758dd3379293a6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/lane4-reporting",
-   "tip": "990af0fc82871b3f77b6ae25f4495ca37ace3d90",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/lane5-assurance",
-   "tip": "62676d2866d35f7ad36f96ffd3160014f827d724",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/lane5-scale-harness",
-   "tip": "8dc9ba2fb5cab92a1e1fec01d11354f03ab01dd8",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/runtime-a",
-   "tip": "a85fcd51f1cd08576a68e24d6652743ef6df96e1",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/runtime-b",
-   "tip": "c577e7ceb82101ab107fc4b64a096fa61e39a3bd",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/runtime-c",
-   "tip": "0c0c2e1703b22ca3013ec43be5cac4345fa00d6f",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/runtime-d",
-   "tip": "3929ef3adc0ede710c668bf3cad7986d3ad6d682",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/runtime-e",
-   "tip": "a02bd113ff26c83201570ca509d5bbf188d0751d",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/runtime-e1",
-   "tip": "74ed127c05a00b758983c7b62033390984537170",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/runtime-e2",
-   "tip": "ff5cf88593206bf8ffbe440e8b97661ebe5bf5cc",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "enterprise/runtime-f",
-   "tip": "c13a610575afcbe30980ba3edc398643c442bdbd",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feat/ci-parity-mvp",
-   "tip": "69ae7fdc8bafd10e9c4295550081b27ab8156da1",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feat/dashboard-a2ui-a5-audit-20260131T083625Z",
-   "tip": "ae76fc3be6a081354c9d5a63136aaaa33ae363c7",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feat/retention-ttl-deletion",
-   "tip": "8d7ebef5b7dafa009edd3b1b577b77c88fc895a0",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/audit3-r76g",
-   "tip": "609175a493d2022e4542303d2085be5cb63e1b0d",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/auditlog-r76g",
-   "tip": "4ece1b6752e5faeac98249261618a78f3349f462",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/auditor-globalpage-r76g",
-   "tip": "b7a92b0a1d60db84eb91d8c36cef6c5a98590a86",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+1); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feature/auditor-globalpage2-r76g",
-   "tip": "c12b51d53be1077f217afe23522de0b9c9dc1df9",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+2); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feature/auditor-globalpage3-r76h",
-   "tip": "fcffe604ae83759fd82a84831b53b7506bcc3818",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+3); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feature/auditor-r76f",
-   "tip": "c4d406647e63690e807c081ab31c2d83e3724f26",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/auditor2-r76g",
-   "tip": "fe59cbe748fe6b504e1c1a4737eb7714ce0fe72e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/auto-verification-r75",
-   "tip": "54ef52ed48897b04d20ae81c227e869d2aab05a7",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/briefing-hardening-r72",
-   "tip": "823a3bec032eba287be792a3268ffb91a49fb3db",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/cidet-r76g",
-   "tip": "6ec76d9ed40ba5dbf637d1166b660cdd140ca014",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/customer-policy-store-r76b",
-   "tip": "2d4a58a9a3ebb88e318527d0c9dccc635b196ea5",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/customer-reachability-r76d",
-   "tip": "dda2e8d9f4158dc570f5f124667b8c29797e0809",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/deletion-receipt-r76",
-   "tip": "d7060e399de08d7187bc40af4ca60adb0a507646",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/deletion-states-signed-receipts-r76b",
-   "tip": "049be3112401d43f6ca73282727f7acdb913f556",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/deps-r76h",
-   "tip": "fdf1b669c3624df6dbe9547afef6553aa3ae1c6f",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/dist-r76h",
-   "tip": "ef46f1543369c192c2d73cc4360fb83dd947f89d",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/durable-history-r75",
-   "tip": "938dd9e0029b0541d7e386fb407c9f093dadb118",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/erasure-resolver-privacy-r76b",
-   "tip": "d46b052a5c6fb478536c5627106bdec2c708352d",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/evidence-pack-history-r75",
-   "tip": "cce139fb0876f314a946f27ba247dabde7ef13db",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/exceptions-hardening-r72",
-   "tip": "474ccca515251995e62cae938a7152cdd65f9e17",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/exportv5-r76f",
-   "tip": "7c054c8412cf3943647b30bf40627e938f926f23",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/f100-scanner-r76b",
-   "tip": "99fc794f535928f13be832da15408eef02d6dd0e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/forensic-r76h",
-   "tip": "5e63654a2784fb13a4e58050211581172188837a",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/forgecontract-r76f",
-   "tip": "6c6173538e92ed98471a8a8170b2c058229c2cf6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/gova-r76f",
-   "tip": "0fedc0a1f0e9903aa1822ba068baabe89305aa7d",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/govb-r76f",
-   "tip": "de206223ba4c811721e8b178ba10cf9a1046e645",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/governance-by-exception-r71",
-   "tip": "41e12c0b3f5a6052ec202f259d8a9b435d071a99",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/harden-r76g",
-   "tip": "1d7b96a4597a1e3ceeaad517d9f0ef0769903cb9",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/human-verification-list-r76",
-   "tip": "a5328bb962a235af397be4e6e549f11b9edb12b8",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/ident-r76f",
-   "tip": "ca303810283028d02a3d70a89dce9ac084576090",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/ident2-r76g",
-   "tip": "ce8798554eb6491e0f06d593f8b3be2dfe1c4a1c",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/identity-erasure-r76",
-   "tip": "9c4360314e69a5faec8b0aa809680b632ec293c6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/index-backfill-r76c",
-   "tip": "51d35618fbadd3e2afb50350241744406703fcd0",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/interrupted-draft-fault-test-r69",
-   "tip": "5002b565f79254a3690b074d4213ff8884abb92a",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+1); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feature/keyed-ref-delegated-export-r76",
-   "tip": "69ab2ad7b001d7f5db9a04918696a28a2d9fa35c",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/kvs-migration-main-r72",
-   "tip": "8f56635d40aff17c892c369508ddfbed04dea55d",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+46); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feature/licence-api-nonprod-r75",
-   "tip": "8963185ca167b2635a11ff0bb6116e69036d4ea6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/licence-guard-r76",
-   "tip": "10b574d4fb1e026ebae92edce07f9fe1f9ec518b",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/licence-resolver-path-r76d",
-   "tip": "1de208627d80b18bf16ded1bb356c258a8eb7e49",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/licfresh-r76f",
-   "tip": "6bf87c67a4e1e2a1e7c61f6d5596c47813b09092",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/management-briefing-r71",
-   "tip": "03a7366525fa84ba96668cf6e4a52b27877ba4db",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/monhealth-r76f",
-   "tip": "dbd58c5925b7b4ff0fdc51ff570cd7e9f1ba0733",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/monitoring-switches-r76b",
-   "tip": "126aacb1b77a2db473435871842f8c81cce73cd8",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/mutation-controls-r76d",
-   "tip": "9b4ec689228fefcccd3fc7cbccf4b7d481e88d4d",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/packinteg-r76g",
-   "tip": "b8a8f3b45998335082065e81bc29eb299830ea22",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/policy-upgrade-r76c",
-   "tip": "1d845df59b60d48609921270e5a8c5ac206e177c",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/priority-index-severity-r76",
-   "tip": "0a47fcf56f6c09df1079b9ecaba6e987af069391",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/priv3-r76g",
-   "tip": "2cd8737374f413f110cb92f7bfd0582fe6c0056e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/priv4-manifest-r76h",
-   "tip": "e36da5d9601f8c44d5acceb3255d13af51d59574",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+1); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feature/priv4-r76h",
-   "tip": "5e828c73ee794825fc53462703cae61fbe00cdaf",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/pump-shipped-path-r76",
-   "tip": "5f60ccf9ae5226b060767fa6604a11d558dd7764",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/qa-r76f",
-   "tip": "07d6bdb0c2770dc5b1c084d50e6f560bd9cb23b4",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/qa3-r76g",
-   "tip": "a382a1ebd0343a5b4a9af832faf444903e96f027",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/release-r76g",
-   "tip": "16dbbc77ae64703b21f2f86dc96c903c56295f8e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/remediation-discovery-r71",
-   "tip": "e111405fb100e0753b72497e811332fd2e17381a",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/remediation-history-r74",
-   "tip": "39c82ed01f91234d8be39013fa60293d82b8567f",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/remediation-integration-r72",
-   "tip": "67248be0a0837cd0a32e50f9950c5a508dbcdf04",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/remediation-list-r75",
-   "tip": "36aaf432376ae013857e5cb1fe910ae664dee82a",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/remediation-ux-r74",
-   "tip": "88fed319fdf5105f7b0f8d5503540f43665c2ebd",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/scale-cost-measurement-r76d",
-   "tip": "9c451ef8c4b4bdc0408c2a289793b403cbdd87e6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/scale-r76h",
-   "tip": "7108b65df2c037803cbf3a4b9368d6565be6052b",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/severity-integrity-r76c",
-   "tip": "2710b7c6c27277cb26f43781781de8e3f3fb414a",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/sign-r76h",
-   "tip": "6eb1768cdf758546c590e10e27d853b8188e7218",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/staging-r76g",
-   "tip": "02dacda371d2eae40734476bf4f9706fd2b2ffe4",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+2); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feature/staging3-r76h",
-   "tip": "a2bf1206ab73d96cce03d6806f640b3d0530fdac",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+2); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feature/supportdoc-r76h",
-   "tip": "8126955e2253198a1b02b047949d5845d5c0c01e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/system-pump-r74",
-   "tip": "259bff68cfe2e7481c0b6d8359608fcea09e301d",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/tier-gating",
-   "tip": "651f0da2368ebbf51c921f16122e77cef8b31e23",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feature/track-c-r76h",
-   "tip": "40a6fa8926783d8feae209d7e20ba296009d0c3c",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+11); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "feature/upgrade-compat-r76c",
-   "tip": "bc7c917b920e7eadbfce20e15466dec636c6c4e6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/workload-ledger-r69",
-   "tip": "05b752be291100fbfa72b2af4683621e2500b9af",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "feature/workload-measurement-r76d",
-   "tip": "30a1ca0de8c715a57a3f73ad8fc34b8ef59ad000",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fix/actions-green-20260112T123830Z",
-   "tip": "d3102b29dfa94002ff02ee5434944d8e2addf90d",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/backbone-l0-contract-r18",
-   "tip": "7b0c0f32d4cff406878c1c1f98bfc8aa7c3ca371",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
+   "name": "main",
+   "note": "default branch, red; restoration PR target"
+  }
+ ],
+ "frozen": [
   {
-   "name": "fix/bridge-guard-contract-20260119T161347Z",
-   "tip": "b5b3cd9077db220af1985f22683c363c8cfeacbd",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
+   "name": "dev/r77-candidate-8g-proposal",
+   "tip": "d42876c2be40cb7432c2a1a240506899c33249a3"
   },
   {
-   "name": "fix/ci-actions-parse-20260112T104918Z",
-   "tip": "dee073fd52a2bd938fb62b6bd3c22786aa9d8c39",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
+   "name": "prep/candidate8d",
+   "tip": "a3469ebcfdbc6174e2a0ea9d8683d1373e7c01ff"
   },
   {
-   "name": "fix/ci-build-environment-main-r68",
-   "tip": "b50e05711acc61da8d7ff6feaafdfb9640b0a380",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+21); owner to confirm",
-   "mustNotBeAncestorOfHead": true
+   "name": "prep/candidate8e",
+   "tip": "ed31fca71ae17a14e97ba2d82324ad1639be9ecc"
   },
   {
-   "name": "fix/ci-greenlane-20260112T115345Z",
-   "tip": "1b37b0beebb858eb2b51aad6bd5225f815a048bc",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
+   "name": "prep/candidate8f",
+   "tip": "c833ec3d9e048c6550f0abc596b75e226aeecf55"
   },
   {
-   "name": "fix/ci-parser-unblock-main-1",
-   "tip": "9332b09867682d06dc94cf1ad816d4545a37df96",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
+   "name": "release/candidate-c8d-a3469ebc",
+   "tip": "a3469ebcfdbc6174e2a0ea9d8683d1373e7c01ff"
   },
   {
-   "name": "fix/ci-workflow-yaml-repair",
-   "tip": "43c02d1320f68060f83414bbde11fe9fdc9ec443",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
+   "name": "release/candidate-c8e-ed31fca7",
+   "tip": "ed31fca71ae17a14e97ba2d82324ad1639be9ecc"
   },
   {
-   "name": "fix/ci-workflows-actually-valid",
-   "tip": "cdd5229bf8d3221c1d33d84f46dc85ab258110d7",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
+   "name": "release/candidate-c8f-c833ec3d",
+   "tip": "c833ec3d9e048c6550f0abc596b75e226aeecf55"
   },
   {
-   "name": "fix/contacts-r18",
-   "tip": "fcc18a4c6a07fdb15e1ff8019cb80cdbc8db0c37",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+1); owner to confirm",
-   "mustNotBeAncestorOfHead": true
+   "name": "release/ci-parity-trust",
+   "tip": "eba258312a562a083983b6856bb68a4252960c8d"
   },
   {
-   "name": "fix/contacts-r18b",
-   "tip": "5b7abddac25ed35bdef7985130798e87875fc8c0",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
+   "name": "release/clean_rebuild_20260117T104547Z",
+   "tip": "574f618d868f7b65cf50487e485d57e9613e7d8a"
   },
   {
-   "name": "fix/dashboard-envelope-v1-20260125T122818Z",
-   "tip": "60d19cc2078525250295478839a2e72b51b480e1",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
+   "name": "release/forge-release-guard",
+   "tip": "dd415aca2c21337f52c8f2c8d3c1b5c07c89fbb8"
   },
   {
-   "name": "fix/dashboard-summary-admin-only",
-   "tip": "5fb17324c94759cb9ed52968fbb61b9edf5f1d37",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
+   "name": "release/forge-release-guard-r76",
+   "tip": "f03306e49873642e1b9f8beacea27863a455799f"
   },
   {
-   "name": "fix/delete-authorisation-hardening",
-   "tip": "4dce68812a6bb148d0f4057051dea2090053ba3d",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
+   "name": "release/forge-release-guard-r77",
+   "tip": "9d048b1d174397437420aedd2bb77a7b362a75c7"
   },
   {
-   "name": "fix/docs-workflow-split-build-deploy-r68",
-   "tip": "e65a75dffd59448f8d73150fdc1dad5584b26e31",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+18); owner to confirm",
-   "mustNotBeAncestorOfHead": true
+   "name": "release/freeze-20260111-4d9ed6c5",
+   "tip": "4d9ed6c5cfe8f7d0b335f0fbac739fe1da19ae47"
   },
   {
-   "name": "fix/forge-api-alignment",
-   "tip": "8fb00e859bf1c3e0bd7b40a61478c43d41c989b9",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+0); owner to confirm",
-   "mustNotBeAncestorOfHead": true
+   "name": "release/marketplace-ready-20260113",
+   "tip": "da96156ee5e126105b1d1153a217abd31128809c"
   },
   {
-   "name": "fix/gatefix-nested-node-modules-20260130",
-   "tip": "64fb60c38ff23f97cd2b694d3a157e669eb11d88",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
+   "name": "release/track-c-40a6fa89",
+   "tip": "40a6fa8926783d8feae209d7e20ba296009d0c3c"
   },
   {
-   "name": "fix/gates-and-parity",
-   "tip": "0d61127af3b83ad2ba51d30a35b209b656958ad4",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
+   "name": "release/track-c-a6004557",
+   "tip": "a6004557270862ea7f0343f93a4be44ad19d9f63"
   },
   {
-   "name": "fix/gha-parse-unblock-20260112T105846Z",
-   "tip": "410070fe3738e3c70eeed3ca1eaeb81feaee5b32",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/gha-parser-unblock-20260112T114441Z",
-   "tip": "bebb0963a9a3187c8fe169d1372d5333a4f6b336",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/gha-yaml-parser",
-   "tip": "598b98dc0de7bb109c451406b9c99a2306117b7f",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/licence-capabilityset-r72",
-   "tip": "31174c727dce6572aa2d531ca11c1c9e9d995ace",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fix/lock-entity-numeric-types",
-   "tip": "6c9ec4570d4d475c61dff4e3de11b4e70a394810",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fix/lock-versioned-key",
-   "tip": "a2d37047d23ec75b79473da10de516d61c1f05f9",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fix/marketplace-readiness-ripgrep-main-r68",
-   "tip": "83bfb35fff611da513335dd80d9d4cb5136cff7a",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+20); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/min-ci-enterprise-20260112T121538Z",
-   "tip": "9b6e860f0167a2ea2ad6154711b2460a7791cf2f",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/monkeypatch-safe-runners",
-   "tip": "655a53c8ddb8637603b1450f8c6be8cf32818b64",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/narrow-viewer-restrictions",
-   "tip": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fix/policy-gates-main-parse-20260112T111739Z",
-   "tip": "afb2007db73568b493f90e69d97561c73c3325b4",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/policy-gates-real-main-20260112T112456Z",
-   "tip": "b2764f38b8f91cdaf2ed135d1ef6dec8a293ff27",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/policy-gates-yaml-20260112T110810Z",
-   "tip": "87e112f02b73d747662a01df7ea5593f0ed9d1da",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/policy-restore-main-r68",
-   "tip": "d6b83d9ebfee43c68d73f175c416df44683d3f44",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+16); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/policy-restore-r16",
-   "tip": "1eb35002ab3676b38d672353d5cc2d4e3867ff6b",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fix/prod-contract-proof-real",
-   "tip": "f7c7858212f544c535da383abdfcf0561086ce60",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/prod-deps-r17",
-   "tip": "c77e1e09ef5722024f6e55770ae9411b64bac211",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fix/project-coverage-semantics",
-   "tip": "50d558d5832769879b3a8a463796449e6ddad892",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fix/project-coverage-semantics-r2",
-   "tip": "8aa38b55dc23754f250fcbad21b82e13a1879708",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fix/project-coverage-semantics-r3",
-   "tip": "719422bf72ed0a7831b8e077cc9d04c62be4ad1d",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+1); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/project-coverage-semantics-r4",
-   "tip": "b692cb40f9383875ff6a1de1f2452b62f6273771",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+3); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/r18-integration-delta",
-   "tip": "ab65b5be0eb8677140e7d6c5a98e395cfc89aea6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fix/readiness-rg-before-build-main-r68",
-   "tip": "91cb6e746f69ae46a90571eeb485ae77f09ca735",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+20); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/reviewer-demo-shellcheck-main",
-   "tip": "70c8441f6f2e6b44925093558d9bcb49a811659b",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "b2a2ea023c045fc7d0b1e1ccd49ef7b8589c6231",
-   "successorInHead": false,
-   "integration": {
-    "kind": "ancestor"
-   },
-   "note": "already in main"
-  },
-  {
-   "name": "fix/runtime-contract-r70",
-   "tip": "86dbe8479fd9a8dd6a4a600dc3aab1b26008ada9",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+40); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/stale-fence-draft-r69",
-   "tip": "d5014a66c8a458ea7345590daa8c6e978b6e900b",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+2); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/triage-guards",
-   "tip": "b0ef838bbcf33302ba92acfa082df2356c0fa3f4",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/trust-facts-regenerate-main-r68",
-   "tip": "cc302433610e23f4d31268be963c17a541b08c94",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+17); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/ui-correlation-buffer",
-   "tip": "cfa369c607d47280c2aec9147a731f7e51e77534",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fix/ui-resume-deletion",
-   "tip": "1cd78f5e6aecc43774491bfa775850f7ffb4f5f2",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fixture/legacy-writer",
-   "tip": "92c76b1ccb174a9a9373cae7e1ea562e6661ac71",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "fixture/staging-seeder",
-   "tip": "6647686eaf8538c25065d8d619ec131d01436b15",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "fixture/staging-seeder-v2",
-   "tip": "463c82e49241865478b3e813b2a4756c8a99eaae",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "growth/free-assets",
-   "tip": "edb4863da065737c854d97ba321638d56fa57d15",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+6); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "harness/acceptance-v1",
-   "tip": "e7fdf2cfdd5f8628a95a01d19861f0073db079f5",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "harness/acceptance-v2",
-   "tip": "6251752419cb4d85032efc9b1ce959e5e1aa7171",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "harness/acceptance-v3",
-   "tip": "d080732a82dffefc638b0f3bdc1346d33eff2f0b",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "harness/acceptance-v4",
-   "tip": "53fb62a0ae7e8239f5bebba080dc0071319003c7",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "harness/staging-acceptance-v1",
-   "tip": "d3877c373b8bea12a263261d2171fc0adab32029",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
+   "name": "release/track-c-core-40a6fa89",
+   "tip": "40a6fa8926783d8feae209d7e20ba296009d0c3c"
+  }
+ ],
+ "production": [
   {
-   "name": "hotfix/dryrun-non-destructive",
-   "tip": "dc3e5f84c90daede3e003006e46c1ff4c0b4f830",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
+   "name": "dev/r77-delete-notenant-hotfix4",
+   "tip": "9c9a196b1ba3f104f8e6ec87de0b5a030268acd7",
+   "note": "production hotfix 9c9a196b (deletion/hash hotfix lineage)"
   },
   {
    "name": "hotfix/r77-prod-3-0-0",
    "tip": "a3d182152d7053d630ed5f5272e2c1394823d1b9",
-   "status": "PRODUCTION_MAINTENANCE",
-   "note": "production hotfix line",
-   "mustNotBeAncestorOfHead": true
+   "note": "production hotfix line"
+  }
+ ],
+ "unreconciled": [
+  {
+   "name": "chore/docs-gate-harden-20260112T160021Z",
+   "tip": "459d65ccadf9c79212db583f088796bc06c6cd31",
+   "verdict": "UNRECONCILED: 472 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-13; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "ci/forge-acceptance-auth",
+   "tip": "75151631cb4644dc3c7e235f91dc5ba7e46423c6",
+   "verdict": "UNRECONCILED: 2 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-02; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "ci/readiness-install-ripgrep",
+   "tip": "97efd5f28057f739a0dc55db59c3380ca9daf1f4",
+   "verdict": "UNRECONCILED: 2 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-05; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "claude/firsttry-cloudflare-recovery-2tjt5n",
+   "tip": "23c52cb6f800565a1b8e867231763eb08c89c6ba",
+   "verdict": "UNRECONCILED: 1 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-09; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "dev/forge-licensing",
+   "tip": "dcf7cbbc1507b5e7b8556bbb7976e27961f57102",
+   "verdict": "UNRECONCILED: 3 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-02; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "dev/kvs-storage-ttl",
+   "tip": "f435ed057388c2565115caa2beb01e5ac44ccd94",
+   "verdict": "UNRECONCILED: 2 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-02; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "dev/r77-guard-digest",
+   "tip": "b13b39af71c051d574c7af86b6f1cc4103062293",
+   "verdict": "REVIEW_REQUIRED: release guard v4 (digestScheme + bindingDigest, hv:2) on top of guard-r77; tools/release/ft_release_guard.mjs + 42-test node:test suite (42/42 pass standalone) + approval records; absent from lineage-int and main",
+   "nextStep": "Decide whether the deploy guard joins lineage-int; if yes, merge with authorised entry and run node --test in CI"
+  },
+  {
+   "name": "dev/r77-pubdocs",
+   "tip": "c98d171c7e7a2f49a062d9f01255bd73d1ad6db3",
+   "verdict": "REVIEW_REQUIRED: 5 commits not in main or lineage-int: wording corrections for live 3.0.0 deletion and integrity-digest, no signed deletion receipt, read-only tools/verify_live_pages.sh, single Pages publisher (workflow renames). Earlier commits already in main (#32-#39)",
+   "nextStep": "Truthfulness review against current release line; cherry-pick onto the line that publishes Pages if still accurate"
+  },
+  {
+   "name": "dev/r77-pubdocs-stacked",
+   "tip": "76c8ce98b92720cfe6e1891546e7fa13533108b5",
+   "verdict": "REVIEW_REQUIRED: pubdocs merged onto the main-restoration stack (adds 8c.. stack stages already in f3351e9c); same 5 unique commits as dev/r77-pubdocs",
+   "nextStep": "Resolve together with dev/r77-pubdocs"
+  },
+  {
+   "name": "dev/r77-scopes-manifest",
+   "tip": "d19d0c55faa4ec074dd1a3152cd2ab149d25f465",
+   "verdict": "REVIEW_REQUIRED: deliberately ISOLATED variant (+19 granular read scopes; manifest/allowlist/rationale/baseline/fingerprint regenerated, permission-impact doc). Documents itself as NOT deployed and UNVERIFIED on staging; scope change is a MAJOR version needing admin consent; lineage-int keeps 3 scopes",
+   "nextStep": "Owner scope decision before any merge; staging verification of granular scopes first"
+  },
+  {
+   "name": "dev/r77-silent",
+   "tip": "02df9b3ecfc7919b403dcf039b0411be107b516e",
+   "verdict": "UNRECONCILED: 3 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-09; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "dev/r77-storage",
+   "tip": "f7520e9b67b866933dab662412426fc7164fe4a4",
+   "verdict": "UNRECONCILED: 2 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-09; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "dev/r77-subprocessors",
+   "tip": "8c80471dcd9398e5791a0d9c21ed92d4d0b86d98",
+   "verdict": "REVIEW_REQUIRED: pubdocs content + 8c80471d (Cloudflare is not a customer-data subprocessor; removes unverified named-provider claims)",
+   "nextStep": "Legal/wording review; apply with pubdocs"
+  },
+  {
+   "name": "docs/coverage-limitation",
+   "tip": "bc2e0cc60c2d7c743d42a6337cf36b04d57a7431",
+   "verdict": "UNRECONCILED: 2 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-05; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "docs/trust-closure-r21",
+   "tip": "c168bdefa7f05361dd1c8e781c66f6aa13ce892e",
+   "verdict": "UNRECONCILED: 1 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-03; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "docs/trust-final-r21",
+   "tip": "4a4eea7d7ec44f248455dbc7a66f3fca41440dfa",
+   "verdict": "UNRECONCILED: 5 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-03; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "docs/trust-publication-candidate",
+   "tip": "d182ecfb6be65be39aa2441a35031884319b518b",
+   "verdict": "UNRECONCILED: 1 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-03; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "feat/dashboard-a2ui-a5-audit-20260131T083625Z",
+   "tip": "ae76fc3be6a081354c9d5a63136aaaa33ae363c7",
+   "verdict": "UNRECONCILED: 900 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-31; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "feature/auditor-globalpage-r76g",
+   "tip": "b7a92b0a1d60db84eb91d8c36cef6c5a98590a86",
+   "verdict": "UNRECONCILED: 1 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-08; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "feature/auditor-globalpage2-r76g",
+   "tip": "c12b51d53be1077f217afe23522de0b9c9dc1df9",
+   "verdict": "UNRECONCILED: 2 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-08; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "feature/auditor-globalpage3-r76h",
+   "tip": "fcffe604ae83759fd82a84831b53b7506bcc3818",
+   "verdict": "UNRECONCILED: 3 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-09; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "feature/interrupted-draft-fault-test-r69",
+   "tip": "5002b565f79254a3690b074d4213ff8884abb92a",
+   "verdict": "UNRECONCILED: 1 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-08; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "feature/kvs-migration-main-r72",
+   "tip": "8f56635d40aff17c892c369508ddfbed04dea55d",
+   "verdict": "UNRECONCILED: 25 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-08; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "feature/priv4-manifest-r76h",
+   "tip": "e36da5d9601f8c44d5acceb3255d13af51d59574",
+   "verdict": "UNRECONCILED: 1 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-09; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "feature/staging-r76g",
+   "tip": "02dacda371d2eae40734476bf4f9706fd2b2ffe4",
+   "verdict": "UNRECONCILED: 2 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-09; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "feature/staging3-r76h",
+   "tip": "a2bf1206ab73d96cce03d6806f640b3d0530fdac",
+   "verdict": "UNRECONCILED: 2 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-09; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "feature/track-c-r76h",
+   "tip": "40a6fa8926783d8feae209d7e20ba296009d0c3c",
+   "verdict": "UNRECONCILED: 11 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-09; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/actions-green-20260112T123830Z",
+   "tip": "d3102b29dfa94002ff02ee5434944d8e2addf90d",
+   "verdict": "UNRECONCILED: 467 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/bridge-guard-contract-20260119T161347Z",
+   "tip": "b5b3cd9077db220af1985f22683c363c8cfeacbd",
+   "verdict": "UNRECONCILED: 722 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-21; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/ci-actions-parse-20260112T104918Z",
+   "tip": "dee073fd52a2bd938fb62b6bd3c22786aa9d8c39",
+   "verdict": "UNRECONCILED: 456 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/ci-build-environment-main-r68",
+   "tip": "b50e05711acc61da8d7ff6feaafdfb9640b0a380",
+   "verdict": "UNRECONCILED: 1 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-08; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/ci-greenlane-20260112T115345Z",
+   "tip": "1b37b0beebb858eb2b51aad6bd5225f815a048bc",
+   "verdict": "UNRECONCILED: 454 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/ci-parser-unblock-main-1",
+   "tip": "9332b09867682d06dc94cf1ad816d4545a37df96",
+   "verdict": "UNRECONCILED: 455 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/ci-workflow-yaml-repair",
+   "tip": "43c02d1320f68060f83414bbde11fe9fdc9ec443",
+   "verdict": "UNRECONCILED: 469 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/ci-workflows-actually-valid",
+   "tip": "cdd5229bf8d3221c1d33d84f46dc85ab258110d7",
+   "verdict": "UNRECONCILED: 468 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/contacts-r18",
+   "tip": "fcc18a4c6a07fdb15e1ff8019cb80cdbc8db0c37",
+   "verdict": "UNRECONCILED: 1 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-01; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/dashboard-envelope-v1-20260125T122818Z",
+   "tip": "60d19cc2078525250295478839a2e72b51b480e1",
+   "verdict": "UNRECONCILED: 812 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-25; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/docs-workflow-split-build-deploy-r68",
+   "tip": "e65a75dffd59448f8d73150fdc1dad5584b26e31",
+   "verdict": "UNRECONCILED: 2 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-07; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/gatefix-nested-node-modules-20260130",
+   "tip": "64fb60c38ff23f97cd2b694d3a157e669eb11d88",
+   "verdict": "UNRECONCILED: 881 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-30; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/gha-parse-unblock-20260112T105846Z",
+   "tip": "410070fe3738e3c70eeed3ca1eaeb81feaee5b32",
+   "verdict": "UNRECONCILED: 454 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/gha-parser-unblock-20260112T114441Z",
+   "tip": "bebb0963a9a3187c8fe169d1372d5333a4f6b336",
+   "verdict": "UNRECONCILED: 454 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/gha-yaml-parser",
+   "tip": "598b98dc0de7bb109c451406b9c99a2306117b7f",
+   "verdict": "UNRECONCILED: 468 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/marketplace-readiness-ripgrep-main-r68",
+   "tip": "83bfb35fff611da513335dd80d9d4cb5136cff7a",
+   "verdict": "UNRECONCILED: 4 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-07; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/min-ci-enterprise-20260112T121538Z",
+   "tip": "9b6e860f0167a2ea2ad6154711b2460a7791cf2f",
+   "verdict": "UNRECONCILED: 455 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/policy-gates-main-parse-20260112T111739Z",
+   "tip": "afb2007db73568b493f90e69d97561c73c3325b4",
+   "verdict": "UNRECONCILED: 454 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/policy-gates-real-main-20260112T112456Z",
+   "tip": "b2764f38b8f91cdaf2ed135d1ef6dec8a293ff27",
+   "verdict": "UNRECONCILED: 454 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/policy-gates-yaml-20260112T110810Z",
+   "tip": "87e112f02b73d747662a01df7ea5593f0ed9d1da",
+   "verdict": "UNRECONCILED: 454 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-12; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/prod-contract-proof-real",
+   "tip": "f7c7858212f544c535da383abdfcf0561086ce60",
+   "verdict": "UNRECONCILED: 729 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-21; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/project-coverage-semantics-r3",
+   "tip": "719422bf72ed0a7831b8e077cc9d04c62be4ad1d",
+   "verdict": "UNRECONCILED: 1 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-05; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/project-coverage-semantics-r4",
+   "tip": "b692cb40f9383875ff6a1de1f2452b62f6273771",
+   "verdict": "UNRECONCILED: 3 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-06; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/runtime-contract-r70",
+   "tip": "86dbe8479fd9a8dd6a4a600dc3aab1b26008ada9",
+   "verdict": "UNRECONCILED: 19 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-08; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/stale-fence-draft-r69",
+   "tip": "d5014a66c8a458ea7345590daa8c6e978b6e900b",
+   "verdict": "UNRECONCILED: 2 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-08; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "fix/ui-correlation-buffer",
+   "tip": "cfa369c607d47280c2aec9147a731f7e51e77534",
+   "verdict": "UNRECONCILED: 907 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-02-01; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "growth/free-assets",
+   "tip": "edb4863da065737c854d97ba321638d56fa57d15",
+   "verdict": "UNRECONCILED: 6 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-03; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  },
+  {
+   "name": "hotfix/dryrun-non-destructive",
+   "tip": "dc3e5f84c90daede3e003006e46c1ff4c0b4f830",
+   "verdict": "UNRECONCILED: 1155 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-02-14; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
   },
   {
    "name": "integration/r16-candidate",
    "tip": "a7a78b6e54a5fa77bf2fb141f0499df7856f2064",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+5); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "integration/r72-successor",
-   "tip": "5059de743aeadb994a2495c7a61fab364a666f1a",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "integration/r76f",
-   "tip": "dad2b17c0ef06e348bb8f753591329ff9671c76d",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "integration/r76g",
-   "tip": "6ec76d9ed40ba5dbf637d1166b660cdd140ca014",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "integration/r76h",
-   "tip": "01175027f2c9f7baa469edcb52d417dfc3b3fd47",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "main",
-   "tip": "b2a2ea023c045fc7d0b1e1ccd49ef7b8589c6231",
-   "status": "ACTIVE_MAINTAINED",
-   "note": "default branch, red; restoration PR target"
-  },
-  {
-   "name": "perf/optimizations-40pc",
-   "tip": "f88e7a6344bcc468fc3f3cf020c1ed470139b6c2",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "post-after-75a551a5",
-   "tip": "de08844470e4c8170dd8d6fc6f0379391434cd3a",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "prep/candidate-rcselftest",
-   "tip": "8b762379aead60e7c9fa33f7ba4aa01ef6adc47c",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "prep/candidate8",
-   "tip": "4069ef9137bb6e7a79a89e7f5c3d15274c3c9851",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "prep/candidate8c",
-   "tip": "02274e041dcbd703b702fd70926792f941e588a5",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "prep/candidate8d",
-   "tip": "a3469ebcfdbc6174e2a0ea9d8683d1373e7c01ff",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "prep/candidate8e",
-   "tip": "ed31fca71ae17a14e97ba2d82324ad1639be9ecc",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "prep/candidate8f",
-   "tip": "c833ec3d9e048c6550f0abc596b75e226aeecf55",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
+   "verdict": "UNRECONCILED: 5 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-02; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
   },
   {
    "name": "recovery/b692cb40-with-enterprise-entities",
    "tip": "fb5a3b4c76eda24a2080035b627d160396b2601f",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "content not proven integrated (git cherry: int+4); owner to confirm",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "rehearsal/r18-merge-sequence",
-   "tip": "a5e1d0e240766cfd9928ea00238d471d2954712c",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-c8-4069ef91",
-   "tip": "4069ef9137bb6e7a79a89e7f5c3d15274c3c9851",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-c8-ac5f85e7",
-   "tip": "ac5f85e742e4309246102f2abe4e54d646739238",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-c8c-02274e04",
-   "tip": "02274e041dcbd703b702fd70926792f941e588a5",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-c8d-a3469ebc",
-   "tip": "a3469ebcfdbc6174e2a0ea9d8683d1373e7c01ff",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/candidate-c8e-ed31fca7",
-   "tip": "ed31fca71ae17a14e97ba2d82324ad1639be9ecc",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/candidate-c8f-c833ec3d",
-   "tip": "c833ec3d9e048c6550f0abc596b75e226aeecf55",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/candidate-confidentiality-fix",
-   "tip": "5fb17324c94759cb9ed52968fbb61b9edf5f1d37",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-final-narrow-restrictions",
-   "tip": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-lease-and-deps",
-   "tip": "587eb9973851da53421af4c191695aa52eb73a89",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-r76-aaa7f2de",
-   "tip": "aaa7f2deff1ad00b3f03ccf2cdf6a0530bfc5bd6",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-r76-e9d29de8",
-   "tip": "e9d29de8a186a9002f18e3244dcae5abcca4c7f7",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-r76g-16dbbc77",
-   "tip": "16dbbc77ae64703b21f2f86dc96c903c56295f8e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-r76g-6ec76d9e",
-   "tip": "6ec76d9ed40ba5dbf637d1166b660cdd140ca014",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-r76h-01175027",
-   "tip": "01175027f2c9f7baa469edcb52d417dfc3b3fd47",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-r76h-072a4cb4",
-   "tip": "072a4cb46efcff9d17d7f96b6d040c8333e4b00c",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-r76h-220ec494",
-   "tip": "220ec49440cab6f921131757e586dcd12dbd6440",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-r76h-db8b0100",
-   "tip": "db8b01002a24573fa91928e69b97587a3953213f",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/candidate-r76h-f63c65ba",
-   "tip": "f63c65ba90c4b8d99384d6e6acad5e8768366c9e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "release/ci-parity-trust",
-   "tip": "eba258312a562a083983b6856bb68a4252960c8d",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/clean_rebuild_20260117T104547Z",
-   "tip": "574f618d868f7b65cf50487e485d57e9613e7d8a",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/forge-release-guard",
-   "tip": "dd415aca2c21337f52c8f2c8d3c1b5c07c89fbb8",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/forge-release-guard-r76",
-   "tip": "f03306e49873642e1b9f8beacea27863a455799f",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/forge-release-guard-r77",
-   "tip": "9d048b1d174397437420aedd2bb77a7b362a75c7",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/freeze-20260111-4d9ed6c5",
-   "tip": "4d9ed6c5cfe8f7d0b335f0fbac739fe1da19ae47",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/marketplace-ready-20260113",
-   "tip": "da96156ee5e126105b1d1153a217abd31128809c",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/track-c-40a6fa89",
-   "tip": "40a6fa8926783d8feae209d7e20ba296009d0c3c",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/track-c-a6004557",
-   "tip": "a6004557270862ea7f0343f93a4be44ad19d9f63",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "release/track-c-core-40a6fa89",
-   "tip": "40a6fa8926783d8feae209d7e20ba296009d0c3c",
-   "status": "FROZEN_RELEASE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "salvage/docs_only",
-   "tip": "3d956fa4dc1fce9ac6eaaf1cf2ff6bd86e84cbb3",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "tmp/change-logger-smoke",
-   "tip": "c875de0efb53e66e7da0617f3667721f23d5b55a",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verification/r76g-16dbbc77",
-   "tip": "16dbbc77ae64703b21f2f86dc96c903c56295f8e",
-   "status": "INTEGRATED_AND_SUPERSEDED",
-   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
-   "successorInHead": true,
-   "integration": {
-    "kind": "ancestor"
-   }
-  },
-  {
-   "name": "verification/r76g-tree-6ec76d9e",
-   "tip": "2e40cefb305348f37d66c599e93d4eb1f3a5bcdf",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verification/r76h-tree-072a4cb4",
-   "tip": "42fc53d7690ec0600c7c33734999988484315be8",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verification/r76h-tree-220ec494",
-   "tip": "186367c0ca21f4a0f10c31cd4ae13b387d5d51ad",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verification/r76h-tree-db8b0100",
-   "tip": "29ca0a1f2e7ea3de079c147d3c2c168688b87325",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verification/r76h-tree-f63c65ba",
-   "tip": "fad24f238cf07ba2d92fc770cd82dfeaac542bbf",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/candidate-c8-4069ef91",
-   "tip": "b578065f502b35d528c3927036d910fe1f2d837a",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/candidate-c8-ac5f85e7",
-   "tip": "29d798e969bc6cb4e59b120cc3c4123bf2786a07",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/candidate-c8c-02274e04",
-   "tip": "29d798e969bc6cb4e59b120cc3c4123bf2786a07",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/candidate-c8d-a3469ebc",
-   "tip": "ebe4ea652ed7bfa1e777cf997d59113a9f6167e5",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/candidate-c8e-ed31fca7",
-   "tip": "d9a27672a3021e315423cd2fa7b55404fc4e5b9a",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/candidate-c8f-c833ec3d",
-   "tip": "127758923be2099fadb380f552595f2d627f2f68",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/hotfix-9c9a196b",
-   "tip": "9cfe7ac67c61f01069dd0d01042e8646f0a464a4",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/hotfix-aef61132",
-   "tip": "0851da9225b87b4946be8eec1230e98fa4eef1f0",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/hotfix-d960724b",
-   "tip": "fcebb66cf4b7cea1a2422c543c71996e89dc2223",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/hotfix-fa4c4fc9",
-   "tip": "6ee16e4f2730bd747983ab5828c3879895129a5d",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/main-gates-12f27427",
-   "tip": "449602756b1997d09a5f08444ea0d6c2b43723fc",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/main-listingcopy-625f64d6",
-   "tip": "fd7257fb097a9ed522363a1c9e1810664964dd37",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/main-restoration-node22-r68",
-   "tip": "3fac1f53101c0058e6e1e266c15a5afb8a014ce3",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/policy-on-env-main-r68",
-   "tip": "e2ebc8addd19432fb65907fe39acc9465d92dea7",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/r77-base-tree-4628a279",
-   "tip": "1bd679cca5bd5bd01c9904f7ce2708234f7cc921",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/r77-hotfix-tree-18865338e",
-   "tip": "f4c92d70295e9bbac23c28db482f8cc038e7b3f2",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/track-c-40a6fa89",
-   "tip": "7a741fe62af6529594a54eabb3c03600b6ae625c",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
-  },
-  {
-   "name": "verify/track-c-a6004557",
-   "tip": "f6746fc9d45f6e0be2c856c0105478ed1d3ce3c9",
-   "status": "HISTORICAL_EVIDENCE",
-   "mustNotBeAncestorOfHead": true
+   "verdict": "UNRECONCILED: 4 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-12-07; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
   },
   {
    "name": "work/gates-clean-final",
    "tip": "97cb58a50fbe5ffc29f5a6ec4d790cb2018de7ca",
-   "status": "EXPERIMENTAL_OR_ABANDONED",
-   "note": "pre-December 2026, not an ancestor of any maintained lineage",
-   "mustNotBeAncestorOfHead": true
+   "verdict": "UNRECONCILED: 671 commit(s) not patch-equivalent in lineage-int/main/restoration/8f/8g/hotfix lines; last commit 2026-01-19; value not assessed",
+   "nextStep": "Targeted requirement and content reconciliation, or owner decision to archive"
+  }
+ ],
+ "obsolete": [
+  {
+   "names": [
+    "accept/candidate4-interrupted-draft-r70",
+    "candidate/enterprise-staging-2-79a1a5df",
+    "candidate/enterprise-staging-3-36af21ae",
+    "candidate/enterprise-staging-4-fdd03c2e",
+    "candidate/enterprise-staging-449c518c",
+    "checkpoint/r18-8edd5f03",
+    "checkpoint/r19-d565f1a9",
+    "checkpoint/r20-29cad317",
+    "ci/node22-r17",
+    "ci/reliability-r15",
+    "dev/r77-access",
+    "dev/r77-advisory-lineage",
+    "dev/r77-attribution",
+    "dev/r77-audit-port",
+    "dev/r77-c8-hash",
+    "dev/r77-c8-storage",
+    "dev/r77-c8-wording",
+    "dev/r77-cx",
+    "dev/r77-decisionports",
+    "dev/r77-delete-notenant",
+    "dev/r77-evidence",
+    "dev/r77-feat-changes",
+    "dev/r77-feat-coverage",
+    "dev/r77-feat-evidence",
+    "dev/r77-feat-finance",
+    "dev/r77-feat-migration",
+    "dev/r77-fingerprint",
+    "dev/r77-future",
+    "dev/r77-future-fix",
+    "dev/r77-hardening",
+    "dev/r77-hash-cutover",
+    "dev/r77-hashv2",
+    "dev/r77-inventory",
+    "dev/r77-lineage",
+    "dev/r77-lint-ts",
+    "dev/r77-mutation",
+    "dev/r77-onboarding",
+    "dev/r77-prefreeze",
+    "dev/r77-retention",
+    "dev/r77-retention-ctx",
+    "dev/r77-scopes",
+    "dev/r77-security",
+    "dev/r77-silent-fix",
+    "dev/r77-skips",
+    "dev/r77-storage-fix",
+    "dev/r77-ttv",
+    "dev/r77-verifier-authenticity",
+    "dev/r77-xplat",
+    "docs/licence-privacy-r74",
+    "docs/procurement-support-r76d",
+    "docs/traceability-matrix-r76c",
+    "docs/trust-containment-pr",
+    "docs/trust-integrity-r15",
+    "enterprise/integration",
+    "enterprise/integration-r65",
+    "enterprise/integration-r66",
+    "enterprise/integration-r67",
+    "enterprise/lane1-foundation",
+    "enterprise/lane1-publication",
+    "enterprise/lane2-collection",
+    "enterprise/lane3a-campaigns",
+    "enterprise/lane3b-decisions",
+    "enterprise/lane4-reporting",
+    "enterprise/lane5-assurance",
+    "enterprise/lane5-scale-harness",
+    "enterprise/runtime-a",
+    "enterprise/runtime-b",
+    "enterprise/runtime-c",
+    "enterprise/runtime-d",
+    "enterprise/runtime-e",
+    "enterprise/runtime-e1",
+    "enterprise/runtime-e2",
+    "enterprise/runtime-f",
+    "feat/retention-ttl-deletion",
+    "feature/audit3-r76g",
+    "feature/auditlog-r76g",
+    "feature/auditor-r76f",
+    "feature/auditor2-r76g",
+    "feature/auto-verification-r75",
+    "feature/briefing-hardening-r72",
+    "feature/cidet-r76g",
+    "feature/customer-policy-store-r76b",
+    "feature/customer-reachability-r76d",
+    "feature/deletion-receipt-r76",
+    "feature/deletion-states-signed-receipts-r76b",
+    "feature/deps-r76h",
+    "feature/dist-r76h",
+    "feature/durable-history-r75",
+    "feature/erasure-resolver-privacy-r76b",
+    "feature/evidence-pack-history-r75",
+    "feature/exceptions-hardening-r72",
+    "feature/exportv5-r76f",
+    "feature/f100-scanner-r76b",
+    "feature/forensic-r76h",
+    "feature/forgecontract-r76f",
+    "feature/gova-r76f",
+    "feature/govb-r76f",
+    "feature/governance-by-exception-r71",
+    "feature/harden-r76g",
+    "feature/human-verification-list-r76",
+    "feature/ident-r76f",
+    "feature/ident2-r76g",
+    "feature/identity-erasure-r76",
+    "feature/index-backfill-r76c",
+    "feature/keyed-ref-delegated-export-r76",
+    "feature/licence-api-nonprod-r75",
+    "feature/licence-guard-r76",
+    "feature/licence-resolver-path-r76d",
+    "feature/licfresh-r76f",
+    "feature/management-briefing-r71",
+    "feature/monhealth-r76f",
+    "feature/monitoring-switches-r76b",
+    "feature/mutation-controls-r76d",
+    "feature/packinteg-r76g",
+    "feature/policy-upgrade-r76c",
+    "feature/priority-index-severity-r76",
+    "feature/priv3-r76g",
+    "feature/priv4-r76h",
+    "feature/pump-shipped-path-r76",
+    "feature/qa-r76f",
+    "feature/qa3-r76g",
+    "feature/release-r76g",
+    "feature/remediation-discovery-r71",
+    "feature/remediation-history-r74",
+    "feature/remediation-integration-r72",
+    "feature/remediation-list-r75",
+    "feature/remediation-ux-r74",
+    "feature/scale-cost-measurement-r76d",
+    "feature/scale-r76h",
+    "feature/severity-integrity-r76c",
+    "feature/sign-r76h",
+    "feature/supportdoc-r76h",
+    "feature/system-pump-r74",
+    "feature/upgrade-compat-r76c",
+    "feature/workload-ledger-r69",
+    "feature/workload-measurement-r76d",
+    "fix/backbone-l0-contract-r18",
+    "fix/contacts-r18b",
+    "fix/dashboard-summary-admin-only",
+    "fix/delete-authorisation-hardening",
+    "fix/licence-capabilityset-r72",
+    "fix/lock-entity-numeric-types",
+    "fix/lock-versioned-key",
+    "fix/narrow-viewer-restrictions",
+    "fix/policy-restore-r16",
+    "fix/prod-deps-r17",
+    "fix/project-coverage-semantics",
+    "fix/project-coverage-semantics-r2",
+    "fix/r18-integration-delta",
+    "fix/ui-resume-deletion",
+    "fixture/legacy-writer",
+    "integration/r72-successor",
+    "integration/r76f",
+    "integration/r76g",
+    "integration/r76h",
+    "prep/candidate8",
+    "prep/candidate8c",
+    "rehearsal/r18-merge-sequence",
+    "release/candidate-c8-4069ef91",
+    "release/candidate-c8-ac5f85e7",
+    "release/candidate-c8c-02274e04",
+    "release/candidate-confidentiality-fix",
+    "release/candidate-final-narrow-restrictions",
+    "release/candidate-lease-and-deps",
+    "release/candidate-r76-aaa7f2de",
+    "release/candidate-r76-e9d29de8",
+    "release/candidate-r76g-16dbbc77",
+    "release/candidate-r76g-6ec76d9e",
+    "release/candidate-r76h-01175027",
+    "release/candidate-r76h-072a4cb4",
+    "release/candidate-r76h-220ec494",
+    "release/candidate-r76h-db8b0100",
+    "release/candidate-r76h-f63c65ba",
+    "verification/r76g-16dbbc77"
+   ],
+   "tips": [
+    "3ec449753b33c49ca615070082c1fc300a58c9af",
+    "79a1a5dfba2066627138950b5a8392acc64a6cb6",
+    "36af21aee8ceb5443fe1230c48f8f45bbea9017a",
+    "fdd03c2e7365e370d392b9d0157f22f08cf39bee",
+    "449c518c878f8e654f65d0c66662141b2d02d598",
+    "8edd5f0340fdbe2ce43a77fceafe25bfc6fc083f",
+    "d565f1a9ec193edc931261d5286085d8731554b1",
+    "29cad317e1fed8bf39a07bf55ad28031846aefe1",
+    "a67140f7f1f5f52615baf19e0896ba176a10136f",
+    "dea7e48f20ec16a112ccc9f743315d50c32e8016",
+    "a83f7198133a9dc985e9cd757e7a033eda40d2c4",
+    "a5d5c7088fcb302ce6a24612de3880adb5efb954",
+    "a6fe93f739f75e9d807dba4a6bd37d1b0054d4a7",
+    "ae1f31f4ee3203d927a437cd2ba8d758abd94a31",
+    "45508132b65df495b0054b53964b452d670ffed6",
+    "925248602c0e3551b07c24de78b6203278386c80",
+    "961c0b2db621f75a6c54d81926b32f32e84f05e6",
+    "6ba5fff4794d57373f7b63391bc23c4eb046ffb7",
+    "da9c1d7214939274c699e0ba4078139592fc8b81",
+    "3c43ecbf8ef73145a30552f754583fb041510921",
+    "f0faa33dc27fd8545ecd5b06bbde06829177549c",
+    "67c7ebd543362be66e16a1ed71d7ac06ae5bc1b3",
+    "99ba7dfa1e44ad6e26ac7d082f3121acf38a59d0",
+    "e27eb7d396db33c1da594ca3a5cd61fb134450ab",
+    "38545c99e0f963a244ed808802074840922e8695",
+    "655a77638471d38865d4552296991422220e26c2",
+    "90e3cca15c6d34f42929d925aa177db09ea43999",
+    "7130583647f0b13fd9457ffa95c1bc96d76c3e2d",
+    "a2efaf1703357b7e1760590a91100598bd337e48",
+    "8373286b637fb5d03f57177784fe0909c1e64e22",
+    "dd17a1297081ec6a8b7445a0813f741959e902ea",
+    "7fc8748a450ce46569302553aa55bc6ceecc1d4e",
+    "f8e8c418f8aa7cb29d624b83cbd9498c3e5c5719",
+    "6bb46be065e5a339904c65d53e7d6d23be667409",
+    "800127eed9406750c1176a6c0217868aa9fae97c",
+    "306c63b7b24e97d8a4293ff22e66ba3ca6ddcbfd",
+    "c9c8fecd7f967300502a7a49349ac699da136838",
+    "1574fbf86c0aa2edd1335f6c608cb5d51b831925",
+    "fcecb1f1ac08acf299e46dd281a0cb38a285cf41",
+    "8eae9d0d52e347faf99fb0031626d9680c26e08f",
+    "cbe6794d73af00ef012c8b15b4db9ca09ac1d2bc",
+    "198102ffe652d910a88696732490f5c1c07405f0",
+    "686b4c4708c017724b11888880243552c41692c2",
+    "9a1f62eae41c514da9902fdcc30ba88a9a95d1cb",
+    "c4dd423e6eb40800e19e25519b72af6d849098d1",
+    "863454378790a915f49996f0f3ae6e98d3fffd82",
+    "44d7ad7d577966699c5981f903eb513fd8e6514a",
+    "b76d17ab74f9dc8b9bb6d48ec0867c71e3d803e6",
+    "ef1405f54eb0bf9d6618bfd4488fdd0ebb6cf013",
+    "2a3c99ad2ed162f830f3a32aaccac9a732b5457e",
+    "59423a97fae062e1cf241db97ea70de79d75eee3",
+    "f566f442ce9bb6b1526c73485bd67643b3126530",
+    "0599d2e3ebb64e6964b39b997570c8e755dceec9",
+    "e69155b23d8be418cf338618f4768a85d1576205",
+    "19078d42c34941a631b7ec7e4ee4b59724fd39e8",
+    "3391377ecf69e6616bb09577b0e052ff71339341",
+    "fdd03c2e7365e370d392b9d0157f22f08cf39bee",
+    "6c4ca2456ec360b2e2fcec472506dff45cd6f7e1",
+    "1b4b30bca13075735c10bcf34e3fced4330e264e",
+    "96aec6fe55a2dbfdf0256b7a6d7c2ada961af3a8",
+    "a777a47afccde7309bbd09c219fd61961ed8c153",
+    "b505389dcaf164f87b01198acf758dd3379293a6",
+    "990af0fc82871b3f77b6ae25f4495ca37ace3d90",
+    "62676d2866d35f7ad36f96ffd3160014f827d724",
+    "8dc9ba2fb5cab92a1e1fec01d11354f03ab01dd8",
+    "a85fcd51f1cd08576a68e24d6652743ef6df96e1",
+    "c577e7ceb82101ab107fc4b64a096fa61e39a3bd",
+    "0c0c2e1703b22ca3013ec43be5cac4345fa00d6f",
+    "3929ef3adc0ede710c668bf3cad7986d3ad6d682",
+    "a02bd113ff26c83201570ca509d5bbf188d0751d",
+    "74ed127c05a00b758983c7b62033390984537170",
+    "ff5cf88593206bf8ffbe440e8b97661ebe5bf5cc",
+    "c13a610575afcbe30980ba3edc398643c442bdbd",
+    "8d7ebef5b7dafa009edd3b1b577b77c88fc895a0",
+    "609175a493d2022e4542303d2085be5cb63e1b0d",
+    "4ece1b6752e5faeac98249261618a78f3349f462",
+    "c4d406647e63690e807c081ab31c2d83e3724f26",
+    "fe59cbe748fe6b504e1c1a4737eb7714ce0fe72e",
+    "54ef52ed48897b04d20ae81c227e869d2aab05a7",
+    "823a3bec032eba287be792a3268ffb91a49fb3db",
+    "6ec76d9ed40ba5dbf637d1166b660cdd140ca014",
+    "2d4a58a9a3ebb88e318527d0c9dccc635b196ea5",
+    "dda2e8d9f4158dc570f5f124667b8c29797e0809",
+    "d7060e399de08d7187bc40af4ca60adb0a507646",
+    "049be3112401d43f6ca73282727f7acdb913f556",
+    "fdf1b669c3624df6dbe9547afef6553aa3ae1c6f",
+    "ef46f1543369c192c2d73cc4360fb83dd947f89d",
+    "938dd9e0029b0541d7e386fb407c9f093dadb118",
+    "d46b052a5c6fb478536c5627106bdec2c708352d",
+    "cce139fb0876f314a946f27ba247dabde7ef13db",
+    "474ccca515251995e62cae938a7152cdd65f9e17",
+    "7c054c8412cf3943647b30bf40627e938f926f23",
+    "99fc794f535928f13be832da15408eef02d6dd0e",
+    "5e63654a2784fb13a4e58050211581172188837a",
+    "6c6173538e92ed98471a8a8170b2c058229c2cf6",
+    "0fedc0a1f0e9903aa1822ba068baabe89305aa7d",
+    "de206223ba4c811721e8b178ba10cf9a1046e645",
+    "41e12c0b3f5a6052ec202f259d8a9b435d071a99",
+    "1d7b96a4597a1e3ceeaad517d9f0ef0769903cb9",
+    "a5328bb962a235af397be4e6e549f11b9edb12b8",
+    "ca303810283028d02a3d70a89dce9ac084576090",
+    "ce8798554eb6491e0f06d593f8b3be2dfe1c4a1c",
+    "9c4360314e69a5faec8b0aa809680b632ec293c6",
+    "51d35618fbadd3e2afb50350241744406703fcd0",
+    "69ab2ad7b001d7f5db9a04918696a28a2d9fa35c",
+    "8963185ca167b2635a11ff0bb6116e69036d4ea6",
+    "10b574d4fb1e026ebae92edce07f9fe1f9ec518b",
+    "1de208627d80b18bf16ded1bb356c258a8eb7e49",
+    "6bf87c67a4e1e2a1e7c61f6d5596c47813b09092",
+    "03a7366525fa84ba96668cf6e4a52b27877ba4db",
+    "dbd58c5925b7b4ff0fdc51ff570cd7e9f1ba0733",
+    "126aacb1b77a2db473435871842f8c81cce73cd8",
+    "9b4ec689228fefcccd3fc7cbccf4b7d481e88d4d",
+    "b8a8f3b45998335082065e81bc29eb299830ea22",
+    "1d845df59b60d48609921270e5a8c5ac206e177c",
+    "0a47fcf56f6c09df1079b9ecaba6e987af069391",
+    "2cd8737374f413f110cb92f7bfd0582fe6c0056e",
+    "5e828c73ee794825fc53462703cae61fbe00cdaf",
+    "5f60ccf9ae5226b060767fa6604a11d558dd7764",
+    "07d6bdb0c2770dc5b1c084d50e6f560bd9cb23b4",
+    "a382a1ebd0343a5b4a9af832faf444903e96f027",
+    "16dbbc77ae64703b21f2f86dc96c903c56295f8e",
+    "e111405fb100e0753b72497e811332fd2e17381a",
+    "39c82ed01f91234d8be39013fa60293d82b8567f",
+    "67248be0a0837cd0a32e50f9950c5a508dbcdf04",
+    "36aaf432376ae013857e5cb1fe910ae664dee82a",
+    "88fed319fdf5105f7b0f8d5503540f43665c2ebd",
+    "9c451ef8c4b4bdc0408c2a289793b403cbdd87e6",
+    "7108b65df2c037803cbf3a4b9368d6565be6052b",
+    "2710b7c6c27277cb26f43781781de8e3f3fb414a",
+    "6eb1768cdf758546c590e10e27d853b8188e7218",
+    "8126955e2253198a1b02b047949d5845d5c0c01e",
+    "259bff68cfe2e7481c0b6d8359608fcea09e301d",
+    "bc7c917b920e7eadbfce20e15466dec636c6c4e6",
+    "05b752be291100fbfa72b2af4683621e2500b9af",
+    "30a1ca0de8c715a57a3f73ad8fc34b8ef59ad000",
+    "7b0c0f32d4cff406878c1c1f98bfc8aa7c3ca371",
+    "5b7abddac25ed35bdef7985130798e87875fc8c0",
+    "5fb17324c94759cb9ed52968fbb61b9edf5f1d37",
+    "4dce68812a6bb148d0f4057051dea2090053ba3d",
+    "31174c727dce6572aa2d531ca11c1c9e9d995ace",
+    "6c9ec4570d4d475c61dff4e3de11b4e70a394810",
+    "a2d37047d23ec75b79473da10de516d61c1f05f9",
+    "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
+    "1eb35002ab3676b38d672353d5cc2d4e3867ff6b",
+    "c77e1e09ef5722024f6e55770ae9411b64bac211",
+    "50d558d5832769879b3a8a463796449e6ddad892",
+    "8aa38b55dc23754f250fcbad21b82e13a1879708",
+    "ab65b5be0eb8677140e7d6c5a98e395cfc89aea6",
+    "1cd78f5e6aecc43774491bfa775850f7ffb4f5f2",
+    "92c76b1ccb174a9a9373cae7e1ea562e6661ac71",
+    "5059de743aeadb994a2495c7a61fab364a666f1a",
+    "dad2b17c0ef06e348bb8f753591329ff9671c76d",
+    "6ec76d9ed40ba5dbf637d1166b660cdd140ca014",
+    "01175027f2c9f7baa469edcb52d417dfc3b3fd47",
+    "4069ef9137bb6e7a79a89e7f5c3d15274c3c9851",
+    "02274e041dcbd703b702fd70926792f941e588a5",
+    "a5e1d0e240766cfd9928ea00238d471d2954712c",
+    "4069ef9137bb6e7a79a89e7f5c3d15274c3c9851",
+    "ac5f85e742e4309246102f2abe4e54d646739238",
+    "02274e041dcbd703b702fd70926792f941e588a5",
+    "5fb17324c94759cb9ed52968fbb61b9edf5f1d37",
+    "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
+    "587eb9973851da53421af4c191695aa52eb73a89",
+    "aaa7f2deff1ad00b3f03ccf2cdf6a0530bfc5bd6",
+    "e9d29de8a186a9002f18e3244dcae5abcca4c7f7",
+    "16dbbc77ae64703b21f2f86dc96c903c56295f8e",
+    "6ec76d9ed40ba5dbf637d1166b660cdd140ca014",
+    "01175027f2c9f7baa469edcb52d417dfc3b3fd47",
+    "072a4cb46efcff9d17d7f96b6d040c8333e4b00c",
+    "220ec49440cab6f921131757e586dcd12dbd6440",
+    "db8b01002a24573fa91928e69b97587a3953213f",
+    "f63c65ba90c4b8d99384d6e6acad5e8768366c9e",
+    "16dbbc77ae64703b21f2f86dc96c903c56295f8e"
+   ],
+   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
+   "via": "ancestor",
+   "class": "INTEGRATED_AND_SUPERSEDED"
+  },
+  {
+   "names": [
+    "dev/r77-advisory-main-deps",
+    "dev/r77-main-deps",
+    "dev/r77-main-gates",
+    "dev/r77-main-listingcopy",
+    "dev/r77-main-restore"
+   ],
+   "tips": [
+    "4fb7a7dfbe280a757ee9274aad9ab5d51c16659d",
+    "77643067e7b3cff1d97a4457ddff88c12eb88675",
+    "12f274273305e6617adda49a44f72bd58c7398c2",
+    "625f64d63c96f9fb50f871322740a6ac0037c8a5",
+    "70704127cbe46598aab39e3c83fc95111871f495"
+   ],
+   "successor": "f3351e9c1ee6fcf0a92b71ef8ca2b631d65c07e9",
+   "via": "ancestor",
+   "class": "INTEGRATED_AND_SUPERSEDED"
+  },
+  {
+   "names": [
+    "dev/r77-convergence-controls"
+   ],
+   "tips": [
+    "19f9920fd402887c3ab4e1150085022ff169e0f4"
+   ],
+   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
+   "via": "cherry-pick",
+   "commits": [
+    "19f9920fd402887c3ab4e1150085022ff169e0f4"
+   ],
+   "class": "INTEGRATED_AND_SUPERSEDED"
+  },
+  {
+   "names": [
+    "dev/r77-release-consistency"
+   ],
+   "tips": [
+    "92c96f42d01e4818d4d7fae62190c6d0071eb6e9"
+   ],
+   "successor": "4b1231ed6aab1924bff553cc6d3b72bb76983db2",
+   "via": "cherry-pick",
+   "commits": [
+    "2b4171960a4f0e4906e16321d3f4faa63b0150d7",
+    "92c96f42d01e4818d4d7fae62190c6d0071eb6e9"
+   ],
+   "class": "INTEGRATED_AND_SUPERSEDED"
+  },
+  {
+   "names": [
+    "docs/final-contracting-party",
+    "docs/getting-started",
+    "docs/package-lock-baseline-reanchor",
+    "docs/policy-urls-and-trust-center-3.0.0",
+    "docs/release-status-3-0-0",
+    "docs/terms-dpa-contract-mechanism",
+    "docs/upgrade-to-3-0-0-stacked",
+    "fix/reviewer-demo-shellcheck-main"
+   ],
+   "tips": [
+    "cf55dadbd02e7f30dad0667ec3c16d42d9bfe138",
+    "b3f0eebbd7452d9cac8b5c7802f209c0e28dada7",
+    "02389d8fcda082d5aa56c6a32ab64f0d8cfad672",
+    "cfdc91dc436c5cb792a05f9b0ed76b5e4ee66aa1",
+    "2bf038fbbac8712f6fab1da1936c34b0a7d045f5",
+    "d8ff72b9c57e04c334062a62974dee1987c93788",
+    "836f3d28bddbac60c2a319c0e709fe8585fac0ff",
+    "70c8441f6f2e6b44925093558d9bcb49a811659b"
+   ],
+   "successor": "b2a2ea023c045fc7d0b1e1ccd49ef7b8589c6231",
+   "via": "ancestor",
+   "class": "INTEGRATED_AND_SUPERSEDED"
+  },
+  {
+   "names": [
+    "dev/r77-rcselftest-plain",
+    "fixture/staging-seeder",
+    "fixture/staging-seeder-v2",
+    "harness/acceptance-v1",
+    "harness/acceptance-v2",
+    "harness/acceptance-v3",
+    "harness/acceptance-v4",
+    "harness/staging-acceptance-v1",
+    "prep/candidate-rcselftest",
+    "salvage/docs_only",
+    "tmp/change-logger-smoke",
+    "verification/r76g-tree-6ec76d9e",
+    "verification/r76h-tree-072a4cb4",
+    "verification/r76h-tree-220ec494",
+    "verification/r76h-tree-db8b0100",
+    "verification/r76h-tree-f63c65ba",
+    "verify/candidate-c8-4069ef91",
+    "verify/candidate-c8-ac5f85e7",
+    "verify/candidate-c8c-02274e04",
+    "verify/candidate-c8d-a3469ebc",
+    "verify/candidate-c8e-ed31fca7",
+    "verify/candidate-c8f-c833ec3d",
+    "verify/hotfix-9c9a196b",
+    "verify/hotfix-aef61132",
+    "verify/hotfix-d960724b",
+    "verify/hotfix-fa4c4fc9",
+    "verify/main-gates-12f27427",
+    "verify/main-listingcopy-625f64d6",
+    "verify/main-restoration-node22-r68",
+    "verify/policy-on-env-main-r68",
+    "verify/r77-base-tree-4628a279",
+    "verify/r77-hotfix-tree-18865338e",
+    "verify/track-c-40a6fa89",
+    "verify/track-c-a6004557"
+   ],
+   "tips": [
+    "8b762379aead60e7c9fa33f7ba4aa01ef6adc47c",
+    "6647686eaf8538c25065d8d619ec131d01436b15",
+    "463c82e49241865478b3e813b2a4756c8a99eaae",
+    "e7fdf2cfdd5f8628a95a01d19861f0073db079f5",
+    "6251752419cb4d85032efc9b1ce959e5e1aa7171",
+    "d080732a82dffefc638b0f3bdc1346d33eff2f0b",
+    "53fb62a0ae7e8239f5bebba080dc0071319003c7",
+    "d3877c373b8bea12a263261d2171fc0adab32029",
+    "8b762379aead60e7c9fa33f7ba4aa01ef6adc47c",
+    "3d956fa4dc1fce9ac6eaaf1cf2ff6bd86e84cbb3",
+    "c875de0efb53e66e7da0617f3667721f23d5b55a",
+    "2e40cefb305348f37d66c599e93d4eb1f3a5bcdf",
+    "42fc53d7690ec0600c7c33734999988484315be8",
+    "186367c0ca21f4a0f10c31cd4ae13b387d5d51ad",
+    "29ca0a1f2e7ea3de079c147d3c2c168688b87325",
+    "fad24f238cf07ba2d92fc770cd82dfeaac542bbf",
+    "b578065f502b35d528c3927036d910fe1f2d837a",
+    "29d798e969bc6cb4e59b120cc3c4123bf2786a07",
+    "29d798e969bc6cb4e59b120cc3c4123bf2786a07",
+    "ebe4ea652ed7bfa1e777cf997d59113a9f6167e5",
+    "d9a27672a3021e315423cd2fa7b55404fc4e5b9a",
+    "127758923be2099fadb380f552595f2d627f2f68",
+    "9cfe7ac67c61f01069dd0d01042e8646f0a464a4",
+    "0851da9225b87b4946be8eec1230e98fa4eef1f0",
+    "fcebb66cf4b7cea1a2422c543c71996e89dc2223",
+    "6ee16e4f2730bd747983ab5828c3879895129a5d",
+    "449602756b1997d09a5f08444ea0d6c2b43723fc",
+    "fd7257fb097a9ed522363a1c9e1810664964dd37",
+    "3fac1f53101c0058e6e1e266c15a5afb8a014ce3",
+    "e2ebc8addd19432fb65907fe39acc9465d92dea7",
+    "1bd679cca5bd5bd01c9904f7ce2708234f7cc921",
+    "f4c92d70295e9bbac23c28db482f8cc038e7b3f2",
+    "7a741fe62af6529594a54eabb3c03600b6ae625c",
+    "f6746fc9d45f6e0be2c856c0105478ed1d3ce3c9"
+   ],
+   "why": "verification/verify trees, self-test and harness/fixture evidence branches; evidence only, never a merge source",
+   "class": "HISTORICAL_EVIDENCE"
+  },
+  {
+   "names": [
+    "chore/artifact-actions-v4",
+    "chore/audit-helper-no-set-output",
+    "chore/ci-parity-runner",
+    "chore/ft-perf-guardrails",
+    "chore/pdf-report-v2",
+    "ci-gate-hotfix",
+    "clean/forge-deploy-audit",
+    "feat/ci-parity-mvp",
+    "feature/tier-gating",
+    "fix/gates-and-parity",
+    "fix/monkeypatch-safe-runners",
+    "fix/triage-guards",
+    "perf/optimizations-40pc",
+    "post-after-75a551a5"
+   ],
+   "tips": [
+    "5991126bcac629304c6e88a33ca1483b7b3ee237",
+    "8ccfbaa0ec09f6bc96f4cb20cdd1bd1ee4bdf206",
+    "509d59e6b7d82940dc1539a3c52c5d45af43e8c0",
+    "817301440264b600182fd258e65463ebb77dd2d5",
+    "694231af64a0d3bd671ed1b3b38f6051695c4aaf",
+    "05b37085960fa68612a8f4580c90854e3b569b98",
+    "4bee9fbc1c6d6735e3148e4fa267036524c46816",
+    "69ae7fdc8bafd10e9c4295550081b27ab8156da1",
+    "651f0da2368ebbf51c921f16122e77cef8b31e23",
+    "0d61127af3b83ad2ba51d30a35b209b656958ad4",
+    "655a53c8ddb8637603b1450f8c6be8cf32818b64",
+    "b0ef838bbcf33302ba92acfa082df2356c0fa3f4",
+    "f88e7a6344bcc468fc3f3cf020c1ed470139b6c2",
+    "de08844470e4c8170dd8d6fc6f0379391434cd3a"
+   ],
+   "evidence": "tip is identical to an archive/20260111T192648Z/* tag (explicitly archived)",
+   "class": "EXPERIMENTAL_OR_ABANDONED"
+  },
+  {
+   "names": [
+    "dev/r77-delete-notenant-hotfix",
+    "dev/r77-delete-notenant-hotfix2",
+    "dev/r77-delete-notenant-hotfix3",
+    "dev/r77-seccleanup",
+    "docs/current-release-notice",
+    "docs/upgrade-to-3-0-0",
+    "fix/forge-api-alignment",
+    "fix/policy-restore-main-r68",
+    "fix/readiness-rg-before-build-main-r68",
+    "fix/trust-facts-regenerate-main-r68"
+   ],
+   "tips": [
+    "d960724b24c8ca766f10d2ba6599267bc0a7d3e6",
+    "fa4c4fc928c6461b5f3128553d82e67c0b29ba86",
+    "aef611327ebe957e1f9c67449a8fcd45fd3d1d59",
+    "3ff9a2afe0b47fa607846368433d21d116b49ce4",
+    "fc85852d47f3d447de01c435ffcd11101d7f514a",
+    "aa64e7fac6af58ecfda75c8a3e87a1e84596a35d",
+    "8fb00e859bf1c3e0bd7b40a61478c43d41c989b9",
+    "d6b83d9ebfee43c68d73f175c416df44683d3f44",
+    "91cb6e746f69ae46a90571eeb485ae77f09ca735",
+    "cc302433610e23f4d31268be963c17a541b08c94"
+   ],
+   "evidence": "every commit of the branch is patch-equivalent (git cherry) to a commit already in a maintained, frozen or hotfix line (duplicate)",
+   "class": "EXPERIMENTAL_OR_ABANDONED"
+  }
+ ],
+ "authorised": [
+  {
+   "sha": "c833ec3d9e048c6550f0abc596b75e226aeecf55",
+   "reason": "Candidate 8f is the accepted base of 8g; lines built on 8f/8g legitimately contain its ancestry (shared history, not reintroduction)",
+   "approver": "owner decision relayed by coordinator 2026-12-10 (8g is the intended successor of 8f)"
+  },
+  {
+   "sha": "d42876c2be40cb7432c2a1a240506899c33249a3",
+   "reason": "Candidate 8g (verifier correction) is the intended successor of 8f; a line that adopts it contains it and its ancestry legitimately",
+   "approver": "owner decision relayed by coordinator 2026-12-10"
   }
  ]
 }

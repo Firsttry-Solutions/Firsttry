@@ -14,61 +14,99 @@ const git = (d, ...a) => execFileSync('git', a, { cwd: d, env: ENV, encoding: 'u
 const commit = (d, f, m) => { writeFileSync(join(d, f), m + '\n'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', m); return git(d, 'rev-parse', 'HEAD'); };
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-/** main: A; old: A-B (superseded, integrated into main by merge); frozen: A-F (never merged); cp: A-C cherry-picked (-x) onto main. */
+/** main: A; old: A-B (integrated into main by merge); frozen: A-F (never merged); cp: A-C cherry-picked (-x) onto main; unrec: A-U (never merged). */
 function fixture() {
   const d = mkdtempSync(join(tmpdir(), 'ft-br-')); dirs.push(d);
   git(d, 'init', '-q', '-b', 'main'); const a = commit(d, 'a', 'A');
   git(d, 'checkout', '-q', '-b', 'old'); const b = commit(d, 'b', 'B');
   git(d, 'checkout', '-q', '-b', 'frozen', a); const f = commit(d, 'f', 'F');
   git(d, 'checkout', '-q', '-b', 'cp', a); const c = commit(d, 'c', 'C');
+  git(d, 'checkout', '-q', '-b', 'unrec', a); const u = commit(d, 'u', 'U');
   git(d, 'checkout', '-q', 'main'); git(d, 'merge', '-q', '--no-ff', 'old', '-m', 'merge old'); git(d, 'cherry-pick', '-x', c);
   const main = git(d, 'rev-parse', 'HEAD');
-  const reg = { branches: [
-    { name: 'old', tip: b, status: 'INTEGRATED_AND_SUPERSEDED', successor: main, successorInHead: true, integration: { kind: 'ancestor' } },
-    { name: 'cp', tip: c, status: 'INTEGRATED_AND_SUPERSEDED', successor: main, successorInHead: true, integration: { kind: 'cherry-pick', commits: [c] } },
-    { name: 'frozen', tip: f, status: 'FROZEN_RELEASE', mustNotBeAncestorOfHead: true },
-    { name: 'main', tip: main, status: 'ACTIVE_MAINTAINED' } ] };
-  return { d, a, b, c, f, main, reg };
+  const reg = { schema: 2, defaultClass: 'UNRECONCILED', rules: [{ match: '^verify/', class: 'HISTORICAL_EVIDENCE' }],
+    active: [{ name: 'main' }],
+    frozen: [{ name: 'frozen', tip: f }], production: [],
+    unreconciled: [{ name: 'unrec', tip: u, verdict: 'not reconciled', nextStep: 'review' }],
+    obsolete: [
+      { class: 'INTEGRATED_AND_SUPERSEDED', successor: main, via: 'ancestor', names: ['old'], tips: [b] },
+      { class: 'INTEGRATED_AND_SUPERSEDED', successor: main, via: 'cherry-pick', commits: [c], names: ['cp'], tips: [c] } ],
+    authorised: [] };
+  return { d, a, b, c, f, u, main, reg };
 }
 const run = (x, reg = x.reg, head = 'HEAD') => R.checkRegistry(reg, { cwd: x.d, head });
+const txt = (r) => r.problems.join('\n');
 
-describe('branch registry check', () => {
-  it('POSITIVE: a consistent registry passes', () => { const r = run(fixture()); expect(r.problems).toEqual([]); expect(r.checked).toBe(4); });
-  it('a frozen branch merged into the line without reclassification FAILS naming the branch', () => {
+describe('branch registry check (schema 2)', () => {
+  it('POSITIVE: a consistent registry passes (merged superseded stage with its successor, cherry-pick with trailer)', () => { const r = run(fixture()); expect(r.problems).toEqual([]); expect(r.checked).toBe(4); });
+  it('a frozen branch merged into the line without a recorded reconciliation FAILS naming the branch', () => {
     const x = fixture(); git(x.d, 'merge', '-q', '--no-ff', 'frozen', '-m', 'accidental merge');
-    const r = run(x); expect(r.problems.join('\n')).toMatch(/frozen \(FROZEN_RELEASE\): tip .* is contained in HEAD/);
+    expect(txt(run(x))).toMatch(/frozen \(FROZEN_RELEASE\): tip .* is contained in HEAD/);
   });
-  it('a superseded entry whose tip is NOT an ancestor of its recorded successor FAILS', () => {
-    const x = fixture(); x.reg.branches[0].tip = x.f; const r = run(x); expect(r.problems.join('\n')).toMatch(/old: tip .* is NOT an ancestor of its recorded successor/);
+  it('an unreconciled branch merged without a recorded reconciliation FAILS', () => {
+    const x = fixture(); git(x.d, 'merge', '-q', '--no-ff', 'unrec', '-m', 'merge unreconciled');
+    expect(txt(run(x))).toMatch(/unrec \(UNRECONCILED\)/);
+  });
+  it('AUTHORISED reconciliation of the same merge passes; the authorisation needs sha, reason and approver', () => {
+    const x = fixture(); git(x.d, 'merge', '-q', '--no-ff', 'unrec', '-m', 'merge unreconciled');
+    x.reg.authorised = [{ sha: x.u, reason: 'reconciled against requirements X1..X3, verdict recorded', approver: 'owner decision ref 1' }];
+    expect(run(x).problems).toEqual([]);
+    x.reg.authorised = [{ sha: x.u, reason: 'short', approver: '' }];
+    expect(txt(run(x))).toMatch(/authorised\[0\]: needs/);
+  });
+  it('LEGITIMATE shared ancestry is not a false blocker: a frozen tip that is an ancestor of an authorised base passes', () => {
+    const x = fixture(); git(x.d, 'merge', '-q', '--no-ff', 'frozen', '-m', 'line built on the frozen base');
+    const base = git(x.d, 'rev-parse', 'HEAD'); // authorised base descends from the frozen tip
+    x.reg.authorised = [{ sha: base, reason: 'the line is legitimately built on this base (shared history)', approver: 'owner decision ref 2' }];
+    expect(run(x).problems).toEqual([]);
+  });
+  it('a superseded stage merged WITHOUT its successor FAILS; with the successor in HEAD it passes', () => {
+    const x = fixture(); git(x.d, 'checkout', '-q', '-b', 'line', x.a); git(x.d, 'merge', '-q', '--no-ff', 'old', '-m', 'stage only');
+    const bad = run(x); expect(txt(bad)).toMatch(/old: superseded tip .* is contained in HEAD but its successor .* is not \(stage merged without its successor\)/);
+    git(x.d, 'merge', '-q', '--no-ff', 'main', '-m', 'bring in the successor'); expect(run(x).problems.filter((p) => /^old:/.test(p))).toEqual([]);
+  });
+  it('a superseded tip that is NOT an ancestor of its recorded successor FAILS', () => {
+    const x = fixture(); x.reg.obsolete[0].tips = [x.f]; expect(txt(run(x))).toMatch(/NOT an ancestor of its recorded successor/);
   });
   it('a cherry-pick claim without the -x trailer in HEAD FAILS', () => {
-    const x = fixture(); x.reg.branches[1].integration.commits = [x.f]; const r = run(x); expect(r.problems.join('\n')).toMatch(/cp: no commit in HEAD carries/);
+    const x = fixture(); x.reg.obsolete[1].commits = [x.f]; expect(txt(run(x))).toMatch(/no commit in HEAD carries/);
   });
-  it('a successor that is not contained in the checked line FAILS', () => {
-    const x = fixture(); git(x.d, 'checkout', '-q', 'frozen'); const r = run(x); expect(r.problems.join('\n')).toMatch(/successor .* is not contained in HEAD/);
+  it('EXPERIMENTAL_OR_ABANDONED without stated evidence FAILS (never abandoned merely because integration is unproven)', () => {
+    const x = fixture(); x.reg.obsolete.push({ class: 'EXPERIMENTAL_OR_ABANDONED', names: ['spike'], tips: [x.u] });
+    expect(txt(run(x))).toMatch(/requires stated evidence/);
   });
-  it('malformed entries FAIL: unknown status, bad SHA, missing successor, duplicate, empty registry', () => {
+  it('malformed registries FAIL: wrong schema, bad class, misaligned names, missing verdict, empty', () => {
     const x = fixture();
-    expect(run(x, { branches: [{ name: 'a', tip: x.a, status: 'DONE' }] }).problems.join()).toMatch(/unknown status/);
-    expect(run(x, { branches: [{ name: 'a', tip: 'abc', status: 'FROZEN_RELEASE' }] }).problems.join()).toMatch(/40-hex/);
-    expect(run(x, { branches: [{ name: 'a', tip: x.a, status: 'INTEGRATED_AND_SUPERSEDED' }] }).problems.join()).toMatch(/needs a 40-hex successor/);
-    expect(run(x, { branches: [x.reg.branches[3], x.reg.branches[3]] }).problems.join()).toMatch(/duplicate/);
-    expect(run(x, { branches: [] }).problems.join()).toMatch(/fail-closed/);
+    expect(txt(run(x, { schema: 1 }))).toMatch(/schema must be 2/);
+    expect(txt(run(x, { ...x.reg, obsolete: [{ class: 'FROZEN_RELEASE', tips: [x.f] }] }))).toMatch(/class not allowed/);
+    expect(txt(run(x, { ...x.reg, obsolete: [{ class: 'HISTORICAL_EVIDENCE', names: ['a', 'b'], tips: [x.f] }] }))).toMatch(/misaligned/);
+    expect(txt(run(x, { ...x.reg, unreconciled: [{ name: 'u', tip: x.u }] }))).toMatch(/needs verdict and nextStep/);
+    expect(txt(run(x, { ...x.reg, frozen: [{ name: 'f', tip: 'abc' }] }))).toMatch(/40-hex/);
   });
-  it('an object that is not present locally is UNVERIFIABLE (not silently passing); the CLI --strict turns it into a failure', () => {
-    const x = fixture(); x.reg.branches[2].tip = 'f'.repeat(40);
-    const r = run(x); expect(r.problems).toEqual([]); expect(r.unverifiable.join()).toMatch(/frozen: tip object not present/);
+  it('an object that is not present locally is UNVERIFIABLE (not silently passing); --strict turns it into a failure', () => {
+    const x = fixture(); x.reg.obsolete[0].successor = 'e'.repeat(40);
+    const r = run(x); expect(r.unverifiable.join()).toMatch(/successor object not present/);
     const reg = join(x.d, 'reg.json'); writeFileSync(reg, JSON.stringify(x.reg));
     let rc = 0; try { execFileSync('node', [join(APP, 'tools/release/branch_registry_check.mjs'), '--registry', reg, '--strict'], { cwd: x.d, stdio: 'pipe' }); } catch (e) { rc = e.status; }
     expect(rc).toBe(1);
   });
+  it('classify: explicit entries win, then ordered rules, then the default (new branches need no registry upkeep)', () => {
+    const x = fixture();
+    expect(R.classify(x.reg, 'main')).toBe('ACTIVE_MAINTAINED'); expect(R.classify(x.reg, 'frozen')).toBe('FROZEN_RELEASE');
+    expect(R.classify(x.reg, 'verify/anything')).toBe('HISTORICAL_EVIDENCE'); expect(R.classify(x.reg, 'brand-new')).toBe('UNRECONCILED');
+  });
 });
 
 describe('the committed registry against the real history', () => {
-  it('has every status represented, valid shape, and no problem in this checkout (objects absent in a shallow clone are tolerated here, enforced with --strict in CI)', () => {
-    const reg = JSON.parse(readFileSync(join(APP, 'tools/release/branch_registry.json'), 'utf8'));
-    expect(new Set(reg.branches.map((b) => b.status))).toEqual(new Set(R.STATUSES));
-    const r = R.checkRegistry(reg, { cwd: APP, head: 'HEAD' });
-    expect(r.problems).toEqual([]);
+  const reg = JSON.parse(readFileSync(join(APP, 'tools/release/branch_registry.json'), 'utf8'));
+  it('is compact and well formed: every class represented, unreconciled entries carry a verdict, no obsolete group is mis-shaped', () => {
+    const classes = new Set(['ACTIVE_MAINTAINED', 'FROZEN_RELEASE', 'PRODUCTION_MAINTENANCE', 'UNRECONCILED', ...reg.obsolete.map((g) => g.class)]);
+    expect(classes).toEqual(new Set(R.CLASSES));
+    expect(reg.unreconciled.every((e) => e.verdict && e.nextStep)).toBe(true);
+    expect(reg.obsolete.filter((g) => g.class === 'EXPERIMENTAL_OR_ABANDONED').every((g) => g.evidence)).toBe(true);
+    expect(JSON.stringify(reg).length).toBeLessThan(100000);
+  });
+  it('reports no problem for this checkout (objects absent in a shallow clone are tolerated here, enforced with --strict in CI)', () => {
+    expect(R.checkRegistry(reg, { cwd: APP, head: 'HEAD' }).problems).toEqual([]);
   });
 });
