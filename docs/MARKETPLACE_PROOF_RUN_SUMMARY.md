@@ -85,7 +85,7 @@ App is ready for marketplace reviewer intake immediately.
 
 ## Related Documents
 
-- [FINAL_SCORECARD.md](../audit_artifacts/final_repo_readiness_20260306T151913Z/FINAL_SCORECARD.md) — Original audit findings
+- FINAL_SCORECARD.md — Original audit findings
 - [MARKETPLACE_DOCS_REVIEW_COMPLETE.md](internal/MARKETPLACE_DOCS_REVIEW_COMPLETE.md) — Marketplace docs review
 - [AUDIT_RESIDUAL_RISKS_FINAL.md](AUDIT_RESIDUAL_RISKS_FINAL.md) — Risk assessment
 - [CI_OPTIMIZATION_REPORT.md](CI_OPTIMIZATION_REPORT.md) — CI/CD improvements

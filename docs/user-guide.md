@@ -289,9 +289,9 @@ See [installation.md](installation.md#troubleshooting-installation) for detailed
 
 - **Installation Issues**: [installation.md](installation.md)
 - **Troubleshooting**: [troubleshooting.md](troubleshooting.md)
-- **Privacy & Data**: [docs/privacy.md](../privacy.md)
-- **Security**: [docs/security.md](../security.md)
-- **FAQ**: [docs/marketplace/MARKETPLACE_REVIEWER_FAQ.md](../marketplace/MARKETPLACE_REVIEWER_FAQ.md)
+- **Privacy & Data**: [docs/privacy.md](privacy.md)
+- **Security**: [docs/security.md](security.md)
+- **FAQ**: [docs/marketplace/MARKETPLACE_REVIEWER_FAQ.md](marketplace/MARKETPLACE_REVIEWER_FAQ.md)
 
 ### Getting Help
 
