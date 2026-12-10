@@ -63,7 +63,7 @@ describe('FEAT-FIN licence review', () => {
       await seed(a, 'licence', state, state === 'PARTIAL' ? ROLES : [], state === 'NOT_PERMITTED' ? 'SCOPE_MISSING' : null);
       const r = (await a.call('ft_getLicenceReview_v1', { price: PRICE }, who)).data;
       expect(r.range).toMatchObject({ from: '0.00', to: null, label: 'POTENTIAL, UNVERIFIED' }); expect(r.range.toReason).toMatch(/UNKNOWN/);
-      const lic = r.display.sections.find((s: any) => s.heading === 'Seats by application role').rows[0]; expect(lic.state).toBe(rowState);
+      const lic = r.display.sections.find((s: any) => s.heading.startsWith('Seats by application role')).rows[0]; expect(lic.state).toBe(rowState);
       expect(JSON.stringify(r.display)).not.toMatch(/to \d+\.\d\d EUR/);
     }
     await a.rt.kv.delete?.(extendedDatasetKey('licence'));
@@ -102,7 +102,7 @@ describe('FEAT-FIN licence review', () => {
     expect(j.document.integrity).toMatchObject({ anchored: false, signed: false }); expect(j.text).toContain(contentHash); expect(j.text).toMatch(/not tamper-evident/); expect(j.text).toMatch(/not a verified saving/);
     expect(j.document.request.price).toEqual(PRICE);
     for (const t of [j.text, c.csv]) { expect(findProhibitedClaims(t)).toEqual([]); expect(findUnsignedContextOverclaims(t)).toEqual([]); expect(t).not.toMatch(TOKENS); }
-    const lines = (c.csv as string).split('\r\n'); expect(lines[0]).toBe('section,item,state,value,note'); expect(c.csv).toContain("'=HYPERLINK"); expect(c.csv).toContain("'+SUM(A1)"); expect(c.csv).toContain('"Role, ""quoted"""');
+    const lines = (c.csv as string).split('\r\n'); expect(lines[0]).toBe('section,item,state,value,note,data_class'); expect(c.csv).toContain("'=HYPERLINK"); expect(c.csv).toContain("'+SUM(A1)"); expect(c.csv).toContain('"Role, ""quoted"""');
     for (const l of lines.slice(1).filter(Boolean)) expect(l.split(',')[1] ?? '').not.toMatch(/^[=+@-]/);
     expect(c.csv).toMatch(/POTENTIAL, UNVERIFIED/); expect(c.csv).toMatch(/not tamper-evident/); expect(c.csv).toContain(c.contentHash);
     expect(JSON.stringify([j, c])).not.toMatch(/SYN_|accountId/);
@@ -119,5 +119,17 @@ describe('FEAT-FIN licence review', () => {
     const jiraBefore = JSON.stringify((a.rt.world.jira as any).calls?.length ?? 0);
     for (const name of ['active', 'trial', 'inactive', 'expired', 'undefined', 'malformed'] as const) for (const [k, p] of KEYS) { const r = await a.call(k, p, { ...who, license: LICENSE[name] }); expect(r.ok, `${name} ${k}`).toBe(true); }
     expect(JSON.stringify((a.rt.world.jira as any).calls?.length ?? 0)).toBe(jiraBefore);
+  }, 300000);
+  it('hostile: refused or empty exports write no audit row; a hostile stored count cannot produce a figure; a PARTIAL licence export is labelled and has no upper figure', async () => {
+    const a = makeAcceptance({ identity: 'ON', tenant: spec('fin9') as never, ...ON } as never);
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await a.call('ft_exportLicenceReview_v1', { format: 'CSV' }, who); await a.call('ft_exportLicenceReview_v1', { format: 'XML' }, who); await a.call('ft_exportLicenceReview_v1', { format: 'CSV', price: { amount: '1e3', currency: 'EUR', period: 'MONTH' } }, who);
+    a.transport.script = 'NOT_ADMIN'; await a.call('ft_exportLicenceReview_v1', { format: 'CSV' }, who); a.transport.script = 'ADMIN';
+    expect(spy.mock.calls.map((x) => String(x[0])).filter((l) => l.includes('LICENCE_REVIEW_EXPORTED'))).toHaveLength(0);
+    await full(a, 'fin9-full-0001'); await seed(a, 'licence', 'PARTIAL', [entry('big', 'Big', 0, Number.MAX_SAFE_INTEGER), entry('ok', 'Ok', 1, 3)]);
+    const r = (await a.call('ft_getLicenceReview_v1', { price: PRICE }, who)).data; expect(r.range).toMatchObject({ from: '0.00', to: null });
+    const c = (await a.call('ft_exportLicenceReview_v1', { format: 'CSV', price: PRICE }, who)).data;
+    expect(c.csv).toMatch(/LICENCE,coverage,PARTIAL/); expect(c.csv).toMatch(/EUR_per_month_to,UNKNOWN,,Upper figure UNKNOWN/);
+    expect(spy.mock.calls.map((x) => String(x[0])).filter((l) => l.includes('LICENCE_REVIEW_EXPORTED'))).toHaveLength(1); spy.mockRestore();
   }, 300000);
 });

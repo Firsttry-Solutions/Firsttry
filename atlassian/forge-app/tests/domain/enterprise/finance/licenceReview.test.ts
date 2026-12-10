@@ -77,6 +77,74 @@ describe('CSV', () => {
   });
   it('has a fixed header, the notice rows come first, and the hash is stated as unpinned', () => {
     const lines = licenceReviewCsv(buildLicenceReview(base()), 'h'.repeat(64)).split('\r\n');
-    expect(lines[0]).toBe('section,item,state,value,note'); expect(lines[1]).toMatch(/^NOTICE,figures,POTENTIAL_UNVERIFIED|^NOTICE,figures,"?POTENTIAL, UNVERIFIED/); expect(lines[2]).toMatch(/not tamper-evident/);
+    expect(lines[0]).toBe('section,item,state,value,note,data_class'); expect(lines[1]).toMatch(/^NOTICE,figures,POTENTIAL_UNVERIFIED|^NOTICE,figures,"?POTENTIAL, UNVERIFIED/); expect(lines[2]).toMatch(/not tamper-evident/);
+  });
+});
+
+describe('hostile review (R77 FEAT-FIN)', () => {
+  const PR = { price: { amountMinor: MAX_PRICE_MINOR, currency: 'EUR', period: 'MONTH' as const }, assumeInactiveHoldSeats: false };
+  it('huge seat counts never overflow: a count above the cap is UNKNOWN and blocks the upper figure; the largest allowed count multiplies exactly', () => {
+    const huge = buildLicenceReview(base({ request: PR, licence: res('COMPLETE', [{ i: 'a', n: 'A', a: 0, b: Number.MAX_SAFE_INTEGER }]) }));
+    expect(huge.range).toMatchObject({ from: '0.00', to: null });
+    const big = buildLicenceReview(base({ request: PR, licence: res('COMPLETE', [{ i: 'a', n: 'A', a: 0, b: 10_000_000 }]) }));
+    expect(big.range!.to).toBe('10000000000000.00');   // 10,000,000 seats x 1,000,000.00 exactly (the double product would round at 1e16)
+    const many = buildLicenceReview(base({ request: PR, licence: res('COMPLETE', Array.from({ length: 50 }, (_, i) => ({ i: `r${i}`, n: `R${i}`, a: 0, b: 10_000_000 }))) }));
+    expect(many.range!.to).toBe('500000000000000.00');
+    expect(formatMinor(9_007_199_254_740_993n)).toBe('90071992547409.93');
+  });
+  it('negative, fractional and non-numeric stored counts are UNKNOWN, never counted', () => {
+    for (const b of [-5, 2.5, Number.NaN, '7' as never, Number.POSITIVE_INFINITY]) {
+      const m = buildLicenceReview(base({ licence: res('COMPLETE', [{ i: 'a', n: 'A', a: 1, b }]) }));
+      expect(m.candidates[0].countBasis, String(b)).not.toBe('EXACT'); expect(m.range!.to, String(b)).toBeNull();
+    }
+  });
+  it('account counts that do not reconcile never yield a negative or invented inactive figure and block the held-seat range', () => {
+    const bad = { ...counts, byType: { ...counts.byType, atlassian: 3 }, activeByType: { ...counts.activeByType, atlassian: 9 } };
+    const m = buildLicenceReview(base({ accounts: { ...accounts(), counts: bad }, request: { price: { amountMinor: 100, currency: 'EUR', period: 'MONTH' }, assumeInactiveHoldSeats: true } }));
+    expect(m.accounts.reconciles).toBe(false); expect(m.candidates[1]).toMatchObject({ count: null, countBasis: 'UNKNOWN' }); expect(m.range!.to).toBeNull();
+    expect(licenceReviewCsv(m, 'h'.repeat(64))).not.toMatch(/-\d/);
+  });
+  it('an empty or non-COMPLETE licence read with the assumption never reads as a saving; ranges always start at 0.00 and carry the label', () => {
+    for (const s of ['PARTIAL', 'UNKNOWN', 'NOT_PERMITTED', 'DISABLED']) {
+      const m = buildLicenceReview(base({ licence: res(s, []), request: { price: { amountMinor: 100, currency: 'EUR', period: 'MONTH' }, assumeInactiveHoldSeats: true } }));
+      expect(m.range).toMatchObject({ from: '0.00', to: null, label: 'POTENTIAL, UNVERIFIED' });
+    }
+  });
+  it('CSV: formula neutralising holds for role names with leading control characters and for the numeric column; a role name never escapes its cell', () => {
+    const m = buildLicenceReview(base({ licence: res('COMPLETE', [{ i: 'a', n: '=cmd|\' /C calc\'!A0', a: 1, b: 2 }, { i: 'b', n: '\t=1', a: 1, b: 2 }, { i: 'c', n: 'x"\r\n=1', a: 1, b: 2 }]) }));
+    const csv = licenceReviewCsv(m, 'h'.repeat(64));
+    expect(csv).toContain(`'=cmd|`); expect(csv).toContain("ROLE,'\t=1,"); expect(csv).not.toMatch(/(^|,)=/m);
+    expect(csvCell(-3)).toBe("'-3"); expect(csvCell('0')).toBe('0');
+  });
+  it('price strings: leading zeros normalise, trailing newline, NUL, full-width and Arabic-Indic digits and locale separators are refused', () => {
+    const p = (a: string) => parseLicenceRequest({ price: { amount: a, currency: 'EUR', period: 'MONTH' } });
+    expect(p('0012.50')).toMatchObject({ ok: true, value: { price: { amountMinor: 1250 } } });
+    for (const a of ['12\n', '12\u0000', '１２', '١٢', '12,50', '1 000', '1_000', '12.', '0.001']) expect(p(a), JSON.stringify(a)).toMatchObject({ ok: false });
+  });
+});
+
+describe('three data classes stay separate (OWNER_ENTERED / OBSERVED / POTENTIAL_UNVERIFIED)', () => {
+  it('display: the entered price sits only in the owner section, counts only in observed sections, the range only in the potential section', () => {
+    const d = licenceReviewDisplay(buildLicenceReview(base()));
+    const sec = (c: string) => d.sections.find((s) => s.heading.includes(`[${c}`))!;
+    expect(sec('OWNER_ENTERED')).toBeDefined(); expect(sec('POTENTIAL_UNVERIFIED')).toBeDefined();
+    expect(JSON.stringify(sec('OWNER_ENTERED'))).toMatch(/10\.50 EUR per month/);
+    for (const s of d.sections.filter((x) => x.heading.includes('[OBSERVED'))) expect(JSON.stringify(s)).not.toMatch(/10\.50|POTENTIAL, UNVERIFIED: 0\.00/);
+    expect(JSON.stringify(sec('POTENTIAL_UNVERIFIED'))).toMatch(/POTENTIAL, UNVERIFIED: 0\.00 to 21\.00 EUR/);
+    expect(d.statement).toMatch(/OWNER_ENTERED.*OBSERVED.*POTENTIAL_UNVERIFIED/);
+    const none = JSON.stringify(licenceReviewDisplay(buildLicenceReview(base({ request: { price: null, assumeInactiveHoldSeats: false } }))).sections.find((s) => s.heading.includes('[OWNER_ENTERED]')));
+    expect(none).toMatch(/not entered/); expect(none).toMatch(/no built-in price/i);
+  });
+  it('CSV: every row carries data_class; price rows are OWNER_ENTERED, counts OBSERVED, cost rows POTENTIAL_UNVERIFIED; no price row without a price', () => {
+    const rows = licenceReviewCsv(buildLicenceReview(base()), 'h'.repeat(64)).split('\r\n').filter(Boolean).slice(1);
+    const cls = (sec: string) => rows.filter((r) => r.startsWith(`${sec},`)).map((r) => r.split(',').pop());
+    expect(cls('REQUEST').every((c) => c === 'OWNER_ENTERED') && cls('REQUEST').length === 2).toBe(true);
+    expect(cls('ACCOUNTS').every((c) => c === 'OBSERVED')).toBe(true); expect(cls('ROLE').every((c) => c === 'OBSERVED')).toBe(true);
+    expect(cls('COST_MODEL').every((c) => c === 'POTENTIAL_UNVERIFIED')).toBe(true);
+    expect(licenceReviewCsv(buildLicenceReview(base({ request: { price: null, assumeInactiveHoldSeats: false } })), 'h'.repeat(64))).not.toMatch(/\nREQUEST,|COST_MODEL/);
+  });
+  it('the model exposes the class definitions and the owner input separately from observed counts', () => {
+    const m = buildLicenceReview(base()); expect(Object.keys(m.dataClasses)).toEqual(['OWNER_ENTERED', 'OBSERVED', 'POTENTIAL_UNVERIFIED']); expect(m.ownerEntered.price).toEqual({ amount: '10.50', currency: 'EUR', period: 'MONTH' });
+    expect(JSON.stringify(m.accounts)).not.toMatch(/10\.50/); expect(JSON.stringify(m.licence)).not.toMatch(/10\.50/);
   });
 });

@@ -13,7 +13,14 @@ import type { ReviewDisplay, ReviewRow, ReviewSection, RowState } from '../inven
 export const PERIODS = ['MONTH', 'YEAR'] as const;
 export type Period = typeof PERIODS[number];
 export const MAX_PRICE_MINOR = 100_000_000;            // 1,000,000.00 per seat per period: a typing guard, not a market statement
+export const DATA_CLASSES = Object.freeze({
+  OWNER_ENTERED: 'Typed in by the administrator for this request (price, currency, period, assumption). Not read from Jira or Atlassian, not stored, not verified.',
+  OBSERVED: 'Counts FirstTry read from Jira in a collection it already stored. Never a price, never a saving.',
+  POTENTIAL_UNVERIFIED: 'Arithmetic on the two classes above. A possible range, not a saving, not a quote, not an Atlassian billing figure.',
+} as const);
+export type DataClass = keyof typeof DATA_CLASSES;
 export const MAX_ROLES = 50;
+export const MAX_COUNT = 10_000_000;                   // a count above this is treated as UNKNOWN, never summed: keeps every sum and product exact
 export const POTENTIAL_LABEL = 'POTENTIAL, UNVERIFIED';
 export const PRICE_NOT_ENTERED = 'No price per seat was entered, so no cost figure is shown. FirstTry has no built-in price.';
 export const INTEGRITY_UNPINNED = 'The content hash was computed by the app over this document body and is not anchored to any separate reference. It helps detect accidental change and checks internal consistency only; it is not tamper-evident and does not show who produced the file or that FirstTry produced it.';
@@ -39,7 +46,7 @@ export function parseLicenceRequest(p: Record<string, unknown>): ParsedRequest {
   if (typeof period !== 'string' || !(PERIODS as readonly string[]).includes(period)) return { ok: false, reasons: ['PRICE_PERIOD_INVALID'] };
   return { ok: true, value: { price: { amountMinor: minor, currency, period: period as Period }, assumeInactiveHoldSeats: assume } };
 }
-export const formatMinor = (m: number): string => `${Math.floor(m / 100)}.${String(m % 100).padStart(2, '0')}`;
+export const formatMinor = (m: number | bigint): string => { const b = BigInt(m); return `${b / 100n}.${String(b % 100n).padStart(2, '0')}`; };
 
 export type Coverage = 'COMPLETE' | 'PARTIAL' | 'NOT_PERMITTED' | 'UNKNOWN' | 'DISABLED' | 'NOT_COLLECTED';
 export interface LicenceReviewInput {
@@ -59,13 +66,15 @@ export interface LicenceReviewModel {
   readonly groups: { readonly state: Coverage; readonly groupsRead: number | null; readonly zeroMember: number | null }
   readonly candidates: readonly Candidate[]
   readonly priceEntered: boolean
+  readonly ownerEntered: { readonly price: { readonly amount: string; readonly currency: string; readonly period: Period } | null; readonly assumeInactiveHoldSeats: boolean }
+  readonly dataClasses: typeof DATA_CLASSES
   readonly assumptions: readonly string[]
   readonly range: Range | null
   readonly unknown: readonly { readonly datum: string; readonly reason: string }[]
 }
 
 const coverageOf = (flag: boolean, r: ExtendedResult | null): Coverage => (!flag ? 'DISABLED' : r === null ? 'NOT_COLLECTED' : r.state === 'DISABLED' ? 'DISABLED' : r.state);
-const num = (v: number | null | undefined): number | null => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null);
+const num = (v: number | null | undefined): number | null => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= MAX_COUNT ? v : null);
 function roleOf(e: ExtendedEntry): RoleRow {
   const unlimited = e.c === 'UNLIMITED', users = num(e.a), seats = unlimited ? null : num(e.b);
   return { key: e.i, name: e.n, usersCounted: users, seats, unlimited, unassignedSeats: users !== null && seats !== null && seats >= users ? seats - users : users !== null && seats !== null ? 0 : null, overSeats: users !== null && seats !== null && users > seats ? users - seats : null };
@@ -97,8 +106,10 @@ export function buildLicenceReview(i: LicenceReviewInput): LicenceReviewModel {
   candidates.push({ id: 'UNASSIGNED_SEATS', count: shown && finite.length > 0 ? unassigned : shown ? 0 : null, countBasis: !shown ? 'UNKNOWN' : uExact ? 'EXACT' : 'LOWER_BOUND', includedInRange: true,
     why: !shown ? 'Seat counts per application role were not read (see the licence state).' : 'Seats an application role allows minus the users counted in it. A role with unlimited seats contributes none.' });
   // Deactivated accounts of the Atlassian type: whether they hold a seat is UNKNOWN; they enter the range only on the administrator's stated assumption.
-  const inactiveAtl = a ? a.counts.byType.atlassian - a.counts.activeByType.atlassian : null;
-  candidates.push({ id: 'INACTIVE_STATE_ACCOUNTS', count: inactiveAtl, countBasis: !a ? 'UNKNOWN' : a.state === 'COMPLETE' ? 'EXACT' : 'LOWER_BOUND', includedInRange: i.request.assumeInactiveHoldSeats,
+  // Counts that do not reconcile or give a negative difference are not trusted: the candidate is UNKNOWN, never a negative or invented number.
+  const diff = a ? a.counts.byType.atlassian - a.counts.activeByType.atlassian : null;
+  const inactiveAtl = a && accounts.reconciles === true && diff !== null && Number.isSafeInteger(diff) && diff >= 0 && diff <= MAX_COUNT ? diff : null;
+  candidates.push({ id: 'INACTIVE_STATE_ACCOUNTS', count: inactiveAtl, countBasis: inactiveAtl === null ? 'UNKNOWN' : a!.state === 'COMPLETE' ? 'EXACT' : 'LOWER_BOUND', includedInRange: i.request.assumeInactiveHoldSeats,
     why: 'Atlassian-type accounts whose state Jira reports as inactive. Customer and app accounts are not counted. Whether such an account holds a seat is UNKNOWN.' });
 
   const assumptions = [
@@ -115,9 +126,9 @@ export function buildLicenceReview(i: LicenceReviewInput): LicenceReviewModel {
     const blockers = inc.filter((c) => c.countBasis !== 'EXACT' || c.count === null);
     const toReason = blockers.length > 0 ? `Upper figure UNKNOWN: ${blockers.map((c) => `${c.id} is ${c.countBasis === 'UNKNOWN' ? 'not known' : 'only a lower bound (partial read)'}`).join('; ')}.` : null;
     const total = blockers.length > 0 ? null : inc.reduce((s, c) => s + (c.count ?? 0), 0);
-    range = { from: '0.00', to: total === null ? null : formatMinor(total * p.amountMinor), toReason, currency: p.currency, period: p.period, label: POTENTIAL_LABEL };
+    range = { from: '0.00', to: total === null ? null : formatMinor(BigInt(total) * BigInt(p.amountMinor)), toReason, currency: p.currency, period: p.period, label: POTENTIAL_LABEL };
   }
-  return { accounts, licence: lic, groups, candidates, priceEntered: p !== null, assumptions, range, unknown: FIXED_UNKNOWN };
+  return { accounts, licence: lic, groups, candidates, priceEntered: p !== null, ownerEntered: { price: p ? { amount: formatMinor(p.amountMinor), currency: p.currency, period: p.period } : null, assumeInactiveHoldSeats: i.request.assumeInactiveHoldSeats }, dataClasses: DATA_CLASSES, assumptions, range, unknown: FIXED_UNKNOWN };
 }
 
 // ---- display (server-built; the gadget only renders) ----
@@ -130,36 +141,42 @@ const COV_TEXT: Readonly<Record<Coverage, string>> = Object.freeze({
 const CAND_LABEL: Readonly<Record<Candidate['id'], string>> = { UNASSIGNED_SEATS: 'Seats not assigned to a user', INACTIVE_STATE_ACCOUNTS: 'Inactive-state Atlassian accounts' };
 
 export function licenceReviewDisplay(m: LicenceReviewModel): ReviewDisplay {
-  const acc: ReviewSection = { heading: 'Accounts (counts only)', rows: m.accounts.counts === null
+  const acc: ReviewSection = { heading: 'Accounts (counts only) [OBSERVED]', rows: m.accounts.counts === null
     ? [row('NOT_AVAILABLE', 'No committed collection', 'Run a collection first. Nothing is shown rather than a zero that could be mistaken for no accounts.')]
     : [row(m.accounts.state === 'COMPLETE' ? 'OBSERVED' : m.accounts.state === 'PARTIAL' ? 'PARTIAL' : 'UNKNOWN', `Accounts ${m.accounts.counts.total}: active ${m.accounts.counts.active}, inactive ${m.accounts.counts.inactive}`,
         `Collection ${m.accounts.runId} at ${m.accounts.collectedAtUtc}. Coverage ${m.accounts.state}${m.accounts.state === 'COMPLETE' ? '' : ': the real number of accounts may be higher'}. Atlassian ${m.accounts.counts.byType.atlassian} (active ${m.accounts.counts.activeByType.atlassian}), customer ${m.accounts.counts.byType.customer}, app ${m.accounts.counts.byType.app}, other ${m.accounts.counts.byType.other}. Inactive means the state Jira reports, not that the person stopped using Jira.`),
        row(m.accounts.reconciles ? 'OBSERVED' : 'ATTENTION', m.accounts.reconciles ? 'Counts reconcile' : 'Counts do not reconcile', 'Total = active + inactive = sum of account types.')] };
-  const lic: ReviewSection = { heading: 'Seats by application role', rows: [row(covState(m.licence.state), `Licence data: ${m.licence.state}`, `${m.licence.collectedAtUtc ? `Collected ${m.licence.collectedAtUtc}; it can be older than the account counts. ` : ''}${COV_TEXT[m.licence.state]}${m.licence.state === 'NOT_PERMITTED' || m.licence.state === 'DISABLED' || m.licence.state === 'NOT_COLLECTED' ? ' Reading application roles needs a Jira permission the app does not hold today and an administrator-enabled collection.' : ''}`),
+  const lic: ReviewSection = { heading: 'Seats by application role [OBSERVED]', rows: [row(covState(m.licence.state), `Licence data: ${m.licence.state}`, `${m.licence.collectedAtUtc ? `Collected ${m.licence.collectedAtUtc}; it can be older than the account counts. ` : ''}${COV_TEXT[m.licence.state]}${m.licence.state === 'NOT_PERMITTED' || m.licence.state === 'DISABLED' || m.licence.state === 'NOT_COLLECTED' ? ' Reading application roles needs a Jira permission the app does not hold today and an administrator-enabled collection.' : ''}`),
     ...m.licence.roles.map((r) => row(r.overSeats !== null ? 'ATTENTION' : 'OBSERVED', `${r.name}: ${r.usersCounted ?? 'users unknown'} user(s)`, r.unlimited ? 'Seats: unlimited.' : r.seats === null ? 'Seats: not stated.' : `Seats ${r.seats}; ${r.overSeats !== null ? `${r.overSeats} more user(s) than seats` : `${r.unassignedSeats} not assigned`}.`)),
     ...(m.licence.rolesTruncated ? [row('PARTIAL', 'Role list cut', `Only the first ${MAX_ROLES} roles are shown.`)] : [])] };
-  const grp: ReviewSection = { heading: 'Groups (member counts only)', rows: [row(covState(m.groups.state), `Group member counts: ${m.groups.state}`, m.groups.groupsRead === null ? COV_TEXT[m.groups.state] : `${m.groups.groupsRead} group(s) read; ${m.groups.zeroMember} with no members${m.groups.state === 'PARTIAL' ? ' (at least; the read was partial)' : ''}. Names and members are not stored.`)] };
-  const cand: ReviewSection = { heading: 'Review candidates (a place to start, not a finding)', rows: m.candidates.map((c) => row(c.count === null ? 'UNKNOWN' : c.countBasis === 'EXACT' ? 'ATTENTION' : 'PARTIAL', `${CAND_LABEL[c.id]}: ${c.count === null ? 'unknown' : `${c.countBasis === 'LOWER_BOUND' ? 'at least ' : ''}${c.count}`}`, `${c.why}${c.id === 'INACTIVE_STATE_ACCOUNTS' ? (c.includedInRange ? ' Included in the range below on your stated assumption.' : ' Not included in any figure below.') : ''}`)) };
-  const cost: ReviewSection = { heading: `Cost model (${POTENTIAL_LABEL})`, rows: m.range === null
+  const grp: ReviewSection = { heading: 'Groups (member counts only) [OBSERVED]', rows: [row(covState(m.groups.state), `Group member counts: ${m.groups.state}`, m.groups.groupsRead === null ? COV_TEXT[m.groups.state] : `${m.groups.groupsRead} group(s) read; ${m.groups.zeroMember} with no members${m.groups.state === 'PARTIAL' ? ' (at least; the read was partial)' : ''}. Names and members are not stored.`)] };
+  const cand: ReviewSection = { heading: 'Review candidates (a place to start, not a finding) [OBSERVED counts]', rows: m.candidates.map((c) => row(c.count === null ? 'UNKNOWN' : c.countBasis === 'EXACT' ? 'ATTENTION' : 'PARTIAL', `${CAND_LABEL[c.id]}: ${c.count === null ? 'unknown' : `${c.countBasis === 'LOWER_BOUND' ? 'at least ' : ''}${c.count}`}`, `${c.why}${c.id === 'INACTIVE_STATE_ACCOUNTS' ? (c.includedInRange ? ' Included in the range below on your stated assumption.' : ' Not included in any figure below.') : ''}`)) };
+  const cost: ReviewSection = { heading: `Cost model (${POTENTIAL_LABEL}) [POTENTIAL_UNVERIFIED]`, rows: m.range === null
     ? [row('NOT_AVAILABLE', 'No price entered', PRICE_NOT_ENTERED)]
     : [row(m.range.to === null ? 'UNKNOWN' : 'ATTENTION', `${POTENTIAL_LABEL}: 0.00 to ${m.range.to ?? 'UNKNOWN'} ${m.range.currency} per ${m.range.period.toLowerCase()}`, m.range.to === null ? `${m.range.toReason} The lower figure is 0.00 because nothing is verified.` : `Lower figure 0.00 because nothing is verified; the upper figure is the price you entered times the included candidates. ${MODEL_DISCLAIMER}`),
        ...m.assumptions.map((t, n) => row('UNKNOWN', `Assumption ${n + 1}`, t))] };
+  const own: ReviewSection = { heading: 'Your input [OWNER_ENTERED]', rows: m.ownerEntered.price === null
+    ? [row('NOT_AVAILABLE', 'Price per seat: not entered', `${PRICE_NOT_ENTERED} ${DATA_CLASSES.OWNER_ENTERED}`)]
+    : [row('UNKNOWN', `Price per seat you entered: ${m.ownerEntered.price.amount} ${m.ownerEntered.price.currency} per ${m.ownerEntered.price.period.toLowerCase()}`, `${DATA_CLASSES.OWNER_ENTERED}`),
+       row('UNKNOWN', `Seats held by inactive-state accounts: ${m.ownerEntered.assumeInactiveHoldSeats ? 'assumed by you' : 'not assumed'}`, 'FirstTry cannot confirm this either way.')] };
   const unk: ReviewSection = { heading: 'Not read', rows: m.unknown.map((u) => row('UNKNOWN', u.datum, u.reason)) };
-  return { id: 'licencereview', title: 'Licence and seat review', statement: 'Read from collections FirstTry already stored. Nothing is collected or changed, no account is named, and no figure here is a verified saving.', sections: [acc, lic, grp, cand, cost, unk] };
+  return { id: 'licencereview', title: 'Licence and seat review', statement: 'Three kinds of data are kept apart: OWNER_ENTERED (what you typed), OBSERVED (counts read from Jira and already stored) and POTENTIAL_UNVERIFIED (arithmetic on both; not a saving). Nothing is collected or changed, no account is named, and no figure here is a verified saving.', sections: [own, acc, lic, grp, cand, cost, unk] };
 }
 
 // ---- CSV (RFC 4180; spreadsheet formula characters neutralised) ----
 export const csvCell = (v: string | number | null): string => {
   let s = v === null ? '' : String(v);
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  s = s.replace(/([\r\n])(?=[=+\-@\t\r])/g, "$1'");   // a line that begins inside a quoted cell is neutralised too (line-splitting consumers read it as a new row)
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 /** Flat rows: section, item, state, value, note. The notice rows come first so a spreadsheet user sees the limits before any figure. */
 export function licenceReviewCsv(m: LicenceReviewModel, contentHash: string): string {
-  const rows: Array<Array<string | number | null>> = [['section', 'item', 'state', 'value', 'note']];
+  const rows: Array<Array<string | number | null>> = [['section', 'item', 'state', 'value', 'note', 'data_class']];
   rows.push(['NOTICE', 'figures', m.range ? POTENTIAL_LABEL : 'NO_PRICE_ENTERED', null, m.range ? MODEL_DISCLAIMER : PRICE_NOT_ENTERED]);
   rows.push(['NOTICE', 'integrity', 'UNPINNED_HASH', contentHash, INTEGRITY_UNPINNED]);
-  if (m.accounts.counts) { const c = m.accounts.counts; rows.push(['ACCOUNTS', 'total', m.accounts.state, c.total, `collection ${m.accounts.runId}`], ['ACCOUNTS', 'active', m.accounts.state, c.active, ''], ['ACCOUNTS', 'inactive_state', m.accounts.state, c.inactive, 'state reported by Jira, not unused'], ['ACCOUNTS', 'atlassian_inactive_state', m.accounts.state, m.accounts.counts.byType.atlassian - m.accounts.counts.activeByType.atlassian, '']); }
+  if (m.ownerEntered.price) rows.push(['REQUEST', 'price_per_seat', 'OWNER_ENTERED', m.ownerEntered.price.amount, `${m.ownerEntered.price.currency} per ${m.ownerEntered.price.period.toLowerCase()}; typed by the administrator, not read from Jira or Atlassian`], ['REQUEST', 'assume_inactive_hold_seats', 'OWNER_ENTERED', m.ownerEntered.assumeInactiveHoldSeats ? 'true' : 'false', 'stated by the administrator; FirstTry cannot confirm it']);
+  if (m.accounts.counts) { const c = m.accounts.counts; rows.push(['ACCOUNTS', 'total', m.accounts.state, c.total, `collection ${m.accounts.runId}`], ['ACCOUNTS', 'active', m.accounts.state, c.active, ''], ['ACCOUNTS', 'inactive_state', m.accounts.state, c.inactive, 'state reported by Jira, not unused'], ['ACCOUNTS', 'atlassian_inactive_state', m.accounts.state, m.candidates.find((x) => x.id === 'INACTIVE_STATE_ACCOUNTS')?.count ?? null, '']); }
   else rows.push(['ACCOUNTS', 'total', 'NOT_AVAILABLE', null, 'no committed collection']);
   rows.push(['LICENCE', 'coverage', m.licence.state, null, COV_TEXT[m.licence.state]]);
   for (const r of m.licence.roles) rows.push(['ROLE', r.name, 'OBSERVED', r.usersCounted, r.unlimited ? 'seats unlimited' : r.seats === null ? 'seats not stated' : `seats ${r.seats}; unassigned ${r.unassignedSeats ?? 'unknown'}`]);
@@ -167,5 +184,6 @@ export function licenceReviewCsv(m: LicenceReviewModel, contentHash: string): st
   for (const c of m.candidates) rows.push(['CANDIDATE', c.id, c.countBasis, c.count, c.why]);
   if (m.range) rows.push(['COST_MODEL', `${m.range.currency}_per_${m.range.period.toLowerCase()}_from`, POTENTIAL_LABEL, m.range.from, 'nothing is verified'], ['COST_MODEL', `${m.range.currency}_per_${m.range.period.toLowerCase()}_to`, m.range.to === null ? 'UNKNOWN' : POTENTIAL_LABEL, m.range.to, m.range.toReason ?? 'price entered by the administrator times included candidates'], ...m.assumptions.map((t, n): Array<string | number | null> => ['ASSUMPTION', String(n + 1), 'STATED', null, t]));
   for (const u of m.unknown) rows.push(['NOT_READ', u.datum, 'UNKNOWN', null, u.reason]);
-  return rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  const CLS: Readonly<Record<string, string>> = { NOTICE: 'NOTICE', ACCOUNTS: 'OBSERVED', LICENCE: 'OBSERVED', ROLE: 'OBSERVED', GROUPS: 'OBSERVED', CANDIDATE: 'OBSERVED', REQUEST: 'OWNER_ENTERED', COST_MODEL: 'POTENTIAL_UNVERIFIED', ASSUMPTION: 'POTENTIAL_UNVERIFIED', NOT_READ: 'NOT_READ' };
+  return rows.map((r, n) => (n === 0 ? r : [...r, CLS[String(r[0])] ?? 'NOTICE']).map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
