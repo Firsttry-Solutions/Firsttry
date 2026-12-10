@@ -356,12 +356,12 @@ cd atlassian/forge-app && npm run build && forge lint
 
 ### Phase 6 — Build, Lint, Type-Check (in progress)
 - ✅ Type-check passes (no new errors)
-- ⏳ Build & forge lint (to run after commit)
+- (pending) Build & forge lint (to run after commit)
 
 ### Phase 7 — Git Discipline
 - ✅ All changes to source files only (no /tmp artifacts)
 - ✅ This report created
-- ⏳ Commit to be made
+- (pending) Commit to be made
 
 ---
 
@@ -374,7 +374,7 @@ cd atlassian/forge-app && npm run build && forge lint
 | No contradictory combinations | ✅ | Invariant enforcement in compute function |
 | Keep "No Jira writes" guarantee | ✅ | Reviewed all resolvers; read-only only |
 | Copy matches actual functionality | ✅ | scopeBoundaries.ts Option 2 reality |
-| Every widget uses GovernanceViewModel | ⏳ | UI refactor pending (next phase) |
+| Every widget uses GovernanceViewModel | pending | UI refactor pending (next phase) |
 | Deterministic proof markers | ✅ | FT_PROOF_MARKER in logs |
 | Proof-loop reliable & non-flaky | ✅ | Extended window, anchored grep, fallback patterns |
 

@@ -248,7 +248,7 @@ P3 Medium
 └─ On-call owns within business hours
 
 P4 Low
-└─ Backlog; prioritize with product roadmap
+└─ Backlog; prioritized in internal backlog review
 ```
 
 ### Customer Escalation

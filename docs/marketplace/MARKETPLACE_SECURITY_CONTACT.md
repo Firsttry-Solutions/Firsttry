@@ -247,14 +247,11 @@ Ongoing education:
 - CVE monitoring
 - Security conference attendance
 
-## 13. Security Roadmap
+## 13. Security Practice
 
-### 13.1 Ongoing Improvements
+### 13.1 Scope of this document
 
-Planned:
-- Automated SAST integration
-- Enhanced dependency scanning
-- Regular penetration testing
+This document describes current security practice only. Planning items are kept in internal planning records and are not commitments.
 
 ### 13.2 No Guarantees
 

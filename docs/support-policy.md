@@ -244,7 +244,7 @@ FirstTry regularly surveys support customers:
 - **Feature voting**: Monthly (customer-requested improvements)
 - **Issue trends**: Published quarterly (most common issues + resolutions)
 
-Customer feedback directly informs product roadmap. Top requested features are prioritized in monthly releases.
+Customer feedback is recorded and considered. This does not commit FirstTry to any feature, release schedule or release cadence.
 
 ---
 
