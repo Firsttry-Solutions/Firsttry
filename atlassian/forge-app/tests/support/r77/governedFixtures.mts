@@ -5,7 +5,11 @@ import { permissionSchemeEngine, type PermissionSchemeWritePort, type Grant } fr
 import { projectRoleEngine, type ProjectRoleWritePort } from '../../../src/domain/enterprise/writes/projectRoleActors';
 import { workflowScreenEngine, type WorkflowScreenWritePort } from '../../../src/domain/enterprise/writes/workflowScreen';
 import { filterDashboardEngine, type FilterDashboardWritePort, type ShareDescriptor, type ShareKind } from '../../../src/domain/enterprise/writes/filterDashboardShares';
-import { configRestoreEngine, type ConfigRestoreWritePort } from '../../../src/domain/enterprise/writes/configRestore';
+import { configRestoreEngine, configRestoreSpec, RESTORE_DATASET_OF, type ConfigRestoreWritePort, type RestoreComponent } from '../../../src/domain/enterprise/writes/configRestore';
+import { signingKeyInfo } from '../../../src/domain/enterprise/receiptSignature';
+import type { KeyHistoryEntry } from '../../../src/domain/enterprise/reporting/packCoverage';
+import { descriptorDigestOf, sealSnapshot, type SnapshotObject, type SnapshotDataset, type SnapshotPolicy, type SnapshotRecord, type SnapshotStorePort } from '../../../src/domain/enterprise/writes/snapshotProvenance';
+import { scopeDigestOf } from '../../../src/domain/enterprise/auditEvent';
 import { FakeFieldPort } from './writeFakes.mts';
 
 export interface Call { readonly op: 'read' | 'write'; readonly idx: number; readonly key?: string }
@@ -14,9 +18,12 @@ export interface World {
   readonly port: any; readonly calls: Call[]; script: ScriptFn | null; applyThenError: boolean;
   /** Change something the plan captured for item i (its image digest changes). */
   drift(i: number): void; applied(i: number): boolean; setApplied(i: number, v: boolean): void; leakPerson(i: number): void; setLastHolder(i: number): void; writes(): Call[];
+  /** C9 only: the fake snapshot store (every get is recorded) and the mutable policy the port reads. */
+  readonly snapshots?: FakeSnapshotStore;
 }
 export interface Fixture {
   readonly name: string; readonly engine: GovernedEngine<any>; readonly flag: string; readonly actionName: string; readonly items: readonly unknown[]; readonly context?: unknown;
+  readonly forTenant?: (w: World, tenantId: string) => unknown;
   readonly cap: number; readonly refsOf: (itemCount: number) => number; make(): World; readonly verbs: { readonly rollbackSteps: number };
 }
 
@@ -80,7 +87,48 @@ export function makeC8(): World {
 }
 // ---- C9: one C2 field restore (starts TRASHED), one C5 ADD_GRANT, one C6 ADD_GROUP_ACTOR. The field comes from the existing C2 fake; the other two from the generic world.
 const C9_ITEMS = [{ component: 'C2_FIELD', item: { fieldId: 'customfield_10001' } }, { component: 'C5_PERMISSION', item: { op: 'ADD_GRANT', schemeId: '10000', permission: 'BROWSE_PROJECTS', holder: { type: 'group', parameter: 'restored-group' } } }, { component: 'C6_ROLE_ACTOR', item: { op: 'ADD_GROUP_ACTOR', projectKey: 'OPS', roleId: '10002', groupId: 'restored-actors' } }];
-export const C9_CONTEXT = { snapshotId: 'snap_0123456789abcdef', snapshotDigest: 'a'.repeat(64) };
+export const C9_SNAPSHOT_ID = 'snap_0123456789abcdef';
+export const C9_TENANT = 'tenant-A';
+export const C9_COLLECTED_AT = '2026-12-10T06:00:00Z';   // four hours before the harness clock (2026-12-10T10:00:00Z): inside the 24 hour default
+/** SYNTHETIC non-production seeds (never a real key): the trusted signer and an untrusted one. */
+export const C9_SEED = 'ab'.repeat(32); export const C9_OTHER_SEED = 'cd'.repeat(32);
+export const C9_KEY = signingKeyInfo(C9_SEED, 1); export const C9_OTHER_KEY = signingKeyInfo(C9_OTHER_SEED, 1);
+export const c9HistoryEntry = (k: { keyId: string; fingerprint: string; generation: number }, over: Partial<KeyHistoryEntry> = {}): KeyHistoryEntry => ({ keyId: k.keyId, fingerprint: k.fingerprint, generation: k.generation, activatedAtUtc: '2026-01-01T00:00:00Z', retiredAtUtc: null, revokedAtUtc: null, revocationReason: null, revocationStrict: false, environment: 'staging', ...over });
+export const C9_POLICY: SnapshotPolicy = Object.freeze({ trustedFingerprints: Object.freeze([C9_KEY.fingerprint]) as readonly string[], keyHistory: Object.freeze([c9HistoryEntry(C9_KEY)]) as readonly KeyHistoryEntry[], environment: 'staging' as const });
+export interface C9Build { tenantId?: string; collectedAtUtc?: string; coverage?: Partial<Record<string, SnapshotDataset['coverage']>>; extraDatasets?: SnapshotDataset[]; dropRef?: string; mutateDescriptor?: string; items?: readonly unknown[]; snapshotId?: string; sign?: { seedHex: string; generation: number } | null; runId?: string; environment?: 'staging' | 'production'; dependsOn?: Record<string, string[]> }
+/** The snapshot a collector WOULD have stored for the three C9 fixture items: every dataset COMPLETE, one opaque digest per object, SIGNED by the synthetic trusted seed unless `sign: null`. `over` builds the hostile variants. */
+export function buildC9Parts(over: C9Build = {}): { record: SnapshotRecord; payloads: Map<string, unknown> } {
+  const tenantId = over.tenantId ?? C9_TENANT; const scope = scopeDigestOf(tenantId); const byDs = new Map<string, SnapshotObject[]>(); const payloads = new Map<string, unknown>();
+  const n = configRestoreSpec.normalise({ items: over.items ?? C9_ITEMS, context: { snapshotId: C9_SNAPSHOT_ID, snapshotDigest: 'a'.repeat(64) } }); if ('code' in n) throw new Error(n.code);
+  for (const it of n.items) {
+    const comp = (it.change as unknown as { component: RestoreComponent; inner: unknown }); const ds = RESTORE_DATASET_OF[comp.component]; const list = byDs.get(ds) ?? []; byDs.set(ds, list); if (it.ref === over.dropRef) continue;   // the dataset stays listed (COMPLETE, without the object)
+    const descriptor = it.ref === over.mutateDescriptor ? { tampered: true } : comp.inner;
+    list.push({ ref: it.ref, descriptorDigest: descriptorDigestOf(scope, it.ref, descriptor), dependsOn: over.dependsOn?.[it.ref] ?? [] }); payloads.set(it.ref, { ref: it.ref, descriptor: comp.inner });   // the STORED payload is the real descriptor; mutateDescriptor models a digest sealed over something else
+  }
+  const datasets: SnapshotDataset[] = [...byDs.entries()].map(([datasetId, objects]) => ({ datasetId, coverage: over.coverage?.[datasetId] ?? 'COMPLETE', objectCount: objects.length, objects }));
+  const sealed = sealSnapshot({ tenantId, environment: over.environment ?? 'staging', snapshotId: over.snapshotId ?? C9_SNAPSHOT_ID, collectedAtUtc: over.collectedAtUtc ?? C9_COLLECTED_AT, runId: over.runId ?? 'run_c9_fixture_1', datasets: [...datasets, ...(over.extraDatasets ?? [])] }, over.sign === null ? undefined : (over.sign ?? { seedHex: C9_SEED, generation: 1 }));
+  if ('code' in sealed) throw new Error(sealed.code); return { record: sealed.record, payloads };
+}
+export const buildC9Snapshot = (over: C9Build = {}): SnapshotRecord => buildC9Parts(over).record;
+export const C9_SNAPSHOT: SnapshotRecord = buildC9Snapshot();
+export const contextOfSnapshot = (r: SnapshotRecord) => ({ snapshotId: r.snapshotId, snapshotDigest: r.digest });
+export const C9_CONTEXT = { snapshotId: C9_SNAPSHOT_ID, snapshotDigest: C9_SNAPSHOT.digest };
+/** In-memory snapshot store: keyed by scope and id exactly as a real adapter must; `ignoreScope` models a hostile/buggy adapter that returns whatever it has. Payloads are keyed by scope, id and ref. */
+export class FakeSnapshotStore implements SnapshotStorePort {
+  readonly rows = new Map<string, unknown>(); readonly payloads = new Map<string, unknown>(); readonly gets: { scope: string; id: string }[] = []; readonly payloadGets: string[] = []; failWith: 'ERROR' | 'FORBIDDEN' | 'THROW' | null = null; failPayloadWith: 'ERROR' | 'THROW' | null = null; ignoreScope = false;
+  put(scope: string, id: string, record: unknown, payloads?: Map<string, unknown>): void { this.rows.set(`${scope}|${id}`, JSON.parse(JSON.stringify(record))); for (const [ref, v] of payloads ?? []) this.payloads.set(`${scope}|${id}|${ref}`, JSON.parse(JSON.stringify(v))); }
+  putParts(scope: string, parts: { record: SnapshotRecord; payloads: Map<string, unknown> }): void { this.put(scope, parts.record.snapshotId, parts.record, parts.payloads); }
+  async get(scope: string, id: string) {
+    this.gets.push({ scope, id }); if (this.failWith === 'THROW') throw new Error('boom'); if (this.failWith === 'ERROR') return { status: 'ERROR' as const, transient: true }; if (this.failWith === 'FORBIDDEN') return { status: 'FORBIDDEN' as const };
+    const hit = this.ignoreScope ? [...this.rows.entries()].find(([k]) => k.endsWith(`|${id}`))?.[1] : this.rows.get(`${scope}|${id}`);
+    return hit === undefined ? { status: 'NOT_FOUND' as const } : { status: 'OK' as const, value: JSON.parse(JSON.stringify(hit)) as unknown };
+  }
+  async getPayload(scope: string, id: string, ref: string) {
+    this.payloadGets.push(ref); if (this.failPayloadWith === 'THROW') throw new Error('boom'); if (this.failPayloadWith === 'ERROR') return { status: 'ERROR' as const, transient: true };
+    const hit = this.ignoreScope ? [...this.payloads.entries()].find(([k]) => k.endsWith(`|${id}|${ref}`))?.[1] : this.payloads.get(`${scope}|${id}|${ref}`);
+    return hit === undefined ? { status: 'NOT_FOUND' as const } : { status: 'OK' as const, value: JSON.parse(JSON.stringify(hit)) as unknown };
+  }
+}
 export function makeC9(): World {
   const w = new Items(3); const field = new FakeFieldPort(['customfield_10001']); const calls = w.calls; let fieldScript: ScriptFn | null = null; let fieldNo = 0;
   const fieldPort = {
@@ -96,9 +144,10 @@ export function makeC9(): World {
     async readRole() { const r = w.read(2); return r.status === 'OK' ? { status: 'OK', value: { exists: true, name: 'Developers', groupActorPresent: w.st[2].applied, groupActorCount: 2, personActorCount: 0, actorsDigest: `${w.st[2].digestStr}:${w.st[2].rev}` } } : r; },
     async addGroupActor(_p, _r, _g, key) { return w.write(2, key); }, async removeGroupActor() { throw new Error('remove not expected'); },
   };
-  const base = w.asWorld({ fields: fieldPort, permissions, roles } as ConfigRestoreWritePort);
+  const snapshots = new FakeSnapshotStore(); snapshots.putParts(scopeDigestOf(C9_TENANT), buildC9Parts());
+  const base = w.asWorld({ fields: fieldPort, permissions, roles, snapshots, snapshotPolicy: C9_POLICY } as ConfigRestoreWritePort);
   void fieldNo;
-  return { ...base, get script() { return w.script; }, set script(v) { w.script = v; fieldScript = v; }, drift: (i) => { if (i === 0) field.fields.set('customfield_10001', { state: 'TRASHED', name: 'Renamed' }); else w.st[i].rev += 1; },
+  return { ...base, snapshots, get script() { return w.script; }, set script(v) { w.script = v; fieldScript = v; }, drift: (i) => { if (i === 0) field.fields.set('customfield_10001', { state: 'TRASHED', name: 'Renamed' }); else w.st[i].rev += 1; },
     applied: (i) => (i === 0 ? field.fields.get('customfield_10001')!.state === 'ACTIVE' : w.st[i].applied), setApplied: (i, v) => { if (i === 0) field.fields.set('customfield_10001', { state: v ? 'ACTIVE' : 'TRASHED', name: 'Field customfield_10001' }); else w.st[i].applied = v; },
     leakPerson: (i) => { if (i === 0) field.fields.set('customfield_10001', { state: 'TRASHED', name: 'x' }); w.st[i === 0 ? 1 : i].digestStr = 'someone@example.com'; },
     setLastHolder: () => undefined, get applyThenError() { return w.applyThenError; }, set applyThenError(v) { w.applyThenError = v; } };
@@ -109,5 +158,5 @@ export const FIXTURES: readonly Fixture[] = [
   { name: 'C6 project role actors', engine: projectRoleEngine, flag: 'ENTERPRISE_WRITE_PROJECT_ROLE_ACTORS', actionName: 'PROJECT_ROLE_ACTORS', items: C6_ITEMS, cap: 5, refsOf: (n) => n, make: makeC6, verbs: { rollbackSteps: 3 } },
   { name: 'C7 workflow and screen', engine: workflowScreenEngine, flag: 'ENTERPRISE_WRITE_WORKFLOW_SCREEN', actionName: 'WORKFLOW_SCREEN', items: C7_ITEMS, cap: 3, refsOf: (n) => n, make: makeC7, verbs: { rollbackSteps: 0 } },
   { name: 'C8 filter and dashboard shares', engine: filterDashboardEngine, flag: 'ENTERPRISE_WRITE_FILTER_DASHBOARD', actionName: 'FILTER_DASHBOARD', items: C8_ITEMS, cap: 10, refsOf: (n) => n, make: makeC8, verbs: { rollbackSteps: 3 } },
-  { name: 'C9 configuration restore', engine: configRestoreEngine, flag: 'ENTERPRISE_WRITE_CONFIG_RESTORE', actionName: 'CONFIG_RESTORE', items: C9_ITEMS, context: C9_CONTEXT, cap: 3, refsOf: (n) => n, make: makeC9, verbs: { rollbackSteps: 3 } },
+  { name: 'C9 configuration restore', engine: configRestoreEngine, flag: 'ENTERPRISE_WRITE_CONFIG_RESTORE', actionName: 'CONFIG_RESTORE', items: C9_ITEMS, context: C9_CONTEXT, forTenant: (w, tenantId) => { const parts = buildC9Parts({ tenantId }); w.snapshots!.putParts(scopeDigestOf(tenantId), parts); return contextOfSnapshot(parts.record); }, cap: 3, refsOf: (n) => n, make: makeC9, verbs: { rollbackSteps: 3 } },
 ];

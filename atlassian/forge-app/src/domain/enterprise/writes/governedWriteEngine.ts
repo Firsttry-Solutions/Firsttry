@@ -10,6 +10,7 @@
  * Person data: images, targets and changes must not contain account ids or e-mail addresses (checked on every plan); a capability that would need them refuses them (privacy decision pending), it never stores them.
  */
 import { canonicalJson, sha256Hex } from '../canonical';
+import { platformWrites, type PlatformDisclosure, type PlatformInverseStep } from '../../../shared/writeAdapter';
 import { containsDirectIdentifier, isSameActor, type ActorRef } from '../actorRef';
 import { scopeDigestOf, validateAuditInput, type AuditAppendInput, type AuditOutcome } from '../auditEvent';
 import { licenceWorkDecision, type LicenceWorkClass } from '../licenceFreshness';
@@ -25,7 +26,8 @@ export const BLOCKED_BY_PERMISSION_DECISION = 'BLOCKED_BY_PERMISSION_DECISION' a
 export interface TargetItem { readonly ref: string; readonly change: Json; readonly label: string }
 /** What a read of the live object returns. `image` is configuration only; person data must be reduced to counts by the adapter. */
 export interface TargetImage { readonly exists: boolean; readonly label: string; readonly image: Json }
-export interface InverseStep { readonly operation: string; readonly jiraOperation: string; readonly requiresScope: string; readonly manualAlternative: string; readonly verifyBy: string }
+/** The described inverse of one change; the platform names its wire keys and texts (src/domain/platform/adapters/writes.ts). */
+export type InverseStep = PlatformInverseStep;
 export interface Effect { readonly code: string; readonly status: 'VERIFIED' | 'UNKNOWN'; readonly source: string | null; readonly text: string }
 export type Normalised = { readonly ok: true; readonly items: readonly TargetItem[]; readonly context?: Json } | { readonly ok: false; readonly code: string; readonly detail?: string };
 
@@ -56,6 +58,9 @@ export interface CapabilitySpec<P> {
   apply(port: P, item: TargetItem, idempotencyKey: string): Promise<PortOutcome<null>>;
   /** The exact inverse as a described (never automatically executed) step, or null when FirstTry offers none. */
   inverse(item: TargetItem): InverseStep | null;
+  /** Optional async verification of the plan context against external provenance (C9: the stored snapshot). Runs after normalisation and BEFORE any Jira read at proposal, and again before any drift read at execution
+   *  (dry run included); a refusal stops the plan. Returns the context to record; at execution it must equal the recorded context exactly (CONTEXT_CHANGED otherwise). Absent = nothing to verify (C5-C8). */
+  verifyContext?(port: P, tenantId: string, nowMs: number, context: Json, items: readonly TargetItem[]): Promise<{ readonly ok: true; readonly context: Json } | { readonly ok: false; readonly code: string; readonly detail?: string }>;
 }
 
 export type ChangeState = 'PLANNED' | 'APPROVED' | 'EXECUTING' | 'PAUSED' | 'COMPLETED' | 'PARTIAL' | 'FAILED' | 'STOPPED' | 'STALE' | 'EXPIRED' | 'CANCELLED';
@@ -78,7 +83,7 @@ export interface PlanView {
   readonly blastRadius: { readonly objects: number; readonly capPerExecution: number; readonly capPerDay: number };
   readonly items: readonly { readonly seq: number; readonly ref: string; readonly label: string; readonly change: Json; readonly status: ItemStatus; readonly detail: string | null }[];
   readonly context: Json; readonly effects: readonly Effect[]; readonly effectsHash: string; readonly mode: 'DRY_RUN_DEFAULT'; readonly separationOfDuties: 'APPROVER_MUST_DIFFER_FROM_PROPOSER';
-  readonly scopes: CapabilitySpec<unknown>['scopes']; readonly disclosure: Readonly<Record<'actor' | 'atlassianRecords' | 'firstTryRecords' | 'notABackup', string>>; readonly rollback: RollbackPlan;
+  readonly scopes: CapabilitySpec<unknown>['scopes']; readonly disclosure: PlatformDisclosure; readonly rollback: RollbackPlan;
   readonly proposer: string; readonly approver: string | null; readonly planExpiresAtMs: number; readonly approvalExpiresAtMs: number | null; readonly resumeAfterMs: number | null;
 }
 export interface EngineDeps<P> {
@@ -107,8 +112,7 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
   const LAPSE = lapseTableFor(spec.keyStem); const lapseKey = (v: LapseVerb): string => `ft_write${spec.keyStem}${v}_v1`;
   const EFFECTS_HASH: string = sha256Hex(canonicalJson(spec.effects));
   const DISCLOSURE = Object.freeze({
-    actor: `The change is made as the approving administrator (their own Jira permissions apply). The app never writes as itself and never from a scheduled or queued entry.`,
-    atlassianRecords: `Jira records the change in its own audit log under the approving administrator's account. The exact audit event name and its retention are UNVERIFIED until a hosted run.`,
+    ...platformWrites.engineDisclosure,
     firstTryRecords: 'FirstTry records a tamper-evident audit event at proposal, approval, execution start, every item outcome and the end. Person references are per-installation pseudonyms; no account id, name or e-mail address is stored.',
     notABackup: spec.rollbackStatement,
   });
@@ -153,7 +157,7 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
     proposer: actorLabel(r.proposer) ?? 'actor:none', approver: actorLabel(r.approver), planExpiresAtMs: r.planExpiresAtMs, approvalExpiresAtMs: r.approvalExpiresAtMs, resumeAfterMs: r.resumeAfterMs,
   });
   const portRefusal = (o: Exclude<PortOutcome<unknown>, { status: 'OK' }>, what: string): Refusal =>
-    o.status === 'RATE_LIMITED' ? refuse('RATE_LIMITED', { retryAfterSec: clampPauseSec(o.retryAfterSec), detail: what }) : o.status === 'FORBIDDEN' ? refuse('JIRA_FORBIDDEN', { detail: what }) : o.status === 'NOT_FOUND' ? refuse('TARGET_NOT_FOUND', { detail: what }) : refuse('JIRA_READ_FAILED', { detail: what });
+    o.status === 'RATE_LIMITED' ? refuse('RATE_LIMITED', { retryAfterSec: clampPauseSec(o.retryAfterSec), detail: what }) : o.status === 'FORBIDDEN' ? refuse(platformWrites.refusal.forbidden, { detail: what }) : o.status === 'NOT_FOUND' ? refuse('TARGET_NOT_FOUND', { detail: what }) : refuse(platformWrites.refusal.readFailed, { detail: what });
   const tampered = (r: ChangeRecord): boolean => planHashOf(r.plan) !== r.planHash || snapshotHashOf(r.plan.items) !== r.plan.snapshotHash || changeIdOf(r.plan.scope, r.planHash) !== r.changeId
     || r.items.length !== r.plan.items.length || r.items.some((it, i) => it.ref !== r.plan.items[i].ref || it.idempotencyKey !== idemKey(r.planHash, r.plan.items[i]));
 
@@ -168,6 +172,12 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
     if (targets.some((t) => !REF.test(t.ref))) return refuse('TARGET_REF_INVALID');
     if (new Set(targets.map((t) => `${t.ref}\n${canonicalJson(t.change)}`)).size !== targets.length) return refuse('SELECTION_DUPLICATE');
     if (personDataIn({ targets, context })) return refuse('PERSON_DATA_REFUSED', { detail: 'plans carry configuration ids only' });
+    let planContext: Json = context;
+    if (spec.verifyContext) {                                                                      // fail closed: nothing is read from Jira and nothing is stored unless the context verifies
+      const v = await spec.verifyContext(deps.port, ctx.tenantId, deps.nowMs(), context, targets); if ('code' in v) return refuse(v.code, v.detail ? { detail: v.detail } : {});
+      if (personDataIn(v.context)) return refuse('PERSON_DATA_REFUSED', { detail: 'plans carry configuration ids only' });
+      planContext = v.context;
+    }
     const scope = scopeDigestOf(ctx.tenantId); const items: PlanItem[] = [];
     for (const t of targets) {
       const r = await spec.read(deps.port, t);
@@ -177,7 +187,7 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
       const pre = spec.precondition(t, r.value); if (pre) return refuse(pre, { detail: t.ref });
       items.push({ seq: items.length + 1, ref: t.ref, label: safeLabel(r.value.label), labelDigest: labelDigestOf(scope, r.value.label), change: t.change, preDigest: digestOf(r.value.image) });
     }
-    const body: PlanBody = { schema: CHANGE_SCHEMA, capability: spec.capability, scope, proposer: ctx.actor.ref as string, snapshotHash: snapshotHashOf(items), effectsHash: EFFECTS_HASH, context, items };
+    const body: PlanBody = { schema: CHANGE_SCHEMA, capability: spec.capability, scope, proposer: ctx.actor.ref as string, snapshotHash: snapshotHashOf(items), effectsHash: EFFECTS_HASH, context: planContext, items };
     const planHash = planHashOf(body); const changeId = changeIdOf(scope, planHash); const now = deps.nowMs();
     const existing = await deps.store.get(scope, changeId); if (existing) return { ok: true, view: viewOf(existing.record), created: false };   // same plan, same proposer: idempotent
     const a = await audit(deps, ctx, 'PROPOSED', 'ALLOWED', changeId, 'proposed', null); if (a) return a;
@@ -248,6 +258,11 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
     if (r.state === 'PAUSED' && r.resumeAfterMs !== null && now0 < r.resumeAfterMs) return refuse('RATE_LIMITED', { retryAfterSec: Math.ceil((r.resumeAfterMs - now0) / 1000) });
     const todo = r.items.filter((i) => i.status !== 'APPLIED_VERIFIED');
     if (todo.length === 0) return refuse('NOTHING_TO_DO');
+    if (spec.verifyContext) {                                                                      // the snapshot is re-verified at execution: it may have expired, been deleted or replaced since approval
+      const v = await spec.verifyContext(deps.port, ctx.tenantId, now0, r.plan.context, r.plan.items.map(itemOf));
+      if ('code' in v) { await deniedAudit(deps, ctx, 'EXECUTE', v.code); return refuse(v.code, v.detail ? { detail: v.detail } : {}); }
+      if (canonicalJson(v.context) !== canonicalJson(r.plan.context)) { await deniedAudit(deps, ctx, 'EXECUTE', 'CONTEXT_CHANGED'); return refuse('CONTEXT_CHANGED'); }
+    }
 
     // Drift check BEFORE any write: every remaining pre-image must still hold. An item whose outcome is unknown (a previous attempt may have applied) is reconciled by the read, never re-sent blindly.
     const reconciled = new Set<number>();
@@ -313,7 +328,7 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
         if (w.status === 'RATE_LIMITED') { await persist(setItem(it.seq, 'PENDING', 'RATE_LIMITED')); return await finish('PAUSED', 'RATE_LIMITED', deps.nowMs() + clampPauseSec(w.retryAfterSec) * 1000); }   // a 429 pauses; it never loops
         let accepted = false;
         if (w.status === 'OK') accepted = true;
-        else if (w.status !== 'ERROR') { const code = w.status === 'FORBIDDEN' ? 'JIRA_FORBIDDEN' : 'JIRA_REJECTED'; await persist(setItem(it.seq, 'FAILED', code)); const a = await itemAudit(it.seq, 'FAILED', code); if (a) return await stopWith(a); return await finish(anyDone() ? 'PARTIAL' : 'FAILED', code); }
+        else if (w.status !== 'ERROR') { const code = w.status === 'FORBIDDEN' ? platformWrites.refusal.forbidden : platformWrites.refusal.rejected; await persist(setItem(it.seq, 'FAILED', code)); const a = await itemAudit(it.seq, 'FAILED', code); if (a) return await stopWith(a); return await finish(anyDone() ? 'PARTIAL' : 'FAILED', code); }
         // Verification: a fresh read must show the change. After an ambiguous failure the same read decides whether the write happened (never a blind retry).
         const chk = await spec.read(deps.port, target);
         if (chk.status === 'OK' && chk.value.exists && spec.isApplied(target, chk.value)) {

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ctxOf, MemoryWriteStore, AuditSink } from '../../../support/r77/writeFakes.mts';
-import { FIXTURES, C9_CONTEXT } from '../../../support/r77/governedFixtures.mts';
+import { FIXTURES, C9_CONTEXT, buildC9Snapshot, buildC9Parts, contextOfSnapshot } from '../../../support/r77/governedFixtures.mts';
 import { approved, makeRig, planned, run } from '../../../support/r77/governedHarness.mts';
 import { permissionSchemeEngine, ADMIN_CLASS_PERMISSIONS, type PermissionSchemeWritePort, type SchemeView } from '../../../../src/domain/enterprise/writes/permissionScheme';
 import { projectRoleEngine, type ProjectRoleWritePort } from '../../../../src/domain/enterprise/writes/projectRoleActors';
@@ -123,16 +123,19 @@ describe('C8 filter and dashboard shares: capability-specific refusals', () => {
 describe('C9 configuration restore: composition of C2, C5 and C6 with honest re-creation semantics', () => {
   const fx = FIXTURES[4]; const E = configRestoreEngine;
   const base = (items: unknown[], context: unknown = C9_CONTEXT) => { const r = makeRig(fx); return E.propose(r.deps, ctxOf(A), { items, context, acknowledgeEffects: E.effectsHash }); };
-  it('NEGATIVE CONTROL a snapshot reference is required, well-formed and recorded as NOT verified; the plan says it is a re-creation, not a rollback', async () => {
+  it('NEGATIVE CONTROL a snapshot reference is required and well-formed; it is VERIFIED against the store (see snapshotProvenance.r77.test.ts); the plan says it is a re-creation, not a rollback', async () => {
     expect(await E.propose(makeRig(fx).deps, ctxOf(A), { items: fx.items, acknowledgeEffects: E.effectsHash })).toMatchObject({ code: 'SNAPSHOT_REFERENCE_REQUIRED' });   // no context at all
     for (const bad of [null, 'snap', { ...C9_CONTEXT, extra: 1 }]) expect(await base(fx.items as unknown[], bad)).toMatchObject({ code: 'SNAPSHOT_REFERENCE_REQUIRED' });
     for (const bad of [{}, { snapshotId: 'snap_0123456789abcdef' }]) expect(await base(fx.items as unknown[], bad)).toMatchObject({ code: 'SNAPSHOT_REFERENCE_INVALID' });
     expect(await base(fx.items as unknown[], { snapshotId: 'x', snapshotDigest: 'a'.repeat(64) })).toMatchObject({ code: 'SNAPSHOT_REFERENCE_INVALID' }); expect(await base(fx.items as unknown[], { snapshotId: C9_CONTEXT.snapshotId, snapshotDigest: 'A'.repeat(64) })).toMatchObject({ code: 'SNAPSHOT_REFERENCE_INVALID' });
-    const p = await base(fx.items as unknown[]); expect(p.ok && p.view.context).toEqual({ ...C9_CONTEXT, digestVerifiedAgainstStore: false, kind: 'RECREATION_NOT_ROLLBACK' });
-    expect(p.ok && p.view.effects.map((e) => e.code)).toEqual(expect.arrayContaining(['RE_CREATION_NOT_ROLLBACK', 'SNAPSHOT_NOT_VERIFIED', 'C5_ACCESS_CHANGE', 'C6_ACCESS_CHANGE']));
+    const p = await base(fx.items as unknown[]); expect(p.ok && p.view.context).toMatchObject({ ...C9_CONTEXT, digestVerifiedAgainstStore: true, kind: 'RECREATION_NOT_ROLLBACK', snapshot: { collectedAtUtc: '2026-12-10T06:00:00Z', provenance: 'SIGNED_TRUSTED', signature: 'VALID_TRUSTED_KEY', environment: 'staging', objectsMatched: 3 } });
+    expect(p.ok && p.view.effects.map((e) => e.code)).toEqual(expect.arrayContaining(['RE_CREATION_NOT_ROLLBACK', 'SNAPSHOT_PROVENANCE_VERIFIED', 'SNAPSHOT_ORIGIN', 'C5_ACCESS_CHANGE', 'C6_ACCESS_CHANGE']));
   });
-  it('the snapshot reference is part of the hash-bound plan: a different digest is a different plan', async () => {
-    const a = await base(fx.items as unknown[]); const b = await base(fx.items as unknown[], { ...C9_CONTEXT, snapshotDigest: 'b'.repeat(64) }); expect(a.ok && b.ok && a.view.planHash !== b.view.planHash).toBe(true);
+  it('the snapshot reference is part of the hash-bound plan: a different (valid) snapshot is a different plan, and a digest that is not the stored one is refused', async () => {
+    const r = makeRig(fx); const otherParts = buildC9Parts({ snapshotId: 'snap_fedcba9876543210', collectedAtUtc: '2026-12-10T07:00:00Z' }); const other = otherParts.record; r.world.snapshots!.putParts(scopeDigestOf('tenant-A'), otherParts);
+    const a = await E.propose(r.deps, ctxOf(A), { items: fx.items, context: C9_CONTEXT, acknowledgeEffects: E.effectsHash }); const b = await E.propose(r.deps, ctxOf(A), { items: fx.items, context: contextOfSnapshot(other), acknowledgeEffects: E.effectsHash });
+    expect(a.ok && b.ok && a.view.planHash !== b.view.planHash).toBe(true);
+    expect(await base(fx.items as unknown[], { ...C9_CONTEXT, snapshotDigest: 'b'.repeat(64) })).toMatchObject({ code: 'SNAPSHOT_DIGEST_MISMATCH' });
   });
   it('components other than C2/C5/C6 and any removing operation are refused (a restore only re-creates)', async () => {
     expect(RESTORE_COMPONENTS).toEqual(['C2_FIELD', 'C5_PERMISSION', 'C6_ROLE_ACTOR']);
@@ -140,7 +143,8 @@ describe('C9 configuration restore: composition of C2, C5 and C6 with honest re-
     expect(await base([{ component: 'C5_PERMISSION', item: { op: 'REMOVE_GRANT', schemeId: '1', permission: 'BROWSE_PROJECTS', holder } }])).toMatchObject({ code: 'RESTORE_RECREATES_ONLY' });
     expect(await base([{ component: 'C6_ROLE_ACTOR', item: { op: 'REMOVE_GROUP_ACTOR', projectKey: 'OPS', roleId: '1', groupId: 'g' } }])).toMatchObject({ code: 'RESTORE_RECREATES_ONLY' });
     expect(await base([{ component: 'C2_FIELD', item: { fieldId: 'notafield' } }])).toMatchObject({ code: 'FIELD_ID_INVALID' });
-    expect(await base([{ component: 'C5_PERMISSION', item: { op: 'ADD_GRANT', schemeId: '1', permission: 'ADMINISTER_PROJECTS', holder } }])).toMatchObject({ code: 'PRIVILEGE_ESCALATION_REFUSED' });   // the component's own guards apply
+    const esc = [{ component: 'C5_PERMISSION', item: { op: 'ADD_GRANT', schemeId: '1', permission: 'ADMINISTER_PROJECTS', holder } }]; const escParts = buildC9Parts({ items: esc }); const snap = escParts.record; const re = makeRig(fx); re.world.snapshots!.putParts(scopeDigestOf('tenant-A'), escParts);
+    expect(await E.propose(re.deps, ctxOf(A), { items: esc, context: contextOfSnapshot(snap), acknowledgeEffects: E.effectsHash })).toMatchObject({ code: 'PRIVILEGE_ESCALATION_REFUSED' });   // a recorded snapshot does not bypass the component's own guards
     expect(await base([{ component: 'C5_PERMISSION', item: { op: 'ADD_GRANT', schemeId: '1', permission: 'BROWSE_PROJECTS', holder: { type: 'user', parameter: 'x' } } }])).toMatchObject({ code: 'PERSON_HOLDER_REFUSED' });
   });
   it('a field that is not trashed cannot be restored (C2 precondition reused); the rollback of a restored field is the C3 trash, scope named but not held', async () => {

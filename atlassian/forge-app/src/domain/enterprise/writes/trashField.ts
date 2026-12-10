@@ -11,6 +11,7 @@ import { canonicalJson, sha256Hex } from '../canonical';
 import { containsDirectIdentifier, isSameActor, type ActorRef } from '../actorRef';
 import { scopeDigestOf, validateAuditInput, type AuditAppendInput, type AuditOutcome } from '../auditEvent';
 import { licenceWorkDecision, type LicenceWorkClass } from '../licenceFreshness';
+import { platformWrites, type PlatformOperationKeyed } from '../../../shared/writeAdapter';
 import {
   APPROVAL_TTL_MS, DEFAULT_PAUSE_SEC, EXECUTION_LEASE_MS, TRASH_MAX_ITEMS_PER_DAY, TRASH_MAX_ITEMS_PER_EXECUTION, MAX_PAUSE_SEC, PLAN_TTL_MS, WRITE_CAPABILITY_TRASH_FIELD, WRITE_FLAG_TRASH_FIELD, WRITE_TRASH_RESOLVER_LAPSE_CLASS,
   writeFlagEnabled, MAX_ASSOCIATION_IDS, type FieldAssociations, type PortOutcome, type FieldState, type StoredChange, type WriteAuditPort, type WriteChangeStore, type WriteContext,
@@ -25,15 +26,10 @@ export interface FieldTrashWritePort {
 
 export const CHANGE_SCHEMA = 'ft.writeChange.trashField@1' as const;
 export const ROLLBACK_SCHEMA = 'ft.writeRollback.trashField@1' as const;
-export const SCOPES_REQUIRED = Object.freeze({ write: ['delete:field:jira'], readUsedByTheCapability: ['read:field:jira'], rejectedClassic: ['manage:jira-configuration'] });
+export const SCOPES_REQUIRED = Object.freeze(platformWrites.trashField.scopes);
 
 /** What Atlassian records and what FirstTry records (shown in every plan; statements that are not verified are labelled UNVERIFIED). */
-export const WRITE_DISCLOSURE = Object.freeze({
-  actor: 'The trash action is made as the approving administrator (their own Jira permissions apply). The app never writes as itself and never from a scheduled or queued entry.',
-  atlassianRecords: 'Jira records the change in its own audit log under the approving administrator\'s account (Settings > System > Audit log). The exact audit event name and its retention are UNVERIFIED until a hosted run. Atlassian also keeps platform request and app invocation logs that FirstTry cannot see.',
-  firstTryRecords: 'FirstTry records a tamper-evident audit event at proposal, approval, execution start, every item outcome and the end. Person references are per-installation pseudonyms; no account id, name or e-mail address is stored.',
-  notABackup: 'This moves fields to Jira\'s trash; it does not delete them. Jira keeps a trashed field and its data for 60 days (VERIFIED, S1/S2), then deletes both permanently. Restoring brings back only what Jira retained (UNVERIFIED in detail); FirstTry holds no copy of the field, its options or its data and is not a backup.',
-} as const);
+export const WRITE_DISCLOSURE = platformWrites.trashField.disclosure;
 
 export type ChangeState = 'PLANNED' | 'APPROVED' | 'EXECUTING' | 'PAUSED' | 'COMPLETED' | 'PARTIAL' | 'FAILED' | 'STOPPED' | 'STALE' | 'EXPIRED' | 'CANCELLED';
 export const TERMINAL_STATES: readonly ChangeState[] = Object.freeze(['COMPLETED', 'PARTIAL', 'FAILED', 'STOPPED', 'STALE', 'EXPIRED', 'CANCELLED']);
@@ -44,7 +40,7 @@ export interface AssocSnapshot { readonly contextIds: readonly string[] | null; 
 export interface PlanItem { readonly seq: number; readonly fieldId: string; readonly name: string; readonly nameDigest: string; readonly preState: 'ACTIVE'; readonly associations: AssocSnapshot }
 export interface PlanBody { readonly schema: typeof CHANGE_SCHEMA; readonly capability: typeof WRITE_CAPABILITY_TRASH_FIELD; readonly scope: string; readonly proposer: string; readonly snapshotHash: string; readonly effectsHash: string; readonly items: readonly PlanItem[] }
 export interface ItemRecord { readonly seq: number; readonly fieldId: string; readonly idempotencyKey: string; readonly status: ItemStatus; readonly detail: string | null; readonly after: AssocSnapshot | null }
-export interface RollbackStep { readonly seq: number; readonly fieldId: string; readonly operation: 'RESTORE_FIELD'; readonly jiraOperation: string; readonly requiresScope: string; readonly manualAlternative: string; readonly expectedEndState: 'ACTIVE'; readonly verifyBy: string }
+export interface RollbackStep extends PlatformOperationKeyed { readonly seq: number; readonly fieldId: string; readonly operation: 'RESTORE_FIELD'; readonly requiresScope: string; readonly manualAlternative: string; readonly expectedEndState: 'ACTIVE'; readonly verifyBy: string }
 export interface RollbackPlan { readonly schema: typeof ROLLBACK_SCHEMA; readonly basedOnPlanHash: string; readonly automated: false; readonly statement: string; readonly steps: readonly RollbackStep[]; readonly rollbackHash: string }
 export interface ChangeRecord {
   readonly schema: typeof CHANGE_SCHEMA; readonly changeId: string; readonly state: ChangeState; readonly reason: string | null; readonly plan: PlanBody; readonly planHash: string;
@@ -74,16 +70,7 @@ export interface WorkflowDeps {
  * Sources (URLs in docs/enterprise/WRITE_CAPABILITY_TRASH_FIELD_R77.md section 3a): S1 Atlassian Jira Service Management Cloud admin guide 'Edit or delete a custom field'; S2 Atlassian Support 'Delete or restore a field';
  * S3 Jira Cloud OpenAPI v3 operations trashCustomField / deleteCustomField (scope lists, 400 text); S4 Atlassian Support KB on saved filters and deleted custom fields.
  */
-export const TRASH_EFFECTS = Object.freeze([
-  { code: 'HIDDEN_FROM_USERS', status: 'VERIFIED', source: 'S1,S2', text: 'A trashed field disappears from issue screens and views; its stored values become inaccessible to users while it is in the trash.' },
-  { code: 'RETENTION_60_DAYS', status: 'VERIFIED', source: 'S1,S2', text: 'A trashed field and its data are permanently deleted 60 days after trashing; after that nothing can restore them, and FirstTry holds no copy.' },
-  { code: 'RESTORE_RETURNS', status: 'VERIFIED', source: 'S1,S2', text: 'Within the 60 days an administrator can restore the field (separate capability C2, separate approval); restored fields come back with the data Jira retained.' },
-  { code: 'CONTEXT_SCREEN_DETAIL', status: 'UNKNOWN', source: null, text: 'Which contexts, field configurations and screen placements Jira keeps for a trashed field is not documented in detail; FirstTry records the ids it can read before the change.' },
-  { code: 'ACCESS_RULES', status: 'UNKNOWN', source: 'S3', text: 'Jira refuses to DELETE a field used in a permission scheme or issue security scheme (S3); whether trashing such a field is refused, or silently suspends field-based access or security rules, is NOT documented. Treat a trash as capable of changing who can see or do what.' },
-  { code: 'FILTERS_DASHBOARDS_JQL', status: 'UNKNOWN', source: 'S4', text: 'Saved filters, dashboard gadgets, board queries and subscriptions that reference the field may break or return different issues while it is trashed; this is documented for deletion, not for trash.' },
-  { code: 'AUTOMATION_AND_APPS', status: 'UNKNOWN', source: 'S1,S2', text: 'Atlassian says automations, workflow functions and apps using a trashed field may break or are removed; whether a later restore re-attaches them is described inconsistently (S2 says yes, S1 does not say).' },
-  { code: 'NOT_A_BACKUP', status: 'VERIFIED', source: null, text: 'FirstTry holds no copy of the field, its options or its data. Permanent deletion is NOT part of this capability and the app has no code path for it.' },
-] as const);
+export const TRASH_EFFECTS = platformWrites.trashField.effects;
 export const EFFECTS_HASH: string = sha256Hex(canonicalJson(TRASH_EFFECTS));
 const assocSnap = (a: FieldAssociations): AssocSnapshot => {
   const norm = (l: readonly string[] | null) => (l === null ? null : [...new Set(l.map(String))].sort());
@@ -105,10 +92,9 @@ const clampPauseSec = (s: number | null): number => (s === null || !Number.isFin
 
 export function rollbackPlanFor(planHash: string, trashed: readonly { seq: number; fieldId: string }[]): RollbackPlan {
   const steps: RollbackStep[] = [...trashed].sort((a, b) => b.seq - a.seq).map((r) => ({
-    seq: r.seq, fieldId: r.fieldId, operation: 'RESTORE_FIELD' as const, jiraOperation: `POST /rest/api/3/field/${r.fieldId}/restore`, requiresScope: 'write:field:jira (capability C2: its own variant, flag, plan and second-administrator approval)',
-    manualAlternative: 'A Jira administrator restores the field in Settings > Issues > Custom fields > Trash, within 60 days of trashing.', expectedEndState: 'ACTIVE' as const, verifyBy: `GET /rest/api/3/field/search?id=${r.fieldId} lists the field`,
+    seq: r.seq, fieldId: r.fieldId, operation: 'RESTORE_FIELD' as const, ...platformWrites.trashField.restoreStep(r.fieldId), expectedEndState: 'ACTIVE' as const,
   }));
-  const body = { schema: ROLLBACK_SCHEMA, basedOnPlanHash: planHash, automated: false as const, statement: 'Exact reversal of what was trashed, newest first. FirstTry does not run it from this capability: restoring is capability C2 and needs its own governed plan. It only works within 60 days of trashing; afterwards Jira deletes the field and its data permanently.', steps };
+  const body = { schema: ROLLBACK_SCHEMA, basedOnPlanHash: planHash, automated: false as const, statement: platformWrites.trashField.rollbackStatement, steps };
   return { ...body, rollbackHash: sha256Hex(canonicalJson(body)) };
 }
 
@@ -144,7 +130,7 @@ const viewOf = (r: ChangeRecord): PlanView => ({
 });
 
 const portRefusal = (o: Exclude<PortOutcome<unknown>, { status: 'OK' }>, what: string): Refusal =>
-  o.status === 'RATE_LIMITED' ? refuse('RATE_LIMITED', { retryAfterSec: clampPauseSec(o.retryAfterSec), detail: what }) : o.status === 'FORBIDDEN' ? refuse('JIRA_FORBIDDEN', { detail: what }) : o.status === 'NOT_FOUND' ? refuse('FIELD_NOT_FOUND', { detail: what }) : refuse('JIRA_READ_FAILED', { detail: what });
+  o.status === 'RATE_LIMITED' ? refuse('RATE_LIMITED', { retryAfterSec: clampPauseSec(o.retryAfterSec), detail: what }) : o.status === 'FORBIDDEN' ? refuse(platformWrites.refusal.forbidden, { detail: what }) : o.status === 'NOT_FOUND' ? refuse('FIELD_NOT_FOUND', { detail: what }) : refuse(platformWrites.refusal.readFailed, { detail: what });
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 export async function proposeTrash(deps: WorkflowDeps, ctx: WriteContext, input: { readonly fieldIds: readonly string[]; readonly acknowledgeEffects: string }): Promise<Result<{ readonly view: PlanView; readonly created: boolean }>> {
@@ -300,7 +286,7 @@ export async function executeTrash(deps: WorkflowDeps, ctx: WriteContext, input:
       let outcomeCode: string | null = null;
       if (w.status === 'OK') outcomeCode = 'WRITE_ACCEPTED';
       else if (w.status === 'ERROR') outcomeCode = 'AMBIGUOUS';
-      else { await persist(setItem(it.seq, 'FAILED', w.status === 'FORBIDDEN' ? 'JIRA_FORBIDDEN' : 'JIRA_REJECTED')); const a = await audit(deps, ctx, 'WRITE_TRASH_FIELD_ITEM', 'FAILED', r.changeId, `item:${it.seq}`, w.status === 'FORBIDDEN' ? 'JIRA_FORBIDDEN' : 'JIRA_REJECTED'); if (a) return await stopWith(a); return await finish(r.items.some((i) => i.status === 'TRASHED_VERIFIED') ? 'PARTIAL' : 'FAILED', w.status === 'FORBIDDEN' ? 'JIRA_FORBIDDEN' : 'JIRA_REJECTED'); }
+      else { await persist(setItem(it.seq, 'FAILED', w.status === 'FORBIDDEN' ? platformWrites.refusal.forbidden : platformWrites.refusal.rejected)); const a = await audit(deps, ctx, 'WRITE_TRASH_FIELD_ITEM', 'FAILED', r.changeId, `item:${it.seq}`, w.status === 'FORBIDDEN' ? platformWrites.refusal.forbidden : platformWrites.refusal.rejected); if (a) return await stopWith(a); return await finish(r.items.some((i) => i.status === 'TRASHED_VERIFIED') ? 'PARTIAL' : 'FAILED', w.status === 'FORBIDDEN' ? platformWrites.refusal.forbidden : platformWrites.refusal.rejected); }
       // Verification: a fresh read must show TRASHED. After an ambiguous failure the same read decides whether the write happened (never a blind retry).
       const chk = await deps.port.readField(it.fieldId);
       if (chk.status === 'OK' && chk.value.state === 'TRASHED') {

@@ -7,6 +7,7 @@
  */
 import { createGovernedEngine, hasOnlyKeys, isPlainObject, BLOCKED_BY_PERMISSION_DECISION, type CapabilitySpec, type Effect, type Json, type Normalised, type TargetImage, type TargetItem } from './governedWriteEngine';
 import type { PortOutcome } from './writePort';
+import { platformWrites } from '../../../shared/writeAdapter';
 
 export const WRITE_CAPABILITY_PERMISSION_SCHEME = 'PERMISSION_SCHEME' as const;
 export const WRITE_FLAG_PERMISSION_SCHEME = 'ENTERPRISE_WRITE_PERMISSION_SCHEME' as const;
@@ -53,7 +54,7 @@ export function normalisePermissionItem(raw: unknown): { ok: true; item: TargetI
 const spec: CapabilitySpec<PermissionSchemeWritePort> = {
   capability: WRITE_CAPABILITY_PERMISSION_SCHEME, keyStem: 'PermissionScheme', flag: WRITE_FLAG_PERMISSION_SCHEME, auditPrefix: 'WRITE_PERMISSION_SCHEME', nounPlural: 'permission grants', risk: 'CRITICAL',
   capPerExecution: PERMISSION_MAX_ITEMS_PER_EXECUTION, capPerDay: PERMISSION_MAX_ITEMS_PER_DAY, effects: PERMISSION_EFFECTS,
-  scopes: { status: BLOCKED_BY_PERMISSION_DECISION, write: ['write:permission:jira', 'delete:permission:jira'], read: ['UNVERIFIED_SET: 6-10 granular read scopes, see design doc section 1'], rejectedClassic: ['manage:jira-configuration'], note: 'Not in manifest.yml; no variant manifest exists; granular scopes are Beta and unproven without the classic scope (design doc section 0).' },
+  scopes: { status: BLOCKED_BY_PERMISSION_DECISION, ...platformWrites.permissionScheme.scopes },
   rollbackStatement: 'Exact reversal of each applied grant change (newest first) derived from the plan: the opposite operation on the same grant. FirstTry does not run it from this capability: it is a new governed plan with its own approval. It restores the grant only, not any access a person lost or gained while it was changed. This is not a backup of the permission scheme.',
   normalise(raw: unknown): Normalised {
     const o = raw as { items: readonly unknown[] }; const items: TargetItem[] = [];
@@ -72,11 +73,7 @@ const spec: CapabilitySpec<PermissionSchemeWritePort> = {
   },
   isApplied(item, live): boolean { const present = (live.image as { grantPresent: boolean }).grantPresent; return asChange(item).op === 'ADD_GRANT' ? present : !present; },
   apply(port, item, key): Promise<PortOutcome<null>> { const c = asChange(item); return c.op === 'ADD_GRANT' ? port.addGrant(c.schemeId, c.grant, key) : port.removeGrant(c.schemeId, c.grant, key); },
-  inverse(item) {
-    const c = asChange(item); const add = c.op === 'REMOVE_GRANT';
-    return add ? { operation: 'ADD_GRANT', jiraOperation: `POST /rest/api/3/permissionscheme/${c.schemeId}/permission`, requiresScope: 'write:permission:jira', manualAlternative: 'A Jira administrator re-adds the grant in Settings > Issues > Permission schemes.', verifyBy: `GET /rest/api/3/permissionscheme/${c.schemeId}/permission lists the grant` }
-      : { operation: 'REMOVE_GRANT', jiraOperation: `DELETE /rest/api/3/permissionscheme/${c.schemeId}/permission/{permissionId}`, requiresScope: 'delete:permission:jira', manualAlternative: 'A Jira administrator removes the grant in Settings > Issues > Permission schemes.', verifyBy: `GET /rest/api/3/permissionscheme/${c.schemeId}/permission no longer lists the grant` };
-  },
+  inverse(item) { const c = asChange(item); return platformWrites.permissionScheme.inverse(c.schemeId, c.op === 'REMOVE_GRANT'); },
 };
 export const permissionSchemeEngine = createGovernedEngine(spec);
 export { spec as permissionSchemeSpec };

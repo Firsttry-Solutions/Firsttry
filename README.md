@@ -16,7 +16,7 @@ FirstTry is an Atlassian Forge app (a Jira dashboard gadget). A Jira administrat
 |-----------|---------|
 | [`atlassian/forge-app/`](atlassian/forge-app/) | Forge app source code, tests, and build (development / capability-recovery build; built by CI) |
 | [`docs/`](docs/) | Public documentation (Jekyll site) |
-| [`FirstTry---Audit-Evidence-for-Jira/`](FirstTry---Audit-Evidence-for-Jira/) | Second Forge app tree for the same app ID; provisional production compatibility baseline (its own README states what it does; production parity is unverified). Preserved; see [LEGACY_COPY_WARNING.md](FirstTry---Audit-Evidence-for-Jira/LEGACY_COPY_WARNING.md) |
+| [`FirstTry---Audit-Evidence-for-Jira/`](FirstTry---Audit-Evidence-for-Jira/) | Frozen historical copy of an earlier Forge app tree (same app ID in its manifest). **Prohibited as a deployment source**: do not build, deploy or install from it; see [FROZEN_HISTORICAL_NOTICE.md](FirstTry---Audit-Evidence-for-Jira/FROZEN_HISTORICAL_NOTICE.md) and [SUPERSEDED_DEPLOYMENT_INSTRUCTIONS.md](FirstTry---Audit-Evidence-for-Jira/SUPERSEDED_DEPLOYMENT_INSTRUCTIONS.md). Preserved unchanged as evidence |
 
 ---
 

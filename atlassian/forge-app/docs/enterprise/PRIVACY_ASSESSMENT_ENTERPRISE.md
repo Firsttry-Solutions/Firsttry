@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-25 elements. Classification: MCB 15, NON_BLOCKING 10.
+26 elements. Classification: MCB 16, NON_BLOCKING 10.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -51,6 +51,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-21 | Identity-erasure control cell (R76 B): pending confirmation, open erasure job, last-job tombstone | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-22 | Persisted audit trail (R76): installation-wide hash-chained events of material operations, with an erasable attribution link | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-23 | Jira audit-record attribution (R77; flag ENTERPRISE_AUDIT_RECORD_SOURCE, default OFF; nothing is written while off) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
+| DE-26 | Verified configuration snapshots (R77 restoration; flag ENTERPRISE_SNAPSHOT_COLLECTOR, default OFF; nothing is written while off or unwired) | NOT_PERSONAL | MCB | ADMINISTRATOR |
 | DE-25 | Governed change records of the field restore (R77 WRITE C2; flag ENTERPRISE_WRITE_RESTORE_FIELD, default OFF; nothing is written while off or unwired) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-24 | Extended inventory datasets (R77; flag ENTERPRISE_EXTENDED_DATASETS, default OFF; nothing is written while off) | NOT_PERSONAL | MCB | ADMINISTRATOR |
 
@@ -373,6 +374,20 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Deletion: An administrator-started deletion (the "delete all stored evidence" tool, R66 integration A) enumerates this family by prefix and deletes it on this development tree; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Released version 3.0.0 did not enumerate 13 legacy plain-KVS families (see legacyStorageFamilies.ts); the corrected tool is not released. Identity erasure does NOT reach this family in this release (stated): only the TTL and delete-all remove the pseudonyms.
 - Export: Not exported in this release.
 - Who can read: Jira administrators of the installation, through the change attribution view.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
+
+## DE-26 Verified configuration snapshots (R77 restoration; flag ENTERPRISE_SNAPSHOT_COLLECTOR, default OFF; nothing is written while off or unwired)
+
+- What it is: Per snapshot: a header (installation scope digest, application and environment labels, collection time, opaque collection run id, per-dataset coverage state and count, per-object reference and descriptor digest, signature) and one payload per recorded object holding the authorised configuration DESCRIPTOR (a custom field id; a permission scheme id, permission key and group holder key; a project key, role id and group id). Group and role identifiers are configuration ids. Membership is never read or stored. A snapshot or descriptor carrying an account-id or e-mail shape, or a person-named key, is refused at collection and at read.
+- Personal data: NOT_PERSONAL
+- Classification: MCB. Condition: Written only when the owner has approved the write capability and the read scopes, the flag is ON and an administrator runs a collection. Group names that look like an account id or e-mail address are refused.
+- Key families: CONFIG_SNAPSHOT
+- Where stored: KVS family CONFIG_SNAPSHOT (ft:gov:v1:csnp:<scope16>:<snapshot id>:h and :p:<ref digest>), create-only.
+- Retention: Raw evidence class: storage TTL 90 days on every record; a restore refuses a snapshot older than its configured maximum age (default 24 hours).
+- Deletion: An administrator-started deletion (the "delete all stored evidence" tool, R66 integration A) enumerates this family by prefix and deletes it on this development tree; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Released version 3.0.0 did not enumerate 13 legacy plain-KVS families (see legacyStorageFamilies.ts); the corrected tool is not released. There is no person data to erase by identity.
+- Export: Not exported in this release.
+- Who can read: The restore workflow for the administrators of the installation (no resolver or screen exists yet).
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.
 

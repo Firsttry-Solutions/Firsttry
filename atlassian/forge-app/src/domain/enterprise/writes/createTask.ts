@@ -13,21 +13,16 @@ import { canonicalJson, sha256Hex } from '../canonical';
 import { containsDirectIdentifier, isSameActor, type ActorRef } from '../actorRef';
 import { scopeDigestOf, validateAuditInput, type AuditAppendInput, type AuditOutcome } from '../auditEvent';
 import { licenceWorkDecision, type LicenceWorkClass } from '../licenceFreshness';
+import { platformWrites } from '../../../shared/writeAdapter';
 import { APPROVAL_TTL_MS, DEFAULT_PAUSE_SEC, EXECUTION_LEASE_MS, MAX_PAUSE_SEC, PLAN_TTL_MS, writeFlagEnabled, type PortOutcome, type WriteAuditPort, type WriteChangeStore, type WriteContext } from './writePort';
 
 export const WRITE_CAPABILITY_CREATE_TASK = 'CREATE_TASK' as const;
 export const WRITE_FLAG_CREATE_TASK = 'ENTERPRISE_WRITE_CREATE_TASK' as const;
 export const MAX_TASKS_PER_DAY = 10;
 export const UNKNOWN_WAIT_MS = 10 * 60_000;
-export const TASK_SCOPES = Object.freeze({ write: ['write:issue:jira', 'write:comment:jira', 'write:comment.property:jira', 'write:attachment:jira', 'read:issue:jira'], readForVerification: ['read:issue-meta:jira', 'read:issue-security-level:jira', 'read:issue.vote:jira', 'read:issue.changelog:jira', 'read:avatar:jira', 'read:status:jira', 'read:user:jira', 'read:field-configuration:jira', 'read:issue-details:jira', 'read:field.default-value:jira', 'read:field.option:jira', 'read:field:jira', 'read:group:jira'], rejectedClassic: ['write:jira-work'] });
+export const TASK_SCOPES = Object.freeze(platformWrites.createTask.scopes);
 export const TASK_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Object.freeze({ ft_writeCreateTaskPropose_v1: 'NEW_PAID_WORK', ft_writeCreateTaskApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_writeCreateTaskExecute_v1: 'NEW_PAID_WORK', ft_writeCreateTaskReconcile_v1: 'CONTINUE_AUTHORISED_WORK', ft_writeCreateTaskCancel_v1: 'FREE_FLOOR', ft_writeCreateTaskGet_v1: 'EVIDENCE_ACCESS' });
-export const TASK_DISCLOSURE = Object.freeze({
-  actor: 'The issue is created as the approving administrator (their own Jira permissions apply: Browse and Create issues in the target project). The app never creates issues as itself and never from a scheduled or queued entry.',
-  atlassianRecords: 'Jira shows the issue with the approving administrator as reporter and records its creation in the issue history. Whether Jira administration audit logs list issue creation is UNVERIFIED. Atlassian also keeps platform request and app invocation logs that FirstTry cannot see. Project automation rules and notifications fire as for any new issue and are NOT controlled by FirstTry.',
-  firstTryRecords: 'FirstTry records a tamper-evident audit event at proposal, approval, execution start and end; person references are per-installation pseudonyms. The issue text you approve is stored in the change record (bounded, identifier-shaped text replaced).',
-  notProof: 'A created task is not evidence that the finding is resolved. Resolution still needs fresh read evidence.',
-  rollback: 'Compensation only: a person closes or deletes the issue in Jira. FirstTry never edits, transitions or deletes issues.',
-} as const);
+export const TASK_DISCLOSURE = platformWrites.createTask.disclosure;
 
 export type TaskState = 'PLANNED' | 'APPROVED' | 'EXECUTING' | 'PAUSED' | 'UNKNOWN_OUTCOME' | 'COMPLETED' | 'FAILED' | 'STALE' | 'EXPIRED' | 'CANCELLED';
 export interface TaskSpec { readonly projectKey: string; readonly issueTypeId: string; readonly summary: string; readonly description: string; readonly labels: readonly string[]; readonly findingRef: string }
@@ -71,7 +66,7 @@ async function audit(deps: TaskDeps, ctx: WriteContext, kind: string, outcome: A
   const bad = validateAuditInput(input); if (bad) return refuse('AUDIT_INVALID', { detail: bad });
   try { await deps.audit.append(input); return null; } catch (e) { void e; return cls === 'MANDATORY' ? refuse('AUDIT_UNAVAILABLE') : null; }
 }
-const portRefusal = (o: Exclude<PortOutcome<unknown>, { status: 'OK' }>): TaskRefusal => (o.status === 'RATE_LIMITED' ? refuse('RATE_LIMITED', { retryAfterSec: clampPause(o.retryAfterSec) }) : o.status === 'FORBIDDEN' ? refuse('JIRA_FORBIDDEN') : o.status === 'NOT_FOUND' ? refuse('TARGET_NOT_FOUND') : refuse('JIRA_READ_FAILED'));
+const portRefusal = (o: Exclude<PortOutcome<unknown>, { status: 'OK' }>): TaskRefusal => (o.status === 'RATE_LIMITED' ? refuse('RATE_LIMITED', { retryAfterSec: clampPause(o.retryAfterSec) }) : o.status === 'FORBIDDEN' ? refuse(platformWrites.refusal.forbidden) : o.status === 'NOT_FOUND' ? refuse('TARGET_NOT_FOUND') : refuse(platformWrites.refusal.readFailed));
 
 export interface TaskView { readonly changeId: string; readonly state: TaskState; readonly reason: string | null; readonly planHash: string; readonly request: TaskSpec & { readonly marker: string }; readonly createdKey: string | null; readonly scopes: typeof TASK_SCOPES; readonly disclosure: typeof TASK_DISCLOSURE; readonly mode: 'DRY_RUN_DEFAULT'; readonly separationOfDuties: 'APPROVER_MUST_DIFFER_FROM_PROPOSER'; readonly blastRadius: { readonly tasks: 1; readonly capPerDay: number }; readonly resumeAfterMs: number | null; readonly rollback: string }
 const viewOf = (r: TaskRecord): TaskView => ({ changeId: r.changeId, state: r.state, reason: r.reason, planHash: r.planHash, request: { ...r.plan.spec, marker: r.plan.marker }, createdKey: r.createdKey, scopes: TASK_SCOPES, disclosure: TASK_DISCLOSURE, mode: 'DRY_RUN_DEFAULT', separationOfDuties: 'APPROVER_MUST_DIFFER_FROM_PROPOSER', blastRadius: { tasks: 1, capPerDay: MAX_TASKS_PER_DAY }, resumeAfterMs: r.resumeAfterMs, rollback: TASK_DISCLOSURE.rollback });
@@ -155,7 +150,7 @@ export async function executeTask(deps: TaskDeps, ctx: WriteContext, input: Task
     if (!writeFlagEnabled(deps.env(), WRITE_FLAG_CREATE_TASK) || !(await deps.killSwitchAllows())) return await end('FAILED', 'KILL_SWITCH');
     const w = await deps.port.createIssue(r.plan.spec, r.plan.marker);
     if (w.status === 'RATE_LIMITED') return await end('PAUSED', 'RATE_LIMITED', { resumeAfterMs: deps.nowMs() + clampPause(w.retryAfterSec) * 1000 });
-    if (w.status === 'FORBIDDEN') return await end('FAILED', 'JIRA_FORBIDDEN'); if (w.status === 'NOT_FOUND' || w.status === 'CONFLICT') return await end('FAILED', 'JIRA_REJECTED');
+    if (w.status === 'FORBIDDEN') return await end('FAILED', platformWrites.refusal.forbidden); if (w.status === 'NOT_FOUND' || w.status === 'CONFLICT') return await end('FAILED', platformWrites.refusal.rejected);
     if (w.status === 'ERROR') return await end('UNKNOWN_OUTCOME', 'OUTCOME_UNKNOWN');   // may have been created: never retried automatically
     const back = await deps.port.readIssue(w.value.key);   // verification: the issue exists with the marker, the project and the approved summary
     if (back.status !== 'OK') return await end('UNKNOWN_OUTCOME', 'VERIFY_READ_FAILED', { createdKey: w.value.key });
@@ -175,7 +170,7 @@ export async function reconcileTask(deps: TaskDeps, ctx: WriteContext, input: { 
   if (f.value.length > 1) return save({ ...r, state: 'FAILED', reason: 'DUPLICATE_MARKERS', leaseUntilMs: null }, 'WRITE_CREATE_TASK_RECONCILED', 'FAILED', 'DUPLICATE_MARKERS');
   const key = f.value[0] ?? r.createdKey;
   if (key) { const back = await deps.port.readIssue(key); if (back.status !== 'OK') return portRefusal(back); if (!back.value || !back.value.labels.includes(r.plan.marker) || back.value.projectKey !== r.plan.spec.projectKey) return refuse('ISSUE_DOES_NOT_MATCH'); return save({ ...r, state: 'COMPLETED', reason: 'ADOPTED_AFTER_RECONCILE', createdKey: key, leaseUntilMs: null }, 'WRITE_CREATE_TASK_RECONCILED', 'ALLOWED', 'ADOPTED'); }
-  if (!input.declareNoneExists) return refuse('NOT_FOUND_YET', { detail: 'Jira search can lag behind a write; wait and try again, or declare that none exists after the wait.' });
+  if (!input.declareNoneExists) return refuse('NOT_FOUND_YET', { detail: platformWrites.createTask.searchLagDetail });
   if (r.attemptedAtMs === null || now - r.attemptedAtMs < UNKNOWN_WAIT_MS) return refuse('WAIT_BEFORE_DECLARING', { retryAfterSec: Math.ceil(((r.attemptedAtMs ?? now) + UNKNOWN_WAIT_MS - now) / 1000) });
   return save({ ...r, state: 'APPROVED', reason: 'NONE_FOUND_AFTER_WAIT', leaseUntilMs: null, createdKey: null }, 'WRITE_CREATE_TASK_RECONCILED', 'ALLOWED', 'REOPENED');
 }
