@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "5065942e2262a712c12395a816077efaab960a97",
+  "asOfSha": "82afcb724cf410fc6d02eb0b082404d4f1fbb6e3",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -700,15 +700,15 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 8,
+        "CUSTOMER_FACING": 7,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
-        "PRIVILEGED_ADMIN": 7
+        "PRIVILEGED_ADMIN": 5
       },
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 14
+        "WORKFLOW_PENDING": 11
       }
     }
   },
