@@ -74,18 +74,6 @@
    "reason": "probe-key cleanup only; the probe verdict above is already computed from the read-back and a leftover nonce key is harmless"
   },
   {
-   "file": "src/infra/enterprise/attestationService.ts",
-   "reason": "an unreadable chain is recorded as ANCHOR_UNVERIFIABLE, never as verified"
-  },
-  {
-   "file": "src/infra/enterprise/attestationService.ts",
-   "reason": "an unreadable policy is reported as changed"
-  },
-  {
-   "file": "src/infra/enterprise/attestationService.ts",
-   "reason": "unreadable evidence is reported as not readable"
-  },
-  {
    "file": "src/infra/enterprise/changesService.ts",
    "reason": "an unreadable or expired run is reported by every caller as BASELINE_NOT_READABLE or RUN_NOT_READABLE and is never compared"
   },

@@ -202,12 +202,6 @@
     "catch_empty": 1
    }
   },
-  "src/infra/enterprise/attestationService.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 2
-   }
-  },
   "src/infra/enterprise/attributionMigrationService.ts": {
    "reachable": true,
    "findings": {

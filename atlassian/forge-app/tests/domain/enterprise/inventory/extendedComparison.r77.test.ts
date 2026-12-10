@@ -33,8 +33,8 @@ describe('extended configuration comparison (pure)', () => {
     }
     expect(ds(one(null, good)).reason).toBe('NO_PREVIOUS_CAPTURE'); expect(ds(one(good, null)).reason).toBe('NO_CURRENT_CAPTURE'); expect(ds(one(null, null)).reason).toBe('NEVER_COLLECTED');
     expect(one(null, null).status).toBe('NO_DATA');
-    const empties = cap([], 'NOT_PERMITTED'); const txt = JSON.stringify(comparisonDisplay(one(good, empties)));
-    expect(txt).toMatch(/not a statement that nothing changed/); expect(comparisonDisplay(one(good, empties)).sections[0].rows[0].state).toBe('NOT_AVAILABLE');
+    const empties = cap([], 'NOT_PERMITTED'); const txt = JSON.stringify(comparisonDisplay(one(good, empties), null));
+    expect(txt).toMatch(/not a statement that nothing changed/); expect(comparisonDisplay(one(good, empties), null).sections[0].rows[0].state).toBe('NOT_AVAILABLE');
   });
   it('an unreadable dataset beside a compared one does not turn the overall status into a clean result about the whole site', () => {
     const r = compareExtendedCaptures({ workflows: { before: cap([w('1', 'A')]), after: cap([w('1', 'A')]) }, screens: { before: cap([w('1', 'S')]), after: cap([], 'NOT_PERMITTED') } }, ['workflows', 'screens']);
@@ -59,7 +59,7 @@ describe('extended configuration comparison (pure)', () => {
     expect(ds(one(cap([null as never]), cap([]))).reason).toBe('ITEMS_MALFORMED');
     const evil = { i: '7', n: 'ann@example.com', a: 1, b: null, c: 'x\u0000y', accountId: '5b10ac8d82e05b22cc7d4ef5', displayName: 'Ada Lovelace' };
     const r = one(cap([]), cap([evil, { ...w('8', `Name\u0007${'z'.repeat(300)}`) }]));
-    const text = JSON.stringify(r) + JSON.stringify(comparisonDisplay(r));
+    const text = JSON.stringify(r) + JSON.stringify(comparisonDisplay(r, null));
     expect(text).not.toMatch(/ann@example|5b10ac8d|Ada|accountId|displayName|\\u0000|\\u0007/);
     expect(ds(r).entries.find((e) => e.id === '7')!.name).toBeNull(); expect((ds(r).entries.find((e) => e.id === '8')!.name ?? '').length).toBeLessThanOrEqual(120);
   });

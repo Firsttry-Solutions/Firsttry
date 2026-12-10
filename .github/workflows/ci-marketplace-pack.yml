@@ -34,9 +34,10 @@ jobs:
 
       - name: Install ripgrep (required by repository gates)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ripgrep
-          rg --version
+          set -euo pipefail
+          # Pinned, SHA-256-verified, fail-closed (see docs/ops/06_ci_and_artifacts.md); no apt dependency.
+          bash scripts/ci/provision_ripgrep.sh
+          # PATH for later steps is exported via GITHUB_PATH by the script (a child process cannot change this shell's PATH); the script already ran the installed rg --version.
 
       - uses: actions/setup-node@v4
         with:
