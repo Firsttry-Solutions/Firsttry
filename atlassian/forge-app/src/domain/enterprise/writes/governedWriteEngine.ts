@@ -94,7 +94,7 @@ const MAX_LABEL = 120;
 const REF = /^[A-Za-z0-9:_.\-/]{1,120}$/;
 export const refuse = (code: string, extra: Partial<Refusal> = {}): Refusal => ({ ok: false, code, ...extra });
 export const personDataIn = (v: unknown): boolean => containsDirectIdentifier(canonicalJson(v));
-export const safeLabel = (raw: unknown): string => { const t = String(raw ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, MAX_LABEL); return containsDirectIdentifier(t) ? '[REDACTED]' : t; };
+export const safeLabel = (raw: unknown): string => { const t = Array.from(String(raw ?? ''), (ch) => { const c = ch.charCodeAt(0); return c <= 0x1f || c === 0x7f ? ' ' : ch; }).join('').trim().slice(0, MAX_LABEL); return containsDirectIdentifier(t) ? '[REDACTED]' : t; };
 const digestOf = (v: unknown): string => sha256Hex(canonicalJson(v)).slice(0, 32);
 const labelDigestOf = (scope: string, raw: string): string => sha256Hex(`ft-write-label:v1:${scope}\n${raw}`).slice(0, 32);
 const dayKeyOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);

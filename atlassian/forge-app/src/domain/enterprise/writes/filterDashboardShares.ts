@@ -29,7 +29,7 @@ export const SHARE_EFFECTS: readonly Effect[] = Object.freeze([
   { code: 'DEPENDENTS', status: 'UNKNOWN', source: null, text: 'Which boards, dashboards, subscriptions and automation rules depend on the share is not read; their behaviour may change.' },
   { code: 'NOT_A_BACKUP', status: 'VERIFIED', source: null, text: 'FirstTry holds no copy of the filter or dashboard. The inverse is the exact share recorded in the plan, run as a new governed plan.' },
 ] as const);
-const ID = /^[0-9]{1,10}$/; const PARAM = /^[A-Za-z0-9 _.:\-]{1,100}$/; const OWNER_KEYS = ['owner', 'ownerAccountId', 'accountId', 'newOwner'];
+const ID = /^[0-9]{1,10}$/; const PARAM = /^[A-Za-z0-9 _.:-]{1,100}$/; const OWNER_KEYS = ['owner', 'ownerAccountId', 'accountId', 'newOwner'];
 export function normaliseShareItem(raw: unknown): { ok: true; item: TargetItem } | { ok: false; code: string } {
   if (!isPlainObject(raw)) return { ok: false, code: 'ITEM_INVALID' };
   if (raw.op === 'CHANGE_OWNER' || Object.keys(raw).some((k) => OWNER_KEYS.includes(k))) return { ok: false, code: 'OWNER_CHANGE_BLOCKED' };

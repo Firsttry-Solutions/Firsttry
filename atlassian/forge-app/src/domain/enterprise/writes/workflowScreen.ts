@@ -35,7 +35,7 @@ export function normaliseWorkflowItem(raw: unknown): { ok: true; item: TargetIte
   if (raw.kind === 'SCREEN_CREATE') {
     if (!hasOnlyKeys(raw, ['kind', 'name', 'description'])) return { ok: false, code: 'ITEM_INVALID' };
     if (typeof raw.name !== 'string' || !NAME.test(raw.name)) return { ok: false, code: 'SCREEN_NAME_INVALID' };
-    const description = raw.description === undefined ? '' : raw.description; if (typeof description !== 'string' || description.length > 200 || /[\u0000-\u001f]/.test(description)) return { ok: false, code: 'DESCRIPTION_INVALID' };
+    const description = raw.description === undefined ? '' : raw.description; if (typeof description !== 'string' || description.length > 200 || Array.from(description).some((ch) => ch.charCodeAt(0) <= 0x1f)) return { ok: false, code: 'DESCRIPTION_INVALID' };
     const change: Json = { kind: 'SCREEN_CREATE', name: raw.name, description }; return { ok: true, item: { ref: `screens:site:${raw.name.replace(/ /g, '_')}`, change, label: raw.name } };
   }
   if (raw.kind === 'WORKFLOW_SCHEME_MAPPING') {
