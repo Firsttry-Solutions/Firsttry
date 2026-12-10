@@ -8,6 +8,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync, writeFileSync, appendFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import YAML from 'yaml';
 
 const APP = join(__dirname, '..', '..');
 const R = await import(join(APP, 'tools/release/release_consistency_check.mjs'));
@@ -123,4 +124,30 @@ describe('negative controls: stale integrity artifacts are rejected by name', ()
     const bad = await check(d, ['prefreeze_c1']);
     expect(bad.ok).toBe(false); expect(bad.results[0].detail).toMatch(/docs\/trust/); expect(bad.results[0].detail).toMatch(/regenerate_trust_facts\.sh/);
   }, 240000);
+});
+
+describe('exact-SHA CI for release candidates', () => {
+
+  const wf = (n) => YAML.parse(readFileSync(join(APP, '../../.github/workflows', n), 'utf8'));
+  it('ci-core-candidate.yml runs on push to release/candidate-* and prep/candidate* with NO path filter and calls the unchanged ci-core.yml', () => {
+    const w = wf('ci-core-candidate.yml');
+    expect(w.on.push.branches).toEqual(expect.arrayContaining(['release/candidate-*', 'prep/candidate*']));
+    expect(w.on.push.paths).toBeUndefined(); expect(w.on.push['paths-ignore']).toBeUndefined();
+    expect(w.jobs.core.uses).toBe('./.github/workflows/ci-core.yml');
+    expect(JSON.stringify(w)).not.toMatch(/continue-on-error|if:/); // nothing skippable or soft-failing in the wrapper
+  });
+  it('ci-core.yml stays reusable (workflow_call) and keeps its own filters and every gate (no bypass)', () => {
+    const w = wf('ci-core.yml');
+    expect('workflow_call' in w.on).toBe(true); expect(w.on.push.paths).toContain('atlassian/forge-app/**');
+    const steps = JSON.stringify(w.jobs['forge-app-tests'].steps); for (const g of ['prove_clean_install.sh', 'npm test', 'type-check', 'verify_ui_naming_contract', 'run_stability_5x']) expect(steps).toContain(g);
+  });
+  it('marketplace-readiness.yml push has no path filter and covers prep/candidate* and release/*', () => {
+    const w = wf('marketplace-readiness.yml'); expect(w.on.push.paths).toBeUndefined(); expect(w.on.push.branches).toEqual(expect.arrayContaining(['release/*', 'prep/candidate*']));
+  });
+  it('prefreeze c9 executes the baseline-drift and Pages source gates: stale lock baseline FAILS prefreeze', () => {
+    const m = R.materialize({ repo: APP, nodeModules: true }); dirs.push(m.dir);
+    writeFileSync(join(m.dir, A, 'docs/evidence/baselines/package-lock.json.sha256'), '0'.repeat(64) + '  package-lock.json\n');
+    let out = ''; try { execFileSync('node', ['tools/release/prefreeze_check.mjs', '--only', 'c9'], { cwd: join(m.dir, A), encoding: 'utf8', stdio: 'pipe' }); } catch (e) { out = String(e.stdout); }
+    expect(out).toMatch(/FAIL\s+c9_baselines_and_pages/); expect(out).toContain('package-lock.json.sha256');
+  }, 60000);
 });

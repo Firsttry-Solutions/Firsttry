@@ -2,7 +2,7 @@
 /**
  * prefreeze_check.mjs: ONE cheap, offline, fail-closed gate to run BEFORE any expensive acceptance/staging run (target < 2 min, no network).
  * Catches the failures that keep recurring: stale generated docs/trust inventories, stale traceability matrix, manifest/fingerprint/scope drift, licence build config vs manifest,
- * candidate-binding inconsistency, the cheap Marketplace Pack steps CI runs, and superseded candidate SHAs left in live surfaces.
+ * candidate-binding inconsistency, stale integrity baselines (lock, manifest) and the Pages source gates (c9), the cheap Marketplace Pack steps CI runs, and superseded candidate SHAs left in live surfaces.
  * Usage: node tools/release/prefreeze_check.mjs [--only c1,c2] [--superseded sha8,sha8] [--json]
  * Exit 0 only when every check PASSes; a check that cannot run (missing tool/module) is a FAIL, never a skip.
  * Side effects: regenerates docs/trust (as CI does) and gitignored build artifacts; it never commits and leaves regenerated files in place so a FAIL can be committed.
@@ -58,6 +58,15 @@ export function scanWording(cfg, cwd = APP, root = join(cwd, '..', '..')) {
     lines.forEach((l, i) => { if (pats.some((p) => p.test(l))) hits.push(`${f}:${i + 1}: ${l.trim().slice(0, 80)}`); });
   }
   return hits;
+}
+
+/** Reuses the release consistency gate's own checks (same code CI-mirroring commands) instead of duplicating them. */
+async function viaConsistency(ids) {
+  const { CHECKS } = await import('./release_consistency_check.mjs');
+  const root = join(APP, '..', '..');
+  const out = [];
+  for (const id of ids) { const c = CHECKS.find((x) => x.id === id); if (!c) throw new Error(`release consistency check ${id} missing`); out.push(await c.run(root)); }
+  return out.join('; ');
 }
 
 const checks = {
@@ -161,6 +170,8 @@ const checks = {
     if (hits.length) throw new Error(`internal candidate names in customer-facing content (${hits.length}); reword, or move the record under an excluded path / add a '${cfg.headerMarker}' header:\n${hits.slice(0, 15).join('\n')}`);
     return `no internal candidate names in ${cfg.scanRoots.join(', ')} (allowlist: ${cfg.excludePathRegex})`;
   },
+  // c9: what the Validate Pages Publication workflow runs and prefreeze used to skip: enterprise_docs_gate step 10 baseline drift (lock + manifest) and tools/pages_source_gates.sh (incl. build_pages.sh --check).
+  async c9_baselines_and_pages() { return viaConsistency(['lock_baseline', 'manifest_baseline', 'lock_sync', 'pages_source_gates']); },
 };
 
 async function main() {

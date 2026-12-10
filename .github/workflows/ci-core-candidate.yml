@@ -1,0 +1,23 @@
+name: CI Core - Release Candidate (exact SHA)
+
+# Why this exists: ci-core.yml's push trigger has a path filter that excludes atlassian/forge-app/docs/**, and a GitHub push filter cannot
+# be "paths for most branches, none for candidate branches" inside one workflow. A candidate whose last commit only touches docs or a
+# baseline (for example a baseline refresh) therefore got no Core run on push. This wrapper runs the unchanged ci-core.yml (reusable call:
+# same steps, same gates, nothing weakened or skipped) on every push to a candidate branch, whatever the final commit changed.
+# Candidate branches: release/candidate-* (one path segment) and prep/candidate*. No path filter on purpose.
+on:
+  push:
+    branches:
+      - release/candidate-*
+      - prep/candidate*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-core-candidate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  core:
+    uses: ./.github/workflows/ci-core.yml
