@@ -64,7 +64,7 @@ audit_artifacts/repo_audit/_raw/
   ├── tests_list.txt            (603 test files found)
   ├── pytest_first_fail.txt     (test run failure snapshot)
   ├── rg_env_usage.txt          (1,386 env var usages)
-  ├── rg_secrets.txt            (19,948 secret keyword refs)
+  ├── rg_secrets.txt            (REMOVED r77 seccleanup)
   ├── config_files.txt          (5 config files)
   ├── dep_files.txt             (10 dependency manifests)
   ├── dep_manifest.txt          (sample dependency content)
