@@ -36,13 +36,13 @@ describe('compare parsing', () => {
 describe('realised change (XP09)', () => {
   it('two COMPLETE reconciling collections: observed delta without any figure when no price is entered', () => {
     const r = buildRealisedSavings([A, B], cmp, null, false);
-    expect(r.state).toBe('MEASURED'); expect(r.delta).toEqual({ activeAtlassian: -7, active: -7, inactiveState: 7, total: 0 }); expect(r.reduction).toBe(7);
+    expect(r.state).toBe('MEASURED'); expect(r.delta).toEqual({ activePrimary: -7, active: -7, inactiveState: 7, total: 0 }); expect(r.reduction).toBe(7);
     expect(r.figure).toBeNull(); expect(r.figureReason).toBe('PRICE_NOT_ENTERED'); expect(JSON.stringify(r)).not.toMatch(/\bEUR\b|\bUSD\b/);
   });
   it('a price without the stated seat assumption gives no figure; price plus assumption gives exact reduction x price labelled unverified', () => {
     const no = buildRealisedSavings([A, B], cmp, EUR, false); expect(no.figure).toBeNull(); expect(no.figureReason).toBe('SEAT_ASSUMPTION_NOT_STATED');
     const yes = buildRealisedSavings([A, B], cmp, EUR, true);
-    expect(yes.figure).toMatchObject({ amount: '73.50', currency: 'EUR', period: 'MONTH', label: REALISED_LABEL }); expect(yes.figure!.basis).toMatch(/7 fewer active Atlassian-type account/); expect(yes.figure!.basis).toMatch(/your stated assumption/);
+    expect(yes.figure).toMatchObject({ amount: '73.50', currency: 'EUR', period: 'MONTH', label: REALISED_LABEL }); expect(yes.figure!.basis).toMatch(/7 fewer active primary-type account/); expect(yes.figure!.basis).toMatch(/your stated assumption/);
   });
   it('the series order does not matter; the first/second ids decide before/after', () => {
     expect(buildRealisedSavings([B, A], cmp, EUR, true).figure!.amount).toBe('73.50');
@@ -50,7 +50,7 @@ describe('realised change (XP09)', () => {
   it('an increase is stated and never a negative or invented saving: figure 0.00', () => {
     const up = pt('run-after--0003', '2026-12-02T00:00:00.000Z', mk(50, 45));
     const r = buildRealisedSavings([A, up], { beforeRunId: A.runId, afterRunId: up.runId }, EUR, true);
-    expect(r.state).toBe('MEASURED'); expect(r.delta!.activeAtlassian).toBe(5); expect(r.reduction).toBe(0); expect(r.figure!.amount).toBe('0.00'); expect(r.figure!.basis).toMatch(/ROSE by 5/); expect(JSON.stringify(r)).not.toMatch(/-\d+\.\d\d/);
+    expect(r.state).toBe('MEASURED'); expect(r.delta!.activePrimary).toBe(5); expect(r.reduction).toBe(0); expect(r.figure!.amount).toBe('0.00'); expect(r.figure!.basis).toMatch(/ROSE by 5/); expect(JSON.stringify(r)).not.toMatch(/-\d+\.\d\d/);
   });
   it('no change at all is 0 and 0.00, not UNKNOWN', () => {
     const same = pt('run-after--0004', '2026-12-02T00:00:00.000Z', mk(50, 40)); const r = buildRealisedSavings([A, same], { beforeRunId: A.runId, afterRunId: same.runId }, EUR, true);
@@ -86,7 +86,7 @@ describe('realised change (XP09)', () => {
   it('inactive is never called unused: no figure or wording ties the change to non-use or promises a saving', () => {
     const r = buildRealisedSavings([A, B], cmp, EUR, true); const t = JSON.stringify(r);
     expect(t).not.toMatch(/\b(you (will|can) save|guaranteed|saves you)\b/i); expect(t).not.toMatch(/inactive[^.]{0,40}(equals?|means|=) unused/i); expect(t).toMatch(/not a count of billed seats/); expect(t).toMatch(/does not know why/);
-    expect(r.limits.join(' ')).toMatch(/says nothing about whether the person used Jira/);
+    expect(r.limits.join(' ')).toMatch(/says nothing about whether the person used the platform/);
   });
 });
 

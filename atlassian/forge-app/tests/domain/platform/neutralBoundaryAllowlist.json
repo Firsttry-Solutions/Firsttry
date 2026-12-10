@@ -1,5 +1,5 @@
 {
- "comment": "WS6 ratchet: existing src/domain files (outside platform/adapters) that still carry platform vocabulary in code (comments excluded). This list may only SHRINK: remove an entry when its file is neutralised; never add one. Generated 2026-12-10 at base 4b1231ed; re-baselined at merge of lineage-int 5065942e, which had added finance/realisedSavings.ts concurrently (listed, not refactored here).",
+ "comment": "WS6 ratchet: existing src/domain files (outside platform/adapters) that still carry platform vocabulary in code (comments excluded). This list may only SHRINK: remove an entry when its file is neutralised; never add one. Generated 2026-12-10 at base 4b1231ed; re-baselined at merge of lineage-int 5065942e, which had added finance/realisedSavings.ts concurrently; that file was then neutralised (R77 waiver review) and removed again.",
  "files": [
   "src/domain/enterprise/access/accessIntelligence.ts",
   "src/domain/enterprise/access/attribution.ts",
@@ -36,7 +36,6 @@
   "src/domain/enterprise/exceptions/exceptionsView.ts",
   "src/domain/enterprise/exportScope.ts",
   "src/domain/enterprise/finance/licenceReview.ts",
-  "src/domain/enterprise/finance/realisedSavings.ts",
   "src/domain/enterprise/freeText.ts",
   "src/domain/enterprise/grantAnalysis.ts",
   "src/domain/enterprise/identityConsent.ts",

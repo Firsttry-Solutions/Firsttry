@@ -10,20 +10,20 @@
  * An increase is never turned into a negative saving: the figure is 0.00 and the increase is stated.
  */
 import type { AccountCounts, RunPoint } from '../access/utilisation';
-import { reconcile } from '../access/utilisation';
+import { reconcile, PRIMARY_ACCOUNT_TYPE } from '../access/utilisation';
 
 export const REALISED_LABEL = 'OBSERVED CHANGE, OWNER-PRICED, UNVERIFIED';
 export const MAX_REALISED_COUNT = 10_000_000;          // same guard as the review: a larger count is UNKNOWN, never multiplied
 export const REALISED_CLASSES = Object.freeze({
-  OBSERVED_DELTA: 'Difference between two stored account counts FirstTry read from Jira. Never a price, never a saving.',
-  OWNER_PRICED_DELTA_UNVERIFIED: 'That difference multiplied by the price and the seat assumption the administrator typed for this request. Not a verified saving, not a quote, not an Atlassian billing figure.',
+  OBSERVED_DELTA: 'Difference between two stored account counts FirstTry read from the platform. Never a price, never a saving.',
+  OWNER_PRICED_DELTA_UNVERIFIED: 'That difference multiplied by the price and the seat assumption the administrator typed for this request. Not a verified saving, not a quote, not a figure from the platform vendor billing.',
 } as const);
 export const REALISED_LIMITS: readonly string[] = Object.freeze([
-  'The measure is the change in ACTIVE Atlassian-type accounts as Jira reports them in the two stored collections. It is not a count of billed seats.',
+  'The measure is the change in ACTIVE primary-type accounts (the own account type of the platform; customer and app accounts are not counted) as the platform reports them in the two stored collections. It is not a count of billed seats.',
   'Accounts that joined between the two collections offset accounts that left; only the net change is visible.',
   'FirstTry does not know why the count changed and does not attribute it to any action by you, by FirstTry or by anyone else.',
-  'Last activity is not read: an account being active or inactive says nothing about whether the person used Jira.',
-  'The figure is not compared with Atlassian billing, discounts, tier steps or contract terms.',
+  'Last activity is not read: an account being active or inactive says nothing about whether the person used the platform.',
+  'The figure is not compared with the platform vendor billing, discounts, tier steps or contract terms.',
 ]);
 const RUN_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
@@ -41,7 +41,7 @@ export function parseCompare(c: unknown): CompareParse {
 
 export interface RealisedPrice { readonly amountMinor: number; readonly currency: string; readonly period: 'MONTH' | 'YEAR' }
 export interface RealisedSide { readonly runId: string; readonly found: boolean; readonly collectedAtUtc: string | null; readonly coverage: 'COMPLETE' | 'PARTIAL' | 'UNKNOWN' | 'NOT_FOUND'; readonly reconciles: boolean | null; readonly counts: AccountCounts | null }
-export interface RealisedDelta { readonly activeAtlassian: number; readonly active: number; readonly inactiveState: number; readonly total: number }
+export interface RealisedDelta { readonly activePrimary: number; readonly active: number; readonly inactiveState: number; readonly total: number }
 export interface RealisedFigure { readonly amount: string; readonly currency: string; readonly period: 'MONTH' | 'YEAR'; readonly label: typeof REALISED_LABEL; readonly basis: string }
 export interface RealisedSavings {
   readonly state: 'MEASURED' | 'UNKNOWN'
@@ -61,7 +61,7 @@ export interface RealisedSavings {
 }
 
 const fmt = (m: bigint): string => `${m / 100n}.${String(m % 100n).padStart(2, '0')}`;
-const sane = (c: AccountCounts): boolean => [c.total, c.active, c.inactive, c.activeByType.atlassian, c.byType.atlassian].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= MAX_REALISED_COUNT);
+const sane = (c: AccountCounts): boolean => [c.total, c.active, c.inactive, c.activeByType[PRIMARY_ACCOUNT_TYPE], c.byType[PRIMARY_ACCOUNT_TYPE]].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= MAX_REALISED_COUNT);
 function side(runId: string, series: readonly RunPoint[]): RealisedSide {
   const p = series.find((x) => x.runId === runId);
   if (!p) return { runId, found: false, collectedAtUtc: null, coverage: 'NOT_FOUND', reconciles: null, counts: null };
@@ -85,12 +85,12 @@ export function buildRealisedSavings(series: readonly RunPoint[], compare: Compa
   const base = { before, after, assumedActiveHoldSeats: assumeActiveHoldSeats, classes: REALISED_CLASSES, limits: REALISED_LIMITS };
   if (!usable) return { ...base, state: 'UNKNOWN', delta: null, reduction: null, unknownReasons: reasons, figure: null, figureReason: 'CHANGE_UNKNOWN' };
   const b = before.counts!, a = after.counts!;
-  const delta: RealisedDelta = { activeAtlassian: a.activeByType.atlassian - b.activeByType.atlassian, active: a.active - b.active, inactiveState: a.inactive - b.inactive, total: a.total - b.total };
-  const reduction = Math.max(0, -delta.activeAtlassian);
+  const delta: RealisedDelta = { activePrimary: a.activeByType[PRIMARY_ACCOUNT_TYPE] - b.activeByType[PRIMARY_ACCOUNT_TYPE], active: a.active - b.active, inactiveState: a.inactive - b.inactive, total: a.total - b.total };
+  const reduction = Math.max(0, -delta.activePrimary);
   let figure: RealisedFigure | null = null, figureReason: string | null = null;
   if (price === null) figureReason = 'PRICE_NOT_ENTERED';
   else if (!assumeActiveHoldSeats) figureReason = 'SEAT_ASSUMPTION_NOT_STATED';
   else figure = { amount: fmt(BigInt(reduction) * BigInt(price.amountMinor)), currency: price.currency, period: price.period, label: REALISED_LABEL,
-    basis: `${reduction} fewer active Atlassian-type account(s) x the price you entered, on your stated assumption that each such account holds one billed seat.${delta.activeAtlassian > 0 ? ` Active Atlassian-type accounts ROSE by ${delta.activeAtlassian}, so no reduction is shown.` : ''}` };
+    basis: `${reduction} fewer active primary-type account(s) x the price you entered, on your stated assumption that each such account holds one billed seat.${delta.activePrimary > 0 ? ` Active primary-type accounts ROSE by ${delta.activePrimary}, so no reduction is shown.` : ''}` };
   return { ...base, state: 'MEASURED', delta, reduction, unknownReasons: [], figure, figureReason };
 }
