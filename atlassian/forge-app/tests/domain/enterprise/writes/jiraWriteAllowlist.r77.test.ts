@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { JIRA_WRITE_ALLOWLIST, EXPLICITLY_REFUSED, checkRequest, allowlistedTransport, scopesFor, JiraWriteRefused, type JiraWriteRequest, type WriteCapabilityId } from '../../../../src/domain/enterprise/writes/jiraWriteAllowlist';
+import { JIRA_WRITE_ALLOWLIST, EXPLICITLY_REFUSED, checkRequest, allowlistedTransport, scopesFor, JiraWriteRefused, type JiraWriteRequest, type WriteCapabilityId } from '../../../../src/infra/enterprise/jiraWriteAllowlist';
 
 const APP = join(__dirname, '../../../..');
 const ALL: WriteCapabilityId[] = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9'];
@@ -85,7 +85,7 @@ describe('jira write allowlist (R77): one tested statement of what each capabili
     expect(j.scopeCoverage['delete:field:jira'].operations).toContain('DELETE /field/{id}');
   });
   it('static: the module is pure (no @forge, fetch, requestJira, process or fs)', () => {
-    const src = readFileSync(join(APP, 'src/domain/enterprise/writes/jiraWriteAllowlist.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const src = readFileSync(join(APP, 'src/infra/enterprise/jiraWriteAllowlist.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(src).not.toMatch(/@forge|\bfetch\s*\(|requestJira|\bimport\b|process\.|node:/);
   });
 });

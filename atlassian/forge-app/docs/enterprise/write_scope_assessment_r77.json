@@ -1,7 +1,7 @@
 {
   "schema": "firsttry.write_scope_assessment/1",
   "round": "R77",
-  "generatedBy": "hand-authored data plus the allowlist registry src/domain/enterprise/writes/jiraWriteAllowlist.ts; checked by tests/domain/enterprise/writes/jiraWriteAllowlist.r77.test.ts",
+  "generatedBy": "hand-authored data plus the allowlist registry src/infra/enterprise/jiraWriteAllowlist.ts; checked by tests/domain/enterprise/writes/jiraWriteAllowlist.r77.test.ts",
   "status": "ASSESSMENT_ONLY_NOT_ACTIVATED",
   "activation": false,
   "shippedManifestChanged": false,

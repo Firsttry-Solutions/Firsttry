@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
-import { scopesFor, type WriteCapabilityId } from '../../../src/domain/enterprise/writes/jiraWriteAllowlist';
+import { scopesFor, type WriteCapabilityId } from '../../../src/infra/enterprise/jiraWriteAllowlist';
 
 const APP = join(__dirname, '../../..'); const REPO = join(APP, '../..');
 const B = await import(join(APP, 'tools/release/candidate_binding.mjs'));
