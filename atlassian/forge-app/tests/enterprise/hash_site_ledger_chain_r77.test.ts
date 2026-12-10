@@ -39,6 +39,9 @@ describe('backbone ledger payload hash (flat payload: hv:2 text == legacy text)'
     // the stored (non-head) block verifies; blocks reachable only from the head are checked by verifyLedgerFull_v1
     const head = JSON.parse(store.get('ft:ledger:v1:new-site:head')!);
     expect(head.payloadHash).toBe(blk.payloadHash);
-    expect('payload' in head).toBe(false);   // head carries no payload (JSON drops the undefined)
+    // R77-CONV-12: this assertion pinned the DEFECT (v1 head stored without payload, so verification recomputed the hash of {}). Blocks are now
+    // blockSchemaVersion 2 and the head keeps the payload; the payload hash text is unchanged (asserted above). See tests/enterprise/conv12_ledger_chain_r77.test.ts.
+    expect(head.blockSchemaVersion).toBe(2);
+    expect(head.payload).toEqual(blk.payload);
   });
 });

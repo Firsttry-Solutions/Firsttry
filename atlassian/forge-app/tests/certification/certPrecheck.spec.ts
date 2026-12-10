@@ -11,6 +11,8 @@ vi.mock("../../src/enterprise/verifyAudit", () => ({
       lastWindowStatus: "OK_VERIFIED",
       lastFullVerifyAtUtc: "2025-01-15T10:00:00Z",
       lastWindowVerifyAtUtc: "2025-01-15T10:00:00Z",
+      // R77-CONV-12: OK_VERIFIED alone no longer authorises full strength; the evidence of a complete v2 chain is part of the stored result.
+      lastWindowEvidence: { guarantee: "FULL_V2", coverage: "COMPLETE", chainComplete: true, evidenceClass: "V2_COMPLETE_CHAIN", blocksVerified: 12 },
     }),
 }));
 
