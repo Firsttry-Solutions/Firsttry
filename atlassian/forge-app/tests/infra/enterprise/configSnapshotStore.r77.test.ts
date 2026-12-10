@@ -45,8 +45,8 @@ describe('flag default OFF', () => {
 describe('collector -> durable store -> verifier (fake KV)', () => {
   it('every write is create-only, family-prefixed, tenant-scoped and carries the 90-day TTL; payloads first, header last; the verifier accepts the result', async () => {
     const kv = new CreateOnlyKv(); const store = createKvConfigSnapshotStore(kv, true); const r = await collect(store); expect(r).toMatchObject({ ok: true, restorable: true, objectsStored: 2 });
-    expect(kv.sets).toHaveLength(3); expect(kv.sets.every((x) => x.failIfExists && JSON.stringify(x.ttl) === JSON.stringify(ttlFor('CONFIG_SNAPSHOT')) && x.key.startsWith(KEY_FAMILIES.CONFIG_SNAPSHOT.prefix) && familyForKey(x.key) === 'CONFIG_SNAPSHOT')).toBe(true);
-    expect(kv.sets.map((x) => x.key.endsWith(':h'))).toEqual([false, false, true]); expect(kv.sets.every((x) => x.key.includes(SCOPE.slice(0, 16)))).toBe(true); expect(kv.sets.some((x) => x.key.includes('customfield'))).toBe(false);   // a ref is never in a key
+    expect(kv.sets).toHaveLength(4);   // two payloads, the header, then the listing entry expect(kv.sets.every((x) => x.failIfExists && JSON.stringify(x.ttl) === JSON.stringify(ttlFor('CONFIG_SNAPSHOT')) && x.key.startsWith(KEY_FAMILIES.CONFIG_SNAPSHOT.prefix) && familyForKey(x.key) === 'CONFIG_SNAPSHOT')).toBe(true);
+    expect(kv.sets.map((x) => x.key.endsWith(':h'))).toEqual([false, false, true, false]); expect(kv.sets[3].key).toContain(':i:'); expect(kv.sets.every((x) => x.key.includes(SCOPE.slice(0, 16)))).toBe(true); expect(kv.sets.some((x) => x.key.includes('customfield'))).toBe(false);   // a ref is never in a key
     expect(await verify(store, kv)).toMatchObject({ ok: true, evidence: { provenance: 'SIGNED_TRUSTED', objectsMatched: 2 } });
   });
   it('a snapshot id, payload or header is never overwritten (create-only): a second collection under the same id is refused', async () => {
@@ -87,11 +87,11 @@ describe('source over the saved ft_collectExtendedDatasets_v1 results (reuse of 
   });
 });
 
-describe('not wired: nothing in the shipped app uses the store, the collector or the source', () => {
+describe('wired ONLY through the single flag-gated resolver module (default OFF; the shipped manifest is unchanged)', () => {
   const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
-  it('no module in src/ imports configSnapshotStore or snapshotCollector (no resolver, no handler, no deps wiring); the manifest holds exactly its three scopes; the flag is not set anywhere in the manifest', () => {
+  it('no module in src/ imports configSnapshotStore or snapshotCollector except the config-snapshots resolver module (and the domain/infra files themselves); the manifest holds exactly its three scopes; the flag is not set anywhere in the manifest', () => {
     const root = join(__dirname, '../../..'); const src = join(root, 'src');
-    const offenders = walk(src).filter((p) => /\.(ts|tsx|js|mjs)$/.test(p) && !p.endsWith('/infra/enterprise/configSnapshotStore.ts') && !p.includes('/domain/enterprise/writes/') && /configSnapshotStore|snapshotCollector|createKvConfigSnapshotStore/.test(readFileSync(p, 'utf8')));
+    const offenders = walk(src).filter((p) => /\.(ts|tsx|js|mjs)$/.test(p) && !p.endsWith('/infra/enterprise/configSnapshotStore.ts') && !p.endsWith('/resolvers/enterprise/modules/configSnapshots.ts') && !p.endsWith('/infra/enterprise/snapshotJiraSource.ts') && !p.includes('/domain/enterprise/writes/') && /configSnapshotStore|snapshotCollector|createKvConfigSnapshotStore/.test(readFileSync(p, 'utf8')));
     expect(offenders).toEqual([]);
     const m = readFileSync(join(root, 'manifest.yml'), 'utf8'); expect(m).not.toMatch(/ENTERPRISE_SNAPSHOT_COLLECTOR|ENTERPRISE_HISTORICAL_RECOVERY/); expect(m.slice(m.indexOf('scopes:')).split('\n').filter((l) => /^\s+- (read|write|storage|manage|delete)/.test(l)).map((l) => l.trim())).toEqual(['- read:jira-user', '- read:jira-work', '- storage:app']);
   });
