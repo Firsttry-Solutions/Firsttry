@@ -450,6 +450,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/auditEvent.ts`
 
+### src/domain/enterprise/auditEventPort.ts {#auditeventport-ts}
+
+**Path**: `src/domain/enterprise/auditEventPort.ts`
+
 ### src/domain/enterprise/auditRetention.ts {#auditretention-ts}
 
 **Path**: `src/domain/enterprise/auditRetention.ts`
@@ -585,6 +589,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/chainAnchor.ts {#chainanchor-ts}
 
 **Path**: `src/domain/enterprise/chainAnchor.ts`
+
+### src/domain/enterprise/changeAttribution.ts {#changeattribution-ts}
+
+**Path**: `src/domain/enterprise/changeAttribution.ts`
 
 ### src/domain/enterprise/changes/changesSinceReview.ts {#changessincereview-ts}
 
@@ -801,14 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/exceptionStatus.ts {#exceptionstatus-ts}
 
 **Path**: `src/domain/enterprise/exceptionStatus.ts`
-
-### src/domain/enterprise/exceptions/candidateLifecycle.ts {#candidatelifecycle-ts}
-
-**Path**: `src/domain/enterprise/exceptions/candidateLifecycle.ts`
-
-### src/domain/enterprise/exceptions/escalation.ts {#escalation-ts}
-
-**Path**: `src/domain/enterprise/exceptions/escalation.ts`
 
 
 ## Test Files
