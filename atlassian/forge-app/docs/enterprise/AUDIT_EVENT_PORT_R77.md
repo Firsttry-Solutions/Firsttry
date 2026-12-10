@@ -7,7 +7,7 @@ Why: RFC-160 (Atlassian, community.developer.atlassian.com, fetched 2026-12-09) 
 - `src/domain/enterprise/auditEventPort.ts` (domain, no `@forge`, no infra import): `AuditEventSource` port (`fetchPage` returns `PAGE | DENIED | RATE_LIMITED | FAILED`), `NeutralAuditEvent`, and the single collector `collectAuditEvents` that owns flag + scope gate, pseudonymisation (`deriveActor`), page cap (20 x 100), watermark advanced only after a COMPLETE read, 10-minute overlap, dedupe by event id, TTL storage (family AUDIT_RECORD, <= 365 days), cursor-loop guard, PARTIAL/UNKNOWN/NOT_PERMITTED states.
 - Adapter 1 `infra/enterprise/auditRecordSource.ts` (`jiraAuditRecordSource`): the dev/r77-scopes endpoint shape, offset paging. `collectAuditRecords` is unchanged for callers and now delegates to the port.
 - Adapter 2 `infra/enterprise/workspaceEventsSource.ts` (`workspaceEventsSource`): fixture-driven only; injected read port; refuses a continuation that leaves the workspace's events path.
-- Fixtures: `tests/support/r77/auditFixtures.ts` renders one canonical change list in both shapes. Contract tests: `tests/infra/enterprise/auditEventPort.r77.test.ts` (STRICT KV guard: only the AUDIT_RECORD family, TTL required, no delete/list).
+- Fixtures: `tests/support/r77/auditFixtures.mts` renders one canonical change list in both shapes. Contract tests: `tests/infra/enterprise/auditEventPort.r77.test.ts` (STRICT KV guard: only the AUDIT_RECORD family, TTL required, no delete/list).
 
 ## Wire facts (official pages fetched 2026-12-09)
 | Fact | Status | Source |
