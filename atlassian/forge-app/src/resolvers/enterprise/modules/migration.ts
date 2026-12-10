@@ -3,11 +3,12 @@
  * no scope, no audit event (routine read). Default OFF: the app environment value ENTERPRISE_MIGRATION_READINESS must be exactly 'ON' (read by the Forge shell, deps.migrationReadinessEnabled).
  *
  *  ft_getMigrationReadiness_v1  ADMIN VIEW_EVIDENCE  {source, target}                    readiness report by dataset with mapping candidates, conflicts, coverage and UNKNOWN; not JCMA.
- *  ft_getMigrationPlan_v1       ADMIN VIEW_EVIDENCE  {source, target}                    dry-run plan (what would change, risk, rollback note); execution NONE, no write port.
+ *  ft_getMigrationPlan_v1       ADMIN VIEW_EVIDENCE  {source, target}                    dry-run plan (what would change, risk, rollback note); execution NONE, no write port; plus the per-section equivalence plan (WS2 XP16: candidates only).
  *  ft_getMigrationIdRemap_v1    ADMIN VIEW_EVIDENCE  {source, target, lookup?: {dataset, ids[<=100]}}  candidate id remap; one-to-one name matches only.
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { verifyDocument, MAX_DOCUMENT_BYTES, type InventoryDocument } from '../../../domain/enterprise/inventory/transfer';
+import { buildEquivalencePlan, equivalenceDisplay } from '../../../domain/enterprise/inventory/equivalencePlan';
 import { DATASET_IDS, MAX_LOOKUP_IDS, type Computed, buildMigrationPlan, buildRemap, computeReadiness, planDisplay, readinessDisplay, remapDisplay, type DatasetId, type Side } from '../../../domain/enterprise/inventory/migration';
 
 export const MAX_COMBINED_BYTES = MAX_DOCUMENT_BYTES;   // both files together; hosted payload limit UNVERIFIED
@@ -42,7 +43,8 @@ export function createMigrationModule(): EnterpriseResolverModule {
     return d && typeof d === 'object' && '__bad' in d ? bad(call, 'REQUEST_INVALID', (d as { __bad: string[] }).__bad) : ok(call, d);
   };
   const readiness = handler((c) => ({ status: c.readiness.status, report: c.readiness, display: readinessDisplay(c.readiness) }), ['source', 'target']);
-  const plan = handler((c) => { const pl = buildMigrationPlan(c); return { status: pl.status, plan: pl, display: planDisplay(pl) }; }, ['source', 'target']);
+  // WS2 XP16: the dry-run plan also carries the per-section equivalence plan (candidates only, ids never matched, every unread dataset named); no new key.
+  const plan = handler((c) => { const pl = buildMigrationPlan(c); const eq = buildEquivalencePlan(c); return { status: pl.status, plan: pl, display: planDisplay(pl), equivalence: eq, equivalenceDisplay: equivalenceDisplay(eq) }; }, ['source', 'target']);
   const remap = handler((c, p) => {
     const lk = p.lookup;
     if (lk !== undefined) {

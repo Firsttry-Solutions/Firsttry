@@ -108,14 +108,34 @@ export function compareExtendedCaptures(captures: Readonly<Partial<Record<Extend
   return { ...body, statement: COMPARISON_STATEMENT, comparisonHash: sha256Hex(canonicalJson(body)) };
 }
 
+/** WS2: how old the CURRENT capture of each COMPARED dataset is. A dataset that was not compared has no freshness statement. Pure; the caller supplies the clock. */
+export const COMPARISON_STALE_AFTER_DAYS = 7;
+export interface ComparisonFreshness {
+  readonly state: 'FRESH' | 'STALE' | 'UNKNOWN'; readonly staleAfterDays: number;
+  readonly stale: ReadonlyArray<{ readonly id: ExtendedDatasetId; readonly collectedAtUtc: string; readonly ageDays: number }>; readonly unknown: readonly ExtendedDatasetId[]; readonly statement: string;
+}
+export function comparisonFreshness(c: ConfigComparison, nowMs: number): ComparisonFreshness {
+  const stale: Array<{ id: ExtendedDatasetId; collectedAtUtc: string; ageDays: number }> = []; const unknown: ExtendedDatasetId[] = [];
+  for (const d of c.datasets) {
+    if (d.status !== 'COMPARED') continue;
+    const t = d.after.collectedAtUtc === null ? NaN : Date.parse(d.after.collectedAtUtc);
+    if (!Number.isFinite(t) || !Number.isFinite(nowMs)) { unknown.push(d.id); continue; }
+    const age = Math.floor((nowMs - t) / 86_400_000);
+    if (age > COMPARISON_STALE_AFTER_DAYS) stale.push({ id: d.id, collectedAtUtc: d.after.collectedAtUtc as string, ageDays: age });
+  }
+  const state = stale.length > 0 ? 'STALE' : unknown.length > 0 ? 'UNKNOWN' : c.compared === 0 ? 'UNKNOWN' : 'FRESH';
+  return { state, staleAfterDays: COMPARISON_STALE_AFTER_DAYS, stale, unknown, statement: `Freshness is stated for the datasets that were compared only: a current capture older than ${COMPARISON_STALE_AFTER_DAYS} days is STALE, and a capture without a readable time is UNKNOWN. Collect again before relying on the comparison.` };
+}
+
 const row = (state: RowState, label: string, detail: string): ReviewRow => ({ state, label, detail });
-export function comparisonDisplay(c: ConfigComparison): ReviewDisplay {
+export function comparisonDisplay(c: ConfigComparison, freshness?: ComparisonFreshness): ReviewDisplay {
   return {
-    id: 'configComparison', title: 'Configuration comparison (previous and current capture)', statement: c.statement,
+    id: 'configcomparison', title: 'Configuration comparison (previous and current capture)', statement: c.statement,
     sections: [
       { heading: `Overall: ${c.status} (${c.compared} compared, ${c.notComparable} not comparable)`, rows: c.datasets.map((d) => d.status === 'COMPARED'
         ? row(d.counts!.added + d.counts!.removed + d.counts!.changed > 0 ? 'ATTENTION' : 'OBSERVED', `${d.label}: ${d.counts!.added} added, ${d.counts!.removed} removed, ${d.counts!.changed} changed`, `Between ${d.before.collectedAtUtc ?? 'unknown time'} and ${d.after.collectedAtUtc ?? 'unknown time'}.${d.omitted > 0 ? ` ${d.omitted} more entries are not shown.` : ''}`)
         : row(d.after.state === 'NOT_PERMITTED' || d.before.state === 'NOT_PERMITTED' ? 'NOT_AVAILABLE' : 'UNKNOWN', `${d.label}: not comparable`, `Reason ${d.reason}. Previous capture ${d.before.state}, current capture ${d.after.state}. This is not a statement that nothing changed.`)) },
+      ...(freshness ? [{ heading: `Freshness of the current capture: ${freshness.state}`, rows: freshness.state === 'FRESH' ? [row('OBSERVED', 'Compared datasets were captured within the last ' + freshness.staleAfterDays + ' days', freshness.statement)] : [...freshness.stale.map((s) => row('ATTENTION', `${s.id}: current capture is ${s.ageDays} days old`, `Captured ${s.collectedAtUtc}. ${freshness.statement}`)), ...freshness.unknown.map((u) => row('UNKNOWN', `${u}: capture time is not readable`, freshness.statement)), ...(freshness.stale.length + freshness.unknown.length === 0 ? [row('UNKNOWN', 'Nothing was compared, so there is no freshness to state', freshness.statement)] : [])] }] : []),
     ],
   };
 }

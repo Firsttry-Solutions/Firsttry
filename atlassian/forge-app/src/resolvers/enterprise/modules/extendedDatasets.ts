@@ -19,7 +19,8 @@ import { extendedDatasetKey, extendedDatasetPrevKey, ttlFor } from '../../../dom
 import { listIndex, readSnapshot } from '../../../infra/enterprise/inventoryStore';
 import { effectiveConsent } from '../../../domain/enterprise/identityConsent';
 import { readConsentSafe } from '../../../infra/enterprise/identityConsentStore';
-import { compareExtendedCaptures, comparisonDisplay, type Capture } from '../../../domain/enterprise/inventory/extendedComparison';
+import { compareExtendedCaptures, comparisonDisplay, comparisonFreshness, type Capture } from '../../../domain/enterprise/inventory/extendedComparison';
+import { evaluateConfigHealthRules, healthRulesDisplay } from '../../../domain/enterprise/inventory/configHealthRules';
 import { AUDIT_TTL_DEFAULT_DAYS } from '../../../domain/enterprise/auditRetention';
 
 type Json = Record<string, unknown>;
@@ -97,7 +98,12 @@ export function createExtendedDatasetsModule(deps: ExtendedDeps): EnterpriseReso
     const caps: Partial<Record<ExtendedDatasetId, { before: Capture | null; after: Capture | null }>> = {};
     for (const id of ids) caps[id] = { before: asCapture(await call.deps.kv.get(extendedDatasetPrevKey(id)), id), after: asCapture(await call.deps.kv.get(extendedDatasetKey(id)), id) };
     const c = compareExtendedCaptures(caps, ids);
-    return ok(call, { status: c.status, comparison: c, display: comparisonDisplay(c) });
+    // WS2: freshness of the compared datasets and the deterministic health rules (XP05/XP06). Both are pure over the stored captures read here; the rules read the CURRENT capture of every dataset (no Jira call, nothing written).
+    const freshness = comparisonFreshness(c, call.deps.clock.nowMs());
+    const current: Partial<Record<ExtendedDatasetId, Capture | null>> = {};
+    for (const id of EXTENDED_DATASET_IDS) current[id] = caps[id] ? caps[id]!.after : asCapture(await call.deps.kv.get(extendedDatasetKey(id)), id);
+    const healthRules = evaluateConfigHealthRules({ current, comparison: c });
+    return ok(call, { status: c.status, comparison: c, freshness, healthRules, display: comparisonDisplay(c, freshness), healthDisplay: healthRulesDisplay(healthRules) });
   };
   const attribution: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
