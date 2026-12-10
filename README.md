@@ -1,6 +1,6 @@
 # FirstTry — Audit Evidence Snapshot for Jira
 
-FirstTry is an Atlassian Forge app that surfaces Jira governance and compliance metrics for enterprise security, audit, and procurement teams. It is a **read-only** app — it does not write to Jira data.
+FirstTry is an Atlassian Forge app (a Jira dashboard gadget). A Jira administrator runs an access review that counts users and projects and lists members of the group `jira-administrators`; the app stores the result in its own Forge storage and the administrator can export it. The app is **read-only** towards Jira: it has no Jira write scope. It does not determine or state whether a site is compliant with any standard. See [atlassian/forge-app/README.md](atlassian/forge-app/README.md) for what the code does today.
 
 ---
 
@@ -14,9 +14,9 @@ FirstTry is an Atlassian Forge app that surfaces Jira governance and compliance 
 
 | Directory | Purpose |
 |-----------|---------|
-| [`atlassian/forge-app/`](atlassian/forge-app/) | Forge app source code, tests, and build |
+| [`atlassian/forge-app/`](atlassian/forge-app/) | Forge app source code, tests, and build (development / capability-recovery build; built by CI) |
 | [`docs/`](docs/) | Public documentation (Jekyll site) |
-| [`FirstTry---Audit-Evidence-for-Jira/`](FirstTry---Audit-Evidence-for-Jira/) | Legacy copy — historical audit evidence (not canonical production source; see [LEGACY_COPY_WARNING.md](FirstTry---Audit-Evidence-for-Jira/LEGACY_COPY_WARNING.md)) |
+| [`FirstTry---Audit-Evidence-for-Jira/`](FirstTry---Audit-Evidence-for-Jira/) | Second Forge app tree for the same app ID; provisional production compatibility baseline (its own README states what it does; production parity is unverified). Preserved; see [LEGACY_COPY_WARNING.md](FirstTry---Audit-Evidence-for-Jira/LEGACY_COPY_WARNING.md) |
 
 ---
 
@@ -33,9 +33,11 @@ FirstTry is an Atlassian Forge app that surfaces Jira governance and compliance 
 
 ## 📋 Marketplace & Reviewer Documentation
 
-- **[atlassian/forge-app/audit/REVIEWER_READY_REPORT.md](atlassian/forge-app/audit/REVIEWER_READY_REPORT.md)** — Marketplace submission readiness report
-- **[atlassian/forge-app/marketplace/LISTING_COPY.md](atlassian/forge-app/marketplace/LISTING_COPY.md)** — Marketplace listing copy
-- **[atlassian/forge-app/docs/README.md](atlassian/forge-app/docs/README.md)** — Full forge-app documentation index
+- **[atlassian/forge-app/audit/REVIEWER_READY_REPORT.md](atlassian/forge-app/audit/REVIEWER_READY_REPORT.md)** — Historical engineering report; it may not describe current behaviour
+- **[atlassian/forge-app/marketplace/LISTING_COPY.md](atlassian/forge-app/marketplace/LISTING_COPY.md)** — Listing copy matching the forge-app build
+- **[atlassian/forge-app/docs/README.md](atlassian/forge-app/docs/README.md)** — Forge-app documentation index
+
+> **Historical engineering records.** The phase, delivery, completion, verification and summary reports under `atlassian/forge-app/` (for example `PHASE_*`, `*_COMPLETE*`, `*_SUMMARY*`, `audit/`) may not describe current behaviour. They are not a source of truth for customers or reviewers. Privacy, terms, support and similar legal texts are under owner review and have not all been reconciled with the code.
 - **[atlassian/forge-app/docs/operations/SUPPORT_POLICY.md](atlassian/forge-app/docs/operations/SUPPORT_POLICY.md)** — Support policy and escalation paths
 - **[docs/support.md](docs/support.md)** — Customer support overview
 
@@ -59,7 +61,7 @@ FirstTry is an Atlassian Forge app that surfaces Jira governance and compliance 
 
 ## 📝 Documentation Principles
 
-All FirstTry documentation follows these principles:
+FirstTry documentation aims to follow these principles; the claims ledgers kept with the engineering records list where it has not yet done so:
 
 1. **Explicit over Implicit** — We document what we do AND what we don't do
 2. **Evidence-Backed Claims** — Every claim is anchored to code, tests, or Forge platform capabilities
@@ -77,4 +79,4 @@ All FirstTry documentation follows these principles:
 
 ---
 
-**Marketplace Version**: 2.0.0 | **Status**: Marketplace-Ready (E2E dashboard verification pending — requires GUI machine with display for Jira OAuth capture) | **Maintained By**: FirstTry / Arnab Poddar
+**Marketplace Version**: 2.0.0 (as recorded in earlier documentation; unverified) | **Status**: Not verified as Marketplace-ready. Mock-integration tests only; no live-Jira run or customer validation of the forge-app build is recorded. | **Maintained By**: FirstTry / Arnab Poddar

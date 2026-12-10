@@ -1,5 +1,8 @@
 # Support Documentation
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
+
 **Last Updated**: January 2026
 
 ---
@@ -7,8 +10,8 @@
 ## Getting Support
 
 ### Support Email
-- **Primary**: contact.us@opsiq.solutions
-- **Alternative**: contact.us@opsiq.solutions (replace with your actual support contact)
+- **Primary**: *general contact channel being set up*
+- **Alternative**: *general contact channel being set up* (replace with your actual support contact)
 
 ### Support Hours
 - **Monday–Friday**: 9 AM–5 PM PT
@@ -210,4 +213,4 @@ For support escalations or questions about this policy:
 **Status Page:** Not documented
 
 ## Contact
-For support requests, contact: contact.us@opsiq.solutions
+For support requests, contact: *general contact channel being set up*

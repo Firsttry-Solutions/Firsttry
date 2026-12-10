@@ -21,6 +21,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install ripgrep (required by repository gates)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ripgrep
+          rg --version
+
       - name: Assert canonical scripts exist and are executable
         run: |
           set -euo pipefail
@@ -38,29 +44,20 @@ jobs:
       - name: Block old reviewer path references
         run: |
           set -euo pipefail
-          # Scope: all TRACKED files (includes hidden and force-added ignored files; excludes
-          # untracked/generated output and git history). No external executable beyond git.
-          # git grep exit codes: 0 = match (forbidden), 1 = no match (ok), >=2 = error.
-          rc=0
-          git grep -nF -e "tools/reviewer/" -- . ':!.github/workflows/reviewer_demo_guard.yml' || rc=$?
-          if [ "$rc" -eq 0 ]; then
+          if rg -n "tools/reviewer/" . \
+            --glob '!.github/workflows/reviewer_demo_guard.yml' \
+            --glob '!.git/**'; then
             echo "Found forbidden old references to tools/reviewer/"
             exit 1
-          elif [ "$rc" -ne 1 ]; then
-            echo "git grep failed with exit code $rc (not a legitimate no-match)" >&2
-            exit "$rc"
           fi
 
-      - name: Shellcheck (if available)
+      - name: Shellcheck (required)
         run: |
           set -euo pipefail
-          if command -v shellcheck >/dev/null 2>&1; then
-            shellcheck \
-              tools/reviewer_demo/run_reviewer_demo.sh \
-              tools/reviewer_demo/verify_demo_results.sh \
-              tools/reviewer_demo/proof_pack/build_reviewer_proof_pack.sh \
-              tools/reviewer_demo/proof_pack/verify_reviewer_proof_pack.sh \
-              tools/reviewer_demo/assert_no_nested_canonical_drift.sh
-          else
-            echo "shellcheck not available; skipping"
-          fi
+          bash tools/ci/require_tools.sh shellcheck
+          shellcheck \
+            tools/reviewer_demo/run_reviewer_demo.sh \
+            tools/reviewer_demo/verify_demo_results.sh \
+            tools/reviewer_demo/proof_pack/build_reviewer_proof_pack.sh \
+            tools/reviewer_demo/proof_pack/verify_reviewer_proof_pack.sh \
+            tools/reviewer_demo/assert_no_nested_canonical_drift.sh

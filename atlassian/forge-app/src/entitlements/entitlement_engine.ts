@@ -54,6 +54,9 @@ export interface TenantEntitlementRecord {
  * In-memory store for tenant entitlements (for tests)
  * In production, this would be looked up from Forge storage.
  */
+/** Where plans come from at runtime. 'none': no licensing source is configured; every tenant resolves to baseline. */
+export const ENTITLEMENT_SOURCE = 'none' as const;
+
 const tenantEntitlementMap = new Map<string, TenantEntitlementRecord>();
 
 /**
@@ -68,6 +71,11 @@ const tenantEntitlementMap = new Map<string, TenantEntitlementRecord>();
  * @param planId The plan to assign
  */
 export function setTenantPlan(tenantKey: string, planId: PlanId): void {
+  // Test/offline-simulation only (vitest, NODE_ENV=test, or the explicit FT_ALLOW_TEST_PLAN_ASSIGNMENT=1 opt-in used by
+  // tools/realworld/license_state_tests.ts). No deployed handler sets any of these, and no handler calls this function.
+  if (process.env.VITEST !== 'true' && process.env.NODE_ENV !== 'test' && process.env.FT_ALLOW_TEST_PLAN_ASSIGNMENT !== '1') {
+    throw new Error('ENTITLEMENT_SET_PLAN_TEST_ONLY: plans cannot be assigned at runtime');
+  }
   // This is an internal-only test helper
   // In production, plan assignment would be via admin-only Forge storage
   // (not a user-facing operation)
@@ -108,10 +116,9 @@ export function getTenantPlan(ctx: EntitlementContext): PlanId {
     return record.planId;
   }
   
-  // TODO: In production, check Forge storage here
-  // const forgeRecord = await getFromForgeStorage(`p7:entitlement:${ctx.tenantKey}`);
-  // if (forgeRecord) return forgeRecord.planId;
-  
+  // There is NO authoritative production entitlement source: the manifest declares no licensing (so Forge supplies no
+  // context.license) and no plan record is ever written to storage. Inventing a plan from storage that nothing populates would
+  // be a made-up entitlement, so every runtime tenant is, truthfully, baseline. See ENTITLEMENT_SOURCE.
   // Default to baseline (safe, truthful)
   return 'baseline';
 }

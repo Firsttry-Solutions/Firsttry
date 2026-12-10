@@ -11,7 +11,7 @@
  * No Date() usage. No networking. No mutations.
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
 import { getOrCreateInstallationId } from "./installation";
 
@@ -68,12 +68,12 @@ export async function buildLifecyclePanelState(
   let resetMessage: string | null = null;
 
   try {
-    const metaData = await storage.get(metaKey);
+    const metaData = await kvs.get(metaKey);
     if (!metaData) {
       // Meta missing - may indicate reset
       try {
         const headKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:head`;
-        const head = await storage.get(headKey);
+        const head = await kvs.get(headKey);
         if (head) {
           // Head exists but meta missing -> RESET DETECTED
           resetDetected = true;
@@ -102,7 +102,7 @@ export async function buildLifecyclePanelState(
           // Reset detection heuristic B: segments empty but head exists
           if (meta.segments.length === 0) {
             const headKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:head`;
-            const head = await storage.get(headKey);
+            const head = await kvs.get(headKey);
             if (head) {
               resetDetected = true;
               resetMessage =
@@ -113,7 +113,7 @@ export async function buildLifecyclePanelState(
           // No segments retained
           const headKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:head`;
           try {
-            const head = await storage.get(headKey);
+            const head = await kvs.get(headKey);
             if (head) {
               resetDetected = true;
               resetMessage =

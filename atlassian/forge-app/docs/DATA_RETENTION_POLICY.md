@@ -1,8 +1,10 @@
 # Data Retention Policy
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
 **Effective Date**: 2026-01-10  
 **Classification**: Public (Marketplace Review)  
-**Scope**: FirstTry - Audit Evidence Snapshot for Jira App for Jira Cloud
+**Scope**: FirstTry Evidence – Audit Evidence for Jira app for Jira Cloud
 
 ---
 
@@ -70,7 +72,7 @@ FirstTry **never stores**:
 If a user requests deletion of their data:
 1. Query Forge storage for evidence containing user IDs
 2. Delete relevant snapshots
-3. Cleanup runs (guarantees deletion within 90 days max)
+3. Cleanup runs (no deletion-time guarantee is made)
 
 **Note**: FirstTry does not store user personal data directly (only IDs for "assignee" field). User names/emails are NOT stored.
 
