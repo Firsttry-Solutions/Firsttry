@@ -147,10 +147,10 @@ describe('verifyManifest results map onto the classifier inputs', () => {
 });
 
 describe('already downloaded complete packs stay verifiable: the offline verifier does not depend on R66 storage or retention', () => {
-  // Re-pinned by runtime E2 (verifier ZIP hardening, sign-off references, verified/not verified fields) by R75 (optional remediationHistory subset checks) and by R76 (delegated-subset shape checks; PACKINTEG format 6 coverage, chain segment, authenticity) and by R76H (trusted key list, signing-environment checks, exported helpers) and by R77 attribution (production export always format 6, coverage signature checks): the verifier file is pinned so that any further change is deliberate.
+  // Re-pinned by runtime E2 (verifier ZIP hardening, sign-off references, verified/not verified fields) by R75 (optional remediationHistory subset checks) and by R76 (delegated-subset shape checks; PACKINTEG format 6 coverage, chain segment, authenticity) and by R77 (authenticity statement per state) and by R76H (trusted key list, signing-environment checks, exported helpers) and by R77 attribution (production export always format 6, coverage signature checks): the verifier file is pinned so that any further change is deliberate.
   it('the verifier file is the pinned revision (SHA-256) and does not import the storage or retention modules', () => {
     const src = readFileSync(join(__dirname, '..', '..', '..', '..', 'tools', 'verify_evidence_pack.mjs'));
-    expect(createHash('sha256').update(src).digest('hex')).toBe('63820d03fa9c23f072687dfedd06e6025deceebdb615ef298da9eeea70f6b5b6');
+    expect(createHash('sha256').update(src).digest('hex')).toBe('90eadaac401e3876b9b5cc818a26a9f59f49521f0bba98d1db41d5d047e51f12');
     expect(src.toString('utf8')).not.toMatch(/retention|storageKeys|@forge/);
   });
 });
