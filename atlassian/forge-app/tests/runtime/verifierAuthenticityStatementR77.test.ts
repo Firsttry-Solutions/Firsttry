@@ -1,0 +1,154 @@
+/**
+ * R77 verifier authenticity statement: the offline verifier states authorship/origin from the SAME authenticity state it reports in dimensions.AUTHENTICITY.
+ * Defect fixed here: AUTHORSHIP_AND_ORIGIN used to say "The pack is unsigned and nobody is attested." for every pack, including a format 6 pack whose authenticity was VERIFIED.
+ * Invariant: "unsigned" / "nobody is attested" appears only for NOT_SIGNED. Every signed state states what the signature proves (the holder of the key signed this exact coverage
+ * manifest) and keeps every limitation (source accuracy, source completeness, actor identity, compliance, real customer outcomes). Text and JSON outputs agree per state.
+ */
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { spawnSync } from 'child_process';
+import { seedExportWorld, exportBytes, rezip, type RigWorld } from '../support/runtime/signedExportRig.mts';
+import { createReceiptKeyStore } from '../../src/infra/enterprise/receiptSigningKey';
+import { createInMemoryKeyHistoryStore } from '../../src/infra/enterprise/keyHistoryStore';
+import { buildPackV5 } from '../../src/domain/enterprise/reporting/packFormat5';
+import { generateTenant } from '../support/scale/index.mts';
+import { packInput } from '../support/reporting/fixtures.mts';
+import { findProhibitedClaims } from '../../src/domain/enterprise/reporting/claimsGuard';
+
+process.env.FT_VERIFY_NO_MAIN = '1';
+const TOOLS = join(process.cwd(), 'tools');
+const FIX = join(process.cwd(), 'tests/fixtures/legacy_compat');
+const tmp = mkdtempSync(join(tmpdir(), 'ft-auth-stmt-'));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+let mod: any; let readZip: (b: Buffer) => { entries: Map<string, Buffer> };
+const entriesOf = (zip: Buffer): Record<string, Buffer> => Object.fromEntries([...readZip(zip).entries.entries()]);
+const hours = (iso: string, h: number) => new Date(Date.parse(iso) + h * 3_600_000).toISOString();
+const secrets = () => { const m = new Map<string, unknown>(); return { async get(k: string) { return m.get(k); }, async createOnly(k: string, v: string) { if (m.has(k)) return false; m.set(k, v); return true; }, async delete(k: string) { m.delete(k); } }; };
+
+interface Run { opts: Record<string, unknown>; args: string[] }
+let n = 0;
+/** Runs the library (JSON shape) and the CLI (--json and human-readable) on the same bytes and options, so the three outputs can be compared. */
+function runAll(zip: Buffer, r: Run) {
+  const file = join(tmp, `p${n++}.zip`); writeFileSync(file, zip);
+  const lib = mod.verifyPack(zip, r.opts);
+  const cli = (extra: string[]) => spawnSync(process.execPath, [join(TOOLS, 'verify_evidence_pack.mjs'), ...extra, ...r.args, file], { encoding: 'utf8', env: { ...process.env, FT_VERIFY_NO_MAIN: '' } });
+  const j = cli(['--json']), t = cli([]);
+  return { lib, json: JSON.parse(j.stdout), jsonCode: j.status, text: t.stdout, textCode: t.status };
+}
+const authNotVerified = (r: any) => (r.fields ? r.fields.notVerified.find((f: any) => f.id === 'AUTHORSHIP_AND_ORIGIN') : null);
+const LIMITS = /source accuracy, source completeness, actor identity or entitlement, compliance status, or any real customer outcome/;
+// Limitations that must survive in every successful run, whatever the authenticity state.
+const KEPT = ['JIRA_STATE', 'REGULATORY_STATUS', 'ACTOR_IDENTITY_AND_ENTITLEMENT', 'DATASET_CONTENT_ACCURACY', 'RECORD_SET_COMPLETENESS'];
+
+let signed: Buffer; let unsignedV6: Buffer; let v5: Buffer; let v2: Buffer; let fp: string; let keyId: string; let gen: string;
+let on: RigWorld; let off: RigWorld;
+beforeAll(async () => {
+  mod = await import('../../tools/verify_evidence_pack.mjs'); readZip = mod.readZip;
+  const port = secrets();
+  on = await seedExportWorld('vas', 'installation-auth-statement', { signedExport: 'ON', signing: { secrets: port, keyHistory: createInMemoryKeyHistoryStore() } });
+  off = await seedExportWorld('vau', 'installation-auth-statement-off');
+  signed = (await exportBytes(on)).zip!; unsignedV6 = (await exportBytes(off)).zip!;
+  expect(signed).not.toBeNull(); expect(unsignedV6).not.toBeNull();
+  const info = (await createReceiptKeyStore(port, { bytes: (k: number) => new Uint8Array(k) }).info())!; fp = info.fingerprint; keyId = info.keyId;
+  gen = JSON.parse(entriesOf(signed)['coverage-manifest.json'].toString()).generatedAtUtc;
+  const s = packInput(generateTenant('small')); const r = buildPackV5(s.input, s.run.reader); if (!r.ok) throw new Error(r.errors.join());
+  v5 = r.value.zip; v2 = readFileSync(join(FIX, 'legacy_pack_v2_e6136424.zip'));
+}, 600_000);
+
+const pin = (): Run => ({ opts: { trustedFingerprints: [fp] }, args: ['--trusted-key-fingerprint', fp] });
+
+describe('unsigned states: the unsigned statement is correct and stays', () => {
+  it.each([['historical format 2', () => v2], ['historical format 5', () => v5]] as const)('%s: NOT_SIGNED, "unsigned" and "nobody is attested", in JSON and text', (_n, pack) => {
+    const o = runAll(pack(), { opts: {}, args: [] });
+    for (const r of [o.lib, o.json]) {
+      expect(r.ok).toBe(true); expect(r.dimensions.AUTHENTICITY.status).toBe('NOT_SIGNED');
+      expect(authNotVerified(r).text).toMatch(/unsigned.*nobody is attested/); expect(r.dimensions.AUTHENTICITY.statement).toBe(authNotVerified(r).text.replace(/^Who created the pack, and that FirstTry produced it\. /, ''));
+      expect(r.fields.verified.map((f: any) => f.id)).not.toContain('COVERAGE_SIGNATURE');
+    }
+    expect(o.text).toContain('INTEGRITY_VERIFIED'); expect(o.text).toMatch(/AUTHORSHIP_AND_ORIGIN: .*unsigned.*nobody is attested/); expect(o.text).toContain(o.json.dimensions.AUTHENTICITY.statement);
+  });
+  it('format 6 explicitly UNSIGNED: NOT_SIGNED carries the disclosed reason into the statement; --require-signed is still rejected', () => {
+    const o = runAll(unsignedV6, { opts: {}, args: [] });
+    expect(o.json.ok).toBe(true); expect(o.json.formatVersion).toBe(6); expect(o.json.dimensions.AUTHENTICITY).toMatchObject({ status: 'NOT_SIGNED', reason: 'NOT_SIGNED_SIGNING_DISABLED' });
+    expect(authNotVerified(o.json).text).toMatch(/unsigned \(reason: NOT_SIGNED_SIGNING_DISABLED\) and nobody is attested/);
+    expect(o.text).toMatch(/AUTHORSHIP_AND_ORIGIN: .*unsigned \(reason: NOT_SIGNED_SIGNING_DISABLED\)/);
+    expect(runAll(unsignedV6, { opts: { requireSigned: true }, args: ['--require-signed'] }).json.ok).toBe(false);
+  });
+});
+
+describe('signed states that pass: never "unsigned", always the proven statement and every limitation', () => {
+  const cases: Array<[string, () => Run, string]> = [
+    ['valid signature, no trusted key supplied (unprovenanced key)', () => ({ opts: {}, args: [] }), 'UNVERIFIED_KEY_PROVENANCE'],
+    ['valid signature, trusted key pinned', pin, 'VERIFIED'],
+    ['valid signature, trusted key revoked after signing', () => ({ opts: { trustedFingerprints: [fp], keyHistory: [{ keyId, fingerprint: fp, revokedAtUtc: hours(gen, 1), revocationStrict: false }] }, args: [] }), 'VERIFIED_BUT_KEY_LATER_REVOKED'],
+  ];
+  it.each(cases)('%s => %s (JSON, library and text agree)', (_n, mk, status) => {
+    const run = mk(); if (status === 'VERIFIED_BUT_KEY_LATER_REVOKED') { const hf = join(tmp, 'hist.json'); writeFileSync(hf, JSON.stringify([(run.opts.keyHistory as any[])[0]])); run.args = ['--trusted-key-fingerprint', fp, '--key-history', hf]; }
+    const o = runAll(signed, run);
+    for (const r of [o.lib, o.json]) {
+      expect(r.failures).toEqual([]); expect(r.ok).toBe(true); expect(r.dimensions.AUTHENTICITY.status).toBe(status);
+      const st = r.dimensions.AUTHENTICITY.statement as string, a = authNotVerified(r).text as string;
+      expect(a).toContain(st);
+      for (const t of [st, a]) { expect(t).not.toMatch(/unsigned/i); expect(t).not.toMatch(/nobody is attested/i); expect(t).toMatch(LIMITS); expect(findProhibitedClaims(t).map((x: any) => x.rule), t).toEqual([]); }
+      expect(JSON.stringify(r.fields)).not.toMatch(/unsigned/i);
+      expect(r.fields.verified.map((f: any) => f.id)).toContain('COVERAGE_SIGNATURE');
+      expect(r.fields.notVerified.map((f: any) => f.id)).toEqual(expect.arrayContaining(['AUTHORSHIP_AND_ORIGIN', ...KEPT]));
+      expect(r.dimensions.SOURCE_COMPLETENESS.status).toBe('NOT_ESTABLISHED_BY_SIGNATURE'); expect(r.dimensions.ATTRIBUTION.status).toBe('NOT_ESTABLISHED');
+    }
+    expect(o.json.dimensions.AUTHENTICITY.statement).toBe(o.lib.dimensions.AUTHENTICITY.statement);
+    expect(o.text).toContain('INTEGRITY_VERIFIED'); expect(o.text).not.toMatch(/unsigned|nobody is attested/i); expect(o.text).toContain(o.json.dimensions.AUTHENTICITY.statement);
+    expect(o.text).toContain('AUTHENTICITY: ' + status);
+    for (const id of KEPT) expect(o.text, id).toContain(id);
+  });
+  it('VERIFIED states what the signature proves (key holder signed this exact coverage manifest), not who the holder is', () => {
+    const s = runAll(signed, pin()).json.dimensions.AUTHENTICITY.statement as string;
+    expect(s).toMatch(/holder of that key signed this exact coverage manifest/); expect(s).toContain(keyId); expect(s).not.toMatch(/FirstTry produced it(?!\.)/);
+  });
+  it('UNVERIFIED_KEY_PROVENANCE does not claim a holder at all', () => {
+    const s = runAll(signed, { opts: {}, args: [] }).json.dimensions.AUTHENTICITY.statement as string;
+    expect(s).toMatch(/no trusted key fingerprint was supplied/); expect(s).not.toMatch(/holder of that key signed/);
+  });
+});
+
+describe('signed states that fail: no fields, no "unsigned", the statement says authenticity is NOT established, text and JSON agree', () => {
+  const sigInvalid = () => { const f = entriesOf(signed); const sf = JSON.parse(f['coverage-signature.json'].toString()); sf.signature.value = (sf.signature.value[0] === '0' ? '1' : '0') + sf.signature.value.slice(1); f['coverage-signature.json'] = Buffer.from(JSON.stringify(sf, null, 2) + '\n'); return rezip(f); };
+  const cases: Array<[string, () => Buffer, () => Run, string, RegExp]> = [
+    ['invalid signature', sigInvalid, pin, 'SIGNATURE_INVALID', /AUTH_SIGNATURE_INVALID|SIGNATURE_INVALID/],
+    ['wrong environment expected (status is reported as FAILED with the AUTH_ code in the statement)', () => signed, () => ({ opts: { trustedFingerprints: [fp], expectEnvironment: 'production' }, args: ['--trusted-key-fingerprint', fp, '--environment', 'production'] }), 'FAILED', /AUTH_ENVIRONMENT_MISMATCH/],
+    ['pinned key is a different key', () => signed, () => ({ opts: { trustedFingerprints: ['0'.repeat(64)] }, args: ['--trusted-key-fingerprint', '0'.repeat(64)] }), 'KEY_NOT_TRUSTED', /AUTH_KEY_NOT_TRUSTED/],
+    ['key revoked before signing', () => signed, () => ({ opts: {}, args: [] }), 'KEY_REVOKED', /AUTH_KEY_REVOKED/],
+  ];
+  it.each(cases)('%s => %s', (_n, pack, mk, status, failRe) => {
+    const run = mk();
+    if (status === 'KEY_REVOKED') { const hf = join(tmp, 'revoked.json'); writeFileSync(hf, JSON.stringify([{ keyId, fingerprint: fp, revokedAtUtc: hours(gen, -1), revocationStrict: false }])); run.opts = { trustedFingerprints: [fp], keyHistory: JSON.parse(readFileSync(hf, 'utf8')) }; run.args = ['--trusted-key-fingerprint', fp, '--key-history', hf]; }
+    const o = runAll(pack(), run);
+    for (const r of [o.lib, o.json]) {
+      expect(r.ok).toBe(false); expect(r.fields).toBeNull(); expect(r.failures.join('\n')).toMatch(failRe);
+      expect(r.dimensions.AUTHENTICITY.status).toBe(status);
+      const st = r.dimensions.AUTHENTICITY.statement as string; expect(st).toMatch(/NOT established/); expect(st).not.toMatch(/unsigned|nobody is attested/i); expect(st).toMatch(LIMITS);
+    }
+    if (status === 'FAILED') expect(o.json.dimensions.AUTHENTICITY.statement).toContain('AUTH_ENVIRONMENT_MISMATCH');
+    expect(o.jsonCode).toBe(1); expect(o.textCode).toBe(1); expect(o.json.result).toBe('VERIFICATION_FAILED');
+    expect(o.text).toContain('VERIFICATION_FAILED'); expect(o.text).toContain('AUTHENTICITY: ' + status); expect(o.text).toContain(o.json.dimensions.AUTHENTICITY.statement); expect(o.text).not.toMatch(/unsigned|nobody is attested/i);
+  });
+});
+
+describe('invariant: authenticity VERIFIED* can never coexist with an "unsigned" statement anywhere in the result', () => {
+  it('the constant list no longer carries a blanket "unsigned" text for AUTHORSHIP_AND_ORIGIN', () => {
+    const t = mod.NOT_VERIFIED_FIELDS.find((f: any[]) => f[0] === 'AUTHORSHIP_AND_ORIGIN')[2] as string;
+    expect(t).not.toMatch(/unsigned|nobody is attested/i);
+  });
+  it('authenticityStatement: "unsigned" is produced for NOT_SIGNED only', () => {
+    for (const st of ['VERIFIED', 'VERIFIED_BUT_KEY_LATER_REVOKED', 'UNVERIFIED_KEY_PROVENANCE', 'SIGNATURE_INVALID', 'KEY_NOT_TRUSTED', 'KEY_REVOKED', 'ENVIRONMENT_MISMATCH', 'KEY_ENVIRONMENT_MISMATCH', 'KEY_NOT_YET_VALID', 'KEY_RETIRED', 'FAILED', 'NOT_ASSESSED']) expect(mod.authenticityStatement(6, { status: st, keyId: 'rk_0123456789abcdef', revokedAtUtc: '2030-01-01T00:00:00.000Z' }), st).not.toMatch(/unsigned|nobody is attested/i);
+    for (const v of [2, 3, 4, 5]) expect(mod.authenticityStatement(v, { status: 'NOT_SIGNED' })).toMatch(/unsigned/);
+    expect(mod.authenticityStatement(6, { status: 'NOT_SIGNED', reason: 'X' })).toMatch(/unsigned \(reason: X\)/);
+  });
+  it('whole-result sweep over every successful outcome: VERIFIED* / UNVERIFIED_KEY_PROVENANCE results contain no "unsigned" text in fields or dimensions', () => {
+    for (const run of [pin(), { opts: {}, args: [] } as Run]) {
+      const r = mod.verifyPack(signed, run.opts); expect(r.ok).toBe(true);
+      expect(JSON.stringify({ fields: r.fields, dimensions: r.dimensions })).not.toMatch(/unsigned|nobody is attested/i);
+    }
+  });
+});
