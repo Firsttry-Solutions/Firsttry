@@ -91,7 +91,7 @@ export interface ForgePorts {
   readonly identityConsent?: IdentityConsentStore;
   readonly auditRetention?: import('./auditRetentionStore').AuditRetentionConfigStore;
   readonly evidenceRetention?: import('./evidenceRetentionStore').EvidenceRetentionConfigStore;
-  readonly beforeInvocation?: () => Promise<unknown>;
+  readonly aroundInvocation?: <T>(fn: () => Promise<T>) => Promise<T>;
   /** G20: the delegated-auditor grant ledger (lazy in production). The feature switch is the env value ENTERPRISE_AUDITOR_ACCESS exactly 'ON' (default OFF). */
   readonly auditorStore?: AuditorGrantStore;
   /** R76G: the signing-key history record (lazy in production). Optional: absent, a signing key is used but its history is not recorded. */
@@ -147,7 +147,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     ...(forge.identityConsent ? { identityConsent: forge.identityConsent } : {}),
     ...(forge.auditRetention ? { auditRetention: forge.auditRetention } : {}),
     ...(forge.evidenceRetention ? { evidenceRetention: forge.evidenceRetention } : {}),
-    ...(forge.beforeInvocation ? { beforeInvocation: forge.beforeInvocation } : {}),
+    ...(forge.aroundInvocation ? { aroundInvocation: forge.aroundInvocation } : {}),
     ...(forge.auditorStore ? { auditors: forge.auditorStore } : {}),
     auditorAccessEnabled: () => AUDITOR_ACCESS_ENABLED(forge.env),
     migrationReadinessEnabled: () => MIGRATION_READINESS_ENABLED(forge.env),

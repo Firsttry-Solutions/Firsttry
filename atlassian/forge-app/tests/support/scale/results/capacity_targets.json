@@ -59,7 +59,7 @@
           "largestValueBytes": 49159,
           "rejectedWrites": 0,
           "storedBytesPerCollection": 49159,
-          "snapshotId": "ft:snapshot:governance:1796464805375",
+          "snapshotId": "ft:snapshot:governance:1796464805395",
           "calls": {
             "meterTotal": 202,
             "recordedInSnapshot": 201
@@ -76,9 +76,9 @@
         "export": {
           "status": "COMPLETED",
           "elapsedS": 0.2,
-          "responseBytes": 226082,
-          "packBytes": 168852,
-          "verifierBytes": 34869,
+          "responseBytes": 310397,
+          "packBytes": 232092,
+          "verifierBytes": 98109,
           "oneByteChangeFails": true,
           "verifierFormats": {
             "2": "VERIFIED",
@@ -209,7 +209,7 @@
             {
               "name": "single pack within the target",
               "limit": 75400,
-              "measured": 168852
+              "measured": 232092
             },
             {
               "name": "offline verifier returns INTEGRITY_VERIFIED on format 5",
@@ -343,7 +343,7 @@
           "largestValueBytes": 42894,
           "rejectedWrites": 0,
           "storedBytesPerCollection": 42894,
-          "snapshotId": "ft:snapshot:governance:1796464822929",
+          "snapshotId": "ft:snapshot:governance:1796464822949",
           "calls": {
             "meterTotal": 1036,
             "recordedInSnapshot": 1035
@@ -360,9 +360,9 @@
         "export": {
           "status": "COMPLETED",
           "elapsedS": 0.2,
-          "responseBytes": 195458,
-          "packBytes": 145884,
-          "verifierBytes": 34869,
+          "responseBytes": 279773,
+          "packBytes": 209124,
+          "verifierBytes": 98109,
           "oneByteChangeFails": true,
           "verifierFormats": {
             "2": "VERIFIED",

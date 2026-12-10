@@ -104,8 +104,8 @@ export interface EnterpriseDeps {
   /** R76 IDENT: the customer's identity-persistence consent record (control record `identity`, compare-and-set). Absent = consent can never be given (persistence stays OFF unless the pilot flag is set). */
   readonly identityConsent?: IdentityConsentStore;
   /** R76 AUDIT3: the stored audit-trail retention settings (absent: the defaults are enforced and the setting cannot be changed). */
-  /** R77: called once per invocation before the handler (primes the enforced raw-evidence retention). Must never throw. */
-  readonly beforeInvocation?: () => Promise<unknown>;
+  /** R77: wraps one whole enterprise handler invocation in the raw-evidence retention scope of THIS invocation (domain/evidenceTtl). Must never throw because of the setting. */
+  readonly aroundInvocation?: <T>(fn: () => Promise<T>) => Promise<T>;
   /** R77: the raw-evidence retention setting store (absent: the default 90 is enforced and the setting cannot be changed). */
   readonly evidenceRetention?: import('../../infra/enterprise/evidenceRetentionStore').EvidenceRetentionConfigStore;
   readonly auditRetention?: import('../../infra/enterprise/auditRetentionStore').AuditRetentionConfigStore;
@@ -297,14 +297,14 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
       continue;
     }
     const guard = c.class === 'ADMIN_LICENSED' ? createLicensedAdminOnly(guardDeps) : createCapabilityGuard(guardDeps);
-    const bound: ResolverHandler = async (request, authority) => {
-      if (deps.beforeInvocation) await deps.beforeInvocation();   // R77: the contract is NEVER THROWS (loadEvidenceRetention catches everything, store creation included); R77: the loader never throws; a failure keeps the default 90
+    const boundInner: ResolverHandler = async (request, authority) => {
       const ev = authority ? await resolveLicenceEvidence(deps.license, request) : null;   // R76f: the display entitlement comes from the same evidence the decision used (a memo-less second read is bounded by the adapter cache and lease)
       return runWithMandatoryAudit(deps, key, authority?.context.tenantId ?? null, authority?.context.invocationId ?? null, authority?.attribution?.storedActor ?? null, request, () => handler(request, {
         deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,
         ...(authority && ev ? { authz: { adminCheck: authority.adminCheck, entitlement: classifyEntitlement(readLicenseSnapshot(ev.raw), deps.clock.nowMs(), ev.status).state } } : {}),
       }));
     };
+    const bound: ResolverHandler = (request, authority) => (deps.aroundInvocation ? deps.aroundInvocation(() => boundInner(request, authority)) : boundInner(request, authority));   // R77: the invocation's raw-evidence retention scope (never throws because of the setting; default 90)
     const guarded = guard(key, c.capability, bound, c.feature ? { feature: c.feature } : {});
     resolver.define(key, ((request: unknown, ...rest: unknown[]) => (guarded as (...a: unknown[]) => unknown)(stripUiEnvelope(request), ...rest)) as never);
     defined.push(key);

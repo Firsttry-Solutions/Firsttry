@@ -806,9 +806,9 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/evidenceRef.ts`
 
-### src/domain/enterprise/exceptionStatus.ts {#exceptionstatus-ts}
+### src/domain/enterprise/evidenceRetention.ts {#evidenceretention-ts}
 
-**Path**: `src/domain/enterprise/exceptionStatus.ts`
+**Path**: `src/domain/enterprise/evidenceRetention.ts`
 
 
 ## Test Files

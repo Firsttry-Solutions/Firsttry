@@ -1,10 +1,10 @@
 /**
  * Storage of the RAW-EVIDENCE retention setting (R77): control record `ft:gov:v1:ectl:evidret` of the `ftjob` entity (never expires: an expiry must not silently change a retention the customer chose; removed only
- * by delete-all, which restores the default 90). Compare-and-set on `seq`. `loadEvidenceRetention` primes the ENFORCED holder (domain/evidenceTtl) at the start of an invocation: a missing, unreadable or invalid
- * record enforces the DEFAULT 90 (the shipped behaviour) and says so. Cached per process for 60 s so a burst of calls costs one read.
+ * by delete-all, which restores the default 90). Compare-and-set on `seq`. `runWithEvidenceRetention` opens the invocation scope (domain/evidenceTtl) around an invocation: a missing, unreadable or invalid
+ * record enforces the DEFAULT 90 (the shipped behaviour) and says so.  No process cache: the value lives only in the invocation scope.
  */
 import { NEVER_SET_EVIDENCE_RETENTION, validateEvidenceRecord, type EvidenceRetentionRecord } from '../../domain/enterprise/evidenceRetention';
-import { EVIDENCE_DEFAULT_DAYS, setEvidenceRawDays } from '../../domain/enterprise/evidenceTtl';
+import { EVIDENCE_DEFAULT_DAYS, isValidEvidenceDays, evidenceRetentionScoped, withEvidenceRetention } from '../../domain/enterprise/evidenceTtl';
 import { controlRecordKey } from '../../domain/enterprise/storageKeys';
 import { entityKeyOf, type EntityStore, type FtjobValue } from './entityStore';
 
@@ -44,14 +44,15 @@ export function createInMemoryEvidenceRetentionStore(initial: EvidenceRetentionR
     },
   };
 }
-/** Primes the enforced holder from the stored record. Never throws. Returns what is now enforced and whether the stored value was readable. */
-let cache: { at: number; value: { days: number; readable: boolean } } | null = null;
-export async function loadEvidenceRetention(store: Pick<EvidenceRetentionConfigStore, 'read'> | undefined, nowMs: number = Date.now(), maxAgeMs = 60_000): Promise<{ days: number; readable: boolean }> {
-  if (!store) { setEvidenceRawDays(EVIDENCE_DEFAULT_DAYS); return { days: EVIDENCE_DEFAULT_DAYS, readable: true }; }
-  if (cache && nowMs - cache.at < maxAgeMs && nowMs >= cache.at) { setEvidenceRawDays(cache.value.days); return cache.value; }
-  let value: { days: number; readable: boolean };
-  try { const r = await store.read(); value = setEvidenceRawDays(r.days) ? { days: r.days, readable: true } : { days: EVIDENCE_DEFAULT_DAYS, readable: false }; }
-  catch (e) { setEvidenceRawDays(EVIDENCE_DEFAULT_DAYS); value = { days: EVIDENCE_DEFAULT_DAYS, readable: false }; void e; }
-  cache = { at: nowMs, value }; return value;
+/** Reads the stored record. Never throws. Returns what is to be enforced and whether the stored value was readable (missing store, unreadable or invalid record: the DEFAULT 90, readable false except for no store). No cache and no module state: one control read per invocation. */
+export async function loadEvidenceRetention(store: Pick<EvidenceRetentionConfigStore, 'read'> | undefined): Promise<{ days: number; readable: boolean }> {
+  if (!store) return { days: EVIDENCE_DEFAULT_DAYS, readable: true };
+  try { const r = await store.read(); return isValidEvidenceDays(r.days) ? { days: r.days, readable: true } : { days: EVIDENCE_DEFAULT_DAYS, readable: false }; }
+  catch (e) { void e; return { days: EVIDENCE_DEFAULT_DAYS, readable: false }; }
 }
-export const resetEvidenceRetentionCache = (): void => { cache = null; };
+/** Opens the invocation scope with the customer's stored retention around `fn`. An enclosing scope is reused (no second read). Never throws because of the setting. */
+export async function runWithEvidenceRetention<T>(store: Pick<EvidenceRetentionConfigStore, 'read'> | undefined, fn: () => Promise<T>): Promise<T> {
+  if (evidenceRetentionScoped()) return fn();
+  const r = await loadEvidenceRetention(store);
+  return withEvidenceRetention(r.days, fn);
+}

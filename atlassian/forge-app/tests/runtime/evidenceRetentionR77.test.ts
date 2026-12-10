@@ -1,19 +1,18 @@
 /** R77: configurable raw-evidence retention: domain verdicts, the enforced holder and the writers/readers that follow it, the loader's fail-safe, and ft_evidenceRetention_v1 through the real registry. LOCALLY_REACHABLE only. */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { makeAcceptance, LICENSE } from '../support/runtime/acceptanceWorld.mts';
 import { CLOUD_A } from '../support/enterprise/runtime.mts';
 import { normalizeInstallation } from '../../src/domain/enterprise/assurance/authorize';
 import { evaluateEvidenceOption, historicalCoverage, evidenceCoverage, PLATFORM_JIRA_AUDIT_LOG, validateEvidenceRecord } from '../../src/domain/enterprise/evidenceRetention';
-import { evidenceRawDays, setEvidenceRawDays, EVIDENCE_DEFAULT_DAYS } from '../../src/domain/enterprise/evidenceTtl';
+import { evidenceRawDays, withEvidenceRetention } from '../../src/domain/enterprise/evidenceTtl';
 import { claimText } from '../../src/domain/enterprise/retentionCoverage';
 import { ttlFor, TTL_CLASSES } from '../../src/domain/enterprise/storageKeys';
 import { resolveRetentionPolicy } from '../../src/domain/enterprise/retention';
 import { isPastRetention } from '../../src/infra/retention';
-import { createInMemoryEvidenceRetentionStore, loadEvidenceRetention, resetEvidenceRetentionCache } from '../../src/infra/enterprise/evidenceRetentionStore';
+import { createInMemoryEvidenceRetentionStore, loadEvidenceRetention, runWithEvidenceRetention } from '../../src/infra/enterprise/evidenceRetentionStore';
 import { projectEffective } from '../../src/domain/enterprise/auditRetention';
 
 const DAY = 86_400_000;
-afterEach(() => { setEvidenceRawDays(EVIDENCE_DEFAULT_DAYS); resetEvidenceRetentionCache(); });
 
 describe('domain', () => {
   it('options: 90/180/365 enforceable; 366-730 UNSATISFIABLE with the truthful 365; below 90, above 730, fractions and other values INVALID', () => {
@@ -39,26 +38,51 @@ describe('domain', () => {
   });
 });
 
-describe('the enforced holder: every raw-evidence writer and reader follows it, working data does not', () => {
-  it('default 90 is unchanged everywhere; setting 180 moves chunks, checkpoints, the legacy window and the classifier together; other RAW_90D families stay 90', () => {
+describe('the invocation-scoped retention: every raw-evidence writer and reader follows it, working data does not', () => {
+  it('default 90 is unchanged everywhere; a 180 scope moves chunks, checkpoints, the legacy window and the classifier together; other RAW_90D families stay 90; nothing outlives the scope', () => {
     expect(evidenceRawDays()).toBe(90); expect(ttlFor('DATASET_CHUNK').value).toBe(90); expect(resolveRetentionPolicy().ok && (resolveRetentionPolicy() as any).value.rawDays).toBe(90);
-    expect(setEvidenceRawDays(180)).toBe(true);
-    expect(ttlFor('DATASET_CHUNK')).toEqual({ unit: 'DAYS', value: 180 }); expect(ttlFor('RUN_CHECKPOINT').value).toBe(180);
-    for (const wd of ['JOB_ENTITY', 'ERASURE_JOB'] as const) expect(ttlFor(wd).value, wd).toBe(90);   // working data and the pseudonym-bearing erasure cell are NOT lengthened (privacy)
-    expect(TTL_CLASSES.RAW_90D.value).toBe(90);
-    expect((resolveRetentionPolicy() as any).value.rawDays).toBe(180);
-    const now = Date.UTC(2026, 11, 1); expect(isPastRetention(now - 100 * DAY, now)).toBe(false); expect(isPastRetention(now - 181 * DAY, now)).toBe(true);
+    withEvidenceRetention(180, () => {
+      expect(ttlFor('DATASET_CHUNK')).toEqual({ unit: 'DAYS', value: 180 }); expect(ttlFor('RUN_CHECKPOINT').value).toBe(180);
+      for (const wd of ['JOB_ENTITY', 'ERASURE_JOB'] as const) expect(ttlFor(wd).value, wd).toBe(90);   // working data and the pseudonym-bearing erasure cell are NOT lengthened (privacy)
+      expect(TTL_CLASSES.RAW_90D.value).toBe(90);
+      expect((resolveRetentionPolicy() as any).value.rawDays).toBe(180);
+      const now = Date.UTC(2026, 11, 1); expect(isPastRetention(now - 100 * DAY, now)).toBe(false); expect(isPastRetention(now - 181 * DAY, now)).toBe(true);
+    });
+    expect(evidenceRawDays()).toBe(90); expect(ttlFor('DATASET_CHUNK').value).toBe(90);
   });
-  it('an invalid value never lengthens anything: 730, 89, NaN and strings fall back to 90 and report false', () => {
-    for (const bad of [730, 89, NaN, '180', null, 1.5]) { setEvidenceRawDays(180); expect(setEvidenceRawDays(bad as never)).toBe(false); expect(evidenceRawDays()).toBe(90); }
+  it('an invalid value never lengthens anything: 730, 89, NaN and strings are carried as 90', () => {
+    for (const bad of [730, 89, NaN, '180', null, 1.5, undefined]) expect(withEvidenceRetention(bad, () => evidenceRawDays())).toBe(90);
   });
-  it('the loader enforces the stored value; a missing, corrupt or throwing store enforces 90 and says unreadable; the result is cached 60 s', async () => {
+  it('the loader returns the stored value; a missing, corrupt or throwing store yields 90 and says unreadable; there is no cache, so a changed setting is read at once', async () => {
     const st = createInMemoryEvidenceRetentionStore({ seq: 1, days: 365, changedAtUtc: null });
-    expect(await loadEvidenceRetention(st, 1000)).toEqual({ days: 365, readable: true }); expect(evidenceRawDays()).toBe(365);
-    await st.compareAndSet(1, { seq: 2, days: 180, changedAtUtc: null }); expect((await loadEvidenceRetention(st, 30_000)).days).toBe(365);   // cached
-    expect((await loadEvidenceRetention(st, 70_000)).days).toBe(180);
-    st.corrupt(); resetEvidenceRetentionCache(); expect(await loadEvidenceRetention(st, 1000)).toEqual({ days: 90, readable: false }); expect(evidenceRawDays()).toBe(90);
-    expect(await loadEvidenceRetention(undefined, 1000)).toEqual({ days: 90, readable: true });
+    expect(await loadEvidenceRetention(st)).toEqual({ days: 365, readable: true }); expect(evidenceRawDays()).toBe(90);   // loading enforces nothing by itself
+    await st.compareAndSet(1, { seq: 2, days: 180, changedAtUtc: null }); expect((await loadEvidenceRetention(st)).days).toBe(180);
+    st.corrupt(); expect(await loadEvidenceRetention(st)).toEqual({ days: 90, readable: false });
+    expect(await loadEvidenceRetention({ read: async () => { throw new Error('boom'); } })).toEqual({ days: 90, readable: false });
+    expect(await loadEvidenceRetention(undefined)).toEqual({ days: 90, readable: true });
+  });
+  it('runWithEvidenceRetention opens the scope from the stored setting and reuses an enclosing scope (no second read)', async () => {
+    let reads = 0; const st = { read: async () => { reads++; return { seq: 1, days: 365 as number, changedAtUtc: null }; } };
+    const seen = await runWithEvidenceRetention(st, async () => { const outer = evidenceRawDays(); const inner = await runWithEvidenceRetention(st, async () => evidenceRawDays()); return [outer, inner]; });
+    expect(seen).toEqual([365, 365]); expect(reads).toBe(1); expect(evidenceRawDays()).toBe(90);
+  });
+  it('HOSTILE: two interleaved invocations with different retention settings (180 and 365) and an unscoped third never see each other\'s value, across awaits, timers and nested promises', async () => {
+    const tick = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    const probe = async (name: string, hold: number) => { const seen: number[] = []; seen.push(evidenceRawDays()); await tick(hold); seen.push(ttlFor('DATASET_CHUNK').value); await Promise.all([tick(1).then(() => seen.push(evidenceRawDays())), (async () => { await tick(hold / 2); seen.push(evidenceRawDays()); })()]); seen.push(ttlFor('RUN_CHECKPOINT').value); return { name, seen }; };
+    const a = runWithEvidenceRetention({ read: async () => ({ seq: 1, days: 180, changedAtUtc: null }) }, () => probe('A', 9));
+    const b = runWithEvidenceRetention({ read: async () => ({ seq: 1, days: 365, changedAtUtc: null }) }, () => probe('B', 3));
+    const c = probe('C-unscoped', 5);
+    const [ra, rb, rc] = await Promise.all([a, b, c]);
+    expect(new Set(ra.seen)).toEqual(new Set([180])); expect(new Set(rb.seen)).toEqual(new Set([365])); expect(new Set(rc.seen)).toEqual(new Set([90]));
+    expect(evidenceRawDays()).toBe(90);
+  });
+  it('HOSTILE: an unreadable setting in one invocation (default 90) does not disturb a concurrent 365 invocation, and a failing handler leaves no scope behind', async () => {
+    const tick = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    const bad = runWithEvidenceRetention({ read: async () => { throw new Error('STORED_EVIDENCE_RETENTION_CORRUPT'); } }, async () => { await tick(4); return evidenceRawDays(); });
+    const good = runWithEvidenceRetention({ read: async () => ({ seq: 2, days: 365, changedAtUtc: null }) }, async () => { await tick(2); return evidenceRawDays(); });
+    expect(await Promise.all([bad, good])).toEqual([90, 365]);
+    await expect(runWithEvidenceRetention({ read: async () => ({ seq: 2, days: 365, changedAtUtc: null }) }, async () => { throw new Error('handler failed'); })).rejects.toThrow('handler failed');
+    expect(evidenceRawDays()).toBe(90);
   });
 });
 
