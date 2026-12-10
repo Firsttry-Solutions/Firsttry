@@ -180,19 +180,23 @@ export const CHECK_SIGNATURE: Check = { id: 'SIGNATURE', run: (c) => {
   if (v.provenance !== 'VERIFIED') return refuse('SNAPSHOT_SIGNER_UNTRUSTED', 'NO_TRUSTED_FINGERPRINT');
   c.sig = 'VALID_TRUSTED_KEY'; c.signerKeyId = v.keyId; return null;
 } };
-export const CHECK_KEY_STANDING: Check = { id: 'KEY_STANDING', run: (c) => {
+/** `allowLaterRevoked` is false on the restore path (fail closed: a key that was revoked AFTER the snapshot time is no longer trusted for restoration, SNAPSHOT_KEY_LATER_REVOKED) and true only on the historical-recovery path, which has its own fresh approval. */
+export const makeKeyStandingCheck = (allowLaterRevoked: boolean): Check => ({ id: 'KEY_STANDING', run: (c) => {
   const r = R(c); const keyId = c.signerKeyId; if (r.signature === undefined || keyId === null) return refuse('SNAPSHOT_KEY_UNKNOWN', 'NO_VERIFIED_SIGNER');   // defence in depth: reached only if the signature check was bypassed
   const e = c.policy.keyHistory.find((h) => h.keyId === keyId);
   if (!e || e.fingerprint !== r.signature.fingerprint) return refuse('SNAPSHOT_KEY_UNKNOWN');
   const st = keyStanding(keyId, r.collectedAtUtc, c.policy.keyHistory);
   if (st.standing === 'KEY_REVOKED') return refuse('SNAPSHOT_KEY_REVOKED', st.revokedAtUtc ?? undefined);
   if (st.standing === 'KEY_UNKNOWN_IN_HISTORY') return refuse('SNAPSHOT_KEY_UNKNOWN');
+  if (st.standing === 'VERIFIED_BUT_KEY_LATER_REVOKED' && !allowLaterRevoked) return refuse('SNAPSHOT_KEY_LATER_REVOKED', st.revokedAtUtc ?? undefined);
   if (e.environment !== r.environment) return refuse('SNAPSHOT_KEY_ENVIRONMENT_MISMATCH');
   const at = parseUtcIso(r.collectedAtUtc) as number;
   if (at < Date.parse(e.activatedAtUtc)) return refuse('SNAPSHOT_KEY_NOT_YET_ACTIVE');
   if (e.retiredAtUtc !== null && at > Date.parse(e.retiredAtUtc)) return refuse('SNAPSHOT_KEY_RETIRED_BEFORE_SNAPSHOT');
   c.standing = st.standing; return null;
-} };
+} });
+export const CHECK_KEY_STANDING: Check = makeKeyStandingCheck(false);
+
 export const CHECK_MAX_AGE: Check = { id: 'MAX_AGE', run: (c) => {
   const age = ageOf(c); if (age <= Math.min(c.policy.maxAgeMs, RESTORE_HARD_AGE_CAP_MS)) return null;
   return age > RESTORE_HARD_AGE_CAP_MS ? refuse('SNAPSHOT_REQUIRES_HISTORICAL_RECOVERY', `AGE_MS_${age}`) : refuse('SNAPSHOT_TOO_OLD', `AGE_MS_${age}`);

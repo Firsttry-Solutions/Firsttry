@@ -6,7 +6,7 @@
  * WHAT THE WORKFLOW REQUIRES (every one is a refusal when missing):
  *   1. its own flag `ENTERPRISE_HISTORICAL_RECOVERY` (default OFF, exact 'true'), independent of the C9 flag;
  *   2. the SAME provenance as a normal restore: valid signature, trusted fingerprint, key in standing for the snapshot time, tenant/application/environment binding, digest as planned, COMPLETE coverage, payloads
- *      re-hashed (the verifier is the production check list with ONLY the age check replaced by the 90-day ceiling);
+ *      re-hashed (the verifier is the production check list with ONLY the age check replaced and the later-revoked-key refusal relaxed (a key revoked after the snapshot time is acceptable here, and only here, because this path needs a fresh independent approval) by the 90-day ceiling);
  *   3. a CONFLICT ASSESSMENT of the snapshot against the live configuration: every object must be ABSENT_LIVE (can be re-created) or MATCH (already present); any CONFLICT, UNREADABLE or missing live read blocks.
  *      The assessment is hashed (`assessmentDigest`) over the snapshot digest, tenant scope and per-object status;
  *   4. a FRESH, INDEPENDENT approval made for THIS recovery only: purpose HISTORICAL_RECOVERY, by a different administrator than the requester, bound to the snapshot id, snapshot digest and assessment digest,
@@ -19,7 +19,7 @@ import { isSameActor, type ActorRef } from '../actorRef';
 import { canonicalJson, parseUtcIso, sha256Hex } from '../canonical';
 import { scopeDigestOf } from '../auditEvent';
 import {
-  SNAPSHOT_CHECKS, SNAPSHOT_MAX_AGE_CEILING_MS, buildSnapshotVerifier, validateSnapshotPolicy, verifyPayloads,
+  SNAPSHOT_CHECKS, makeKeyStandingCheck, SNAPSHOT_MAX_AGE_CEILING_MS, buildSnapshotVerifier, validateSnapshotPolicy, verifyPayloads,
   type Check, type ProvenanceRefusal, type SnapshotPolicy, type SnapshotRecord, type SnapshotRequirement, type SnapshotStorePort,
 } from './snapshotProvenance';
 
@@ -45,9 +45,9 @@ export type HistoricalDecision =
   | ProvenanceRefusal;
 const refuse = (code: string, detail?: string): ProvenanceRefusal => (detail === undefined ? { ok: false, code } : { ok: false, code, detail });
 
-/** The restore check list with ONLY the age check replaced: the age ceiling is the 90-day raw-evidence retention class, never the normal path's maximum age or hard cap. */
+/** The restore check list with ONLY the age check replaced and the later-revoked-key refusal relaxed (a key revoked after the snapshot time is acceptable here, and only here, because this path needs a fresh independent approval): the age ceiling is the 90-day raw-evidence retention class, never the normal path's maximum age or hard cap. */
 export const CHECK_HISTORICAL_AGE: Check = { id: 'MAX_AGE', run: (c) => ((c.i.nowMs - (parseUtcIso(c.rec!.collectedAtUtc) as number)) > SNAPSHOT_MAX_AGE_CEILING_MS ? refuse('SNAPSHOT_BEYOND_RETENTION_CEILING') : null) };
-export const HISTORICAL_CHECKS: readonly Check[] = Object.freeze(SNAPSHOT_CHECKS.map((c) => (c.id === 'MAX_AGE' ? CHECK_HISTORICAL_AGE : c)));
+export const HISTORICAL_CHECKS: readonly Check[] = Object.freeze(SNAPSHOT_CHECKS.map((c) => (c.id === 'MAX_AGE' ? CHECK_HISTORICAL_AGE : c.id === 'KEY_STANDING' ? makeKeyStandingCheck(true) : c)));
 export const verifyHistoricalProvenance = buildSnapshotVerifier(HISTORICAL_CHECKS);
 
 export const assessAgainstLive = (reqs: readonly SnapshotRequirement[], live: Readonly<Record<string, LiveState>>): AssessmentLine[] =>

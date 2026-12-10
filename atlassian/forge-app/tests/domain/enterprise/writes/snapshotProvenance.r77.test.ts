@@ -95,6 +95,7 @@ const CORPUS: Record<string, Case[]> = {
     { name: 'the key was revoked BEFORE the snapshot time', code: 'SNAPSHOT_KEY_REVOKED', input: () => base({ policy: policyWith({ revokedAtUtc: '2026-12-10T05:00:00Z', revocationReason: 'compromise' }) }) },
     { name: 'a strict (compromise) revocation after the snapshot time still refuses', code: 'SNAPSHOT_KEY_REVOKED', input: () => base({ policy: policyWith({ revokedAtUtc: '2026-12-10T08:00:00Z', revocationReason: 'compromise', revocationStrict: true }) }) },
     { name: 'the key is labelled production but the snapshot is staging', code: 'SNAPSHOT_KEY_ENVIRONMENT_MISMATCH', input: () => base({ policy: policyWith({ environment: 'production' }) }) },
+    { name: 'the key was revoked AFTER the snapshot time (non-strict): restore fails closed, only historical recovery may use it', code: 'SNAPSHOT_KEY_LATER_REVOKED', input: () => base({ policy: policyWith({ revokedAtUtc: '2026-12-10T09:00:00Z', revocationReason: 'rotation' }) }) },
     { name: 'the key was activated after the snapshot was collected (back-dated snapshot)', code: 'SNAPSHOT_KEY_NOT_YET_ACTIVE', input: () => base({ policy: policyWith({ activatedAtUtc: '2026-12-10T07:00:00Z' }) }) },
     { name: 'the key was retired (rotated out) before the snapshot time', code: 'SNAPSHOT_KEY_RETIRED_BEFORE_SNAPSHOT', input: () => base({ policy: policyWith({ retiredAtUtc: '2026-12-10T05:00:00Z' }) }) },
   ],
@@ -126,12 +127,12 @@ describe('snapshot provenance verifier: hostile corpus (each case is stopped by 
     const extra = buildC9Snapshot({ extraDatasets: [{ datasetId: 'workflows', coverage: 'PARTIAL', objectCount: 9, objects: [] }] }); expect(verifySnapshotProvenance(base({ record: extra, snapshotDigest: extra.digest })).ok).toBe(true);
     const dep = buildC9Snapshot({ dependsOn: { [FIRST_REF]: [reqsOf(C9_SNAPSHOT)[1].objects[0].ref] } }); expect(verifySnapshotProvenance(base({ record: dep, snapshotDigest: dep.digest })).ok).toBe(true);
   });
-  it('key rotation: a snapshot signed by the OLD key before its retirement stays valid while its fingerprint is trusted; a later-revoked (non-strict) key keeps the standing VERIFIED_BUT_KEY_LATER_REVOKED; the new key signs new snapshots', () => {
+  it('key rotation: a snapshot signed by the OLD key before its retirement stays valid while its fingerprint is trusted; a later-revoked (non-strict) key is REFUSED for restore (SNAPSHOT_KEY_LATER_REVOKED); the new key signs new snapshots', () => {
     const rotated = { ...C9_POLICY, trustedFingerprints: [FP, OTHER_FP], keyHistory: [c9HistoryEntry(C9_KEY, { retiredAtUtc: '2026-12-10T09:00:00Z' }), c9HistoryEntry(C9_OTHER_KEY, { activatedAtUtc: '2026-12-10T09:00:00Z' })] };
     expect(verifySnapshotProvenance({ ...base(), policy: rotated })).toMatchObject({ ok: true, evidence: { signerKeyId: C9_KEY.keyId } });
     const fresh = buildC9Snapshot({ collectedAtUtc: '2026-12-10T09:30:00Z', sign: { seedHex: C9_OTHER_SEED, generation: 1 } }); expect(verifySnapshotProvenance({ ...base({ record: fresh, snapshotDigest: fresh.digest }), policy: rotated })).toMatchObject({ ok: true, evidence: { signerKeyId: C9_OTHER_KEY.keyId } });
     const afterRetire = buildC9Snapshot({ collectedAtUtc: '2026-12-10T09:30:00Z' }); expect(verifySnapshotProvenance({ ...base({ record: afterRetire, snapshotDigest: afterRetire.digest }), policy: rotated })).toMatchObject({ ok: false, code: 'SNAPSHOT_KEY_RETIRED_BEFORE_SNAPSHOT' });   // the retired key cannot sign new snapshots
-    expect(verifySnapshotProvenance({ ...base(), policy: policyWith({ revokedAtUtc: '2026-12-10T09:00:00Z', revocationReason: 'rotation' }) })).toMatchObject({ ok: true, evidence: { keyStanding: 'VERIFIED_BUT_KEY_LATER_REVOKED' } });
+    expect(verifySnapshotProvenance({ ...base(), policy: policyWith({ revokedAtUtc: '2026-12-10T09:00:00Z', revocationReason: 'rotation' }) })).toMatchObject({ ok: false, code: 'SNAPSHOT_KEY_LATER_REVOKED' });
   });
   it('structurally malformed records are refused whatever else holds (not a mutation target: parsing always runs)', () => {
     const mut = (f: (r: any) => void) => { const r = clone(C9_SNAPSHOT) as any; f(r); return base({ record: r }); };
