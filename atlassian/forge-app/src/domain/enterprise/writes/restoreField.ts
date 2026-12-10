@@ -122,7 +122,10 @@ async function gate(deps: WorkflowDeps, ctx: WriteContext, key: keyof typeof WRI
 async function audit(deps: WorkflowDeps, ctx: WriteContext, kind: string, outcome: AuditOutcome, changeId: string, operationSuffix: string, reasonCode: string | null, cls: 'MANDATORY' | 'BEST_EFFORT' = 'MANDATORY'): Promise<Refusal | null> {
   const input: AuditAppendInput = { tenantId: ctx.tenantId, class: cls, kind, outcome, subjectRef: changeId, operationId: `${changeId}:${kind}:${operationSuffix}`, attribution: ctx.actor, reasonCode, occurredAtUtc: utc(deps.nowMs()) };
   const bad = validateAuditInput(input); if (bad) return refuse('AUDIT_INVALID', { detail: bad });
-  try { await deps.audit.append(input); return null; } catch { return cls === 'MANDATORY' ? refuse('AUDIT_UNAVAILABLE') : null; }
+  try { await deps.audit.append(input); return null; } catch {
+    // AUDIT-ALLOW: a failed append of a non-mandatory audit class is tolerated by design; a MANDATORY class refuses with AUDIT_UNAVAILABLE before any change
+    return cls === 'MANDATORY' ? refuse('AUDIT_UNAVAILABLE') : null;
+  }
 }
 // A switched-off capability is invisible: nothing is audited for it. Every other refusal leaves a best-effort DENIED event.
 const deniedAudit = async (deps: WorkflowDeps, ctx: WriteContext, kind: string, changeId: string, code: string): Promise<Refusal | null> => (code === 'WRITE_DISABLED' || code === 'KILL_SWITCH_OFF' ? null : audit(deps, ctx, kind, 'DENIED', changeId, `denied:${code}:${deps.nowMs()}`, code.slice(0, 64), 'BEST_EFFORT'));
@@ -276,7 +279,12 @@ export async function executeRestore(deps: WorkflowDeps, ctx: WriteContext, inpu
     const a = await audit(deps, ctx, 'WRITE_RESTORE_FIELD_EXECUTION_FINISHED', state === 'COMPLETED' ? 'ALLOWED' : state === 'PAUSED' ? 'INTERRUPTED' : 'FAILED', r.changeId, `end:${state}:${deps.nowMs()}`, reason ? reason.slice(0, 64) : null);
     return a ? a : { ok: true, mode: 'EXECUTE', replayed: false, view: viewOf(fin) };
   };
-  const stopWith = async (a: Refusal): Promise<Refusal> => { await finish(r.items.some((i) => i.status === 'RESTORED_VERIFIED') ? 'PARTIAL' : 'FAILED', 'AUDIT_UNAVAILABLE').catch(() => undefined); return a; };
+  const stopWith = async (a: Refusal): Promise<Refusal> => {
+    try { await finish(r.items.some((i) => i.status === 'RESTORED_VERIFIED') ? 'PARTIAL' : 'FAILED', 'AUDIT_UNAVAILABLE'); } catch {
+      // AUDIT-ALLOW: the run is already stopping with the refusal `a` returned below; a failed final status write does not change that outcome
+    }
+    return a;
+  };
   try {
     for (const it of r.items) {
       if (it.status === 'RESTORED_VERIFIED') continue;

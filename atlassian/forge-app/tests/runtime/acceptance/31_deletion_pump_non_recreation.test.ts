@@ -29,7 +29,7 @@ async function pumpOnce(a: any, license: unknown = LICENSE.active) {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(a.rt.world.clock.now());
   try { const o: any = await a.rt.world.runAsync(() => (pump as any)({}, { cloudId: CLOUD, license }), { limitMs: 55_000 }); if (o.value === undefined) throw new Error(`pump ${o.status}: ${o.error?.message}`); return o.value as { outcome: string }; } finally { vi.useRealTimers(); }
 }
-const del = async (a: any, payload: any) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(a.rt.world.clock.now()); try { return ((await a.rt.world.runAsync(() => (deletion as any)({ payload, context: { accountId: 'SYN_admin' } }))) as any).value; } finally { vi.useRealTimers(); } };
+const del = async (a: any, payload: any) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(a.rt.world.clock.now()); try { return ((await a.rt.world.runAsync(() => (deletion as any)({ payload, context: { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'SYN_admin' } }))) as any).value; } finally { vi.useRealTimers(); } };
 const entityKeys = (world: any, name: string): string[] => [...((world.kvs as any).entities.get(name)?.keys() ?? [])].sort();
 /** R76 monitoring: the pump status record (step names, bounded codes, instants; no customer data, shape checked below) is operational metadata the essential steps keep; it is excluded from the "nothing customer-derived" comparison. */
 const PST = 'ft:gov:v1:exl:pst:status';

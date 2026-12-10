@@ -72,6 +72,8 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_storageRunRetention_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_RETENTION_RUN_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
 | `ft_setCollectionFlags_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | COLLECTION_FLAGS_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditRetention_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | AUDIT_RETENTION_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
+| `ft_manageSigningKey_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | SIGNING_KEY_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_evidenceRetention_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_RETENTION_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
 | `saveMonitoringConfig` | LEGACY | MANDATORY | INTENT_FIRST_OUTBOX | MONITORING_CONFIG_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_deleteSnapshots_v1` | LEGACY | MANDATORY | DELETION_RECEIPT | - | Delete-all of stored evidence. The audit family is part of the deleted dataset: writing an event between the authorised preview and the verification pass would create unauthorised residue, so the durable record is the signed deletion receipt (deletionReceipt.ts), not an audit event |
 | `ft_campCreateTemplate_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | CAMPAIGN_TEMPLATE_CREATED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
@@ -87,9 +89,12 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_collectInventory_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | INVENTORY_COLLECTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_saveReviewViews_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | REVIEW_VIEWS_SAVED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_collectExtendedDatasets_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | EXTENDED_DATASETS_COLLECTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
+| `ft_designateBaseline_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | REVIEW_BASELINE_DESIGNATED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
+| `ft_acknowledgeChanges_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | DRIFT_ACKNOWLEDGED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_exportInventorySnapshot_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | INVENTORY_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_getConfigDocumentation_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | CONFIG_DOCUMENTATION_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_getReviewReport_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | REVIEW_REPORT_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
+| `ft_exportAccessIntelligence_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | ACCESS_INTELLIGENCE_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_downloadBriefing_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | BRIEFING_DOWNLOADED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_auditorDecisions_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | DELEGATION_READ_DECISIONS | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_auditorPacks_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | DELEGATION_READ_PACKS | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
@@ -109,11 +114,13 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_campProgress_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_campVerifyIntegrity_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_compareInventoryDocument_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_compareAccessConfig_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_diffInventory_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_exportPage_v1` | REGISTRY | NOT_AUDITED | NONE | - | PAGE_OF_AUDITED_SESSION: a page of an export whose open (ft_exportOpen_v1) is MANDATORY-audited |
 | `ft_getAppDisclosure_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getBeforeAfter_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getBriefing_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getChangesSinceReview_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getCollectionJobStatus_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getCollectionPreflight_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getCollectionStatus_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
@@ -121,6 +128,9 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_getDependencyImpact_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getDriftMonitor_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getEffectiveAccessReview_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getAccessAsOf_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getEffectiveAccess_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getUtilisationReview_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getEvaluationPolicy_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getExceptionRegister_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getExceptionsView_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
@@ -132,6 +142,9 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_getHealthQueue_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getHygieneView_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getInventorySnapshot_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getMigrationIdRemap_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getMigrationPlan_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getMigrationReadiness_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getItemStatus_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getLicenceCandidates_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getOutcomeEvidenceRow_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |

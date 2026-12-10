@@ -1,0 +1,153 @@
+/**
+ * Access intelligence over STORED, committed evidence (R77). Reads only: no Jira call, no collection, no write. Every answer states the run(s) it came from and what the run could not establish.
+ *  - effectiveAccess: AI-1, the newest committed run with the deep datasets, through the pure lenses of `domain/enterprise/access/accessIntelligence`.
+ *  - accessAsOf: AI-2, the nearest readable deep runs around a UTC day.
+ *  - compareAccessRuns: AI-3/AI-4, the EXISTING drift engine over two deep runs of one context, with the attribution slot on every item.
+ *  - utilisationReview: AI-5, account counts per retained run.
+ */
+import type { KvStore } from '../../domain/enterprise/kvPort';
+import { chunkKey } from '../../domain/enterprise/storageKeys';
+import { verifyManifestAsync, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
+import { chunkReaderOver } from '../../domain/enterprise/publication';
+import { computeDrift } from '../../domain/enterprise/drift/driftEngine';
+import { newestCommittedRuns, type RunProbe } from './reportingReaders';
+import { materializeShardedSnapshot } from './shardedSnapshot';
+import { deepDescriptor, latestRun } from './inventoryService';
+import type { ProjectAccess } from '../../domain/enterprise/grantAnalysis';
+import { GRANT_LIMITATIONS } from '../../domain/enterprise/grantAnalysis';
+import { NOT_EVALUATED, PAGE_SIZE, cursorBinding, lensRows, pageOf, parseCursor, factsHashOf, rowsOfProject, type LensQuery } from '../../domain/enterprise/access/accessIntelligence';
+import { AS_OF_LIMITATIONS, DAY_MS, DEFAULT_RETENTION_DAYS, decideAsOf, type Obs } from '../../domain/enterprise/access/pointInTime';
+import { UNKNOWN_ATTRIBUTION, type Attribution } from '../../domain/enterprise/access/attribution';
+import { MAX_SERIES, seriesOf, type AccountCounts, type RunPoint } from '../../domain/enterprise/access/utilisation';
+
+type OkProbe = Extract<RunProbe, { status: 'OK' }>;
+export const MAX_RUNS_LISTED = 50;
+export const MAX_RUN_READ_ATTEMPTS = 10;
+export const MAX_COMPARE_ITEMS = 5000;
+export const COMPARE_PAGE = 50;
+
+const isDeep = (p: OkProbe) => { const k = new Set(p.manifests.map((m) => m.dataset.datasetKind)); return k.has('permissionSchemes') && k.has('projectSchemeMapping') && k.has('projectRoles'); };
+export interface RunInfo { readonly runId: string; readonly collectedAtUtc: string; readonly context: string; readonly deep: boolean }
+export async function listRuns(kv: KvStore): Promise<{ runs: RunInfo[]; probes: OkProbe[]; truncated: boolean }> {
+  const { probes, truncated } = await newestCommittedRuns(kv, MAX_RUNS_LISTED, { exhaustive: true });
+  return { runs: probes.map((p) => ({ runId: p.rec.runId, collectedAtUtc: p.run.createdAtUtc, context: String(p.run.collectionContext), deep: isDeep(p) })), probes, truncated };
+}
+
+type RunAccess = { status: 'OK'; runId: string; collectedAtUtc: string; contentHash: string; projects: ProjectAccess[]; projectsFailed: number; failedByCode: Record<string, number>; coverage: Record<string, string> } | { status: 'UNREADABLE' };
+async function readRunAccess(kv: KvStore, runId: string): Promise<RunAccess> {
+  try {
+    const s = await materializeShardedSnapshot(kv, runId);
+    if (s.status !== 'OK') return { status: 'UNREADABLE' };
+    const g = s.snapshot.accessGrants as { status: string; projects: ProjectAccess[]; projectsFailed: number; failedByCode: Record<string, number> };
+    if (g.status === 'NOT_EVALUATED' && g.projects.length === 0 && g.projectsFailed === 0) return { status: 'UNREADABLE' };
+    const cov = s.snapshot.collection.coverage as Record<string, { state?: string }>;
+    return { status: 'OK', runId, collectedAtUtc: s.snapshot.collection.collectedAtUtc as string, contentHash: s.contentHash, projects: g.projects, projectsFailed: g.projectsFailed, failedByCode: g.failedByCode, coverage: Object.fromEntries(['projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'].map((k) => [k, String(cov[k]?.state ?? 'UNKNOWN')])) };
+  } catch { return { status: 'UNREADABLE' }; }
+}
+
+// ---- AI-1 ----------------------------------------------------------------------------------------------------------------------------------------------
+export const MAX_EXPORT_ROWS = 5000;
+export async function effectiveAccess(kv: KvStore, q: LensQuery, cursor: unknown, all = false) {
+  const r = await latestRun(kv, true);
+  if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason, notEvaluated: NOT_EVALUATED };
+  const g = r.snap.snapshot.accessGrants as { status: string; projects: ProjectAccess[]; projectsEvaluated: number; projectsFailed: number; failedByCode: Record<string, number> };
+  const cov = r.snap.snapshot.collection.coverage as Record<string, { state?: string }>;
+  const evidence = { runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string };
+  const coverage = { projectsEvaluated: g.projectsEvaluated, projectsNotEvaluated: g.projectsFailed, notEvaluatedByReason: g.failedByCode, datasets: Object.fromEntries(['projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'].map((k) => [k, String(cov[k]?.state ?? 'UNKNOWN')])) };
+  const res = lensRows(g.projects, q);
+  const binding = cursorBinding(q, evidence.runContentHash);
+  const cur = parseCursor(cursor, binding, res.rows.length);
+  if ('code' in cur) return { status: 'CURSOR_REFUSED' as const, reason: cur.code };
+  const pg = all ? { items: res.rows.slice(0, MAX_EXPORT_ROWS), nextCursor: null, total: res.rows.length } : pageOf(res.rows, cur.offset, binding);
+  // A project that is not in the evaluated list must never read as "nobody has access".
+  const projectState = q.lens === 'PROJECT' ? (res.projectFound ? 'EVALUATED' as const : 'NOT_EVALUATED_IN_THIS_RUN' as const) : null;
+  return { status: g.status as 'EVALUATED' | 'PARTIAL' | 'NOT_EVALUATED', lens: q.lens, query: q, projectState, evidence, coverage, rows: pg.items, rowsTotal: pg.total, rowsTruncated: pg.items.length < pg.total && all, pageSize: PAGE_SIZE, nextCursor: pg.nextCursor,
+    matchedGroups: res.matchedGroups, unmatchedGroups: res.unmatchedGroups, notEvaluated: NOT_EVALUATED, limitations: GRANT_LIMITATIONS };
+}
+
+// ---- AI-2 ----------------------------------------------------------------------------------------------------------------------------------------------
+export async function accessAsOf(kv: KvStore, projectKey: string, day: { startMs: number; endMs: number; iso: string }, nowMs: number) {
+  const { runs, truncated } = await listRuns(kv);
+  const deep = runs.filter((x) => x.deep).map((x) => ({ ...x, ms: Date.parse(x.collectedAtUtc) })).filter((x) => Number.isFinite(x.ms)).sort((a, b) => a.ms - b.ms || (a.runId < b.runId ? -1 : 1));
+  const oldest = deep.length ? deep[0].collectedAtUtc : null;
+  let unreadable = 0; let attempts = 0;
+  const obsOf = async (x: { runId: string; collectedAtUtc: string; ms: number }): Promise<Obs | null> => {
+    attempts++;
+    const a = await readRunAccess(kv, x.runId);
+    if (a.status !== 'OK') { unreadable++; return null; }
+    const p = a.projects.find((y) => y.key === projectKey);
+    return { runId: x.runId, collectedAtMs: x.ms, collectedAtUtc: x.collectedAtUtc, factsHash: p ? factsHashOf(p) : null };
+  };
+  const onDayRuns = deep.filter((x) => x.ms >= day.startMs && x.ms < day.endMs).slice(0, 6);
+  const onDay: Obs[] = []; for (const x of onDayRuns) { const o = await obsOf(x); if (o) onDay.push(o); }
+  let before: Obs | null = null, after: Obs | null = null;
+  if (onDay.length === 0) {
+    const bs = deep.filter((x) => x.ms < day.startMs).reverse(), as = deep.filter((x) => x.ms >= day.endMs);
+    for (const x of bs) { if (attempts >= MAX_RUN_READ_ATTEMPTS) break; before = await obsOf(x); if (before) break; }
+    for (const x of as) { if (attempts >= MAX_RUN_READ_ATTEMPTS * 2) break; after = await obsOf(x); if (after) break; }
+  }
+  const decision = decideAsOf({ dayStartMs: day.startMs, onDay, before, after, retentionDays: DEFAULT_RETENTION_DAYS, historyTruncated: truncated || unreadable > 0 });
+  // The access rows of each observation (only the nearest sides); bounded per side.
+  const rowsOf = async (o: Obs | null) => { if (!o) return null; const a = await readRunAccess(kv, o.runId); if (a.status !== 'OK') return null; const p = a.projects.find((y) => y.key === projectKey); return p ? { runId: o.runId, collectedAtUtc: o.collectedAtUtc, rowsTotal: rowsOfProject(p).length, rows: rowsOfProject(p).slice(0, PAGE_SIZE), contentHash: a.contentHash } : { runId: o.runId, collectedAtUtc: o.collectedAtUtc, rowsTotal: 0, rows: [], contentHash: a.contentHash, notEvaluated: true }; };
+  const sides = decision.verdict === 'BRACKETED_CHANGED' || decision.verdict === 'BRACKETED_UNCHANGED' ? { before: await rowsOf(before), after: await rowsOf(after) } : { before: await rowsOf(decision.basis[0] ?? null), after: null };
+  const changeNote: Attribution | null = decision.verdict === 'BRACKETED_CHANGED' || decision.verdict === 'OBSERVED_ON_DATE_WITH_CHANGE' ? UNKNOWN_ATTRIBUTION : null;
+  return { status: 'OK' as const, projectKey, date: day.iso, ...decision,
+    retention: { defaultDays: DEFAULT_RETENTION_DAYS, oldestRetainedDeepRunUtc: oldest, deepRunsRetained: deep.length, requestedAgeDays: Math.round(((nowMs - day.startMs) / DAY_MS) * 10) / 10, historyTruncated: truncated, unreadableRuns: unreadable },
+    sides, attribution: changeNote, notEvaluated: NOT_EVALUATED, limitations: [...AS_OF_LIMITATIONS, ...GRANT_LIMITATIONS] };
+}
+
+// ---- AI-3 / AI-4 --------------------------------------------------------------------------------------------------------------------------------------
+export interface CompareItem { readonly change: string; readonly entity: string; readonly direction: string; readonly projectId: string | null; readonly projectKey: string | null; readonly permission: string | null; readonly subject: string | null; readonly before: unknown; readonly after: unknown; readonly attribution: Attribution }
+const ord = (a: string | null, b: string | null) => ((a ?? '') < (b ?? '') ? -1 : (a ?? '') > (b ?? '') ? 1 : 0);
+export async function compareAccessRuns(kv: KvStore, req: { fromRunId: string | null; toRunId: string | null }, cursorOffset: number | null, nowIso: string) {
+  const { runs, probes, truncated } = await listRuns(kv);
+  const deep = runs.filter((x) => x.deep);
+  const runList = deep.slice(0, 20).map((x) => ({ runId: x.runId, collectedAtUtc: x.collectedAtUtc, context: x.context }));
+  if (deep.length < 2 && !(req.fromRunId && req.toRunId)) return { status: 'NOT_AVAILABLE' as const, reason: deep.length === 0 ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'ONLY_ONE_RUN_WITH_DEEP_DATASETS', runs: runList, historyTruncated: truncated };
+  let older: RunInfo | undefined, newer: RunInfo | undefined;
+  if (req.fromRunId && req.toRunId) { older = deep.find((x) => x.runId === req.fromRunId); newer = deep.find((x) => x.runId === req.toRunId); if (!older || !newer) return { status: 'RUN_NOT_FOUND' as const, reason: !older ? 'FROM_RUN_NOT_RETAINED_OR_NOT_DEEP' : 'TO_RUN_NOT_RETAINED_OR_NOT_DEEP', runs: runList, historyTruncated: truncated }; if (older.collectedAtUtc >= newer.collectedAtUtc) return { status: 'RANGE_INVALID' as const, reason: 'FROM_MUST_BE_OLDER_THAN_TO', runs: runList, historyTruncated: truncated }; }
+  else { newer = deep[0]; older = deep.find((x, i) => i > 0 && x.context === newer!.context); if (!older) return { status: 'NOT_AVAILABLE' as const, reason: 'NO_COMPARABLE_CONTEXT', runs: runList, historyTruncated: truncated }; }
+  void probes;
+  const read = async (id: string) => {
+    try { return await deepDescriptor(kv, id, nowIso); } catch {
+      // AUDIT-ALLOW: an unreadable run is returned to the caller as NOT_COMPARABLE with reason RUN_NOT_READABLE and is never compared
+      return null;
+    }
+  };
+  const a = await read(older.runId), b = await read(newer.runId);
+  const from = { runId: older.runId, collectedAtUtc: older.collectedAtUtc }, to = { runId: newer.runId, collectedAtUtc: newer.collectedAtUtc };
+  if (!a || !b) return { status: 'NOT_COMPARABLE' as const, reason: 'RUN_NOT_READABLE', from, to, runs: runList, historyTruncated: truncated };
+  const d = computeDrift(a, b);
+  const keyOf = new Map<string, string>(); for (const side of [a, b]) for (const p of side.subset.projects) keyOf.set(p.projectId, p.keyLabel ?? '');
+  const win = { fromUtc: older.collectedAtUtc, toUtc: newer.collectedAtUtc };
+  const items: CompareItem[] = d.items.map((x) => ({ change: x.change, entity: x.entity, direction: x.direction, projectId: x.projectId, projectKey: x.projectId ? keyOf.get(x.projectId) || null : null, permission: x.permission, subject: x.subject, before: x.before, after: x.after, attribution: UNKNOWN_ATTRIBUTION }))
+    .sort((p, q) => ord(p.projectKey, q.projectKey) || ord(p.projectId, q.projectId) || ord(p.permission, q.permission) || ord(p.entity, q.entity) || ord(p.subject, q.subject) || ord(p.change, q.change));
+  const offset = cursorOffset ?? 0;
+  const page = items.slice(offset, offset + COMPARE_PAGE); const next = offset + COMPARE_PAGE;
+  return { status: d.status, from, to, window: win, driftHash: d.driftHash, summary: d.summary, itemsTotal: items.length + d.omittedItems, itemsTruncated: d.itemsTruncated, items: page, pageSize: COMPARE_PAGE, nextOffset: next < items.length ? next : null,
+    notices: d.notices.slice(0, 20).map((n) => ({ category: n.category, code: n.code, projectId: n.projectId, dataset: n.dataset })), runs: runList, historyTruncated: truncated,
+    attributionStatement: UNKNOWN_ATTRIBUTION.note, limitations: [...d.limitations, 'Between the two collection times the change may have happened at any moment; changes that were reversed in between are not visible.'] };
+}
+
+// ---- AI-5 ----------------------------------------------------------------------------------------------------------------------------------------------
+async function accountCountsOf(kv: KvStore, p: OkProbe): Promise<{ state: RunPoint['state']; counts: AccountCounts } | null> {
+  const m = p.manifests.find((x) => x.dataset.datasetKind === 'accounts') as ChunkManifest | undefined; if (!m) return null;
+  try {
+    const v = await verifyManifestAsync(m, chunkReaderOver(kv)); if (v.status !== 'VERIFIED') return null;
+    const byType = { atlassian: 0, customer: 0, app: 0, other: 0 }, activeByType = { atlassian: 0, customer: 0, app: 0, other: 0 }; let total = 0, active = 0;
+    for (let i = 0; i < m.chunkCount; i++) {
+      const env = await kv.get(chunkKey(m.dataset.datasetId, i)) as { items?: Array<{ accountType?: string; active?: boolean }> } | undefined; if (!env || !Array.isArray(env.items)) return null;
+      for (const a of env.items) { const t = a.accountType === 'atlassian' || a.accountType === 'customer' || a.accountType === 'app' ? a.accountType : 'other'; byType[t]++; total++; if (a.active === true) { activeByType[t]++; active++; } }
+    }
+    const st = String(m.coverage.state); return { state: st === 'COMPLETE' ? 'COMPLETE' : st === 'PARTIAL' ? 'PARTIAL' : 'UNKNOWN', counts: { total, active, inactive: total - active, byType, activeByType } };
+  } catch {
+    // AUDIT-ALLOW: an unreadable run is counted in the unreadable total and reported by the caller, never silently dropped
+    return null;
+  }
+}
+export async function utilisationReview(kv: KvStore) {
+  const { probes, truncated } = await newestCommittedRuns(kv, MAX_SERIES, { exhaustive: true });
+  const pts: RunPoint[] = []; let unreadable = 0;
+  for (const p of probes) { const c = await accountCountsOf(kv, p); if (c) pts.push({ runId: p.rec.runId, collectedAtUtc: p.run.createdAtUtc, state: c.state, counts: c.counts }); else unreadable++; }
+  return { series: seriesOf(pts), unreadableRuns: unreadable, historyTruncated: truncated };
+}

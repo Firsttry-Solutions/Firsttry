@@ -42,7 +42,7 @@ Two are declared. `drift-monitor-daily` records a failed run (`FT_DRIFT_COLLECTI
 
 ## Q9: Is the export tamper-evident?
 
-No. Digests in the stored record and export are computed and stored by the app and do not protect against modification by a party with access to the app's storage.
+No. Digests in the stored record and export are computed and stored by the app and do not protect against modification by a party with access to the app's storage. Several app-computed hashes covered top-level fields only (nested fields not covered) until hv:2; legacy records keep that weaker coverage and re-hashing does not retroactively authenticate uncovered fields. The signed enterprise pack and its offline verifier use recursive canonicalisation; internal hash consistency is not independently authenticated evidence.
 
 ## Q10: What about compliance (SOC 2, HIPAA, ISO, GDPR)?
 

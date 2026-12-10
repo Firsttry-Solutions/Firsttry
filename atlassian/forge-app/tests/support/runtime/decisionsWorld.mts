@@ -52,7 +52,8 @@ export async function newDecisionsWorld(o: Opts = {}) {
   const itemId = (type: string, proj?: string) => items.find((i) => i.itemType === type && (proj === undefined || i.projectId === proj)).itemId as string;
   const audits: AuditEvent[] = []; const triggers: string[] = [];
   const deps: DecisionsDeps = {
-    kv, clock, governance: store, campaigns: cw.kv,
+    kv, clock, governance: store, campaigns: cw.kv, attribution: () => cw.rig.writer,   // R77: the keyed attribution provider of the campaign world, as in production
+   
     sealer: () => ({ seal: (m: string) => { if (t.bump) { t.now += t.bump; t.bump = 0; } return createHmac('sha256', 'in-test-seal-secret').update(m).digest('hex'); } }),
     license: { read: (r: any) => r?.context?.license, evidence: (r: any) => ({ raw: r?.context?.license, status: 'FRESH' as const, source: 'PLATFORM_CONTEXT' as const, observedAtMs: null, anomalies: [] }) },
     permissions: { administrator: () => t.admin as never },
@@ -63,7 +64,7 @@ export async function newDecisionsWorld(o: Opts = {}) {
       return centralAuthorize(cap, {
         actor: accountOk ? derivePseudonym(c.accountId, HMAC) : null, installation: { contextInstallation: c.cloudId ?? null, resourceInstallation: null }, permissions: { administrator: () => t.admin as never },
         roleSlots: [], license: c.license, nowMs: clock.nowMs(), policy: { roleDelegationEnabled: false },
-        separation: cap === 'APPROVE' ? (a) => approvalSeparationCheck(deps, request?.payload, a) : null,
+        separation: cap === 'APPROVE' ? (a) => approvalSeparationCheck(deps, request?.payload, a, undefined, request) : null,
       });
     },
   };

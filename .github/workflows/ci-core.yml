@@ -19,6 +19,8 @@ on:
       - "!atlassian/forge-app/docs/**"
       - "!.github/workflows/docs.yml"
   workflow_dispatch:
+  # Called by ci-core-candidate.yml so release candidate branches get an exact-SHA run with no path filter.
+  workflow_call:
 
 permissions:
   contents: read
@@ -27,7 +29,7 @@ jobs:
   forge-app-tests:
     name: Forge App Unit Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,6 +105,9 @@ jobs:
 
       - name: Run tests (forge-app)
         working-directory: atlassian/forge-app
+        env:
+          # R77 C8: the UI bundle was built by the cold-install proof above; a missing bundle must FAIL dist-content tests, never skip or pass vacuously.
+          FT_REQUIRE_DIST: '1'
         run: |
           set -euo pipefail
           npm test

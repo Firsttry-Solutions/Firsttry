@@ -27,6 +27,9 @@
  *   invoke('exportTrustSnapshot', {})
  */
 
+import { computeSnapshotIntegrityHash } from './shared/snapshotIntegrity';
+import { HASH_VERSION_V2 } from './shared/canonicalV2';
+import './infra/storageWriteGuard.install';   // R77: persistent-write guard
 import { resolveTenantIdentity } from './core/tenant_identity';
 import { classifyFirstRun } from './status/firstRunPhase';
 
@@ -84,6 +87,7 @@ import { isJiraAdmin, forbiddenResult, ADMIN_REQUIRED_MESSAGE } from './security
 import { registerEnterpriseModules, runWithMandatoryAudit } from './resolvers/enterprise/registry';
 import { normalizeInstallation } from './domain/enterprise/assurance/authorize';
 import { randomUUID } from 'node:crypto';
+import { withEnforcedEvidenceRetention } from './infra/enterprise/evidenceRetentionForge';
 import { ENTERPRISE_MODULES } from './resolvers/enterprise/modules';
 import { createForgeEnterpriseDeps } from './infra/enterprise/deps';
 import { forgePorts } from './infra/enterprise/forgeRuntime';
@@ -114,10 +118,13 @@ const resolver = new Resolver();
 // no resolver can throw to the UI. Emits [FT_PROOF_BACKEND_RESOLVER_ERR]
 // on any escape and returns a customer-safe error envelope.
 // ============================================================================
+/** R77: runs one legacy resolver invocation inside the raw-evidence retention scope, only when the request carries a valid installation context (no tenant storage is touched without one). The setting never makes the call fail; default 90. */
+const inRetentionScope = (req: any, run: () => Promise<any>): Promise<any> => (normalizeInstallation(req?.context?.cloudId) !== null || normalizeInstallation(req?.context?.installContext) !== null ? withEnforcedEvidenceRetention(run) : run());
+
 function safeResolver(name: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
   return async (req: any) => {
     try {
-      return await handler(req);
+      return await inRetentionScope(req, () => handler(req));
     } catch (err: any) {
       const errMsg = err instanceof Error ? err.message : String(err);
       console.log(`[FT_PROOF_BACKEND_RESOLVER_ERR] resolver=${name} error=${errMsg.slice(0, 200)}`);
@@ -580,7 +587,7 @@ function getOrCreateTraceId(request: any): string {
     return existing;
   }
   // Generate new traceId: trace_<timestamp>_<random>
-  const newId = `trace_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+  const newId = `trace_${Date.now()}_${Math.random().toString(36).slice(2, 11).padEnd(9, '0')}`; // fixed width: base36 of a short random fraction otherwise yields < 9 chars (response size must be deterministic)
   return newId;
 }
 
@@ -1413,22 +1420,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 }));
                 
                 // ENTERPRISE CONTRACT: Compute integrity hash
-                const computeIntegrityHash = (snapshotData: any): string => {
-                  try {
-                    const crypto = require('crypto');
-                    const canonicalInput = {
-                      snapshotId: snapshotData.snapshotId,
-                      createdAtUtc: snapshotData.createdAtUtc,
-                      schemaVersion: snapshotData.schemaVersion,
-                      data: snapshotData.data,
-                    };
-                    const canonicalJson = JSON.stringify(canonicalInput, Object.keys(canonicalInput).sort());
-                    return crypto.createHash('sha256').update(canonicalJson, 'utf8').digest('hex');
-                  } catch (e) {
-                    console.error('[FT_INTEGRITY_HASH_FAILED]', e);
-                    return '0000000000000000000000000000000000000000000000000000000000000000';
-                  }
-                };
+                const computeIntegrityHash = (snapshotData: any): string => computeSnapshotIntegrityHash(snapshotData) ?? '';   // R77 SILENT: an uncomputable hash is ABSENT (''), never a 64-zero value that passes the hash-present gates
                 
                 const integrityHash = computeIntegrityHash(repairedSnapshot);
                 const snapshotKind = repairedSnapshot.snapshotId.includes('-seed') ? "SEED" : "GOVERNANCE";
@@ -1459,12 +1451,12 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 }
                 
                 const READ_ONLY_STATEMENT_EXACT = "FirstTry is a read-only system. It does not modify Jira data, settings, or configurations.";
-                const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded at snapshot creation (UTC) and cannot be modified.";
+                const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded by the app at snapshot creation (UTC); the app does not modify it (application rule, not independently authenticated).";
                 const EXPORT_DECLARATION_EXACT = "This export contains governance evidence collected from a live Jira tenant.";
                 const SEED_VS_GOVERNANCE_TITLE_EXACT = "Seed vs Governance";
                 const SEED_BULLETS_EXACT = [
                   "Seed snapshots initialize baseline context and are not audit evidence.",
-                  "Governance snapshots are immutable evidence captured after initialization.",
+                  "Governance snapshots are evidence captured after initialization and are write-once in the app's storage logic (application rule, not independently authenticated).",
                   "Only governance snapshots can be exported as evidence."
                 ];
                 
@@ -1485,6 +1477,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                     integrity: {
                       algorithm: "sha256",
                       value: integrityHash,
+                ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
+                      ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
                     },
                     scope: {
                       included: EVIDENCE_SCOPE_INCLUDED,
@@ -1665,23 +1659,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       // These are deterministically generated at build time from git HEAD and package.json
       
       // ENTERPRISE CONTRACT: Compute integrity hash (deterministic sha256)
-      const computeIntegrityHash = (snapshotData: any): string => {
-        try {
-          const crypto = require('crypto');
-          // Create canonical representation (sorted keys, exclude volatile fields)
-          const canonicalInput = {
-            snapshotId: snapshotData.snapshotId,
-            createdAtUtc: snapshotData.createdAtUtc,
-            schemaVersion: snapshotData.schemaVersion,
-            data: snapshotData.data,
-          };
-          const canonicalJson = JSON.stringify(canonicalInput, Object.keys(canonicalInput).sort());
-          return crypto.createHash('sha256').update(canonicalJson, 'utf8').digest('hex');
-        } catch (e) {
-          console.error('[FT_INTEGRITY_HASH_FAILED]', e);
-          return '0000000000000000000000000000000000000000000000000000000000000000';
-        }
-      };
+      const computeIntegrityHash = (snapshotData: any): string => computeSnapshotIntegrityHash(snapshotData) ?? '';   // R77 SILENT: an uncomputable hash is ABSENT (''), never a 64-zero value that passes the hash-present gates
       
       const integrityHash = computeIntegrityHash(snapshot);
       
@@ -1725,12 +1703,12 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       
       // ENTERPRISE CONTRACT CONSTANTS (exact strings)
       const READ_ONLY_STATEMENT_EXACT = "FirstTry is a read-only system. It does not modify Jira data, settings, or configurations.";
-      const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded at snapshot creation (UTC) and cannot be modified.";
+      const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded by the app at snapshot creation (UTC); the app does not modify it (application rule, not independently authenticated).";
       const EXPORT_DECLARATION_EXACT = "This export contains governance evidence collected from a live Jira tenant.";
       const SEED_VS_GOVERNANCE_TITLE_EXACT = "Seed vs Governance";
       const SEED_BULLETS_EXACT = [
         "Seed snapshots initialize baseline context and are not audit evidence.",
-        "Governance snapshots are immutable evidence captured after initialization.",
+        "Governance snapshots are evidence captured after initialization and are write-once in the app's storage logic (application rule, not independently authenticated).",
         "Only governance snapshots can be exported as evidence."
       ];
       
@@ -1836,6 +1814,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
               integrity: {
                 algorithm: "sha256",
                 value: govIntegrityHash,
+                ...(govIntegrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
               },
               scope: {
                 included: EVIDENCE_SCOPE_INCLUDED,

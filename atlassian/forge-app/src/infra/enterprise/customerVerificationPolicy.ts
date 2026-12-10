@@ -20,6 +20,8 @@ import { buildActorLink } from '../../domain/enterprise/actorLink';
 import { DEFAULT_DECISION_CONFIG, type DecisionConfig } from '../../domain/enterprise/decisions';
 import { PRODUCT_DEFAULT_POLICY, STRICTEST_POLICY, VERIFICATION_POLICY_ID, validateVerificationPolicy, type PolicySource, type VerificationPolicyParams, type VerificationPolicyRef } from '../../domain/enterprise/verificationPolicy';
 import { createActorLinkStore } from './actorLinkStore';
+import { createSlotLinkStore } from './attributionStore';
+import { ACT_SLOT } from '../../domain/enterprise/attributionMigration';
 
 export const VERIFICATION_RULE_ID = 'verification.attestation';
 const MAX_VERSIONS = 1000;
@@ -66,10 +68,22 @@ export function decisionConfigOf(e: EffectiveVerificationPolicy): DecisionConfig
   const p = e.params;
   return Object.freeze({ ...DEFAULT_DECISION_CONFIG, verificationAttestation: Object.freeze({ humanRequiredPriorities: p.humanRequiredPriorities, independentReviewFindingIds: p.independentFindingIds, independentPriorities: p.independentPriorities, machineAllowedControlClasses: p.machineAllowedControlClasses, policyRef: policyRefOf(e) }) });
 }
-/** Whether the accountable-person link of the active version is still present (an erased link is disclosed, not hidden). */
+/** Whether the accountable-person link of the active version is still present (an erased link is disclosed, not hidden). Presence only: the identity is never returned here. */
 export async function changeAttributionOf(kv: KvStore, e: EffectiveVerificationPolicy): Promise<'RECORDED' | 'ERASED_OR_MISSING' | 'NOT_APPLICABLE'> {
   if (e.source !== 'CUSTOMER' || e.contentHash === null) return 'NOT_APPLICABLE';
-  try { return (await createActorLinkStore(kv).get(changeRecordId(e.contentHash))) !== null ? 'RECORDED' : 'ERASED_OR_MISSING'; } catch { return 'ERASED_OR_MISSING'; }
+  const s = await changeAttributionSealingOf(kv, e); return s === 'NONE' || s === 'ERASED' ? 'ERASED_OR_MISSING' : s === 'NOT_APPLICABLE' ? 'NOT_APPLICABLE' : 'RECORDED';
+}
+/**
+ * How the stored link is protected today (R77 ATTR). LEGACY_UNSEALED = the original unkeyed v1 link. SEALED_AT_MIGRATION = the link was keyed and sealed by the migration: protected from that moment on, NOT proof that the
+ * legacy link was authentic when written (SEALING_STATEMENT). ERASED = tombstone. NONE = no link.
+ */
+export async function changeAttributionSealingOf(kv: KvStore, e: EffectiveVerificationPolicy): Promise<'LEGACY_UNSEALED' | 'SEALED_AT_MIGRATION' | 'ERASED' | 'NONE' | 'NOT_APPLICABLE'> {
+  if (e.source !== 'CUSTOMER' || e.contentHash === null) return 'NOT_APPLICABLE';
+  try {
+    const id = changeRecordId(e.contentHash); const b = await createSlotLinkStore(kv).get(id, ACT_SLOT);
+    if (b !== null && b !== 'UNREADABLE' && ('erased' in b || b.mac !== null)) return 'erased' in b ? 'ERASED' : 'SEALED_AT_MIGRATION';   // an unsealed bound cell is a migration in flight: the v1 link still stands
+    return (await createActorLinkStore(kv).get(id)) !== null ? 'LEGACY_UNSEALED' : 'NONE';
+  } catch { return 'NONE'; }
 }
 
 export type ProposeOutcome =

@@ -117,10 +117,10 @@ describe('owner pack: real archive, staging key provisioned as an encrypted vari
     const r1 = cli('verify_evidence_pack.mjs', ['--json', '--trusted-keys', relabelled, file]); expect(r1.code).toBe(1); expect(r1.json.failures.join('\n')).toMatch(/AUTH_KEY_ENVIRONMENT_MISMATCH/);
     // a production-declared pack signed by the staging key (a misconfigured deployment): rejected against the list that publishes this key as staging, and with --environment production
     const wp = await seedExportWorld('stp', 'installation-misconfigured', { signedExport: 'ON', signing: { secrets: memPort().port, keyHistory: createInMemoryKeyHistoryStore() }, extra: { signingEnvironment: 'production', extraEnv: { ENTERPRISE_SIGNING_SEED_HEX: A.seed } } as any });
-    const pz = (await exportBytes(wp)).zip!; expect(JSON.parse(readZip(pz).entries.get('coverage-manifest.json')!.toString()).scope.declaration.signingEnvironment).toBe('production');
+    // R77: a production label with the staging key is no longer signable at all: the guard (production flag, fingerprint approval, staging blocklist) refuses it at the source and the pack is the explicit UNSIGNED format 6
+    const pz = (await exportBytes(wp)).zip!; expect(JSON.parse(readZip(pz).entries.get('coverage-signature.json')!.toString())).toMatchObject({ status: 'UNSIGNED', reason: 'SIGNING_ENVIRONMENT_UNSET' });
     const pf = zipFile('pack-prod-label-staging-key.zip', pz);
-    const r2 = cli('verify_evidence_pack.mjs', ['--json', '--trusted-keys', list, '--environment', 'production', pf]); expect(r2.code).toBe(1); expect(r2.json.failures.join('\n')).toMatch(/AUTH_KEY_ENVIRONMENT_MISMATCH/);
-    expect(cli('verify_evidence_pack.mjs', ['--json', '--trusted-keys', list, pf]).code).toBe(1);
+    expect(cli('verify_evidence_pack.mjs', ['--json', '--trusted-keys', list, '--environment', 'production', '--require-signed', pf]).code).toBe(1);
     // the reverse: a production-published key list entry for the production key, but the pack declares staging: mismatch
     const prodList = keyFile('list-prod-key.json', listOf([entryOf(P, { validFromUtc: hours(gen, -24) })]));
     const wq = await seedExportWorld('stq', 'installation-prodkey-stagelabel', { signedExport: 'ON', signing: { secrets: memPort().port, keyHistory: createInMemoryKeyHistoryStore() }, extra: { signingEnvironment: 'staging', extraEnv: { ENTERPRISE_SIGNING_SEED_HEX: P.seed } } as any });
@@ -141,7 +141,7 @@ describe('owner pack: real archive, staging key provisioned as an encrypted vari
     const down = zipFile('downgraded.zip', rezip(f)); const r = cli('verify_evidence_pack.mjs', ['--json', '--trusted-keys', list, '--require-authentic', down]); expect(r.code).toBe(1);
     const g = entriesOf(zip); const sf = JSON.parse(g['coverage-signature.json'].toString()); g['coverage-signature.json'] = Buffer.from(JSON.stringify({ schema: sf.schema, status: 'UNSIGNED', reason: 'SIGNING_KEY_UNAVAILABLE', formatVersion: 6, scopeDigest: sf.scopeDigest, manifestDigest: sf.manifestDigest }, null, 2) + '\n');
     const sub = verify(rezip(g), { trustedFingerprints: [A.fingerprint], requireSigned: true }); expect(sub.ok).toBe(false);
-    const off = await seedExportWorld('off', 'installation-flag-off-r76h'); const offZip = (await exportBytes(off)).zip!; expect(JSON.parse(readZip(offZip).entries.get('manifest.json')!.toString()).formatVersion).toBe(5);
+    const off = await seedExportWorld('off', 'installation-flag-off-r76h'); const offZip = (await exportBytes(off)).zip!; expect(JSON.parse(readZip(offZip).entries.get('manifest.json')!.toString()).formatVersion).toBe(6);
     expect(cli('verify_evidence_pack.mjs', ['--trusted-keys', list, '--require-authentic', zipFile('off.zip', offZip)]).code).toBe(1);
   }, 600_000);
   it('the verifier rejects a malformed key list (exit 2), and a not_yet_published production entry trusts nothing', () => {
@@ -295,8 +295,8 @@ describe('delegated scoped extract: signed by the staging key, verified by tools
     wp.a.transport.script = 'ADMIN'; const now = wp.a.rt.ports.clock.nowMs();
     expect(await wp.a.call('ft_auditorGrant_v1', { requestId: 'grant-request-80002', accountId: 'SYN_auditor', classes: CLASSES, exportAllowed: true, expiresAtUtc: new Date(now + 86_400_000).toISOString() }, { accountId: 'SYN_admin_0001' })).toMatchObject({ ok: true });
     wp.a.transport.script = 'NOT_ADMIN'; const pz = (await exportBytes(wp, { accountId: 'SYN_auditor', key: ['ft_auditorExportOpen_v1', 'ft_auditorExportPage_v1'] })).zip!;
-    expect(JSON.parse(readZip(pz).entries.get('coverage-signature.json')!.toString()).environment).toBe('production');
-    const r = cli('verify_scoped_extract.mjs', ['--json', '--trusted-keys', list, '--environment', 'production', zipFile('xl-prodlabel.zip', pz)]); expect(r.code).toBe(1); expect(r.json.failures.join()).toMatch(/AUTH_KEY_ENVIRONMENT_MISMATCH/);
+    expect(JSON.parse(readZip(pz).entries.get('coverage-signature.json')!.toString())).toMatchObject({ status: 'UNSIGNED', reason: 'SIGNING_ENVIRONMENT_UNSET' });   // R77: guard refuses production label with a staging key
+    const r = cli('verify_scoped_extract.mjs', ['--json', '--trusted-keys', list, '--environment', 'production', '--require-signed', zipFile('xl-prodlabel.zip', pz)]); expect(r.code).toBe(1);
   }, 600_000);
   it('rotation/revocation/validity on the extract: retired key verifies an older extract; revoked after => VERIFIED_BUT_KEY_LATER_REVOKED; revoked before or strict => KEY_REVOKED; a pack signature replayed as an extract signature fails', async () => {
     const e = (o: Record<string, unknown>) => entryOf(A, { validFromUtc: hours(gen, -24), ...o });

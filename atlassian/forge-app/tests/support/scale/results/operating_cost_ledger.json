@@ -32,7 +32,7 @@
       "set": 137
      },
      "largestValueBytes": 15822,
-     "wallMs": 130
+     "wallMs": 147
     },
     {
      "eStatus": "DONE",
@@ -54,7 +54,7 @@
       "transact": 1
      },
      "largestValueBytes": 31433,
-     "wallMs": 111
+     "wallMs": 91
     },
     {
      "eStatus": "DONE",
@@ -76,7 +76,7 @@
       "transact": 1
      },
      "largestValueBytes": 47044,
-     "wallMs": 79
+     "wallMs": 74
     },
     {
      "eStatus": "DONE",
@@ -99,7 +99,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 58
+     "wallMs": 90
     },
     {
      "eStatus": "DONE",
@@ -118,7 +118,7 @@
       "query": 6
      },
      "largestValueBytes": 73183,
-     "wallMs": 1
+     "wallMs": 3
     }
    ],
    "steadyPump": {
@@ -138,7 +138,7 @@
      "query": 6
     },
     "largestValueBytes": 73183,
-    "wallMs": 1
+    "wallMs": 2
    },
    "adminViewRead": {
     "status": "COMPLETED",
@@ -156,7 +156,7 @@
      "get": 254
     },
     "largestValueBytes": 73183,
-    "wallMs": 9
+    "wallMs": 14
    },
    "ledgerNamespaceBytes": 1284578,
    "ledgerKeys": 508,
@@ -180,7 +180,7 @@
      "set": 3
     },
     "largestValueBytes": 73183,
-    "wallMs": 19
+    "wallMs": 27
    },
    "secondRunPumpsToConverge": 5,
    "secondRunPumps": [
@@ -204,7 +204,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 76
+     "wallMs": 104
     },
     {
      "eStatus": "DONE",
@@ -226,7 +226,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 80
+     "wallMs": 92
     },
     {
      "eStatus": "DONE",
@@ -248,7 +248,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 82
+     "wallMs": 90
     },
     {
      "eStatus": "DONE",
@@ -271,7 +271,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 120
+     "wallMs": 171
     },
     {
      "eStatus": "DONE",
@@ -290,7 +290,7 @@
       "query": 6
      },
      "largestValueBytes": 73183,
-     "wallMs": 1
+     "wallMs": 2
     }
    ],
    "ledgerNamespaceBytesAfterSecondRun": 1682933

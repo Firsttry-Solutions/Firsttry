@@ -362,6 +362,26 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/disclosure_types.ts`
 
+### src/domain/enterprise/access/accessIntelligence.ts {#accessintelligence-ts}
+
+**Path**: `src/domain/enterprise/access/accessIntelligence.ts`
+
+### src/domain/enterprise/access/attribution.ts {#attribution-ts}
+
+**Path**: `src/domain/enterprise/access/attribution.ts`
+
+### src/domain/enterprise/access/display.ts {#display-ts}
+
+**Path**: `src/domain/enterprise/access/display.ts`
+
+### src/domain/enterprise/access/pointInTime.ts {#pointintime-ts}
+
+**Path**: `src/domain/enterprise/access/pointInTime.ts`
+
+### src/domain/enterprise/access/utilisation.ts {#utilisation-ts}
+
+**Path**: `src/domain/enterprise/access/utilisation.ts`
+
 ### src/domain/enterprise/actionAttribution.ts {#actionattribution-ts}
 
 **Path**: `src/domain/enterprise/actionAttribution.ts`
@@ -429,6 +449,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/auditEvent.ts {#auditevent-ts}
 
 **Path**: `src/domain/enterprise/auditEvent.ts`
+
+### src/domain/enterprise/auditEventPort.ts {#auditeventport-ts}
+
+**Path**: `src/domain/enterprise/auditEventPort.ts`
 
 ### src/domain/enterprise/auditRetention.ts {#auditretention-ts}
 
@@ -506,6 +530,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/campaigns/contracts.ts`
 
+### src/domain/enterprise/campaigns/contributorIndex.ts {#contributorindex-ts}
+
+**Path**: `src/domain/enterprise/campaigns/contributorIndex.ts`
+
 ### src/domain/enterprise/campaigns/evidenceDescriptor.ts {#evidencedescriptor-ts}
 
 **Path**: `src/domain/enterprise/campaigns/evidenceDescriptor.ts`
@@ -562,6 +590,18 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/chainAnchor.ts`
 
+### src/domain/enterprise/changeAttribution.ts {#changeattribution-ts}
+
+**Path**: `src/domain/enterprise/changeAttribution.ts`
+
+### src/domain/enterprise/changes/changesSinceReview.ts {#changessincereview-ts}
+
+**Path**: `src/domain/enterprise/changes/changesSinceReview.ts`
+
+### src/domain/enterprise/changes/display.ts {#display-ts}
+
+**Path**: `src/domain/enterprise/changes/display.ts`
+
 ### src/domain/enterprise/collection/admission.ts {#admission-ts}
 
 **Path**: `src/domain/enterprise/collection/admission.ts`
@@ -573,6 +613,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/collection/controlFlags.ts {#controlflags-ts}
 
 **Path**: `src/domain/enterprise/collection/controlFlags.ts`
+
+### src/domain/enterprise/collection/degradation.ts {#degradation-ts}
+
+**Path**: `src/domain/enterprise/collection/degradation.ts`
 
 ### src/domain/enterprise/collection/firstRun.ts {#firstrun-ts}
 
@@ -641,6 +685,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/collection/quotaGovernor.ts {#quotagovernor-ts}
 
 **Path**: `src/domain/enterprise/collection/quotaGovernor.ts`
+
+### src/domain/enterprise/collection/rateLimitView.ts {#ratelimitview-ts}
+
+**Path**: `src/domain/enterprise/collection/rateLimitView.ts`
 
 ### src/domain/enterprise/collection/retryAfter.ts {#retryafter-ts}
 
@@ -758,57 +806,9 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/evidenceRef.ts`
 
-### src/domain/enterprise/exceptionStatus.ts {#exceptionstatus-ts}
+### src/domain/enterprise/evidenceRetention.ts {#evidenceretention-ts}
 
-**Path**: `src/domain/enterprise/exceptionStatus.ts`
-
-### src/domain/enterprise/exceptions/candidateLifecycle.ts {#candidatelifecycle-ts}
-
-**Path**: `src/domain/enterprise/exceptions/candidateLifecycle.ts`
-
-### src/domain/enterprise/exceptions/escalation.ts {#escalation-ts}
-
-**Path**: `src/domain/enterprise/exceptions/escalation.ts`
-
-### src/domain/enterprise/exceptions/exceptionsView.ts {#exceptionsview-ts}
-
-**Path**: `src/domain/enterprise/exceptions/exceptionsView.ts`
-
-### src/domain/enterprise/exceptions/findingLedger.ts {#findingledger-ts}
-
-**Path**: `src/domain/enterprise/exceptions/findingLedger.ts`
-
-### src/domain/enterprise/exceptions/index.ts {#index-ts}
-
-**Path**: `src/domain/enterprise/exceptions/index.ts`
-
-### src/domain/enterprise/exceptions/ledgerStore.ts {#ledgerstore-ts}
-
-**Path**: `src/domain/enterprise/exceptions/ledgerStore.ts`
-
-### src/domain/enterprise/exceptions/materiality.ts {#materiality-ts}
-
-**Path**: `src/domain/enterprise/exceptions/materiality.ts`
-
-### src/domain/enterprise/exceptions/ports.ts {#ports-ts}
-
-**Path**: `src/domain/enterprise/exceptions/ports.ts`
-
-### src/domain/enterprise/exportScope.ts {#exportscope-ts}
-
-**Path**: `src/domain/enterprise/exportScope.ts`
-
-### src/domain/enterprise/familyInventories.ts {#familyinventories-ts}
-
-**Path**: `src/domain/enterprise/familyInventories.ts`
-
-### src/domain/enterprise/freeText.ts {#freetext-ts}
-
-**Path**: `src/domain/enterprise/freeText.ts`
-
-### src/domain/enterprise/freeTextRedaction.ts {#freetextredaction-ts}
-
-**Path**: `src/domain/enterprise/freeTextRedaction.ts`
+**Path**: `src/domain/enterprise/evidenceRetention.ts`
 
 
 ## Test Files
@@ -844,6 +844,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tests/audit_scanner/silent_failure_expanded_classes.test.ts {#silent_failure_expanded_classes-test-ts}
 
 **Path**: `tests/audit_scanner/silent_failure_expanded_classes.test.ts`
+
+### tests/audit_scanner/silent_failure_full_scope_r77.test.ts {#silent_failure_full_scope_r77-test-ts}
+
+**Path**: `tests/audit_scanner/silent_failure_full_scope_r77.test.ts`
 
 ### tests/audit_snapshot/canonical_json_stability.test.ts {#canonical_json_stability-test-ts}
 
@@ -888,10 +892,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tests/backbone_build_sha.test.ts {#backbone_build_sha-test-ts}
 
 **Path**: `tests/backbone_build_sha.test.ts`
-
-### tests/backbone_fix_a_correlation_echoing.test.ts {#backbone_fix_a_correlation_echoing-test-ts}
-
-**Path**: `tests/backbone_fix_a_correlation_echoing.test.ts`
 
 
 ## Tools

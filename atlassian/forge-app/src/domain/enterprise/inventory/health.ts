@@ -5,6 +5,7 @@
  */
 import { isSeverity } from '../severity';
 import type { ProjectAccess } from '../grantAnalysis';
+import { campaignPriorityItems, type CampaignPrioritySummary } from './healthPriority';
 
 export const DEPENDENCY_STATEMENT = 'Dependencies cover only the browse and administer permissions of the collected projects, from the permission schemes and project roles that were read. Workflows, screens, filters, boards, notifications, automation and apps are not read: an object that is not listed here may still be in use.';
 export const MAX_DEPENDENCY_ROWS = 100;
@@ -43,6 +44,8 @@ export interface HealthInput {
   readonly sharedSchemes: ReadonlyArray<{ name: string; projectCount: number }>;
   readonly accounts: { total: number; inactive: number; state?: 'COMPLETE' | 'PARTIAL' | 'UNKNOWN' } | null;
   readonly inventory: { duplicates: number; noScreen: number; fieldsState: string; seq: number; groupsNotInGrants?: number | null; duplicateIssueTypes?: number } | null;
+  /** R77 B5: summary of the current campaign's sealed priority index (absent = not read). */
+  readonly campaign?: CampaignPrioritySummary | null;
 }
 export const HEALTH_STATEMENT = 'A prioritised work queue from observed data, by fixed rules. It is not a score, a rating or a compliance result. Items marked UNKNOWN say what could not be established. Estimated savings are not computed: licence and price data are not read.';
 export const STALE_DAYS = 7;
@@ -65,6 +68,7 @@ export function healthQueue(i: HealthInput): HealthItem[] {
   // R76c: a finding with an UNKNOWN severity is never dropped or read as INFO: it is a data-quality item at the conservative (MEDIUM) priority.
   const unrecognised = Object.entries(f).filter(([s, n]) => !isSeverity(s) && typeof n === 'number' && n > 0).reduce((a, [, n]) => a + n, 0);
   if (unrecognised > 0) q.push({ priority: 'P2', category: 'ACCESS', basis: 'OBSERVED', title: `${unrecognised} access finding(s) with an unrecognised severity`, why: 'The severity value is not one of CRITICAL, HIGH, MEDIUM, LOW, INFO, so it cannot be ranked; it is shown at medium priority and is never treated as informational.', nextStep: 'Collect again; if it persists, report the finding id to support.' });
+  q.push(...campaignPriorityItems(i.campaign));
   for (const s of i.sharedSchemes.filter((x) => x.projectCount >= SHARED_SCHEME_MIN_PROJECTS).slice(0, 5)) q.push({ priority: 'P3', category: 'CONFIGURATION', basis: 'OBSERVED', title: `Scheme "${s.name}" is shared by ${s.projectCount} projects`, why: 'A change to this scheme affects all of them.', nextStep: 'Check the impact view before changing it.' });
   if (i.accounts) {
     if (i.accounts.inactive > 0) q.push({ priority: 'P3', category: 'ACCOUNTS', basis: 'OBSERVED', title: `${i.accounts.inactive} of ${i.accounts.total} accounts are inactive (account state)${i.accounts.state && i.accounts.state !== 'COMPLETE' ? ', partial list' : ''}`, why: `Candidates for a licence review. Last activity is not read, and savings are UNKNOWN.${i.accounts.state && i.accounts.state !== 'COMPLETE' ? ' The account list is not complete, so the real numbers may be higher.' : ''}`, nextStep: 'Check these accounts in Jira user management before any action.' });
@@ -79,4 +83,27 @@ export function healthQueue(i: HealthInput): HealthItem[] {
   if (i.inventory && (i.inventory.duplicateIssueTypes ?? 0) > 0) q.push({ priority: 'P3', category: 'INVENTORY', basis: 'OBSERVED', title: `${i.inventory.duplicateIssueTypes} issue type name(s) used more than once`, why: 'May be project-scoped types and intended.', nextStep: 'Review them in Jira issue types.' });
   const order = { P1: 0, P2: 1, P3: 2 } as const;
   return q.map((x, k) => ({ x, k })).sort((a, b) => order[a.x.priority] - order[b.x.priority] || a.k - b.k).map((e) => e.x);
+}
+
+/** CR-04 "where is this group used": the surfaces FirstTry reads (permission scheme grants of browse and administer) and, by name, the surfaces it does NOT read. Read-only; "not listed" never means "not used". */
+export const GROUP_USAGE_NOT_SCANNED: ReadonlyArray<{ readonly surface: string; readonly why: string }> = Object.freeze([
+  { surface: 'Project role actors (group membership of roles)', why: 'Role names granted by schemes are read; the actors inside each role are not.' },
+  { surface: 'Permissions other than browse and administer', why: 'Only the two tracked permissions are evaluated.' },
+  { surface: 'Filters and dashboards shared with the group', why: 'The sharing inventory keeps the kind of sharing (group, project, role), not which group.' },
+  { surface: 'Issue security schemes', why: 'Not read: needs a scope the app does not request.' },
+  { surface: 'Notification schemes', why: 'Not read.' }, { surface: 'Workflow conditions and validators', why: 'Not read: needs a scope the app does not request.' },
+  { surface: 'Automation rules', why: 'Not read.' }, { surface: 'Boards and apps', why: 'Not read.' },
+]);
+export const MAX_GROUP_USAGE_ITEMS = 100;
+export interface GroupUsageItem { readonly permission: 'BROWSE' | 'ADMINISTER'; readonly projectKey: string; readonly schemeName: string; readonly via: string }
+export function groupUsage(projects: readonly ProjectAccess[], name: string, projectsNotEvaluated: number) {
+  const items: GroupUsageItem[] = [];
+  for (const p of projects) for (const [perm, a] of [['BROWSE', p.browse], ['ADMINISTER', p.administer]] as const) for (const g of a.groups) if (g.name === name) items.push({ permission: perm, projectKey: p.key, schemeName: p.schemeName, via: g.via });
+  items.sort((x, y) => (x.projectKey < y.projectKey ? -1 : x.projectKey > y.projectKey ? 1 : x.permission < y.permission ? -1 : x.permission > y.permission ? 1 : x.via < y.via ? -1 : x.via > y.via ? 1 : 0));
+  const schemes = [...new Set(items.map((i) => i.schemeName))].sort();
+  return {
+    surfaces: [{ surface: 'Permission scheme grants (browse, administer)', state: projectsNotEvaluated > 0 ? 'INCOMPLETE' as const : 'OBSERVED' as const, count: items.length, projectCount: new Set(items.map((i) => i.projectKey)).size, schemeCount: schemes.length, schemes: schemes.slice(0, MAX_GROUP_USAGE_ITEMS), items: items.slice(0, MAX_GROUP_USAGE_ITEMS), truncated: items.length > MAX_GROUP_USAGE_ITEMS, projectsNotEvaluated }],
+    notScanned: GROUP_USAGE_NOT_SCANNED, coverage: { surfacesScanned: 1, surfacesKnown: 1 + GROUP_USAGE_NOT_SCANNED.length },
+    statement: 'Read-only. Only the surfaces listed as scanned were read; a group that is not listed may still be used on a surface that is not scanned. Check Jira before renaming or deleting a group.',
+  };
 }

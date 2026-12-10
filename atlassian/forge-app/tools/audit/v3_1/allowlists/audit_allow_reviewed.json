@@ -62,8 +62,60 @@
    "reason": "confirmation revoke is best effort under the lock; the dataset fingerprint check still refuses a stale confirmation"
   },
   {
+   "file": "src/infra/storageWriteGuard.ts",
+   "reason": "a lazy or frozen test double that cannot be read or assigned is left unwrapped; guardStorageClient reports it by returning false"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "reason": "a pre-R77 prefix the platform refuses to list cannot hold a record (its write is refused); the receipt notes disclose the best-effort listing"
+  },
+  {
    "file": "src/resolvers/getOperationalState.ts",
    "reason": "probe-key cleanup only; the probe verdict above is already computed from the read-back and a leftover nonce key is harmless"
+  },
+  {
+   "file": "src/infra/enterprise/changesService.ts",
+   "reason": "an unreadable or expired run is reported by every caller as BASELINE_NOT_READABLE or RUN_NOT_READABLE and is never compared"
+  },
+  {
+   "file": "src/infra/enterprise/accessIntelService.ts",
+   "reason": "an unreadable run is returned to the caller as NOT_COMPARABLE with reason RUN_NOT_READABLE and is never compared"
+  },
+  {
+   "file": "src/infra/enterprise/accessIntelService.ts",
+   "reason": "an unreadable run is counted in the unreadable total and reported by the caller, never silently dropped"
+  },
+  {
+   "file": "src/resolvers/enterprise/modules/collection.ts",
+   "reason": "a failed read of the newest committed run leaves the preflight on the scheduled-run status already computed above; no run is claimed"
+  },
+  {
+   "file": "src/infra/enterprise/decisionLinkMigrationService.ts",
+   "reason": "an unreadable binding key is treated as absent; the caller then calls getOrCreate and returns SKIP:BINDING_KEY_UNAVAILABLE on failure"
+  },
+  {
+   "file": "src/infra/enterprise/policyUpgradeService.ts",
+   "reason": "a malformed stored decision cell is not a decision record; the same null is returned for an invalid or mismatching record (no decision found)"
+  },
+  {
+   "file": "src/infra/enterprise/provisionedSigningSeed.ts",
+   "reason": "a seed whose key cannot be derived has no usable fingerprint; the receipt key store then reports RECEIPT_KEY_UNAVAILABLE and the export is the explicit UNSIGNED format 6"
+  },
+  {
+   "file": "src/infra/enterprise/extendedDatasetCollector.ts",
+   "reason": "an unreadable response body is undefined, which every caller maps to a RESPONSE_SHAPE_UNEXPECTED, unreadable or counted-bad result and never to data"
+  },
+  {
+   "file": "src/infra/enterprise/workspaceEventsSource.ts",
+   "reason": "a malformed workspace segment makes the next link unusable (undefined): the page chain stops as unsafe-cursor and is reported, never followed"
+  },
+  {
+   "file": "src/domain/enterprise/writes/restoreField.ts",
+   "reason": "a failed append of a non-mandatory audit class is tolerated by design; a MANDATORY class refuses with AUDIT_UNAVAILABLE before any change"
+  },
+  {
+   "file": "src/domain/enterprise/writes/restoreField.ts",
+   "reason": "the run is already stopping with the refusal `a` returned below; a failed final status write does not change that outcome"
   }
  ]
 }

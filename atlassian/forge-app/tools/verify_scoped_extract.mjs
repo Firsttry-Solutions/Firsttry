@@ -112,6 +112,7 @@ if (isMain && process.env.FT_VERIFY_NO_MAIN !== '1') {
   for (const f of r.failures) console.log(' - ' + f);
   for (const [k, v] of Object.entries(r.dimensions)) console.log(' * ' + k + ': ' + v.status + (v.reason ? ' (' + v.reason + ')' : '') + (v.environment ? ' [' + v.environment + ']' : '') + (v.fingerprint ? ' fingerprint ' + v.fingerprint : ''));
   console.log('');
+  console.log(/^VERIFIED/.test(String(r.dimensions.AUTHENTICITY.status)) ? 'Authenticity: the files are unchanged since signing AND the signing key matches a fingerprint you supplied (pin it from a channel independent of the extract).' : 'Internal consistency only: the files agree with each other' + (r.dimensions.AUTHENTICITY.status === 'UNVERIFIED_KEY_PROVENANCE' ? ' and with a signature made by the key embedded in the extract, but that key was not pinned to a fingerprint you obtained independently, so who issued the extract is NOT established.' : ', but the extract is not authenticated (' + r.dimensions.AUTHENTICITY.status + ').'));
   console.log('Note: a scoped extract contains only the records inside the grant scope. This verifies integrity and, with a trusted key, authenticity; it does not prove the source was complete or any compliance status.');
   process.exit(r.ok ? 0 : 1);
 }

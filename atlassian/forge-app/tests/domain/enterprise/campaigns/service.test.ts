@@ -292,7 +292,7 @@ describe('assignment', () => {
   });
   it('self-assignment under the explicit single-administrator opt-in (shared SodConfig) carries a permanent SINGLE_ADMIN flag (never silently separated)', async () => {
     const w = newWorld(); const s = await seedCampaign(w); const it = await itemOf(w, s.id, 'PROJECT_PUBLIC_BROWSE');
-    const single = createCampaignService({ kv: w.kv, clock: w.clock, verifier: VERIFIER, identityPersistence: true, sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true, independentApprovalEstablished: false } });
+    const single = createCampaignService({ kv: w.kv, clock: w.clock, verifier: VERIFIER, identityPersistence: true, attribution: w.rig.writer, sod: { mode: 'SINGLE_ADMIN_ALLOWED', explicitOptIn: true, independentApprovalEstablished: false } });
     expect(((await single.assignItem(adminCtx(ADMIN), s.id, it, assignReq(ADMIN.ref as string, 1))) as any).ok).toBe(true);
     expect((await items(w, s.id)).find(i => i.itemId === it).separation).toBe('SINGLE_ADMIN_SELF_ASSIGNED');
     expect(((await w.svc.assignItem(adminCtx(ADMIN), s.id, it, assignReq(REV1.ref as string, 2, { expectedSeq: 2 }))) as any).ok).toBe(true);

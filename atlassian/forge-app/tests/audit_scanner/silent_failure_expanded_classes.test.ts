@@ -208,7 +208,8 @@ function realSites(): Site[] {
         if (nm === 'catch' && n.arguments.length === 1 && (ts.isArrowFunction(n.arguments[0]) || ts.isFunctionExpression(n.arguments[0]))) sites.push({ file: f, start: n.arguments[0].getStart(sf), end: n.arguments[0].getEnd(), kind: 'dotcatch' });
         if (nm === 'then' && n.arguments.length === 2 && ts.isArrowFunction(n.arguments[1])) sites.push({ file: f, start: n.arguments[1].getStart(sf), end: n.arguments[1].getEnd(), kind: 'then' });
       }
-      if (ts.isExpressionStatement(n) && ts.isAwaitExpression(n.expression) && ts.isCallExpression(n.expression.expression) && ts.isPropertyAccessExpression(n.expression.expression.expression)) sites.push({ file: f, start: n.getStart(sf), end: n.getStart(sf) + 5, kind: 'await' });
+      // awaited chains that already end in an error handler (.catch(h), .then(ok, err)) are not candidates: `void await x.catch(h)` is handled, not fire-and-forget
+      if (ts.isExpressionStatement(n) && ts.isAwaitExpression(n.expression) && ts.isCallExpression(n.expression.expression) && ts.isPropertyAccessExpression(n.expression.expression.expression) && !(n.expression.expression.expression.name.text === 'catch' || (n.expression.expression.expression.name.text === 'then' && n.expression.expression.arguments.length >= 2))) sites.push({ file: f, start: n.getStart(sf), end: n.getStart(sf) + 5, kind: 'await' });
       ts.forEachChild(n, v);
     })(sf);
   }

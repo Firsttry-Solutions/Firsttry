@@ -191,7 +191,7 @@ Every evidence snapshot is hashed:
 const hash = sha256(JSON.stringify(snapshot));
 ```
 
-**Purpose**: Detect tampering, enable offline verification
+**Purpose**: Check internal hash consistency and enable offline verification. A digest computed by the app is not independently authenticated evidence, and a hash that covers top-level fields only (as several did until hv:2) does not cover nested fields.
 
 **Algorithm**: SHA-256 (NIST standard, cryptographically secure)
 

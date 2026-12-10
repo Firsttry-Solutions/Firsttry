@@ -33,9 +33,9 @@ import { createRoleSlotsProvider } from './roleAssignmentStore';
 import type { AuditorGrantStore } from '../../domain/enterprise/auditorGrants';
 import type { RoleAssignmentStore } from '../../domain/enterprise/roleAssignments';
 import { createAuditStore } from './auditStore';
-import { createPackCoverageDeps, createSigningKeyView, signedExportEnabled, type PackCoverageWiring } from './packCoverageWiring';
-import { withProvisionedSigningSeed, provisionedSeedPresent } from './provisionedSigningSeed';
-import { parseSigningEnvironment, SIGNING_ENVIRONMENT_VAR } from '../../domain/enterprise/signingEnvironment';
+import { createPackCoverageDeps, createSigningKeyView, createSigningKeyAdmin, signedExportEnabled, type PackCoverageWiring } from './packCoverageWiring';
+import { withProvisionedSigningSeed, provisionedSeedPresent, provisionedFingerprint } from './provisionedSigningSeed';
+import { resolveSigningEnvironment } from '../../domain/enterprise/signingEnvironment';
 import type { KeyHistoryStore } from './keyHistoryStore';
 import type { IdentityConsentStore } from './identityConsentStore';
 import { runtimeAuthorize } from './authContext';
@@ -90,6 +90,8 @@ export interface ForgePorts {
   /** R76 IDENT: the identity-persistence consent store (lazy in production). Absent: persistence can only be enabled by the deployment pilot flag. */
   readonly identityConsent?: IdentityConsentStore;
   readonly auditRetention?: import('./auditRetentionStore').AuditRetentionConfigStore;
+  readonly evidenceRetention?: import('./evidenceRetentionStore').EvidenceRetentionConfigStore;
+  readonly aroundInvocation?: <T>(fn: () => Promise<T>) => Promise<T>;
   /** G20: the delegated-auditor grant ledger (lazy in production). The feature switch is the env value ENTERPRISE_AUDITOR_ACCESS exactly 'ON' (default OFF). */
   readonly auditorStore?: AuditorGrantStore;
   /** R76G: the signing-key history record (lazy in production). Optional: absent, a signing key is used but its history is not recorded. */
@@ -101,6 +103,8 @@ export interface ForgePorts {
   readonly platformInvocationId?: (request: unknown) => string | null;
 }
 
+export const MIGRATION_READINESS_FLAG_NAME = 'ENTERPRISE_MIGRATION_READINESS';
+export const MIGRATION_READINESS_ENABLED = (env: Readonly<Record<string, string | undefined>> | undefined): boolean => env !== undefined && env !== null && typeof env === 'object' && env[MIGRATION_READINESS_FLAG_NAME] === 'ON';
 export const AUDITOR_ACCESS_FLAG_NAME = 'ENTERPRISE_AUDITOR_ACCESS';
 /** Default OFF: anything but the exact value ON is OFF. */
 export const AUDITOR_ACCESS_ENABLED = (env: Readonly<Record<string, string | undefined>> | undefined): boolean => env !== undefined && env !== null && typeof env === 'object' && env[AUDITOR_ACCESS_FLAG_NAME] === 'ON';
@@ -118,7 +122,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
       binder: forge.installActorSecret ? { mac: (m: string) => (forge.installActorSecret as NonNullable<typeof forge.installActorSecret>).actorHmac().hmacSha256Hex(`ft-audbind:v1:${m}`) } : null,
       ...(forge.auditRetention ? { retention: async () => { const r = await (forge.auditRetention as NonNullable<typeof forge.auditRetention>).read(); return { ttlDays: r.ttlDays, cap: r.cap }; } } : {}),
       random: (n: number) => forge.random.bytes(n) }) : undefined;
-  const signingWiring: PackCoverageWiring = { enabled: () => signedExportEnabled(forge.env), secrets: forge.signingSecrets ?? forge.attributionSecrets ? withProvisionedSigningSeed((forge.signingSecrets ?? forge.attributionSecrets) as SecretPort, forge.env) : undefined, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(auditStore ? { audit: auditStore } : {}), ...(forge.keyHistory ? { keyHistory: forge.keyHistory } : {}), nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(), provisioned: () => provisionedSeedPresent(forge.env), signingEnvironment: () => parseSigningEnvironment(forge.env?.[SIGNING_ENVIRONMENT_VAR]), ...(forge.chainEntries ? { chainEntries: forge.chainEntries } : {}) };
+  const signingWiring: PackCoverageWiring = { enabled: () => signedExportEnabled(forge.env), secrets: forge.signingSecrets ?? forge.attributionSecrets ? withProvisionedSigningSeed((forge.signingSecrets ?? forge.attributionSecrets) as SecretPort, forge.env) : undefined, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(auditStore ? { audit: auditStore } : {}), ...(forge.keyHistory ? { keyHistory: forge.keyHistory } : {}), nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs(), provisioned: () => provisionedSeedPresent(forge.env), signingEnvironment: () => resolveSigningEnvironment(forge.env, provisionedFingerprint(forge.env)).environment, environmentRefusal: () => resolveSigningEnvironment(forge.env, provisionedFingerprint(forge.env)).refusal, ...(forge.chainEntries ? { chainEntries: forge.chainEntries } : {}) };
   const deps: EnterpriseDeps = {
     kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),   // forgeRuntime passes a lazy store
     ...(forge.attributionSecrets ? { identityExtras: (installationId: string | null) => identityErasureExtras({ secrets: forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), installationId, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs() }) } : {}),
@@ -135,14 +139,18 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     authorizeFeature: (feature, request, requirement) => runtimeAuthorize(deps)(FEATURE_POLICY[feature].capability, request, { feature, attribution: 'NONE', separation: null, workClass: FEATURE_LAPSE_CLASS[feature] ?? 'NEW_PAID_WORK', ...requirement }),
     ...(forge.governance ? { governance: forge.governance } : {}),
     campaigns: createCampaignKv(forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith)),
+    signingKeyAdmin: createSigningKeyAdmin(signingWiring),   // R77 B17: staging-only revoke / rotate (administrator, typed confirmation, mandatory audit)
     signingKeys: createSigningKeyView(signingWiring),   // R76H: public key id, fingerprint and key history for an administrator (read only)
     ...(auditStore ? { audit: auditStore } : {}),   // R76 AUDITLOG: persisted audit trail; attribution is bound with the per-install secret only when persistence is on
     packCoverage: (installationId, scope) => createPackCoverageDeps(signingWiring, installationId, scope),   // R76G: default OFF (ENTERPRISE_SIGNED_EXPORT)
     ...(forge.roleStore ? { roles: forge.roleStore } : {}),
     ...(forge.identityConsent ? { identityConsent: forge.identityConsent } : {}),
     ...(forge.auditRetention ? { auditRetention: forge.auditRetention } : {}),
+    ...(forge.evidenceRetention ? { evidenceRetention: forge.evidenceRetention } : {}),
+    ...(forge.aroundInvocation ? { aroundInvocation: forge.aroundInvocation } : {}),
     ...(forge.auditorStore ? { auditors: forge.auditorStore } : {}),
     auditorAccessEnabled: () => AUDITOR_ACCESS_ENABLED(forge.env),
+    migrationReadinessEnabled: () => MIGRATION_READINESS_ENABLED(forge.env),
     flagEnv: () => forge.env ?? {},
     ...(forge.roleSlots ? { roleSlots: forge.roleSlots } : forge.roleStore ? { roleSlots: createRoleSlotsProvider(forge.roleStore, forge.clock ?? { nowMs: () => Date.now() }) } : {}),
     ...(forge.licensing ? { licensing: { config: forge.licensing, ...(forge.loadLicenseObservation ? { loadObservation: forge.loadLicenseObservation } : {}) } } : {}),

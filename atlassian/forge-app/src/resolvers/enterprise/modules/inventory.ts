@@ -6,7 +6,7 @@
  *  ft_collectInventory_v1          ADMIN COLLECT        {clientRequestId}           reads fields and trashed fields as the administrator in RESUMABLE steps (15 s budget per call; call again with the same id while status is IN_PROGRESS or WAITING_QUOTA), joins the newest committed run's account and group facts, then stores the next versioned snapshot; replay by clientRequestId.
  *  ft_listInventorySnapshots_v1    ADMIN VIEW_EVIDENCE  {}                          versions oldest first (sequence, hash, time).
  *  ft_getInventorySnapshot_v1      ADMIN VIEW_EVIDENCE  {seq?}                      one version (default newest) with duplicate and no-screen field candidates labelled OBSERVED, usage UNKNOWN.
- *  ft_diffInventory_v1             ADMIN VIEW_EVIDENCE  {fromSeq, toSeq}            semantic difference; a section not complete on both sides is NOT_COMPARABLE.
+ *  ft_diffInventory_v1             ADMIN VIEW_EVIDENCE  {fromSeq, toSeq, limit?, section?, cursor?}  semantic difference (renames by stable id; same-name removed+added = candidate only), bounded (default 50 per list, max 200) and pageable per section; a section not complete on both sides is NOT_COMPARABLE.
  *  ft_getDependencyImpact_v1       ADMIN VIEW_EVIDENCE  {} or {kind, name}          permission-scheme, group and role dependencies of the collected projects; or the projects a named scheme, group or role affects.
  *  ft_getDriftMonitor_v1           ADMIN VIEW_EVIDENCE  {}                          the EXISTING drift engine over the two newest deep committed runs of the same context (on demand, not scheduled).
  *  ft_getSharingInventory_v1       ADMIN VIEW_EVIDENCE  {}                          filters and dashboards the invoking administrator can see (names and sharing scope; no JQL, no owners); bounded read, PARTIAL if it stops early; visibility gap stated.
@@ -20,8 +20,10 @@
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { sharingInventory, projectReview, accountSectionAndGroups, advanceFields, advanceGroups, advanceIssueTypes, advanceTrashed, schemesOfDeepRun, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
 import { MAX_DRAFT_STEPS, emptySide, listIndex, loadListRaw, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type DraftSide, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
+import { readinessReport } from '../../../domain/enterprise/inventory/migrationReadiness';
+import { boundedDiff, pagedDiff, parsePaging } from '../../../domain/enterprise/inventory/diffView';
 import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, catalogCandidates, datasetIdFor, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
-import { sharingDisplay, projectReviewDisplay, displayToText, accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
+import { withVisibility, sharingDisplay, projectReviewDisplay, displayToText, accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
 import { BUILT_IN_VIEWS, MAX_VIEWS, REVIEW_CATALOGUE, REVIEW_IDS, createViewsEntry, beforeAfterText, resolveView, validateViews, validateViewsEntry, type ViewsEntry } from '../../../domain/enterprise/inventory/views';
 import { KEY_FAMILIES, policyVersionKey, ttlFor } from '../../../domain/enterprise/storageKeys';
 import { PLAN_ACTIONS, PLAN_TARGET_KINDS, buildChangePlan, licenceCandidates, type PlanRequest } from '../../../domain/enterprise/inventory/changePlan';
@@ -51,7 +53,7 @@ const auditOf = (c: EnterpriseCall, kind: string, subject: string, reason: strin
 };
 
 export function createInventoryModule(portOf: InventoryPortProvider): EnterpriseResolverModule {
-  const access: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const r = await effectiveAccessReview(call.deps.kv); return ok(call, { ...r, display: accessDisplay(r) }); })());
+  const access: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const r = await effectiveAccessReview(call.deps.kv); return ok(call, { ...r, display: withVisibility(accessDisplay(r), r.status === 'NOT_AVAILABLE' ? null : r.coverage.projectsNotEvaluated) }); })());
   const hygiene: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const h = await hygieneView(call.deps.kv); return ok(call, { ...h, display: hygieneDisplay(h) }); })());
 
   const collect: EnterpriseHandler = async (request, call) => {
@@ -109,7 +111,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
   const list: EnterpriseHandler = async (request, call) => {
     if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
     const { entries, invalid, truncated } = await listIndex(call.deps.kv);
-    return ok(call, { snapshots: entries.map((e) => ({ seq: e.seq, recordId: e.recordId, contentHash: e.contentHash, createdAtUtc: e.createdAtUtc })), invalidEntries: invalid, truncated });
+    return ok(call, { snapshots: entries.map((e) => ({ seq: e.seq, recordId: e.recordId, contentHash: e.contentHash, createdAtUtc: e.createdAtUtc, coverage: e.coverage ?? null, coverageLabel: e.coverage ? (Object.values(e.coverage).every((v) => v === 'COMPLETE') ? 'COMPLETE' : 'PARTIAL') : 'LEGACY_COVERAGE_NOT_RECORDED' })), invalidEntries: invalid, truncated });
   };
   const pick = async (call: EnterpriseCall, seq: number | null): Promise<{ e: IndexEntry; s: NonNullable<Awaited<ReturnType<typeof readSnapshot>>> } | { err: string }> => {
     const { entries } = await listIndex(call.deps.kv);
@@ -130,10 +132,12 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
   };
   const diff: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
-    if (Object.keys(p).some((k) => k !== 'fromSeq' && k !== 'toSeq') || !Number.isInteger(p.fromSeq) || !Number.isInteger(p.toSeq) || (p.fromSeq as number) < 1 || (p.toSeq as number) < 1 || (p.fromSeq as number) >= (p.toSeq as number)) return bad(call, 'REQUEST_INVALID', ['SEQ_RANGE_INVALID']);
+    if (Object.keys(p).some((k) => !['fromSeq', 'toSeq', 'limit', 'section', 'cursor'].includes(k)) || !Number.isInteger(p.fromSeq) || !Number.isInteger(p.toSeq) || (p.fromSeq as number) < 1 || (p.toSeq as number) < 1 || (p.fromSeq as number) >= (p.toSeq as number)) return bad(call, 'REQUEST_INVALID', ['SEQ_RANGE_INVALID']);
+    const paging = parsePaging(p); if (paging.ok === false) return bad(call, 'REQUEST_INVALID', [paging.reason]);
     const a = await pick(call, p.fromSeq as number), b = await pick(call, p.toSeq as number);
     if ('err' in a) return bad(call, a.err, ['FROM']); if ('err' in b) return bad(call, b.err, ['TO']);
-    return ok(call, diffInventory(a.s, b.s));
+    const full = diffInventory(a.s, b.s);
+    return ok(call, paging.section ? pagedDiff(full, paging.section, paging.offset, paging.limit) : boundedDiff(full, paging.limit));   // bounded: one response never carries an unbounded list (R77 B2)
   };
 
   const depend: EnterpriseHandler = async (request, call) => {
@@ -141,17 +145,17 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if (keys.some((k) => k !== 'kind' && k !== 'name') || (keys.length !== 0 && keys.length !== 2)) return bad(call, 'REQUEST_INVALID', ['KIND_AND_NAME_TOGETHER']);
     if (keys.length === 2 && (!(IMPACT_KINDS as readonly unknown[]).includes(p.kind) || typeof p.name !== 'string' || p.name.length < 1 || p.name.length > 256)) return bad(call, 'REQUEST_INVALID', ['KIND_OR_NAME_INVALID']);
     const d = await dependencyIntel(call.deps.kv, keys.length === 2 ? { kind: p.kind as ImpactKind, name: p.name as string } : null);
-    return ok(call, { ...d, display: dependencyDisplay(d) });
+    return ok(call, { ...d, display: withVisibility(dependencyDisplay(d), null) });
   };
   const drift: EnterpriseHandler = async (request, call) => {
     if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
     const d = await driftMonitor(call.deps.kv, at(call));
-    return ok(call, { ...d, display: driftDisplay(d) });
+    return ok(call, { ...d, display: withVisibility(driftDisplay(d), null) });
   };
   const health: EnterpriseHandler = async (request, call) => {
     if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
-    const h = await healthView(call.deps.kv, call.deps.clock.nowMs());
-    return ok(call, { ...h, display: healthDisplay(h) });
+    const h = await healthView(call.deps.kv, call.deps.clock.nowMs(), call.deps.campaigns);
+    return ok(call, { ...h, display: withVisibility(healthDisplay(h), null) });
   };
 
   const exportOne: EnterpriseHandler = async (request, call) => {
@@ -184,15 +188,26 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     return ok(call, { ...out, display: verifyDisplay(out) });
   };
   const compareDoc: EnterpriseHandler = async (request, call) => {
-    const i = docInput(request); if (i.err) return bad(call, 'REQUEST_INVALID', [i.err]);
-    const v = verifyDocument(i.document);
+    const p0 = payloadOf(request);
+    if (Object.keys(p0).some((k) => k !== 'document' && k !== 'targetDocument') || p0.document === undefined) return bad(call, 'REQUEST_INVALID', ['DOCUMENT_REQUIRED']);
+    const v = verifyDocument(p0.document);
     if (v.ok === false) return bad(call, 'DOCUMENT_INVALID', [v.code]);   // an unverified file is never compared
+    const doc = p0.document as { lists: Parameters<typeof compareDocuments>[0]['lists'] };
+    const sourceSide = { payload: v.payload, lists: doc.lists };
+    if (p0.targetDocument !== undefined) {   // B12: two exported files (before and after a migration, or two sites); stored versions are not read
+      if (JSON.stringify(p0.document).length + JSON.stringify(p0.targetDocument).length > MAX_DOCUMENT_BYTES) return bad(call, 'REQUEST_INVALID', [`COMBINED_LIMIT_${MAX_DOCUMENT_BYTES}_BYTES`]);
+      const tv = verifyDocument(p0.targetDocument);
+      if (tv.ok === false) return bad(call, 'DOCUMENT_INVALID', ['TARGET', tv.code]);
+      const tdoc = p0.targetDocument as { lists: Parameters<typeof compareDocuments>[0]['lists'] }; const targetSide = { payload: tv.payload, lists: tdoc.lists };
+      const c = compareDocuments(sourceSide, targetSide);
+      return ok(call, { ...c, mode: 'TWO_DOCUMENTS', sourceSeq: v.payload.seq, targetSeq: tv.payload.seq, readiness: readinessReport(sourceSide, targetSide), display: compareDisplay(c, { sourceSeq: v.payload.seq, targetSeq: tv.payload.seq }) });
+    }
     const { entries } = await listIndex(call.deps.kv); const e = entries[entries.length - 1];
     if (!e) return bad(call, 'SNAPSHOT_NOT_FOUND', ['TAKE_A_SNAPSHOT_FIRST']);
     const t = await readSnapshot(call.deps.kv, e); if (!t) return bad(call, 'SNAPSHOT_UNREADABLE_OR_ALTERED');
-    const doc = i.document as { lists: Parameters<typeof compareDocuments>[0]['lists'] };
-    const c = compareDocuments({ payload: v.payload, lists: doc.lists }, { payload: t.payload, lists: { fields: t.fields ?? null, trashed: t.trashed ?? null, groupCatalogue: t.groupCatalogue ?? null, issueTypes: t.issueTypes ?? null } });
-    return ok(call, { ...c, sourceSeq: v.payload.seq, targetSeq: t.payload.seq, display: compareDisplay(c, { sourceSeq: v.payload.seq, targetSeq: t.payload.seq }) });
+    const targetSide = { payload: t.payload, lists: { fields: t.fields ?? null, trashed: t.trashed ?? null, groupCatalogue: t.groupCatalogue ?? null, issueTypes: t.issueTypes ?? null } };
+    const c = compareDocuments(sourceSide, targetSide);
+    return ok(call, { ...c, mode: 'STORED_NEWEST', sourceSeq: v.payload.seq, targetSeq: t.payload.seq, readiness: readinessReport(sourceSide, targetSide), display: compareDisplay(c, { sourceSeq: v.payload.seq, targetSeq: t.payload.seq }) });
   };
 
   // ---- saved review views (installation-wide, immutable hash-linked versions) and the before/after report ----

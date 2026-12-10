@@ -1,0 +1,545 @@
+{
+ "schema": "ft.silent-failure-baseline.v1",
+ "status": "UNREVIEWED_BASELINE",
+ "files": {
+  "src/admin/admin_page_loader.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 5
+   }
+  },
+  "src/admin/phase5_admin_page.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/aggregation/daily.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 2
+   }
+  },
+  "src/aggregation/weekly.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 2
+   }
+  },
+  "src/auth/oauth_handler.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/backfill_selector.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/continuous-drift/detector.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 3
+   }
+  },
+  "src/continuous-drift/health.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/continuous-drift/scheduled.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 3
+   }
+  },
+  "src/core/audit_snapshot/generateTrustSnapshot.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_empty": 1
+   }
+  },
+  "src/domain/enterprise/auditRetention.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_empty": 1
+   }
+  },
+  "src/domain/enterprise/campaigns/priorityIndex.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/domain/enterprise/campaigns/service.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/domain/enterprise/exceptions/ledgerStore.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/domain/enterprise/remediationDiscovery/service.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/domain/enterprise/remediationHistory/history.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/domain/enterprise/reporting/dashboardService.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/domain/enterprise/reporting/exportMultipart.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/domain/enterprise/reporting/scopedExtractSigning.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/domain/enterprise/shardedEvidence.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/enterprise/installation.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 3
+   }
+  },
+  "src/enterprise/lifecyclePanel.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 5
+   }
+  },
+  "src/enterprise/restoreHeuristic.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 3
+   }
+  },
+  "src/enterprise/scheduled.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/enterprise/sellabilityPanels.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 7
+   }
+  },
+  "src/enterprise/snapshotFrequency.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/enterprise/storageMetrics.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 3
+   }
+  },
+  "src/enterprise/timeline.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/enterprise/verifyAudit.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/entitlements/audit_integration.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/gadget-resolver.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 7,
+    "catch_empty": 2
+   }
+  },
+  "src/index.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 3
+   }
+  },
+  "src/infra/enterprise/actors.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1,
+    "catch_empty": 1
+   }
+  },
+  "src/infra/enterprise/attributionMigrationService.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/enterprise/attributionStore.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/enterprise/auditCallSite.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/enterprise/auditStore.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 5
+   }
+  },
+  "src/infra/enterprise/customerVerificationPolicy.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_inert": 2
+   }
+  },
+  "src/infra/enterprise/deletionVerification.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 2,
+    "then_error_swallow": 1
+   }
+  },
+  "src/infra/enterprise/deps.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/enterprise/exportSource.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_empty": 1
+   }
+  },
+  "src/infra/enterprise/freeTextDiscovery.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/enterprise/freeTextRedactionService.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/enterprise/identityConsentStore.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/enterprise/identityWiring.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/infra/enterprise/inventoryService.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/enterprise/packCoverageWiring.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 7
+   }
+  },
+  "src/infra/enterprise/privacyMaintenanceStep.ts": {
+   "reachable": true,
+   "findings": {
+    "fire_and_forget": 1
+   }
+  },
+  "src/infra/enterprise/remediationActorErasure.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/enterprise/remediationHistoryReader.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/enterprise/shardedEvidenceDocument.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/kvlock.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/infra/retention.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/ingest.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/ingest_timeline.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 2,
+    "catch_silent_failure": 2
+   }
+  },
+  "src/jobs/v565/snapshotMasterEnqueueAdapter.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_empty": 1
+   }
+  },
+  "src/jobs/v565/snapshotScheduleKickoff.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 1
+   }
+  },
+  "src/ops/cadence_gate.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/ops/handler_wrapper.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/ops/heartbeat_recorder.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/phase4/timeline.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 3
+   }
+  },
+  "src/phase6/distributed_lock.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/phase6/snapshot_storage.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 5
+   }
+  },
+  "src/phase7/drift_storage.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/phase7/pagination_utils.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/pipelines/daily_pipeline.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 2
+   }
+  },
+  "src/pipelines/weekly_pipeline.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 2
+   }
+  },
+  "src/probes/asapp_shape_probe.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 1,
+    "catch_silent_failure": 1
+   }
+  },
+  "src/readiness_gate.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 1,
+    "catch_silent_failure": 1
+   }
+  },
+  "src/retention/cleanup.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 2
+   }
+  },
+  "src/run_ledgers.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 1,
+    "catch_silent_failure": 4
+   }
+  },
+  "src/scheduled/config_visibility_scheduler.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 2
+   }
+  },
+  "src/scheduled/perf_signals_scheduler.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/scheduled/phase4_scheduler.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/scheduled/phase5_scheduler.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 6
+   }
+  },
+  "src/scheduled/scheduler_state.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 4,
+    "catch_silent_failure": 1
+   }
+  },
+  "src/scheduled/token_refresh_scheduler.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 3
+   }
+  },
+  "src/security/resolveTenantKey.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/shared/evidenceMetrics.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/shared/snapshotIntegrity.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/status/collectSnapshotCore.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_empty": 1,
+    "catch_silent_failure": 1
+   }
+  },
+  "src/status/runCollection.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/status/runLedger.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/storage/ringBuffer.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 3
+   }
+  },
+  "src/storage_debug.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 3,
+    "catch_silent_failure": 1
+   }
+  },
+  "src/storage_index.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_empty": 2,
+    "catch_silent_failure": 6
+   }
+  },
+  "src/test_phase4_standalone.ts": {
+   "reachable": false,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  },
+  "src/trust/proofBundleReader.ts": {
+   "reachable": true,
+   "findings": {
+    "catch_silent_failure": 1
+   }
+  }
+ }
+}

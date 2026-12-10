@@ -24,7 +24,7 @@ import { RECORD_ID_PREFIX, RECORD_KINDS } from '../../src/domain/enterprise/gove
 import { ALL_SECRET_KEYS, STORAGE_REGISTRY } from '../../src/domain/enterprise/deletionCoverage';
 
 const FX = JSON.parse(readFileSync(join(__dirname, '../fixtures/legacy_compat/legacy_kv_state_4628a279.json'), 'utf8'));
-const call = (payload: any) => handler({ payload, context: { accountId: 'admin-qa3-account-id' } });
+const call = (payload: any) => handler({ payload, context: { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-qa3-account-id' } });
 /** Plain (unregistered) KVS keys that SHIPPED code writes: phase2.config.webhooks (saveMonitoringConfig) and snapshot:meta:<tenant> (ensureFirstSnapshot). Must not survive delete-all. */
 const SHIPPED_PLAIN_KEYS = ['phase2.config.webhooks', 'snapshot:meta:tenantkey1'];
 /** Plain keys of modules with no shipped caller (access-review:config, phase2.config.allowedDomains, report/<org>/first_ready_*); listed for the audit, not seeded. */
@@ -43,7 +43,7 @@ async function seeded(name: string, plain: readonly string[] = []) {
     else w.kvs.rawSet(`${prefix}plant00001`, { v: 1 });
   }
   const { entities } = realKv(w);
-  await w.runAsync(async () => { await entities.createIfAbsent('job:job_ent00001', { phase: 'ACTIVE', seq: 0 }); for (const n of ['control', 'flags', 'roles', 'identity', 'auditors', 'sigkeys']) await entities.createIfAbsent(n, { seq: 0 }); });
+  await w.runAsync(async () => { await entities.createIfAbsent('job:job_ent00001', { phase: 'ACTIVE', seq: 0 }); for (const n of ['control', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret', 'evidret']) await entities.createIfAbsent(n, { seq: 0 }); });
   for (const k of ALL_SECRET_KEYS) w.kvs.rawSecretSet(k, 'a1'.repeat(32));
   for (const k of plain) w.kvs.rawSet(k, { plant: true });
   for (const k of OUT_OF_SCOPE) w.kvs.rawSet(k, { keep: true });

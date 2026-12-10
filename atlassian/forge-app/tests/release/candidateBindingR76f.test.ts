@@ -15,6 +15,7 @@ const licText = T.deriveLicensingManifest(free);
 const licPath = join(scratch, 'manifest.licensing.yml'); writeFileSync(licPath, licText);
 const freePath = join(APP, 'manifest.yml');
 const bf = () => T.bind({ manifestPath: freePath, environment: 'staging', appSha: SHA });
+const V = { expectEnvironment: 'staging', expectAppSha: SHA };
 const bl = () => T.bind({ manifestPath: licPath, environment: 'staging', appSha: SHA });
 
 describe('R76F licensing-enabled candidate is derived from the free manifest (not edited into it)', () => {
@@ -57,7 +58,7 @@ describe('R76F no production entitlement override in shipped source', () => {
   const files = walk(join(APP, 'src'));
   it('no LICENSE_OVERRIDE / forced-licence env name, and every process.env read in src is on the reviewed allowlist', () => {
     // Reviewed inventory of process.env reads in shipped src (R76F). None names a licence/entitlement input; a NEW name fails this test and needs review.
-    const ALLOWED = new Set(['VITEST', 'NODE_ENV', 'FT_ALLOW_TEST_PLAN_ASSIGNMENT', 'FORGE_ENVIRONMENT', 'FORGE_ENV', 'FIRSTRY_DEBUG_VIEW_TOKEN', 'FT_BUILD_SHA', 'FT_BUILD_TIME_UTC', 'FT_FIXED_UTC', 'FT_DIAG_TOKEN', 'FIRSTRY_INGEST_TOKEN', 'FT_DELETION_SETTLE_MS', 'FORGE_APP_VERSION', 'FORGE_APP_ID', 'FORGE_INSTALLATION_ID', 'FT_EXPORT_SCHEMA_PATH', 'FT_MANIFEST_PATH', 'FT_SRC_ROOT', 'FT_FORGE_RUNTIME', 'FT_APP_VERSION', 'ENV_VAR']);
+    const ALLOWED = new Set(['VITEST', 'ENTERPRISE_FIRST_SLICE', 'NODE_ENV', 'FT_ALLOW_TEST_PLAN_ASSIGNMENT', 'FORGE_ENVIRONMENT', 'FORGE_ENV', 'FIRSTRY_DEBUG_VIEW_TOKEN', 'FT_BUILD_SHA', 'FT_BUILD_TIME_UTC', 'FT_FIXED_UTC', 'FT_DIAG_TOKEN', 'FIRSTRY_INGEST_TOKEN', 'FT_DELETION_SETTLE_MS', 'FORGE_APP_VERSION', 'FORGE_APP_ID', 'FORGE_INSTALLATION_ID', 'FT_EXPORT_SCHEMA_PATH', 'FT_MANIFEST_PATH', 'FT_SRC_ROOT', 'FT_FORGE_RUNTIME', 'FT_APP_VERSION', 'ENV_VAR']);
     const bad = [], unknown = [];
     for (const f of files) {
       const t = readFileSync(f, 'utf8');
@@ -86,11 +87,11 @@ describe('R76F no production entitlement override in shipped source', () => {
 describe('R76F candidate binding', () => {
   it('binds every required field, deterministically', () => {
     const b = bf();
-    expect(b).toMatchObject({ candidate: 'FREE', licensingEnabled: false, appSha: SHA, appId: '21f0bae2-05f4-49ab-96a6-cc4f245bde86', environment: 'staging', guardSha: '9d048b1d174397437420aedd2bb77a7b362a75c7' });
+    expect(b).toMatchObject({ candidate: 'FREE', licensingEnabled: false, appSha: SHA, appId: '21f0bae2-05f4-49ab-96a6-cc4f245bde86', environment: 'staging', guardSha: 'b13b39af71c051d574c7af86b6f1cc4103062293' });
     for (const k of ['manifestSha256', 'generatedLicenceConfigSha256', 'buildDigest', 'packageLockSha256', 'bindingDigest']) expect(b[k]).toMatch(/^[0-9a-f]{64}$/);
     expect(Object.keys(b.forgeSdk).length).toBeGreaterThan(3); expect(Object.keys(b.forgeSdk).every((k) => k.startsWith('@forge/'))).toBe(true);
     expect(bf()).toEqual(b);
-    expect(b.guardSha.startsWith('9d048b1d')).toBe(true);
+    expect(b.guardSha.startsWith('b13b39af')).toBe(true);
   });
   it('free and licensing-enabled candidates have different manifest, generated-config, build and binding digests', () => {
     const f = bf(), l = bl();
@@ -99,12 +100,12 @@ describe('R76F candidate binding', () => {
     expect(l.packageLockSha256).toBe(f.packageLockSha256);
   });
   it('not interchangeable: each binding verifies only against its own manifest; any tampered field fails', () => {
-    expect(T.verifyBinding(bf(), { manifestPath: freePath })).toEqual([]);
-    expect(T.verifyBinding(bl(), { manifestPath: licPath })).toEqual([]);
-    expect(T.verifyBinding(bf(), { manifestPath: licPath }).length).toBeGreaterThan(0);
-    expect(T.verifyBinding(bl(), { manifestPath: freePath }).length).toBeGreaterThan(0);
-    expect(T.verifyBinding({ ...bf(), buildDigest: '0'.repeat(64) }, { manifestPath: freePath })).toContain('buildDigest');
-    expect(T.verifyBinding({ ...bf(), appId: '00000000-0000-0000-0000-000000000000' }, { manifestPath: freePath })).toContain('appId');
+    expect(T.verifyBinding(bf(), { ...V, manifestPath: freePath })).toEqual([]);
+    expect(T.verifyBinding(bl(), { ...V, manifestPath: licPath })).toEqual([]);
+    expect(T.verifyBinding(bf(), { ...V, manifestPath: licPath }).length).toBeGreaterThan(0);
+    expect(T.verifyBinding(bl(), { ...V, manifestPath: freePath }).length).toBeGreaterThan(0);
+    expect(T.verifyBinding({ ...bf(), buildDigest: '0'.repeat(64) }, { ...V, manifestPath: freePath })).toContain('buildDigest');
+    expect(T.verifyBinding({ ...bf(), appId: '00000000-0000-0000-0000-000000000000' }, { ...V, manifestPath: freePath })).toContain('appId');
   });
   it('rejects bad environment, guard sha and app id', () => {
     expect(() => T.bind({ manifestPath: freePath, environment: 'prod', appSha: SHA })).toThrow('ENVIRONMENT_INVALID');

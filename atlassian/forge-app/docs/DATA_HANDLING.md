@@ -77,8 +77,8 @@ This app processes the following data categories:
 
 ### User-Initiated Deletion
 - **How**: Contact Jira workspace admin to remove this app
-- **Effect**: All app-stored data is deleted
-- **Timeline**: Immediate (upon app uninstall)
+- **Effect**: Removal of app-stored data follows Atlassian's documented lifecycle; no complete-deletion claim is made (app-level deletion is bounded by the registry, receipt and disclosed exceptions)
+- **Timeline**: Not guaranteed
 
 ### Automatic Deletion
 - **Forge logs**: Automatically deleted after ~30 days (Atlassian policy)
@@ -88,7 +88,7 @@ This app processes the following data categories:
 ### Manual Deletion (Admin)
 Jira workspace admins can:
 1. Export snapshot records (via Export button)
-2. Uninstall this app (deletes all app data)
+2. Uninstall this app (removal follows Atlassian's lifecycle; not a guarantee of complete deletion)
 3. Request Atlassian to delete logs
 
 ---
@@ -217,7 +217,7 @@ User wants all their data deleted.
 **Process**:
 1. Contact Jira workspace admin
 2. Admin uninstalls this app
-3. Result: All app data is deleted immediately
+3. Result: Removal follows Atlassian's lifecycle; no complete or immediate deletion is claimed
 4. OR: Contact Atlassian for deletion of Forge platform logs
 
 ### Portability Request

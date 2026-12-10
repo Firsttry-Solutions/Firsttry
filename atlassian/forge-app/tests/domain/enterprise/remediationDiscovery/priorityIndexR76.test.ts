@@ -31,7 +31,7 @@ const walk = async (w: Awaited<ReturnType<typeof listWorld>>): Promise<string[]>
 
 describe('priority index on a real campaign (real materialisation, real resolver module)', () => {
   it('materialisation writes one shard per 25 items; page-1 reads are about campaign/25 + a fixed page cost, not 2 per item', async () => {
-    const w = await listWorld(990); const shards = w.kv.kv.listByPrefix(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix); expect(shards.length).toBe(Math.ceil(990 / PRIORITY_SHARD_SIZE) + 1);   // + the manifest
+    const w = await listWorld(990); const shards = w.kv.kv.listByPrefix(KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix).filter((k: string) => !k.startsWith(`${KEY_FAMILIES.CAMPAIGN_PRIORITY_INDEX.prefix}ctr:`)); expect(shards.length).toBe(Math.ceil(990 / PRIORITY_SHARD_SIZE) + 1);   // + the manifest
     w.reset(); const r = await w.call(); expect(r.result.ok).toBe(true);
     expect(r.counts.readsByFamily.CAMPAIGN_PRIORITY_INDEX).toBe(41);   // manifest + 40 shards expect(r.counts.storageReads).toBeLessThan(120);
     expect(r.result.data.coverage.complete).toBe(true); expect(r.result.data.total).toBe(990);

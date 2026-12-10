@@ -12,9 +12,11 @@
  *    write collides on a duplicate.
  */
 import { RECORD_ID_PREFIX, RECORD_KINDS, type RecordKind } from './governanceRecord';
+import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS } from './legacyStorageFamilies';
 export { KVS_VALUE_BUDGET_BYTES } from './valueBudget';
 import { KVS_VALUE_BUDGET_BYTES } from './valueBudget';
 
+import { evidenceRawTtl } from './evidenceTtl';
 export const KEY_NAMESPACE = 'ft:gov:v1:';
 export const KVS_KEY_MAX_LENGTH = 500;
 export const MAX_KVS_TTL_DAYS = 365;
@@ -63,7 +65,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
   REMEDIATION_LINK: { prefix: `${KEY_NAMESPACE}rdl:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R72: remediation link ledger per review item (versioned compare-and-set): linked Jira issue ids, bounded status-category snapshots and resolution events. Ids and status snapshots only: never an issue key, summary or text; shown to a viewer only after a fresh viewer-authority read of the issue.' },
   ERASURE_JOB: { prefix: `${KEY_NAMESPACE}erj:`, ttlClass: 'RAW_90D', recordKind: null, description: 'R76 identity-erasure control cell (ONE key, compare-and-set): a pending confirmation (binding hash, expiry, target kind) and/or the open erasure job (phase, resume cursor, counters, lease, and the pseudonym being erased until the job is verified), plus the last completed job as a count-only tombstone. Overwritten without the pseudonym when the job finishes; deleted by delete-all; expires after 90 days if abandoned.' },
   TRANSFORM_CERT: { prefix: `${KEY_NAMESPACE}rdx:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R76F (ftrdx): signed (purpose redaction-v1) TRANSFORMATION CERTIFICATE per erased record lineage {transformedFrom hashes, new hashes, state PENDING|COMPLETE, disposition}. Holds hashes and codes only, never an identity. A PENDING certificate is MIGRATION_PENDING, never success; retained with the transformed records (365 days max).' },
-  CAMPAIGN_PRIORITY_INDEX: { prefix: `${KEY_NAMESPACE}cpx:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R76: create-only priority index shards of a campaign (per 25 items: item id, finding id, project id, severity, exposure, reviewability) written when the items are materialised, so the remediation list can order a campaign without reading every item record. A cache of ordering facts with an integrity hash: no actor, no label, no issue content; an absent or mismatching shard falls back to the item records.' },
+  CAMPAIGN_PRIORITY_INDEX: { prefix: `${KEY_NAMESPACE}cpx:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R76: create-only priority index shards of a campaign (per 25 items: item id, finding id, project id, severity, exposure, reviewability) written when the items are materialised, so the remediation list can order a campaign without reading every item record. A cache of ordering facts with an integrity hash: no actor, no label, no issue content; an absent or mismatching shard falls back to the item records. R77: also holds the campaign contributor cells (ft:gov:v1:cpx:ctr:<campaign>:<ready|person-token>, create-only `{"v":1}`): the person token is an HMAC under the person\'s binding key (no pseudonym, no account id), so erasing the key leaves unlinkable cells; delete-all and the TTL remove them.' },
   LICENCE_CACHE: { prefix: `${KEY_NAMESPACE}lic:`, ttlClass: 'SHORT_1D', recordKind: null, description: 'R76: the Forge License API fallback cache (non-production wiring only; nothing is written while the adapter is off): fetchedAt, outcome and the four licence fields the entitlement engine reads (active, isEvaluation, trialEndDate, subscriptionEndDate). No identifier, entitlement number or edition. 1-day storage TTL; the adapter itself treats an entry older than 90 minutes as unusable.' },
   AUDIT_EVENT: { prefix: `${KEY_NAMESPACE}aud:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R76 persisted audit trail (ftgov entity, one per-installation hash chain): events `e:<seq>`, idempotency markers `o:<eventId>`, the chain head `h`, retention counters `r` (counts only), erasable attribution links `l:<eventId>` (personal data by design; tombstoned on erasure) and pending-audit intents `p:<eventId>`. The hashed event body never contains an actor. Bounded by TTL (365 d) and a hard record cap; trimmed by maintenance with a truthful truncation flag.' },
   AUDIT_RECORD: { prefix: `${KEY_NAMESPACE}arec:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R77 (flag ENTERPRISE_AUDIT_RECORD_SOURCE, default OFF, not written while off): Jira audit records read through GET /rest/api/3/auditing/record, minimised (day shards `d:<yyyy-mm-dd>` of {record id, time, category, event source, bounded summary, object type, author PSEUDONYM} and one watermark `w`). No account id, name, address, object name or changed value. TTL = the audit retention setting (<= 365 days).' },
@@ -76,6 +78,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
 export const ttlFor = (id: KeyFamilyId): { unit: 'DAYS'; value: number } => {
   const f = KEY_FAMILIES[id];
   if (!f) throw new Error('KEY_FAMILY_UNKNOWN');
+  if (id === 'DATASET_CHUNK' || id === 'RUN_CHECKPOINT') return evidenceRawTtl();   // R77: raw evidence follows the customer's retention setting (default 90); every other RAW_90D family (working data) stays 90
   if (f.ttlClass === NO_EXPIRY_CLASS) throw new Error('KEY_FAMILY_HAS_NO_TTL');
   return TTL_CLASSES[f.ttlClass];
 };
@@ -120,7 +123,7 @@ export const templateKey = (recordId: string): string => { const id = part(recor
 export const entitlementObservationKey = (): string => finish(`${KEY_FAMILIES.ENTITLEMENT_OBSERVATION.prefix}state`);
 /** Logical key of a collection job record in the ftjob entity; the job id is the run id (8 to 64 characters). */
 export const jobEntityKey = (jobId: string): string => { const id = part(jobId); if (id.length < 8 || id.length > 64) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.JOB_ENTITY.prefix}${id}`); };
-export const CONTROL_RECORD_NAMES = ['installation', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret'] as const;
+export const CONTROL_RECORD_NAMES = ['installation', 'flags', 'roles', 'identity', 'auditors', 'sigkeys', 'auditret', 'evidret'] as const;
 export type ControlRecordName = typeof CONTROL_RECORD_NAMES[number];
 /** Logical key of an installation control record in the ftjob entity. */
 export const controlRecordKey = (name: ControlRecordName): string => { if (!(CONTROL_RECORD_NAMES as readonly string[]).includes(name)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.CONTROL_RECORD.prefix}${name}`); };
@@ -230,6 +233,8 @@ export const DELETION_COVERAGE: readonly DeletionCoverageRow[] = Object.freeze([
   existing('ft:chain:v2:head', 'EXACT'),
   existing('snapshot:meta:', 'PREFIX'),   // HARDEN/QA3: ensureFirstSnapshot's per-tenant metadata
   existing('phase2.config.webhooks', 'EXACT'),   // HARDEN: customer-entered webhook URLs (legacy monitoring config) must not survive delete-all
+  ...LEGACY_PREFIXES.map((p) => existing(p, 'PREFIX')),   // R77: the legacy plain-KVS families (legacyStorageFamilies.ts); the tenant-first phase6 keys are resolved per installation by the tool
+  ...LEGACY_EXACT_KEYS.map((k) => existing(k, 'EXACT')),
   ...(Object.keys(KEY_FAMILIES) as KeyFamilyId[]).map((id): DeletionCoverageRow => ({
     pattern: KEY_FAMILIES[id].prefix, match: 'PREFIX', source: 'LANE1_GOVERNANCE', familyId: id, requirement: 'MUST_BE_DELETED_BY_DELETE_ALL', wiredInDeletionTool: DELETION_TOOL_WIRED_FAMILIES.includes(id), coveredByPurePlanner: true,
   })),

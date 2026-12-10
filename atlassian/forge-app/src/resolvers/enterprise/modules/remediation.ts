@@ -17,9 +17,8 @@ import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseResol
 import { isoFromMs, loadLedger, currentDecision } from '../../../domain/enterprise/decisions';
 import { parseManifest, parseShard, priorityEntryOf, priorityManifestKey, priorityShardKey, PRIORITY_SHARD_SIZE } from '../../../domain/enterprise/campaigns/priorityIndex';
 import { LIMITS, RemediationDiscoveryService, ledgerKey, scopedSubjectKey, SECTION_DISPLAY_ORDER, SECTION_TEXT, buildRemediationDisplay, describeLimits, describeListCoverage, type FindingContext, type FindingTaskView, type IssueDiscoveryPort, type ListedFinding, type ListIndexEntry, type Outcome } from '../../../domain/enterprise/remediationDiscovery';
-import { createOutcomeEvidencePort, createReviewItemPort, loadItemRecord, type CampaignRecordReader, loadCampaignRecord, INDEX_KEY, SNAPSHOT_KEY } from '../../../infra/enterprise/decisionPorts';
-import { CAMPAIGN_HEAD_PREFIX } from '../../../domain/enterprise/campaigns/service';
-import { campaignPayloadOf } from '../../../domain/enterprise/campaigns/payloads';
+import { createOutcomeEvidencePort, createReviewItemPort, loadItemRecord, type CampaignRecordReader, INDEX_KEY, SNAPSHOT_KEY } from '../../../infra/enterprise/decisionPorts';
+import { currentCampaign as currentCampaignOf } from '../../../infra/enterprise/currentCampaign';
 import { itemPayloadOf } from '../../../domain/enterprise/campaigns/payloads';
 import { DEFAULT_DECISION_CONFIG } from '../../../domain/enterprise/decisions';
 import type { ViewerIssueReader } from '../../../infra/enterprise/remediationIssueReader';
@@ -84,20 +83,7 @@ export function createRemediationModule(provider: RemediationJiraProvider = (r, 
   const stamp = (d: EnterpriseDeps) => isoFromMs(d.clock.nowMs());
   const refuse = (d: EnterpriseDeps, code: string, reasons: string[] = []): Envelope => ({ ok: false, code, message: code, reasons, generatedAtUtc: stamp(d) });
 
-  /** The CURRENT campaign: the newest-evidence ACTIVE (else CLOSING) campaign. Storage reads only. */
-  async function currentCampaign(campaigns: NonNullable<EnterpriseDeps['campaigns']>) {
-    let best: { rank: number; at: string; payload: ReturnType<typeof campaignPayloadOf> } | null = null; let cursor: string | null = null;
-    for (let n = 0; n < 2; n++) {
-      const page = await campaigns.listKeys(CAMPAIGN_HEAD_PREFIX, cursor, 50);
-      for (const k of page.keys) {
-        const rec = await loadCampaignRecord(campaigns, k.slice(k.lastIndexOf(':') + 1)); if (!rec) continue;
-        const pl = campaignPayloadOf(rec); const rank = pl.status === 'ACTIVE' ? 2 : pl.status === 'CLOSING' ? 1 : 0; if (rank === 0) continue;
-        if (!best || rank > best.rank || (rank === best.rank && pl.evidence.collectedAtUtc > best.at)) best = { rank, at: pl.evidence.collectedAtUtc, payload: pl };
-      }
-      if (page.next === null) break; cursor = page.next;
-    }
-    return best?.payload ?? null;
-  }
+  const currentCampaign = currentCampaignOf;   // shared with the health queue (R77 B5)
   function build(d: EnterpriseDeps, request: unknown, call: EnterpriseCall, opts: { maxRequests?: number } = {}) {
     if (!call.auth || !call.verifier) throw new Error('ENTERPRISE_AUTHORITY_MISSING');   // never mint an own context: only the central guard issues authority
     const governance = d.governance ?? unwired('governance'); const campaigns = readThrough(d.campaigns ?? unwired('campaigns'));

@@ -67,7 +67,7 @@ export interface EnterpriseDeps {
   /** R77 WRITE C2: the Jira write port and the change store of the restore-field capability. NEVER set by the Forge shell in this branch: absent = every write key answers ENTERPRISE_ADAPTER_NOT_WIRED. */
   readonly writeRestore?: { readonly store: import('../../domain/enterprise/writes/writePort').WriteChangeStore<import('../../domain/enterprise/writes/restoreField').ChangeRecord>; readonly port: () => import('../../domain/enterprise/writes/writePort').FieldRestoreWritePort; readonly killSwitchAllows: () => Promise<boolean>; /** Installation kill switch write (default OFF per installation): returns the resulting state. */ readonly setSwitch: (enabled: boolean) => Promise<boolean>; /** The recorded proposer of a change (null when unknown): feeds the central separation-of-duties hook of the approve key. */ readonly proposerOf: (changeId: string) => Promise<import('../../domain/enterprise/actorRef').ActorRef | null> };
   readonly flagEnv?: () => Readonly<Record<string, string | undefined>>;
-  /** R76F IDENT2: builds the attribution writer for one installation scope (secret storage + the ACTOR_LINK family). Absent: campaign person references are written in the legacy v1 form (identity hashed into the record). */
+  /** R76F IDENT2: builds the attribution writer for one installation scope (secret storage + the ACTOR_LINK family). Absent: campaign writes naming a person are refused (ATTRIBUTION_STORE_UNAVAILABLE); legacy v1 is never written (R77). */
   /** R76F IDENT2: transformation + binding-key ports for the identity erasure of ONE installation (absent: hashed v1 references are reported INCOMPLETE). */
   readonly identityExtras?: (installationId: string | null) => import('../../infra/enterprise/identityWiring').IdentityExtras;
   readonly attribution?: (installationId: string) => import('../../domain/enterprise/campaigns/attributionView').AttributionWriter | null;
@@ -75,6 +75,8 @@ export interface EnterpriseDeps {
   readonly packCoverage?: (installationId: string | null, scope: import('../../domain/enterprise/reporting/packCoverage').ScopeDeclaration) => import('../../infra/enterprise/exportSource').PackCoverageDeps | undefined;
   /** R76H: public signing-key view for an administrator (key id, fingerprint, environment, public key history); creates nothing, returns no secret. */
   readonly signingKeys?: () => Promise<import('../../infra/enterprise/packCoverageWiring').SigningKeyView>;
+  /** R77 B17: staging-only key lifecycle (revoke a recorded key, rotate an app-generated key); no secret is returned. Absent: the key is not manageable in this deployment. */
+  readonly signingKeyAdmin?: import('../../infra/enterprise/packCoverageWiring').SigningKeyAdmin;
   readonly clock: Clock;
   /** Provides the keyed-hash sealer for AuthContext sealing; called ONCE per invocation (a fresh per-invocation key); the secret stays behind this provider. */
   readonly sealer: () => AuthSealer;
@@ -102,12 +104,18 @@ export interface EnterpriseDeps {
   /** R76 IDENT: the customer's identity-persistence consent record (control record `identity`, compare-and-set). Absent = consent can never be given (persistence stays OFF unless the pilot flag is set). */
   readonly identityConsent?: IdentityConsentStore;
   /** R76 AUDIT3: the stored audit-trail retention settings (absent: the defaults are enforced and the setting cannot be changed). */
+  /** R77: wraps one whole enterprise handler invocation in the raw-evidence retention scope of THIS invocation (domain/evidenceTtl). Must never throw because of the setting. */
+  readonly aroundInvocation?: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** R77: the raw-evidence retention setting store (absent: the default 90 is enforced and the setting cannot be changed). */
+  readonly evidenceRetention?: import('../../infra/enterprise/evidenceRetentionStore').EvidenceRetentionConfigStore;
   readonly auditRetention?: import('../../infra/enterprise/auditRetentionStore').AuditRetentionConfigStore;
   /** R76 AUDITLOG: the persisted audit trail. Present: every key of MANDATORY_AUDIT_KEYS runs under the intent-first audit helper (fail closed before the mutation; COMPLETED_AUDIT_PENDING is never success). Absent: no persisted audit (doubles). */
   readonly audit?: import('../../infra/enterprise/auditStore').AuditStore;
   /** G20: the delegated-auditor grant ledger store (fresh read per call) and the feature switch (default OFF: ENTERPRISE_AUDITOR_ACCESS exactly 'ON'). Absent store or switch = every auditor key refuses. */
   readonly auditors?: AuditorGrantStore;
   readonly auditorAccessEnabled?: () => boolean;
+  /** R77 B12/B13/B16: the migration-readiness switch (default OFF: ENTERPRISE_MIGRATION_READINESS exactly 'ON'). Absent = every migration key answers DISABLED. */
+  readonly migrationReadinessEnabled?: () => boolean;
   /** Licensing configuration (grace, transition) and the remembered lapse observation loader (read lazily, only for paid capabilities after an administrator is verified). */
   readonly licensing?: { readonly config: LicensingConfig; readonly loadObservation?: () => Promise<unknown> | unknown };
   /** Platform invocation id when the platform exposes one (UNVERIFIED); otherwise the authoriser derives a per-invocation id from the invocation sealer. */
@@ -289,13 +297,14 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
       continue;
     }
     const guard = c.class === 'ADMIN_LICENSED' ? createLicensedAdminOnly(guardDeps) : createCapabilityGuard(guardDeps);
-    const bound: ResolverHandler = async (request, authority) => {
+    const boundInner: ResolverHandler = async (request, authority) => {
       const ev = authority ? await resolveLicenceEvidence(deps.license, request) : null;   // R76f: the display entitlement comes from the same evidence the decision used (a memo-less second read is bounded by the adapter cache and lease)
       return runWithMandatoryAudit(deps, key, authority?.context.tenantId ?? null, authority?.context.invocationId ?? null, authority?.attribution?.storedActor ?? null, request, () => handler(request, {
         deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,
         ...(authority && ev ? { authz: { adminCheck: authority.adminCheck, entitlement: classifyEntitlement(readLicenseSnapshot(ev.raw), deps.clock.nowMs(), ev.status).state } } : {}),
       }));
     };
+    const bound: ResolverHandler = (request, authority) => (deps.aroundInvocation ? deps.aroundInvocation(() => boundInner(request, authority)) : boundInner(request, authority));   // R77: the invocation's raw-evidence retention scope (never throws because of the setting; default 90)
     const guarded = guard(key, c.capability, bound, c.feature ? { feature: c.feature } : {});
     resolver.define(key, ((request: unknown, ...rest: unknown[]) => (guarded as (...a: unknown[]) => unknown)(stripUiEnvelope(request), ...rest)) as never);
     defined.push(key);

@@ -14,7 +14,12 @@ export const OVERSIZE_FACTOR = 2;   // a page with more than 2x the requested si
 const result = (id: ExtendedDatasetId, state: CoverageState, reason: string | null, extra: Partial<ExtendedResult> = {}): ExtendedResult =>
   ({ id, state, reason, readCount: 0, unreadable: 0, pagesRead: 0, retryAfterSeconds: null, items: [], missingScopes: [], ...extra });
 const retryAfter = (r: HttpResponseLike): number => { const n = Number(r.headers.get('Retry-After')); return Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 3600) : 60; };
-async function body(r: HttpResponseLike): Promise<unknown | undefined> { try { return await r.json(); } catch { return undefined; } }
+async function body(r: HttpResponseLike): Promise<unknown | undefined> {
+  try { return await r.json(); } catch {
+    // AUDIT-ALLOW: an unreadable response body is undefined, which every caller maps to a RESPONSE_SHAPE_UNEXPECTED, unreadable or counted-bad result and never to data
+    return undefined;
+  }
+}
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 export async function collectExtended(id: ExtendedDatasetId, port: ExtendedReadPort, o: ExtendedCollectOptions): Promise<ExtendedResult> {

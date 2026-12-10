@@ -63,6 +63,8 @@ export const COLLECTION_POLICY = Object.freeze({
   burstJobRetryDelayMs: 60_000,
   /** Jitter ceiling for resuming after an hourly quota window: 0 to 1,200 s derived from a hash of the installation (SCALE AC6). */
   quotaResumeJitterMaxMs: 1_200_000,
+  /** R77 TTV: jitter ceiling (flag ENTERPRISE_FIRST_SLICE, administrator jobs only) for resuming after the installation's OWN hourly point cap. A Jira quota 429 keeps the full jitter above. */
+  firstSliceLocalCapJitterMaxMs: 120_000,
   /** Jitter ceiling for the first batch of a scheduled job: 0 to 900 s (SCALE 3.4 item 2). */
   startJitterMaxMs: 900_000,
   /** A Retry-After larger than this on 429 with an unknown reason is treated as a quota wait, not a burst. */

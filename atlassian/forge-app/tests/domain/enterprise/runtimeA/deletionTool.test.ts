@@ -20,7 +20,7 @@ import { WIRED_FAMILIES } from '../../../../src/infra/enterprise/deletionWiring'
 import { jobEntityKey, controlRecordKey, chunkKey } from '../../../../src/domain/enterprise/storageKeys';
 
 const FX = JSON.parse(readFileSync(join(__dirname, '../../../fixtures/legacy_compat/legacy_kv_state_4628a279.json'), 'utf8'));
-const CTX = { accountId: 'admin-1' };
+const CTX = { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' };
 const call = (payload: any) => handler({ payload, context: CTX });
 const jobRec = (runId: string) => ({ schemaVersion: 1, runId, snapshotId: '1764583200000', runContentHash: 'x', fenceToken: 1, job: { jobId: runId, state: 'DRAFT', createdAtUtc: '2026-12-05T10:00:00.000Z', expectedDatasets: ['accounts'], decidedAtUtc: null, reason: null, committedManifests: null }, chain: null });
 
@@ -47,7 +47,8 @@ async function deleteAll(w: any, maxCalls = 80) {
   let r: any = (await w.runAsync(() => call({ action: 'CONFIRM', confirmationToken: p.confirmationToken, typedConfirmation: 'DELETE' }))).value;
   // R76: verification re-reads every deleted key (direct reads), so a very large deletion can reach the per-minute read quota (the platform error is thrown by the storage layer, as before): the administrator waits a minute and resumes.
   for (let i = 0; (r === undefined || r.status === 'IN_PROGRESS' || r.reasonCode === 'LOCK_UNAVAILABLE') && i < maxCalls; i++) {
-    if (r === undefined || r.reasonCode === 'LOCK_UNAVAILABLE' || r.retryAfterSeconds === 60) await w.runAsync(() => w.clock.sleep(61_000));
+    // R77: the verification pass reads every deleted key once more (4,000 reads per minute): the administrator resumes after the minute, as the response says. The legacy-family listings (R77) add a few reads per pass, which this 1,800-key case sits close enough to the quota to notice.
+    if (r === undefined || r.reasonCode === 'LOCK_UNAVAILABLE' || r.retryAfterSeconds === 60 || r.phase === 'VERIFYING') await w.runAsync(() => w.clock.sleep(61_000));
     r = (await w.runAsync(() => call({ action: 'CONTINUE' }))).value;
   }
   return { p, r };

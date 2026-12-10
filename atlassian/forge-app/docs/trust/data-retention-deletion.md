@@ -20,7 +20,7 @@ FirstTry retains data only within your Jira Cloud instance:
 | Temporary processing data | Cleared after scan completion | Ephemeral runtime memory |
 | Audit metadata | Lifetime of containing scan result | Forge Storage |
 
-**No data is retained outside your Jira instance.**
+**Deletion note.** Deletion claims are bounded by the deletion registry, the deletion receipt and the disclosed exceptions. In earlier app versions (including 3.0.0), the delete function did not remove some legacy storage families, and its status could read as deleted while those records remained. The deletion receipt lists any families that remain; do not treat a deletion status as complete deletion unless the receipt lists none.
 
 ## Deletion process
 
@@ -30,15 +30,15 @@ Delete scan results at any time:
 1. Open FirstTry app in Jira
 2. Navigate to scan history
 3. Select result and click "Delete"
-4. Result immediately removed from Forge storage
+4. The selected result is removed from Forge storage (bounded by what the app's deletion mechanism covers; see the deletion note below)
 
 ### Automatic deletion on uninstall
 
 When you uninstall FirstTry:
 
-1. **Forge storage keys**: Automatically deleted by Atlassian platform (instant)
+1. **Forge storage keys**: Removal follows Atlassian's documented lifecycle for Forge-hosted storage (see UNINSTALL_DELETION.md); this page does not state that removal is instant or complete
 2. **App permissions revoked**: Jira immediately revokes all API access
-3. **No external copies**: No data exists outside Forge platform to delete
+3. **External copies**: The app does not send stored data to external hosts; exports you download are outside the app's control
 
 See **[UNINSTALL_DELETION.md](UNINSTALL_DELETION.md)** for technical details.
 
@@ -48,9 +48,9 @@ To request data deletion:
 
 1. **Self-service**: Use in-app deletion (instant)
 2. **Support request**: Email support (see [Support SLA](support-sla.md))
-3. **Uninstall**: All data auto-deleted per above
+3. **Uninstall**: Removal follows Atlassian's documented lifecycle; see UNINSTALL_DELETION.md
 
-**Response time**: Immediate for self-service, 24 hours for support requests
+**Response time**: No fixed response time is published.
 
 ---
 

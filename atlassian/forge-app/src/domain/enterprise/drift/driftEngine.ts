@@ -242,3 +242,30 @@ function dedupe(n: DriftNotice[]): DriftNotice[] {
 
 /** True when the result makes a claim about change (only a COMPARED result does). Consumers must never render NOT_COMPARABLE as "no change". */
 export const makesDriftClaim = (r: DriftResult): boolean => r.status === 'COMPARED';
+
+/** CR-06a: the documented, deterministic direction rule of every entity (shown to customers beside drift results). A test pins that every DriftEntity has exactly one rule and the engine yields only the directions listed. */
+export const DIRECTION_RULES: Readonly<Record<DriftEntity, { readonly rule: string; readonly directions: readonly DriftDirection[] }>> = Object.freeze({
+  PROJECT: { rule: 'A project appearing or disappearing from the listing is NEUTRAL: it says nothing about access.', directions: ['NEUTRAL'] },
+  PROJECT_KEY_LABEL: { rule: 'A key change is NEUTRAL.', directions: ['NEUTRAL'] }, PROJECT_NAME: { rule: 'A name change is NEUTRAL.', directions: ['NEUTRAL'] },
+  PROJECT_STYLE: { rule: 'A style change (classic/team-managed) is UNDETERMINED: its effect on access is not read.', directions: ['UNDETERMINED'] },
+  PROJECT_PRIVACY: { rule: 'Public to private is NARROWED; private to public is WIDENED. Only when both sides state it.', directions: ['WIDENED', 'NARROWED'] },
+  SCHEME_ASSIGNMENT: { rule: 'Moving a project to another permission scheme is UNDETERMINED: the two schemes are compared by their grants in the same result, not by this item.', directions: ['UNDETERMINED'] },
+  ANYONE_GRANT: { rule: 'Anonymous access added is WIDENED, removed is NARROWED, per permission.', directions: ['WIDENED', 'NARROWED'] },
+  ANY_LOGGED_IN_GRANT: { rule: 'Any-logged-in access added is WIDENED, removed is NARROWED.', directions: ['WIDENED', 'NARROWED'] },
+  CUSTOMER_PORTAL_GRANT: { rule: 'Customer-portal-only holder changes are UNDETERMINED (a different audience, not clearly more or less).', directions: ['UNDETERMINED'] },
+  APPLICATION_ROLE_GRANT: { rule: 'An application role gaining the permission is WIDENED, losing it NARROWED.', directions: ['WIDENED', 'NARROWED'] },
+  GROUP_GRANT: { rule: 'A group gaining the permission (directly or via a role) is WIDENED, losing it NARROWED. Group membership is not read.', directions: ['WIDENED', 'NARROWED'] },
+  ROLE_GRANT: { rule: 'A project role gaining the permission is WIDENED, losing it NARROWED. Role actors are compared as counts only.', directions: ['WIDENED', 'NARROWED'] },
+  DYNAMIC_HOLDER: { rule: 'A dynamic holder (assignee, reporter, lead, custom field) added is WIDENED, removed NARROWED.', directions: ['WIDENED', 'NARROWED'] },
+  DIRECT_USER_GRANTS: { rule: 'A higher count of directly granted people is WIDENED, a lower count NARROWED. Counts only: who is not known.', directions: ['WIDENED', 'NARROWED'] },
+  ROLE_USER_ACTORS: { rule: 'A higher count of people in holding roles is WIDENED, lower NARROWED. Counts only.', directions: ['WIDENED', 'NARROWED'] },
+  ADMIN_GROUP: { rule: 'A group added to the administrator groups is WIDENED, removed NARROWED.', directions: ['WIDENED', 'NARROWED'] },
+  ACCOUNT_TOTAL: { rule: 'Account totals are NEUTRAL: a count of accounts is not access.', directions: ['NEUTRAL'] },
+  GLOBAL_ADMIN_COUNT: { rule: 'More global administrators is WIDENED, fewer NARROWED. Counts only.', directions: ['WIDENED', 'NARROWED'] },
+});
+export const DIRECTION_NOT_EVALUATED: readonly string[] = Object.freeze([
+  'Direction is a fixed rule per kind of change (see the rules); it is not a risk score and not a judgement that a change was wrong.',
+  'Permissions other than browse and administer, issue-level security, and membership of groups are not read, so changes there get no direction.',
+  'A change between the two collection times is shown; who made it and when inside that window is not known.',
+  'Inventory snapshots (fields, groups, issue types, schemes) hold no grants, so a field or issue-type change has no widened/narrowed direction.',
+]);

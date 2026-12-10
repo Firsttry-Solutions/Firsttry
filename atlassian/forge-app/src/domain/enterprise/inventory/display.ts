@@ -72,6 +72,7 @@ export function healthDisplay(h: any): ReviewDisplay {
   return { id: 'health', title: 'Configuration health work queue', statement: h.statement, sections: [
     { heading: `Work queue (${h.items.length} of ${h.itemsTotal})`, rows: h.items.map((i: any) => row(i.basis === 'UNKNOWN' ? 'UNKNOWN' : i.priority === 'P1' ? 'ATTENTION' : 'OBSERVED', `${i.priority} ${i.title}`, `${i.why} Next: ${i.nextStep}`)) },
     { heading: 'Financial candidates', rows: [row(h.financial.inactiveAccountsObserved === null ? 'UNKNOWN' : 'OBSERVED', `Inactive accounts (state): ${h.financial.inactiveAccountsObserved ?? 'not available'}`, 'Candidates for a licence review only.'), row('UNKNOWN', 'Estimated savings', h.financial.reason)] },
+    { heading: 'How this queue is ordered', rows: [row('OBSERVED', 'Ordering basis', h.orderingBasis ?? 'Fixed rule, no score.')] },
   ] };
 }
 
@@ -161,6 +162,7 @@ const sharingSection = (s: SharingSection, noun: string): ReviewSection[] => {
     ] },
     ...(s.sharedWithAllUsers.length > 0 ? [{ heading: `${noun} shared with all users (${s.sharedWithAllUsers.length} shown)`, rows: s.sharedWithAllUsers.map((x) => row('ATTENTION', `${x.name} (${x.id})`, 'Anyone with access to the site can open it. Check that this is intended.')) }] : []),
     ...(s.ownerNotActive.length > 0 ? [{ heading: `${noun} whose owner account is not active (${s.ownerNotActive.length} shown)`, rows: s.ownerNotActive.map((x) => row('ATTENTION', `${x.name} (${x.id})`, 'Nobody may maintain it. A lead only.')) }] : []),
+    { heading: `${noun}: what duplicate detection does not check`, rows: [row('UNKNOWN', 'Same query (JQL) or same content', 'Not checked: the query text is not stored, so two items with different names but the same query are not found, and two with the same name may differ.'), row('UNKNOWN', 'Which group an item is shared with', 'Not stored: only the kind of sharing is kept (group, project, role), so a group cannot be traced to its filters and dashboards here.')] },
     ...(s.duplicateNames.length > 0 ? [{ heading: `${noun} sharing a name (${s.duplicateNames.length} shown)`, rows: s.duplicateNames.map((d) => row('ATTENTION', d.name, `Ids: ${d.ids.join(', ')}. Same name only; they may differ.`)) }] : []),
   ];
 };
@@ -185,4 +187,13 @@ export function projectReviewDisplay(v: any): ReviewDisplay {
 /** Plain text of any review display, for pasting into a ticket or a document. State words are kept so nothing is read as certain that is not. */
 export function displayToText(d: ReviewDisplay): string {
   return [d.title, '', d.statement, ...d.sections.flatMap((s) => ['', s.heading, ...s.rows.map((r) => `- [${r.state}] ${r.label}. ${r.detail}`)])].filter((l, i, a) => !(l === '' && (i === 0 || a[i - 1] === ''))).join('\n');
+}
+
+/** R77 A14 (C10): the same visibility disclosure on every review that reads project evidence. FirstTry reads only the projects the collecting administrator can list: a project that cannot be listed is not counted anywhere, so the count of hidden projects is UNKNOWN, never zero. `notEvaluated` is the number of LISTED projects whose permission data could not be read (null = not applicable to this view). */
+export const VISIBILITY_DISCLOSURE_LABEL = 'Projects you cannot see are not covered';
+export const VISIBILITY_DISCLOSURE_DETAIL = 'This review covers the projects the collecting administrator can list. Projects hidden from that administrator are not listed, so their number is UNKNOWN (not zero) and they are not part of any statement here.';
+export function withVisibility(d: ReviewDisplay, notEvaluated: number | null): ReviewDisplay {
+  const rows: ReviewRow[] = [row('UNKNOWN', VISIBILITY_DISCLOSURE_LABEL, VISIBILITY_DISCLOSURE_DETAIL)];
+  if (notEvaluated !== null) rows.unshift(row(notEvaluated > 0 ? 'ATTENTION' : 'OBSERVED', `Listed projects not evaluated: ${notEvaluated}`, notEvaluated > 0 ? 'Their permission data could not be read in the run; they are named by reason in the coverage section.' : 'Every listed project was evaluated.'));
+  return { ...d, sections: [...d.sections, { heading: 'Coverage of projects', rows }] };
 }

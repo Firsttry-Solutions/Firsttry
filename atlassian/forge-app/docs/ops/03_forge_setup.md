@@ -294,4 +294,4 @@ For audit without deployment, skip to [05_audit_runbook.md](05_audit_runbook.md)
 - **Forge CLI stores auth token in `~/.forge/config.json`.** Do not commit this file.
 - **Manifest changes require redeploy.** After editing `manifest.yml`, run `forge deploy` to apply changes.
 - **Scope changes trigger reinstall prompt.** Users must approve new scopes.
-- **Storage is persistent.** Data survives app redeployments but is deleted on uninstall (per retention policy).
+- **Storage is persistent.** Data survives app redeployments but removal on uninstall follows Atlassian's documented lifecycle; this document makes no claim of complete deletion. See trust/UNINSTALL_DELETION.md.

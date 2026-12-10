@@ -15,9 +15,10 @@ import { attributionRefusal } from '../../../domain/enterprise/actionAttribution
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
 import { CONTROL_CLASSES, CONTROL_CLASSIFICATION, PRODUCT_DEFAULT_POLICY, STRICTEST_POLICY, policySummary } from '../../../domain/enterprise/verificationPolicy';
-import { changeAttributionOf, proposeVerificationPolicy, resolveVerificationPolicy } from '../../../infra/enterprise/customerVerificationPolicy';
+import { changeAttributionOf, changeAttributionSealingOf, proposeVerificationPolicy, resolveVerificationPolicy } from '../../../infra/enterprise/customerVerificationPolicy';
 import { persistenceStillAllowed } from '../../../infra/enterprise/identityConsentStore';
 
+import { SEALING_STATEMENT } from '../../../domain/enterprise/attributionMigration';
 type Json = Record<string, unknown>;
 const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
 const at = (c: EnterpriseCall): string => new Date(c.deps.clock.nowMs()).toISOString();
@@ -28,10 +29,10 @@ const emit = (e: AuditEvent): void => console.log(JSON.stringify({ marker: '[FT_
 
 const get: EnterpriseHandler = async (request, call) => {
   if (Object.keys(plain(plain(request)?.payload) ?? {}).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
-  const e = await resolveVerificationPolicy(call.deps.kv); const attribution = await changeAttributionOf(call.deps.kv, e);
+  const e = await resolveVerificationPolicy(call.deps.kv); const attribution = await changeAttributionOf(call.deps.kv, e); const attributionSealing = await changeAttributionSealingOf(call.deps.kv, e);
   return ok(call, {
     statement: POLICY_STATEMENT, summary: policySummary(e.source, e.version),
-    effective: { source: e.source, policyId: e.policyId, version: e.version, contentHash: e.contentHash, activatedAtUtc: e.activatedAtUtc, fallbackReason: e.fallbackReason, changeAttribution: attribution, params: e.params },
+    effective: { source: e.source, policyId: e.policyId, version: e.version, contentHash: e.contentHash, activatedAtUtc: e.activatedAtUtc, fallbackReason: e.fallbackReason, changeAttribution: attribution, changeAttributionSealing: attributionSealing, changeAttributionSealingNote: SEALING_STATEMENT, params: e.params },
     productDefault: PRODUCT_DEFAULT_POLICY, strictestFallback: STRICTEST_POLICY,
     floors: { criticalAlwaysHumanAndIndependent: true, mandatoryClassesAlwaysHumanAndIndependent: true },
     classification: CONTROL_CLASSES.map((c) => ({ controlClass: c, requirement: CONTROL_CLASSIFICATION[c] })),

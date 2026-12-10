@@ -9,7 +9,7 @@
  * Nothing here deploys, installs or calls the network. Usage:
  *   node tools/release/candidate_binding.mjs gen-licensing --out <path>                      (writes the licensing-enabled manifest variant derived from manifest.yml)
  *   node tools/release/candidate_binding.mjs bind --manifest <path> --environment <env> [--app-sha <sha>] [--app-id <uuid>] [--guard-sha <sha>] [--out <path>]
- *   node tools/release/candidate_binding.mjs verify --binding <path> --manifest <path>
+ *   node tools/release/candidate_binding.mjs verify --binding <path> --manifest <path> --environment <env> [--app-sha <sha>]   (appSha defaults to the tree's git HEAD)
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -20,7 +20,7 @@ import { licensingEnabledOf, render } from '../gen_licence_build_config.mjs';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const PUBLIC_APP_ID = '21f0bae2-05f4-49ab-96a6-cc4f245bde86';
-export const GUARD_SHA = '9d048b1d174397437420aedd2bb77a7b362a75c7';
+export const GUARD_SHA = 'b13b39af71c051d574c7af86b6f1cc4103062293';
 export const GEN_REL = 'src/build/licenceBuild.gen.ts';
 export const BINDING_SCHEMA = 'firsttry.candidate-binding/1';
 const ENVIRONMENTS = ['development', 'staging', 'production'];
@@ -75,7 +75,27 @@ export function forgeSdkVersions(root) {
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-const canonical = (o) => JSON.stringify(o, Object.keys(o).sort());
+/**
+ * Canonical JSON for the bindingDigest: recursive, RFC 8785 (JCS) profile, identical to src/shared/canonicalV2.ts (parity is tested by tests/release/canonicalParityR77.test.ts).
+ * The former `JSON.stringify(o, Object.keys(o).sort())` was an array replacer that dropped every nested key (forgeSdk versions were NOT in the digest).
+ * Refuses non-JSON values rather than hashing something else.
+ */
+const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+export function canonical(v, seen = new Set()) {
+  if (v === null) return 'null';
+  if (typeof v === 'boolean') return v ? 'true' : 'false';
+  if (typeof v === 'string') { if (LONE.test(v)) throw new Error('CANONICAL_LONE_SURROGATE'); return JSON.stringify(v); }
+  if (typeof v === 'number') { if (!Number.isFinite(v)) throw new Error('CANONICAL_NON_FINITE'); return JSON.stringify(v); }
+  if (typeof v !== 'object') throw new Error('CANONICAL_UNSUPPORTED_TYPE');
+  if (seen.has(v)) throw new Error('CANONICAL_CYCLE');
+  seen.add(v);
+  try {
+    if (Array.isArray(v)) return '[' + v.map((x) => canonical(x, seen)).join(',') + ']';
+    const p = Object.getPrototypeOf(v); if (p !== Object.prototype && p !== null) throw new Error('CANONICAL_UNSUPPORTED_TYPE');
+    return '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => { if (LONE.test(k)) throw new Error('CANONICAL_LONE_SURROGATE'); return JSON.stringify(k) + ':' + canonical(v[k], seen); }).join(',') + '}';
+  } finally { seen.delete(v); }
+}
+export const DIGEST_SCHEME = 'hv:2 (recursive canonical JSON, RFC 8785 profile); a binding without this field is legacy hv:1 whose digest covered top-level fields only';
 
 export function bind({ root = ROOT, manifestPath, environment, appSha, appId = PUBLIC_APP_ID, guardSha = GUARD_SHA }) {
   if (!ENVIRONMENTS.includes(environment)) throw new Error('ENVIRONMENT_INVALID');
@@ -89,6 +109,7 @@ export function bind({ root = ROOT, manifestPath, environment, appSha, appId = P
   const lockText = readFileSync(join(root, 'package-lock.json'));
   const body = {
     schema: BINDING_SCHEMA,
+    digestScheme: DIGEST_SCHEME,
     candidate: enabled ? 'LICENSING_ENABLED' : 'FREE',
     licensingEnabled: enabled,
     appSha: sha,
@@ -105,13 +126,19 @@ export function bind({ root = ROOT, manifestPath, environment, appSha, appId = P
   return { ...body, bindingDigest: sha256(canonical(body)) };
 }
 
-/** Recompute from the actual inputs; returns the list of mismatching fields (empty = the binding belongs to exactly this manifest/tree/config). */
-export function verifyBinding(binding, { root = ROOT, manifestPath, expectAppId = PUBLIC_APP_ID, expectGuardSha = GUARD_SHA }) {
+/** Recompute from the actual inputs; returns the list of mismatching fields (empty = the binding belongs to exactly this manifest/tree/config/environment).
+ * The expected environment is REQUIRED (a binding minted for another environment never verifies), and appSha is taken from the tree (git HEAD of `root`, or an explicit expectAppSha),
+ * never from the binding: a binding for a different commit is reported as a mismatch even when the source closures are byte-identical. */
+export function verifyBinding(binding, { root = ROOT, manifestPath, expectEnvironment, expectAppSha, expectAppId = PUBLIC_APP_ID, expectGuardSha = GUARD_SHA }) {
+  if (!ENVIRONMENTS.includes(expectEnvironment)) throw new Error('EXPECT_ENVIRONMENT_REQUIRED');
   const pre = [];
   if (binding.appId !== expectAppId) pre.push('appId');
   if (binding.guardSha !== expectGuardSha) pre.push('guardSha');
+  if (binding.environment !== expectEnvironment) pre.push('environment');
+  const treeSha = expectAppSha ?? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  if (binding.appSha !== treeSha) pre.push('appSha');
   if (pre.length) return pre;
-  const fresh = bind({ root, manifestPath, environment: binding.environment, appSha: binding.appSha, appId: binding.appId, guardSha: binding.guardSha });
+  const fresh = bind({ root, manifestPath, environment: expectEnvironment, appSha: treeSha, appId: binding.appId, guardSha: binding.guardSha });
   return Object.keys(fresh).filter((k) => canonical({ v: fresh[k] }) !== canonical({ v: binding[k] }) && JSON.stringify(fresh[k]) !== JSON.stringify(binding[k]));
 }
 
@@ -128,7 +155,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const text = JSON.stringify(b, null, 2) + '\n';
     if (arg('out')) writeFileSync(arg('out'), text); else process.stdout.write(text);
   } else if (cmd === 'verify') {
-    const bad = verifyBinding(JSON.parse(readFileSync(arg('binding'), 'utf8')), { manifestPath: resolve(arg('manifest')) });
+    const bad = verifyBinding(JSON.parse(readFileSync(arg('binding'), 'utf8')), { manifestPath: resolve(arg('manifest')), expectEnvironment: arg('environment'), expectAppSha: arg('app-sha') });
     if (bad.length) { console.error(`BINDING_MISMATCH: ${bad.join(',')}`); process.exit(1); }
     console.log('BINDING_OK');
   } else { console.error('usage: gen-licensing|bind|verify'); process.exit(2); }

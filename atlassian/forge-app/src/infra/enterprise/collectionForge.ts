@@ -7,6 +7,7 @@
  *   queue        BLOCKED: `@forge/events` is not a dependency; every push fails loudly with QUEUE_DEPENDENCY_NOT_APPROVED (see queue.ts).
  *   chain        REAL (R67): A's createChainPort (run-manifest chain entries behind the kind switch); the CHAIN_ADAPTER_NOT_WIRED stub is gone.
  */
+import { forgeEnvironment } from '../../shared/forgeEnvironment';
 import api from '@forge/api';
 import { kvs, Filter, FilterConditions, WhereConditions, Sort, MetadataField } from '@forge/kvs';
 import type { ChainPort } from '../../domain/enterprise/kvPort';
@@ -54,5 +55,6 @@ export function forgeCollectionPorts(context: unknown): CollectionPorts {
     sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms)), random: randomFloat,
     deletionInProgress: async () => (await kvs.get(DELETE_JOB_KEY)) !== undefined,
     licenseRaw: c.license,
+    firstSlice: forgeEnvironment().ENTERPRISE_FIRST_SLICE === 'ON',   // R77 TTV: deployment flag, default OFF
   };
 }

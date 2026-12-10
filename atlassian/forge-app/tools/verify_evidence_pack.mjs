@@ -76,7 +76,9 @@ const ENTERPRISE_SCHEMA = 'firsttry-enterprise/1';
 const RUN_CONTENT_DOMAIN = 'ft.run-content@1';
 const INTEGRITY_STATEMENT = 'Integrity and internal consistency only. This pack is unsigned. It does not prove who produced it, that FirstTry produced it, that Jira data is unchanged since collection, or any regulatory or compliance status.';
 const INTEGRITY_STATEMENT_V6 = 'Integrity and internal consistency, plus a signed coverage manifest whose authenticity depends on an independently obtained key fingerprint. A signature does not prove source completeness, Jira data accuracy, or any regulatory or compliance status.';
+const INTEGRITY_STATEMENT_V6_UNSIGNED = 'Integrity and internal consistency, with a declared-coverage manifest. This pack is unsigned (coverage-signature.json states the reason): it does not prove who produced it, that FirstTry produced it, source completeness, Jira data accuracy, or any regulatory or compliance status.';
 const MANIFEST_NOTE_V6 = 'Signed coverage manifest (see coverage-signature.json). Authenticity requires an independently trusted key fingerprint; completeness of the source collection is not established by the signature.';
+const MANIFEST_NOTE_V6_UNSIGNED = 'Declared-coverage manifest, UNSIGNED (see coverage-signature.json). Verifies integrity and internal consistency only; does not prove origin or source completeness.';
 const COVERAGE_FILES = ['coverage-manifest.json', 'coverage-signature.json'];
 const REQUIRED_SECTION_IDS = ['evidence', 'reviewScope', 'policyVersions', 'decisions', 'approvals', 'exceptions', 'remediation', 'verificationOutcomes', 'remediationHistory', 'auditExcerpt', 'chainLink', 'chainSegment'];
 const GENESIS = '0'.repeat(64);
@@ -378,7 +380,8 @@ function verifyEnterpriseChecks(entries, manifest, ev, ent, fail, out) {
   // Every field of the format 5 manifest is bound to something: unknown fields, a different generation time or schema, or a different note fail.
   if (!sameKeys(manifest, ['format', 'formatVersion', 'generatedAtUtc', 'evidenceSchema', 'coverageOverall', 'evidenceCanonicalSha256', 'enterpriseSchema', 'enterpriseCanonicalSha256', 'runContentSha256', 'datasets', 'files', 'integrityNote'])) fail('MALFORMED_MANIFEST', 'format 5 manifest has missing or unexpected fields');
   if (manifest.generatedAtUtc !== ev.generatedAtUtc || manifest.evidenceSchema !== ev.schema) bad('manifest generation time or evidence schema differs from evidence.json');
-  if (manifest.integrityNote !== (manifest.formatVersion === 6 ? MANIFEST_NOTE_V6 : MANIFEST_INTEGRITY_NOTE)) bad('manifest integrity note differs');
+  const unsignedV6 = manifest.formatVersion === 6 && (parseJsonEntry(entries, 'coverage-signature.json') || {}).status === 'UNSIGNED';
+  if (manifest.integrityNote !== (manifest.formatVersion === 6 ? (unsignedV6 ? MANIFEST_NOTE_V6_UNSIGNED : MANIFEST_NOTE_V6) : MANIFEST_INTEGRITY_NOTE)) bad('manifest integrity note differs');
   if (Array.isArray(manifest.files) && manifest.files.some(f => !sameKeys(f, ['path', 'bytes', 'sha256']))) fail('MALFORMED_MANIFEST', 'file entry has unexpected fields');
   if (!HEX64.test(String(manifest.enterpriseCanonicalSha256)) || sha256(canonicalJson(ent)) !== manifest.enterpriseCanonicalSha256) fail('ENTERPRISE_HASH_MISMATCH', 'canonical hash of enterprise.json differs from the manifest');
   if (manifest.enterpriseSchema !== ENTERPRISE_SCHEMA) bad('manifest enterpriseSchema differs');
@@ -450,7 +453,7 @@ function verifyEnterpriseChecks(entries, manifest, ev, ent, fail, out) {
   for (const id of need) if (!have.has(id)) fail('COVERAGE_NOTICE_MISSING', id);
   // integrity metadata
   const ig = ent.integrity;
-  if (!isObj(ig) || ig.authorship !== 'NOT_ATTESTED' || ig.claims !== 'INTEGRITY_AND_INTERNAL_CONSISTENCY_ONLY' || ig.statement !== (manifest.formatVersion === 6 ? INTEGRITY_STATEMENT_V6 : INTEGRITY_STATEMENT)) bad('integrity metadata is missing or claims more than integrity');
+  if (!isObj(ig) || ig.authorship !== 'NOT_ATTESTED' || ig.claims !== 'INTEGRITY_AND_INTERNAL_CONSISTENCY_ONLY' || ig.statement !== (manifest.formatVersion === 6 ? (unsignedV6 ? INTEGRITY_STATEMENT_V6_UNSIGNED : INTEGRITY_STATEMENT_V6) : INTEGRITY_STATEMENT)) bad('integrity metadata is missing or claims more than integrity');
   // report binds the enterprise hash
   const pdf = entries.get('report.pdf');
   if (pdf) { const t = pdf.toString('latin1'); if (!t.includes(manifest.enterpriseCanonicalSha256.slice(0, 32)) || !t.includes(manifest.enterpriseCanonicalSha256.slice(32))) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf does not state the enterprise section hash'); }

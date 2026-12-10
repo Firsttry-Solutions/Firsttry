@@ -18,6 +18,7 @@
  * that residual is stated in every receipt (`CONSISTENCY_STATEMENTS`).
  */
 import { KEY_FAMILIES, GOVERNANCE_ENTITY_PREFIXES, familyForKey, type KeyFamilyId } from './storageKeys';
+import { LEGACY_FAMILIES } from './legacyStorageFamilies';
 
 export const DELETION_STATES = ['COMPLETE_VERIFIED_DELETION', 'IDENTIFIED_RECORD_DELETION', 'PARTIAL_DELETION', 'PENDING_VERIFICATION', 'VERIFICATION_FAILED', 'OPERATION_FAILED'] as const;
 export type DeletionState = typeof DELETION_STATES[number];
@@ -59,7 +60,7 @@ export type RegistryDisposition =
   | 'MINIMAL_TOMBSTONE'                 // may remain after completion: holds no customer data, expires by TTL
   | 'NOT_STORED'                        // an in-memory structure; nothing persists
   | 'OUT_OF_SCOPE_BY_DECISION';         // legacy keys the deletion tool deliberately does not touch (earlier owner decision); listed so a new key cannot hide
-export interface RegistryItem { id: string; store: RegistryStore; pattern: string; disposition: RegistryDisposition; verification: 'ENUMERATION_AND_DIRECT' | 'DIRECT_ONLY' | 'NONE'; note: string }
+export interface RegistryItem { id: string; store: RegistryStore; pattern: string; disposition: RegistryDisposition; verification: 'ENUMERATION_AND_DIRECT' | 'DIRECT_ONLY' | 'NONE'; note: string; /** R77: the key is `<tenant>:<pattern>...` (tenant-first); `pattern` is the part after the tenant. */ tenantFirst?: boolean }
 
 const familyRows = (): RegistryItem[] => (Object.keys(KEY_FAMILIES) as KeyFamilyId[]).map((id) => ({
   id: `FAMILY:${id}`, store: id === 'JOB_ENTITY' || id === 'CONTROL_RECORD' ? 'ENTITY_FAMILY' as const : 'KVS_PREFIX' as const, pattern: KEY_FAMILIES[id].prefix, disposition: 'DELETED_BY_COMPLETE_DELETION' as const, verification: 'ENUMERATION_AND_DIRECT' as const,
@@ -98,18 +99,31 @@ export const STORAGE_REGISTRY: readonly RegistryItem[] = Object.freeze([
   { id: 'SECRET:keyed-ref', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.KEYED_REF, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'keyed-reference master secret generations (derived secret: pseudonymous export references)' },
   { id: 'SECRET:receipt-signing', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.RECEIPT_SIGNING, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'receipt signing private key generations; loaded into memory, deleted and verified absent, THEN the receipt is signed from memory' },
   { id: 'SECRET:binding-root', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.BINDING_ROOT, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'attribution binding root secret; per-subject salts (bindsec:s:<selector>) are not listable but are useless without the root, and a subject erasure deletes that subject salt' },
+  /** R77: every legacy plain-KVS family (legacyStorageFamilies.ts, the single source) is deleted by complete deletion. */
+  ...LEGACY_FAMILIES.flatMap((f) => f.patterns.map((p, i): RegistryItem => ({ id: `LEGACYFAMILY:${f.id}:${i}`, store: p.kind === 'EXACT' ? 'KVS_KEY' as const : 'KVS_PREFIX' as const, pattern: p.value, disposition: 'DELETED_BY_COMPLETE_DELETION' as const, verification: p.kind === 'EXACT' ? 'DIRECT_ONLY' as const : 'ENUMERATION_AND_DIRECT' as const, note: `${f.classification}; ${f.content}`.slice(0, 160), ...(p.kind === 'TENANT_PREFIX' ? { tenantFirst: true } : {}) }))),
+  { id: 'OPS:undeclared-write-marker', store: 'KVS_KEY', pattern: 'ft:guard:undeclared:v1', disposition: 'MINIMAL_TOMBSTONE', verification: 'NONE', note: 'R77 write-guard marker: up to 20 log-safe shapes (kind + first key token, no value, no identifier) of undeclared writes observed in DETECT mode; deliberately SURVIVES delete-all: it is the evidence that undeclared records may exist, and it caps the deletion claim at IDENTIFIED' },
   { id: 'MEMO:pump-read-memo', store: 'IN_MEMORY', pattern: 'memoizeReads', disposition: 'NOT_STORED', verification: 'NONE', note: 'per-invocation read memo; never persisted' },
   { id: 'CACHE:licence', store: 'IN_MEMORY', pattern: 'licence state', disposition: 'NOT_STORED', verification: 'NONE', note: 'the licence state is read from the invocation context; the only reserved stored form is family ENTITLEMENT_OBSERVATION (covered above)' },
   { id: 'LEGACY:install-marker', store: 'KVS_KEY', pattern: 'ft:install:marker:v1', disposition: 'OUT_OF_SCOPE_BY_DECISION', verification: 'NONE', note: 'installation settings / first-run records are not touched by the deletion tool (documented earlier owner decision)' },
   { id: 'LEGACY:first-run', store: 'KVS_KEY', pattern: 'ft:firstrun:seen:v1', disposition: 'OUT_OF_SCOPE_BY_DECISION', verification: 'NONE', note: 'first-run marker (see above)' },
-  { id: 'LEGACY:backbone-ledger', store: 'KVS_PREFIX', pattern: 'ft:ledger:v1', disposition: 'OUT_OF_SCOPE_BY_DECISION', verification: 'NONE', note: 'status/health ledger of the gadget backbone; not evidence content; not touched by the deletion tool (see docs: owner decision requested)' },
   { id: 'LEGACY:backbone-sentinel', store: 'KVS_KEY', pattern: 'ft:sentinel:v1', disposition: 'OUT_OF_SCOPE_BY_DECISION', verification: 'NONE', note: 'backbone sentinel' },
   { id: 'LEGACY:backbone-lock', store: 'KVS_KEY', pattern: 'ft:lock:scheduler:v1', disposition: 'OUT_OF_SCOPE_BY_DECISION', verification: 'NONE', note: 'backbone scheduler lock' },
-  { id: 'LEGACY:v565', store: 'KVS_PREFIX', pattern: 'ft:v565:', disposition: 'OUT_OF_SCOPE_BY_DECISION', verification: 'NONE', note: 'legacy v5.6.5 modules (not reachable from a shipped function)' },
 ]);
 
 /** A storage key (or prefix literal found in source) is covered when a registry pattern is a prefix of it or it is a prefix of a registry pattern. */
 export const registryCovers = (literal: string): boolean => STORAGE_REGISTRY.some((r) => literal.startsWith(r.pattern) || r.pattern.startsWith(literal));
+
+/** R77 strict classification of STORED keys: a key is classified only when it equals a registry KVS_KEY pattern or starts with a KVS_PREFIX / ENTITY_FAMILY pattern (tenant-first rows: `<tenant>:<pattern>`). */
+const rowMatches = (r: RegistryItem, k: string): boolean => r.tenantFirst === true ? new RegExp(`^[A-Za-z0-9._-]{1,80}:${r.pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(k) : r.store === 'KVS_KEY' ? k === r.pattern : k.startsWith(r.pattern);
+const CLASSIFYING_STORES: ReadonlySet<RegistryStore> = new Set<RegistryStore>(['KVS_PREFIX', 'KVS_KEY', 'ENTITY_FAMILY']);
+export function unregisteredKeys(keys: readonly string[]): string[] {
+  const rows = STORAGE_REGISTRY.filter((r) => CLASSIFYING_STORES.has(r.store) && r.pattern.length > 0);
+  return keys.filter((k) => !rows.some((r) => rowMatches(r, k))).slice().sort();
+}
+/** The registry row ids that classify a stored KVS key (empty = undeclared). Used by the storage write guard, independent of any inventory scan. */
+export const registryRowsOfKey = (key: string): string[] => STORAGE_REGISTRY.filter((r) => CLASSIFYING_STORES.has(r.store) && r.pattern.length > 0 && rowMatches(r, key)).map((r) => r.id);
+/** The same for a secret-storage key. */
+export const registryRowsOfSecretKey = (key: string): string[] => STORAGE_REGISTRY.filter((r) => (r.store === 'SECRET_PREFIX' || r.store === 'SECRET_KEY') && key.startsWith(r.pattern)).map((r) => r.id);
 /** Registered key families that have no registry row, and registry rows that name no family: both must stay empty (asserted by a test). */
 export function registryGaps(): string[] {
   const gaps: string[] = [];

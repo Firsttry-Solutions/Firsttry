@@ -13,6 +13,7 @@
  */
 import { SECRET_KEY_PREFIXES, SECRET_GENERATIONS } from '../../domain/enterprise/deletionCoverage';
 import type { SecretPort } from './installSecret';
+import { signingKeyInfo } from '../../domain/enterprise/receiptSignature';
 
 export const SIGNING_SEED_VAR = 'ENTERPRISE_SIGNING_SEED_HEX' as const;
 export const SIGNING_SEED_GENERATION_VAR = 'ENTERPRISE_SIGNING_SEED_GENERATION' as const;
@@ -32,4 +33,16 @@ export function withProvisionedSigningSeed(base: SecretPort, env: Readonly<Recor
     async createOnly(k, v) { return k === key ? false : base.createOnly(k, v); },
     async delete(k) { if (k !== key) await base.delete(k); },
   };
+}
+
+/** Public fingerprint of the provisioned seed (null when none, malformed or the generation is invalid). Derives only the PUBLIC fingerprint; the seed is never returned. */
+export function provisionedFingerprint(env: Readonly<Record<string, string | undefined>> | undefined): string | null {
+  if (!provisionedSeedPresent(env)) return null;
+  const e = env as Record<string, string | undefined>; const seed = e[SIGNING_SEED_VAR] as string; const g = e[SIGNING_SEED_GENERATION_VAR];
+  const gen = g === undefined || g === '' ? 1 : /^\d{1,2}$/.test(g) ? Number(g) : 0;
+  if (!/^[0-9a-f]{64}$/.test(seed) || gen < 1 || gen > SECRET_GENERATIONS.RECEIPT_SIGNING) return null;
+  try { return signingKeyInfo(seed, gen).fingerprint; } catch {
+    // AUDIT-ALLOW: a seed whose key cannot be derived has no usable fingerprint; the receipt key store then reports RECEIPT_KEY_UNAVAILABLE and the export is the explicit UNSIGNED format 6
+    return null;
+  }
 }

@@ -11,6 +11,7 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
 // ============================================================================
 // CSP VIOLATION LISTENER (INIT FIRST - must run before any other code)
 // ============================================================================
+import { mountMigrationReadiness } from './migrationReadiness';
 import { safeHref, safeAssetName } from './safeHref';
 import { initCSPViolationListener } from "./cspViolationListener";
 initCSPViolationListener();
@@ -357,19 +358,23 @@ import './snapshot_ui/snapshot_ui.css';
 // Prevents tree-shaker from dropping EnterpriseGovernancePanel and all ECL-1..8 engines
 import { renderEnterpriseGovernancePanel as EnterpriseGovernancePanel } from './components/EnterpriseGovernancePanel';
 import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
-import { renderCollectionPreflight } from './components/CollectionPreflightPanel';
+import { renderCollectionPreflight, renderPreflightState } from './components/CollectionPreflightPanel';
+import { classifyPreflightAnswer } from './preflightLoad';
 import { renderMonitoringSwitches } from './components/MonitoringSwitchesPanel';
 import { renderReview } from './components/ReviewPanel';
+import { renderUnavailable } from './components/stateExplain';
 import { renderReviewToolbar } from './components/ReviewToolbar';
 import { renderRemediationSection } from './components/RemediationSection';
 import { wirePrivacyErasure } from './privacyErasure';
 import { wirePrivacyFreeText } from './privacyFreeText';
 import { wireIdentityConsent } from './governance/identityConsent';
 import { wireAuditRetention } from './governance/auditRetention';
+import { wireEvidenceRetention } from './governance/evidenceRetention';
 import { wireSigningKeys } from './governance/signingKeys';
 import { wireWriteRestore } from './governance/writeRestore';
 import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
 import { mountGovernanceSections } from './governanceSections';
+import { mountAccessIntelligence } from './accessIntelligence';
 import { mountGovernanceWorkflows } from './governance/workflows';
 import { mountGovernanceAdmin } from './governance';
 import { downloadJson, receiptFingerprintText } from './receiptDisplay';
@@ -3386,12 +3391,14 @@ async function proceedWithBoot() {
         // soon as it is visible. Implementation: collectFirstEvidence() at the end of this module.
         const firstRunBtn = document.getElementById('ft-first-run-collect-btn') as HTMLButtonElement | null;
         if (firstRunBtn) firstRunBtn.addEventListener('click', () => { void collectFirstEvidence(firstRunBtn, document.getElementById('ft-first-run-status')); });
+        if (firstRunBtn) void mountFirstRunPreflight(firstRunBtn);
         wireDeleteStoredEvidence();
         wirePrivacyErasure((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 B: privacy section next to the deletion UI
         wirePrivacyFreeText((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 PRIV4: free-text scan and certified redaction
         wireIdentityConsent((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 IDENT: customer-controlled identity-persistence consent card
         wireWriteRestore((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 WRITE C2: closed section, requests nothing until opened; off by default, not wired in the shell
         wireSigningKeys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76H: read-only signing key id / fingerprint / history card (compare with the published list)
+        wireEvidenceRetention((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77: raw-evidence retention card (computed coverage, truncation, acknowledgements)
         wireAuditRetention((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 AUDIT3: audit-log retention card (computed effective retention, truncation warning, bounded settings)
         document.querySelectorAll<HTMLButtonElement>('.ft-history-export-btn').forEach(b => b.addEventListener('click', () => { void downloadEvidencePack(b.getAttribute('data-snapshot-id') || '', b, document.getElementById('ft-history-export-status')); }));
 
@@ -3425,6 +3432,8 @@ async function proceedWithBoot() {
             try {
                 const _eclPanelEl = EnterpriseGovernancePanel();
                 _ftEclMount.appendChild(_eclPanelEl);
+                // R77 B12/B13/B16: limited migration readiness (two inventory files, names only). Render and call only; the server re-authorises every call and the switch is default OFF.
+                try { mountMigrationReadiness(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID)); } catch (mrErr: any) { console.error('[FT_MR] panel failed', mrErr); }
             } catch (eclWireErr: any) {
                 console.error('[FT_ECL] CRITICAL: Enterprise Governance Panel instantiation failed', eclWireErr);
             }
@@ -3487,14 +3496,15 @@ async function proceedWithBoot() {
                 const _say = (t: string) => { if (_rvStatusRef.el) _rvStatusRef.el.textContent = t; };
                 const _download = (name: string, text: string, type: string) => { const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); };
                 const _showKeys = async (keys: string[]) => {
-                    const nodes: HTMLElement[] = []; let refusal = '';
+                    const nodes: HTMLElement[] = []; let refusal = ''; let refusalNext = ''; let notPermitted = false;
                     for (const key of keys) {
                         const r = await safeInvoke(key, {}, FT_UI_REQ_ID);
                         const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
-                        if (n) nodes.push(n); else if (r && !r.ok && typeof r.nextStep === 'string' && !refusal) refusal = `${String(r.reason)} ${String(r.nextStep)}`;
+                        if (n) nodes.push(n); else if (r && !r.ok && typeof r.nextStep === 'string' && !refusal) { refusal = String(r.reason); refusalNext = String(r.nextStep); notPermitted = r.debugCode === 'NOT_ADMINISTRATOR'; }
                     }
-                    if (nodes.length === 0 && refusal) { const p = document.createElement('p'); p.textContent = refusal; nodes.push(p); }
+                    if (nodes.length === 0) nodes.push(renderUnavailable('Review', notPermitted ? 'NOT_PERMITTED' : 'UNKNOWN', refusal || 'The review could not be shown.', refusalNext || 'Show the review again. If it stays empty, download the support details from the toolbar and send them to support.'));
                     _rvOut.replaceChildren(...nodes);
+                    if (nodes[0] instanceof HTMLElement) nodes[0].focus();
                 };
                 const _loadToolbar = async (): Promise<void> => {
                     const vr = await safeInvoke('ft_getReviewViews_v1', {}, FT_UI_REQ_ID);
@@ -3575,6 +3585,8 @@ async function proceedWithBoot() {
                 _rvHost.appendChild(_rvOut);
                 _ftEclMount.appendChild(_rvHost);
                 // R76d: exceptions view, management briefing reader and verification policy (render only; every call is re-authorised by the server).
+                // R77: access intelligence (effective access, access on a date, before/after, utilisation, download). Render and call only; the server re-authorises every call.
+                mountAccessIntelligence(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
                 mountGovernanceSections(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
                 // R76f: executable governance workflows (campaign creation, decisions, approvals, exceptions, independent verification). Render and call only; the server re-authorises every call.
                 mountGovernanceWorkflows(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
@@ -5038,6 +5050,23 @@ if (document.readyState === 'loading') {
  * First evidence collection for a new installation (state NO_SNAPSHOT / INVALID_SNAPSHOT). Runs the same authenticated resolver action as the
  * access review in the AVAILABLE layout; that action writes the snapshot the dashboard reads. Reloads on success; on failure reports it and re-enables retry.
  */
+/** R77 D1: the server-built first-run preflight (what is read, saved and never done; what the last collection could read) above the first-collection button. Render only; no extra click is needed to read it. */
+async function mountFirstRunPreflight(anchor: HTMLElement): Promise<void> {
+  const place = anchor.parentElement; if (!place) return;
+  const host = document.createElement('div'); host.id = 'ft-first-run-preflight-mount'; place.insertAdjacentElement('beforebegin', host);
+  const load = async (): Promise<void> => {
+    host.replaceChildren(renderPreflightState('LOADING'));
+    let node: HTMLElement | null = null;
+    try {
+      const r = await safeInvoke('ft_getCollectionPreflight_v1', {}, FT_UI_REQ_ID);
+      const kind = classifyPreflightAnswer(r);
+      node = kind === 'RESULT' ? renderCollectionPreflight((r as { data: unknown }).data, { onRefresh: () => { void load(); } }) : kind === 'UNAUTHORISED' ? renderPreflightState('UNAUTHORISED') : null;
+    } catch { node = null; }
+    host.replaceChildren(node ?? renderPreflightState('UNAVAILABLE', { onRefresh: () => { void load(); } }));
+  };
+  await load();
+}
+
 async function collectFirstEvidence(btn: HTMLButtonElement, statusEl: HTMLElement | null): Promise<void> {
   if (btn.disabled) return;
   const say = (t: string) => { if (statusEl) statusEl.textContent = t; };
@@ -5142,9 +5171,9 @@ function wireDeleteStoredEvidence(): void {
   const show = (r: any, startedHere: boolean) => {
     resumeBtn.hidden = true;
     if (r && typeof r === 'object' && r.receipt && typeof r.receipt === 'object' && receiptBtn && fpEl) { _delReceipt = r.receipt; receiptBtn.hidden = false; fpEl.textContent = receiptFingerprintText(r.receipt); fpEl.hidden = false; }
-    if (r?.status === 'DELETED') { say(`${String(r.note || 'Stored evidence deleted.')} Reload this page to refresh the dashboard.`); return; }
-    if (r?.status === 'DELETED_IDENTIFIED') { say(`${String(r.reason || 'The identified records were deleted. It cannot be proven that nothing older remains.')} Reload this page to refresh the dashboard.`); return; }
-    if (r?.status === 'TRANCHE_DELETED') { say(String(r.reason || 'The oldest part of the stored evidence was deleted. More remains.') + REVIEW_AGAIN); return; }
+    if (r?.status === 'DELETED') { say(`${String(r.note || 'The registered stored records were deleted and read back as absent. The signed receipt lists what was checked and any record kept by design.')} Reload this page to refresh the dashboard.`); return; }
+    if (r?.status === 'DELETED_IDENTIFIED') { say(`${String(r.reason || 'The identified records were deleted. Completeness could not be proven, so records the app could not enumerate may remain; see the receipt for the limits.')} Reload this page to refresh the dashboard.`); return; }
+    if (r?.status === 'TRANCHE_DELETED') { say(String(r.reason || 'The oldest part of the stored evidence was deleted. More remains, and the deletion is not complete.') + REVIEW_AGAIN); return; }
     if (r?.status === 'IN_PROGRESS' && r?.phase === 'AWAITING_SETTLE') { say(String(r.reason || 'Deletion finished; waiting for storage listings to settle before the verification.')); resumeBtn.hidden = false; return; }
     if (r?.status === 'IN_PROGRESS') { say(`Deletion is still in progress (${Number(r.deleted) || 0} removed so far). Select "Resume deletion" to continue.`); resumeBtn.hidden = false; return; }
     if (r?.reasonCode === 'RECORDS_OUTSIDE_AUTHORISATION') { resumeBtn.hidden = true; say(`${String(r.reason || 'Some stored records were not part of what you authorised and were kept.')}${REVIEW_AGAIN}`); return; }

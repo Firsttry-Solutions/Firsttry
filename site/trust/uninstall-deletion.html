@@ -166,7 +166,7 @@
 <p>The app stores its records in its own Forge hosted storage on your Jira site. Atlassian documents that data in Forge hosted storage is encrypted and stored on disk under Atlassian&#39;s cloud data encryption policies, and that Atlassian backs up persistent storage (Atlassian, Forge storage reference, &quot;Storage API for custom entities&quot;, developer.atlassian.com/platform/forge/storage-reference/storage-api-custom-entities/, page last updated Nov 25, 2026). The app does not encrypt data itself and does not manage keys.</p>
 <h2 id="what-the-app-does-about-deletion">What the app does about deletion<a href="#what-the-app-does-about-deletion" class="anchor-link" aria-label="Link to section: What the app does about deletion">&#182;</a></h2>
 <ul>
-<li>The app does not provide a customer-facing function to delete stored data.</li>
+<li>Deletion by the app is bounded by the deletion registry, the deletion receipt and the disclosed exceptions. In earlier app versions (including 3.0.0), the delete function did not remove some legacy storage families, and its status could read as deleted while those records remained. The deletion receipt lists any families that remain; do not treat a deletion status as complete deletion unless the receipt lists none.</li>
 <li>Data in Forge hosted storage persists until it is deleted by the app or removed under Atlassian&#39;s documented lifecycle, described below.</li>
 </ul>
 <h2 id="uninstall">Uninstall<a href="#uninstall" class="anchor-link" aria-label="Link to section: Uninstall">&#182;</a></h2>

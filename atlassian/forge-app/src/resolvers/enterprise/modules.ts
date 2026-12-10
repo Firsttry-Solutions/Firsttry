@@ -16,6 +16,9 @@ import { decisionsModule, approvalSeparationCheck, type DecisionsDeps } from './
 import { reportingModule } from './modules/reporting';
 import { policyModule } from './modules/policy';
 import { inventoryModule } from './modules/inventory';
+import { changesSinceReviewModule } from './modules/changesSinceReview';
+import { accessIntelligenceModule } from './modules/accessIntelligence';
+import { migrationModule } from './modules/migration';
 import { extendedDatasetsModule } from './modules/extendedDatasets';
 import { writeRestoreFieldModule } from './modules/writeRestoreField';
 import { remediationModule } from './modules/remediation';
@@ -26,6 +29,7 @@ import { governanceViewsModule } from './modules/governanceViews';
 import { auditorAccessModule } from './modules/auditorAccess';
 import { roleAdminModule } from './modules/roleAdmin';
 import { auditRetentionModule } from './modules/auditRetention';
+import { evidenceRetentionModule } from './modules/evidenceRetention';
 import { signingKeysModule } from './modules/signingKeys';
 
 const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
@@ -40,7 +44,7 @@ const FEATURE_OF_KEY: Readonly<Record<string, FeatureId>> = Object.freeze({
 });
 const plainPayload = (request: unknown): unknown => (request !== null && typeof request === 'object' ? (request as { payload?: unknown }).payload : undefined);
 const SEPARATION: Readonly<Record<string, SeparationHook>> = Object.freeze({
-  ft_recordApproval_v1: ({ request, actor, deps }) => approvalSeparationCheck(deps as DecisionsDeps, plainPayload(request), actor),
+  ft_recordApproval_v1: ({ request, actor, deps }) => approvalSeparationCheck(deps as DecisionsDeps, plainPayload(request), actor, undefined, request),
 });
 
 /** Returns the module with attribution, feature and separation declared for its keys (a new object; the lane's own module is not mutated). */
@@ -55,4 +59,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, writeRestoreFieldModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, signingKeysModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, writeRestoreFieldModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule].map(declareWiring));

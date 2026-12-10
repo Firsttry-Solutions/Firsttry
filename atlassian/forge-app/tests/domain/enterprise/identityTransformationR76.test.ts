@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { createCampaignService } from '../../../src/domain/enterprise/campaigns/service';
 import { CampaignKvDouble } from '../../__mocks__/campaign-kv';
 import { VERIFIER, TestClock, StubDecisions, adminCtx, reviewerCtx, fixtureClock, mkDescriptor, ALL_SCOPE, TEMPLATE, PERIOD, REV1, REV2, APP1, ADMIN2 } from '../../__mocks__/campaign-fixtures';
+import { toLegacyCampaign, toLegacyItem } from '../../support/legacyV1.mts';
 import { attributionRig } from '../../support/attributionRig.mts';
 import { transformLineage, lineageRootOf, readCertificate, type TransformPorts } from '../../../src/infra/enterprise/identityTransformationService';
 import { verifyTransformedLineage, ORIGINAL_SIGNATURE_STATUS } from '../../../src/domain/enterprise/identityTransformation';
@@ -20,15 +21,17 @@ const kvAdapter = (d: CampaignKvDouble): KvStore => ({
 });
 async function v1World() {
   const kv = new CampaignKvDouble(), clock = new TestClock(), decisions = new StubDecisions(); fixtureClock.nowMs = () => clock.nowMs();
-  const svc = createCampaignService({ kv, clock, decisions, verifier: VERIFIER, identityPersistence: true });   // NO writer: legacy v1 records
-  await svc.createTemplate(adminCtx(), TEMPLATE); const descriptor = mkDescriptor();
-  const c = await svc.createCampaign(adminCtx(), { campaignKey: 'q4-2026', template: { templateId: TEMPLATE.templateId, version: 1 }, scope: ALL_SCOPE, descriptor, period: PERIOD, approvers: [APP1.ref as string, ADMIN2.ref as string], requestId: 'create-request-1' });
-  const id = (c.data as any).campaignId as string;
+  const seed = createCampaignService({ kv, clock, decisions, verifier: VERIFIER, identityPersistence: true, attribution: attributionRig('inst-legacy-seed').writer });   // R77: the product no longer writes v1; seed with the keyed writer, then convert to the stored legacy shape
+  const svc = createCampaignService({ kv, clock, decisions, verifier: VERIFIER, identityPersistence: true });   // NO writer: reads legacy v1 records
+  await seed.createTemplate(adminCtx(), TEMPLATE); const descriptor = mkDescriptor();
+  const c = await seed.createCampaign(adminCtx(), { campaignKey: 'q4-2026', template: { templateId: TEMPLATE.templateId, version: 1 }, scope: ALL_SCOPE, descriptor, period: PERIOD, approvers: [APP1.ref as string, ADMIN2.ref as string], requestId: 'create-request-1' });
+  const id = (c.data as any).campaignId as string; toLegacyCampaign(kv, id, [APP1.ref as string, ADMIN2.ref as string]);
   for (let i = 0; i < 50; i++) { const m = await svc.materializeItems(adminCtx(), id, descriptor, 25); if ((m.data as any).complete) break; }
   const act = await svc.transitionCampaign(adminCtx(), id, { toStatus: 'ACTIVE', reasonCode: 'ACTIVATED', requestId: 'activate-req-1', expectedVersion: 1 }); if (!act.ok) throw new Error(act.code);
   const page: any = await svc.listItems(adminCtx(), id, { cursor: null, limit: 5 }, []); const itemId = page.data.items[0].itemId as string;
-  const a1 = await svc.assignItem(adminCtx(), id, itemId, { requestId: 'assign-req-1', assignee: { kind: 'ACTOR', ref: REV1.ref as string }, expectedSeq: 1 }); if (!a1.ok) throw new Error(a1.code);
-  const a2 = await svc.assignItem(adminCtx(), id, itemId, { requestId: 'assign-req-2', assignee: { kind: 'ACTOR', ref: REV2.ref as string }, expectedSeq: 2 }); if (!a2.ok) throw new Error(a2.code);
+  const a1 = await seed.assignItem(adminCtx(), id, itemId, { requestId: 'assign-req-1', assignee: { kind: 'ACTOR', ref: REV1.ref as string }, expectedSeq: 1 }); if (!a1.ok) throw new Error(a1.code);
+  const a2 = await seed.assignItem(adminCtx(), id, itemId, { requestId: 'assign-req-2', assignee: { kind: 'ACTOR', ref: REV2.ref as string }, expectedSeq: 2 }); if (!a2.ok) throw new Error(a2.code);
+  toLegacyItem(kv, itemId, [REV1.ref as string, REV2.ref as string]);
   return { kv, svc, id, itemId, clock };
 }
 const readStored = (kv: CampaignKvDouble, key: string) => JSON.parse(kv.kv.get(key) as string);

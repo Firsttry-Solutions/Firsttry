@@ -39,6 +39,9 @@ import { createReceiptKeyStore, type ReceiptKeyStore, type SigningMaterial } fro
 import { forgeSecretPort } from '../infra/enterprise/installSecret';
 import { randomBytes } from 'node:crypto';
 import { isRateLimited } from '../domain/enterprise/kvPort';
+import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS, LEGACY_OPTIONAL_PREFIXES, tenantPrefixes } from '../domain/enterprise/legacyStorageFamilies';
+import { guardStats, UNDECLARED_MARKER_KEY } from '../infra/storageWriteGuard';
+import { resolveTenantIdentity } from '../core/tenant_identity';
 
 /** R66: the enterprise key families (every registered governance family plus the ftjob entity) are deleted by ONE extra stage (infra/enterprise/deletionWiring.ts) after the legacy keys; the legacy protocol and responses are unchanged when no enterprise data exists. */
 const ENTERPRISE_BATCH_KEYS = 100;
@@ -53,10 +56,14 @@ export const DELETE_VERIFY_KEY = 'ft:delete:verify:v1';
 const settleMs = (): number => { const v = Number(process.env.FT_DELETION_SETTLE_MS); return Number.isFinite(v) && v >= 0 ? v : DEFAULT_SETTLE_MS; };
 export { DELETE_JOB_KEY };
 const TOKEN_MS = 10 * 60_000;
-export const POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', 'phase2.config.webhooks'] as const;
+/** R77: the exact keys of the legacy plain-KVS families (FT_BASELINE_V1, FT_ATTESTATION_LEDGER_V1, ft:ledger:v1) join the pointer keys: bound by value hash, deleted, and read back absent like every other single record. */
+export const POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', 'phase2.config.webhooks', ...LEGACY_EXACT_KEYS] as const;
 /** `snapshot:meta:` (ensureFirstSnapshot's per-tenant first-snapshot metadata) is listed and deleted with the evidence: it is derived from customer data and must not survive delete-all. */
 export const LEGACY_META_PREFIX = 'snapshot:meta:';
-const PREFIXES = [SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX, LEGACY_META_PREFIX] as const;
+/** R77: plus the fixed-prefix legacy families (legacyStorageFamilies.ts). The tenant-first phase6 keys are listed under the per-installation prefixes (`tenantPrefixes`), carried in the token record and the job. */
+const PREFIXES: readonly string[] = [SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX, LEGACY_META_PREFIX, ...LEGACY_PREFIXES];
+/** The tenant tokens this installation's tenant-first keys can have been written under (resolveTenantIdentity returns null, never throws; a context with no identity yields none, and the receipt says so). */
+const tenantPrefixesOf = (request: any): string[] => { const c = request?.context; const id = resolveTenantIdentity(c); return tenantPrefixes([id?.cloudId, id?.tenantKey, c?.cloudId, c?.installationId]); };
 export const BATCH_KEYS = 100;       // at most this many records are deleted per invocation
 const PAGE = 25;                      // records per delete batch
 const BUDGET_MS = 12_000;             // wall-clock budget per invocation
@@ -147,6 +154,19 @@ const NONE: Dataset = { complete: false, fingerprint: '', snapshotCount: 0, keys
  * are removed by the final, ordinary deletion once the dataset is small enough to be authorised whole. The oldest live chain index is found by
  * bisection on strict reads (entries below it have been removed, entries at or above it are present).
  */
+/**
+ * Optional (best-effort) listing of a pre-R77 prefix that the platform's key pattern forbids writing (`t/`): a listing the platform refuses returns null and is disclosed in the receipt notes, it never fails the enumeration.
+ * R77 write guard linkage: an undeclared write observed in DETECT mode (marker record, or this process's counter) means records outside the registry may exist, so a deletion can never be PROVEN.
+ */
+async function listOptional(prefix: string): Promise<string[] | null> {
+  let keys: string[] | null = null;
+  try { keys = (await listPrefix(prefix, FINGERPRINT_MAX_PAGES)).keys; } catch { /* AUDIT-ALLOW: a pre-R77 prefix the platform refuses to list cannot hold a record (its write is refused); the receipt notes disclose the best-effort listing */ }
+  return keys;
+}
+async function undeclaredStorageObserved(): Promise<boolean> {
+  return guardStats().undeclared > 0 || (await kvs.get(UNDECLARED_MARKER_KEY)) !== undefined;
+}
+
 async function buildTranche(deadline: number): Promise<Dataset> {
   const head: any = await kvs.get(CHAIN_HEAD_KEY);
   if (!Number.isInteger(head?.lastIndex) || head.lastIndex < 0) return NONE;
@@ -172,14 +192,15 @@ async function buildTranche(deadline: number): Promise<Dataset> {
  * completeness is PROVEN only when every stored snapshot is registered by a chain entry and no legacy record exists; otherwise the deletion
  * can only ever claim the records it identified.
  */
-async function buildDataset(): Promise<Dataset> {
+async function buildDataset(tenantPfx: readonly string[] = []): Promise<Dataset> {
   const deadline = Date.now() + BUDGET_MS;
   const candidates = new Set<string>(); let listingComplete = true;
-  for (const prefix of PREFIXES) {
+  for (const prefix of [...PREFIXES, ...tenantPfx]) {
     const { keys, complete } = await listPrefix(prefix, FINGERPRINT_MAX_PAGES);
     if (!complete) listingComplete = false;
     keys.forEach((k) => candidates.add(k));
   }
+  for (const prefix of LEGACY_OPTIONAL_PREFIXES) (await listOptional(prefix))?.forEach((k) => candidates.add(k));
   if (!listingComplete || candidates.size > MANIFEST_MAX_KEYS + 50) return buildTranche(deadline);
   const m = await membership();
   m.named.forEach((k) => candidates.add(k)); m.registered.forEach((k) => candidates.add(k)); m.chainKeys.forEach((k) => candidates.add(k));
@@ -197,7 +218,7 @@ async function buildDataset(): Promise<Dataset> {
   const snapshotKeys = keys.filter((k) => k.startsWith(SNAPSHOT_KEY_PREFIX));
   const chainPresent = keys.some((k) => k.startsWith(CHAIN_ENTRY_PREFIX));
   const enterprise = await previewEnterprise(enterpriseRuntime());
-  const completeness: Dataset['completeness'] = snapshotKeys.every((k) => m.registered.has(k)) && m.unregisteredChain === 0 && legacy === null && (!chainPresent || m.head !== null) && (!enterprise || enterprise.auth.entityListing) ? 'PROVEN' : 'IDENTIFIED_ONLY';
+  const completeness: Dataset['completeness'] = snapshotKeys.every((k) => m.registered.has(k)) && m.unregisteredChain === 0 && legacy === null && (!chainPresent || m.head !== null) && (!enterprise || enterprise.auth.entityListing) && !(await undeclaredStorageObserved()) ? 'PROVEN' : 'IDENTIFIED_ONLY';
   const fingerprint = sha(JSON.stringify(enterprise ? ['FULL', keys, hashes, ptr, legacy, completeness, enterprise.auth.fingerprint] : ['FULL', keys, hashes, ptr, legacy, completeness]));
   return { complete: true, fingerprint, snapshotCount: snapshotKeys.length, keys, hashes, ptr, legacy, mode: 'FULL', completeness, range: null, moreCollections: 0, ...(enterprise ? { enterprise } : {}) };
 }
@@ -352,7 +373,8 @@ async function runBatchCore(job: any): Promise<any> {
   const sweep = new Set<string>();
   const mm = await membership();
   for (const k of [...mm.chainKeys, ...mm.registered, ...mm.named]) if (!known.has(k)) sweep.add(k);
-  for (const pf of PREFIXES) for (const k of (await listPrefix(pf, FINGERPRINT_MAX_PAGES)).keys) if (!known.has(k)) sweep.add(k);
+  for (const pf of [...PREFIXES, ...(Array.isArray(job.tenantPrefixes) ? job.tenantPrefixes.filter((x: unknown) => typeof x === 'string') : [])]) for (const k of (await listPrefix(pf, FINGERPRINT_MAX_PAGES)).keys) if (!known.has(k)) sweep.add(k);
+  for (const prefix of LEGACY_OPTIONAL_PREFIXES) (await listOptional(prefix))?.forEach((k) => { if (!known.has(k)) sweep.add(k); });
   const survivors = (await presentWithHash([...sweep])).present;
   survivors.forEach((_h, k) => kept.add(k));
   const chainSurvives = [...kept].some((k) => k.startsWith(CHAIN_ENTRY_PREFIX));
@@ -573,6 +595,8 @@ const handle = async (request: any): Promise<any> => {
   if (action !== 'PREVIEW' && action !== 'CONFIRM' && action !== 'CONTINUE') return fail('INVALID_INPUT', 'Unsupported request.');
   const adminId = request?.context?.accountId;
   if (typeof adminId !== 'string' || adminId.length === 0) return logCall(action, fail('NO_ADMIN_CONTEXT', 'The administrator could not be identified. Reload and try again.'));
+  /** Root cause (F100): with no installation identity the tenant-first (phase6) keys cannot be listed, so a delete-all would report DELETED/PROVEN while they survive. Refuse before anything is read or deleted; CONTINUE resumes a job whose tenant prefixes are already recorded. */
+  if (action !== 'CONTINUE' && tenantPrefixesOf(request).length === 0) return logCall(action, fail('NO_TENANT_CONTEXT', 'The installation could not be identified, so the stored evidence cannot be enumerated completely. Nothing was deleted. Reload and try again.'));
   const nowMs = Date.now();
 
   if (action === 'CONFIRM' && (typeof p.confirmationToken !== 'string' || !TOKEN_RE.test(p.confirmationToken) || p.typedConfirmation !== CONFIRM_WORD)) {
@@ -591,7 +615,7 @@ const handle = async (request: any): Promise<any> => {
 
     if (action === 'PREVIEW') {
       if (state.open) return logCall(action, { ok: true, status: 'IN_PROGRESS', reason: 'A deletion is already in progress. Continue it.' });
-      const d = await buildDataset();
+      const d = await buildDataset(tenantPrefixesOf(request));
       if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be enumerated completely enough to authorise a deletion, so none is offered. Try again shortly; nothing was changed.'));
       const token = newToken();
       let signingInfoError: unknown = null;
@@ -612,7 +636,9 @@ const handle = async (request: any): Promise<any> => {
         return logCall(action, fail('DELETION_JOB_UNUSABLE', 'The earlier deletion record held no authorised list, so nothing was deleted and it was closed. Review again to start a new deletion.'));
       }
       if (!state.job) return logCall(action, fail('DELETION_STATE_UNCERTAIN', 'The state of the deletion could not be confirmed, so nothing was deleted. Try again shortly.'));
-      return logCall(action, await runBatch(state.job));
+      // A job that recorded no tenant prefixes (opened by an earlier version with no installation identity) never listed the tenant-first keys: it can finish, but can never be claimed PROVEN.
+      const noTenantRecorded = !Array.isArray(state.job.tenantPrefixes) || state.job.tenantPrefixes.length === 0;
+      return logCall(action, await runBatch(noTenantRecorded ? { ...state.job, completeness: 'IDENTIFIED_ONLY' } : state.job));
     }
 
     // CONFIRM. A confirmation can never resume an open job: that is only ever CONTINUE.
@@ -638,7 +664,8 @@ const handle = async (request: any): Promise<any> => {
     const want = Buffer.from(String(rec.tokenHash), 'hex');
     if (given.length !== want.length || !timingSafeEqual(given, want) ) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: String(rec.tokenHash).slice(0, 8), ...diag });
 
-    const d = await buildDataset();
+    const tenantPfx = tenantPrefixesOf(request);
+    const d = await buildDataset(tenantPfx);
     if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be enumerated completely enough to confirm, so nothing was deleted.'));
     if (d.fingerprint !== rec.fingerprint) return logCall(action, fail('CONFIRMATION_STALE', 'The stored evidence changed after the preview. Review it again before deleting.'), { fingerprintRef: d.fingerprint.slice(0, 8), storedFingerprintRef: String(rec.fingerprint).slice(0, 8), ...diag });
 
@@ -647,7 +674,7 @@ const handle = async (request: any): Promise<any> => {
     // R76: make sure this installation has a receipt signing key BEFORE anything is deleted (create-only; a failure only means an unsigned, hash-only receipt).
     let receiptSigning: { keyId: string; generation: number; fingerprint: string } | null = null;
     try { const ks = keyStore(); if (ks) { const i = await ks.prepare(); receiptSigning = { keyId: i.keyId, generation: i.generation, fingerprint: i.fingerprint }; } } catch { receiptSigning = null; }
-    const job = { jobId: newToken(), startedAtMs: nowMs, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys, hashes: rec.hashes, ptr: rec.ptr ?? {}, legacy: rec.legacy ?? null, mode: rec.mode === 'TRANCHE' ? 'TRANCHE' : 'FULL', completeness: rec.completeness === 'PROVEN' ? 'PROVEN' : 'IDENTIFIED_ONLY', range: rec.range ?? null, ...(rec.receiptBefore && typeof rec.receiptBefore === 'object' ? { receiptBefore: rec.receiptBefore } : {}), ...(rec.enterprise && Array.isArray(rec.enterprise.runIds) ? { enterprise: rec.enterprise } : {}) };
+    const job = { jobId: newToken(), startedAtMs: nowMs, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys, hashes: rec.hashes, ptr: rec.ptr ?? {}, legacy: rec.legacy ?? null, mode: rec.mode === 'TRANCHE' ? 'TRANCHE' : 'FULL', completeness: rec.completeness === 'PROVEN' ? 'PROVEN' : 'IDENTIFIED_ONLY', range: rec.range ?? null, tenantPrefixes: tenantPfx, ...(rec.receiptBefore && typeof rec.receiptBefore === 'object' ? { receiptBefore: rec.receiptBefore } : {}), ...(rec.enterprise && Array.isArray(rec.enterprise.runIds) ? { enterprise: rec.enterprise } : {}) };
     try {
       await kvs.set(DELETE_JOB_KEY, job, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'DAYS', value: 90 } });
     } catch (e: any) {

@@ -18,3 +18,9 @@ Integrity checks (repository release process, not the running app)
 
 Limitations
 - Determinism is enforced within the harness and CI; runtime behavior in production may differ because Forge runtime scheduling and external platform timing can vary. The harness reduces nondeterminism but does not alter platform scheduling guarantees.
+
+## R77 C4: format 6 is always emitted; unsigned is explicit
+
+The production export (owner pack and delegated scoped extract) always emits pack format 6 with the declared-coverage manifest (sections PRESENT/ABSENT/UNKNOWN with reasons, counts, digests, scope declaration, pinned heads, pending counts). Signing stays behind `ENTERPRISE_SIGNED_EXPORT` (default OFF). With signing OFF or unavailable the signature file is `UNSIGNED` with a reason (`NOT_SIGNED_SIGNING_DISABLED`, `SIGNING_KEY_UNAVAILABLE`, `SIGNING_ENVIRONMENT_UNSET`) and the verifier reports AUTHENTICITY `NOT_SIGNED`; `--require-signed` or a pinned fingerprint rejects it.
+
+An unsigned pack detects accidental or partial tampering: any file edit, section removal or coverage-manifest edit that is inconsistent with `manifest.json`, the file digests or the coverage manifest. It does NOT detect a deliberate rewrite that recomputes every digest and rewrites the unsigned manifests consistently, and it never proves who produced the pack. Only a signature checked against an independently obtained key fingerprint proves origin. Format 5 packs still verify, with the weaker-assurance disclosure.

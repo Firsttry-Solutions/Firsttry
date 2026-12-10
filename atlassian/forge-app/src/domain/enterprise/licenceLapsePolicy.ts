@@ -94,6 +94,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_compareInventoryDocument_v1: 'EVIDENCE_VERIFICATION',
   ft_getReviewViews_v1: 'EVIDENCE_ACCESS',
   ft_saveReviewViews_v1: 'NEW_PAID_WORK',
+  // R77 CR-14/A9/A10: the list reads stored committed evidence (readable in every licence state); designation and acknowledgement are new governance writes
+  ft_getChangesSinceReview_v1: 'EVIDENCE_ACCESS', ft_designateBaseline_v1: 'NEW_PAID_WORK', ft_acknowledgeChanges_v1: 'NEW_PAID_WORK',
   ft_getBeforeAfter_v1: 'EVIDENCE_ACCESS',
   ft_planChange_v1: 'EVIDENCE_ACCESS',
   ft_getLicenceCandidates_v1: 'EVIDENCE_ACCESS',
@@ -101,8 +103,12 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getProjectReview_v1: 'EVIDENCE_ACCESS',
   ft_getReviewReport_v1: 'FREE_FLOOR',
   ft_getAppDisclosure_v1: 'EVIDENCE_ACCESS',
+  // R77 migration readiness (B12/B13/B16): document-based computation over two files in the request, like ft_compareInventoryDocument_v1; no stored evidence read, flag default OFF
+  ft_getMigrationReadiness_v1: 'EVIDENCE_VERIFICATION', ft_getMigrationPlan_v1: 'EVIDENCE_VERIFICATION', ft_getMigrationIdRemap_v1: 'EVIDENCE_VERIFICATION',
   ft_getConfigDocumentation_v1: 'FREE_FLOOR',
   ft_searchInventory_v1: 'EVIDENCE_ACCESS',
+  // R77 access intelligence: reads of stored committed evidence only (no collection, no Jira call): readable in every licence state; the export is an export of existing evidence (free floor)
+  ft_getEffectiveAccess_v1: 'EVIDENCE_ACCESS', ft_getAccessAsOf_v1: 'EVIDENCE_ACCESS', ft_compareAccessConfig_v1: 'EVIDENCE_ACCESS', ft_getUtilisationReview_v1: 'EVIDENCE_ACCESS', ft_exportAccessIntelligence_v1: 'FREE_FLOOR',
   // R77 (flag-gated, default OFF; reads only)
   ft_getExtendedCoverage_v1: 'EVIDENCE_ACCESS',
   ft_getChangeAttribution_v1: 'EVIDENCE_ACCESS',
@@ -133,7 +139,9 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_auditorExportPage_v1: 'FREE_FLOOR',
   ft_identityConsentGet_v1: 'FREE_FLOOR',   // R76 IDENT: the customer's privacy setting is readable and withdrawable in EVERY licence state
   ft_identityConsentSet_v1: 'FREE_FLOOR',
+  ft_manageSigningKey_v1: 'FREE_FLOOR',   // R77 B17: revoking or rotating a compromised staging key must work in every licence state
   ft_getSigningKeys_v1: 'FREE_FLOOR',   // R76H: the fingerprint of the key that signs delivered evidence is readable in every licence state (public data only, read only)
+  ft_evidenceRetention_v1: 'FREE_FLOOR',   // R77: viewing and REDUCING the raw-evidence retention is a privacy-preserving act in every licence state; an increase is refused inside the handler without an entitlement
   ft_auditRetention_v1: 'FREE_FLOOR',   // R76 AUDIT3: viewing and REDUCING the audit retention is a privacy-preserving act in every licence state; an increase is refused inside the handler without an entitlement
   // verification-policy
   ft_getVerificationPolicy_v1: 'EVIDENCE_ACCESS',

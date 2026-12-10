@@ -7,6 +7,7 @@
  *  ft_getChangeAttribution_v1   ADMIN VIEW_EVIDENCE  {collect?: boolean}    who changed configuration according to the Jira audit records (pseudonyms), with its coverage statement; `collect` reads new records first (flag ENTERPRISE_AUDIT_RECORD_SOURCE).
  * Flags are environment variables of the app (default absent = OFF). No write to Jira, no egress, no scope on the shipped manifest (the variant manifest adds them).
  */
+import { forgeEnvironment } from '../../../shared/forgeEnvironment';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { collectExtended } from '../../../infra/enterprise/extendedDatasetCollector';
 import { collectAuditRecords, readAttribution, AUDIT_RECORD_FLAG } from '../../../infra/enterprise/auditRecordSource';

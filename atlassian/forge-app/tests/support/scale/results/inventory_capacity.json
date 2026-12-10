@@ -14,7 +14,7 @@
    "totalVirtualMs": 1815,
    "kvsWrites": 6,
    "chunks": 3,
-   "storedBytes": 31085,
+   "storedBytes": 31203,
    "largestValueBytes": 24779,
    "kvsRejected": 0
   },
@@ -30,7 +30,7 @@
    "totalVirtualMs": 8958,
    "kvsWrites": 6,
    "chunks": 3,
-   "storedBytes": 211449,
+   "storedBytes": 211567,
    "largestValueBytes": 186479,
    "kvsRejected": 0
   },
@@ -46,7 +46,7 @@
    "totalVirtualMs": 29438,
    "kvsWrites": 12,
    "chunks": 7,
-   "storedBytes": 715156,
+   "storedBytes": 715274,
    "largestValueBytes": 196589,
    "kvsRejected": 0
   },
@@ -62,7 +62,7 @@
    "totalVirtualMs": 73858,
    "kvsWrites": 28,
    "chunks": 17,
-   "storedBytes": 1775445,
+   "storedBytes": 1775563,
    "largestValueBytes": 196589,
    "kvsRejected": 0
   },

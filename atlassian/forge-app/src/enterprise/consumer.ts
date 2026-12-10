@@ -2,6 +2,7 @@
  * Queue-consumer entry for the collection wake events. Invoked by the platform as `handler(event, context)`. The event is a WAKE-UP (job id, sequence, lineage): the durable job record
  * decides everything. A quota wait is persisted and the invocation returns normally; it is never expressed as a retry. No administrator authority exists here.
  */
+import '../infra/storageWriteGuard.install';   // R77: persistent-write guard
 import { buildCollectionRuntime, handleWakeDelivery, type CollectionPorts } from '../infra/enterprise/collectionRuntime';
 import { createConsumerHandler, type InvocationErrorFactory } from '../infra/enterprise/queue';
 
@@ -19,4 +20,6 @@ export const composeConsumerPorts = async (context: unknown): Promise<Collection
   const { LICENCE_FALLBACK_BUILD } = require('../infra/enterprise/licenceBuildConfig') as typeof import('../infra/enterprise/licenceBuildConfig');
   return withLicenceFallback(forgeCollectionPorts(context), context, LICENCE_FALLBACK_BUILD, () => ({ requestAtlassian: (require('../infra/enterprise/licenceForge') as typeof import('../infra/enterprise/licenceForge')).forgeRequestAtlassian }));
 };
-export const handler = createConsumerEntry(composeConsumerPorts, { retry: (o) => (require('../infra/enterprise/queueForge') as typeof import('../infra/enterprise/queueForge')).createForgeInvocationErrorFactory().retry(o) });   // lazy: the platform binding loads only when a retry is needed
+const consumerEntry = createConsumerEntry(composeConsumerPorts, { retry: (o) => (require('../infra/enterprise/queueForge') as typeof import('../infra/enterprise/queueForge')).createForgeInvocationErrorFactory().retry(o) });   // lazy: the platform binding loads only when a retry is needed
+/** R77: the customer's raw-evidence retention is enforced for this whole invocation (default 90 when unset or unreadable). */
+export const handler: typeof consumerEntry = ((...args: Parameters<typeof consumerEntry>) => (require('../infra/enterprise/evidenceRetentionForge') as typeof import('../infra/enterprise/evidenceRetentionForge')).withEnforcedEvidenceRetention(() => Promise.resolve(consumerEntry(...args)))) as typeof consumerEntry;

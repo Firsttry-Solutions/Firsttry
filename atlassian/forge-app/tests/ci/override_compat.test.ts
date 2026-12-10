@@ -96,3 +96,18 @@ describe('shipping scope of the two overrides (why a compatibility failure would
     for (const n of ['glob', 'prosemirror-view']) expect(names.includes(n), n).toBe(false);
   });
 });
+
+describe('css-what 8.1.0 under cheerio-select / css-select 5 (declared ^6) - GHSA-4x64-245j-54h4 / GHSA-2xp8-p559-r942 / GHSA-9j36-46c5-8qff', () => {
+  it('resolves to the patched override version and is tooling-only (never in a backend handler bundle)', () => {
+    expect(pkg('css-what').version).toBe('8.1.0');
+    expect(JSON.parse(fs.readFileSync(path.join(APP, 'node_modules/css-select/package.json'), 'utf8')).dependencies['css-what']).toBe('^6.1.0');
+  });
+  it('the real parent code path (@forge/manifest resources validator -> cheerio -> css-select -> css-what) still selects correctly', () => {
+    const { load } = req(path.join(APP, 'node_modules/cheerio'));
+    const $ = load('<div><p class="a" id="x">hi</p><ul><li>1</li><li>2</li></ul><a href="u" data-k="v">l</a></div>');
+    expect($('p.a#x').text()).toBe('hi');
+    expect($('ul > li:nth-child(2)').text()).toBe('2');
+    expect($('a[data-k=v]:not(.z)').attr('href')).toBe('u');
+    expect($('div:has(ul) li:last-of-type').text()).toBe('2');
+  });
+});

@@ -120,14 +120,19 @@ export const advanceTrashed = (kv: KvStore, id: string, side: DraftSide, port: A
 
 // ---- dependency intelligence, drift monitor, health (R68 objective 4000: XP03/XP04/XP05/XP08) -------------------------------------------------------------------------------------------
 import type { ProjectAccess } from '../../domain/enterprise/grantAnalysis';
-import { dependencyView, healthQueue, impactOf, HEALTH_STATEMENT, type ImpactKind } from '../../domain/enterprise/inventory/health';
+import { readCampaignPriority } from './healthPriorityReader';
+import { ORDERING_BASIS } from '../../domain/enterprise/inventory/healthPriority';
+import type { CampaignRecordReader } from './decisionPorts';
+import { dependencyView, groupUsage, healthQueue, impactOf, HEALTH_STATEMENT, type ImpactKind } from '../../domain/enterprise/inventory/health';
 import { ACCOUNT_DATA_SOURCES, catalogCandidates, fieldCandidates } from '../../domain/enterprise/inventory/inventory';
 import { listIndex, readSnapshot } from './inventoryStore';
 import { descriptorOfRun } from './collectionEvaluation';
-import { computeDrift, DRIFT_LIMITATIONS } from '../../domain/enterprise/drift/driftEngine';
+import { computeDrift, DRIFT_LIMITATIONS, DIRECTION_RULES, DIRECTION_NOT_EVALUATED } from '../../domain/enterprise/drift/driftEngine';
 import { comparableSubsetHash, validateComparableSubset, type CommittedEvidenceDescriptor, type PermissionFacts } from '../../domain/enterprise/drift/comparableSubset';
 
-const facts = (p: ProjectAccess['browse']): PermissionFacts => ({ anyone: p.anyone, anyLoggedIn: p.anyLoggedIn, customerPortalOnly: p.customerPortalOnly, applicationRoles: [...p.applicationRoles].sort(), roles: [...p.roles].sort(), dynamicHolders: [...p.dynamicHolders].sort(), groups: [...p.groups].map((g) => ({ name: g.name, via: g.via })).sort((a, b) => (a.name + a.via < b.name + b.via ? -1 : 1)), directUserGrants: p.directUserGrants, roleUserActors: p.roleUserActors });
+/** Group entries are ordered exactly as `validateComparableSubset` requires (`name NUL via`); ordering by plain `name + via` differs when one name is a prefix of another (for example `dev` and `dev-ops`) and made the whole run unreadable for drift. */
+const groupOrder = (g: { name: string; via: string }): string => `${g.name}\u0000${g.via}`;
+export const permissionFactsOf = (p: ProjectAccess['browse']): PermissionFacts => ({ anyone: p.anyone, anyLoggedIn: p.anyLoggedIn, customerPortalOnly: p.customerPortalOnly, applicationRoles: [...p.applicationRoles].sort(), roles: [...p.roles].sort(), dynamicHolders: [...p.dynamicHolders].sort(), groups: [...p.groups].map((g) => ({ name: g.name, via: g.via })).sort((a, b) => (groupOrder(a) < groupOrder(b) ? -1 : groupOrder(a) > groupOrder(b) ? 1 : 0)), directUserGrants: p.directUserGrants, roleUserActors: p.roleUserActors });
 
 /** The newest committed run with the deep datasets: its evaluated projects (as the grant analysis builds them) and its coverage. */
 export async function deepRun(kv: KvStore) {
@@ -146,7 +151,7 @@ export async function dependencyIntel(kv: KvStore, query: { kind: ImpactKind; na
   const assigned = new Set(r.projects.map((p) => p.schemeId)).size;
   // Schemes read minus schemes assigned to an evaluated project. A candidate only when every project was evaluated: a scheme may be used by a project that could not be read.
   const schemeUse = { read: r.schemesRead, assignedToEvaluatedProjects: assigned, notAssignedCandidates: r.projectsFailed === 0 && r.schemesRead >= assigned ? r.schemesRead - assigned : null, projectsNotEvaluated: r.projectsFailed };
-  if (query) return { status: 'OK' as const, evidence, impact: { kind: query.kind, name: query.name, ...impactOf(r.projects, query.kind, query.name) } };
+  if (query) return { status: 'OK' as const, evidence, impact: { kind: query.kind, name: query.name, ...impactOf(r.projects, query.kind, query.name), ...(query.kind === 'GROUP' ? { usage: groupUsage(r.projects, query.name, r.projectsFailed) } : {}) } };
   return { status: 'OK' as const, evidence, view: dependencyView(r.projects), schemeUse };
 }
 
@@ -156,7 +161,7 @@ export async function deepDescriptor(kv: KvStore, runId: string, nowIso: string)
   const snap = await materializeShardedSnapshot(kv, runId); if (snap.status !== 'OK') return null;
   const g = snap.snapshot.accessGrants as { projects: ProjectAccess[] };
   const idByKey = new Map(base.subset.projects.map((p) => [p.keyLabel, p.projectId]));
-  const projectAccess = g.projects.flatMap((p) => { const id = idByKey.get(p.key); return id ? [{ projectId: id, browse: facts(p.browse), administer: facts(p.administer) }] : []; }).sort((a, b) => (a.projectId < b.projectId ? -1 : 1));
+  const projectAccess = g.projects.flatMap((p) => { const id = idByKey.get(p.key); return id ? [{ projectId: id, browse: permissionFactsOf(p.browse), administer: permissionFactsOf(p.administer) }] : []; }).sort((a, b) => (a.projectId < b.projectId ? -1 : 1));
   const subset = validateComparableSubset({ ...base.subset, projectAccess });
   if (!subset.ok) return null;
   return { ...base, subset: subset.value, subsetHash: comparableSubsetHash(subset.value), ref: { ...base.ref, contentHash: comparableSubsetHash(subset.value) } };
@@ -196,11 +201,12 @@ async function deepDrift(kv: KvStore, nowIso: string) {
   const d = computeDrift(a, b);
   return { status: d.status, from: { runId: older.rec.runId, collectedAtUtc: older.run.createdAtUtc }, to: { runId: newer.rec.runId, collectedAtUtc: newer.run.createdAtUtc }, driftHash: d.driftHash, summary: d.summary,
     itemsShown: Math.min(d.items.length, MAX_DRIFT_ITEMS_SHOWN), itemsTotal: d.items.length + d.omittedItems, items: d.items.slice(0, MAX_DRIFT_ITEMS_SHOWN).map((x) => ({ change: x.change, entity: x.entity, direction: x.direction, projectId: x.projectId, permission: x.permission, subject: x.subject })),
-    notices: d.notices.slice(0, 20).map((n) => ({ category: n.category, code: n.code, projectId: n.projectId, dataset: n.dataset })), limitations: [...DRIFT_LIMITATIONS, 'On-demand comparison of two committed runs; no schedule runs it and nothing says who made a change.'] };
+    notices: d.notices.slice(0, 20).map((n) => ({ category: n.category, code: n.code, projectId: n.projectId, dataset: n.dataset })), directionRules: DIRECTION_RULES, directionNotEvaluated: DIRECTION_NOT_EVALUATED, limitations: [...DRIFT_LIMITATIONS, 'On-demand comparison of two committed runs; no schedule runs it and nothing says who made a change.'] };
 }
 
-export async function healthView(kv: KvStore, nowMs: number) {
+export async function healthView(kv: KvStore, nowMs: number, campaigns?: CampaignRecordReader) {
   const deep = await deepRun(kv);
+  const campaign = await readCampaignPriority(campaigns);
   const acc = await accountSectionAndGroups(kv);
   const idx = (await listIndex(kv)).entries; const last = idx.length > 0 ? await readSnapshot(kv, idx[idx.length - 1]) : null;
   const cand = last && last.fields ? fieldCandidates(last.fields, nowMs) : null;
@@ -208,13 +214,13 @@ export async function healthView(kv: KvStore, nowMs: number) {
   const dep = deep.status === 'OK' ? dependencyView(deep.projects) : null;
   const sev: Record<string, number> = {}; if (deep.status === 'OK') for (const f of deep.findings) sev[f.severity] = (sev[f.severity] ?? 0) + 1;
   const queue = healthQueue({
-    nowMs, run: deep.status === 'OK' ? { collectedAtMs: Date.parse(deep.collectedAtUtc), datasetStates: deep.datasetStates } : null,
+    campaign, nowMs, run: deep.status === 'OK' ? { collectedAtMs: Date.parse(deep.collectedAtUtc), datasetStates: deep.datasetStates } : null,
     findingsBySeverity: deep.status === 'OK' ? sev : null, projectsNotEvaluated: deep.status === 'OK' ? deep.projectsFailed : 0,
     sharedSchemes: dep ? dep.schemes.map((s) => ({ name: s.name, projectCount: s.projectCount })) : [],
     accounts: acc.status === 'OK' ? { total: acc.accounts.total, inactive: acc.accounts.inactive, state: acc.accounts.state } : null,
     inventory: last ? { duplicates: cand ? cand.duplicateNameCandidates.length : 0, noScreen: cand ? cand.noScreenCandidates.length : 0, fieldsState: last.payload.fields.state, seq: last.payload.seq, groupsNotInGrants: cc && cc.groupsNotInGrants ? cc.groupsNotInGrants.length : null, duplicateIssueTypes: cc ? cc.duplicateIssueTypes.length : 0 } : null,
   });
-  return { status: 'OK' as const, statement: HEALTH_STATEMENT, items: queue.slice(0, 50), itemsTotal: queue.length, evidence: deep.status === 'OK' ? { runId: deep.runId, collectedAtUtc: deep.collectedAtUtc } : null,
+  return { status: 'OK' as const, statement: HEALTH_STATEMENT, orderingBasis: ORDERING_BASIS, campaignPriority: { status: campaign.status, reviewableItems: campaign.reviewableCount, truncated: campaign.truncated }, items: queue.slice(0, 50), itemsTotal: queue.length, evidence: deep.status === 'OK' ? { runId: deep.runId, collectedAtUtc: deep.collectedAtUtc } : null,
     financial: { inactiveAccountsObserved: acc.status === 'OK' ? acc.accounts.inactive : null, estimatedSavings: 'UNKNOWN' as const, reason: 'Licence seat counts, product access and price are not read (they need a scope that is not granted); inactive means account state, not unused.' } };
 }
 

@@ -1659,7 +1659,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   delSummary.textContent = "Delete stored evidence";
   del.appendChild(delSummary);
   const delText = document.createElement("p");
-  delText.textContent = "Snapshots are kept for 90 days, with at most 100 in the history. A Jira administrator can delete the stored snapshots for this site now (a very large amount is deleted in several steps). Deleting removes the evidence from this app: it can no longer be read here. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule, which this app cannot shorten. Evidence packs you already downloaded are not affected.";
+  delText.textContent = "How long snapshots are kept, and how far back the history can answer, is shown (computed for this site) under \"Privacy: how long collected evidence is kept\"; other stored records follow the retention shown in the deletion receipt. A Jira administrator can delete the stored records registered for this site now (a very large amount is deleted in several steps). Deleting removes those records from this app: they can no longer be read here. The signed receipt states what was checked and lists any record kept by design; a record the app cannot enumerate (outside its storage registry) is not covered. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule, which this app cannot shorten. Evidence packs you already downloaded are not affected.";
   del.appendChild(delText);
   const delPreview = document.createElement("button");
   delPreview.type = "button";
@@ -1858,7 +1858,44 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   art.appendChild(artStatus);
   container.appendChild(art);
 
-  // Signing keys (R76H): READ ONLY view of the key that signs exports (public data from ft_getSigningKeys_v1; handlers: governance/signingKeys.ts). No key is created, rotated or revoked here.
+  // Privacy: RAW-EVIDENCE retention (R77). Every number and sentence is computed by the server (coverage statements); this module only builds DOM (handlers: governance/evidenceRetention.ts).
+  const evr = document.createElement("details");
+  evr.className = "l0-evidence-retention";
+  evr.style.cssText = "margin-top:16px;font-size:13px;";
+  const evrSummary = document.createElement("summary");
+  evrSummary.textContent = "Privacy: how long collected evidence is kept";
+  evr.appendChild(evrSummary);
+  const evrState = document.createElement("p");
+  evrState.id = "ft-evr-state"; evrState.textContent = "Loading the current setting...";
+  evr.appendChild(evrState);
+  const evrCov = document.createElement("ul");
+  evrCov.id = "ft-evr-coverage"; evrCov.hidden = true;
+  evr.appendChild(evrCov);
+  const evrRow = document.createElement("label");
+  evrRow.appendChild(document.createTextNode("Keep evidence for "));
+  const evrSel = document.createElement("select");
+  evrSel.id = "ft-evr-days"; evrRow.appendChild(evrSel); evr.appendChild(evrRow);
+  const evrAck = document.createElement("div");
+  evrAck.id = "ft-evr-ack-box"; evrAck.hidden = true;
+  for (const [id, label] of [["ft-evr-ack-cost", " I have reviewed the projected storage."], ["ft-evr-ack-privacy", " I have read the privacy consequences."]]) {
+    const row = document.createElement("label"); const box = document.createElement("input"); box.type = "checkbox"; box.id = id;
+    row.appendChild(box); row.appendChild(document.createTextNode(label)); evrAck.appendChild(row); evrAck.appendChild(document.createElement("br"));
+  }
+  evr.appendChild(evrAck);
+  const evrPriv = document.createElement("ul");
+  evrPriv.id = "ft-evr-privacy"; evrPriv.hidden = true;
+  evr.appendChild(evrPriv);
+  for (const [id, label] of [["ft-evr-preview-btn", "Check the change"], ["ft-evr-save-btn", "Save"]]) {
+    const b = document.createElement("button"); b.type = "button"; b.id = id; b.textContent = label; evr.appendChild(b);
+  }
+  const evrStatus = document.createElement("p");
+  evrStatus.id = "ft-evr-status";
+  evrStatus.setAttribute("role", "status");
+  evrStatus.setAttribute("aria-live", "polite");
+  evr.appendChild(evrStatus);
+  container.appendChild(evr);
+
+  // Signing keys (R76H): READ ONLY view of the key that signs exports (public data from ft_getSigningKeys_v1; handlers: governance/signingKeys.ts). Viewing never changes a key; the staging-only rotate / revoke controls call ft_manageSigningKey_v1.
   const sgk = document.createElement("details");
   sgk.className = "l0-signing-keys";
   sgk.style.cssText = "margin-top:16px;font-size:13px;";
@@ -1873,6 +1910,38 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   const sgkBtn = document.createElement("button");
   sgkBtn.type = "button"; sgkBtn.id = "ft-sgk-refresh-btn"; sgkBtn.textContent = "Refresh";
   sgk.appendChild(sgkBtn);
+  // R77: public key history in the offline verifiers' --key-history format (read only text; copy and save as key-history.json).
+  const sgkExp = document.createElement("details");
+  sgkExp.id = "ft-sgk-export-wrap";
+  const sgkExpSum = document.createElement("summary"); sgkExpSum.textContent = "Key history for offline verification";
+  sgkExp.appendChild(sgkExpSum);
+  const sgkExpNote = document.createElement("p"); sgkExpNote.textContent = "Public data only. Save as key-history.json and pass it to the offline verifiers with --key-history so packs signed before a rotation or revocation are judged correctly.";
+  sgkExp.appendChild(sgkExpNote);
+  const sgkExpText = document.createElement("textarea"); sgkExpText.id = "ft-sgk-export"; sgkExpText.readOnly = true; sgkExpText.rows = 8; sgkExpText.style.cssText = "width:100%;font-family:monospace;font-size:12px;";
+  sgkExpText.setAttribute("aria-label", "Key history JSON");
+  sgkExp.appendChild(sgkExpText);
+  sgk.appendChild(sgkExp);
+  // R77 B17: staging-key lifecycle controls (shown by governance/signingKeys.ts only for a staging key; typed fingerprint confirmation; handlers there).
+  const sgkManage = document.createElement("div");
+  sgkManage.id = "ft-sgk-manage"; sgkManage.hidden = true; sgkManage.style.cssText = "margin-top:12px;";
+  const sgkManageHead = document.createElement("strong");
+  sgkManageHead.textContent = "Rotate or revoke a staging key";
+  sgkManage.appendChild(sgkManageHead);
+  const sgkManageNote = document.createElement("p");
+  sgkManageNote.id = "ft-sgk-manage-note";
+  sgkManage.appendChild(sgkManageNote);
+  const sgkField = (id: string, label: string, el: HTMLElement) => { const l = document.createElement("label"); l.htmlFor = id; l.textContent = label + " "; el.id = id; const d = document.createElement("div"); d.appendChild(l); d.appendChild(el); sgkManage.appendChild(d); };
+  sgkField("ft-sgk-revoke-key", "Retired key to revoke", document.createElement("select"));
+  const sgkReason = document.createElement("input"); sgkReason.type = "text"; sgkReason.maxLength = 200;
+  sgkField("ft-sgk-revoke-reason", "Reason (kept in the key history)", sgkReason);
+  const sgkStrict = document.createElement("input"); sgkStrict.type = "checkbox";
+  sgkField("ft-sgk-revoke-strict", "Key was compromised: fail every document it ever signed", sgkStrict);
+  const sgkConfirm = document.createElement("input"); sgkConfirm.type = "text"; sgkConfirm.maxLength = 80; sgkConfirm.autocomplete = "off";
+  sgkField("ft-sgk-confirm", "Type the first 16 or more characters of the fingerprint of the key you are changing", sgkConfirm);
+  const sgkRevokeBtn = document.createElement("button"); sgkRevokeBtn.type = "button"; sgkRevokeBtn.id = "ft-sgk-revoke-btn"; sgkRevokeBtn.textContent = "Revoke selected key";
+  const sgkRotateBtn = document.createElement("button"); sgkRotateBtn.type = "button"; sgkRotateBtn.id = "ft-sgk-rotate-btn"; sgkRotateBtn.textContent = "Rotate active key";
+  sgkManage.appendChild(sgkRevokeBtn); sgkManage.appendChild(sgkRotateBtn);
+  sgk.appendChild(sgkManage);
   const sgkStatus = document.createElement("p");
   sgkStatus.id = "ft-sgk-status";
   sgkStatus.setAttribute("role", "status");

@@ -14,9 +14,10 @@ import type { KvStore } from '../../domain/enterprise/kvPort';
 import { KEY_FAMILIES } from '../../domain/enterprise/storageKeys';
 import { personalDataPatterns, type PersonalDataPattern } from '../../domain/enterprise/freeText';
 import { REDACTABLE_FIELDS } from '../../domain/enterprise/freeTextRedaction';
-const REDACTABLE_FIELD_IDS: ReadonlySet<string> = new Set(REDACTABLE_FIELDS.map((f) => f.fieldId));
+import { ACK_NOTE_PREFIX } from './ackNoteRedaction';
+const REDACTABLE_FIELD_IDS: ReadonlySet<string> = new Set([...REDACTABLE_FIELDS.map((f) => f.fieldId), 'DRIFT_ACK_NOTE']);   // DRIFT_ACK_NOTE: redacted in place by redactAckNotes (same action)
 
-export const DISCOVERY_FAMILIES = Object.freeze(['DECISION', 'EXCEPTION', 'APPROVAL', 'REMEDIATION', 'TEMPLATE'] as const);
+export const DISCOVERY_FAMILIES = Object.freeze(['DECISION', 'EXCEPTION', 'APPROVAL', 'REMEDIATION', 'TEMPLATE', 'DRIFT_ACK'] as const);   // R77 A10: DRIFT_ACK = the stored-version entries `_drift-ack` (POLICY_VERSION family)
 export type DiscoveryFamily = typeof DISCOVERY_FAMILIES[number];
 export interface DiscoveryCursor { readonly familyIndex: number; readonly listCursor: string | null }
 export const DISCOVERY_START: DiscoveryCursor = Object.freeze({ familyIndex: 0, listCursor: null });
@@ -41,6 +42,7 @@ function fieldsOf(family: DiscoveryFamily, rec: { payload?: Record<string, unkno
     case 'APPROVAL': return [{ fieldId: 'APPROVAL_REJECTION_REASON', text: p.reason }];
     case 'REMEDIATION': return p.payloadType === undefined ? [{ fieldId: 'REMEDIATION_OWNER_SLOT', text: p.ownerSlot }, { fieldId: 'REMEDIATION_INSTRUCTIONS_KEY', text: p.instructionsKey }] : [];
     case 'TEMPLATE': return [{ fieldId: 'CAMPAIGN_TEMPLATE_NAME', text: (p.template as { name?: unknown } | undefined)?.name }];
+    case 'DRIFT_ACK': return [{ fieldId: 'DRIFT_ACK_NOTE', text: (rec as { note?: unknown }).note }];
   }
 }
 const parse = (v: unknown): { recordId?: string; payload?: Record<string, unknown> } | null => {
@@ -53,12 +55,13 @@ export async function scanFreeText(p: DiscoveryPorts, cursor: DiscoveryCursor = 
   const scannedFields: Record<string, number> = {}, flaggedFields: Record<string, number> = {}; const flagged: FlaggedField[] = [];
   let scanned = 0, unreadable = 0, fi = cursor.familyIndex, lc = cursor.listCursor;
   while (fi < DISCOVERY_FAMILIES.length && scanned < budget) {
-    const family = DISCOVERY_FAMILIES[fi]; const prefix = KEY_FAMILIES[family].prefix;
+    const family = DISCOVERY_FAMILIES[fi]; const prefix = family === 'DRIFT_ACK' ? ACK_NOTE_PREFIX : KEY_FAMILIES[family].prefix;
     const pg = await p.kv.list(prefix, lc, Math.max(1, Math.min(50, budget - scanned)));
     for (const key of pg.keys) {
       scanned++;
-      const raw = family === 'TEMPLATE' ? await p.kv.get(key) : (await p.store.get(key))?.value ?? (await p.kv.get(key));
+      const raw = family === 'TEMPLATE' || family === 'DRIFT_ACK' ? await p.kv.get(key) : (await p.store.get(key))?.value ?? (await p.kv.get(key));
       const rec = raw === undefined || raw === null ? null : parse(raw);
+      if (family === 'DRIFT_ACK' && rec && typeof (rec as { seq?: unknown }).seq === 'number') (rec as { recordId?: string }).recordId = `ack#${(rec as { seq: number }).seq}`;
       if (!rec || typeof rec.recordId !== 'string') { unreadable++; continue; }
       for (const f of fieldsOf(family, rec)) {
         if (typeof f.text !== 'string') continue;
