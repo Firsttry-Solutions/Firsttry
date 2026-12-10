@@ -116,6 +116,8 @@ export interface EnterpriseDeps {
   readonly auditorAccessEnabled?: () => boolean;
   /** R77 B12/B13/B16: the migration-readiness switch (default OFF: ENTERPRISE_MIGRATION_READINESS exactly 'ON'). Absent = every migration key answers DISABLED. */
   readonly migrationReadinessEnabled?: () => boolean;
+  /** R77 CFG-CMP: the configuration-comparison switch (default OFF: ENTERPRISE_CONFIG_COMPARISON exactly 'ON'). Absent = ft_compareExtendedDatasets_v1 answers DISABLED and no previous capture is kept. */
+  readonly configComparisonEnabled?: () => boolean;
   /** Licensing configuration (grace, transition) and the remembered lapse observation loader (read lazily, only for paid capabilities after an administrator is verified). */
   readonly licensing?: { readonly config: LicensingConfig; readonly loadObservation?: () => Promise<unknown> | unknown };
   /** Platform invocation id when the platform exposes one (UNVERIFIED); otherwise the authoriser derives a per-invocation id from the invocation sealer. */
