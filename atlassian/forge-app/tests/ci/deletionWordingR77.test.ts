@@ -15,6 +15,6 @@ describe('deletion wording', () => {
   });
   it('the Delete-stored-evidence paragraph scopes retention to legacy snapshots, defers other retention to the receipt, and discloses the registry limit', () => {
     expect(mapper).not.toMatch(/"Snapshots are kept for 90 days/);
-    for (const t of ['Legacy evidence snapshots are kept for 90 days, with at most 100 in the history', 'other stored records follow the retention shown in the deletion receipt', 'lists any record kept by design', 'outside its storage registry) is not covered', 'Atlassian keeps soft-deleted copies and backups']) expect(mapper, t).toContain(t);
+    for (const t of ['How long snapshots are kept, and how far back the history can answer, is shown (computed for this site)', 'other stored records follow the retention shown in the deletion receipt', 'lists any record kept by design', 'outside its storage registry) is not covered', 'Atlassian keeps soft-deleted copies and backups']) expect(mapper, t).toContain(t);
   });
 });

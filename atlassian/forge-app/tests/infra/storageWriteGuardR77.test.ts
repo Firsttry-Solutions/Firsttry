@@ -63,7 +63,7 @@ describe('policy: declared vs undeclared keys (pure)', () => {
     const m: any = parse(readFileSync(join(__dirname, '../../manifest.yml'), 'utf8'));
     expect([...DECLARED_ENTITY_NAMES].sort()).toEqual(m.app.storage.entities.map((e: any) => e.name).sort());
     expect(FTLOCK_RECORD_IDS).toEqual([SCAN_LOCK_ID, LICENCE_LEASE_ID]);
-    expect([...FTJOB_CONTROL_IDS].sort()).toEqual(CONTROL_LOGICAL_KEYS.map((k) => k.slice(KEY_FAMILIES.CONTROL_RECORD.prefix.length)).map((n) => ({ installation: 'control', flags: 'flags', roles: 'roles', identity: 'identity', auditors: 'auditors', sigkeys: 'sigkeys', auditret: 'auditret' } as Record<string, string>)[n]).sort());
+    expect([...FTJOB_CONTROL_IDS].sort()).toEqual(CONTROL_LOGICAL_KEYS.map((k) => k.slice(KEY_FAMILIES.CONTROL_RECORD.prefix.length)).map((n) => ({ installation: 'control', flags: 'flags', roles: 'roles', identity: 'identity', auditors: 'auditors', sigkeys: 'sigkeys', auditret: 'auditret', evidret: 'evidret' } as Record<string, string>)[n]).sort());
   });
 });
 
