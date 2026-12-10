@@ -18,6 +18,7 @@
 import { isSameActor, type ActorRef } from '../actorRef';
 import { canonicalJson, parseUtcIso, sha256Hex } from '../canonical';
 import { scopeDigestOf } from '../auditEvent';
+import { platformWrites } from '../../../shared/writeAdapter';
 import {
   SNAPSHOT_CHECKS, makeKeyStandingCheck, SNAPSHOT_MAX_AGE_CEILING_MS, buildSnapshotVerifier, validateSnapshotPolicy, verifyPayloads,
   type Check, type ProvenanceRefusal, type SnapshotPolicy, type SnapshotRecord, type SnapshotRequirement, type SnapshotStorePort,
@@ -27,7 +28,7 @@ export const HISTORICAL_RECOVERY_FLAG = 'ENTERPRISE_HISTORICAL_RECOVERY' as cons
 export const HISTORICAL_APPROVAL_PURPOSE = 'HISTORICAL_RECOVERY' as const;
 export const HISTORICAL_APPROVAL_TTL_DEFAULT_MS = 3_600_000; export const HISTORICAL_APPROVAL_TTL_MIN_MS = 300_000; export const HISTORICAL_APPROVAL_TTL_MAX_MS = 86_400_000;
 export const HISTORICAL_VERIFICATION_REQUIREMENTS = Object.freeze(['READ_BACK_EVERY_RESTORED_OBJECT', 'READ_BACK_DIGEST_EQUALS_SEALED_DIGEST', 'NO_PERSON_DATA_IN_READ_BACK', 'ONE_AUDIT_EVENT_PER_OBJECT'] as const);
-export const HISTORICAL_RECOVERY_NOTE = 'Authorisation record only: no executor exists on this branch, no Jira write is possible, write scopes are not held. Recovery is not complete until the read-back verification passes.' as const;
+export const HISTORICAL_RECOVERY_NOTE = platformWrites.notes.historicalRecovery;
 
 export type LiveState = string | null | 'UNREADABLE';
 export type AssessmentStatus = 'MATCH' | 'ABSENT_LIVE' | 'CONFLICT' | 'UNREADABLE';

@@ -7,6 +7,7 @@
  */
 import { createGovernedEngine, hasOnlyKeys, isPlainObject, BLOCKED_BY_PERMISSION_DECISION, type CapabilitySpec, type Effect, type Json, type Normalised, type TargetImage, type TargetItem } from './governedWriteEngine';
 import type { PortOutcome } from './writePort';
+import { platformWrites } from '../../../shared/writeAdapter';
 
 export const WRITE_CAPABILITY_FILTER_DASHBOARD = 'FILTER_DASHBOARD' as const;
 export const WRITE_FLAG_FILTER_DASHBOARD = 'ENTERPRISE_WRITE_FILTER_DASHBOARD' as const;
@@ -48,7 +49,7 @@ export function normaliseShareItem(raw: unknown): { ok: true; item: TargetItem }
 const spec: CapabilitySpec<FilterDashboardWritePort> = {
   capability: WRITE_CAPABILITY_FILTER_DASHBOARD, keyStem: 'FilterDashboard', flag: WRITE_FLAG_FILTER_DASHBOARD, auditPrefix: 'WRITE_FILTER_DASHBOARD', nounPlural: 'filter and dashboard shares', risk: 'HIGH',
   capPerExecution: SHARE_MAX_ITEMS_PER_EXECUTION, capPerDay: SHARE_MAX_ITEMS_PER_DAY, effects: SHARE_EFFECTS,
-  scopes: { status: BLOCKED_BY_PERMISSION_DECISION, write: ['write:filter:jira', 'write:dashboard:jira'], read: ['UNVERIFIED_SET: filter and dashboard read scopes, see design doc section 1'], rejectedClassic: ['write:jira-work'], note: 'Not in manifest.yml; no variant manifest exists. Owner change additionally needs a privacy decision.' },
+  scopes: { status: BLOCKED_BY_PERMISSION_DECISION, ...platformWrites.filterDashboard.scopes },
   rollbackStatement: 'Exact reversal of each removed share (newest first) derived from the plan: the same share added again. FirstTry does not run it from this capability: it is a new governed plan. It restores the share only, not any view or subscription state. This is not a backup of the filter or dashboard.',
   normalise(raw: unknown): Normalised { const items: TargetItem[] = []; for (const r of (raw as { items: readonly unknown[] }).items) { const n = normaliseShareItem(r); if ('code' in n) return { ok: false, code: n.code }; items.push(n.item); } return { ok: true, items }; },
   async read(port, item): Promise<PortOutcome<TargetImage>> {
@@ -58,11 +59,7 @@ const spec: CapabilitySpec<FilterDashboardWritePort> = {
   precondition(_item, live): string | null { return (live.image as { sharePresent: boolean }).sharePresent ? null : 'SHARE_NOT_PRESENT'; },
   isApplied(_item, live): boolean { return !(live.image as { sharePresent: boolean }).sharePresent; },
   apply(port, item, key): Promise<PortOutcome<null>> { const c = asChange(item); return port.removeShare(c.kind, c.objectId, c.share, key); },
-  inverse(item) {
-    const c = asChange(item); const base = c.kind === 'FILTER' ? 'filter' : 'dashboard';
-    return { operation: 'ADD_SHARE', jiraOperation: `PUT /rest/api/3/${base}/${c.objectId} (share permission re-added; exact operation UNVERIFIED)`, requiresScope: c.kind === 'FILTER' ? 'write:filter:jira' : 'write:dashboard:jira',
-      manualAlternative: `The ${base} owner or a Jira administrator shares the ${base} again from its sharing settings.`, verifyBy: `GET /rest/api/3/${base}/${c.objectId} lists the share` };
-  },
+  inverse(item) { const c = asChange(item); return platformWrites.filterDashboard.inverse(c.kind, c.objectId); },
 };
 export const filterDashboardEngine = createGovernedEngine(spec);
 export { spec as filterDashboardSpec };

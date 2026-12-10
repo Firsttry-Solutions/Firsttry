@@ -22,6 +22,7 @@
  * altered or person-data payload. Collection: snapshotCollector.ts; durable store adapter: src/infra/enterprise/configSnapshotStore.ts (flag default OFF).
  */
 import { canonicalJson, isJsonSafe, parseUtcIso, sha256Hex, visitStrings } from '../canonical';
+import { platformWrites } from '../../../shared/writeAdapter';
 import { containsDirectIdentifier } from '../actorRef';
 import { scopeDigestOf } from '../auditEvent';
 import type { CoverageState } from '../inventory/extendedDatasets';
@@ -44,7 +45,7 @@ export const SNAPSHOT_MIN_AGE_MS = 60_000;
 export const DEFAULT_RESTORE_SNAPSHOT_MAX_AGE_MS = 86_400_000;
 /** Hard cap of the normal restore path: older snapshots need the separate historical-recovery workflow, whatever the policy. */
 export const RESTORE_HARD_AGE_CAP_MS = 7 * 86_400_000;
-export const SNAPSHOT_APPLICATION = 'firsttry-evidence-for-jira' as const;
+export const SNAPSHOT_APPLICATION = platformWrites.snapshotApplication;
 /** A collected-at later than now by more than this is a forged or mis-clocked record. */
 export const SNAPSHOT_FUTURE_SKEW_MS = 300_000;
 export const SNAPSHOT_MAX_DATASETS = 20;

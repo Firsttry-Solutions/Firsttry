@@ -7,6 +7,7 @@
  */
 import { createGovernedEngine, hasOnlyKeys, isPlainObject, BLOCKED_BY_PERMISSION_DECISION, type CapabilitySpec, type Effect, type Json, type Normalised, type TargetImage, type TargetItem } from './governedWriteEngine';
 import type { PortOutcome } from './writePort';
+import { platformWrites } from '../../../shared/writeAdapter';
 
 export const WRITE_CAPABILITY_PROJECT_ROLE_ACTORS = 'PROJECT_ROLE_ACTORS' as const;
 export const WRITE_FLAG_PROJECT_ROLE_ACTORS = 'ENTERPRISE_WRITE_PROJECT_ROLE_ACTORS' as const;
@@ -42,7 +43,7 @@ export function normaliseRoleItem(raw: unknown): { ok: true; item: TargetItem } 
 const spec: CapabilitySpec<ProjectRoleWritePort> = {
   capability: WRITE_CAPABILITY_PROJECT_ROLE_ACTORS, keyStem: 'ProjectRoleActors', flag: WRITE_FLAG_PROJECT_ROLE_ACTORS, auditPrefix: 'WRITE_PROJECT_ROLE_ACTORS', nounPlural: 'project role group actors', risk: 'HIGH',
   capPerExecution: ROLE_MAX_ITEMS_PER_EXECUTION, capPerDay: ROLE_MAX_ITEMS_PER_DAY, effects: ROLE_EFFECTS,
-  scopes: { status: BLOCKED_BY_PERMISSION_DECISION, write: ['write:project-role:jira'], read: ['UNVERIFIED_SET: 6 granular read scopes, see design doc section 1'], rejectedClassic: ['manage:jira-project'], note: 'Not in manifest.yml; no variant manifest exists.' },
+  scopes: { status: BLOCKED_BY_PERMISSION_DECISION, ...platformWrites.projectRole.scopes },
   rollbackStatement: 'Exact reversal of each applied group actor change (newest first) derived from the plan. FirstTry does not run it from this capability: it is a new governed plan. It restores the group actor only; person actors were never read or changed. This is not a backup of the project role.',
   normalise(raw: unknown): Normalised { const items: TargetItem[] = []; for (const r of (raw as { items: readonly unknown[] }).items) { const n = normaliseRoleItem(r); if ('code' in n) return { ok: false, code: n.code }; items.push(n.item); } return { ok: true, items }; },
   async read(port, item): Promise<PortOutcome<TargetImage>> {
@@ -57,11 +58,7 @@ const spec: CapabilitySpec<ProjectRoleWritePort> = {
   },
   isApplied(item, live): boolean { const present = (live.image as { groupActorPresent: boolean }).groupActorPresent; return asChange(item).op === 'ADD_GROUP_ACTOR' ? present : !present; },
   apply(port, item, key): Promise<PortOutcome<null>> { const c = asChange(item); return c.op === 'ADD_GROUP_ACTOR' ? port.addGroupActor(c.projectKey, c.roleId, c.groupId, key) : port.removeGroupActor(c.projectKey, c.roleId, c.groupId, key); },
-  inverse(item) {
-    const c = asChange(item); const add = c.op === 'REMOVE_GROUP_ACTOR';
-    return { operation: add ? 'ADD_GROUP_ACTOR' : 'REMOVE_GROUP_ACTOR', jiraOperation: add ? `POST /rest/api/3/project/${c.projectKey}/role/${c.roleId} (group actor)` : `DELETE /rest/api/3/project/${c.projectKey}/role/${c.roleId} (group actor)`, requiresScope: 'write:project-role:jira',
-      manualAlternative: 'A project administrator changes the role members in Project settings > People.', verifyBy: `GET /rest/api/3/project/${c.projectKey}/role/${c.roleId} ${add ? 'lists' : 'no longer lists'} the group actor` };
-  },
+  inverse(item) { const c = asChange(item); return platformWrites.projectRole.inverse(c.projectKey, c.roleId, c.op === 'REMOVE_GROUP_ACTOR'); },
 };
 export const projectRoleEngine = createGovernedEngine(spec);
 export { spec as projectRoleSpec };

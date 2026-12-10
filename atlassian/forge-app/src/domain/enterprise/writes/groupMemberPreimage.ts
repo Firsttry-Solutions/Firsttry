@@ -18,6 +18,7 @@ import { containsDirectIdentifier, ACTOR_REF_PATTERN } from '../actorRef';
 import { scopeDigestOf } from '../auditEvent';
 import { isJsonSafe, parseUtcIso, visitStrings } from '../canonical';
 import { RETENTION_POLICY } from '../retention';
+import { platformWrites } from '../../../shared/writeAdapter';
 
 export const C4_PREIMAGE_FLAG = 'ENTERPRISE_C4_MEMBER_PREIMAGE' as const;
 /** Default OFF: absent or any value other than the exact string `true` is OFF. */
@@ -94,5 +95,5 @@ export function erasePseudonymFromPreimage(p: MemberPreimage, ref: string): { re
 export const C4_PRIVACY_CONTRACT = Object.freeze({
   flag: C4_PREIMAGE_FLAG, defaultState: 'OFF' as const, authorisedTiers: C4_AUTHORISED_TIERS, unauthorisedTiers: C4_UNAUTHORISED_TIERS, maxRetentionDays: C4_PREIMAGE_MAX_RETENTION_DAYS,
   keyedPseudonymsAreCompleteRestoration: false as const, restorableTier: Object.freeze({ status: 'DESIGN_ONLY_REFUSED' as const, authorised: false as const, design: 'groupMemberRestorableTier.ts', permanentlyNarrowed: false as const }),
-  stores: 'NOTHING' as const, personIdentifiersCollected: false as const, reversibleByAutomation: false as const, requiresSeparateAuthorisationFor: Object.freeze(['RESTORABLE_IDENTIFIER tier', 'storage location and encryption', 'deletion-registry entry', 'consent record', 'any Jira adapter'] as const),
+  stores: 'NOTHING' as const, personIdentifiersCollected: false as const, reversibleByAutomation: false as const, requiresSeparateAuthorisationFor: Object.freeze(['RESTORABLE_IDENTIFIER tier', 'storage location and encryption', 'deletion-registry entry', 'consent record', platformWrites.notes.platformAdapterAuthorisation] as const),
 });

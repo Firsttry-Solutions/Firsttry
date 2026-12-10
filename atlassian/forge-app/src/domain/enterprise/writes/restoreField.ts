@@ -12,6 +12,7 @@ import { canonicalJson, sha256Hex } from '../canonical';
 import { containsDirectIdentifier, isSameActor, type ActorRef } from '../actorRef';
 import { scopeDigestOf, validateAuditInput, type AuditAppendInput, type AuditOutcome } from '../auditEvent';
 import { licenceWorkDecision, type LicenceWorkClass } from '../licenceFreshness';
+import { platformWrites, type PlatformOperationKeyed } from '../../../shared/writeAdapter';
 import {
   APPROVAL_TTL_MS, DEFAULT_PAUSE_SEC, EXECUTION_LEASE_MS, MAX_ITEMS_PER_DAY, MAX_ITEMS_PER_EXECUTION, MAX_PAUSE_SEC, PLAN_TTL_MS, WRITE_CAPABILITY_RESTORE_FIELD, WRITE_FLAG_RESTORE_FIELD, WRITE_RESOLVER_LAPSE_CLASS,
   writeFlagEnabled, MAX_ASSOCIATION_IDS, type FieldAssociations, type FieldRestoreWritePort, type PortOutcome, type FieldState, type StoredChange, type WriteAuditPort, type WriteChangeStore, type WriteContext,
@@ -19,15 +20,10 @@ import {
 
 export const CHANGE_SCHEMA = 'ft.writeChange.restoreField@1' as const;
 export const ROLLBACK_SCHEMA = 'ft.writeRollback.restoreField@1' as const;
-export const SCOPES_REQUIRED = Object.freeze({ write: ['write:field:jira'], readUsedByTheCapability: ['read:field:jira'], rejectedClassic: ['manage:jira-configuration'] });
+export const SCOPES_REQUIRED = Object.freeze(platformWrites.restoreField.scopes);
 
 /** What Atlassian records and what FirstTry records (shown in every plan; statements that are not verified are labelled UNVERIFIED). */
-export const WRITE_DISCLOSURE = Object.freeze({
-  actor: 'The restore is made as the approving administrator (their own Jira permissions apply). The app never writes as itself and never from a scheduled or queued entry.',
-  atlassianRecords: 'Jira records the change in its own audit log under the approving administrator\'s account (Settings > System > Audit log). The exact audit event name and its retention are UNVERIFIED until a hosted run. Atlassian also keeps platform request and app invocation logs that FirstTry cannot see.',
-  firstTryRecords: 'FirstTry records a tamper-evident audit event at proposal, approval, execution start, every item outcome and the end. Person references are per-installation pseudonyms; no account id, name or e-mail address is stored.',
-  notABackup: 'This restores only fields that Jira still holds in its trash. It is not a backup: contexts, options, screens and issue data come back only if Jira retained them (UNVERIFIED), and FirstTry holds none of them.',
-} as const);
+export const WRITE_DISCLOSURE = platformWrites.restoreField.disclosure;
 
 export type ChangeState = 'PLANNED' | 'APPROVED' | 'EXECUTING' | 'PAUSED' | 'COMPLETED' | 'PARTIAL' | 'FAILED' | 'STOPPED' | 'STALE' | 'EXPIRED' | 'CANCELLED';
 export const TERMINAL_STATES: readonly ChangeState[] = Object.freeze(['COMPLETED', 'PARTIAL', 'FAILED', 'STOPPED', 'STALE', 'EXPIRED', 'CANCELLED']);
@@ -38,7 +34,7 @@ export interface AssocSnapshot { readonly contextIds: readonly string[] | null; 
 export interface PlanItem { readonly seq: number; readonly fieldId: string; readonly name: string; readonly nameDigest: string; readonly preState: 'TRASHED'; readonly associations: AssocSnapshot }
 export interface PlanBody { readonly schema: typeof CHANGE_SCHEMA; readonly capability: typeof WRITE_CAPABILITY_RESTORE_FIELD; readonly scope: string; readonly proposer: string; readonly snapshotHash: string; readonly effectsHash: string; readonly items: readonly PlanItem[] }
 export interface ItemRecord { readonly seq: number; readonly fieldId: string; readonly idempotencyKey: string; readonly status: ItemStatus; readonly detail: string | null; readonly after: AssocSnapshot | null }
-export interface RollbackStep { readonly seq: number; readonly fieldId: string; readonly operation: 'TRASH_FIELD'; readonly jiraOperation: string; readonly requiresScope: string; readonly manualAlternative: string; readonly expectedEndState: 'TRASHED'; readonly verifyBy: string }
+export interface RollbackStep extends PlatformOperationKeyed { readonly seq: number; readonly fieldId: string; readonly operation: 'TRASH_FIELD'; readonly requiresScope: string; readonly manualAlternative: string; readonly expectedEndState: 'TRASHED'; readonly verifyBy: string }
 export interface RollbackPlan { readonly schema: typeof ROLLBACK_SCHEMA; readonly basedOnPlanHash: string; readonly automated: false; readonly statement: string; readonly steps: readonly RollbackStep[]; readonly rollbackHash: string }
 export interface ChangeRecord {
   readonly schema: typeof CHANGE_SCHEMA; readonly changeId: string; readonly state: ChangeState; readonly reason: string | null; readonly plan: PlanBody; readonly planHash: string;
@@ -68,16 +64,7 @@ export interface WorkflowDeps {
  * Sources (URLs in docs/enterprise/WRITE_CAPABILITY_RESTORE_FIELD_R77.md section 3a): S1 Atlassian Jira Service Management Cloud admin guide 'Edit or delete a custom field' (Trash / Restore sections); S2 Atlassian Support 'Delete or restore a field';
  * S3 Jira Cloud OpenAPI v3 operation deleteCustomField (400 text); S4 Atlassian Support KB on saved filters and deleted custom fields.
  */
-export const RESTORE_EFFECTS = Object.freeze([
-  { code: 'VISIBLE_AGAIN', status: 'VERIFIED', source: 'S1', text: 'The field reappears on every issue screen it is configured on; users can immediately view it and store data against it.' },
-  { code: 'DATA_RETURNS', status: 'VERIFIED', source: 'S1,S2', text: 'The field is re-added to the places it was used together with all of its stored data (values hidden since the field was trashed become visible again, for 60 days after trashing).' },
-  { code: 'RETENTION_60_DAYS', status: 'VERIFIED', source: 'S1,S2', text: 'A trashed field and its data are permanently deleted 60 days after trashing; a later restore is impossible and the restore itself cannot be undone by FirstTry.' },
-  { code: 'CONTEXT_SCREEN_DETAIL', status: 'UNKNOWN', source: null, text: 'Which contexts, field configurations and screens come back, and whether any association was changed while the field was trashed, is not documented in detail; FirstTry records what it can read before and after.' },
-  { code: 'ACCESS_WIDENING', status: 'UNKNOWN', source: 'S3', text: 'Restoring MAY widen access: a field used in a permission scheme or issue security scheme exists (Jira refuses to delete such a field, S3), and whether grants or security levels that depend on a trashed field are suspended and then reactivated by a restore is NOT documented. Treat a restore as capable of re-exposing data and re-activating field-based access rules.' },
-  { code: 'FILTERS_DASHBOARDS_JQL', status: 'UNKNOWN', source: 'S4', text: 'Saved filters, dashboard gadgets, board queries and subscriptions that reference the field may have been broken while it was trashed; whether they work again, or return different issues, after a restore is not documented.' },
-  { code: 'AUTOMATION_AND_APPS', status: 'UNKNOWN', source: 'S1,S2', text: 'Atlassian says automations, workflow functions and apps using a trashed field may break or are removed; whether a restore re-attaches them is described inconsistently (S2: "re-added to all of the places it was used"; S1 does not say). Verify before relying on either.' },
-  { code: 'NOT_A_BACKUP', status: 'VERIFIED', source: null, text: 'FirstTry holds no copy of the field, its options or its data; the exact reversal (move to trash) is manual unless a separately approved rollback scope exists.' },
-] as const);
+export const RESTORE_EFFECTS = platformWrites.restoreField.effects;
 export const EFFECTS_HASH: string = sha256Hex(canonicalJson(RESTORE_EFFECTS));
 const assocSnap = (a: FieldAssociations): AssocSnapshot => {
   const norm = (l: readonly string[] | null) => (l === null ? null : [...new Set(l.map(String))].sort());
@@ -99,8 +86,7 @@ const clampPauseSec = (s: number | null): number => (s === null || !Number.isFin
 
 export function rollbackPlanFor(planHash: string, restored: readonly { seq: number; fieldId: string }[]): RollbackPlan {
   const steps: RollbackStep[] = [...restored].sort((a, b) => b.seq - a.seq).map((r) => ({
-    seq: r.seq, fieldId: r.fieldId, operation: 'TRASH_FIELD' as const, jiraOperation: `POST /rest/api/3/field/${r.fieldId}/trash`, requiresScope: 'delete:field:jira (NOT requested: the app cannot run this step)',
-    manualAlternative: 'A Jira administrator trashes the field again in Settings > Issues > Custom fields.', expectedEndState: 'TRASHED' as const, verifyBy: `GET /rest/api/3/field/search/trashed?id=${r.fieldId} lists the field`,
+    seq: r.seq, fieldId: r.fieldId, operation: 'TRASH_FIELD' as const, ...platformWrites.restoreField.trashStep(r.fieldId), expectedEndState: 'TRASHED' as const,
   }));
   const body = { schema: ROLLBACK_SCHEMA, basedOnPlanHash: planHash, automated: false as const, statement: 'Exact reversal of what was restored, newest first. FirstTry does not run it: the inverse call needs a separate delete scope that is not requested. It re-trashes the field; it does not recreate anything.', steps };
   return { ...body, rollbackHash: sha256Hex(canonicalJson(body)) };
@@ -141,7 +127,7 @@ const viewOf = (r: ChangeRecord): PlanView => ({
 });
 
 const portRefusal = (o: Exclude<PortOutcome<unknown>, { status: 'OK' }>, what: string): Refusal =>
-  o.status === 'RATE_LIMITED' ? refuse('RATE_LIMITED', { retryAfterSec: clampPauseSec(o.retryAfterSec), detail: what }) : o.status === 'FORBIDDEN' ? refuse('JIRA_FORBIDDEN', { detail: what }) : o.status === 'NOT_FOUND' ? refuse('FIELD_NOT_FOUND', { detail: what }) : refuse('JIRA_READ_FAILED', { detail: what });
+  o.status === 'RATE_LIMITED' ? refuse('RATE_LIMITED', { retryAfterSec: clampPauseSec(o.retryAfterSec), detail: what }) : o.status === 'FORBIDDEN' ? refuse(platformWrites.refusal.forbidden, { detail: what }) : o.status === 'NOT_FOUND' ? refuse('FIELD_NOT_FOUND', { detail: what }) : refuse(platformWrites.refusal.readFailed, { detail: what });
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 export async function proposeRestore(deps: WorkflowDeps, ctx: WriteContext, input: { readonly fieldIds: readonly string[]; readonly acknowledgeEffects: string }): Promise<Result<{ readonly view: PlanView; readonly created: boolean }>> {
@@ -296,7 +282,7 @@ export async function executeRestore(deps: WorkflowDeps, ctx: WriteContext, inpu
       let outcomeCode: string | null = null;
       if (w.status === 'OK') outcomeCode = 'WRITE_ACCEPTED';
       else if (w.status === 'ERROR') outcomeCode = 'AMBIGUOUS';
-      else { await persist(setItem(it.seq, 'FAILED', w.status === 'FORBIDDEN' ? 'JIRA_FORBIDDEN' : 'JIRA_REJECTED')); const a = await audit(deps, ctx, 'WRITE_RESTORE_FIELD_ITEM', 'FAILED', r.changeId, `item:${it.seq}`, w.status === 'FORBIDDEN' ? 'JIRA_FORBIDDEN' : 'JIRA_REJECTED'); if (a) return await stopWith(a); return await finish(r.items.some((i) => i.status === 'RESTORED_VERIFIED') ? 'PARTIAL' : 'FAILED', w.status === 'FORBIDDEN' ? 'JIRA_FORBIDDEN' : 'JIRA_REJECTED'); }
+      else { await persist(setItem(it.seq, 'FAILED', w.status === 'FORBIDDEN' ? platformWrites.refusal.forbidden : platformWrites.refusal.rejected)); const a = await audit(deps, ctx, 'WRITE_RESTORE_FIELD_ITEM', 'FAILED', r.changeId, `item:${it.seq}`, w.status === 'FORBIDDEN' ? platformWrites.refusal.forbidden : platformWrites.refusal.rejected); if (a) return await stopWith(a); return await finish(r.items.some((i) => i.status === 'RESTORED_VERIFIED') ? 'PARTIAL' : 'FAILED', w.status === 'FORBIDDEN' ? platformWrites.refusal.forbidden : platformWrites.refusal.rejected); }
       // Verification: a fresh read must show ACTIVE. After an ambiguous failure the same read decides whether the write happened (never a blind retry).
       const chk = await deps.port.readField(it.fieldId);
       if (chk.status === 'OK' && chk.value.state === 'ACTIVE') {

@@ -15,6 +15,7 @@ import { projectRoleSpec, normaliseRoleItem, type ProjectRoleWritePort } from '.
 import type { FieldRestoreWritePort, PortOutcome } from './writePort';
 import { descriptorDigestOf, loadAndVerifySnapshot, type SnapshotRef, type SnapshotPolicy, type SnapshotRequirement, type SnapshotStorePort } from './snapshotProvenance';
 import { scopeDigestOf } from '../auditEvent';
+import { platformWrites } from '../../../shared/writeAdapter';
 
 export const WRITE_CAPABILITY_CONFIG_RESTORE = 'CONFIG_RESTORE' as const;
 export const WRITE_FLAG_CONFIG_RESTORE = 'ENTERPRISE_WRITE_CONFIG_RESTORE' as const;
@@ -38,9 +39,9 @@ const FIELD_ID = /^customfield_[0-9]{1,10}$/; const SNAP_ID = /^snap_[0-9a-f]{8,
 export const RESTORE_EFFECTS: readonly Effect[] = Object.freeze([
   { code: 'RE_CREATION_NOT_ROLLBACK', status: 'VERIFIED', source: 'DESIGN_R77_S3_RULE9', text: 'A restore re-creates only what the plan lists, from what was recorded. It is not a rollback of everything that changed since, and FirstTry never claims a faithful restore.' },
   { code: 'SNAPSHOT_PROVENANCE_VERIFIED', status: 'VERIFIED', source: 'CODE', text: 'The named snapshot was loaded from the snapshot store and verified before this plan was made and again before execution: it belongs to this installation, application and environment, carries a valid signature of a trusted key that was in good standing when it was collected, hashes to the digest named here, is not older than the configured maximum age (default 24 hours; older ones need the separate historical-recovery workflow), holds no person data, every dataset this restore depends on is COMPLETE, and every object to re-create, its recorded dependencies and its stored descriptor payload (re-hashed against the sealed digest) were present.' },
-  { code: 'SNAPSHOT_ORIGIN', status: 'UNKNOWN', source: null, text: 'The signature proves the snapshot is unchanged since a holder of the trusted key signed it. It does not prove that the collection read Jira completely and correctly, or that the key was never misused before a revocation was recorded; the recorded key standing is part of this plan.' },
+  { code: 'SNAPSHOT_ORIGIN', status: 'UNKNOWN', source: null, text: platformWrites.configRestore.effects.snapshotOrigin },
   { code: 'COMPONENT_EFFECTS_APPLY', status: 'VERIFIED', source: 'CODE', text: 'Every effect of the component capabilities (field restore, permission grant, project role actor) applies to its items; those lists are part of this acknowledgement.' },
-  { code: 'INTERLEAVING_CHANGES', status: 'UNKNOWN', source: null, text: 'Changes made in Jira after the snapshot are not reconciled; a restored object may conflict with later configuration.' },
+  { code: 'INTERLEAVING_CHANGES', status: 'UNKNOWN', source: null, text: platformWrites.configRestore.effects.interleavingChanges },
   { code: 'NOT_A_BACKUP', status: 'VERIFIED', source: null, text: 'FirstTry is not a backup product and holds no copy of the configuration beyond the descriptors in this plan.' },
   ...permissionSchemeSpec.effects.filter((e) => e.code !== 'NOT_A_BACKUP').map((e) => ({ ...e, code: `C5_${e.code}` })),
   ...projectRoleSpec.effects.filter((e) => e.code !== 'NOT_A_BACKUP').map((e) => ({ ...e, code: `C6_${e.code}` })),
@@ -65,7 +66,7 @@ const subSpec = (c: RestoreComponent) => (c === 'C5_PERMISSION' ? permissionSche
 const spec: CapabilitySpec<ConfigRestoreWritePort> = {
   capability: WRITE_CAPABILITY_CONFIG_RESTORE, keyStem: 'ConfigRestore', flag: WRITE_FLAG_CONFIG_RESTORE, auditPrefix: 'WRITE_CONFIG_RESTORE', nounPlural: 'configuration objects to re-create', risk: 'CRITICAL',
   capPerExecution: RESTORE_MAX_ITEMS_PER_EXECUTION, capPerDay: RESTORE_MAX_ITEMS_PER_DAY, effects: RESTORE_EFFECTS,
-  scopes: { status: BLOCKED_BY_PERMISSION_DECISION, write: ['write:field:jira', ...permissionSchemeSpec.scopes.write.filter((s) => s.startsWith('write:')), ...projectRoleSpec.scopes.write], read: ['UNVERIFIED_SET: union of the component read scopes'], rejectedClassic: ['manage:jira-configuration', 'manage:jira-project'], note: 'Union of the component scopes for the chosen kinds; none is in manifest.yml; no variant manifest exists.' },
+  scopes: { status: BLOCKED_BY_PERMISSION_DECISION, write: [platformWrites.trashField.restoreWriteScope, ...permissionSchemeSpec.scopes.write.filter((s) => s.startsWith('write:')), ...projectRoleSpec.scopes.write], read: ['UNVERIFIED_SET: union of the component read scopes'], rejectedClassic: platformWrites.configRestore.rejectedClassic, note: 'Union of the component scopes for the chosen kinds; none is in manifest.yml; no variant manifest exists.' },
   rollbackStatement: 'A restore is a re-creation, not a rollback (design doc section 3 rule 9). The inverse of each re-created object is the component capability\'s own inverse, run as a new governed plan. FirstTry is not a backup and never claims a faithful restore.',
   normalise(raw: unknown): Normalised {
     const o = raw as { items: readonly unknown[]; context?: unknown }; const cx = o.context;
@@ -102,7 +103,7 @@ const spec: CapabilitySpec<ConfigRestoreWritePort> = {
   },
   inverse(item) {
     const c = asChange(item);
-    if (c.component === 'C2_FIELD') { const id = (c.inner as { fieldId: string }).fieldId; return { operation: 'TRASH_FIELD', jiraOperation: `POST /rest/api/3/field/${id}/trash`, requiresScope: 'delete:field:jira (capability C3: its own plan)', manualAlternative: 'A Jira administrator moves the field to the trash in Settings > Issues > Custom fields.', verifyBy: `GET /rest/api/3/field/search?id=${id} no longer lists the field` }; }
+    if (c.component === 'C2_FIELD') { const id = (c.inner as { fieldId: string }).fieldId; return platformWrites.trashField.trashInverse(id); }
     return subSpec(c.component)!.inverse(innerItem(item));
   },
 };

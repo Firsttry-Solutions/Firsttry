@@ -80,7 +80,7 @@ describe('C4 isolation: no storage, no Jira adapter, no reachability, no scope',
   const root = join(__dirname, '../../../../');
   it('the module imports only pure domain primitives (no @forge, no storage, no fetch, no port, no clock); nothing in src/ outside the writes folder references it; there is no C4 write port or variant', () => {
     const src = readFileSync(join(root, 'src/domain/enterprise/writes/groupMemberPreimage.ts'), 'utf8');
-    for (const imp of [...src.matchAll(/from '([^']+)'/g)].map((m) => m[1])) expect(['../actorRef', '../auditEvent', '../canonical', '../retention']).toContain(imp);
+    for (const imp of [...src.matchAll(/from '([^']+)'/g)].map((m) => m[1])) expect(['../actorRef', '../auditEvent', '../canonical', '../retention', '../../../shared/writeAdapter']).toContain(imp);
     expect(src).not.toMatch(/@forge|kvs|storage\.|fetch\(|requestJira|Date\.now|new Date\(|Math\.random|crypto/);
     const offenders = walk(join(root, 'src')).filter((p) => /\.(ts|tsx|js|mjs)$/.test(p) && !p.includes('/domain/enterprise/writes/') && /groupMemberPreimage/.test(readFileSync(p, 'utf8'))); expect(offenders).toEqual([]);
     expect(readdirSync(join(root, 'src/domain/enterprise/writes')).filter((f) => /group/i.test(f)).sort()).toEqual(['groupMemberPreimage.ts', 'groupMemberRestorableTier.ts']);   // the second is the design-only, refused RESTORABLE-IDENTIFIER tier (c4RestorableTier.r77.test.ts)

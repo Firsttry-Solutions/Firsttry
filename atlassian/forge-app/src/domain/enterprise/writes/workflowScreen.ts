@@ -7,6 +7,7 @@
  */
 import { createGovernedEngine, hasOnlyKeys, isPlainObject, BLOCKED_BY_PERMISSION_DECISION, safeLabel, type CapabilitySpec, type Effect, type Json, type Normalised, type TargetImage, type TargetItem } from './governedWriteEngine';
 import type { PortOutcome } from './writePort';
+import { platformWrites } from '../../../shared/writeAdapter';
 
 export const WRITE_CAPABILITY_WORKFLOW_SCREEN = 'WORKFLOW_SCREEN' as const;
 export const WRITE_FLAG_WORKFLOW_SCREEN = 'ENTERPRISE_WRITE_WORKFLOW_SCREEN' as const;
@@ -23,12 +24,7 @@ export interface WorkflowScreenWritePort {
 }
 type WChange = { readonly kind: 'SCREEN_CREATE'; readonly name: string; readonly description: string } | { readonly kind: 'WORKFLOW_SCHEME_MAPPING'; readonly schemeId: string; readonly issueTypeId: string; readonly workflow: string };
 const asChange = (i: TargetItem): WChange => i.change as unknown as WChange;
-export const WORKFLOW_EFFECTS: readonly Effect[] = Object.freeze([
-  { code: 'WORKFLOW_AFFECTS_ALL_ISSUES', status: 'VERIFIED', source: 'DESIGN_R77_S1', text: 'A workflow scheme mapping decides which workflow every issue of that type follows once the scheme is used; this slice only touches schemes that no project uses today.' },
-  { code: 'DRAFT_PUBLISH_NOT_MODELLED', status: 'VERIFIED', source: 'CODE', text: 'Schemes in use by any project, and anything needing a draft and a publish step, are refused. A later assignment of the scheme to a project is outside this capability and is NOT covered by this approval.' },
-  { code: 'SCREEN_CREATE_ADDITIVE', status: 'UNKNOWN', source: null, text: 'A created screen is unused until an administrator assigns it; whether Jira accepts duplicate names, and the exact name limits, are UNVERIFIED until a hosted run.' },
-  { code: 'NO_AUTOMATED_ROLLBACK', status: 'VERIFIED', source: 'DESIGN_R77_S1', text: 'FirstTry offers no inverse for any change here: a screen is removed, or a mapping changed back, by an administrator in Jira. This is not a backup.' },
-] as const);
+export const WORKFLOW_EFFECTS: readonly Effect[] = platformWrites.workflowScreen.effects;
 const ID = /^[0-9]{1,10}$/; const NAME = /^[A-Za-z0-9 _.:\-()]{1,100}$/;
 export function normaliseWorkflowItem(raw: unknown): { ok: true; item: TargetItem } | { ok: false; code: string } {
   if (!isPlainObject(raw)) return { ok: false, code: 'ITEM_INVALID' };
@@ -51,8 +47,8 @@ export function normaliseWorkflowItem(raw: unknown): { ok: true; item: TargetIte
 const spec: CapabilitySpec<WorkflowScreenWritePort> = {
   capability: WRITE_CAPABILITY_WORKFLOW_SCREEN, keyStem: 'WorkflowScreen', flag: WRITE_FLAG_WORKFLOW_SCREEN, auditPrefix: 'WRITE_WORKFLOW_SCREEN', nounPlural: 'workflow scheme mappings and screens', risk: 'CRITICAL',
   capPerExecution: WORKFLOW_MAX_ITEMS_PER_EXECUTION, capPerDay: WORKFLOW_MAX_ITEMS_PER_DAY, effects: WORKFLOW_EFFECTS,
-  scopes: { status: BLOCKED_BY_PERMISSION_DECISION, write: ['write:screen:jira', 'write:workflow-scheme:jira'], read: ['UNVERIFIED_SET: 4 screen and 8 workflow-scheme read scopes, see design doc section 1'], rejectedClassic: ['manage:jira-configuration', 'manage:jira-project'], note: 'Not in manifest.yml; no variant manifest exists. write:workflow:jira (POST /workflows/create) is deliberately not part of this slice.' },
-  rollbackStatement: 'No automated reversal exists (design doc: not reversible by FirstTry). The plan lists the manual Jira steps only. This is not a backup of any workflow, scheme or screen.',
+  scopes: { status: BLOCKED_BY_PERMISSION_DECISION, ...platformWrites.workflowScreen.scopes },
+  rollbackStatement: platformWrites.workflowScreen.rollbackStatement,
   normalise(raw: unknown): Normalised { const items: TargetItem[] = []; for (const r of (raw as { items: readonly unknown[] }).items) { const n = normaliseWorkflowItem(r); if ('code' in n) return { ok: false, code: n.code }; items.push(n.item); } return { ok: true, items }; },
   async read(port, item): Promise<PortOutcome<TargetImage>> {
     const c = asChange(item);
