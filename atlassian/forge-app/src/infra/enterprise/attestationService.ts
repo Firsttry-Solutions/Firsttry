@@ -42,12 +42,16 @@ export async function bindingFor(kv: KvStore, runId: string, ports: BindingPorts
   let anchor: AnchorState; try { anchor = await ports.anchorOf(runId); } catch { anchor = 'ANCHOR_UNVERIFIABLE'; }   // AUDIT-ALLOW: an unreadable chain is recorded as ANCHOR_UNVERIFIABLE, never as verified
   return { status: 'OK', binding: { runId, runContentHash: snap.contentHash, policy: { policyId: pol.policy.policyId, policyVersion: pol.policy.version, policyContentHash: pol.policy.contentHash, source: pol.source }, runAnchorState: anchor } };
 }
+async function readRunHash(kv: KvStore, runId: string): Promise<string | null> {
+  try { const snap = await materializeShardedSnapshot(kv, runId); return snap.status === 'OK' ? snap.contentHash : null; } catch { return null; }   // AUDIT-ALLOW: unreadable evidence is reported as not readable
+}
+async function readPolicyHash(kv: KvStore): Promise<string | null> {
+  try { return (await resolveEvaluationPolicy(kv)).policy.contentHash; } catch { return null; }   // AUDIT-ALLOW: an unreadable policy is reported as changed
+}
 /** Is the run of a seal still readable and unchanged, and is the policy still the sealed one (read-only, for display)? */
 export async function bindingNowOf(kv: KvStore, seal: { runId: string; runContentHash: string; policy: { policyContentHash: string } }): Promise<{ runReadable: boolean; runHashMatches: boolean; policyHashMatches: boolean }> {
-  let runReadable = false, runHashMatches = false;
-  try { const snap = await materializeShardedSnapshot(kv, seal.runId); runReadable = snap.status === 'OK'; runHashMatches = snap.status === 'OK' && snap.contentHash === seal.runContentHash; } catch { runReadable = false; }   // AUDIT-ALLOW: unreadable evidence is reported as not readable
-  let policyHashMatches = false;
-  try { policyHashMatches = (await resolveEvaluationPolicy(kv)).policy.contentHash === seal.policy.policyContentHash; } catch { policyHashMatches = false; }   // AUDIT-ALLOW: an unreadable policy is reported as changed
+  const run = await readRunHash(kv, seal.runId); const pol = await readPolicyHash(kv);
+  const runReadable = run !== null, runHashMatches = run !== null && run === seal.runContentHash, policyHashMatches = pol !== null && pol === seal.policy.policyContentHash;
   return { runReadable, runHashMatches, policyHashMatches };
 }
 

@@ -74,6 +74,8 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_auditRetention_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | AUDIT_RETENTION_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
 | `ft_manageSigningKey_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | SIGNING_KEY_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_evidenceRetention_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_RETENTION_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
+| `ft_sealReview_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ATTESTATION_SEALED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_attestSeal_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ATTESTATION_DECIDED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `saveMonitoringConfig` | LEGACY | MANDATORY | INTENT_FIRST_OUTBOX | MONITORING_CONFIG_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_deleteSnapshots_v1` | LEGACY | MANDATORY | DELETION_RECEIPT | - | Delete-all of stored evidence. The audit family is part of the deleted dataset: writing an event between the authorised preview and the verification pass would create unauthorised residue, so the durable record is the signed deletion receipt (deletionReceipt.ts), not an audit event |
 | `ft_campCreateTemplate_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | CAMPAIGN_TEMPLATE_CREATED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
@@ -101,6 +103,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_auditorPacks_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | DELEGATION_READ_PACKS | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_auditorRemediation_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | DELEGATION_READ_REMEDIATION | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_auditorSnapshots_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | DELEGATION_READ_SNAPSHOTS | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
+| `ft_exportAttestationLedger_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | ATTESTATION_LEDGER_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `refreshNow` | LEGACY | BEST_EFFORT | BEST_EFFORT_APPEND | COLLECTION_REFRESH_REQUESTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `exportTrustSnapshot` | LEGACY | BEST_EFFORT | BEST_EFFORT_APPEND | SNAPSHOT_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_auditorAudit_v1` | REGISTRY | NOT_AUDITED | NONE | - | READS_AUDIT_TRAIL_NO_RECURSION: reading the audit trail emits no audit event (C1.5) |
@@ -120,6 +123,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_exportPage_v1` | REGISTRY | NOT_AUDITED | NONE | - | PAGE_OF_AUDITED_SESSION: a page of an export whose open (ft_exportOpen_v1) is MANDATORY-audited |
 | `ft_getAppDisclosure_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getBeforeAfter_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getAttestationLedger_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getBriefing_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getChangesSinceReview_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getCollectionJobStatus_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
