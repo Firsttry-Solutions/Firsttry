@@ -158,7 +158,7 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Security Overview</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-11-30</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">On change</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-001</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-10</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">On change</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-001</code></span></span></div>
           <h1>Security Overview</h1>
 <hr>
 <p>Last reviewed 2026-11-30 against the app code and Atlassian&#39;s developer documentation (page dates are given below).</p>
@@ -194,6 +194,8 @@
 <h2 id="integrity-of-stored-data-and-exports">Integrity of stored data and exports<a href="#integrity-of-stored-data-and-exports" class="anchor-link" aria-label="Link to section: Integrity of stored data and exports">&#182;</a></h2>
 <ul>
 <li>Exports contain SHA-256 content digests. A digest lets a recipient detect accidental change to a file.</li>
+<li>Version 3.0.0 evidence packs and the app&#39;s chain of snapshot digests are integrity records only. The packs carry no signature, and the chain is stored in the same Forge storage as the data, so neither is independent evidence that nothing was changed by someone with access to that storage or to a pack.</li>
+<li>Signing of packs exists in development builds only, is switched off, and has no published production key; no released version issues packs with a signature.</li>
 <li>A digest is not a signature. Someone who can edit an exported file, or the app&#39;s storage, can also recompute the digest. Exports therefore do not protect against deliberate change by such a person.</li>
 </ul>
 <h2 id="assurance">Assurance<a href="#assurance" class="anchor-link" aria-label="Link to section: Assurance">&#182;</a></h2>
@@ -214,7 +216,7 @@
     <dt>Doc ID</dt><dd><code>FT-TRUST-001</code></dd>
     <dt>Version</dt><dd>4.4.2</dd>
     <dt>Owner</dt><dd>FirstTry</dd>
-    <dt>Last Updated</dt><dd>2026-11-30</dd>
+    <dt>Last Updated</dt><dd>2026-12-10</dd>
     <dt>Review Cycle</dt><dd>On change</dd>
   </dl>
   <div class="meta-actions">

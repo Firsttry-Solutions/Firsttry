@@ -158,7 +158,7 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Claims Register</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-11-30</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">On change</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-014</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-10</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">On change</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-014</code></span></span></div>
           <h1>Claims Register</h1>
 <hr>
 <p>This register lists selected statements made on this site, each with its proof. It is not a complete list of the statements on this site. The documentation aims to state only what can be checked; where a statement could not be checked it is not made. Earlier entries about service levels, retention periods, encryption by the app, record-protection promises and framework mappings were withdrawn on 2026-11-30.</p>
@@ -235,6 +235,46 @@
 <td>FirstTry</td>
 <td>2026-11-30</td>
 </tr>
+<tr>
+<td>C007</td>
+<td>Evidence packs from version 3.0.0 and the chain of snapshot digests are SHA-256 integrity records computed by the app. The chain is stored in the same Forge storage as the data, with no external anchor, and the packs carry no signature; they show consistency, not who produced them and not that nobody with write access changed them.</td>
+<td>Integrity</td>
+<td>EVIDENCE</td>
+<td>docs/enterprise/EVIDENCE_PACK_INTEGRITY_R76.md</td>
+<td>The offline checking script states that an unsigned pack proves integrity and internal consistency only; docs/enterprise/THREAT_MODEL.md records a rewritten chain as not mitigated</td>
+<td>FirstTry</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td>C008</td>
+<td>No released version issues evidence packs with a signature. Signing exists in development builds only, is switched off, and no production key has been generated or published.</td>
+<td>Signing</td>
+<td>EVIDENCE</td>
+<td>docs/enterprise/PRODUCTION_KEY_LIFECYCLE_R77.md</td>
+<td>The key lifecycle document states preparation only; docs/trust/signing-keys/keys.json lists no active production key</td>
+<td>FirstTry</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td>C009</td>
+<td>The administrator deletion function in version 3.0.0 did not remove some legacy storage families. A corrected function exists in development builds only; it is not released and has not been checked on a live Jira site. Deletion inside Atlassian systems cannot be verified by FirstTry.</td>
+<td>Deletion</td>
+<td>EVIDENCE</td>
+<td>docs/enterprise/procurement/RETENTION_SUMMARY.md</td>
+<td>The summary states the omission and that the correction is unreleased; src/domain/enterprise/legacyStorageFamilies.ts lists the legacy families the 3.0.0 function omitted; docs/enterprise/HOSTED_PERSISTENCE_AND_DELETION_TEST_PLAN.md states no hosted deletion run has passed</td>
+<td>FirstTry</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td>C010</td>
+<td>The app reads Jira configuration and presents findings for an administrator to review. It does not enforce, approve or change access, and its findings are prompts to check, not verdicts.</td>
+<td>Scope</td>
+<td>EVIDENCE</td>
+<td>manifest.yml</td>
+<td>The manifest declares only the read:jira-user, read:jira-work and storage:app scopes, none of which can change Jira access</td>
+<td>FirstTry</td>
+<td>2026-12-10</td>
+</tr>
 </tbody></table>
 
         </article>
@@ -250,7 +290,7 @@
     <dt>Doc ID</dt><dd><code>FT-TRUST-014</code></dd>
     <dt>Version</dt><dd>4.4.2</dd>
     <dt>Owner</dt><dd>FirstTry</dd>
-    <dt>Last Updated</dt><dd>2026-11-30</dd>
+    <dt>Last Updated</dt><dd>2026-12-10</dd>
     <dt>Review Cycle</dt><dd>On change</dd>
   </dl>
   <div class="meta-actions">

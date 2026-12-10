@@ -2,7 +2,7 @@
 
 **Version**: 4.4.2  
 **Owner**: FirstTry  
-**Last Updated**: 2026-11-30  
+**Last Updated**: 2026-12-10  
 **Review Cycle**: On change  
 **Doc ID**: FT-TRUST-015  
 
@@ -16,7 +16,7 @@ The app stores its records in its own Forge hosted storage on your Jira site. At
 
 ## What the app does about deletion
 
-- Deletion by the app is bounded by the deletion registry, the deletion receipt and the disclosed exceptions. In earlier app versions (including 3.0.0), the delete function did not remove some legacy storage families, and its status could read as deleted while those records remained. The deletion receipt lists any families that remain; do not treat a deletion status as complete deletion unless the receipt lists none.
+- Deletion by the app is available from version 3.0.0 as an administrator-started, staged function. It is bounded by the deletion registry, the deletion receipt and the disclosed exceptions. In earlier app versions (including 3.0.0), the delete function did not remove some legacy storage families, and its status could read as deleted while those records remained. The deletion receipt lists any families that remain; do not treat a deletion status as complete deletion unless the receipt lists none. A corrected deletion function exists in development builds only: it is not part of any released version and has not been checked on a live Jira site. Until a released version includes it, treat deletion as partial.
 - Data in Forge hosted storage persists until it is deleted by the app or removed under Atlassian's documented lifecycle, described below.
 
 ## Uninstall

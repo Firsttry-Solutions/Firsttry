@@ -12,7 +12,16 @@ echo "================================"
 
 echo ""
 echo "Step 1: Running test suite..."
-npm test
+# CI de-duplication (R77 CI runtime). The strict CI "Run tests" step records a marker (tools/ci/suite_reuse.mjs) after the identical `npm test` passes in THIS job. The suite is skipped HERE only if
+# `suite_reuse.mjs check` accepts: same run id/attempt/job/workspace, marker under RUNNER_TEMP, and source tree, lockfiles, installed tree, node/npm, generated files, dist and strict configuration all
+# equal to what the suite ran against. A matching commit alone authorises nothing. On any rejection (marker unset, missing, stale, any dimension changed) the full suite runs, exactly as before.
+SUITE_MARKER="${FT_L0_SUITE_MARKER:-}"
+if [ -n "$SUITE_MARKER" ] && node tools/ci/suite_reuse.mjs check "$SUITE_MARKER"; then
+  echo "[L0_SUITE_REUSE] identical strict full-suite pass from this job accepted; not re-running it"
+else
+  [ -z "$SUITE_MARKER" ] || echo "[L0_SUITE_REUSE] not reused; running the full suite"
+  npm test
+fi
 
 echo ""
 echo "Step 2: Running proof script..."

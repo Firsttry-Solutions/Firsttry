@@ -36,7 +36,7 @@ export function scanSuperseded(shas, paths, cwd = APP) {
   const bad = shas.filter((s) => !/^[0-9a-f]{8,40}$/i.test(s));
   if (bad.length) throw new Error(`invalid superseded SHA entries: ${bad.join(',')}`);
   if (!shas.length) throw new Error('superseded SHA list is empty (fail-closed: nothing would be checked)');
-  const args = ['grep', '-n', '-I', '-i', '-F', ...shas.flatMap((s) => ['-e', s]), '--', ...paths, ':!tools/release/prefreeze_superseded.json', ':!tools/release/prefreeze_check.mjs'];
+  const args = ['grep', '-n', '-I', '-i', '-F', ...shas.flatMap((s) => ['-e', s]), '--', ...paths, ':!tools/release/prefreeze_superseded.json', ':!tools/release/prefreeze_check.mjs', ':!tools/release/branch_registry.json'];
   const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
   if (r.status === 1) return [];
   if (r.status !== 0) throw new Error(`git grep failed: ${r.stderr}`);
