@@ -96,6 +96,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_saveReviewViews_v1: 'NEW_PAID_WORK',
   // R77 CR-14/A9/A10: the list reads stored committed evidence (readable in every licence state); designation and acknowledgement are new governance writes
   ft_getChangesSinceReview_v1: 'EVIDENCE_ACCESS', ft_designateBaseline_v1: 'NEW_PAID_WORK', ft_acknowledgeChanges_v1: 'NEW_PAID_WORK',
+  // R77 WS1 G11: the ledger is stored evidence (readable and exportable in every licence state); sealing and attesting are new governance writes
+  ft_getAttestationLedger_v1: 'EVIDENCE_ACCESS', ft_sealReview_v1: 'NEW_PAID_WORK', ft_attestSeal_v1: 'NEW_PAID_WORK', ft_exportAttestationLedger_v1: 'FREE_FLOOR',
   ft_getBeforeAfter_v1: 'EVIDENCE_ACCESS',
   ft_planChange_v1: 'EVIDENCE_ACCESS',
   ft_getLicenceCandidates_v1: 'EVIDENCE_ACCESS',

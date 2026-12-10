@@ -430,6 +430,14 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/assurance/threatModel.ts`
 
+### src/domain/enterprise/attestation/display.ts {#display-ts}
+
+**Path**: `src/domain/enterprise/attestation/display.ts`
+
+### src/domain/enterprise/attestation/ledger.ts {#ledger-ts}
+
+**Path**: `src/domain/enterprise/attestation/ledger.ts`
+
 ### src/domain/enterprise/attributionBinding.ts {#attributionbinding-ts}
 
 **Path**: `src/domain/enterprise/attributionBinding.ts`
@@ -801,14 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/entitlement.ts {#entitlement-ts}
 
 **Path**: `src/domain/enterprise/entitlement.ts`
-
-### src/domain/enterprise/evidenceRef.ts {#evidenceref-ts}
-
-**Path**: `src/domain/enterprise/evidenceRef.ts`
-
-### src/domain/enterprise/evidenceRetention.ts {#evidenceretention-ts}
-
-**Path**: `src/domain/enterprise/evidenceRetention.ts`
 
 
 ## Test Files
