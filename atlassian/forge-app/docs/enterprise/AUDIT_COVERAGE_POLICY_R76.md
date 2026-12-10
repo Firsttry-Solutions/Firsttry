@@ -89,6 +89,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_collectInventory_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | INVENTORY_COLLECTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_saveReviewViews_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | REVIEW_VIEWS_SAVED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_collectExtendedDatasets_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | EXTENDED_DATASETS_COLLECTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
+| `ft_collectConfigSnapshot_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | CONFIG_SNAPSHOT_COLLECTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_designateBaseline_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | REVIEW_BASELINE_DESIGNATED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_acknowledgeChanges_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | DRIFT_ACKNOWLEDGED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_exportInventorySnapshot_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | INVENTORY_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
@@ -138,6 +139,8 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_getExceptionsView_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getExtendedCoverage_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_compareExtendedDatasets_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_listConfigSnapshots_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_verifyConfigSnapshot_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getChangeAttribution_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_writeRestoreFieldGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getFirstRunGuide_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |

@@ -54,6 +54,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'infra/enterprise/freeTextRedactionService.ts': 1,
   'infra/enterprise/identityTransformationService.ts': 2,
   'infra/enterprise/installSecret.ts': 2,
+  'infra/enterprise/configSnapshotStore.ts': 2,   // CONFIG_SNAPSHOT family (csnp: header/payload create-only via createOnly, listing entry), flag ENTERPRISE_SNAPSHOT_COLLECTOR default OFF, registered
   'infra/enterprise/inventoryStore.ts': 4,
   'infra/enterprise/licenceCoordination.ts': 1,
   'infra/enterprise/policyUpgradeService.ts': 1,

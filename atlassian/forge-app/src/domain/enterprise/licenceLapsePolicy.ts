@@ -115,6 +115,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   // R77 CFG-CMP (flag ENTERPRISE_CONFIG_COMPARISON, default OFF): reads two stored captures only, no collection, no Jira call
   ft_compareExtendedDatasets_v1: 'EVIDENCE_ACCESS',
   ft_collectExtendedDatasets_v1: 'FREE_FLOOR',
+  // R77 verified configuration snapshots (flag ENTERPRISE_SNAPSHOT_COLLECTOR, default OFF): collection is a bounded read of the customer's own configuration (free floor like ft_collectExtendedDatasets_v1); listing and verification read stored evidence
+  ft_collectConfigSnapshot_v1: 'FREE_FLOOR', ft_listConfigSnapshots_v1: 'EVIDENCE_ACCESS', ft_verifyConfigSnapshot_v1: 'EVIDENCE_VERIFICATION',
   // R77 WRITE C2 (restore a trashed field; default OFF, not wired in production): the table is WRITE_RESOLVER_LAPSE_CLASS in writes/writePort.ts, pinned equal by a test
   ft_writeRestoreFieldPropose_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_writeRestoreFieldExecute_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldEnable_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldDisable_v1: 'FREE_FLOOR', ft_writeRestoreFieldCancel_v1: 'FREE_FLOOR', ft_writeRestoreFieldGet_v1: 'EVIDENCE_ACCESS',
   // remediation

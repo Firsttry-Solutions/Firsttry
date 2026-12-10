@@ -302,8 +302,8 @@ describe('mutation checks: remove a verifier check or the wiring and the hostile
 
 describe('reachability and scope: domain layer only, default OFF, no scope change', () => {
   const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
-  it('only the writes folder and the (flag-gated) durable-store adapter reference the snapshot module; the manifest keeps its three scopes; C9 scopes stay BLOCKED_BY_PERMISSION_DECISION; flag default OFF', () => {
-    const root = join(__dirname, '../../../../src'); const offenders = walk(root).filter((p) => /\.(ts|tsx|js|mjs)$/.test(p) && !p.includes('/domain/enterprise/writes/') && !p.endsWith('/infra/enterprise/configSnapshotStore.ts') && /snapshotProvenance/.test(readFileSync(p, 'utf8')));
+  it('only the writes folder, the (flag-gated) durable-store adapter and the single flag-gated config-snapshots resolver module reference the snapshot module; the manifest keeps its three scopes; C9 scopes stay BLOCKED_BY_PERMISSION_DECISION; flag default OFF', () => {
+    const root = join(__dirname, '../../../../src'); const offenders = walk(root).filter((p) => /\.(ts|tsx|js|mjs)$/.test(p) && !p.includes('/domain/enterprise/writes/') && !p.endsWith('/infra/enterprise/configSnapshotStore.ts') && !p.endsWith('/resolvers/enterprise/modules/configSnapshots.ts') && /snapshotProvenance/.test(readFileSync(p, 'utf8')));
     expect(offenders).toEqual([]);
     const manifest = readFileSync(join(__dirname, '../../../../manifest.yml'), 'utf8'); const scopes = manifest.slice(manifest.indexOf('scopes:')).split('\n').filter((l) => /^\s+- (read|write|storage|manage|delete)/.test(l)).map((l) => l.trim());
     expect(scopes).toEqual(['- read:jira-user', '- read:jira-work', '- storage:app']); expect(configRestoreSpec.scopes.status).toBe('BLOCKED_BY_PERMISSION_DECISION'); expect(configRestoreSpec.flag).toBe('ENTERPRISE_WRITE_CONFIG_RESTORE');

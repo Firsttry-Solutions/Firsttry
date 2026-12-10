@@ -342,6 +342,10 @@
         "keyCount": 4
       },
       {
+        "name": "config-snapshots",
+        "keyCount": 3
+      },
+      {
         "name": "write-restore-field",
         "keyCount": 7
       },
@@ -402,7 +406,7 @@
         "keyCount": 2
       }
     ],
-    "enterpriseKeyCount": 138,
+    "enterpriseKeyCount": 141,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -610,14 +614,17 @@
       "ft_campProgress_v1",
       "ft_campRevise_v1",
       "ft_campVerifyIntegrity_v1",
+      "ft_collectConfigSnapshot_v1",
       "ft_compareExtendedDatasets_v1",
       "ft_designateBaseline_v1",
       "ft_getChangesSinceReview_v1",
       "ft_getCollectionJobStatus_v1",
+      "ft_listConfigSnapshots_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
-      "ft_storageRunRetention_v1"
+      "ft_storageRunRetention_v1",
+      "ft_verifyConfigSnapshot_v1"
     ],
     "manifestFunctions": [
       {
@@ -640,10 +647,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 248,
+      "srcDomainFiles": 249,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 518,
+    "bundleSize": 528,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -683,15 +690,15 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 6,
+        "CUSTOMER_FACING": 8,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
-        "PRIVILEGED_ADMIN": 5
+        "PRIVILEGED_ADMIN": 6
       },
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 10
+        "WORKFLOW_PENDING": 13
       }
     }
   },

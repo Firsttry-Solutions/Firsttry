@@ -37,6 +37,11 @@
    "status": "WORKFLOW_PENDING",
    "justification": "Verifies a campaign record chain. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
   },
+  "ft_collectConfigSnapshot_v1": {
+   "category": "PRIVILEGED_ADMIN",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Administrator API for verified configuration snapshots (flag ENTERPRISE_SNAPSHOT_COLLECTOR, default OFF, no production trust source or signing key configured). No gadget screen in this slice: the flag is OFF and restore is BLOCKED_BY_PERMISSION_DECISION, so a screen would show nothing actionable for any site yet."
+  },
   "ft_compareExtendedDatasets_v1": {
    "category": "CUSTOMER_FACING",
    "status": "WORKFLOW_PENDING",
@@ -60,6 +65,11 @@
     "file": "src/resolvers/enterprise/modules/collection.ts",
     "pattern": "activeJobs"
    }
+  },
+  "ft_listConfigSnapshots_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Administrator API for verified configuration snapshots (flag ENTERPRISE_SNAPSHOT_COLLECTOR, default OFF, no production trust source or signing key configured). No gadget screen in this slice: the flag is OFF and restore is BLOCKED_BY_PERMISSION_DECISION, so a screen would show nothing actionable for any site yet."
   },
   "ft_storageDeleteRuns_v1": {
    "category": "PRIVILEGED_ADMIN",
@@ -96,6 +106,11 @@
     "file": "src/infra/enterprise/pumpMaintenance.ts",
     "pattern": "executeRetentionSweep"
    }
+  },
+  "ft_verifyConfigSnapshot_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Administrator API for verified configuration snapshots (flag ENTERPRISE_SNAPSHOT_COLLECTOR, default OFF, no production trust source or signing key configured). No gadget screen in this slice: the flag is OFF and restore is BLOCKED_BY_PERMISSION_DECISION, so a screen would show nothing actionable for any site yet."
   }
  }
 }
