@@ -610,17 +610,19 @@ export const NOT_VERIFIED_FIELDS = Object.freeze([
 // Used by fieldsFor (AUTHORSHIP_AND_ORIGIN, COVERAGE_SIGNATURE) and by the AUTHENTICITY dimension, so the text and JSON output cannot disagree. The word "unsigned" is produced only for
 // NOT_SIGNED (historical formats before 6 and an explicitly UNSIGNED format 6 pack); every signed state avoids it.
 const SIGNATURE_LIMITS = 'A signature does not establish source accuracy, source completeness, actor identity or entitlement, compliance status, or any real customer outcome.';
+const SUPPORTED_FORMATS = Object.freeze([2, 3, 4, 5, 6]);
 export function authenticityStatement(version, authenticity) {
   const a = authenticity && typeof authenticity === 'object' ? authenticity : null;
-  const st = typeof version !== 'number' ? (a ? String(a.status) : 'NOT_ASSESSED') : version >= 6 ? (a ? String(a.status) : 'NOT_ASSESSED') : 'NOT_SIGNED';
+  const st = SUPPORTED_FORMATS.includes(version) ? (version >= 6 ? (a ? String(a.status) : 'NOT_ASSESSED') : 'NOT_SIGNED') : 'NOT_ASSESSED';
   const key = a && a.keyId ? ' (key ' + a.keyId + ')' : '';
   switch (st) {
     case 'NOT_SIGNED': return typeof version === 'number' && version >= 6
       ? 'The pack is unsigned' + (a && a.reason ? ' (reason: ' + a.reason + ')' : '') + ' and nobody is attested. Who created the pack, and that FirstTry produced it, is not established.'
       : 'The pack is unsigned (format ' + version + ' has no signature) and nobody is attested. Who created the pack, and that FirstTry produced it, is not established.';
     case 'UNVERIFIED_KEY_PROVENANCE': return 'The coverage manifest carries a signature that is valid for its embedded key' + key + ', but no trusted key fingerprint was supplied, so nothing is established about who holds that key or that FirstTry produced the pack. Compare the fingerprint with an independently published value. ' + SIGNATURE_LIMITS;
-    case 'VERIFIED': return 'The coverage manifest carries a valid signature' + key + ' by a key whose fingerprint is in the trusted set you supplied: the holder of that key signed this exact coverage manifest. ' + SIGNATURE_LIMITS;
-    case 'VERIFIED_BUT_KEY_LATER_REVOKED': return 'The coverage manifest carries a valid signature' + key + ' by a trusted key that was revoked' + (a.revokedAtUtc ? ' at ' + a.revokedAtUtc : '') + ', after the pack was signed: the holder of that key signed this exact coverage manifest before the revocation. ' + SIGNATURE_LIMITS;
+    case 'VERIFIED': return 'The coverage manifest carries a valid signature' + key + ' by a key whose fingerprint is in the trusted set you supplied: the holder of that key signed this exact coverage manifest. The signing time is the signer\'s own claim inside that manifest and is not independently timestamped. ' + SIGNATURE_LIMITS;
+    case 'VERIFIED_BUT_KEY_LATER_REVOKED': return 'The coverage manifest carries a valid signature' + key + ' by a trusted key that was revoked' + (a.revokedAtUtc ? ' at ' + a.revokedAtUtc : '') + '. The generation time stated inside the signed manifest is earlier than the revocation, but that time is the signer\'s own claim and is not independently timestamped: this run cannot show that the signing happened before the revocation, so treat it as a lapsed key. The holder of that key signed this exact coverage manifest. ' + SIGNATURE_LIMITS;
+    case 'NOT_ASSESSED': return 'Authenticity was NOT assessed' + (SUPPORTED_FORMATS.includes(version) ? '' : ' (the format ' + (typeof version === 'number' ? version : '(unreadable)') + ' is not one this verifier supports, or the manifest could not be read)') + ': nothing is stated about signing, authorship or origin, and no conclusion about them should be drawn from this run. ' + SIGNATURE_LIMITS;
     default: return 'Authenticity is NOT established (' + st + (a && Array.isArray(a.failureCodes) && a.failureCodes.length > 0 ? ': ' + a.failureCodes.join(', ') : '') + '): do not rely on this pack as authentic. ' + SIGNATURE_LIMITS;
   }
 }
@@ -746,7 +748,7 @@ function verifyAuthenticity(entries, manifest, cm, opts, fail) {
     if (!e) standing = 'KEY_UNKNOWN_IN_HISTORY';
     else if (e.revokedAtUtc) { const at = Date.parse(e.revokedAtUtc), t = Date.parse(cm.generatedAtUtc); revokedAtUtc = e.revokedAtUtc; standing = e.revocationStrict || !Number.isFinite(t) || t >= at ? 'KEY_REVOKED' : 'VERIFIED_BUT_KEY_LATER_REVOKED'; }
   }
-  if (standing === 'KEY_REVOKED') { fail('AUTH_KEY_REVOKED', 'the signing key was revoked at ' + revokedAtUtc + ' and the pack was signed at or after that instant (or the revocation is strict)'); return { status: 'KEY_REVOKED', ...base, revokedAtUtc }; }
+  if (standing === 'KEY_REVOKED') { fail('AUTH_KEY_REVOKED', 'the signing key was revoked at ' + revokedAtUtc + ' and the manifest states a generation time at or after that instant (the signer\'s own claim), or the revocation is strict'); return { status: 'KEY_REVOKED', ...base, revokedAtUtc }; }
   if (trusted.length === 0) return { status: 'UNVERIFIED_KEY_PROVENANCE', ...base, ...(declaredEnv !== undefined ? { environment: declaredEnv } : {}), note: 'signature is valid for the embedded key, but that key proves nothing about the issuer until its fingerprint is compared with an independently published value', keyStanding: standing, revokedAtUtc };
   return { status: standing === 'VERIFIED_BUT_KEY_LATER_REVOKED' ? 'VERIFIED_BUT_KEY_LATER_REVOKED' : 'VERIFIED', ...base, keyStanding: standing, revokedAtUtc, ...(declaredEnv !== undefined ? { environment: declaredEnv } : {}) };
 }
@@ -758,13 +760,13 @@ function dimensionsOf(version, failures, out, opts, manifest) {
   const seg = out.segment || { status: 'NOT_IN_PACK' };
   const chain = out.chain || { status: 'CHAIN_NOT_RECOMPUTED_IN_PACK' };
   const ver = typeof version === 'number' ? version : null;
-  const authentic = ver === 6 ? out.authenticity || { status: 'NOT_ASSESSED' } : { status: 'NOT_SIGNED', reason: 'format ' + ver + ' packs are unsigned' };
+  const authentic = ver === 6 ? out.authenticity || { status: 'NOT_ASSESSED' } : ver !== null && SUPPORTED_FORMATS.includes(ver) ? { status: 'NOT_SIGNED', reason: 'format ' + ver + ' packs are unsigned' } : { status: 'NOT_ASSESSED', reason: 'format ' + (ver === null ? '(unreadable)' : ver) + ' is not assessed by this verifier' };
   const age = (() => { if (!manifest || !Number.isFinite(Date.parse(manifest.generatedAtUtc))) return { status: 'NOT_ASSESSED' }; const now = opts.now !== undefined ? Date.parse(opts.now) : Date.now(); const d = (now - Date.parse(manifest.generatedAtUtc)) / 86400000; const st = opts.maxAgeDays !== undefined && d > opts.maxAgeDays ? 'STALE' : 'AGE_REPORTED'; return { status: st, generatedAtUtc: manifest.generatedAtUtc, ageDays: Math.floor(d * 100) / 100, pinnedHeads: cm ? cm.pinnedHeads : null }; })();
   const historical = ver !== null && ver < 6 ? 'Format ' + ver + ' pack: no signed coverage manifest; completeness of declared sections and authenticity cannot be checked (weaker guarantee, verified under the rules of its own version).' : null;
   return {
     FILE_INTEGRITY: { status: fileFail ? 'FAILED' : 'VERIFIED' },
     CHAIN_INTEGRITY: { status: has(DIM_RE.CHAIN_INTEGRITY) ? 'FAILED' : seg.status === 'SEGMENT_LINKS_VERIFIED' ? 'SEGMENT_LINKS_VERIFIED' : chain.status, segment: seg, link: chain },
-    AUTHENTICITY: (() => { const d = { ...authentic, ...(has(DIM_RE.AUTHENTICITY) && !String(authentic.status).match(/^(KEY_|SIGNATURE_)/) ? { status: 'FAILED' } : {}) }; if (d.status === 'FAILED') d.failureCodes = failures.filter((f) => DIM_RE.AUTHENTICITY.test(f)).map((f) => f.split(':')[0]); return { ...d, statement: authenticityStatement(ver, d) }; })(),
+    AUTHENTICITY: (() => { const d = { ...authentic, ...(has(DIM_RE.AUTHENTICITY) && !String(authentic.status).match(/^(KEY_|SIGNATURE_)/) ? { status: 'FAILED' } : {}) }; if (d.status === 'FAILED') d.failureCodes = failures.filter((f) => DIM_RE.AUTHENTICITY.test(f) && (SUPPORTED_FORMATS.includes(ver) || !f.startsWith('AUTH_REQUIRED_BUT_UNSIGNED'))).map((f) => f.split(':')[0]); return { ...d, statement: authenticityStatement(ver, d) }; })(),
     DECLARED_COVERAGE: ver === 6 ? { status: has(DIM_RE.DECLARED_COVERAGE) ? 'FAILED' : 'VERIFIED', pending: cm ? cm.pending : null, scope: cm && cm.scope ? cm.scope.declaration : null } : { status: 'NOT_DECLARED', reason: historical },
     SOURCE_COMPLETENESS: { status: 'NOT_ESTABLISHED_BY_SIGNATURE', note: 'Neither a hash nor a signature shows that every source record was collected.' },
     ATTRIBUTION: { status: 'NOT_ESTABLISHED', note: 'Actors are pack-local labels; identity and entitlement are not attested.' },
@@ -857,7 +859,7 @@ export function verifyPack(buf, opts = {}) {
       }
     }
   }
-  if (opts.requireSigned || (opts.trustedFingerprints || []).length > 0) { const st = version === 6 && enterpriseOut.authenticity ? enterpriseOut.authenticity.status : 'NOT_SIGNED'; if (st === 'NOT_SIGNED') fail('AUTH_REQUIRED_BUT_UNSIGNED', 'a signature or trusted key was demanded but this pack carries no signature (unsigned or historical format)'); }
+  if (opts.requireSigned || (opts.trustedFingerprints || []).length > 0) { const st = version === 6 && enterpriseOut.authenticity ? enterpriseOut.authenticity.status : 'NOT_SIGNED'; if (st === 'NOT_SIGNED') fail('AUTH_REQUIRED_BUT_UNSIGNED', SUPPORTED_FORMATS.includes(version) ? 'a signature or trusted key was demanded but this pack carries no signature (unsigned or historical format)' : 'a signature or trusted key was demanded but authenticity could not be assessed for this input (unsupported format or unreadable manifest)'); }
   if (opts.maxAgeDays !== undefined && manifest && Number.isFinite(Date.parse(manifest.generatedAtUtc)) && ((opts.now !== undefined ? Date.parse(opts.now) : Date.now()) - Date.parse(manifest.generatedAtUtc)) / 86400000 > opts.maxAgeDays) fail('STALE_PACK', 'pack is older than the allowed age');
   const ok = failures.length === 0 && manifest !== null && typeof version === 'number';
   // Fields are reported only for a pack that passed every check: a failed run claims nothing.

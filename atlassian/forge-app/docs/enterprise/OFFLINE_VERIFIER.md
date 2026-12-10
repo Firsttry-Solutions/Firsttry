@@ -105,8 +105,9 @@ The word "unsigned" appears only for `NOT_SIGNED` (formats before 6, and format 
 |---|---|
 | NOT_SIGNED | unsigned; nobody is attested; who created the pack is not established |
 | UNVERIFIED_KEY_PROVENANCE | the signature is valid for the embedded key, but no trusted fingerprint was supplied, so nothing is established about who holds the key |
-| VERIFIED | the holder of a key whose fingerprint is in the supplied trusted set signed this exact coverage manifest |
-| VERIFIED_BUT_KEY_LATER_REVOKED | as VERIFIED, and the key was revoked after the pack was signed |
+| VERIFIED | the holder of a key whose fingerprint is in the supplied trusted set signed this exact coverage manifest (the signing time is the signer's own claim) |
+| VERIFIED_BUT_KEY_LATER_REVOKED | as VERIFIED, and the key was revoked after the generation time stated in the manifest; that time is the signer's own claim and is not independently timestamped, so treat the key as lapsed |
+| NOT_ASSESSED | unreadable input, unreadable manifest, or a format this verifier does not support: nothing is stated about signing, authorship or origin (never reported as unsigned) |
 | SIGNATURE_INVALID, KEY_NOT_TRUSTED, KEY_REVOKED, ENVIRONMENT_MISMATCH, KEY_ENVIRONMENT_MISMATCH, KEY_NOT_YET_VALID, KEY_RETIRED | authenticity is not established; the run fails and reports no verified fields |
 
 Whenever a signature verifies, the extra verified field `COVERAGE_SIGNATURE` is listed. A signature never establishes source accuracy, source completeness, actor identity or entitlement, compliance status or any real customer outcome.

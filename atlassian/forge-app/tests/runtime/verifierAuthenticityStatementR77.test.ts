@@ -152,3 +152,55 @@ describe('invariant: authenticity VERIFIED* can never coexist with an "unsigned"
     }
   });
 });
+
+describe('malformed input and unsupported / unassessed formats are never described as definitively unsigned', () => {
+  const withManifest = (zip: Buffer, edit: (m: any) => void) => { const f = entriesOf(zip); const m = JSON.parse(f['manifest.json'].toString()); edit(m); f['manifest.json'] = Buffer.from(JSON.stringify(m, null, 2) + '\n'); return rezip(f); };
+  const garbageManifest = () => { const f = entriesOf(v5); f['manifest.json'] = Buffer.from('{ not json'); return rezip(f); };
+  const cases: Array<[string, () => Buffer]> = [
+    ['random bytes (not a ZIP)', () => Buffer.from('this is not a zip archive at all')],
+    ['empty input', () => Buffer.alloc(0)],
+    ['truncated signed pack', () => signed.subarray(0, signed.length - 60)],
+    ['manifest.json is not JSON', garbageManifest],
+    ['unknown future format version 7', () => withManifest(signed, (m) => { m.formatVersion = 7; })],
+    ['format version 1', () => withManifest(v5, (m) => { m.formatVersion = 1; })],
+    ['format version is a string', () => withManifest(v5, (m) => { m.formatVersion = '6'; })],
+  ];
+  it.each(cases)('%s: AUTHENTICITY is NOT_ASSESSED (or FAILED with the assessed-nothing statement), never NOT_SIGNED, never "unsigned"', (_n, mk) => {
+    for (const r of [{ opts: {}, args: [] } as Run, { opts: { requireSigned: true }, args: ['--require-signed'] } as Run]) {
+      const o = runAll(mk(), r);
+      for (const x of [o.lib, o.json]) {
+        expect(x.ok).toBe(false); expect(x.fields).toBeNull();
+        expect(x.dimensions.AUTHENTICITY.status).not.toBe('NOT_SIGNED');
+        expect(x.dimensions.AUTHENTICITY.statement).toMatch(/NOT assessed/);
+        expect(JSON.stringify(x.dimensions)).not.toMatch(/unsigned|nobody is attested/i);
+      }
+      expect(o.text).toContain('VERIFICATION_FAILED'); expect(o.text).toContain(o.json.dimensions.AUTHENTICITY.statement);
+      expect(o.json.dimensions.AUTHENTICITY.statement).toBe(o.lib.dimensions.AUTHENTICITY.statement);
+      if (!(r.opts as any).requireSigned) expect(o.json.dimensions.AUTHENTICITY.status).toBe('NOT_ASSESSED');
+      expect(o.json.failures.filter((f: string) => /unsigned/i.test(f.replace(/^AUTH_REQUIRED_BUT_UNSIGNED/, ''))).join(), 'failure detail text').toBe('');
+    }
+  });
+  it('authenticityStatement: unsupported or missing version is NOT_ASSESSED; supported historical formats stay NOT_SIGNED', () => {
+    for (const v of [undefined, null, 0, 1, 7, '6', NaN]) expect(mod.authenticityStatement(v, { status: 'NOT_SIGNED' }), String(v)).toMatch(/NOT assessed/);
+    for (const v of [2, 3, 4, 5]) expect(mod.authenticityStatement(v, undefined)).toMatch(/unsigned/);
+    expect(mod.authenticityStatement(6, undefined)).toMatch(/NOT assessed/);
+  });
+});
+
+describe('revoked-key wording does not claim signing-time evidence the model does not have', () => {
+  it('VERIFIED_BUT_KEY_LATER_REVOKED says the signing time is the signer\'s own claim and cannot be shown to precede the revocation', () => {
+    const hf = join(tmp, 'later.json'); writeFileSync(hf, JSON.stringify([{ keyId, fingerprint: fp, revokedAtUtc: hours(gen, 1), revocationStrict: false }]));
+    const o = runAll(signed, { opts: {}, args: ['--trusted-key-fingerprint', fp, '--key-history', hf] });
+    const st = o.json.dimensions.AUTHENTICITY.statement as string;
+    expect(o.json.dimensions.AUTHENTICITY.status).toBe('VERIFIED_BUT_KEY_LATER_REVOKED');
+    expect(st).toMatch(/signer's own claim/); expect(st).toMatch(/not independently timestamped/); expect(st).toMatch(/cannot show that the signing happened before the revocation/);
+    expect(st).not.toMatch(/signed this exact coverage manifest before the revocation|after the pack was signed/);
+  });
+  it('VERIFIED and KEY_REVOKED details also call the time the signer\'s claim', () => {
+    expect(runAll(signed, pin()).json.dimensions.AUTHENTICITY.statement).toMatch(/signer's own claim/);
+    const hf = join(tmp, 'before.json'); writeFileSync(hf, JSON.stringify([{ keyId, fingerprint: fp, revokedAtUtc: hours(gen, -1), revocationStrict: false }]));
+    const o = runAll(signed, { opts: {}, args: ['--trusted-key-fingerprint', fp, '--key-history', hf] });
+    const f = o.json.failures.find((x: string) => x.startsWith('AUTH_KEY_REVOKED')) as string;
+    expect(f).toMatch(/signer's own claim/); expect(f).not.toMatch(/the pack was signed at or after/);
+  });
+});
