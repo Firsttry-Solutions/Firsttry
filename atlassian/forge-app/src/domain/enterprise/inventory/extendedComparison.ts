@@ -128,7 +128,7 @@ export function comparisonFreshness(c: ConfigComparison, nowMs: number): Compari
 }
 
 const row = (state: RowState, label: string, detail: string): ReviewRow => ({ state, label, detail });
-export function comparisonDisplay(c: ConfigComparison, freshness?: ComparisonFreshness): ReviewDisplay {
+export function comparisonDisplay(c: ConfigComparison, freshness: ComparisonFreshness | null): ReviewDisplay {
   return {
     id: 'configcomparison', title: 'Configuration comparison (previous and current capture)', statement: c.statement,
     sections: [
