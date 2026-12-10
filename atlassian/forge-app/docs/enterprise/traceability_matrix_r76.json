@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "501b7cc420e56ab34b48aa52ad0ec7b9dc9b729b",
+  "asOfSha": "52958cf2b1608dc6d40b28a7032cc9fc9e31f54c",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -339,7 +339,7 @@
       },
       {
         "name": "extended-datasets",
-        "keyCount": 3
+        "keyCount": 4
       },
       {
         "name": "write-restore-field",
@@ -402,7 +402,7 @@
         "keyCount": 2
       }
     ],
-    "enterpriseKeyCount": 137,
+    "enterpriseKeyCount": 138,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -610,6 +610,7 @@
       "ft_campProgress_v1",
       "ft_campRevise_v1",
       "ft_campVerifyIntegrity_v1",
+      "ft_compareExtendedDatasets_v1",
       "ft_designateBaseline_v1",
       "ft_getChangesSinceReview_v1",
       "ft_getCollectionJobStatus_v1",
@@ -639,10 +640,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 234,
+      "srcDomainFiles": 241,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 516,
+    "bundleSize": 517,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -682,7 +683,7 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 5,
+        "CUSTOMER_FACING": 6,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
         "PRIVILEGED_ADMIN": 5
@@ -690,7 +691,7 @@
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 9
+        "WORKFLOW_PENDING": 10
       }
     }
   },
