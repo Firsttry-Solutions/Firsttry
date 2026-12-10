@@ -385,7 +385,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Key families: CONFIG_SNAPSHOT
 - Where stored: KVS family CONFIG_SNAPSHOT (ft:gov:v1:csnp:<scope16>:<snapshot id>:h and :p:<ref digest>), create-only.
 - Retention: Raw evidence class: storage TTL 90 days on every record; a restore refuses a snapshot older than its configured maximum age (default 24 hours).
-- Deletion: The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. There is no person data to erase by identity.
+- Deletion: An administrator-started deletion (the "delete all stored evidence" tool, R66 integration A) enumerates this family by prefix and deletes it on this development tree; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Released version 3.0.0 did not enumerate 13 legacy plain-KVS families (see legacyStorageFamilies.ts); the corrected tool is not released. There is no person data to erase by identity.
 - Export: Not exported in this release.
 - Who can read: The restore workflow for the administrators of the installation (no resolver or screen exists yet).
 - Internal-only versus client-visible: ADMINISTRATOR
