@@ -659,7 +659,7 @@
       "srcDomainFiles": 235,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 520,
+    "bundleSize": 521,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -5629,7 +5629,7 @@
         "src/infra/enterprise/changesService.ts",
         "src/resolvers/enterprise/modules/changesSinceReview.ts"
       ],
-      "implInShippedBundle": "SOME",
+      "implInShippedBundle": "ALL",
       "docs": [],
       "entryPoint": "resolver ft_designateBaseline_v1 <- gadget changesPanel.ts",
       "entries": [
@@ -5718,7 +5718,7 @@
         "src/gadget-ui/src/changesPanel.ts",
         "src/resolvers/enterprise/modules/changesSinceReview.ts"
       ],
-      "implInShippedBundle": "SOME",
+      "implInShippedBundle": "ALL",
       "docs": [],
       "entryPoint": "resolver ft_acknowledgeChanges_v1 <- gadget changesPanel.ts",
       "entries": [

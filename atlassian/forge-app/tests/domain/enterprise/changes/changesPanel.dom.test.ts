@@ -152,3 +152,18 @@ describe('changes panel: acknowledgement (D08)', () => {
     moved = false; btn(r, 'Acknowledge').click(); btn(r, 'Confirm: acknowledge these changes').click(); await tick(); expect(wstate(r)).toBe('LICENCE'); expect(state(r)).toBe('READY');
   });
 });
+
+describe('mounted through the governance index (no main.ts edit)', () => {
+  it('mountGovernanceAdmin creates #ft-changes-mount and the panel renders the DISABLED state honestly when the server says the feature is off', async () => {
+    const { mountGovernanceAdmin } = await import('../../../../src/gadget-ui/src/governance');
+    const host = document.createElement('div'); document.body.appendChild(host);
+    const calls: string[] = [];
+    mountGovernanceAdmin(host, async (k: string) => { calls.push(k); return { ok: false, status: 'FEATURE_DISABLED', reason: 'off', nextStep: 'x' }; });
+    expect(host.querySelectorAll('#ft-changes-mount').length).toBe(1);   // one id: the host div; the panel root has its own id
+    expect(calls).not.toContain('ft_getChangesSinceReview_v1');   // nothing is read until the administrator asks
+    ([...host.querySelectorAll('#ft-changes-mount button')].find((b) => /Show changes/.test(b.textContent ?? '')) as HTMLButtonElement).click();
+    for (let i = 0; i < 100 && host.querySelector('#ft-changes-mount [data-ft-state]')!.getAttribute('data-ft-state') === 'IDLE'; i++) await new Promise((r) => setTimeout(r, 5));
+    for (let i = 0; i < 100 && host.querySelector('#ft-changes-mount [data-ft-state]')!.getAttribute('data-ft-state') === 'LOADING'; i++) await new Promise((r) => setTimeout(r, 5)); expect(calls).toContain('ft_getChangesSinceReview_v1');
+    expect(host.querySelector('#ft-changes-mount [data-ft-state]')!.getAttribute('data-ft-state')).not.toBe('READY');
+  });
+});

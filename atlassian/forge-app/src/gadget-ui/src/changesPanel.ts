@@ -41,7 +41,7 @@ export function mountChangesPanel(host: HTMLElement, invoke: ChInvoke, deps: ChD
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };
   const btn = (text: string, on: () => void): HTMLButtonElement => { const b = el('button', { type: 'button', style: BTN }, text); b.addEventListener('click', on); return b; };
 
-  const root = el('section', { id: 'ft-changes-mount', 'aria-labelledby': 'ft-ch-title', 'data-ft-changes': '1', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:8px 12px;' });
+  const root = el('section', { id: 'ft-changes-panel', 'aria-labelledby': 'ft-ch-title', 'data-ft-changes': '1', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:8px 12px;' });
   root.appendChild(el('h3', { id: 'ft-ch-title', style: 'margin:0 0 4px 0;font-size:15px;' }, 'Changes since last review'));
   root.appendChild(el('p', { style: 'margin:0 0 6px 0;font-size:12px;color:#42526e;' }, 'Read from the collections FirstTry has already stored. Nothing is collected here and nothing in Jira is changed. FirstTry sees that permission-relevant configuration changed between two collections, never who changed it. Group membership, nested groups and issue-level security are not read.'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', style: 'margin:4px 0;font-size:12px;', 'data-ft-ch-status': '1' });
