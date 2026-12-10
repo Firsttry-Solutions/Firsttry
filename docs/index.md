@@ -18,7 +18,7 @@ A Jira dashboard gadget. The app is **read-only towards Jira**: it declares no J
 
 The repository holds two app trees. Their behaviour differs:
 
-| | `atlassian/forge-app/` (development / capability-recovery build) | `FirstTry---Audit-Evidence-for-Jira/` (provisional production compatibility baseline; production parity unverified) |
+| | `atlassian/forge-app/` (development / capability-recovery build) | `FirstTry---Audit-Evidence-for-Jira/` (frozen historical copy; prohibited as a deployment source; production parity unverified) |
 |---|---|---|
 | Scopes | `read:jira-user`, `read:jira-work`, `storage:app` | `read:jira-work`, `storage:app` |
 | Jira data read | When a Jira administrator runs **Run Access Review**: user list, membership of the group `jira-administrators`, project list; counts and up to 10 account IDs / project keys are stored | One call: the viewing user's administrator-permission check. No Jira configuration or work data is collected |
