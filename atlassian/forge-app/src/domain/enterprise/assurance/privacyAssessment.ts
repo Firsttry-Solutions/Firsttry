@@ -42,7 +42,7 @@ export interface DataElement {
 
 const el = (e: DataElement): DataElement => Object.freeze({ ...e, keyFamilies: Object.freeze([...e.keyFamilies]) });
 const AUDIT = 'Audit-period class: Forge KVS TTL is capped at 365 days (storageKeys.TTL_CLASSES); the configured period is an owner decision and must stay at or below that ceiling. No numeric default is invented here.';
-const DELETE_ALL = 'The shipped "delete all stored evidence" tool (R66 integration A) enumerates this family by prefix and deletes it; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation.';
+const DELETE_ALL = 'An administrator-started deletion (the "delete all stored evidence" tool, R66 integration A) enumerates this family by prefix and deletes it on this development tree; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Released version 3.0.0 did not enumerate 13 legacy plain-KVS families (see legacyStorageFamilies.ts); the corrected tool is not released.';
 
 export const DATA_ELEMENTS: readonly DataElement[] = Object.freeze([
   el({ id: 'DE-01', element: 'Actor pseudonym (ActorRef, format ap1_<16 hex>)', description: 'Opaque per-installation reference to the person who recorded a decision, approval, exception or remediation step. Derived through an injected HMAC; the secret never enters the domain layer. No raw accountId, name or e-mail field exists in the type.',

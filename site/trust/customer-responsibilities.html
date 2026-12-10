@@ -158,7 +158,7 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>/</span> <span class="bc-group">Trust Center</span> <span>/</span> <span class="bc-current">Limitations and Customer Responsibilities</span></nav>
       <main id="content">
         <article class="doc-content">
-          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-11-30</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">On change</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-013</code></span></span></div>
+          <div class="doc-meta-card" role="note" aria-label="Document metadata"><span class="dmc-badge dmc-pack" title="Portal Pack Version">Pack v4.4.2</span><span class="dmc-badge" title="Document revision">Rev 4.4.2</span><span class="dmc-sep"></span><span class="dmc-field"><span class="dmc-label">Owner</span><span class="dmc-val">FirstTry</span></span><span class="dmc-field"><span class="dmc-label">Last Updated</span><span class="dmc-val">2026-12-10</span></span><span class="dmc-field"><span class="dmc-label">Review</span><span class="dmc-val">On change</span></span><span class="dmc-field"><span class="dmc-label">Doc ID</span><span class="dmc-val"><code>FT-TRUST-013</code></span></span></div>
           <h1>Limitations and Customer Responsibilities</h1>
 <hr>
 <p>Last reviewed 2026-11-30 against the app code.</p>
@@ -171,7 +171,7 @@
 <ul>
 <li>It does not detect configuration drift.</li>
 <li>It does not write to Jira.</li>
-<li>It does not provide a customer-facing function to delete stored data.</li>
+<li>It does not remove every record it has stored when an administrator starts a deletion. From version 3.0.0 an administrator can start a staged deletion from the gadget, but that version did not remove some legacy storage families (see Uninstall and Data Handling). A corrected deletion function exists in development builds only; it is not part of any released version and has not been checked on a live Jira site.</li>
 <li>It does not encrypt data itself. Encryption at rest of Forge hosted storage is provided by Atlassian.</li>
 <li>It does not protect stored records or exports against change by someone with write access to them. Exports carry SHA-256 content digests that detect accidental change only.</li>
 <li>It makes no security or compliance attestation claim.</li>
@@ -198,7 +198,7 @@
     <dt>Doc ID</dt><dd><code>FT-TRUST-013</code></dd>
     <dt>Version</dt><dd>4.4.2</dd>
     <dt>Owner</dt><dd>FirstTry</dd>
-    <dt>Last Updated</dt><dd>2026-11-30</dd>
+    <dt>Last Updated</dt><dd>2026-12-10</dd>
     <dt>Review Cycle</dt><dd>On change</dd>
   </dl>
   <div class="meta-actions">

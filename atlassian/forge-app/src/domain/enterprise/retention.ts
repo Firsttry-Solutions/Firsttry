@@ -51,7 +51,7 @@ export interface RetentionClassPolicy {
 }
 
 const cls = (c: RetentionClassPolicy): RetentionClassPolicy => Object.freeze({ ...c, keyFamilies: Object.freeze([...c.keyFamilies]) });
-const DELETE_WITH_INSTALLATION = 'Deleted with the installation data on request ("delete all stored evidence"); deleted by the enterprise stage of the shipped deletion tool (DELETION_COVERAGE).';
+const DELETE_WITH_INSTALLATION = 'Removed when an administrator runs the deletion tool ("delete all stored evidence"): its enterprise stage covers this family (DELETION_COVERAGE). The receipt lists what remains; not verified on a hosted installation.';
 
 export const RETENTION_POLICY: Readonly<Record<RetentionClassId, RetentionClassPolicy>> = Object.freeze({
   LICENCE_CACHE: cls({ id: 'LICENCE_CACHE', description: 'R76: the licence fallback cache (four entitlement fields, a fetch time and an outcome; no identifier). Short-lived: 1-day storage TTL, 90-minute logical expiry in the adapter.', defaultDays: 1, maxDays: 1, configurableWithinAuditPeriod: false,

@@ -2,7 +2,7 @@
 
 **Version**: 4.4.2  
 **Owner**: FirstTry  
-**Last Updated**: 2026-11-30  
+**Last Updated**: 2026-12-10  
 **Review Cycle**: On change  
 **Doc ID**: FT-TRUST-013  
 
@@ -19,7 +19,7 @@ Last reviewed 2026-11-30 against the app code.
 
 - It does not detect configuration drift.
 - It does not write to Jira.
-- It does not provide a customer-facing function to delete stored data.
+- It does not remove every record it has stored when an administrator starts a deletion. From version 3.0.0 an administrator can start a staged deletion from the gadget, but that version did not remove some legacy storage families (see Uninstall and Data Handling). A corrected deletion function exists in development builds only; it is not part of any released version and has not been checked on a live Jira site.
 - It does not encrypt data itself. Encryption at rest of Forge hosted storage is provided by Atlassian.
 - It does not protect stored records or exports against change by someone with write access to them. Exports carry SHA-256 content digests that detect accidental change only.
 - It makes no security or compliance attestation claim.
