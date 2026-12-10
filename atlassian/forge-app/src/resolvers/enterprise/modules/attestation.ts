@@ -48,14 +48,14 @@ export function createAttestationModule(): EnterpriseResolverModule {
     if (!exactly(p, ['runId', 'expectedSeq']) || typeof p.runId !== 'string' || !RUN_ID.test(p.runId) || !isInt(p.expectedSeq, 0, 500)) return bad(call, 'REQUEST_INVALID', ['RUN_ID_OR_EXPECTED_SEQ_INVALID']);
     const r = await sealReview(call.deps.kv, at(call), actorRefOf(call), { runId: p.runId, expectedSeq: p.expectedSeq }, portsOf(call));
     if (r.status === 'REFUSED') return bad(call, r.code, r.reasons ?? []);
-    return ok(call, { status: r.status, seal: { seq: r.entry.seq, runId: r.entry.runId, runContentHash: r.entry.runContentHash, policy: r.entry.policy, runAnchorState: r.entry.runAnchorState, atUtc: r.entry.atUtc } });
+    return ok(call, { status: r.status, seal: { seq: r.entry.seq, runId: r.entry.runId, runContentHash: r.entry.runContentHash, policy: r.entry.policy, runAnchorState: r.entry.runAnchorState, atUtc: r.entry.atUtc }, diagnostics: r.diagnostics ?? [] });
   };
   const attest: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
     if (!exactly(p, ['sealSeq', 'outcome', 'expectedSeq']) || !isInt(p.sealSeq, 1, 500) || (p.outcome !== 'ATTEST' && p.outcome !== 'REJECT') || !isInt(p.expectedSeq, 1, 500)) return bad(call, 'REQUEST_INVALID', ['SEAL_SEQ_OUTCOME_OR_EXPECTED_SEQ_INVALID']);
     const r = await decideSeal(call.deps.kv, at(call), actorRefOf(call), { sealSeq: p.sealSeq, outcome: p.outcome, expectedSeq: p.expectedSeq }, portsOf(call));
     if (r.status === 'REFUSED') return bad(call, r.code, r.reasons ?? []);
-    return ok(call, { status: r.status, decision: { seq: r.entry.seq, sealSeq: r.entry.sealSeq, action: r.entry.action, atUtc: r.entry.atUtc } });
+    return ok(call, { status: r.status, decision: { seq: r.entry.seq, sealSeq: r.entry.sealSeq, action: r.entry.action, atUtc: r.entry.atUtc }, diagnostics: r.diagnostics ?? [] });
   };
   const exportLedger: EnterpriseHandler = async (request, call) => {
     if (Object.keys(payloadOf(request)).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
