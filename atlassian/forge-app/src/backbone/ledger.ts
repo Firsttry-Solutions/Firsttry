@@ -127,6 +127,35 @@ export const LEDGER_GUARANTEE_NOTES: Record<LedgerGuarantee, string> = {
     "blockType, sequenceId, segmentId, observedAtUtc and the stored link are not covered by the v1 chain hash and are not authenticated. Stored blocks are never rewritten.",
   MIXED_LEGACY_V1_AND_V2: "v2 blocks verified in full; the legacy v1 blocks below them carry only the weaker v1 guarantee (see LEGACY_V1). The first v2 block binds the last legacy chain hash.",
 };
+/**
+ * R77-CONV-12 certification evidence classes. OK_VERIFIED alone says "no mismatch was found in what was examined"; it does NOT say how much
+ * was examined or how strong the examined blocks' guarantee is. Consumers that gate full-strength claims must use the class (guarantee + coverage
+ * + chainComplete), never the status alone. Stored blocks are never relabelled: a legacy chain stays LEGACY_V1 forever.
+ */
+export type LedgerEvidenceClass =
+  | "EMPTY"                         // no ledger blocks: nothing was verified
+  | "LEGACY_PAYLOAD_ONLY_GENESIS"   // a single legacy genesis block stored without a chainHash: only its payload hash can be checked
+  | "LEGACY_V1_CHAIN"               // legacy v1 blocks only (window or whole chain; see coverage)
+  | "MIXED_LEGACY_V1_AND_V2_CHAIN"  // v2 blocks over legacy v1 blocks
+  | "V2_BOUNDED_WINDOW"             // v2 blocks only, but verification stopped before genesis
+  | "V2_COMPLETE_CHAIN"             // v2 blocks only, verified to genesis: the only full-strength class
+  | "UNVERIFIED";                   // status is not OK_VERIFIED (mismatch / degraded) or the result carries no usable evidence
+export type LedgerCoverage = "COMPLETE" | "WINDOW";
+
+/** Derive the evidence class from a verify result. Works on results of any vintage (older results without the additive fields classify conservatively). */
+export function classifyLedgerEvidence(result: { status?: string; detail?: any } | null | undefined): LedgerEvidenceClass {
+  if (!result || result.status !== "OK_VERIFIED") return "UNVERIFIED";
+  const d = result.detail;
+  if (d === "Empty ledger") return "EMPTY";
+  if (!d || typeof d !== "object") return "UNVERIFIED";
+  switch (d.guarantee) {
+    case "FULL_V2": return d.chainComplete === true ? "V2_COMPLETE_CHAIN" : "V2_BOUNDED_WINDOW";
+    case "MIXED_LEGACY_V1_AND_V2": return "MIXED_LEGACY_V1_AND_V2_CHAIN";
+    case "LEGACY_V1": return d.payloadOnlyGenesis === true ? "LEGACY_PAYLOAD_ONLY_GENESIS" : "LEGACY_V1_CHAIN";
+    default: return "UNVERIFIED";
+  }
+}
+
 const CHAIN_DOMAIN_V2 = "ft-ledger-chain@2";
 
 export type LedgerVerifyStatus = "OK_VERIFIED" | "DEGRADED_STORAGE_READ" | "FAIL_MISMATCH";
@@ -384,7 +413,7 @@ export async function verifyLedgerWindow_v1(
     };
 
     const headSequenceId = current.sequenceId;
-    let verified = 0, v2Blocks = 0, legacyBlocks = 0, sawLegacy = false, chainComplete = false;
+    let verified = 0, v2Blocks = 0, legacyBlocks = 0, sawLegacy = false, chainComplete = false, payloadOnlyGenesis = false;
     let expectedSeq: number = headSequenceId;
 
     while (current && verified < limit) {
@@ -398,6 +427,8 @@ export async function verifyLedgerWindow_v1(
       // A legacy GENESIS block stored without a chainHash (hand-seeded or very old data) is read compatibly: only its payload hash can be checked (weaker guarantee).
       const legacyGenesisNoChain = current.blockSchemaVersion === undefined && seq === 1 && current.chainHash === undefined;
       if (typeof current.chainHash !== "string" && !legacyGenesisNoChain) return mismatch(seq, "Block hashes missing");
+
+      if (legacyGenesisNoChain) payloadOnlyGenesis = true;
 
       let expectedPayloadHash: string;
       try { expectedPayloadHash = hashSha256(canonicalJson(current.payload)); } catch (e) { return mismatch(seq, "Payload cannot be canonicalised", { error: String(e) }); }
@@ -447,7 +478,11 @@ export async function verifyLedgerWindow_v1(
     }
 
     const guarantee: LedgerGuarantee = legacyBlocks === 0 ? "FULL_V2" : v2Blocks === 0 ? "LEGACY_V1" : "MIXED_LEGACY_V1_AND_V2";
-    return { status: "OK_VERIFIED", detail: { guarantee, guaranteeNote: LEDGER_GUARANTEE_NOTES[guarantee], blocksVerified: verified, v2Blocks, legacyBlocks, headSequenceId, chainComplete } };
+    // Additive evidence fields (existing fields unchanged): coverage, payloadOnlyGenesis, evidenceClass.
+    const coverage: LedgerCoverage = chainComplete ? "COMPLETE" : "WINDOW";
+    const detail: any = { guarantee, guaranteeNote: LEDGER_GUARANTEE_NOTES[guarantee], blocksVerified: verified, v2Blocks, legacyBlocks, headSequenceId, chainComplete, coverage, payloadOnlyGenesis };
+    detail.evidenceClass = classifyLedgerEvidence({ status: "OK_VERIFIED", detail });
+    return { status: "OK_VERIFIED", detail };
   } catch (err) {
     return { status: "DEGRADED_STORAGE_READ", detail: { error: String(err) } };
   }
