@@ -1,0 +1,82 @@
+/** R77 CI: ripgrep is provisioned from a pinned, SHA-256-verified archive and FAILS CLOSED. No apt dependency, no waiver, no unverified binary. */
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, chmodSync, existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+
+const root = join(__dirname, '../../../..');
+const script = join(root, 'scripts/ci/provision_ripgrep.sh');
+const workflows = join(root, '.github/workflows');
+const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex');
+
+let tmp: string; let good: string; let noBinary: string; let wrongVersion: string;
+// Test fixtures only: tiny archives whose `rg` reports a version. They exercise the script's verification logic offline; production uses the real pinned upstream archive.
+function makeArchive(name: string, files: Record<string, string>): string {
+  const dir = join(tmp, `src-${name}`); mkdirSync(dir, { recursive: true });
+  for (const [f, body] of Object.entries(files)) { writeFileSync(join(dir, f), body); chmodSync(join(dir, f), 0o755); }
+  const out = join(tmp, `${name}.tar.gz`);
+  const r = spawnSync('tar', ['-czf', out, '-C', dir, '.'], { encoding: 'utf8' }); expect(r.status).toBe(0);
+  return out;
+}
+function run(env: Record<string, string>) {
+  const dir = join(tmp, `inst-${Math.random().toString(36).slice(2)}`);
+  const r = spawnSync('bash', [script], { encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: tmp, RG_SKIP_PREINSTALLED: '1', RG_INSTALL_DIR: dir, ...env } });
+  return { status: r.status, out: `${r.stdout}${r.stderr}`, dir };
+}
+
+describe('pinned ripgrep provisioning (fail closed)', () => {
+  beforeAll(() => {
+    tmp = mkdtempSync(join(tmpdir(), 'ft-rg-'));
+    good = makeArchive('good', { rg: '#!/bin/sh\necho "ripgrep 14.1.1 (fixture)"\n' });
+    noBinary = makeArchive('nobin', { 'README': 'no executable here\n' });
+    wrongVersion = makeArchive('wrongver', { rg: '#!/bin/sh\necho "ripgrep 0.0.1 (fixture)"\n' });
+  });
+  afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
+
+  it('installs when the archive matches the pinned SHA-256 and reports the pinned version', () => {
+    const r = run({ RG_PIN_URL: `file://${good}`, RG_PIN_SHA256: sha(good) });
+    expect(r.status).toBe(0); expect(r.out).toMatch(/SHA-256 verified/); expect(existsSync(join(r.dir, 'rg'))).toBe(true);
+  });
+  it('FAILS (non-zero, nothing installed) on a checksum mismatch', () => {
+    const r = run({ RG_PIN_URL: `file://${good}`, RG_PIN_SHA256: '0'.repeat(64) });
+    expect(r.status).not.toBe(0); expect(r.out).toMatch(/SHA-256 mismatch/); expect(existsSync(join(r.dir, 'rg'))).toBe(false);
+  });
+  it('FAILS when the verified archive contains no executable rg (missing binary)', () => {
+    const r = run({ RG_PIN_URL: `file://${noBinary}`, RG_PIN_SHA256: sha(noBinary) });
+    expect(r.status).not.toBe(0); expect(r.out).toMatch(/no executable 'rg'/);
+  });
+  it('FAILS when the installed binary is not the pinned version', () => {
+    const r = run({ RG_PIN_URL: `file://${wrongVersion}`, RG_PIN_SHA256: sha(wrongVersion) });
+    expect(r.status).not.toBe(0); expect(r.out).toMatch(/not the pinned 14\.1\.1/);
+  });
+  it('FAILS when the download is unavailable, and when the pinned digest is malformed', () => {
+    expect(run({ RG_PIN_URL: `file://${join(tmp, 'absent.tar.gz')}`, RG_PIN_SHA256: sha(good) }).status).not.toBe(0);
+    expect(run({ RG_PIN_URL: `file://${good}`, RG_PIN_SHA256: 'nothex' }).status).not.toBe(0);
+  });
+  it('uses a preinstalled rg without downloading, and fails closed when none exists and the archive is bad', () => {
+    const bin = join(tmp, 'pbin'); mkdirSync(bin); writeFileSync(join(bin, 'rg'), '#!/bin/sh\necho "ripgrep 14.1.1 (preinstalled)"\n'); chmodSync(join(bin, 'rg'), 0o755);
+    const ok = run({ RG_SKIP_PREINSTALLED: '0', PATH: `${bin}:${process.env.PATH}`, RG_PIN_URL: `file://${join(tmp, 'absent.tar.gz')}` });
+    expect(ok.status).toBe(0); expect(ok.out).toMatch(/already present/);
+    const noRg = run({ RG_PIN_URL: `file://${good}`, RG_PIN_SHA256: '1'.repeat(64) });
+    expect(noRg.status).not.toBe(0);
+  });
+  it('the committed pin is a 64-hex SHA-256 of a versioned upstream release URL', () => {
+    const s = readFileSync(script, 'utf8');
+    expect(s).toMatch(/RG_PIN_SHA256="\$\{RG_PIN_SHA256:-[0-9a-f]{64}\}"/);
+    expect(s).toMatch(/github\.com\/BurntSushi\/ripgrep\/releases\/download\/\$\{RG_PIN_VERSION\}\//);
+    expect(s).toMatch(/set -euo pipefail/);
+  });
+  it('every workflow that needs ripgrep provisions it through the pinned script, never apt, with no failure waiver', () => {
+    for (const f of readdirSync(workflows).filter((n) => n.endsWith('.yml'))) {
+      const t = readFileSync(join(workflows, f), 'utf8');
+      expect(t, f).not.toMatch(/apt(-get)?\s+install[^\n]*ripgrep/);
+      if (/Install ripgrep/.test(t)) {
+        expect(t, f).toMatch(/bash scripts\/ci\/provision_ripgrep\.sh/);
+        const step = t.slice(t.indexOf('Install ripgrep')).split(/\n\s*- /)[0];
+        expect(step, f).not.toMatch(/continue-on-error|\|\|\s*true/);
+      }
+    }
+  });
+});
