@@ -150,7 +150,7 @@ describe('already downloaded complete packs stay verifiable: the offline verifie
   // Re-pinned by runtime E2 (verifier ZIP hardening, sign-off references, verified/not verified fields) by R75 (optional remediationHistory subset checks) and by R76 (delegated-subset shape checks; PACKINTEG format 6 coverage, chain segment, authenticity) and by R76H (trusted key list, signing-environment checks, exported helpers): the verifier file is pinned so that any further change is deliberate.
   it('the verifier file is the pinned revision (SHA-256) and does not import the storage or retention modules', () => {
     const src = readFileSync(join(__dirname, '..', '..', '..', '..', 'tools', 'verify_evidence_pack.mjs'));
-    expect(createHash('sha256').update(src).digest('hex')).toBe('05207dbb2ecde29255d25664a470776829f7e64865e4f4f393fe0fb70dfd46cd');
+    expect(createHash('sha256').update(src).digest('hex')).toBe('057ebf7e99a505494487a00663e8eaff102ea08277e6bcfd5dbf5bf51b7c2c24');
     expect(src.toString('utf8')).not.toMatch(/retention|storageKeys|@forge/);
   });
 });
