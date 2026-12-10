@@ -106,7 +106,7 @@ export function runGovernedSuite(fx: Fixture): void {
       for (const call of [() => E.get(r.deps, tenantB(B), { changeId: view.changeId }), () => E.approve(r.deps, tenantB(C), { changeId: view.changeId, planHash: view.planHash }), () => E.cancel(r.deps, tenantB(B), { changeId: view.changeId }),
         () => E.execute(r.deps, tenantB(B), { changeId: view.changeId, mode: 'EXECUTE', confirm: confirmOf(fx, view) })]) expect(await call()).toMatchObject({ ok: false, code: 'CHANGE_NOT_FOUND' });
       expect(r.world.writes()).toHaveLength(0);
-      const other = await E.propose(r.deps, tenantB(A), input(fx)); expect(other.ok && other.created).toBe(true); expect(other.ok && other.view.changeId).not.toBe(view.changeId);
+      const ctxB = fx.forTenant ? fx.forTenant(r.world, 'tenant-B') : fx.context; const other = await E.propose(r.deps, tenantB(A), { ...input(fx), ...(ctxB === undefined ? {} : { context: ctxB }) }); expect(other.ok && other.created).toBe(true); expect(other.ok && other.view.changeId).not.toBe(view.changeId);
       expect([...r.store.rows.values()].map((x) => x.record.plan.scope).sort()).toEqual([scopeDigestOf('tenant-A'), scopeDigestOf('tenant-B')].sort());
       const same = await E.approve(r.deps, tenantB(B), { changeId: ((other as any).view as PlanView).changeId, planHash: ((other as any).view as PlanView).planHash }); expect(same.ok).toBe(true);
       expect(((await E.get(r.deps, ctxOf(C), { changeId: view.changeId })) as any).view.approver).toBeTruthy(); expect(r.audit.events.every((e) => e.tenantId === 'tenant-A' || e.tenantId === 'tenant-B')).toBe(true);

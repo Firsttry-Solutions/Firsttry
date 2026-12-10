@@ -5,12 +5,16 @@
  *
  * This slice COMPOSES (reuses, does not copy) the component specs: a restore item wraps one RE-CREATING item of C2 (restore a trashed field), C5 (ADD_GRANT) or C6 (ADD_GROUP_ACTOR), validated and executed by that component's own
  * normaliser, read, precondition, apply and inverse. C7 (not reversible by design) and C8 (reduce-only, no re-creating operation) are excluded. Every plan names the snapshot it claims to restore from (id + digest).
- * NOT implemented: snapshot capture and storage (needs the privacy-reviewed pre-image store, the same owner decision that holds C4) and verification of the digest against any store: the digest is recorded and hash-bound, never checked, and the plan says so.
+ * VERIFIED SNAPSHOT PROVENANCE (owner directive A): a plan is refused unless its named snapshot is loaded from the snapshot store port and passes snapshotProvenance.ts (missing, digest mismatch, other installation, a restore
+ * dataset not COMPLETE, older than the configured maximum age, person data, an object or descriptor the snapshot did not record). The check runs before any Jira read at proposal and AGAIN at execution (engine hook `verifyContext`).
+ * NOT implemented: snapshot COLLECTION and the storage adapter (the port and the verifier are the domain contract; no store exists), so no restore can be proposed outside tests: the capability fails closed.
  */
 import { createGovernedEngine, hasOnlyKeys, isPlainObject, BLOCKED_BY_PERMISSION_DECISION, type CapabilitySpec, type Effect, type Json, type Normalised, type TargetImage, type TargetItem } from './governedWriteEngine';
 import { permissionSchemeSpec, normalisePermissionItem, type PermissionSchemeWritePort } from './permissionScheme';
 import { projectRoleSpec, normaliseRoleItem, type ProjectRoleWritePort } from './projectRoleActors';
 import type { FieldRestoreWritePort, PortOutcome } from './writePort';
+import { descriptorDigestOf, loadAndVerifySnapshot, type SnapshotObject, type SnapshotPolicy, type SnapshotRequirement, type SnapshotStorePort } from './snapshotProvenance';
+import { scopeDigestOf } from '../auditEvent';
 
 export const WRITE_CAPABILITY_CONFIG_RESTORE = 'CONFIG_RESTORE' as const;
 export const WRITE_FLAG_CONFIG_RESTORE = 'ENTERPRISE_WRITE_CONFIG_RESTORE' as const;
@@ -19,7 +23,13 @@ export const RESTORE_MAX_ITEMS_PER_DAY = 10;
 export const RESTORE_COMPONENTS = Object.freeze(['C2_FIELD', 'C5_PERMISSION', 'C6_ROLE_ACTOR'] as const);
 export type RestoreComponent = typeof RESTORE_COMPONENTS[number];
 /** One sub-port per component; the write methods are exactly those the components already expose (the field port's `restoreField`, C5 `addGrant`, C6 `addGroupActor` plus the components' removals used only by inverse descriptions). */
-export interface ConfigRestoreWritePort { readonly fields: FieldRestoreWritePort; readonly permissions: PermissionSchemeWritePort; readonly roles: ProjectRoleWritePort }
+export interface ConfigRestoreWritePort {
+  readonly fields: FieldRestoreWritePort; readonly permissions: PermissionSchemeWritePort; readonly roles: ProjectRoleWritePort;
+  /** Read-only snapshot store port and the installation's snapshot policy (maximum age, signature requirement, trusted fingerprints). A missing or invalid policy refuses every plan (SNAPSHOT_POLICY_INVALID). */
+  readonly snapshots: SnapshotStorePort; readonly snapshotPolicy: SnapshotPolicy;
+}
+/** The snapshot dataset each re-creating component depends on. A restore of an object needs its dataset COMPLETE: absence from a partial dataset proves nothing. */
+export const RESTORE_DATASET_OF: Readonly<Record<RestoreComponent, string>> = Object.freeze({ C2_FIELD: 'fields', C5_PERMISSION: 'permissionSchemes', C6_ROLE_ACTOR: 'projectRoleActors' });
 interface RestoreChange { readonly component: RestoreComponent; readonly inner: Json }
 const asChange = (i: TargetItem): RestoreChange => i.change as unknown as RestoreChange;
 const innerItem = (i: TargetItem): TargetItem => ({ ref: i.ref.slice(i.ref.indexOf(':') + 1), change: asChange(i).inner, label: i.label });
@@ -27,7 +37,8 @@ const FIELD_ID = /^customfield_[0-9]{1,10}$/; const SNAP_ID = /^snap_[0-9a-f]{8,
 
 export const RESTORE_EFFECTS: readonly Effect[] = Object.freeze([
   { code: 'RE_CREATION_NOT_ROLLBACK', status: 'VERIFIED', source: 'DESIGN_R77_S3_RULE9', text: 'A restore re-creates only what the plan lists, from what was recorded. It is not a rollback of everything that changed since, and FirstTry never claims a faithful restore.' },
-  { code: 'SNAPSHOT_NOT_VERIFIED', status: 'VERIFIED', source: 'CODE', text: 'The snapshot id and digest in the plan are recorded and hash-bound but NOT checked against any stored snapshot: no snapshot store exists in this slice.' },
+  { code: 'SNAPSHOT_PROVENANCE_VERIFIED', status: 'VERIFIED', source: 'CODE', text: 'The named snapshot was loaded from the snapshot store and verified before this plan was made and again before execution: it belongs to this installation, hashes to the digest named here, is not older than the configured maximum age, holds no person data, and every dataset this restore depends on is COMPLETE; every object to re-create and its descriptor were recorded in it.' },
+  { code: 'SNAPSHOT_ORIGIN', status: 'UNKNOWN', source: null, text: 'The digest proves the stored snapshot is unchanged and was recorded for this installation. Who produced it is proven only when a signature verifies against a fingerprint obtained independently; the plan context states which case applies.' },
   { code: 'COMPONENT_EFFECTS_APPLY', status: 'VERIFIED', source: 'CODE', text: 'Every effect of the component capabilities (field restore, permission grant, project role actor) applies to its items; those lists are part of this acknowledgement.' },
   { code: 'INTERLEAVING_CHANGES', status: 'UNKNOWN', source: null, text: 'Changes made in Jira after the snapshot are not reconciled; a restored object may conflict with later configuration.' },
   { code: 'NOT_A_BACKUP', status: 'VERIFIED', source: null, text: 'FirstTry is not a backup product and holds no copy of the configuration beyond the descriptors in this plan.' },
@@ -62,6 +73,16 @@ const spec: CapabilitySpec<ConfigRestoreWritePort> = {
     if (typeof cx.snapshotId !== 'string' || !SNAP_ID.test(cx.snapshotId) || typeof cx.snapshotDigest !== 'string' || !HEX64.test(cx.snapshotDigest)) return { ok: false, code: 'SNAPSHOT_REFERENCE_INVALID' };
     const items: TargetItem[] = []; for (const r of o.items) { const n = normaliseRestoreItem(r); if ('code' in n) return { ok: false, code: n.code }; items.push(n.item); }
     return { ok: true, items, context: { snapshotId: cx.snapshotId, snapshotDigest: cx.snapshotDigest, digestVerifiedAgainstStore: false, kind: 'RECREATION_NOT_ROLLBACK' } };
+  },
+  async verifyContext(port, tenantId, nowMs, context, items) {
+    const cx = context as { snapshotId: string; snapshotDigest: string }; const scope = scopeDigestOf(tenantId); const byDataset = new Map<string, SnapshotObject[]>();
+    for (const it of items) { const ds = RESTORE_DATASET_OF[asChange(it).component]; const list = byDataset.get(ds) ?? []; list.push({ ref: it.ref, descriptorDigest: descriptorDigestOf(scope, it.ref, asChange(it).inner) }); byDataset.set(ds, list); }
+    const requirements: SnapshotRequirement[] = [...byDataset.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([datasetId, objects]) => ({ datasetId, objects }));
+    const v = await loadAndVerifySnapshot(port.snapshots, { tenantId, snapshotId: cx.snapshotId, snapshotDigest: cx.snapshotDigest, nowMs, policy: port.snapshotPolicy, requirements });
+    if ('code' in v) return v.detail === undefined ? { ok: false, code: v.code } : { ok: false, code: v.code, detail: v.detail };
+    const e = v.evidence;
+    return { ok: true, context: { snapshotId: cx.snapshotId, snapshotDigest: cx.snapshotDigest, digestVerifiedAgainstStore: true, kind: 'RECREATION_NOT_ROLLBACK',
+      snapshot: { collectedAtUtc: e.collectedAtUtc, runId: e.runId, signature: e.signature, objectsMatched: e.objectsMatched, coverage: Object.fromEntries(requirements.map((q) => [q.datasetId, e.coverage[q.datasetId]])) } } };
   },
   async read(port, item): Promise<PortOutcome<TargetImage>> {
     const c = asChange(item);

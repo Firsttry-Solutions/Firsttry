@@ -56,6 +56,9 @@ export interface CapabilitySpec<P> {
   apply(port: P, item: TargetItem, idempotencyKey: string): Promise<PortOutcome<null>>;
   /** The exact inverse as a described (never automatically executed) step, or null when FirstTry offers none. */
   inverse(item: TargetItem): InverseStep | null;
+  /** Optional async verification of the plan context against external provenance (C9: the stored snapshot). Runs after normalisation and BEFORE any Jira read at proposal, and again before any drift read at execution
+   *  (dry run included); a refusal stops the plan. Returns the context to record; at execution it must equal the recorded context exactly (CONTEXT_CHANGED otherwise). Absent = nothing to verify (C5-C8). */
+  verifyContext?(port: P, tenantId: string, nowMs: number, context: Json, items: readonly TargetItem[]): Promise<{ readonly ok: true; readonly context: Json } | { readonly ok: false; readonly code: string; readonly detail?: string }>;
 }
 
 export type ChangeState = 'PLANNED' | 'APPROVED' | 'EXECUTING' | 'PAUSED' | 'COMPLETED' | 'PARTIAL' | 'FAILED' | 'STOPPED' | 'STALE' | 'EXPIRED' | 'CANCELLED';
@@ -168,6 +171,12 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
     if (targets.some((t) => !REF.test(t.ref))) return refuse('TARGET_REF_INVALID');
     if (new Set(targets.map((t) => `${t.ref}\n${canonicalJson(t.change)}`)).size !== targets.length) return refuse('SELECTION_DUPLICATE');
     if (personDataIn({ targets, context })) return refuse('PERSON_DATA_REFUSED', { detail: 'plans carry configuration ids only' });
+    let planContext: Json = context;
+    if (spec.verifyContext) {                                                                      // fail closed: nothing is read from Jira and nothing is stored unless the context verifies
+      const v = await spec.verifyContext(deps.port, ctx.tenantId, deps.nowMs(), context, targets); if ('code' in v) return refuse(v.code, v.detail ? { detail: v.detail } : {});
+      if (personDataIn(v.context)) return refuse('PERSON_DATA_REFUSED', { detail: 'plans carry configuration ids only' });
+      planContext = v.context;
+    }
     const scope = scopeDigestOf(ctx.tenantId); const items: PlanItem[] = [];
     for (const t of targets) {
       const r = await spec.read(deps.port, t);
@@ -177,7 +186,7 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
       const pre = spec.precondition(t, r.value); if (pre) return refuse(pre, { detail: t.ref });
       items.push({ seq: items.length + 1, ref: t.ref, label: safeLabel(r.value.label), labelDigest: labelDigestOf(scope, r.value.label), change: t.change, preDigest: digestOf(r.value.image) });
     }
-    const body: PlanBody = { schema: CHANGE_SCHEMA, capability: spec.capability, scope, proposer: ctx.actor.ref as string, snapshotHash: snapshotHashOf(items), effectsHash: EFFECTS_HASH, context, items };
+    const body: PlanBody = { schema: CHANGE_SCHEMA, capability: spec.capability, scope, proposer: ctx.actor.ref as string, snapshotHash: snapshotHashOf(items), effectsHash: EFFECTS_HASH, context: planContext, items };
     const planHash = planHashOf(body); const changeId = changeIdOf(scope, planHash); const now = deps.nowMs();
     const existing = await deps.store.get(scope, changeId); if (existing) return { ok: true, view: viewOf(existing.record), created: false };   // same plan, same proposer: idempotent
     const a = await audit(deps, ctx, 'PROPOSED', 'ALLOWED', changeId, 'proposed', null); if (a) return a;
@@ -248,6 +257,11 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
     if (r.state === 'PAUSED' && r.resumeAfterMs !== null && now0 < r.resumeAfterMs) return refuse('RATE_LIMITED', { retryAfterSec: Math.ceil((r.resumeAfterMs - now0) / 1000) });
     const todo = r.items.filter((i) => i.status !== 'APPLIED_VERIFIED');
     if (todo.length === 0) return refuse('NOTHING_TO_DO');
+    if (spec.verifyContext) {                                                                      // the snapshot is re-verified at execution: it may have expired, been deleted or replaced since approval
+      const v = await spec.verifyContext(deps.port, ctx.tenantId, now0, r.plan.context, r.plan.items.map(itemOf));
+      if ('code' in v) { await deniedAudit(deps, ctx, 'EXECUTE', v.code); return refuse(v.code, v.detail ? { detail: v.detail } : {}); }
+      if (canonicalJson(v.context) !== canonicalJson(r.plan.context)) { await deniedAudit(deps, ctx, 'EXECUTE', 'CONTEXT_CHANGED'); return refuse('CONTEXT_CHANGED'); }
+    }
 
     // Drift check BEFORE any write: every remaining pre-image must still hold. An item whose outcome is unknown (a previous attempt may have applied) is reconciled by the read, never re-sent blindly.
     const reconciled = new Set<number>();
