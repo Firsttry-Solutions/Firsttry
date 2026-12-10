@@ -4,7 +4,10 @@
  * stale policy (a new selection), forged and replayed requests, installation isolation, no pseudonym or nonce in any export, only the declared storage prefix written.
  * Label: LOCALLY_REACHABLE (simulated platform context; no hosted proof).
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+// The harness has no hosted chain, so the real anchor reads ANCHOR_UNVERIFIABLE. `anchorMode` 'REAL' uses it (limited-seal tests); 'VERIFIED' simulates a verified chain for the happy paths.
+const anchor = vi.hoisted(() => ({ mode: 'VERIFIED' as 'VERIFIED' | 'REAL' }));
+vi.mock('../../../src/infra/enterprise/chainAdapter', async (orig) => { const real: any = await orig(); return { ...real, readRunAnchor: async (...a: unknown[]) => (anchor.mode === 'VERIFIED' ? { state: 'ANCHOR_VERIFIED', reasons: [] } : real.readRunAnchor(...a)) }; });
 import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';
 import { customSpec } from '../../support/scale/index.mts';
 import { verifyAttestationExport, verifyAttestationLedger, sealMatchesPack } from '../../../src/domain/enterprise/attestation/ledger';
@@ -124,6 +127,33 @@ describe('G11 attestation ledger: seal, attest, export, verify', () => {
   it('installation isolation: a ledger in one installation is invisible in another, and an empty ledger exports as NOTHING_TO_EXPORT', async () => {
     const A = await setup(), B = await setup(); const ra = await A.collect(); await B.collect(); await A.seal(ra, 0);
     expect((await B.get()).data.total).toBe(0); expect(await B.a.call('ft_exportAttestationLedger_v1', {}, admin)).toMatchObject({ ok: false, code: 'NOTHING_TO_EXPORT' }); expect(await B.seal('job_doesnotexist', 0)).toMatchObject({ ok: false }); expect(policyKeys(B.a)).toEqual([]);
+  }, 300000);
+});
+describe('LIMITED seals: an unverified chain anchor permits a provisional seal, never an attestation or a verified claim; reject and read stay possible', () => {
+  it('real (unverifiable) anchor: seal is LIMITED and flagged in response, ledger read, display and export; attest refused ANCHOR_NOT_VERIFIED; reject works; pack match is never a verified MATCH', async () => {
+    anchor.mode = 'REAL';
+    try {
+      const { a, collect, get, seal, decide } = await setup(); const run = await collect();
+      const s = await seal(run, 0);
+      expect(s, JSON.stringify(s).slice(0, 300)).toMatchObject({ ok: true, data: { status: 'APPLIED', limited: true, seal: { runAnchorState: 'ANCHOR_UNVERIFIABLE', anchorAssurance: 'LIMITED' } } });
+      expect(s.data.limitedNote).toMatch(/LIMITED[\s\S]*cannot be attested/);
+      const g = (await get()).data; expect(g.seals[0]).toMatchObject({ state: 'OPEN', anchorAssurance: 'LIMITED', decisionAssurance: null });
+      expect(JSON.stringify(g.display)).toMatch(/Open, LIMITED[\s\S]*not a verified-provenance claim/);
+      const w = policyKeys(a).length;
+      expect(await decide(1, 'ATTEST', 1)).toMatchObject({ ok: false, code: 'ANCHOR_NOT_VERIFIED' }); expect(policyKeys(a).length).toBe(w);
+      const exOpen = (await a.call('ft_exportAttestationLedger_v1', {}, admin)).data; expect(exOpen.document.seals[0]).toMatchObject({ anchorAssurance: 'LIMITED' }); expect(exOpen.text).toMatch(/LIMITED/);
+      expect(sealMatchesPack(exOpen.document, run, exOpen.document.seals[0].runContentHash)).toBe('MATCH_LIMITED');
+      const r = await decide(1, 'REJECT', 1); expect(r, JSON.stringify(r).slice(0, 300)).toMatchObject({ ok: true, data: { status: 'APPLIED', decision: { action: 'REJECT', runAnchorState: 'ANCHOR_UNVERIFIABLE', anchorAssurance: 'LIMITED' } } });
+      expect((await get()).data.seals[0]).toMatchObject({ state: 'REJECTED' });
+      const ex = (await a.call('ft_exportAttestationLedger_v1', {}, admin)).data; expect(verifyAttestationExport(JSON.parse(ex.text))).toEqual({ ok: true, reasons: [] });
+      expect(sealMatchesPack(ex.document, run, ex.document.seals[0].runContentHash)).toBe('MATCH_LIMITED');   // rejected and limited is never a verified match
+    } finally { anchor.mode = 'VERIFIED'; }
+  }, 300000);
+  it('verified anchor: seal is not limited, attest works, the verified attestation matches the pack as MATCH', async () => {
+    const { a, collect, seal, decide } = await setup(); const run = await collect();
+    expect(await seal(run, 0)).toMatchObject({ ok: true, data: { limited: false, limitedNote: null, seal: { anchorAssurance: 'VERIFIED' } } });
+    expect(await decide(1, 'ATTEST', 1)).toMatchObject({ ok: true, data: { decision: { anchorAssurance: 'VERIFIED' } } });
+    const ex = (await a.call('ft_exportAttestationLedger_v1', {}, admin)).data; expect(sealMatchesPack(ex.document, run, ex.document.seals[0].runContentHash)).toBe('MATCH');
   }, 300000);
 });
 async function collect2(s: Awaited<ReturnType<typeof setup>>) { return s.collect(); }

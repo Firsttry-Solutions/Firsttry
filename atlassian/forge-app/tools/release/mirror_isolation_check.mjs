@@ -11,6 +11,9 @@
  *      and scripts under tools/ and scripts/ except the explicitly allowlisted retired/guard scripts);
  *   2. the frozen-notice file inside the mirror is missing or no longer states that the tree is frozen and not to be built or deployed;
  *   3. the mirror's gadget-resolver.ts no longer has the pinned digest (the evidence was edited; an owner decision is required).
+ *   4. the mirror's AUTHORITATIVE_SOURCE.md (historical text that told operators to forge deploy from the mirror) lost its
+ *      "SUPERSEDED - DO NOT DEPLOY" banner, or the original text below the banner is no longer byte-identical to the pinned original;
+ *      or the sibling SUPERSEDED_DEPLOYMENT_INSTRUCTIONS.md is missing.
  * Mentions in documentation, audit evidence and the publication-exclusion inventories are not build paths and are not scanned.
  *
  * Usage (from anywhere): node tools/release/mirror_isolation_check.mjs [--repo <git root>] [--json]
@@ -27,6 +30,11 @@ export const NOTICE_FILE = `${MIRROR_DIR}/FROZEN_HISTORICAL_NOTICE.md`;
 export const FROZEN_FILE = `${MIRROR_DIR}/src/gadget-resolver.ts`;
 /** sha256 of the frozen mirror file as preserved (contains the two array-replacer sites, lines 287 and 443). Changing it is an owner decision. */
 export const FROZEN_SHA256 = '48bd81a7d4bc358764c73fce39e149ee5162f26ce18076badd29e6d173185399';
+export const AUTH_FILE = `${MIRROR_DIR}/AUTHORITATIVE_SOURCE.md`;
+export const SUPERSEDED_SIBLING = `${MIRROR_DIR}/SUPERSEDED_DEPLOYMENT_INSTRUCTIONS.md`;
+export const BANNER_END = '<!-- END SUPERSEDED BANNER -->\n\n---\n\n';
+/** sha256 of the ORIGINAL AUTHORITATIVE_SOURCE.md text (the part below the banner), preserved verbatim. */
+export const AUTH_ORIGINAL_SHA256 = 'c6f6f95d44c6ee4fb4bb48705fffcdcffe2390fac70ca132a821fd6a86383b99';
 export const NOTICE_REQUIRED = [/frozen/i, /historical/i, /not to be built|must not be built|NOT to be built/i, /deployed/i, /R77-CONV-11/];
 
 /** Files that mention the mirror on purpose and are not build/deploy paths. Each needs a reason; a stale entry (no longer mentions the mirror) fails the check. */
@@ -92,6 +100,22 @@ export function checkMirrorIsolation(root) {
   } else {
     const got = sha256(readFileSync(frozenAbs));
     if (got !== FROZEN_SHA256) violations.push({ rule: 'frozen-file-modified', file: FROZEN_FILE, detail: `sha256 ${got} != pinned ${FROZEN_SHA256}: the mirror is preserved unchanged as historical evidence; changing it needs an owner decision and a pin update` });
+  }
+  const authAbs = join(root, AUTH_FILE);
+  if (!existsSync(authAbs)) {
+    violations.push({ rule: 'superseded-banner-missing', file: AUTH_FILE, detail: 'preserved historical file is missing' });
+  } else {
+    const txt = readFileSync(authAbs, 'utf8');
+    const i = txt.indexOf(BANNER_END);
+    const head = i >= 0 ? txt.slice(0, i) : '';
+    if (i < 0 || !txt.startsWith('<!-- BEGIN SUPERSEDED BANNER') || !/SUPERSEDED - DO NOT DEPLOY/.test(head) || !/prohibited/i.test(head)) {
+      violations.push({ rule: 'superseded-banner-missing', file: AUTH_FILE, detail: 'must start with the delimited "SUPERSEDED - DO NOT DEPLOY" banner stating the mirror is prohibited as a deployment source' });
+    } else if (sha256(Buffer.from(txt.slice(i + BANNER_END.length), 'utf8')) !== AUTH_ORIGINAL_SHA256) {
+      violations.push({ rule: 'superseded-original-modified', file: AUTH_FILE, detail: 'the original text below the banner is not byte-identical to the pinned original; the historical text must be preserved' });
+    }
+  }
+  if (!existsSync(join(root, SUPERSEDED_SIBLING))) {
+    violations.push({ rule: 'superseded-sibling-missing', file: SUPERSEDED_SIBLING, detail: 'the sibling file listing superseded deployment instructions and the deployment-history evidence is missing' });
   }
   return { ok: violations.length === 0, violations, scanned, allowlisted: [...allowHit] };
 }

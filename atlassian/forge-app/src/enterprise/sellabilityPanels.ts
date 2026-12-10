@@ -159,6 +159,7 @@ ${state.restore.reason ? `- Reason: ${state.restore.reason}` : ""}
     panels.push(`
 ## Verification Status
 - Last Window Verify: ${state.verify.lastWindowStatus || "Not run"}
+- Verification Evidence: ${state.verify.lastWindowEvidence ? `${state.verify.lastWindowEvidence.evidenceClass} (guarantee ${state.verify.lastWindowEvidence.guarantee || "n/a"}, coverage ${state.verify.lastWindowEvidence.coverage || "n/a"}, chain complete ${state.verify.lastWindowEvidence.chainComplete === null ? "unknown" : state.verify.lastWindowEvidence.chainComplete ? "yes" : "no"})` : "Not recorded"}
 - Last Window Time: ${state.verify.lastWindowVerifyAtUtc || "Never"}
 - Last Full Verify: ${state.verify.lastFullVerifyAtUtc || "Never"}
     `);
@@ -186,7 +187,9 @@ ${recentEvents.map((e) => `- ${e.observedAtUtc.slice(0, 10)}: ${e.type}`).join("
   if (state.certPrecheck) {
     panels.push(`
 ## Certification Precheck
-- Allowed: ${state.certPrecheck.allowed ? "✅ Yes" : `❌ No - ${state.certPrecheck.blockedReason}`}
+- Allowed (full strength): ${state.certPrecheck.allowed ? "✅ Yes" : `❌ No - ${state.certPrecheck.blockedReason}`}
+${state.certPrecheck.tier ? `- Tier: ${state.certPrecheck.tier}` : ""}
+${(state.certPrecheck.disclosures || []).map((d) => `- Disclosure: ${d}`).join("\n")}
     `);
   }
 

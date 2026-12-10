@@ -28,6 +28,7 @@ export const ATTESTATION_LIMITS: readonly string[] = Object.freeze([
   'Separation of duties is checked on per-seal commitments of the acting pseudonym: it shows the two entries came from different pseudonyms, not that they are different people in the real world (one person with two accounts is not detected).',
   'The run content hash binds the attestation to the stored dataset content the format 5 evidence pack carries for that run. The attestation does not extend the pack and is not a file in it; the raw evidence behind the run expires under the retention policy (90 days by default), the ledger entry does not.',
   'The chain anchor state is the state when the entry was written; it is not re-verified by the export.',
+  'A seal written while the chain anchor was not ANCHOR_VERIFIED (unverifiable, expired or not recorded) is LIMITED: it records a provisional review only. It can be read and REJECTED, but it cannot be attested, and it is never described as verified or provenance-checked. A tampered anchor refuses sealing.',
   'Persisting a person-derived pseudonym is switched off until the identity approval is given: with it off, nothing can be sealed or attested.',
 ]);
 
@@ -71,7 +72,10 @@ export function validateAttestationEntry(v: unknown): AttestationEntry | null {
 }
 
 export type SealState = 'OPEN' | 'ATTESTED' | 'REJECTED';
-export interface SealView { readonly sealSeq: number; readonly runId: string; readonly runContentHash: string; readonly policy: PolicyBinding; readonly sealedAtUtc: string; readonly runAnchorStateAtSeal: AnchorState; readonly state: SealState; readonly decisionSeq: number | null; readonly decidedAtUtc: string | null; readonly separation: 'DIFFERENT_COMMITMENTS' | 'NOT_DECIDED' }
+/** VERIFIED only when the chain anchor was ANCHOR_VERIFIED; every other state is LIMITED. Derived from the hashed anchor state, never stored separately, so it cannot be forged or drift. */
+export type AnchorAssurance = 'VERIFIED' | 'LIMITED';
+export const anchorAssuranceOf = (a: AnchorState): AnchorAssurance => (a === 'ANCHOR_VERIFIED' ? 'VERIFIED' : 'LIMITED');
+export interface SealView { readonly sealSeq: number; readonly runId: string; readonly runContentHash: string; readonly policy: PolicyBinding; readonly sealedAtUtc: string; readonly runAnchorStateAtSeal: AnchorState; readonly anchorAssurance: AnchorAssurance; readonly decisionAnchorState: AnchorState | null; readonly decisionAssurance: AnchorAssurance | null; readonly state: SealState; readonly decisionSeq: number | null; readonly decidedAtUtc: string | null; readonly separation: 'DIFFERENT_COMMITMENTS' | 'NOT_DECIDED' }
 export interface LedgerVerdict { readonly ok: boolean; readonly reasons: readonly string[]; readonly headSeq: number; readonly headHash: string | null; readonly seals: readonly SealView[] }
 
 /** Whole-ledger verification: contiguous sequence, hash links, binding fields copied exactly from the seal, one decision per seal, different commitments, non-decreasing time. Total over hostile input. */
@@ -102,7 +106,7 @@ export function verifyAttestationLedger(input: unknown): LedgerVerdict {
     }
     prev = e;
   }
-  const views: SealView[] = [...seals.values()].map(({ e, decision }) => ({ sealSeq: e.seq, runId: e.runId, runContentHash: e.runContentHash, policy: e.policy, sealedAtUtc: e.atUtc, runAnchorStateAtSeal: e.runAnchorState, state: decision === null ? 'OPEN' : decision.action === 'ATTEST' ? 'ATTESTED' : 'REJECTED', decisionSeq: decision ? decision.seq : null, decidedAtUtc: decision ? decision.atUtc : null, separation: decision ? 'DIFFERENT_COMMITMENTS' : 'NOT_DECIDED' }));
+  const views: SealView[] = [...seals.values()].map(({ e, decision }) => ({ sealSeq: e.seq, runId: e.runId, runContentHash: e.runContentHash, policy: e.policy, sealedAtUtc: e.atUtc, runAnchorStateAtSeal: e.runAnchorState, anchorAssurance: anchorAssuranceOf(e.runAnchorState), decisionAnchorState: decision ? decision.runAnchorState : null, decisionAssurance: decision ? anchorAssuranceOf(decision.runAnchorState) : null, state: decision === null ? 'OPEN' : decision.action === 'ATTEST' ? 'ATTESTED' : 'REJECTED', decisionSeq: decision ? decision.seq : null, decidedAtUtc: decision ? decision.atUtc : null, separation: decision ? 'DIFFERENT_COMMITMENTS' : 'NOT_DECIDED' }));
   return { ok: reasons.size === 0, reasons: [...reasons].sort(), headSeq: es.length, headHash: es.length ? es[es.length - 1].contentHash : null, seals: views };
 }
 
@@ -113,6 +117,7 @@ export function planSeal(entries: readonly AttestationEntry[], actorRef: string 
   if (actorRef === null) return { ok: false, code: 'NO_PERSON_ACTOR' };
   if (entries.length >= MAX_ATTESTATIONS) return { ok: false, code: 'HISTORY_LIMIT' };
   const v = verifyAttestationLedger(entries); if (!v.ok) return { ok: false, code: 'LEDGER_INVALID' };
+  if (binding.runAnchorState === 'ANCHOR_TAMPERED') return { ok: false, code: 'ANCHOR_TAMPERED' };   // investigate, do not seal
   if (v.seals.some((s) => s.state === 'OPEN' && s.runId === binding.runId && s.policy.policyContentHash === binding.policy.policyContentHash)) return { ok: false, code: 'SEAL_ALREADY_OPEN' };
   const seq = entries.length + 1;
   return { ok: true, entry: createAttestationEntry({ seq, action: 'SEAL', sealSeq: seq, ...binding, actorCommitment: commitmentOf(seq, actorRef, nonce), atUtc, nonce }, entries.length ? entries[entries.length - 1] : null) };
@@ -130,6 +135,8 @@ export function planDecision(entries: readonly AttestationEntry[], actorRef: str
   // the decision binds to what the SEAL bound; the CURRENT run and policy must still be those, else the seal is stale and nothing is decided on it
   if (now.runContentHash !== seal.runContentHash || now.runId !== seal.runId) return { ok: false, code: 'RUN_CHANGED_SINCE_SEAL' };
   if (now.policy.policyContentHash !== seal.policy.policyContentHash || now.policy.policyId !== seal.policy.policyId || now.policy.policyVersion !== seal.policy.policyVersion) return { ok: false, code: 'POLICY_CHANGED_SINCE_SEAL' };
+  // an attestation claims a review of verified provenance: it needs the chain anchor verified NOW. Rejection never does (a person can always reject and investigate).
+  if (outcome === 'ATTEST' && now.runAnchorState !== 'ANCHOR_VERIFIED') return { ok: false, code: 'ANCHOR_NOT_VERIFIED' };
   const seq = entries.length + 1;
   return { ok: true, entry: createAttestationEntry({ seq, action: outcome, sealSeq, runId: seal.runId, runContentHash: seal.runContentHash, policy: seal.policy, runAnchorState: now.runAnchorState, actorCommitment: mine, atUtc, nonce: null }, entries[entries.length - 1]) };
 }
@@ -181,8 +188,11 @@ export function verifyAttestationExport(doc: unknown): { ok: boolean; reasons: s
   if (JSON.stringify(d.seals) !== JSON.stringify(v.seals)) reasons.add('SEAL_SUMMARY_MISMATCH');
   return { ok: reasons.size === 0, reasons: [...reasons].sort() };
 }
-/** Compares the seals of an export with the format 5 pack of a run: true only when the pack's run content hash equals an attested seal's. */
-export const sealMatchesPack = (doc: AttestationExport, runId: string, packRunContentHash: string): 'MATCH' | 'MISMATCH' | 'NO_SEAL_FOR_RUN' => {
+/** Compares the seals of an export with the format 5 pack of a run: 'MATCH' only when an ATTESTED seal with a VERIFIED anchor at decision carries the pack's run content hash; a matching seal that is open, rejected or LIMITED is 'MATCH_LIMITED' (never a verified match). */
+export const sealMatchesPack = (doc: AttestationExport, runId: string, packRunContentHash: string): 'MATCH' | 'MATCH_LIMITED' | 'MISMATCH' | 'NO_SEAL_FOR_RUN' => {
   const ss = doc.seals.filter((s) => s.runId === runId);
-  return ss.length === 0 ? 'NO_SEAL_FOR_RUN' : ss.some((s) => s.runContentHash === packRunContentHash) ? 'MATCH' : 'MISMATCH';
+  if (ss.length === 0) return 'NO_SEAL_FOR_RUN';
+  const same = ss.filter((s) => s.runContentHash === packRunContentHash);
+  if (same.length === 0) return 'MISMATCH';
+  return same.some((s) => s.state === 'ATTESTED' && s.decisionAssurance === 'VERIFIED') ? 'MATCH' : 'MATCH_LIMITED';
 };
