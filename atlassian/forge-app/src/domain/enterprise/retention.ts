@@ -29,6 +29,7 @@ const DAY_MS = 86_400_000;
 
 // ---- policy data -------------------------------------------------------------------------------------------------------------------------------------
 
+import { evidenceRawDays } from './evidenceTtl';
 export const RETENTION_CLASSES = ['LICENCE_CACHE', 'RAW_EVIDENCE_CHUNKS', 'MANIFESTS', 'GOVERNANCE_RECORDS', 'AUDIT_EVENTS', 'ACTOR_REFERENCES', 'WORKING_STATE', 'CONTROL_DATA', 'ERASURE_CONTROL'] as const;
 export type RetentionClassId = typeof RETENTION_CLASSES[number];
 
@@ -87,7 +88,7 @@ export const RETENTION_CLASS_OF_FAMILY: Readonly<Record<KeyFamilyId, RetentionCl
 export interface RetentionWindows { readonly rawDays: number; readonly manifestDays: number }
 
 export function resolveRetentionPolicy(auditDays: number = MAX_KVS_TTL_DAYS): Validation<RetentionWindows> {
-  const raw = RETENTION_POLICY.RAW_EVIDENCE_CHUNKS.defaultDays as number;
+  const raw = evidenceRawDays();   // R77: the enforced raw-evidence window (default 90)
   if (typeof auditDays !== 'number' || !Number.isInteger(auditDays)) return fail('AUDIT_DAYS_INVALID');
   if (auditDays > MAX_KVS_TTL_DAYS) return fail('AUDIT_DAYS_EXCEEDS_KVS_TTL');
   if (auditDays < raw) return fail('AUDIT_DAYS_BELOW_RAW_RETENTION');

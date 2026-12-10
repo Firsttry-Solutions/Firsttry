@@ -9,6 +9,7 @@
  *                              (which wraps classifyFindings). Legacy, truncated, partial or missing evidence is never classified as resolved.
  *   nextItemIds                resumable enumeration of review item ids across all campaigns (bounded, opaque cursor).
  */
+import { evidenceRawDays } from '../../domain/enterprise/evidenceTtl';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { parseActorRef, type ActorRef } from '../../domain/enterprise/actorRef';
@@ -225,7 +226,7 @@ export interface OutcomeEvidenceOptions { readonly kv: KvStore; readonly clock: 
 
 const snapshotAgeExpired = (key: string, nowMs: number): boolean => {
   const m = SNAPSHOT_KEY.exec(key);
-  return !m || nowMs - Number(m[1]) >= RETENTION_POLICY.RAW_EVIDENCE_CHUNKS.defaultDays * DAY_MS;
+  return !m || nowMs - Number(m[1]) >= evidenceRawDays() * DAY_MS;
 };
 const obj = (v: unknown): Record<string, any> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : null);
 
@@ -259,7 +260,7 @@ async function loadSnapshot(o: OutcomeEvidenceOptions, id: string, now: number):
   const m = await materializeShardedSnapshot(o.kv, id);
   if (m.status !== 'OK') return null;
   const ms = Date.parse(m.probe.run.createdAtUtc);
-  if (!Number.isFinite(ms) || now - ms >= RETENTION_POLICY.RAW_EVIDENCE_CHUNKS.defaultDays * DAY_MS) return null;
+  if (!Number.isFinite(ms) || now - ms >= evidenceRawDays() * DAY_MS) return null;
   return { payload: m.snapshot, ms, context: m.probe.run.collectionContext as CollectionContext, entry: null, sharded: true };
 }
 

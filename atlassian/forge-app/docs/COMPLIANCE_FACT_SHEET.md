@@ -87,7 +87,7 @@ These modules raise errors rather than retrying or falling back. This table does
 
 ## 9. Earlier phases
 
-The statements about P1 retention (90 days) and "unchanged" earlier phases that appeared in earlier versions of this document are removed: no 90-day retention exists in the app.
+The statements about P1 retention (90 days) and "unchanged" earlier phases that appeared in earlier versions of this document are removed: this was too strong: raw evidence IS written with a Forge KVS time-to-live (default 90 days, configurable to 180 or 365; see docs/enterprise/RETENTION_MODEL_R77.md), and the application shows the COMPUTED effective retention, which can be shorter than the configured one.
 
 ---
 

@@ -1,6 +1,6 @@
 # FirstTry Administrator Guide
 
-Verified against the code in this tree on 2026-11-29. No live-Jira run of this build is recorded. Earlier versions described automatic 5-minute snapshots, drift ledgers, 30/90/365-day retention, a Settings > Data Cleanup screen and a compliance score; the app has none of these.
+Verified against the code in this tree on 2026-11-29. No live-Jira run of this build is recorded. Earlier versions described automatic 5-minute snapshots, drift ledgers, a Settings > Data Cleanup screen and a compliance score; the app has none of these. Retention is one administrator setting for raw evidence (90 default, 180 or 365 days), with the effective value computed and shown in the app: docs/enterprise/RETENTION_MODEL_R77.md.
 
 ## Overview
 

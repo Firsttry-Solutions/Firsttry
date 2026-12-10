@@ -141,6 +141,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_identityConsentSet_v1: 'FREE_FLOOR',
   ft_manageSigningKey_v1: 'FREE_FLOOR',   // R77 B17: revoking or rotating a compromised staging key must work in every licence state
   ft_getSigningKeys_v1: 'FREE_FLOOR',   // R76H: the fingerprint of the key that signs delivered evidence is readable in every licence state (public data only, read only)
+  ft_evidenceRetention_v1: 'FREE_FLOOR',   // R77: viewing and REDUCING the raw-evidence retention is a privacy-preserving act in every licence state; an increase is refused inside the handler without an entitlement
   ft_auditRetention_v1: 'FREE_FLOOR',   // R76 AUDIT3: viewing and REDUCING the audit retention is a privacy-preserving act in every licence state; an increase is refused inside the handler without an entitlement
   // verification-policy
   ft_getVerificationPolicy_v1: 'EVIDENCE_ACCESS',
