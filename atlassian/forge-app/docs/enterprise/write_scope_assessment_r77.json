@@ -1,0 +1,1103 @@
+{
+  "schema": "firsttry.write_scope_assessment/1",
+  "round": "R77",
+  "generatedBy": "hand-authored data plus the allowlist registry src/domain/enterprise/writes/jiraWriteAllowlist.ts; checked by tests/domain/enterprise/writes/jiraWriteAllowlist.r77.test.ts",
+  "status": "ASSESSMENT_ONLY_NOT_ACTIVATED",
+  "activation": false,
+  "shippedManifestChanged": false,
+  "verification": {
+    "jiraOpenApiSpecVersion": "1001.0.0-SNAPSHOT-851d4e59a0fc30bcc1981527cc7e310d79ba5c65",
+    "specUrl": "https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json",
+    "specReadOn": "2026-12-10",
+    "scopeStateInSpec": "Beta (granular)",
+    "forgeScopeTablePage": "https://developer.atlassian.com/platform/forge/manifest-reference/scopes-product-jira/",
+    "forgeAcceptsGranularWithoutClassic": "UNVERIFIED (needs forge lint and a staging deploy)",
+    "asUserWorksWithGranular": "UNVERIFIED (needs hosted staging proof)",
+    "exactConsentScreenText": "UNVERIFIED",
+    "marketplaceReviewForScopeChange": "UNVERIFIED (no documented requirement found)"
+  },
+  "classicOperationCounts": {
+    "manage:jira-configuration": 236,
+    "manage:jira-project": 50,
+    "write:jira-work": 75
+  },
+  "scopeCoverage": {
+    "write:field:jira": {
+      "operationCount": 9,
+      "operations": [
+        "POST /field",
+        "POST /field/{fieldId}/context",
+        "POST /field/{fieldId}/context/{contextId}/issuetype/remove",
+        "POST /field/{fieldId}/context/{contextId}/project/remove",
+        "POST /field/{id}/restore",
+        "PUT /field/{fieldId}",
+        "PUT /field/{fieldId}/context/{contextId}",
+        "PUT /field/{fieldId}/context/{contextId}/issuetype",
+        "PUT /field/{fieldId}/context/{contextId}/project"
+      ]
+    },
+    "delete:field:jira": {
+      "operationCount": 3,
+      "operations": [
+        "DELETE /field/{fieldId}/context/{contextId}",
+        "DELETE /field/{id}",
+        "POST /field/{id}/trash"
+      ]
+    },
+    "write:permission:jira": {
+      "operationCount": 1,
+      "operations": [
+        "POST /permissionscheme/{schemeId}/permission"
+      ]
+    },
+    "delete:permission:jira": {
+      "operationCount": 1,
+      "operations": [
+        "DELETE /permissionscheme/{schemeId}/permission/{permissionId}"
+      ]
+    },
+    "write:project-role:jira": {
+      "operationCount": 7,
+      "operations": [
+        "DELETE /role/{id}/actors",
+        "POST /project/{projectIdOrKey}/role/{id}",
+        "POST /role",
+        "POST /role/{id}",
+        "POST /role/{id}/actors",
+        "PUT /project/{projectIdOrKey}/role/{id}",
+        "PUT /role/{id}"
+      ]
+    },
+    "delete:project-role:jira": {
+      "operationCount": 2,
+      "operations": [
+        "DELETE /project/{projectIdOrKey}/role/{id}",
+        "DELETE /role/{id}"
+      ]
+    },
+    "write:screen:jira": {
+      "operationCount": 4,
+      "operations": [
+        "POST /screens",
+        "POST /screens/addToDefault/{fieldId}",
+        "POST /screens/{screenId}/tabs/{tabId}/move/{pos}",
+        "PUT /screens/{screenId}"
+      ]
+    },
+    "write:workflow-scheme:jira": {
+      "operationCount": 16,
+      "operations": [
+        "DELETE /workflowscheme/{id}/default",
+        "POST /workflowscheme",
+        "POST /workflowscheme/project/switch",
+        "POST /workflowscheme/update",
+        "POST /workflowscheme/update/mappings",
+        "POST /workflowscheme/{id}/createdraft",
+        "POST /workflowscheme/{id}/draft/publish",
+        "PUT /workflowscheme/project",
+        "PUT /workflowscheme/{id}",
+        "PUT /workflowscheme/{id}/default",
+        "PUT /workflowscheme/{id}/draft",
+        "PUT /workflowscheme/{id}/draft/default",
+        "PUT /workflowscheme/{id}/draft/issuetype/{issueType}",
+        "PUT /workflowscheme/{id}/draft/workflow",
+        "PUT /workflowscheme/{id}/issuetype/{issueType}",
+        "PUT /workflowscheme/{id}/workflow"
+      ]
+    },
+    "write:workflow:jira": {
+      "operationCount": 9,
+      "operations": [
+        "DELETE /statuses",
+        "POST /statuses",
+        "POST /workflows/copy",
+        "POST /workflows/create",
+        "POST /workflows/create/validation",
+        "POST /workflows/update",
+        "POST /workflows/update/validation",
+        "PUT /statuses",
+        "PUT /workflow/rule/config"
+      ]
+    },
+    "write:filter:jira": {
+      "operationCount": 7,
+      "operations": [
+        "DELETE /filter/{id}/favourite",
+        "DELETE /filter/{id}/permission/{permissionId}",
+        "POST /filter",
+        "POST /filter/{id}/permission",
+        "PUT /filter/{id}",
+        "PUT /filter/{id}/favourite",
+        "PUT /filter/{id}/owner"
+      ]
+    },
+    "delete:filter:jira": {
+      "operationCount": 1,
+      "operations": [
+        "DELETE /filter/{id}"
+      ]
+    },
+    "write:dashboard:jira": {
+      "operationCount": 7,
+      "operations": [
+        "DELETE /dashboard/{dashboardId}/gadget/{gadgetId}",
+        "POST /dashboard",
+        "POST /dashboard/{dashboardId}/gadget",
+        "POST /dashboard/{id}/copy",
+        "PUT /dashboard/bulk/edit",
+        "PUT /dashboard/{dashboardId}/gadget/{gadgetId}",
+        "PUT /dashboard/{id}"
+      ]
+    },
+    "delete:dashboard:jira": {
+      "operationCount": 1,
+      "operations": [
+        "DELETE /dashboard/{id}"
+      ]
+    },
+    "write:group:jira": {
+      "operationCount": 3,
+      "operations": [
+        "DELETE /group/user",
+        "POST /group",
+        "POST /group/user"
+      ]
+    },
+    "delete:group:jira": {
+      "operationCount": 1,
+      "operations": [
+        "DELETE /group"
+      ]
+    },
+    "write:issue:jira": {
+      "operationCount": 24,
+      "operations": [
+        "DELETE /issue/{issueIdOrKey}/remotelink",
+        "DELETE /issue/{issueIdOrKey}/remotelink/{linkId}",
+        "DELETE /version/{versionId}/relatedwork/{relatedWorkId}",
+        "POST /agents/bulk/invoke/batch",
+        "POST /agents/bulk/invoke/uniform",
+        "POST /bulk/issues/delete",
+        "POST /bulk/issues/fields",
+        "POST /bulk/issues/move",
+        "POST /bulk/issues/transition",
+        "POST /bulk/issues/unwatch",
+        "POST /bulk/issues/watch",
+        "POST /issue",
+        "POST /issue/archive",
+        "POST /issue/bulk",
+        "POST /issue/{issueIdOrKey}/remotelink",
+        "POST /issue/{issueIdOrKey}/transitions",
+        "POST /issueLink",
+        "POST /version/{id}/relatedwork",
+        "PUT /issue/archive",
+        "PUT /issue/unarchive",
+        "PUT /issue/{issueIdOrKey}",
+        "PUT /issue/{issueIdOrKey}/assignee",
+        "PUT /issue/{issueIdOrKey}/remotelink/{linkId}",
+        "PUT /version/{id}/relatedwork"
+      ]
+    },
+    "write:comment:jira": {
+      "operationCount": 6,
+      "operations": [
+        "POST /issue",
+        "POST /issue/bulk",
+        "POST /issue/{issueIdOrKey}/comment",
+        "POST /issueLink",
+        "PUT /issue/{issueIdOrKey}/comment/{id}",
+        "PUT /issue/{issueIdOrKey}/worklog/{id}"
+      ]
+    },
+    "write:comment.property:jira": {
+      "operationCount": 3,
+      "operations": [
+        "POST /issue",
+        "POST /issue/bulk",
+        "PUT /comment/{commentId}/properties/{propertyKey}"
+      ]
+    },
+    "write:attachment:jira": {
+      "operationCount": 3,
+      "operations": [
+        "POST /issue",
+        "POST /issue/bulk",
+        "POST /issue/{issueIdOrKey}/attachments"
+      ]
+    },
+    "write:issue.remote-link:jira": {
+      "operationCount": 2,
+      "operations": [
+        "POST /issue/{issueIdOrKey}/remotelink",
+        "PUT /issue/{issueIdOrKey}/remotelink/{linkId}"
+      ]
+    },
+    "write:permission-scheme:jira": {
+      "operationCount": 2,
+      "operations": [
+        "POST /permissionscheme",
+        "PUT /permissionscheme/{schemeId}"
+      ]
+    }
+  },
+  "capabilities": {
+    "C1": {
+      "name": "Corrective task, remote link, label",
+      "risk": "LOW-MEDIUM",
+      "scopeBreadth": "MEDIUM",
+      "impact": "LOW-MEDIUM",
+      "enableOrder": 1,
+      "recommendation": "PURSUE_FIRST",
+      "variant": "variants/write-create-task/manifest.write-create-task.variant.yml",
+      "writeScopes": [
+        "write:issue:jira",
+        "write:comment:jira",
+        "write:comment.property:jira",
+        "write:attachment:jira",
+        "write:issue.remote-link:jira"
+      ],
+      "jiraPermission": "Create Issues / Browse / Link Issues in the target project (documented per operation)",
+      "actor": "asUser",
+      "reversible": "COMPENSATE_ONLY",
+      "allowedOperations": [
+        {
+          "id": "C1_CREATE_ISSUE",
+          "method": "POST",
+          "pathPattern": "^/rest/api/3/issue$",
+          "query": [],
+          "body": true,
+          "kind": "WRITE",
+          "scopes": [
+            "write:issue:jira",
+            "write:comment:jira",
+            "write:comment.property:jira",
+            "write:attachment:jira",
+            "read:issue:jira"
+          ]
+        }
+      ]
+    },
+    "C2": {
+      "name": "Restore a trashed custom field",
+      "risk": "MEDIUM",
+      "scopeBreadth": "MEDIUM",
+      "impact": "MEDIUM",
+      "enableOrder": 2,
+      "recommendation": "PURSUE_SECOND",
+      "variant": "variants/write-restore-field/manifest.write-restore-field.variant.yml",
+      "writeScopes": [
+        "write:field:jira"
+      ],
+      "jiraPermission": "Administer Jira",
+      "actor": "asUser",
+      "reversible": "NO_AUTOMATED_INVERSE_WITHOUT_C3_SCOPE",
+      "allowedOperations": [
+        {
+          "id": "C2_READ_FIELD_ACTIVE",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/search$",
+          "query": [
+            "id",
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:field-configuration:jira"
+          ]
+        },
+        {
+          "id": "C2_READ_FIELD_TRASHED",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/search/trashed$",
+          "query": [
+            "id",
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:field-configuration:jira",
+            "read:user:jira"
+          ]
+        },
+        {
+          "id": "C2_READ_FIELD_CONTEXTS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/context$",
+          "query": [
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:custom-field-contextual-configuration:jira"
+          ]
+        },
+        {
+          "id": "C2_READ_FIELD_PROJECTS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/association/project$",
+          "query": [
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:field-configuration:jira"
+          ]
+        },
+        {
+          "id": "C2_READ_FIELD_SCREENS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/screens$",
+          "query": [
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:screen:jira",
+            "read:screen-tab:jira",
+            "read:project:jira",
+            "read:avatar:jira",
+            "read:project-category:jira"
+          ]
+        },
+        {
+          "id": "C2_RESTORE_FIELD",
+          "method": "POST",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/restore$",
+          "query": [],
+          "body": false,
+          "kind": "WRITE",
+          "scopes": [
+            "write:field:jira"
+          ]
+        }
+      ]
+    },
+    "C3": {
+      "name": "Trash a custom field",
+      "risk": "HIGH",
+      "scopeBreadth": "HIGH (authorises permanent delete)",
+      "impact": "HIGH",
+      "enableOrder": 4,
+      "recommendation": "DEFER_DO_NOT_REQUEST_NOW",
+      "variant": "variants/write-trash-field/manifest.write-trash-field.variant.yml",
+      "writeScopes": [
+        "delete:field:jira"
+      ],
+      "jiraPermission": "Administer Jira",
+      "actor": "asUser",
+      "reversible": "RESTORE_WITHIN_JIRA_RETENTION_VIA_C2 (retention UNVERIFIED here)",
+      "allowedOperations": [
+        {
+          "id": "C3_READ_FIELD_ACTIVE",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/search$",
+          "query": [
+            "id",
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:field-configuration:jira"
+          ]
+        },
+        {
+          "id": "C3_READ_FIELD_TRASHED",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/search/trashed$",
+          "query": [
+            "id",
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:field-configuration:jira",
+            "read:user:jira"
+          ]
+        },
+        {
+          "id": "C3_READ_FIELD_CONTEXTS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/context$",
+          "query": [
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:custom-field-contextual-configuration:jira"
+          ]
+        },
+        {
+          "id": "C3_READ_FIELD_PROJECTS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/association/project$",
+          "query": [
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:field-configuration:jira"
+          ]
+        },
+        {
+          "id": "C3_READ_FIELD_SCREENS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/screens$",
+          "query": [
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:screen:jira",
+            "read:screen-tab:jira",
+            "read:project:jira",
+            "read:avatar:jira",
+            "read:project-category:jira"
+          ]
+        },
+        {
+          "id": "C3_TRASH_FIELD",
+          "method": "POST",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/trash$",
+          "query": [],
+          "body": false,
+          "kind": "WRITE",
+          "scopes": [
+            "delete:field:jira"
+          ]
+        }
+      ]
+    },
+    "C4": {
+      "name": "Group administration",
+      "risk": "HIGH",
+      "scopeBreadth": "MEDIUM",
+      "impact": "HIGH",
+      "enableOrder": null,
+      "recommendation": "HELD_DO_NOT_PURSUE",
+      "variant": null,
+      "writeScopes": [
+        "write:group:jira",
+        "delete:group:jira"
+      ],
+      "jiraPermission": "Site administration (site-admin group)",
+      "actor": "asUser (UNVERIFIED that Forge permits it: operations are marked INACCESSIBLE for Connect)",
+      "reversible": "NO (member pre-image would be person data)",
+      "allowedOperations": []
+    },
+    "C5": {
+      "name": "Permission scheme grant add/remove",
+      "risk": "CRITICAL",
+      "scopeBreadth": "LOW (one operation per scope)",
+      "impact": "CRITICAL",
+      "enableOrder": 3,
+      "recommendation": "CONDITIONAL_REMOVE_ONLY_AFTER_HOSTED_PROOF",
+      "variant": "variants/write-permission-scheme/manifest.write-permission-scheme.variant.yml",
+      "writeScopes": [
+        "write:permission:jira",
+        "delete:permission:jira"
+      ],
+      "jiraPermission": "Administer Jira",
+      "actor": "asUser",
+      "reversible": "GRANT_DESCRIPTOR_INVERSE_ONLY (person grants not covered)",
+      "allowedOperations": [
+        {
+          "id": "C5_READ_GRANTS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/permissionscheme/[0-9]{1,10}/permission$",
+          "query": [],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:application-role:jira",
+            "read:field:jira",
+            "read:group:jira",
+            "read:permission:jira",
+            "read:project-role:jira",
+            "read:user:jira"
+          ]
+        },
+        {
+          "id": "C5_ADD_GRANT",
+          "method": "POST",
+          "pathPattern": "^/rest/api/3/permissionscheme/[0-9]{1,10}/permission$",
+          "query": [],
+          "body": true,
+          "kind": "WRITE",
+          "scopes": [
+            "write:permission:jira",
+            "read:application-role:jira",
+            "read:field:jira",
+            "read:group:jira",
+            "read:permission:jira",
+            "read:project-role:jira",
+            "read:user:jira"
+          ]
+        },
+        {
+          "id": "C5_REMOVE_GRANT",
+          "method": "DELETE",
+          "pathPattern": "^/rest/api/3/permissionscheme/[0-9]{1,10}/permission/[0-9]{1,10}$",
+          "query": [],
+          "body": false,
+          "kind": "WRITE",
+          "scopes": [
+            "delete:permission:jira"
+          ]
+        }
+      ]
+    },
+    "C6": {
+      "name": "Project role group actor add/remove",
+      "risk": "HIGH",
+      "scopeBreadth": "HIGH (write scope authorises replace-all and global role changes)",
+      "impact": "HIGH",
+      "enableOrder": 5,
+      "recommendation": "DEFER",
+      "variant": "variants/write-project-role-actors/manifest.write-project-role-actors.variant.yml",
+      "writeScopes": [
+        "write:project-role:jira",
+        "delete:project-role:jira"
+      ],
+      "jiraPermission": "Administer Projects (project) or Administer Jira",
+      "actor": "asUser",
+      "reversible": "GROUP_ACTOR_INVERSE_ONLY (person actors not covered)",
+      "allowedOperations": [
+        {
+          "id": "C6_READ_ROLE",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/project/[A-Z][A-Z0-9_]{1,9}/role/[0-9]{1,10}$",
+          "query": [],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:user:jira",
+            "read:group:jira",
+            "read:project-role:jira",
+            "read:project:jira",
+            "read:avatar:jira",
+            "read:project-category:jira"
+          ]
+        },
+        {
+          "id": "C6_ADD_GROUP_ACTOR",
+          "method": "POST",
+          "pathPattern": "^/rest/api/3/project/[A-Z][A-Z0-9_]{1,9}/role/[0-9]{1,10}$",
+          "query": [],
+          "body": true,
+          "kind": "WRITE",
+          "scopes": [
+            "write:project-role:jira",
+            "read:user:jira",
+            "read:group:jira",
+            "read:project-role:jira",
+            "read:project:jira",
+            "read:avatar:jira",
+            "read:project-category:jira"
+          ]
+        },
+        {
+          "id": "C6_REMOVE_GROUP_ACTOR",
+          "method": "DELETE",
+          "pathPattern": "^/rest/api/3/project/[A-Z][A-Z0-9_]{1,9}/role/[0-9]{1,10}$",
+          "query": [
+            "groupId"
+          ],
+          "body": false,
+          "kind": "WRITE",
+          "scopes": [
+            "delete:project-role:jira"
+          ]
+        }
+      ]
+    },
+    "C7": {
+      "name": "Screen create / workflow scheme mapping",
+      "risk": "CRITICAL",
+      "scopeBreadth": "HIGH (write:workflow-scheme covers publish and full rewrite)",
+      "impact": "CRITICAL",
+      "enableOrder": null,
+      "recommendation": "DO_NOT_PURSUE",
+      "variant": "variants/write-workflow-screen/manifest.write-workflow-screen.variant.yml",
+      "writeScopes": [
+        "write:screen:jira",
+        "write:workflow-scheme:jira"
+      ],
+      "jiraPermission": "Administer Jira",
+      "actor": "asUser",
+      "reversible": "NO",
+      "allowedOperations": [
+        {
+          "id": "C7_READ_SCREENS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/screens$",
+          "query": [
+            "maxResults",
+            "startAt",
+            "queryString"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:project:jira",
+            "read:screen:jira",
+            "read:avatar:jira",
+            "read:project-category:jira"
+          ]
+        },
+        {
+          "id": "C7_CREATE_SCREEN",
+          "method": "POST",
+          "pathPattern": "^/rest/api/3/screens$",
+          "query": [],
+          "body": true,
+          "kind": "WRITE",
+          "scopes": [
+            "write:screen:jira",
+            "read:project:jira",
+            "read:screen:jira",
+            "read:avatar:jira",
+            "read:project-category:jira"
+          ]
+        },
+        {
+          "id": "C7_READ_WORKFLOW_SCHEME",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/workflowscheme/[0-9]{1,10}$",
+          "query": [],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:workflow-scheme:jira",
+            "read:workflow:jira",
+            "read:application-role:jira",
+            "read:avatar:jira",
+            "read:group:jira",
+            "read:issue-type:jira",
+            "read:project-category:jira",
+            "read:project:jira",
+            "read:user:jira"
+          ]
+        },
+        {
+          "id": "C7_MAP_WORKFLOW",
+          "method": "PUT",
+          "pathPattern": "^/rest/api/3/workflowscheme/[0-9]{1,10}/workflow$",
+          "query": [
+            "workflowName"
+          ],
+          "body": true,
+          "kind": "WRITE",
+          "scopes": [
+            "write:workflow-scheme:jira",
+            "read:workflow-scheme:jira",
+            "read:workflow:jira",
+            "read:application-role:jira",
+            "read:avatar:jira",
+            "read:group:jira",
+            "read:issue-type:jira",
+            "read:project-category:jira",
+            "read:project:jira",
+            "read:user:jira"
+          ]
+        }
+      ]
+    },
+    "C8": {
+      "name": "Filter / dashboard share removal",
+      "risk": "MEDIUM",
+      "scopeBreadth": "HIGH (owner change, widening, gadget edits)",
+      "impact": "MEDIUM",
+      "enableOrder": null,
+      "recommendation": "DO_NOT_PURSUE (documented owner-only permission makes the admin use case infeasible)",
+      "variant": "variants/write-filter-dashboard/manifest.write-filter-dashboard.variant.yml",
+      "writeScopes": [
+        "write:filter:jira",
+        "write:dashboard:jira"
+      ],
+      "jiraPermission": "Filter: the user must own the filter; Dashboard: the dashboard must be owned by the user (documented)",
+      "actor": "asUser",
+      "reversible": "SHARE_DESCRIPTOR_INVERSE_ONLY",
+      "allowedOperations": [
+        {
+          "id": "C8_READ_FILTER_SHARES",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/filter/[0-9]{1,10}/permission$",
+          "query": [],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:filter:jira",
+            "read:group:jira",
+            "read:project:jira",
+            "read:project-role:jira",
+            "read:user:jira",
+            "read:application-role:jira",
+            "read:avatar:jira",
+            "read:issue-type-hierarchy:jira",
+            "read:issue-type:jira",
+            "read:project-category:jira",
+            "read:project-version:jira",
+            "read:project.component:jira"
+          ]
+        },
+        {
+          "id": "C8_REMOVE_FILTER_SHARE",
+          "method": "DELETE",
+          "pathPattern": "^/rest/api/3/filter/[0-9]{1,10}/permission/[0-9]{1,10}$",
+          "query": [],
+          "body": false,
+          "kind": "WRITE",
+          "scopes": [
+            "write:filter:jira"
+          ]
+        },
+        {
+          "id": "C8_READ_DASHBOARD",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/dashboard/[0-9]{1,10}$",
+          "query": [],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:dashboard:jira",
+            "read:group:jira",
+            "read:project:jira",
+            "read:project-role:jira",
+            "read:user:jira",
+            "read:application-role:jira",
+            "read:avatar:jira",
+            "read:issue-type-hierarchy:jira",
+            "read:issue-type:jira",
+            "read:project-category:jira",
+            "read:project-version:jira",
+            "read:project.component:jira"
+          ]
+        },
+        {
+          "id": "C8_REPLACE_DASHBOARD_SHARES",
+          "method": "PUT",
+          "pathPattern": "^/rest/api/3/dashboard/[0-9]{1,10}$",
+          "query": [],
+          "body": true,
+          "kind": "WRITE",
+          "scopes": [
+            "write:dashboard:jira",
+            "read:dashboard:jira",
+            "read:group:jira",
+            "read:project:jira",
+            "read:project-role:jira",
+            "read:user:jira",
+            "read:application-role:jira",
+            "read:avatar:jira",
+            "read:issue-type-hierarchy:jira",
+            "read:issue-type:jira",
+            "read:project-category:jira",
+            "read:project-version:jira",
+            "read:project.component:jira"
+          ]
+        }
+      ]
+    },
+    "C9": {
+      "name": "Configuration restore (composition of C2, C5, C6 re-creation)",
+      "risk": "CRITICAL",
+      "scopeBreadth": "HIGH (union)",
+      "impact": "CRITICAL",
+      "enableOrder": null,
+      "recommendation": "DO_NOT_PURSUE_UNTIL_C2_C5_C6_PROVEN_AND_SNAPSHOT_STORE_EXISTS",
+      "variant": "variants/write-config-restore/manifest.write-config-restore.variant.yml",
+      "writeScopes": [
+        "write:field:jira",
+        "write:permission:jira",
+        "write:project-role:jira"
+      ],
+      "jiraPermission": "union",
+      "actor": "asUser",
+      "reversible": "NO (re-creation, not rollback)",
+      "allowedOperations": [
+        {
+          "id": "C9_READ_FIELD_ACTIVE",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/search$",
+          "query": [
+            "id",
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:field-configuration:jira"
+          ]
+        },
+        {
+          "id": "C9_READ_FIELD_TRASHED",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/search/trashed$",
+          "query": [
+            "id",
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:field-configuration:jira",
+            "read:user:jira"
+          ]
+        },
+        {
+          "id": "C9_READ_FIELD_CONTEXTS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/context$",
+          "query": [
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:custom-field-contextual-configuration:jira"
+          ]
+        },
+        {
+          "id": "C9_READ_FIELD_PROJECTS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/association/project$",
+          "query": [
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:field:jira",
+            "read:field-configuration:jira"
+          ]
+        },
+        {
+          "id": "C9_READ_FIELD_SCREENS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/screens$",
+          "query": [
+            "maxResults"
+          ],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:screen:jira",
+            "read:screen-tab:jira",
+            "read:project:jira",
+            "read:avatar:jira",
+            "read:project-category:jira"
+          ]
+        },
+        {
+          "id": "C9_RESTORE_FIELD",
+          "method": "POST",
+          "pathPattern": "^/rest/api/3/field/customfield_[0-9]{1,10}/restore$",
+          "query": [],
+          "body": false,
+          "kind": "WRITE",
+          "scopes": [
+            "write:field:jira"
+          ]
+        },
+        {
+          "id": "C9_READ_GRANTS",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/permissionscheme/[0-9]{1,10}/permission$",
+          "query": [],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:application-role:jira",
+            "read:field:jira",
+            "read:group:jira",
+            "read:permission:jira",
+            "read:project-role:jira",
+            "read:user:jira"
+          ]
+        },
+        {
+          "id": "C9_ADD_GRANT",
+          "method": "POST",
+          "pathPattern": "^/rest/api/3/permissionscheme/[0-9]{1,10}/permission$",
+          "query": [],
+          "body": true,
+          "kind": "WRITE",
+          "scopes": [
+            "write:permission:jira",
+            "read:application-role:jira",
+            "read:field:jira",
+            "read:group:jira",
+            "read:permission:jira",
+            "read:project-role:jira",
+            "read:user:jira"
+          ]
+        },
+        {
+          "id": "C9_READ_ROLE",
+          "method": "GET",
+          "pathPattern": "^/rest/api/3/project/[A-Z][A-Z0-9_]{1,9}/role/[0-9]{1,10}$",
+          "query": [],
+          "body": false,
+          "kind": "READ",
+          "scopes": [
+            "read:user:jira",
+            "read:group:jira",
+            "read:project-role:jira",
+            "read:project:jira",
+            "read:avatar:jira",
+            "read:project-category:jira"
+          ]
+        },
+        {
+          "id": "C9_ADD_GROUP_ACTOR",
+          "method": "POST",
+          "pathPattern": "^/rest/api/3/project/[A-Z][A-Z0-9_]{1,9}/role/[0-9]{1,10}$",
+          "query": [],
+          "body": true,
+          "kind": "WRITE",
+          "scopes": [
+            "write:project-role:jira",
+            "read:user:jira",
+            "read:group:jira",
+            "read:project-role:jira",
+            "read:project:jira",
+            "read:avatar:jira",
+            "read:project-category:jira"
+          ]
+        }
+      ]
+    }
+  },
+  "explicitlyRefused": [
+    {
+      "method": "DELETE",
+      "path": "/rest/api/3/field/customfield_10001",
+      "because": "permanent field deletion; delete:field:jira also authorises it (C3 authority risk)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/rest/api/3/field/customfield_10001/context/10000",
+      "because": "delete a field context; delete:field:jira"
+    },
+    {
+      "method": "PUT",
+      "path": "/rest/api/3/field/customfield_10001",
+      "because": "edit a field; write:field:jira"
+    },
+    {
+      "method": "POST",
+      "path": "/rest/api/3/field",
+      "because": "create a field; write:field:jira"
+    },
+    {
+      "method": "PUT",
+      "path": "/rest/api/3/project/ABC/role/10002",
+      "because": "REPLACES all actors of a role, including persons; write:project-role:jira"
+    },
+    {
+      "method": "POST",
+      "path": "/rest/api/3/role/10002/actors",
+      "because": "default role actors; write:project-role:jira"
+    },
+    {
+      "method": "DELETE",
+      "path": "/rest/api/3/role/10002",
+      "because": "delete a global project role; delete:project-role:jira"
+    },
+    {
+      "method": "PUT",
+      "path": "/rest/api/3/permissionscheme/10000",
+      "because": "rewrite a whole scheme; write:permission-scheme:jira (not requested)"
+    },
+    {
+      "method": "POST",
+      "path": "/rest/api/3/workflowscheme/10000/draft/publish",
+      "because": "publish a workflow scheme draft; write:workflow-scheme:jira"
+    },
+    {
+      "method": "PUT",
+      "path": "/rest/api/3/workflowscheme/10000",
+      "because": "rewrite a whole workflow scheme; write:workflow-scheme:jira"
+    },
+    {
+      "method": "PUT",
+      "path": "/rest/api/3/screens/10000",
+      "because": "edit an existing screen; write:screen:jira"
+    },
+    {
+      "method": "PUT",
+      "path": "/rest/api/3/filter/10000/owner",
+      "because": "filter owner change (person data); write:filter:jira"
+    },
+    {
+      "method": "POST",
+      "path": "/rest/api/3/filter/10000/permission",
+      "because": "widening a share; write:filter:jira"
+    },
+    {
+      "method": "DELETE",
+      "path": "/rest/api/3/filter/10000",
+      "because": "delete a filter; delete:filter:jira / write:jira-work"
+    },
+    {
+      "method": "DELETE",
+      "path": "/rest/api/3/dashboard/10000",
+      "because": "delete a dashboard; delete:dashboard:jira"
+    },
+    {
+      "method": "POST",
+      "path": "/rest/api/3/group/user",
+      "because": "C4 HELD: group membership (person data)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/rest/api/3/group/user",
+      "because": "C4 HELD: group membership (person data)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/rest/api/3/group",
+      "because": "C4 HELD: group deletion"
+    }
+  ],
+  "recommendation": {
+    "order": [
+      "C1",
+      "C2",
+      "C5(remove-only)"
+    ],
+    "deferred": [
+      "C3",
+      "C6"
+    ],
+    "doNotPursue": [
+      "C4",
+      "C7",
+      "C8",
+      "C9",
+      "permanent field deletion",
+      "asApp execution of any write"
+    ]
+  }
+}

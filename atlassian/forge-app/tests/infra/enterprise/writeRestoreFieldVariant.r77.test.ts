@@ -57,7 +57,7 @@ const MAIN = readFileSync(join(root, 'manifest.yml'), 'utf8');
 const READS = ['read:custom-field-contextual-configuration:jira', 'read:field-configuration:jira', 'read:field:jira', 'read:project-category:jira', 'read:project:jira', 'read:screen-tab:jira', 'read:screen:jira', 'read:user:jira', 'read:avatar:jira'];
 describe('manifest variants (separate files, never the mainline)', () => {
   const restoreV = readFileSync(join(root, 'variants/write-restore-field/manifest.write-restore-field.variant.yml'), 'utf8'), rollbackV = readFileSync(join(root, 'variants/write-restore-field-rollback/manifest.write-restore-field-rollback.variant.yml'), 'utf8');
-  const strip = (t: string) => t.replace(/ {4}- (?:read|write|delete):[a-z.-]+:jira\n/g, (m) => (/read:jira-/.test(m) ? m : ''));
+  const strip = (t: string) => t.replace(/^# NON-PRODUCTION.*\n/gm, '').replace(/ {4}- (?:read|write|delete):[a-z.-]+:jira\n/g, (m) => (/read:jira-/.test(m) ? m : ''));
   it('the mainline still has exactly three scopes; the restore variant adds write:field:jira plus nine granular association-read scopes and nothing else', () => {
     expect(scopesOf(MAIN)).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
     expect(scopesOf(restoreV)).toEqual(['read:jira-user', 'read:jira-work', 'storage:app', ...READS, 'write:field:jira']); expect(strip(restoreV)).toBe(strip(MAIN)); expect(restoreV).not.toMatch(/delete:|manage:|write:jira-work|external:/);

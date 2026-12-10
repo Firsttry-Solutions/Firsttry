@@ -48,6 +48,6 @@ describe('create-task variant adapter', () => {
   it('manifest variant: mainline plus exactly the scopes of TASK_SCOPES (write set and documented read set), no classic scope, mainline unchanged', () => {
     const scopesOf = (t: string): string[] => (t.match(/permissions:\n {2}scopes:\n((?: {4}- .+\n)+)/)?.[1].trim().split('\n').map((l) => l.trim().slice(2)) ?? []); const main = readFileSync(join(root, 'manifest.yml'), 'utf8'); const v = readFileSync(join(root, 'variants/write-create-task/manifest.write-create-task.variant.yml'), 'utf8');
     expect(scopesOf(main)).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']); expect(scopesOf(v)).toEqual(['read:jira-user', 'read:jira-work', 'storage:app', ...TASK_SCOPES.write, ...TASK_SCOPES.readForVerification]); expect(v).not.toMatch(/write:jira-work|manage:|delete:|external:/);
-    expect(v.replace(/ {4}- (?:read|write):[a-z.-]+:jira\n/g, (m) => (/read:jira-/.test(m) ? m : ''))).toBe(main.replace(/ {4}- (?:read|write):[a-z.-]+:jira\n/g, (m) => (/read:jira-/.test(m) ? m : '')));
+    expect(v.replace(/^# NON-PRODUCTION.*\n/gm, '').replace(/ {4}- (?:read|write):[a-z.-]+:jira\n/g, (m) => (/read:jira-/.test(m) ? m : ''))).toBe(main.replace(/ {4}- (?:read|write):[a-z.-]+:jira\n/g, (m) => (/read:jira-/.test(m) ? m : '')));
   });
 });

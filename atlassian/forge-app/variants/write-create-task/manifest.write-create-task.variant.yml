@@ -1,4 +1,6 @@
 ---
+# NON-PRODUCTION WRITE-SCOPE VARIANT (R77). NEVER DEPLOY. Not a release, guard, binding or lint-for-release input: no deploy, guard or release tool references this file.
+# NON-PRODUCTION purpose: exists only so ONE granular write scope set can be reviewed and, after exact owner approval, staged on a separate synthetic app. See docs/enterprise/WRITE_SCOPE_ASSESSMENT_R77.md.
 # Atlassian Forge App Manifest - FirstTry Governance Dual Layer
 # PHASE 1: Event ingestion endpoint with token auth, validation, idempotency, storage
 # PHASE 1.1: Storage proof debug endpoint (admin-only)
