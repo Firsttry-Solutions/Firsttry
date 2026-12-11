@@ -20,7 +20,7 @@ export interface AppContextLicenceView { readonly license: unknown; readonly env
 /** Environments in which an injected test licence source may be honoured. Anything else (PRODUCTION, unknown, unreadable) refuses it. */
 export const TEST_SOURCE_ENVIRONMENTS: readonly string[] = Object.freeze(['DEVELOPMENT', 'STAGING']);
 /** Bounded typed reasons this module adds to `LicenceEvidence.anomalies`. */
-export const APPCONTEXT_REASONS = Object.freeze(['LICENCE_APPCONTEXT_THREW', 'LICENCE_APPCONTEXT_NOT_WIRED', 'LICENCE_TEST_SOURCE_ACTIVE', 'LICENCE_TEST_SOURCE_REFUSED_PRODUCTION', 'LICENCE_TEST_SOURCE_REFUSED_ENVIRONMENT_UNKNOWN', 'LICENCE_CACHE_SERVED', 'LICENCE_CACHE_STALE'] as const);
+export const APPCONTEXT_REASONS = Object.freeze(['LICENCE_APPCONTEXT_THREW', 'LICENCE_APPCONTEXT_NOT_WIRED', 'LICENCE_TEST_SOURCE_ACTIVE', 'LICENCE_TEST_SOURCE_REFUSED_PRODUCTION', 'LICENCE_TEST_SOURCE_REFUSED_ENVIRONMENT_UNKNOWN', 'LICENCE_CACHE_SERVED', 'LICENCE_CACHE_STALE', 'LICENCE_CACHE_WRITE_FAILED'] as const);
 
 export interface LicenceEvidenceDeps {
   readonly build: { readonly enabled: boolean };
@@ -57,8 +57,7 @@ export async function obtainLicenceEvidence(contextLicense: unknown, kind: Licen
       if (ac.kind === 'OK' && ac.view.license !== undefined) {
         const ev = appContextEvidence(ac.view.license, d.clock.nowMs());
         // write-through: the answer becomes the (3) cache so a later invocation whose retrieval fails can serve it for the explicit TTL. Best effort; only a clean, minimal value is cached.
-        await writeThrough(d, ac.view.license);
-        return ev;
+        return withAnomalies(ev, await writeThrough(d, ac.view.license));
       }
       if (ac.kind === 'THREW') notes.push('LICENCE_APPCONTEXT_THREW'); else if (ac.kind === 'NOT_WIRED') notes.push('LICENCE_APPCONTEXT_NOT_WIRED');
     }
@@ -88,18 +87,19 @@ export async function obtainLicenceEvidence(contextLicense: unknown, kind: Licen
 }
 
 /** Best effort: a clean value is cached (minimised); a malformed one or a failing store caches nothing and never changes the answer. */
-async function writeThrough(d: LicenceEvidenceDeps, license: unknown): Promise<boolean> {
+async function writeThrough(d: LicenceEvidenceDeps, license: unknown): Promise<readonly string[]> {
   try {
-    if (readLicenseSnapshot(license).malformed) return false;
+    if (readLicenseSnapshot(license).malformed) return [];
     await createLicenceCacheStore(d.kv()).set({ fetchedAtMs: d.clock.nowMs(), outcome: 'OK', raw: minimiseLicence(license) });
-    return true;
-  } catch { return false; }
+    return [];
+  } catch { return ['LICENCE_CACHE_WRITE_FAILED']; }   // typed note on the (still FRESH) evidence; the answer itself is unaffected
 }
 
 /** (3) The cached observation with its explicit TTL (LICENCE_TTL_MS fresh, then LICENCE_STALE_WINDOW_MS stale, then nothing). A stale answer is never reported as active (classifyEntitlement). */
 async function readCache(cache: LicenceCacheStore, nowMs: number): Promise<LicenceEvidence | null> {
-  let c; try { c = await cache.get(); } catch { return null; }
-  if (c === undefined) return null;
+  let c; let cacheReadFailed = false;
+  try { c = await cache.get(); } catch { cacheReadFailed = true; }   // an unreadable cache is a miss (the caller then fails closed)
+  if (cacheReadFailed || c === undefined) return null;
   const f = licenceFreshnessOf(nowMs - c.fetchedAtMs, LICENCE_TTL_MS, LICENCE_STALE_WINDOW_MS);
   if (f === null || (f === 'STALE' && c.outcome !== 'OK')) return null;
   return Object.freeze({ raw: c.raw, status: f, source: 'INSTALLATION_OBSERVATION' as const, observedAtMs: c.fetchedAtMs, anomalies: Object.freeze([f === 'STALE' ? 'LICENCE_CACHE_STALE' : 'LICENCE_CACHE_SERVED']) });
