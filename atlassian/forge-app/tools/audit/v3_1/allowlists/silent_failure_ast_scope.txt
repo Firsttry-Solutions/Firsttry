@@ -1,0 +1,6 @@
+# Files that must contain no discarded failure (silent_failure_ast.mjs). SCOPE list, not an exception list: a file listed here is a hard Phase 10 failure on any finding.
+# Every other shipped file is covered by the RATCHETED baseline (allowlists/silent_failure_ast_baseline_r77.json, tests/audit_scanner/silent_failure_ast_ratchet_r77.test.ts),
+# which fails on any new site or growth; docs/enterprise/DISCARDED_FAILURE_BACKLOG_R77.md prioritises the remaining sites. Files are added here as their sites are fixed.
+src/resolvers/refreshNow.ts
+src/infra/kvlock.ts
+src/shared/outcome.ts

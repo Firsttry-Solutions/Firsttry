@@ -43,6 +43,7 @@ import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS, LEGACY_OPTIONAL_PREFIXES, tenantPre
 import { guardStats, UNDECLARED_MARKER_KEY } from '../infra/storageWriteGuard';
 import { resolveTenantIdentity } from '../core/tenant_identity';
 import { safeLog, errorFields } from '../shared/safeLog';
+import { attempt } from '../shared/outcome';
 import { LEGACY_MONITORING_EXACT_KEYS } from '../domain/enterprise/legacyMonitoringInventory';
 
 /** R66: the enterprise key families (every registered governance family plus the ftjob entity) are deleted by ONE extra stage (infra/enterprise/deletionWiring.ts) after the legacy keys; the legacy protocol and responses are unchanged when no enterprise data exists. */
@@ -337,7 +338,12 @@ async function runBatchCore(job: any): Promise<any> {
 
   if (tranche) {
     // A tranche removes only its own records: no pointers, head or legacy chain, and no survivor sweep (the rest of the dataset is meant to remain).
-    try { await kvs.delete(DELETE_PROGRESS_KEY); } catch { /* AUDIT-ALLOW: progress key is bound to the job id and harmless if left; closure failure is detected on the job-key delete that follows */ }
+    // R77 silent-failure control: a progress record that cannot be removed is a record that SURVIVES the deletion, so the tranche is not reported as deleted (the job stays open and the next run closes it).
+    const progressClosed = await attempt('PROGRESS_CLOSE', () => kvs.delete(DELETE_PROGRESS_KEY));
+    if (progressClosed.ok === false) {
+      console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total, code: progressClosed.code }));
+      return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total, remaining: 0, reason: 'This part of the evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
+    }
     try { await kvs.delete(DELETE_JOB_KEY); } catch {
       return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total, remaining: 0, reason: 'This part of the evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
     }

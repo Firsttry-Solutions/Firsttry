@@ -32,7 +32,7 @@ vi.mock('@forge/resolver', () => { class R { d: any = {}; define(k: string, f: a
 
 import { SNAPSHOT_KEY_PREFIX, purgeExpiredSnapshots } from '../../src/infra/retention';
 import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY, readChain, chainEntryKey } from '../../src/governance/hashChain';
-import { DELETE_JOB_KEY, DELETE_TOKEN_KEY, TRANCHE_CHAIN_ENTRIES, MANIFEST_MAX_KEYS } from '../../src/resolvers/ft_deleteSnapshots_v1';
+import { DELETE_JOB_KEY, DELETE_TOKEN_KEY, DELETE_PROGRESS_KEY, TRANCHE_CHAIN_ENTRIES, MANIFEST_MAX_KEYS } from '../../src/resolvers/ft_deleteSnapshots_v1';
 
 const CTX = { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', installContext: 'ari:cloud:jira::site/aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1' };
 const call = async (functionKey: string, payload: any = {}) => { const { handler } = await import('../../src/gadget-resolver'); return (handler as any)({ call: { functionKey, payload }, context: CTX, ...payload }); };
@@ -189,6 +189,17 @@ describe('C1: a bounded, recoverable deletion route above the whole-dataset limi
     seedCollections(900); const p = await preview(); const first = await confirm(p.confirmationToken); expect(first.status).toBe('IN_PROGRESS');
     expect((await collect() as any).ok).toBe(false);
     const r = await drain(first); expect(r.status).toBe('TRANCHE_DELETED'); expect(r.moreCollections).toBe(150);
+  });
+  it('R77 silent-failure control: a tranche whose progress record cannot be removed is PARTIAL / FINALISE_FAILED (never TRANCHE_DELETED) and its job stays open; the next healthy run closes it', async () => {
+    seedCollections(900); const p = await preview(); const first = await confirm(p.confirmationToken); expect(first.status).toBe('IN_PROGRESS');
+    const realDelete = state.fake.kvs.delete;
+    state.fake.kvs.delete = (k: string, ...rest: unknown[]) => { if (k === DELETE_PROGRESS_KEY) throw new Error('storage unavailable'); return (realDelete as any)(k, ...rest); };
+    let r: any; try { r = await drain(first); } finally { state.fake.kvs.delete = realDelete; }
+    expect(r.status).toBe('PARTIAL'); expect(r.reasonCode).toBe('FINALISE_FAILED');
+    expect(state.kv.has(DELETE_JOB_KEY)).toBe(true);                                  // the deletion is NOT closed
+    expect(state.kv.has(DELETE_PROGRESS_KEY)).toBe(true);                             // the surviving record is exactly the one that failed to delete
+    const again: any = await drain(await del({ action: 'CONTINUE' })); expect(again.status).toBe('TRANCHE_DELETED');
+    expect(state.kv.has(DELETE_JOB_KEY)).toBe(false); expect(state.kv.has(DELETE_PROGRESS_KEY)).toBe(false);
   });
   it('a tranche never deletes a record that changed after the review (content-bound) and a new collection between two tranches is allowed and survives the next review', async () => {
     seedCollections(900); const p = await preview(); const first = await confirm(p.confirmationToken);

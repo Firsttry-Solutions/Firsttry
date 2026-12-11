@@ -20,6 +20,7 @@
  *    (acquiredMs + 120 s) has not passed the lock is HELD; once it has passed, the key is ignored whether or not the platform has swept it.
  */
 import { kvs, Filter, FilterConditions } from '@forge/kvs';
+import { attempt as outcomeOf } from '../shared/outcome';
 
 /** Entity declared in manifest.yml (app.storage.entities). */
 export const SCAN_LOCK_ENTITY = 'ftlock';
@@ -82,9 +83,11 @@ export async function acquireLock(purpose: string, nowMs: number = Date.now(), o
           .execute();
         return { acquired: true, owner, generation: next.generation };
       } catch {
-        // Lost the race (or the response was lost): the record tells which.
-        const after = await entity().get(id).catch(() => undefined);
-        if (after && after.owner === owner) return { acquired: true, owner, generation: after.generation };
+        // Lost the race (or the response was lost): the record tells which. If the record cannot be read back, nobody knows who holds the lock: that is UNAVAILABLE, never HELD
+        // (HELD tells the administrator that another collection is running, which was not observed).
+        const after = await outcomeOf('LOCK_READBACK', async () => entity().get(id));
+        if (after.ok === false) return { acquired: false, reason: 'UNAVAILABLE' };
+        if (after.value && after.value.owner === owner) return { acquired: true, owner, generation: after.value.generation };
         return { acquired: false, reason: 'HELD' };
       }
     }
