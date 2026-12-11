@@ -58,6 +58,25 @@ describe('policies section', () => {
     const b = document.querySelector('button[id^="ft-pe-propose-"]') as HTMLElement; const tid = b.id.slice('ft-pe-propose-'.length); (document.getElementById(`ft-pe-ack-${tid}`) as HTMLInputElement).checked = true; await click(b);
     expect(v.q('ft-pe-status').textContent).toMatch(/guided clean-up is not available, so nothing can be proposed/); expect(v.w.store.rows.size).toBe(0); expect(v.w.jira.posts).toHaveLength(0);
   });
+  it('baseline picker: lists stored snapshots by id and date with the content hash, no pasting; choosing one stores exactly that hash; none chosen is refused', async () => {
+    const who = { n: 1 }; const u = ui(who); await u.w.seed('s1', SNAP); await open(u.root);
+    const sel = u.q<HTMLSelectElement>('ft-pe-p-base'); expect(sel.tagName).toBe('SELECT'); const real = [...sel.options].filter((o) => /^[0-9a-f]{64}$/.test(o.value)); expect(real.length).toBeGreaterThanOrEqual(1);
+    expect(real[0].textContent).toMatch(/^#\d+ read .*\(hash [0-9a-f]{16}\)/); expect(document.querySelectorAll('input#ft-pe-p-base')).toHaveLength(0);
+    set(u.q('ft-pe-mode-PE_BASELINE_DRIFT'), 'ENFORCE_WITH_APPROVAL'); set(sel, ''); await click(u.q('ft-pe-define')); expect(u.q('ft-pe-status').textContent).toMatch(/not saved.*BASELINE_HASH_INVALID/); expect((await u.w.invoke('ft_policyEnforceGet_v1', {}, 1)).data.policy).toBeFalsy();
+    set(u.q<HTMLSelectElement>('ft-pe-p-base'), real[0].value); u.q('ft-pe-p-base').dispatchEvent(new Event('change')); await flush(); expect($('[data-ft-pe-basehash]')!.textContent).toContain(real[0].value);
+    await click(u.q('ft-pe-define')); expect(u.q('ft-pe-status').textContent).toMatch(/Policy version 1 saved/);
+    const g = (await u.w.invoke('ft_policyEnforceGet_v1', {}, 1)).data; expect(g.policy.rules.find((r: any) => r.ruleId === 'PE_BASELINE_DRIFT').parameters.baselineContentHash).toBe(real[0].value);
+    expect((u.q<HTMLSelectElement>('ft-pe-p-base')).value).toBe(real[0].value);
+  });
+  it('review queue: unowned/duplicate items sit under the Review queue heading with a count; executable ones under Ready to propose; every group heading carries a count', async () => {
+    const who = { n: 1 }; const u = ui(who); await open(u.root); set(u.q('ft-pe-mode-PE_FIELD_HYGIENE'), 'ENFORCE_WITH_APPROVAL'); set(u.q('ft-pe-p-dup'), '0'); set(u.q('ft-pe-p-none'), '0'); await click(u.q('ft-pe-define'));
+    await u.w.seed('s1', SNAP); await u.w.step(); await click(u.q('ft-pe-refresh'));
+    const heads = [...document.querySelectorAll('[data-ft-pe-queue]')].filter((e) => e.tagName === 'H4'); const byQ = (q: string) => heads.find((h) => h.getAttribute('data-ft-pe-queue') === q);
+    const r = byQ('REVIEW'); const p = byQ('PROPOSE'); expect(r ?? p).toBeTruthy(); for (const h of heads) expect(h.textContent).toMatch(/\(\d+\)|\d+/);
+    if (r) expect(r.textContent).toMatch(/Review queue/); if (p) expect(p.textContent).toMatch(/Ready to propose/);
+    const g = (await u.w.invoke('ft_policyEnforceGet_v1', {}, 1)).data; const qs = new Set(g.recommendations.map((x: any) => x.queue)); expect([...qs].every((x) => ['REVIEW', 'PROPOSE', 'IN_JOURNEY', 'EXCUSED', 'CLOSED_VERIFIED', 'CLOSED'].includes(x as string))).toBe(true);
+    expect(g.recommendations.filter((x: any) => x.queue === 'REVIEW').every((x: any) => x.executable === false)).toBe(true); expect(Array.isArray(g.snapshots)).toBe(true);
+  });
   it('the section uses textContent only, no timers, no direct Jira access, and is wired in main.ts next to the guided journey', () => {
     const src = readFileSync('src/gadget-ui/src/governance/policyEnforce.ts', 'utf8'); expect(src).not.toMatch(/innerHTML|insertAdjacentHTML|setInterval|setTimeout|fetch\(|requestJira|XMLHttpRequest/);
     expect(readFileSync('src/gadget-ui/src/main.ts', 'utf8')).toMatch(/wirePolicyEnforce\(\(k, p\) => safeInvoke\(k, p, FT_UI_REQ_ID\)\)/);

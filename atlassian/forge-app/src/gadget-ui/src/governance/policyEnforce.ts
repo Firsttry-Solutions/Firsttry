@@ -36,7 +36,9 @@ export function wirePolicyEnforce(invoke: PolicyEnforceInvoke, doc: Document = d
   };
   const renderRecs = (h: HTMLElement) => {
     const recs: any[] = st.recommendations ?? []; h.appendChild(mk('p', `Violations raised for approval: ${recs.length}. Fixed and verified by an independent read after the guided clean-up: ${String(st.summary?.fixedViaJourneyVerified ?? 0)}.`, { 'data-ft-pe-counts': '1' }));
-    for (const r of recs) {
+    const QUEUES: Array<[string, string]> = [['REVIEW', 'Review queue: decide by hand (the app has no governed change for these)'], ['PROPOSE', 'Ready to propose to the guided clean-up'], ['IN_JOURNEY', 'In the guided clean-up'], ['EXCUSED', 'Excused by an approved exception'], ['CLOSED_VERIFIED', 'Fixed and verified'], ['CLOSED', 'Closed']];
+    const ordered: any[] = []; for (const [q, title] of QUEUES) { const m = recs.filter((r) => String(r.queue) === q); if (m.length === 0) continue; h.appendChild(mk('h4', `${title} (${m.length})`, { 'data-ft-pe-queue': q })); ordered.push(...m.map((r) => ({ r, q }))); }
+    for (const { r } of ordered) {
       const row = mk('div', undefined, { 'data-ft-pe-rec': String(r.recId), 'data-ft-pe-state': String(r.state), style: 'border-top:1px solid var(--ft-border,#ccc);padding:4px 0;' });
       row.appendChild(mk('p', `${String(r.rule)} on ${String(r.subject?.id)}${r.subject?.name ? ` "${String(r.subject.name)}"` : ''}: ${String(r.rationale)} State ${String(r.state)}. Counts as fixed: ${r.journeyCountsAsRemediation ? 'yes (verified)' : 'no'}.`));
       if (r.journeyRecId) row.appendChild(mk('p', `Handed to the guided clean-up journey as ${String(r.journeyRecId)} (now ${String(r.journeyState)}). Approve, run and verify it there.`, { 'data-ft-pe-promoted': String(r.journeyRecId) }));
@@ -80,7 +82,15 @@ export function wirePolicyEnforce(invoke: PolicyEnforceInvoke, doc: Document = d
       (sel as HTMLSelectElement).value = cur ? String(cur.mode) : 'OFF'; w.appendChild(sel);
       if (id === 'PE_FIELD_HYGIENE') { w.appendChild(input('Max duplicate-name groups', 'ft-pe-p-dup', String(cur?.maxDuplicateGroups ?? 0)).w); w.appendChild(input('Max fields on no screen', 'ft-pe-p-none', String(cur?.maxNoScreenFields ?? 0)).w); }
       if (id === 'PE_STALE_FIELD') w.appendChild(input('Stale after (days)', 'ft-pe-p-stale', String(cur?.staleDays ?? 365)).w);
-      if (id === 'PE_BASELINE_DRIFT') w.appendChild(input('Baseline inventory content hash (64 hex, from the inventory history)', 'ft-pe-p-base', String(cur?.baselineContentHash ?? '')).w);
+      if (id === 'PE_BASELINE_DRIFT') {
+        w.appendChild(mk('label', 'Designated baseline: choose a stored inventory snapshot', { for: 'ft-pe-p-base' })); const bs = mk('select', undefined, { id: 'ft-pe-p-base' });
+        const snaps: any[] = st.snapshots ?? []; const want = String(cur?.baselineContentHash ?? '');
+        bs.appendChild(mk('option', snaps.length ? 'Choose a snapshot' : 'No stored inventory snapshot yet', { value: '' }));
+        for (const sn of snaps) bs.appendChild(mk('option', `#${String(sn.seq)} read ${String(sn.createdAtUtc)} (hash ${String(sn.contentHash).slice(0, 16)})`, { value: String(sn.contentHash) }));
+        if (want && !snaps.some((x) => x.contentHash === want)) bs.appendChild(mk('option', `Current baseline, no longer in the recent list (hash ${want.slice(0, 16)})`, { value: want }));
+        (bs as HTMLSelectElement).value = want; w.appendChild(bs); const shown = (h: string) => (h ? `Selected baseline hash ${h}.` : 'No baseline selected: the rule cannot be saved without one.'); const hp = mk('p', shown(want), { 'data-ft-pe-basehash': want }); w.appendChild(hp);
+        bs.addEventListener('change', () => { const h = (bs as HTMLSelectElement).value; hp.textContent = shown(h); hp.setAttribute('data-ft-pe-basehash', h); });
+      }
       form.appendChild(w);
     }
     form.appendChild(btn('Save as a new policy version', 'ft-pe-define', async () => {

@@ -18,7 +18,7 @@ import type { CommittedEvidenceDescriptor } from '../../domain/enterprise/drift/
 import { INVENTORY_INDEX_ID, listIndex, readSnapshot, type IndexEntry } from './inventoryStore';
 import { saveRecommendationVersion, listRecommendations } from './opintelStore';
 import { currentPolicy, evalMarkerExists, listExceptions, saveEvalMarker, saveEvaluation } from './policyEnforceStore';
-import { descriptorOfRun } from './collectionEvaluation';
+import { deepDescriptor } from './inventoryService';
 
 export type PolicyStepBody = string | null | { readonly skip: string };
 export interface PolicyStepPorts { readonly kv: KvStore; readonly clock: Clock; readonly describeRun?: (kv: KvStore, runId: string, nowIso: string) => Promise<CommittedEvidenceDescriptor | null> }
@@ -54,7 +54,8 @@ export async function evaluatePolicyEnforcementStep(p: PolicyStepPorts): Promise
   }
   let access: CommittedEvidenceDescriptor | null = null;
   const runId = current.payload.source.runId;
-  if (policy.rules.some((r) => r.ruleId === 'PE_NO_PUBLIC_GRANTS') && runId !== null) access = await (p.describeRun ?? descriptorOfRun)(p.kv, runId, new Date(nowMs).toISOString());
+  if (policy.rules.some((r) => r.ruleId === 'PE_NO_PUBLIC_GRANTS') && runId !== null) // Production default: the committed deep run's stored analysis (per-project browse/administer facts of the run the snapshot was taken from), via the existing deepDescriptor. Datasets that are not COMPLETE keep the rule NOT_EVALUATED.
+    access = await (p.describeRun ?? deepDescriptor)(p.kv, runId, new Date(nowMs).toISOString());
 
   const reports: RuleReport[] = evaluateEnforcementPolicy({ policy, current, baseline, access, nowMs });
   const nowUtc = new Date(at).toISOString();
