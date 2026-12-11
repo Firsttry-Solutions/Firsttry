@@ -23,7 +23,7 @@ export interface QueuedAuthorisation {
   readonly operation: 'SCHEDULED_COLLECTION';
   readonly collectionKind: 'SHALLOW' | 'FULL';
   /** Where the entitlement evidence came from when the work was authorised (provenance). */
-  readonly evidenceSource: 'PLATFORM_CONTEXT' | 'INSTALLATION_OBSERVATION';
+  readonly evidenceSource: 'PLATFORM_CONTEXT' | 'APP_CONTEXT' | 'INSTALLATION_OBSERVATION';
   readonly authorisedAtMs: number;
   /** Maximum chain pushes (wake continuations) the job may consume under this authorisation. */
   readonly continuationLimit: number;
@@ -35,7 +35,7 @@ export const authorisationSchema = {
   type: 'object', additionalProperties: false, required: ['v', 'class', 'operation', 'collectionKind', 'evidenceSource', 'authorisedAtMs', 'continuationLimit', 'binding'],
   properties: {
     v: { const: 1 }, class: { const: 'NEW_PREMIUM' }, operation: { const: 'SCHEDULED_COLLECTION' }, collectionKind: { enum: ['SHALLOW', 'FULL'] },
-    evidenceSource: { enum: ['PLATFORM_CONTEXT', 'INSTALLATION_OBSERVATION'] }, authorisedAtMs: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
+    evidenceSource: { enum: ['PLATFORM_CONTEXT', 'APP_CONTEXT', 'INSTALLATION_OBSERVATION'] }, authorisedAtMs: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
     continuationLimit: { type: 'integer', minimum: 0, maximum: 100_000 }, binding: { type: 'string', pattern: '^[0-9a-f]{64}$' },
   },
 } as const;
@@ -43,14 +43,16 @@ export const authorisationSchema = {
 type Scope = { tenantSlot: string; slotStartUtc: string; collectionKind: string; authorisedAtMs: number; continuationLimit: number };
 export const authorisationBinding = (s: Scope): string => sha256Hex(`ft-queued-authorisation:v1|${s.tenantSlot}|${s.slotStartUtc}|${s.collectionKind}|${s.authorisedAtMs}|${s.continuationLimit}`);
 
-export type MintResult = { readonly ok: true; readonly value: QueuedAuthorisation } | { readonly ok: false; readonly reason: 'EVIDENCE_NOT_FRESH' | 'NOT_ENTITLED' | 'EVIDENCE_SOURCE_NONE' };
+export type MintResult = { readonly ok: true; readonly value: QueuedAuthorisation } | { readonly ok: false; readonly reason: 'EVIDENCE_NOT_FRESH' | 'NOT_ENTITLED' | 'EVIDENCE_SOURCE_NONE' | 'EVIDENCE_SOURCE_TEST' };
 /** NEW_PREMIUM: only FRESH evidence of an ACTIVE (LICENSED or TRIAL) entitlement from a real source mints an authorisation. */
 export function mintOriginalAuthorisation(i: { evidence: LicenceEvidence; entitlement: { readonly state: string }; tenantSlot: string; slotStartUtc: string; collectionKind: 'SHALLOW' | 'FULL'; nowMs: number }): MintResult {
   if (i.evidence.status !== 'FRESH') return { ok: false, reason: 'EVIDENCE_NOT_FRESH' };
   if (i.evidence.source === 'NONE') return { ok: false, reason: 'EVIDENCE_SOURCE_NONE' };
   if (i.entitlement.state !== 'LICENSED' && i.entitlement.state !== 'TRIAL') return { ok: false, reason: 'NOT_ENTITLED' };
+  if (i.evidence.source === 'TEST_INJECTION') return { ok: false, reason: 'EVIDENCE_SOURCE_TEST' };   // R77: an injected test licence never mints a durable authorisation
+  const evidenceSource = i.evidence.source;
   const continuationLimit = COLLECTION_POLICY.maxChainPushes;
-  return { ok: true, value: Object.freeze({ v: 1 as const, class: 'NEW_PREMIUM' as const, operation: 'SCHEDULED_COLLECTION' as const, collectionKind: i.collectionKind, evidenceSource: i.evidence.source, authorisedAtMs: i.nowMs, continuationLimit, binding: authorisationBinding({ tenantSlot: i.tenantSlot, slotStartUtc: i.slotStartUtc, collectionKind: i.collectionKind, authorisedAtMs: i.nowMs, continuationLimit }) }) };
+  return { ok: true, value: Object.freeze({ v: 1 as const, class: 'NEW_PREMIUM' as const, operation: 'SCHEDULED_COLLECTION' as const, collectionKind: i.collectionKind, evidenceSource, authorisedAtMs: i.nowMs, continuationLimit, binding: authorisationBinding({ tenantSlot: i.tenantSlot, slotStartUtc: i.slotStartUtc, collectionKind: i.collectionKind, authorisedAtMs: i.nowMs, continuationLimit }) }) };
 }
 
 export type QueuedDecisionCode =

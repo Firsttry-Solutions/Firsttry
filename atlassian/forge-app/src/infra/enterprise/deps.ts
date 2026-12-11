@@ -81,6 +81,10 @@ export interface ForgePorts {
   /** R76f: the License API request port (forgeRequestAtlassian in the Forge shell) and the optional refresh coordinator. Used ONLY when the manifest-generated build switch is on and the context carries no licence. */
   readonly licenceRequest?: RequestAtlassianFn;
   readonly licenceCoordinator?: RefreshCoordinator;
+  /** R77: the getAppContext() licence binding (production: licenceAppContext.ts). */
+  readonly licenceAppContext?: () => import('./licenceEvidence').AppContextLicenceView;
+  /** R77 TESTS ONLY: injected licence value, honoured only when environmentType is DEVELOPMENT/STAGING (licenceEvidence.ts). Production wiring (forgeRuntime.ts) never sets it. */
+  readonly licenceTestSource?: () => unknown;
   /** Defaults to the manifest-generated LICENCE_FALLBACK_BUILD (tests inject the two candidate configurations). */
   readonly licenceBuild?: { readonly enabled: boolean };
   readonly loadLicenseObservation?: () => Promise<unknown> | unknown;
@@ -132,7 +136,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     clock: forge.clock ?? { nowMs: () => Date.now() },
     sealer: () => createInvocationSealer(provider),
     licensingEnabled: (forge.licenceBuild ?? LICENCE_FALLBACK_BUILD).enabled === true,
-    license: createLicenceEvidenceSource({ build: forge.licenceBuild ?? LICENCE_FALLBACK_BUILD, clock: forge.clock ?? { nowMs: () => Date.now() }, kv: () => forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(forge.licenceRequest ? { requestAtlassian: forge.licenceRequest } : {}), ...(forge.licenceCoordinator ? { coordinator: forge.licenceCoordinator } : {}) }),
+    license: createLicenceEvidenceSource({ build: forge.licenceBuild ?? LICENCE_FALLBACK_BUILD, clock: forge.clock ?? { nowMs: () => Date.now() }, kv: () => forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(forge.licenceRequest ? { requestAtlassian: forge.licenceRequest } : {}), ...(forge.licenceCoordinator ? { coordinator: forge.licenceCoordinator } : {}), ...(forge.licenceAppContext ? { appContext: forge.licenceAppContext } : {}), ...(forge.licenceTestSource ? { testSource: forge.licenceTestSource } : {}) }),
     permissions: {
       administrator: () => createRequestScopedProbe({ context: {} }, transport, probeOpts).administrator(),   // no request: no verified user, never calls the transport
       forRequest: (request) => createRequestScopedProbe(request, transport, probeOpts),

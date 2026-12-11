@@ -6,11 +6,22 @@
  */
 import api from '@forge/api';
 import { LICENCE_PATH, type RequestAtlassianFn } from './licenseApiAdapter';
+import type { AppContextLicenceView } from './licenceEvidence';
 
 // route() is exported from @forge/api but its TS definitions lag (same pattern as collectionForge.ts)
-const { route } = require('@forge/api') as { route: (t: TemplateStringsArray, ...p: unknown[]) => unknown };
+// getAppContext likewise (R77): exported by @forge/api 8.5.1, the repository's TS resolution lags
+const { route, getAppContext } = require('@forge/api') as { route: (t: TemplateStringsArray, ...p: unknown[]) => unknown; getAppContext: () => unknown };
 export const LICENCE_ROUTE = route`/forge/app/v1/license`;
 export const forgeRequestAtlassian: RequestAtlassianFn = async (path, init) => {
   if (path !== LICENCE_PATH || init.method !== 'GET') throw new Error('LICENCE_CALL_NOT_ALLOWED');
   return (api as unknown as { asApp(): { requestAtlassian(r: unknown, i: unknown): Promise<never> } }).asApp().requestAtlassian(LICENCE_ROUTE, { method: 'GET', headers: init.headers });
+};
+
+/**
+ * R77: the `getAppContext()` licence source, precedence (2). Reads two server-side values of the CURRENT invocation (`license`, `environmentType`) and nothing else; throws when no Forge runtime is bound
+ * (callers treat a throw as a typed retrieval failure, never as permission). Official semantics (app-context-api page, fetched 2026-12-11): `license` is "only present for paid apps in the production environment".
+ */
+export const forgeAppContextView = (): AppContextLicenceView => {
+  const c = getAppContext() as { license?: unknown; environmentType?: unknown };
+  return { license: c.license, environmentType: c.environmentType };
 };
