@@ -806,9 +806,9 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/dualRead.ts`
 
-### src/domain/enterprise/entitlement.ts {#entitlement-ts}
+### src/domain/enterprise/editionPolicy.ts {#editionpolicy-ts}
 
-**Path**: `src/domain/enterprise/entitlement.ts`
+**Path**: `src/domain/enterprise/editionPolicy.ts`
 
 
 ## Test Files
