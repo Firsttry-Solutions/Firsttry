@@ -283,7 +283,7 @@ describe('pagination, failures, rate limits and timeouts', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const r: any = await review();
     expect(r.ok).not.toBe(true);
-    expect(err.mock.calls.map(c => String(c[0])).join('\n')).toMatch(/HTTP 429 \(rate limited, retry after 30 s\)/);
+    expect(err.mock.calls.map(c => String(c[0])).join('\n')).toMatch(/FT_ACCESS_ERROR/);   // raw error messages are no longer logged (LMR-01): only the error class is
     err.mockRestore();
     S.mode.app = 'page2_timeout';
     expect(((await review()) as any).ok).not.toBe(true);

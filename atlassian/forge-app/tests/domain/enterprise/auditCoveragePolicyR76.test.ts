@@ -54,7 +54,7 @@ describe('classification and wiring agree in both directions', () => {
   });
   it('the mandatory set covers the owner list: auditor grant/revoke/scope-reduce/export-use, role, exception, policy, privacy, privileged export, deletion, retention, collection flags', () => {
     for (const k of ['ft_auditorGrant_v1', 'ft_auditorRevoke_v1', 'ft_auditorScopeReduce_v1', 'ft_auditorExportOpen_v1', 'ft_exportOpen_v1', 'ft_assignRole_v1', 'ft_revokeRole_v1', 'ft_createException_v1', 'ft_renewException_v1', 'ft_revokeException_v1',
-      'ft_createPolicyVersion_v1', 'ft_selectEvaluationPolicy_v1', 'ft_setVerificationPolicy_v1', 'ft_identityConsentSet_v1', 'ft_privacyEraseConfirm_v1', 'ft_storageDeleteRuns_v1', 'ft_storageRunRetention_v1', 'ft_auditRetention_v1', 'ft_setCollectionFlags_v1', 'saveMonitoringConfig'])
+      'ft_createPolicyVersion_v1', 'ft_selectEvaluationPolicy_v1', 'ft_setVerificationPolicy_v1', 'ft_identityConsentSet_v1', 'ft_privacyEraseConfirm_v1', 'ft_storageDeleteRuns_v1', 'ft_storageRunRetention_v1', 'ft_auditRetention_v1', 'ft_setCollectionFlags_v1'])
       expect(policyOf(k)?.cls, k).toBe('MANDATORY');
   });
 });

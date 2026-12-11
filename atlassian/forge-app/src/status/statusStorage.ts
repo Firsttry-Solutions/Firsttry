@@ -6,6 +6,7 @@
 import { kvs } from "@forge/kvs";
 import { StatusSnapshot, generateSnapshotId } from "./statusSnapshot";
 import { sanitizeKey } from "../utils/sanitizeKey";
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 const STATUS_SNAPSHOT_KEY = (tenantKey: string) => `statusSnapshot:${sanitizeKey(tenantKey)}`;
 const EVIDENCE_SNAPSHOT_PREFIX = (tenantKey: string) => `evidenceSnapshot:${sanitizeKey(tenantKey)}`;
@@ -23,7 +24,7 @@ export async function getStatusSnapshot(
     const data = await kvs.get(key);
     return data as StatusSnapshot | null;
   } catch (err) {
-    console.error(`[statusStorage] Error reading status snapshot for ${tenantKey}:`, err);
+    console.error(`[statusStorage] Error reading status snapshot for ${tenantRef(tenantKey)}:`, errorFields(err));
     throw err;
   }
 }
@@ -36,7 +37,7 @@ export async function putStatusSnapshot(snapshot: StatusSnapshot): Promise<void>
     const key = STATUS_SNAPSHOT_KEY(snapshot.tenantKey);
     await kvs.set(key, snapshot);
   } catch (err) {
-    console.error(`[statusStorage] Error writing status snapshot for ${snapshot.tenantKey}:`, err);
+    console.error(`[statusStorage] Error writing status snapshot for ${tenantRef(snapshot.tenantKey)}:`, errorFields(err));
     throw err;
   }
 }
@@ -56,8 +57,8 @@ export async function listEvidenceSnapshotMeta(
     return { count: 0, latestIso: null };
   } catch (err) {
     console.error(
-      `[statusStorage] Error listing evidence snapshots for ${tenantKey}:`,
-      err
+      `[statusStorage] Error listing evidence snapshots for ${tenantRef(tenantKey)}:`,
+      errorFields(err)
     );
     throw err;
   }

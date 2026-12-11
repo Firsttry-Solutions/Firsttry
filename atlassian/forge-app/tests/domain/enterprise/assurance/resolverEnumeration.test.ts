@@ -31,9 +31,9 @@ describe('the shipped source: every resolver key is classified', () => {
     const v = checkRegistrations(real.definitions, { resolverFiles: real.resolverFiles, allowedResolverFiles: REGISTRATION_FILES });
     expect(v).toEqual([]);
   });
-  it('26 keys are registered today: 12 through safeResolver and 14 through adminOnly (measured by the scanner, not asserted from the table)', () => {
-    expect(real.definitions.length).toBe(26);
-    expect(summarize(real.definitions)).toEqual({ safeResolver: 12, adminOnly: 14 });
+  it('24 keys are registered today: 11 through safeResolver and 13 through adminOnly (LMR-01: two monitoring resolvers removed, the log relay moved to adminOnly) (measured by the scanner, not asserted from the table)', () => {
+    expect(real.definitions.length).toBe(24);
+    expect(summarize(real.definitions)).toEqual({ safeResolver: 11, adminOnly: 13 });
   });
   it('no licensedAdminOnly key exists yet: nothing is activated by this lane', () => {
     expect(real.definitions.filter((d) => d.wrappers.includes('licensedAdminOnly'))).toEqual([]);
@@ -71,9 +71,9 @@ describe('table integrity', () => {
       else expect(acceptedWrappers(r)).toHaveLength(1);
     }
   });
-  it('the keys that stay public are not evidence-bearing (build identity, liveness, log relay, trust panel)', () => {
+  it('the keys that stay public are not evidence-bearing (build identity, liveness, trust panel)', () => {
     const stay = RESOLVER_CLASSIFICATION.filter((r) => r.classification === 'PUBLIC_NON_SENSITIVE' && !r.expectedToMoveTo).map((r) => r.key).sort();
-    expect(stay).toEqual(['ft_getTrustPanelProof_v1', 'ft_uiLogRelay_v1', 'getBackendBuildIdentity', 'getBuildInfo', 'ping']);
+    expect(stay).toEqual(['ft_getTrustPanelProof_v1', 'getBackendBuildIdentity', 'getBuildInfo', 'ping']);   // LMR-01: ft_uiLogRelay_v1 is now administrator-only
   });
   it('the deletion, collection and export resolvers (free floor) are administrator-only', () => {
     for (const k of ['ft_deleteSnapshots_v1', 'refreshNow', 'exportTrustSnapshot', 'ensureFirstSnapshot']) expect(classificationFor(k)!.classification).toBe('ADMIN');

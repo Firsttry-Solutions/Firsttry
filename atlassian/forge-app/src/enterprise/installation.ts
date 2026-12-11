@@ -14,6 +14,7 @@
 
 import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 /**
  * Storage key for installation ID
@@ -46,7 +47,7 @@ export async function getOrCreateInstallationId(tenantKey: string): Promise<stri
     }
   } catch (err) {
     // R77 SILENT: a failed read must never fall through to generating and storing a NEW id over the existing one (the id is documented as never regenerated).
-    console.error(`[installation] Error reading ID: ${err}`);
+    console.error(`[installation] Error reading ID: ${errorFields(err).errorClass}`);
     throw err;
   }
   
@@ -56,16 +57,16 @@ export async function getOrCreateInstallationId(tenantKey: string): Promise<stri
     const crypto = require("crypto");
     newId = crypto.randomBytes(16).toString("hex");
   } catch (err) {
-    console.error(`[installation] Fallback: crypto unavailable: ${err}`);
+    console.error(`[installation] Fallback: crypto unavailable: ${errorFields(err).errorClass}`);
     newId = `fallback_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
   }
   
   // Store it
   try {
     await kvs.set(key, newId);
-    console.log(`[installation] Created ID for ${tenantKey}: ${newId.slice(0, 8)}...`);
+    console.log(`[installation] Created ID for ${tenantRef(tenantKey)}: ${newId.slice(0, 8)}...`);
   } catch (err) {
-    console.error(`[installation] Error storing ID: ${err}`);
+    console.error(`[installation] Error storing ID: ${errorFields(err).errorClass}`);
     // Return generated ID even if storage fails
   }
   
@@ -85,7 +86,7 @@ export async function readInstallationId(tenantKey: string): Promise<string | nu
       return existing;
     }
   } catch (err) {
-    console.error(`[installation] Error reading ID: ${err}`);
+    console.error(`[installation] Error reading ID: ${errorFields(err).errorClass}`);
   }
   
   return null;

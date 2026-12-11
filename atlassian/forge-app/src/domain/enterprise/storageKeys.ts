@@ -13,6 +13,7 @@
  */
 import { RECORD_ID_PREFIX, RECORD_KINDS, type RecordKind } from './governanceRecord';
 import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS } from './legacyStorageFamilies';
+import { LEGACY_MONITORING_EXACT_KEYS } from './legacyMonitoringInventory';
 export { KVS_VALUE_BUDGET_BYTES } from './valueBudget';
 import { KVS_VALUE_BUDGET_BYTES } from './valueBudget';
 
@@ -246,7 +247,7 @@ export const DELETION_COVERAGE: readonly DeletionCoverageRow[] = Object.freeze([
   existing('ft:snapshot:seed:v1', 'EXACT'),
   existing('ft:chain:v2:head', 'EXACT'),
   existing('snapshot:meta:', 'PREFIX'),   // HARDEN/QA3: ensureFirstSnapshot's per-tenant metadata
-  existing('phase2.config.webhooks', 'EXACT'),   // HARDEN: customer-entered webhook URLs (legacy monitoring config) must not survive delete-all
+  ...LEGACY_MONITORING_EXACT_KEYS.map((k) => existing(k, 'EXACT')),   // HARDEN / LMR-01: customer-entered webhook URLs and domains (legacy monitoring config) must not survive delete-all
   ...LEGACY_PREFIXES.map((p) => existing(p, 'PREFIX')),   // R77: the legacy plain-KVS families (legacyStorageFamilies.ts); the tenant-first phase6 keys are resolved per installation by the tool
   ...LEGACY_EXACT_KEYS.map((k) => existing(k, 'EXACT')),
   ...(Object.keys(KEY_FAMILIES) as KeyFamilyId[]).map((id): DeletionCoverageRow => ({

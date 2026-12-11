@@ -14,6 +14,7 @@
 
 import api from '@forge/api';
 import { storage } from '@forge/api';
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 /**
  * OAuth token structure
@@ -102,7 +103,7 @@ export async function refreshAccessToken(
     // 4. Return new access_token with new expires_at
     
     // Since this is pre-integration, we log the intention
-    console.log(`[OAuth] Token refresh requested for installation: ${installationId}`);
+    console.log(`[OAuth] Token refresh requested for installation: ${tenantRef(installationId)}`);
     
     return {
       success: false,
@@ -111,7 +112,7 @@ export async function refreshAccessToken(
     };
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : String(error);
-    console.error(`[OAuth] Token refresh failed: ${errorMsg}`);
+    console.error(`[OAuth] Token refresh failed: ${errorFields(error).errorClass}`);
     
     return {
       success: false,
@@ -155,7 +156,7 @@ export async function proactiveTokenRefresh(installationId: string): Promise<Tok
     }
 
     // Token expires soon, attempt refresh
-    console.log(`[OAuth] Proactive refresh scheduled for installation: ${installationId}`);
+    console.log(`[OAuth] Proactive refresh scheduled for installation: ${tenantRef(installationId)}`);
     
     const result = await refreshAccessToken(installationId, token.refresh_token);
     
@@ -211,7 +212,7 @@ export async function onDemandTokenRefresh(installationId: string): Promise<OAut
     // Refresh failed
     return null;
   } catch (error) {
-    console.error(`[OAuth] On-demand refresh failed: ${error}`);
+    console.error(`[OAuth] On-demand refresh failed: ${errorFields(error).errorClass}`);
     return null;
   }
 }

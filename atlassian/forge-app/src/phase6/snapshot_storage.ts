@@ -40,6 +40,7 @@ import { computeCanonicalHash } from './canonicalization';
 import { createSnapshotLock } from './distributed_lock';
 import { appendLedgerBlock_v1 } from '../backbone/ledger';
 import { compareISOStrings } from './iso_utils';
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 /**
  * Helper: Fetch all keys matching a prefix (kvs.query with a BEGINS_WITH clause, see infra/list_by_prefix)
@@ -56,7 +57,7 @@ async function storageListByPrefix(
   } catch (error: any) {
     console.error('[FT_STORAGE_LIST_FAILED]', {
       prefix,
-      error: error?.message || String(error),
+      error: errorFields(error).errorClass || errorFields(error).errorClass,
     });
     // Fail-closed: return empty list on error
     return [];
@@ -134,7 +135,7 @@ export class SnapshotRunStorage {
         } catch (itemErr: any) {
           console.error('[FT_STORAGE_ITEM_PARSE_FAILED]', {
             key: item.key,
-            error: itemErr?.message || String(itemErr),
+            error: errorFields(itemErr).errorClass || errorFields(itemErr).errorClass,
           });
           // Continue processing other items
         }
@@ -169,8 +170,8 @@ export class SnapshotRunStorage {
       };
     } catch (error: any) {
       console.error('[FT_STORAGE_LIST_RUNS_FAILED]', {
-        tenantId: this.tenantId,
-        error: error?.message || String(error),
+        tenantRef: tenantRef(this.tenantId),
+        error: errorFields(error).errorClass || errorFields(error).errorClass,
       });
       // Fail-closed: return empty results on error
       return {
@@ -309,7 +310,7 @@ export class SnapshotStorage {
         } catch (itemErr: any) {
           console.error('[FT_STORAGE_SNAPSHOT_PARSE_FAILED]', {
             key: item.key,
-            error: itemErr?.message || String(itemErr),
+            error: errorFields(itemErr).errorClass || errorFields(itemErr).errorClass,
           });
           // Continue processing other snapshots
         }
@@ -338,8 +339,8 @@ export class SnapshotStorage {
       };
     } catch (error: any) {
       console.error('[FT_STORAGE_LIST_SNAPSHOTS_FAILED]', {
-        tenantId: this.tenantId,
-        error: error?.message || String(error),
+        tenantRef: tenantRef(this.tenantId),
+        error: errorFields(error).errorClass || errorFields(error).errorClass,
       });
       // Fail-closed: return empty results on error
       return {
@@ -575,16 +576,16 @@ export class RetentionEnforcer {
           marker = { ...marker, review_by: new Date(nowMs + RETENTION_RECONCILIATION_GRACE_DAYS * dayMs).toISOString() };
           await kvs.set(originKey, JSON.stringify(marker));
           reviewByMs = strictIsoMs(marker.review_by);
-          console.warn('[FT_RETENTION_MARKER_REPAIRED]', { tenantId: this.tenantId, review_by: marker.review_by });
+          console.warn('[FT_RETENTION_MARKER_REPAIRED]', { tenantRef: tenantRef(this.tenantId), review_by: marker.review_by });
         }
         if (nowMs <= reviewByMs) {
           // Grace period: delete nothing (neither by age nor by record count).
-          console.warn('[FT_RETENTION_RECONCILE_REQUIRED]', { tenantId: this.tenantId, state: marker.state, review_by: marker.review_by, action: 'no deletion during grace' });
+          console.warn('[FT_RETENTION_RECONCILE_REQUIRED]', { tenantRef: tenantRef(this.tenantId), state: marker.state, review_by: marker.review_by, action: 'no deletion during grace' });
           return { deleted_count: 0, reason: `Retention reconciliation grace period until ${marker.review_by}; no snapshots deleted` };
         }
         effectiveMaxDays = Math.max(policy.max_days, LEGACY_RETENTION_CEILING_DAYS);
         console.warn('[FT_RETENTION_RECONCILE_OVERDUE]', {
-          tenantId: this.tenantId, state: marker.state, review_by: marker.review_by, default_days: policy.max_days, effective_days: effectiveMaxDays,
+          tenantRef: tenantRef(this.tenantId), state: marker.state, review_by: marker.review_by, default_days: policy.max_days, effective_days: effectiveMaxDays,
         });
       }
     } else {
@@ -592,7 +593,7 @@ export class RetentionEnforcer {
       // flagged; shortening is an explicit administrator decision, never an automatic purge.
       const ent = getEntitlements({ tenantKey: this.tenantId });
       if (stored.max_days > ent.retentionDaysMax) {
-        console.warn('[FT_RETENTION_ENTITLEMENT_EXCEEDED]', { tenantId: this.tenantId, stored_days: stored.max_days, plan: ent.planId, plan_max_days: ent.retentionDaysMax });
+        console.warn('[FT_RETENTION_ENTITLEMENT_EXCEEDED]', { tenantRef: tenantRef(this.tenantId), stored_days: stored.max_days, plan: ent.planId, plan_max_days: ent.retentionDaysMax });
       }
     }
     const maxAgeMs = effectiveMaxDays * dayMs;

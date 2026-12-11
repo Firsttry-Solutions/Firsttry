@@ -20,6 +20,7 @@ import {
 import {
   rejectPhase5Signals,
 } from '../disclosure_hardening_gaps_a_f';
+import { errorFields } from '../shared/safeLog';
 
 // ============================================================================
 // TYPES
@@ -95,7 +96,7 @@ async function loadLatestReport(cloudId: string): Promise<Phase5Report | null> {
     try {
       validatePhase5ReportStructure(report);
     } catch (e) {
-      console.error('[AdminPageLoader] Report validation failed:', e);
+      console.error('[AdminPageLoader] Report validation failed:', errorFields(e));
       return null;
     }
 
@@ -103,13 +104,13 @@ async function loadLatestReport(cloudId: string): Promise<Phase5Report | null> {
     try {
       rejectPhase5Signals(report, 'Admin page report load');
     } catch (e) {
-      console.error('[AdminPageLoader] Phase-5 signal rejection:', e);
+      console.error('[AdminPageLoader] Phase-5 signal rejection:', errorFields(e));
       return null;
     }
 
     return report;
   } catch (error) {
-    console.error('[AdminPageLoader] Error loading latest report:', error);
+    console.error('[AdminPageLoader] Error loading latest report:', errorFields(error));
     return null;
   }
 }
@@ -159,7 +160,7 @@ async function loadSchedulerStateSummary(cloudId: string): Promise<SchedulerStat
 
     return summaryObj as SchedulerStateSummary;
   } catch (error) {
-    console.error('[AdminPageLoader] Error loading scheduler state:', error);
+    console.error('[AdminPageLoader] Error loading scheduler state:', errorFields(error));
     return {};
   }
 }
@@ -202,7 +203,7 @@ export async function loadAdminPageState(cloudId: string): Promise<AdminPageStat
       scheduler,
     };
   } catch (error) {
-    console.error('[AdminPageLoader] Unexpected error loading admin page state:', error);
+    console.error('[AdminPageLoader] Unexpected error loading admin page state:', errorFields(error));
     return {
       latestReport: null,
       scheduler: {},
@@ -226,7 +227,7 @@ export async function saveLatestReport(cloudId: string, report: Phase5Report): P
     // Store as JSON string with 90-day TTL
     await storage.set(key, JSON.stringify(report), { ttl: 7776000 });
   } catch (error) {
-    console.error('[AdminPageLoader] Error saving report:', error);
+    console.error('[AdminPageLoader] Error saving report:', errorFields(error));
     throw error;
   }
 }

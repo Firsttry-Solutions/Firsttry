@@ -10,6 +10,7 @@ import { storage } from "@forge/api";
 import { DriftEvent, DriftScanResult, DriftType, MonitoringConfig } from "./types";
 import { acquireLock, releaseLock } from "../storage/lock";
 import { storeDriftBufferEntry, getDriftCountLast30Days } from "../storage/ringBuffer";
+import { errorFields } from '../shared/safeLog';
 
 // Mock snapshot engine interface (assume Phase 1 has this)
 interface Snapshot {
@@ -89,7 +90,7 @@ export async function runDriftScan(): Promise<DriftScanResult> {
           await storage.set(STORAGE_KEY_HEALTH, canonicalJson(healthObj));
         }
       } catch (err) {
-        console.error(`[FT_DRIFT_HEALTH_UPDATE_FAILED]`, err);
+        console.error(`[FT_DRIFT_HEALTH_UPDATE_FAILED]`, errorFields(err));
       }
       return { drifts: [], baselineInitialized: false, scanDurationMs: Date.now() - startTime };
     }
@@ -108,7 +109,7 @@ export async function runDriftScan(): Promise<DriftScanResult> {
         console.log(`[FT_DRIFT_BASELINE_LOADED]`);
       }
     } catch (err) {
-      console.error(`[FT_DRIFT_BASELINE_LOAD_FAILED]`, err);
+      console.error(`[FT_DRIFT_BASELINE_LOAD_FAILED]`, errorFields(err));
       baseline = null;
     }
 
@@ -138,7 +139,7 @@ export async function runDriftScan(): Promise<DriftScanResult> {
         await releaseLock();
         return { drifts: [], baselineInitialized: true, scanDurationMs: Date.now() - startTime };
       } catch (err) {
-        console.error(`[FT_DRIFT_BASELINE_INIT_FAILED]`, err);
+        console.error(`[FT_DRIFT_BASELINE_INIT_FAILED]`, errorFields(err));
         await releaseLock();
         throw new Error("FT_DRIFT_SCAN_ABORT_REQUIRED_DATA_MISSING");
       }
@@ -149,7 +150,7 @@ export async function runDriftScan(): Promise<DriftScanResult> {
     try {
       current = await generateSnapshot();
     } catch (err) {
-      console.error(`[FT_DRIFT_SNAPSHOT_GENERATION_FAILED]`, err);
+      console.error(`[FT_DRIFT_SNAPSHOT_GENERATION_FAILED]`, errorFields(err));
       await releaseLock();
       throw new Error("FT_DRIFT_SCAN_ABORT_REQUIRED_DATA_MISSING");
     }

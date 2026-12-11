@@ -25,6 +25,7 @@ import {
   ErrorCode,
 } from "./backbone_error_handling";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
+import { errorFields, safeLog, tenantRef } from '../shared/safeLog';
 
 export interface SnapshotDebugInfo {
   ok: boolean;
@@ -75,14 +76,14 @@ export async function getSnapshotDebug_resolver(req: any): Promise<SnapshotDebug
       "getSnapshotDebug"
     );
     
-    console.error(`[getSnapshotDebug] Tenant key resolution failed: ${errorMsg}`);
+    console.error(`[getSnapshotDebug] Tenant key resolution failed: ${errorFields(err).errorClass}`);
     return {
       ok: false,
       error: { name: "NO_TENANT_IDENTITY", message: errorMsg },
     };
   }
 
-  console.info(`[getSnapshotDebug] Resolving debug info for tenantKeyHash=${tenantKeyHash}`);
+  safeLog('info', 'SNAPSHOT_DEBUG_RESOLVING', { resolver: 'getSnapshotDebug', tenantRef: tenantRef(tenantKey) });
 
   try {
     // Read current status snapshot
@@ -157,7 +158,7 @@ export async function getSnapshotDebug_resolver(req: any): Promise<SnapshotDebug
     
     console.error(
       `[getSnapshotDebug] Resolver error:`,
-      err instanceof Error ? err.message : String(err)
+      errorFields(err).errorClass
     );
     return {
       ok: false,

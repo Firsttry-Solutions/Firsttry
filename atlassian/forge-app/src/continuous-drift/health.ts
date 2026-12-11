@@ -6,6 +6,7 @@
 import { storage } from "@forge/api";
 import { MonitoringHealth } from "./types";
 import { getDriftCountLast30Days, loadDriftBuffer } from "../storage/ringBuffer";
+import { errorFields } from '../shared/safeLog';
 
 const HEALTH_KEY = "phase2.health";
 
@@ -21,8 +22,8 @@ export async function getMonitoringHealth(): Promise<MonitoringHealth> {
       return JSON.parse(healthStr);
     }
   } catch (err) {
-    console.error("[FT_PROOF_DRIFT_HEALTH_STORAGE_API_FAIL]", { marker: "FT_PROOF_DRIFT_HEALTH_STORAGE_API_FAIL" }, err);
-    console.error(`[FT_DRIFT_HEALTH_LOAD_FAILED]`, err);
+    console.error("[FT_PROOF_DRIFT_HEALTH_STORAGE_API_FAIL]", { marker: "FT_PROOF_DRIFT_HEALTH_STORAGE_API_FAIL" }, errorFields(err));
+    console.error(`[FT_DRIFT_HEALTH_LOAD_FAILED]`, errorFields(err));
   }
 
   // Return initializing defaults
@@ -67,7 +68,7 @@ export async function updateHealth(updates: Partial<MonitoringHealth>): Promise<
     await storage.set(HEALTH_KEY, JSON.stringify(newHealth));
     console.log(`[FT_DRIFT_HEALTH_UPDATED] status=${newHealth.status}`);
   } catch (err) {
-    console.error("[FT_PROOF_DRIFT_HEALTH_STORAGE_API_FAIL]", { marker: "FT_PROOF_DRIFT_HEALTH_STORAGE_API_FAIL" }, err);
-    console.error(`[FT_DRIFT_HEALTH_UPDATE_FAILED]`, err);
+    console.error("[FT_PROOF_DRIFT_HEALTH_STORAGE_API_FAIL]", { marker: "FT_PROOF_DRIFT_HEALTH_STORAGE_API_FAIL" }, errorFields(err));
+    console.error(`[FT_DRIFT_HEALTH_UPDATE_FAILED]`, errorFields(err));
   }
 }

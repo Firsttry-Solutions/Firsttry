@@ -26,6 +26,7 @@ try {
 
 import { get_raw_shards_for_day, index_daily_aggregate } from '../storage_index';
 import { canonicalize } from '../canonicalize';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Daily aggregate schema
@@ -213,7 +214,7 @@ export async function recompute_daily(
 
       return aggregate;
     } catch (err) {
-      console.error('[recompute_daily] Error:', err);
+      console.error('[recompute_daily] Error:', errorFields(err));
       throw err;
     }
 }

@@ -14,6 +14,7 @@
 import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
 import { getOrCreateInstallationId } from "./installation";
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Lifecycle panel state
@@ -49,7 +50,7 @@ export async function buildLifecyclePanelState(
         .digest("hex")
         .slice(0, 16);
     } catch (err) {
-      console.error(`[lifecyclePanel] Hash computation failed: ${err}`);
+      console.error(`[lifecyclePanel] Hash computation failed: ${errorFields(err).errorClass}`);
       return tenantKey.slice(0, 16);
     }
   })();
@@ -59,7 +60,7 @@ export async function buildLifecyclePanelState(
   try {
     installationId = await getOrCreateInstallationId(tenantKey);
   } catch (err) {
-    console.error(`[lifecyclePanel] Installation ID error: ${err}`);
+    console.error(`[lifecyclePanel] Installation ID error: ${errorFields(err).errorClass}`);
   }
 
   // Read ledger metadata and segments
@@ -85,7 +86,7 @@ export async function buildLifecyclePanelState(
             "Ledger metadata missing while head exists. This may indicate a restore or reset operation.";
         }
       } catch (err) {
-        console.error(`[lifecyclePanel] Head check failed: ${err}`);
+        console.error(`[lifecyclePanel] Head check failed: ${errorFields(err).errorClass}`);
         incomplete();
       }
     } else {
@@ -130,12 +131,12 @@ export async function buildLifecyclePanelState(
           }
         }
       } catch (parseErr) {
-        console.error(`[lifecyclePanel] Meta parse error: ${parseErr}`);
+        console.error(`[lifecyclePanel] Meta parse error: ${errorFields(parseErr).errorClass}`);
         incomplete();
       }
     }
   } catch (err) {
-    console.error(`[lifecyclePanel] Meta read error: ${err}`);
+    console.error(`[lifecyclePanel] Meta read error: ${errorFields(err).errorClass}`);
     incomplete();
   }
 

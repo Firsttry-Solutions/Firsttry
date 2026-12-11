@@ -7,6 +7,7 @@
 
 import api from "@forge/api";
 import { FT_RELEASE_VERSION } from "../release/release_version";
+import { errorFields } from '../shared/safeLog';
 
 // Try to access FT_BUILD_SHA; if it doesn't exist, use UNSET
 let buildSha = "UNSET";
@@ -53,14 +54,14 @@ export function asappShapeProbe(): void {
       marker: "[FT_ASAPP_PROBE] RESULT",
       release: FT_RELEASE_VERSION,
       asAppResult,
-      asAppError,
+      asAppError: errorFields(asAppError),
       ts: new Date().toISOString(),
     }));
   } catch (e) {
     // Probe must never crash
     console.error(JSON.stringify({
       marker: "[FT_ASAPP_PROBE] ERROR",
-      message: (e as any)?.message || String(e),
+      message: errorFields(e).errorClass,
       ts: new Date().toISOString(),
     }));
   }

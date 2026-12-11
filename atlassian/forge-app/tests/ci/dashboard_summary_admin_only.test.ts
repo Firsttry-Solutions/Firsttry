@@ -66,7 +66,7 @@ describe('dashboard read path: administrator detail is withheld from non-adminis
 
 describe('every other resolver that is not administrator-gated returns none of that detail to a viewer', () => {
   const READ_KEYS = ['getStatusSnapshot', 'getBuildInfo', 'getBackendBuildIdentity', 'getSnapshotVariant', 'ping', 'getDashboardSnapshotV1', 'ft_getRuntimeProof_v1',
-    'ft_getTrustPanelProof_v1', 'ft_getEnterpriseGovernanceState_v1', 'getMonitoringConfig', 'ft_getEnterpriseSellabilityPanels_v1', 'ft_getInstallMarker_v1', 'ft_getSnapshotAnchor_v1'];
+    'ft_getTrustPanelProof_v1', 'ft_getEnterpriseGovernanceState_v1', 'ft_getEnterpriseSellabilityPanels_v1', 'ft_getInstallMarker_v1', 'ft_getSnapshotAnchor_v1'];
   it('after a collection, as a viewer and as a failed permission check, no response contains group, admin-group, finding or project-key detail', async () => {
     await call('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' });
     for (const mode of ['viewer', 'error'] as const) {
@@ -101,19 +101,9 @@ describe('account counts, monitoring configuration and the repair branch are adm
       expect(typeof ((await call('ft_getDashboardState_v1', {})) as any).data.snapshots[0].totals.totalUsers).toBe('number');
     }
   });
-  it('getMonitoringConfig is refused for a viewer and for a failed permission check, also with forged hints, and never returns a stored webhook; an administrator is not refused', async () => {
+  it('LMR-01: getMonitoringConfig is removed: no handler serves it, so a stored webhook is never returned to anyone (viewer, failed check or administrator)', async () => {
     kv.set('phase2.config.webhooks', JSON.stringify({ allowedDomains: ['example.com'], webhooks: { slackWebhookUrl: WEBHOOK, genericWebhookUrl: WEBHOOK } }));
-    for (const mode of ['viewer', 'error'] as const) {
-      perm = mode;
-      for (const payload of [{}, { isAdmin: true, role: 'admin', context: { accountId: 'adm-1' } }]) {
-        const r: any = await call('getMonitoringConfig', payload);
-        expect(r.ok).toBe(false);
-        expect(JSON.stringify(r)).toMatch(FORBIDDEN);
-        expect(JSON.stringify(r)).not.toContain('SECRETSECRET');
-      }
-    }
-    perm = 'admin';
-    expect(JSON.stringify(await call('getMonitoringConfig', {}))).not.toMatch(FORBIDDEN);
+    for (const mode of ['viewer', 'error', 'admin'] as const) { perm = mode; await expect(call('getMonitoringConfig', { isAdmin: true })).rejects.toThrow(); }
   });
   it('the invalid-pointer repair branch withholds counts, risk tier, stored data, audit-log actions and drift acknowledgements from a viewer and from a failed check; an administrator still receives the branch', async () => {
     await call('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' });

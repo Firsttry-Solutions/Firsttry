@@ -9,6 +9,7 @@
 
 import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
+import { errorFields } from '../shared/safeLog';
 
 export type TimelineEventType =
   | "SNAPSHOT_APPENDED"
@@ -103,7 +104,7 @@ export async function getTimeline(tenantKey: string): Promise<TimelineEvent[]> {
             break;
           }
         } catch (err) {
-          console.error(`[timeline] Error reading block chain: ${err}`);
+          console.error(`[timeline] Error reading block chain: ${errorFields(err).errorClass}`);
           break;
         }
       } else {
@@ -111,7 +112,7 @@ export async function getTimeline(tenantKey: string): Promise<TimelineEvent[]> {
       }
     }
   } catch (err) {
-    console.error(`[timeline] Error: ${err}`);
+    console.error(`[timeline] Error: ${errorFields(err).errorClass}`);
   }
 
   // Sort chronologically (reverse since we walk backwards)

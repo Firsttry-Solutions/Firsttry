@@ -71,10 +71,10 @@ describe('every enterprise family is deleted by the shipped tool', () => {
   });
   it('HARDEN: the legacy monitoring config (customer-entered webhook URLs, key phase2.config.webhooks) is deleted by delete-all and proven; negative control: an unrelated key survives', async () => {
     const { w } = await seeded();
-    w.kvs.rawSet('phase2.config.webhooks', { slackWebhookUrl: 'https://hooks.slack.com/services/T000/B000/SECRETSECRET' }); w.kvs.rawSet('unrelated.customer.key', { v: 1 });
+    w.kvs.rawSet('phase2.config.webhooks', { slackWebhookUrl: 'https://hooks.slack.com/services/T000/B000/SECRETSECRET' }); w.kvs.rawSet('phase2.config.allowedDomains', ['customer-corp.example']); w.kvs.rawSet('unrelated.customer.key', { v: 1 });
     const { r } = await deleteAll(w);
     expect(r).toMatchObject({ ok: true, status: 'DELETED' });
-    expect(w.kvs.rawHas('phase2.config.webhooks')).toBe(false); expect(w.kvs.rawHas('unrelated.customer.key')).toBe(true);
+    expect(w.kvs.rawHas('phase2.config.webhooks')).toBe(false); expect(w.kvs.rawHas('phase2.config.allowedDomains')).toBe(false); expect(w.kvs.rawHas('unrelated.customer.key')).toBe(true);   // LMR-01: both legacy monitoring keys
   });
   it('legacy-only installations see exactly the legacy response contract (no enterprise field)', async () => {
     const w = mkRtWorld(vi, 'rtA-leg'); H.world = w;

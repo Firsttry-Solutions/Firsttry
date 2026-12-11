@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import { HASH_VERSION_V2, sha256HexV2, checkVersionedHash, legacyCanonicalJsonV1, type VersionedHashCheck } from './canonicalV2';
+import { errorFields } from './safeLog';
 
 const coreOf = (snapshot: any) => ({ snapshotId: snapshot.snapshotId, createdAtUtc: snapshot.createdAtUtc, schemaVersion: snapshot.schemaVersion, data: snapshot.data });
 
@@ -12,7 +13,7 @@ export function computeSnapshotIntegrityHash(snapshot: any): string | null {
   try {
     return sha256HexV2({ ...coreOf(snapshot), hashVersion: HASH_VERSION_V2 });
   } catch (e) {
-    console.error('[FT_INTEGRITY_HASH_FAILED]', e);
+    console.error('[FT_INTEGRITY_HASH_FAILED]', errorFields(e));
     return null;
   }
 }

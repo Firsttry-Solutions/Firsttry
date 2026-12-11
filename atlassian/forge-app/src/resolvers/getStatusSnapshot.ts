@@ -44,6 +44,7 @@ import {
   extractUiReqId,
 } from "./backbone_error_handling";
 import { readLive } from '../infra/retention';
+import { safeLog, tenantRef, errorFields } from '../shared/safeLog';
 
 export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceStatusV1> {
   // BACKBONE NO-THROW CONTRACT: This resolver NEVER throws.
@@ -53,50 +54,27 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
   // Tenant identity comes only from the Forge invocation context (never from the request body or the request object itself).
   const context = req?.context;
   let tenantKey: string;
-  let tenantKeyHash: string;
   let tenantStatus: "OK" | "MISSING" | "UNKNOWN" = "UNKNOWN";
   
   // FT_STATUS_ENTRY: Proof that resolver was invoked
-  console.log(`FT_STATUS_ENTRY ${JSON.stringify({
-    marker: "FT_STATUS_ENTRY",
-    resolver: "getStatusSnapshot",
-    ui_req_id: uiReqId || "ui_missing",
-    backend_build_sha: FT_BUILD_SHA,
-    ts: new Date().toISOString()
-  })}`);
+  safeLog('info', 'FT_STATUS_ENTRY', { resolver: 'getStatusSnapshot', ui_req_id: uiReqId || 'ui_missing', backend_build_sha: FT_BUILD_SHA });
   
   
   try {
     const tenantInfo = resolveTenantKey(context);
     tenantKey = tenantInfo.tenantKey;
-    tenantKeyHash = tenantInfo.tenantKeyHash;
     tenantStatus = "OK";
     // TENANT_PROOF: log on entry
-    console.log("TENANT_PROOF", JSON.stringify({
-      resolver: "getStatusSnapshot",
-      tenantKeyHash,
-      source: tenantInfo.source,
-      ts: new Date().toISOString()
-    }));
+    safeLog('info', 'TENANT_PROOF', { resolver: 'getStatusSnapshot', tenantRef: tenantRef(tenantKey), source: tenantInfo.source });
   } catch (err) {
     // Tenant resolution failed - return error status instead of throwing
     const errorCode = classifyError(err, "getStatusSnapshot");
     const traceIdStable = generateTraceIdStable(errorCode, err, FT_BUILD_SHA);
     const traceIdInstance = generateTraceIdInstance(traceIdStable, err);
     const errorMsg = err instanceof Error ? err.message : String(err);
-    const errorStack = err instanceof Error ? err.stack || "" : "";
 
     // FT_STATUS_ERR: Tenant resolution failed
-    console.log(`FT_STATUS_ERR ${JSON.stringify({
-      marker: "FT_STATUS_ERR",
-      resolver: "getStatusSnapshot",
-      ui_req_id: uiReqId || "ui_missing",
-      backend_build_sha: FT_BUILD_SHA,
-      ts: new Date().toISOString(),
-      error_name: err instanceof Error ? err.name : "Unknown",
-      error_message: errorMsg.substring(0, 2000),
-      error_stack: errorStack.substring(0, 2000)
-    })}`);
+    safeLog('error', 'FT_STATUS_ERR', { resolver: 'getStatusSnapshot', ui_req_id: uiReqId || 'ui_missing', backend_build_sha: FT_BUILD_SHA, ...errorFields(err) });
 
     emitResolverErrorLog(
       traceIdStable,
@@ -122,7 +100,7 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
   const backendBuild = FT_BUILD_SHA || "ERROR_MISSING";
   const uiBuild = "UI_v2.14.0";
   const tenantAri = tenantKey;
-  console.info(`[getStatusSnapshot] Resolving snapshot for ${tenantKey}`);
+  safeLog('info', 'STATUS_SNAPSHOT_RESOLVING', { resolver: 'getStatusSnapshot', tenantRef: tenantRef(tenantKey) });
 
   try {
     let snapshot = await readSnapshot(tenantKey);
@@ -131,34 +109,22 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
       // Create on-load snapshot
       snapshot = createNoSchedulerSnapshot(tenantKey);
       await putStatusSnapshot(snapshot);
-      console.info(`[getStatusSnapshot] No snapshot found; created on-load snapshot for ${tenantKey}`);
+      safeLog('info', 'STATUS_SNAPSHOT_CREATED_ONLOAD', { resolver: 'getStatusSnapshot', tenantRef: tenantRef(tenantKey) });
     }
 
     // SNAPSHOT_WRITE_VERIFICATION: read back after write to confirm persistence
     // This catches tenant key mismatches immediately
     const readBack = await readSnapshot(tenantKey);
     if (!readBack) {
-      throw new Error(`SNAPSHOT_VERIFICATION_FAILED: snapshot not readable after write for ${tenantKey}`);
+      throw new Error('SNAPSHOT_VERIFICATION_FAILED: snapshot not readable after write');
     }
-    console.log("SNAPSHOT_WRITE_PROOF", JSON.stringify({
-      tenantKeyHash,
-      snapshotId: snapshot.snapshotId,
-      verified: true,
-      ts: new Date().toISOString()
-    }));
+    safeLog('info', 'SNAPSHOT_WRITE_PROOF', { resolver: 'getStatusSnapshot', tenantRef: tenantRef(tenantKey), ok: true });
 
     // CRITICAL: Normalize the snapshot to GovernanceStatusV1 with identity/proof contract
     // This guarantees UI never receives malformed data AND gets proof fields
     
     // FT_STATUS_OK: Resolver executed successfully
-    console.log(`FT_STATUS_OK ${JSON.stringify({
-      marker: "FT_STATUS_OK",
-      resolver: "getStatusSnapshot",
-      ui_req_id: uiReqId || "ui_missing",
-      backend_build_sha: FT_BUILD_SHA,
-      backend_build_time_utc: FT_BUILD_TIME_UTC,
-      ts: new Date().toISOString()
-    })}`);
+    safeLog('info', 'FT_STATUS_OK', { resolver: 'getStatusSnapshot', ui_req_id: uiReqId || 'ui_missing', backend_build_sha: FT_BUILD_SHA });
     
     // Normalize and populate identity/proof fields
     const normalized = normalizeStatusV1(snapshot, tenantAri, backendBuild, uiBuild);
@@ -196,19 +162,9 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
     const traceIdStable = generateTraceIdStable(errorCode, err, FT_BUILD_SHA);
     const traceIdInstance = generateTraceIdInstance(traceIdStable, err);
     const errorMsg = err instanceof Error ? err.message : String(err);
-    const errorStack = err instanceof Error ? err.stack || "" : "";
 
     // FT_STATUS_ERR: Snapshot operation failed
-    console.log(`FT_STATUS_ERR ${JSON.stringify({
-      marker: "FT_STATUS_ERR",
-      resolver: "getStatusSnapshot",
-      ui_req_id: uiReqId || "ui_missing",
-      backend_build_sha: FT_BUILD_SHA,
-      ts: new Date().toISOString(),
-      error_name: err instanceof Error ? err.name : "Unknown",
-      error_message: errorMsg.substring(0, 2000),
-      error_stack: errorStack.substring(0, 2000)
-    })}`);
+    safeLog('error', 'FT_STATUS_ERR', { resolver: 'getStatusSnapshot', ui_req_id: uiReqId || 'ui_missing', backend_build_sha: FT_BUILD_SHA, ...errorFields(err) });
 
     emitResolverErrorLog(
       traceIdStable,

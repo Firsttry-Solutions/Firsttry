@@ -18,7 +18,7 @@ import { storageGetJson, storageSetJson } from '../../src/backbone/storage';
 import { appendLedgerBlock_v1, verifyLedgerFull_v1 } from '../../src/backbone/ledger';
 import { setJobStatus, getJobStatus, setJobMeta, getJobMeta, setJobFailureExport, getJobFailureExport } from '../../src/jobs/v565/jobStatus';
 import { readBaseline, setBaseline, BASELINE_STORAGE_KEY } from '../../src/governance/baselineVersion';
-import { getMonitoringConfig } from '../../src/resolvers/phase2_config';
+import { inventoryLegacyMonitoringConfig } from '../../src/domain/enterprise/legacyMonitoringInventory';
 import { getStatusSnapshot, putStatusSnapshot } from '../../src/status/statusStorage';
 import { storeSnapshotRecord, getSnapshotRecord, getSnapshotIndex } from '../../src/core/audit_snapshot/storage';
 import { getOrCreateInstallationId, readInstallationId } from '../../src/enterprise/installation';
@@ -88,9 +88,11 @@ describe('value formats: records written by the legacy API read back unchanged t
   it('string values that callers JSON.stringify themselves stay strings: monitoring config, installation id, retention policy', async () => {
     const cfg = { allowedDomains: ['example.com'], webhooks: { slackWebhookUrl: '', genericWebhookUrl: '' } };
     wire.seedLegacy('phase2.config.webhooks', JSON.stringify(cfg));
-    expect(await getMonitoringConfig()).toEqual(cfg);
+    // LMR-01: the legacy resolver is removed; the record written by an earlier version is read back (never returned) by the read-only inventory.
+    const inv = await inventoryLegacyMonitoringConfig({ get: (k) => kvs.get(k) });
+    expect(inv.rows.find((r) => r.key === 'phase2.config.webhooks')).toMatchObject({ present: true, readable: true, shape: 'WEBHOOK_CONFIG', domainCount: 1, hasSlackWebhook: false, hasGenericWebhook: false });
     wire.store.delete('phase2.config.webhooks');
-    expect(await getMonitoringConfig()).toEqual({ allowedDomains: [], webhooks: { slackWebhookUrl: '', genericWebhookUrl: '' } });
+    expect((await inventoryLegacyMonitoringConfig({ get: (k) => kvs.get(k) })).recordsFound).toBe(0);
 
     expect(await readInstallationId('tenant-i')).toBeNull();
     const id = await getOrCreateInstallationId('tenant-i');

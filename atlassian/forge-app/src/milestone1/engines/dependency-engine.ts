@@ -21,6 +21,7 @@ const { route } = require('@forge/api') as typeof import('@forge/api');
 import type { DependencyGraph } from '../models';
 import { canonicalizeValue } from '../canonicalize';
 import { failClosed } from '../../shared/failClosed';
+import { errorFields } from '../../shared/safeLog';
 
 interface Node {
   type: string;
@@ -154,7 +155,7 @@ export async function buildDependencyGraph(
 
     return graph;
   } catch (error) {
-    console.error('[DependencyEngine] Error building dependency graph:', error);
+    console.error('[DependencyEngine] Error building dependency graph:', errorFields(error));
     throw error;
   }
 }

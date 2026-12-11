@@ -13,6 +13,7 @@
 
 import { kvs } from '@forge/kvs';
 import type { SnapshotType } from './constants';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Distributed lock for snapshot creation
@@ -71,7 +72,7 @@ export class DistributedLock {
 
       return true;
     } catch (error) {
-      console.error(`[DistributedLock] Failed to acquire lock: ${error}`);
+      console.error(`[DistributedLock] Failed to acquire lock: ${errorFields(error).errorClass}`);
       return false;
     }
   }
@@ -89,7 +90,7 @@ export class DistributedLock {
         await kvs.delete(this.lockKey);
       }
     } catch (error) {
-      console.error(`[DistributedLock] Failed to release lock: ${error}`);
+      console.error(`[DistributedLock] Failed to release lock: ${errorFields(error).errorClass}`);
     }
   }
 

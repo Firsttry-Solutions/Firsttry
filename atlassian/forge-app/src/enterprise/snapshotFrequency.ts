@@ -9,6 +9,7 @@
 
 import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
+import { errorFields } from '../shared/safeLog';
 
 export type FrequencyBucket = "Hour-level" | "Day-level" | "Week-level" | null;
 
@@ -44,7 +45,7 @@ function parseIsoToMinutes(isoStr: string): number | null {
     // Total minutes = days_in_minutes + hours_in_minutes + minutes
     return daysApprox * 24 * 60 + hours * 60 + minutes;
   } catch (err) {
-    console.error(`[snapshotFrequency] Parse error: ${err}`);
+    console.error(`[snapshotFrequency] Parse error: ${errorFields(err).errorClass}`);
     return null;
   }
 }
@@ -133,7 +134,7 @@ export async function getSnapshotFrequency(tenantKey: string): Promise<SnapshotF
 
     return { avgHours, bucket };
   } catch (err) {
-    console.error(`[snapshotFrequency] Error: ${err}`);
+    console.error(`[snapshotFrequency] Error: ${errorFields(err).errorClass}`);
     return { avgHours: null, bucket: null };
   }
 }

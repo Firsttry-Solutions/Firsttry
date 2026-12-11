@@ -20,6 +20,7 @@ import { storage } from '@forge/api';
 import { resolveTenantIdentity } from '../core/tenant_identity';
 import { getRecordedRequests } from '../core/perf_signals/jira_get_wrapper';
 import { computePerfSignalsSnapshot } from '../core/perf_signals/computeSnapshot';
+import { errorFields } from '../shared/safeLog';
 
 const PERF_SNAPSHOT_KEY_PREFIX = 'perf_signals:snapshot';
 const SCHEDULER_DATA_KEY_PREFIX = 'perf_signals:scheduler_data';
@@ -97,8 +98,7 @@ export async function run(request: any, context: any): Promise<void> {
       await storage.set(snapshotKey, snapshot);
     }
   } catch (error) {
-    const errorMsg = error instanceof Error ? error.message : String(error);
-    console.error('[PerfSignals] Scheduler error:', errorMsg);
+    console.error('[PerfSignals] Scheduler error:', errorFields(error).errorClass);
     // Fail silently - do not throw
   }
 }
@@ -133,6 +133,6 @@ export async function storeSchedulerData(
 
     await storage.set(key, sanitized);
   } catch (error) {
-    console.error('[PerfSignals] Failed to store scheduler data:', error);
+    console.error('[PerfSignals] Failed to store scheduler data:', errorFields(error));
   }
 }

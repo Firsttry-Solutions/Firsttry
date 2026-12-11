@@ -15,6 +15,7 @@
 import api from '@forge/api';
 import { DriftEvent, DriftEventListResponse, DriftListFilters } from './drift_model';
 import { MemorySafePaginator } from './pagination_utils';
+import { errorFields } from '../shared/safeLog';
 
 const DRIFT_STORAGE_KEY_PREFIX = 'phase7:drift:';
 const DRIFT_INDEX_KEY_PREFIX = 'phase7:drift_index:';
@@ -127,7 +128,7 @@ export class DriftEventStorage {
         total_count: 0,
       };
     } catch (error) {
-      console.error(`[DriftEventStorage] Error listing drift events: ${error}`);
+      console.error(`[DriftEventStorage] Error listing drift events: ${errorFields(error).errorClass}`);
       return {
         items: [],
         has_more: false,

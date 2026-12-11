@@ -20,6 +20,7 @@ import {
   updateMetricsSnapshot,
 } from '../phase4/timeline';
 import { Phase4SchedulerResult } from '../phase4/types';
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 /**
  * Retrieve current Phase 2 metrics from storage.
@@ -33,7 +34,7 @@ async function getCurrentPhase2Metrics(cloudId: string): Promise<Record<string, 
     return metrics;
   } catch (error) {
     console.error(
-      `[Phase4_Scheduler] Error retrieving Phase 2 metrics: ${error instanceof Error ? error.message : String(error)}`
+      `[Phase4_Scheduler] Error retrieving Phase 2 metrics: ${errorFields(error).errorClass}`
     );
     return null;
   }
@@ -79,7 +80,7 @@ export async function runDaily(request: any, context: any): Promise<void> {
         executedAt,
       };
       await updateSchedulerState(cloudId, result);
-      console.log(`[Phase4_Scheduler] No Phase 2 metrics available for ${cloudId}, skipping detection`);
+      console.log(`[Phase4_Scheduler] No Phase 2 metrics available for ${tenantRef(cloudId)}, skipping detection`);
       return;
     }
 
@@ -90,10 +91,10 @@ export async function runDaily(request: any, context: any): Promise<void> {
     if (detectedEvents.length > 0) {
       const timeline = await appendChanges(cloudId, detectedEvents);
       console.log(
-        `[Phase4_Scheduler] Appended ${detectedEvents.length} changes to timeline for ${cloudId}, total events now: ${timeline.totalEvents}`
+        `[Phase4_Scheduler] Appended ${detectedEvents.length} changes to timeline for ${tenantRef(cloudId)}, total events now: ${timeline.totalEvents}`
       );
     } else {
-      console.log(`[Phase4_Scheduler] No changes detected for ${cloudId}`);
+      console.log(`[Phase4_Scheduler] No changes detected for ${tenantRef(cloudId)}`);
     }
 
     // Update metrics snapshot for next run's delta detection
@@ -110,11 +111,11 @@ export async function runDaily(request: any, context: any): Promise<void> {
     await updateSchedulerState(cloudId, result);
 
     console.log(
-      `[Phase4_Scheduler] DAILY run completed for ${cloudId}: detected ${detectedEvents.length} changes`
+      `[Phase4_Scheduler] DAILY run completed for ${tenantRef(cloudId)}: detected ${detectedEvents.length} changes`
     );
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : String(error);
-    console.error(`[Phase4_Scheduler] DAILY run failed for ${cloudId}: ${errorMsg}`);
+    console.error(`[Phase4_Scheduler] DAILY run failed for ${tenantRef(cloudId)}: ${errorFields(error).errorClass}`);
 
     result = {
       success: false,

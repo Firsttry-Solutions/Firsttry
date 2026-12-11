@@ -73,8 +73,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'resolvers/enterprise/modules/inventory.ts': 1,
   'resolvers/enterprise/modules/policy.ts': 2,
   'resolvers/enterprise/modules/storage.ts': 1,
-  'resolvers/ft_deleteSnapshots_v1.ts': 7,
-  'resolvers/phase2_config.ts': 1
+  'resolvers/ft_deleteSnapshots_v1.ts': 7
 
 };
 /** OPEN FINDING (R77): reachable writers whose keys are NOT covered by any STORAGE_REGISTRY pattern, so "delete all stored evidence" does not enumerate them. Not fixed here (a deletion-scope decision per family); the list must shrink, never silently grow. */

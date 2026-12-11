@@ -21,6 +21,7 @@ const { route } = require('@forge/api') as typeof import('@forge/api');
 import type { PlatformFeatures, Snapshot } from '../models';
 import { canonicalizeValue } from '../canonicalize';
 import { failClosed } from '../../shared/failClosed';
+import { errorFields } from '../../shared/safeLog';
 
 type FieldSchemeModel = 'LEGACY' | 'NEW';
 
@@ -81,7 +82,7 @@ export async function buildPlatformFeaturesReport(
 
     return features;
   } catch (error) {
-    console.error('[PlatformFeatureEngine] Error building platform features report:', error);
+    console.error('[PlatformFeatureEngine] Error building platform features report:', errorFields(error));
     throw error;
   }
 }

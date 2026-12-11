@@ -17,6 +17,7 @@ import {
 import {
   rejectPhase5Signals,
 } from '../disclosure_hardening_gaps_a_f';
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 /**
  * Validate report before export.
@@ -183,8 +184,8 @@ export function logExportAction(
 
   console.log(
     `[ExportLog] ${timestamp} | ${logLevel.toUpperCase()} | ` +
-    `Cloud: ${cloudId} | Format: ${format} | Report: ${reportId} | ` +
-    `${success ? 'SUCCESS' : `FAILED: ${error}`}`
+    `Cloud: ${tenantRef(cloudId)} | Format: ${format} | Report: ${reportId} | ` +
+    `${success ? 'SUCCESS' : `FAILED: ${errorFields(error).errorClass}`}`
   );
 }
 
