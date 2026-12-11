@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "ec73bd05baea0db7b07d793794136e89afe4d2db",
+  "asOfSha": "ee7b8bb61f7aa3e9fcf563285831aea9b03460c2",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -446,9 +446,13 @@
       {
         "name": "attestation",
         "keyCount": 4
+      },
+      {
+        "name": "alerting",
+        "keyCount": 3
       }
     ],
-    "enterpriseKeyCount": 187,
+    "enterpriseKeyCount": 190,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -464,7 +468,6 @@
       "ft_getTrustPanelProof_v1",
       "ft_setUiBuildSha_v1",
       "ft_smokeIdentity_v1",
-      "ft_uiLogRelay_v1",
       "getBackendBuildIdentity",
       "getBuildInfo",
       "getDashboardSnapshotV1",
@@ -516,6 +519,10 @@
         "capability": "SYSTEM_GENERATE_BRIEFINGS",
         "tier": "PAID"
       },
+      "N.deliverAlerts": {
+        "capability": "SYSTEM_DELIVER_ALERTS",
+        "tier": "PAID"
+      },
       "C.advanceDueRecurrences": {
         "capability": "SYSTEM_ADVANCE_RECURRENCE",
         "tier": "PAID"
@@ -524,6 +531,9 @@
     "gadgetInvokedEnterpriseKeys": [
       "ft_acceptPolicyUpgrade_v1",
       "ft_acknowledgeChanges_v1",
+      "ft_alertConfigClear_v1",
+      "ft_alertConfig_v1",
+      "ft_alertInbox_v1",
       "ft_assignRole_v1",
       "ft_attestSeal_v1",
       "ft_auditRetention_v1",
@@ -733,10 +743,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 281,
+      "srcDomainFiles": 284,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 570,
+    "bundleSize": 577,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
