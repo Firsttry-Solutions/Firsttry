@@ -130,7 +130,7 @@ export function coverageOf(head: AuditHead | null, pending: number | null): Audi
 // ---- ports ----------------------------------------------------------------------------------------------------------------------------------------
 
 export type AuditAppendResult =
-  | { status: 'APPENDED' | 'REPLAY'; eventId: string; seq: number; entryHash: string }
+  | { status: 'APPENDED' | 'REPLAY'; eventId: string; seq: number; entryHash: string; /** present (true) only when a pseudonymous actor was supplied but the binding key was unavailable, so the event was recorded UNATTRIBUTED */ unattributed?: true }
   | { status: 'REFUSED'; code: string }
   | { status: 'UNAVAILABLE'; code: string };
 export interface AuditPort { append(input: AuditAppendInput): Promise<AuditAppendResult> }

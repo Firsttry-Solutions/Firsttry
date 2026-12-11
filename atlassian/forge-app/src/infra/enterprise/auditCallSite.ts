@@ -26,8 +26,8 @@ export async function withMandatoryAudit<T>(audit: Pick<AuditStore, 'append' | '
   if (!begun.ok) return { status: 'REFUSED_AUDIT_UNAVAILABLE', code: (begun as { code: string }).code };   // fail closed BEFORE the mutation
   let r: MutationOutcome<T>;
   try { r = await mutate(); } catch (e) {
-    await audit.append({ ...base, outcome: 'FAILED', reasonCode: 'MUTATION_THREW' }).catch(() => null);
-    await audit.clearIntent(base);
+    const failed = await audit.append({ ...base, outcome: 'FAILED', reasonCode: 'MUTATION_THREW' }).catch(() => ({ status: 'UNAVAILABLE' as const, code: 'THREW' }));
+    if (failed.status === 'APPENDED' || failed.status === 'REPLAY') await audit.clearIntent(base);   // a FAILED event that was NOT persisted keeps its intent: reconcile appends it as INTERRUPTED
     throw e;
   }
   if (r.outcome === 'NOT_APPLIED') { await audit.clearIntent(base); return { status: 'COMPLETED', value: r.value }; }

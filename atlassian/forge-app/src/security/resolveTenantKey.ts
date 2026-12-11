@@ -79,11 +79,20 @@ export function resolveTenantKey(context: any): TenantKeyInfo {
  * Wrapper for safe calling (returns null on error instead of throwing).
  * Use this when you want to handle errors gracefully without throwing.
  */
-export function resolveTenantKeyOrNull(context: any): TenantKeyInfo | null {
+export type TenantKeyOutcome = { ok: true; key: TenantKeyInfo } | { ok: false; code: string };
+
+/** Structured form: a resolution failure is a typed `{ ok: false, code }` (the error class), never a bare null. */
+export function resolveTenantKeyOutcome(context: any): TenantKeyOutcome {
   try {
-    return resolveTenantKey(context);
+    return { ok: true, key: resolveTenantKey(context) };
   } catch (err) {
-    console.error('[resolveTenantKey] Error:', errorFields(err).errorClass);
-    return null;
+    const ef = errorFields(err); const code = ef.errorCode || ef.errorClass || 'TENANT_KEY_UNRESOLVED';
+    console.error('[resolveTenantKey] Error:', code);
+    return { ok: false, code };
   }
+}
+
+export function resolveTenantKeyOrNull(context: any): TenantKeyInfo | null {
+  const o = resolveTenantKeyOutcome(context);
+  return o.ok ? o.key : null;
 }

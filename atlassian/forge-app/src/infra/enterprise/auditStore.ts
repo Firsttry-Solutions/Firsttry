@@ -46,7 +46,7 @@ export interface AuditStore extends AuditPort, AuditReader {
   /** OUTBOX for an operation that has ALREADY completed (system steps): persists the known outcome so the maintenance appends it idempotently. Not intent-first: use only where the mutation is itself a durable record. */
   outbox(input: AuditAppendInput): Promise<{ ok: true } | { ok: false; code: string }>;
   /** Removes the intent after a successful append (best effort: a leftover intent whose event exists is cleaned by reconcile). */
-  clearIntent(input: AuditAppendInput): Promise<void>;
+  clearIntent(input: AuditAppendInput): Promise<{ ok: true } | { ok: false; code: string }>;
   /** Maintenance: appends events for stale intents (outcome INTERRUPTED, completion unknown), removes satisfied intents, trims beyond the retention cap. Idempotent, bounded. */
   reconcile(tenantId: string): Promise<{ appended: number; cleared: number; trimmed: number; pending: number; failed: number }>;
   pendingCount(): Promise<number>;
@@ -59,7 +59,7 @@ export interface AuditStore extends AuditPort, AuditReader {
   /** R76 AUDIT3: the computed retention (effective days, drops, projection, warning, cost) from the stored head, counters and the ENFORCED settings. Reads only; emits no event. */
   retentionStatus(): Promise<RetentionView | { status: 'UNAVAILABLE'; code: string }>;
   /** Identity erasure: tombstones attribution links (and clears pending intents' actor) for one pseudonym (null = all). Emits exactly one non-identifying event when anything changed. */
-  scrubAttribution(tenantId: string, ref: string | null, operationId: string): Promise<{ links: number; pending: number; conflicts: number }>;
+  scrubAttribution(tenantId: string, ref: string | null, operationId: string): Promise<{ links: number; pending: number; conflicts: number; unreadable?: number }>;
   countAttribution(ref: string | null): Promise<{ links: number; pending: number; unreadable: number }>;
   /** Population scan of the erasure path: pseudonym -> number of audit attribution links and pending intents naming it (counts only). */
   attributionPopulation(): Promise<{ byRef: Map<string, number>; unreadable: number; complete: boolean }>;
@@ -90,12 +90,12 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
           { key: auditMarkerKey(eventId), expectVersion: null, value: JSON.stringify({ seq: entry.seq }) },
           { key: auditHeadKey(), expectVersion: h.version, value: JSON.stringify(next) },
         ];
-        let unattributed = false; void unattributed;
+        let unattributed = false;
         const actor = input.attribution && input.attribution.kind === 'PSEUDONYM' ? input.attribution.ref : null;
-        if (actor !== null && p.binder) { try { const l = bindAttribution({ scopeDigest: entry.scope, eventId, entryHash: entry.entryHash, actorRef: actor, nonceHex: hex(random(16)) }, p.binder); if (l) writes.push({ key: auditLinkKey(eventId), expectVersion: null, value: JSON.stringify(l) }); } catch { unattributed = true; /* binding key unavailable: the event is recorded UNATTRIBUTED (never a failed audit, never an unbound link) */ } }
+        if (actor !== null && p.binder) { try { const l = bindAttribution({ scopeDigest: entry.scope, eventId, entryHash: entry.entryHash, actorRef: actor, nonceHex: hex(random(16)) }, p.binder); if (l) writes.push({ key: auditLinkKey(eventId), expectVersion: null, value: JSON.stringify(l) }); else unattributed = true; } catch { unattributed = true; /* binding key unavailable: the event is recorded UNATTRIBUTED (never a failed audit, never an unbound link) */ } }
         if (p.beforeCommit) await p.beforeCommit();
         const t = await p.store.transact(writes);
-        if (t.status === 'COMMITTED') return { status: 'APPENDED', eventId, seq: entry.seq, entryHash: entry.entryHash };
+        if (t.status === 'COMMITTED') return unattributed ? { status: 'APPENDED', eventId, seq: entry.seq, entryHash: entry.entryHash, unattributed: true } : { status: 'APPENDED', eventId, seq: entry.seq, entryHash: entry.entryHash };
       }
       return { status: 'UNAVAILABLE', code: 'CONFLICT_EXHAUSTED' };
     } catch { return { status: 'UNAVAILABLE', code: 'STORAGE_ERROR' }; }
@@ -144,7 +144,22 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
     do { const pg = await p.kv.list(prefix, cursor, 50); for (const k of pg.keys) { if (++n > max) return false; await f(k); } cursor = pg.nextCursor; } while (cursor !== null);
     return true;
   }
-  async function countPending(): Promise<number | null> { try { let n = 0; await listAll(AUDIT_PENDING_PREFIX, async () => { n++; }); return n; } catch { return null; } }
+  type PendingOutcome = { ok: true; n: number } | { ok: false; code: string };
+  async function countPendingOutcome(): Promise<PendingOutcome> { try { let n = 0; await listAll(AUDIT_PENDING_PREFIX, async () => { n++; }); return { ok: true, n }; } catch { return { ok: false, code: 'PENDING_UNREADABLE' }; } }
+  /** The head as of `endUtc`, or `{ unavailable: code }` when the chain cannot be read (never a bare null). */
+  async function headAsOfRead(endUtc: string): Promise<{ seq: number; headHash: string; count: number } | { unavailable: string }> {
+      try {
+        const h = await readHead(); if (h === 'UNREADABLE') return { unavailable: 'HEAD_UNREADABLE' }; if (h.head.seq === 0) return { seq: 0, headHash: h.head.headHash, count: 0 };
+        const end = Date.parse(endUtc); if (!Number.isFinite(end)) return { unavailable: 'END_INVALID' };
+        let lo = h.head.firstSeq, hi = h.head.seq, best: { seq: number; headHash: string } | null = null;
+        while (lo <= hi) { const mid = Math.floor((lo + hi) / 2); const e = await readEntry(mid); if (e === null) return { unavailable: 'ENTRY_MISSING' }; if (Date.parse(e.occurredAtUtc) <= end) { best = { seq: mid, headHash: e.entryHash }; lo = mid + 1; } else hi = mid - 1; }
+        return best === null ? { seq: h.head.firstSeq - 1, headHash: h.head.baseHash, count: 0 } : { seq: best.seq, headHash: best.headHash, count: best.seq - h.head.firstSeq + 1 };
+      } catch { return { unavailable: 'STORAGE_ERROR' }; }
+  }
+  async function pendingExcluding(excludeKinds: readonly string[]): Promise<PendingOutcome> {
+    try { let n = 0; await listAll(AUDIT_PENDING_PREFIX, async (k) => { const c = await p.store.get(k); const it = c ? parsePending(c.value) : null; if (c && !it) { n++; return; } if (it && excludeKinds.includes(it.kind)) return; n++; }); return { ok: true, n }; } catch { return { ok: false, code: 'PENDING_UNREADABLE' }; }   // an unreadable cell counts as pending (never hidden)
+  }
+  async function countPending(): Promise<number | null> { const o = await countPendingOutcome(); return o.ok ? o.n : null; }
 
   return {
     append, page,
@@ -171,21 +186,13 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
         return (await p.store.get(auditPendingKey(eventId))) !== null || (await p.store.get(auditMarkerKey(eventId))) !== null ? { ok: true } : { ok: false, code: 'INTENT_CONFLICT' };
       } catch { return { ok: false, code: 'STORAGE_ERROR' }; }
     },
-    async clearIntent(i) { try { await p.kv.delete(auditPendingKey(auditEventId(i.class, i.kind, i.operationId))); } catch { return; /* reconcile removes a leftover intent whose event exists */ } },
+    async clearIntent(i) { try { await p.kv.delete(auditPendingKey(auditEventId(i.class, i.kind, i.operationId))); return { ok: true as const }; } catch { return { ok: false as const, code: 'INTENT_NOT_CLEARED' }; /* reconcile removes a leftover intent whose event exists */ } },
     async pendingCount() { return (await countPending()) ?? 0; },
     async pendingCountOrNull(opts) {
       if (!opts?.excludeKinds || opts.excludeKinds.length === 0) return countPending();
-      try { let n = 0; await listAll(AUDIT_PENDING_PREFIX, async (k) => { const c = await p.store.get(k); const it = c ? parsePending(c.value) : null; if (c && !it) { n++; return; } if (it && opts.excludeKinds?.includes(it.kind)) return; n++; }); return n; } catch { return null; }   // an unreadable cell counts as pending (never hidden)
+      const o = await pendingExcluding(opts.excludeKinds); return o.ok ? o.n : null;
     },
-    async headAsOf(endUtc) {
-      try {
-        const h = await readHead(); if (h === 'UNREADABLE') return null; if (h.head.seq === 0) return { seq: 0, headHash: h.head.headHash, count: 0 };
-        const end = Date.parse(endUtc); if (!Number.isFinite(end)) return null;
-        let lo = h.head.firstSeq, hi = h.head.seq, best: { seq: number; headHash: string } | null = null;
-        while (lo <= hi) { const mid = Math.floor((lo + hi) / 2); const e = await readEntry(mid); if (e === null) return null; if (Date.parse(e.occurredAtUtc) <= end) { best = { seq: mid, headHash: e.entryHash }; lo = mid + 1; } else hi = mid - 1; }
-        return best === null ? { seq: h.head.firstSeq - 1, headHash: h.head.baseHash, count: 0 } : { seq: best.seq, headHash: best.headHash, count: best.seq - h.head.firstSeq + 1 };
-      } catch { return null; }
-    },
+    async headAsOf(endUtc) { const r = await headAsOfRead(endUtc); return 'unavailable' in r ? null : r; },
     async head() { const h = await readHead(); return h === 'UNREADABLE' ? null : { seq: h.head.seq, headHash: h.head.headHash, count: h.head.count }; },
     async retentionStatus() { try { const h = await readHead(); if (h === 'UNREADABLE') return { status: 'UNAVAILABLE' as const, code: 'HEAD_UNREADABLE' }; return await retentionOf(h); } catch { return { status: 'UNAVAILABLE' as const, code: 'STORAGE_ERROR' }; } },
     async reconcile(tenantId) {
@@ -254,10 +261,10 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
       return { byRef, unreadable, complete: c1 && c2 && unreadable === 0 };
     },
     async scrubAttribution(tenantId, ref, operationId) {
-      const out = { links: 0, pending: 0, conflicts: 0 };
+      const out = { links: 0, pending: 0, conflicts: 0 }; let unreadable = 0;
       await listAll(AUDIT_LINK_PREFIX, async (k) => {
         for (let a = 0; a < ATTEMPTS; a++) {
-          const c = await p.store.get(k); if (!c) return; let o: unknown = null; try { o = JSON.parse(c.value); } catch { return; }
+          const c = await p.store.get(k); if (!c) return; let o: unknown = null; try { o = JSON.parse(c.value); } catch { unreadable++; return; }
           const l = parseAttributionCell(o); if (!l || isTombstone(l) || (ref !== null && l.actorRef !== ref)) return;
           const t = await p.store.transact([{ key: k, expectVersion: c.version, value: JSON.stringify({ eventId: l.eventId, erased: true }) }]);
           if (t.status === 'COMMITTED') { out.links++; return; } if (a === ATTEMPTS - 1) out.conflicts++;
@@ -271,7 +278,7 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
         }
       });
       if (out.links + out.pending > 0) await append({ tenantId, class: 'MANDATORY', kind: 'AUDIT_ATTRIBUTION_ERASED', outcome: 'ALLOWED', subjectRef: null, operationId, reasonCode: ref === null ? 'ALL' : 'ONE', occurredAtUtc: new Date(p.nowMs()).toISOString() });
-      return out;
+      return unreadable > 0 ? { ...out, unreadable } : out;   // a link cell that cannot be parsed could not be erased: reported, never silently skipped
     },
   };
 }

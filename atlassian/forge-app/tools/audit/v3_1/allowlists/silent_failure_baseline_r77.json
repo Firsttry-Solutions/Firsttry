@@ -214,16 +214,10 @@
     "catch_silent_failure": 1
    }
   },
-  "src/infra/enterprise/auditCallSite.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
   "src/infra/enterprise/auditStore.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 5
+    "catch_silent_failure": 2
    }
   },
   "src/infra/enterprise/customerVerificationPolicy.ts": {
@@ -466,20 +460,8 @@
     "catch_silent_failure": 3
    }
   },
-  "src/security/resolveTenantKey.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
   "src/shared/evidenceMetrics.ts": {
    "reachable": false,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
-  "src/shared/snapshotIntegrity.ts": {
-   "reachable": true,
    "findings": {
     "catch_silent_failure": 1
    }

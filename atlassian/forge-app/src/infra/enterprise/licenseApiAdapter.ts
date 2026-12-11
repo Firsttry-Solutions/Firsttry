@@ -105,10 +105,10 @@ export function createLicenseApiAdapter(cfg: LicenseApiAdapterConfig): LicenceFa
       // Another invocation may have refreshed between our cache read and our reservation.
       const again = await safeGet();
       if (again !== undefined && freshnessOf(again, now) === 'FRESH') return r(again.outcome, 'CACHE_FRESH', again.raw, { fromCache: true, observedAtMs: again.fetchedAtMs });
-      const hold = async (ms: number): Promise<void> => { try { await cfg.coordinator.extend(res.token, now + ms); } catch { return; } };   // the reservation itself already holds one interval
+      const hold = async (ms: number): Promise<{ held: true } | { held: false; code: string }> => { try { await cfg.coordinator.extend(res.token, now + ms); return { held: true }; } catch { return { held: false, code: 'COOLDOWN_NOT_EXTENDED' }; } };   // the reservation itself already holds one interval
       try {
         const resp = await cfg.requestAtlassian(LICENCE_PATH, { method: 'GET', headers: { 'Content-Type': 'application/json' } });
-        if (resp.status === 429) { await hold(parseRetryAfterMs(resp.headers?.get('Retry-After'))); return stale('HTTP_429', 'RATE_LIMITED'); }
+        if (resp.status === 429) { const h = await hold(parseRetryAfterMs(resp.headers?.get('Retry-After'))); return stale('code' in h ? `HTTP_429_${h.code}` : 'HTTP_429', 'RATE_LIMITED'); }
         if (resp.status !== 200) return stale(`HTTP_${resp.status}`, 'ERROR');
         const i = interpretLicenceBody(await resp.json(), cfg.expectedAppId);
         if (i.outcome === 'ERROR') return stale(i.reason, 'ERROR');

@@ -74,8 +74,10 @@ export function liveHistory(entries: unknown, nowMs: number = Date.now()): any[]
     .slice(0, HISTORY_MAX);
 }
 
-/** Delete snapshot payloads that are past retention (records written before TTLs existed). Returns how many were removed. Never throws. */
-export async function purgeExpiredSnapshots(nowMs: number = Date.now()): Promise<number> {
+export type PurgeOutcome = { status: 'OK'; removed: number } | { status: 'FAILED'; removed: number; code: string };
+
+/** Delete snapshot payloads that are past retention (records written before TTLs existed). Never throws: a failed purge is a typed FAILED outcome carrying the partial count and the error class. */
+export async function purgeExpiredSnapshotsOutcome(nowMs: number = Date.now()): Promise<PurgeOutcome> {
   let removed = 0;
   try {
     let cursor: string | undefined;
@@ -91,7 +93,14 @@ export async function purgeExpiredSnapshots(nowMs: number = Date.now()): Promise
       if (!cursor) break;
     }
   } catch (e: any) {
-    console.error('[FT_RETENTION_PURGE_FAILED]', JSON.stringify({ reason: errorFields(e).errorClass }));
+    const code = errorFields(e).errorClass || 'PURGE_FAILED';
+    console.error('[FT_RETENTION_PURGE_FAILED]', JSON.stringify({ reason: code, removed }));
+    return { status: 'FAILED', removed, code };
   }
-  return removed;
+  return { status: 'OK', removed };
+}
+
+/** Count-only wrapper kept for legacy callers/tests. Returns how many were removed. Never throws. */
+export async function purgeExpiredSnapshots(nowMs: number = Date.now()): Promise<number> {
+  return (await purgeExpiredSnapshotsOutcome(nowMs)).removed;
 }

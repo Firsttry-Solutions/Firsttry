@@ -187,7 +187,6 @@
    "src/resolvers/enterprise/modules/remediation.ts": 2,
    "src/resolvers/enterprise/modules/reporting.ts": 4,
    "src/resolvers/enterprise/registry.ts": 1,
-   "src/resolvers/ft_deleteSnapshots_v1.ts": 2,
    "src/resolvers/ft_exportAccessPack_v1.ts": 4,
    "src/resolvers/ft_runAccessIntelligence_v1.ts": 1,
    "src/resolvers/gadget-handlers.ts": 1,
