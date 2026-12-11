@@ -35,7 +35,11 @@ const bad = (c: EnterpriseCall, code: string, reasons: string[] = []) => ({ ok: 
 
 /** What an injected trust configuration provides. Production provides NONE of it. */
 export interface SnapshotTrust { readonly policy: SnapshotPolicy | null; readonly signer?: { readonly seedHex: string; readonly generation: number } }
-export interface ConfigSnapshotDeps { readonly readPort: () => SnapshotReadPort; readonly trust: (call: EnterpriseCall) => SnapshotTrust }
+export interface ConfigSnapshotDeps {
+  readonly readPort: () => SnapshotReadPort; readonly trust: (call: EnterpriseCall) => SnapshotTrust;
+  /** Optional sources consulted BEFORE the saved-inventory and extended sources (R77 OPS-BACKUP: a fresh read of the fields dataset). The production module passes none. */
+  readonly liveSources?: (call: EnterpriseCall, deadlineMs: number) => readonly SnapshotSourcePort[];
+}
 export const RESTORE_DATASETS: readonly string[] = Object.freeze([...new Set(Object.values(RESTORE_DATASET_OF))]);
 const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/; const SNAP_ID = /^snap_[0-9a-f]{8,64}$/;
 const BUDGET_MS = 20_000;
@@ -77,7 +81,7 @@ export function createConfigSnapshotsModule(deps: ConfigSnapshotDeps): Enterpris
     if (claim.status === 'QUOTA_REACHED') return bad(call, 'SNAPSHOT_STORE_QUOTA_REACHED', [`MAX_${MAX_STORED_SNAPSHOTS}`]);
     if (claim.status === 'ID_IN_USE') return bad(call, 'SNAPSHOT_ID_IN_USE', ['SLOT']);
     if (claim.status !== 'CLAIMED') return bad(call, 'SNAPSHOT_STORE_UNAVAILABLE', ['QUOTA_SLOT']);
-    const source: SnapshotSourcePort = composeSources(createJiraSnapshotSource({ port: deps.readPort, kv: call.deps.kv, nowMs: () => call.deps.clock.nowMs(), deadlineMs: nowMs + BUDGET_MS }), createSavedExtendedDatasetsSource(call.deps.kv));
+    const source: SnapshotSourcePort = composeSources(...(deps.liveSources?.(call, nowMs + BUDGET_MS) ?? []), createJiraSnapshotSource({ port: deps.readPort, kv: call.deps.kv, nowMs: () => call.deps.clock.nowMs(), deadlineMs: nowMs + BUDGET_MS }), createSavedExtendedDatasetsSource(call.deps.kv));
     let r: Awaited<ReturnType<typeof collectSnapshot>>;
     try { r = await collectSnapshot({ enabled: true, isAdministrator: true, tenantId: g.tenantId, environment, runId: `run_${h.slice(32, 48)}`, snapshotId, datasets, source, sink: store, signer: deps.trust(call).signer, writeBudget: { nowMs: () => call.deps.clock.nowMs(), deadlineMs: nowMs + WRITE_DEADLINE_MS } }); }
     catch { r = { ok: false, code: 'SNAPSHOT_COLLECTION_FAILED', detail: 'EXCEPTION' }; }   // a throw after the slot was claimed (an unusable signing key, a source fault) is a refusal AND a rollback: the claim is never leaked until the orphan grace period
@@ -135,7 +139,7 @@ export function createConfigSnapshotsModule(deps: ConfigSnapshotDeps): Enterpris
     const pre = previewRestore({ record: rb.header, payloads: rb.payloads, tenantId: g.tenantId, environment, nowMs, policy, live: [] });   // refuses (environment, tenant, signature shape, retention) BEFORE any read of Jira
     if ('code' in pre) return ok(call, { status: 'REFUSED', code: pre.code, detail: pre.detail ?? null, restoreState: pre.restoreState, nextStep: pre.nextStep, sentence: pre.sentence, executable: false, executionStatus: 'BLOCKED_BY_PERMISSION_DECISION', verified: false, statement: STATEMENT });
     // READ-ONLY reads of the live configuration, one per dataset the snapshot recorded (the same bounded source the collector uses); nothing is written to Jira or to storage
-    const source: SnapshotSourcePort = composeSources(createJiraSnapshotSource({ port: deps.readPort, kv: call.deps.kv, nowMs: () => call.deps.clock.nowMs(), deadlineMs: nowMs + BUDGET_MS }), createSavedExtendedDatasetsSource(call.deps.kv));
+    const source: SnapshotSourcePort = composeSources(...(deps.liveSources?.(call, nowMs + BUDGET_MS) ?? []), createJiraSnapshotSource({ port: deps.readPort, kv: call.deps.kv, nowMs: () => call.deps.clock.nowMs(), deadlineMs: nowMs + BUDGET_MS }), createSavedExtendedDatasetsSource(call.deps.kv));
     const live = [];
     for (const d of rb.header.datasets) { let out; try { out = await source.readDataset(d.datasetId); } catch { out = { status: 'ERROR' as const, transient: true }; } live.push(liveDatasetReadOf(g.tenantId, d.datasetId, out)); }
     const r = previewRestore({ record: rb.header, payloads: rb.payloads, tenantId: g.tenantId, environment, nowMs, policy, live });

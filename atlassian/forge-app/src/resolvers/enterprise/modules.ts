@@ -1,3 +1,5 @@
+import { opsLicenceModule } from './modules/opsLicence';
+import { opsBackupModule } from './modules/opsBackup';
 /**
  * The enterprise resolver modules registered by src/gadget-resolver.ts (R67 integration): storage/publication/deletion, collection, campaigns, decisions, reporting.
  * The lane modules declare class and capability; THIS file declares, per key, the two facts only the integration can decide centrally:
@@ -73,4 +75,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule, alertingModule, opsJourneyModule, opsBulkModule, opsInboxModule, opsRestoreModule, opsAccessModule, opsRecertModule, accessDeepeningModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule, alertingModule, opsJourneyModule, opsBulkModule, opsInboxModule, opsRestoreModule, opsAccessModule, opsRecertModule, accessDeepeningModule, opsBackupModule, opsLicenceModule].map(declareWiring));
