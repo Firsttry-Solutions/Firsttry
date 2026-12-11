@@ -129,6 +129,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_getCollectionJobStatus_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getCollectionPreflight_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getCollectionStatus_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_getFirstResultChecklist_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getControlEvidenceMap_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getDependencyImpact_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getDriftMonitor_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |

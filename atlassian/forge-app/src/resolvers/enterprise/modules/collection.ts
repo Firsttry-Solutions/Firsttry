@@ -8,6 +8,7 @@
  *   ft_getCollectionJobStatus_v1   ADMIN         VIEW_EVIDENCE   state, progress per dataset, resume time, points, last error code of one job.
  *   ft_getCollectionStatus_v1      ADMIN         VIEW_EVIDENCE   per-dataset coverage and freshness of the last committed scheduled run, scheduler health (last success, failures, next expected run),
  *                                                          quota wait, flags, indicators. A stale or partial state never reads as complete.
+ *   ft_getFirstResultChecklist_v1   ADMIN         VIEW_EVIDENCE   (FREE floor, stored-evidence read after a lapse) the five-step first-value checklist (installed, first collection, look through findings, first export, check offline), each step marked OBSERVED (stored state) or YOUR_STEP (never marked done); no request to the site, nothing stored.
  *   ft_setCollectionFlags_v1       ADMIN_LICENSED CONFIGURE kill switches, the schedule opt-in (default OFF) and (R76) the per-feature monitoring switches `features`, version compare-and-set, audited.
  *                                                          ft_getCollectionStatus_v1 also returns `monitoring` (server-built switch catalogue and the pump's per-step failure status).
  * Actors are NONE in every audit event: persisting an identity is not approved (the job record carries no actor either).
@@ -20,6 +21,7 @@ import { changeFlags } from '../../../domain/enterprise/collection/controlFlags'
 import { buildPreflight } from '../../../domain/enterprise/collection/preflight';
 import { buildSupportDetails } from '../../../domain/enterprise/collection/supportDetails';
 import { buildFirstRunGuide } from '../../../domain/enterprise/collection/firstRun';
+import { buildFirstResultChecklist } from '../../../domain/enterprise/collection/firstResult';
 import { deepRun, latestRun } from '../../../infra/enterprise/inventoryService';
 import { listIndex } from '../../../infra/enterprise/inventoryStore';
 import { toJobStatus, collectionStatusView } from '../../../domain/enterprise/collection/status';
@@ -150,6 +152,14 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     return good(call, { ...buildFirstRunGuide({ preflight: pf.data, activeJobCount: st.data ? st.data.activeJobs.length : 0, hasDeepRun: deep.status === 'OK', snapshotCount: snaps }), exportRunId: deep.status === 'OK' ? deep.runId : null });
   };
 
+  /** FirstResult checklist (time to first value): the first-run guide re-expressed as five steps, each marked OBSERVED (stored state) or YOUR_STEP. Reads no Jira data, nothing stored, no personal data. FREE floor. */
+  const firstResultChecklist: EnterpriseHandler = async (request, call) => {
+    if (Object.keys(((request as { payload?: Record<string, unknown> } | null)?.payload) ?? {}).length > 0) return { ok: false as const, code: 'REQUEST_INVALID', message: 'REQUEST_INVALID', reasons: ['REQUEST_UNKNOWN_FIELD'], generatedAtUtc: new Date(call.deps.clock.nowMs()).toISOString() };
+    const g = await firstRun(request, call) as { ok: boolean; data?: Parameters<typeof buildFirstResultChecklist>[0] & { exportRunId: string | null } } & Record<string, unknown>;
+    if (!g.ok || !g.data) return g;
+    return good(call, { ...buildFirstResultChecklist(g.data), exportRunId: g.data.exportRunId });
+  };
+
   /** Support details (P12): checklist, settings, running collections and saved results as plain text for a support request. Reads no Jira data and no Jira content. */
   const support: EnterpriseHandler = async (request, call) => {
     const pf = await preflight(request, call) as { ok: boolean; data?: Parameters<typeof buildSupportDetails>[0]['preflight'] };
@@ -182,13 +192,14 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
 
   return {
     name: 'collection',
-    resolvers: { ft_startCollectionJob_v1: startJob, ft_getCollectionJobStatus_v1: jobStatus, ft_getCollectionStatus_v1: status, ft_getCollectionPreflight_v1: preflight, ft_getFirstRunGuide_v1: firstRun, ft_getSupportDetails_v1: support, ft_setCollectionFlags_v1: setFlags },
+    resolvers: { ft_startCollectionJob_v1: startJob, ft_getCollectionJobStatus_v1: jobStatus, ft_getCollectionStatus_v1: status, ft_getCollectionPreflight_v1: preflight, ft_getFirstRunGuide_v1: firstRun, ft_getFirstResultChecklist_v1: firstResultChecklist, ft_getSupportDetails_v1: support, ft_setCollectionFlags_v1: setFlags },
     classification: {
       ft_startCollectionJob_v1: { class: 'ADMIN', capability: 'COLLECT' },
       ft_getCollectionJobStatus_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getCollectionStatus_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getCollectionPreflight_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getFirstRunGuide_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_getFirstResultChecklist_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getSupportDetails_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_setCollectionFlags_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE' },
     },

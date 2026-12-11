@@ -630,6 +630,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/collection/degradation.ts`
 
+### src/domain/enterprise/collection/firstResult.ts {#firstresult-ts}
+
+**Path**: `src/domain/enterprise/collection/firstResult.ts`
+
 ### src/domain/enterprise/collection/firstRun.ts {#firstrun-ts}
 
 **Path**: `src/domain/enterprise/collection/firstRun.ts`
@@ -805,10 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/drift/index.ts {#index-ts}
 
 **Path**: `src/domain/enterprise/drift/index.ts`
-
-### src/domain/enterprise/dualRead.ts {#dualread-ts}
-
-**Path**: `src/domain/enterprise/dualRead.ts`
 
 
 ## Test Files
