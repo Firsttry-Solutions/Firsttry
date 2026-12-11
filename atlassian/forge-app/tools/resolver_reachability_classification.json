@@ -2,33 +2,6 @@
  "schema": "firsttry.resolver_reachability_classification/1",
  "note": "Every enterprise resolver key with no gadget caller, classified. The generator fails when a key without a gadget caller is missing here or a listed key now has a caller. status: WORKFLOW_PENDING (customer/admin workflow not built), PUMP_EQUIVALENT / ALTERNATIVE_UI_PATH (proof = file + pattern that must exist).",
  "keys": {
-  "ft_alertConfigClear_v1": {
-   "category": "PRIVILEGED_ADMIN",
-   "status": "ALTERNATIVE_UI_PATH",
-   "justification": "LMR-03 destination clear (admin, always allowed, deletes secret, config, outbox and dead letters). No gadget workflow is built until the owner decides on permissions.external; delete-all and uninstall cover the same data.",
-   "proof": {
-    "file": "src/resolvers/enterprise/modules/alerting.ts",
-    "pattern": "ft_alertConfigClear_v1"
-   }
-  },
-  "ft_alertConfig_v1": {
-   "category": "PRIVILEGED_ADMIN",
-   "status": "ALTERNATIVE_UI_PATH",
-   "justification": "LMR-03 optional external destination write (admin, licensed). Refused unless the ENTERPRISE_ALERT_EGRESS flag is ON and an adapter is wired, which the shipped build does not do; no gadget workflow is built until the owner decides on permissions.external.",
-   "proof": {
-    "file": "src/resolvers/enterprise/modules/alerting.ts",
-    "pattern": "ft_alertConfig_v1"
-   }
-  },
-  "ft_alertInbox_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "ALTERNATIVE_UI_PATH",
-   "justification": "LMR-03 in-product alert inbox (LIST/ACK/STATUS). Reached by the nightly pump step N.deliverAlerts which fills it, and by the resolver; no gadget panel is built in LMR-03 (owner decision: panel placement). No control is added.",
-   "proof": {
-    "file": "src/resolvers/enterprise/modules/alerting.ts",
-    "pattern": "ft_alertInbox_v1"
-   }
-  },
   "ft_getCollectionJobStatus_v1": {
    "category": "DIAGNOSTIC",
    "status": "ALTERNATIVE_UI_PATH",
