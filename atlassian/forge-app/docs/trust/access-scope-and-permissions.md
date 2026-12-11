@@ -64,7 +64,7 @@ Read-only behavior is enforced at **multiple layers**:
 
 ## External network interactions
 
-**Note:** External URL patterns detected in source code (`src/resolvers/phase2_config.ts`) are used for input validation only (e.g., `ALLOWED_WEBHOOK_ORIGINS` constant). These are not egress endpoints - actual webhook URLs are provided by users via environment configuration, not hardcoded.
+**Note:** The only external URL literals in runtime source are reviewed non-network identifiers (the committed allowlist); there are no egress endpoints, and the legacy monitoring-configuration resolver that held a webhook-origin validation pattern is removed from the shipped runtime.
 
 ### Verification
 

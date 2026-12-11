@@ -18,7 +18,6 @@ import { storageGetJson, storageSetJson } from '../../src/backbone/storage';
 import { appendLedgerBlock_v1, verifyLedgerFull_v1 } from '../../src/backbone/ledger';
 import { setJobStatus, getJobStatus, setJobMeta, getJobMeta, setJobFailureExport, getJobFailureExport } from '../../src/jobs/v565/jobStatus';
 import { readBaseline, setBaseline, BASELINE_STORAGE_KEY } from '../../src/governance/baselineVersion';
-import { getMonitoringConfig } from '../../src/resolvers/phase2_config';
 import { getStatusSnapshot, putStatusSnapshot } from '../../src/status/statusStorage';
 import { storeSnapshotRecord, getSnapshotRecord, getSnapshotIndex } from '../../src/core/audit_snapshot/storage';
 import { getOrCreateInstallationId, readInstallationId } from '../../src/enterprise/installation';
@@ -85,13 +84,7 @@ describe('value formats: records written by the legacy API read back unchanged t
     expect(wire.store.get('audit_snapshot:record:cloud1:a')?.value).toEqual({ snapshotId: 'a', v: 1 });
   });
 
-  it('string values that callers JSON.stringify themselves stay strings: monitoring config, installation id, retention policy', async () => {
-    const cfg = { allowedDomains: ['example.com'], webhooks: { slackWebhookUrl: '', genericWebhookUrl: '' } };
-    wire.seedLegacy('phase2.config.webhooks', JSON.stringify(cfg));
-    expect(await getMonitoringConfig()).toEqual(cfg);
-    wire.store.delete('phase2.config.webhooks');
-    expect(await getMonitoringConfig()).toEqual({ allowedDomains: [], webhooks: { slackWebhookUrl: '', genericWebhookUrl: '' } });
-
+  it('string values that callers JSON.stringify themselves stay strings: installation id, retention policy', async () => {
     expect(await readInstallationId('tenant-i')).toBeNull();
     const id = await getOrCreateInstallationId('tenant-i');
     expect(await getOrCreateInstallationId('tenant-i')).toBe(id);

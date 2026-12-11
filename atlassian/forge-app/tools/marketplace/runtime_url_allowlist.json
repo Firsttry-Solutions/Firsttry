@@ -1,7 +1,11 @@
 {
   "policy": "Reviewed allowlist of external URL literals in runtime source (src/, excluding tests). Every entry is an exact (file, url) pair that is NOT a network destination: no code path in src/ calls fetch or requestRemote for these values, and manifest.yml declares no external egress. Adding an entry requires a reviewed change stating why the literal is not a request target. No wildcards. No firsttry.* hosts.",
   "reviewed": "R18",
-  "allowed_classes": ["schema-identifier", "validation-pattern", "ui-help-text"],
+  "allowed_classes": [
+    "schema-identifier",
+    "validation-pattern",
+    "ui-help-text"
+  ],
   "entries": [
     {
       "file": "src/schema/exportSchema.v1.json",
@@ -14,18 +18,6 @@
       "url": "https://hooks.slack.com</small>",
       "class": "ui-help-text",
       "reason": "Help text telling the admin the only accepted webhook origin. The extractor captures the closing tag; the literal is displayed, not requested."
-    },
-    {
-      "file": "src/resolvers/phase2_config.ts",
-      "url": "https://hooks.slack.com/",
-      "class": "validation-pattern",
-      "reason": "Prefix compared against an admin-supplied value to reject any other origin (startsWith). Not a request target; no fetch exists in this module."
-    },
-    {
-      "file": "src/resolvers/phase2_config.ts",
-      "url": "https://hooks.slack.com",
-      "class": "validation-pattern",
-      "reason": "Origin allowlist constant (ALLOWED_WEBHOOK_ORIGINS) used only to validate configuration. Outbound delivery is not implemented here and manifest.yml declares no egress."
     }
   ]
 }

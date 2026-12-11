@@ -110,7 +110,8 @@ describe('interruption', () => {
     const N = 130; seed(N); const p = await preview();
     const real = state.fake.kvs.batchDelete; let armed = true;
     state.fake.kvs.batchDelete = async (items: any[]) => { const r = await real(items); if (armed) { armed = false; throw new Error('worker killed after delete'); } return r; };
-    await expect(confirm(p.confirmationToken)).rejects.toThrow('worker killed');
+    const killed: any = await confirm(p.confirmationToken);            // a rejected batch is a structured failure: PARTIAL with its code, never DELETED
+    expect(killed.status).toBe('PARTIAL'); expect(killed.failureCodes).toContain('BATCH_DELETE:Error');
     state.fake.kvs.batchDelete = real;
     expect(backing.has(DELETE_JOB_KEY)).toBe(true);                    // the job survives, so collection stays refused
     const last = await drain(await call({ action: 'CONTINUE' }));

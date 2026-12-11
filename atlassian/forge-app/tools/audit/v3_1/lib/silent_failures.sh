@@ -175,6 +175,31 @@ run_silent_failures() {
 
   done
 
+  # ── Pattern 5 (hotfix5, additive): semantic AST scan of the storage-critical chain ─────────────────────────────────────────
+  # The text scan above is a 25-line window heuristic: it does not see `catch {`, matches comment text and knows nothing about promise rejection handlers.
+  # lib/silent_failure_ast.mjs parses the code and flags a DISCARDED failure (empty / log-only / `return undefined|null|[]|{}` catch; `.catch(()=>{})`, `.then(ok, ()=>undefined)`).
+  # Scope = allowlists/silent_failure_ast_scope.txt: the deletion and collection chain. It is a SCOPE list (files that must be clean), not an exception list; nothing is excluded
+  # from the scan above, and no file is exempted from this one once listed.
+  local ast_scope="${repo_dir}/tools/audit/v3_1/allowlists/silent_failure_ast_scope.txt"
+  if [[ -f "$ast_scope" ]] && command -v node >/dev/null 2>&1; then
+    local ast_files=() ast_f
+    while IFS= read -r ast_f; do
+      [[ -z "$ast_f" || "$ast_f" == \#* ]] && continue
+      ast_files+=("${repo_dir}/${ast_f}")
+    done < "$ast_scope"
+    if [[ "${#ast_files[@]}" -gt 0 ]]; then
+      local ast_out ast_rc=0
+      ast_out=$(node "${BASH_SOURCE[0]%/*}/silent_failure_ast.mjs" "${ast_files[@]}" 2>&1) || ast_rc=$?
+      if [[ "$ast_rc" -ne 0 ]]; then
+        while IFS= read -r ast_line; do
+          [[ "$ast_line" == *"[SILENT_FAIL_AST]"* ]] && _add_sf_finding "ast_silent_failure" "${ast_line#*| }" "0" "$ast_line"
+        done <<< "$ast_out"
+        failed=1
+      fi
+      echo "  [10] AST silent-failure scan: ${#ast_files[@]} storage-critical files, exit ${ast_rc}" | tee -a "$findings_txt"
+    fi
+  fi
+
   # Write finding count
   local count
   count=$(jq '.findings | length' "$findings_json")

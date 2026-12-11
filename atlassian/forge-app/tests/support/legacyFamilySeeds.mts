@@ -13,6 +13,7 @@ import { setJobStatus, setJobMeta } from '../../src/jobs/v565/jobStatus';
 import { appendChanges, updateSchedulerState, updateMetricsSnapshot } from '../../src/phase4/timeline';
 import { SnapshotStorage, SnapshotRunStorage } from '../../src/phase6/snapshot_storage';
 import { createSnapshotLock } from '../../src/phase6/distributed_lock';
+import { kvs } from '@forge/kvs';
 import { collectSnapshotCore } from '../../src/status/collectSnapshotCore';
 
 export const SEED_TENANT = 'cloud-store-1';
@@ -45,6 +46,11 @@ export async function seedAllLegacyFamilies(): Promise<string[]> {
   });
   // refreshNow's real collection core (the writer of the COLLECTION_SNAPSHOTS family; the historical slash keys of 3.0.0 are seeded only by the tests that model them).
   await run('collectSnapshotCore (refreshNow)', () => collectSnapshotCore({ cloudId: SEED_TENANT, installationId: 'inst-store-1' }, 'seed-ui-req'));
+  // The legacy monitoring configuration: its writer (saveMonitoringConfig) is removed from the shipped runtime, so the records an earlier version stored are seeded directly.
+  await run('legacy monitoring configuration', async () => {
+    await kvs.set('phase2.config.webhooks', JSON.stringify({ allowedDomains: ['example.com'], webhooks: { slackWebhookUrl: 'https://hooks.example.test/seed', genericWebhookUrl: '' } }));
+    await kvs.set('phase2.config.allowedDomains', JSON.stringify(['example.com']));
+  });
   return failed;
 }
 /** The legacy families that own at least one of the stored keys. */

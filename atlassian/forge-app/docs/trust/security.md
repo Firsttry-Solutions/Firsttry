@@ -69,7 +69,7 @@ We follow coordinated vulnerability disclosure:
 
 **Offline source scan:** Detected 6 external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
-**Classification:** URL literals found in src/resolvers/phase2_config.ts are input validation patterns (ALLOWED_WEBHOOK_ORIGINS), not actual egress endpoints. Actual external service URLs, if configured, are provided via environment/Forge storage, not hardcoded.
+**Classification:** The only URL literals in runtime source are reviewed non-network identifiers (the committed allowlist), not egress endpoints; the legacy monitoring-configuration resolver is removed from the shipped runtime.
 
 **Note:** This scan detects literal strings only. Dynamic URL construction or environment-based configuration is not detected.
 

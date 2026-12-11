@@ -11,7 +11,7 @@ import { join } from 'path';
 type Perm = 'ADMIN' | 'VIEWER_READ';
 const INVENTORY: Record<string, Perm> = {
   // privileged: collect / export / configure / schedule / diagnostics that expose internals or write
-  refreshNow: 'ADMIN', exportTrustSnapshot: 'ADMIN', ensureFirstSnapshot: 'ADMIN', saveMonitoringConfig: 'ADMIN', getMonitoringConfig: 'ADMIN',
+  refreshNow: 'ADMIN', exportTrustSnapshot: 'ADMIN', ensureFirstSnapshot: 'ADMIN',
   ft_getRuntimeProof_v1: 'ADMIN',
   debugSnapshotState: 'ADMIN', getSnapshotDebug: 'ADMIN', probe: 'ADMIN', ft_smokeIdentity_v1: 'ADMIN',
   ft_contractProof_dashEnvelope_v1: 'ADMIN', ft_getInstallMarker_v1: 'ADMIN', ft_getSnapshotAnchor_v1: 'ADMIN', ft_deleteSnapshots_v1: 'ADMIN', ft_setUiBuildSha_v1: 'ADMIN',
@@ -42,7 +42,7 @@ describe('resolver authorisation inventory', () => {
   });
   for (const [key, p] of Object.entries(INVENTORY).filter(([, v]) => v === 'ADMIN')) {
     it(`${key} denies a non-administrator and writes nothing`, async () => {
-      const r: any = await call(key, CTX, key === 'saveMonitoringConfig' ? { config: {} } : {});
+      const r: any = await call(key, CTX, {});
       expect(JSON.stringify(r), key).toMatch(/administrator permission is required|"error":"forbidden"/i);
       expect(writes.filter(w => !w.startsWith('ft:firstrun'))).toEqual([]);
     });

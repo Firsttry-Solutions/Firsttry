@@ -13,6 +13,7 @@
  * - Throw explicitly named errors for diagnosis
  */
 
+import { attempt } from '../shared/outcome';
 import { kvs } from "@forge/kvs";
 import { resolveTenantKey } from "../security/resolveTenantKey";
 import { FT_BUILD_SHA } from "../shared/backend_build_meta";
@@ -221,10 +222,10 @@ export async function collectSnapshotCore(
     // STAGE 7: Clear any previous error
     stage = "error_clearing";
     const lastErrorKey = getLastErrorKey(prefix);
-    try {
-      await kvs.delete(lastErrorKey);
-    } catch (_) {
-      // Ignore delete errors
+    const cleared = await attempt('CLEAR_LAST_ERROR', () => kvs.delete(lastErrorKey));
+    if (cleared.ok === false) {
+      // The snapshot itself was written; a stale last-error record is housekeeping, reported with its failure code (never silently dropped).
+      console.error('[collectSnapshotCore] previous error record not cleared', JSON.stringify({ failureCode: cleared.code }));
     }
 
     return snapshot;
@@ -250,10 +251,9 @@ export async function collectSnapshotCore(
 
     if (prefix) {
       const lastErrorKey = getLastErrorKey(prefix);
-      try {
-        await kvs.set(lastErrorKey, persistedError);
-      } catch (_) {
-        console.error(`[collectSnapshotCore] Failed to persist error: ${_}`);
+      const persisted = await attempt('PERSIST_LAST_ERROR', () => kvs.set(lastErrorKey, persistedError));
+      if (persisted.ok === false) {
+        console.error('[collectSnapshotCore] Failed to persist error', JSON.stringify({ failureCode: persisted.code }));
       }
     }
 

@@ -64,7 +64,18 @@ describe('every writer is classified against the documented key contract and del
   it('every site belongs to a listed writer and every writer has a site', () => {
     const ids = new Set(inv.writers.map((w: any) => w.id));
     for (const s of inv.sites) expect(ids.has(s.writer), siteId(s)).toBe(true);
-    for (const w of inv.writers) expect(inv.sites.some((s: any) => s.writer === w.id), w.id).toBe(true);
+    // A writer without a site is allowed only as a HISTORICAL-ONLY record: no shipped code writes it any more, its data is covered by a delete-all family, and no shipped file names its keys.
+    for (const w of inv.writers) {
+      if (inv.sites.some((s: any) => s.writer === w.id)) continue;
+      expect(w.historicalOnly, `${w.id} has no site and is not marked historical-only`).toBe(true);
+      expect(w.writerLive, w.id).toBe(false);
+      expect(w.deleteAllCoverage, w.id).toBe('LEGACY_FAMILY');
+      for (const k of w.sampleKeys) {
+        expect(legacyFamilyOfKey(k), `${k} must belong to family ${w.family}`).toBe(w.family);
+        const hits = graph.filter((f: string) => f !== 'src/infra/legacyStorageFamilies.ts' && fs.readFileSync(path.join(APP_ROOT, f), 'utf8').includes(k));
+        expect(hits, `shipped files naming the historical key ${k}`).toEqual([]);
+      }
+    }
   });
   it('the inventory quotes the same key contract the test store enforces', () => {
     expect(inv.documentedKeyContract.keyRegexSource).toBe(DOCUMENTED_KEY_CONTRACT.keyRegexSource);

@@ -158,7 +158,7 @@ describe('TASK 2: collection and metadata cleanup ordering', () => {
   it('a worker killed right after the pointers were deleted: the next continuation finishes exactly the authorised set', async () => {
     await seedMany(3, 130); const p = await preview(); const real = state.fake.kvs.batchDelete; let armed = true;
     state.fake.kvs.batchDelete = async (items: any[]) => { const x = await real(items); if (armed) { armed = false; throw new Error('killed'); } return x; };
-    const killed: any = await confirm(p.confirmationToken); expect(killed.ok).toBe(false); expect(killed.status).toBe('ERROR'); state.fake.kvs.batchDelete = real;
+    const killed: any = await confirm(p.confirmationToken); expect(killed.ok).toBe(false); expect(killed.status).toBe('PARTIAL'); expect(killed.reasonCode).toBe('DELETE_INCOMPLETE'); expect(killed.failureCodes).toContain('BATCH_DELETE:Error'); state.fake.kvs.batchDelete = real;   // a rejected batch is a structured, recorded failure (PARTIAL, job stays open), never DELETED
     expect(POINTERS.every((k) => !state.kv.has(k))).toBe(true);        // pointers were already cleaned before the kill
     expect((await drain(await del({ action: 'CONTINUE' }))).status).toMatch(/^DELETED(_IDENTIFIED)?$/); expect([...state.kv.keys()].filter((k) => !noise(k))).toEqual([]);
   });

@@ -53,7 +53,6 @@ import { getDashboardSnapshotV1_resolver } from './resolvers/getDashboardSnapsho
 import { handler as ft_runAccessIntelligence_v1_handler } from './resolvers/ft_runAccessIntelligence_v1'; // PHASE 1
 import { handler as ft_exportAccessPack_v1_handler } from './resolvers/ft_exportAccessPack_v1'; // PHASE 1
 import { handler as ft_deleteSnapshots_v1_handler } from './resolvers/ft_deleteSnapshots_v1';
-import { getMonitoringConfig, saveMonitoringConfig } from './resolvers/phase2_config'; // PHASE 2
 import { buildEnterpriseSellabilityPanels } from './enterprise/sellabilityPanels'; // PHASE 5.1.8
 import { listGovernanceActions } from './governance/actionLog'; // ECL-2.1: Audit log reader
 import { getDriftAck } from './governance/driftAck'; // ECL-3: Drift acknowledgement reader
@@ -266,26 +265,10 @@ resolver.define('ft_getEnterpriseGovernanceState_v1', safeResolver('ft_getEnterp
 // UI log relay resolver (UI → backend log relay for markers)
 resolver.define('ft_uiLogRelay_v1', safeResolver('ft_uiLogRelay_v1', ft_uiLogRelay_v1));
 
-// PHASE 2: Monitoring configuration resolvers
-resolver.define('getMonitoringConfig', adminOnly('getMonitoringConfig', async () => {
-  try {
-    return await getMonitoringConfig();
-  } catch (err: any) {
-    const debugCode = 'FT_MONITORING_CONFIG_READ_ERR';
-    console.log(`[FT_PROOF] RESOLVER_FAIL_getMonitoringConfig=1 code=${debugCode}`);
-    return { ok: false, status: 'ERROR', reason: 'Unable to load monitoring configuration. Please try again.', debugCode };
-  }
-}));
-resolver.define('saveMonitoringConfig', adminOnly('saveMonitoringConfig', async (req: any) => {
-  try {
-    await saveMonitoringConfig(req);
-    return { ok: true };
-  } catch (err: any) {
-    const debugCode = 'FT_MONITORING_CONFIG_WRITE_ERR';
-    console.log(`[FT_PROOF] RESOLVER_FAIL_saveMonitoringConfig=1 code=${debugCode}`);
-    return { ok: false, status: 'ERROR', reason: 'Unable to save monitoring configuration. Please try again.', debugCode };
-  }
-}));
+// The legacy monitoring resolvers (getMonitoringConfig / saveMonitoringConfig) are REMOVED from the shipped runtime (hotfix5): they stored an administrator-entered
+// webhook configuration (credential-bearing) under plain keys that the delete-all engine did not cover. Records written by earlier versions are the family
+// MONITORING_CONFIG in infra/legacyStorageFamilies.ts and are removed by the administrator-confirmed delete-all (ft_deleteSnapshots_v1). A secure replacement is a
+// separate work item; this candidate does not build one.
 
 // PHASE 5.1.8: Enterprise Sellability Panels (FT_PROOF_ENTERPRISE_SELLABILITY_PANELS_WIRED_v1)
 resolver.define('ft_getEnterpriseSellabilityPanels_v1', safeResolver('ft_getEnterpriseSellabilityPanels_v1', async (request: any) => {

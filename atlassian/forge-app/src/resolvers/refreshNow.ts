@@ -17,6 +17,9 @@ import {
   ErrorCode,
 } from "./backbone_error_handling";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
+import { acquireLock, releaseLock } from '../infra/kvlock';
+import { attempt } from '../shared/outcome';
+import { deletionInProgress, revokeDeletionConfirmation } from './ft_deleteSnapshots_v1';
 
 export interface RefreshNowResult {
   ok: boolean;
@@ -43,6 +46,28 @@ export async function refreshNow_resolver(req: any): Promise<RefreshNowResult> {
     })
   );
 
+  // Mutual exclusion with stored-evidence deletion (same lease as ft_deleteSnapshots_v1 and ft_runAccessIntelligence_v1, infra/kvlock.ts): a collection cannot run while a
+  // deletion step runs, and cannot start while a deletion job is open, so deleted evidence is not re-created halfway through a deletion. A collection that cannot establish
+  // the lease is refused rather than run unprotected.
+  const lock = await acquireLock('collect');
+  if (lock.acquired === false) {
+    return lock.reason === 'HELD'
+      ? { ok: false, errorCode: 'OPERATION_IN_PROGRESS', errorStage: 'lock', errorMessage: 'A collection or deletion is running. Wait a minute and try again.' }
+      : { ok: false, errorCode: 'LOCK_UNAVAILABLE', errorStage: 'lock', errorMessage: 'The collection could not be protected against a concurrent operation. Try again shortly.' };
+  }
+  try {
+    if (await deletionInProgress()) {
+      const revoked = await attempt('REVOKE_CONFIRMATION', () => revokeDeletionConfirmation());   // a failure is recorded, not hidden; a stale confirmation is refused by the fingerprint check anyway
+      console.log('REFRESH_NOW_REFUSED', JSON.stringify({ uiReqId, reasonCode: 'DELETION_IN_PROGRESS', confirmationRevoked: revoked.ok, revokeFailure: revoked.ok === false ? revoked.code : undefined }));
+      return { ok: false, errorCode: 'DELETION_IN_PROGRESS', errorStage: 'lock', errorMessage: 'A stored-evidence deletion is in progress. Finish it before collecting new evidence.' };
+    }
+    return await collectLocked(context, uiReqId, backendBuildSha);
+  } finally {
+    await releaseLock(lock.owner);
+  }
+}
+
+async function collectLocked(context: any, uiReqId: string, backendBuildSha: string): Promise<RefreshNowResult> {
   try {
     // Call canonical collection core
     const snapshot: CollectedSnapshot = await collectSnapshotCore(context, uiReqId);

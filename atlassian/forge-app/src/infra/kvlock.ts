@@ -20,6 +20,7 @@
  *    (acquiredMs + 120 s) has not passed the lock is HELD; once it has passed, the key is ignored whether or not the platform has swept it.
  */
 import { kvs, Filter, FilterConditions } from '@forge/kvs';
+import { attempt as attemptOp } from '../shared/outcome';
 
 /** Entity declared in manifest.yml (app.storage.entities). */
 export const SCAN_LOCK_ENTITY = 'ftlock';
@@ -80,9 +81,9 @@ export async function acquireLock(purpose: string, nowMs: number = Date.now()): 
         return { acquired: true, owner, generation: next.generation };
       } catch {
         // Lost the race (or the response was lost): the record tells which.
-        const after = await entity().get(SCAN_LOCK_ID).catch(() => undefined);
-        if (after && after.owner === owner) return { acquired: true, owner, generation: after.generation };
-        return { acquired: false, reason: 'HELD' };
+        const after = await attemptOp('LOCK_READ', () => entity().get(SCAN_LOCK_ID));
+        if (after.ok && after.value && after.value.owner === owner) return { acquired: true, owner, generation: after.value.generation };
+        return { acquired: false, reason: 'HELD' };           // not provably ours (including an unreadable record): fail closed
       }
     }
     return { acquired: false, reason: 'HELD' };

@@ -18,8 +18,11 @@ Base: 9c9a196b1ba3f104f8e6ec87de0b5a030268acd7 (Hotfix4). Branch: dev/r77-hotfix
 - Wholesale renaming of every tenantHashPrefix label in gadget-resolver.ts: those values are hashes (not raw), only the label is imprecise; no data exposure.
 - Monitoring and webhook logging changes: unrelated to the storage-key defect.
 
+## Added in the corrective pass (branch dev/r77-hotfix5-corrected)
+- Legacy monitoring configuration: `phase2.config.webhooks` and `phase2.config.allowedDomains` are the family MONITORING_CONFIG (exact keys) of the delete-all engine; the resolvers `getMonitoringConfig` / `saveMonitoringConfig` and `resolvers/phase2_config.ts` are removed from the shipped runtime, so nothing shipped can recreate them. A secure replacement is a separate work item (not built here).
+- Collection and deletion are mutually exclusive through the existing ftlock lease: `refreshNow` takes the lease, is refused while a deletion step runs or a deletion job is open, and releases the lease in every path; delete-all already took the same lease.
+- Structured failure outcomes (`shared/outcome.ts`) replace ad hoc catch blocks in the deletion chain, the collection error persistence and the lock; a rejected batch is now a recorded PARTIAL instead of an exception. See HOTFIX5_AUDIT_INTEGRITY_ANALYSIS.md.
+
 ## Known findings not fixed here
-- `phase2.config.webhooks` (MONITORING_CONFIG) is written by a reachable resolver and is not covered by delete-all.
 - Some identifiers are CONDITIONAL (see the inventory).
-- refreshNow takes no collection lock; a concurrent refresh during delete-all is detected only through the record-after-preview checks.
 - Residual crash window: historical slash keys written by Hotfix4 builds between probe and delete cannot be enumerated; disclosed in the inventory.

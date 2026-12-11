@@ -1,0 +1,8 @@
+# Files that must contain no discarded failure (silent_failure_ast.mjs). SCOPE list, not an exception list.
+src/resolvers/ft_deleteSnapshots_v1.ts
+src/resolvers/refreshNow.ts
+src/status/collectSnapshotCore.ts
+src/status/collectionKeys.ts
+src/infra/kvlock.ts
+src/infra/legacyStorageFamilies.ts
+src/shared/outcome.ts

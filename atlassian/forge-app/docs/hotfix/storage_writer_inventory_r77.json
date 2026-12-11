@@ -38,15 +38,13 @@
   "getBackendBuildIdentity",
   "getBuildInfo",
   "getDashboardSnapshotV1",
-  "getMonitoringConfig",
   "getSnapshotDebug",
   "getSnapshotVariant",
   "getStatusSnapshot",
   "key",
   "ping",
   "probe",
-  "refreshNow",
-  "saveMonitoringConfig"
+  "refreshNow"
  ],
  "kvsImporters": [
   "src/backbone/ledger.ts <- @forge/kvs",
@@ -79,7 +77,6 @@
   "src/resolvers/ft_deleteSnapshots_v1.ts <- @forge/kvs",
   "src/resolvers/ft_runAccessIntelligence_v1.ts <- @forge/kvs",
   "src/resolvers/getSnapshotVariant.ts <- @forge/kvs",
-  "src/resolvers/phase2_config.ts <- @forge/kvs",
   "src/review/attestationLedger.ts <- @forge/kvs",
   "src/security/storageProof.ts <- @forge/kvs",
   "src/status/collectSnapshotCore.ts <- @forge/kvs",
@@ -676,7 +673,7 @@
     "src/resolvers/ft_deleteSnapshots_v1.ts|batchTodo.slice(i, i + PAGE).map((key) => ({ key }))",
     "src/resolvers/ft_deleteSnapshots_v1.ts|HASH_CHAIN_STORAGE_KEY"
    ],
-   "pattern": "delete of the authorised key list (value-hash bound); historical t/... keys are deleted one by one inside try/catch",
+   "pattern": "delete of the authorised key list (value-hash bound); historical t/... keys are deleted one by one with a structured outcome (shared/outcome.ts attempt)",
    "sampleKeys": [
     "ft:snapshot:governance:1790000000000"
    ],
@@ -695,27 +692,27 @@
    "notes": "Deletes only; no record is created"
   },
   {
-   "id": "W25_MONITORING_CONFIG",
-   "sites": [
-    "src/resolvers/phase2_config.ts|STORAGE_KEY"
-   ],
-   "pattern": "phase2.config.webhooks",
+   "id": "W25_MONITORING_CONFIG_REMOVED",
+   "sites": [],
+   "pattern": "phase2.config.webhooks, phase2.config.allowedDomains (written by 3.0.0 and Hotfix4 saveMonitoringConfig; the resolver is REMOVED from the shipped runtime)",
    "sampleKeys": [
-    "phase2.config.webhooks"
+    "phase2.config.webhooks",
+    "phase2.config.allowedDomains"
    ],
-   "deleteAllCoverage": "EXCLUDED_BY_DESIGN",
+   "deleteAllCoverage": "LEGACY_FAMILY",
    "family": "MONITORING_CONFIG",
-   "writerLive": true,
-   "liveVia": "saveMonitoringConfig (administrator)",
+   "writerLive": false,
+   "liveVia": "none: getMonitoringConfig and saveMonitoringConfig are no longer registered (hotfix5)",
    "keyCompliance": "COMPLIANT",
-   "condition": "constant",
+   "condition": "constant keys; no shipped writer remains",
    "readers": [
-    "resolvers/phase2_config.ts getMonitoringConfig"
+    "none in the shipped graph"
    ],
    "indexes": "none",
    "migrations": "none",
    "exportConsumers": "none",
-   "notes": "Monitoring configuration (allowed domains and webhook URLs), not evidence. The deletion header says \"monitoring configuration (ft:monitoring:config)\"; the actual key is phase2.config.webhooks. NOT covered by delete-all; decision recorded in docs/hotfix/STORAGE_WRITER_INVENTORY_R77.md"
+   "notes": "Credential-bearing monitoring configuration written by earlier versions; now covered by delete-all (family MONITORING_CONFIG, exact keys). No shipped code can recreate it.",
+   "historicalOnly": true
   },
   {
    "id": "W26_COLLECTION",
@@ -1341,14 +1338,6 @@
    "n": 1,
    "kind": "WRAPPER",
    "writer": "W13_RETENTION_COMMIT"
-  },
-  {
-   "file": "src/resolvers/phase2_config.ts",
-   "member": "set",
-   "keyExpr": "STORAGE_KEY",
-   "n": 1,
-   "kind": "WRITE",
-   "writer": "W25_MONITORING_CONFIG"
   },
   {
    "file": "src/review/attestationLedger.ts",

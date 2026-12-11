@@ -18,7 +18,7 @@
  * Each invocation does a bounded amount of work (key count and time). The result is DELETED only after a verification pass finds no
  * remaining snapshot, chain or pointer record; otherwise it is IN_PROGRESS or PARTIAL, never a false success.
  * HISTORICAL SLASH KEYS (storage-key hotfix): production 3.0.0 "Refresh now" wrote `t/<hash16>/snapshots/{byId/<id>,count,latestId,latestAtUtc,lastSuccessUtc,lastError}`. A forward slash is outside the documented
- * key format, so those keys are never queried by prefix and never deleted blindly. For every candidate tenant hash the five fixed keys are read DIRECTLY, each inside try/catch (probeHistoricalSlashKeys); a key that is
+ * key format, so those keys are never queried by prefix and never deleted blindly. For every candidate tenant hash the five fixed keys are read DIRECTLY, each with a structured outcome (probeHistoricalSlashKeys); a key that is
  * present joins the authorised list like any other record (value-hash bound), a read the platform refuses makes the answer UNVERIFIABLE. The result can be DELETED/PROVEN only when the probe is CLEAR (every fixed key absent)
  * or KNOWN_COMPLETE (count is 1 and the one byId record named by latestId is the only record); otherwise it is DELETED_IDENTIFIED / LEGACY_SLASH_KEYS_NOT_VERIFIABLE, never DELETED. Older byId records cannot be named
  * without listing, so a count above 1, a lastError record or a refused read can never be proven complete.
@@ -31,6 +31,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
 import { SNAPSHOT_KEY_PREFIX } from '../infra/retention';
+import { attempt, failureLedger } from '../shared/outcome';
 import { acquireLock, releaseLock, isAlreadyExists, DELETE_JOB_KEY } from '../infra/kvlock';
 import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY, HASH_CHAIN_STORAGE_KEY, chainEntryKey } from '../governance/hashChain';
 import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS, tenantPrefixes } from '../infra/legacyStorageFamilies';
@@ -120,7 +121,8 @@ export function legacyTenantHashes(request: any): string[] {
 }
 /** A read of a historical key that never throws: a refused key is counted, not propagated. */
 async function readHistorical(key: string): Promise<{ ok: true; value: unknown } | { ok: false }> {
-  try { const v = await kvs.get(key); return { ok: true, value: v === null ? undefined : v }; } catch { return { ok: false }; }
+  const r = await attempt('READ_HISTORICAL', () => kvs.get(key));
+  return r.ok ? { ok: true, value: r.value === null ? undefined : r.value } : { ok: false };
 }
 /** Strict point read. A historical slash key the platform refuses reads as UNREADABLE (never absent), so it can neither be mistaken for deleted nor abort the run. */
 async function readStrict(k: string): Promise<unknown> {
@@ -280,11 +282,12 @@ function logCall(action: string, r: any, extra: Record<string, unknown> = {}): a
 }
 
 /** Deletes `key` only if it still holds exactly the value that was authorised (or is already absent). Returns what happened. */
-async function deleteIfAuthorised(key: string, authorisedHash: string | null | undefined): Promise<'GONE' | 'DELETED' | 'CHANGED' | 'FAILED'> {
+async function deleteIfAuthorised(key: string, authorisedHash: string | null | undefined): Promise<{ status: 'GONE' | 'DELETED' | 'CHANGED' | 'FAILED'; code?: string }> {
   const v = await kvs.get(key);
-  if (v === undefined || v === null) return 'GONE';
-  if (authorisedHash == null || h16(v) !== authorisedHash) return 'CHANGED';
-  try { await kvs.delete(key); return 'DELETED'; } catch { return 'FAILED'; }
+  if (v === undefined || v === null) return { status: 'GONE' };
+  if (authorisedHash == null || h16(v) !== authorisedHash) return { status: 'CHANGED' };
+  const r = await attempt('DELETE_POINTER', () => kvs.delete(key));
+  return r.ok === false ? { status: 'FAILED', code: r.code } : { status: 'DELETED' };
 }
 
 /**
@@ -303,10 +306,11 @@ async function runBatch(job: any): Promise<any> {
   const keys: string[] = job.keys;
   const hashes: string[] = job.hashes;
   const ptr: Record<string, string | null> = job.ptr ?? {};
+  const ledger = failureLedger();                       // every failed storage operation is recorded here and downgrades the final status
   let failed = 0;
   const kept = new Set<string>();                       // authorised-by-key but changed since: outside the authorisation
   const tranche = job.mode === 'TRANCHE';
-  if (!tranche) for (const k of POINTER_KEYS) { const r = await deleteIfAuthorised(k, ptr[k]); if (r === 'FAILED') failed++; if (r === 'CHANGED') kept.add(k); }
+  if (!tranche) for (const k of POINTER_KEYS) { const r = await deleteIfAuthorised(k, ptr[k]); if (r.status === 'FAILED') { failed++; ledger.record(r.code ?? 'DELETE_POINTER'); } if (r.status === 'CHANGED') kept.add(k); }
 
   // Work through the authorised list from a persisted cursor, so each invocation reads only the next slice (the read quota is per minute);
   // the whole list is verified once, at the end. The cursor lives in its own small record bound to this job id: losing it only repeats reads.
@@ -322,17 +326,18 @@ async function runBatch(job: any): Promise<any> {
     chunk.forEach((k, j) => { const h = got.present.get(k); if (h === undefined) return; if (h === hashes[next + j]) todo.push(k); else kept.add(k); });
     next += chunk.length;
   }
-  // A historical slash key is deleted on its own, inside try/catch (the platform may refuse it); it never rides in a batch whose rejection would hide the other keys' outcome.
-  for (const k of todo.filter(isHistoricalSlashKey)) { try { await kvs.delete(k); } catch { failed++; } }
+  // A historical slash key is deleted on its own with a structured outcome (the platform may refuse it); a refusal is counted and recorded and keeps the job open. It never rides in a batch whose rejection would hide the other keys' outcome.
+  for (const k of todo.filter(isHistoricalSlashKey)) { const r = await attempt('DELETE_HISTORICAL', () => kvs.delete(k)); if (r.ok === false) { failed++; ledger.record(r.code); } }
   const batchTodo = todo.filter((k) => !isHistoricalSlashKey(k));
   for (let i = 0; i < batchTodo.length; i += PAGE) {
-    const res: any = await kvs.batchDelete(batchTodo.slice(i, i + PAGE).map((key) => ({ key })));
-    failed += res?.failedKeys?.length ?? 0;
+    const res = await attempt('BATCH_DELETE', () => kvs.batchDelete(batchTodo.slice(i, i + PAGE).map((key) => ({ key }))) as Promise<any>);
+    if (res.ok === false) { failed += Math.min(PAGE, batchTodo.length - i); ledger.record(res.code); } else { const nf = res.value?.failedKeys?.length ?? 0; failed += nf; if (nf > 0) ledger.record('BATCH_DELETE:FAILED_KEYS'); }
   }
   const verifyTodo = await presentWithHash(todo);
   const survived = todo.filter((k) => verifyTodo.present.has(k));
   if (survived.length > 0 && failed === 0) failed += survived.length;
-  if (failed === 0 && complete) { try { await kvs.set(DELETE_PROGRESS_KEY, { jobId: job.jobId, next }, { ttl: { unit: 'DAYS', value: 90 } }); } catch { /* the cursor is an optimisation only */ } }
+  let housekeepingFailures = 0;                          // cursor and progress-record operations: an optimisation, so a failure never blocks, but it is counted and reported
+  if (failed === 0 && complete) { const c = await attempt('SET_CURSOR', () => kvs.set(DELETE_PROGRESS_KEY, { jobId: job.jobId, next }, { ttl: { unit: 'DAYS', value: 90 } })); if (c.ok === false) housekeepingFailures++; }
   else next = Math.max(0, next - todo.length);          // a failed batch is rescanned next time (its keys are re-read)
   const atEnd = next >= keys.length && failed === 0 && complete;
   // The end of the list: verify the WHOLE authorised list once (strict reads), so nothing recreated or surviving behind the cursor is missed.
@@ -347,8 +352,8 @@ async function runBatch(job: any): Promise<any> {
   const progress = () => ({ deleted: total, remaining: remainingKeys + pointersLeft.length });
 
   if (failed > 0) {
-    console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'PARTIAL', deleted: total, failed }));
-    return { ok: false, status: 'PARTIAL', reasonCode: 'DELETE_INCOMPLETE', ...progress(), reason: 'Some stored evidence could not be deleted. Run the deletion again to remove the remainder.' };
+    console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'PARTIAL', deleted: total, failed, failureCodes: ledger.codes }));
+    return { ok: false, status: 'PARTIAL', reasonCode: 'DELETE_INCOMPLETE', failureCodes: ledger.codes, ...progress(), reason: 'Some stored evidence could not be deleted. Run the deletion again to remove the remainder.' };
   }
   if (!atEnd || stillAuthorised.length > 0 || pointersLeft.some((k) => !kept.has(k))) {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'CONTINUE', deleted: total }));
@@ -357,8 +362,9 @@ async function runBatch(job: any): Promise<any> {
 
   if (tranche) {
     // A tranche removes only its own records: no pointers, head or legacy chain, and no survivor sweep (the rest of the dataset is meant to remain).
-    try { await kvs.delete(DELETE_PROGRESS_KEY); } catch { /* bound to the job id; harmless if left */ }
-    try { await kvs.delete(DELETE_JOB_KEY); } catch {
+    const pr1 = await attempt('DELETE_PROGRESS', () => kvs.delete(DELETE_PROGRESS_KEY)); if (pr1.ok === false) housekeepingFailures++;
+    const jr1 = await attempt('DELETE_JOB', () => kvs.delete(DELETE_JOB_KEY));
+    if (jr1.ok === false) {
       return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total, remaining: 0, reason: 'This part of the evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
     }
     if (kept.size > 0) return { ok: false, status: 'PARTIAL', reasonCode: 'RECORDS_OUTSIDE_AUTHORISATION', deleted: total, remaining: kept.size, reason: `${kept.size} stored record(s) changed after you reviewed them and were kept. Review again to see the rest.` };
@@ -381,18 +387,19 @@ async function runBatch(job: any): Promise<any> {
   survivors.forEach((_h, k) => kept.add(k));
   const chainSurvives = [...kept].some((k) => k.startsWith(CHAIN_ENTRY_PREFIX));
   if (!chainSurvives) {
-    const hr = await deleteIfAuthorised(CHAIN_HEAD_KEY, ptr[CHAIN_HEAD_KEY]); if (hr === 'FAILED') failed++; if (hr === 'CHANGED') kept.add(CHAIN_HEAD_KEY);
+    const hr = await deleteIfAuthorised(CHAIN_HEAD_KEY, ptr[CHAIN_HEAD_KEY]); if (hr.status === 'FAILED') { failed++; ledger.record(hr.code ?? 'DELETE_POINTER'); } if (hr.status === 'CHANGED') kept.add(CHAIN_HEAD_KEY);
     const lg = await kvs.get(HASH_CHAIN_STORAGE_KEY);
     if (lg !== undefined && lg !== null) {
-      if (job.legacy != null && h16(lg) === job.legacy) { try { await kvs.delete(HASH_CHAIN_STORAGE_KEY); } catch { failed++; } } else kept.add(HASH_CHAIN_STORAGE_KEY);
+      if (job.legacy != null && h16(lg) === job.legacy) { const lr = await attempt('DELETE_LEGACY_CHAIN', () => kvs.delete(HASH_CHAIN_STORAGE_KEY)); if (lr.ok === false) { failed++; ledger.record(lr.code); } } else kept.add(HASH_CHAIN_STORAGE_KEY);
     }
   }
   if (failed > 0) {
-    console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'PARTIAL', deleted: total, failed }));
-    return { ok: false, status: 'PARTIAL', reasonCode: 'DELETE_INCOMPLETE', deleted: total, remaining: 1, reason: 'Some stored evidence could not be deleted. Run the deletion again to remove the remainder.' };
+    console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'PARTIAL', deleted: total, failed, failureCodes: ledger.codes }));
+    return { ok: false, status: 'PARTIAL', reasonCode: 'DELETE_INCOMPLETE', failureCodes: ledger.codes, deleted: total, remaining: 1, reason: 'Some stored evidence could not be deleted. Run the deletion again to remove the remainder.' };
   }
-  try { await kvs.delete(DELETE_PROGRESS_KEY); } catch { /* bound to the job id; harmless if left */ }
-  try { await kvs.delete(DELETE_JOB_KEY); } catch {
+  const pr2 = await attempt('DELETE_PROGRESS', () => kvs.delete(DELETE_PROGRESS_KEY)); if (pr2.ok === false) housekeepingFailures++;
+  const jr2 = await attempt('DELETE_JOB', () => kvs.delete(DELETE_JOB_KEY));
+  if (jr2.ok === false) {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total }));
     return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total, remaining: kept.size, reason: 'The authorised evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
   }
