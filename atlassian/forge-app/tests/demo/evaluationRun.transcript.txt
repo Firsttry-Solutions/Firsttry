@@ -1,0 +1,42 @@
+SYNTHETIC EVALUATION RUN  seed=ft-synth-ops-v1  dataset=305618d1ed1075b6
+Everything below is generated test data. No customer data, no network. Counts are read back from the generator and compared with what the product reports.
+
+GENERATED (read back from the generator)
+  T0 users: 300
+  T0 projects: 40
+  T0 groups: 24
+  T0 customFields: 400
+  T0 unusedFields: 60
+  T0 duplicateNamePairs: 12
+  T0 permissionSchemes: 8
+  T0 schemesWithAnyoneGrant: 1
+  T0 projectsOnAnyoneScheme: 0
+  T0 roleActors: 20
+  T0 staleRoleActors: 2
+  T1 customFields: 397   (T0: 400)
+  T1 unusedFields: 57   (T0: 60)
+  T1 projectsOnAnyoneScheme: 1   (T0: 0)
+  drift removedObjects: 3   changedAttributes: 2   widenedBetweenCaptures: 1
+
+PART A  shipped read-side flow on capture T0 (2026-12-01)  [SYNTHETIC]
+  1 collect      the inventory snapshot has 400 custom fields (state COMPLETE; generated 400)
+  2 findings     duplicate-name candidates: 12 (generated pairs: 12);  on no screen: 60 (generated unused: 60)
+  3 access       effective-access review status EVALUATED; findings: GROUP_PROJECT_ADMINISTRATION, TEAM_MANAGED_INDICATIVE
+  4 export       evidence pack assembled (COMPLETE); offline verification: PASS
+  5 negative     one byte changed: offline verification FAIL (expected)
+
+PART B  candidate journeys  [SYNTHETIC]
+  B1 drift       capture T1 (2026-12-08): the site changed 7 days later
+                 fields removed: 3 (generated 3);  changed: 2 (generated 2);  added: 0
+                 access drift monitor: COMPARED; widened 1, added 1, removed 0, changed 0 (generated widened projects 1). On-demand comparison of two committed runs; no schedule runs it and nothing says who made a change.
+  B2 access      review at T1: GROUP_PROJECT_ADMINISTRATION, PUBLIC_PROJECT_ACCESS, TEAM_MANAGED_INDICATIVE  (remediation of an anyone grant is review-only: no write path is shipped for permission schemes)
+  B3 health      work queue items: 4; A prioritised work queue from observed data, by fixed rules. It is not a score, a rating or a compliance result. Items marked UNKNOWN say what could not be established. Estimated savings are not computed: licence and price data are not read.
+  B4 clean-up    finding: 48 candidates (generated: 48); 12 unused duplicates held for review only (generated: 12); IDENTIFICATION_ONLY_NOT_REMEDIATION
+     propose     NO_OBSERVED_DEPENDENCY; PROPOSED; platform writes so far: 0
+     approve     proposer refused (SELF_APPROVAL_REFUSED); second administrator: APPROVED
+     dry run     would change 1 field; platform writes: 0
+     execute     EXECUTED_UNVERIFIED; counted as remediation: false
+     verify      independent read: TRASHED; PROVEN; counted as remediation: true; automated rollback: false
+  B5 restore     preview of a stored snapshot is NOT driven here: it is default OFF and its trust source is an owner decision (see the configuration-snapshot tests)
+
+END OF SYNTHETIC EVALUATION RUN
