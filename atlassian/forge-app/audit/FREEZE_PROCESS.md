@@ -103,10 +103,10 @@ If `verify_freeze_lock.sh` fails:
 
 ✓ **Deterministic:** Same input (git state) always produces same hash  
 ✓ **Reproducible:** Any machine can recompute and verify  
-✓ **Tamper-evident:** Any file change invalidates hash  
+✓ **File-hash consistency:** A change to a covered repository file changes the hash (developer-side check; not independently authenticated)  
 ✓ **Locale-stable:** All sorts use `LC_ALL=C` to prevent locale drift  
 ✓ **Atomic:** Generator writes temp file then moves, never partial writes  
-✓ **Immutable:** Verifier rejects algorithm drift  
+✓ **Algorithm pinned:** Verifier rejects algorithm drift  
 ✓ **Auditable:** All hashes and commits are recorded in JSON  
 
 ## Audit Trail

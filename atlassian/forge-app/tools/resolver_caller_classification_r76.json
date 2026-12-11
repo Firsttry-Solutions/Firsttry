@@ -1,0 +1,178 @@
+{
+ "schema": "firsttry.resolver_caller_classification/1",
+ "note": "R76 final closure: every registered resolver key with no gadget UI caller, classified. WRITE_WORKFLOW_NEEDED = customer-facing privileged write whose guided workflow must exist; READ_NEEDED = customer read; INTERNAL_MAINTENANCE / DIAGNOSTIC = no screen by design, with a proof (file + pattern) that the capability is reached another way; DEPRECATED = proof that the source marks it deprecated. tests/enterprise_acceptance/resolver_callers_r76.test.ts fails when this file and the source disagree in either direction.",
+ "keys": {
+  "debugSnapshotState": {
+   "classification": "DIAGNOSTIC",
+   "justification": "Administrator diagnostic read of the stored snapshot state, used by support runs through the Forge CLI/tests (tests/ci/resolver_authorisation_inventory.test.ts); a customer screen would only expose internal state. No control is added.",
+   "proof": {
+    "file": "src/domain/enterprise/assurance/resolverClassification.ts",
+    "pattern": "row\\('debugSnapshotState', 'ADMIN', 'adminOnly', null, null, 'Diagnostic read"
+   }
+  },
+  "ft_campAdvanceRecurrence_v1": {
+   "classification": "WRITE_WORKFLOW_NEEDED",
+   "justification": "Advancing a recurring campaign to its next period. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
+  },
+  "ft_campCompletion_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "Campaign completion statement. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
+  },
+  "ft_campGet_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "Reads one campaign. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
+  },
+  "ft_campProgress_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "Campaign progress counts. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
+  },
+  "ft_campRevise_v1": {
+   "classification": "WRITE_WORKFLOW_NEEDED",
+   "justification": "Revising a campaign scope with a new version. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
+  },
+  "ft_campVerifyIntegrity_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "Verifies a campaign record chain. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
+  },
+  "ft_contractProof_dashEnvelope_v1": {
+   "classification": "DIAGNOSTIC",
+   "justification": "Contract proof for the dashboard envelope, called by the proof harness only; it returns no customer data and is administrator-gated. No control is added.",
+   "proof": {
+    "file": "src/domain/enterprise/assurance/resolverClassification.ts",
+    "pattern": "row\\('ft_contractProof_dashEnvelope_v1', 'ADMIN'"
+   }
+  },
+  "ft_diffInventory_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "Diff between two stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
+  },
+  "ft_getCollectionJobStatus_v1": {
+   "classification": "DIAGNOSTIC",
+   "justification": "State of one collection job by id. ft_startCollectionJob_v1 returns the job state and ft_getCollectionStatus_v1 lists active jobs with guidance; both are called by the gadget, so this per-job read is a compatibility/diagnostic duplicate.",
+   "proof": {
+    "file": "src/resolvers/enterprise/modules/collection.ts",
+    "pattern": "activeJobs"
+   }
+  },
+  "ft_getEnterpriseSellabilityPanels_v1": {
+   "classification": "DEPRECATED",
+   "justification": "Phase 5.1.8 sellability-panel builder: no gadget source invokes it (the governance panel uses ft_getEnterpriseGovernanceState_v1). The source marks it deprecated; it stays registered for an older cached bundle and no control is added.",
+   "proof": {
+    "file": "src/enterprise/sellabilityPanels.ts",
+    "pattern": "@deprecated R76: no gadget caller"
+   }
+  },
+  "ft_getInstallMarker_v1": {
+   "classification": "DIAGNOSTIC",
+   "justification": "Reads the install marker from storage for support and release verification (administrator-only). No control is added.",
+   "proof": {
+    "file": "src/domain/enterprise/assurance/resolverClassification.ts",
+    "pattern": "row\\('ft_getInstallMarker_v1', 'ADMIN', 'adminOnly', null, null, 'Reads the install marker"
+   }
+  },
+  "ft_getRuntimeProof_v1": {
+   "classification": "DIAGNOSTIC",
+   "justification": "Runtime proof for support and release verification (administrator-gated in the handler); not a customer workflow. No control is added.",
+   "proof": {
+    "file": "src/domain/enterprise/assurance/resolverClassification.ts",
+    "pattern": "row\\('ft_getRuntimeProof_v1', 'PUBLIC_NON_SENSITIVE'"
+   }
+  },
+  "ft_getSnapshotAnchor_v1": {
+   "classification": "DIAGNOSTIC",
+   "justification": "Reads the snapshot anchor from storage for integrity verification by support (administrator-only). The customer-visible integrity state is shown by the gadget status. No control is added.",
+   "proof": {
+    "file": "src/domain/enterprise/assurance/resolverClassification.ts",
+    "pattern": "row\\('ft_getSnapshotAnchor_v1', 'ADMIN', 'adminOnly', null, null, 'Reads the snapshot anchor"
+   }
+  },
+  "ft_listInventorySnapshots_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "Lists stored inventory snapshots. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
+  },
+  "ft_setUiBuildSha_v1": {
+   "classification": "INTERNAL_MAINTENANCE",
+   "justification": "Writes the UI build identity marker at release verification; internal maintenance, administrator-only, not a customer decision. No control is added.",
+   "proof": {
+    "file": "src/domain/enterprise/assurance/resolverClassification.ts",
+    "pattern": "row\\('ft_setUiBuildSha_v1', 'ADMIN', 'adminOnly', null, null, 'Writes the UI build identity marker"
+   }
+  },
+  "ft_storageDeleteRuns_v1": {
+   "classification": "WRITE_WORKFLOW_NEEDED",
+   "justification": "Run-scoped deletion with typed DELETE and tombstone. The customer need (delete stored evidence) is served by the gadget delete section (ft_deleteSnapshots_v1, with receipt); a run picker is not built.",
+   "proof": {
+    "file": "src/gadget-ui/src/main.ts",
+    "pattern": "ft_deleteSnapshots_v1"
+   }
+  },
+  "ft_storagePublishStatus_v1": {
+   "classification": "DIAGNOSTIC",
+   "justification": "Publication, retention and chain-anchor state of one run (support diagnostic). The customer-visible part (retention state of the newest run) is shown by the governance dashboard.",
+   "proof": {
+    "file": "src/domain/enterprise/reporting/dashboardService.ts",
+    "pattern": "retentionOfLatestRun"
+   }
+  },
+  "ft_storageReconcileDrafts_v1": {
+   "classification": "INTERNAL_MAINTENANCE",
+   "justification": "Resume-or-abandon of stale draft publications. The hourly pump runs the same service (pump step A.reconcileDrafts); the key is the on-demand administrator trigger and needs no screen.",
+   "proof": {
+    "file": "src/infra/enterprise/pumpMaintenance.ts",
+    "pattern": "reconcileDrafts"
+   }
+  },
+  "ft_storageRunRetention_v1": {
+   "classification": "INTERNAL_MAINTENANCE",
+   "justification": "Retention sweep plan/execute. The pump runs the same executeRetentionSweep daily (pump step R.sweepRetention, FREE FLOOR); the platform TTL is primary; the key is an on-demand administrator trigger.",
+   "proof": {
+    "file": "src/infra/enterprise/pumpMaintenance.ts",
+    "pattern": "executeRetentionSweep"
+   }
+  },
+  "ft_verifyInventoryDocument_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "Verifies an exported inventory file offline-style. Customer-facing read for the inventory toolbar (the toolbar already offers snapshot, comparison and report through ft_compareInventoryDocument_v1 / ft_getInventorySnapshot_v1); this one needs a picker UI that is not built."
+  },
+  "getBackendBuildIdentity": {
+   "classification": "DIAGNOSTIC",
+   "justification": "Backend build identity marker (no tenant data) read by the identity proof tooling; the gadget shows the build identity from ft_smokeIdentity_v1 and its own bundle. No control is added.",
+   "proof": {
+    "file": "src/domain/enterprise/assurance/resolverClassification.ts",
+    "pattern": "row\\('getBackendBuildIdentity', 'PUBLIC_NON_SENSITIVE'"
+   }
+  },
+  "getDashboardSnapshotV1": {
+   "classification": "DEPRECATED",
+   "justification": "Legacy dashboard snapshot contract: its header names a gadget caller that no longer exists (the gadget reads getStatusSnapshot and ft_getDashboardState_v1). The source marks it deprecated; it is kept registered so an older cached bundle is answered, and no control is added.",
+   "proof": {
+    "file": "src/resolvers/getDashboardSnapshotV1.ts",
+    "pattern": "@deprecated R76: no gadget caller"
+   }
+  },
+  "getMonitoringConfig": {
+   "classification": "DEPRECATED",
+   "justification": "Phase 2 monitoring-domain/webhook configuration: its only UI (src/ui/adminConfig.tsx) is not mounted in the gadget or admin page, and the manifest declares no external fetch permission, so a saved webhook can never be delivered. A control would imply a capability that cannot work; the supported monitoring controls are the opt-in switches (ft_setCollectionFlags_v1).",
+   "proof": {
+    "file": "src/resolvers/phase2_config.ts",
+    "pattern": "@deprecated R76: no gadget caller"
+   },
+   "absent": {
+    "file": "manifest.yml",
+    "pattern": "^\\s*external:"
+   }
+  },
+  "saveMonitoringConfig": {
+   "classification": "DEPRECATED",
+   "justification": "Phase 2 monitoring-domain/webhook configuration: its only UI (src/ui/adminConfig.tsx) is not mounted in the gadget or admin page, and the manifest declares no external fetch permission, so a saved webhook can never be delivered. A control would imply a capability that cannot work; the supported monitoring controls are the opt-in switches (ft_setCollectionFlags_v1).",
+   "proof": {
+    "file": "src/resolvers/phase2_config.ts",
+    "pattern": "@deprecated R76: no gadget caller"
+   },
+   "absent": {
+    "file": "manifest.yml",
+    "pattern": "^\\s*external:"
+   }
+  }
+ }
+}

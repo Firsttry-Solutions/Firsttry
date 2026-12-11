@@ -9,6 +9,8 @@ permalink: /privacy/
 
 # Privacy Policy
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
 **Effective Date**: 2026-02-10  
 **App**: FirstTry Audit Evidence for Jira  
 **Version**: 2.14.0  
@@ -95,12 +97,13 @@ Forge storage is app-scoped and isolated. Only this App can access its own stora
 - Snapshots updated on app upgrade (not immutable)
 
 **On App Uninstall**:
-- All Forge storage automatically deleted by Forge platform
-- No data retention after uninstall
+- The Forge platform soft-deletes the app's hosted storage and retains it for the period in Atlassian's data retention policy before destroying it (see Atlassian's Forge hosted storage data lifecycle: https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/). A reinstallation within the window Atlassian documents can be relinked to the old data on request.
+- The app cannot shorten that period.
 
-**Manual Deletion**:
-- Not currently supported (Forge platform limitation)
-- Uninstall app to delete all stored data
+**Deletion while the app is installed**:
+- A Jira administrator can delete the stored evidence snapshots from the app ("Delete stored evidence"). The evidence is removed from the app and can no longer be read by it. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule; the app cannot shorten that either.
+- Evidence packs (ZIP files) that were downloaded earlier are independent files outside the app's storage and are not affected by either deletion or uninstallation.
+- Evidence snapshots expire automatically 90 days after they are written (platform time-to-live); expired data can remain physically present for up to 48 hours before Atlassian removes it, and the app does not read it.
 
 ---
 

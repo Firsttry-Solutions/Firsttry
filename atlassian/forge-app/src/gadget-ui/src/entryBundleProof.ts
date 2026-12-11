@@ -11,7 +11,7 @@
 /**
  * Extract hash from app.*.js|mjs URL pattern
  * 
- * @param url - Full URL or path (e.g., "https://cdn.example.com/app.f1c06fb.js" or "/app.f1c06fb.js")
+ * @param url - Full URL or path (e.g., "<origin>/app.f1c06fb.js" or "/app.f1c06fb.js")
  * @returns Hash (e.g., "f1c06fb") or null if pattern doesn't match
  */
 export function extractHashFromAppUrl(url: string): string | null {

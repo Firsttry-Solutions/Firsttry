@@ -17,7 +17,7 @@
 
 // FT_ECL_ENGINE: ATTESTATION_LEDGER_V1
 
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import * as crypto from 'crypto';
 import { canonicalStringify } from '../utils/canonicalJson';
 
@@ -90,7 +90,7 @@ function computeAttestationHash(params: {
  * Load ledger from Forge storage.
  */
 async function loadLedger(): Promise<LedgerState> {
-  const raw = await storage.get(ATTESTATION_LEDGER_STORAGE_KEY);
+  const raw = await kvs.get(ATTESTATION_LEDGER_STORAGE_KEY);
   if (raw === undefined || raw === null) {
     return { attestations: [], sealed: false, sealHash: null, sealedUtc: null };
   }
@@ -101,7 +101,7 @@ async function loadLedger(): Promise<LedgerState> {
  * Persist ledger to Forge storage.
  */
 async function saveLedger(state: LedgerState): Promise<void> {
-  await storage.set(ATTESTATION_LEDGER_STORAGE_KEY, state);
+  await kvs.set(ATTESTATION_LEDGER_STORAGE_KEY, state);
 }
 
 /**

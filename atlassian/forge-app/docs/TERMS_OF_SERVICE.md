@@ -96,9 +96,9 @@ These Terms of Service are governed by:
 
 For questions about these Terms of Service:
 
-- **Email**: contact.us@opsiq.solutions (replace with your support email)
-- **Support hours**: Monday–Friday, 9 AM–5 PM PT
-- **Response target**: Best effort within 2 business days
+- **Email**: *general contact channel being set up* (replace with your support email)
+- **Support hours**: Undecided (owner decision); none is promised
+- **Response target**: Best effort, no guaranteed response time (see [SUPPORT.md](SUPPORT.md))
 
 ---
 

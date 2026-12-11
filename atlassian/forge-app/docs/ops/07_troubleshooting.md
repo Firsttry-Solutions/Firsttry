@@ -1,10 +1,11 @@
 # Troubleshooting — Symptoms, Causes, Fixes
 
-**Doc ID**: FT-OPS-007  
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Quarterly  
+**Doc ID:** FT-OPS-007  
+**Version:** 1.0.0  
+**Owner:** *contact channel being set up*  
+**Last Updated:** 2026-03-01  
+**Review Cycle:** Quarterly  
+
 ## Audience
 
 Operators diagnosing and resolving common FirstTry issues.
@@ -359,7 +360,7 @@ ls -lh dist/  # Check bundle size
 
 **Fix:** This should not happen (Forge provides automatic isolation). If observed:
 1. DO NOT deploy to production
-2. Escalate immediately to contact.us@opsiq.solutions
+2. Escalate immediately to *security contact channel being set up*
 3. Provide reproduction steps
 
 **Verification:** Cannot be verified locally (requires multiple installations).
@@ -372,10 +373,10 @@ ls -lh dist/  # Check bundle size
 |----------------|----------------|-----------------|
 | Installation/setup | This document | GitHub issue |
 | Forge auth | Atlassian support | Forge community |
-| Audit false positive | GitHub issue | contact.us@opsiq.solutions |
+| Audit false positive | GitHub issue | *security contact channel being set up* |
 | CI infrastructure | GitHub status | GitHub support |
-| Security concern | contact.us@opsiq.solutions | Immediate |
-| Data integrity | contact.us@opsiq.solutions | Immediate |
+| Security concern | *security contact channel being set up* | Immediate |
+| Data integrity | *security contact channel being set up* | Immediate |
 | Production incident | [09_incident_response.md](09_incident_response.md) | Operations team |
 
 ## Diagnostic Commands

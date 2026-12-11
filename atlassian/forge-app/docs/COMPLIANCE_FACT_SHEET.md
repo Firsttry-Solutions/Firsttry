@@ -1,312 +1,136 @@
 # FirstTry Governance - Compliance Fact Sheet
 
-**Auto-Generated:** 2025-12-22T00:00:00Z (regenerate with `npm run p5:export`)  
-**Phase Level:** P4 (Evidence & Regeneration Guarantees)  
-**Status:** Production Ready  
-**Version:** 1.0.0
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
+**Originally generated:** 2025-12-22 by `src/procurement/export_bundle.ts::generateComplianceFactSheet()`. This copy has been edited by hand to match the code; regenerating it with `npm run p5:export` reproduces the earlier wording, which is not accurate (see the status note above).  
+**Scope of this document:** facts that can be read from the source tree in `atlassian/forge-app/`. Runtime behaviour on a live Jira site and Forge platform behaviour have not been verified here.
 
 ---
 
 ## 1. Overview
 
-FirstTry is an Atlassian Jira Cloud Forge App providing governance automation with forensic-grade evidence and regeneration guarantees.
+FirstTry is a Jira Cloud Forge app. A Jira administrator runs an access review from a dashboard gadget; the app stores the result in its Forge app storage and the administrator can export it as a ZIP.
 
-**NOT A:** Security dashboard, access control system, encryption tool  
-**IS A:** Evidence store, determinism verifier, immutability ledger, audit trail  
+The source tree also contains evidence modules (`src/evidence`, `src/procurement`, `src/policy`). A search of the imports in `src/` found no code outside those folders (and tests) that imports them, so the stored access-review data does not pass through them.
 
 ---
 
 ## 2. Data Collected
 
-FirstTry collects and stores the following:
+What the access review reads and stores:
 
-### Explicitly Collected
-- **Governance snapshots**: Automation rules, their execution state, visibility configuration
-- **Evidence bundles**: Input data, normalized rules, environment facts, output truth metadata
-- **Audit events**: All evidence operations (persist, load, verify, regenerate)
-- **Tenant identification**: Cloud ID, tenant key (for isolation)
-- **Timestamps**: All evidence capture and operation times (ISO 8601)
+- **Users and group membership:** the user list and the membership of the group `jira-administrators`. The scan reads display names and email addresses in memory; the stored result keeps account IDs.
+- **Projects:** the project list.
+- **Timestamps:** capture and operation times (ISO 8601).
+- **Tenant identification:** cloud ID and tenant key, used to separate keys in Forge storage.
 
-### Derived (Computed, Not Collected)
-- **SHA256 hashes**: Canonical JSON serialization of evidence (deterministic)
-- **Regenerated outputs**: Recomputed from evidence (never collected, always computed)
-- **Verification results**: Comparison of original vs regenerated (audit trail only)
+Not collected: issue content and system passwords or tokens. Personal data is processed (account IDs are stored; names and email addresses are read); no GDPR or CCPA statement is made by this document.
 
-### Explicitly NOT Collected
-- **User identity** (not in scope)
-- **Content of issues/projects** (governance only, not content)
-- **System passwords/tokens** (Forge OAuth handled separately)
-- **Personal data** (PII, GDPR, CCPA scope exclusion)
-- **External API responses** (only normalized artifacts stored)
+Derived values: SHA-256 digests of canonical JSON (see section 4).
 
 ---
 
 ## 3. Data Retention
 
-### Default Policy
-- **Evidence retention:** 90 days (configurable per tenant)
-- **Audit trail retention:** 90 days
-- **Deletion method:** TTL-based (Forge storage automatic expiry)
-- **Recovery:** None (append-only ledger, no archival)
-- **Compliance:** GDPR Right to Erasure supported (auto-deletion at 90 days)
-
-### Immutability Guarantees
-- Evidence CANNOT be updated after storage
-- Evidence CANNOT be deleted before TTL expiry
-- Evidence hash CANNOT change without detection
-- All operations MUST be logged to audit trail
+- **Evidence retention:** the app deletes no stored records; no retention or clean-up job is wired to the manifest (see `DATA_RETENTION.md`). No retention period is enforced by the app.
+- **Deletion method:** none implemented in the app; behaviour on uninstall is a Forge platform behaviour not verified here.
+- **Erasure requests:** no app-level erasure feature exists; GDPR is not addressed by this document.
+- **Update protection:** no write-once or immutability mechanism is wired to the app's functions; stored records are ordinary Forge storage entries.
 
 ---
 
-## 4. Evidence Immutability Guarantees (P4)
+## 4. Evidence module (`src/evidence`, not wired)
 
-### Storage Layer
-- **Invariant:** Evidence stored once, never overwritten
-- **Mechanism:** EvidenceStore.persistEvidence() checks immutability before write
-- **Failure Mode:** Explicit error if evidence ID already exists (FAIL_CLOSED)
-- **Append-Only Pattern:** Only persistEvidence adds records. No update/delete API.
-- **Test:** TC-P4-2.1, TC-P4-2.2 (tests/p4_evidence_regeneration.test.ts)
-
-### Hash Verification
-- **Invariant:** Evidence hash is SHA256 of canonical JSON
-- **Determinism:** Same evidence always produces same hash
-- **Tampering Detection:** Different evidence = different hash (collision-free)
-- **Test:** TC-P4-1.0 to TC-P4-1.3 (all hash tests passing)
-
-### Canonical Form
-- **Format:** JSON with alphabetically sorted keys, no whitespace
-- **Algorithm:** SHA256 via crypto.createHash('sha256')
-- **Output:** 64-character hex string
-- **Reproducibility:** Identical every time for identical input
+- **Stored once:** `EvidenceStore.persistEvidence()` rejects a second write of the same evidence id (tests: `tests/p4_evidence_regeneration.test.ts`, TC-P4-2.1, TC-P4-2.2). The module is not imported by manifest-reachable code.
+- **TTL option:** the module accepts an optional `retentionSeconds` and passes it to storage as a TTL. Nothing manifest-reachable calls it; the app sets no TTL.
+- **Hash:** SHA-256 over canonical JSON (sorted keys, no whitespace), 64-character hex. The same evidence gives the same hash; different evidence gives a different hash. A digest detects accidental change; it is not a signature and not tamper-proof, because whoever can write the data can recompute it.
+- **Test references:** TC-P4-1.0 to TC-P4-1.3 (hashing).
 
 ---
 
-## 5. Regeneration Guarantees (P4)
+## 5. Regeneration (`src/evidence`, not wired)
 
-### Pure Function Design
-- **Invariant:** regenerateOutputTruth() uses ONLY EvidenceBundle data
-- **No External Calls:** No storage I/O, no API calls, no network access
-- **No State Dependency:** No system time, no global state, no randomness
-- **Determinism:** Same evidence = same output (proven by test TC-P4-3.2)
-- **Reproducibility:** Can regenerate 5 years later and get identical result
-
-### Mismatch Detection
-- **Invariant:** Original output hash ≠ regenerated output hash = EXPLICIT ERROR
-- **Error Type:** RegenerationInvariantError with reason code
-- **Reason Codes:**
-  - HASH_MISMATCH: Hashes differ
-  - MISSING_EVIDENCE: Evidence not found
-  - SCHEMA_VERSION_UNSUPPORTED: Evidence uses unsupported schema
-- **Behavior:** Error raised immediately, no retries, no fallback
-- **Test:** TC-P4-4.0 to TC-P4-4.2
-
-### Watermarking
-- **Trigger:** If regeneration mismatch detected, mark output as invalid
-- **Method:** exportEvidencePackAsMarkdown() adds watermark: "⚠️ VERIFICATION FAILED"
-- **Purpose:** Prevent use of unverified outputs in decisions
-- **Test:** TC-P4-5.0
+- `regenerateOutputTruth()` uses only the `EvidenceBundle` passed in: no storage I/O, API calls, system time or randomness (test TC-P4-3.2).
+- A mismatch between the original and regenerated output hash raises `RegenerationInvariantError` with a reason code (`HASH_MISMATCH`, `MISSING_EVIDENCE`, `SCHEMA_VERSION_UNSUPPORTED`); there is no retry or fallback (tests TC-P4-4.0 to TC-P4-4.2).
+- `exportEvidencePackAsMarkdown()` adds the watermark "VERIFICATION FAILED" when a mismatch is detected (test TC-P4-5.3).
+- This is library behaviour exercised by unit tests; no manifest function runs it.
 
 ---
 
-## 6. Operability Metrics (P3 Compatibility)
+## 6. Tests
 
-FirstTry maintains all P3 guarantees:
-- **Determinism:** All outputs reproducible from input
-- **Audit Trail:** All operations logged with reason codes
-- **Completeness:** Every output has metadata (completenessPercent, confidenceLevel)
-- **Validity Status:** Every output marked VALID/INVALID/UNKNOWN
-
-### Test Coverage
-- P1-P3 backward compatibility: 780+ tests, all passing
-- P4 evidence tests: 28 tests, all passing
-- Total test suite: 52 files, 808 tests
+The repository's vitest suite is the only test evidence referenced here. The last full run recorded for this tree before this edit: 3310 passed, 25 skipped, 0 failed (mocked `@forge/api`; no live Jira). Earlier counts printed in this document (780+, 808) are out of date.
 
 ---
 
-## 7. Failure Modes (Explicit UNKNOWN Handling)
+## 7. Failure modes (`src/evidence` modules)
 
-### No Silent Failures
+| Scenario | Detection | Error type |
+|----------|-----------|-----------|
+| Evidence missing | Load returns null | MissingEvidenceError |
+| Hash mismatch | verify() recomputes | RegenerationInvariantError |
+| Regeneration differs | verifyRegeneratedTruth() | RegenerationInvariantError |
+| Schema unsupported | Version check fails | RegenerationInvariantError |
+| Tenant key mismatch | Key prefix differs | Query returns empty |
 
-All failures are explicit:
-
-| Scenario | Detection | Error Type | Behavior |
-|----------|-----------|-----------|----------|
-| Evidence missing | Load returns null | MissingEvidenceError | Explicit error raised |
-| Hash mismatch | verify() recomputes | RegenerationInvariantError | Explicit error raised |
-| Regeneration differs | verifyRegeneratedTruth() | RegenerationInvariantError | Explicit error raised |
-| Schema unsupported | Version check fails | RegenerationInvariantError | Explicit error raised |
-| Tenant isolation broken | Key prefix mismatch | Query returns empty | Explicit isolation |
-
-### NO Soft Failures
-- No retries
-- No fallbacks
-- No degraded mode
-- No "best effort"
-- No warnings only
+These modules raise errors rather than retrying or falling back. This table does not describe the gadget or the access-review functions.
 
 ---
 
-## 8. Evidence Export & Audit Trail
+## 8. Export and audit trail
 
-### What Procurement Teams Receive
-
-**In P5 Export Bundle:**
-1. This compliance fact sheet
-2. Security questionnaire auto-answers (14 questions)
-3. Evidence-backed claims map (15 claims with module + test references)
-4. Sample redacted evidence pack (JSON + Markdown formats)
-5. Watermark + timestamp on all exports
-
-### Audit Trail Access
-- All evidence operations (persist, load, verify, regenerate) logged
-- Timestamps, tenant ID, evidence ID, operation, result recorded
-- Available via getAuditEventStore() integration
-- Retention: 90 days (P1 policy)
-
-### No Runtime Interaction Required
-- P5 bundle is READ-ONLY
-- No approvals needed
-- No checklists
-- No admin attestations
-- No workflow
-- Export by function call only
+- The administrator exports the access review as a ZIP from the gadget. The ZIP includes a `verify.js` that recomputes the digest of `snapshot.json` (self-consistency only; see `site/trust/EXPORT_SPEC.md`). Other files in the ZIP are not covered by that digest.
+- `src/procurement/export_bundle.ts` can build a procurement bundle (this fact sheet, questionnaire answers, a claims map). It is a source-tree utility; no manifest function calls it.
+- The audit-event store in `src/` is not wired to a manifest function. The app deletes no audit events and enforces no retention period for them.
 
 ---
 
-## 9. P1-P3 Compatibility
+## 9. Earlier phases
 
-### No Weakening
-- P1 retention policy: UNCHANGED (90 days)
-- P2 metadata completeness: UNCHANGED (Completeness/Confidence/Validity)
-- P3 determinism: UNCHANGED (all outputs reproducible)
-- P4 is ADDITIVE only (does not modify existing layers)
-
-### Test Proof
-- 780+ P1-P3 tests: ALL PASSING
-- 28 P4-specific tests: ALL PASSING
-- Total: 808 tests passing, 0 regressions
+The statements about P1 retention (90 days) and "unchanged" earlier phases that appeared in earlier versions of this document are removed: no 90-day retention exists in the app.
 
 ---
 
-## 10. Tenant Isolation
+## 10. Tenant isolation
 
-### Storage Layer
-- Storage key format: `p4:evidence:{tenantKey}:{evidenceId}`
-- EvidenceStore constructor requires tenantKey
-- No cross-tenant queries possible
-- Each tenant has separate audit trail
-- Test: TC-P4-6.0 (tests/p4_evidence_regeneration.test.ts)
+- Storage keys for the evidence module use the form `p4:evidence:{tenantKey}:{evidenceId}`; the `EvidenceStore` constructor requires a tenant key (test TC-P4-6.0).
+- Separation is by key prefix inside the app's own Forge storage; there is no cryptographic separation between tenants by the app.
 
 ---
 
-## 11. Schema Versioning
+## 11. Schema versioning
 
-### Current Schema
-- `schemaVersion: 'P4'`
-- Tracks evidence bundle structure changes
-- Regeneration fails explicitly if schema unsupported
-- Allows forward/backward compatibility checks
-
-### Future Compatibility
-- If schema changes, new version number
-- Old evidence remains valid (backward compatible)
-- Regeneration verifies schema before attempt
-- No silent schema mismatches
+- Evidence bundles carry `schemaVersion: 'P4'`; regeneration fails explicitly for an unsupported schema version.
 
 ---
 
-## 12. Security Questionnaire Summary
+## 12. Security questionnaire
 
-**14 Security Questions, All Answered**
-
-- ✅ Outputs cryptographically bound to input evidence
-- ✅ Evidence immutable after storage
-- ✅ Can regenerate outputs from stored evidence
-- ✅ System detects evidence tampering
-- ✅ Can detect regeneration mismatches
-- ✅ Retention controlled (90 days default)
-- ⚠️ Deleted evidence cannot be recovered (by design)
-- ✅ All evidence operations audited
-- ✅ Procurement teams can evaluate without touching runtime
-- ✅ System transparent about limitations
-- ✅ Marketing claims verified against code
-- ✅ Regeneration is deterministic
-- ✅ Regeneration failures are explicit errors
-- ✅ Evidence is tenant-isolated
-- ✅ P1-P3 guarantees maintained
+The questionnaire answers produced by `src/procurement` are source-tree material. They describe design intent for the evidence modules, which are not wired to the app's functions. They are not statements about the deployed app. No audit of the deployed app is claimed here, and no deletion or retention behaviour is implemented.
 
 ---
 
-## 13. Claims Verification
+## 13. Claims verification
 
-**Every claim in this document is backed by:**
-1. Exact module where it's implemented
-2. Exact invariant that proves it
-3. Exact test that validates it
-
-**Example:**
-- Claim: "Evidence is immutable after storage"
-- Module: src/evidence/evidence_store.ts
-- Invariant: persistEvidence() checks immutability and throws immediately
-- Test: TC-P4-2.1 (tests/p4_evidence_regeneration.test.ts)
-
-See P5_CLAIMS_MAP.json for complete mapping.
+The claims map (`P5_CLAIMS_MAP.json`, generated by `npm run p5:export`) links statements to modules and tests. A link shows that a module and a unit test exist; it does not show that the module runs in the deployed app.
 
 ---
 
-## 14. Limitations (Explicit)
+## 14. Limitations
 
-### Not Supported
-- User interaction or approval workflows
-- Admin policy configuration or tuning
-- Runtime feature flags or soft degradation
-- Encryption at rest (delegated to Forge platform)
-- Key management (handled by Jira Cloud OAuth)
-- Backup/recovery of deleted evidence (TTL by design)
-
-### Known Constraints
-- Evidence regeneration requires all input data in bundle
-- Hash is SHA256 only (not configurable)
-- Retention is 90 days fixed (not per-evidence configurable)
-- Tenant isolation by key prefix (no cryptographic separation)
+- No user-interaction or approval workflow.
+- No encryption by the app; data at rest is handled by the Forge platform (not verified here).
+- No key management by the app.
+- No deletion, retention enforcement, backup or recovery implemented by the app.
+- SHA-256 digests are not signatures and are not tamper-proof.
+- Tenant separation is by key prefix only.
 
 ---
 
-## 15. Production Readiness
+## 15. Contact
 
-### Test Coverage
-- **Unit tests:** 28 P4-specific tests
-- **Integration tests:** 780+ P1-P3 tests still passing
-- **Total:** 808 tests, 52 files
-- **CI/CD:** All tests required to pass before merge
-
-### Code Quality
-- TypeScript 5.x with strict mode
-- No `any` types in P4 modules
-- Type guards for all interface checks
-- Error messages include reason codes
-
-### Documentation
-- EVIDENCE_MODEL.md: 550 lines, 16 sections
-- REGENERATION_GUARANTEES.md: 700 lines, 18 sections
-- This fact sheet: auto-generated from code
-
----
-
-## 16. Contact & Support
-
-### For Questions
-- Technical: See [EVIDENCE_MODEL.md](EVIDENCE_MODEL.md), [REGENERATION_GUARANTEES.md](REGENERATION_GUARANTEES.md)
-- Claims Verification: Run `npm run p5:export` to generate P5_CLAIMS_MAP.json
-- Security: Run `npm run p5:export` to generate P5_SECURITY_ANSWERS.json
-
-### Auto-Generated Note
-This document is **AUTO-GENERATED** from actual code. Not hand-written. Not aspirational.
-
-**Generated by:** src/procurement/export_bundle.ts::generateComplianceFactSheet()  
-**Regenerate:** `npm run p5:export` or `npm run p5:export-bundle`  
-**Version:** P4 Evidence & Regeneration Guarantees  
-**Automation:** Zero user input required. Read-only export.
+- Technical: see [EVIDENCE_MODEL.md](EVIDENCE_MODEL.md) and [REGENERATION_GUARANTEES.md](REGENERATION_GUARANTEES.md).
+- Security: see [docs/trust/SECURITY_CONTACT.md](trust/SECURITY_CONTACT.md).
 
 ---
 
@@ -314,18 +138,12 @@ This document is **AUTO-GENERATED** from actual code. Not hand-written. Not aspi
 
 | Term | Definition |
 |------|-----------|
-| **EvidenceBundle** | Canonical structure containing input data, normalized rules, environment facts, output truth metadata |
-| **StoredEvidence** | EvidenceBundle + hash + timestamp + retention TTL |
-| **SHA256 Hash** | 64-character hex string uniquely identifying evidence content |
-| **Canonical JSON** | JSON with sorted keys, no whitespace, deterministic serialization |
-| **Pure Function** | Function that returns same output for same input, no external I/O, no state changes |
-| **Append-Only** | Data structure where only new records added, never updated or deleted |
-| **Regeneration** | Process of recomputing OutputTruthMetadata from stored EvidenceBundle |
-| **Deterministic** | Process that always produces identical output from identical input |
-| **Immutability** | Property that data cannot be changed after storage |
-| **Invariant** | Guarantee that must hold true at all times, enforced by code |
-| **FAIL_CLOSED** | Default behavior on error: reject operation rather than allow it |
-| **TTL** | Time-To-Live, automatic deletion when expiry time reached |
-| **Tenant Isolation** | Separation of data by tenant key, no cross-tenant access |
-| **Watermark** | Visual indicator that output failed verification |
-| **P1-P4** | Phases of evidence and regeneration guarantees |
+| **EvidenceBundle** | Structure holding input data, normalized rules, environment facts and output truth metadata (`src/evidence`) |
+| **StoredEvidence** | EvidenceBundle plus hash, timestamp and optional retention metadata |
+| **SHA256 Hash** | 64-character hex digest of canonical JSON |
+| **Canonical JSON** | JSON with sorted keys and no whitespace |
+| **Regeneration** | Recomputing OutputTruthMetadata from a stored EvidenceBundle |
+| **FAIL_CLOSED** | Reject an operation on error rather than allow it |
+| **TTL** | Time-to-live passed to storage; the Forge platform decides what happens at expiry (not verified here); the app sets none |
+| **Tenant key** | Prefix used to separate keys in Forge storage |
+| **P1-P4** | Names of earlier design phases; not release versions |

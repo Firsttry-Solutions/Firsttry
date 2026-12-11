@@ -1,79 +1,31 @@
 # Screenshot Plan
 
 **For**: Atlassian Marketplace Listing
+**Status (2026-11-29)**: Earlier versions planned screenshots of a compliance score, JSON/CSV export buttons, a scheduled-pipeline configuration panel with cleanup status, "automatic daily snapshots" and "90-day data retention", and quoted a testimonial from a "Marketplace Reviewer". None of those features exist in this build and no such testimonial is on record; they were removed. Screenshots must be captured from a real run of the shipped build; none are held in this repository for this build.
 
 ---
 
-## Screenshot 1: Dashboard Overview
+## Screenshot 1: Dashboard with a stored scan record
 
-**File**: `dashboard_overview.png`  
-**Description**: Main governance dashboard gadget  
-**Content**:
-- Governance Status widget
-- Key metrics (Projects, Issues, Compliance Score)
-- Latest evidence timestamp
-- Export buttons (JSON, CSV)
+**Description**: The gadget after a Jira administrator has run Access Review.
+**Content**: the Scan Result card (user and project counts, up to 10 `jira-administrators` account IDs, public project keys, Completeness PARTIAL, Risk tier UNKNOWN, labelled heuristic indications).
+**Caption**: "Point-in-time access review stored by the app. Partial; no risk tier is assigned."
 
-**Copy**: "FirstTry - Audit Evidence Snapshot for Jira Dashboard - Real-time compliance status and metrics"
+## Screenshot 2: Evidence export
 
----
-
-## Screenshot 2: Evidence Export
-
-**File**: `evidence_export.png`  
-**Description**: Export dialog  
-**Content**:
-- "Export Evidence" button highlighted
-- JSON/CSV format options
-- Download link
-- File preview
-
-**Copy**: "Export governance evidence as JSON or CSV for audits and reporting"
+**Description**: The gadget with the export control, as seen by a Jira administrator.
+**Caption**: "A Jira administrator can download the stored record as a ZIP of report files."
 
 ---
 
-## Screenshot 3: Scheduled Pipelines
+## Do not show or claim
 
-**File**: `scheduled_pipelines.png`  
-**Description**: Configuration panel (if available)  
-**Content**:
-- Scheduled pipeline settings
-- Frequency options (daily, weekly)
-- Last snapshot timestamp
-- Cleanup status
-
-**Copy**: "Automatic scheduled evidence collection - no manual intervention needed"
-
----
-
-## Marketing Copy
-
-**Headline**: "Governance Evidence Collection for Jira Cloud"
-
-**Subheading**: "Automatic, read-only compliance evidence - build your compliance confidence"
-
-**Key Points**:
-1. ✅ Read-only design (zero risk to Jira data)
-2. ✅ Automatic daily snapshots
-3. ✅ Easy evidence export for audits
-4. ✅ No external data egress
-5. ✅ 90-day data retention
-
-**Call-to-Action**: "Get it free - Install FirstTry - Audit Evidence Snapshot for Jira today"
-
----
+- A compliance score, compliance status or "real-time" status.
+- Scheduled or automatic evidence collection, drift detection, or data retention periods.
+- JSON/CSV export options, a scheduled-pipeline settings panel, or a Seal Review control.
+- Testimonials or reviewer quotes that are not on record.
 
 ## Visual Guidelines
 
 - **Colors**: Atlassian blue (#0052CC), gray (#DEEBF7)
 - **Font**: Atlassian Sans
-- **Style**: Clean, professional, focused on governance metrics
-
----
-
-## Testimonial (Optional)
-
-> "FirstTry - Audit Evidence Snapshot for Jira provides clear, evidence-backed compliance metrics. Essential for Jira admins serious about governance."
->
-> — Marketplace Reviewer, 2026
-

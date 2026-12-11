@@ -1,5 +1,7 @@
 # Data Retention and Deletion Policy
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact, `contact.us@opsiq.solutions` (see `docs/CONTACTS.md`). Any other address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
 **Version:** 1.0  
 **Last Updated:** 2024-01-01
 
@@ -74,9 +76,9 @@ Data is retained only for:
 ### 5.1 App Uninstall
 
 When the app is uninstalled:
-1. Forge automatically deletes all storage entries
-2. No manual cleanup required
-3. Complete data removal within 24 hours
+1. The Forge platform soft-deletes the app's hosted storage for that installation
+2. Atlassian retains it for the period in its data retention policy and then destroys it (documented in Atlassian's Forge hosted storage data lifecycle); the app cannot shorten that period
+3. No manual cleanup is required by the customer for platform-side removal; evidence packs the customer downloaded are independent files and are unaffected
 
 **Code Reference:** Forge platform handles automatic cleanup
 
@@ -225,11 +227,11 @@ Data Creation
     ↓
 Active Use (Storage)
     ↓
-Retention Period (7-365 days)
+Retention (the app's code schedules no deletion; snapshot and run records
+          are written with a 90-day TTL argument that the storage API in use ignores, so they do not currently expire)
     ↓
-    ├─→ User Deletes → Immediate Removal
-    ├─→ TTL Expires → Auto Removal
-    └─→ Uninstall → Complete Removal
+    ├─→ User Deletes → Removal
+    └─→ Uninstall → Removal under Atlassian Forge platform policy
 ```
 
 ## 9. Backup and Recovery
