@@ -4,7 +4,7 @@
  *
  * Rules that the tests pin:
  *  - a layer is EVALUATED only when its own dataset is COMPLETE; PARTIAL, NOT_PERMITTED, NOT_COLLECTED, NOT_READ and UNREADABLE are different words and none of them is "no access";
- *  - the overall coverage is COMPLETE only when EVERY layer is EVALUATED. Layers that no engine reads (issue-level security, nested groups, app permissions, per-user access) are always listed, so the overall
+ *  - the overall coverage is COMPLETE only when EVERY layer is EVALUATED. Layers that are not read as part of a collection (nested groups, app permissions) or only on request (group membership, issue-level security, per-person access) are always listed, so the overall
  *    coverage of this release can never be COMPLETE;
  *  - two collections are COMPARABLE only when both read every project's grants completely; otherwise the pair is NOT_COMPARABLE with its reasons, never a "no change";
  *  - history is a series of OBSERVATIONS at collection times. It is never continuous and a gap or an unreadable collection is stated, not filled.
@@ -100,11 +100,11 @@ export function layersOf(i: CoverageInput): CoverageLayer[] {
     detail: ms === 'EVALUATED' ? 'Member COUNTS per group were read. Who is in a group is not stored.' : ms === 'NOT_COLLECTED' ? 'Not collected: this optional dataset is off by default and needs read permissions that the shipped installation does not hold. Group sizes are unknown.' : ms === 'NOT_PERMITTED' ? 'FirstTry does not have permission to read group member counts. Group sizes are unknown; this is not an empty group.' : ms === 'PARTIAL' ? 'Only some groups were counted; counts are lower bounds.' : 'The stored group member counts could not be read.' });
   out.push({ id: 'SHARED_FILTERS_DASHBOARDS', label: 'Shared filters and dashboards', state: 'NOT_COLLECTED', source: 'LIVE_READ_ONLY',
     detail: 'Read live on request by the sharing inventory and not stored with a collection, so no historical collection can say how an item was shared. Only items the reading administrator can see are covered.' });
-  out.push({ id: 'GROUP_MEMBERSHIP', label: 'Who is in a group', state: 'NOT_READ', source: 'NO_ENGINE', detail: noteOf('Group membership') });
+  out.push({ id: 'GROUP_MEMBERSHIP', label: 'Who is in a group', state: 'NOT_COLLECTED', source: 'LIVE_READ_ONLY', detail: 'Membership is never stored. The groups of ONE person can be read live on request (Effective access of one person); the members of a group are not listed and no collection records them.' });
   out.push({ id: 'NESTED_GROUPS', label: 'Nested groups', state: 'NOT_READ', source: 'NO_ENGINE', detail: noteOf('Nested groups') });
-  out.push({ id: 'ISSUE_LEVEL_SECURITY', label: 'Issue-level security', state: 'NOT_READ', source: 'NO_ENGINE', detail: noteOf('Issue-level security') });
+  out.push({ id: 'ISSUE_LEVEL_SECURITY', label: 'Issue-level security', state: 'NOT_COLLECTED', source: 'LIVE_READ_ONLY', detail: 'Not stored with a collection. The security levels visible to you can be read live per project on request (Issue-level security by project); who is in a level and which issues are secured are not read.' });
   out.push({ id: 'APP_PERMISSIONS', label: 'App-based permissions', state: 'NOT_READ', source: 'NO_ENGINE', detail: noteOf('App-based permissions and app access') });
-  out.push({ id: 'PER_USER_EFFECTIVE_ACCESS', label: 'Effective access of one person', state: 'NOT_READ', source: 'NO_ENGINE', detail: `${noteOf('Individual users')} Access is answered only for groups you name, and never for a person.` });
+  out.push({ id: 'PER_USER_EFFECTIVE_ACCESS', label: 'Effective access of one person', state: 'NOT_COLLECTED', source: 'LIVE_READ_ONLY', detail: `${noteOf('Individual users')} The grant paths that reach one person through their groups can be read live on request; individual-user grants and project-role users stay counted, never named, so the answer is never "no access".` });
   return out;
 }
 

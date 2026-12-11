@@ -58,6 +58,7 @@ export function pointsOf(label: string, body: any): number {
   switch (label) {
     case 'users/search': return 1 + 2 * n(body);
     case 'user/groups': return 1 + 2 * n(body);
+    case 'project/{key}/securitylevel': return 1;
     case 'project/search': return 1 + n(body?.values);
     case 'permissionscheme': return 1 + n(body?.permissionSchemes);
     case 'project/{key}/permissionscheme': return 2;
@@ -180,6 +181,15 @@ export class FakeJira {
         const a = t.accountById(String(q.get('accountId') ?? ''));
         if (!a) return { status: 404, body: {} };
         return { status: 200, body: a.groupIdx.map((g) => ({ name: t.groups[g], groupId: `g${g}` })) };
+      } };
+    }
+    if ((m = p.match(/^\/rest\/api\/3\/project\/([^/]+)\/securitylevel$/))) {
+      // R77 EFFCOV-DEEPER: every third project (by index) has two visible issue security levels; the others list none. Visible to the invoking administrator only.
+      return { label: 'project/{key}/securitylevel', latencyKey: 'groups', run: () => {
+        const proj = t.projectByKey(m![1]);
+        if (identity !== 'user') return { status: 403, body: {} };
+        if (!proj) return { status: 404, body: {} };
+        return { status: 200, body: { levels: proj.index % 3 === 0 ? [{ id: `${10000 + proj.index}`, name: 'Internal only' }, { id: `${20000 + proj.index}`, name: 'Restricted' }] : [] } };
       } };
     }
     if (p === '/rest/api/3/permissionscheme') {

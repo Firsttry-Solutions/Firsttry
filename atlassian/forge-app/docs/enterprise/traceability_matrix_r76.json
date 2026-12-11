@@ -384,6 +384,10 @@
         "keyCount": 6
       },
       {
+        "name": "access-deepening",
+        "keyCount": 2
+      },
+      {
         "name": "licence-review",
         "keyCount": 2
       },
@@ -432,7 +436,7 @@
         "keyCount": 4
       }
     ],
-    "enterpriseKeyCount": 147,
+    "enterpriseKeyCount": 149,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -581,6 +585,7 @@
       "ft_getHealthQueue_v1",
       "ft_getHygieneView_v1",
       "ft_getInventorySnapshot_v1",
+      "ft_getIssueSecurityOverview_v1",
       "ft_getItemStatus_v1",
       "ft_getLicenceCandidates_v1",
       "ft_getLicenceReview_v1",
@@ -588,6 +593,7 @@
       "ft_getMigrationPlan_v1",
       "ft_getMigrationReadiness_v1",
       "ft_getOutcomeEvidenceRow_v1",
+      "ft_getPersonAccess_v1",
       "ft_getPolicyUpgradeNotice_v1",
       "ft_getPolicyUpgradePreview_v1",
       "ft_getProjectReview_v1",
@@ -677,10 +683,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 267,
+      "srcDomainFiles": 269,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 551,
+    "bundleSize": 557,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -14215,7 +14221,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, changesPanel.ts, RemediationSection.ts, accessCoveragePanel.ts, attestationPanel.ts, configComparisonPanel.ts, licenceReview.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
+      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, changesPanel.ts, RemediationSection.ts, accessCoveragePanel.ts, attestationPanel.ts, configComparisonPanel.ts, deepAccessPanel.ts, licenceReview.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
       "entries": [
         {
           "spec": "g:ReviewPanel",
@@ -14229,6 +14235,7 @@
             "src/gadget-ui/src/governance/accessCoveragePanel.ts",
             "src/gadget-ui/src/governance/attestationPanel.ts",
             "src/gadget-ui/src/governance/configComparisonPanel.ts",
+            "src/gadget-ui/src/governance/deepAccessPanel.ts",
             "src/gadget-ui/src/licenceReview.ts",
             "src/gadget-ui/src/main.ts",
             "src/gadget-ui/src/migrationReadiness.ts"

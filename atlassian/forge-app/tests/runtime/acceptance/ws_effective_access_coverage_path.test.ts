@@ -41,8 +41,8 @@ describe('effective-access coverage panel: install to first result', () => {
     await a.rt.world.advance(25 * 3_600_000); await full(a, 'wscov-collect-0001');
     s = open(); expect(await show(s)).toBe('PARTIAL');
     const t1 = s.panelHost.textContent ?? '';
-    expect(t1).toMatch(/Permission scheme grants per project: evaluated/); expect(t1).toMatch(/Nested groups: not read/); expect(t1).toMatch(/Issue-level security: not read/); expect(t1).toMatch(/Who is in a group: not read/);
-    expect(t1).toMatch(/Effective access of one person: not read/); expect(t1).toMatch(/Shared filters and dashboards: not collected/); expect(t1).toMatch(/Number of people in each group \(counts only\): not collected/);
+    expect(t1).toMatch(/Permission scheme grants per project: evaluated/); expect(t1).toMatch(/Nested groups: not read/); expect(t1).toMatch(/Issue-level security: not collected/); expect(t1).toMatch(/Who is in a group: not collected/);
+    expect(t1).toMatch(/Effective access of one person: not collected/); expect(t1).toMatch(/Shared filters and dashboards: not collected/); expect(t1).toMatch(/Number of people in each group \(counts only\): not collected/);
     expect(t1).toMatch(/Effective access is therefore NOT fully known/); expect(t1).toMatch(/History: single observation/); expect(t1).not.toMatch(/\b(compliant|certified|guaranteed?)\b|all clear/i);
     expect(q(s.panelHost, '[data-ft-cov-status]').textContent).toMatch(/not fully known/);
 

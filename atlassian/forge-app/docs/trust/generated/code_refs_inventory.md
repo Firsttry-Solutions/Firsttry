@@ -374,9 +374,17 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/access/attribution.ts`
 
+### src/domain/enterprise/access/deepAccessDisplay.ts {#deepaccessdisplay-ts}
+
+**Path**: `src/domain/enterprise/access/deepAccessDisplay.ts`
+
 ### src/domain/enterprise/access/display.ts {#display-ts}
 
 **Path**: `src/domain/enterprise/access/display.ts`
+
+### src/domain/enterprise/access/personAccess.ts {#personaccess-ts}
+
+**Path**: `src/domain/enterprise/access/personAccess.ts`
 
 ### src/domain/enterprise/access/pointInTime.ts {#pointintime-ts}
 
@@ -801,14 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/drift/driftEngine.ts {#driftengine-ts}
 
 **Path**: `src/domain/enterprise/drift/driftEngine.ts`
-
-### src/domain/enterprise/drift/index.ts {#index-ts}
-
-**Path**: `src/domain/enterprise/drift/index.ts`
-
-### src/domain/enterprise/dualRead.ts {#dualread-ts}
-
-**Path**: `src/domain/enterprise/dualRead.ts`
 
 
 ## Test Files
