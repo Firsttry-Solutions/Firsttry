@@ -22,6 +22,7 @@
  * resolvers from the same handler function.
  */
 
+import { tenantRef } from "../shared/hotfixLogSafe";
 import { classifyFirstRun } from "../status/firstRunPhase";
 import { FT_SNAPSHOT_LAST_KEY } from "../backbone/keys";
 import { resolveTenantKey, resolveTenantKeyOrNull } from "../security/resolveTenantKey";
@@ -122,7 +123,7 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
   const backendBuild = FT_BUILD_SHA || "ERROR_MISSING";
   const uiBuild = "UI_v2.14.0";
   const tenantAri = tenantKey;
-  console.info(`[getStatusSnapshot] Resolving snapshot for ${tenantKey}`);
+  console.info(`[getStatusSnapshot] Resolving snapshot for ${tenantRef(tenantKey)}`);
 
   try {
     let snapshot = await readSnapshot(tenantKey);
@@ -131,7 +132,7 @@ export async function getStatusSnapshot_resolver(req: any): Promise<GovernanceSt
       // Create on-load snapshot
       snapshot = createNoSchedulerSnapshot(tenantKey);
       await putStatusSnapshot(snapshot);
-      console.info(`[getStatusSnapshot] No snapshot found; created on-load snapshot for ${tenantKey}`);
+      console.info(`[getStatusSnapshot] No snapshot found; created on-load snapshot for ${tenantRef(tenantKey)}`);
     }
 
     // SNAPSHOT_WRITE_VERIFICATION: read back after write to confirm persistence

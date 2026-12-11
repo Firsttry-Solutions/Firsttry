@@ -82,16 +82,16 @@ describe('checkStorageProof', () => {
 
   it('should include key names in proof string when found', async () => {
     vi.mocked(storage.get).mockImplementation((key: string) => {
-      if (key === 'snapshots/latest') {
+      if (key === 'snapshots:latest') {
         return Promise.resolve({ snapshot: 'data' });
       }
       return Promise.resolve(null);
     });
 
     const proof = await checkStorageProof({
-      keysToCheck: ['snapshots/latest', 'snapshots/backup'],
+      keysToCheck: ['snapshots:latest', 'snapshots:backup'],
     });
 
-    expect(proof.proof).toContain('snapshots/latest');
+    expect(proof.proof).toContain('snapshots:latest');
   });
 });

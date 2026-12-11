@@ -20,50 +20,8 @@ const LEGACY_PACKAGES = new Set(['@forge/api', '@forge/storage']);
 const LEGACY_NAMES = new Set(['storage', 'startsWith', 'WhereConditions', 'FilterConditions', 'SortOrder', 'EntityStorageApi', 'QueryApi', 'GlobalStorage']);
 const LEGACY_MEMBER_CALLS = new Set(['get', 'set', 'delete', 'query', 'list', 'getSecret', 'setSecret', 'deleteSecret', 'entity', 'getRecordCache', 'setRecordCache', 'deleteRecordCache']);
 
-function resolveRelative(from: string, spec: string): string | null {
-  if (!spec.startsWith('.')) return null;
-  const base = path.resolve(path.dirname(from), spec);
-  for (const c of [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, path.join(base, 'index.ts'), path.join(base, 'index.js')]) {
-    if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
-  }
-  return null;
-}
-
-function parse(file: string): ts.SourceFile {
-  return ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-}
-
-function moduleSpecifiers(sf: ts.SourceFile): string[] {
-  const out: string[] = [];
-  const visit = (n: ts.Node): void => {
-    if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)) out.push(n.moduleSpecifier.text);
-    if (ts.isImportEqualsDeclaration(n) && ts.isExternalModuleReference(n.moduleReference) && ts.isStringLiteralLike(n.moduleReference.expression)) out.push(n.moduleReference.expression.text);
-    if (ts.isCallExpression(n) && n.arguments.length > 0 && ts.isStringLiteralLike(n.arguments[0])) {
-      const isDynamicImport = n.expression.kind === ts.SyntaxKind.ImportKeyword;
-      const isRequire = ts.isIdentifier(n.expression) && n.expression.text === 'require';
-      if (isDynamicImport || isRequire) out.push((n.arguments[0] as ts.StringLiteralLike).text);
-    }
-    ts.forEachChild(n, visit);
-  };
-  visit(sf);
-  return out;
-}
-
-export function computeReachableGraph(entry: string): string[] {
-  const seen = new Set<string>();
-  const stack = [entry];
-  while (stack.length > 0) {
-    const f = stack.pop() as string;
-    if (seen.has(f)) continue;
-    seen.add(f);
-    if (!/\.(ts|tsx|js)$/.test(f)) continue;
-    for (const spec of moduleSpecifiers(parse(f))) {
-      const r = resolveRelative(f, spec);
-      if (r && !seen.has(r)) stack.push(r);
-    }
-  }
-  return [...seen].filter((f) => /\.(ts|tsx|js)$/.test(f)).map((f) => path.relative(ROOT, f).split(path.sep).join('/')).sort();
-}
+import { computeReachableGraph, parse } from '../support/shippedGraph.mts';
+export { computeReachableGraph };
 
 /** Strip parentheses, `as` casts, non-null assertions and angle-bracket casts: `(api as any).storage` is still `api.storage`. */
 function unwrap(e: ts.Expression): ts.Expression {

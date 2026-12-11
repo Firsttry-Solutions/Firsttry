@@ -52,7 +52,6 @@ export async function refreshNow_resolver(req: any): Promise<RefreshNowResult> {
       JSON.stringify({
         uiReqId,
         snapshotId: snapshot.snapshotId,
-        tenantKeyHash: snapshot.tenantKeyHash,
         buildSha: snapshot.buildSha,
         ts: new Date().toISOString()
       })

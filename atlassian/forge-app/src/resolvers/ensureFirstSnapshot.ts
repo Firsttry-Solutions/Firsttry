@@ -11,6 +11,7 @@
  * - Emit proof gate marker for deployment verification
  */
 
+import { tenantRef } from '../shared/hotfixLogSafe';
 import { resolveTenantKeyOrNull } from "../security/resolveTenantKey";
 import { kvs } from '@forge/kvs';
 import { emitResolverErrorLog, classifyError } from "./backbone_error_handling";
@@ -107,7 +108,7 @@ async function writeFirstSnapshot(tenantKey: string): Promise<{
       resolver: "ensureFirstSnapshot",
       marker: "SNAPSHOT_WRITE_PROOF",
       snapshotId,
-      tenantKeyHash: tenantKey.substring(0, 12),
+      tenantRef: tenantRef(tenantKey),
       mode: 'onload',
       timestamp_iso: nowISO
     }));
@@ -188,7 +189,7 @@ export async function ensureFirstSnapshot(input?: any): Promise<EnsureFirstSnaps
         component: "resolver",
         resolver: resolverName,
         marker: "ENSURE_FIRST_SNAPSHOT_OK",
-        tenantKeyHash: tenantKey.substring(0, 12),
+        tenantRef: tenantRef(tenantKey),
         did_write: false,
         snapshot_id: status.snapshotId,
         lastSnapshotAtISO: status.lastSnapshotAtISO,
@@ -228,7 +229,7 @@ export async function ensureFirstSnapshot(input?: any): Promise<EnsureFirstSnaps
       component: "resolver",
       resolver: resolverName,
       marker: "ENSURE_FIRST_SNAPSHOT_OK",
-      tenantKeyHash: tenantKey.substring(0, 12),
+      tenantRef: tenantRef(tenantKey),
       did_write: true,
       snapshot_id: writeResult.snapshotId,
       lastSnapshotAtISO: writeResult.lastSnapshotAtISO,

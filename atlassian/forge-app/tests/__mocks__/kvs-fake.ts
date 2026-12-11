@@ -4,6 +4,40 @@
  * It does NOT delete expired records on its own, matching Atlassian's asynchronous expiry: an expired record stays readable (with its
  * expireTime) until a test removes it, so the app's own expiry checks are what is under test.
  */
+/**
+ * THE DOCUMENTED KEY CONTRACT, enforced by this fake on every operation (get, set, delete, batchDelete, entity operations, transactions and the
+ * prefix of a key query). Source: https://developer.atlassian.com/platform/forge/limits-kvs-ce/ ("Key and object size limits", table row "Key format" and
+ * the Custom Entity Store "Keys" rule). Quoted from the page fetched 2026-12-11:
+ *   Key length | 500 | Maximum length of a key
+ *   Key format | /^(?!\s+$)[a-zA-Z0-9:._\s-#]+$/ | Keys must match the regex
+ *   Value size | 240 KiB | Maximum size of a single persisted value (in RAW)
+ *   Object depth | 31 | Maximum object depth permitted
+ * A forward slash, `@`, `|`, `[` and every other character outside the class is therefore refused, so a writer that builds such a key fails loudly in tests
+ * instead of working only because the test store was lenient. Which of those the hosted platform actually refuses is a hosted observation (not claimed here).
+ */
+export const DOCUMENTED_KEY_CONTRACT = Object.freeze({
+  source: 'https://developer.atlassian.com/platform/forge/limits-kvs-ce/',
+  keyRegexSource: '^(?!\\s+$)[a-zA-Z0-9:._\\s-#]+$',
+  maxKeyLength: 500,
+  maxValueBytes: 240 * 1024,
+  maxObjectDepth: 31,
+});
+const KEY_RE = new RegExp(DOCUMENTED_KEY_CONTRACT.keyRegexSource);
+export class KeyContractError extends Error { code = 'INVALID_KEY'; responseDetails = { status: 400 }; constructor(public op: string, public key: unknown, why: string) { super(`[kvs key contract] ${op}: ${why}`); } }
+/** Throws KeyContractError unless `key` satisfies the documented format and length. */
+export function assertDocumentedKey(op: string, key: unknown): void {
+  if (typeof key !== 'string' || key.length === 0) throw new KeyContractError(op, key, 'key must be a non-empty string');
+  if (key.length > DOCUMENTED_KEY_CONTRACT.maxKeyLength) throw new KeyContractError(op, key, `key length ${key.length} exceeds ${DOCUMENTED_KEY_CONTRACT.maxKeyLength}`);
+  if (!KEY_RE.test(key)) throw new KeyContractError(op, key, `key ${JSON.stringify(key.slice(0, 60))} does not match ${DOCUMENTED_KEY_CONTRACT.keyRegexSource}`);
+}
+function depthOf(v: unknown, d = 1): number { if (v === null || typeof v !== 'object') return d; let m = d; for (const x of Object.values(v as object)) m = Math.max(m, depthOf(x, d + 1)); return m; }
+/** Throws KeyContractError unless `value` is within the documented size and depth limits. */
+export function assertDocumentedValue(op: string, key: string, value: unknown): void {
+  const bytes = Buffer.byteLength(JSON.stringify(value ?? null), 'utf8');
+  if (bytes > DOCUMENTED_KEY_CONTRACT.maxValueBytes) throw new KeyContractError(op, key, `value of ${bytes} bytes exceeds ${DOCUMENTED_KEY_CONTRACT.maxValueBytes}`);
+  if (depthOf(value) > DOCUMENTED_KEY_CONTRACT.maxObjectDepth) throw new KeyContractError(op, key, `object depth exceeds ${DOCUMENTED_KEY_CONTRACT.maxObjectDepth}`);
+}
+
 export type Backing = { get(k: string): Promise<unknown>; set(k: string, v: unknown): Promise<void>; delete(k: string): Promise<void> };
 const UNIT: Record<string, number> = { SECONDS: 1000, MINUTES: 60_000, HOURS: 3_600_000, DAYS: 86_400_000 };
 
@@ -69,6 +103,17 @@ export function validateEntityValue(entityName: string | undefined, value: any):
 export function createFakeKvs(backing: () => Backing) {
   const keys = new Set<string>();
   const expire = new Map<string, string>();
+  // Key contract enforcement is ON by default, for every write. `historicalSlashReads` models how the platform answers a READ or DELETE of a key under the
+  // historical `t/` root (the only slash keys shipped code touches, and only inside the guarded probe of resolvers/ft_deleteSnapshots_v1.ts): true = answered
+  // (absent unless a record was seeded into the backing store), false = refused like any other invalid key. The hosted behaviour is UNKNOWN until staging
+  // observation S7; tests of both outcomes set it explicitly (tests/hotfix_r77/storage_keys_r77.test.ts). Writes of such keys are refused in both modes.
+  const rules = { enforce: true, historicalSlashReads: true, violations: [] as Array<{ op: string; key: string }> };
+  const chk = (op: string, key: unknown, kind: 'read' | 'write' = 'write') => {
+    if (!rules.enforce) return;
+    if (rules.historicalSlashReads && kind === 'read' && typeof key === 'string' && key.startsWith('t/')) return;
+    try { assertDocumentedKey(op, key); } catch (e) { rules.violations.push({ op, key: String(key) }); throw e; }
+  };
+  const chkVal = (op: string, key: string, value: unknown) => { if (rules.enforce) assertDocumentedValue(op, key, value); };
   const failDelete = new Set<string>();
   let transactHook: ((req: { sets: any[]; deletes: any[]; checks: any[] }) => void) | null = null;
   // Query-only inconsistency models (kvs.get stays strict): keys a query omits, and keys a query reports that do not exist.
@@ -98,11 +143,13 @@ export function createFakeKvs(backing: () => Backing) {
 
   const kvs: any = {
     get: async (k: string, o?: unknown) => {
+      chk('get', k, 'read');
       const v = await visible(k);
       if (v === undefined || v === null) return undefined;
       return o ? { key: k, value: v, expireTime: expire.get(k) } : v;
     },
     set: (k: string, v: unknown, o?: any) => atomic(async () => {
+      chk('set', k); chkVal('set', k, v);
       calls.set.push({ key: k, options: o });
       if (o?.keyPolicy === 'FAIL_IF_EXISTS' && (await exists(k))) throw existsError();
       const prev = await backing().get(k);
@@ -115,9 +162,10 @@ export function createFakeKvs(backing: () => Backing) {
       if (o?.returnValue === 'LATEST') return { key: k, value: v };
       return undefined;
     }),
-    delete: async (k: string) => { calls.delete.push(k); if (failDelete.has(k)) throw new Error('delete failed'); await backing().delete(k); await record(k); keys.delete(k); expire.delete(k); },
+    delete: async (k: string) => { chk('delete', k, 'read'); calls.delete.push(k); if (failDelete.has(k)) throw new Error('delete failed'); await backing().delete(k); await record(k); keys.delete(k); expire.delete(k); },
     batchDelete: async (items: Array<{ key: string }>) => {
       calls.batchDelete++;
+      for (const { key } of items) chk('batchDelete', key, 'read');
       const successfulKeys: any[] = []; const failedKeys: any[] = [];
       for (const { key } of items) {
         if (failDelete.has(key)) failedKeys.push({ key, error: { code: 'INTERNAL', message: 'x' } });
@@ -128,21 +176,22 @@ export function createFakeKvs(backing: () => Backing) {
     entity: (name: string) => {
       const k = (key: string) => `__entity__:${name}:${key}`;
       return {
-        get: async (key: string) => { const v = await backing().get(k(key)); return v === undefined || v === null ? undefined : v; },
+        get: async (key: string) => { chk('entity.get', key, 'read'); const v = await backing().get(k(key)); return v === undefined || v === null ? undefined : v; },
         set: (key: string, value: unknown, o?: any) => atomic(async () => {
+          chk('entity.set', key); chkVal('entity.set', key, value);
           validateEntityValue(name, value);
           calls.set.push({ key: k(key), options: o });
           if (o?.keyPolicy === 'FAIL_IF_EXISTS' && (await exists(k(key)))) throw existsError();
           await backing().set(k(key), value); await record(k(key));
         }),
-        delete: (key: string) => atomic(async () => { await backing().delete(k(key)); await record(k(key)); }),
+        delete: (key: string) => atomic(async () => { chk('entity.delete', key, 'read'); await backing().delete(k(key)); await record(k(key)); }),
       };
     },
     transact: () => {
       const sets: any[] = []; const deletes: any[] = []; const checks: any[] = [];
       const b: any = {
-        set: (key: string, value: unknown, entity?: any, options?: any) => { sets.push({ key, value, entity, options }); return b; },
-        delete: (key: string, entity?: any) => { deletes.push({ key, entity }); return b; },
+        set: (key: string, value: unknown, entity?: any, options?: any) => { chk('transact.set', key); chkVal('transact.set', key, value); sets.push({ key, value, entity, options }); return b; },
+        delete: (key: string, entity?: any) => { chk('transact.delete', key, 'read'); deletes.push({ key, entity }); return b; },
         check: (key: string, entity: any) => { checks.push({ key, entity }); return b; },
         execute: () => atomic(async () => {
           if (transactHook) transactHook({ sets, deletes, checks });
@@ -160,7 +209,7 @@ export function createFakeKvs(backing: () => Backing) {
     query: (qo?: any) => {
       let prefix = ''; let after: string | undefined; let lim = 50;
       const q: any = {
-        where: (_f: string, c: any) => { prefix = typeof c === 'string' ? c : c?.values?.[0] ?? ''; return q; },
+        where: (_f: string, c: any) => { prefix = typeof c === 'string' ? c : c?.values?.[0] ?? ''; if (rules.enforce && prefix !== '' && !(rules.historicalSlashReads && prefix.startsWith('t/'))) { try { assertDocumentedKey('query.beginsWith', prefix); } catch (e) { rules.violations.push({ op: 'query.beginsWith', key: prefix }); throw e; } } return q; },
         limit: (n: number) => { lim = n; return q; }, cursor: (c: string) => { after = c; return q; },
         getMany: async () => {
           const live: string[] = [];
@@ -179,12 +228,13 @@ export function createFakeKvs(backing: () => Backing) {
   };
   return {
     kvs, Filter: FakeFilter, FilterConditions: FakeFilterConditions, setTransactHook: (h: typeof transactHook) => { transactHook = h; },
-    calls, failDelete, hideFromQuery: (f: (k: string) => boolean) => { queryHides = f; }, addQueryGhost: (k: string) => { queryGhosts.add(k); },
+    calls, failDelete, rules, keyContractViolations: () => rules.violations.slice(),
+    setKeyContract: (o: { enforce?: boolean; historicalSlashReads?: boolean }) => { if (o.enforce !== undefined) rules.enforce = o.enforce; if (o.historicalSlashReads !== undefined) rules.historicalSlashReads = o.historicalSlashReads; }, hideFromQuery: (f: (k: string) => boolean) => { queryHides = f; }, addQueryGhost: (k: string) => { queryGhosts.add(k); },
     setLag: (ms: number, only?: (k: string) => boolean) => { lag = ms; lagFor = only ?? (() => true); },
     track: (k: string, ttl?: { unit: string; value: number }) => { keys.add(k); if (ttl) expire.set(k, new Date(Date.now() + ttl.value * UNIT[ttl.unit]).toISOString()); },
     setExpireTime: (k: string, iso: string) => { expire.set(k, iso); },
     expireOf: (k: string) => expire.get(k),
     forget: (k: string) => { keys.delete(k); expire.delete(k); },
-    reset: () => { transactHook = null; queryHides = () => false; queryGhosts.clear(); lag = 0; lagFor = () => true; hist.clear(); keys.clear(); expire.clear(); failDelete.clear(); calls.set.length = 0; calls.delete.length = 0; calls.batchDelete = 0; },
+    reset: () => { rules.enforce = true; rules.historicalSlashReads = true; rules.violations.length = 0; transactHook = null; queryHides = () => false; queryGhosts.clear(); lag = 0; lagFor = () => true; hist.clear(); keys.clear(); expire.clear(); failDelete.clear(); calls.set.length = 0; calls.delete.length = 0; calls.batchDelete = 0; },
   };
 }

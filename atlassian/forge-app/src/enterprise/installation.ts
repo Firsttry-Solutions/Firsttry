@@ -14,6 +14,7 @@
 
 import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
+import { tenantRef, errorClass } from "../shared/hotfixLogSafe";
 
 /**
  * Storage key for installation ID
@@ -45,7 +46,7 @@ export async function getOrCreateInstallationId(tenantKey: string): Promise<stri
       return existing;
     }
   } catch (err) {
-    console.error(`[installation] Error reading ID: ${err}`);
+    console.error(`[installation] Error reading ID: ${errorClass(err)}`);
   }
   
   // Generate new ID: crypto.randomBytes(16).toString("hex")
@@ -54,16 +55,16 @@ export async function getOrCreateInstallationId(tenantKey: string): Promise<stri
     const crypto = require("crypto");
     newId = crypto.randomBytes(16).toString("hex");
   } catch (err) {
-    console.error(`[installation] Fallback: crypto unavailable: ${err}`);
+    console.error(`[installation] Fallback: crypto unavailable: ${errorClass(err)}`);
     newId = `fallback_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
   }
   
   // Store it
   try {
     await kvs.set(key, newId);
-    console.log(`[installation] Created ID for ${tenantKey}: ${newId.slice(0, 8)}...`);
+    console.log(`[installation] Created ID for ${tenantRef(tenantKey)}: ${newId.slice(0, 8)}...`);
   } catch (err) {
-    console.error(`[installation] Error storing ID: ${err}`);
+    console.error(`[installation] Error storing ID: ${errorClass(err)}`);
     // Return generated ID even if storage fails
   }
   
@@ -83,7 +84,7 @@ export async function readInstallationId(tenantKey: string): Promise<string | nu
       return existing;
     }
   } catch (err) {
-    console.error(`[installation] Error reading ID: ${err}`);
+    console.error(`[installation] Error reading ID: ${errorClass(err)}`);
   }
   
   return null;

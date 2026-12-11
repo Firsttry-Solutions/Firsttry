@@ -36,6 +36,7 @@ const FIRST_RUN_SEEN_KEY = 'ft:firstrun:seen:v1';
 import Resolver from '@forge/resolver';
 import api from '@forge/api';
 import { kvs } from '@forge/kvs';
+import { validateUiRelay, errorClass } from './shared/hotfixLogSafe';
 import { FT_RELEASE_VERSION } from './release/release_version';
 import { getStatusSnapshot_resolver } from './resolvers/getStatusSnapshot';
 import { getBuildInfo_resolver } from './resolvers/getBuildInfo';
@@ -2264,58 +2265,23 @@ export async function ft_uiLogRelay_v1(request: any): Promise<{ ok: boolean }> {
   try {
     // DEFENSIVE UNWRAP: Accept both old nested { payload: { marker, ... } } and correct flat { marker, ... }
     let payload = request?.payload || {};
-    if (
-      payload &&
-      typeof payload === "object" &&
-      (payload as any).payload &&
-      typeof (payload as any).payload === "object"
-    ) {
-      // Old nested format - unwrap it
+    if (payload && typeof payload === "object" && (payload as any).payload && typeof (payload as any).payload === "object") {
       payload = (payload as any).payload;
     }
-    const marker = payload.marker || "UNKNOWN_MARKER";
-    const ui_git_sha = payload.ui_git_sha || "MISSING";
-    const ui_req_id = payload.ui_req_id || "MISSING";
-    let extra = payload.extra;
-
-    // Validate required fields are present
-    const presentKeys = Object.keys(payload);
-    let finalMarker = marker;
-    if (!payload.marker || !payload.ui_git_sha || !payload.ui_req_id) {
-      finalMarker = "MALFORMED_RELAY";
+    // HOTFIX r77: strict schema (closed marker list, hex sha, request-id pattern). `extra` and every other free-text field is accepted for compatibility with
+    // deployed UI bundles but is DISCARDED: never logged, never stored. A payload outside the schema is rejected with a reason code only (its content is never echoed).
+    const v = validateUiRelay(payload);
+    if (v.ok !== true) {
+      console.log(`[UI_RELAY_REJECTED] reasonCode=${(v as { reasonCode: string }).reasonCode}`);
+      return { ok: true };
     }
-
-    // Truncate extra if too large (max 500 chars when stringified)
-    let extraStr: string | any;
-    if (extra !== undefined) {
-      if (typeof extra === "string") {
-        extraStr = extra.length > 500 ? extra.substring(0, 500) : extra;
-      } else {
-        const extraJson = JSON.stringify(extra);
-        extraStr = extraJson.length > 500 ? extraJson.substring(0, 500) : extra;
-      }
-    }
-
-    // LINE 1: Strict JSON log for parsing
-    const jsonLog = {
-      marker: finalMarker,
-      ui_git_sha,
-      ui_req_id,
-      extra: extraStr || null,
-      presentKeys,
-      ts: new Date().toISOString(),
-    };
-    console.log(`[UI_RELAY_JSON] ${JSON.stringify(jsonLog)}`);
-
-    // LINE 2: Key=value log for grep binding
-    console.log(
-      `[UI_RELAY_BIND] marker=${finalMarker} ui_git_sha=${ui_git_sha} ui_req_id=${ui_req_id}`
-    );
-
+    const okv = v as { marker: string; ui_git_sha: string; ui_req_id: string };
+    console.log(`[UI_RELAY_JSON] ${JSON.stringify({ marker: okv.marker, ui_git_sha: okv.ui_git_sha, ui_req_id: okv.ui_req_id, ts: new Date().toISOString() })}`);
+    console.log(`[UI_RELAY_BIND] marker=${okv.marker} ui_git_sha=${okv.ui_git_sha} ui_req_id=${okv.ui_req_id}`);
     return { ok: true };
   } catch (e) {
-    // Swallow errors (fire-and-forget relay)
-    console.error("[UI_RELAY_ERROR]", { error: (e as any)?.message });
+    // Swallow errors (fire-and-forget relay); the error class only, never its message
+    console.error("[UI_RELAY_ERROR]", { errorClass: errorClass(e) });
     return { ok: true };  // Still return ok so UI doesn't break
   }
 }

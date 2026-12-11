@@ -3,6 +3,7 @@
  * Uses Forge storage (app scope) exclusively.
  */
 
+import { tenantRef, errorClass } from "../shared/hotfixLogSafe";
 import { kvs } from "@forge/kvs";
 import { StatusSnapshot, generateSnapshotId } from "./statusSnapshot";
 import { sanitizeKey } from "../utils/sanitizeKey";
@@ -23,7 +24,7 @@ export async function getStatusSnapshot(
     const data = await kvs.get(key);
     return data as StatusSnapshot | null;
   } catch (err) {
-    console.error(`[statusStorage] Error reading status snapshot for ${tenantKey}:`, err);
+    console.error(`[statusStorage] Error reading status snapshot for ${tenantRef(tenantKey)}: ${errorClass(err)}`);
     throw err;
   }
 }
@@ -36,7 +37,7 @@ export async function putStatusSnapshot(snapshot: StatusSnapshot): Promise<void>
     const key = STATUS_SNAPSHOT_KEY(snapshot.tenantKey);
     await kvs.set(key, snapshot);
   } catch (err) {
-    console.error(`[statusStorage] Error writing status snapshot for ${snapshot.tenantKey}:`, err);
+    console.error(`[statusStorage] Error writing status snapshot for ${tenantRef(snapshot.tenantKey)}: ${errorClass(err)}`);
     throw err;
   }
 }
@@ -55,10 +56,7 @@ export async function listEvidenceSnapshotMeta(
     // This will be enriched once evidence snapshots are actually written.
     return { count: 0, latestIso: null };
   } catch (err) {
-    console.error(
-      `[statusStorage] Error listing evidence snapshots for ${tenantKey}:`,
-      err
-    );
+    console.error(`[statusStorage] Error listing evidence snapshots for ${tenantRef(tenantKey)}: ${errorClass(err)}`);
     throw err;
   }
 }

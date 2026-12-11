@@ -17,11 +17,16 @@
  * consistent point reads (kvs.get) of the listed keys. A record that appears after the preview is outside the authorisation and is kept.
  * Each invocation does a bounded amount of work (key count and time). The result is DELETED only after a verification pass finds no
  * remaining snapshot, chain or pointer record; otherwise it is IN_PROGRESS or PARTIAL, never a false success.
+ * HISTORICAL SLASH KEYS (storage-key hotfix): production 3.0.0 "Refresh now" wrote `t/<hash16>/snapshots/{byId/<id>,count,latestId,latestAtUtc,lastSuccessUtc,lastError}`. A forward slash is outside the documented
+ * key format, so those keys are never queried by prefix and never deleted blindly. For every candidate tenant hash the five fixed keys are read DIRECTLY, each inside try/catch (probeHistoricalSlashKeys); a key that is
+ * present joins the authorised list like any other record (value-hash bound), a read the platform refuses makes the answer UNVERIFIABLE. The result can be DELETED/PROVEN only when the probe is CLEAR (every fixed key absent)
+ * or KNOWN_COMPLETE (count is 1 and the one byId record named by latestId is the only record); otherwise it is DELETED_IDENTIFIED / LEGACY_SLASH_KEYS_NOT_VERIFIABLE, never DELETED. Older byId records cannot be named
+ * without listing, so a count above 1, a lastError record or a refused read can never be proven complete.
  * Snapshot-related keys and the legacy plain-KVS families (infra/legacyStorageFamilies.ts) are touched. Installation settings (ft:install:*), monitoring configuration (ft:monitoring:config) and first-run records are not.
  * Stored temporarily: the confirmation record and the deletion-job record contain the authorised key list (storage keys and content hashes, no evidence content). NEITHER
  * stores an account id: the confirmation is bound to the administrator by a hash over the random confirmation secret and the account id (see bindHash), the job record
  * has no administrator field. The confirmation record expires after 10 minutes and is overwritten by a tombstone when used; the job record is deleted when the deletion
- * completes. The lock record contains no account id. Nothing but outcome codes, counts and short hash references is logged.
+ * completes. The lock record contains no account id. Nothing but outcome codes, counts and a short dataset-fingerprint reference is logged (no token or administrator-binding reference).
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
@@ -29,7 +34,8 @@ import { SNAPSHOT_KEY_PREFIX } from '../infra/retention';
 import { acquireLock, releaseLock, isAlreadyExists, DELETE_JOB_KEY } from '../infra/kvlock';
 import { CHAIN_ENTRY_PREFIX, CHAIN_HEAD_KEY, HASH_CHAIN_STORAGE_KEY, chainEntryKey } from '../governance/hashChain';
 import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS, tenantPrefixes } from '../infra/legacyStorageFamilies';
-import { resolveTenantIdentity } from '../core/tenant_identity';
+import { historicalFixedKeys, historicalByIdKey, isHistoricalSlashKey, tenantHash16, SNAPSHOT_ID_RE as COLLECT_SNAPSHOT_ID_RE } from '../status/collectionKeys';
+import { resolveTenantIdentity, isValidTenantToken } from '../core/tenant_identity';
 
 export const DELETE_TOKEN_KEY = 'ft:delete:token:v1';
 export const DELETE_PROGRESS_KEY = 'ft:delete:progress:v1';
@@ -39,6 +45,8 @@ const TOKEN_MS = 10 * 60_000;
 export const POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', ...LEGACY_EXACT_KEYS] as const;
 /** HOTFIX r77-prod-3-0-0: plus the fixed-prefix legacy families (infra/legacyStorageFamilies.ts); before this the deletion did not list them and still reported DELETED. */
 const PREFIXES: readonly string[] = [SNAPSHOT_KEY_PREFIX, CHAIN_ENTRY_PREFIX, ...LEGACY_PREFIXES];
+/** The fixed-prefix key spaces delete-all lists (read by the storage writer inventory test, which proves every shipped writer's keys are covered or explicitly excluded). */
+export const DELETE_ALL_PREFIXES: readonly string[] = PREFIXES;
 /** Tenant tokens under which this installation's tenant-first keys (`<tenant>:phase6_...`) can have been written. resolveTenantIdentity is pure and does not throw; a context with no identity yields none (those keys cannot then be discovered by prefix). */
 const tenantPrefixesOf = (request: any): string[] => {
   const c = request?.context;
@@ -93,12 +101,55 @@ async function readPresent(keys: string[], deadline: number = Number.POSITIVE_IN
   for (let i = 0; i < keys.length; i += READ_CHUNK) {
     if (Date.now() > deadline) return { present, values, complete: false };
     const chunk = keys.slice(i, i + READ_CHUNK);
-    const vals = await Promise.all(chunk.map((k) => kvs.get(k)));
+    const vals = await Promise.all(chunk.map(readStrict));
     chunk.forEach((k, j) => { if (vals[j] !== undefined && vals[j] !== null) { present.set(k, h16(vals[j])); if (keep(k)) values.set(k, vals[j]); } });
   }
   return { present, values, complete: true };
 }
 const presentWithHash = async (keys: string[], deadline?: number) => { const r = await readPresent(keys, deadline); return { present: r.present, complete: r.complete }; };
+
+/** Result of the direct-read probe of the historical slash keys. CLEAR: all fixed keys absent. KNOWN_COMPLETE: the records present are provably all of them. UNVERIFIABLE: completeness cannot be established. */
+export type LegacySlashStatus = 'CLEAR' | 'KNOWN_COMPLETE' | 'UNVERIFIABLE';
+interface SlashProbe { status: LegacySlashStatus; present: Map<string, string>; refused: number }
+const UNREADABLE = Object.freeze({ unreadable: true });
+/** Tenant hashes under which 3.0.0 can have written `t/<hash16>/...`: its tenant key was installationId, else cloudId (security/resolveTenantKey.ts), taken from the invocation context. */
+export function legacyTenantHashes(request: any): string[] {
+  const c = request?.context; const id = resolveTenantIdentity(c);
+  const tokens = [c?.installationId, c?.cloudId, id?.cloudId, id?.tenantKey, c?.siteUrl, c?.hostUrl];
+  return [...new Set(tokens.filter(isValidTenantToken).map((t) => tenantHash16(t.trim())))].sort();
+}
+/** A read of a historical key that never throws: a refused key is counted, not propagated. */
+async function readHistorical(key: string): Promise<{ ok: true; value: unknown } | { ok: false }> {
+  try { const v = await kvs.get(key); return { ok: true, value: v === null ? undefined : v }; } catch { return { ok: false }; }
+}
+/** Strict point read. A historical slash key the platform refuses reads as UNREADABLE (never absent), so it can neither be mistaken for deleted nor abort the run. */
+async function readStrict(k: string): Promise<unknown> {
+  if (!isHistoricalSlashKey(k)) return kvs.get(k);
+  const r = await readHistorical(k);
+  return r.ok ? r.value : UNREADABLE;
+}
+export async function probeHistoricalSlashKeys(hashes: readonly string[]): Promise<SlashProbe> {
+  const present = new Map<string, string>(); let refused = 0; let anyPresent = false; let unproven = false;
+  for (const hash of hashes) {
+    const [countKey, latestKey, , , errKey] = historicalFixedKeys(hash);
+    const vals = new Map<string, unknown>(); let hashRejected = 0;
+    for (const k of historicalFixedKeys(hash)) { const r = await readHistorical(k); if (!r.ok) { hashRejected++; continue; } if (r.value !== undefined) { vals.set(k, r.value); present.set(k, h16(r.value)); } }
+    const latest = vals.get(latestKey);
+    let byIdPresent = false;
+    if (typeof latest === 'string' && COLLECT_SNAPSHOT_ID_RE.test(latest)) {
+      const bk = historicalByIdKey(hash, latest); const r = await readHistorical(bk);
+      if (!r.ok) hashRejected++; else if (r.value !== undefined) { byIdPresent = true; present.set(bk, h16(r.value)); }
+    }
+    refused += hashRejected;
+    if (vals.size === 0 && !byIdPresent) continue;
+    anyPresent = true;
+    // Everything this tenant has under the historical prefix is known only when exactly one snapshot was ever counted and it is the one latestId names.
+    const knownComplete = hashRejected === 0 && vals.get(countKey) === 1 && byIdPresent && !vals.has(errKey);
+    if (!knownComplete) unproven = true;
+  }
+  const status: LegacySlashStatus = refused > 0 || unproven ? 'UNVERIFIABLE' : anyPresent ? 'KNOWN_COMPLETE' : 'CLEAR';
+  return { status, present, refused };
+}
 
 interface Membership { head: any | null; chainKeys: string[]; chainHashes: Map<string, string>; registered: Set<string>; unregisteredChain: number; named: Set<string> }
 /**
@@ -125,8 +176,9 @@ async function membership(fromIndex?: number, toIndex?: number): Promise<Members
 interface Dataset {
   complete: boolean; fingerprint: string; snapshotCount: number; keys: string[]; hashes: string[]; ptr: Record<string, string | null>; legacy: string | null;
   mode: 'FULL' | 'TRANCHE'; completeness: 'PROVEN' | 'IDENTIFIED_ONLY'; range: { from: number; to: number } | null; moreCollections: number;
+  legacySlash: LegacySlashStatus; legacyHashes: string[];
 }
-const NONE: Dataset = { complete: false, fingerprint: '', snapshotCount: 0, keys: [], hashes: [], ptr: {}, legacy: null, mode: 'FULL', completeness: 'IDENTIFIED_ONLY', range: null, moreCollections: 0 };
+const NONE: Dataset = { complete: false, fingerprint: '', snapshotCount: 0, keys: [], hashes: [], ptr: {}, legacy: null, mode: 'FULL', completeness: 'IDENTIFIED_ONLY', range: null, moreCollections: 0, legacySlash: 'UNVERIFIABLE', legacyHashes: [] };
 
 /**
  * The oldest TRANCHE_CHAIN_ENTRIES collections, for a dataset too large to authorise in one step: their chain entries and the snapshots those
@@ -149,7 +201,7 @@ async function buildTranche(deadline: number): Promise<Dataset> {
   const keys = [...r.present.keys()].sort(); const hashes = keys.map((k) => r.present.get(k) as string);
   if (keys.length === 0 || keys.length > MANIFEST_MAX_KEYS || Buffer.byteLength(JSON.stringify([keys, hashes]), 'utf8') > MANIFEST_MAX_BYTES) return NONE;
   const fingerprint = sha(JSON.stringify(['TRANCHE', lo, to, keys, hashes]));
-  return { complete: true, fingerprint, snapshotCount: keys.filter((k) => k.startsWith(SNAPSHOT_KEY_PREFIX)).length, keys, hashes, ptr: {}, legacy: null, mode: 'TRANCHE', completeness: 'IDENTIFIED_ONLY', range: { from: lo, to }, moreCollections: Math.max(0, head.lastIndex - to) };
+  return { complete: true, fingerprint, snapshotCount: keys.filter((k) => k.startsWith(SNAPSHOT_KEY_PREFIX)).length, keys, hashes, ptr: {}, legacy: null, mode: 'TRANCHE', completeness: 'IDENTIFIED_ONLY', range: { from: lo, to }, moreCollections: Math.max(0, head.lastIndex - to), legacySlash: 'UNVERIFIABLE', legacyHashes: [] };
 }
 
 /**
@@ -159,7 +211,7 @@ async function buildTranche(deadline: number): Promise<Dataset> {
  * completeness is PROVEN only when every stored snapshot is registered by a chain entry and no legacy record exists; otherwise the deletion
  * can only ever claim the records it identified.
  */
-async function buildDataset(tenantPfx: readonly string[] = []): Promise<Dataset> {
+async function buildDataset(tenantPfx: readonly string[] = [], legacyHashes: readonly string[] = []): Promise<Dataset> {
   const deadline = Date.now() + BUDGET_MS;
   const candidates = new Set<string>(); let listingComplete = true;
   for (const prefix of [...PREFIXES, ...tenantPfx]) {
@@ -170,9 +222,12 @@ async function buildDataset(tenantPfx: readonly string[] = []): Promise<Dataset>
   if (!listingComplete || candidates.size > MANIFEST_MAX_KEYS + 50) return buildTranche(deadline);
   const m = await membership();
   m.named.forEach((k) => candidates.add(k)); m.registered.forEach((k) => candidates.add(k)); m.chainKeys.forEach((k) => candidates.add(k));
+  // Historical slash keys: direct reads of the known fixed keys only (never a prefix query); what is present joins the dataset, what cannot be read makes completeness UNVERIFIABLE.
+  const slash = await probeHistoricalSlashKeys(legacyHashes);
+  const knownReads = new Map<string, string>(m.chainHashes); slash.present.forEach((h, k) => { candidates.add(k); knownReads.set(k, h); });
   if (candidates.size > MANIFEST_MAX_KEYS + 50) return buildTranche(deadline);
   const all = [...candidates].sort();
-  const { present, complete } = await readPresent(all, deadline, undefined, m.chainHashes);
+  const { present, complete } = await readPresent(all, deadline, undefined, knownReads);
   if (!complete) return NONE;
   const keys = [...present.keys()].sort();
   const hashes = keys.map((k) => present.get(k) as string);
@@ -183,9 +238,9 @@ async function buildDataset(tenantPfx: readonly string[] = []): Promise<Dataset>
   const legacy = lg === undefined || lg === null ? null : h16(lg);
   const snapshotKeys = keys.filter((k) => k.startsWith(SNAPSHOT_KEY_PREFIX));
   const chainPresent = keys.some((k) => k.startsWith(CHAIN_ENTRY_PREFIX));
-  const completeness: Dataset['completeness'] = snapshotKeys.every((k) => m.registered.has(k)) && m.unregisteredChain === 0 && legacy === null && (!chainPresent || m.head !== null) ? 'PROVEN' : 'IDENTIFIED_ONLY';
-  const fingerprint = sha(JSON.stringify(['FULL', keys, hashes, ptr, legacy, completeness]));
-  return { complete: true, fingerprint, snapshotCount: snapshotKeys.length, keys, hashes, ptr, legacy, mode: 'FULL', completeness, range: null, moreCollections: 0 };
+  const completeness: Dataset['completeness'] = snapshotKeys.every((k) => m.registered.has(k)) && m.unregisteredChain === 0 && legacy === null && (!chainPresent || m.head !== null) && slash.status !== 'UNVERIFIABLE' ? 'PROVEN' : 'IDENTIFIED_ONLY';
+  const fingerprint = sha(JSON.stringify(['FULL', keys, hashes, ptr, legacy, completeness, slash.status]));
+  return { complete: true, fingerprint, snapshotCount: snapshotKeys.length, keys, hashes, ptr, legacy, mode: 'FULL', completeness, range: null, moreCollections: 0, legacySlash: slash.status, legacyHashes: [...legacyHashes] };
 }
 
 function newToken(): string {
@@ -267,8 +322,11 @@ async function runBatch(job: any): Promise<any> {
     chunk.forEach((k, j) => { const h = got.present.get(k); if (h === undefined) return; if (h === hashes[next + j]) todo.push(k); else kept.add(k); });
     next += chunk.length;
   }
-  for (let i = 0; i < todo.length; i += PAGE) {
-    const res: any = await kvs.batchDelete(todo.slice(i, i + PAGE).map((key) => ({ key })));
+  // A historical slash key is deleted on its own, inside try/catch (the platform may refuse it); it never rides in a batch whose rejection would hide the other keys' outcome.
+  for (const k of todo.filter(isHistoricalSlashKey)) { try { await kvs.delete(k); } catch { failed++; } }
+  const batchTodo = todo.filter((k) => !isHistoricalSlashKey(k));
+  for (let i = 0; i < batchTodo.length; i += PAGE) {
+    const res: any = await kvs.batchDelete(batchTodo.slice(i, i + PAGE).map((key) => ({ key })));
     failed += res?.failedKeys?.length ?? 0;
   }
   const verifyTodo = await presentWithHash(todo);
@@ -316,6 +374,9 @@ async function runBatch(job: any): Promise<any> {
   const mm = await membership();
   for (const k of [...mm.chainKeys, ...mm.registered, ...mm.named]) if (!known.has(k)) sweep.add(k);
   for (const pf of [...PREFIXES, ...(Array.isArray(job.tenantPrefixes) ? job.tenantPrefixes.filter((x: unknown) => typeof x === 'string') : [])]) for (const k of (await listPrefix(pf, FINGERPRINT_MAX_PAGES)).keys) if (!known.has(k)) sweep.add(k);
+  // The historical slash keys: a fresh direct-read probe. A key present now that was not authorised is kept and reported; a refused read downgrades the claim below.
+  const slashNow = await probeHistoricalSlashKeys(Array.isArray(job.legacyHashes) ? job.legacyHashes : []);
+  slashNow.present.forEach((_h, k) => { if (!known.has(k)) sweep.add(k); });
   const survivors = (await presentWithHash([...sweep])).present;
   survivors.forEach((_h, k) => kept.add(k));
   const chainSurvives = [...kept].some((k) => k.startsWith(CHAIN_ENTRY_PREFIX));
@@ -340,11 +401,16 @@ async function runBatch(job: any): Promise<any> {
     return { ok: false, status: 'PARTIAL', reasonCode: 'RECORDS_OUTSIDE_AUTHORISATION', deleted: total, remaining: kept.size, reason: `${kept.size} stored record(s) were not part of what you authorised, or changed after you reviewed it, and were kept. The authorised evidence is deleted. Review again to see and delete the rest.` };
   }
   console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'DONE', deleted: total, completeness: job.completeness }));
+  // PROVEN needs the historical-key probe to be established both when the deletion was authorised and now. A job without that record (opened by code that did not probe), or a refused read, is never PROVEN.
+  const legacyNow: LegacySlashStatus = job.legacySlash === 'CLEAR' || job.legacySlash === 'KNOWN_COMPLETE' ? (slashNow.status === 'UNVERIFIABLE' ? 'UNVERIFIABLE' : job.legacySlash) : 'UNVERIFIABLE';
+  if (job.completeness === 'PROVEN' && legacyNow === 'UNVERIFIABLE') {
+    return { ok: true, status: 'DELETED_IDENTIFIED', reasonCode: 'LEGACY_SLASH_KEYS_NOT_VERIFIABLE', deleted: total, remaining: 0, completeness: 'IDENTIFIED_ONLY', legacyKeyProbe: legacyNow, reason: `${total} stored records were identified and deleted. Earlier versions stored refresh records under keys the storage platform may not list or confirm as absent, so it cannot be proven that none remain. Nothing further can be listed from here.`, note: PLATFORM_NOTE };
+  }
   if (job.completeness !== 'PROVEN') {
     // Records written by earlier versions are not registered anywhere, so only the records that were identified can be claimed.
-    return { ok: true, status: 'DELETED_IDENTIFIED', reasonCode: 'LEGACY_RECORDS_NOT_PROVEN', deleted: total, remaining: 0, completeness: 'IDENTIFIED_ONLY', reason: `${total} stored records were identified and deleted. This evidence includes records created by an earlier version that are not registered anywhere, so it cannot be proven that nothing older remains. Review again: anything still stored will be listed and can be deleted.`, note: PLATFORM_NOTE };
+    return { ok: true, status: 'DELETED_IDENTIFIED', reasonCode: 'LEGACY_RECORDS_NOT_PROVEN', deleted: total, remaining: 0, completeness: 'IDENTIFIED_ONLY', legacyKeyProbe: legacyNow, reason: `${total} stored records were identified and deleted. This evidence includes records created by an earlier version that are not registered anywhere, so it cannot be proven that nothing older remains. Review again: anything still stored will be listed and can be deleted.`, note: PLATFORM_NOTE };
   }
-  return { ok: true, status: 'DELETED', deleted: total, remaining: 0, completeness: 'PROVEN', note: PLATFORM_NOTE };
+  return { ok: true, status: 'DELETED', deleted: total, remaining: 0, completeness: 'PROVEN', legacyKeyProbe: legacyNow, note: PLATFORM_NOTE };
 }
 
 export const handler = async (request: any): Promise<any> => {
@@ -373,11 +439,11 @@ export const handler = async (request: any): Promise<any> => {
 
     if (action === 'PREVIEW') {
       if (state.open) return logCall(action, { ok: true, status: 'IN_PROGRESS', reason: 'A deletion is already in progress. Continue it.' });
-      const d = await buildDataset(tenantPrefixesOf(request));
+      const d = await buildDataset(tenantPrefixesOf(request), legacyTenantHashes(request));
       if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be enumerated completely enough to authorise a deletion, so none is offered. Try again shortly; nothing was changed.'));
       const token = newToken();
-      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: bindHash(token, adminId), issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.keys, hashes: d.hashes, ptr: d.ptr, legacy: d.legacy, mode: d.mode, completeness: d.completeness, range: d.range }, { ttl: { unit: 'MINUTES', value: 10 } });
-      return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, mode: d.mode, completeness: d.completeness, moreCollections: d.moreCollections, confirmationToken: token, expiresInMinutes: 10 }, { snapshots: d.snapshotCount, tokenRef: bindHash(token, adminId).slice(0, 8), fingerprintRef: d.fingerprint.slice(0, 8) });
+      await kvs.set(DELETE_TOKEN_KEY, { tokenHash: bindHash(token, adminId), issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.keys, hashes: d.hashes, ptr: d.ptr, legacy: d.legacy, mode: d.mode, completeness: d.completeness, range: d.range, legacySlash: d.legacySlash, legacyHashes: d.legacyHashes }, { ttl: { unit: 'MINUTES', value: 10 } });
+      return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, mode: d.mode, completeness: d.completeness, legacyKeyProbe: d.legacySlash, moreCollections: d.moreCollections, confirmationToken: token, expiresInMinutes: 10 }, { snapshots: d.snapshotCount, fingerprintRef: d.fingerprint.slice(0, 8) });
     }
 
     if (action === 'CONTINUE') {
@@ -402,7 +468,7 @@ export const handler = async (request: any): Promise<any> => {
     const wantRef = typeof peek?.tokenHash === 'string' ? peek.tokenHash : '';
     const givenHash = bindHash(p.confirmationToken, adminId);
     if (!wantRef || peek?.spent || peek?.revoked || wantRef !== givenHash) {
-      return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request, or it has expired or was already used. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: wantRef.slice(0, 8) });
+      return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request, or it has expired or was already used. Start again.'), {});
     }
     // Authoritative consumption: replace the record with a tombstone and receive what it replaced, atomically. Validation uses THAT value, not
     // a read that might lag, so a replaced, revoked, expired or already used confirmation cannot pass.
@@ -412,19 +478,19 @@ export const handler = async (request: any): Promise<any> => {
     const physicallyExpired = typeof swapped?.expireTime === 'string' && Date.parse(swapped.expireTime) <= nowMs;
     const rec = swapped && typeof swapped === 'object' && 'value' in swapped ? swapped.value : swapped;
     const okRec = rec && typeof rec.tokenHash === 'string' && !rec.spent && !rec.revoked && typeof rec.expiresAtMs === 'number' && rec.expiresAtMs > nowMs && !physicallyExpired;
-    if (!okRec) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation has expired, was replaced or was already used. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: String(rec?.tokenHash ?? '').slice(0, 8), ...diag });
+    if (!okRec) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation has expired, was replaced or was already used. Start again.'), { ...diag });
     const given = Buffer.from(givenHash, 'hex');
     const want = Buffer.from(String(rec.tokenHash), 'hex');
-    if (given.length !== want.length || !timingSafeEqual(given, want) ) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: String(rec.tokenHash).slice(0, 8), ...diag });
+    if (given.length !== want.length || !timingSafeEqual(given, want) ) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request. Start again.'), { ...diag });
 
     const tenantPfx = tenantPrefixesOf(request);
-    const d = await buildDataset(tenantPfx);
+    const d = await buildDataset(tenantPfx, legacyTenantHashes(request));
     if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be enumerated completely enough to confirm, so nothing was deleted.'));
     if (d.fingerprint !== rec.fingerprint) return logCall(action, fail('CONFIRMATION_STALE', 'The stored evidence changed after the preview. Review it again before deleting.'), { fingerprintRef: d.fingerprint.slice(0, 8), storedFingerprintRef: String(rec.fingerprint).slice(0, 8), ...diag });
 
     if (!Array.isArray(rec.keys) || !rec.keys.every((k: unknown) => typeof k === 'string') || !Array.isArray(rec.hashes) || rec.hashes.length !== rec.keys.length) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation is not valid. Start again.'));
     // The authorised key list is the one the administrator was shown, and it must equal what is stored now (the fingerprint covers both).
-    const job = { jobId: newToken(), startedAtMs: nowMs, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys, hashes: rec.hashes, ptr: rec.ptr ?? {}, legacy: rec.legacy ?? null, mode: rec.mode === 'TRANCHE' ? 'TRANCHE' : 'FULL', completeness: rec.completeness === 'PROVEN' ? 'PROVEN' : 'IDENTIFIED_ONLY', range: rec.range ?? null, tenantPrefixes: tenantPfx };
+    const job = { jobId: newToken(), startedAtMs: nowMs, fingerprintRef: d.fingerprint.slice(0, 16), keys: rec.keys, hashes: rec.hashes, ptr: rec.ptr ?? {}, legacy: rec.legacy ?? null, mode: rec.mode === 'TRANCHE' ? 'TRANCHE' : 'FULL', completeness: rec.completeness === 'PROVEN' ? 'PROVEN' : 'IDENTIFIED_ONLY', range: rec.range ?? null, tenantPrefixes: tenantPfx, legacySlash: rec.legacySlash === 'CLEAR' || rec.legacySlash === 'KNOWN_COMPLETE' ? rec.legacySlash : 'UNVERIFIABLE', legacyHashes: Array.isArray(rec.legacyHashes) ? rec.legacyHashes.filter((x: unknown) => typeof x === 'string') : [] };
     try {
       await kvs.set(DELETE_JOB_KEY, job, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'DAYS', value: 90 } });
     } catch (e: any) {

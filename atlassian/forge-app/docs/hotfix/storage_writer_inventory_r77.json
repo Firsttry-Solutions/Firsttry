@@ -1,0 +1,1465 @@
+{
+ "schema": "firsttry-storage-writer-inventory/1",
+ "baseCommit": "9c9a196b1ba3f104f8e6ec87de0b5a030268acd7",
+ "productionSource": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
+ "entry": "src/gadget-resolver.ts",
+ "manifestHandler": "gadget-resolver.handler",
+ "documentedKeyContract": {
+  "source": "https://developer.atlassian.com/platform/forge/limits-kvs-ce/",
+  "fetched": "2026-12-11",
+  "keyRegexSource": "^(?!\\s+$)[a-zA-Z0-9:._\\s-#]+$",
+  "maxKeyLength": 500,
+  "maxValueBytes": 245760,
+  "maxObjectDepth": 31,
+  "quoted": [
+   "Key length | 500 | Maximum length of a key",
+   "Key format | /^(?!\\s+$)[a-zA-Z0-9:._\\s-#]+$/ | Keys must match the regex",
+   "Value size | 240 KiB | Maximum size of a single persisted value (in RAW)",
+   "Object depth | 31 | Maximum object depth permitted",
+   "Custom Entity Store, Keys: \"Follow the regex pattern /^(?!\\s+$)[a-zA-Z0-9:._\\s-#]+$/\", \"Contain at least 1 character\", \"Not be empty\", \"Not contain only blank space(s)\", \"A key can contain a maximum of 500 characters.\""
+  ]
+ },
+ "registeredResolvers": [
+  "debugSnapshotState",
+  "ensureFirstSnapshot",
+  "exportTrustSnapshot",
+  "ft_contractProof_dashEnvelope_v1",
+  "ft_deleteSnapshots_v1",
+  "ft_getDashboardState_v1",
+  "ft_getEnterpriseGovernanceState_v1",
+  "ft_getEnterpriseSellabilityPanels_v1",
+  "ft_getInstallMarker_v1",
+  "ft_getRuntimeProof_v1",
+  "ft_getSnapshotAnchor_v1",
+  "ft_getTrustPanelProof_v1",
+  "ft_setUiBuildSha_v1",
+  "ft_smokeIdentity_v1",
+  "ft_uiLogRelay_v1",
+  "getBackendBuildIdentity",
+  "getBuildInfo",
+  "getDashboardSnapshotV1",
+  "getMonitoringConfig",
+  "getSnapshotDebug",
+  "getSnapshotVariant",
+  "getStatusSnapshot",
+  "key",
+  "ping",
+  "probe",
+  "refreshNow",
+  "saveMonitoringConfig"
+ ],
+ "kvsImporters": [
+  "src/backbone/ledger.ts <- @forge/kvs",
+  "src/backbone/storage.ts <- @forge/kvs",
+  "src/core/audit_snapshot/generateTrustSnapshot.ts <- @forge/kvs",
+  "src/core/audit_snapshot/storage.ts <- @forge/kvs",
+  "src/enterprise/installation.ts <- @forge/kvs",
+  "src/enterprise/lifecyclePanel.ts <- @forge/kvs",
+  "src/enterprise/restoreHeuristic.ts <- @forge/kvs",
+  "src/enterprise/snapshotFrequency.ts <- @forge/kvs",
+  "src/enterprise/storageMetrics.ts <- @forge/kvs",
+  "src/enterprise/timeline.ts <- @forge/kvs",
+  "src/enterprise/verifyAudit.ts <- @forge/kvs",
+  "src/gadget-resolver.ts <- @forge/kvs",
+  "src/governance/actionLog.ts <- @forge/kvs",
+  "src/governance/baselineVersion.ts <- @forge/kvs",
+  "src/governance/driftAck.ts <- @forge/kvs",
+  "src/governance/hashChain.ts <- @forge/kvs",
+  "src/governance/migrationGuard.ts <- @forge/kvs",
+  "src/infra/kvlock.ts <- @forge/kvs",
+  "src/infra/list_by_prefix.ts <- @forge/kvs",
+  "src/infra/retention.ts <- @forge/kvs",
+  "src/jobs/v565/jobStatus.ts <- @forge/kvs",
+  "src/jobs/v565/snapshotMasterEnqueueAdapter.ts <- @forge/kvs",
+  "src/lifecycle/seedSnapshot.ts <- @forge/kvs",
+  "src/phase4/timeline.ts <- @forge/kvs",
+  "src/phase6/distributed_lock.ts <- @forge/kvs",
+  "src/phase6/snapshot_storage.ts <- @forge/kvs",
+  "src/resolvers/ensureFirstSnapshot.ts <- @forge/kvs",
+  "src/resolvers/ft_deleteSnapshots_v1.ts <- @forge/kvs",
+  "src/resolvers/ft_runAccessIntelligence_v1.ts <- @forge/kvs",
+  "src/resolvers/getSnapshotVariant.ts <- @forge/kvs",
+  "src/resolvers/phase2_config.ts <- @forge/kvs",
+  "src/review/attestationLedger.ts <- @forge/kvs",
+  "src/security/storageProof.ts <- @forge/kvs",
+  "src/status/collectSnapshotCore.ts <- @forge/kvs",
+  "src/status/statusStorage.ts <- @forge/kvs"
+ ],
+ "writers": [
+  {
+   "id": "W01_STATUS_LEDGER",
+   "sites": [
+    "src/backbone/ledger.ts|FT_LEDGER_KEY",
+    "src/backbone/storage.ts|key"
+   ],
+   "pattern": "ft:ledger:v1",
+   "sampleKeys": [
+    "ft:ledger:v1"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "STATUS_LEDGER",
+   "writerLive": true,
+   "liveVia": "getDashboardState/ft_setUiBuildSha via updateLedger (gadget-resolver.ts)",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant",
+   "readers": [
+    "backbone/ledger.ts getLedger/loadOrInitLedger (kvs.get through storageGetJson)"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": "storageSetJson is the only caller of backbone/storage.ts:20 inside the shipped graph"
+  },
+  {
+   "id": "W02_BLOCK_LEDGER_LOCK",
+   "sites": [
+    "src/backbone/ledger.ts|lockKey"
+   ],
+   "pattern": "ft:lock:ledger:v1:<sanitizeKey(tenant)> (TTL lock, deleted in finally)",
+   "sampleKeys": [
+    "ft:lock:ledger:v1:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "BLOCK_LEDGER",
+   "writerLive": false,
+   "liveVia": "appendLedgerBlock_v1 has no shipped caller outside phase6 snapshot storage (itself not called by a registered resolver)",
+   "keyCompliance": "COMPLIANT",
+   "condition": "sanitizeKey output is restricted to the documented class",
+   "readers": [
+    "backbone/ledger.ts (set with NX-style check)"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W03_BLOCK_LEDGER",
+   "sites": [
+    "src/backbone/ledger.ts|blockKey",
+    "src/backbone/ledger.ts|headKey",
+    "src/backbone/ledger.ts|metaKey"
+   ],
+   "pattern": "ft:ledger:v1:<sanitizeKey(tenant)>:{s:<segment>:b:<seq>|head|meta}",
+   "sampleKeys": [
+    "ft:ledger:v1:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d:s:2026Q4:b:1",
+    "ft:ledger:v1:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d:head",
+    "ft:ledger:v1:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d:meta"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "BLOCK_LEDGER",
+   "writerLive": false,
+   "liveVia": "no registered resolver reaches appendLedgerBlock_v1",
+   "keyCompliance": "COMPLIANT",
+   "condition": "sanitizeKey output restricted to the documented class; segment is YYYYQn",
+   "readers": [
+    "backbone/ledger.ts verifyLedgerWindow_v1/verifyLedgerFull_v1"
+   ],
+   "indexes": "head and meta records",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W04_AUDIT_SNAPSHOT",
+   "sites": [
+    "src/core/audit_snapshot/storage.ts|recordKey",
+    "src/core/audit_snapshot/storage.ts|indexKey"
+   ],
+   "pattern": "audit_snapshot:record:<cloudId>:<snapshotId>, audit_snapshot:index:<cloudId>",
+   "sampleKeys": [
+    "audit_snapshot:record:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d:aaaaaaaaaaaaaaaa",
+    "audit_snapshot:index:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "AUDIT_SNAPSHOT",
+   "writerLive": true,
+   "liveVia": "exportTrustSnapshot (administrator)",
+   "keyCompliance": "CONDITIONAL",
+   "condition": "cloudId is the Forge-supplied site UUID (letters, digits, hyphen); snapshotId is 16 hex. Not sanitised in code",
+   "readers": [
+    "core/audit_snapshot/storage.ts getSnapshotRecord/getIndex"
+   ],
+   "indexes": "index record audit_snapshot:index:<cloudId>",
+   "migrations": "none",
+   "exportConsumers": "exportTrustSnapshot returns the record to the administrator",
+   "notes": ""
+  },
+  {
+   "id": "W05_INSTALLATION_ID",
+   "sites": [
+    "src/enterprise/installation.ts|key"
+   ],
+   "pattern": "ft:lifecycle:v1:<sanitizeKey(tenant)>:installationId",
+   "sampleKeys": [
+    "ft:lifecycle:v1:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d:installationId"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "INSTALLATION_ID",
+   "writerLive": true,
+   "liveVia": "ft_getEnterpriseSellabilityPanels_v1 (enterprise/lifecyclePanel.ts)",
+   "keyCompliance": "COMPLIANT",
+   "condition": "sanitizeKey output",
+   "readers": [
+    "enterprise/installation.ts getOrCreateInstallationId"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W06_VERIFY_AUDIT",
+   "sites": [
+    "src/enterprise/verifyAudit.ts|key"
+   ],
+   "pattern": "ft:verify:v1:<sanitizeKey(tenant)>",
+   "sampleKeys": [
+    "ft:verify:v1:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "VERIFY_AUDIT",
+   "writerLive": false,
+   "liveVia": "recordWindowVerify/recordFullVerify have no shipped caller",
+   "keyCompliance": "COMPLIANT",
+   "condition": "sanitizeKey output",
+   "readers": [
+    "enterprise/verifyAudit.ts readVerifyAudit"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W07_FIRST_RUN_SEEN",
+   "sites": [
+    "src/gadget-resolver.ts|FIRST_RUN_SEEN_KEY"
+   ],
+   "pattern": "ft:firstrun:seen:v1",
+   "sampleKeys": [
+    "ft:firstrun:seen:v1"
+   ],
+   "deleteAllCoverage": "EXCLUDED_BY_DESIGN",
+   "family": "FIRST_RUN_RECORD",
+   "writerLive": true,
+   "liveVia": "getStatusSnapshot path with no snapshot (gadget-resolver.ts)",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant",
+   "readers": [
+    "gadget-resolver.ts classifyFirstRun"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": "Holds one ISO timestamp; the deletion header documents first-run records as not touched (no evidence)"
+  },
+  {
+   "id": "W08_ECL_ACTION_LOG",
+   "sites": [
+    "src/governance/actionLog.ts|storageKey"
+   ],
+   "pattern": "ecl.audit.actions.<ISO timestamp>.<sha256 hex>",
+   "sampleKeys": [
+    "ecl.audit.actions.2026-12-01T00:00:00.000Z.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "ECL_ACTION_LOG",
+   "writerLive": false,
+   "liveVia": "logGovernanceAction has no shipped caller",
+   "keyCompliance": "COMPLIANT",
+   "condition": "ISO-8601 UTC timestamp and hex digest",
+   "readers": [
+    "governance/actionLog.ts verify/list by prefix ecl.audit.actions."
+   ],
+   "indexes": "prefix listing",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W09_DRIFT_ACK",
+   "sites": [
+    "src/governance/driftAck.ts|storageKey"
+   ],
+   "pattern": "ecl.drift.ack.<driftId>",
+   "sampleKeys": [
+    "ecl.drift.ack.drift-1"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "DRIFT_ACK",
+   "writerLive": false,
+   "liveVia": "acknowledgeDrift has no shipped caller",
+   "keyCompliance": "CONDITIONAL",
+   "condition": "driftId is validated non-empty only; no charset check in code",
+   "readers": [
+    "governance/driftAck.ts getAck"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W10_BASELINE",
+   "sites": [
+    "src/governance/baselineVersion.ts|BASELINE_STORAGE_KEY"
+   ],
+   "pattern": "FT_BASELINE_V1",
+   "sampleKeys": [
+    "FT_BASELINE_V1"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "BASELINE",
+   "writerLive": false,
+   "liveVia": "setBaseline has no shipped caller",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant",
+   "readers": [
+    "governance/baselineVersion.ts getBaseline (read by riskEngine/governanceAggregator)"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "governanceAggregator exports baseline state read-only",
+   "notes": ""
+  },
+  {
+   "id": "W11_ATTESTATION",
+   "sites": [
+    "src/review/attestationLedger.ts|ATTESTATION_LEDGER_STORAGE_KEY"
+   ],
+   "pattern": "FT_ATTESTATION_LEDGER_V1",
+   "sampleKeys": [
+    "FT_ATTESTATION_LEDGER_V1"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "ATTESTATION_LEDGER",
+   "writerLive": false,
+   "liveVia": "appendAttestation/sealLedger have no shipped caller",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant",
+   "readers": [
+    "review/attestationLedger.ts read (exportPipeline, governanceAggregator)"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "governance export pipeline reads it",
+   "notes": ""
+  },
+  {
+   "id": "W12_HASH_CHAIN_ENTRIES",
+   "sites": [
+    "src/governance/hashChain.ts|chainEntryKey(e.chainIndex)",
+    "src/governance/hashChain.ts|chainEntryKey(newChainIndex)"
+   ],
+   "pattern": "ft:chain:v2:e:<10-digit index>",
+   "sampleKeys": [
+    "ft:chain:v2:e:0000000001"
+   ],
+   "deleteAllCoverage": "GOVERNED_PREFIX",
+   "family": "CHAIN",
+   "writerLive": true,
+   "liveVia": "ft_getDashboardState_v1 RUN_ACCESS_REVIEW (ft_runAccessIntelligence_v1)",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant prefix and zero-padded digits",
+   "readers": [
+    "governance/hashChain.ts readChain/verify",
+    "ft_deleteSnapshots_v1.ts membership"
+   ],
+   "indexes": "chain head (W12B)",
+   "migrations": "migration of FT_SNAPSHOT_CHAIN_V1 to ft:chain:v2 (migrateLegacyChain)",
+   "exportConsumers": "governance export reads the chain",
+   "notes": ""
+  },
+  {
+   "id": "W12B_HASH_CHAIN_HEAD",
+   "sites": [
+    "src/governance/hashChain.ts|CHAIN_HEAD_KEY",
+    "src/governance/hashChain.ts|HASH_CHAIN_STORAGE_KEY"
+   ],
+   "pattern": "ft:chain:v2:head; delete of the legacy FT_SNAPSHOT_CHAIN_V1 record",
+   "sampleKeys": [
+    "ft:chain:v2:head",
+    "FT_SNAPSHOT_CHAIN_V1"
+   ],
+   "deleteAllCoverage": "POINTER",
+   "family": "CHAIN",
+   "writerLive": true,
+   "liveVia": "ft_getDashboardState_v1 RUN_ACCESS_REVIEW",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constants",
+   "readers": [
+    "governance/hashChain.ts",
+    "ft_deleteSnapshots_v1.ts (bound by value hash, deleted last)"
+   ],
+   "indexes": "is the chain index",
+   "migrations": "FT_SNAPSHOT_CHAIN_V1 is only deleted here (migrated by migrateLegacyChain)",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W13_RETENTION_COMMIT",
+   "sites": [
+    "src/infra/retention.ts|key",
+    "src/resolvers/ft_runAccessIntelligence_v1.ts|[ [snapshotId, snapshot], ['ft:snapshot:last:v1', dashboardMeta], ['ft:snapshot:index:v1', { schemaVersion: 1, entries: liveHistory(entries) }], ['ft:snapshot:latest:governance', dashboardMeta], ]"
+   ],
+   "pattern": "ft:snapshot:governance:<epoch ms>, ft:snapshot:last:v1, ft:snapshot:index:v1, ft:snapshot:latest:governance (one atomic transaction, 90 day TTL)",
+   "sampleKeys": [
+    "ft:snapshot:governance:1790000000000"
+   ],
+   "deleteAllCoverage": "GOVERNED_PREFIX",
+   "family": "SNAPSHOT",
+   "writerLive": true,
+   "liveVia": "ft_getDashboardState_v1 RUN_ACCESS_REVIEW",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant prefix and digits",
+   "readers": [
+    "infra/retention.ts readLive/liveHistory",
+    "getStatusSnapshot",
+    "export resolvers (ft_exportAccessPack_v1)"
+   ],
+   "indexes": "ft:snapshot:index:v1 (history index), ft:snapshot:last:v1 and ft:snapshot:latest:governance (pointers)",
+   "migrations": "none",
+   "exportConsumers": "ft_exportAccessPack_v1 exports the snapshots",
+   "notes": ""
+  },
+  {
+   "id": "W14_RETENTION_PURGE",
+   "sites": [
+    "src/infra/retention.ts|row.key"
+   ],
+   "pattern": "delete of expired ft:snapshot:governance:<epoch ms> found by prefix query",
+   "sampleKeys": [
+    "ft:snapshot:governance:1700000000000"
+   ],
+   "deleteAllCoverage": "GOVERNED_PREFIX",
+   "family": "SNAPSHOT",
+   "writerLive": true,
+   "liveVia": "purgeExpiredSnapshots at the end of a collection",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant prefix and digits",
+   "readers": [
+    "infra/retention.ts query beginsWith ft:snapshot:governance:"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": "Deletes only; no record is created"
+  },
+  {
+   "id": "W15_POINTERS_SEED",
+   "sites": [
+    "src/lifecycle/seedSnapshot.ts|FT_SNAPSHOT_LAST_KEY"
+   ],
+   "pattern": "ft:snapshot:last:v1",
+   "sampleKeys": [
+    "ft:snapshot:last:v1"
+   ],
+   "deleteAllCoverage": "POINTER",
+   "family": "POINTER_KEYS",
+   "writerLive": true,
+   "liveVia": "debugSnapshotState / dashboard first-run seed (lifecycle/seedSnapshot.ts)",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant",
+   "readers": [
+    "infra/retention.ts readLive; gadget-resolver.ts ft_getSnapshotAnchor_v1"
+   ],
+   "indexes": "is itself a pointer",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W16_INSTALL_MARKER",
+   "sites": [
+    "src/lifecycle/seedSnapshot.ts|FT_INSTALL_MARKER_KEY"
+   ],
+   "pattern": "ft:install:marker:v1",
+   "sampleKeys": [
+    "ft:install:marker:v1"
+   ],
+   "deleteAllCoverage": "EXCLUDED_BY_DESIGN",
+   "family": "INSTALL_SETTINGS",
+   "writerLive": true,
+   "liveVia": "debugSnapshotState / first-run seed",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant",
+   "readers": [
+    "gadget-resolver.ts ft_getInstallMarker_v1"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": "Installation setting; the deletion header documents ft:install:* as not touched. Holds a seed marker, not evidence"
+  },
+  {
+   "id": "W17_V565_JOBS",
+   "sites": [
+    "src/jobs/v565/jobStatus.ts|JOB_STATUS_PREFIX + jobId",
+    "src/jobs/v565/jobStatus.ts|JOB_FAILURE_EXPORT_PREFIX + jobId",
+    "src/jobs/v565/jobStatus.ts|JOB_META_PREFIX + meta.jobId"
+   ],
+   "pattern": "ft:v565:job:{status|failureExport|meta}:<jobId>",
+   "sampleKeys": [
+    "ft:v565:job:status:job-1",
+    "ft:v565:job:meta:job-1",
+    "ft:v565:job:failureExport:job-1"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "V565_JOBS",
+   "writerLive": false,
+   "liveVia": "setJobStatus/setJobMeta are called only by snapshotMasterEnqueueAdapter (no shipped caller)",
+   "keyCompliance": "CONDITIONAL",
+   "condition": "jobId is generated internally; no charset check in code",
+   "readers": [
+    "jobs/v565/jobStatus.ts getJobStatus/getJobMeta"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W18_V565_PROBE",
+   "sites": [
+    "src/jobs/v565/snapshotMasterEnqueueAdapter.ts|PROBE_KEY"
+   ],
+   "pattern": "ft:v565:adapter:probe (written and deleted)",
+   "sampleKeys": [
+    "ft:v565:adapter:probe"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "V565_JOBS",
+   "writerLive": false,
+   "liveVia": "enqueueSnapshotMaster has no shipped caller",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant",
+   "readers": [
+    "same function (read-back)"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W19_PHASE4",
+   "sites": [
+    "src/phase4/timeline.ts|timelineKey",
+    "src/phase4/timeline.ts|stateKey",
+    "src/phase4/timeline.ts|metricsKey"
+   ],
+   "pattern": "phase4:timeline:<cloudId>, phase4:scheduler:<cloudId>, phase2:metrics:<cloudId>",
+   "sampleKeys": [
+    "phase4:timeline:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d",
+    "phase4:scheduler:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d",
+    "phase2:metrics:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "PHASE4_TIMELINE",
+   "writerLive": false,
+   "liveVia": "appendChanges/updateSchedulerState/updateMetricsSnapshot have no shipped caller",
+   "keyCompliance": "CONDITIONAL",
+   "condition": "cloudId is the Forge-supplied site UUID; not sanitised in code",
+   "readers": [
+    "phase4/timeline.ts getTimeline (read by generateTrustSnapshot, sellabilityPanels)"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "trust snapshot reads the timeline",
+   "notes": ""
+  },
+  {
+   "id": "W20_PHASE6_LOCK",
+   "sites": [
+    "src/phase6/distributed_lock.ts|this.lockKey"
+   ],
+   "pattern": "snapshot_lock:<tenantId>:<snapshotType>:<window ISO> (TTL lock)",
+   "sampleKeys": [
+    "snapshot_lock:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d:daily:2026-12-01"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "PHASE6_SNAPSHOTS",
+   "writerLive": false,
+   "liveVia": "no registered resolver reaches createSnapshotLock",
+   "keyCompliance": "CONDITIONAL",
+   "condition": "tenantId from the caller; window is ISO-8601",
+   "readers": [
+    "phase6/distributed_lock.ts"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W21_PHASE6_STORAGE",
+   "sites": [
+    "src/phase6/snapshot_storage.ts|key",
+    "src/phase6/snapshot_storage.ts|indexKey",
+    "src/phase6/snapshot_storage.ts|originKey"
+   ],
+   "pattern": "<tenantId>:phase6_{snapshot_run|snapshot|snapshot_index|retention_policy|retention_origin}:... built by shared/storageKey.makeStorageKey (segments validated against ^[A-Za-z0-9._-]+$, fail closed)",
+   "sampleKeys": [
+    "4f3b9a1c-0000-4000-8000-000000000001:phase6_snapshot:snap-1",
+    "4f3b9a1c-0000-4000-8000-000000000001:phase6_snapshot_index:daily:0"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "PHASE6_SNAPSHOTS",
+   "writerLive": false,
+   "liveVia": "SnapshotStorage/SnapshotRunStorage are not reached by a registered resolver (createGovernanceSnapshotNow is not defined in gadget-resolver.ts)",
+   "keyCompliance": "COMPLIANT",
+   "condition": "makeStorageKey rejects any segment outside [A-Za-z0-9._-] (shared/storageKey.ts)",
+   "readers": [
+    "phase6/snapshot_storage.ts (get, list by prefix)"
+   ],
+   "indexes": "phase6_snapshot_index",
+   "migrations": "retention reconciliation marker (phase6_retention_origin)",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W22_FIRST_SNAPSHOT_META",
+   "sites": [
+    "src/resolvers/ensureFirstSnapshot.ts|`snapshot:meta:${tenantKey}`"
+   ],
+   "pattern": "snapshot:meta:<tenantKey> (tenantKey = installationId else cloudId)",
+   "sampleKeys": [
+    "snapshot:meta:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "FIRST_SNAPSHOT_META",
+   "writerLive": true,
+   "liveVia": "ensureFirstSnapshot (administrator)",
+   "keyCompliance": "CONDITIONAL",
+   "condition": "tenantKey is installationId or the cloudId UUID in a Forge Jira context; resolveTenantKey also falls back to siteUrl/hostUrl, which would contain \"/\" (not expected in a Jira context that carries cloudId; UNVERIFIED hosted)",
+   "readers": [
+    "resolvers/ensureFirstSnapshot.ts readSnapshotStatus"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": ""
+  },
+  {
+   "id": "W23_DELETION_MACHINERY",
+   "sites": [
+    "src/resolvers/ft_deleteSnapshots_v1.ts|DELETE_TOKEN_KEY",
+    "src/resolvers/ft_deleteSnapshots_v1.ts|DELETE_PROGRESS_KEY",
+    "src/resolvers/ft_deleteSnapshots_v1.ts|DELETE_JOB_KEY"
+   ],
+   "pattern": "ft:delete:token:v1, ft:delete:progress:v1, ft:delete:job:v1",
+   "sampleKeys": [
+    "ft:delete:token:v1",
+    "ft:delete:progress:v1",
+    "ft:delete:job:v1"
+   ],
+   "deleteAllCoverage": "OPERATIONAL",
+   "family": "DELETION_RECORDS",
+   "writerLive": true,
+   "liveVia": "ft_deleteSnapshots_v1",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant",
+   "readers": [
+    "resolvers/ft_deleteSnapshots_v1.ts"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": "Authorised key list and hashes only, no evidence content; removed when the deletion completes, TTL otherwise"
+  },
+  {
+   "id": "W24_DELETION_DELETES",
+   "sites": [
+    "src/resolvers/ft_deleteSnapshots_v1.ts|key",
+    "src/resolvers/ft_deleteSnapshots_v1.ts|k",
+    "src/resolvers/ft_deleteSnapshots_v1.ts|batchTodo.slice(i, i + PAGE).map((key) => ({ key }))",
+    "src/resolvers/ft_deleteSnapshots_v1.ts|HASH_CHAIN_STORAGE_KEY"
+   ],
+   "pattern": "delete of the authorised key list (value-hash bound); historical t/... keys are deleted one by one inside try/catch",
+   "sampleKeys": [
+    "ft:snapshot:governance:1790000000000"
+   ],
+   "deleteAllCoverage": "OPERATIONAL",
+   "family": "DELETION_RECORDS",
+   "writerLive": true,
+   "liveVia": "ft_deleteSnapshots_v1",
+   "keyCompliance": "COMPLIANT",
+   "condition": "deletes keys that were read back strictly (or probed) first",
+   "readers": [
+    "same"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": "Deletes only; no record is created"
+  },
+  {
+   "id": "W25_MONITORING_CONFIG",
+   "sites": [
+    "src/resolvers/phase2_config.ts|STORAGE_KEY"
+   ],
+   "pattern": "phase2.config.webhooks",
+   "sampleKeys": [
+    "phase2.config.webhooks"
+   ],
+   "deleteAllCoverage": "EXCLUDED_BY_DESIGN",
+   "family": "MONITORING_CONFIG",
+   "writerLive": true,
+   "liveVia": "saveMonitoringConfig (administrator)",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant",
+   "readers": [
+    "resolvers/phase2_config.ts getMonitoringConfig"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": "Monitoring configuration (allowed domains and webhook URLs), not evidence. The deletion header says \"monitoring configuration (ft:monitoring:config)\"; the actual key is phase2.config.webhooks. NOT covered by delete-all; decision recorded in docs/hotfix/STORAGE_WRITER_INVENTORY_R77.md"
+  },
+  {
+   "id": "W26_COLLECTION",
+   "sites": [
+    "src/status/collectSnapshotCore.ts|snapshotKey",
+    "src/status/collectSnapshotCore.ts|latestIdKey",
+    "src/status/collectSnapshotCore.ts|latestAtUtcKey",
+    "src/status/collectSnapshotCore.ts|lastSuccessUtcKey",
+    "src/status/collectSnapshotCore.ts|countKey",
+    "src/status/collectSnapshotCore.ts|lastErrorKey"
+   ],
+   "pattern": "ft:collect:v1:<sha256(tenantKey)[0:16]>:snapshots:{byId:<snapshotId>|latestId|latestAtUtc|lastSuccessUtc|count|lastError} (was t/<hash>/snapshots/... in 3.0.0)",
+   "sampleKeys": [
+    "ft:collect:v1:4f3b9a1c7d2e8a60:snapshots:byId:snap_0abc123",
+    "ft:collect:v1:4f3b9a1c7d2e8a60:snapshots:latestId",
+    "ft:collect:v1:4f3b9a1c7d2e8a60:snapshots:latestAtUtc",
+    "ft:collect:v1:4f3b9a1c7d2e8a60:snapshots:lastSuccessUtc",
+    "ft:collect:v1:4f3b9a1c7d2e8a60:snapshots:count",
+    "ft:collect:v1:4f3b9a1c7d2e8a60:snapshots:lastError"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "COLLECTION_SNAPSHOTS",
+   "writerLive": true,
+   "liveVia": "refreshNow (administrator): resolvers/refreshNow.ts -> status/collectSnapshotCore.ts",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant prefix, 16 hex characters, snap_ plus 7 base-36 characters",
+   "readers": [
+    "collectSnapshotCore.ts (read-back of byId, read of count); no other reader in the shipped graph"
+   ],
+   "indexes": "count and latestId act as the index",
+   "migrations": "historical slash keys t/<hash>/snapshots/... written by 3.0.0: direct-read probe in resolvers/ft_deleteSnapshots_v1.ts",
+   "exportConsumers": "none (no shipped export reads these records)",
+   "notes": ""
+  },
+  {
+   "id": "W27_STATUS_SNAPSHOT",
+   "sites": [
+    "src/status/statusStorage.ts|key"
+   ],
+   "pattern": "statusSnapshot:<sanitizeKey(tenant)>",
+   "sampleKeys": [
+    "statusSnapshot:5a1e2c3d-4b5f-4a6b-8c7d-9e0f1a2b3c4d"
+   ],
+   "deleteAllCoverage": "LEGACY_FAMILY",
+   "family": "STATUS_SNAPSHOTS",
+   "writerLive": true,
+   "liveVia": "getStatusSnapshot (any viewer)",
+   "keyCompliance": "COMPLIANT",
+   "condition": "sanitizeKey output",
+   "readers": [
+    "status/statusStorage.ts getStatusSnapshot"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "getStatusSnapshot returns it to the UI",
+   "notes": ""
+  },
+  {
+   "id": "W28_ENTITY_LOCK",
+   "sites": [
+    "src/infra/kvlock.ts|SCAN_LOCK_ID"
+   ],
+   "pattern": "custom entity ftlock, id scan (lease record: owner, generation, timestamps, purpose)",
+   "sampleKeys": [
+    "scan"
+   ],
+   "deleteAllCoverage": "EXCLUDED_BY_DESIGN",
+   "family": "ENTITY_LOCK",
+   "writerLive": true,
+   "liveVia": "acquireLock/releaseLock (collection and deletion)",
+   "keyCompliance": "COMPLIANT",
+   "condition": "constant entity key",
+   "readers": [
+    "infra/kvlock.ts"
+   ],
+   "indexes": "none",
+   "migrations": "none",
+   "exportConsumers": "none",
+   "notes": "Coordination lease, no evidence. Entity key is held to the same documented key format"
+  }
+ ],
+ "sites": [
+  {
+   "file": "src/backbone/ledger.ts",
+   "member": "storageSetJson",
+   "keyExpr": "FT_LEDGER_KEY",
+   "n": 1,
+   "kind": "WRAPPER",
+   "writer": "W01_STATUS_LEDGER"
+  },
+  {
+   "file": "src/backbone/ledger.ts",
+   "member": "storageSetJson",
+   "keyExpr": "FT_LEDGER_KEY",
+   "n": 2,
+   "kind": "WRAPPER",
+   "writer": "W01_STATUS_LEDGER"
+  },
+  {
+   "file": "src/backbone/ledger.ts",
+   "member": "storageSetJson",
+   "keyExpr": "FT_LEDGER_KEY",
+   "n": 3,
+   "kind": "WRAPPER",
+   "writer": "W01_STATUS_LEDGER"
+  },
+  {
+   "file": "src/backbone/ledger.ts",
+   "member": "set",
+   "keyExpr": "lockKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W02_BLOCK_LEDGER_LOCK"
+  },
+  {
+   "file": "src/backbone/ledger.ts",
+   "member": "delete",
+   "keyExpr": "lockKey",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W02_BLOCK_LEDGER_LOCK"
+  },
+  {
+   "file": "src/backbone/ledger.ts",
+   "member": "set",
+   "keyExpr": "blockKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W03_BLOCK_LEDGER"
+  },
+  {
+   "file": "src/backbone/ledger.ts",
+   "member": "set",
+   "keyExpr": "headKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W03_BLOCK_LEDGER"
+  },
+  {
+   "file": "src/backbone/ledger.ts",
+   "member": "set",
+   "keyExpr": "metaKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W03_BLOCK_LEDGER"
+  },
+  {
+   "file": "src/backbone/storage.ts",
+   "member": "set",
+   "keyExpr": "key",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W01_STATUS_LEDGER"
+  },
+  {
+   "file": "src/core/audit_snapshot/storage.ts",
+   "member": "set",
+   "keyExpr": "recordKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W04_AUDIT_SNAPSHOT"
+  },
+  {
+   "file": "src/core/audit_snapshot/storage.ts",
+   "member": "set",
+   "keyExpr": "indexKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W04_AUDIT_SNAPSHOT"
+  },
+  {
+   "file": "src/enterprise/installation.ts",
+   "member": "set",
+   "keyExpr": "key",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W05_INSTALLATION_ID"
+  },
+  {
+   "file": "src/enterprise/verifyAudit.ts",
+   "member": "set",
+   "keyExpr": "key",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W06_VERIFY_AUDIT"
+  },
+  {
+   "file": "src/enterprise/verifyAudit.ts",
+   "member": "set",
+   "keyExpr": "key",
+   "n": 2,
+   "kind": "WRITE",
+   "writer": "W06_VERIFY_AUDIT"
+  },
+  {
+   "file": "src/gadget-resolver.ts",
+   "member": "set",
+   "keyExpr": "FIRST_RUN_SEEN_KEY",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W07_FIRST_RUN_SEEN"
+  },
+  {
+   "file": "src/governance/actionLog.ts",
+   "member": "set",
+   "keyExpr": "storageKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W08_ECL_ACTION_LOG"
+  },
+  {
+   "file": "src/governance/baselineVersion.ts",
+   "member": "set",
+   "keyExpr": "BASELINE_STORAGE_KEY",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W10_BASELINE"
+  },
+  {
+   "file": "src/governance/driftAck.ts",
+   "member": "set",
+   "keyExpr": "storageKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W09_DRIFT_ACK"
+  },
+  {
+   "file": "src/governance/hashChain.ts",
+   "member": "set",
+   "keyExpr": "chainEntryKey(e.chainIndex)",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W12_HASH_CHAIN_ENTRIES"
+  },
+  {
+   "file": "src/governance/hashChain.ts",
+   "member": "set",
+   "keyExpr": "CHAIN_HEAD_KEY",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W12B_HASH_CHAIN_HEAD"
+  },
+  {
+   "file": "src/governance/hashChain.ts",
+   "member": "delete",
+   "keyExpr": "HASH_CHAIN_STORAGE_KEY",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W12B_HASH_CHAIN_HEAD"
+  },
+  {
+   "file": "src/governance/hashChain.ts",
+   "member": "set",
+   "keyExpr": "CHAIN_HEAD_KEY",
+   "n": 2,
+   "kind": "WRITE",
+   "writer": "W12B_HASH_CHAIN_HEAD"
+  },
+  {
+   "file": "src/governance/hashChain.ts",
+   "member": "set",
+   "keyExpr": "chainEntryKey(newChainIndex)",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W12_HASH_CHAIN_ENTRIES"
+  },
+  {
+   "file": "src/governance/hashChain.ts",
+   "member": "set",
+   "keyExpr": "chainEntryKey(newChainIndex)",
+   "n": 2,
+   "kind": "WRITE",
+   "writer": "W12_HASH_CHAIN_ENTRIES"
+  },
+  {
+   "file": "src/governance/hashChain.ts",
+   "member": "set",
+   "keyExpr": "CHAIN_HEAD_KEY",
+   "n": 3,
+   "kind": "WRITE",
+   "writer": "W12B_HASH_CHAIN_HEAD"
+  },
+  {
+   "file": "src/governance/hashChain.ts",
+   "member": "set",
+   "keyExpr": "CHAIN_HEAD_KEY",
+   "n": 4,
+   "kind": "WRITE",
+   "writer": "W12B_HASH_CHAIN_HEAD"
+  },
+  {
+   "file": "src/infra/kvlock.ts",
+   "member": "set",
+   "keyExpr": "SCAN_LOCK_ID",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W28_ENTITY_LOCK"
+  },
+  {
+   "file": "src/infra/kvlock.ts",
+   "member": "set",
+   "keyExpr": "SCAN_LOCK_ID",
+   "n": 2,
+   "kind": "WRITE",
+   "writer": "W28_ENTITY_LOCK"
+  },
+  {
+   "file": "src/infra/kvlock.ts",
+   "member": "delete",
+   "keyExpr": "SCAN_LOCK_ID",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W28_ENTITY_LOCK"
+  },
+  {
+   "file": "src/infra/retention.ts",
+   "member": "set",
+   "keyExpr": "key",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W13_RETENTION_COMMIT"
+  },
+  {
+   "file": "src/infra/retention.ts",
+   "member": "set",
+   "keyExpr": "key",
+   "n": 2,
+   "kind": "WRITE",
+   "writer": "W13_RETENTION_COMMIT"
+  },
+  {
+   "file": "src/infra/retention.ts",
+   "member": "delete",
+   "keyExpr": "row.key",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W14_RETENTION_PURGE"
+  },
+  {
+   "file": "src/jobs/v565/jobStatus.ts",
+   "member": "set",
+   "keyExpr": "JOB_STATUS_PREFIX + jobId",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W17_V565_JOBS"
+  },
+  {
+   "file": "src/jobs/v565/jobStatus.ts",
+   "member": "set",
+   "keyExpr": "JOB_FAILURE_EXPORT_PREFIX + jobId",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W17_V565_JOBS"
+  },
+  {
+   "file": "src/jobs/v565/jobStatus.ts",
+   "member": "set",
+   "keyExpr": "JOB_META_PREFIX + meta.jobId",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W17_V565_JOBS"
+  },
+  {
+   "file": "src/jobs/v565/snapshotMasterEnqueueAdapter.ts",
+   "member": "set",
+   "keyExpr": "PROBE_KEY",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W18_V565_PROBE"
+  },
+  {
+   "file": "src/jobs/v565/snapshotMasterEnqueueAdapter.ts",
+   "member": "delete",
+   "keyExpr": "PROBE_KEY",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W18_V565_PROBE"
+  },
+  {
+   "file": "src/lifecycle/seedSnapshot.ts",
+   "member": "set",
+   "keyExpr": "FT_SNAPSHOT_LAST_KEY",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W15_POINTERS_SEED"
+  },
+  {
+   "file": "src/lifecycle/seedSnapshot.ts",
+   "member": "set",
+   "keyExpr": "FT_SNAPSHOT_LAST_KEY",
+   "n": 2,
+   "kind": "WRITE",
+   "writer": "W15_POINTERS_SEED"
+  },
+  {
+   "file": "src/lifecycle/seedSnapshot.ts",
+   "member": "set",
+   "keyExpr": "FT_INSTALL_MARKER_KEY",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W16_INSTALL_MARKER"
+  },
+  {
+   "file": "src/phase4/timeline.ts",
+   "member": "set",
+   "keyExpr": "timelineKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W19_PHASE4"
+  },
+  {
+   "file": "src/phase4/timeline.ts",
+   "member": "set",
+   "keyExpr": "stateKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W19_PHASE4"
+  },
+  {
+   "file": "src/phase4/timeline.ts",
+   "member": "set",
+   "keyExpr": "metricsKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W19_PHASE4"
+  },
+  {
+   "file": "src/phase6/distributed_lock.ts",
+   "member": "set",
+   "keyExpr": "this.lockKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W20_PHASE6_LOCK"
+  },
+  {
+   "file": "src/phase6/distributed_lock.ts",
+   "member": "delete",
+   "keyExpr": "this.lockKey",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W20_PHASE6_LOCK"
+  },
+  {
+   "file": "src/phase6/snapshot_storage.ts",
+   "member": "set",
+   "keyExpr": "key",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W21_PHASE6_STORAGE"
+  },
+  {
+   "file": "src/phase6/snapshot_storage.ts",
+   "member": "set",
+   "keyExpr": "key",
+   "n": 2,
+   "kind": "WRITE",
+   "writer": "W21_PHASE6_STORAGE"
+  },
+  {
+   "file": "src/phase6/snapshot_storage.ts",
+   "member": "delete",
+   "keyExpr": "key",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W21_PHASE6_STORAGE"
+  },
+  {
+   "file": "src/phase6/snapshot_storage.ts",
+   "member": "set",
+   "keyExpr": "indexKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W21_PHASE6_STORAGE"
+  },
+  {
+   "file": "src/phase6/snapshot_storage.ts",
+   "member": "set",
+   "keyExpr": "key",
+   "n": 3,
+   "kind": "WRITE",
+   "writer": "W21_PHASE6_STORAGE"
+  },
+  {
+   "file": "src/phase6/snapshot_storage.ts",
+   "member": "set",
+   "keyExpr": "originKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W21_PHASE6_STORAGE"
+  },
+  {
+   "file": "src/phase6/snapshot_storage.ts",
+   "member": "set",
+   "keyExpr": "originKey",
+   "n": 2,
+   "kind": "WRITE",
+   "writer": "W21_PHASE6_STORAGE"
+  },
+  {
+   "file": "src/resolvers/ensureFirstSnapshot.ts",
+   "member": "set",
+   "keyExpr": "`snapshot:meta:${tenantKey}`",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W22_FIRST_SNAPSHOT_META"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "set",
+   "keyExpr": "DELETE_TOKEN_KEY",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W23_DELETION_MACHINERY"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "delete",
+   "keyExpr": "key",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W24_DELETION_DELETES"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "delete",
+   "keyExpr": "k",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W24_DELETION_DELETES"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "batchDelete",
+   "keyExpr": "batchTodo.slice(i, i + PAGE).map((key) => ({ key }))",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W24_DELETION_DELETES"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "set",
+   "keyExpr": "DELETE_PROGRESS_KEY",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W23_DELETION_MACHINERY"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "delete",
+   "keyExpr": "DELETE_PROGRESS_KEY",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W23_DELETION_MACHINERY"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "delete",
+   "keyExpr": "DELETE_JOB_KEY",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W23_DELETION_MACHINERY"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "delete",
+   "keyExpr": "HASH_CHAIN_STORAGE_KEY",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W24_DELETION_DELETES"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "delete",
+   "keyExpr": "DELETE_PROGRESS_KEY",
+   "n": 2,
+   "kind": "DELETE",
+   "writer": "W23_DELETION_MACHINERY"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "delete",
+   "keyExpr": "DELETE_JOB_KEY",
+   "n": 2,
+   "kind": "DELETE",
+   "writer": "W23_DELETION_MACHINERY"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "set",
+   "keyExpr": "DELETE_TOKEN_KEY",
+   "n": 2,
+   "kind": "WRITE",
+   "writer": "W23_DELETION_MACHINERY"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "delete",
+   "keyExpr": "DELETE_JOB_KEY",
+   "n": 3,
+   "kind": "DELETE",
+   "writer": "W23_DELETION_MACHINERY"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "set",
+   "keyExpr": "DELETE_TOKEN_KEY",
+   "n": 3,
+   "kind": "WRITE",
+   "writer": "W23_DELETION_MACHINERY"
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "member": "set",
+   "keyExpr": "DELETE_JOB_KEY",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W23_DELETION_MACHINERY"
+  },
+  {
+   "file": "src/resolvers/ft_runAccessIntelligence_v1.ts",
+   "member": "commitWithRetention",
+   "keyExpr": "[ [snapshotId, snapshot], ['ft:snapshot:last:v1', dashboardMeta], ['ft:snapshot:index:v1', { schemaVersion: 1, entries: liveHistory(entries) }], ['ft:snapshot:latest:governance', dashboardMeta], ]",
+   "n": 1,
+   "kind": "WRAPPER",
+   "writer": "W13_RETENTION_COMMIT"
+  },
+  {
+   "file": "src/resolvers/phase2_config.ts",
+   "member": "set",
+   "keyExpr": "STORAGE_KEY",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W25_MONITORING_CONFIG"
+  },
+  {
+   "file": "src/review/attestationLedger.ts",
+   "member": "set",
+   "keyExpr": "ATTESTATION_LEDGER_STORAGE_KEY",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W11_ATTESTATION"
+  },
+  {
+   "file": "src/status/collectSnapshotCore.ts",
+   "member": "set",
+   "keyExpr": "snapshotKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W26_COLLECTION"
+  },
+  {
+   "file": "src/status/collectSnapshotCore.ts",
+   "member": "set",
+   "keyExpr": "latestIdKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W26_COLLECTION"
+  },
+  {
+   "file": "src/status/collectSnapshotCore.ts",
+   "member": "set",
+   "keyExpr": "latestAtUtcKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W26_COLLECTION"
+  },
+  {
+   "file": "src/status/collectSnapshotCore.ts",
+   "member": "set",
+   "keyExpr": "lastSuccessUtcKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W26_COLLECTION"
+  },
+  {
+   "file": "src/status/collectSnapshotCore.ts",
+   "member": "set",
+   "keyExpr": "countKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W26_COLLECTION"
+  },
+  {
+   "file": "src/status/collectSnapshotCore.ts",
+   "member": "delete",
+   "keyExpr": "lastErrorKey",
+   "n": 1,
+   "kind": "DELETE",
+   "writer": "W26_COLLECTION"
+  },
+  {
+   "file": "src/status/collectSnapshotCore.ts",
+   "member": "set",
+   "keyExpr": "lastErrorKey",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W26_COLLECTION"
+  },
+  {
+   "file": "src/status/statusStorage.ts",
+   "member": "set",
+   "keyExpr": "key",
+   "n": 1,
+   "kind": "WRITE",
+   "writer": "W27_STATUS_SNAPSHOT"
+  }
+ ],
+ "unshippedFilesWithStorageCalls": {
+  "src/admin/admin_page_loader.ts": 1,
+  "src/audit/audit_events.ts": 1,
+  "src/auth/oauth_handler.ts": 1,
+  "src/backbone/lock.ts": 2,
+  "src/backbone/scheduler.ts": 1,
+  "src/backbone/sentinel.ts": 1,
+  "src/continuous-drift/detector.ts": 5,
+  "src/continuous-drift/health.ts": 1,
+  "src/coverage_matrix.ts": 2,
+  "src/crypto/tenantSecret.ts": 3,
+  "src/drift/drift_state.ts": 1,
+  "src/evidence/evidence_store.ts": 2,
+  "src/evidence_storage.ts": 2,
+  "src/governance/reviewSeal.ts": 1,
+  "src/jira_ingest.ts": 1,
+  "src/jobs/v565/snapshotScheduleKickoff.ts": 8,
+  "src/milestone1/storage.ts": 6,
+  "src/ops/heartbeat_recorder.ts": 3,
+  "src/ops/metrics.ts": 1,
+  "src/output/output_store.ts": 3,
+  "src/phase4/phase4_evidence_backfill.ts": 1,
+  "src/phase8/metrics_storage.ts": 5,
+  "src/resolvers/getOperationalState.ts": 2,
+  "src/scheduled/config_visibility_scheduler.ts": 3,
+  "src/scheduled/perf_signals_scheduler.ts": 2,
+  "src/scheduled/phase5_scheduler.ts": 5,
+  "src/scheduled/scheduler_state.ts": 5,
+  "src/security/tenant_storage.ts": 2,
+  "src/status/runLedger.ts": 1,
+  "src/storage.ts": 4,
+  "src/storage/lock.ts": 2,
+  "src/storage/ringBuffer.ts": 1
+ },
+ "historicalKeys": {
+  "note": "Keys production 3.0.0 wrote that the documented format does not allow. Never written by this build, never listed by prefix, never deleted blindly.",
+  "pattern": "t/<sha256(tenantKey)[0:16]>/snapshots/{byId/<snapshotId>,count,latestId,latestAtUtc,lastSuccessUtc,lastError}",
+  "handling": "resolvers/ft_deleteSnapshots_v1.ts probeHistoricalSlashKeys: direct read of the five fixed keys per candidate tenant hash plus byId/<latestId>, each in try/catch; present keys are authorised and deleted individually; a refused read, a count above 1 or a lastError record gives LEGACY_SLASH_KEYS_NOT_VERIFIABLE (never DELETED/PROVEN)"
+ }
+}

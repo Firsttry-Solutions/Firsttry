@@ -17,6 +17,8 @@ import { kvs } from "@forge/kvs";
 import { resolveTenantKey } from "../security/resolveTenantKey";
 import { FT_BUILD_SHA } from "../shared/backend_build_meta";
 import { FT_BUILD_TIME_UTC } from "../shared/build_meta";
+import { collectionPrefix, snapshotRecordKey, latestIdKey as getLatestIdKey, latestAtUtcKey as getLatestAtUtcKey, lastSuccessUtcKey as getLastSuccessUtcKey, snapshotCountKey as getCountKey, lastErrorKey as getLastErrorKey, tenantHash16 } from "./collectionKeys";
+import { tenantRef } from "../shared/hotfixLogSafe";
 
 export interface CollectedSnapshot {
   snapshotId: string;
@@ -78,52 +80,15 @@ function createDeterministicChecks(): CollectedSnapshot["checks"] {
 }
 
 /**
- * Hash tenant key for privacy-safe display
+ * Hash tenant key (first 16 hex characters of SHA-256). This is a derived identifier, not an anonymisation: it is stable per tenant.
  */
 function hashTenantKey(tenantKey: string): string {
   try {
-    // Use crypto module (available in Node.js 20.x)
-    const crypto = require("crypto");
-    return crypto
-      .createHash("sha256")
-      .update(tenantKey)
-      .digest("hex")
-      .substring(0, 16);
+    return tenantHash16(tenantKey);
   } catch (_) {
     // Fallback if crypto fails
     return `hash_${tenantKey.substring(0, 8)}`;
   }
-}
-
-/**
- * Storage key helpers with tenant prefix
- */
-function getStoragePrefix(tenantKeyHash: string): string {
-  return `t/${tenantKeyHash}`;
-}
-
-function getSnapshotKey(prefix: string, snapshotId: string): string {
-  return `${prefix}/snapshots/byId/${snapshotId}`;
-}
-
-function getLatestIdKey(prefix: string): string {
-  return `${prefix}/snapshots/latestId`;
-}
-
-function getLatestAtUtcKey(prefix: string): string {
-  return `${prefix}/snapshots/latestAtUtc`;
-}
-
-function getLastSuccessUtcKey(prefix: string): string {
-  return `${prefix}/snapshots/lastSuccessUtc`;
-}
-
-function getCountKey(prefix: string): string {
-  return `${prefix}/snapshots/count`;
-}
-
-function getLastErrorKey(prefix: string): string {
-  return `${prefix}/snapshots/lastError`;
 }
 
 /**
@@ -143,6 +108,7 @@ export async function collectSnapshotCore(
   let prefix = "";
   let snapshotId = "";
   let tenantKeyHash = "";
+  let tenantLogRef = "none";   // keyed pseudonym for logs only; the unkeyed hash is a storage-key component and a record field, never logged
 
   try {
     // STAGE 1: Resolve tenant key (ONLY source of truth)
@@ -160,7 +126,8 @@ export async function collectSnapshotCore(
 
     const tenantKey = tenantKeyInfo.tenantKey;
     tenantKeyHash = hashTenantKey(tenantKey);
-    prefix = getStoragePrefix(tenantKeyHash);
+    tenantLogRef = tenantRef(tenantKey);
+    prefix = collectionPrefix(tenantKeyHash);
 
     // STAGE 2: Collect checks
     stage = "collection";
@@ -182,7 +149,7 @@ export async function collectSnapshotCore(
 
     // STAGE 4: Write to storage
     stage = "storage_write";
-    const snapshotKey = getSnapshotKey(prefix, snapshotId);
+    const snapshotKey = snapshotRecordKey(prefix, snapshotId);
     await kvs.set(snapshotKey, snapshot);
 
     // Log write proof BEFORE verification
@@ -191,7 +158,7 @@ export async function collectSnapshotCore(
       JSON.stringify({
         uiReqId,
         snapshotId,
-        tenantKeyHash,
+        tenantRef: tenantLogRef,
         buildSha,
         ts: nowUtc
       })
@@ -214,7 +181,7 @@ export async function collectSnapshotCore(
       JSON.stringify({
         uiReqId,
         snapshotId,
-        tenantKeyHash,
+        tenantRef: tenantLogRef,
         verified: true,
         ts: nowUtc
       })
@@ -244,7 +211,7 @@ export async function collectSnapshotCore(
       JSON.stringify({
         uiReqId,
         snapshotId,
-        tenantKeyHash,
+        tenantRef: tenantLogRef,
         snapshotCount: newCount,
         storageState: newCount > 0 ? "NON_EMPTY" : "EMPTY",
         ts: nowUtc
@@ -298,7 +265,7 @@ export async function collectSnapshotCore(
         stage,
         code: errorCode,
         message: errorMessage,
-        tenantKeyHash,
+        tenantRef: tenantLogRef,
         ts: nowUtc
       })
     );

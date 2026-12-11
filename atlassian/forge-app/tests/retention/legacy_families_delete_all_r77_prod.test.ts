@@ -72,9 +72,11 @@ describe('HOTFIX r77-prod-3-0-0: delete-all and the legacy plain-KVS families (r
   }, 60_000);
   it('real shipped resolvers (dashboard view, trust snapshot export, first snapshot, sellability panels, collection) write legacy keys; delete-all removes them all', async () => {
     const { legacyFamilyOfKey } = await import('../../src/infra/legacyStorageFamilies');
-    for (const [fk, pl] of [['getStatusSnapshot', {}], ['ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' }], ['exportTrustSnapshot', {}], ['ensureFirstSnapshot', {}], ['ft_getEnterpriseSellabilityPanels_v1', {}]] as [string, any][]) await call(fk, pl);
+    for (const [fk, pl] of [['getStatusSnapshot', {}], ['ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' }], ['exportTrustSnapshot', {}], ['ensureFirstSnapshot', {}], ['ft_getEnterpriseSellabilityPanels_v1', {}], ['refreshNow', {}]] as [string, any][]) await call(fk, pl);
     const written = [...state.kv.keys()].filter((k) => legacyFamilyOfKey(k) !== null);
     expect(written.length, 'the shipped resolvers wrote legacy-family keys').toBeGreaterThanOrEqual(4);
+    expect(written.some((k) => k.startsWith('ft:collect:v1:')), 'refreshNow wrote its collection keys under the compliant prefix').toBe(true);
+    expect(written.some((k) => k.startsWith('t/')), 'no slash key is written').toBe(false);
     const r: any = await deleteAll();
     expect([...state.kv.keys()].filter((k) => legacyFamilyOfKey(k) !== null && !KEEP.has(k))).toEqual([]);
     expect([...state.kv.keys()].filter((k) => /^ft:snapshot:governance:|^ft:chain:v2:e:/.test(k))).toEqual([]);

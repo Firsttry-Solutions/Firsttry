@@ -23,6 +23,7 @@ export const LEGACY_FAMILIES: readonly LegacyFamily[] = Object.freeze<LegacyFami
   { id: 'PHASE4_TIMELINE', patterns: [P('phase4:'), P('phase2:metrics:')], writer: 'phase4/timeline.ts appendChanges, updateSchedulerState, updateMetricsSnapshot (scheduled/phase4_scheduler.ts, no shipped caller)', writerLive: false },
   { id: 'PHASE6_SNAPSHOTS', patterns: [T('phase6_'), P('snapshot_lock:')], writer: 'phase6/snapshot_storage.ts (snapshot, run and retention-policy storage classes); phase6/distributed_lock.ts', writerLive: false },
   { id: 'STATUS_SNAPSHOTS', patterns: [P('statusSnapshot:'), P('evidenceSnapshot:'), P('runLedger:')], writer: 'status/statusStorage.ts putStatusSnapshot (getStatusSnapshot resolver, any viewer); status/runLedger.ts (no shipped caller)', writerLive: true },
+  { id: 'COLLECTION_SNAPSHOTS', patterns: [P('ft:collect:v1:')], writer: 'status/collectSnapshotCore.ts collectSnapshotCore (refreshNow resolver, administrator only); keys built by status/collectionKeys.ts. Production 3.0.0 wrote the same records under the slash keys t/<hash>/snapshots/..., which the documented key format does not allow: they are handled by the historical-key read probe in resolvers/ft_deleteSnapshots_v1.ts, never listed or deleted blindly', writerLive: true },
   { id: 'FIRST_SNAPSHOT_META', patterns: [P('snapshot:meta:')], writer: 'resolvers/ensureFirstSnapshot.ts', writerLive: true },
 ]);
 export const LEGACY_FAMILY_IDS: readonly string[] = Object.freeze(LEGACY_FAMILIES.map((f) => f.id));

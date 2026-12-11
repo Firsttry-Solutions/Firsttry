@@ -8,6 +8,7 @@
  * Records are held as parsed JSON values exactly as the SDK sent them, so a record "written by the legacy storage API" is seeded with the
  * same value the legacy API stored: a string stays a string (callers that JSON.stringify store a string), an object stays an object.
  */
+import { assertDocumentedKey } from './kvs-fake';
 export interface WireRecord { value: unknown; expireTime?: string }
 export interface WireRequest { path: string; body: any }
 
@@ -33,6 +34,11 @@ export function installKvsWire(options: { defaultPageSize?: number } = {}) {
   g.__forge_fetch__ = async (_target: unknown, path: string, init: { body?: string }) => {
     const body = init?.body ? JSON.parse(init.body) : {};
     requests.push({ path, body });
+    // The documented key contract (tests/__mocks__/kvs-fake.ts DOCUMENTED_KEY_CONTRACT): an invalid key is a 400, never stored or answered.
+    const badKey = (k: unknown) => { try { assertDocumentedKey('wire', k); return false; } catch { return true; } };
+    if (typeof body.key === 'string' && badKey(body.key)) return respond(400, { code: 'INVALID_KEY', message: 'key does not match the documented format' });
+    const wherePrefix = body.where?.[0]?.values?.[0];
+    if (typeof wherePrefix === 'string' && wherePrefix !== '' && badKey(wherePrefix)) return respond(400, { code: 'INVALID_KEY', message: 'key prefix does not match the documented format' });
     const isSecret = path.startsWith('/api/v1/secret/');
     const bucket = isSecret ? secrets : store;
     const op = path.replace('/api/v1/secret/', '/api/v1/');

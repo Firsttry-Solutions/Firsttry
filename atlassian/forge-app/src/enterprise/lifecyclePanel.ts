@@ -47,8 +47,8 @@ export async function buildLifecyclePanelState(
         .digest("hex")
         .slice(0, 16);
     } catch (err) {
-      console.error(`[lifecyclePanel] Hash computation failed: ${err}`);
-      return tenantKey.slice(0, 16);
+      console.error(`[lifecyclePanel] Hash computation failed errorClass=${(err as any)?.name || 'Error'}`);
+      return 'unavailable';
     }
   })();
 
