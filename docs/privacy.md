@@ -35,7 +35,7 @@ When you install this App on your Jira Cloud instance:
 
 ### Jira Work Data
 
-The App accesses Jira work data via the `read:jira-work` permission scope.
+The App accesses Jira data via the `read:jira-work` and `read:jira-user` permission scopes (release 3.0.0).
 
 **What the App Reads**:
 - Project metadata
@@ -45,8 +45,10 @@ The App accesses Jira work data via the `read:jira-work` permission scope.
 
 **What the App Does NOT Read**:
 - User passwords or credentials
-- Personal identifiable information (PII) beyond what is inherent in Jira work metadata
+- Jira issue content (descriptions, comments, attachments)
 - Data outside the installing user's permission scope
+
+**Personal data**: during a collection that a Jira administrator starts, the app reads Jira user attributes (account ID, display name, e-mail address, account type) through the `read:jira-user` scope. The statement that the app handles no personal data is not made. See the Data Classification and PII document in the trust documentation for what is read in memory and what is stored; whether account identifiers are retained in stored snapshots has not been verified for release 3.0.0, so stored evidence must not be treated as free of personal data.
 
 **Access Method**: All data access occurs via Atlassian Forge APIs (`@forge/api`). API calls execute with the installing user's permissions.
 
@@ -74,7 +76,7 @@ The App stores data in **Atlassian Forge Platform Storage** using the `storage:a
 
 **What the App Does NOT Store**:
 - User credentials or authentication tokens
-- Personal identifiable information (PII) beyond Jira work metadata aggregates
+- Jira issue content or e-mail-address and display-name lists as such (see **Personal data** above for what is and is not verified)
 - Jira issue content or descriptions
 - Data in external databases
 
@@ -95,8 +97,8 @@ Forge storage is app-scoped and isolated. Only this App can access its own stora
 - Snapshots updated on app upgrade (not immutable)
 
 **On App Uninstall**:
-- All Forge storage automatically deleted by Forge platform
-- No data retention after uninstall
+- Atlassian removes the app's Forge storage; soft-deleted copies and backups follow Atlassian's own retention policy, which FirstTry cannot shorten
+- FirstTry Solutions holds no copy of customer data
 
 **Manual Deletion**:
 - Not currently supported (Forge platform limitation)
@@ -148,7 +150,7 @@ The App does log structured markers (`[FT_*]`) to Forge platform logs for debugg
 The App is **read-only**. It does not have `write:jira-work`, `delete`, or admin permission scopes.
 
 **Security Posture**:
-- Minimal permission scopes (`storage:app`, `read:jira-work`)
+- Minimal permission scopes (`storage:app`, `read:jira-work`, `read:jira-user`)
 - No write, delete, or admin operations
 - Sandboxed execution on Atlassian Forge platform
 - No external egress beyond Jira APIs

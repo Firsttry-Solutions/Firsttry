@@ -30,11 +30,7 @@ The app declares three scopes: `read:jira-user`, `read:jira-work` and `storage:a
 
 ### No egress
 
-The app has no egress, no remote endpoints, no third-party services, no analytics and no web triggers.
-
-The manifest declares two scheduled triggers. A daily drift-monitor trigger runs on every installation and cannot be switched off by an administrator: it reads and writes only the app's own Forge storage (monitoring baseline and health records), reads no Jira data in the current code (its snapshot source is not yet connected to live Jira data), and sends nothing outside the Forge platform. A weekly snapshot trigger is opt-in and off by default: while it is off it only records a skipped status and collects nothing, and when an administrator switches it on it captures a snapshot into Forge storage.
-
-Evidence snapshots are collected when a Jira administrator selects "Refresh now" or, only after the opt-in weekly schedule has been switched on (default off), by the weekly scheduled trigger.
+The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
 
 ### Minimal personal data
 

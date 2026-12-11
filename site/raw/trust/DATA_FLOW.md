@@ -12,7 +12,7 @@ This document describes release 3.0.0, which was published on the Atlassian Mark
 
 ## Summary
 
-All processing takes place inside Atlassian's Forge platform, in the customer's own installation of the app. There is no egress, no remote endpoint, no third-party service, no analytics, and no web trigger. The app declares two scheduled triggers: a daily drift monitor that uses only the app's own storage, and a weekly snapshot that is opt-in and off by default. Evidence snapshots are collected when a Jira administrator selects "Refresh now" or, only after the opt-in weekly schedule has been switched on (default off), by the weekly scheduled trigger.
+All processing takes place inside Atlassian's Forge platform, in the customer's own installation of the app. There is no egress, no remote endpoint, no third-party service, no analytics, no web trigger and no scheduled trigger. Evidence is collected only when a Jira administrator selects "Refresh now".
 
 ---
 

@@ -349,7 +349,7 @@
 </thead>
 <tbody><tr>
 <td>Frequency</td>
-<td>When a Jira administrator starts a collection, an export or a deletion; the daily drift-monitor trigger runs on every installation and uses only the app&#39;s own Forge storage; the opt-in weekly snapshot trigger runs a collection only after it has been switched on (default off)</td>
+<td>Only when a Jira administrator starts a collection, an export or a deletion</td>
 </tr>
 <tr>
 <td>Data location</td>
@@ -373,7 +373,7 @@
 <ol>
 <li><strong>Administrator authorisation.</strong> Collection, export and deletion require the Jira global ADMINISTER permission, checked on the server with the invoking user&#39;s identity (<code>GET /rest/api/3/mypermissions</code>) on every call. Any error denies the action.</li>
 <li><strong>Read-only Jira access.</strong> Three scopes only: <code>read:jira-user</code>, <code>read:jira-work</code>, <code>storage:app</code>. No write access to Jira.</li>
-<li><strong>No egress.</strong> No remote endpoints, no third-party services, no analytics, no web triggers. The app declares two scheduled triggers (a daily drift monitor that uses only the app&#39;s own storage, and an opt-in weekly snapshot that is off by default). Evidence snapshots are collected when a Jira administrator selects &quot;Refresh now&quot; or, only after the opt-in weekly schedule has been switched on (default off), by the weekly scheduled trigger.</li>
+<li><strong>No egress.</strong> No remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers. Evidence is collected only when a Jira administrator selects &quot;Refresh now&quot;.</li>
 <li><strong>Data minimisation.</strong> Account IDs, names and e-mail addresses of Jira users are read in memory only and are not stored, logged or exported. The one stored value derived from an account ID is the pseudonymous deletion-confirmation binding (item 7).</li>
 <li><strong>Storage.</strong> Forge key-value storage in the Customer&#39;s installation, in the data-residency location of the host site. 90-day time-to-live that is not configurable; expired records are refused on read.</li>
 <li><strong>Integrity.</strong> Tamper-evident SHA-256 hash chain of snapshots. Evidence pack with manifest.json (SHA-256 of every file) and the verify.mjs offline verifier (Node 18 or later, no network). Verification proves integrity, not authorship; the pack is unsigned.</li>

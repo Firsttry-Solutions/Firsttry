@@ -210,7 +210,7 @@
 <p>This inventory lists the Forge function that the app exposes and the categories of Jira data it reads. It supports the claim that the app performs no write operations against Jira.</p>
 <hr>
 <h2 id="forge-function">Forge function<a href="#forge-function" class="anchor-link" aria-label="Link to section: Forge function">&#182;</a></h2>
-<p>The manifest declares three Forge functions: <code>get-status-snapshot-fn</code> (the resolver used by the dashboard gadget), <code>driftMonitorScheduled</code> (the daily drift-monitor trigger) and <code>ft-v565-sched-kickoff</code> (the weekly snapshot trigger, opt-in and off by default). It declares two <code>scheduledTrigger</code> modules (<code>drift-monitor-daily</code>, interval day; <code>ft-v565-weekly-snapshot</code>, interval week), no web trigger and no remote.</p>
+<p>The app declares one Forge function, <code>get-status-snapshot-fn</code>, used by both the dashboard gadget and the administration page. The manifest declares no web trigger, no scheduled trigger and no remote.</p>
 <hr>
 <h2 id="authorisation-of-resolver-calls">Authorisation of resolver calls<a href="#authorisation-of-resolver-calls" class="anchor-link" aria-label="Link to section: Authorisation of resolver calls">&#182;</a></h2>
 <p>Collection (&quot;Refresh now&quot;), evidence-pack export and deletion require the Jira global ADMINISTER permission. The resolver checks it on every call with <code>GET /rest/api/3/mypermissions</code> using the invoking user&#39;s identity. Any error denies the call.</p>

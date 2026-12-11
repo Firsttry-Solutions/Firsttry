@@ -13,7 +13,7 @@ This short page summarises the topic for release 3.0.0 of the app and points to 
 
 ## Data flow
 
-Everything runs on the Atlassian Forge platform in the customer's installation. The app has no egress, no remote endpoints, no third-party services and no analytics. Evidence snapshots are collected when a Jira administrator selects "Refresh now" or, only after the opt-in weekly schedule has been switched on (default off), by the weekly scheduled trigger. The app declares two scheduled triggers (a daily drift monitor that uses only the app's own storage, and the opt-in weekly snapshot); see the Security Overview.
+Everything runs on the Atlassian Forge platform in the customer's installation. The app has no egress, no remote endpoints, no third-party services and no analytics. Evidence is collected only when a Jira administrator selects "Refresh now".
 
 ## Storage locations
 

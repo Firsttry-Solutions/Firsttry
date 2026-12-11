@@ -55,6 +55,20 @@ Claims not in this register that use absolute language fail automated Truth Audi
 
 ---
 
+## Verification status against deployed release 3.0.0
+
+The claims above were written for release 3.0.0. A review of the 3.0.0 source and manifest (commit 4628a279) found the following; none of it is a hosted-runtime verification.
+
+| Claim | Status for 3.0.0 |
+|-------|------------------|
+| C002 (no scheduled triggers; evidence only on Refresh now) | Supported for 3.0.0: the manifest declares no scheduled trigger. The repository main branch (2.14.0 development line) declares two and is not the deployed release. |
+| C003 (90-day time-to-live, expired records refused on read) | Not verified: snapshot records are written without a time-to-live in the reviewed source. Do not rely on automatic expiry. |
+| C017 (in-app deletion by a Jira administrator) | Known defect: completion can be reported while records written by earlier versions remain; the correction is not deployed. Uninstall behaviour is Atlassian's. |
+| C019 (administrator permission checked on the server) | The resolvers for Refresh now, export and deletion are wrapped in an administrator check in the reviewed source; not verified in a hosted run. |
+| Hash chain "tamper-evident" (LEDGER_CRYPTO_SPEC, SECURITY_OVERVIEW, THREAT_MODEL) | Not verified that every snapshot is registered; the chain does not prevent deletion or alteration by an administrator or Atlassian. |
+
+---
+
 ## Banned Absolute Phrases
 
 The following phrases are forbidden unless the exact claim is registered above:

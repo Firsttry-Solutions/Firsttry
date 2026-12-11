@@ -10,6 +10,11 @@ This page describes release 3.0.0 of the Atlassian Forge app "FirstTry: Audit Ev
 
 ---
 
+> **Release scope.** These documents describe the deployed Marketplace release 3.0.0 (Marketplace app ID 21f0bae2-05f4-49ab-96a6-cc4f245bde86). The source on the repository's main branch is a development line (package version 2.14.0) whose manifest differs from the deployed release; where they differ, these documents follow the deployed release. Release 3.0.0 declares no scheduled triggers.
+
+> **Verification status for release 3.0.0.** That every evidence snapshot is registered in the hash chain has not been verified for the deployed release. The chain detects change only to what it registers; it does not prevent a Jira administrator or Atlassian from deleting or altering stored records, and evidence packs are unsigned. "Tamper-evident" describes the chain only.
+
+
 ## What the app is
 
 The app helps a Jira administrator collect access-governance evidence for their Jira site and export it as an evidence pack. It runs entirely on Atlassian's Forge platform.
@@ -30,11 +35,7 @@ The app declares three scopes: `read:jira-user`, `read:jira-work` and `storage:a
 
 ### No egress
 
-The app has no egress, no remote endpoints, no third-party services, no analytics and no web triggers.
-
-The manifest declares two scheduled triggers. A daily drift-monitor trigger runs on every installation and cannot be switched off by an administrator: it reads and writes only the app's own Forge storage (monitoring baseline and health records), reads no Jira data in the current code (its snapshot source is not yet connected to live Jira data), and sends nothing outside the Forge platform. A weekly snapshot trigger is opt-in and off by default: while it is off it only records a skipped status and collects nothing, and when an administrator switches it on it captures a snapshot into Forge storage.
-
-Evidence snapshots are collected when a Jira administrator selects "Refresh now" or, only after the opt-in weekly schedule has been switched on (default off), by the weekly scheduled trigger.
+The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
 
 How this statement is evidenced:
 

@@ -301,7 +301,7 @@
 <hr>
 <h3 id="firsttry-does-not-support-real-time-synchronization-with-external-systems">FirstTry does NOT support real-time synchronization with external systems<a href="#firsttry-does-not-support-real-time-synchronization-with-external-systems" class="anchor-link" aria-label="Link to section: FirstTry does NOT support real-time synchronization with external systems">&#182;</a></h3>
 <p><strong>Reason:</strong> Forge function execution model is request-response, not event-driven streaming.</p>
-<p><strong>Implication:</strong> The app has no egress, no remote endpoints and no web triggers. It declares two scheduled triggers (a daily drift monitor that uses only the app&#39;s own storage, and an opt-in weekly snapshot that is off by default). It cannot push updates to external systems, and it collects evidence snapshots only on &quot;Refresh now&quot; or, if an administrator has switched it on, on the weekly schedule.</p>
+<p><strong>Implication:</strong> The app has no egress, no remote endpoints, no web triggers and no scheduled triggers. It cannot push updates to external systems, and it collects evidence only when a Jira administrator selects &quot;Refresh now&quot;.</p>
 <p><strong>Workaround:</strong> Download an evidence pack and process it with your own tools.</p>
 <hr>
 <h3 id="firsttry-does-not-support-multi-tenancy-across-multiple-jira-sites-without-separate-installations">FirstTry does NOT support multi-tenancy across multiple Jira sites without separate installations<a href="#firsttry-does-not-support-multi-tenancy-across-multiple-jira-sites-without-separate-installations" class="anchor-link" aria-label="Link to section: FirstTry does NOT support multi-tenancy across multiple Jira sites without separate installations">&#182;</a></h3>

@@ -10,13 +10,16 @@ This document describes release 3.0.0, which was published on the Atlassian Mark
 
 ---
 
+> **Verification status for release 3.0.0.** In the deployed release the in-app deletion function can report that deletion is complete while some stored records written by earlier versions remain (a known defect; the correction is not deployed). Do not rely on the in-app confirmation alone. The 90-day automatic expiry described below has not been verified for the snapshot records of the deployed release (the reviewed source writes them without a time-to-live); do not rely on automatic expiry. Uninstalling the app removes the app's Forge storage under Atlassian's retention policy.
+
+
 ## Personal data statement
 
 We minimize personal data; Jira may contain personal data; we avoid issue content storage; what is stored is schema-defined.
 
 The statement "the app handles no personal data" would be inaccurate, so we do not make it. Personal data is handled in two ways:
 
-1. **Read in memory only.** During an evidence collection that a Jira administrator starts ("Refresh now") or that the opt-in weekly schedule starts (off by default), the app reads the Jira user list: account ID, display name, e-mail address and account type. These values are used to count and classify accounts. They are not stored, not logged and not exported.
+1. **Read in memory only.** During an evidence collection that a Jira administrator starts ("Refresh now"), the app reads the Jira user list: account ID, display name, e-mail address and account type. These values are used to count and classify accounts. They are not stored, not logged and not exported.
 2. **Pseudonymous deletion-confirmation record.** A record holding a SHA-256 hash of a random token combined with the administrator's account ID is stored for 10 minutes. It never contains the raw account ID. It is pseudonymous personal data and is not claimed to be anonymous.
 
 Names of projects, groups and roles are stored in snapshots. These are business configuration values, but a customer can name them after a person.

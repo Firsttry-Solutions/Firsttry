@@ -162,7 +162,7 @@ For End User Data that is personal information under the CCPA, the Provider acts
 
 | Item | Detail |
 |------|--------|
-| Frequency | When a Jira administrator starts a collection, an export or a deletion; the daily drift-monitor trigger runs on every installation and uses only the app's own Forge storage; the opt-in weekly snapshot trigger runs a collection only after it has been switched on (default off) |
+| Frequency | Only when a Jira administrator starts a collection, an export or a deletion |
 | Data location | Customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site |
 | Retention | 90 days (not configurable) for snapshots, integrity chain entries and the history index; 10 minutes (logical expiry, enforced by the app) for the deletion-confirmation record, which Atlassian removes physically and asynchronously, documented up to 48 hours |
 | Sub-processors | Atlassian (Forge platform) under the Forge DPA, and Atlassian's own sub-processors under section 1.9 of the Forge DPA; no other sub-processor (Annex III) |
@@ -174,7 +174,7 @@ For End User Data that is personal information under the CCPA, the Provider acts
 
 1. **Administrator authorisation.** Collection, export and deletion require the Jira global ADMINISTER permission, checked on the server with the invoking user's identity (`GET /rest/api/3/mypermissions`) on every call. Any error denies the action.
 2. **Read-only Jira access.** Three scopes only: `read:jira-user`, `read:jira-work`, `storage:app`. No write access to Jira.
-3. **No egress.** No remote endpoints, no third-party services, no analytics, no web triggers. The app declares two scheduled triggers (a daily drift monitor that uses only the app's own storage, and an opt-in weekly snapshot that is off by default). Evidence snapshots are collected when a Jira administrator selects "Refresh now" or, only after the opt-in weekly schedule has been switched on (default off), by the weekly scheduled trigger.
+3. **No egress.** No remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
 4. **Data minimisation.** Account IDs, names and e-mail addresses of Jira users are read in memory only and are not stored, logged or exported. The one stored value derived from an account ID is the pseudonymous deletion-confirmation binding (item 7).
 5. **Storage.** Forge key-value storage in the Customer's installation, in the data-residency location of the host site. 90-day time-to-live that is not configurable; expired records are refused on read.
 6. **Integrity.** Tamper-evident SHA-256 hash chain of snapshots. Evidence pack with manifest.json (SHA-256 of every file) and the verify.mjs offline verifier (Node 18 or later, no network). Verification proves integrity, not authorship; the pack is unsigned.

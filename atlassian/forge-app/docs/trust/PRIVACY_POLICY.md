@@ -10,6 +10,9 @@
 
 ---
 
+> **Verification status for release 3.0.0.** In the deployed release the in-app deletion function can report that deletion is complete while some stored records written by earlier versions remain (a known defect; the correction is not deployed). Do not rely on the in-app confirmation alone. The 90-day automatic expiry described in this document has not been verified for the snapshot records of the deployed release (the reviewed source writes them without a time-to-live); do not rely on automatic expiry. Uninstalling the app removes the app's Forge storage under Atlassian's retention policy.
+
+
 ## 1. Scope and release covered
 
 This policy describes how the Atlassian Forge app "FirstTry: Audit Evidence for Jira" (app key `com.firsttry.audit-evidence-jira`, Atlassian Marketplace listing 3096130889) handles personal data. The app is published by Arnab Poddar, an individual trading under the unregistered personal trading name FirstTry Solutions (Atlassian Marketplace vendor ID 971245818). FirstTry Solutions is not a separate legal entity.
@@ -22,7 +25,7 @@ When a customer installs the app, the customer controls the Jira site and the da
 
 ## 2. What the app does
 
-The app lets a Jira administrator collect an access-governance evidence snapshot of their Jira site. Evidence snapshots are collected when a Jira administrator selects "Refresh now" or, only after the opt-in weekly schedule has been switched on (default off), by the weekly scheduled trigger. The app runs entirely on Atlassian's Forge platform. It has no remote endpoints, calls no third-party services, uses no analytics and has no web triggers. It declares two scheduled triggers: a daily drift monitor that uses only the app's own storage, and a weekly snapshot that is opt-in and off by default.
+The app lets a Jira administrator collect an access-governance evidence snapshot of their Jira site. Evidence is collected only when a Jira administrator selects "Refresh now". The app runs entirely on Atlassian's Forge platform. It has no remote endpoints, calls no third-party services, uses no analytics, and has no web triggers and no scheduled triggers.
 
 ---
 
