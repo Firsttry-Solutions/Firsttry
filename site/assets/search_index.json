@@ -99,7 +99,7 @@
       "14. Contact",
       "References"
     ],
-    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-004 Effective date : 2026-12-05 --- This policy describes how the Atlassian Forge app \"FirstTry: Audit Evidence"
+    "excerpt": "Version : 5.0.0 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-004 Effective date : 2026-12-05 --- > Verification status for release 3.0.0. In the deployed release the in-app"
   },
   {
     "title": "Subprocessors",
@@ -270,6 +270,7 @@
     "headings": [
       "Overview",
       "Claims Register Table",
+      "Verification status against deployed release 3.0.0",
       "Banned Absolute Phrases",
       "Truth Audit Procedure",
       "Proof Inventory",

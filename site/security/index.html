@@ -206,6 +206,12 @@
           <h1>Security</h1>
 <p>This page describes release 3.0.0 of the Atlassian Forge app &quot;FirstTry: Audit Evidence for Jira&quot;, published by FirstTry Solutions (Atlassian Marketplace vendor ID 971245818). Release 3.0.0 was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).</p>
 <hr>
+<blockquote>
+<p><strong>Release scope.</strong> These documents describe the deployed Marketplace release 3.0.0 (Marketplace app ID 21f0bae2-05f4-49ab-96a6-cc4f245bde86). The source on the repository&#39;s main branch is a development line (package version 2.14.0) whose manifest differs from the deployed release; where they differ, these documents follow the deployed release. Release 3.0.0 declares no scheduled triggers.</p>
+</blockquote>
+<blockquote>
+<p><strong>Verification status for release 3.0.0.</strong> That every evidence snapshot is registered in the hash chain has not been verified for the deployed release. The chain detects change only to what it registers; it does not prevent a Jira administrator or Atlassian from deleting or altering stored records, and evidence packs are unsigned. &quot;Tamper-evident&quot; describes the chain only.</p>
+</blockquote>
 <h2 id="what-the-app-is">What the app is<a href="#what-the-app-is" class="anchor-link" aria-label="Link to section: What the app is">&#182;</a></h2>
 <p>The app helps a Jira administrator collect access-governance evidence for their Jira site and export it as an evidence pack. It runs entirely on Atlassian&#39;s Forge platform.</p>
 <hr>
@@ -217,6 +223,12 @@
 <p>The app declares three scopes: <code>read:jira-user</code>, <code>read:jira-work</code> and <code>storage:app</code>. It has no write access to Jira.</p>
 <h3 id="no-egress">No egress<a href="#no-egress" class="anchor-link" aria-label="Link to section: No egress">&#182;</a></h3>
 <p>The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. Evidence is collected only when a Jira administrator selects &quot;Refresh now&quot;.</p>
+<p>How this statement is evidenced:</p>
+<ul>
+<li>Primary control: the Forge manifest (<code>manifest.yml</code>) declares no external access. It has no <code>permissions.external</code> section and no <code>remotes</code> section. Under the Forge platform&#39;s network permission model, an app that declares no external fetch permission is not permitted to send requests to hosts outside Atlassian. A test in the repository (<code>tests/security/egress_coverage_classes.test.ts</code>) fails if either section appears in the manifest.</li>
+<li>Complementary control: an offline, lexical scan of the source (<code>tools/marketplace/scan_egress_calls.mjs</code>) classifies every call to a network primitive. It fails the claims check on an inline absolute URL (including a call split over several lines), and it fails on a call whose destination is a variable, a constructed string or a configuration value unless a reviewer has recorded that call in a short allowlist. The only reviewed calls are three requests from the admin page to its own address.</li>
+<li>Limits: the source scan is lexical. It does not prove the absence of egress, and it cannot see code generated at run time or a literal address passed to a helper that lives in a third-party package. Calls to Jira and to Forge storage through the Forge API are not network egress to a third party and are outside this scan. The statement above therefore rests on the manifest, with the scan as a cross-check.</li>
+</ul>
 <h3 id="minimal-personal-data">Minimal personal data<a href="#minimal-personal-data" class="anchor-link" aria-label="Link to section: Minimal personal data">&#182;</a></h3>
 <p>Account IDs, display names and e-mail addresses are read in memory during a collection to count and classify accounts. They are not stored, not logged and not exported. See <a href="../privacy/index.html">Privacy Policy</a>.</p>
 <h3 id="storage-and-retention">Storage and retention<a href="#storage-and-retention" class="anchor-link" aria-label="Link to section: Storage and retention">&#182;</a></h3>

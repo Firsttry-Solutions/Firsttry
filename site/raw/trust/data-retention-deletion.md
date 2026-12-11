@@ -11,6 +11,9 @@ This short page summarises the topic for release 3.0.0 of the app and points to 
 
 ---
 
+> **Verification status for release 3.0.0.** In the deployed release the in-app deletion function can report that deletion is complete while some stored records written by earlier versions remain (a known defect; the correction is not deployed). Do not rely on the in-app confirmation alone. The 90-day automatic expiry described in this document has not been verified for the snapshot records of the deployed release (the reviewed source writes them without a time-to-live); do not rely on automatic expiry. Uninstalling the app removes the app's Forge storage under Atlassian's retention policy.
+
+
 ## Retention periods
 
 Snapshots, integrity chain entries and the history index: 90 days (not configurable). Deletion-confirmation record: expires after 10 minutes (enforced by the app; Atlassian removes it physically and asynchronously, documented up to 48 hours).

@@ -206,6 +206,9 @@
           <h1>Ledger Cryptographic Specification</h1>
 <p>This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).</p>
 <hr>
+<blockquote>
+<p><strong>Verification status for release 3.0.0.</strong> That every evidence snapshot is registered in the hash chain has not been verified for the deployed release. The chain detects change only to what it registers; it does not prevent a Jira administrator or Atlassian from deleting or altering stored records, and evidence packs are unsigned. &quot;Tamper-evident&quot; describes the chain only.</p>
+</blockquote>
 <h2 id="purpose">Purpose<a href="#purpose" class="anchor-link" aria-label="Link to section: Purpose">&#182;</a></h2>
 <p>Each evidence snapshot is registered in an append-only, tamper-evident SHA-256 hash chain that is stored in the customer&#39;s Forge storage. A change to a registered snapshot, or a missing or reordered entry, is detectable because later entries commit to earlier ones.</p>
 <hr>
