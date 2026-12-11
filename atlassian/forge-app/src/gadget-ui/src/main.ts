@@ -293,6 +293,7 @@ import { buildUiIdentity, formatUiIdentity, type UiIdentity } from './ui_identit
 
 // Import UI build markers (auto-generated at build time)
 import { UI_GIT_SHA, UI_BUILD_TIME_UTC, UI_BUILD_MARKER } from './ui_build_meta';
+import { recordUiProofMarker } from './ui_proof_markers';
 
 // TASK 1D: Import build identity from generated file
 import { 
@@ -473,27 +474,6 @@ try {
   document.body.innerHTML = '';
   document.body.appendChild(errPanel);
   throw err;
-}
-
-/**
- * Helper: Send marker to backend log relay
- * Fire-and-forget: wraps errors so UI never breaks
- */
-async function relayMarkerToBackend(marker: string, extra?: any): Promise<void> {
-  try {
-    // FLAT PAYLOAD: Invoke expects flat structure, not nested
-    // Proof: Always verify ui_git_sha + ui_req_id are populated
-    console.log("[UI_RELAY_PAYLOAD_PROOF]", JSON.stringify({ ui_git_sha: UI_IDENTITY.ui_git_sha, ui_req_id: FT_UI_REQ_ID }));
-    await invoke('ft_uiLogRelay_v1', {
-      marker,
-      ui_git_sha: UI_IDENTITY.ui_git_sha,
-      ui_req_id: FT_UI_REQ_ID,
-      extra: extra || {},
-    });
-  } catch (e) {
-    // Swallow errors - relay is diagnostics only, never break UI
-    console.warn('[UI_RELAY_INVOKE_ERROR]', String(e));
-  }
 }
 
 // ============================================================================
@@ -3170,7 +3150,7 @@ function wireExportButtons() {
  */
 (function initializeServeMismatchDetector() {
   // Console-only. Never rendered into the customer interface: the result is not customer information and the raw script URLs contain
-  // encoded installation context. Only a sanitised status (no URLs) is relayed to backend logs.
+  // encoded installation context. Nothing is relayed to the backend (LMR-02).
   try {
     const result = evaluateServeIdentity({
       runtimeSha: UI_GIT_SHA || 'UNKNOWN',
@@ -3304,9 +3284,9 @@ async function proceedWithBoot() {
     // ========================================================================
     logUiBuildIdentityProof();
 
-    // RELAY: Send entry proof to backend for log capture
+    // LMR-02: UI-local marker (no backend relay)
     // ========================================================================
-    relayMarkerToBackend('UI_ENTRY_RUNTIME_PROOF', {
+    recordUiProofMarker('UI_ENTRY_RUNTIME_PROOF', {
       ui_git_sha: UI_IDENTITY.ui_git_sha,
       ui_bundle_hash: UI_IDENTITY.ui_bundle_hash,
       ui_git_time: UI_IDENTITY.ui_git_time_iso,
@@ -3698,8 +3678,8 @@ async function proceedWithBoot() {
             // [FT_PROOF_UI_SNAPSHOT_SELECTED] — proof marker on every variant change
             const _snapshotKind = normalizeSnapshotKind(newVariant);
             console.log('[FT_PROOF_UI_SNAPSHOT_SELECTED]', JSON.stringify({ raw: newVariant, normalized: _snapshotKind, ts: new Date().toISOString() }));
-            // v7.43.x: Relay snapshot selection to backend logs
-            relayMarkerToBackend('[FT_PROOF_UI_SNAPSHOT_SELECTED]', { raw: newVariant, normalized: _snapshotKind });
+            // v7.43.x: Record snapshot selection locally (no backend relay)
+            recordUiProofMarker('[FT_PROOF_UI_SNAPSHOT_SELECTED]', { raw: newVariant, normalized: _snapshotKind });
             try {
               // Ensure correlation ID persists through this invoke
               ensureCorrelationId();
@@ -3748,7 +3728,7 @@ async function proceedWithBoot() {
                     sealed: _varSealedFlag,
                     buildCoherenceOk: true,
                   });
-                  relayMarkerToBackend('[FT_PROOF_UI_ACTION_MODEL]', {
+                  recordUiProofMarker('[FT_PROOF_UI_ACTION_MODEL]', {
                     selected: newVariant,
                     effectiveKind: _varEffectiveKind,
                     backendExportGateReasonCode: _varEligibility.backendReasonCode || null,
@@ -3773,7 +3753,7 @@ async function proceedWithBoot() {
                   reason: 'getSnapshotVariant returned ok:false',
                   ts: new Date().toISOString(),
                 }));
-                relayMarkerToBackend('[FT_PROOF_UI_SNAPSHOT_REVERTED]', {
+                recordUiProofMarker('[FT_PROOF_UI_SNAPSHOT_REVERTED]', {
                   attempted: newVariant,
                   revertedTo: _lastGoodVariant,
                 });
@@ -3789,7 +3769,7 @@ async function proceedWithBoot() {
                 reason: 'exception',
                 ts: new Date().toISOString(),
               }));
-              relayMarkerToBackend('[FT_PROOF_UI_SNAPSHOT_REVERTED]', {
+              recordUiProofMarker('[FT_PROOF_UI_SNAPSHOT_REVERTED]', {
                 attempted: newVariant,
                 revertedTo: _lastGoodVariant,
               });
@@ -3947,8 +3927,8 @@ async function proceedWithBoot() {
           // R1 + R7: Emit initial-load marker (fires once on first mount render)
           console.log('[FT_PROOF_UI_ACTION_MODEL_INITIAL]', JSON.stringify(_actionModelPayload));
 
-          // v7.43.x: Relay initial action model to backend logs (fires every page load)
-          relayMarkerToBackend('[FT_PROOF_UI_ACTION_MODEL_INITIAL]', {
+          // v7.43.x: Record initial action model locally (no backend relay) (fires every page load)
+          recordUiProofMarker('[FT_PROOF_UI_ACTION_MODEL_INITIAL]', {
             selected: dashState.selectedVariant || 'latest',
             effectiveKind: _effectiveKind,
             backendExportGateReasonCode: _eligibility.backendReasonCode || null,
@@ -3963,19 +3943,19 @@ async function proceedWithBoot() {
             sealEnabled: _actionModel.sealEnabled,
           });
 
-          // v7.43.x: Relay build identity to backend logs (fires every page load)
-          relayMarkerToBackend('[FT_PROOF_UI_BUILD_IDENTITY]', {
+          // v7.43.x: Record build identity locally (no backend relay) (fires every page load)
+          recordUiProofMarker('[FT_PROOF_UI_BUILD_IDENTITY]', {
             uiShort: UI_GIT_SHA_SHORT,
             uiBuildTimeUtc: UI_BUILD_TIME_UTC,
           });
 
-          // v7.43.x: Relay footer state to backend logs
+          // v7.43.x: Record footer state locally (no backend relay)
           // Check if forbidden footer warning text exists in DOM
           // Split detection string to avoid grep false-positive on forbidden literal
           const _ftForbiddenPrefix = 'Tab navigation temporarily';
           const _ftForbiddenSuffix = ' unavailable';
           const _footerWarningPresent = !!(document.body.textContent && document.body.textContent.includes(_ftForbiddenPrefix + _ftForbiddenSuffix));
-          relayMarkerToBackend('[FT_PROOF_UI_FOOTER_STATE]', {
+          recordUiProofMarker('[FT_PROOF_UI_FOOTER_STATE]', {
             footerWarningPresent: _footerWarningPresent,
           });
 
@@ -4667,9 +4647,9 @@ async function proceedWithBoot() {
         }
         
 
-        // RELAY: Send dashboard rendered marker with status and reason code
+        // LMR-02: UI-local dashboard rendered marker
         // ========================================================================
-        relayMarkerToBackend('L0_DASHBOARD_RENDERED', {
+        recordUiProofMarker('L0_DASHBOARD_RENDERED', {
           status: dashState.status,
           reasonCode: dashState.reasonCode,
           snapshotId: dashState.snapshotId,

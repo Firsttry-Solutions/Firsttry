@@ -14,6 +14,7 @@ export type AuditMechanism = 'INTENT_FIRST_OUTBOX' | 'BEST_EFFORT_APPEND' | 'SYS
 export interface AuditPolicyRow { readonly key: string; readonly surface: 'REGISTRY' | 'LEGACY' | 'SYSTEM'; readonly cls: AuditPolicyClass; readonly mechanism: AuditMechanism; readonly kind: string | null; readonly basis: string }
 
 const NOT_AUDITED_BASIS: Readonly<Record<string, string>> = Object.freeze({
+  ft_alertInbox_v1: 'INBOX_BOOKKEEPING: list/status reads and an acknowledgement flag on a derived alert; no evidence leaves and no governance decision changes (the destination changes are MANDATORY-audited via ft_alertConfig_v1 / ft_alertConfigClear_v1)',
   ft_storageReconcileDrafts_v1: 'HOUSEKEEPING_OF_OWN_DRAFTS: finishes or abandons the app\'s own incomplete publication drafts; the publication state record is the trace, no evidence or governance state changes',
   ft_remDiscover_v1: 'READ_THROUGH_CACHE: reads Jira issue status as the viewer and refreshes a derived cache; no governance state', ft_remRefresh_v1: 'READ_THROUGH_CACHE: reads Jira issue status as the viewer and refreshes a derived cache; no governance state',
   ft_privacyEraseContinue_v1: 'STEP_OF_AUDITED_OPERATION: resumes an erasure whose request (ft_privacyEraseConfirm_v1) is MANDATORY-audited; attribution erasure emits exactly one AUDIT_ATTRIBUTION_ERASED event',
@@ -23,7 +24,7 @@ const NOT_AUDITED_BASIS: Readonly<Record<string, string>> = Object.freeze({
   ft_planChange_v1: 'PLANNING_ONLY: computes a change plan; applies nothing',
 });
 const ROUTINE_READ_KEYS: readonly string[] = Object.freeze([
-  'ft_auditorAudit_v1', 'ft_auditorExportPage_v1', 'ft_auditorGrantList_v1', 'ft_auditorMyAccess_v1',
+  'ft_alertInbox_v1', 'ft_auditorAudit_v1', 'ft_auditorExportPage_v1', 'ft_auditorGrantList_v1', 'ft_auditorMyAccess_v1',
   'ft_campCompletion_v1', 'ft_campGet_v1', 'ft_campListItems_v1', 'ft_campListTemplates_v1',
   'ft_campList_v1', 'ft_campProgress_v1', 'ft_campVerifyIntegrity_v1', 'ft_compareInventoryDocument_v1',
   'ft_compareAccessConfig_v1', 'ft_diffInventory_v1', 'ft_exportPage_v1', 'ft_getAppDisclosure_v1', 'ft_getBeforeAfter_v1',
@@ -47,7 +48,7 @@ const LEGACY_NOT_AUDITED: readonly string[] = Object.freeze([
   'getSnapshotDebug', 'getSnapshotVariant', 'ping', 'ensureFirstSnapshot',
   'probe', 'getDashboardSnapshotV1', 'ft_getDashboardState_v1', 'ft_setUiBuildSha_v1',
   'ft_contractProof_dashEnvelope_v1', 'ft_getInstallMarker_v1', 'ft_getSnapshotAnchor_v1', 'ft_getRuntimeProof_v1',
-  'ft_getTrustPanelProof_v1', 'ft_getEnterpriseGovernanceState_v1', 'ft_uiLogRelay_v1',
+  'ft_getTrustPanelProof_v1', 'ft_getEnterpriseGovernanceState_v1',
   'ft_getEnterpriseSellabilityPanels_v1', 'ft_smokeIdentity_v1',
 ]);
 const LEGACY_BASIS: Readonly<Record<string, string>> = Object.freeze({
@@ -82,6 +83,7 @@ export const SYSTEM_AUDIT_POLICY: readonly SystemAuditRow[] = Object.freeze([
   sys('P.backfillPriorityIndex', 'NOT_AUDITED', null, null, 'DERIVED_CACHE: ordering facts derived from existing records'),
   sys('E.evaluateExceptions', 'NOT_AUDITED', null, null, 'DERIVED_ANALYSIS: ledger run reproducible from stored evidence; no decision is made'),
   sys('B.generateBriefings', 'NOT_AUDITED', null, null, 'DERIVED_DOCUMENT: briefing generated from existing records'),
+  sys('N.deliverAlerts', 'NOT_AUDITED', null, null, 'DERIVED_NOTIFICATION: harvests alerts from existing briefing/ledger records into the in-product inbox (idempotent) and, only when egress is enabled, delivers minimised payloads; outcome counters are the trace'),
   sys('S.pumpStatus', 'NOT_AUDITED', null, null, 'VISIBILITY_RECORD: the status record is itself the trace of the pump'),
   sys('collection-pump', 'NOT_AUDITED', null, null, 'ROUTINE_COLLECTION: each run leaves its SCHEDULE_RUN record and hash-chain entry (the authoritative per-run record)'),
   sys('collection-consumer', 'NOT_AUDITED', null, null, 'ROUTINE_COLLECTION: continuation of an authorised collection; the job and run records are the trace'),

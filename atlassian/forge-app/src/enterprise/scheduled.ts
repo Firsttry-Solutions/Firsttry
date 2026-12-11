@@ -19,6 +19,7 @@ import { createEphemeralSealingKeyProvider, createInvocationSealer } from '../in
 import { normalizeInstallation } from '../domain/enterprise/assurance/authorize';
 import { identityErasureExtras } from '../infra/enterprise/identityWiring';
 import { forgeSecretPort } from '../infra/enterprise/installSecret';
+import { forgeAlertSecretPort } from '../infra/enterprise/alertSecrets';
 import type { GovernanceStore } from '../domain/enterprise/decisions/ports';
 import { currentVerificationPolicy } from '../infra/enterprise/verificationPolicy';
 import { createCorrectiveLinkPort } from '../infra/enterprise/correctiveLinkPort';
@@ -67,7 +68,7 @@ export const composeMaintenance = (ports: CollectionPorts, context: unknown, gov
     await auditStore.outbox(input).catch(() => null); return 'PENDING';
   };
   const auditReconcile = auditTenant === null ? undefined : () => auditStore.reconcile(auditTenant);   // R76 AUDITLOG: pending-audit reconciliation and retention trim (no attribution is bound by the system)
-  return runPumpMaintenance({ privacy, ...(auditReconcile ? { auditReconcile } : {}), ...(systemAudit ? { systemAudit } : {}), system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, ...(mode ? { mode } : {}), verificationPolicy: () => currentVerificationPolicy(ports.kv), hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
+  return runPumpMaintenance({ alerting: { secrets: forgeAlertSecretPort(fencedKvs(kvs) as any), env: forgeEnvironment }, privacy, ...(auditReconcile ? { auditReconcile } : {}), ...(systemAudit ? { systemAudit } : {}), system, kv: ports.kv, clock: ports.clock, entitlement, governance, campaigns, ...(mode ? { mode } : {}), verificationPolicy: () => currentVerificationPolicy(ports.kv), hasCorrectiveLink: createCorrectiveLinkPort({ governance, subjectKeyOf: remediationSubjectOf(campaigns) }) });
 };
 const productionMaintenance = (ports: CollectionPorts, context: unknown) => composeMaintenance(ports, context, createForgeGovernanceStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }), createEntityAuditRetentionStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any })));
 

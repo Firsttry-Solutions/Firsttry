@@ -12,6 +12,24 @@
       "url": "http://json-schema.org/draft-07/schema#",
       "class": "schema-identifier",
       "reason": "JSON Schema meta-schema identifier ($schema). A namespace identifier read by validators; never dereferenced at runtime."
+    },
+    {
+      "file": "src/domain/enterprise/alerting/engine.ts",
+      "url": "https://${cfg.config.host}/\u2026",
+      "class": "validation-pattern",
+      "reason": "LMR-03: constructed only to be VALIDATED or masked (host allowlist / URL shape check); no code path in src/ calls fetch or requestRemote. The only sender lives in variants/alerting-egress/ (not built, not wired) and the shipped manifest declares no external egress."
+    },
+    {
+      "file": "src/domain/enterprise/alerting/model.ts",
+      "url": "hooks.slack.com",
+      "class": "validation-pattern",
+      "reason": "LMR-03: constructed only to be VALIDATED or masked (host allowlist / URL shape check); no code path in src/ calls fetch or requestRemote. The only sender lives in variants/alerting-egress/ (not built, not wired) and the shipped manifest declares no external egress."
+    },
+    {
+      "file": "src/domain/enterprise/alerting/model.ts",
+      "url": "https://${host}/\u2026",
+      "class": "validation-pattern",
+      "reason": "LMR-03: constructed only to be VALIDATED or masked (host allowlist / URL shape check); no code path in src/ calls fetch or requestRemote. The only sender lives in variants/alerting-egress/ (not built, not wired) and the shipped manifest declares no external egress."
     }
   ]
 }

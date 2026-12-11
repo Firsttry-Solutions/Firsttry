@@ -10,6 +10,30 @@
     "pattern": "row\\('debugSnapshotState', 'ADMIN', 'adminOnly', null, null, 'Diagnostic read"
    }
   },
+  "ft_alertConfigClear_v1": {
+   "classification": "WRITE_WORKFLOW_NEEDED",
+   "justification": "LMR-03 destination clear (admin, always allowed, deletes secret, config, outbox and dead letters). No gadget workflow is built until the owner decides on permissions.external; delete-all and uninstall cover the same data.",
+   "proof": {
+    "file": "src/resolvers/enterprise/modules/alerting.ts",
+    "pattern": "ft_alertConfigClear_v1"
+   }
+  },
+  "ft_alertConfig_v1": {
+   "classification": "WRITE_WORKFLOW_NEEDED",
+   "justification": "LMR-03 optional external destination write (admin, licensed). Refused unless the ENTERPRISE_ALERT_EGRESS flag is ON and an adapter is wired, which the shipped build does not do; no gadget workflow is built until the owner decides on permissions.external.",
+   "proof": {
+    "file": "src/resolvers/enterprise/modules/alerting.ts",
+    "pattern": "ft_alertConfig_v1"
+   }
+  },
+  "ft_alertInbox_v1": {
+   "classification": "READ_NEEDED",
+   "justification": "LMR-03 in-product alert inbox (LIST/ACK/STATUS). Reached by the nightly pump step N.deliverAlerts which fills it, and by the resolver; no gadget panel is built in LMR-03 (owner decision: panel placement). No control is added.",
+   "proof": {
+    "file": "src/resolvers/enterprise/modules/alerting.ts",
+    "pattern": "ft_alertInbox_v1"
+   }
+  },
   "ft_contractProof_dashEnvelope_v1": {
    "classification": "DIAGNOSTIC",
    "justification": "Contract proof for the dashboard envelope, called by the proof harness only; it returns no customer data and is administrator-gated. No control is added.",

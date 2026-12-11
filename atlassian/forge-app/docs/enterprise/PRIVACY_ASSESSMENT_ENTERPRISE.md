@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-25 elements. Classification: MCB 15, NON_BLOCKING 10.
+26 elements. Classification: MCB 16, NON_BLOCKING 10.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -53,6 +53,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-23 | Jira audit-record attribution (R77; flag ENTERPRISE_AUDIT_RECORD_SOURCE, default OFF; nothing is written while off) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-25 | Governed change records of the field restore (R77 WRITE C2; flag ENTERPRISE_WRITE_RESTORE_FIELD, default OFF; nothing is written while off or unwired) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-24 | Extended inventory datasets (R77; flag ENTERPRISE_EXTENDED_DATASETS, default OFF; nothing is written while off) | NOT_PERSONAL | MCB | ADMINISTRATOR |
+| DE-26 | In-product alert inbox and optional external alert destination (LMR-03; the destination is OFF by default: nothing leaves Forge while the flag ENTERPRISE_ALERT_EGRESS is off or no delivery adapter is wired, which the shipped build does not do) | NOT_PERSONAL | MCB | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
 
@@ -403,4 +404,18 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Who can read: Jira administrators of the installation.
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.
+
+## DE-26 In-product alert inbox and optional external alert destination (LMR-03; the destination is OFF by default: nothing leaves Forge while the flag ENTERPRISE_ALERT_EGRESS is off or no delivery adapter is wired, which the shipped build does not do)
+
+- What it is: Inbox: one record per alert with a kind, a severity, a count, opaque hashed source and alert ids, UTC times and an acknowledged flag (no actor is stored). Optional destination: a configuration record (kind, host, enabled, minimum severity, a masked fingerprint) and the webhook URL in Forge secret storage; an outbox and dead-letter records hold only the alert id, attempt counters and fixed error codes; a rate window and counters. Payloads carry counts and ids only (never an account id, e-mail, name, project key or issue text).
+- Personal data: NOT_PERSONAL
+- Classification: MCB. Condition: The inbox is in-product only and stores no personal data. External delivery needs the owner decisions listed in docs/enterprise/ALERTING_LMR03_R77.md (permissions.external activation with a major version and administrator consent, a privacy review, the DPA and sub-processor disclosure change); until then the shipped manifest declares no egress and no request is possible.
+- Key families: ALERTING
+- Where stored: KVS family ALERTING (ft:gov:v1:alr:); the webhook URL in Forge secret storage key ft:gov:v1:alsec:1 (never a KVS value, never returned: only a masked fingerprint is shown).
+- Retention: Inbox 500 records at most (oldest trimmed); outbox 7 days; dead letters 30 days; every record also carries the 90-day storage TTL. The destination secret is kept until an administrator clears it.
+- Deletion: An administrator-started deletion (the "delete all stored evidence" tool, R66 integration A) enumerates this family by prefix and deletes it on this development tree; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Released version 3.0.0 did not enumerate 13 legacy plain-KVS families (see legacyStorageFamilies.ts); the corrected tool is not released. Clearing the destination (always allowed) removes the secret, the configuration, the outbox and the dead letters; the secret is read back to confirm it is gone.
+- Export: Not exported.
+- Who can read: Jira administrators of the installation (the inbox); nobody can read the secret value.
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never in the shipped build; with the owner-approved variant only a counts-and-ids payload to a fixed https host (Slack or Teams incoming webhook).
 

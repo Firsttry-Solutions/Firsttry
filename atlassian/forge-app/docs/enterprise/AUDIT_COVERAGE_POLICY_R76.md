@@ -74,6 +74,8 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_auditRetention_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | AUDIT_RETENTION_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
 | `ft_manageSigningKey_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | SIGNING_KEY_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_evidenceRetention_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_RETENTION_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
+| `ft_alertConfig_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ALERT_DESTINATION_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_alertConfigClear_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ALERT_DESTINATION_CLEARED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_sealReview_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ATTESTATION_SEALED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_attestSeal_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ATTESTATION_DECIDED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_deleteSnapshots_v1` | LEGACY | MANDATORY | DELETION_RECEIPT | - | Delete-all of stored evidence. The audit family is part of the deleted dataset: writing an event between the authorised preview and the verification pass would create unauthorised residue, so the durable record is the signed deletion receipt (deletionReceipt.ts), not an audit event |
@@ -105,6 +107,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_exportAttestationLedger_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | ATTESTATION_LEDGER_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `refreshNow` | LEGACY | BEST_EFFORT | BEST_EFFORT_APPEND | COLLECTION_REFRESH_REQUESTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `exportTrustSnapshot` | LEGACY | BEST_EFFORT | BEST_EFFORT_APPEND | SNAPSHOT_EXPORTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
+| `ft_alertInbox_v1` | REGISTRY | NOT_AUDITED | NONE | - | INBOX_BOOKKEEPING: list/status reads and an acknowledgement flag on a derived alert; no evidence leaves and no governance decision changes (the destination changes are MANDATORY-audited via ft_alertConfig_v1 / ft_alertConfigClear_v1) |
 | `ft_auditorAudit_v1` | REGISTRY | NOT_AUDITED | NONE | - | READS_AUDIT_TRAIL_NO_RECURSION: reading the audit trail emits no audit event (C1.5) |
 | `ft_auditorExportPage_v1` | REGISTRY | NOT_AUDITED | NONE | - | PAGE_OF_AUDITED_SESSION: a page of an export whose open (ft_auditorExportOpen_v1) is MANDATORY-audited; every page is re-authorised |
 | `ft_auditorGrantList_v1` | REGISTRY | NOT_AUDITED | NONE | - | LEDGER_READ: administrator read of the grant ledger (the grants themselves are MANDATORY-audited when changed) |
@@ -204,7 +207,6 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_getRuntimeProof_v1` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `ft_getTrustPanelProof_v1` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `ft_getEnterpriseGovernanceState_v1` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
-| `ft_uiLogRelay_v1` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `ft_getEnterpriseSellabilityPanels_v1` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `ft_smokeIdentity_v1` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `D.expireDueExceptions` | SYSTEM | MANDATORY | SYSTEM_APPEND_WITH_OUTBOX | EXCEPTION_EXPIRED_SYSTEM | An exception stops suppressing: a governance state change made by the system |
@@ -218,6 +220,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `P.backfillPriorityIndex` | SYSTEM | NOT_AUDITED | NONE | - | DERIVED_CACHE: ordering facts derived from existing records |
 | `E.evaluateExceptions` | SYSTEM | NOT_AUDITED | NONE | - | DERIVED_ANALYSIS: ledger run reproducible from stored evidence; no decision is made |
 | `B.generateBriefings` | SYSTEM | NOT_AUDITED | NONE | - | DERIVED_DOCUMENT: briefing generated from existing records |
+| `N.deliverAlerts` | SYSTEM | NOT_AUDITED | NONE | - | DERIVED_NOTIFICATION: harvests alerts from existing briefing/ledger records into the in-product inbox (idempotent) and, only when egress is enabled, delivers minimised payloads; outcome counters are the trace |
 | `S.pumpStatus` | SYSTEM | NOT_AUDITED | NONE | - | VISIBILITY_RECORD: the status record is itself the trace of the pump |
 | `collection-pump` | SYSTEM | NOT_AUDITED | NONE | - | ROUTINE_COLLECTION: each run leaves its SCHEDULE_RUN record and hash-chain entry (the authoritative per-run record) |
 | `collection-consumer` | SYSTEM | NOT_AUDITED | NONE | - | ROUTINE_COLLECTION: continuation of an authorised collection; the job and run records are the trace |

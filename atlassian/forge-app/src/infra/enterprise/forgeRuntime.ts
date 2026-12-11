@@ -4,6 +4,7 @@
  * beyond the imports; nothing is called until the deps provider is evaluated, which the registry does only when at least one enterprise module is registered.
  */
 import api from '@forge/api';
+import { forgeAlertSecretPort } from './alertSecrets';
 import { kvs, WhereConditions, MetadataField, Filter, FilterConditions } from '@forge/kvs';
 import { buildEnterpriseRuntime } from './deletionWiring';
 import { fencedKvs } from './deletionFence';
@@ -36,6 +37,7 @@ export function forgePorts(): ForgePorts {
     keyHistory: lazy(() => createEntityKeyHistoryStore(new EntityStore({ kvs: fencedKvs(kvs) as any, Filter: Filter as any, FilterConditions: FilterConditions as any }))),
     installActorSecret: createInstallSecretProvider(forgeSecretPort(fencedKvs(kvs) as any), { bytes: (length: number) => Uint8Array.from(randomBytes(length)) }),   // consulted only when the customer has given identity-persistence consent (default OFF) or the pilot flag is ON
     attributionSecrets: forgeSecretPort(fencedKvs(kvs) as any),
+    alertSecrets: forgeAlertSecretPort(fencedKvs(kvs) as any),   // LMR-03: destination webhook URL in SECRET storage only (written only when ENTERPRISE_ALERT_EGRESS is ON)
     chainEntries: (nowMs: number) => listLiveChainEntries(nowMs),   // R76H: the chain segment of the signed owner pack (read only)
     beginsWith: (prefix: string) => WhereConditions.beginsWith(prefix),
     requestMyPermissionsAsUser: () => (api as any).asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, { headers: { Accept: 'application/json' } }),

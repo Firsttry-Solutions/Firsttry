@@ -18,6 +18,7 @@ export const ERASURE_INVENTORY: Readonly<Record<KeyFamilyId, ErasureDisposition>
   /** R77 WRITE C2: pseudonymous proposer/approver refs inside change records; the erasure path does not reach it (stated), only TTL and delete-all remove it. */
   WRITE_CHANGE: R,
   EXTENDED_DATASET: N,
+  ALERTING: N,   // LMR-03: counts and opaque ids only; no personal data by design (delete-all and TTL remove it)
 });
 
 /** How the family reaches an exported evidence pack / auditor export. */
@@ -35,6 +36,7 @@ export const EXPORT_INVENTORY: Readonly<Record<KeyFamilyId, ExportDisposition>> 
   /** R77 WRITE C2: change records are not part of any export in this release (stated). */
   WRITE_CHANGE: X,
   EXTENDED_DATASET: X,
+  ALERTING: X,
 });
 
 /** Write amplification per mutation. `null` = NOT MEASURED in this slice (see docs/enterprise/OPERATING_COST_MEASUREMENTS_R76.md); never an estimate. */
@@ -48,5 +50,6 @@ export const OPERATING_COST_INVENTORY: Readonly<Record<KeyFamilyId, CostRow>> = 
   AUDIT_RECORD: NM,
   WRITE_CHANGE: NM,
   EXTENDED_DATASET: NM,
+  ALERTING: NM,
   AUDIT_EVENT: Object.freeze({ cellWritesPerMutation: 3, basis: 'MEASURED_LOCAL_HARNESS: 3 cells per event, 4 with attribution link, MANDATORY +1 intent write and +1 delete' }),
 });

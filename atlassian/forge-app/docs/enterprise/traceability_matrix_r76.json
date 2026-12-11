@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "2e5b2a50b36e6a257911fb4582d23906f671ad0c",
+  "asOfSha": "3b2309f26bc2b67e0d6fa87db8c1acf24cdc25dc",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -426,9 +426,13 @@
       {
         "name": "attestation",
         "keyCount": 4
+      },
+      {
+        "name": "alerting",
+        "keyCount": 3
       }
     ],
-    "enterpriseKeyCount": 143,
+    "enterpriseKeyCount": 146,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -444,7 +448,6 @@
       "ft_getTrustPanelProof_v1",
       "ft_setUiBuildSha_v1",
       "ft_smokeIdentity_v1",
-      "ft_uiLogRelay_v1",
       "getBackendBuildIdentity",
       "getBuildInfo",
       "getDashboardSnapshotV1",
@@ -494,6 +497,10 @@
       },
       "B.generateBriefings": {
         "capability": "SYSTEM_GENERATE_BRIEFINGS",
+        "tier": "PAID"
+      },
+      "N.deliverAlerts": {
+        "capability": "SYSTEM_DELIVER_ALERTS",
         "tier": "PAID"
       },
       "C.advanceDueRecurrences": {
@@ -642,6 +649,9 @@
       "ft_writeRestoreFieldPropose_v1"
     ],
     "gadgetUncalledEnterpriseKeys": [
+      "ft_alertConfigClear_v1",
+      "ft_alertConfig_v1",
+      "ft_alertInbox_v1",
       "ft_getCollectionJobStatus_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
@@ -669,10 +679,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 251,
+      "srcDomainFiles": 254,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 536,
+    "bundleSize": 542,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -712,12 +722,13 @@
     ],
     "resolverClassification": {
       "byCategory": {
+        "CUSTOMER_FACING": 1,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
-        "PRIVILEGED_ADMIN": 1
+        "PRIVILEGED_ADMIN": 3
       },
       "byStatus": {
-        "ALTERNATIVE_UI_PATH": 3,
+        "ALTERNATIVE_UI_PATH": 6,
         "PUMP_EQUIVALENT": 2
       }
     }
