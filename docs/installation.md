@@ -88,9 +88,9 @@ To remove FirstTry:
 2. Find **FirstTry — Audit Evidence Snapshot for Jira**
 3. Click **...** (more options) > **Uninstall**
 4. Confirm uninstallation
-5. All FirstTry data (preferences, cache) is automatically deleted
+5. Atlassian removes the app's Forge storage when the app is uninstalled
 
-**Data Deletion Timeline**: Forge automatically removes all stored data within 24 hours of uninstallation.
+**Data Deletion Timeline**: The timing of removal, including any soft-deleted copies or backups that Atlassian keeps, is governed by Atlassian's Forge platform retention policy. FirstTry does not control it and does not state a deletion deadline.
 
 ---
 

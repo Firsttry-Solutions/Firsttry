@@ -13,7 +13,7 @@
 
 ### Description
 
-FirstTry - Audit Evidence Snapshot for Jira brings real-time audit evidence to your Jira Cloud instance. Instantly see your project governance posture: who has access, what workflows are in place, and which automation rules are active—all without leaving Jira.
+FirstTry - Audit Evidence Snapshot for Jira brings point-in-time audit evidence to your Jira Cloud instance. Instantly see your project governance posture: who has access, what workflows are in place, and which automation rules are active—all without leaving Jira.
 
 **Ideal for**:
 - **Compliance teams** conducting SOC 2 / ISO 27001 audits

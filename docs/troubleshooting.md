@@ -459,7 +459,7 @@ A: No. Forge isolation prevents any access to customer data.
 A: Data in transit is encrypted (TLS). Stored files depend on where you save them.
 
 **Q: How long is data retained?**  
-A: See [docs/privacy.md](privacy.md) for retention policy. Generally 30-90 days.
+A: See [docs/privacy.md](privacy.md) for the retention statement. No fixed retention period is promised here.
 
 See [docs/privacy.md](privacy.md) for complete privacy policy
 

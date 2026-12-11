@@ -6,6 +6,9 @@
 
 ---
 
+> **Historical engineering record (2026-01-16).** This report describes the development line that carried version 2.14.0, which declared scheduled triggers. The deployed release 3.0.0 declares no scheduled triggers; evidence is collected only when a Jira administrator selects Refresh now. Statements below about scheduled triggers do not describe the deployed release.
+
+
 ## EXECUTIVE SUMMARY
 
 This phase implements a **deterministic, single-source-of-truth state machine** for FirstTry - Audit Evidence Snapshot for Jira, aligns copy with actual operational behavior (Option 2: scheduled triggers + snapshots), and makes the proof-loop marker verification **reliable and non-flaky**.
