@@ -19,6 +19,7 @@ import { inventoryModule } from './modules/inventory';
 import { changesSinceReviewModule } from './modules/changesSinceReview';
 import { attestationModule } from './modules/attestation';
 import { accessIntelligenceModule } from './modules/accessIntelligence';
+import { accessDeepeningModule } from './modules/accessDeepening';
 import { licenceReviewModule } from './modules/licenceReview';
 import { migrationModule } from './modules/migration';
 import { extendedDatasetsModule } from './modules/extendedDatasets';
@@ -72,4 +73,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule, alertingModule, opsJourneyModule, opsBulkModule, opsInboxModule, opsRestoreModule, opsAccessModule, opsRecertModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule, alertingModule, opsJourneyModule, opsBulkModule, opsInboxModule, opsRestoreModule, opsAccessModule, opsRecertModule, accessDeepeningModule].map(declareWiring));

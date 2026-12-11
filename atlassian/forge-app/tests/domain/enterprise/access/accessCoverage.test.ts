@@ -16,7 +16,9 @@ const byId = (c: ReturnType<typeof coverageOf>, id: string) => c.layers.find((l)
 describe('layers', () => {
   it('the layers no engine reads are always listed with the existing not-evaluated reasons, so the overall coverage cannot be COMPLETE', () => {
     const c = coverageOf(input([run('a', '2026-12-02T00:00:00.000Z')]));
-    for (const id of ['GROUP_MEMBERSHIP', 'NESTED_GROUPS', 'ISSUE_LEVEL_SECURITY', 'APP_PERMISSIONS', 'PER_USER_EFFECTIVE_ACCESS']) expect(byId(c, id).state).toBe('NOT_READ');
+    for (const id of ['NESTED_GROUPS', 'APP_PERMISSIONS']) expect(byId(c, id).state).toBe('NOT_READ');
+    // R77 EFFCOV-DEEPER: these three are read LIVE on request (never stored with a collection), so they are NOT_COLLECTED with source LIVE_READ_ONLY, never EVALUATED and never "no access"
+    for (const id of ['GROUP_MEMBERSHIP', 'ISSUE_LEVEL_SECURITY', 'PER_USER_EFFECTIVE_ACCESS']) { expect(byId(c, id).state).toBe('NOT_COLLECTED'); expect(byId(c, id).source).toBe('LIVE_READ_ONLY'); expect(byId(c, id).detail).toMatch(/on request/); }
     expect(byId(c, 'NESTED_GROUPS').detail).toBe(NOT_EVALUATED.find((x) => x.layer === 'Nested groups')!.reason);
     expect(c.overall).toBe('PARTIAL'); expect(c.fullCoverage).toBe(false);
   });

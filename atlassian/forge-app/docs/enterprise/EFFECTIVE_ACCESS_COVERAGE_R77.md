@@ -21,7 +21,8 @@ A layer is one of EVALUATED, PARTIAL, NOT_COLLECTED, NOT_PERMITTED, NOT_READ, UN
 | Project role actors (groups in roles) | newest stored collection | EVALUATED, PARTIAL, NOT_PERMITTED, UNREADABLE, NOT_COLLECTED |
 | Number of people per group (counts only) | stored extended dataset `groupMemberCounts` | NOT_COLLECTED (default: the dataset is off and needs scopes this installation does not hold), or the stored dataset state |
 | Shared filters and dashboards | live sharing inventory, not stored | NOT_COLLECTED (so no historical answer) |
-| Who is in a group, nested groups, issue-level security, app permissions, effective access of one person | no engine | NOT_READ, always |
+| Who is in a group, issue-level security, effective access of one person | live read on request only (`ft_getPersonAccess_v1`, `ft_getIssueSecurityOverview_v1`; see DEEP_ACCESS_R77.md) | NOT_COLLECTED (never stored with a collection) |
+| Nested groups, app permissions | no engine | NOT_READ, always |
 
 The overall coverage is COMPLETE only when every layer is EVALUATED. Because the layers no engine reads are always listed, it is PARTIAL (or NOT_AVAILABLE without a collection) in this release.
 
@@ -39,4 +40,4 @@ No feature flag: default-reachable to Jira administrators in the gadget shell on
 
 ## Not covered
 
-Group membership, nested groups, issue-level security, app permissions and the effective access of one person are not read (they need scopes and an owner decision). Shared filters and dashboards are not part of stored history. Hosted behaviour is not verified.
+Nested groups and app permissions are not read. Group membership, issue-level security and the effective access of one person are read live on request only (DEEP_ACCESS_R77.md) and never stored. Shared filters and dashboards are not part of stored history. Hosted behaviour is not verified.

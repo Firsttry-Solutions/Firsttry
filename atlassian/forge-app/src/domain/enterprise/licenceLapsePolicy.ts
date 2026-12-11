@@ -111,6 +111,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_searchInventory_v1: 'EVIDENCE_ACCESS',
   // R77 access intelligence: reads of stored committed evidence only (no collection, no Jira call): readable in every licence state; the export is an export of existing evidence (free floor)
   ft_getEffectiveAccess_v1: 'EVIDENCE_ACCESS', ft_getAccessAsOf_v1: 'EVIDENCE_ACCESS', ft_compareAccessConfig_v1: 'EVIDENCE_ACCESS', ft_getUtilisationReview_v1: 'EVIDENCE_ACCESS', ft_getAccessCoverage_v1: 'EVIDENCE_ACCESS', ft_exportAccessIntelligence_v1: 'FREE_FLOOR', ft_getLicenceReview_v1: 'EVIDENCE_ACCESS', ft_exportLicenceReview_v1: 'FREE_FLOOR',
+  // R77 EFFCOV-DEEPER: live reads of one person's groups and of project security levels (fresh analysis, not stored evidence): paid work, refused with zero Jira calls after a lapse
+  ft_getPersonAccess_v1: 'NEW_PAID_WORK', ft_getIssueSecurityOverview_v1: 'NEW_PAID_WORK',
   // R77 (flag-gated, default OFF; reads only)
   ft_getExtendedCoverage_v1: 'EVIDENCE_ACCESS',
   ft_getChangeAttribution_v1: 'EVIDENCE_ACCESS',

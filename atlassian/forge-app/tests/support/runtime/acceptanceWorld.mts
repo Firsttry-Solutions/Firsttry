@@ -40,6 +40,7 @@ import { createInventoryModule } from '../../../src/resolvers/enterprise/modules
 import { changesSinceReviewModule } from '../../../src/resolvers/enterprise/modules/changesSinceReview';
 import { attestationModule } from '../../../src/resolvers/enterprise/modules/attestation';
 import { createAccessIntelligenceModule } from '../../../src/resolvers/enterprise/modules/accessIntelligence';
+import { createAccessDeepeningModule } from '../../../src/resolvers/enterprise/modules/accessDeepening';
 import { createLicenceReviewModule } from '../../../src/resolvers/enterprise/modules/licenceReview';
 import { createExtendedDatasetsModule } from '../../../src/resolvers/enterprise/modules/extendedDatasets';
 
@@ -75,6 +76,7 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   modules.push(declareWiring(attestationModule));   // R77 WS1 G11: attestation ledger (stored-evidence reads, two person-attributed governance writes, free-floor export)
   modules.push(createLicenceReviewModule());   // R77 FEAT-FIN licence review (stored-evidence reads)
   modules.push(createAccessIntelligenceModule());   // R77 access intelligence (stored-evidence reads)
+  modules.push(declareWiring(createAccessDeepeningModule({ readPort: () => ({ get: (path: string) => rt.world.jira.asUser().requestJira(path) as any }) })));   // R77 EFFCOV-DEEPER (live reads of one person's groups and security levels)
   modules.push(declareWiring(createMigrationModule()));   // R77 migration readiness (document based; flag ON in acceptance unless migration: 'OFF')
   modules.push(declareWiring(createExtendedDatasetsModule({ readPort: () => ({ get: (path: string) => rt.world.jira.asUser().requestJira(path) as any }), env: () => process.env, grantedScopes: () => null })));   // R77: flag-gated, default OFF
   if (consentStore) modules.push(declareWiring(privacyModule));
