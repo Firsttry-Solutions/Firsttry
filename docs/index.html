@@ -83,32 +83,32 @@
 <h1>FirstTry - Audit Evidence Snapshot for Jira</h1>
 
 <p class="meta">
-    <strong>Marketplace Version</strong>: 2.14.0 &nbsp;|&nbsp;
+    <strong>Marketplace Version</strong>: 3.0.0 &nbsp;|&nbsp;
     <strong>Platform</strong>: Jira Cloud (Atlassian Forge) &nbsp;|&nbsp;
-    <strong>App ID</strong>: ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc
+    <strong>Marketplace App ID</strong>: 21f0bae2-05f4-49ab-96a6-cc4f245bde86
 </p>
 
-<span class="badge">Read-Only App</span>
-<span class="badge">No Write Scopes</span>
-<span class="badge">No External Egress</span>
+<span class="badge">No Jira write scope</span>
+<span class="badge">No external network permissions</span>
+<span class="badge">No scheduled triggers</span>
 <span class="badge">Forge Sandboxed</span>
 
 <div class="notice">
-    <strong>Source of truth</strong>: This site mirrors the content used for Atlassian Marketplace review.
-    Any functional claims are constrained by the app manifest, scopes, and runtime behavior.
+    <strong>Which release these pages describe</strong>: the deployed Marketplace release 3.0.0. These pages are not a certification, an attestation or a service level commitment.
 </div>
 
 <h2>What This App Does</h2>
 <p>
-    A <strong>read-only dashboard gadget</strong> for Jira Cloud that displays a governance snapshot summary.
-    The snapshot contains audit evidence metadata derived from your Jira work data, stored entirely within
-    Atlassian Forge Platform Storage. No data leaves Atlassian infrastructure.
+    A <strong>dashboard gadget and an administration page</strong> (Jira settings, Apps, FirstTry Evidence) for Jira Cloud.
+    A Jira administrator selects <strong>Refresh now</strong> to collect an access evidence snapshot. The app reads the
+    Jira user list, group membership and projects (scopes <code>read:jira-user</code> and <code>read:jira-work</code>) and stores the
+    result in Atlassian Forge app storage (<code>storage:app</code>).
 </p>
 <ul>
-    <li>Displays governance dashboard gadget in Jira Dashboards</li>
-    <li>Reads Jira work metadata (project info, issue counts, workflow states)</li>
-    <li>Stores governance snapshots in Forge platform storage</li>
-    <li>No write operations, no external network requests, no analytics</li>
+    <li>No Jira write operations; no external network permissions or remote endpoints are declared</li>
+    <li>No scheduled triggers and no web triggers: an evidence collection is started only on Refresh now; opening the app as any viewer also stores a small status record</li>
+    <li>Known limit in 3.0.0: in-app deletion does not remove every stored record and can still report completion (status records and an installation identifier remain). This was reproduced in a synthetic test only; behaviour on a customer site has not been observed or confirmed. Do not rely on it for full erasure. A fix is in preparation; no date is given.</li>
+    <li>Automatic expiry of stored records, registration of every snapshot in the integrity chain, and the absence of personal data are not claimed (see the <a href="privacy.html">privacy policy</a>)</li>
 </ul>
 
 <h2>Documentation</h2>
@@ -116,27 +116,31 @@
 <div class="doc-grid">
     <div class="doc-card">
         <a href="privacy.html">Privacy Policy</a>
-        <p>How we handle your data, what is stored, and retention policy.</p>
+        <p>How we handle your data, what is stored, and how to delete it.</p>
+    </div>
+    <div class="doc-card">
+        <a href="installation.md">Installation</a>
+        <p>Install or update the app and run a first collection.</p>
+    </div>
+    <div class="doc-card">
+        <a href="user-guide.md">User guide</a>
+        <p>Collect, review, export and delete evidence as a Jira administrator.</p>
     </div>
     <div class="doc-card">
         <a href="terms.html">Terms of Use</a>
-        <p>Conditions of use, limitations of liability, and governing terms.</p>
+        <p>Conditions of use and limitations of liability.</p>
     </div>
     <div class="doc-card">
         <a href="support.md">Support Policy</a>
-        <p>How to get help, response times, and supported Jira versions.</p>
+        <p>How to get help (best-effort support; no response or availability commitment).</p>
     </div>
     <div class="doc-card">
         <a href="security.md">Security</a>
-        <p>Security architecture, scopes, sandboxing, and vulnerability reporting.</p>
+        <p>Security properties, scopes, limits of what is claimed, and vulnerability reporting.</p>
     </div>
     <div class="doc-card">
         <a href="subprocessors.md">Subprocessors</a>
-        <p>Third-party services and Atlassian platform dependencies.</p>
-    </div>
-    <div class="doc-card">
-        <a href="versioning.md">Versioning</a>
-        <p>How marketplace, deploy, and package versions relate.</p>
+        <p>Atlassian Forge platform dependency.</p>
     </div>
     <div class="doc-card">
         <a href="changelog.md">Changelog</a>
@@ -150,12 +154,11 @@
 
 <h2>Contact</h2>
 <p>
-    <strong>Support</strong>: <a href="mailto:contact@firsttry.run">contact@firsttry.run</a><br>
-    <strong>Security</strong>: <a href="mailto:security@firsttry.run">security@firsttry.run</a>
+    <strong>Support, privacy and security reports</strong>: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a>
 </p>
 
 <footer>
-    &copy; 2026 FirstTry Solutions. Marketplace Version 2.14.0. Hosted on Atlassian Forge.
+    &copy; 2026 FirstTry Solutions. Marketplace Version 3.0.0. Hosted on Atlassian Forge.
 </footer>
 
 </body>

@@ -4,7 +4,7 @@ export LC_ALL=C
 
 CANON_PRODUCT="FirstTry - Audit Evidence Snapshot for Jira"
 CANON_VENDOR="Firsttry solutions"
-CANON_EMAIL="contact@firsttry.run"
+CANON_EMAIL="contact.us@opsiq.solutions"
 
 # Old branding variants that must never appear in Pages-served docs
 FORBIDDEN=(

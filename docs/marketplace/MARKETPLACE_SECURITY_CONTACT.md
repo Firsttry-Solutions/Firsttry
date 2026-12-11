@@ -9,7 +9,7 @@ For security vulnerabilities, incidents, or questions:
 
 **Primary Contact:**
 - **Email:** security@firsttry.solutions
-- **Response Time:** Within 24 hours for critical issues
+- **Response Time:** Best-effort acknowledgement; see [security.md](../security.md) (no response-time guarantee)
 
 **Secondary Contact:**
 - **Email:** support@firsttry.solutions
