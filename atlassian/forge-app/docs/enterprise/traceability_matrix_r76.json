@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "971553e547d02d75d0bf327dfe488412573a0a46",
+  "asOfSha": "7d6cb6a2ad12f94da14aa2f5f033f64f6ab77018",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -438,9 +438,13 @@
       {
         "name": "ops-journey",
         "keyCount": 10
+      },
+      {
+        "name": "policy-enforce",
+        "keyCount": 5
       }
     ],
-    "enterpriseKeyCount": 160,
+    "enterpriseKeyCount": 165,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -637,6 +641,11 @@
       "ft_opsJourneyPropose_v1",
       "ft_opsJourneyVerify_v1",
       "ft_planChange_v1",
+      "ft_policyEnforceDefine_v1",
+      "ft_policyEnforceExceptionApprove_v1",
+      "ft_policyEnforceExceptionRequest_v1",
+      "ft_policyEnforceGet_v1",
+      "ft_policyEnforcePropose_v1",
       "ft_previewConfigSnapshotRestore_v1",
       "ft_privacyEraseConfirm_v1",
       "ft_privacyEraseContinue_v1",
@@ -701,10 +710,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 282,
+      "srcDomainFiles": 283,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 570,
+    "bundleSize": 575,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
