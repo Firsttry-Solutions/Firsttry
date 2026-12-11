@@ -98,6 +98,14 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_opsRecertCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RECERT_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsRecertEnable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RECERT_SWITCH_ON | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsRecertDisable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RECERT_SWITCH_OFF | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsDeployPropose_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_DEPLOY_PLAN_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsDeployApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_DEPLOY_APPROVAL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsDeployExecute_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_DEPLOY_EXECUTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
+| `ft_opsDeployVerify_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_DEPLOY_VERIFICATION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsDeployMonitor_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_DEPLOY_MONITORING_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsDeployCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_DEPLOY_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsDeployEnable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_DEPLOY_SWITCH_ON | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsDeployDisable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_DEPLOY_SWITCH_OFF | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorRevoke_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_REVOKED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorScopeReduce_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_SCOPE_REDUCED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_exportOpen_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_EXPORT_OPENED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
@@ -233,6 +241,8 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_opsAccessGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_opsRecertCollect_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_opsRecertGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_opsDeployCollect_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_opsDeployGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `getStatusSnapshot` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `getBuildInfo` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `getBackendBuildIdentity` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |

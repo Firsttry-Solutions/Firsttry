@@ -450,9 +450,13 @@
       {
         "name": "ops-recert-journey",
         "keyCount": 10
+      },
+      {
+        "name": "ops-deploy-journey",
+        "keyCount": 10
       }
     ],
-    "enterpriseKeyCount": 190,
+    "enterpriseKeyCount": 200,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -648,6 +652,16 @@
       "ft_opsAccessMonitor_v1",
       "ft_opsAccessPropose_v1",
       "ft_opsAccessVerify_v1",
+      "ft_opsDeployApprove_v1",
+      "ft_opsDeployCancel_v1",
+      "ft_opsDeployCollect_v1",
+      "ft_opsDeployDisable_v1",
+      "ft_opsDeployEnable_v1",
+      "ft_opsDeployExecute_v1",
+      "ft_opsDeployGet_v1",
+      "ft_opsDeployMonitor_v1",
+      "ft_opsDeployPropose_v1",
+      "ft_opsDeployVerify_v1",
       "ft_opsJourneyApprove_v1",
       "ft_opsJourneyCancel_v1",
       "ft_opsJourneyCollect_v1",
@@ -743,10 +757,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 284,
+      "srcDomainFiles": 285,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 578,
+    "bundleSize": 581,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

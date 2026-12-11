@@ -22,6 +22,8 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   ft_opsAccessCancel_v1: 'OPS_ACCESS_CANCEL_REQUESTED', ft_opsAccessEnable_v1: 'OPS_ACCESS_SWITCH_ON', ft_opsAccessDisable_v1: 'OPS_ACCESS_SWITCH_OFF',
   ft_opsRecertPropose_v1: 'OPS_RECERT_PLAN_REQUESTED', ft_opsRecertApprove_v1: 'OPS_RECERT_APPROVAL_REQUESTED', ft_opsRecertExecute_v1: 'OPS_RECERT_EXECUTION_REQUESTED', ft_opsRecertVerify_v1: 'OPS_RECERT_VERIFICATION_REQUESTED', ft_opsRecertMonitor_v1: 'OPS_RECERT_MONITORING_REQUESTED',
   ft_opsRecertCancel_v1: 'OPS_RECERT_CANCEL_REQUESTED', ft_opsRecertEnable_v1: 'OPS_RECERT_SWITCH_ON', ft_opsRecertDisable_v1: 'OPS_RECERT_SWITCH_OFF',
+  ft_opsDeployPropose_v1: 'OPS_DEPLOY_PLAN_REQUESTED', ft_opsDeployApprove_v1: 'OPS_DEPLOY_APPROVAL_REQUESTED', ft_opsDeployExecute_v1: 'OPS_DEPLOY_EXECUTION_REQUESTED', ft_opsDeployVerify_v1: 'OPS_DEPLOY_VERIFICATION_REQUESTED', ft_opsDeployMonitor_v1: 'OPS_DEPLOY_MONITORING_REQUESTED',
+  ft_opsDeployCancel_v1: 'OPS_DEPLOY_CANCEL_REQUESTED', ft_opsDeployEnable_v1: 'OPS_DEPLOY_SWITCH_ON', ft_opsDeployDisable_v1: 'OPS_DEPLOY_SWITCH_OFF',
   // R76 AUDIT3: the remaining privileged mutations and exports of the coverage policy (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md)
   ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',
   ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED', ft_manageSigningKey_v1: 'SIGNING_KEY_CHANGED', ft_evidenceRetention_v1: 'EVIDENCE_RETENTION_CHANGED',
@@ -55,6 +57,7 @@ export const AUDIT_ONLY_WHEN: Readonly<Record<string, (payload: Record<string, u
   ft_opsRestoreExecute_v1: (p) => p.mode === 'EXECUTE',
   ft_opsAccessExecute_v1: (p) => p.mode === 'EXECUTE',
   ft_opsRecertExecute_v1: (p) => p.mode === 'EXECUTE',
+  ft_opsDeployExecute_v1: (p) => p.mode === 'EXECUTE',
   ft_evidenceRetention_v1: (p) => p.action === 'SET',
   ft_privacyFreeText_v1: (p) => p.action === 'REDACT',
 });

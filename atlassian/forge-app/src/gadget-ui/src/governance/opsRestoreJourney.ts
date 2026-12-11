@@ -10,8 +10,10 @@ interface Cfg {
   readonly id: string; readonly title: string; readonly verb: string; readonly action: string; readonly unavailable: string; readonly findLabel: string;
   readonly keys: { readonly collect: string; readonly propose: string; readonly approve: string; readonly execute: string; readonly verify: string; readonly monitor: string; readonly cancel: string; readonly get: string; readonly enable: string; readonly disable: string };
   readonly inputs: ReadonlyArray<{ readonly name: string; readonly label: string }>;
+  /** cross-environment deployment: the inputs `component`, `source` (JSON) and `target` (JSON) form one EXPLICIT mapping, previewed against the target before proposing */
+  readonly mapping?: boolean;
 }
-const CONFIGS: readonly Cfg[] = [
+const RESTORE_CONFIGS: readonly Cfg[] = [
   { id: 'ft-or', title: 'Administrators: restore configuration from a signed snapshot (guided, off by default; changes your Jira configuration)', verb: 'RESTORE', action: 'CONFIG_RESTORE', unavailable: 'Configuration restoration is not available in this installation.', findLabel: '1. Find restorable drift (reads stored findings, changes nothing)',
     keys: { collect: 'ft_opsRestoreCollect_v1', propose: 'ft_opsRestorePropose_v1', approve: 'ft_opsRestoreApprove_v1', execute: 'ft_opsRestoreExecute_v1', verify: 'ft_opsRestoreVerify_v1', monitor: 'ft_opsRestoreMonitor_v1', cancel: 'ft_opsRestoreCancel_v1', get: 'ft_opsRestoreGet_v1', enable: 'ft_opsRestoreEnable_v1', disable: 'ft_opsRestoreDisable_v1' },
     inputs: [{ name: 'recId', label: 'Recommendation id (leave empty to restore one explicit item)' }, { name: 'snapshotId', label: 'Signed snapshot id' }, { name: 'snapshotDigest', label: 'Snapshot digest (64 hex characters)' }, { name: 'item', label: 'Explicit item as JSON (only when no recommendation id)' }] },
@@ -21,6 +23,11 @@ const CONFIGS: readonly Cfg[] = [
   { id: 'ft-oc', title: 'Administrators: access recertification (guided, off by default; a revocation reduces access in your Jira)', verb: 'REVOKE', action: 'ACCESS_REMOVAL', unavailable: 'Access recertification is not available in this installation.', findLabel: '1. Evaluate the review campaign (reads stored decisions, changes nothing)',
     keys: { collect: 'ft_opsRecertCollect_v1', propose: 'ft_opsRecertPropose_v1', approve: 'ft_opsRecertApprove_v1', execute: 'ft_opsRecertExecute_v1', verify: 'ft_opsRecertVerify_v1', monitor: 'ft_opsRecertMonitor_v1', cancel: 'ft_opsRecertCancel_v1', get: 'ft_opsRecertGet_v1', enable: 'ft_opsRecertEnable_v1', disable: 'ft_opsRecertDisable_v1' },
     inputs: [{ name: 'key', label: 'Entitlement key whose revocation was requested' }] },
+];
+const DEPLOY_CONFIGS: readonly Cfg[] = [
+  { id: 'ft-od', title: 'Administrators: deploy ONE item from another site\'s signed snapshot to THIS site (guided, off by default; changes your Jira configuration)', verb: 'DEPLOY', action: 'TARGET_CHANGE', unavailable: 'Cross-environment deployment is not available in this installation.', findLabel: '1. Show what this journey supports and does NOT support (reads stored records, changes nothing)', mapping: true,
+    keys: { collect: 'ft_opsDeployCollect_v1', propose: 'ft_opsDeployPropose_v1', approve: 'ft_opsDeployApprove_v1', execute: 'ft_opsDeployExecute_v1', verify: 'ft_opsDeployVerify_v1', monitor: 'ft_opsDeployMonitor_v1', cancel: 'ft_opsDeployCancel_v1', get: 'ft_opsDeployGet_v1', enable: 'ft_opsDeployEnable_v1', disable: 'ft_opsDeployDisable_v1' },
+    inputs: [{ name: 'snapshotId', label: 'Signed snapshot id of the SOURCE site' }, { name: 'snapshotDigest', label: 'Snapshot digest (64 hex characters)' }, { name: 'component', label: 'Object kind: C5_PERMISSION (one grant) or C6_ROLE_ACTOR (one group actor)' }, { name: 'source', label: 'SOURCE object as recorded, as JSON' }, { name: 'target', label: 'TARGET object as it must exist on this site, as JSON (mapped explicitly; never matched by name)' }] },
 ];
 const reason = (r: any, fallback: string): string => { const c = String((r && (r.code || r.message)) || ''); const x = Array.isArray(r?.reasons) && r.reasons.length ? ` ${String(r.reasons[0]).slice(0, 60)}` : ''; return c ? `${fallback} (${c.slice(0, 60)}${x})` : fallback; };
 
@@ -66,17 +73,29 @@ function wireOne(cfg: Cfg, invoke: OpsRestoreInvoke, doc: Document, host: HTMLEl
       const h = hold('finding'); if (!h) return; h.textContent = ''; const n = Array.isArray(r.data.eligible) ? r.data.eligible.length : Array.isArray(r.data.rows) ? r.data.rows.length : 0;
       h.appendChild(mk('p', `${String(n)} item(s) found. This is identification only: nothing has been changed.`, { 'data-ft-identification': '1' }));
       const lim = mk('div', undefined, { 'data-ft-limits': '1', style: 'border:1px solid var(--ft-danger);padding:6px 10px;margin:6px 0;' }); lim.appendChild(mk('strong', 'What this finding does NOT cover')); list(lim, (r.data.limitations ?? []).map(String)); h.appendChild(lim);
+      if (r.data.copy) { for (const t of Object.values(r.data.copy)) h.appendChild(mk('p', String(t), { 'data-ft-notice': '1' })); }
+      if (Array.isArray(r.data.unsupported)) { const un = mk('div', undefined, { 'data-ft-unsupported': '1', style: 'border:1px solid var(--ft-danger);padding:6px 10px;margin:6px 0;' }); un.appendChild(mk('strong', 'NOT supported (refused, never attempted)')); list(un, r.data.unsupported.map((u: any) => String(u.text))); h.appendChild(un); }
       for (const e of r.data.eligible ?? []) h.appendChild(mk('p', `${String(e.recId)}: ${String(e.operation ?? '')} ${String(e.ref ?? '')}`, { 'data-ft-candidate': String(e.recId) }));
       for (const e of r.data.rows ?? []) h.appendChild(mk('p', `${String(e.key)}: ${String(e.state)}`, { 'data-ft-candidate': String(e.key) }));
       say('Finding shown with what it does not cover. Nothing has been changed.');
     }), finding);
     const fields = cfg.inputs.map((i) => field(i.label, `in-${i.name}`)); for (const f of fields) body.appendChild(f.w);
+    const mapOf = (): Record<string, unknown> | null => { const m: Record<string, unknown> = {}; for (const n of ['component', 'source', 'target']) { const v = val(`in-${n}`); if (v === '') continue; if (n === 'component') m.component = v; else { try { m[n] = JSON.parse(v); } catch (e) { void e; return null; } } } return m; };
+    if (cfg.mapping) body.appendChild(btn('1b. Preview the mapping and read the TARGET now (reads Jira, changes nothing)', 'preview', async () => {
+      const m = mapOf(); if (!m) { say('The source or target object is not valid JSON. Nothing was sent.'); return; }
+      const r = await invoke(K.collect, { mapping: m }); if (!r?.ok || !r.data?.preview) { say(reason(r, 'The mapping was refused. Nothing was assumed.')); return; }
+      const h = hold('finding'); if (!h) return; const pv = r.data.preview;
+      h.appendChild(mk('p', `Mapping: source ${JSON.stringify(pv.sourceObject)} -> target ${String(pv.targetRef)}. Target state now: ${String(pv.targetState?.status)}${pv.targetState?.reason ? ` (${String(pv.targetState.reason).slice(0, 60)})` : ''}. ${String(pv.meaning)}`, { 'data-ft-target-state': String(pv.targetState?.status) }));
+      say('Mapping previewed against the target. Nothing has been changed.');
+    }));
     const ack = mk('input', undefined, { type: 'checkbox', id: `${p}-ack` }); const ackL = mk('label', ' I have read the effects above, including every one marked UNKNOWN.', { for: `${p}-ack` });
     const cid = field('Change id (a second administrator pastes it)', 'cid'); const rid = field('Recommendation id', 'rid'); const typed = field(`Type the confirmation shown in the plan: ${cfg.verb} <item reference>`, 'typed'); const host2 = mk('div', undefined, { id: `${p}-change-host` }); const proof = mk('div', undefined, { id: `${p}-proof` });
     body.append(ack, ackL, btn('2. Propose (reads Jira, changes nothing)', 'propose', async () => {
       if (!(ack as HTMLInputElement).checked) { say('Tick the acknowledgement of the effects first.'); return; }
       const payload: Record<string, unknown> = { acknowledgeEffects: st.effectsHash };
-      for (const i of cfg.inputs) { const v = val(`in-${i.name}`); if (v === '') continue; if (i.name === 'item') { try { payload.item = JSON.parse(v); } catch (e) { void e; say('The explicit item is not valid JSON. Nothing was sent.'); return; } } else payload[i.name] = v; }
+      const map: Record<string, unknown> = {};
+      for (const i of cfg.inputs) { const v = val(`in-${i.name}`); if (v === '') continue; if (cfg.mapping && (i.name === 'component' || i.name === 'source' || i.name === 'target')) { if (i.name === 'component') { map.component = v; continue; } try { map[i.name] = JSON.parse(v); } catch (e) { void e; say(`The ${i.name} object is not valid JSON. Nothing was sent.`); return; } continue; } if (i.name === 'item') { try { payload.item = JSON.parse(v); } catch (e) { void e; say('The explicit item is not valid JSON. Nothing was sent.'); return; } } else payload[i.name] = v; }
+      if (cfg.mapping) payload.mapping = map;
       const r = await invoke(K.propose, payload); if (!r?.ok || !r.data?.view) { say(reason(r, 'The plan was refused. Nothing was changed.')); return; }
       setVal('cid', r.data.view.changeId); setVal('rid', r.data.recommendation.recId); renderView(r.data.view, r.data.recommendation); say('Plan created. Nothing has been changed in Jira. A different administrator must approve it.');
     }), cid.w, rid.w,
@@ -106,5 +125,11 @@ function wireOne(cfg: Cfg, invoke: OpsRestoreInvoke, doc: Document, host: HTMLEl
 /** Adds the three closed sections; returns them in order (restore, access, recertification), or an empty list without a host. */
 export function wireOpsRestoreJourneys(invoke: OpsRestoreInvoke, doc: Document = document, host: HTMLElement | null = doc.body): HTMLElement[] {
   if (!host) return [];
-  return CONFIGS.map((c) => wireOne(c, invoke, doc, host));
+  return RESTORE_CONFIGS.map((c) => wireOne(c, invoke, doc, host));
+}
+
+/** Adds the one closed cross-environment deployment section (R77 OPS-DEPLOY); same rules as the others: nothing is requested until it is opened, nothing is kept in the browser. */
+export function wireOpsDeployJourney(invoke: OpsRestoreInvoke, doc: Document = document, host: HTMLElement | null = doc.body): HTMLElement[] {
+  if (!host) return [];
+  return DEPLOY_CONFIGS.map((c) => wireOne(c, invoke, doc, host));
 }
