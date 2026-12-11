@@ -14,7 +14,7 @@ const APPID = 'ari:cloud:ecosystem::app/aaaaaaaa-1111-2222-3333-444444444444'; c
 const WIRED = Object.keys(registry.variants).filter((v) => registry.variants[v].overlay);
 const buildOf = (variant: string, over: Record<string, unknown> = {}) => ({ variant, outputAppId: APPID, environment: 'staging', nonProduction: true, deployed: false, signed: false, buildId: 'b'.repeat(32), sourceSha: 'c'.repeat(40), wires: [], ...over });
 const penv = { FORGE_API_TOKEN: SENTINEL, FORGE_EMAIL: 'owner@example.invalid' };
-const mkPorts = (answer: (argv: string[]) => { status: number; stdout: string } = (a) => ({ status: 0, stdout: `ok ${APPID.split('/')[1]} ENTERPRISE_ALERT_EGRESS ENTERPRISE_WRITE_RESTORE_FIELD ENTERPRISE_WRITE_TRASH_FIELD ENTERPRISE_WRITE_CONFIG_RESTORE ENTERPRISE_WRITE_ACCESS_REMOVAL ${a.join(' ')}`.replace(/--since|logs/g, '') })) => {
+const mkPorts = (answer: (argv: string[]) => { status: number; stdout: string } = (a) => ({ status: 0, stdout: `ok ${APPID.split('/')[1]} ENTERPRISE_ALERT_EGRESS ENTERPRISE_WRITE_RESTORE_FIELD ENTERPRISE_WRITE_TRASH_FIELD ENTERPRISE_WRITE_CONFIG_RESTORE ENTERPRISE_WRITE_ACCESS_REMOVAL ENTERPRISE_WRITE_TARGET_CHANGE ${a.join(' ')}`.replace(/--since|logs/g, '') })) => {
   const calls: { kind: string; arg: unknown }[] = [];
   return { calls, exec: async (argv: string[], childEnv: Record<string, string>) => { calls.push({ kind: 'exec', arg: { argv, childEnv } }); return answer(argv); }, http: async (m: string, url: string) => { calls.push({ kind: 'http', arg: { m, url } }); return { status: 200, text: '{"deploymentType":"Cloud"}' }; } };
 };

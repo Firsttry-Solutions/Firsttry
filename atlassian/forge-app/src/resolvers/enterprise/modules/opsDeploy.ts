@@ -47,7 +47,7 @@ const driver: JourneyDriver<TargetChangeWritePort> = {
     const rec = { proposal: { kind: 'TARGET_DEPLOY', subject: { id: 'x' }, change: m.change } } as never; const io = itemOfDeployRecommendation(rec); if (!itemOk(io)) return { out: bad(call, 'REQUEST_INVALID', [io.code]) };
     const ts = await readTargetState(w.port(), io.readItem ?? io.engineItem);
     return { data: { ...base, preview: { sourceObject: flat(p.mapping)?.source ?? null, targetObject: flat(p.mapping)?.target ?? null, targetRef: io.ref, targetState: ts,
-      meaning: ts.status === 'ABSENT' ? 'The target object was read and is not there yet: this item can be proposed.' : ts.status === 'PRESENT' ? 'The target already shows this object: there is nothing to deploy.' : ts.status === 'CONTAINER_MISSING' ? 'The target scheme or role named by the mapping was not found on the target: nothing can be added to it.' : 'The target could not be read completely. The state is UNKNOWN and nothing is assumed.' } } };
+      meaning: ts.status === 'ABSENT' ? 'The target object was read and is not there yet: this item can be proposed.' : ts.status === 'PRESENT' ? 'The target already shows this object: there is nothing to deploy.' : ts.status === 'CONTAINER_MISSING' ? 'The target scheme or role named by the mapping was not found on the target: nothing can be added to it.' : 'The target could not be fully read. The state is UNKNOWN and nothing is assumed.' } } };
   },
   async prepare(p, ctx, w, call) {
     const snapshotId = str(p.snapshotId), snapshotDigest = str(p.snapshotDigest); if (snapshotId === '' || !HEX64.test(snapshotDigest)) return { out: bad(call, 'REQUEST_INVALID', ['SNAPSHOT_REFERENCE_REQUIRED']) };
@@ -55,7 +55,7 @@ const driver: JourneyDriver<TargetChangeWritePort> = {
     const m = changeOfMapping(p.mapping); if ('code' in m) return { out: bad(call, 'REQUEST_INVALID', [m.code]) };
     const io = itemOfDeployRecommendation({ proposal: { kind: 'TARGET_DEPLOY', subject: { id: 'x' }, change: m.change } } as never); if (!itemOk(io)) return { out: bad(call, 'REQUEST_INVALID', [io.code]) };
     const ts = await readTargetState(w.port(), io.readItem ?? io.engineItem);   // complete-or-UNKNOWN, before anything is planned
-    if (ts.status === 'UNKNOWN') return { out: bad(call, 'TARGET_STATE_UNKNOWN', [String(ts.reason ?? 'READ_INCOMPLETE').slice(0, 60)], { note: 'The target could not be read completely; nothing was planned and nothing was assumed.' }) };
+    if (ts.status === 'UNKNOWN') return { out: bad(call, 'TARGET_STATE_UNKNOWN', [String(ts.reason ?? 'READ_INCOMPLETE').slice(0, 60)], { note: 'The target could not be fully read; nothing was planned and nothing was assumed.' }) };
     if (ts.status === 'CONTAINER_MISSING') return { out: bad(call, 'TARGET_OBJECT_MISSING', [], { note: 'The target scheme or role was not found; it is not created by this journey.' }) };
     if (ts.status === 'PRESENT') return { out: bad(call, 'TARGET_ALREADY_PRESENT', [], { note: 'The target already shows this object; there is nothing to deploy.' }) };
     const built = buildRecommendation({ kind: 'TARGET_DEPLOY', intent: 'DEPLOY_TO_TARGET', subject: { section: 'deployMapping', id: `dm_${sha256Hex(canonicalJson(m.change)).slice(0, 20)}`, name: null },
