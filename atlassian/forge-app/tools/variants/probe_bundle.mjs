@@ -3,7 +3,7 @@
 // with esbuild (resolving @forge/* and every relative import, including `../../variants/...` overlay imports) and type-checks the staged tree with tsc --noEmit.
 //   node tools/variants/probe_bundle.mjs --stage <dir containing app/> [--out-json file]
 // The stage must live under this app directory (e.g. .variant-probe/<variant>/) so node_modules resolves upward. Exit 0 only with 0 bundle errors and 0 type errors.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
