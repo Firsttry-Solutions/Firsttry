@@ -1,5 +1,6 @@
 /** Server-built display models of the deep effective-access views (R77 EFFCOV-DEEPER). Render-only data for the generic review panel; every row has a state word; nothing here says "no access". Pure. */
 import type { ReviewDisplay, ReviewRow, RowState } from '../inventory/display';
+import { GROUP_LIMITATIONS } from './groupMembers';
 import { DEEP_NOT_EVALUATED, PERSON_LIMITATIONS, SECURITY_LIMITATIONS } from './personAccess';
 
 const row = (state: RowState, label: string, detail: string): ReviewRow => ({ state, label, detail });
@@ -41,4 +42,28 @@ export function issueSecurityDisplay(r: any): ReviewDisplay {
     sections: [{ heading: 'Summary', rows: [row('OBSERVED', `Stored collection ${String(r.evidence.runId).slice(0, 12)}`, `Collected ${r.evidence.collectedAtUtc}.`), row(s.withLevels > 0 ? 'ATTENTION' : 'UNKNOWN', `${s.withLevels} project(s) with visible security levels`, `${s.noneVisible} with none visible; ${s.notRead} not read.${r.retryAfterSeconds ? ` Retry after about ${r.retryAfterSeconds} seconds.` : ''}`)] },
       { heading: `Projects (${r.outcomes.length})`, rows: r.outcomes.map((o: any) => row(st(o), `${o.projectKey}: ${String(o.state).toLowerCase().replace(/_/g, ' ')}`, detail(o))) },
       { heading: 'Limits', rows: SECURITY_LIMITATIONS.map((t) => row('UNKNOWN', 'Limit', t)) }] };
+}
+
+const MEMBERS_REASON: Readonly<Record<string, string>> = {
+  MEMBERS_NOT_PERMITTED: 'FirstTry could not read the members of this group with your permissions. Nothing is known about who is in it.',
+  MEMBERS_GROUP_NOT_FOUND: 'No such group was found. Check the group name; nothing is known.',
+  MEMBERS_RATE_LIMITED: 'The platform asked FirstTry to slow down. Try again later; nothing was read.',
+  MEMBERS_UNREADABLE: 'The members of this group could not be read. Nothing is known about who is in it.',
+};
+export function groupMembersDisplay(r: any): ReviewDisplay {
+  const id = 'groupmembers', title = 'Who is in a group and what it can reach';
+  if (r.status === 'NOT_AVAILABLE') return NA(id, title, r.reason, 'Run a full collection with the permission datasets first.');
+  if (typeof r.status === 'string' && r.status.startsWith('MEMBERS_')) return NA(id, title, String(r.reason), `${MEMBERS_REASON[r.status] ?? MEMBERS_REASON.MEMBERS_UNREADABLE}${r.retryAfterSeconds ? ` Retry after about ${r.retryAfterSeconds} seconds.` : ''}`);
+  const partial = r.status === 'PARTIAL';
+  const head = [
+    row(partial ? 'PARTIAL' : 'OBSERVED', `${r.membersRead} member(s) read${r.membersTotal !== null ? ` of ${r.membersTotal}` : ''}`, partial ? `PARTIAL: ${r.stoppedBy === 'MEMBERS_RATE_LIMITED' ? 'the platform asked FirstTry to slow down' : r.stoppedBy === 'MEMBERS_OUT_OF_TIME' ? 'the time budget ended' : 'the page limit was reached'}; more members may exist. Do not read this list as everyone.` : `All pages were read. ${r.activeRead} active. Members are not stored.`),
+    row('OBSERVED', `Stored collection ${String(r.evidence.runId).slice(0, 12)}`, `Collected ${r.evidence.collectedAtUtc}. Projects not evaluated in it: ${r.evidence.projectsNotEvaluated}.`),
+  ];
+  const grants = (r.grants.rows as any[]).map((x) => row('OBSERVED', `${x.projectKey}: ${x.permission === 'BROWSE_PROJECTS' ? 'Browse' : 'Administer'}`, x.path));
+  const members = (r.members as any[]).map((m) => row(m.active ? 'OBSERVED' : 'UNKNOWN', `Member ${m.ref}`, `${m.kind}${m.active ? '' : ', inactive'}`));
+  return { id, title, statement: `${r.grants.total} stored grant path(s) name this group. Not a certification of who can do what.`,
+    sections: [{ heading: 'Coverage', rows: head },
+      { heading: `Grant paths of this group (${r.grants.rows.length} of ${r.grants.total})`, rows: grants.length ? grants : [row('UNKNOWN', 'No grant found', 'No stored grant path names this group. This is not "no access".')] },
+      { heading: `Members (${members.length} of ${r.membersRead} read)`, rows: members.length ? members : [row('UNKNOWN', 'No members listed', 'The platform listed no members; this is not a statement about access.')] },
+      { heading: 'Limits', rows: [...GROUP_LIMITATIONS.map((t) => row('UNKNOWN', 'Limit', t)), ...DEEP_NOT_EVALUATED.map((x) => row('UNKNOWN', x.layer, x.reason))] }] };
 }

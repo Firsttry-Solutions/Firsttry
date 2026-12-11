@@ -382,6 +382,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/access/display.ts`
 
+### src/domain/enterprise/access/groupMembers.ts {#groupmembers-ts}
+
+**Path**: `src/domain/enterprise/access/groupMembers.ts`
+
 ### src/domain/enterprise/access/personAccess.ts {#personaccess-ts}
 
 **Path**: `src/domain/enterprise/access/personAccess.ts`
@@ -805,10 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/drift/comparableSubset.ts {#comparablesubset-ts}
 
 **Path**: `src/domain/enterprise/drift/comparableSubset.ts`
-
-### src/domain/enterprise/drift/driftEngine.ts {#driftengine-ts}
-
-**Path**: `src/domain/enterprise/drift/driftEngine.ts`
 
 
 ## Test Files

@@ -6,9 +6,10 @@
  * The account identifier is validated, used for one read and never stored, logged or returned (only a short hash reference).
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
-import { personAccess, issueSecurityOverview, type DeepReadPort } from '../../../infra/enterprise/deepAccessService';
+import { personAccess, issueSecurityOverview, groupMembers, type DeepReadPort } from '../../../infra/enterprise/deepAccessService';
 import { ACCOUNT_ID, MAX_SECURITY_PROJECTS } from '../../../domain/enterprise/access/personAccess';
-import { personAccessDisplay, issueSecurityDisplay } from '../../../domain/enterprise/access/deepAccessDisplay';
+import { GROUP_NAME } from '../../../domain/enterprise/access/groupMembers';
+import { personAccessDisplay, issueSecurityDisplay, groupMembersDisplay } from '../../../domain/enterprise/access/deepAccessDisplay';
 import { sha256Hex } from '../../../domain/enterprise/canonical';
 
 type Json = Record<string, unknown>;
@@ -42,10 +43,18 @@ export function createAccessDeepeningModule(deps: DeepAccessDeps): EnterpriseRes
     emit('ISSUE_SECURITY_READ', 'projects', r.status);
     return ok(call, { ...r, display: issueSecurityDisplay(r) });
   };
+  const group: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    if (!only(p, ['groupName'])) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+    if (typeof p.groupName !== 'string' || !GROUP_NAME.test(p.groupName)) return bad(call, 'REQUEST_INVALID', ['GROUP_NAME_INVALID']);
+    const r = await groupMembers(call.deps.kv, deps.readPort(), p.groupName, () => call.deps.clock.nowMs());
+    emit('GROUP_MEMBERS_READ', sha256Hex(`ft.group-ref@1\n${p.groupName}`).slice(0, 10), r.status);
+    return ok(call, { ...r, display: groupMembersDisplay(r) });
+  };
   return {
     name: 'access-deepening',
-    resolvers: { ft_getPersonAccess_v1: person, ft_getIssueSecurityOverview_v1: security },
-    classification: { ft_getPersonAccess_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' }, ft_getIssueSecurityOverview_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' } },
+    resolvers: { ft_getPersonAccess_v1: person, ft_getIssueSecurityOverview_v1: security, ft_getGroupMembers_v1: group },
+    classification: { ft_getPersonAccess_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' }, ft_getIssueSecurityOverview_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' }, ft_getGroupMembers_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' } },
   };
 }
 /** Production module: the Forge adapter is loaded lazily (only an authorised administrator-context call reaches it; a dynamic import, never evaluated at module load). */
