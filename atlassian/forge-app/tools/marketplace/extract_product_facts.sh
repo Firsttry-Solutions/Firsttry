@@ -4,7 +4,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+# FT_FACTS_ROOT is a test seam: scan a fixture app root instead of this app.
+REPO_ROOT="${FT_FACTS_ROOT:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
 
 # Evidence directory
 E="${1:-/tmp/ft_marketplace_gap_closure_latest}"
@@ -44,7 +45,8 @@ if [[ -f "$MANIFEST_PATH" ]]; then
   if grep -q 'webtrigger:' "$MANIFEST_PATH"; then
     HAS_WEBTRIGGER=true
   fi
-  if grep -q 'scheduled:' "$MANIFEST_PATH" || grep -q 'trigger:' "$MANIFEST_PATH"; then
+  # scheduledTrigger: is the Forge module key; the lowercase patterns are kept for older manifests.
+  if grep -q 'scheduled:' "$MANIFEST_PATH" || grep -q 'trigger:' "$MANIFEST_PATH" || grep -Eq '^[[:space:]]*scheduledTrigger[[:space:]]*:' "$MANIFEST_PATH"; then
     HAS_SCHEDULED=true
   fi
 fi
@@ -75,6 +77,37 @@ if [[ -d "src" ]]; then
   )
 fi
 
+# Complementary scan: multiline calls, non-literal destinations, wrappers,
+# network-module imports. Absolute URLs found here (including multiline calls) are
+# egress and join the list above. Everything else is reported for review and is
+# NOT proof of safety or of absence of egress: the manifest permission is the
+# primary control.
+EGRESS_SCANNER_STATUS="unavailable"
+UNVERIFIED_CALLS=()
+REVIEWED_CALLS=()
+NETWORK_REFS=()
+if command -v node &>/dev/null && [[ -d "src" ]]; then
+  if SCAN_TSV=$(node "${SCRIPT_DIR}/scan_egress_calls.mjs" "$REPO_ROOT" --allowlist "${SCRIPT_DIR}/egress_review_allowlist.txt" --tsv 2>/dev/null); then
+    EGRESS_SCANNER_STATUS="ok"
+    while IFS=$'\t' read -r kind detail extra; do
+      case "$kind" in
+        ABS) EXTERNAL_REFS+=("$detail"); [[ -n "${extra:-}" ]] && EXTERNAL_URLS+=("$extra") ;;
+        UNV) UNVERIFIED_CALLS+=("$detail") ;;
+        REV) REVIEWED_CALLS+=("$detail") ;;
+        REF) NETWORK_REFS+=("$detail") ;;
+      esac
+    done <<< "$SCAN_TSV"
+  fi
+elif [[ ! -d "src" ]]; then
+  EGRESS_SCANNER_STATUS="ok"
+fi
+
+# Manifest-level control: any external or remote access declaration.
+MANIFEST_DECLARES_EXTERNAL=false
+if [[ -f "$MANIFEST_PATH" ]] && grep -Eq '^[[:space:]]*(external|remotes)[[:space:]]*:' "$MANIFEST_PATH"; then
+  MANIFEST_DECLARES_EXTERNAL=true
+fi
+
 # Deduplicate URLs
 if [[ ${#EXTERNAL_URLS[@]} -gt 0 ]]; then
   UNIQUE_URLS=($(printf '%s\n' "${EXTERNAL_URLS[@]}" | sort -u 2>/dev/null || true))
@@ -83,6 +116,8 @@ else
 fi
 
 echo "  External URL references: ${#UNIQUE_URLS[@]}"
+echo "  Egress scanner: $EGRESS_SCANNER_STATUS; unverified destinations: ${#UNVERIFIED_CALLS[@]}; reviewed: ${#REVIEWED_CALLS[@]}; network primitive references: ${#NETWORK_REFS[@]}"
+echo "  Manifest declares external/remote access: $MANIFEST_DECLARES_EXTERNAL"
 
 # 4. Storage usage inventory
 echo "  Scanning for storage API usage..."
@@ -130,6 +165,23 @@ fi
   echo "  ],"
   
   echo "  \"external_url_count\": ${#UNIQUE_URLS[@]},"
+  echo "  \"egress_scanner\": \"$EGRESS_SCANNER_STATUS\","
+  echo "  \"manifest_declares_external_access\": $MANIFEST_DECLARES_EXTERNAL,"
+  echo "  \"unverified_destination_count\": ${#UNVERIFIED_CALLS[@]},"
+  echo "  \"unverified_destinations\": ["
+  for i in "${!UNVERIFIED_CALLS[@]}"; do
+    echo -n "    \"${UNVERIFIED_CALLS[$i]//\"/}\""
+    [[ $i -lt $((${#UNVERIFIED_CALLS[@]} - 1)) ]] && echo "," || echo ""
+  done
+  echo "  ],"
+  echo "  \"reviewed_destination_count\": ${#REVIEWED_CALLS[@]},"
+  echo "  \"network_primitive_reference_count\": ${#NETWORK_REFS[@]},"
+  echo "  \"network_primitive_references\": ["
+  for i in "${!NETWORK_REFS[@]}"; do
+    echo -n "    \"${NETWORK_REFS[$i]//\"/}\""
+    [[ $i -lt $((${#NETWORK_REFS[@]} - 1)) ]] && echo "," || echo ""
+  done
+  echo "  ],"
   echo "  \"storage_usage_count\": ${#STORAGE_REFS[@]},"
   echo "  \"has_audit_hooks\": $HAS_AUDIT_HOOKS"
   echo "}"
