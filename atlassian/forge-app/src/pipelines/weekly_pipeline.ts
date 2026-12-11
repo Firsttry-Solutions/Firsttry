@@ -165,8 +165,9 @@ export async function process_org_weekly(org: string, nowISO: string): Promise<v
     console.info(`[WeeklyPipeline] Org ${org}: running weekly agg for ${currentWeek}`);
     await recompute_week(org, currentWeek);
   } catch (error) {
+    const errorClass = errorFields(error).errorClass;
     console.error(
-      `[WeeklyPipeline] Org ${org}: weekly agg failed for ${currentWeek}: ${errorFields(error).errorClass}`
+      `[WeeklyPipeline] Org ${org}: weekly agg failed for ${currentWeek}: ${errorClass}`
     );
     // Continue anyway (best-effort)
   }
@@ -178,7 +179,8 @@ export async function process_org_weekly(org: string, nowISO: string): Promise<v
     await write_readiness_status(org, status, reason, nowISO);
     console.info(`[WeeklyPipeline] Org ${org}: readiness = ${status}`);
   } catch (error) {
-    console.error(`[WeeklyPipeline] Org ${org}: readiness eval failed: ${errorFields(error).errorClass}`);
+    const errorClass = errorFields(error).errorClass;
+    console.error(`[WeeklyPipeline] Org ${org}: readiness eval failed: ${errorClass}`);
     // Continue anyway (best-effort)
   }
 

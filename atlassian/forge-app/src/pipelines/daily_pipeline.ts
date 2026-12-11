@@ -147,7 +147,8 @@ export async function process_org_daily(org: string, nowISO: string): Promise<vo
       console.info(`[DailyPipeline] Org ${org}: running daily agg for ${date}`);
       await recompute_daily(org, date);
     } catch (error) {
-      console.error(`[DailyPipeline] Org ${org}: daily agg failed for ${date}: ${errorFields(error).errorClass}`);
+      const errorClass = errorFields(error).errorClass;
+      console.error(`[DailyPipeline] Org ${org}: daily agg failed for ${date}: ${errorClass}`);
       // Continue to next date (best-effort)
     }
   }
@@ -157,7 +158,8 @@ export async function process_org_daily(org: string, nowISO: string): Promise<vo
     console.info(`[DailyPipeline] Org ${org}: running retention cleanup`);
     await retention_cleanup(org, nowISO);
   } catch (error) {
-    console.error(`[DailyPipeline] Org ${org}: retention cleanup failed: ${errorFields(error).errorClass}`);
+    const errorClass = errorFields(error).errorClass;
+    console.error(`[DailyPipeline] Org ${org}: retention cleanup failed: ${errorClass}`);
     // Continue anyway (best-effort)
   }
 

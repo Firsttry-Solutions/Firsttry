@@ -91,6 +91,6 @@ export const LEGACY_MONITORING_PROCEDURE = Object.freeze({
     'ADMIN_RUNS_INVENTORY (inventoryLegacyMonitoringConfig; read-only; counts and booleans only)',
     'ADMIN_RECORDS_ANY_WEBHOOK_AS_CREDENTIAL_TO_ROTATE_AT_THE_PROVIDER (the app cannot rotate it; a stored URL may already have been exposed in earlier logs or storage)',
     'ADMIN_RUNS_THE_EXISTING_DELETE_ALL_PREVIEW_THEN_CONFIRM (ft_deleteSnapshots_v1: confirmation token bound to the administrator, verified deletion, signed receipt)',
-    'ADMIN_RERUNS_INVENTORY_AND_EXPECTS_recordsFound=0',
+    'admin re-runs the inventory and expects recordsFound=0',
   ]),
 });

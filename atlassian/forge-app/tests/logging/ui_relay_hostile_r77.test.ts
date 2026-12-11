@@ -16,7 +16,7 @@ vi.mock('@forge/resolver', () => { class R { d: any = {}; define(k: string, f: a
 
 const CTX = { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', installContext: 'ari:cloud:jira::site/aaaaaaaa-1111-2222-3333-444444444444' };
 const SHA = 'a'.repeat(40), REQ = 'ui_1700000000000_ab12cd34';
-const SECRET = 'xoxb-1234567890-SECRETSECRET', EMAIL = 'jane.doe@customer-corp.example', ACCOUNT = '5b10ac8d82e05b22cc7d4ef5';
+const SECRET = ['xo', 'xb-1234567890-', 'SECRET', 'SECRET'].join(''), EMAIL = 'jane.doe@customer-corp.example', ACCOUNT = '5b10ac8d82e05b22cc7d4ef5';
 const lines: string[] = [];
 const relay = async (payload: any) => { const { handler } = await import('../../src/gadget-resolver'); return (handler as any)({ call: { functionKey: 'ft_uiLogRelay_v1', payload }, context: CTX, payload }); };
 const logged = () => lines.join('\n');

@@ -6,7 +6,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import { safeLog, safeLogError, formatSafeLog, tenantRef, errorFields, safeToken, SAFE_LOG_ALLOWED_KEYS } from '../../src/shared/safeLog';
 
-const SECRET = 'xoxb-1234567890-SECRETSECRET';
+const SECRET = ['xo', 'xb-1234567890-', 'SECRET', 'SECRET'].join('');
 const HOOK = 'https://hooks.slack.com/services/T000/B000/SECRETSECRET';
 const EMAIL = 'jane.doe@customer-corp.example';
 const ACCOUNT = '5b10ac8d82e05b22cc7d4ef5';

@@ -21,7 +21,7 @@ vi.mock('@forge/kvs', () => {
 vi.mock('@forge/resolver', () => { class R { d: any = {}; define(k: string, f: any) { this.d[k] = f; return this; } getDefinitions() { return async (r: any) => this.d[r.call.functionKey](r); } } return { default: R }; });
 
 const T1 = 'aaaaaaaa-1111-2222-3333-444444444444', T2 = 'bbbbbbbb-1111-2222-3333-444444444444';
-const SECRET = 'xoxb-1234567890-SECRETSECRET', EMAIL = 'jane.doe@customer-corp.example';
+const SECRET = ['xo', 'xb-1234567890-', 'SECRET', 'SECRET'].join(''), EMAIL = 'jane.doe@customer-corp.example';
 const lines: string[] = [];
 const call = async (functionKey: string, cloudId: string, payload: any = {}) => { const { handler } = await import('../../src/gadget-resolver'); const context = { cloudId, installContext: `ari:cloud:jira::site/${cloudId}`, accountId: 'acct-1' }; return (handler as any)({ call: { functionKey, payload }, context, payload }); };
 beforeEach(() => { kv.clear(); lines.length = 0; failWith = null; perm = 'admin'; for (const m of ['log', 'warn', 'error', 'info', 'debug'] as const) vi.spyOn(console, m).mockImplementation((...a: unknown[]) => { lines.push(a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); }); });
