@@ -58,7 +58,7 @@ describe('stable HTML pages are allowlisted explicitly', () => {
   });
 
   it('every pre-existing customer-facing URL is preserved: .md compatibility pages, folder stubs and html stubs', () => {
-    for (const rel of ['privacy.md', 'security.md', 'support.md', 'vulnerability-disclosure.md', 'privacy.html', 'support/support.html', 'support/index.html', 'security/index.html', 'legal/privacy-policy.html', 'legal/service-level-agreement.html', 'terms.html']) {
+    for (const rel of ['privacy.md', 'security.md', 'support.md', 'vulnerability-disclosure.md', 'privacy.html', 'support/support.html', 'support/index.html', 'security/index.html', 'privacy/index.html', 'terms/index.html', 'legal/privacy-policy.html', 'legal/service-level-agreement.html', 'terms.html']) {
       expect(manifest.publish, rel).toContain(rel);
     }
   });
@@ -80,12 +80,24 @@ describe('stable HTML pages are allowlisted explicitly', () => {
     }
   });
 
-  it('folder stubs for /security/ and /support/ redirect to the html pages', () => {
-    for (const [dir, page] of [['security', 'security.html'], ['support', 'support.html']]) {
-      const t = read(`${dir}/index.html`);
-      expect(t).toMatch(new RegExp(`http-equiv="refresh"[^>]*url=\\.\\./${page.replace('.', '\\.')}`));
-      expect(t).toContain(`href="../${page}"`);
+  it('folder stubs for /privacy/, /security/, /support/ and /terms/ redirect to the html pages', () => {
+    for (const name of ['privacy', 'security', 'support', 'terms']) {
+      const t = read(`${name}/index.html`);
+      expect(t, name).toContain(`http-equiv="refresh" content="0; url=../${name}.html"`);
+      expect(t, name).toContain(`href="../${name}.html"`);
+      expect(manifest.publish, name).toContain(`${name}/index.html`);
     }
+  });
+
+  it('every URL linked from the live Marketplace listing (privacy, security, support) resolves inside the bundle; /dpa stays absent', () => {
+    // Listing link fields: privacyPolicyUrl, publicSecurityPoliciesLink, supportTicketSystemUrl (all /<name>/), and the DPA link (/dpa/).
+    const resolves = (urlPath: string) => {
+      const rel = urlPath.replace(/^\//, '');
+      return manifest.publish.includes(rel) || manifest.publish.includes(`${rel}index.html`) || manifest.publish.includes(rel.replace(/\/$/, '') + '.html');
+    };
+    for (const u of ['/privacy/', '/security/', '/support/', '/terms/', '/privacy', '/terms', '/support/support.html', '/privacy.md', '/security.md', '/support.md', '/vulnerability-disclosure.md']) expect(resolves(u), u).toBe(true);
+    for (const u of ['/dpa/', '/dpa', '/dpa.html', '/dpa/index.html']) expect(resolves(u), u).toBe(false);
+    expect(manifest.publish.some((p: string) => /(^|\/)dpa/i.test(p))).toBe(false);
   });
 
   it('only the four named .md compatibility pages plus the existing guides are published as markdown', () => {
