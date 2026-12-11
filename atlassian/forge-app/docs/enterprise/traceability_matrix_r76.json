@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "17fbbbfde40885f5f966749542d2b86f47f1a6b0",
+  "asOfSha": "88055e8909ad5300d027f2d0f62fd61d39218a9a",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -385,7 +385,7 @@
       },
       {
         "name": "ops-recert",
-        "keyCount": 3
+        "keyCount": 4
       },
       {
         "name": "migration",
@@ -448,7 +448,7 @@
         "keyCount": 4
       }
     ],
-    "enterpriseKeyCount": 168,
+    "enterpriseKeyCount": 169,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -655,6 +655,10 @@
       "ft_privacyEraseStatus_v1",
       "ft_privacyFreeText_v1",
       "ft_queryHistory_v1",
+      "ft_recertApproveRisk_v1",
+      "ft_recertDecide_v1",
+      "ft_recertObserve_v1",
+      "ft_recertStatus_v1",
       "ft_recordApproval_v1",
       "ft_recordDecision_v1",
       "ft_remConfirmLink_v1",
@@ -685,9 +689,6 @@
     ],
     "gadgetUncalledEnterpriseKeys": [
       "ft_getCollectionJobStatus_v1",
-      "ft_recertDecide_v1",
-      "ft_recertObserve_v1",
-      "ft_recertStatus_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
@@ -714,10 +715,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 281,
+      "srcDomainFiles": 282,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 573,
+    "bundleSize": 575,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -757,15 +758,13 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 2,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
-        "PRIVILEGED_ADMIN": 2
+        "PRIVILEGED_ADMIN": 1
       },
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
-        "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 3
+        "PUMP_EQUIVALENT": 2
       }
     }
   },
