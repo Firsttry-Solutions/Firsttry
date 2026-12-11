@@ -36,7 +36,8 @@ export function createKvWriteChangeStore(kv: KvStore): WriteChangeStore<ChangeRe
     for (let i = 0; i < MAX_FORWARD_PROBES; i++) { const v = await kv.get(keyOf(best.n + 1)); if (v === undefined || v === null) return best; best = { n: best.n + 1, value: v as T }; }
     throw new Error('WRITE_STORE_CHAIN_TOO_LONG');
   }
-  const check = (changeId: string, v: unknown): ChangeRecord => { const r = v as ChangeRecord; if (!r || typeof r !== 'object' || r.changeId !== changeId || r.schema !== 'ft.writeChange.restoreField@1') throw new Error('STORED_CHANGE_CORRUPT'); return r; };
+  // every governed-write capability's plan schema is accepted (restoreField, trashField, createTask, ...): the journey plans are trashField
+  const check = (changeId: string, v: unknown): ChangeRecord => { const r = v as ChangeRecord; if (!r || typeof r !== 'object' || r.changeId !== changeId || typeof r.schema !== 'string' || !/^ft\.writeChange\.[A-Za-z]+@1$/.test(r.schema)) throw new Error('STORED_CHANGE_CORRUPT'); return r; };
   return {
     async get(_scope: string, changeId: string): Promise<StoredChange<ChangeRecord> | null> {
       const l = await latest<unknown>(writeChangePrefix(changeId), (n) => writeChangeSlotKey(changeId, n)); return l === null ? null : { record: check(changeId, l.value), version: l.n };

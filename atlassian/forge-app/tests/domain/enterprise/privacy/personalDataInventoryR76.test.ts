@@ -49,6 +49,10 @@ describe('personal-data inventory is pinned to the code', () => {
     const src = readFileSync(join(APP, 'src', 'infra', 'enterprise', 'collectionExecutor.ts'), 'utf8');
     expect(src).toContain("items.push({ accountType: typeof (u as any).accountType === 'string' ? (u as any).accountType : 'unknown', active: (u as any).active === true });");
   });
+  it('R77 ops-journey: the inventory lists the approver/proposer pseudonyms of governed plans and recommendations, their families, retention, delete-all coverage and the person-erasure residual', () => {
+    for (const s of ['15a', '15b', 'wchg', 'exl:rec', 'WRITE_CHANGE', 'EXCEPTION_LEDGER', 'ap1_', 'approvedBy', 'Person erasure does NOT scrub', 'DELETED_BY_COMPLETE_DELETION', '<= 365 d']) expect(doc, s).toContain(s);
+    expect(doc).not.toMatch(/15a[^\n]*\| D \|/);   // negative control: the rows never claim a direct identifier is stored
+  });
   it('the document states the official obligations it was built from', () => {
     for (const s of ['report:personal-data', 'report-accounts', '90', 'Cycle-Period', 'Retry-After', 'unknown', 'NO deadline']) expect(doc).toContain(s);
   });
