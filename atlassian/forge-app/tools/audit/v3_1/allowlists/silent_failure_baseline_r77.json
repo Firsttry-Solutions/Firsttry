@@ -311,12 +311,6 @@
     "catch_silent_failure": 1
    }
   },
-  "src/infra/kvlock.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
   "src/infra/retention.ts": {
    "reachable": true,
    "findings": {
