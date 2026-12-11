@@ -35,7 +35,7 @@ describe('review panel states and accessibility', () => {
   it('each row leads with a state word and symbol; the legend lists exactly the states present; names and keyboard focus are exposed', () => {
     const n = renderReview(view(rows))!; document.body.appendChild(n);
     const lead = [...n.querySelectorAll('li > strong')].map((s) => s.textContent);
-    expect(lead).toEqual(['✓ Observed: a', '◐ Partial: b', '⊘ Not permitted: c', '? Unknown: e', '– Not available: f']);
+    expect(lead).toEqual(['✓ Available: a', '◐ Partial: b', '⊘ Not permitted: c', '? Unverified: e', '– Not collected: f']);
     const dts = [...n.querySelectorAll('details[data-ft-legend] dt')].map((d) => d.textContent); expect(dts.length).toBe(5); expect(dts).toContain('⊘ Not permitted');
     expect(n.querySelector('details > summary')!.textContent).toBe('What these states mean');
     expect(n.getAttribute('aria-labelledby')).toBe(n.querySelector('h3')!.id); expect(n.getAttribute('tabindex')).toBe('-1'); n.focus(); expect(document.activeElement).toBe(n);

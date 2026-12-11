@@ -18,7 +18,7 @@ const REASONS: ReadonlyArray<readonly [string, string]> = [['EXPECTED_CHANGE', '
 const RUN_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const NOTE_MAX = 200;
-const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 8px 4px 0;';
+const BTN = 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 8px 4px 0;';
 const say = (r: any, fallback: string): string => String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.message && r.message !== r.code ? r.message : (r.reasons && r.reasons[0]) || r.code || r.reason))) || fallback).slice(0, 400);
 /** Server codes that mean "what you were looking at moved": nothing was written and the view must be refreshed. */
 const STALE_CODES: ReadonlySet<string> = new Set(['CONFLICT', 'CHANGE_SET_CHANGED', 'RUN_NOT_ELIGIBLE', 'RUN_NOT_READABLE', 'BASELINE_CHANGED', 'NOTHING_COMPARED', 'NO_BASELINE_DESIGNATED']);
@@ -41,9 +41,9 @@ export function mountChangesPanel(host: HTMLElement, invoke: ChInvoke, deps: ChD
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };
   const btn = (text: string, on: () => void): HTMLButtonElement => { const b = el('button', { type: 'button', style: BTN }, text); b.addEventListener('click', on); return b; };
 
-  const root = el('section', { id: 'ft-changes-panel', 'aria-labelledby': 'ft-ch-title', 'data-ft-changes': '1', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:8px 12px;' });
+  const root = el('section', { id: 'ft-changes-panel', 'aria-labelledby': 'ft-ch-title', 'data-ft-changes': '1', style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:8px 12px;' });
   root.appendChild(el('h3', { id: 'ft-ch-title', style: 'margin:0 0 4px 0;font-size:15px;' }, 'Changes since last review'));
-  root.appendChild(el('p', { style: 'margin:0 0 6px 0;font-size:12px;color:#42526e;' }, 'Read from the collections FirstTry has already stored. Nothing is collected here and nothing in Jira is changed. FirstTry sees that permission-relevant configuration changed between two collections, never who changed it. Group membership, nested groups and issue-level security are not read.'));
+  root.appendChild(el('p', { style: 'margin:0 0 6px 0;font-size:12px;color:var(--ft-text-muted);' }, 'Read from the collections FirstTry has already stored. Nothing is collected here and nothing in Jira is changed. FirstTry sees that permission-relevant configuration changed between two collections, never who changed it. Group membership, nested groups and issue-level security are not read.'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', style: 'margin:4px 0;font-size:12px;', 'data-ft-ch-status': '1' });
   const out = el('div', { 'data-ft-state': 'IDLE', 'aria-live': 'polite' });
   const actions = el('div', { 'data-ft-ch-actions': '1' });
@@ -117,7 +117,7 @@ export function mountChangesPanel(host: HTMLElement, invoke: ChInvoke, deps: ChD
     // baseline designation (A9 / D07)
     const cands = Array.isArray(v.candidates) ? (v.candidates as any[]).filter((c) => c && typeof c.runId === 'string' && RUN_RE.test(c.runId) && typeof c.collectedAtUtc === 'string').slice(0, 8) : [];
     const baseSeq: number = v.baseline && Number.isInteger(v.baseline.seq) ? v.baseline.seq : 0;
-    const fs = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;', 'data-ft-ch-baseline': '1' });
+    const fs = el('fieldset', { style: 'margin:6px 0;border:1px solid var(--ft-border-strong);border-radius:4px;padding:6px 10px;', 'data-ft-ch-baseline': '1' });
     fs.appendChild(el('legend', {}, 'Baseline (the collection you reviewed and accepted)'));
     if (cands.length === 0) fs.appendChild(el('p', { style: 'font-size:12px;margin:2px 0;' }, 'No collection that can be chosen as a baseline is stored yet.'));
     else {
@@ -136,7 +136,7 @@ export function mountChangesPanel(host: HTMLElement, invoke: ChInvoke, deps: ChD
     // acknowledgement (A10 / D08): only for a compared change set against a designated baseline
     const ackState = v.acknowledgement && typeof v.acknowledgement === 'object' ? v.acknowledgement : null;
     const canAck = v.status === 'COMPARED' && v.basis === 'BASELINE' && v.baseline && Number.isInteger(v.baseline.seq) && typeof v.driftHash === 'string' && HEX64.test(v.driftHash) && v.summary && v.summary.permissionRelevant >= 1 && ackState && Number.isInteger(ackState.seq);
-    const af = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;', 'data-ft-ch-ack': '1' });
+    const af = el('fieldset', { style: 'margin:6px 0;border:1px solid var(--ft-border-strong);border-radius:4px;padding:6px 10px;', 'data-ft-ch-ack': '1' });
     af.appendChild(el('legend', {}, 'Acknowledge this change set'));
     if (!canAck) af.appendChild(el('p', { style: 'font-size:12px;margin:2px 0;' }, v.status === 'COMPARED' && v.basis !== 'BASELINE' ? 'Designate a baseline first: an acknowledgement is recorded against a baseline.' : v.status === 'COMPARED' && v.summary && v.summary.permissionRelevant < 1 ? 'There is no listed change to acknowledge.' : 'Nothing can be acknowledged for this view.'));
     else if (ackState.state === 'ACKNOWLEDGED') af.appendChild(el('p', { style: 'font-size:12px;margin:2px 0;' }, 'This change set is already acknowledged. It reappears if the configuration changes again.'));

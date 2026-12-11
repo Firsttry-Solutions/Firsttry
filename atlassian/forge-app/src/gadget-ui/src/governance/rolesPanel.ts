@@ -71,7 +71,7 @@ export function mountRolesPanel(host: HTMLElement, invoke: GovInvoke, doc: Docum
     body.replaceChildren(wrap);
   }
   function form(kind: 'grant' | 'revoke', slots: string[], maxDays: number): HTMLElement {
-    const f = el(doc, 'form', { 'aria-label': kind === 'grant' ? 'Grant a role' : 'Revoke a role', 'data-ft-roles-form': kind, style: 'margin:10px 0;border-top:1px solid #c1c7d0;padding-top:8px;' });
+    const f = el(doc, 'form', { 'aria-label': kind === 'grant' ? 'Grant a role' : 'Revoke a role', 'data-ft-roles-form': kind, style: 'margin:10px 0;border-top:1px solid var(--ft-border-strong);padding-top:8px;' });
     f.appendChild(el(doc, 'h4', { style: 'margin:0 0 4px 0;font-size:14px;' }, kind === 'grant' ? 'Grant a role' : 'Revoke a role'));
     const account = el(doc, 'input', { type: 'text', autocomplete: 'off', maxlength: '128', name: 'accountId' }); field(doc, f, `ft-roles-${kind}-account`, 'Jira account id of the person', account, 'Find it in the person\'s Jira profile URL. A name or email address is not accepted.');
     const slot = el(doc, 'select', { name: 'slot' }); for (const s of slots) slot.appendChild(el(doc, 'option', { value: s }, s)); field(doc, f, `ft-roles-${kind}-slot`, 'Role', slot);

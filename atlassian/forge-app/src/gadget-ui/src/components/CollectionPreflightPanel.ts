@@ -29,7 +29,7 @@ const isView = (v: unknown): v is PreflightView => !!v && typeof v === 'object' 
 /** Returns null for a malformed view: nothing is rendered rather than something invented. */
 export function renderCollectionPreflight(v: unknown, h: PreflightHandlers = {}): HTMLElement | null {
   if (!isView(v)) return null;
-  const root = el('section', { 'aria-labelledby': 'ft-pf-title', style: 'margin:12px 0;border:2px solid #8993a4;border-left-width:6px;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { 'aria-labelledby': 'ft-pf-title', style: 'margin:12px 0;border:2px solid var(--ft-border-strong);border-left-width:6px;border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-pf-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Before the first collection'));
   const live = el('div', { role: 'status', 'aria-live': 'polite' });
   live.appendChild(el('p', { style: 'margin:0 0 6px 0;' }, v.canStart ? 'Nothing blocks starting a collection.' : 'Something blocks starting a collection. See the items marked Action required.'));
@@ -66,8 +66,8 @@ export function renderCollectionPreflight(v: unknown, h: PreflightHandlers = {})
     } else d.appendChild(el('p', { style: 'font-size:12px;' }, 'What the last collection could read could not be shown.'));
     root.appendChild(d);
   }
-  root.appendChild(el('p', { style: 'margin:0 0 6px 0;font-size:12px;color:#42526e;' }, v.statement));
-  if (h.onRefresh) { const b = el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;' }, 'Re-check'); b.addEventListener('click', () => h.onRefresh!()); root.appendChild(b); }
+  root.appendChild(el('p', { style: 'margin:0 0 6px 0;font-size:12px;color:var(--ft-text-muted);' }, v.statement));
+  if (h.onRefresh) { const b = el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;' }, 'Re-check'); b.addEventListener('click', () => h.onRefresh!()); root.appendChild(b); }
   return root;
 }
 
@@ -80,9 +80,9 @@ const STATE_TEXT: Readonly<Record<PreflightLoadState, { title: string; body: str
 /** A non-result state of the preflight (loading, refused, unavailable). Text only; a retry button only when a handler is given and the state is UNAVAILABLE. */
 export function renderPreflightState(state: PreflightLoadState, h: PreflightHandlers = {}): HTMLElement {
   const t = STATE_TEXT[state] ?? STATE_TEXT.UNAVAILABLE;
-  const root = el('section', { 'aria-labelledby': 'ft-pf-title', 'data-ft-preflight-state': state, style: 'margin:12px 0;border:2px solid #8993a4;border-left-width:6px;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { 'aria-labelledby': 'ft-pf-title', 'data-ft-preflight-state': state, style: 'margin:12px 0;border:2px solid var(--ft-border-strong);border-left-width:6px;border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-pf-title', style: 'margin:0 0 6px 0;font-size:15px;' }, t.title));
   root.appendChild(el('p', { role: t.role, 'aria-live': t.role === 'alert' ? 'assertive' : 'polite', style: 'margin:0 0 6px 0;' }, t.body));
-  if (state === 'UNAVAILABLE' && h.onRefresh) { const b = el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;' }, 'Try again'); b.addEventListener('click', () => h.onRefresh!()); root.appendChild(b); }
+  if (state === 'UNAVAILABLE' && h.onRefresh) { const b = el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;' }, 'Try again'); b.addEventListener('click', () => h.onRefresh!()); root.appendChild(b); }
   return root;
 }

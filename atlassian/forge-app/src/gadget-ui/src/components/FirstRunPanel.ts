@@ -22,7 +22,7 @@ const isView = (v: unknown): v is GuideView => !!v && typeof v === 'object' && A
 /** Returns null for a malformed guide: nothing is rendered rather than something invented. `status` is the element the caller updates with progress text. */
 export function renderFirstRun(v: unknown, h: GuideHandlers = {}): { root: HTMLElement; status: HTMLElement } | null {
   if (!isView(v)) return null;
-  const root = el('section', { 'aria-labelledby': 'ft-fr-title', 'data-ft-first-run': '1', style: 'margin:12px 0;border:2px solid #8993a4;border-left-width:6px;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { 'aria-labelledby': 'ft-fr-title', 'data-ft-first-run': '1', class: 'ft-panel-unavailable' });
   root.appendChild(el('h3', { id: 'ft-fr-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Getting started'));
   const ol = el('ol', { style: 'margin:0 0 8px 18px;padding:0;' });
   for (const s of v.steps) {
@@ -30,12 +30,12 @@ export function renderFirstRun(v: unknown, h: GuideHandlers = {}): { root: HTMLE
     const st = STATE[s.state];
     li.appendChild(el('strong', {}, `${st.symbol} ${st.text}: ${s.title}`)); li.appendChild(el('div', { style: 'font-size:12px;' }, s.detail));
     const fn = s.action ? (h as Record<string, (() => void) | undefined>)[s.action] : undefined;
-    if (s.action && fn && (s.state === 'NEXT' || s.state === 'OPTIONAL')) { const b = el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin-top:4px;' }, LABEL[s.action]); b.addEventListener('click', () => fn()); li.appendChild(b); }
+    if (s.action && fn && (s.state === 'NEXT' || s.state === 'OPTIONAL')) { const b = el('button', { type: 'button', class: 'ft-btn' }, LABEL[s.action]); b.addEventListener('click', () => fn()); li.appendChild(b); }
     ol.appendChild(li);
   }
   root.appendChild(ol);
   const status = el('p', { role: 'status', 'aria-live': 'polite', style: 'margin:0 0 6px 0;font-size:12px;' });
   root.appendChild(status);
-  root.appendChild(el('p', { style: 'margin:0;font-size:12px;color:#42526e;' }, v.statement));
+  root.appendChild(el('p', { style: 'margin:0;font-size:12px;color:var(--ft-text-muted);' }, v.statement));
   return { root, status };
 }

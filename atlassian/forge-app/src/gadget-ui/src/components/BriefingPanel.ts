@@ -10,12 +10,12 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 };
 const str = (v: unknown, n = 600): string => (typeof v === 'string' ? v.slice(0, n) : '');
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
-const btn = (label: string): HTMLButtonElement => el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;' }, label);
+const btn = (label: string): HTMLButtonElement => el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;' }, label);
 
 export function renderBriefing(data: unknown, h: BriefingHandlers): { root: HTMLElement; status: HTMLElement } | null {
   const d = data && typeof data === 'object' ? data as Record<string, any> : null;
   if (!d || typeof d.status !== 'string') return null;
-  const root = el('section', { 'aria-labelledby': 'ft-brf-title', 'data-ft-briefing': String(d.status).slice(0, 20), style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { 'aria-labelledby': 'ft-brf-title', 'data-ft-briefing': String(d.status).slice(0, 20), style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-brf-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Management briefing'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', 'data-ft-brf-status': '1', style: 'font-size:12px;margin:4px 0;' });
   const refresh = btn('Reload briefing'); refresh.addEventListener('click', () => { status.textContent = 'Reloading...'; h.onRefresh(); });

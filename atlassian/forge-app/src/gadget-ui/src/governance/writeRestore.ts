@@ -20,7 +20,7 @@ export function wireWriteRestore(invoke: WriteRestoreInvoke, doc: Document = doc
   const field = (label: string, id: string, tag: 'input' | 'textarea' = 'input', ph = '') => { const w = mk('div'); w.appendChild(mk('label', label, { for: id })); const i = mk(tag, undefined, { id, autocomplete: 'off', ...(ph ? { placeholder: ph } : {}) }); w.appendChild(i); return { w, i: i as HTMLInputElement }; };
 
   const renderEffects = (parent: HTMLElement) => {
-    const h = mk('div', undefined, { 'data-ft-wrf-effects': '1', style: 'border:1px solid #bf2600;padding:6px 10px;margin:6px 0;' }); h.appendChild(mk('strong', 'What restoring a field does, and what is NOT known'));
+    const h = mk('div', undefined, { 'data-ft-wrf-effects': '1', style: 'border:1px solid var(--ft-danger);padding:6px 10px;margin:6px 0;' }); h.appendChild(mk('strong', 'What restoring a field does, and what is NOT known'));
     const ul = mk('ul'); for (const e of (st?.effects ?? [])) { const li = mk('li'); li.appendChild(mk('strong', `${e.status === 'VERIFIED' ? 'Documented' : 'UNKNOWN'}: `)); li.appendChild(doc.createTextNode(String(e.text))); ul.appendChild(li); } h.appendChild(ul);
     h.appendChild(mk('p', 'A restore may re-expose data and may re-activate access rules that depend on the field. FirstTry cannot undo it by itself.')); parent.appendChild(h);
   };

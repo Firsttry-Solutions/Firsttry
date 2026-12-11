@@ -345,14 +345,14 @@ function createSectionHeader(title: string): HTMLElement {
   header.style.marginTop = "20px";
   header.style.marginBottom = "15px";
   header.style.paddingBottom = "10px";
-  header.style.borderBottom = "2px solid #e0e0e0";
+  header.style.borderBottom = "2px solid var(--ft-border)";
 
   const titleEl = document.createElement("h2");
   titleEl.textContent = title;
   titleEl.style.margin = "0";
   titleEl.style.fontSize = "16px";
   titleEl.style.fontWeight = "600";
-  titleEl.style.color = "#333";
+  titleEl.style.color = "var(--ft-text)";
 
   header.appendChild(titleEl);
   return header;
@@ -388,7 +388,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
   const tabList = document.createElement("div");
   tabList.className = "ft-ecl1-tab-list";
   tabList.style.display = "flex";
-  tabList.style.borderBottom = "1px solid #e0e0e0";
+  tabList.style.borderBottom = "1px solid var(--ft-border)";
   tabList.style.flexWrap = "wrap";
   tabList.style.gap = "0px";
 
@@ -408,12 +408,12 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
     Array.from(tabButtons).forEach((btn, idx) => {
       const button = btn as HTMLElement;
       if (idx === index) {
-        button.style.borderBottom = "3px solid #0052CC";
-        button.style.color = "#0052CC";
+        button.style.borderBottom = "3px solid var(--ft-btn-border)";
+        button.style.color = "var(--ft-link)";
         button.style.fontWeight = "600";
       } else {
         button.style.borderBottom = "none";
-        button.style.color = "#626F86";
+        button.style.color = "var(--ft-text-muted)";
         button.style.fontWeight = "400";
       }
     });
@@ -441,8 +441,8 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
     button.style.cursor = "pointer";
     button.style.fontSize = "14px";
     button.style.whiteSpace = "nowrap";
-    button.style.color = "#626F86";
-    button.style.borderBottom = index === 0 ? "3px solid #0052CC" : "none";
+    button.style.color = "var(--ft-text-muted)";
+    button.style.borderBottom = index === 0 ? "3px solid var(--ft-btn-border)" : "none";
     button.style.fontWeight = index === 0 ? "600" : "400";
 
     button.addEventListener("click", () => {
@@ -481,7 +481,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Show customer-safe error message, no partial results
         const failMsg = document.createElement("p");
         failMsg.textContent = "Metrics temporarily unavailable. Please refresh.";
-        failMsg.style.color = "#c62828";
+        failMsg.style.color = "var(--ft-danger)";
         failMsg.style.fontFamily = "monospace";
         failMsg.style.fontSize = "13px";
         failMsg.style.margin = "10px 0 0 0";
@@ -489,7 +489,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         if (metricsError) {
           const errDetail = document.createElement("p");
           errDetail.textContent = metricsError;
-          errDetail.style.color = "#999";
+          errDetail.style.color = "var(--ft-text-muted)";
           errDetail.style.fontFamily = "monospace";
           errDetail.style.fontSize = "11px";
           errDetail.style.marginTop = "6px";
@@ -504,7 +504,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         scoreLabelEl.textContent = "Governance Score: ";
         scoreLabelEl.style.fontWeight = "600";
         scoreLabelEl.style.fontSize = "14px";
-        scoreLabelEl.style.color = "#333";
+        scoreLabelEl.style.color = "var(--ft-text)";
         scoreRow.appendChild(scoreLabelEl);
 
         const scoreValEl = document.createElement("span");
@@ -513,17 +513,17 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         scoreValEl.style.fontWeight = "700";
         scoreValEl.style.fontFamily = "monospace";
         scoreValEl.style.color = !metrics.assessmentComplete
-          ? "#8a6d00"
+          ? "var(--ft-warning)"
           : metrics.governanceScore >= 75
-            ? "#2e7d32"
+            ? "var(--ft-success)"
             : metrics.governanceScore >= 50
               ? "#f57c00"
-              : "#c62828";
+              : "var(--ft-danger)";
         scoreRow.appendChild(scoreValEl);
         // The score is points earned by checks that passed. Checks that could not be evaluated earn nothing and are not failures.
         const scoreBasis = document.createElement("p");
         scoreBasis.id = "ft-score-basis";
-        scoreBasis.style.cssText = "margin:4px 0 0 0;font-size:12px;color:#555;";
+        scoreBasis.style.cssText = "margin:4px 0 0 0;font-size:12px;color:var(--ft-text-muted);";
         scoreBasis.textContent = metrics.assessmentComplete
           ? "All four checks were evaluated."
           : `Assessment incomplete: only ${metrics.evaluatedPoints} of 100 points could be evaluated. Checks marked NOT ASSESSED earn no points and are not counted as not met.`;
@@ -535,7 +535,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         compTitle.textContent = "Score Components";
         compTitle.style.fontWeight = "600";
         compTitle.style.fontSize = "13px";
-        compTitle.style.color = "#333";
+        compTitle.style.color = "var(--ft-text)";
         compTitle.style.margin = "12px 0 6px 0";
         execSection.appendChild(compTitle);
 
@@ -552,24 +552,24 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         ];
         compRows.forEach(([label, st, note], idx) => {
           const tr = document.createElement("tr");
-          tr.style.borderBottom = "1px solid #f0f0f0";
-          if (idx % 2 === 0) tr.style.backgroundColor = "#fafafa";
+          tr.style.borderBottom = "1px solid var(--ft-surface-subtle)";
+          if (idx % 2 === 0) tr.style.backgroundColor = "var(--ft-surface-subtle)";
           const tdL = document.createElement("td");
           tdL.textContent = label;
           tdL.style.padding = "6px 12px";
-          tdL.style.color = "#333";
+          tdL.style.color = "var(--ft-text)";
           tr.appendChild(tdL);
           const tdR = document.createElement("td");
           tdR.textContent = st === "PASS" ? "\u2713 MET" : st === "FAIL" ? "\u2717 NOT MET" : "\u25CB NOT ASSESSED";
           tdR.style.padding = "6px 12px";
           tdR.style.fontFamily = "monospace";
           tdR.style.whiteSpace = "nowrap";
-          tdR.style.color = st === "PASS" ? "#2e7d32" : st === "FAIL" ? "#c62828" : "#8a6d00";
+          tdR.style.color = st === "PASS" ? "var(--ft-success)" : st === "FAIL" ? "var(--ft-danger)" : "var(--ft-warning)";
           tr.appendChild(tdR);
           const tdN = document.createElement("td");
           tdN.textContent = note;
           tdN.style.padding = "6px 12px";
-          tdN.style.color = "#555";
+          tdN.style.color = "var(--ft-text-muted)";
           tr.appendChild(tdN);
           compTable.appendChild(tr);
         });
@@ -582,14 +582,14 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         arLabelEl.textContent = "Audit Ready: ";
         arLabelEl.style.fontWeight = "600";
         arLabelEl.style.fontSize = "13px";
-        arLabelEl.style.color = "#333";
+        arLabelEl.style.color = "var(--ft-text)";
         arRow.appendChild(arLabelEl);
         const arValEl = document.createElement("span");
         arValEl.textContent = metrics.auditReady ? "Yes" : "No";
         arValEl.style.fontFamily = "monospace";
         arValEl.style.fontWeight = "700";
         arValEl.style.fontSize = "13px";
-        arValEl.style.color = metrics.auditReady ? "#2e7d32" : "#c62828";
+        arValEl.style.color = metrics.auditReady ? "var(--ft-success)" : "var(--ft-danger)";
         arRow.appendChild(arValEl);
         execSection.appendChild(arRow);
 
@@ -601,14 +601,14 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           l.textContent = label + " ";
           l.style.fontWeight = "600";
           l.style.fontSize = "13px";
-          l.style.color = "#333";
+          l.style.color = "var(--ft-text)";
           row.appendChild(l);
           const v = document.createElement("span");
           v.textContent = value ?? emptyText;
           if (value) v.title = value;
           v.style.fontFamily = "monospace";
           v.style.fontSize = "12px";
-          v.style.color = "#555";
+          v.style.color = "var(--ft-text-muted)";
           v.style.wordBreak = "break-all";
           row.appendChild(v);
           execSection.appendChild(row);
@@ -621,7 +621,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         riskTitle.textContent = "Top Risk Events";
         riskTitle.style.fontWeight = "600";
         riskTitle.style.fontSize = "13px";
-        riskTitle.style.color = "#333";
+        riskTitle.style.color = "var(--ft-text)";
         riskTitle.style.margin = "8px 0 6px 0";
         execSection.appendChild(riskTitle);
 
@@ -629,7 +629,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const noRisk = document.createElement("p");
           noRisk.textContent = "No risk events identified.";
           noRisk.style.fontSize = "12px";
-          noRisk.style.color = "#626F86";
+          noRisk.style.color = "var(--ft-text-muted)";
           noRisk.style.margin = "4px 0 0 0";
           execSection.appendChild(noRisk);
         } else {
@@ -639,14 +639,14 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           riskTable.style.fontSize = "12px";
           const rHead = document.createElement("thead");
           const rHr = document.createElement("tr");
-          rHr.style.borderBottom = "2px solid #e0e0e0";
+          rHr.style.borderBottom = "2px solid var(--ft-border)";
           ["Category", "Description"].forEach(col => {
             const th = document.createElement("th");
             th.textContent = col;
             th.style.textAlign = "left";
             th.style.padding = "6px 12px";
             th.style.fontWeight = "600";
-            th.style.color = "#333";
+            th.style.color = "var(--ft-text)";
             th.style.fontFamily = "sans-serif";
             rHr.appendChild(th);
           });
@@ -655,18 +655,18 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const rBody = document.createElement("tbody");
           metrics.topRiskEvents.forEach((evt, idx) => {
             const tr = document.createElement("tr");
-            tr.style.borderBottom = "1px solid #f0f0f0";
-            if (idx % 2 === 0) tr.style.backgroundColor = "#fff8f8";
+            tr.style.borderBottom = "1px solid var(--ft-surface-subtle)";
+            if (idx % 2 === 0) tr.style.backgroundColor = "var(--ft-danger-bg)";
             const tdCat = document.createElement("td");
             tdCat.textContent = evt.category;
             tdCat.style.padding = "6px 12px";
             tdCat.style.fontFamily = "monospace";
-            tdCat.style.color = "#c62828";
+            tdCat.style.color = "var(--ft-danger)";
             tr.appendChild(tdCat);
             const tdDesc = document.createElement("td");
             tdDesc.textContent = evt.description;
             tdDesc.style.padding = "6px 12px";
-            tdDesc.style.color = "#333";
+            tdDesc.style.color = "var(--ft-text)";
             tr.appendChild(tdDesc);
             rBody.appendChild(tr);
           });
@@ -678,7 +678,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         const tsNote = document.createElement("p");
         tsNote.textContent = `Computed: ${metrics.computedAtUtc}`;
         tsNote.style.fontSize = "10px";
-        tsNote.style.color = "#999";
+        tsNote.style.color = "var(--ft-text-muted)";
         tsNote.style.fontFamily = "monospace";
         tsNote.style.marginTop = "12px";
         execSection.appendChild(tsNote);
@@ -697,7 +697,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       rolesTitle.textContent = "Who can do what (enforced on the server)";
       rolesTitle.style.fontSize = "14px";
       rolesTitle.style.fontWeight = "600";
-      rolesTitle.style.color = "#333";
+      rolesTitle.style.color = "var(--ft-text)";
       rolesTitle.style.marginBottom = "10px";
       rolesSection.appendChild(rolesTitle);
 
@@ -709,14 +709,14 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       // Table header
       const thead = document.createElement("thead");
       const headerRow = document.createElement("tr");
-      headerRow.style.borderBottom = "2px solid #e0e0e0";
+      headerRow.style.borderBottom = "2px solid var(--ft-border)";
 
       const roleHeader = document.createElement("th");
       roleHeader.textContent = "Role";
       roleHeader.style.textAlign = "left";
       roleHeader.style.padding = "8px 12px";
       roleHeader.style.fontWeight = "600";
-      roleHeader.style.color = "#333";
+      roleHeader.style.color = "var(--ft-text)";
       headerRow.appendChild(roleHeader);
 
       const actionsHeader = document.createElement("th");
@@ -724,7 +724,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       actionsHeader.style.textAlign = "left";
       actionsHeader.style.padding = "8px 12px";
       actionsHeader.style.fontWeight = "600";
-      actionsHeader.style.color = "#333";
+      actionsHeader.style.color = "var(--ft-text)";
       headerRow.appendChild(actionsHeader);
 
       thead.appendChild(headerRow);
@@ -739,21 +739,21 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
 
       roles.forEach((roleData, rowIdx) => {
         const row = document.createElement("tr");
-        row.style.borderBottom = "1px solid #f0f0f0";
+        row.style.borderBottom = "1px solid var(--ft-surface-subtle)";
         if (rowIdx % 2 === 0) {
-          row.style.backgroundColor = "#fafafa";
+          row.style.backgroundColor = "var(--ft-surface-subtle)";
         }
 
         const roleCell = document.createElement("td");
         roleCell.textContent = roleData.role;
         roleCell.style.padding = "8px 12px";
-        roleCell.style.color = "#333";
+        roleCell.style.color = "var(--ft-text)";
         row.appendChild(roleCell);
 
         const actionsCell = document.createElement("td");
         actionsCell.textContent = roleData.actions.join(", ");
         actionsCell.style.padding = "8px 12px";
-        actionsCell.style.color = "#626F86";
+        actionsCell.style.color = "var(--ft-text-muted)";
         actionsCell.style.fontFamily = "monospace";
         actionsCell.style.fontSize = "12px";
         row.appendChild(actionsCell);
@@ -773,7 +773,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       actionsTitle.textContent = "Recent Governance Actions (Last 20)";
       actionsTitle.style.fontSize = "14px";
       actionsTitle.style.fontWeight = "600";
-      actionsTitle.style.color = "#333";
+      actionsTitle.style.color = "var(--ft-text)";
       actionsTitle.style.marginBottom = "10px";
       actionsSection.appendChild(actionsTitle);
 
@@ -784,7 +784,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Fail-closed: actions unavailable
         const failClosedMsg = document.createElement("p");
         failClosedMsg.textContent = "Governance actions temporarily unavailable. Please refresh.";
-        failClosedMsg.style.color = "#d32f2f";
+        failClosedMsg.style.color = "var(--ft-danger)";
         failClosedMsg.style.fontSize = "13px";
         failClosedMsg.style.margin = "10px 0 0 0";
         failClosedMsg.style.fontWeight = "600";
@@ -793,7 +793,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Empty or not array: show "No data available."
         const noActionsMsg = document.createElement("p");
         noActionsMsg.textContent = "No data available.";
-        noActionsMsg.style.color = "#626F86";
+        noActionsMsg.style.color = "var(--ft-text-muted)";
         noActionsMsg.style.fontSize = "13px";
         noActionsMsg.style.margin = "10px 0 0 0";
         actionsSection.appendChild(noActionsMsg);
@@ -807,7 +807,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Table header
         const thead = document.createElement("thead");
         const headerRow = document.createElement("tr");
-        headerRow.style.borderBottom = "2px solid #e0e0e0";
+        headerRow.style.borderBottom = "2px solid var(--ft-border)";
 
         const headers = ["Timestamp", "Action", "Actor Role", "Hash"];
         headers.forEach(headerText => {
@@ -816,7 +816,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           th.style.textAlign = "left";
           th.style.padding = "8px 12px";
           th.style.fontWeight = "600";
-          th.style.color = "#333";
+          th.style.color = "var(--ft-text)";
           headerRow.appendChild(th);
         });
 
@@ -827,16 +827,16 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         const tbody = document.createElement("tbody");
         govActions.forEach((action: any, rowIdx: number) => {
           const row = document.createElement("tr");
-          row.style.borderBottom = "1px solid #f0f0f0";
+          row.style.borderBottom = "1px solid var(--ft-surface-subtle)";
           if (rowIdx % 2 === 0) {
-            row.style.backgroundColor = "#fafafa";
+            row.style.backgroundColor = "var(--ft-surface-subtle)";
           }
 
           // Timestamp
           const tsCell = document.createElement("td");
           tsCell.textContent = action.timestampUtc ? action.timestampUtc.substring(0, 19) : "—";
           tsCell.style.padding = "8px 12px";
-          tsCell.style.color = "#333";
+          tsCell.style.color = "var(--ft-text)";
           tsCell.style.fontSize = "11px";
           row.appendChild(tsCell);
 
@@ -844,14 +844,14 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const actionCell = document.createElement("td");
           actionCell.textContent = action.actionType || "—";
           actionCell.style.padding = "8px 12px";
-          actionCell.style.color = "#333";
+          actionCell.style.color = "var(--ft-text)";
           row.appendChild(actionCell);
 
           // Actor role
           const roleCell = document.createElement("td");
           roleCell.textContent = action.actorRole || "—";
           roleCell.style.padding = "8px 12px";
-          roleCell.style.color = "#626F86";
+          roleCell.style.color = "var(--ft-text-muted)";
           row.appendChild(roleCell);
 
           // Hash (short)
@@ -859,7 +859,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const hashDisplay = action.recordSha256 ? action.recordSha256.substring(0, 8) : "—";
           hashCell.textContent = hashDisplay;
           hashCell.style.padding = "8px 12px";
-          hashCell.style.color = "#999";
+          hashCell.style.color = "var(--ft-text-muted)";
           hashCell.style.fontFamily = "monospace";
           hashCell.style.fontSize = "11px";
           row.appendChild(hashCell);
@@ -884,7 +884,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       driftTitle.textContent = "Infrastructure Drift & Acknowledgements";
       driftTitle.style.fontSize = "14px";
       driftTitle.style.fontWeight = "600";
-      driftTitle.style.color = "#333";
+      driftTitle.style.color = "var(--ft-text)";
       driftTitle.style.marginBottom = "10px";
       driftSection.appendChild(driftTitle);
 
@@ -895,7 +895,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Fail-closed: drift acks unavailable
         const failClosedMsg = document.createElement("p");
         failClosedMsg.textContent = "Drift acknowledgements temporarily unavailable. Please refresh.";
-        failClosedMsg.style.color = "#d32f2f";
+        failClosedMsg.style.color = "var(--ft-danger)";
         failClosedMsg.style.fontSize = "13px";
         failClosedMsg.style.margin = "10px 0 0 0";
         failClosedMsg.style.fontWeight = "600";
@@ -904,7 +904,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Empty: no drift events detected (ECL-3.1 change: now means no events, not no acks)
         const noDriftMsg = document.createElement("p");
         noDriftMsg.textContent = "No drift events detected.";
-        noDriftMsg.style.color = "#626F86";
+        noDriftMsg.style.color = "var(--ft-text-muted)";
         noDriftMsg.style.fontSize = "13px";
         noDriftMsg.style.margin = "10px 0 0 0";
         driftSection.appendChild(noDriftMsg);
@@ -916,15 +916,15 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const ack = driftAcks[driftId];
           
           const driftItemDiv = document.createElement("div");
-          driftItemDiv.style.border = "1px solid #e0e0e0";
+          driftItemDiv.style.border = "1px solid var(--ft-border)";
           driftItemDiv.style.borderRadius = "4px";
           driftItemDiv.style.padding = "12px";
           driftItemDiv.style.marginbottom = "12px";
-          driftItemDiv.style.backgroundColor = "#fafafa";
+          driftItemDiv.style.backgroundColor = "var(--ft-surface-subtle)";
 
           const driftIdLine = document.createElement("div");
           driftIdLine.style.fontWeight = "600";
-          driftIdLine.style.color = "#333";
+          driftIdLine.style.color = "var(--ft-text)";
           driftIdLine.style.marginBottom = "8px";
           driftIdLine.textContent = `Drift ID: ${driftId}`;
           driftItemDiv.appendChild(driftIdLine);
@@ -932,7 +932,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           if (!ack) {
             // No acknowledgement yet
             const unackMsg = document.createElement("div");
-            unackMsg.style.color = "#d32f2f";
+            unackMsg.style.color = "var(--ft-danger)";
             unackMsg.style.fontSize = "12px";
             unackMsg.textContent = "Status: Not acknowledged";
             driftItemDiv.appendChild(unackMsg);
@@ -940,28 +940,28 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
             // Acknowledgement exists
             const ticketLine = document.createElement("div");
             ticketLine.style.fontSize = "12px";
-            ticketLine.style.color = "#626F86";
+            ticketLine.style.color = "var(--ft-text-muted)";
             ticketLine.style.marginBottom = "4px";
             ticketLine.textContent = `Ticket: ${ack.ticketId || "(none)"}`;
             driftItemDiv.appendChild(ticketLine);
 
             const reasonLine = document.createElement("div");
             reasonLine.style.fontSize = "12px";
-            reasonLine.style.color = "#626F86";
+            reasonLine.style.color = "var(--ft-text-muted)";
             reasonLine.style.marginBottom = "4px";
             reasonLine.textContent = `Reason: ${ack.reasonCode}`;
             driftItemDiv.appendChild(reasonLine);
 
             const roleLine = document.createElement("div");
             roleLine.style.fontSize = "12px";
-            roleLine.style.color = "#626F86";
+            roleLine.style.color = "var(--ft-text-muted)";
             roleLine.style.marginBottom = "4px";
             roleLine.textContent = `Approved by: ${ack.approverRole}`;
             driftItemDiv.appendChild(roleLine);
 
             const tsLine = document.createElement("div");
             tsLine.style.fontSize = "12px";
-            tsLine.style.color = "#999";
+            tsLine.style.color = "var(--ft-text-muted)";
             tsLine.style.marginBottom = "4px";
             const ackTs = ack.ackTimestampUtc ? ack.ackTimestampUtc.substring(0, 19) : "—";
             tsLine.textContent = `Acked: ${ackTs}`;
@@ -969,7 +969,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
 
             const hashLine = document.createElement("div");
             hashLine.style.fontSize = "10px";
-            hashLine.style.color = "#999";
+            hashLine.style.color = "var(--ft-text-muted)";
             hashLine.style.fontFamily = "monospace";
             const hashDisplay = ack.ackHash ? ack.ackHash.substring(0, 12) : "—";
             hashLine.textContent = `Hash: ${hashDisplay}`;
@@ -1031,7 +1031,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       if (rows.length === 0) {
         const noDataMsg = document.createElement("p");
         noDataMsg.textContent = "No data available.";
-        noDataMsg.style.color = "#626F86";
+        noDataMsg.style.color = "var(--ft-text-muted)";
         noDataMsg.style.fontSize = "13px";
         noDataMsg.style.margin = "10px 0 0 0";
         mappingSection.appendChild(noDataMsg);
@@ -1042,14 +1042,14 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         table.style.fontSize = "12px";
         const thead = document.createElement("thead");
         const headerRow = document.createElement("tr");
-        headerRow.style.borderBottom = "2px solid #e0e0e0";
+        headerRow.style.borderBottom = "2px solid var(--ft-border)";
         ["Finding", "Framework", "Control", "Explanation", "Status"].forEach(colText => {
           const th = document.createElement("th");
           th.textContent = colText;
           th.style.textAlign = "left";
           th.style.padding = "8px 12px";
           th.style.fontWeight = "600";
-          th.style.color = "#333";
+          th.style.color = "var(--ft-text)";
           th.style.fontFamily = "sans-serif";
           headerRow.appendChild(th);
         });
@@ -1058,13 +1058,13 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         const tbody = document.createElement("tbody");
         rows.forEach((row, rowIdx) => {
           const tr = document.createElement("tr");
-          tr.style.borderBottom = "1px solid #f0f0f0";
-          if (rowIdx % 2 === 0) tr.style.backgroundColor = "#fafafa";
+          tr.style.borderBottom = "1px solid var(--ft-surface-subtle)";
+          if (rowIdx % 2 === 0) tr.style.backgroundColor = "var(--ft-surface-subtle)";
           [row.finding, row.framework, row.control, row.explanation, row.status].forEach((cellText, colIdx) => {
             const td = document.createElement("td");
             td.textContent = cellText;
             td.style.padding = "8px 12px";
-            td.style.color = colIdx === 4 ? (row.status === 'Mapped' ? '#2e7d32' : '#c62828') : "#333";
+            td.style.color = colIdx === 4 ? (row.status === 'Mapped' ? 'var(--ft-success)' : 'var(--ft-danger)') : "var(--ft-text)";
             td.style.wordBreak = "break-word";
             td.style.fontFamily = colIdx >= 2 ? "monospace" : "inherit";
             tr.appendChild(td);
@@ -1111,7 +1111,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       if (bundles.length === 0) {
         const noDataMsg = document.createElement("p");
         noDataMsg.textContent = "No data available.";
-        noDataMsg.style.color = "#626F86";
+        noDataMsg.style.color = "var(--ft-text-muted)";
         noDataMsg.style.fontSize = "13px";
         noDataMsg.style.margin = "10px 0 0 0";
         vaultSection.appendChild(noDataMsg);
@@ -1126,7 +1126,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Table header
         const thead = document.createElement("thead");
         const headerRow = document.createElement("tr");
-        headerRow.style.borderBottom = "2px solid #e0e0e0";
+        headerRow.style.borderBottom = "2px solid var(--ft-border)";
         const colHeaders = ["Bundle ID", "Timestamp", "Size", "Hash", "Download"];
         colHeaders.forEach(colText => {
           const th = document.createElement("th");
@@ -1134,7 +1134,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           th.style.textAlign = "left";
           th.style.padding = "8px 12px";
           th.style.fontWeight = "600";
-          th.style.color = "#333";
+          th.style.color = "var(--ft-text)";
           th.style.fontFamily = "sans-serif";
           headerRow.appendChild(th);
         });
@@ -1145,16 +1145,16 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         const tbody = document.createElement("tbody");
         bundles.forEach((bundle, rowIdx) => {
           const row = document.createElement("tr");
-          row.style.borderBottom = "1px solid #f0f0f0";
+          row.style.borderBottom = "1px solid var(--ft-surface-subtle)";
           if (rowIdx % 2 === 0) {
-            row.style.backgroundColor = "#fafafa";
+            row.style.backgroundColor = "var(--ft-surface-subtle)";
           }
 
           // Bundle ID
           const idCell = document.createElement("td");
           idCell.textContent = bundle.bundleId;
           idCell.style.padding = "8px 12px";
-          idCell.style.color = "#333";
+          idCell.style.color = "var(--ft-text)";
           idCell.style.wordBreak = "break-all";
           row.appendChild(idCell);
 
@@ -1162,21 +1162,21 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const tsCell = document.createElement("td");
           tsCell.textContent = bundle.timestampUtc ?? "—";
           tsCell.style.padding = "8px 12px";
-          tsCell.style.color = "#626F86";
+          tsCell.style.color = "var(--ft-text-muted)";
           row.appendChild(tsCell);
 
           // Size (bytes as integer, no units)
           const sizeCell = document.createElement("td");
           sizeCell.textContent = String(bundle.sizeBytes);
           sizeCell.style.padding = "8px 12px";
-          sizeCell.style.color = "#626F86";
+          sizeCell.style.color = "var(--ft-text-muted)";
           row.appendChild(sizeCell);
 
           // Hash (truncated for display)
           const hashCell = document.createElement("td");
           hashCell.textContent = bundle.bundleSha ? bundle.bundleSha.substring(0, 16) : "—";
           hashCell.style.padding = "8px 12px";
-          hashCell.style.color = "#999";
+          hashCell.style.color = "var(--ft-text-muted)";
           hashCell.style.wordBreak = "break-all";
           row.appendChild(hashCell);
 
@@ -1191,9 +1191,9 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           dlBtn.style.fontSize = "11px";
           dlBtn.style.cursor = "not-allowed";
           dlBtn.style.opacity = "0.45";
-          dlBtn.style.border = "1px solid #ccc";
+          dlBtn.style.border = "1px solid var(--ft-border)";
           dlBtn.style.borderRadius = "3px";
-          dlBtn.style.background = "#f5f5f5";
+          dlBtn.style.background = "var(--ft-surface-subtle)";
           dlCell.appendChild(dlBtn);
           row.appendChild(dlCell);
 
@@ -1208,7 +1208,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       // Add placeholder text (EXACT) for all other tabs
       const placeholder = document.createElement("p");
       placeholder.textContent = "This view is not available in this release.";
-      placeholder.style.color = "#626F86";
+      placeholder.style.color = "var(--ft-text-muted)";
       placeholder.style.fontSize = "14px";
       placeholder.style.margin = "10px 0 0 0";
 
@@ -1309,7 +1309,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     runAccessBtn.setAttribute("data-testid", "ft-btn-run-access-review");
     runAccessBtn.textContent = "Refresh now (collect new evidence)";
     runAccessBtn.style.padding = "10px 15px";
-    runAccessBtn.style.backgroundColor = "#0052CC";
+    runAccessBtn.style.backgroundColor = "var(--ft-link)";
     runAccessBtn.style.color = "white";
     runAccessBtn.style.border = "none";
     runAccessBtn.style.borderRadius = "4px";
@@ -1337,7 +1337,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     content.appendChild(phase1Actions);
     const packNote = document.createElement("small");
     packNote.id = "ft-evidence-pack-note";
-    packNote.style.cssText = "display:block;margin-top:8px;color:#666;font-size:12px;";
+    packNote.style.cssText = "display:block;margin-top:8px;color:var(--ft-text-muted);font-size:12px;";
     packNote.textContent = "Refresh now (Jira administrators only) collects a new snapshot. The Evidence Pack contains a PDF report, structured evidence and a manifest with per-file hashes; verify it offline with the verifier inside it. Verification shows integrity, not who produced the pack.";
     content.appendChild(packNote);
     content.appendChild(tech);
@@ -1350,7 +1350,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     sealSection.className = "ft-review-seal-section";
     sealSection.style.marginTop = "20px";
     sealSection.style.padding = "15px";
-    sealSection.style.borderLeft = "4px solid #0052CC";
+    sealSection.style.borderLeft = "4px solid var(--ft-btn-border)";
     sealSection.style.backgroundColor = "#f0f4f8";
     sealSection.style.borderRadius = "4px";
 
@@ -1391,7 +1391,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     const sealHelpText = document.createElement("small");
     sealHelpText.style.display = "block";
     sealHelpText.style.marginTop = "10px";
-    sealHelpText.style.color = "#666";
+    sealHelpText.style.color = "var(--ft-text-muted)";
     sealHelpText.style.fontSize = "12px";
     sealHelpText.textContent = "Sealing is not available in this release. No review or evidence is locked or made immutable, and a baseline cannot be set until sealing exists.";
     sealSection.appendChild(sealHelpText);
@@ -1447,12 +1447,12 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     const techDetails = document.createElement("details");
     techDetails.className = "l0-technical-details";
     techDetails.style.marginTop = "24px";
-    techDetails.style.borderTop = "1px solid #dfe1e6";
+    techDetails.style.borderTop = "1px solid var(--ft-border)";
     techDetails.style.paddingTop = "12px";
     const techSummary = document.createElement("summary");
     techSummary.style.cursor = "pointer";
     techSummary.style.fontSize = "13px";
-    techSummary.style.color = "#626f86";
+    techSummary.style.color = "var(--ft-text-muted)";
     techSummary.style.fontWeight = "500";
     techSummary.style.userSelect = "none";
     techSummary.textContent = "Technical details";
@@ -1574,10 +1574,10 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
       const tabErrEl = document.createElement("div");
       tabErrEl.style.padding = "16px";
       tabErrEl.style.marginTop = "12px";
-      tabErrEl.style.backgroundColor = "#f5f6f7";
-      tabErrEl.style.border = "1px solid #dfe1e6";
+      tabErrEl.style.backgroundColor = "var(--ft-surface-subtle)";
+      tabErrEl.style.border = "1px solid var(--ft-border)";
       tabErrEl.style.borderRadius = "4px";
-      tabErrEl.style.color = "#626f86";
+      tabErrEl.style.color = "var(--ft-text-muted)";
       tabErrEl.style.fontSize = "13px";
       tabErrEl.textContent = "Section not available. Governance data is only visible after a completed access review.";
       tech.appendChild(tabErrEl);
@@ -1616,7 +1616,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     collectBtn.id = "ft-first-run-collect-btn";
     collectBtn.setAttribute("data-testid", "ft-btn-refresh-now");
     collectBtn.textContent = "Refresh now";
-    collectBtn.style.cssText = "padding:10px 16px;background:#0052CC;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:14px;font-weight:500;min-height:40px;";
+    collectBtn.style.cssText = "padding:10px 16px;background:var(--ft-btn-bg);color:var(--ft-btn-text);border:none;border-radius:4px;cursor:pointer;font-size:14px;font-weight:500;min-height:40px;";
     collect.appendChild(collectBtn);
     const collectStatus = document.createElement("p");
     collectStatus.id = "ft-first-run-status";

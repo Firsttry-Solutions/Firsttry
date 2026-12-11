@@ -1,4 +1,4 @@
-/* Firsttry: Audit Evidence for Jira - Styles
+/* FirstTry Evidence - Styles
  * This file is imported and bundled by Vite with main.ts
  */
 
@@ -76,7 +76,7 @@
 body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
     background: transparent !important;
-    color: #172b4d !important;
+    color: var(--ft-text) !important;
     font-size: 14px !important;
     line-height: 1.5 !important;
     padding: 0 !important;
@@ -120,8 +120,8 @@ h1 {
    SECTIONS & CARDS
    ======================================================================== */
 .section {
-    background: #ffffff !important;
-    border: 1px solid #dfe1e6 !important;
+    background: var(--ft-surface) !important;
+    border: 1px solid var(--ft-border) !important;
     border-radius: 8px !important;
     padding: 16px !important;
     margin-bottom: 16px !important;
@@ -136,10 +136,10 @@ h1 {
 .section-title {
     font-size: 16px !important;
     font-weight: 600 !important;
-    color: #172b4d !important;
+    color: var(--ft-text) !important;
     margin-bottom: 16px !important;
     padding-bottom: 12px !important;
-    border-bottom: 1px solid #dfe1e6 !important;
+    border-bottom: 1px solid var(--ft-border) !important;
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
@@ -259,23 +259,23 @@ h1 {
 }
 
 .status-pill.initializing {
-    background: #f5f6f7 !important;
-    color: #626f86 !important;
+    background: var(--ft-surface-subtle) !important;
+    color: var(--ft-text-muted) !important;
 }
 
 .status-pill.running {
-    background: #dffbf0 !important;
-    color: #216e4e !important;
+    background: var(--ft-success-bg) !important;
+    color: var(--ft-success) !important;
 }
 
 .status-pill.degraded {
-    background: #fff7d6 !important;
-    color: #974f0c !important;
+    background: var(--ft-warning-bg) !important;
+    color: var(--ft-warning) !important;
 }
 
 .status-pill.error {
-    background: #ffeceb !important;
-    color: #ae2a19 !important;
+    background: var(--ft-danger-bg) !important;
+    color: var(--ft-danger) !important;
 }
 
 /* ========================================================================
@@ -962,7 +962,7 @@ h1 {
 
 /* Trust Section */
 .ft-trust-section {
-    background-color: #f5f6f7;
+    background-color: var(--ft-surface-subtle);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-8);
     padding: var(--space-24);
@@ -1162,27 +1162,27 @@ h1 {
 
 /* Color states (replaces .style.color mutations) */
 .text-error {
-    color: #ae2a19 !important;
+    color: var(--ft-danger) !important;
 }
 
 .text-success {
-    color: #216e4e !important;
+    color: var(--ft-success) !important;
 }
 
 .text-neutral {
-    color: #626f86 !important;
+    color: var(--ft-text-muted) !important;
 }
 
 .text-primary {
-    color: #172b4d !important;
+    color: var(--ft-text) !important;
 }
 
 .text-secondary {
-    color: #44546f !important;
+    color: var(--ft-text-muted) !important;
 }
 
 .text-muted {
-    color: #8590a2 !important;
+    color: var(--ft-text-muted) !important;
 }
 
 .text-light {
@@ -1300,40 +1300,40 @@ h1 {
 
 /* Background colors (replaces .style.background mutations) */
 .bg-white {
-    background-color: #ffffff !important;
+    background-color: var(--ft-surface) !important;
 }
 
 .bg-subtle {
-    background-color: #f5f6f7 !important;
+    background-color: var(--ft-surface-subtle) !important;
 }
 
 .bg-page {
-    background-color: #f8f9fa !important;
+    background-color: var(--ft-surface-subtle) !important;
 }
 
 .bg-success {
-    background-color: #dffbf0 !important;
+    background-color: var(--ft-success-bg) !important;
 }
 
 .bg-warning {
-    background-color: #fff7d6 !important;
+    background-color: var(--ft-warning-bg) !important;
 }
 
 .bg-error {
-    background-color: #ffeceb !important;
+    background-color: var(--ft-danger-bg) !important;
 }
 
 .bg-info {
-    background-color: #eaf1ff !important;
+    background-color: var(--ft-info-bg) !important;
 }
 
 /* Border styles (replaces .style.border mutations) */
 .border-subtle {
-    border: 1px solid #dfe1e6 !important;
+    border: 1px solid var(--ft-border) !important;
 }
 
 .border-bottom-subtle {
-    border-bottom: 1px solid #dfe1e6 !important;
+    border-bottom: 1px solid var(--ft-border) !important;
 }
 
 /* Opacity/Cursor states (replaces .style.opacity and .style.cursor mutations) */
@@ -1397,36 +1397,36 @@ h1 {
 .table {
     width: 100% !important;
     border-collapse: collapse !important;
-    border: 1px solid #dfe1e6 !important;
+    border: 1px solid var(--ft-border) !important;
 }
 
 .table-row {
-    border-bottom: 1px solid #dfe1e6 !important;
+    border-bottom: 1px solid var(--ft-border) !important;
 }
 
 .table-header-row {
-    background: #f5f6f7 !important;
-    border-bottom: 1px solid #dfe1e6 !important;
+    background: var(--ft-surface-subtle) !important;
+    border-bottom: 1px solid var(--ft-border) !important;
 }
 
 .table-header {
     padding: 12px !important;
     text-align: left !important;
     font-weight: 600 !important;
-    color: #172b4d !important;
+    color: var(--ft-text) !important;
     font-size: 13px !important;
 }
 
 .table-cell {
     padding: 12px !important;
-    color: #172b4d !important;
+    color: var(--ft-text) !important;
     font-size: 13px !important;
 }
 
 /* Card styling (replaces inline style="..." in card panels) */
 .card {
-    background: #ffffff !important;
-    border: 1px solid #dfe1e6 !important;
+    background: var(--ft-surface) !important;
+    border: 1px solid var(--ft-border) !important;
     border-radius: 8px !important;
     padding: 16px !important;
     margin-bottom: 16px !important;
@@ -1436,19 +1436,19 @@ h1 {
 .card-header {
     font-size: 16px !important;
     font-weight: 600 !important;
-    color: #172b4d !important;
+    color: var(--ft-text) !important;
     margin-bottom: 16px !important;
     padding-bottom: 12px !important;
-    border-bottom: 1px solid #dfe1e6 !important;
+    border-bottom: 1px solid var(--ft-border) !important;
 }
 
 .card-content {
     padding: 12px !important;
-    background: #f1f2f4 !important;
+    background: var(--ft-surface-subtle) !important;
     border-radius: 4px !important;
     margin-top: 8px !important;
     font-size: 13px !important;
-    color: #44546f !important;
+    color: var(--ft-text-muted) !important;
     line-height: 1.6 !important;
 }
 
@@ -1473,9 +1473,9 @@ h1 {
 .metrics-panel {
     margin-top: 16px !important;
     padding: 12px !important;
-    background: #f5f6f7 !important;
+    background: var(--ft-surface-subtle) !important;
     border-radius: 4px !important;
-    border: 1px solid #dfe1e6 !important;
+    border: 1px solid var(--ft-border) !important;
 }
 
 .metric-row {
@@ -1491,20 +1491,20 @@ h1 {
 .metric-label {
     font-size: 12px !important;
     font-weight: 600 !important;
-    color: #8590a2 !important;
+    color: var(--ft-text-muted) !important;
     text-transform: uppercase !important;
     letter-spacing: 0.3px !important;
 }
 
 .metric-value {
     font-size: 14px !important;
-    color: #172b4d !important;
+    color: var(--ft-text) !important;
     font-weight: 500 !important;
 }
 
 .metric-hint {
     font-size: 11px !important;
-    color: #8590a2 !important;
+    color: var(--ft-text-muted) !important;
     margin-top: 4px !important;
 }
 

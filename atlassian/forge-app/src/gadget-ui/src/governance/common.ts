@@ -3,6 +3,7 @@
  * and the per-form idempotency key. PRESENTATION ONLY: nothing here decides who may do what, which state may follow which, or whether a record is valid. Every refusal is the server's; this file
  * only turns the server's envelope into a visible state and a sentence. Text is always set as text (never as HTML).
  */
+import { setAttrOrClass } from '../brand/ui';
 export type GovInvoke = (key: string, payload: Record<string, unknown>) => Promise<any>;
 
 /** The visible states of every list / action area. Each is a distinct word on screen and a data-ft-state value. */
@@ -11,14 +12,14 @@ const LEAD: Readonly<Record<ViewState, string>> = {
   LOADING: 'Loading: ', EMPTY: 'Nothing here yet: ', ERROR: 'Error: ', PARTIAL: 'Partial: ', STALE: 'Out of date: ', UNAUTHORISED: 'Not available to you: ', UNAVAILABLE: 'Unavailable: ',
 };
 
-export const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
-export const BTN_PRIMARY = 'padding:6px 12px;border:1px solid #0052CC;background:#0052CC;color:#fff;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
+export const BTN = 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
+export const BTN_PRIMARY = 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-btn-bg);color:var(--ft-btn-text);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
 export const FIELD = 'display:block;margin:6px 0;font-size:13px;';
-export const INPUT = 'display:block;margin-top:2px;padding:4px 6px;border:1px solid #C1C7D0;border-radius:3px;font-size:13px;max-width:420px;width:100%;box-sizing:border-box;';
+export const INPUT = 'display:block;margin-top:2px;padding:4px 6px;border:1px solid var(--ft-border-strong);border-radius:3px;font-size:13px;max-width:420px;width:100%;box-sizing:border-box;';
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs)) setAttrOrClass(e, k, v);
   if (text !== undefined) e.textContent = text;
   return e;
 }
@@ -118,7 +119,7 @@ export function confirmAction(host: HTMLElement, o: { title: string; lines: stri
   return new Promise((resolve) => {
     host.querySelectorAll('[data-ft-confirm]').forEach((n) => n.remove());
     const id = `ft-confirm-${Math.random().toString(16).slice(2, 8)}`;
-    const box = el('div', { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': `${id}-t`, 'aria-describedby': `${id}-d`, 'data-ft-confirm': '1', style: 'border:2px solid #0052CC;border-radius:4px;padding:10px;margin:8px 0;background:#F4F5F7;' });
+    const box = el('div', { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': `${id}-t`, 'aria-describedby': `${id}-d`, 'data-ft-confirm': '1', style: 'border:2px solid var(--ft-btn-border);border-radius:4px;padding:10px;margin:8px 0;background:var(--ft-surface-subtle);' });
     box.appendChild(el('h4', { id: `${id}-t`, style: 'margin:0 0 4px 0;font-size:14px;' }, o.title));
     const d = el('div', { id: `${id}-d`, style: 'font-size:13px;' }); for (const l of o.lines) d.appendChild(el('p', { style: 'margin:2px 0;' }, l)); box.appendChild(d);
     const ok = el('button', { type: 'button', 'data-ft-confirm-yes': '1', style: BTN_PRIMARY }, o.confirmLabel), no = el('button', { type: 'button', 'data-ft-confirm-no': '1', style: BTN }, 'Cancel');

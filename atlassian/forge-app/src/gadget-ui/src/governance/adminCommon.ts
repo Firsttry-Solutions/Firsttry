@@ -3,16 +3,17 @@
  * server on every call; these helpers only (a) show the server's sentence, (b) keep one idempotency key per unchanged submission so a retry replays instead of writing twice, (c) make the states visible
  * (LOADING, READY, EMPTY, ERROR with retry, UNAUTHORISED_OR_REFUSED) and (d) require an explicit review-then-confirm step before any privileged write. Text is always set as text; no timers.
  */
+import { setAttrOrClass } from '../brand/ui';
 export type GovInvoke = (key: string, payload: Record<string, unknown>) => Promise<any>;
 export type PanelState = 'LOADING' | 'READY' | 'EMPTY' | 'ERROR' | 'UNAUTHORISED_OR_REFUSED';
 
-export const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
-export const SECTION = 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;';
+export const BTN = 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
+export const SECTION = 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;';
 export const TABLE = 'border-collapse:collapse;font-size:12px;width:100%;';
-export const CELL = 'text-align:left;padding:4px 6px;border-bottom:1px solid #c1c7d0;vertical-align:top;';
+export const CELL = 'text-align:left;padding:4px 6px;border-bottom:1px solid var(--ft-border-strong);vertical-align:top;';
 
 export const el = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => {
-  const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e;
+  const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) setAttrOrClass(e, k, v); if (text !== undefined) e.textContent = text; return e;
 };
 export const str = (v: unknown, n = 400): string => (typeof v === 'string' ? v.slice(0, n) : '');
 export const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
@@ -62,7 +63,7 @@ export class SubmissionKey {
 /** The review-then-confirm step shared by every privileged write: the summary and consequences are shown, nothing is sent until the explicit confirm click, and a second click while sending is ignored. */
 export interface ConfirmSpec { summary: string[]; consequences: string[]; confirmLabel: string; onConfirm: () => Promise<void>; onCancel: () => void }
 export function renderConfirm(doc: Document, spec: ConfirmSpec): HTMLElement {
-  const box = el(doc, 'div', { role: 'group', 'aria-label': 'Review before you confirm', 'data-ft-confirm': '1', style: 'border:2px solid #8993a4;border-radius:6px;padding:8px 12px;margin:8px 0;' });
+  const box = el(doc, 'div', { role: 'group', 'aria-label': 'Review before you confirm', 'data-ft-confirm': '1', style: 'border:2px solid var(--ft-border-strong);border-radius:6px;padding:8px 12px;margin:8px 0;' });
   box.appendChild(el(doc, 'p', { style: 'font-size:13px;font-weight:600;margin:2px 0;' }, 'Review before you confirm'));
   const ul = el(doc, 'ul', { style: 'margin:2px 0 2px 18px;padding:0;font-size:13px;' }); for (const s of spec.summary) ul.appendChild(el(doc, 'li', {}, s)); box.appendChild(ul);
   for (const c of spec.consequences) box.appendChild(el(doc, 'p', { style: 'font-size:12px;margin:2px 0;' }, c));

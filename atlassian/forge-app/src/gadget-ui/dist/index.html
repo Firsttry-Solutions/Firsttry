@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Firsttry: Audit Evidence for Jira</title>
+    <title>FirstTry Evidence</title>
     <link rel="stylesheet" href="./ft_styles.css">
     <!-- CACHE-BUST: Stable app.js entry point with versioned query param injected at build time -->
   
@@ -11,6 +11,8 @@
     <script type="module" src="./app.js"></script>
 </head>
 <body>
+    <a class="ft-skip" href="#l0-main-panel">Skip to evidence</a>
+    <header class="ft-header" data-ft-brand-header="1"><div class="ft-header__inner"><span class="ft-wordmark" data-ft-wordmark="1">FirstTry Evidence</span><span class="ft-header__context">Audit evidence for Jira</span></div></header>
     <!-- Diagnostics markers (hidden by default, shown in debug panel) -->
     <div id="ui-serve-proof-banner" class="is-hidden" data-ft-debug="1"></div>
     <div id="ui-js-boot" class="is-hidden">JS_BOOT: RUNNING</div>
@@ -18,12 +20,12 @@
 
     <p id="ft-boot-loading" class="text-13 text-secondary">Loading evidence status…</p>
     <div class="container">
-        <h1>Firsttry: Audit Evidence for Jira</h1>
+        <h1>Evidence overview</h1>
         <p class="title-description">Read-only display of persisted snapshot metadata. Evidence is collected only when a Jira administrator selects Refresh now. No background job collects the evidence shown here.</p>
         
         <!-- Scope Boundaries & Non-Goals -->
         <div class="section section--gray">
-            <div class="section-title section-title--small">📋 Scope Boundaries & Explicit Non-Goals</div>
+            <div class="section-title section-title--small">Scope Boundaries & Explicit Non-Goals</div>
             <p class="text-13 text-secondary mb-12">This application is intentionally limited in scope. It does NOT:</p>
             <ul class="text-13 text-secondary">
                 <li>Trigger background jobs</li>
@@ -48,7 +50,7 @@
         
         <!-- Diagnostics (Collapsed by default) -->
         <details class="mb-16">
-            <summary>🔧 Diagnostics</summary>
+            <summary>Diagnostics</summary>
             <div id="diagnostics-root">
             <div class="section section--light mt-12" id="ui-selftest-section">
                 <div class="metrics-grid">
@@ -89,7 +91,7 @@
 
             <!-- IDENTITY & DEPLOYMENT PROOF PANEL (in Diagnostics) -->
             <div class="section section--proof-panel mt-16" id="identity-proof-panel" data-ft-debug="1">
-                <div class="section-title section-title--proof">✓ Identity & Deployment Proof</div>
+                <div class="section-title section-title--proof">Identity & Deployment Proof</div>
                 <div class="proof-grid">
                     <div class="proof-item">
                         <div class="proof-item-label">Envelope Kind</div>
@@ -129,7 +131,7 @@
                     </div>
                 </div>
                 <div class="proof-text">
-                    <strong>ⓘ Proof Panel:</strong> This panel displays the identity/proof contract returned by the backend.
+                    <strong>Proof Panel:</strong> This panel displays the identity/proof contract returned by the backend.
                     All fields must be present (or marked "UNSET" with visible warning).
                     Correlation ID proves round-trip through UI → backend → UI.
                 </div>
@@ -137,7 +139,7 @@
 
             <!-- FORENSIC_PROBE Diagnostics Widget -->
             <div class="section" data-ft-debug="1">
-                <div class="section-title">🔬 Forensic Probe (Production Correlation Proof)</div>
+                <div class="section-title">Forensic Probe (Production Correlation Proof)</div>
             
             <div class="flex gap-8 mb-16">
                 <button id="probe-run-btn">Run Probe</button>
