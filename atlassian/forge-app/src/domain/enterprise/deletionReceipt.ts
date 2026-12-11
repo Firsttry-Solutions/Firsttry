@@ -18,7 +18,7 @@ export type ReceiptOperation = 'COMPLETE_DELETION' | 'SELECTIVE_DELETION' | 'IDE
 export type ReceiptResult = 'ALL_ENUMERATED_FAMILIES_EMPTY' | 'SCOPE_VERIFIED' | 'IDENTITY_ERASURE_VERIFIED' | 'RECORDS_REMAIN_RERUN_REQUIRED' | 'NOT_FULLY_ENUMERATED' | 'ERASURE_INCOMPLETE';
 export type FamilyVerdict = 'EMPTY' | 'REMAINING' | 'NOT_ENUMERABLE' | 'RETAINED_OUT_OF_SCOPE';
 /** Counts per storage family label; null = the family could not be enumerated (never read as zero). */
-export interface PopulationCounts { families: Record<string, number | null>; /** Per-family enumeration outcome of THIS pass (absent for callers that predate it). */ coverage?: Record<string, EnumerationCoverage> }
+export interface PopulationCounts { families: Record<string, number | null>; /** Per-family enumeration outcome of THIS pass (absent for callers that predate it). */ coverage?: Record<string, EnumerationCoverage>; /** Why a family could not be enumerated (error code per family; present only when at least one failed). Diagnostic: never part of a receipt verdict. */ codes?: Record<string, string> }
 export interface ReceiptFamilyRow { family: string; before: number | null; after: number | null; verdict: FamilyVerdict; coverage?: EnumerationCoverage }
 /** Counts-only evidence of HOW completeness was checked (no keys, no identifiers). */
 export interface VerificationBlock { listingPasses: number; settleMs: number; directKeysChecked: number; directKeysPresent: number; manifestKeys: number; manifestComplete: boolean; secretsChecked: number; secretsPresent: number; signingKeyDeleted: boolean | null }

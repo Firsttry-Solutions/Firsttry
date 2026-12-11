@@ -21,7 +21,7 @@ const hasher: Hasher = { sha256Hex: async (b) => Buffer.from(await webcrypto.sub
 const JOB = 'job_runtime_e_cov1'; const SEED = 'ab'.repeat(32);
 const D = (c: string) => c.repeat(64);
 
-async function rig(o: { mutateAfterReads?: number; always?: boolean; key?: boolean } = {}) {
+async function rig(o: { mutateAfterReads?: number; always?: boolean; key?: boolean | 'throws'; historyThrows?: boolean } = {}) {
   const w = mkWorldE(); await publishRun(w, { jobId: JOB, kinds: [...COVERAGE_DATASETS], items: 10, withProjectIds: true });
   const st = { decisions: 3, reads: 0 };
   const gov: GovernanceExportReader = { enterpriseInputs: async () => { const g = governanceInputs({ decisions: st.decisions }); st.reads++; if (o.always || st.reads === (o.mutateAfterReads ?? 0)) st.decisions++; return g; } };
@@ -29,14 +29,14 @@ async function rig(o: { mutateAfterReads?: number; always?: boolean; key?: boole
   const used: string[] = [];
   const coverage: PackCoverageDeps = {
     installationDigest: D('a'), scope: { classes: ['ALL'], projectIds: 'ALL', campaignIds: 'ALL', viewerRestricted: false, delegationRef: null },
-    signingMaterial: o.key === false ? async () => null : async () => ({ seedHex: SEED, generation: 1 }),
+    signingMaterial: o.key === 'throws' ? async () => { throw new Error('SECRET_STORE_DOWN'); } : o.key === false ? async () => null : async () => ({ seedHex: SEED, generation: 1 }),
     heads: async () => ({ pinnedHeads: [{ ledger: 'GOVERNANCE', head: contentHashOf({ n: st.decisions }), count: st.decisions }], pending: { auditPending: 1, migrationPending: 0 } }),
-    onKeyUse: async (i) => { used.push(i.keyId); },
+    onKeyUse: async (i) => { if (o.historyThrows) throw new Error('HISTORY_DOWN'); used.push(i.keyId); },
   };
   const source = createExportSource({ kv: kvOfWorld(w), clock: clockAt(NOW_MS), evidence, governance: gov, build: { appVersion: '3.1.0', buildSha: 'abc1234' }, coverage });
   const deps: ExportDeps = { source, clock: clockAt(NOW_MS), auth: ALLOW };
   const fetcher = (runRef = JOB): PageFetcher => async (req) => { const r = await exportPage(deps, { runRef, ...req }); return r.ok ? { ok: true, data: r.data } : { ok: false, code: r.code, message: r.message }; };
-  return { st, deps, used, fetcher };
+  return { st, deps, used, fetcher, source };
 }
 const deliver = async (r: Awaited<ReturnType<typeof rig>>) => { const plan = ((await exportOpen(r.deps, { runRef: JOB })) as any).data as ExportPlan; const out: any = await assembleExport({ plan, fetchPage: r.fetcher(), hasher }); return { plan, out }; };
 
@@ -68,5 +68,15 @@ describe('format 6 through the real export protocol', () => {
     const r = await rig({ key: false }); const { out } = await deliver(r);
     const v = verify(Buffer.from(out.zip)); expect(v.ok).toBe(true); expect(v.dimensions.AUTHENTICITY).toMatchObject({ status: 'NOT_SIGNED', reason: 'SIGNING_KEY_UNAVAILABLE' });
     expect(verify(Buffer.from(out.zip), { trustedFingerprints: [signingKeyInfo(SEED, 1).fingerprint] }).ok).toBe(false);
+  }, 60000);
+  it('a signing key that cannot be READ is declared SIGNING_KEY_READ_FAILED in the pack (not the generic no-key reason); SF-P1', async () => {
+    const r = await rig({ key: 'throws' }); const { out } = await deliver(r);
+    const v = verify(Buffer.from(out.zip)); expect(v.dimensions.AUTHENTICITY).toMatchObject({ status: 'NOT_SIGNED', reason: 'SIGNING_KEY_READ_FAILED' });
+  }, 60000);
+  it('a key-history write failure keeps the pack signed but is reported by the source load (KEY_HISTORY_NOT_RECORDED); SF-P1', async () => {
+    const r = await rig({ historyThrows: true });
+    const loaded: any = await r.source.load(JOB);
+    expect(loaded.ok).toBe(true); expect(loaded.diagnostics).toEqual(['KEY_HISTORY_NOT_RECORDED']);
+    expect((await rig().then((x) => x.source.load(JOB)) as any).diagnostics).toBeUndefined();
   }, 60000);
 });

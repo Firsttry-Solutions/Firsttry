@@ -71,19 +71,19 @@ export function decisionConfigOf(e: EffectiveVerificationPolicy): DecisionConfig
 /** Whether the accountable-person link of the active version is still present (an erased link is disclosed, not hidden). Presence only: the identity is never returned here. */
 export async function changeAttributionOf(kv: KvStore, e: EffectiveVerificationPolicy): Promise<'RECORDED' | 'ERASED_OR_MISSING' | 'NOT_APPLICABLE'> {
   if (e.source !== 'CUSTOMER' || e.contentHash === null) return 'NOT_APPLICABLE';
-  const s = await changeAttributionSealingOf(kv, e); return s === 'NONE' || s === 'ERASED' ? 'ERASED_OR_MISSING' : s === 'NOT_APPLICABLE' ? 'NOT_APPLICABLE' : 'RECORDED';
+  const s = await changeAttributionSealingOf(kv, e); return s === 'NONE' || s === 'ERASED' || s === 'UNREADABLE' ? 'ERASED_OR_MISSING' : s === 'NOT_APPLICABLE' ? 'NOT_APPLICABLE' : 'RECORDED';
 }
 /**
  * How the stored link is protected today (R77 ATTR). LEGACY_UNSEALED = the original unkeyed v1 link. SEALED_AT_MIGRATION = the link was keyed and sealed by the migration: protected from that moment on, NOT proof that the
  * legacy link was authentic when written (SEALING_STATEMENT). ERASED = tombstone. NONE = no link.
  */
-export async function changeAttributionSealingOf(kv: KvStore, e: EffectiveVerificationPolicy): Promise<'LEGACY_UNSEALED' | 'SEALED_AT_MIGRATION' | 'ERASED' | 'NONE' | 'NOT_APPLICABLE'> {
+export async function changeAttributionSealingOf(kv: KvStore, e: EffectiveVerificationPolicy): Promise<'LEGACY_UNSEALED' | 'SEALED_AT_MIGRATION' | 'ERASED' | 'NONE' | 'NOT_APPLICABLE' | 'UNREADABLE'> {
   if (e.source !== 'CUSTOMER' || e.contentHash === null) return 'NOT_APPLICABLE';
   try {
     const id = changeRecordId(e.contentHash); const b = await createSlotLinkStore(kv).get(id, ACT_SLOT);
     if (b !== null && b !== 'UNREADABLE' && ('erased' in b || b.mac !== null)) return 'erased' in b ? 'ERASED' : 'SEALED_AT_MIGRATION';   // an unsealed bound cell is a migration in flight: the v1 link still stands
     return (await createActorLinkStore(kv).get(id)) !== null ? 'LEGACY_UNSEALED' : 'NONE';
-  } catch { return 'NONE'; }
+  } catch { return 'UNREADABLE'; }   // a link store that cannot be read is NOT 'no link'
 }
 
 export type ProposeOutcome =
@@ -107,11 +107,12 @@ export async function proposeVerificationPolicy(kv: KvStore, i: ProposeInput): P
   const link = buildActorLink(recordId, actor.value, i.linkNonce); if (!link) return { status: 'REFUSED', code: 'ACTOR_NOT_ATTRIBUTABLE', reasons: ['LINK_NOT_BUILDABLE'] };
   await links.put(link);   // attribution first: an active version never lacks its accountable person
   try { await kv.set(policyVersionKey(pv.policyId, pv.version), pv, { failIfExists: true } /* no TTL: see RETENTION */); } catch (e) {
-    if (!isAlreadyExists(e)) { try { await links.erase(recordId); } catch (e2) { void e2; } throw e; }
-    try { await links.erase(recordId); } catch (e3) { void e3; }
+    let orphanLinkNotErased = false;
+    if (!isAlreadyExists(e)) { try { await links.erase(recordId); } catch (e2) { orphanLinkNotErased = true; if (e && typeof e === 'object') (e as { orphanLinkNotErased?: boolean }).orphanLinkNotErased = true; } throw e; }
+    try { await links.erase(recordId); } catch (e3) { orphanLinkNotErased = true; }
     const again = await latest(kv);
     if (again.status === 'OK' && again.pv.version === pv.version && sameParams(again.params, v.value)) return { status: 'REPLAY', version: again.pv.version, contentHash: again.pv.contentHash, previousVersion: again.pv.previous ? again.pv.previous.version : null };
-    return { status: 'REFUSED', code: 'POLICY_CHANGED', reasons: ['CONCURRENT_ACTIVATION'] };
+    return { status: 'REFUSED', code: 'POLICY_CHANGED', reasons: orphanLinkNotErased ? ['CONCURRENT_ACTIVATION', 'ORPHAN_LINK_NOT_ERASED'] : ['CONCURRENT_ACTIVATION'] };
   }
   return { status: 'APPLIED', version: pv.version, contentHash: pv.contentHash, previousVersion: pv.previous ? pv.previous.version : null };
 }

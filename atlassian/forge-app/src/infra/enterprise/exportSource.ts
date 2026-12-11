@@ -168,11 +168,12 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       // R76H: the chain head of the segment is pinned in the signed manifest (the segment ends at the entry the run is linked to: entries up to it are immutable, so it cannot change between open and page).
       if (withSeg.chainSegment && !snapshot.pinnedHeads.some((h) => h.ledger === 'CHAIN')) snapshot = { ...snapshot, pinnedHeads: [...snapshot.pinnedHeads, { ledger: 'CHAIN', head: withSeg.chainSegment.declaredHeadHash, count: withSeg.chainSegment.declaredHeadIndex + 1 }] };
       let material: { seedHex: string; generation: number } | null = null;
-      try { material = cov.signingMaterial ? await cov.signingMaterial() : null; } catch { material = null; }
-      if (material && cov.onKeyUse) { try { await cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation)); } catch { /* history is best effort; the signature itself stays valid */ } }
+      let signingReadFailed = false; let keyHistoryFailed = false;
+      try { material = cov.signingMaterial ? await cov.signingMaterial() : null; } catch { material = null; signingReadFailed = true; }   // a key that could not be READ is declared as such in the pack, never confused with 'no key'
+      if (material && cov.onKeyUse) { try { await cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation)); } catch { keyHistoryFailed = true; /* history is best effort; the signature itself stays valid, and the load reports KEY_HISTORY_NOT_RECORDED */ } }
       const m = material;
-      const coverage: PackCoverageInput = { installationDigest: cov.installationDigest, scope: cov.signingEnvironment ? { ...cov.scope, signingEnvironment: cov.signingEnvironment } : cov.scope, snapshot: { pinnedHeads: snapshot.pinnedHeads, pending: snapshot.pending }, overrides, sign: m ? (md, sd) => signPackCoverage(md, sd, m.seedHex, m.generation) : null, unsignedReason: cov.unsignedReason ?? 'SIGNING_KEY_UNAVAILABLE', reasons: { auditExcerpt: !deps.auditExcerpt ? 'AUDIT_EXCERPT_NOT_SOURCED_NOT_COMPLETE' : auditGap ? 'AUDIT_PERSISTED_FROM_FEATURE_ENABLE_HISTORICAL_GAP' : 'PRESENT' } };
-      return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: withSeg, coverage } };
+      const coverage: PackCoverageInput = { installationDigest: cov.installationDigest, scope: cov.signingEnvironment ? { ...cov.scope, signingEnvironment: cov.signingEnvironment } : cov.scope, snapshot: { pinnedHeads: snapshot.pinnedHeads, pending: snapshot.pending }, overrides, sign: m ? (md, sd) => signPackCoverage(md, sd, m.seedHex, m.generation) : null, unsignedReason: cov.unsignedReason ?? (signingReadFailed ? 'SIGNING_KEY_READ_FAILED' : 'SIGNING_KEY_UNAVAILABLE'), reasons: { auditExcerpt: !deps.auditExcerpt ? 'AUDIT_EXCERPT_NOT_SOURCED_NOT_COMPLETE' : auditGap ? 'AUDIT_PERSISTED_FROM_FEATURE_ENABLE_HISTORICAL_GAP' : 'PRESENT' } };
+      return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: withSeg, coverage }, ...(keyHistoryFailed ? { diagnostics: ['KEY_HISTORY_NOT_RECORDED'] } : {}) };
     },
   };
 }
