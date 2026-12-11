@@ -14,6 +14,7 @@ Branch `dev/r77-xplat` (from integration/r76h db8b0100, which is not modified). 
 | `adapters/jira.ts` | Read-only mapping of the existing Jira shapes onto the contracts |
 | `adapters/azureDevOps.ts` | Azure DevOps prototype adapter (fake fixtures only) |
 | `adapters/confluence.ts` | Confluence Cloud prototype adapter (fake fixtures only) |
+| `adapters/jiraDataCenter.ts` | Jira Data Center prototype adapter (fake fixtures only; see `XPLAT_JIRA_DC_R77.md`) |
 | `adapters/packBridge.ts` | Projects facts onto the five existing dataset shapes and the snapshot the existing pack builder consumes |
 
 Reuse (no parallel types): `ActorRef`/`derivePseudonym`/`containsDirectIdentifier`, `resourceIdentityOf`, `contentHashOf`/`parseUtcIso`/`Validation`, the coverage vocabulary (COMPLETE/PARTIAL/UNKNOWN/FAILED), `buildChunks`/`buildManifest`/`commitJob`, `buildPackV5`, and `tools/verify_evidence_pack.mjs` (unchanged, byte-identical to the verifier shipped inside the pack: TESTED).
