@@ -10,8 +10,8 @@ export interface PolicyUpgradeHandlers {
   onAccept(expectedSelection: number, offeredPolicyHash: string): void;
   onDecline(expectedSelection: number, offeredPolicyHash: string): void;
 }
-const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
-const BTN_PRIMARY = 'padding:6px 12px;border:1px solid #0052CC;background:#0052CC;color:#fff;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
+const BTN = 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
+const BTN_PRIMARY = 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-btn-bg);color:var(--ft-btn-text);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
 const HEX64 = /^[0-9a-f]{64}$/;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e;
@@ -30,7 +30,7 @@ const REASON_TEXT: Readonly<Record<string, string>> = Object.freeze({
 const short = (h: unknown): string => (typeof h === 'string' && HEX64.test(h) ? `${h.slice(0, 12)}...` : '');
 
 export function renderPolicyUpgradePanel(h: PolicyUpgradeHandlers): { root: HTMLElement; status: HTMLElement; showNotice(data: unknown): void; showPreview(data: unknown): void; showOutcome(text: string): void } {
-  const root = el('section', { 'aria-labelledby': 'ft-pu-title', 'data-ft-policy-upgrade': '1', style: 'margin:12px 0;padding:10px 12px;border:1px solid #DFE1E6;border-radius:3px;' });
+  const root = el('section', { 'aria-labelledby': 'ft-pu-title', 'data-ft-policy-upgrade': '1', style: 'margin:12px 0;padding:10px 12px;border:1px solid var(--ft-border);border-radius:3px;' });
   root.hidden = true;
   root.appendChild(el('h3', { id: 'ft-pu-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Evaluation policy update'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', 'data-ft-pu-status': '1', style: 'font-size:13px;margin:4px 0;' });

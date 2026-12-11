@@ -1,0 +1,70 @@
+{
+  "evidenceClass": "EVIDENCE_CLASS: LOCAL_SIMULATED (not hosted; not a price; not a Marketplace figure)",
+  "harness": "tests/support/scale (FakeKvs, FakeJira, virtual time)",
+  "sizes": [
+    {
+      "size": "small",
+      "collect": {
+        "invocations": 1,
+        "kvsReads": 96,
+        "kvsWrites": 39,
+        "bytesRead": 102287,
+        "bytesWritten": 50726,
+        "jiraCalls": 25,
+        "jiraPoints": 196,
+        "queuePushes": 0,
+        "opsByKind": {
+          "entityGet": 38,
+          "entitySet": 2,
+          "transact": 21,
+          "set": 15,
+          "get": 57,
+          "delete": 1,
+          "query": 1
+        },
+        "largestValueBytes": 3899
+      },
+      "readPreflight": {
+        "kvsReads": 19,
+        "kvsWrites": 0,
+        "bytesRead": 16160,
+        "bytesWritten": 0,
+        "jiraCalls": 0,
+        "jiraPoints": 0,
+        "queuePushes": 0,
+        "opsByKind": {
+          "entityGet": 2,
+          "query": 2,
+          "get": 15
+        },
+        "largestValueBytes": 3899
+      },
+      "export": {
+        "kvsReads": 71,
+        "kvsWrites": 0,
+        "bytesRead": 80990,
+        "bytesWritten": 0,
+        "jiraCalls": 0,
+        "jiraPoints": 0,
+        "queuePushes": 0,
+        "opsByKind": {
+          "get": 53,
+          "query": 18
+        },
+        "largestValueBytes": 3899,
+        "packBytes": 196664
+      },
+      "verifyOffline": {
+        "kvsReads": 0,
+        "kvsWrites": 0,
+        "bytesRead": 0,
+        "bytesWritten": 0,
+        "jiraCalls": 0,
+        "jiraPoints": 0,
+        "queuePushes": 0,
+        "opsByKind": {},
+        "largestValueBytes": 3899
+      }
+    }
+  ]
+}

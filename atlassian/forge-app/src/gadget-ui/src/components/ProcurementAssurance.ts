@@ -26,7 +26,7 @@ export function renderProcurementAssurance(): HTMLElement {
   title.style.fontSize = '14px';
   title.style.fontWeight = 'bold';
   title.style.marginBottom = '12px';
-  title.style.color = '#1a237e';
+  title.style.color = 'var(--ft-text)';
   title.textContent = '⬡ Procurement & Compliance Assurance';
   section.appendChild(title);
 

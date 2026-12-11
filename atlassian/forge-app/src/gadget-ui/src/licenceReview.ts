@@ -10,7 +10,7 @@ export interface LrDeps { readonly doc?: Document; readonly download?: (name: st
 type State = 'IDLE' | 'LOADING' | 'READY' | 'NOT_AVAILABLE' | 'UNAUTHORISED_OR_REFUSED' | 'ERROR';
 const LEAD: Readonly<Record<State, string>> = { IDLE: '', LOADING: 'Loading: ', READY: '', NOT_AVAILABLE: 'Not available: ', UNAUTHORISED_OR_REFUSED: 'Not available to you: ', ERROR: 'Error: ' };
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
-const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 8px 4px 0;';
+const BTN = 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 8px 4px 0;';
 const say = (r: any, fallback: string): string => String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.message && r.message !== r.code ? r.message : (r.reasons && r.reasons[0]) || r.code))) || fallback).slice(0, 400);
 
 export function mountLicenceReview(host: HTMLElement, invoke: LrInvoke, deps: LrDeps = {}): { root: HTMLElement } {
@@ -18,13 +18,13 @@ export function mountLicenceReview(host: HTMLElement, invoke: LrInvoke, deps: Lr
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };
   const btn = (text: string, on: () => void): HTMLButtonElement => { const b = el('button', { type: 'button', style: BTN }, text); b.addEventListener('click', on); return b; };
 
-  const root = el('section', { id: 'ft-licence-review-mount', 'aria-labelledby': 'ft-lr-title', 'data-ft-licence-review': '1', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:8px 12px;' });
+  const root = el('section', { id: 'ft-licence-review-mount', 'aria-labelledby': 'ft-lr-title', 'data-ft-licence-review': '1', style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:8px 12px;' });
   root.appendChild(el('h3', { id: 'ft-lr-title', style: 'margin:0 0 4px 0;font-size:15px;' }, 'Licence and seat review'));
-  root.appendChild(el('p', { style: 'margin:0 0 6px 0;font-size:12px;color:#42526e;' }, 'Read from the collections FirstTry has already stored. Nothing is collected or changed. Last-active dates are not read, so an active account may be unused. If you enter a price, the figure is only arithmetic on your price: potential and unverified, not a saving.'));
+  root.appendChild(el('p', { style: 'margin:0 0 6px 0;font-size:12px;color:var(--ft-text-muted);' }, 'Read from the collections FirstTry has already stored. Nothing is collected or changed. Last-active dates are not read, so an active account may be unused. If you enter a price, the figure is only arithmetic on your price: potential and unverified, not a saving.'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', style: 'margin:4px 0;font-size:12px;', 'data-ft-lr-status': '1' });
   const out = el('div', { 'data-ft-state': 'IDLE', 'aria-live': 'polite' });
 
-  const fs = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;' }); fs.appendChild(el('legend', {}, 'Your price per seat (optional; used for this request only, never stored)'));
+  const fs = el('fieldset', { style: 'margin:6px 0;border:1px solid var(--ft-border-strong);border-radius:4px;padding:6px 10px;' }); fs.appendChild(el('legend', {}, 'Your price per seat (optional; used for this request only, never stored)'));
   const amountL = el('label', { for: 'ft-lr-amount', style: 'margin-right:4px;' }, 'Price per seat: '); const amount = el('input', { id: 'ft-lr-amount', type: 'text', inputmode: 'decimal', autocomplete: 'off', maxlength: '10', 'aria-describedby': 'ft-lr-amount-help' });
   const amountHelp = el('span', { id: 'ft-lr-amount-help', style: 'font-size:12px;margin-left:6px;' }, 'Digits with up to 2 decimals, e.g. 12.50. Leave empty for no cost figure.');
   const curL = el('label', { for: 'ft-lr-cur', style: 'margin-left:8px;' }, 'Currency (3 letters): '); const cur = el('input', { id: 'ft-lr-cur', type: 'text', autocomplete: 'off', maxlength: '3', size: '4' });
@@ -34,7 +34,7 @@ export function mountLicenceReview(host: HTMLElement, invoke: LrInvoke, deps: Lr
   fs.append(amountL, amount, amountHelp, curL, cur, perL, per, holdL); holdL.prepend(hold);
 
   // XP09: compare two committed collections (before / after). The choices come from the server's answer; nothing is computed here.
-  const cmp = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;', 'data-ft-lr-compare': '1' }); cmp.appendChild(el('legend', {}, 'Compare two collections (optional)'));
+  const cmp = el('fieldset', { style: 'margin:6px 0;border:1px solid var(--ft-border-strong);border-radius:4px;padding:6px 10px;', 'data-ft-lr-compare': '1' }); cmp.appendChild(el('legend', {}, 'Compare two collections (optional)'));
   cmp.appendChild(el('p', { style: 'margin:0 0 4px 0;font-size:12px;' }, 'Shows the change in active Atlassian-type accounts between two committed collections. Choose them after "Show licence review" has listed them. A change is shown only when both are complete. A currency figure needs your price and your assumption below.'));
   const bL = el('label', { for: 'ft-lr-before' }, 'Before: '); const before = el('select', { id: 'ft-lr-before' });
   const aL = el('label', { for: 'ft-lr-after', style: 'margin-left:8px;' }, 'After: '); const after = el('select', { id: 'ft-lr-after' });

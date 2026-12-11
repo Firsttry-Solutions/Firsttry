@@ -29,7 +29,7 @@ export function mountCampaigns(host: HTMLElement, invoke: GovInvoke, bus: GovBus
 
   // ---- template + create form ------------------------------------------------------------------------------------------------------------------
   const checks = (name: string, opts: ReadonlyArray<[string, string]>, legend: string, checked: string[] = []): HTMLElement => {
-    const fs = el('fieldset', { style: 'border:1px solid #DFE1E6;margin:6px 0;padding:4px 8px;max-width:420px;' }); fs.appendChild(el('legend', { style: 'font-size:12px;' }, legend));
+    const fs = el('fieldset', { style: 'border:1px solid var(--ft-border);margin:6px 0;padding:4px 8px;max-width:420px;' }); fs.appendChild(el('legend', { style: 'font-size:12px;' }, legend));
     for (const [v, l] of opts) { const lab = el('label', { style: 'display:block;font-size:13px;' }); const cb = el('input', { type: 'checkbox', name, value: v }); if (checked.includes(v)) cb.checked = true; lab.append(cb, ` ${l}`); fs.appendChild(lab); }
     return fs;
   };
@@ -123,7 +123,7 @@ export function mountCampaigns(host: HTMLElement, invoke: GovInvoke, bus: GovBus
   };
 
   const campaignRow = (c: Record<string, any>): HTMLElement => {
-    const row = el('div', { 'data-campaign': str(c.campaignId), 'data-status': str(c.status), style: 'margin:8px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
+    const row = el('div', { 'data-campaign': str(c.campaignId), 'data-status': str(c.status), style: 'margin:8px 0;padding:6px;border:1px solid var(--ft-border);border-radius:3px;' });
     const ev = c.evidence && typeof c.evidence === 'object' ? c.evidence : {}; const cn = c.counts && typeof c.counts === 'object' ? c.counts : {};
     row.appendChild(el('h5', { style: 'margin:0 0 4px 0;font-size:13px;' }, `${str(c.campaignKey)} · ${str(c.status)}${c.isPastDue ? ' · past due' : ''}`));
     row.appendChild(el('p', { style: 'margin:0 0 4px 0;font-size:12px;' }, `Period ${dateOnly(c.period && c.period.startUtc)} to ${dateOnly(c.period && c.period.endUtc)}. ${Number(cn.itemCount) || 0} item(s): ${Number(cn.reviewableCount) || 0} reviewable, ${Number(cn.notReviewableCount) || 0} not reviewable. Evidence collected ${dateOnly(ev.collectedAtUtc)}, coverage ${str(ev.coverageOverall)}${ev.legacy ? ' (older format, indicative only)' : ''}.`));
@@ -160,7 +160,7 @@ export function mountCampaigns(host: HTMLElement, invoke: GovInvoke, bus: GovBus
   };
 
   const itemRow = (c: Record<string, any>, it: Record<string, any>): HTMLElement => {
-    const row = el('div', { 'data-item': str(it.itemId), 'data-tier': str(it.tier), style: 'margin:6px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
+    const row = el('div', { 'data-item': str(it.itemId), 'data-tier': str(it.tier), style: 'margin:6px 0;padding:6px;border:1px solid var(--ft-border);border-radius:3px;' });
     const a = it.assignee && typeof it.assignee === 'object' ? `${str(it.assignee.kind) === 'ROLE_SLOT' ? 'slot ' : 'person '}${str(it.assignee.ref, 24)}` : 'not assigned';
     const sup = it.evidenceSupport && typeof it.evidenceSupport === 'object' ? str(it.evidenceSupport.findingId, 60) : '';
     row.appendChild(el('h5', { style: 'margin:0 0 4px 0;font-size:13px;' }, `${sup || str(it.itemType)} · project ${str(it.projectId) || 'n/a'} · ${str(it.status)}${it.isOverdue ? ' · overdue' : ''}`));

@@ -101,7 +101,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getBeforeAfter_v1: 'EVIDENCE_ACCESS',
   ft_planChange_v1: 'EVIDENCE_ACCESS',
   ft_getLicenceCandidates_v1: 'EVIDENCE_ACCESS',
-  ft_getSharingInventory_v1: 'EVIDENCE_ACCESS',
+  ft_getSharingInventory_v1: 'NEW_PAID_WORK',   // R77-L2: reads filters and dashboards LIVE from Jira (no stored version): fresh collection, not access to stored evidence. Its stored counterpart is ft_getReviewReport_v1 (FREE_FLOOR).
   ft_getProjectReview_v1: 'EVIDENCE_ACCESS',
   ft_getReviewReport_v1: 'FREE_FLOOR',
   ft_getAppDisclosure_v1: 'EVIDENCE_ACCESS',
@@ -110,7 +110,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getConfigDocumentation_v1: 'FREE_FLOOR',
   ft_searchInventory_v1: 'EVIDENCE_ACCESS',
   // R77 access intelligence: reads of stored committed evidence only (no collection, no Jira call): readable in every licence state; the export is an export of existing evidence (free floor)
-  ft_getEffectiveAccess_v1: 'EVIDENCE_ACCESS', ft_getAccessAsOf_v1: 'EVIDENCE_ACCESS', ft_compareAccessConfig_v1: 'EVIDENCE_ACCESS', ft_getUtilisationReview_v1: 'EVIDENCE_ACCESS', ft_exportAccessIntelligence_v1: 'FREE_FLOOR', ft_getLicenceReview_v1: 'EVIDENCE_ACCESS', ft_exportLicenceReview_v1: 'FREE_FLOOR',
+  ft_getEffectiveAccess_v1: 'EVIDENCE_ACCESS', ft_getAccessAsOf_v1: 'EVIDENCE_ACCESS', ft_compareAccessConfig_v1: 'EVIDENCE_ACCESS', ft_getUtilisationReview_v1: 'EVIDENCE_ACCESS', ft_getAccessCoverage_v1: 'EVIDENCE_ACCESS', ft_exportAccessIntelligence_v1: 'FREE_FLOOR', ft_getLicenceReview_v1: 'EVIDENCE_ACCESS', ft_exportLicenceReview_v1: 'FREE_FLOOR',
   // R77 (flag-gated, default OFF; reads only)
   ft_getExtendedCoverage_v1: 'EVIDENCE_ACCESS',
   ft_getChangeAttribution_v1: 'EVIDENCE_ACCESS',
@@ -200,6 +200,16 @@ export const LICENCE_DENIAL_TEXT: Readonly<Record<LicenceDenialCode, { reason: s
   LICENCE_INACTIVE: { reason: 'The FirstTry subscription is not active, so new premium work is paused. Stored evidence, collection, export and deletion remain available.', nextStep: 'A Jira administrator can reactivate the subscription in Jira Settings > Apps > Manage apps.', recovery: 'CHECK_SUBSCRIPTION' },
   LICENSE_REQUIRED: { reason: 'This feature needs an active FirstTry subscription. Stored evidence, collection, export and deletion remain available.', nextStep: 'An administrator can check the app subscription in Jira Settings > Apps > Manage apps.', recovery: 'CHECK_SUBSCRIPTION' },
 });
+
+/**
+ * R77-L3: the typed refusal fields (bounded `licenceCode`, customer text, recovery) for an in-handler licence refusal, exactly as the central decision emits them. A missing or unrecognised code yields LICENSE_REQUIRED
+ * (the generic bounded code: a refusal is never untyped and never carries a free-text reason from the licence).
+ */
+export function licenceRefusalFields(code: unknown): { licenceCode: LicenceDenialCode; reason: string; nextStep: string; recoveryCode: LicenceRecovery } {
+  const c: LicenceDenialCode = typeof code === 'string' && Object.prototype.hasOwnProperty.call(LICENCE_DENIAL_TEXT, code) ? (code as LicenceDenialCode) : 'LICENSE_REQUIRED';
+  const t = LICENCE_DENIAL_TEXT[c];
+  return { licenceCode: c, reason: t.reason, nextStep: t.nextStep, recoveryCode: t.recovery };
+}
 
 /** The nine policy classes of the owner directive, mapped onto the work classes the engine implements (one place, so the vocabulary cannot drift). */
 export const POLICY_CLASS_OF: Readonly<Record<LicenceWorkClass, string>> = Object.freeze({

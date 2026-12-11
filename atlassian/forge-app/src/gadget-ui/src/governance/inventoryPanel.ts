@@ -17,7 +17,7 @@ const num = (v: unknown): number => (Number.isFinite(Number(v)) ? Number(v) : 0)
 
 export function mountInventoryPanel(host: HTMLElement, invoke: GovInvoke): { reload(): void } {
   host.setAttribute('data-ft-inventory-panel', '1');
-  const root = el('section', { 'aria-labelledby': 'ft-inv-title', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { 'aria-labelledby': 'ft-inv-title', style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-inv-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Inventory snapshots and comparison'));
   root.appendChild(el('p', { style: 'font-size:12px;margin:0 0 4px 0;' }, 'Read-only. These screens show what FirstTry observed and stored; they change nothing in Jira. A snapshot or exported file is an observation, not a backup: it lists names, ids and counts, and cannot recreate configuration, automation or app data, and this app has no way to apply it to Jira.'));
   const listHost = el('div', { 'data-ft-inv-list': '1' }), diffHost = el('div', { 'data-ft-inv-diff': '1' }), verHost = el('div', { 'data-ft-inv-verify': '1' });
@@ -39,8 +39,8 @@ export function mountInventoryPanel(host: HTMLElement, invoke: GovInvoke): { rel
     if (rows.length === 0) w.appendChild(el('p', { 'data-ft-state': 'EMPTY', role: 'status', style: 'font-size:12px;' }, 'Nothing here yet: no inventory version has been stored. Take a snapshot from the inventory toolbar; comparison needs two versions.'));
     else {
       const t = el('table', { 'aria-label': 'Stored inventory versions', style: 'border-collapse:collapse;font-size:12px;width:100%;' }), hr = el('tr');
-      for (const h of ['Version', 'Stored (UTC)', 'Coverage', 'Content hash']) hr.appendChild(el('th', { scope: 'col', style: 'text-align:left;padding:4px 6px;border-bottom:1px solid #c1c7d0;' }, h)); t.appendChild(el('thead')).appendChild(hr);
-      const tb = el('tbody'); for (const x of [...rows].sort((a, b) => num(a.seq) - num(b.seq))) { const tr = el('tr', { 'data-ft-inv-version': String(num(x.seq)) }); for (const v of [String(num(x.seq)), str(x.createdAtUtc, 30), COVERAGE_TEXT[str(x.coverageLabel, 40)] ?? 'Coverage not recorded (stored before coverage was kept); treat as not proven complete', str(x.contentHash, 64).slice(0, 16)]) tr.appendChild(el('td', { style: 'padding:4px 6px;border-bottom:1px solid #c1c7d0;vertical-align:top;' }, v)); tb.appendChild(tr); }
+      for (const h of ['Version', 'Stored (UTC)', 'Coverage', 'Content hash']) hr.appendChild(el('th', { scope: 'col', style: 'text-align:left;padding:4px 6px;border-bottom:1px solid var(--ft-border-strong);' }, h)); t.appendChild(el('thead')).appendChild(hr);
+      const tb = el('tbody'); for (const x of [...rows].sort((a, b) => num(a.seq) - num(b.seq))) { const tr = el('tr', { 'data-ft-inv-version': String(num(x.seq)) }); for (const v of [String(num(x.seq)), str(x.createdAtUtc, 30), COVERAGE_TEXT[str(x.coverageLabel, 40)] ?? 'Coverage not recorded (stored before coverage was kept); treat as not proven complete', str(x.contentHash, 64).slice(0, 16)]) tr.appendChild(el('td', { style: 'padding:4px 6px;border-bottom:1px solid var(--ft-border-strong);vertical-align:top;' }, v)); tb.appendChild(tr); }
       t.appendChild(tb); w.appendChild(t);
     }
     const rf = el('button', { type: 'button', style: BTN }, 'Refresh versions'); rf.addEventListener('click', () => { void loadList(); }); w.appendChild(rf);
@@ -73,7 +73,7 @@ export function mountInventoryPanel(host: HTMLElement, invoke: GovInvoke): { rel
   const legacyEntry = (kind: 'ADDED' | 'REMOVED', x: any): Record<string, any> => (typeof x === 'string' ? { kind, id: x, name: x } : { kind, id: x && x.id, name: x && x.name });
 
   const renderSection = (key: string, label: string, s: Record<string, any>, from: number, to: number): HTMLElement => {
-    const w = el('div', { 'data-ft-inv-section': key, 'data-ft-state': s && s.status === 'COMPARED' ? 'READY' : 'NOT_COMPARABLE', style: 'margin:6px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
+    const w = el('div', { 'data-ft-inv-section': key, 'data-ft-state': s && s.status === 'COMPARED' ? 'READY' : 'NOT_COMPARABLE', style: 'margin:6px 0;padding:6px;border:1px solid var(--ft-border);border-radius:3px;' });
     w.appendChild(el('h5', { style: 'margin:0 0 2px 0;font-size:13px;' }, label));
     if (!s || s.status !== 'COMPARED') { w.appendChild(el('p', { role: 'status', style: 'font-size:12px;margin:2px 0;' }, `Not compared: ${str(s && s.reason, 80) || 'not complete on both sides'}. No change is inferred from missing data.`)); return w; }
     const c = s.counts || {};
@@ -178,7 +178,7 @@ export function mountInventoryPanel(host: HTMLElement, invoke: GovInvoke): { rel
       w.appendChild(el('p', { 'data-ft-inv-mig-summary': '1', style: 'font-size:13px;font-weight:600;margin:4px 0;' }, `${num(sm.sectionsCompared)} section(s) compared, ${num(sm.sectionsNotComparable)} not comparable; ${num(sm.missingInTarget)} name(s) in the "before" file are missing in the "after" file; ${num(sm.ambiguousMappings)} ambiguous mapping(s).`));
       if (num(sm.sectionsNotComparable) > 0) w.appendChild(el('p', { 'data-ft-state': 'PARTIAL', role: 'status', style: 'font-size:12px;font-weight:600;margin:2px 0;' }, 'Partial: a section that was not complete in either file is not compared; no result is inferred for it.'));
       for (const x of rd.sections as Array<Record<string, any>>) {
-        const sec = el('div', { 'data-ft-inv-mig-section': str(x.dataset, 60), 'data-ft-state': x.state === 'COMPARED' ? 'READY' : 'NOT_COMPARABLE', style: 'margin:6px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
+        const sec = el('div', { 'data-ft-inv-mig-section': str(x.dataset, 60), 'data-ft-state': x.state === 'COMPARED' ? 'READY' : 'NOT_COMPARABLE', style: 'margin:6px 0;padding:6px;border:1px solid var(--ft-border);border-radius:3px;' });
         sec.appendChild(el('h5', { style: 'margin:0 0 2px 0;font-size:13px;' }, str(x.dataset, 60)));
         if (x.state !== 'COMPARED') { sec.appendChild(el('p', { style: 'font-size:12px;margin:2px 0;' }, `Not compared: ${str(x.reason, 80)}. No result is inferred from missing data.`)); w.appendChild(sec); continue; }
         sec.appendChild(el('p', { style: 'font-size:12px;margin:2px 0;' }, `${num(x.sourceCount)} before, ${num(x.targetCount)} after; ${num(x.matchedNames)} name(s) on both sides, ${num(x.missingInTargetCount)} missing after, ${num(x.unexpectedInTargetCount)} new after.`));
@@ -199,7 +199,7 @@ export function mountInventoryPanel(host: HTMLElement, invoke: GovInvoke): { rel
   const gHost = el('div', { 'data-ft-inv-group': '1', role: 'group', 'aria-labelledby': 'ft-inv-grp-title' }); gHost.appendChild(el('h4', { id: 'ft-inv-grp-title', style: 'margin:10px 0 2px 0;font-size:14px;' }, 'Where is this group used?'));
   gHost.appendChild(el('p', { id: 'ft-inv-grp-hint', style: 'font-size:12px;margin:0 0 4px 0;' }, 'Read-only. Shows where the group appears in the permission schemes that were collected, and names the places that are not scanned. Run a full collection first.'));
   gHost.appendChild(el('label', { for: 'ft-inv-grp-name', style: 'display:block;font-size:13px;font-weight:600;' }, 'Group name (exact)'));
-  const gIn = el('input', { type: 'text', id: 'ft-inv-grp-name', maxlength: '256', autocomplete: 'off', 'aria-describedby': 'ft-inv-grp-hint', 'data-ft-inv-group-name': '1', style: 'padding:4px 6px;border:1px solid #C1C7D0;border-radius:3px;font-size:13px;max-width:320px;width:100%;box-sizing:border-box;' }); const gBtn = el('button', { type: 'button', style: BTN_PRIMARY, 'data-ft-inv-group-go': '1' }, 'Show usage'); const gOut = el('div', { 'aria-live': 'polite', 'data-ft-inv-group-result': '1' });
+  const gIn = el('input', { type: 'text', id: 'ft-inv-grp-name', maxlength: '256', autocomplete: 'off', 'aria-describedby': 'ft-inv-grp-hint', 'data-ft-inv-group-name': '1', style: 'padding:4px 6px;border:1px solid var(--ft-border-strong);border-radius:3px;font-size:13px;max-width:320px;width:100%;box-sizing:border-box;' }); const gBtn = el('button', { type: 'button', style: BTN_PRIMARY, 'data-ft-inv-group-go': '1' }, 'Show usage'); const gOut = el('div', { 'aria-live': 'polite', 'data-ft-inv-group-result': '1' });
   gHost.append(gIn, gBtn, gOut); verHost.appendChild(gHost);
   const groupGo = async (): Promise<void> => {
     const name = (gIn as HTMLInputElement).value.trim(); if (name.length < 1 || name.length > 256) { showState(gOut, 'ERROR', 'Enter the exact group name (1 to 256 characters).'); return; }
@@ -211,7 +211,7 @@ export function mountInventoryPanel(host: HTMLElement, invoke: GovInvoke): { rel
       const u = d.impact.usage; const w = el('div', { 'data-ft-state': 'READY' });
       if (!u || !Array.isArray(u.surfaces)) { showState(gOut, 'ERROR', 'The usage view is not available.'); return; }
       for (const sf of u.surfaces as Array<Record<string, any>>) {
-        const sec = el('div', { 'data-ft-inv-surface': str(sf.surface, 80), 'data-ft-state': sf.state === 'OBSERVED' ? 'READY' : 'PARTIAL', style: 'margin:6px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
+        const sec = el('div', { 'data-ft-inv-surface': str(sf.surface, 80), 'data-ft-state': sf.state === 'OBSERVED' ? 'READY' : 'PARTIAL', style: 'margin:6px 0;padding:6px;border:1px solid var(--ft-border);border-radius:3px;' });
         sec.appendChild(el('h5', { style: 'margin:0 0 2px 0;font-size:13px;' }, str(sf.surface, 80)));
         if (sf.state !== 'OBSERVED') sec.appendChild(el('p', { 'data-ft-state': 'PARTIAL', role: 'status', style: 'font-size:12px;font-weight:600;margin:2px 0;' }, `Incomplete: ${num(sf.projectsNotEvaluated)} project(s) could not be evaluated, so this list may be missing entries.`));
         if (num(sf.count) === 0) sec.appendChild(el('p', { 'data-ft-state': 'EMPTY', style: 'font-size:12px;margin:2px 0;' }, `Not found on this surface${sf.state === 'OBSERVED' ? '' : ' among the projects that were evaluated'}. That does not mean the group is unused elsewhere.`));

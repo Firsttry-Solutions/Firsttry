@@ -68,7 +68,7 @@ export function mountRemediationPlanPanel(host: HTMLElement, invoke: GovInvoke, 
   }
   function openForm(row: Record<string, any> | null, itemId = ''): void {
     formHost.replaceChildren(); status.textContent = '';
-    const f = el(doc, 'form', { 'aria-label': row ? 'Update remediation plan' : 'New remediation plan', 'data-ft-plan-form': row ? 'UPDATE' : 'NEW', style: 'margin:10px 0;border-top:1px solid #c1c7d0;padding-top:8px;' });
+    const f = el(doc, 'form', { 'aria-label': row ? 'Update remediation plan' : 'New remediation plan', 'data-ft-plan-form': row ? 'UPDATE' : 'NEW', style: 'margin:10px 0;border-top:1px solid var(--ft-border-strong);padding-top:8px;' });
     f.appendChild(el(doc, 'h4', { style: 'margin:0 0 4px 0;font-size:14px;' }, row ? 'Update remediation plan' : 'New remediation plan'));
     const item = el(doc, 'input', { type: 'text', autocomplete: 'off', maxlength: '40', name: 'reviewItemId' }); (item as HTMLInputElement).value = row ? str(row.reviewItemId, 50) : itemId; if (row) item.setAttribute('readonly', 'readonly');
     field(doc, f, 'ft-plan-item', 'Review item id', item, 'Starts with rvw_. The item must already have a "remediation planned" decision.');

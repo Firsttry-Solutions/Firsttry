@@ -32,10 +32,10 @@ const renderItem = (it: Record<string, any>, deliveryAvailable: boolean): HTMLEl
 export function renderExceptionsView(data: unknown, h: ExceptionsHandlers): { root: HTMLElement; status: HTMLElement } | null {
   const d = data && typeof data === 'object' ? data as Record<string, any> : null;
   if (!d || typeof d.available !== 'boolean') return null;
-  const root = el('section', { 'aria-labelledby': 'ft-exv-title', 'data-ft-exceptions': '1', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { 'aria-labelledby': 'ft-exv-title', 'data-ft-exceptions': '1', style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-exv-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Governance by exception'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', 'data-ft-exv-status': '1', style: 'font-size:12px;margin:4px 0;' });
-  const refresh = el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 0;' }, 'Reload exceptions');
+  const refresh = el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 0;' }, 'Reload exceptions');
   refresh.addEventListener('click', () => { status.textContent = 'Reloading...'; h.onRefresh(); });
   if (!d.available) { root.setAttribute('data-ft-state', 'UNAVAILABLE'); root.append(el('p', { style: 'font-size:13px;margin:4px 0;' }, str(d.text)), refresh, status); return { root, status }; }
   root.appendChild(el('p', { style: 'font-size:12px;margin:2px 0;' }, `As of ${str(d.asOfUtc, 40) || 'an unknown time'}. ${str(d.statement)}`));
@@ -64,7 +64,7 @@ export function renderExceptionsView(data: unknown, h: ExceptionsHandlers): { ro
     const wrap = el('div', { 'data-ft-exv-browse': '1', style: 'margin:8px 0;' });
     const sevs = Object.keys(sm && sm.bySeverity && typeof sm.bySeverity === 'object' ? sm.bySeverity : {}).filter((k) => SEV.test(k));
     const sel = el('select', { 'aria-label': 'Filter open items by severity', 'data-ft-exv-filter': '1' }); sel.appendChild(el('option', { value: '' }, 'All severities')); for (const k of sevs) sel.appendChild(el('option', { value: k }, k));
-    const more = el('button', { type: 'button', 'data-ft-exv-more': '1', style: 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 0 4px 6px;' }, 'Show every open item');
+    const more = el('button', { type: 'button', 'data-ft-exv-more': '1', style: 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 0 4px 6px;' }, 'Show every open item');
     const list = el('ul', { 'data-ft-exv-detail': '1', style: 'margin:6px 0 6px 18px;padding:0;font-size:13px;' }); const note = el('p', { 'data-ft-exv-detail-status': '1', style: 'font-size:12px;margin:2px 0;' });
     let cursor: string | null = null, shown = 0, busy = false, done = false;
     const reset = (): void => { cursor = null; shown = 0; done = false; list.replaceChildren(); note.textContent = ''; more.textContent = 'Show every open item'; more.removeAttribute('disabled'); };

@@ -5,13 +5,20 @@
  */
 export interface StateWords { readonly text: string; readonly symbol: string; readonly meaning: string }
 
+import { EVIDENCE_STATES as V } from '../brand/evidenceStates';
+/** Each existing evidence state key is kept (callers and servers use them); its WORDS come from the single brand vocabulary (src/brand/evidenceStates.ts). ATTENTION and UNKNOWN both read "Unverified" and keep distinct symbols and meanings. */
 export const STATE_WORDS: Readonly<Record<string, StateWords>> = {
-  OBSERVED: { text: 'Observed', symbol: '✓', meaning: 'The app read this from Jira at the time shown. It does not mean the whole site was read.' },
-  ATTENTION: { text: 'Check', symbol: '!', meaning: 'Worth a look by a person. It is an indication from what was read, not a confirmed finding.' },
-  UNKNOWN: { text: 'Unknown', symbol: '?', meaning: 'The app could not establish this. Unknown is not a pass and not a fail.' },
-  NOT_AVAILABLE: { text: 'Not available', symbol: '–', meaning: 'Nothing was read for this item, so nothing can be said about it.' },
-  PARTIAL: { text: 'Partial', symbol: '◐', meaning: 'Only part of the source was read. Items that were not read can hide a match.' },
-  NOT_PERMITTED: { text: 'Not permitted', symbol: '⊘', meaning: 'The permissions available to the app or to you did not allow reading this. Ask a Jira administrator.' },
+  OBSERVED: { text: V.AVAILABLE.label, symbol: V.AVAILABLE.glyph, meaning: V.AVAILABLE.meaning },
+  ATTENTION: { text: V.UNVERIFIED.label, symbol: '!', meaning: 'Worth a look by a person. It is an indication from what was read, not a confirmed finding.' },
+  UNKNOWN: { text: V.UNVERIFIED.label, symbol: V.UNVERIFIED.glyph, meaning: V.UNVERIFIED.meaning },
+  NOT_AVAILABLE: { text: V.NOT_COLLECTED.label, symbol: V.NOT_COLLECTED.glyph, meaning: V.NOT_COLLECTED.meaning },
+  PARTIAL: { text: V.PARTIAL.label, symbol: V.PARTIAL.glyph, meaning: V.PARTIAL.meaning },
+  NOT_PERMITTED: { text: V.NOT_PERMITTED.label, symbol: V.NOT_PERMITTED.glyph, meaning: V.NOT_PERMITTED.meaning },
+  NOT_COMPARABLE: { text: V.NOT_COMPARABLE.label, symbol: V.NOT_COMPARABLE.glyph, meaning: V.NOT_COMPARABLE.meaning },
+  CONDITIONAL_LICENCE: { text: V.CONDITIONAL_LICENCE.label, symbol: V.CONDITIONAL_LICENCE.glyph, meaning: V.CONDITIONAL_LICENCE.meaning },
+  CONDITIONAL_PERMISSIONS: { text: V.CONDITIONAL_PERMISSIONS.label, symbol: V.CONDITIONAL_PERMISSIONS.glyph, meaning: V.CONDITIONAL_PERMISSIONS.meaning },
+  UNAVAILABLE: { text: V.UNAVAILABLE.label, symbol: V.UNAVAILABLE.glyph, meaning: V.UNAVAILABLE.meaning },
+  VERIFIED: { text: V.VERIFIED.label, symbol: V.VERIFIED.glyph, meaning: V.VERIFIED.meaning },
 };
 
 /** Words for a state; any unrecognised or non-string state is shown as UNKNOWN (fail closed). */
@@ -37,8 +44,8 @@ const el: Make = (tag, attrs = {}, text) => { const e = document.createElement(t
 export function renderStateLegend(states: Iterable<unknown>): HTMLElement | null {
   const keys = [...new Set([...states].map((s) => stateWords(s).key))];
   if (keys.length === 0) return null;
-  const d = el('details', { 'data-ft-legend': '1', style: 'margin:4px 0 8px 0;font-size:12px;' });
-  d.appendChild(el('summary', { style: 'cursor:pointer;min-height:24px;' }, 'What these states mean'));
+  const d = el('details', { 'data-ft-legend': '1', class: 'ft-notice' });
+  d.appendChild(el('summary', {}, 'What these states mean'));
   const dl = el('dl', { style: 'margin:4px 0 0 0;' });
   for (const k of keys) { const w = STATE_WORDS[k]; dl.appendChild(el('dt', { style: 'font-weight:600;' }, `${w.symbol} ${w.text}`)); dl.appendChild(el('dd', { style: 'margin:0 0 4px 16px;' }, w.meaning)); }
   d.appendChild(dl);
@@ -48,7 +55,7 @@ export function renderStateLegend(states: Iterable<unknown>): HTMLElement | null
 /** Explicit panel for "this could not be shown": names the state (UNKNOWN or NOT_PERMITTED), the reason and a next step. role=status so it is announced politely. */
 export function renderUnavailable(title: string, state: 'UNKNOWN' | 'NOT_PERMITTED', reason: string, nextStep: string): HTMLElement {
   const w = stateWords(state); const id = `ft-un-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'panel'}`;
-  const root = el('section', { 'aria-labelledby': id, 'data-ft-unavailable': w.key, tabindex: '-1', style: 'margin:12px 0;border:2px solid #8993a4;border-left-width:6px;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { 'aria-labelledby': id, 'data-ft-unavailable': w.key, tabindex: '-1', class: 'ft-panel-unavailable' });
   root.appendChild(el('h3', { id, style: 'margin:0 0 6px 0;font-size:15px;' }, title));
   const live = el('div', { role: 'status', 'aria-live': 'polite' });
   live.appendChild(el('p', { style: 'margin:0 0 4px 0;font-weight:600;' }, `${w.symbol} ${w.text}: ${reason}`));

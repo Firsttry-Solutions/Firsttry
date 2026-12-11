@@ -28,7 +28,7 @@ describe('filters and dashboards inventory', () => {
     expect(r.filters.state).toBe('PARTIAL'); expect(r.filters.reason).toBe('PAGE_BUDGET'); expect(r.filters.read).toBe(2000); expect(r.filters.totalReported).toBe(2300);
     expect(r.dashboards).toMatchObject({ state: 'COMPLETE', read: 0 });
     expect(await a.call('ft_getSharingInventory_v1', { x: 1 }, who)).toMatchObject({ ok: false, code: 'REQUEST_INVALID' });
-    a.transport.script = 'NOT_ADMIN'; expect(await a.call('ft_getSharingInventory_v1', {}, who)).toMatchObject({ ok: false, debugCode: 'NOT_ADMINISTRATOR' });
+    a.transport.script = 'NOT_ADMIN'; expect(await a.call('ft_getSharingInventory_v1', {}, who)).toMatchObject({ ok: false, debugCode: 'ROLE_NOT_ASSIGNED' });   // R77-L2: a licensed-class key: the central decision answers a non-administrator before any licence read
   }, 120000);
 });
 

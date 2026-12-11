@@ -22,7 +22,7 @@ describe('free-floor / evidence keys make NO live Jira call under any lapsed lic
     const a = world(); const before = a.rt.world.meter.jira.calls; a.transport.script = 'ADMIN'; const r = await a.call('ft_getSharingInventory_v1', {}, { license: LICENSE.active }); expect(r.ok, JSON.stringify(r).slice(0, 200)).toBe(true); expect(a.rt.world.meter.jira.calls).toBeGreaterThan(before);
   });
   it('the live sharing inventory is refused (LICENSE_REQUIRED) with ZERO Jira calls in every lapsed state, and the stored review report still works', async () => {
-    for (const [n, lic] of STATES) { const a = world(); a.transport.script = 'ADMIN'; const b = a.rt.world.meter.jira.calls; const r = await a.call('ft_getSharingInventory_v1', {}, { license: lic }); expect(r, n).toMatchObject({ ok: false, code: 'LICENSE_REQUIRED' }); expect(a.rt.world.meter.jira.calls, n).toBe(b);
+    for (const [n, lic] of STATES) { const a = world(); a.transport.script = 'ADMIN'; const b = a.rt.world.meter.jira.calls; const r = await a.call('ft_getSharingInventory_v1', {}, { license: lic }); expect(r, n).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED' }); expect(typeof r.licenceCode, n).toBe('string');   // R77-L2: refused by the CENTRAL decision (typed), not by an in-handler gate; expect(a.rt.world.meter.jira.calls, n).toBe(b);
       const rep = await a.call('ft_getReviewReport_v1', {}, { license: lic }); expect(rep.ok, n + JSON.stringify(rep).slice(0, 160)).toBe(true); expect(JSON.stringify(rep)).toMatch(/LIVE_ANALYSIS_NOT_PART_OF_STORED_EXPORT/); }
   }, 120000);
   const a0 = world(); const keys = Object.keys(KEY_LAPSE_CLASS).filter((k) => FREE.has(KEY_LAPSE_CLASS[k]) && a0.defs[k]);

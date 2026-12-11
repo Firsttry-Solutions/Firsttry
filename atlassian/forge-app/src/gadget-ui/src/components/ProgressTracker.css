@@ -12,9 +12,9 @@
   flex-direction: column;
   gap: 1rem;
   padding: 1.5rem;
-  background: #ffffff;
+  background: var(--ft-surface);
   border-radius: 8px;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--ft-border);
 
   &.progress-tracker--loading {
     opacity: 0.6;
@@ -116,7 +116,7 @@
 
   &.progress-tracker__badge--yellow {
     background: #f5cd47;
-    color: #172b4d;
+    color: var(--ft-text);
 
     &::before {
       content: "⚠";
@@ -172,7 +172,7 @@
   margin: 0 0 0.5rem 0;
   font-size: 1.1rem;
   font-weight: 600;
-  color: #172b4d;
+  color: var(--ft-text);
   line-height: 1.3;
 }
 
@@ -193,7 +193,7 @@
 
   &.progress-tracker__status-badge--green {
     background: #dffcf0;
-    color: #216e4e;
+    color: var(--ft-success);
   }
 
   &.progress-tracker__status-badge--yellow {
@@ -203,14 +203,14 @@
 
   &.progress-tracker__status-badge--gray {
     background: #eef0f4;
-    color: #44546f;
+    color: var(--ft-text-muted);
   }
 }
 
 .progress-tracker__message {
   margin: 0 0 0.75rem 0;
   font-size: 0.95rem;
-  color: #626f86;
+  color: var(--ft-text-muted);
   line-height: 1.5;
 }
 
@@ -236,16 +236,16 @@
 
   p {
     margin: 0;
-    color: #626f86;
+    color: var(--ft-text-muted);
   }
 
   em {
-    color: #172b4d;
+    color: var(--ft-text);
     font-style: italic;
   }
 
   strong {
-    color: #172b4d;
+    color: var(--ft-text);
     font-weight: 600;
   }
 }
@@ -262,9 +262,9 @@
   border-radius: 8px;
   background: linear-gradient(
     90deg,
-    #f5f6f7 25%,
+    var(--ft-surface-subtle) 25%,
     #e6e9ed 50%,
-    #f5f6f7 75%
+    var(--ft-surface-subtle) 75%
   );
   background-size: 200% 100%;
   animation: loading 1.5s infinite;
@@ -283,19 +283,19 @@
 .progress-tracker-empty {
   padding: 2rem;
   text-align: center;
-  color: #626f86;
+  color: var(--ft-text-muted);
   font-style: italic;
-  background: #f5f6f7;
+  background: var(--ft-surface-subtle);
   border-radius: 8px;
 }
 
 /* Progress Summary */
 .progress-tracker__summary {
   padding-top: 1rem;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--ft-border);
   margin-top: auto;
   font-size: 0.95rem;
-  color: #626f86;
+  color: var(--ft-text-muted);
   text-align: right;
 
   p {
@@ -303,7 +303,7 @@
   }
 
   strong {
-    color: #172b4d;
+    color: var(--ft-text);
   }
 }
 

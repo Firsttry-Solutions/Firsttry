@@ -39,7 +39,7 @@ export function mountItemWorkspace(host: HTMLElement, invoke: GovInvoke, bus: Go
   };
 
   const summary = (wrap: HTMLElement, s: Record<string, any>, ev: Record<string, any> | null): void => {
-    const d = el('div', { 'data-ft-ws-summary': '1', style: 'border:1px solid #DFE1E6;border-radius:3px;padding:6px;margin:6px 0;' });
+    const d = el('div', { 'data-ft-ws-summary': '1', style: 'border:1px solid var(--ft-border);border-radius:3px;padding:6px;margin:6px 0;' });
     d.appendChild(el('h4', { style: 'margin:0 0 4px 0;font-size:14px;' }, `${str(s.findingId)} · project ${str(s.projectId)} · item ${shortId(s.reviewItemId)}`));
     const line = (t: string): void => { d.appendChild(el('p', { style: 'margin:2px 0;font-size:12px;' }, t)); };
     line(`Risk status: ${str(s.riskStatus)}${Array.isArray(s.riskReasons) && s.riskReasons.length > 0 ? ` (${s.riskReasons.filter((x: unknown) => typeof x === 'string').slice(0, 4).join(', ')})` : ''}. As of ${str(s.asOfUtc)}.`);

@@ -46,9 +46,9 @@ describe('review panel (render only)', () => {
     const d = hygieneDisplay({ status: 'OK', accounts: { total: 3, active: 2, inactive: 1, state: 'COMPLETE', byType: { atlassian: 3 }, statement: 'S' }, groups: { observedInGrants: 2, statement: 'G' } });
     const n = renderReview({ ...d, title: '<img src=x onerror=alert(1)>' })!; document.body.appendChild(n);
     expect(n.querySelector('img')).toBeNull(); expect(n.getAttribute('aria-labelledby')).toBe('ft-rv-hygiene-title'); expect(n.querySelectorAll('h4').length).toBe(3);   // accounts, data availability, groups
-    for (const li of n.querySelectorAll('li')) expect(li.querySelector('strong')!.textContent).toMatch(/^(✓ Observed|! Check|\? Unknown|– Not available): /);
-    expect(n.textContent).toContain('Unknown: Last activity');
-    expect(renderReview(accessDisplay({ status: 'NOT_AVAILABLE', reason: 'NO_COMMITTED_RUN', limitations: ['x'] }))!.textContent).toContain('Not available: No deep evidence');
+    for (const li of n.querySelectorAll('li')) expect(li.querySelector('strong')!.textContent).toMatch(/^(✓ Available|! Unverified|\? Unverified|– Not collected): /);
+    expect(n.textContent).toContain('Unverified: Last activity');
+    expect(renderReview(accessDisplay({ status: 'NOT_AVAILABLE', reason: 'NO_COMMITTED_RUN', limitations: ['x'] }))!.textContent).toContain('Not collected: No deep evidence');
     for (const bad of [null, {}, { id: 'A', title: 't', statement: '', sections: [{ heading: 'h', rows: [] }] }, { id: 'a', title: 't', statement: '', sections: [] }, { id: 'a', title: 't', statement: '', sections: [{ heading: 'h', rows: [{ state: 'GREEN', label: 'l', detail: 'd' }] }] }]) expect(renderReview(bad)).toBeNull();
   });
 });

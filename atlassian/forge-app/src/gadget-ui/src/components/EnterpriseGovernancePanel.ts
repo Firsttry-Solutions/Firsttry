@@ -65,14 +65,14 @@ const ECL_KEYS = ['ECL1', 'ECL2', 'ECL3', 'ECL4', 'ECL5', 'ECL6', 'ECL7', 'ECL8'
  */
 function renderEngineFailed(container: HTMLElement, reason?: string): void {
   container.innerHTML = '';
-  container.style.border = '2px solid #d32f2f';
+  container.style.border = '2px solid var(--ft-danger)';
   container.style.padding = '16px';
-  container.style.background = '#fff8f8';
+  container.style.background = 'var(--ft-danger-bg)';
   container.style.fontFamily = 'monospace';
   container.style.borderRadius = '4px';
 
   const errorTitle = document.createElement('div');
-  errorTitle.style.color = '#d32f2f';
+  errorTitle.style.color = 'var(--ft-danger)';
   errorTitle.style.fontWeight = 'bold';
   errorTitle.style.fontSize = '14px';
   errorTitle.style.marginBottom = '8px';
@@ -80,14 +80,14 @@ function renderEngineFailed(container: HTMLElement, reason?: string): void {
   container.appendChild(errorTitle);
 
   const errorBody = document.createElement('div');
-  errorBody.style.color = '#333';
+  errorBody.style.color = 'var(--ft-text)';
   errorBody.style.fontSize = '12px';
   errorBody.textContent = 'System halted (fail-closed). Enterprise governance state could not be loaded.';
   container.appendChild(errorBody);
 
   if (reason) {
     const reasonDiv = document.createElement('div');
-    reasonDiv.style.color = '#666';
+    reasonDiv.style.color = 'var(--ft-text-muted)';
     reasonDiv.style.fontSize = '11px';
     reasonDiv.style.marginTop = '8px';
     reasonDiv.style.wordBreak = 'break-all';
@@ -96,7 +96,7 @@ function renderEngineFailed(container: HTMLElement, reason?: string): void {
   }
 
   const marker = document.createElement('div');
-  marker.style.color = '#999';
+  marker.style.color = 'var(--ft-text-muted)';
   marker.style.fontSize = '10px';
   marker.style.marginTop = '8px';
   marker.textContent = `resolver: ${ECL_ENTERPRISE_RESOLVER_KEY} | proof: FT_UI_RENDER_GUARD_V1`;
@@ -132,16 +132,16 @@ function statusBadge(status: string): HTMLSpanElement {
 
   if (status === 'MET' || status === 'LOW' || status === 'NONE') {
     badge.style.background = '#e8f5e9';
-    badge.style.color = '#2e7d32';
+    badge.style.color = 'var(--ft-success)';
   } else if (status === 'UNKNOWN' || status === 'PARTIAL' || status === 'NOT READY' || status === 'NOT ASSESSED' || status === 'NOT APPLICABLE' || status === 'MEDIUM') {
-    badge.style.background = '#fff8e1';
+    badge.style.background = 'var(--ft-warning-bg)';
     badge.style.color = '#f57f17';
   } else if (status === 'NOT MET' || status === 'CRITICAL' || status === 'HIGH') {
     badge.style.background = '#ffebee';
-    badge.style.color = '#c62828';
+    badge.style.color = 'var(--ft-danger)';
   } else {
-    badge.style.background = '#f5f5f5';
-    badge.style.color = '#555';
+    badge.style.background = 'var(--ft-surface-subtle)';
+    badge.style.color = 'var(--ft-text-muted)';
   }
 
   badge.textContent = status;
@@ -153,14 +153,14 @@ function statusBadge(status: string): HTMLSpanElement {
  */
 function tableRow(label: string, value: string | null | undefined, highlight?: boolean): HTMLTableRowElement {
   const tr = document.createElement('tr');
-  tr.style.borderBottom = '1px solid #f0f0f0';
+  tr.style.borderBottom = '1px solid var(--ft-surface-subtle)';
 
   const tdLabel = document.createElement('td');
   tdLabel.style.padding = '6px 12px';
   tdLabel.style.fontWeight = 'bold';
   tdLabel.style.fontSize = '12px';
   tdLabel.style.width = '35%';
-  tdLabel.style.color = '#555';
+  tdLabel.style.color = 'var(--ft-text-muted)';
   tdLabel.textContent = label;
   tr.appendChild(tdLabel);
 
@@ -169,7 +169,7 @@ function tableRow(label: string, value: string | null | undefined, highlight?: b
   tdValue.style.fontSize = '12px';
   tdValue.style.wordBreak = 'break-all';
   tdValue.style.fontFamily = 'monospace';
-  if (highlight) tdValue.style.color = '#1565c0';
+  if (highlight) tdValue.style.color = 'var(--ft-info)';
   tdValue.textContent = value ?? '—';
   tr.appendChild(tdValue);
 
@@ -187,12 +187,12 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
   const scoreHeader = document.createElement('div');
   scoreHeader.style.fontWeight = 'bold';
   scoreHeader.style.fontSize = '13px';
-  scoreHeader.style.color = '#1a237e';
+  scoreHeader.style.color = 'var(--ft-text)';
   scoreHeader.style.marginBottom = '6px';
   scoreHeader.textContent = 'Governance checks on the saved evidence';
   container.appendChild(scoreHeader);
   const scoreNote = document.createElement('p');
-  scoreNote.style.cssText = 'margin:0 0 6px;font-size:12px;color:#42526e;';
+  scoreNote.style.cssText = 'margin:0 0 6px;font-size:12px;color:var(--ft-text-muted);';
   scoreNote.textContent = 'Each line says whether a check on the saved evidence ran and what it found. It is not a compliance score and not a pass mark for any standard.';
   container.appendChild(scoreNote);
 
@@ -204,13 +204,13 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
   scoreTable.style.marginBottom = '14px';
 
   const hRow = document.createElement('tr');
-  hRow.style.background = '#f5f5f5';
+  hRow.style.background = 'var(--ft-surface-subtle)';
   for (const h of ['Level', 'Status', 'Reason']) {
     const th = document.createElement('th');
     th.style.padding = '5px 10px';
     th.style.textAlign = 'left';
     th.style.fontSize = '11px';
-    th.style.color = '#555';
+    th.style.color = 'var(--ft-text-muted)';
     th.textContent = h;
     hRow.appendChild(th);
   }
@@ -219,7 +219,7 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
   for (const key of ECL_KEYS) {
     const entry = state.ecl[key];
     const tr = document.createElement('tr');
-    tr.style.borderBottom = '1px solid #f0f0f0';
+    tr.style.borderBottom = '1px solid var(--ft-surface-subtle)';
 
     const tdKey = document.createElement('td');
     tdKey.style.padding = '5px 10px';
@@ -235,7 +235,7 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
 
     const tdReason = document.createElement('td');
     tdReason.style.padding = '5px 10px';
-    tdReason.style.color = '#555';
+    tdReason.style.color = 'var(--ft-text-muted)';
     tdReason.textContent = entry.reason;
     tr.appendChild(tdReason);
 
@@ -247,7 +247,7 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
   const proofHeader = document.createElement('div');
   proofHeader.style.fontWeight = 'bold';
   proofHeader.style.fontSize = '13px';
-  proofHeader.style.color = '#1a237e';
+  proofHeader.style.color = 'var(--ft-text)';
   proofHeader.style.margin = '4px 0 6px';
   proofHeader.textContent = 'Core Enterprise Proofs';
   container.appendChild(proofHeader);
@@ -270,7 +270,7 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
   proofTable.appendChild(kindTr);
 
   const eligibleTr = tableRow('Attested export (sealed, verified package)', p.exportEligible ? 'AVAILABLE' : `NOT AVAILABLE — ${p.exportReasonCode}. The Evidence Pack download is a separate, unattested export of the latest snapshot.`);
-  if (!p.exportEligible) (eligibleTr.children[1] as HTMLElement).style.color = '#c62828';
+  if (!p.exportEligible) (eligibleTr.children[1] as HTMLElement).style.color = 'var(--ft-danger)';
   proofTable.appendChild(eligibleTr);
 
   proofTable.appendChild(tableRow('chainHeadSha256', p.chainHeadSha256, true));
@@ -293,15 +293,15 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
   // FT_PROOF: UI_EXPORT_PROVENANCE_RENDERED / UI_EXPORT_PROVENANCE_FAIL_CLOSED
   const provSection = document.createElement('div');
   provSection.style.marginTop = '18px';
-  provSection.style.border = '1px solid #c8e6c9';
+  provSection.style.border = '1px solid var(--ft-success-bg)';
   provSection.style.borderRadius = '6px';
   provSection.style.padding = '12px';
-  provSection.style.background = '#f9fffe';
+  provSection.style.background = 'var(--ft-success-bg)';
 
   const provHeader = document.createElement('div');
   provHeader.style.fontWeight = 'bold';
   provHeader.style.fontSize = '13px';
-  provHeader.style.color = '#1a237e';
+  provHeader.style.color = 'var(--ft-text)';
   provHeader.style.marginBottom = '8px';
   provHeader.textContent = 'Export Provenance (Offline Verifiable)';
   provSection.appendChild(provHeader);
@@ -331,7 +331,7 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
 
     const taLabel = document.createElement('div');
     taLabel.style.fontSize = '11px';
-    taLabel.style.color = '#555';
+    taLabel.style.color = 'var(--ft-text-muted)';
     taLabel.style.marginBottom = '4px';
     taLabel.textContent = 'Combined export JSON (copy for offline verification):';
     provSection.appendChild(taLabel);
@@ -344,10 +344,10 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
     ta.style.fontSize = '10px';
     ta.style.resize = 'vertical';
     ta.style.boxSizing = 'border-box';
-    ta.style.border = '1px solid #ccc';
+    ta.style.border = '1px solid var(--ft-border)';
     ta.style.borderRadius = '3px';
     ta.style.padding = '6px';
-    ta.style.background = '#fafafa';
+    ta.style.background = 'var(--ft-surface-subtle)';
     ta.value = jsonText;
     provSection.appendChild(ta);
 
@@ -356,10 +356,10 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
     copyBtn.style.padding = '4px 12px';
     copyBtn.style.fontSize = '11px';
     copyBtn.style.cursor = 'pointer';
-    copyBtn.style.border = '1px solid #1565c0';
+    copyBtn.style.border = '1px solid var(--ft-info)';
     copyBtn.style.borderRadius = '3px';
-    copyBtn.style.background = '#e3f2fd';
-    copyBtn.style.color = '#1565c0';
+    copyBtn.style.background = 'var(--ft-info-bg)';
+    copyBtn.style.color = 'var(--ft-info)';
     copyBtn.textContent = 'Copy JSON';
     copyBtn.addEventListener('click', () => {
       navigator.clipboard.writeText(jsonText).then(() => {
@@ -391,7 +391,7 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
     const runbookHeader = document.createElement('div');
     runbookHeader.style.fontWeight = 'bold';
     runbookHeader.style.fontSize = '11px';
-    runbookHeader.style.color = '#333';
+    runbookHeader.style.color = 'var(--ft-text)';
     runbookHeader.style.marginTop = '10px';
     runbookHeader.style.marginBottom = '4px';
     runbookHeader.textContent = 'Offline verification runbook:';
@@ -400,8 +400,8 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
     const runbook = document.createElement('pre');
     runbook.style.fontSize = '10px';
     runbook.style.fontFamily = 'monospace';
-    runbook.style.background = '#f5f5f5';
-    runbook.style.border = '1px solid #e0e0e0';
+    runbook.style.background = 'var(--ft-surface-subtle)';
+    runbook.style.border = '1px solid var(--ft-border)';
     runbook.style.borderRadius = '3px';
     runbook.style.padding = '8px';
     runbook.style.whiteSpace = 'pre-wrap';
@@ -416,10 +416,10 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
     console.log('[FT_PROOF] UI_EXPORT_PROVENANCE_RENDERED=1');
   } catch (provErr: any) {
     provSection.style.border = '1px solid #ef9a9a';
-    provSection.style.background = '#fff8f8';
+    provSection.style.background = 'var(--ft-danger-bg)';
     const errMsg = provErr instanceof Error ? provErr.message : String(provErr);
     const notReadyDiv = document.createElement('div');
-    notReadyDiv.style.color = '#c62828';
+    notReadyDiv.style.color = 'var(--ft-danger)';
     notReadyDiv.style.fontSize = '11px';
     notReadyDiv.style.fontFamily = 'monospace';
     notReadyDiv.textContent = `Export provenance not available: ${errMsg}`;
@@ -450,19 +450,19 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
   section.style.border = '1px solid #ddd';
   section.style.borderRadius = '8px';
   section.style.padding = '12px';
-  section.style.background = '#fff';
+  section.style.background = 'var(--ft-surface)';
 
   const title = document.createElement('h3');
   title.style.fontSize = '14px';
   title.style.fontWeight = 'bold';
   title.style.marginBottom = '4px';
-  title.style.color = '#1a237e';
+  title.style.color = 'var(--ft-text)';
   title.textContent = 'Governance Status';
   section.appendChild(title);
 
   const updatedLine = document.createElement('div');
   updatedLine.style.fontSize = '11px';
-  updatedLine.style.color = '#888';
+  updatedLine.style.color = 'var(--ft-text-muted)';
   updatedLine.style.marginBottom = '10px';
   updatedLine.style.fontFamily = 'monospace';
   updatedLine.textContent = `Last updated UTC: ${new Date().toISOString()}`;
@@ -472,7 +472,7 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
   container.className = 'ecl-governance-container';
 
   const loadingDiv = document.createElement('div');
-  loadingDiv.style.color = '#888';
+  loadingDiv.style.color = 'var(--ft-text-muted)';
   loadingDiv.style.fontSize = '12px';
   loadingDiv.style.fontFamily = 'monospace';
   loadingDiv.textContent = `Loading… [${ECL_ENTERPRISE_RESOLVER_KEY}]`;
@@ -527,7 +527,7 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
 
       // --- Controls Summary Header ---
       const summaryHeader = document.createElement('div');
-      summaryHeader.style.cssText = 'font-weight:600;font-size:14px;color:#333;margin-bottom:12px;';
+      summaryHeader.style.cssText = 'font-weight:600;font-size:14px;color:var(--ft-text);margin-bottom:12px;';
       summaryHeader.textContent = 'Controls Summary';
       container.appendChild(summaryHeader);
 
@@ -540,10 +540,10 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
 
         const thead = document.createElement('thead');
         const headerRow = document.createElement('tr');
-        headerRow.style.borderBottom = '2px solid #dfe1e6';
+        headerRow.style.borderBottom = '2px solid var(--ft-border)';
         ['Control', 'Status', 'Detail'].forEach(h => {
           const th = document.createElement('th');
-          th.style.cssText = 'text-align:left;padding:6px 10px;color:#626f86;font-weight:600;';
+          th.style.cssText = 'text-align:left;padding:6px 10px;color:var(--ft-text-muted);font-weight:600;';
           th.textContent = h;
           headerRow.appendChild(th);
         });
@@ -565,11 +565,11 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
         eclKeys.forEach((key, idx) => {
           const entry = (eclData as any)[key];
           const tr = document.createElement('tr');
-          tr.style.borderBottom = '1px solid #f0f0f0';
-          if (idx % 2 === 0) tr.style.backgroundColor = '#fafafa';
+          tr.style.borderBottom = '1px solid var(--ft-surface-subtle)';
+          if (idx % 2 === 0) tr.style.backgroundColor = 'var(--ft-surface-subtle)';
 
           const tdName = document.createElement('td');
-          tdName.style.cssText = 'padding:6px 10px;color:#333;';
+          tdName.style.cssText = 'padding:6px 10px;color:var(--ft-text);';
           tdName.textContent = `${key}: ${eclLabels[key] || key}`;
           tr.appendChild(tdName);
 
@@ -578,12 +578,12 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
           {
             const disp = eclDisplayStatus(entry);
             tdStatus.textContent = (disp === 'PASS' ? '\u2713 ' : disp === 'FAIL' || disp === 'ERROR' ? '\u2717 ' : '\u25CB ') + disp;
-            tdStatus.style.color = disp === 'PASS' ? '#2e7d32' : disp === 'FAIL' || disp === 'ERROR' ? '#c62828' : '#8a6d00';
+            tdStatus.style.color = disp === 'PASS' ? 'var(--ft-success)' : disp === 'FAIL' || disp === 'ERROR' ? 'var(--ft-danger)' : 'var(--ft-warning)';
           }
           tr.appendChild(tdStatus);
 
           const tdDetail = document.createElement('td');
-          tdDetail.style.cssText = 'padding:6px 10px;color:#626f86;font-size:11px;';
+          tdDetail.style.cssText = 'padding:6px 10px;color:var(--ft-text-muted);font-size:11px;';
           tdDetail.textContent = entry?.reason || '\u2014';
           tr.appendChild(tdDetail);
 
@@ -596,10 +596,10 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
       // --- Proofs / Evidence Summary ---
       if (proofs && typeof proofs === 'object') {
         const proofSection = document.createElement('div');
-        proofSection.style.cssText = 'margin-top:8px;padding:10px;background:#f5f6f7;border:1px solid #dfe1e6;border-radius:4px;font-size:12px;';
+        proofSection.style.cssText = 'margin-top:8px;padding:10px;background:var(--ft-surface-subtle);border:1px solid var(--ft-border);border-radius:4px;font-size:12px;';
 
         const proofTitle = document.createElement('div');
-        proofTitle.style.cssText = 'font-weight:600;color:#333;margin-bottom:6px;font-size:13px;';
+        proofTitle.style.cssText = 'font-weight:600;color:var(--ft-text);margin-bottom:6px;font-size:13px;';
         proofTitle.textContent = 'Evidence Status';
         proofSection.appendChild(proofTitle);
 
@@ -620,10 +620,10 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
           const row = document.createElement('div');
           row.style.cssText = 'display:flex;justify-content:space-between;padding:2px 0;';
           const lbl = document.createElement('span');
-          lbl.style.color = '#626f86';
+          lbl.style.color = 'var(--ft-text-muted)';
           lbl.textContent = label;
           const val = document.createElement('span');
-          val.style.cssText = 'font-family:monospace;color:#333;';
+          val.style.cssText = 'font-family:monospace;color:var(--ft-text);';
           val.textContent = value;
           row.appendChild(lbl);
           row.appendChild(val);
@@ -636,7 +636,7 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
       // --- No controls note (only if no ecl data at all) ---
       if (!eclData || typeof eclData !== 'object') {
         const noControlsMsg = document.createElement('div');
-        noControlsMsg.style.cssText = 'color:#626f86;font-size:13px;padding:12px;background:#f5f6f7;border:1px solid #dfe1e6;border-radius:4px;';
+        noControlsMsg.style.cssText = 'color:var(--ft-text-muted);font-size:13px;padding:12px;background:var(--ft-surface-subtle);border:1px solid var(--ft-border);border-radius:4px;';
         noControlsMsg.textContent = 'No controls data available in this snapshot.';
         container.appendChild(noControlsMsg);
       }

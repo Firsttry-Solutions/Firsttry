@@ -22,10 +22,10 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
 export const STYLE = {
   section: 'margin:12px 0 18px 0;',
   grid: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;',
-  tile: 'border:1px solid #8993a4;border-radius:6px;padding:12px 14px;',
-  tileAttention: 'border:2px solid #8993a4;border-radius:6px;padding:12px 14px;border-left-width:6px;',
-  muted: 'font-size:12px;color:#42526e;',
+  tile: 'border:1px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;',
+  tileAttention: 'border:2px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;border-left-width:6px;',
+  muted: 'font-size:12px;color:var(--ft-text-muted);',
   table: 'border-collapse:collapse;font-size:12px;width:100%;',
-  cell: 'text-align:left;padding:4px 6px;border-bottom:1px solid #c1c7d0;vertical-align:top;',
-  button: 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;',
+  cell: 'text-align:left;padding:4px 6px;border-bottom:1px solid var(--ft-border-strong);vertical-align:top;',
+  button: 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;',
 } as const;

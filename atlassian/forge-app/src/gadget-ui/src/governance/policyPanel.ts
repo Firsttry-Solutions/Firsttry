@@ -69,11 +69,11 @@ export function mountPolicyPanel(host: HTMLElement, invoke: GovInvoke, doc: Docu
     }));
   }
   function createForm(cur: any, latest: number, versions: any[]): HTMLElement {
-    const f = el(doc, 'form', { 'aria-label': 'Create a policy version', 'data-ft-pol-form': '1', style: 'margin:10px 0;border-top:1px solid #c1c7d0;padding-top:8px;' });
+    const f = el(doc, 'form', { 'aria-label': 'Create a policy version', 'data-ft-pol-form': '1', style: 'margin:10px 0;border-top:1px solid var(--ft-border-strong);padding-top:8px;' });
     f.appendChild(el(doc, 'h4', { style: 'margin:0 0 4px 0;font-size:14px;' }, 'Create a new policy version'));
     const id = el(doc, 'input', { type: 'text', autocomplete: 'off', maxlength: '64', name: 'policyId' }); (id as HTMLInputElement).value = str(cur.policyId, 64); field(doc, f, 'ft-pol-id', 'Policy id', id, 'A new version is added after the latest stored version of this id; nothing is overwritten.');
     const last = versions.find((v: any) => Number(v && v.version) === latest); const base = new Set<string>(last ? arr(last.ruleIds).map((x) => str(x, 40)) : UI_RISK_RULE_IDS);
-    const set = el(doc, 'fieldset', { style: 'border:1px solid #c1c7d0;margin:6px 0;padding:6px 10px;' }); set.appendChild(el(doc, 'legend', { style: 'font-size:13px;font-weight:600;' }, 'Rules that apply'));
+    const set = el(doc, 'fieldset', { style: 'border:1px solid var(--ft-border-strong);margin:6px 0;padding:6px 10px;' }); set.appendChild(el(doc, 'legend', { style: 'font-size:13px;font-weight:600;' }, 'Rules that apply'));
     const boxes = new Map<string, HTMLInputElement>();
     for (const rid of UI_RISK_RULE_IDS) { const w = el(doc, 'div'); const cb = el(doc, 'input', { type: 'checkbox', id: `ft-pol-r-${rid}`, style: 'margin-right:6px;' }); cb.checked = base.has(rid); boxes.set(rid, cb); w.append(cb, el(doc, 'label', { for: `ft-pol-r-${rid}`, style: 'font-size:13px;' }, `${RULE_TEXT[rid]} (${rid})`)); set.appendChild(w); }
     f.appendChild(set);

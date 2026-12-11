@@ -12,7 +12,7 @@ export interface RemediationHandlers {
   /** R76: attest one correction whose absence FirstTry already observed (existing submitVerification action; the server re-authorises and re-validates). */
 }
 interface Cand { issueId: string; issueKey: string }
-const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
+const BTN = 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
 const ITEM = /^rvw_[0-9a-f]{32}$/;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e;
@@ -84,7 +84,7 @@ export function renderRemediationSection(h: RemediationHandlers): { root: HTMLEl
     hvNote.textContent = `${count}${d.incomplete === true ? ' or more' : ''} item(s) await independent verification. ${pol && typeof pol.summary === 'string' ? pol.summary.slice(0, 300) + ' ' : ''}${typeof d.note === 'string' ? d.note.slice(0, 400) : ''}${d.incomplete === true ? ' This list may be incomplete.' : ''}`;
     for (const r of rows) {
       const id = str(r.reviewItemId); const ev = r.evidence && typeof r.evidence === 'object' ? (r.evidence as Record<string, unknown>) : null; const stale = r.state === 'STALE_EVIDENCE';
-      const row = el('div', { 'data-item': id, 'data-hv-state': stale ? 'STALE_EVIDENCE' : 'AWAITING_ATTESTATION', style: 'margin:6px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
+      const row = el('div', { 'data-item': id, 'data-hv-state': stale ? 'STALE_EVIDENCE' : 'AWAITING_ATTESTATION', style: 'margin:6px 0;padding:6px;border:1px solid var(--ft-border);border-radius:3px;' });
       row.appendChild(el('h5', { style: 'margin:0 0 4px 0;font-size:13px;' }, `${str(r.priority) || 'Unprioritised'} · ${str(r.findingId)} · project ${str(r.projectId)}`));
       row.appendChild(el('p', { style: 'margin:0 0 4px 0;font-size:12px;' }, `${stale ? 'Stale evidence. ' : ''}${ev ? `Prepared evidence: snapshot ${str(ev.snapshotId)}, collected ${str(ev.collectedAtUtc)}. ` : ''}${str(r.remainingDecision)}`));
       const rv = r.reviewer && typeof r.reviewer === 'object' ? (r.reviewer as Record<string, unknown>) : null;
@@ -113,7 +113,7 @@ export function renderRemediationSection(h: RemediationHandlers): { root: HTMLEl
       coverage.textContent = typeof d.coverageNote === 'string' ? d.coverageNote.slice(0, 600) : '';
       for (const r of d.rows as Array<Record<string, unknown>>) {
         const id = str(r.reviewItemId); if (!ITEM.test(id) || rowOf(id)) continue;
-        const row = el('div', { 'data-item': id, style: 'margin:8px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
+        const row = el('div', { 'data-item': id, style: 'margin:8px 0;padding:6px;border:1px solid var(--ft-border);border-radius:3px;' });
         row.appendChild(el('h5', { style: 'margin:0 0 4px 0;font-size:13px;' }, `${str(r.severity)} · ${str(r.findingId)} · project ${str(r.projectId)}`));
         const ev = r.evidenceRef && typeof r.evidenceRef === 'object' ? (r.evidenceRef as Record<string, unknown>) : {};
         row.appendChild(el('p', { style: 'margin:0 0 4px 0;font-size:12px;' }, `Evidence: snapshot ${str(ev.snapshotId)}, collected ${str(ev.collectedAtUtc)}${typeof r.decisionNeeded === 'string' && NEED[r.decisionNeeded] ? `. ${NEED[r.decisionNeeded]}.` : '.'}${Number(r.suggestionCount) > 0 && !r.task ? ` ${String(Math.min(Number(r.suggestionCount), 99))} possible task(s) found: check this finding to review them.` : ''}`));

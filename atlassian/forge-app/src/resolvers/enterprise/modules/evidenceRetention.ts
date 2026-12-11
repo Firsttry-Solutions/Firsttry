@@ -13,6 +13,7 @@ import { EVIDENCE_OPTIONS, HISTORY_INDEX_MAX, classifyEvidenceChange, evaluateEv
 import { evidenceRawDays, EVIDENCE_DEFAULT_DAYS, EVIDENCE_MAX_DAYS } from '../../../domain/enterprise/evidenceTtl';
 import { claimText, type RetentionCoverage } from '../../../domain/enterprise/retentionCoverage';
 import { paidFeaturesAllowed } from '../../../domain/enterprise/entitlement';
+import { licenceRefusalFields } from '../../../domain/enterprise/licenceLapsePolicy';
 import { FREQUENCIES } from '../../../domain/enterprise/collection/scheduling';
 
 type Json = Record<string, unknown>;
@@ -60,7 +61,7 @@ export function createEvidenceRetentionModule(): EnterpriseResolverModule {
     if (!Number.isInteger(p.expectedSeq) || p.expectedSeq !== v.seq) return bad(call, 'STALE_VIEW', 'The setting changed since you opened it. Reload and review it again.', { status: 'CONFLICT', headVersion: v.seq });
     if (change === 'UNCHANGED') return ok(call, { status: 'UNCHANGED', ...v });
     if (change === 'INCREASE') {   // a reduction never reaches these checks (every licence state, nothing to acknowledge)
-      if (!call.authz || !paidFeaturesAllowed({ state: call.authz.entitlement } as never)) return bad(call, 'INCREASE_NEEDS_ENTITLEMENT', 'Keeping evidence longer needs an active licence or trial. You can always reduce it.', { status: 'LICENSE_REQUIRED' });
+      if (!call.authz || !paidFeaturesAllowed({ state: call.authz.entitlement } as never)) return bad(call, 'INCREASE_NEEDS_ENTITLEMENT', 'Keeping evidence longer needs an active licence or trial. You can always reduce it.', { status: 'LICENSE_REQUIRED', ...licenceRefusalFields(call.authz?.licenceCode) });
       if (p.acknowledgeProjectedCost !== true) return bad(call, 'INCREASE_NEEDS_COST_ACKNOWLEDGEMENT', 'Review the projected storage and confirm it.', { proposal });
       if (p.acknowledgePrivacy !== true) return bad(call, 'INCREASE_NEEDS_PRIVACY_ACKNOWLEDGEMENT', 'Keeping evidence longer keeps pseudonymised access data and administrator-typed names longer. Read the consequences and confirm.', { privacy: PRIVACY_CONSEQUENCES });
     }
