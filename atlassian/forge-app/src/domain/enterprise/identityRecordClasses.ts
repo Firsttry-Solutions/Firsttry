@@ -15,7 +15,7 @@ export interface IdentityRecordClass {
   /** Form of the reference: a person pseudonym, a free-text label, an erasable link, or a key. */
   readonly form: 'PSEUDONYM' | 'FREE_TEXT_LABEL' | 'LINK' | 'KEY_MATERIAL' | 'COMMITMENT' | 'NONE';
   /** How an erasure removes it (v1 = records written before payload v2). */
-  readonly erasure: 'ENVELOPE_UNATTRIBUTE' | 'LEDGER_SCRUB' | 'LINK_DELETE' | 'TRANSFORM_AND_DISPOSE' | 'KEY_DELETE' | 'NOT_DETECTABLE' | 'BY_CONSTRUCTION';
+  readonly erasure: 'ENVELOPE_UNATTRIBUTE' | 'LEDGER_SCRUB' | 'LINK_DELETE' | 'TRANSFORM_AND_DISPOSE' | 'KEY_DELETE' | 'SEALED_REDACTION' | 'NOT_DETECTABLE' | 'BY_CONSTRUCTION';
   /** Reported by the erasure scan/receipt per class. */
   readonly reported: boolean;
 }
@@ -43,6 +43,9 @@ export const IDENTITY_RECORD_CLASSES: readonly IdentityRecordClass[] = Object.fr
   c('AUDITOR_GRANT_LEDGER', 'ectl:auditors', 'auditor, grantedBy, revokedBy', 'PLAIN_CELL', 'PSEUDONYM', 'LEDGER_SCRUB'),
   c('ESCALATION_POLICY', 'exl:pol', 'authorisedBy, escalators[]', 'PLAIN_CELL', 'PSEUDONYM', 'LEDGER_SCRUB'),
   c('HUMAN_ESCALATION', 'exl:esc, exl:escx', 'escalatedBy, revokedBy', 'PLAIN_CELL', 'PSEUDONYM', 'LEDGER_SCRUB'),
+  c('WRITE_CHANGE_PLAN_ACTORS', 'wchg (WRITE_CHANGE)', 'proposer, approver, plan.proposer (inside the plan hash)', 'PLAIN_CELL', 'PSEUDONYM', 'SEALED_REDACTION'),
+  c('RECOMMENDATION_LIFECYCLE_ACTORS', 'exl:rec:r (EXCEPTION_LEDGER)', 'lifecycle.proposedBy, approval.approvedBy, history[].actor (outside the proposal hash)', 'PLAIN_CELL', 'PSEUDONYM', 'SEALED_REDACTION'),
+  c('RECERT_DECISION_ACTOR', 'exl:rcd (EXCEPTION_LEDGER)', 'decidedBy (inside the record hash)', 'PLAIN_CELL', 'PSEUDONYM', 'SEALED_REDACTION'),
   c('ERASURE_JOB_TARGET', 'erj', 'job.targetRef (open job only)', 'PLAIN_CELL', 'PSEUDONYM', 'BY_CONSTRUCTION', false),
   c('SUBJECT_BINDING_KEY', 'secret store bindsec:<selector>', 'per-subject attribution binding key', 'SECRET', 'KEY_MATERIAL', 'KEY_DELETE'),
   c('INSTALL_ACTOR_SECRET', 'secret store actsec:1', 'per-install pseudonym HMAC secret', 'SECRET', 'KEY_MATERIAL', 'NOT_DETECTABLE', false),

@@ -11,6 +11,8 @@ import type { ActorRef } from '../actorRef';
 import { canonicalJson, parseUtcIso, sha256Hex } from '../canonical';
 import { rowsOfProject, type AccessRow, type HolderKind } from '../access/accessIntelligence';
 import type { ProjectAccess } from '../grantAnalysis';
+import { SEAL_SCHEMA, redactActor, sealOf, type ErasureSeal, type Json } from '../identitySeal';
+import { ERASED_ACTOR_REF } from '../roleAssignments';
 import { RECERT_OUTCOMES, type PresenceObservation, type RecertEvent, type Entitlement } from './recertification';
 
 export const MAX_OBSERVED_KEYS = 3000;
@@ -69,13 +71,27 @@ export function buildDecision(i: { key: string; seq: number; outcome: string; re
   const base = { schema: DECISION_SCHEMA, key: i.key, seq: i.seq, outcome: i.outcome, reasonCode: i.reasonCode, decidedAtUtc: i.decidedAtUtc, approved: false as const, decidedBy: i.decidedBy, observationRunId: i.observationRunId };
   return { ...base, recordHash: hashOf(base) };
 }
-/** Re-verified on every read: a tampered or malformed stored record is never trusted. */
+const redactedHashOf = (rest: Json): string => sha256Hex(canonicalJson(rest));
+/**
+ * Re-verified on every read: a tampered or malformed stored record is never trusted. An ERASED record (decidedBy replaced by the erased pseudonym) is verified against its seal instead: the original
+ * record hash is retained as provenance and the seal holds the hash of the redacted content.
+ */
 export function isDecisionShape(v: unknown): v is RecertDecisionRecord {
   const o = v as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || o.schema !== DECISION_SCHEMA || typeof o.recordHash !== 'string' || o.approved !== false) return false;
-  const { recordHash, ...rest } = o; void recordHash;
+  const { recordHash, erasure, ...rest } = o; void recordHash; void erasure;
   const b = buildDecision({ key: String(o.key), seq: Number(o.seq), outcome: String(o.outcome), reasonCode: String(o.reasonCode), decidedAtUtc: String(o.decidedAtUtc), decidedBy: o.decidedBy as ActorRef, observationRunId: String(o.observationRunId) });
-  return !('code' in b) && b.recordHash === o.recordHash && hashOf(rest as never) === o.recordHash;
+  if ('code' in b) return false;
+  const seal = sealOf(o);
+  if (seal === null) return o.erasure === undefined && b.recordHash === o.recordHash && hashOf(rest as never) === o.recordHash;
+  const by = o.decidedBy as { kind?: string; ref?: unknown };
+  return by.kind === 'PSEUDONYM' && by.ref === ERASED_ACTOR_REF && seal.originalHash === o.recordHash && seal.redactedSha256 === redactedHashOf(rest as Json);
+}
+/** Person erasure of ONE decision (null ref = every decision): decidedBy becomes the erased pseudonym; the original hash is retained and a seal over the redacted content is added. */
+export function redactDecision(rec: Json, ref: string | null): { value: Json; changed: number } {
+  const r = redactActor(rec.decidedBy, ref); if (r.changed === 0) return { value: rec, changed: 0 };
+  const { recordHash, erasure, ...rest } = rec; void erasure; const redacted = { ...rest, decidedBy: r.value } as Json;
+  return { value: { ...redacted, recordHash, erasure: { schema: SEAL_SCHEMA, originalHash: String(recordHash), redactedSha256: redactedHashOf(redacted) } satisfies ErasureSeal }, changed: 1 };
 }
 
 export interface SourceInputs { readonly entitlements: Entitlement[]; readonly events: RecertEvent[]; readonly observations: PresenceObservation[] }

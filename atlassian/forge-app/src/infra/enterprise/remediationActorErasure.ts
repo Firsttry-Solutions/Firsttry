@@ -27,6 +27,8 @@ import { slotLinkId, tombstoneOf, validateStoredLink } from '../../domain/enterp
 /** R77 ATTR: id shape of a customer verification-policy change link (customerVerificationPolicy.changeRecordId). */
 const VPC_LINK_ID = /^vpc_[0-9a-f]{32}$/;
 import { exlEscalationKey, exlPolicyKey } from '../../domain/enterprise/storageKeys';
+import { isGovernedChange, redactChange, redactRecommendation, refsIn, type Json } from '../../domain/enterprise/identitySeal';
+import { redactDecision } from '../../domain/enterprise/opintel/recertSource';
 import { lineageRootOf, resumePendingLineage, transformLineage, type TransformPorts } from './identityTransformationService';
 
 /** Re-exported for the resumable stepper below. */
@@ -135,7 +137,32 @@ export function scrubExlValue(v: unknown, ref: string | null): { value: unknown;
   if (Array.isArray(o.escalators)) o.escalators = (o.escalators as unknown[]).map((r) => { if (hit(r)) { changed++; return ERASED_ACTOR_REF; } return r; });
   return { value: o, changed };
 }
+/** R77 OPS-JOURNEY 3 (sealed redaction, domain/enterprise/identitySeal.ts): the record families of the independent-approval journeys and the recertification ledger. */
+const EXL = KEY_FAMILIES.EXCEPTION_LEDGER.prefix;
+export const SEALED_PREFIXES: readonly { readonly prefix: string; readonly classId: string; readonly family: 'WRITE_CHANGE' | 'EXCEPTION_LEDGER' }[] = Object.freeze([
+  { prefix: KEY_FAMILIES.WRITE_CHANGE.prefix, classId: 'WRITE_CHANGE_PLAN_ACTORS', family: 'WRITE_CHANGE' }, { prefix: `${EXL}rec:r:`, classId: 'RECOMMENDATION_LIFECYCLE_ACTORS', family: 'EXCEPTION_LEDGER' }, { prefix: `${EXL}rcd:`, classId: 'RECERT_DECISION_ACTOR', family: 'EXCEPTION_LEDGER' },
+]);
+const sealedOf = (key: string) => SEALED_PREFIXES.find((x) => key.startsWith(x.prefix)) ?? null;
+const asObject = (v: unknown): Json | null => { const x = typeof v === 'string' ? safeParse(v) : v; return x && typeof x === 'object' && !Array.isArray(x) ? (x as Json) : null; };
+/** Pure dispatch: the redaction that applies to a stored value of a sealed family (null = not a record this family redacts). */
+export function redactSealed(key: string, v: unknown, ref: string | null): { value: Json; changed: number } | null {
+  const f = sealedOf(key); const o = asObject(v); if (f === null || o === null) return null;
+  if (f.classId === 'WRITE_CHANGE_PLAN_ACTORS') return isGovernedChange(o) ? redactChange(o, ref) : null;
+  if (f.classId === 'RECOMMENDATION_LIFECYCLE_ACTORS') return redactRecommendation(o, ref);
+  return redactDecision(o, ref);
+}
+async function scrubSealedKey(deps: ErasureDeps, key: string, ref: string | null, rep: ActorErasureReport): Promise<void> {
+  const get = deps.kv.get; const set = deps.kv.set; if (typeof get !== 'function' || typeof set !== 'function') return;
+  const v = await get(key); if (v === undefined || v === null) return;
+  const r = redactSealed(key, v, ref); if (r === null) { if (sealedOf(key)?.classId !== 'WRITE_CHANGE_PLAN_ACTORS' && asObject(v) === null) rep.ledgerCellsUnreadable++; return; }
+  if (r.changed === 0) return;
+  await set(key, typeof v === 'string' ? canonicalJson(r.value) : r.value, { ttl: ttlOrNull(sealedOf(key)!.family) ?? undefined } as never);
+  rep.ledgerCellsScrubbed++;
+  const back = await get(key); const left = back === undefined || back === null ? [] : refsIn(back).filter((x) => ref === null || x === ref);   // residual check: re-read, never assume
+  if (left.length > 0) rep.ledgerResidual++;
+}
 async function scrubExlKey(deps: ErasureDeps, key: string, ref: string | null, rep: ActorErasureReport): Promise<void> {
+  if (sealedOf(key) !== null) return scrubSealedKey(deps, key, ref, rep);
   const get = deps.kv.get; const set = deps.kv.set; if (typeof get !== 'function' || typeof set !== 'function') return;
   const v = await get(key); if (v === undefined || v === null) return;
   const s = scrubExlValue(typeof v === 'string' ? safeParse(v) : v, ref);
@@ -180,7 +207,7 @@ async function unlinkKey(deps: ErasureDeps, key: string, ref: string | null, rep
   if (e.audit) rep.audit.push(e.audit); if (e.linkRemoved) rep.linksRemoved++;
 }
 /** R76F: the plain-cell ledgers scrubbed in the LEDGER phase (the cursor's kindIndex selects the prefix): the remediation link ledger and the governance-by-exception escalation cells. */
-export const LEDGER_PREFIXES: readonly string[] = Object.freeze([KEY_FAMILIES.REMEDIATION_LINK.prefix, `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}esc:`, `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}escx:`, `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}pol:`]);
+export const LEDGER_PREFIXES: readonly string[] = Object.freeze([KEY_FAMILIES.REMEDIATION_LINK.prefix, `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}esc:`, `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}escx:`, `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}pol:`, ...SEALED_PREFIXES.map((x) => x.prefix)]);
 const prefixOf = (c: ErasureCursor): string => (c.phase === 'LEDGER' ? LEDGER_PREFIXES[c.kindIndex] : c.phase === 'RECORDS' ? ERASURE_RECORD_PREFIXES[c.kindIndex] : KEY_FAMILIES.ACTOR_LINK.prefix);
 
 /**
@@ -293,10 +320,16 @@ export async function scanActorPopulation(deps: { store: GovernanceStore; kv: Er
     if (id.includes('.')) { const raw = typeof deps.kv.get === 'function' ? await deps.kv.get(key) : undefined; const sl = raw === undefined || raw === null ? null : validateStoredLink(raw); if (sl !== null && !('erased' in sl)) { const c = slot(byRef, sl.actorRef); c.links++; bump(c, 'ACTOR_LINK'); } return; }
     const l = await deps.links.get(id); if (l !== null) { const c = slot(byRef, l.actorRef); c.links++; bump(c, 'ACTOR_LINK'); }
   });
-  for (const prefix of LEDGER_PREFIXES.slice(1)) await each(prefix, async (key) => {   // R76F: escalation policy / escalation / revocation cells
+  for (const prefix of LEDGER_PREFIXES.slice(1, 4)) await each(prefix, async (key) => {   // R76F: escalation policy / escalation / revocation cells
     const raw = typeof deps.kv.get === 'function' ? await deps.kv.get(key) : undefined; if (raw === undefined || raw === null) return;
     const text = typeof raw === 'string' ? raw : JSON.stringify(raw); if (typeof raw === 'string' && safeParse(raw) === null) { unreadable++; return; }
     for (const ref of new Set(text.match(REF_G) ?? [])) { if (ref === ERASED_ACTOR_REF) continue; const c = slot(byRef, ref); c.escalations++; bump(c, prefix.endsWith('pol:') ? 'ESCALATION_POLICY' : 'HUMAN_ESCALATION'); }
+  });
+  for (const sp of SEALED_PREFIXES) await each(sp.prefix, async (key) => {   // R77 OPS-JOURNEY 3: sealed-redaction families; a value that is not a record of the family is unreadable (never clean)
+    const raw = typeof deps.kv.get === 'function' ? await deps.kv.get(key) : undefined; if (raw === undefined || raw === null) return;
+    const o = asObject(raw); if (o === null) { unreadable++; return; }
+    if (sp.classId === 'WRITE_CHANGE_PLAN_ACTORS' && !isGovernedChange(o)) return;   // day counters and the kill-switch chain hold no identity
+    for (const ref of refsIn(o)) { const c = slot(byRef, ref); c.ledgerCells++; bump(c, sp.classId); }
   });
   let pendingMigrations = 0;
   await each(KEY_FAMILIES.TRANSFORM_CERT.prefix, async (key) => { const raw = typeof deps.kv.get === 'function' ? await deps.kv.get(key) : undefined; const o = typeof raw === 'string' ? safeParse(raw) : raw; if (!o || (o as { state?: string }).state !== 'COMPLETE') pendingMigrations++; });

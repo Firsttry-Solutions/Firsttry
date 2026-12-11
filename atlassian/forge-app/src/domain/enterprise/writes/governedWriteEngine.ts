@@ -9,6 +9,7 @@
  * A capability spec supplies only what differs: input validation, the live-state read, the single write, the applied-predicate, the inverse description and the effects list.
  * Person data: images, targets and changes must not contain account ids or e-mail addresses (checked on every plan); a capability that would need them refuses them (privacy decision pending), it never stores them.
  */
+import { planBindingBroken } from '../identitySeal';
 import { canonicalJson, sha256Hex } from '../canonical';
 import { platformWrites, type PlatformDisclosure, type PlatformInverseStep } from '../../../shared/writeAdapter';
 import { containsDirectIdentifier, isSameActor, type ActorRef } from '../actorRef';
@@ -161,7 +162,7 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
   });
   const portRefusal = (o: Exclude<PortOutcome<unknown>, { status: 'OK' }>, what: string): Refusal =>
     o.status === 'RATE_LIMITED' ? refuse('RATE_LIMITED', { retryAfterSec: clampPauseSec(o.retryAfterSec), detail: what }) : o.status === 'FORBIDDEN' ? refuse(platformWrites.refusal.forbidden, { detail: what }) : o.status === 'NOT_FOUND' ? refuse('TARGET_NOT_FOUND', { detail: what }) : refuse(platformWrites.refusal.readFailed, { detail: what });
-  const tampered = (r: ChangeRecord): boolean => planHashOf(r.plan) !== r.planHash || snapshotHashOf(r.plan.items) !== r.plan.snapshotHash || changeIdOf(r.plan.scope, r.planHash) !== r.changeId
+  const tampered = (r: ChangeRecord): boolean => planBindingBroken(r, planHashOf) || snapshotHashOf(r.plan.items) !== r.plan.snapshotHash || changeIdOf(r.plan.scope, r.planHash) !== r.changeId
     || r.items.length !== r.plan.items.length || r.items.some((it, i) => it.ref !== r.plan.items[i].ref || it.idempotencyKey !== idemKey(r.planHash, r.plan.items[i]));
 
   async function propose(deps: EngineDeps<P>, ctx: WriteContext, input: ProposeInput): Promise<Result<{ readonly view: PlanView; readonly created: boolean }>> {

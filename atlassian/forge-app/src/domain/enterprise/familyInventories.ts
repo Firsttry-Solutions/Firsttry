@@ -6,17 +6,17 @@
 import type { KeyFamilyId } from './storageKeys';
 
 /** What the identity-erasure path does to the family. */
-export type ErasureDisposition = 'ACTOR_UNATTRIBUTED' | 'LEDGER_SCRUBBED' | 'LINK_DELETED' | 'ATTRIBUTION_TOMBSTONED' | 'CONTROL_CELL_REWRITTEN' | 'NO_PERSON_DATA_BY_DESIGN' | 'NOT_REACHED_DELETE_ALL_AND_TTL_ONLY';
+export type ErasureDisposition = 'ACTOR_UNATTRIBUTED' | 'LEDGER_SCRUBBED' | 'LINK_DELETED' | 'ATTRIBUTION_TOMBSTONED' | 'CONTROL_CELL_REWRITTEN' | 'SEALED_REDACTION' | 'NO_PERSON_DATA_BY_DESIGN' | 'NOT_REACHED_DELETE_ALL_AND_TTL_ONLY';
 const U: ErasureDisposition = 'ACTOR_UNATTRIBUTED', N: ErasureDisposition = 'NO_PERSON_DATA_BY_DESIGN', R: ErasureDisposition = 'NOT_REACHED_DELETE_ALL_AND_TTL_ONLY';
 export const ERASURE_INVENTORY: Readonly<Record<KeyFamilyId, ErasureDisposition>> = Object.freeze({
   SCHEDULE_RUN: U, POLICY_EVAL: U, CAMPAIGN: U, REVIEW_ITEM: U, DECISION: U, APPROVAL: U, EXCEPTION: U, REMEDIATION: U, VERIFICATION: U, TEMPLATE: U,
   POLICY_VERSION: R, EVIDENCE_REF: N, LINEAGE_HEAD: N, RUN_CHECKPOINT: N, DATASET_CHUNK: N, DATASET_MANIFEST: N, RUN_MANIFEST: N, JOB_STATE: N, HISTORY_PAGE: R, HISTORY_INDEX: N,
-  ENTITLEMENT_OBSERVATION: N, JOB_ENTITY: N, CAMPAIGN_PRIORITY_INDEX: N, LICENCE_CACHE: N, EXCEPTION_LEDGER: R, TRANSFORM_CERT: N,
+  ENTITLEMENT_OBSERVATION: N, JOB_ENTITY: N, CAMPAIGN_PRIORITY_INDEX: N, LICENCE_CACHE: N, EXCEPTION_LEDGER: 'SEALED_REDACTION', TRANSFORM_CERT: N,
   CONTROL_RECORD: 'LEDGER_SCRUBBED', REMEDIATION_LINK: 'LEDGER_SCRUBBED', ACTOR_LINK: 'LINK_DELETED', ERASURE_JOB: 'CONTROL_CELL_REWRITTEN', AUDIT_EVENT: 'ATTRIBUTION_TOMBSTONED',
   /** R77: holds author PSEUDONYMS inside shard values; the erasure path does not reach it (stated), only TTL and delete-all remove it. */
   AUDIT_RECORD: R,
-  /** R77 WRITE C2: pseudonymous proposer/approver refs inside change records; the erasure path does not reach it (stated), only TTL and delete-all remove it. */
-  WRITE_CHANGE: R,
+  /** R77 WRITE C2 / OPS-JOURNEY 3: pseudonymous proposer/approver refs inside change records: SEALED_REDACTION (erased pseudonym, original plan hash retained, seal over the redacted plan; identitySeal.ts). */
+  WRITE_CHANGE: 'SEALED_REDACTION',
   EXTENDED_DATASET: N,
   /** R77 snapshots: configuration descriptors and opaque digests only; person data is refused at write and at read, so there is nothing to erase by identity. */
   CONFIG_SNAPSHOT: N,
