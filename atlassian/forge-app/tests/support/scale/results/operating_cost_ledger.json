@@ -16,8 +16,8 @@
      "eStatus": "DONE",
      "eDetail": "IN_PROGRESS run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6",
      "bDetail": "GENERATED brf-admin-i000000 skipped=0",
-     "virtualInvocationMs": 3840,
-     "kvsReads": 51,
+     "virtualInvocationMs": 3860,
+     "kvsReads": 52,
      "kvsWrites": 141,
      "bytesRead": 19212,
      "bytesWritten": 358002,
@@ -26,20 +26,20 @@
      "queuePushes": 0,
      "opsByKind": {
       "get": 30,
-      "query": 21,
+      "query": 22,
       "entitySet": 2,
       "transact": 2,
       "set": 137
      },
      "largestValueBytes": 15822,
-     "wallMs": 119
+     "wallMs": 142
     },
     {
      "eStatus": "DONE",
      "eDetail": "IN_PROGRESS run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6",
      "bDetail": "UP_TO_DATE UP_TO_DATE",
-     "virtualInvocationMs": 3200,
-     "kvsReads": 25,
+     "virtualInvocationMs": 3220,
+     "kvsReads": 26,
      "kvsWrites": 135,
      "bytesRead": 31504,
      "bytesWritten": 429136,
@@ -48,20 +48,20 @@
      "queuePushes": 0,
      "opsByKind": {
       "get": 16,
-      "query": 9,
+      "query": 10,
       "entitySet": 1,
       "set": 133,
       "transact": 1
      },
      "largestValueBytes": 31433,
-     "wallMs": 68
+     "wallMs": 117
     },
     {
      "eStatus": "DONE",
      "eDetail": "IN_PROGRESS run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6",
      "bDetail": "UP_TO_DATE UP_TO_DATE",
-     "virtualInvocationMs": 3200,
-     "kvsReads": 25,
+     "virtualInvocationMs": 3220,
+     "kvsReads": 26,
      "kvsWrites": 135,
      "bytesRead": 47115,
      "bytesWritten": 532124,
@@ -70,20 +70,20 @@
      "queuePushes": 0,
      "opsByKind": {
       "get": 16,
-      "query": 9,
+      "query": 10,
       "entitySet": 1,
       "set": 133,
       "transact": 1
      },
      "largestValueBytes": 47044,
-     "wallMs": 78
+     "wallMs": 91
     },
     {
      "eStatus": "DONE",
      "eDetail": "COMMITTED run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6a3",
      "bDetail": "UP_TO_DATE UP_TO_DATE",
-     "virtualInvocationMs": 3100,
-     "kvsReads": 29,
+     "virtualInvocationMs": 3120,
+     "kvsReads": 30,
      "kvsWrites": 126,
      "bytesRead": 136075,
      "bytesWritten": 531820,
@@ -92,21 +92,21 @@
      "queuePushes": 0,
      "opsByKind": {
       "get": 20,
-      "query": 9,
+      "query": 10,
       "entitySet": 1,
       "set": 123,
       "delete": 1,
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 62
+     "wallMs": 76
     },
     {
      "eStatus": "DONE",
      "eDetail": "UP_TO_DATE run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6a",
      "bDetail": "UP_TO_DATE UP_TO_DATE",
-     "virtualInvocationMs": 260,
-     "kvsReads": 13,
+     "virtualInvocationMs": 280,
+     "kvsReads": 14,
      "kvsWrites": 0,
      "bytesRead": 9035,
      "bytesWritten": 0,
@@ -115,7 +115,7 @@
      "queuePushes": 0,
      "opsByKind": {
       "get": 6,
-      "query": 7
+      "query": 8
      },
      "largestValueBytes": 73183,
      "wallMs": 1
@@ -125,8 +125,8 @@
     "eStatus": "DONE",
     "eDetail": "UP_TO_DATE run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6a",
     "bDetail": "UP_TO_DATE UP_TO_DATE",
-    "virtualInvocationMs": 260,
-    "kvsReads": 13,
+    "virtualInvocationMs": 280,
+    "kvsReads": 14,
     "kvsWrites": 0,
     "bytesRead": 9035,
     "bytesWritten": 0,
@@ -135,7 +135,7 @@
     "queuePushes": 0,
     "opsByKind": {
      "get": 6,
-     "query": 7
+     "query": 8
     },
     "largestValueBytes": 73183,
     "wallMs": 1
@@ -156,7 +156,7 @@
      "get": 254
     },
     "largestValueBytes": 73183,
-    "wallMs": 12
+    "wallMs": 13
    },
    "ledgerNamespaceBytes": 1284578,
    "ledgerKeys": 508,
@@ -164,8 +164,8 @@
     "eStatus": "DONE",
     "eDetail": "UP_TO_DATE run=e9e54cedc6bb85bf7dc3d56314b6eec9a5d2a4abdcf6a",
     "bDetail": "GENERATED brf-admin-i000001 skipped=0",
-    "virtualInvocationMs": 5860,
-    "kvsReads": 288,
+    "virtualInvocationMs": 5880,
+    "kvsReads": 289,
     "kvsWrites": 5,
     "bytesRead": 716784,
     "bytesWritten": 20875,
@@ -174,13 +174,13 @@
     "queuePushes": 0,
     "opsByKind": {
      "get": 270,
-     "query": 18,
+     "query": 19,
      "entitySet": 1,
      "transact": 1,
      "set": 3
     },
     "largestValueBytes": 73183,
-    "wallMs": 20
+    "wallMs": 30
    },
    "secondRunPumpsToConverge": 5,
    "secondRunPumps": [
@@ -188,8 +188,8 @@
      "eStatus": "DONE",
      "eDetail": "IN_PROGRESS run=01e248b3b94df539e38423e8cf600a02c50200ae21e2",
      "bDetail": "UP_TO_DATE UP_TO_DATE",
-     "virtualInvocationMs": 4260,
-     "kvsReads": 99,
+     "virtualInvocationMs": 4280,
+     "kvsReads": 100,
      "kvsWrites": 114,
      "bytesRead": 272444,
      "bytesWritten": 251109,
@@ -198,20 +198,20 @@
      "queuePushes": 0,
      "opsByKind": {
       "get": 90,
-      "query": 9,
+      "query": 10,
       "entitySet": 1,
       "set": 112,
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 75
+     "wallMs": 84
     },
     {
      "eStatus": "DONE",
      "eDetail": "IN_PROGRESS run=01e248b3b94df539e38423e8cf600a02c50200ae21e2",
      "bDetail": "UP_TO_DATE UP_TO_DATE",
-     "virtualInvocationMs": 4400,
-     "kvsReads": 99,
+     "virtualInvocationMs": 4420,
+     "kvsReads": 100,
      "kvsWrites": 121,
      "bytesRead": 287505,
      "bytesWritten": 331968,
@@ -220,20 +220,20 @@
      "queuePushes": 0,
      "opsByKind": {
       "get": 90,
-      "query": 9,
+      "query": 10,
       "entitySet": 1,
       "set": 119,
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 80
+     "wallMs": 81
     },
     {
      "eStatus": "DONE",
      "eDetail": "IN_PROGRESS run=01e248b3b94df539e38423e8cf600a02c50200ae21e2",
      "bDetail": "UP_TO_DATE UP_TO_DATE",
-     "virtualInvocationMs": 4400,
-     "kvsReads": 99,
+     "virtualInvocationMs": 4420,
+     "kvsReads": 100,
      "kvsWrites": 121,
      "bytesRead": 316049,
      "bytesWritten": 424023,
@@ -242,20 +242,20 @@
      "queuePushes": 0,
      "opsByKind": {
       "get": 90,
-      "query": 9,
+      "query": 10,
       "entitySet": 1,
       "set": 119,
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 63
+     "wallMs": 78
     },
     {
      "eStatus": "DONE",
      "eDetail": "COMMITTED run=01e248b3b94df539e38423e8cf600a02c50200ae21e2df",
      "bDetail": "UP_TO_DATE UP_TO_DATE",
-     "virtualInvocationMs": 14300,
-     "kvsReads": 400,
+     "virtualInvocationMs": 14320,
+     "kvsReads": 401,
      "kvsWrites": 315,
      "bytesRead": 1027975,
      "bytesWritten": 431474,
@@ -264,21 +264,21 @@
      "queuePushes": 0,
      "opsByKind": {
       "get": 91,
-      "query": 309,
+      "query": 310,
       "entitySet": 1,
       "set": 112,
       "delete": 201,
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 102
+     "wallMs": 106
     },
     {
      "eStatus": "DONE",
      "eDetail": "UP_TO_DATE run=01e248b3b94df539e38423e8cf600a02c50200ae21e2d",
      "bDetail": "UP_TO_DATE UP_TO_DATE",
-     "virtualInvocationMs": 280,
-     "kvsReads": 14,
+     "virtualInvocationMs": 300,
+     "kvsReads": 15,
      "kvsWrites": 0,
      "bytesRead": 32012,
      "bytesWritten": 0,
@@ -287,10 +287,10 @@
      "queuePushes": 0,
      "opsByKind": {
       "get": 7,
-      "query": 7
+      "query": 8
      },
      "largestValueBytes": 73183,
-     "wallMs": 2
+     "wallMs": 1
     }
    ],
    "ledgerNamespaceBytesAfterSecondRun": 1682933

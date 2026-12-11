@@ -42,6 +42,7 @@ import type { AlertingDeps } from '../../domain/enterprise/alerting/engine';
 import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
 import { DEFAULT_FEATURES, type FeatureSwitches, type FeatureSwitchName } from '../../domain/enterprise/collection/controlFlags';
 import { executeRetentionSweep } from './retentionSweep';
+import { evaluatePolicyEnforcementStep } from './policyEnforceStep';
 import { detectDriftRecommendationsStep } from './opintelDriftStep';
 import { SYSTEM_AUDIT_POLICY } from '../../domain/enterprise/auditCoveragePolicy';
 import { failureCodeOf, foldStatus, readPumpStatus, writePumpStatus, type PumpStatusRecord } from './pumpStatus';
@@ -272,8 +273,10 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
       if (e !== null && typeof e === 'object' && (e.skip === 'LICENCE_NOT_ACTIVE' || e.skip === 'MONITORING_NOT_OPTED_IN')) return e;   // the gate said stop: nothing else of this feature runs
       // R77 OPINTEL: stored inventory snapshot pair -> typed recommendations (read-only on Jira; same feature switch, same system capability: it is exception evaluation of stored evidence). An error here is reported by the step wrapper, not swallowed.
       const d = await detectDriftRecommendationsStep({ kv: p.kv, clock: p.clock });
-      const parts = [typeof e === 'string' ? e : e === null ? null : `skip:${e.skip}`, typeof d === 'string' ? `drift:${d}` : d === null ? null : `drift-skip:${d.skip}`].filter((x): x is string => x !== null);
-      return parts.length === 0 ? null : typeof e === 'object' && e !== null && typeof d !== 'string' ? e : parts.join(' ');
+      // R77 item 14: administrator-defined enforcement policy -> violation recommendations (detect + propose only; idle writes nothing).
+      const pe = await evaluatePolicyEnforcementStep({ kv: p.kv, clock: p.clock, ...(p.describeRun ? { describeRun: p.describeRun } : {}) });
+      const parts = [typeof e === 'string' ? e : e === null ? null : `skip:${e.skip}`, typeof d === 'string' ? `drift:${d}` : d === null ? null : `drift-skip:${d.skip}`, typeof pe === 'string' ? `policy:${pe}` : pe === null ? null : `policy-skip:${pe.skip}`].filter((x): x is string => x !== null);
+      return parts.length === 0 ? null : typeof e === 'object' && e !== null && typeof d !== 'string' && typeof pe !== 'string' ? e : parts.join(' ');
     } },
     { name: 'B.generateBriefings', run: () => generateBriefingsStep(gp()) },
     ...(p.alerting ? [{ name: 'N.deliverAlerts' as const, run: () => deliverAlertsStep({ kv: p.kv, clock: p.clock, alerting: { ...p.alerting!, kv: p.kv, clock: p.clock } }) }] : []),   // LMR-03: after E and B so a new briefing or escalation is alerted in the same pump

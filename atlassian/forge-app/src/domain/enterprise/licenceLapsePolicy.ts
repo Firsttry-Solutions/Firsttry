@@ -123,6 +123,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_writeRestoreFieldPropose_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_writeRestoreFieldExecute_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldEnable_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldDisable_v1: 'FREE_FLOOR', ft_writeRestoreFieldCancel_v1: 'FREE_FLOOR', ft_writeRestoreFieldGet_v1: 'EVIDENCE_ACCESS',
   // R77 OPS-JOURNEY (unused/duplicate field journey; default OFF, not wired in production): the table is OPS_JOURNEY_LAPSE_CLASS in resolvers/enterprise/modules/opsJourney.ts, pinned equal by a test
   ft_opsJourneyCollect_v1: 'FREE_FLOOR', ft_opsJourneyGet_v1: 'EVIDENCE_ACCESS', ft_opsJourneyPropose_v1: 'NEW_PAID_WORK', ft_opsJourneyApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsJourneyExecute_v1: 'NEW_PAID_WORK', ft_opsJourneyVerify_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsJourneyMonitor_v1: 'NEW_PAID_WORK', ft_opsJourneyEnable_v1: 'NEW_PAID_WORK', ft_opsJourneyDisable_v1: 'FREE_FLOOR', ft_opsJourneyCancel_v1: 'FREE_FLOOR',
+  // R77 item 14 POLICY ENFORCEMENT: the table is POLICY_ENFORCE_LAPSE_CLASS in resolvers/enterprise/modules/policyEnforce.ts, pinned equal by a test
+  ft_policyEnforceGet_v1: 'EVIDENCE_ACCESS', ft_policyEnforceDefine_v1: 'NEW_PAID_WORK', ft_policyEnforceExceptionRequest_v1: 'NEW_PAID_WORK', ft_policyEnforceExceptionApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_policyEnforcePropose_v1: 'NEW_PAID_WORK',
   // remediation
   ft_remDiscover_v1: 'NEW_PAID_WORK',
   ft_remRefresh_v1: 'NEW_PAID_WORK',
