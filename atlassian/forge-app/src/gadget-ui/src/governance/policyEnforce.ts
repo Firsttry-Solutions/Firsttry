@@ -95,7 +95,7 @@ export function wirePolicyEnforce(invoke: PolicyEnforceInvoke, doc: Document = d
     body.appendChild(mk('h4', 'Request an exception'));
     const exf = mk('div', undefined, { id: 'ft-pe-excform' });
     const rs = mk('select', undefined, { id: 'ft-pe-x-rule' }); for (const id of st.ruleCatalogue ?? []) rs.appendChild(mk('option', id, { value: id })); exf.appendChild(rs);
-    exf.append(input('Subject id (or * for the whole rule)', 'ft-pe-x-subject', '*').w, input('Reason (BUSINESS_NEED, MIGRATION_IN_PROGRESS, ACCEPTED_RISK, OTHER)', 'ft-pe-x-reason', 'BUSINESS_NEED').w, input('Expires (UTC, for example 2027-01-31T00:00:00Z; at most 90 days)', 'ft-pe-x-exp').w);
+    exf.append(input('Subject id (or * for the whole rule)', 'ft-pe-x-subject', '*').w, input('Reason (BUSINESS_NEED, MIGRATION_IN_PROGRESS, ACCEPTED_RISK, OTHER)', 'ft-pe-x-reason', 'BUSINESS_NEED').w, input('Expires (UTC, for example 2027-01-31T00:00:00Z; a limit applies and is shown if exceeded)', 'ft-pe-x-exp').w);
     exf.appendChild(btn('Request exception', 'ft-pe-x-request', async () => { const r = await invoke('ft_policyEnforceExceptionRequest_v1', { ruleId: (rs as HTMLSelectElement).value, subjectId: val('ft-pe-x-subject'), reason: val('ft-pe-x-reason'), expiresAtUtc: val('ft-pe-x-exp') }); say(r?.ok ? 'Requested. It excuses nothing until a different administrator approves it.' : reason(r, 'The exception was refused.')); if (r?.ok) await refresh(); }));
     body.appendChild(exf);
   };

@@ -1,7 +1,7 @@
 /**
- * Automated policy enforcement (R77 item 14). PURE: no clock, no storage, no Jira call, no write port.
+ * Automated policy enforcement (R77 item 14). PURE: no clock, no storage, no platform call, no write port.
  *
- * ENFORCEMENT HERE MEANS DETECT + PROPOSE + GOVERNED EXECUTION. Nothing in this module (or in the pump step that calls it) changes Jira. A violation becomes a typed
+ * ENFORCEMENT HERE MEANS DETECT + PROPOSE + GOVERNED EXECUTION. Nothing in this module (or in the pump step that calls it) changes the configuration. A violation becomes a typed
  * control-engine recommendation (kind POLICY_VIOLATION); the SAME journey path takes it from there (propose -> second-person approve -> governed execute -> independent verify -> monitor).
  *
  * Reuse (no second engine):
@@ -35,7 +35,7 @@ export type ExceptionReason = typeof EXCEPTION_REASONS[number];
 const HEX64 = /^[0-9a-f]{64}$/;
 const SUBJECT = /^[A-Za-z0-9_.:\- ]{1,100}$/;
 
-export const PE_STATEMENT = 'Policy evaluation reads the stored inventory and stored access evidence only. A violation is an identification: nothing was changed, nothing is approved, and nothing counts as remediation until an independent read-back verified it. "Unowned" means observed on no screen (Jira has no field owner); a rule whose data was not complete is NOT EVALUATED, never passed.';
+export const PE_STATEMENT = 'Policy evaluation reads the stored inventory and stored access evidence only. A violation is an identification: nothing was changed, nothing is approved, and nothing counts as remediation until an independent read-back verified it. "Unowned" means observed on no screen (the platform has no field owner); a rule whose data was not complete is NOT EVALUATED, never passed.';
 
 export interface PeRuleInput { readonly ruleId: PeRuleId; readonly mode: PeMode; readonly parameters?: { readonly [k: string]: unknown } }
 const int = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
@@ -144,7 +144,7 @@ function staleField(i: EvaluationInput, params: { [k: string]: unknown }, mode: 
     const onNone = f.s === 0 && !f.r;
     vs.push({ ruleId: 'PE_STALE_FIELD', section: 'custom_field', subjectId: f.i, subjectName: f.n, detail: `last used ${f.d} (more than ${days} days ago)${onNone ? ' and on no screen' : ''}`, remediation: onNone ? 'CLEAN_UP' : 'REVIEW_FIELD', executable: onNone, fieldType: f.t });
   }
-  return finish('PE_STALE_FIELD', mode, vs, [`${noInfo} custom field(s) have no recorded last use and cannot be judged stale`, 'Last use is a Jira estimate; a stale field may still be referenced by filters, automation or apps (not read).']);
+  return finish('PE_STALE_FIELD', mode, vs, [`${noInfo} custom field(s) have no recorded last use and cannot be judged stale`, 'Last use is an estimate reported by the platform; a stale field may still be referenced by filters, automation or apps (not read).']);
 }
 function baselineDrift(i: EvaluationInput, params: { [k: string]: unknown }, mode: PeMode): RuleReport {
   if (i.baseline === 'NOT_FOUND' || i.baseline === null) return notEval('PE_BASELINE_DRIFT', mode, 'BASELINE_SNAPSHOT_NOT_AVAILABLE');
