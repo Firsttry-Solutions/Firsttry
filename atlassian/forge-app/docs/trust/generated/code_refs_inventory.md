@@ -833,9 +833,17 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `tests/analysis/impactScope.spec.ts`
 
+### tests/audit/silent_failures_fixtures_r77.test.ts {#silent_failures_fixtures_r77-test-ts}
+
+**Path**: `tests/audit/silent_failures_fixtures_r77.test.ts`
+
 ### tests/audit_scanner/f100_audit_fail_closed.test.ts {#f100_audit_fail_closed-test-ts}
 
 **Path**: `tests/audit_scanner/f100_audit_fail_closed.test.ts`
+
+### tests/audit_scanner/silent_failure_ast_ratchet_r77.test.ts {#silent_failure_ast_ratchet_r77-test-ts}
+
+**Path**: `tests/audit_scanner/silent_failure_ast_ratchet_r77.test.ts`
 
 ### tests/audit_scanner/silent_failure_catch_scan.test.ts {#silent_failure_catch_scan-test-ts}
 
@@ -884,14 +892,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tests/backbone/backbone_l0.test.ts {#backbone_l0-test-ts}
 
 **Path**: `tests/backbone/backbone_l0.test.ts`
-
-### tests/backbone/ledger_write_wiring.spec.ts {#ledger_write_wiring-spec-ts}
-
-**Path**: `tests/backbone/ledger_write_wiring.spec.ts`
-
-### tests/backbone_build_sha.test.ts {#backbone_build_sha-test-ts}
-
-**Path**: `tests/backbone_build_sha.test.ts`
 
 
 ## Tools
