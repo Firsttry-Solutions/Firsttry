@@ -388,6 +388,14 @@
         "keyCount": 10
       },
       {
+        "name": "ops-backup-journey",
+        "keyCount": 5
+      },
+      {
+        "name": "ops-licence-review",
+        "keyCount": 4
+      },
+      {
         "name": "migration",
         "keyCount": 3
       },
@@ -448,7 +456,7 @@
         "keyCount": 4
       }
     ],
-    "enterpriseKeyCount": 187,
+    "enterpriseKeyCount": 196,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -638,6 +646,11 @@
       "ft_opsAccessMonitor_v1",
       "ft_opsAccessPropose_v1",
       "ft_opsAccessVerify_v1",
+      "ft_opsBackupCoverage_v1",
+      "ft_opsBackupDifferences_v1",
+      "ft_opsBackupExport_v1",
+      "ft_opsBackupRecommend_v1",
+      "ft_opsBackupRun_v1",
       "ft_opsJourneyApprove_v1",
       "ft_opsJourneyCancel_v1",
       "ft_opsJourneyCollect_v1",
@@ -648,6 +661,10 @@
       "ft_opsJourneyMonitor_v1",
       "ft_opsJourneyPropose_v1",
       "ft_opsJourneyVerify_v1",
+      "ft_opsLicenceDecide_v1",
+      "ft_opsLicenceGet_v1",
+      "ft_opsLicenceQueue_v1",
+      "ft_opsLicenceReport_v1",
       "ft_opsRecertApprove_v1",
       "ft_opsRecertCancel_v1",
       "ft_opsRecertCollect_v1",
@@ -733,10 +750,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 281,
+      "srcDomainFiles": 282,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 570,
+    "bundleSize": 576,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

@@ -75,6 +75,8 @@ export interface EnterpriseDeps {
   readonly opsRestore?: import('./modules/journeyKit').JourneyWiring<import('../../domain/enterprise/writes/configRestore').ConfigRestoreWritePort>;
   readonly opsAccess?: import('./modules/journeyKit').JourneyWiring<import('../../domain/enterprise/writes/accessRemoval').AccessRemovalWritePort>;
   readonly opsRecert?: import('./modules/opsRecert').RecertWiring;
+  readonly opsBackup?: import('./modules/opsBackup').OpsBackupWiring;
+  readonly opsLicence?: import('./modules/opsLicence').OpsLicenceWiring;
   /** R76F IDENT2: builds the attribution writer for one installation scope (secret storage + the ACTOR_LINK family). Absent: campaign writes naming a person are refused (ATTRIBUTION_STORE_UNAVAILABLE); legacy v1 is never written (R77). */
   /** R76F IDENT2: transformation + binding-key ports for the identity erasure of ONE installation (absent: hashed v1 references are reported INCOMPLETE). */
   readonly identityExtras?: (installationId: string | null) => import('../../infra/enterprise/identityWiring').IdentityExtras;
