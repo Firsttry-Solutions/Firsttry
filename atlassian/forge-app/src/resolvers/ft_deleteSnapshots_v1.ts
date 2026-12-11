@@ -63,6 +63,7 @@ const MANIFEST_MAX_BYTES = 150_000;   // far below the per-value storage limit
 const READ_CHUNK = 50;                // strict point reads issued in parallel
 const CONFIRM_WORD = 'DELETE';
 /** Atlassian hosted-storage lifecycle (documented): data an app deletes is removed from primary storage and can no longer be read by the app; Atlassian keeps a soft-deleted copy and backups and destroys them on its own retention schedule. */
+const IDENTIFIED_PLATFORM_NOTE = 'The identified and authorised records are deleted from this app and can no longer be read here. This does not prove that no older record remains stored. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule, which this app cannot shorten. Evidence packs you already downloaded are not affected.';
 const PLATFORM_NOTE = 'The evidence is deleted from this app and can no longer be read here. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule, which this app cannot shorten. Evidence packs you already downloaded are not affected.';
 const TOKEN_RE = /^[0-9a-f]{32}$/;
 
@@ -357,7 +358,7 @@ async function runBatch(job: any): Promise<any> {
   }
   if (!atEnd || stillAuthorised.length > 0 || pointersLeft.some((k) => !kept.has(k))) {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'CONTINUE', deleted: total }));
-    return { ok: true, status: 'IN_PROGRESS', ...progress(), reason: 'Deletion is in progress. Continue until it reports DELETED.' };
+    return { ok: true, status: 'IN_PROGRESS', ...progress(), reason: 'Deletion is in progress. Continue until it reports DELETED or DELETED_IDENTIFIED.' };
   }
 
   if (tranche) {
@@ -365,13 +366,13 @@ async function runBatch(job: any): Promise<any> {
     const pr1 = await attempt('DELETE_PROGRESS', () => kvs.delete(DELETE_PROGRESS_KEY)); if (pr1.ok === false) housekeepingFailures++;
     const jr1 = await attempt('DELETE_JOB', () => kvs.delete(DELETE_JOB_KEY));
     if (jr1.ok === false) {
-      return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total, remaining: 0, reason: 'This part of the evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
+      return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total, remaining: 0, reason: 'This part of the identified evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
     }
     if (kept.size > 0) return { ok: false, status: 'PARTIAL', reasonCode: 'RECORDS_OUTSIDE_AUTHORISATION', deleted: total, remaining: kept.size, reason: `${kept.size} stored record(s) changed after you reviewed them and were kept. Review again to see the rest.` };
     const hd: any = await kvs.get(CHAIN_HEAD_KEY);
     const moreCollections = Number.isInteger(hd?.lastIndex) ? Math.max(0, hd.lastIndex - (job.range?.to ?? 0)) : 0;
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'TRANCHE_DONE', deleted: total, moreCollections }));
-    return { ok: true, status: 'TRANCHE_DELETED', deleted: total, remaining: 0, moreCollections, reason: `The oldest part of the stored evidence is deleted (${total} records). ${moreCollections} more collection(s) remain: select "Review what will be deleted" again to continue until everything is deleted.` };
+    return { ok: true, status: 'TRANCHE_DELETED', deleted: total, remaining: 0, moreCollections, reason: `The oldest part of the stored evidence is deleted (${total} records). ${moreCollections} more collection(s) remain: select "Review what will be deleted" again to continue until no further records are identified.` };
   }
 
   // Everything authorised by key is gone. Look for records that survive outside the authorisation (strict membership plus a query sweep).
@@ -407,15 +408,15 @@ async function runBatch(job: any): Promise<any> {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'OUTSIDE_AUTHORISATION', deleted: total, outside: kept.size }));
     return { ok: false, status: 'PARTIAL', reasonCode: 'RECORDS_OUTSIDE_AUTHORISATION', deleted: total, remaining: kept.size, reason: `${kept.size} stored record(s) were not part of what you authorised, or changed after you reviewed it, and were kept. The authorised evidence is deleted. Review again to see and delete the rest.` };
   }
-  console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'DONE', deleted: total, completeness: job.completeness }));
+  console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'DONE', deleted: total, completeness: job.completeness, scope: job.completeness === 'PROVEN' ? 'PROVEN_ALL' : 'IDENTIFIED_AND_AUTHORISED_ONLY' }));
   // PROVEN needs the historical-key probe to be established both when the deletion was authorised and now. A job without that record (opened by code that did not probe), or a refused read, is never PROVEN.
   const legacyNow: LegacySlashStatus = job.legacySlash === 'CLEAR' || job.legacySlash === 'KNOWN_COMPLETE' ? (slashNow.status === 'UNVERIFIABLE' ? 'UNVERIFIABLE' : job.legacySlash) : 'UNVERIFIABLE';
   if (job.completeness === 'PROVEN' && legacyNow === 'UNVERIFIABLE') {
-    return { ok: true, status: 'DELETED_IDENTIFIED', reasonCode: 'LEGACY_SLASH_KEYS_NOT_VERIFIABLE', deleted: total, remaining: 0, completeness: 'IDENTIFIED_ONLY', legacyKeyProbe: legacyNow, reason: `${total} stored records were identified and deleted. Earlier versions stored refresh records under keys the storage platform may not list or confirm as absent, so it cannot be proven that none remain. Nothing further can be listed from here.`, note: PLATFORM_NOTE };
+    return { ok: true, status: 'DELETED_IDENTIFIED', reasonCode: 'LEGACY_SLASH_KEYS_NOT_VERIFIABLE', deleted: total, remaining: 0, completeness: 'IDENTIFIED_ONLY', legacyKeyProbe: legacyNow, reason: `${total} identified and authorised records were deleted. Earlier versions stored refresh records under keys the storage platform may not list or confirm as absent, so it cannot be verified that no older records remain. Nothing further can be listed from here.`, note: IDENTIFIED_PLATFORM_NOTE };
   }
   if (job.completeness !== 'PROVEN') {
     // Records written by earlier versions are not registered anywhere, so only the records that were identified can be claimed.
-    return { ok: true, status: 'DELETED_IDENTIFIED', reasonCode: 'LEGACY_RECORDS_NOT_PROVEN', deleted: total, remaining: 0, completeness: 'IDENTIFIED_ONLY', legacyKeyProbe: legacyNow, reason: `${total} stored records were identified and deleted. This evidence includes records created by an earlier version that are not registered anywhere, so it cannot be proven that nothing older remains. Review again: anything still stored will be listed and can be deleted.`, note: PLATFORM_NOTE };
+    return { ok: true, status: 'DELETED_IDENTIFIED', reasonCode: 'LEGACY_RECORDS_NOT_PROVEN', deleted: total, remaining: 0, completeness: 'IDENTIFIED_ONLY', legacyKeyProbe: legacyNow, reason: `${total} identified and authorised records were deleted. This evidence includes records created by an earlier version that are not registered anywhere, so it cannot be proven that nothing older remains. Review again: anything still stored will be listed and can be deleted.`, note: IDENTIFIED_PLATFORM_NOTE };
   }
   return { ok: true, status: 'DELETED', deleted: total, remaining: 0, completeness: 'PROVEN', legacyKeyProbe: legacyNow, note: PLATFORM_NOTE };
 }

@@ -130,9 +130,9 @@ describe('failure chain: classification, retry, continuation, final result (a fa
   it('UI output: only the DELETED status is reported as complete; PARTIAL shows the reason and offers resume; DELETED_IDENTIFIED is worded as not proven', () => {
     const ui = fs.readFileSync(path.resolve(__dirname, '../../src/gadget-ui/src/main.ts'), 'utf8');
     const show = ui.slice(ui.indexOf('const show = (r: any, startedHere: boolean)'), ui.indexOf('const show = (r: any, startedHere: boolean)') + 3200);
-    expect(show).toMatch(/if \(r\?\.status === 'DELETED'\) \{ say\(`\$\{String\(r\.note \|\| 'Stored evidence deleted\.'\)\}/);
+    expect(show).toMatch(/if \(r\?\.status === 'DELETED' && r\.completeness !== 'IDENTIFIED_ONLY'\) \{ say\(`\$\{String\(r\.note \|\| 'Stored evidence deleted\.'\)\}/);
     expect(show).toMatch(/r\?\.status === 'PARTIAL'\) \{ say\(`\$\{String\(r\.reason[^`]*Select "Resume deletion" to try again\.`\); resumeBtn\.hidden = false/);
-    expect(show).toMatch(/DELETED_IDENTIFIED'\) \{ say\(`\$\{String\(r\.reason \|\| 'The identified records were deleted\. It cannot be proven/);
+    expect(show).toMatch(/r\?\.status === 'DELETED_IDENTIFIED' \|\| r\?\.status === 'DELETED'\) \{[\s\S]*identified and authorised record\(s\) were deleted/);
   });
   it('a PARTIAL result is never ok:true and carries no claim of completeness; DELETED always carries completeness PROVEN', async () => {
     await call('refreshNow', {}); state.fake.failDelete.add(stored().find((k) => k.startsWith('ft:collect:v1:'))!);

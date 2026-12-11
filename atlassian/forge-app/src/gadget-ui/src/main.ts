@@ -4860,6 +4860,7 @@ function wireDeleteStoredEvidence(): void {
   let token = '';
   const say = (t: string) => { statusEl.textContent = t.slice(0, 600); };
   const resetConfirm = () => { token = ''; input.value = ''; input.hidden = true; confirmBtn.hidden = true; };
+  const LEGACY_SLASH_UNVERIFIABLE = 'Earlier versions stored refresh records under keys the storage platform may not list or confirm as absent, so it cannot be verified that no older records remain.';
   const REVIEW_AGAIN = ' Select "Review what will be deleted" to start again.';
 
   /** Keeps asking the server to continue while it reports bounded progress. */
@@ -4874,8 +4875,13 @@ function wireDeleteStoredEvidence(): void {
   /** Reports the outcome accurately and shows "Resume deletion" whenever a job may still be open. */
   const show = (r: any, startedHere: boolean) => {
     resumeBtn.hidden = true;
-    if (r?.status === 'DELETED') { say(`${String(r.note || 'Stored evidence deleted.')} Reload this page to refresh the dashboard.`); return; }
-    if (r?.status === 'DELETED_IDENTIFIED') { say(`${String(r.reason || 'The identified records were deleted. It cannot be proven that nothing older remains.')} Reload this page to refresh the dashboard.`); return; }
+    // "Deleted" wording is reserved for a PROVEN result; anything identified-only is scoped to the identified and authorised records.
+    if (r?.status === 'DELETED' && r.completeness !== 'IDENTIFIED_ONLY') { say(`${String(r.note || 'Stored evidence deleted.')} Reload this page to refresh the dashboard.`); return; }
+    if (r?.status === 'DELETED_IDENTIFIED' || r?.status === 'DELETED') {
+      const n = Number(r.deleted) || 0;
+      const caveat = r.reasonCode === 'LEGACY_SLASH_KEYS_NOT_VERIFIABLE' ? LEGACY_SLASH_UNVERIFIABLE : 'It cannot be proven that no older record remains stored.';
+      say(`${n} identified and authorised record(s) were deleted. ${caveat} Reload this page to refresh the dashboard.`); return;
+    }
     if (r?.status === 'TRANCHE_DELETED') { say(String(r.reason || 'The oldest part of the stored evidence was deleted. More remains.') + REVIEW_AGAIN); return; }
     if (r?.status === 'IN_PROGRESS') { say(`Deletion is still in progress (${Number(r.deleted) || 0} removed so far). Select "Resume deletion" to continue.`); resumeBtn.hidden = false; return; }
     if (r?.reasonCode === 'RECORDS_OUTSIDE_AUTHORISATION') { resumeBtn.hidden = true; say(`${String(r.reason || 'Some stored records were not part of what you authorised and were kept.')}${REVIEW_AGAIN}`); return; }
@@ -4898,8 +4904,8 @@ function wireDeleteStoredEvidence(): void {
         resumeBtn.hidden = true;
         token = r.confirmationToken;
         const more = r.mode === 'TRANCHE' ? ` This is the oldest part of a large amount of stored evidence; ${Number(r.moreCollections) || 0} more collection(s) will remain and can be deleted by reviewing again.` : '';
-        const legacy = r.mode !== 'TRANCHE' && r.completeness === 'IDENTIFIED_ONLY' ? ' It includes records from an earlier version, so it cannot be proven that nothing older remains afterwards.' : '';
-        say(`${r.snapshotCount} stored snapshot(s) will be deleted.${more}${legacy} Type DELETE and confirm within ${r.expiresInMinutes} minutes.`);
+        const legacy = r.mode !== 'TRANCHE' && r.completeness === 'IDENTIFIED_ONLY' ? (r.legacyKeyProbe === 'UNVERIFIABLE' ? ` ${LEGACY_SLASH_UNVERIFIABLE}` : ' It includes records from an earlier version, so it cannot be proven that nothing older remains afterwards.') : '';
+        say(`${r.snapshotCount} identified stored snapshot(s) will be deleted.${more}${legacy} Type DELETE and confirm within ${r.expiresInMinutes} minutes.`);
         input.hidden = false;
         confirmBtn.hidden = false;
       } else {
