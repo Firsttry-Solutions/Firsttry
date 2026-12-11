@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "f3dd679684e1d45e621f7ddf74c1769aa509f167",
+  "asOfSha": "ccbb85b28cfa64498f8324d866614fc21ec3dd60",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -74,7 +74,6 @@
       "r:ft_getProjectReview_v1": false,
       "r:ft_getReviewReport_v1": false,
       "r:ft_getReviewViews_v1": false,
-      "r:ft_getSharingInventory_v1": false,
       "r:ft_getSupportDetails_v1": false,
       "r:ft_getVerificationPolicy_v1": false,
       "r:ft_listInventorySnapshots_v1": false,
@@ -312,13 +311,13 @@
       "XP": 23
     },
     "byTier": {
-      "FREE_FLOOR": 86,
+      "FREE_FLOOR": 85,
       "FREE_FLOOR + FREE_FLOOR+PAID (per step)": 1,
       "FREE_FLOOR + PAID": 6,
       "FREE_FLOOR+PAID (per step)": 5,
       "FREE_FLOOR+PAID (per step) + PAID": 1,
       "PAID": 32,
-      "PAID + FREE_FLOOR": 1,
+      "PAID + FREE_FLOOR": 2,
       "PROPOSED: FREE_FLOOR": 1,
       "PROPOSED: PAID": 8,
       "n/a": 42
@@ -666,7 +665,7 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 247,
+      "srcDomainFiles": 248,
       "srcDomainForgeImports": 0
     },
     "bundleSize": 527,
@@ -2015,18 +2014,16 @@
       ],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
       "state": "CANDIDATE_REACHABLE",
-      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getSharingInventory_v1, ft_getProjectReview_v1.",
-      "gates": [],
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getProjectReview_v1.",
+      "gates": [
+        "LICENCE_NOT_ENABLED"
+      ],
       "status139": "PARTIAL",
       "r64Status": null,
       "productionDeployed": false,
       "productionTreeCheck": {
         "productionSha": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
         "entries": [
-          {
-            "spec": "r:ft_getSharingInventory_v1",
-            "inProductionTree": false
-          },
           {
             "spec": "r:ft_getProjectReview_v1",
             "inProductionTree": false
@@ -2063,11 +2060,13 @@
           "callers": [
             "src/gadget-ui/src/main.ts"
           ],
-          "class": "ADMIN",
-          "capability": "VIEW_EVIDENCE",
-          "tier": "FREE_FLOOR",
+          "class": "ADMIN_LICENSED",
+          "capability": "VIEW_CAMPAIGNS",
+          "tier": "PAID",
           "attribution": "NONE",
-          "gates": []
+          "gates": [
+            "LICENCE_NOT_ENABLED"
+          ]
         },
         {
           "spec": "r:ft_getProjectReview_v1",
@@ -2085,12 +2084,14 @@
         }
       ],
       "authorisation": {
-        "tier": "FREE_FLOOR",
+        "tier": "PAID + FREE_FLOOR",
         "capabilities": [
+          "VIEW_CAMPAIGNS",
           "VIEW_EVIDENCE"
         ],
         "classes": [
-          "ADMIN"
+          "ADMIN",
+          "ADMIN_LICENSED"
         ],
         "attribution": [
           "NONE"
@@ -2107,7 +2108,7 @@
       "missingFiles": [],
       "knownLimitations": "PARTIAL: LOCAL_PROVEN filters and dashboards inventory (`ft_getSharingInventory_v1`: sharing scope, all-user sharing, inactive owner and same-name leads; visibility gap stated; not stored; hosted UNVERIFIED) and per-project review (`ft_getProjectReview_v1`)...",
       "remainingWork": "See the status text; hosted evaluation outstanding for every XP row.",
-      "commercialRelevance": "FREE_FLOOR",
+      "commercialRelevance": "FREE_FLOOR + PREMIUM_CANDIDATE",
       "maturityLabel": "LOCALLY_REACHABLE"
     },
     {
