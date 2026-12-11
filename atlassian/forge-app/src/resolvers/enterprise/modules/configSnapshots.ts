@@ -39,6 +39,10 @@ export interface ConfigSnapshotDeps { readonly readPort: () => SnapshotReadPort;
 export const RESTORE_DATASETS: readonly string[] = Object.freeze([...new Set(Object.values(RESTORE_DATASET_OF))]);
 const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/; const SNAP_ID = /^snap_[0-9a-f]{8,64}$/;
 const BUDGET_MS = 20_000;
+/** Forge UI/resolver invocations stop at 25 s (developer.atlassian.com/platform/forge/limits-invocation, page dated Sep 1 2026): all writes of a collection must be done by 23 s from its start, 2 s short of the stop. */
+export const WRITE_DEADLINE_MS = 23_000;
+/** A verification or preview read-back that cannot finish within 20 s of its start is refused (SNAPSHOT_PAYLOAD_READ_DEADLINE) instead of being killed at 25 s. */
+export const READ_DEADLINE_MS = 20_000;
 const STATEMENT = 'A snapshot is configuration evidence for comparison and (only when signed by a trusted key) for restore planning. FirstTry is not a backup product. Configuration restore remains BLOCKED_BY_PERMISSION_DECISION: no write scope is held.';
 
 export function createConfigSnapshotsModule(deps: ConfigSnapshotDeps): EnterpriseResolverModule {
@@ -67,11 +71,16 @@ export function createConfigSnapshotsModule(deps: ConfigSnapshotDeps): Enterpris
     const purged = await store.purgeExpired(scope, nowMs);   // retention is enforced here, not only left to the platform TTL
     if (purged.status !== 'OK') return bad(call, 'SNAPSHOT_STORE_UNAVAILABLE', ['RETENTION_PURGE']);
     const stored = await store.list(scope); if (stored.status !== 'OK') return bad(call, 'SNAPSHOT_STORE_UNAVAILABLE');
-    if (stored.entries.length + stored.invalid >= MAX_STORED_SNAPSHOTS) return bad(call, 'SNAPSHOT_STORE_QUOTA_REACHED', [`MAX_${MAX_STORED_SNAPSHOTS}`]);
+    if (stored.entries.length + stored.invalid >= MAX_STORED_SNAPSHOTS) return bad(call, 'SNAPSHOT_STORE_QUOTA_REACHED', [`MAX_${MAX_STORED_SNAPSHOTS}`]);   // snapshots stored before slots existed are counted by their listing entries
+    const snapshotId = `snap_${h.slice(0, 32)}`;
+    const claim = await store.reserveSlot(scope, snapshotId, nowMs);   // ATOMIC quota: a slot is claimed (create-only) BEFORE any payload is written, so concurrent collections cannot both take the last one
+    if (claim.status === 'QUOTA_REACHED') return bad(call, 'SNAPSHOT_STORE_QUOTA_REACHED', [`MAX_${MAX_STORED_SNAPSHOTS}`]);
+    if (claim.status === 'ID_IN_USE') return bad(call, 'SNAPSHOT_ID_IN_USE', ['SLOT']);
+    if (claim.status !== 'CLAIMED') return bad(call, 'SNAPSHOT_STORE_UNAVAILABLE', ['QUOTA_SLOT']);
     const source: SnapshotSourcePort = composeSources(createJiraSnapshotSource({ port: deps.readPort, kv: call.deps.kv, nowMs: () => call.deps.clock.nowMs(), deadlineMs: nowMs + BUDGET_MS }), createSavedExtendedDatasetsSource(call.deps.kv));
-    const r = await collectSnapshot({ enabled: true, isAdministrator: true, tenantId: g.tenantId, environment, runId: `run_${h.slice(32, 48)}`, snapshotId: `snap_${h.slice(0, 32)}`, datasets, source, sink: store, signer: deps.trust(call).signer });
-    if ('code' in r) return bad(call, r.code, r.detail === undefined ? [] : [String(r.detail).slice(0, 80)]);
-    return ok(call, { status: 'DONE', snapshotId: r.snapshotId, digest: r.digest, collectedAtUtc: r.collectedAtUtc, environment, provenance: r.provenance, coverage: r.coverage, objectsStored: r.objectsStored, payload: r.payload, retention: { purgedExpiredSnapshots: purged.deletedSnapshots, ceilingDays: 90 }, quarantinedForPersonData: r.quarantinedForPersonData, personEntriesExcluded: r.personEntriesExcluded, listed: store.unlistedSnapshots() === 0, restoreStatus: 'BLOCKED_BY_PERMISSION_DECISION', verified: false, statement: STATEMENT });
+    const r = await collectSnapshot({ enabled: true, isAdministrator: true, tenantId: g.tenantId, environment, runId: `run_${h.slice(32, 48)}`, snapshotId, datasets, source, sink: store, signer: deps.trust(call).signer, writeBudget: { nowMs: () => call.deps.clock.nowMs(), deadlineMs: nowMs + WRITE_DEADLINE_MS } });
+    if ('code' in r) { await store.discard(scope, snapshotId); return bad(call, r.code, r.detail === undefined ? [] : [String(r.detail).slice(0, 80)]); }   // an unpublished collection is rolled back (chunks, manifest, slot); if the rollback itself fails the slot stays and the next purge reaps it
+    return ok(call, { status: 'DONE', snapshotId: r.snapshotId, digest: r.digest, collectedAtUtc: r.collectedAtUtc, environment, provenance: r.provenance, coverage: r.coverage, objectsStored: r.objectsStored, payload: r.payload, retention: { purgedExpiredSnapshots: purged.deletedSnapshots, reapedOrphanSnapshots: purged.orphanSnapshots, ceilingDays: 90 }, quarantinedForPersonData: r.quarantinedForPersonData, personEntriesExcluded: r.personEntriesExcluded, listed: store.unlistedSnapshots() === 0, restoreStatus: 'BLOCKED_BY_PERMISSION_DECISION', verified: false, statement: STATEMENT });
   };
 
   const list: EnterpriseHandler = async (request, call) => {
@@ -89,7 +98,7 @@ export function createConfigSnapshotsModule(deps: ConfigSnapshotDeps): Enterpris
     if (typeof p.snapshotId !== 'string' || !SNAP_ID.test(p.snapshotId)) return bad(call, 'REQUEST_INVALID', ['SNAPSHOT_ID_INVALID']);
     const environment = parseSigningEnvironment(g.env[SIGNING_ENVIRONMENT_VAR]); if (environment === null) return bad(call, 'SIGNING_ENVIRONMENT_UNSET');
     const store = createKvConfigSnapshotStore(call.deps.kv, true, () => call.deps.clock.nowMs());
-    const rb = await store.readBack(scopeDigestOf(g.tenantId), p.snapshotId, call.deps.clock.nowMs());   // the WHOLE payload set, verified, before anything else is said about it
+    const rb = await store.readBack(scopeDigestOf(g.tenantId), p.snapshotId, call.deps.clock.nowMs(), call.deps.clock.nowMs() + READ_DEADLINE_MS);   // the WHOLE payload set, verified, before anything else is said about it
     if ('code' in rb) {
       if (rb.code === 'SNAPSHOT_NOT_FOUND' || rb.code === 'SNAPSHOT_STORE_UNAVAILABLE') return bad(call, rb.code);
       const st = restoreStateOfCode(rb.code); const row = RESTORE_STATE_ROWS.get(st)!;
@@ -114,7 +123,7 @@ export function createConfigSnapshotsModule(deps: ConfigSnapshotDeps): Enterpris
     if (typeof p.snapshotId !== 'string' || !SNAP_ID.test(p.snapshotId)) return bad(call, 'REQUEST_INVALID', ['SNAPSHOT_ID_INVALID']);
     const environment = parseSigningEnvironment(g.env[SIGNING_ENVIRONMENT_VAR]); if (environment === null) return bad(call, 'SIGNING_ENVIRONMENT_UNSET');
     const nowMs = call.deps.clock.nowMs(); const store = createKvConfigSnapshotStore(call.deps.kv, true, () => call.deps.clock.nowMs());
-    const rb = await store.readBack(scopeDigestOf(g.tenantId), p.snapshotId, nowMs);
+    const rb = await store.readBack(scopeDigestOf(g.tenantId), p.snapshotId, nowMs, nowMs + READ_DEADLINE_MS);
     if ('code' in rb) {
       if (rb.code === 'SNAPSHOT_NOT_FOUND' || rb.code === 'SNAPSHOT_STORE_UNAVAILABLE') return bad(call, rb.code);
       const st = restoreStateOfCode(rb.code); const row = RESTORE_STATE_ROWS.get(st)!;

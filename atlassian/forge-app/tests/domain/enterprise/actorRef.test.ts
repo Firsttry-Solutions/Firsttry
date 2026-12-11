@@ -163,3 +163,19 @@ describe('static gate: the module family carries no personal-data field names', 
     }
   });
 });
+
+/** R77 1e: the e-mail shape was rewritten from a {1,64} local-part run (a rescan of up to 64 characters at every start position, ~6 ms per 30 KB descriptor string, the cause of a cold-install test timeout) to a one-character local part; it must stay BOOLEAN-EQUIVALENT. */
+describe('containsDirectIdentifier: e-mail shape is boolean-equivalent to the former pattern and linear in the text length', () => {
+  const FORMER = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/;
+  const NOT_EMAIL_ONLY = (s: string) => !/(?<![0-9A-Za-z])[0-9a-f]{24}(?![0-9A-Za-z])/.test(s) && !/(?<![0-9A-Za-z])\d{4,8}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9A-Za-z])/i.test(s);
+  it('agrees with the former pattern on a fixed corpus and on 20000 pseudo-random strings over the e-mail alphabet', () => {
+    const corpus = ['a@b.co', 'user.name+tag@example.org', '@b.co', 'a@b', 'a@.co', 'x@y.z', 'x@yy.zz', 'a@b.c0', 'foo@bar.baz.qux', '-@a.bb', '%@a.bb', 'a b@c.dd', 'user@@host.com', 'a@b.cc.', 'plain text', '', '@', 'a@', 'name@exa_mple.com', 'x'.repeat(100) + '@h.io', 'x'.repeat(100) + '@', '@' + 'x'.repeat(300) + '.io', 'a@' + 'b'.repeat(300) + '.io', 'a@b.' + 'c'.repeat(30)];
+    for (const c of corpus) expect(containsDirectIdentifier(c) || false, JSON.stringify(c)).toBe(FORMER.test(c) || !NOT_EMAIL_ONLY(c));
+    let seed = 12345; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed; }; const alpha = 'ab9.-_%+@ @.xYz.'.split('');
+    for (let i = 0; i < 20000; i += 1) { const n = 1 + (rnd() % 24); let t = ''; for (let j = 0; j < n; j += 1) t += alpha[rnd() % alpha.length]; if (NOT_EMAIL_ONLY(t)) expect(containsDirectIdentifier(t), JSON.stringify(t)).toBe(FORMER.test(t)); }
+  });
+  it('NEGATIVE CONTROL for the work bound: a 30 KB run of local-part characters is scanned without a per-position rescan (far below the ~6 ms the former pattern needed), and a real address inside long text is still found', () => {
+    const big = 'x'.repeat(30_000); const t0 = performance.now(); for (let i = 0; i < 100; i += 1) containsDirectIdentifier(big); const per = (performance.now() - t0) / 100;
+    expect(per).toBeLessThan(3); expect(containsDirectIdentifier(big + ' someone@example.com ' + big)).toBe(true); expect(containsDirectIdentifier(big)).toBe(false);
+  });
+});

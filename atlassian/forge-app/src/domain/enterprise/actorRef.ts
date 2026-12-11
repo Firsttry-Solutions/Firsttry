@@ -62,7 +62,7 @@ export const actorLogLabel = (a: ActorRef): string => (a.kind === 'PSEUDONYM' ? 
 const ACCOUNT_ID_SHAPES = [
   /(?<![0-9A-Za-z])[0-9a-f]{24}(?![0-9A-Za-z])/,                                                       // legacy 24-hex account id
   /(?<![0-9A-Za-z])\d{4,8}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9A-Za-z])/i, // "<digits>:<uuid>" account id
-  /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/,                                                                       // e-mail address
+  /[A-Za-z0-9._%+-]@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/,                                                                              // e-mail address (a one-character local part before the '@' is boolean-equivalent to the former {1,64} run and linear-time: the run made every start position rescan up to 64 characters, ~400x slower on a long descriptor, measured R77 1e)
 ];
 /** Heuristic guard (defence in depth, not a proof): does the text contain something shaped like an Atlassian account id or an e-mail address? */
 export const containsDirectIdentifier = (text: string): boolean => typeof text === 'string' && ACCOUNT_ID_SHAPES.some(re => re.test(text));
