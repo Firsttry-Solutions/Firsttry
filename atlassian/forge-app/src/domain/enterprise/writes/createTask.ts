@@ -9,6 +9,7 @@
  * unreadable answer) the workflow NEVER retries by itself: Jira search lags behind writes, so "not found" proves nothing. The state becomes UNKNOWN_OUTCOME and only an administrator can reconcile (adopt the one
  * issue the marker finds, or declare that none exists after the wait). Rollback is compensation only: the app does not delete, edit or transition an issue; a human closes it.
  */
+import { planBindingBroken } from '../identitySeal';
 import { canonicalJson, sha256Hex } from '../canonical';
 import { containsDirectIdentifier, isSameActor, type ActorRef } from '../actorRef';
 import { scopeDigestOf, validateAuditInput, type AuditAppendInput, type AuditOutcome } from '../auditEvent';
@@ -53,7 +54,7 @@ export const taskPlanHashOf = (b: TaskPlanBody): string => sha256Hex(canonicalJs
 export const taskChangeIdOf = (scope: string, planHash: string): string => `wt_${sha256Hex(`ft-write-task:v1\n${scope}\n${planHash}`).slice(0, 32)}`;
 const markerOf = (scope: string, findingRef: string, spec: TaskSpec): string => `ft-${sha256Hex(`ft-task-marker:v1\n${scope}\n${findingRef}\n${spec.projectKey}\n${spec.summary}`).slice(0, 24)}`;
 const clampPause = (s: number | null): number => (s === null || !Number.isFinite(s) || s < 1 ? DEFAULT_PAUSE_SEC : Math.min(Math.floor(s), MAX_PAUSE_SEC));
-const tampered = (r: TaskRecord): boolean => taskPlanHashOf(r.plan) !== r.planHash || taskChangeIdOf(r.plan.scope, r.planHash) !== r.changeId || !r.plan.spec.labels.includes(r.plan.marker);
+const tampered = (r: TaskRecord): boolean => planBindingBroken(r, taskPlanHashOf) || taskChangeIdOf(r.plan.scope, r.planHash) !== r.changeId || !r.plan.spec.labels.includes(r.plan.marker);
 
 async function gate(deps: TaskDeps, ctx: WriteContext, key: keyof typeof TASK_LAPSE_CLASS, flagRequired: boolean): Promise<TaskRefusal | null> {
   if (flagRequired) { if (!writeFlagEnabled(deps.env(), WRITE_FLAG_CREATE_TASK)) return refuse('WRITE_DISABLED'); if (!(await deps.killSwitchAllows())) return refuse('KILL_SWITCH_OFF'); }

@@ -7,6 +7,7 @@
  * caps are lower (TRASH_MAX_*), the confirmation must also list the field ids, and a field that is not a plain ACTIVE custom field refuses the whole plan. Rollback = the exact inverse, `POST /field/{id}/restore`
  * (capability C2, needs `write:field:jira`, within Jira's 60-day retention); the plan carries it hash-sealed but FirstTry does not run it from here: it is a new governed C2 plan.
  */
+import { planBindingBroken } from '../identitySeal';
 import { canonicalJson, sha256Hex } from '../canonical';
 import { containsDirectIdentifier, isSameActor, type ActorRef } from '../actorRef';
 import { scopeDigestOf, validateAuditInput, type AuditAppendInput, type AuditOutcome } from '../auditEvent';
@@ -168,7 +169,7 @@ async function load(deps: WorkflowDeps, ctx: WriteContext, changeId: string): Pr
   if (!s || s.record.plan.scope !== scope || s.record.schema !== CHANGE_SCHEMA || s.record.plan?.capability !== WRITE_CAPABILITY_TRASH_FIELD) return refuse('CHANGE_NOT_FOUND');   // a record of another capability in the shared change family is indistinguishable from none   // another installation's record is indistinguishable from none
   return s;
 }
-const tampered = (r: ChangeRecord): boolean => planHashOf(r.plan) !== r.planHash || snapshotHashOf(r.plan.items) !== r.plan.snapshotHash || changeIdOf(r.plan.scope, r.planHash) !== r.changeId
+const tampered = (r: ChangeRecord): boolean => planBindingBroken(r, planHashOf) || snapshotHashOf(r.plan.items) !== r.plan.snapshotHash || changeIdOf(r.plan.scope, r.planHash) !== r.changeId
   || r.items.length !== r.plan.items.length || r.items.some((it, i) => it.fieldId !== r.plan.items[i].fieldId || it.idempotencyKey !== idemKey(r.planHash, it.fieldId));
 
 export async function approveTrash(deps: WorkflowDeps, ctx: WriteContext, input: { readonly changeId: string; readonly planHash: string }): Promise<Result<{ readonly view: PlanView }>> {

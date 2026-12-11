@@ -30,7 +30,6 @@ import { writeRestoreFieldModule } from './modules/writeRestoreField';
 import { opsJourneyModule } from './modules/opsJourney';
 import { opsRestoreModule } from './modules/opsRestore';
 import { opsAccessModule } from './modules/opsAccess';
-import { opsRecertModule } from './modules/opsRecert';
 import { opsBulkModule } from './modules/opsBulk';
 import { opsInboxModule } from './modules/opsInbox';
 import { remediationModule } from './modules/remediation';
@@ -44,6 +43,8 @@ import { auditRetentionModule } from './modules/auditRetention';
 import { evidenceRetentionModule } from './modules/evidenceRetention';
 import { signingKeysModule } from './modules/signingKeys';
 import { alertingModule } from './modules/alerting';
+import { opsRecertModule } from './modules/opsRecert';
+import { opsRecertSourceModule } from './modules/opsRecertSource';
 
 const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
   'ft_assignRole_v1', 'ft_revokeRole_v1', 'ft_recordDecision_v1', 'ft_recordApproval_v1', 'ft_createException_v1', 'ft_renewException_v1', 'ft_revokeException_v1', 'ft_saveRemediation_v1', 'ft_submitVerification_v1', 'ft_remConfirmLink_v1', 'ft_setVerificationPolicy_v1', 'ft_remRejectLink_v1',
@@ -51,7 +52,12 @@ const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
   'ft_acceptPolicyUpgrade_v1', 'ft_auditorGrant_v1', 'ft_auditorRevoke_v1', 'ft_auditorScopeReduce_v1',
   // R77 OPS-JOURNEY / OPS-JOURNEY 2: the governed clean-up journey, its bulk form and the recommendation inbox decide and write as an identified person (refused while identity persistence is off)
   'ft_opsJourneyPropose_v1', 'ft_opsJourneyApprove_v1', 'ft_opsJourneyExecute_v1', 'ft_opsJourneyVerify_v1', 'ft_opsJourneyMonitor_v1', 'ft_opsJourneyCancel_v1', 'ft_opsJourneyEnable_v1', 'ft_opsJourneyDisable_v1',
-  'ft_opsBulkPropose_v1', 'ft_opsBulkApprove_v1', 'ft_opsBulkExecute_v1', 'ft_opsBulkVerify_v1', 'ft_opsInboxApprove_v1', 'ft_opsInboxReject_v1', 'ft_opsInboxCancel_v1',
+  'ft_sealReview_v1', 'ft_attestSeal_v1',   // attestation: the module declares PERSON_ATTRIBUTED_WRITE but declareWiring overrides the declaration
+  'ft_writeRestoreFieldPropose_v1', 'ft_writeRestoreFieldApprove_v1', 'ft_writeRestoreFieldExecute_v1', 'ft_writeRestoreFieldEnable_v1', 'ft_writeRestoreFieldDisable_v1', 'ft_writeRestoreFieldCancel_v1',
+  'ft_opsBulkPropose_v1', 'ft_opsBulkApprove_v1', 'ft_opsBulkExecute_v1', 'ft_opsBulkVerify_v1', 'ft_opsInboxApprove_v1', 'ft_opsInboxReject_v1', 'ft_opsInboxCancel_v1', 'ft_recertDecide_v1', 'ft_recertApproveRisk_v1',
+  // R77 OPS-RESTORE / OPS-ACCESS / OPS-RECERT / OPS-BACKUP / OPS-LICENCE: every write step is a person-attributed write (identity gating; collect/get/coverage/differences/report/export are reads and stay NONE)
+  'ft_opsRestorePropose_v1', 'ft_opsRestoreApprove_v1', 'ft_opsRestoreExecute_v1', 'ft_opsRestoreVerify_v1', 'ft_opsRestoreMonitor_v1', 'ft_opsRestoreCancel_v1', 'ft_opsRestoreEnable_v1', 'ft_opsRestoreDisable_v1', 'ft_opsAccessPropose_v1', 'ft_opsAccessApprove_v1', 'ft_opsAccessExecute_v1', 'ft_opsAccessVerify_v1', 'ft_opsAccessMonitor_v1', 'ft_opsAccessCancel_v1', 'ft_opsAccessEnable_v1', 'ft_opsAccessDisable_v1', 'ft_opsRecertPropose_v1', 'ft_opsRecertApprove_v1', 'ft_opsRecertExecute_v1', 'ft_opsRecertVerify_v1', 'ft_opsRecertMonitor_v1', 'ft_opsRecertCancel_v1', 'ft_opsRecertEnable_v1', 'ft_opsRecertDisable_v1',
+  'ft_opsBackupRecommend_v1', 'ft_opsBackupRun_v1', 'ft_opsLicenceQueue_v1', 'ft_opsLicenceDecide_v1',
 ]);
 /** Paid variants of free capabilities. The class becomes ADMIN_LICENSED (the registry refuses a PAID tier under the free class). */
 const FEATURE_OF_KEY: Readonly<Record<string, FeatureId>> = Object.freeze({
@@ -75,4 +81,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule, alertingModule, opsJourneyModule, opsBulkModule, opsInboxModule, opsRestoreModule, opsAccessModule, opsRecertModule, accessDeepeningModule, opsBackupModule, opsLicenceModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule, alertingModule, opsJourneyModule, opsBulkModule, opsInboxModule, opsRestoreModule, opsAccessModule, opsRecertModule, accessDeepeningModule, opsBackupModule, opsLicenceModule, opsRecertSourceModule].map(declareWiring));

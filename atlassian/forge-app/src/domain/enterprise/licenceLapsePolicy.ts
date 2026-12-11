@@ -135,6 +135,9 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   // R77 OPS-BACKUP / OPS-LICENCE (default OFF, not wired in production): tables are OPS_BACKUP_LAPSE_CLASS and OPS_LICENCE_LAPSE_CLASS in resolvers/enterprise/modules/ops{Backup,Licence}.ts, pinned equal by a test
   ft_opsBackupCoverage_v1: 'FREE_FLOOR', ft_opsBackupExport_v1: 'FREE_FLOOR', ft_opsBackupDifferences_v1: 'EVIDENCE_ACCESS', ft_opsBackupRecommend_v1: 'NEW_PAID_WORK', ft_opsBackupRun_v1: 'NEW_PAID_WORK',
   ft_opsLicenceReport_v1: 'EVIDENCE_ACCESS', ft_opsLicenceQueue_v1: 'NEW_PAID_WORK', ft_opsLicenceGet_v1: 'EVIDENCE_ACCESS', ft_opsLicenceDecide_v1: 'CONTINUE_AUTHORISED_WORK',
+  // R77 OPINTEL recertification data source (table OPS_RECERT_SOURCE_LAPSE_CLASS in resolvers/enterprise/modules/opsRecertSource.ts, pinned equal by a test)
+  ft_recertObserve_v1: 'FREE_FLOOR', ft_recertStatus_v1: 'EVIDENCE_ACCESS', ft_recertDecide_v1: 'NEW_PAID_WORK', ft_recertApproveRisk_v1: 'CONTINUE_AUTHORISED_WORK',
+  // R77 OPINTEL recertification data source (table OPS_RECERT_LAPSE_CLASS in resolvers/enterprise/modules/opsRecert.ts, pinned equal by a test)
   // remediation
   ft_remDiscover_v1: 'NEW_PAID_WORK',
   ft_remRefresh_v1: 'NEW_PAID_WORK',

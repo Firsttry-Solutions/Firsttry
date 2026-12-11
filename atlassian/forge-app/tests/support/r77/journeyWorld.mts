@@ -2,22 +2,24 @@
 import { opsJourneyModule } from '../../../src/resolvers/enterprise/modules/opsJourney';
 import { opsBulkModule } from '../../../src/resolvers/enterprise/modules/opsBulk';
 import { opsInboxModule } from '../../../src/resolvers/enterprise/modules/opsInbox';
+import { opsRecertSourceModule } from '../../../src/resolvers/enterprise/modules/opsRecertSource';
 import { createJourneyPort } from '../../../variants/ops-journey/jiraJourneyPort';
 import { scopeDigestOf } from '../../../src/domain/enterprise/auditEvent';
 import { WRITE_FLAG_TRASH_FIELD } from '../../../src/domain/enterprise/writes/writePort';
 import type { KvStore, SetOptions } from '../../../src/domain/enterprise/kvPort';
+import { createKvWriteChangeStore } from '../../../src/infra/enterprise/writeChangeStore';
 import { JourneyJira } from './journeyJira.mts';
 import { createInventoryModule } from '../../../src/resolvers/enterprise/modules/inventory';
 import { listIndex } from '../../../src/infra/enterprise/inventoryStore';
 import type { AdminInventoryPort } from '../../../src/infra/enterprise/inventoryService';
 import { AuditSink, MemoryWriteStore, actorOf } from './writeFakes.mts';
 
-const ALL: Record<string, (r: unknown, c: never) => Promise<unknown>> = { ...opsJourneyModule.resolvers, ...opsBulkModule.resolvers, ...opsInboxModule.resolvers } as never;
-export function memoryKv(): KvStore & { data: Map<string, unknown> } {
-  const data = new Map<string, unknown>(); const o = { data } as { data: Map<string, unknown> };
+const ALL: Record<string, (r: unknown, c: never) => Promise<unknown>> = { ...opsJourneyModule.resolvers, ...opsBulkModule.resolvers, ...opsInboxModule.resolvers, ...opsRecertSourceModule.resolvers } as never;
+export function memoryKv(): KvStore & { data: Map<string, unknown>; ttls: Map<string, unknown> } {
+  const data = new Map<string, unknown>(); const ttls = new Map<string, unknown>(); const o = { data, ttls } as { data: Map<string, unknown>; ttls: Map<string, unknown> };
   return Object.assign(o, {
     async get(k: string) { return data.get(k); },
-    async set(k: string, v: unknown, opt?: SetOptions) { if (opt?.failIfExists && data.has(k)) { const e = new Error('KEY_ALREADY_EXISTS'); (e as any).code = 'KEY_ALREADY_EXISTS'; throw e; } data.set(k, JSON.parse(JSON.stringify(v))); },
+    async set(k: string, v: unknown, opt?: SetOptions) { if (opt?.failIfExists && data.has(k)) { const e = new Error('KEY_ALREADY_EXISTS'); (e as any).code = 'KEY_ALREADY_EXISTS'; throw e; } data.set(k, JSON.parse(JSON.stringify(v))); ttls.set(k, opt?.ttl); },
     async delete(k: string) { data.delete(k); },
     async list(prefix: string, cursor: string | null, limit: number) { const all = [...data.keys()].filter((k) => k.startsWith(prefix)).sort(); const start = cursor ? Number(cursor) : 0; const keys = all.slice(start, start + limit); return { keys, nextCursor: start + limit < all.length ? String(start + limit) : null }; },
   }) as never;
@@ -42,13 +44,13 @@ export function inventoryPort(jira: JourneyJira, o: InvOpts): AdminInventoryPort
   const empty = async (startAt: number, max: number) => res(200, { startAt, maxResults: max, total: 0, isLast: true, values: [] });
   return { fields: page('fields'), trashedFields: page('trashed'), groups: empty, issueTypes: async () => res(200, []), filters: empty, dashboards: empty } as unknown as AdminInventoryPort;
 }
-export function journeyWorld(over: { wired?: boolean; maxPages?: number; jira?: JourneyJira; autoCollect?: boolean } = {}) {
-  const jira = over.jira ?? fixtureJira(); const store = new MemoryWriteStore(); const audit = new AuditSink(); const kv = memoryKv(); const clock = { t: Date.parse('2026-12-10T10:00:00Z') };
+export function journeyWorld(over: { wired?: boolean; maxPages?: number; jira?: JourneyJira; autoCollect?: boolean; realStore?: boolean } = {}) {
+  const jira = over.jira ?? fixtureJira(); const kvForStore = memoryKv(); const store = (over.realStore ? createKvWriteChangeStore(kvForStore) : new MemoryWriteStore()) as MemoryWriteStore; const audit = new AuditSink(); const kv = kvForStore; const clock = { t: Date.parse('2026-12-10T10:00:00Z') };
   const env: Record<string, string | undefined> = { [WRITE_FLAG_TRASH_FIELD]: 'true' }; const kill = { allow: true }; const adapter = { open: true };   // `adapter.open=false` closes the switch ONLY where the adapter reads it (after the engine passed its own check)
   const port = createJourneyPort({ transport: jira, nowMs: () => clock.t, allowWrites: async () => kill.allow && adapter.open, maxPages: over.maxPages });
   const call = (who: number) => ({ key: 'k', capability: 'APPROVE', auth: { tenantId: 'tenant-A' }, attribution: { state: 'PERSISTABLE', persistable: true, storedActor: actorOf(who) }, authz: { adminCheck: 'VERIFIED_ADMIN', entitlement: 'LICENSED' }, verifier: null,
     deps: { kv, clock: { nowMs: () => clock.t }, flagEnv: () => env, audit: { append: (i: any) => audit.append(i) },
-      ...(over.wired === false ? {} : { opsJourney: { store, port: () => port, killSwitchAllows: async () => kill.allow, setSwitch: async (on: boolean) => { kill.allow = on; return on; }, proposerOf: async (id: string) => (store.rows.get(`${scopeDigestOf('tenant-A')}|${id}`)?.record.proposer as any) ?? null } }) } } as any);
+      ...(over.wired === false ? {} : { opsJourney: { store, port: () => port, killSwitchAllows: async () => kill.allow, setSwitch: async (on: boolean) => { kill.allow = on; return on; }, proposerOf: async (id: string) => (over.realStore ? ((await (store as any).get('x', id))?.record.proposer as any) : (store.rows.get(`${scopeDigestOf('tenant-A')}|${id}`)?.record.proposer as any)) ?? null } }) } } as any);
   /** one resolver invocation as administrator `who`; the clock moves 1s before every call so that "after" is always measurable */
   const invoke = async (key: string, payload: Record<string, unknown>, who = 1): Promise<any> => { if (over.autoCollect !== false && ['ft_opsJourneyCollect_v1', 'ft_opsJourneyPropose_v1', 'ft_opsJourneyMonitor_v1', 'ft_opsBulkPropose_v1'].includes(key) && (await listIndex(kv)).entries.length === 0) { const c = await collect(); if (!c.ok || c.data.seq === undefined) throw new Error(`COLLECT_FAILED ${JSON.stringify(c).slice(0, 200)}`); } clock.t += 1000; return ALL[key]({ payload }, call(who)); };
   const inv: InvOpts = { lastUsed: new Map(), locked: new Set(), calls: [], fault: null }; const invMod = createInventoryModule(() => inventoryPort(jira, inv));
