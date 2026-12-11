@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "19c8ece91b5d4f187f66000e696eabaebb47727f",
+  "asOfSha": "9eac93e7e9ff91176d28abae5828cdf4d3657882",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -446,9 +446,21 @@
       {
         "name": "ops-inbox",
         "keyCount": 4
+      },
+      {
+        "name": "ops-restore-journey",
+        "keyCount": 10
+      },
+      {
+        "name": "ops-access-journey",
+        "keyCount": 10
+      },
+      {
+        "name": "ops-recert-journey",
+        "keyCount": 10
       }
     ],
-    "enterpriseKeyCount": 168,
+    "enterpriseKeyCount": 198,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -634,6 +646,16 @@
       "ft_listRemediation_v1",
       "ft_listRoles_v1",
       "ft_manageSigningKey_v1",
+      "ft_opsAccessApprove_v1",
+      "ft_opsAccessCancel_v1",
+      "ft_opsAccessCollect_v1",
+      "ft_opsAccessDisable_v1",
+      "ft_opsAccessEnable_v1",
+      "ft_opsAccessExecute_v1",
+      "ft_opsAccessGet_v1",
+      "ft_opsAccessMonitor_v1",
+      "ft_opsAccessPropose_v1",
+      "ft_opsAccessVerify_v1",
       "ft_opsBulkApprove_v1",
       "ft_opsBulkExecute_v1",
       "ft_opsBulkPropose_v1",
@@ -652,6 +674,26 @@
       "ft_opsJourneyMonitor_v1",
       "ft_opsJourneyPropose_v1",
       "ft_opsJourneyVerify_v1",
+      "ft_opsRecertApprove_v1",
+      "ft_opsRecertCancel_v1",
+      "ft_opsRecertCollect_v1",
+      "ft_opsRecertDisable_v1",
+      "ft_opsRecertEnable_v1",
+      "ft_opsRecertExecute_v1",
+      "ft_opsRecertGet_v1",
+      "ft_opsRecertMonitor_v1",
+      "ft_opsRecertPropose_v1",
+      "ft_opsRecertVerify_v1",
+      "ft_opsRestoreApprove_v1",
+      "ft_opsRestoreCancel_v1",
+      "ft_opsRestoreCollect_v1",
+      "ft_opsRestoreDisable_v1",
+      "ft_opsRestoreEnable_v1",
+      "ft_opsRestoreExecute_v1",
+      "ft_opsRestoreGet_v1",
+      "ft_opsRestoreMonitor_v1",
+      "ft_opsRestorePropose_v1",
+      "ft_opsRestoreVerify_v1",
       "ft_planChange_v1",
       "ft_previewConfigSnapshotRestore_v1",
       "ft_privacyEraseConfirm_v1",
@@ -717,10 +759,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 283,
+      "srcDomainFiles": 285,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 577,
+    "bundleSize": 585,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
