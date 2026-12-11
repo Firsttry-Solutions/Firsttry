@@ -129,7 +129,7 @@ describe('projectRoleActors over a fake transport: bounded fan-out, honest cover
     expect(await late.readDataset('projectRoleActors')).toMatchObject({ status: 'OK', value: { complete: false } }); expect(t2.calls.length).toBeLessThan(10);
   });
   it('a group named like an email address is refused by the restore normaliser (unreadable) and never stored; the dataset becomes PARTIAL', async () => {
-    const t = fake(rolesScript(['ALPHA'], { ALPHA: ['devs', 'bob@example.com'] })); const kv = new Kv(); const store = createKvConfigSnapshotStore(kv, true);
+    const t = fake(rolesScript(['ALPHA'], { ALPHA: ['devs', 'bob@example.com'] })); const kv = new Kv(); const store = createKvConfigSnapshotStore(kv, true, () => Date.parse('2026-12-10T10:00:00Z'));
     const r = await collectSnapshot({ enabled: true, isAdministrator: true, tenantId: T, environment: 'staging', runId: 'run_1', snapshotId: 'snap_00000000000000a1', datasets: ['projectRoleActors'], source: source(t.port, kv), sink: store, signer: { seedHex: C9_SEED, generation: 1 } });
     expect(r).toMatchObject({ ok: true, coverage: { projectRoleActors: 'PARTIAL' }, personEntriesExcluded: 1, objectsStored: 1 }); expect(JSON.stringify([...kv.m])).not.toMatch(/bob@|SYN_account/);
   });
@@ -154,7 +154,7 @@ describe('fields: reuse of the existing inventory (no second field reader)', () 
 
 describe('end to end: source -> collector -> durable store -> the restore capability\'s own provenance verification', () => {
   it('a signed snapshot of all three datasets is accepted by configRestoreSpec.verifyContext for the very items it holds; a tampered stored payload and an unsigned snapshot are refused', async () => {
-    const kv = new Kv(); const id = 'snap_00000000000000b1'; const store = createKvConfigSnapshotStore(kv, true);
+    const kv = new Kv(); const id = 'snap_00000000000000b1'; const store = createKvConfigSnapshotStore(kv, true, () => Date.parse('2026-12-10T10:00:00Z'));
     const bId = 'ds_00000000000000000000000000000002'; const b = await appendBatch(kv, bId, [{ i: 'customfield_10001', n: 'Team', t: 'string', c: true, s: 1, x: 1, u: 'TRACKED', d: null, r: false }], 0); if (!b.ok) throw new Error('x');
     await saveSnapshot(kv, { clientRequestId: 'inv-req-0002', nowIso: '2026-12-10T09:00:00Z', build: (seq) => buildInventoryPayload({ seq, runId: null, runContentHash: null, accounts: null, groupNames: null, fields: { complete: true, reason: null, unreadable: 0, readCount: 1, dataset: refOf(bId, b.refs) }, trashed: null }) });
     const t = fake({ [PS]: res(200, PS_OK), ...rolesScript(['ALPHA'], { ALPHA: ['devs'] }) }); const src = composeSources(source(t.port, kv), createSavedExtendedDatasetsSource(kv));
@@ -165,10 +165,12 @@ describe('end to end: source -> collector -> durable store -> the restore capabi
     const n = configRestoreSpec.normalise({ items, context: { snapshotId: id, snapshotDigest: r.digest } }); if ('code' in n) throw new Error(n.code);
     const port = { snapshots: store, snapshotPolicy: C9_POLICY } as never; const now = Date.parse('2026-12-10T10:00:00Z');
     expect(await configRestoreSpec.verifyContext!(port, T, now, n.context, n.items)).toMatchObject({ ok: true });
-    // hostile: the stored descriptor is swapped for another valid-looking one (digest recomputed by the attacker) -> refused by the sealed header digest
-    const pk = [...kv.m.keys()].find((k) => k.includes(id) && k.includes(':p:') && JSON.stringify(kv.m.get(k)).includes('customfield_10001'))!; const evil = { fieldId: 'customfield_99999' }; const cur = kv.m.get(pk) as { ref: string };
-    const { descriptorDigestOf } = await import('../../../src/domain/enterprise/writes/snapshotProvenance'); kv.m.set(pk, { ...cur, descriptor: evil, descriptorDigest: descriptorDigestOf(SCOPE, cur.ref, evil) });
-    expect(await configRestoreSpec.verifyContext!(port, T, now, n.context, n.items)).toMatchObject({ ok: false, code: 'SNAPSHOT_PAYLOAD_DIGEST_MISMATCH' });
+    // hostile: a stored chunk is swapped for another valid-looking descriptor with its item digest AND chunk hash recomputed by the attacker -> refused (typed), because the manifest digest is sealed in the signed header
+    const ck = [...kv.m.keys()].find((k) => k.includes(id) && k.includes(':c:'))!; const text = kv.m.get(ck) as string; const env = JSON.parse(text); const evil = { fieldId: 'customfield_99999' };
+    const { descriptorDigestOf } = await import('../../../src/domain/enterprise/writes/snapshotProvenance');
+    const i = env.items.findIndex((x: any) => x.ref === 'C2_FIELD:field:customfield_10001'); env.items[i] = { ref: env.items[i].ref, descriptor: evil, descriptorDigest: descriptorDigestOf(SCOPE, env.items[i].ref, evil) }; kv.m.set(ck, JSON.stringify(env));
+    const fresh = { snapshots: createKvConfigSnapshotStore(kv, true, () => now), snapshotPolicy: C9_POLICY } as never;   // a new store instance (one invocation): nothing cached
+    expect(await configRestoreSpec.verifyContext!(fresh, T, now, n.context, n.items)).toMatchObject({ ok: false, code: 'SNAPSHOT_PAYLOAD_CHUNK_DIGEST_MISMATCH' });
     // unsigned: stored and listable, but never restorable
     const u = await run('snap_00000000000000b2', false); expect(u).toMatchObject({ ok: true, provenance: 'UNSIGNED_COMPARISON_ONLY' }); if (!u.ok) throw new Error('x');
     const n2 = configRestoreSpec.normalise({ items, context: { snapshotId: 'snap_00000000000000b2', snapshotDigest: u.digest } }); if ('code' in n2) throw new Error(n2.code);

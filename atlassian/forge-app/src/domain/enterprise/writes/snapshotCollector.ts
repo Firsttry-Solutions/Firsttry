@@ -1,8 +1,9 @@
 /**
  * Configuration SNAPSHOT COLLECTOR (R77, owner decision 3). DOMAIN: pure orchestration over injected ports; no I/O of its own, no clock (`nowMs` is supplied), no @forge import. Default OFF (`ENTERPRISE_SNAPSHOT_COLLECTOR`
  * exact 'true'), ADMINISTRATOR only. It builds a signed, tenant/application/environment-bound snapshot (snapshotProvenance.ts) from a read-only SOURCE and writes it through a create-only SINK:
- *   1. every payload (one authorised configuration DESCRIPTOR per object: ids, names, counts) is written FIRST, the signed HEADER LAST, so a header never exists without its payloads (an interrupted run leaves unreferenced
- *      payloads that expire with their TTL; the header is what makes a snapshot visible). A digest-only record is NOT a backup: the payloads are the backup;
+ *   1. every payload (one authorised configuration DESCRIPTOR per object: ids, names, counts) is packed into CHUNKS with the shared chunk engine (snapshotPayloadChunks.ts: per-chunk sha256 and byte length, a manifest with a dataset hash,
+ *      the manifest digest sealed into the signed header). Order of writes: CHUNKS, then the MANIFEST, then the signed HEADER LAST, so a header never exists without its manifest and chunks (an interrupted run leaves unreferenced
+ *      chunks that expire with their TTL; the header is what makes a snapshot visible). A digest-only record is NOT a backup: the payloads are the backup. A descriptor over the size limit is left out (dataset PARTIAL); a snapshot over the chunk limit is not stored;
  *   2. coverage is honest per dataset: COMPLETE only when the source says so and nothing was dropped; a failed or forbidden read is NOT_PERMITTED / UNKNOWN; anything partial, truncated or quarantined is PARTIAL.
  *      A restore needs COMPLETE coverage of every dataset it uses, so partial or unknown data can never be restored from;
  *   3. PERSON DATA: an object whose descriptor holds a direct person identifier or a person-named key is QUARANTINED (excluded, never stored) and its dataset is marked PARTIAL; the run reports how many. Group MEMBERSHIP is not a
@@ -18,6 +19,7 @@ import { isJsonSafe, parseUtcIso } from '../canonical';
 import { EXTENDED_DATASET_IDS, type CoverageState, type ExtendedResult } from '../inventory/extendedDatasets';
 import type { SigningEnvironment } from '../signingEnvironment';
 import { RESTORE_DATASET_OF } from './configRestore';
+import { buildPayloadChunks, descriptorFits, type PayloadManifest } from './snapshotPayloadChunks';
 import {
   SNAPSHOT_MAX_OBJECTS_PER_DATASET, descriptorDigestOf, refKeyDigestOf, sealSnapshot, snapshotPersonDataIn,
   type SnapshotDataset, type SnapshotObject, type SnapshotRecord,
@@ -36,9 +38,10 @@ export interface SourceDataset { readonly objects: readonly SourceObject[]; /** 
 /** Read-only source port. `OK` carries the dataset; FORBIDDEN maps to NOT_PERMITTED; anything else (and a throw) to UNKNOWN. */
 export interface SnapshotSourcePort { readDataset(datasetId: string): Promise<PortOutcome<SourceDataset>> }
 export type SinkResult = 'CREATED' | 'EXISTS' | 'ERROR';
-/** Create-only sink: never overwrites. The header is written last. */
+/** Create-only sink: never overwrites. Chunks first, then the manifest, the header last. */
 export interface SnapshotSinkPort {
-  putPayload(scope: string, snapshotId: string, ref: string, payload: { readonly ref: string; readonly descriptor: unknown }): Promise<SinkResult>;
+  putChunk(scope: string, snapshotId: string, index: number, text: string): Promise<SinkResult>;
+  putManifest(scope: string, snapshotId: string, manifest: PayloadManifest): Promise<SinkResult>;
   putHeader(scope: string, snapshotId: string, record: SnapshotRecord): Promise<SinkResult>;
 }
 export interface CollectInput {
@@ -46,10 +49,16 @@ export interface CollectInput {
   readonly source: SnapshotSourcePort; readonly sink: SnapshotSinkPort; readonly signer?: { readonly seedHex: string; readonly generation: number };
 }
 export type CollectResult =
-  | { readonly ok: true; readonly snapshotId: string; readonly digest: string; readonly collectedAtUtc: string; readonly provenance: 'SIGNED' | 'UNSIGNED_COMPARISON_ONLY'; readonly coverage: Readonly<Record<string, CoverageState>>; readonly objectsStored: number; readonly quarantinedForPersonData: number; readonly restorable: boolean; readonly personEntriesExcluded: number }
+  | { readonly ok: true; readonly snapshotId: string; readonly digest: string; readonly collectedAtUtc: string; readonly provenance: 'SIGNED' | 'UNSIGNED_COMPARISON_ONLY'; readonly coverage: Readonly<Record<string, CoverageState>>; readonly objectsStored: number; readonly quarantinedForPersonData: number; readonly restorable: boolean; readonly personEntriesExcluded: number; readonly payload: { readonly chunkCount: number; readonly totalBytes: number; readonly manifestDigest: string } }
   | { readonly ok: false; readonly code: string; readonly detail?: string };
 const fail = (code: string, detail?: string): CollectResult => (detail === undefined ? { ok: false, code } : { ok: false, code, detail });
 const REF = /^[A-Za-z0-9:_.\-/]{1,120}$/;
+
+/** The ONE rule for what a source object may become: STORE (valid ref, JSON-safe descriptor within the size limit, no person data), PERSON (quarantined: never stored, never compared) or INVALID. Shared by collection and by the restore preview, so both see the same objects. */
+export function sourceObjectDisposition(o: SourceObject): 'STORE' | 'PERSON' | 'INVALID' {
+  if (typeof o?.ref !== 'string' || !REF.test(o.ref) || !isJsonSafe(o.descriptor) || o.descriptor === undefined || !descriptorFits(o.ref, o.descriptor)) return 'INVALID';
+  return snapshotPersonDataIn({ ref: o.ref, descriptor: o.descriptor }) || containsDirectIdentifier(o.ref) ? 'PERSON' : 'STORE';
+}
 
 export async function collectSnapshot(i: CollectInput): Promise<CollectResult> {
   if (i.enabled !== true) return fail('SNAPSHOT_COLLECTOR_DISABLED');
@@ -66,8 +75,9 @@ export async function collectSnapshot(i: CollectInput): Promise<CollectResult> {
     if (Number.isSafeInteger(out.value.personExcluded) && (out.value.personExcluded as number) > 0) excluded += out.value.personExcluded as number;
     let partial = out.value.complete !== true; const objects: SnapshotObject[] = []; const seen = new Set<string>();
     for (const o of [...out.value.objects].sort((a, b) => (a.ref < b.ref ? -1 : 1))) {
-      if (typeof o?.ref !== 'string' || !REF.test(o.ref) || seen.has(o.ref) || !isJsonSafe(o.descriptor) || o.descriptor === undefined) { partial = true; continue; }
-      if (snapshotPersonDataIn({ ref: o.ref, descriptor: o.descriptor }) || (typeof o.ref === 'string' && containsDirectIdentifier(o.ref))) { quarantined += 1; partial = true; continue; }   // never stored, never half-stored
+      const disp = sourceObjectDisposition(o);
+      if (disp === 'INVALID' || seen.has(o.ref)) { partial = true; continue; }
+      if (disp === 'PERSON') { quarantined += 1; partial = true; continue; }   // never stored, never half-stored
       if (objects.length >= SNAPSHOT_MAX_OBJECTS_PER_DATASET) { partial = true; continue; }
       seen.add(o.ref); objects.push({ ref: o.ref, descriptorDigest: descriptorDigestOf(scope, o.ref, o.descriptor), dependsOn: [...(o.dependsOn ?? [])] }); payloads.push({ ref: o.ref, descriptor: o.descriptor });
     }
@@ -75,16 +85,19 @@ export async function collectSnapshot(i: CollectInput): Promise<CollectResult> {
   }
   if (oldest === null) return fail('NO_DATASET_READABLE');   // nothing readable: no snapshot is better than an empty one
   const collectedAtUtc = new Date(oldest).toISOString().replace(/\.\d{3}Z$/, 'Z');
-  const sealed = sealSnapshot({ tenantId: i.tenantId, environment: i.environment, snapshotId: i.snapshotId, collectedAtUtc, runId: i.runId, datasets }, i.signer);
+  const built = buildPayloadChunks(scope, i.snapshotId, payloads); if ('code' in built) return fail(built.code, built.detail);
+  const sealed = sealSnapshot({ tenantId: i.tenantId, environment: i.environment, snapshotId: i.snapshotId, collectedAtUtc, runId: i.runId, datasets, payloadManifest: built.built.ref }, i.signer);
   if ('code' in sealed) return fail(sealed.code);
-  for (const p of payloads) {   // payloads FIRST
-    let r: SinkResult; try { r = await i.sink.putPayload(scope, i.snapshotId, p.ref, p); } catch { r = 'ERROR'; }
-    if (r === 'EXISTS') return fail('SNAPSHOT_ID_IN_USE', p.ref); if (r !== 'CREATED') return fail('SNAPSHOT_STORE_UNAVAILABLE', 'PAYLOAD');
+  for (const c of built.built.chunks) {   // chunks FIRST, then the manifest, the header last
+    let r: SinkResult; try { r = await i.sink.putChunk(scope, i.snapshotId, c.ref.index, c.text); } catch { r = 'ERROR'; }
+    if (r === 'EXISTS') return fail('SNAPSHOT_ID_IN_USE', `CHUNK_${c.ref.index}`); if (r !== 'CREATED') return fail('SNAPSHOT_STORE_UNAVAILABLE', 'PAYLOAD');
   }
+  let m: SinkResult; try { m = await i.sink.putManifest(scope, i.snapshotId, built.built.manifest); } catch { m = 'ERROR'; }
+  if (m === 'EXISTS') return fail('SNAPSHOT_ID_IN_USE', 'MANIFEST'); if (m !== 'CREATED') return fail('SNAPSHOT_STORE_UNAVAILABLE', 'MANIFEST');
   let h: SinkResult; try { h = await i.sink.putHeader(scope, i.snapshotId, sealed.record); } catch { h = 'ERROR'; }   // the header LAST
   if (h === 'EXISTS') return fail('SNAPSHOT_ID_IN_USE', 'HEADER'); if (h !== 'CREATED') return fail('SNAPSHOT_STORE_UNAVAILABLE', 'HEADER');
   const coverage = Object.freeze(Object.fromEntries(datasets.map((d) => [d.datasetId, d.coverage])));
-  return { ok: true, snapshotId: i.snapshotId, digest: sealed.record.digest, collectedAtUtc, provenance: i.signer ? 'SIGNED' : 'UNSIGNED_COMPARISON_ONLY', coverage, objectsStored: payloads.length, quarantinedForPersonData: quarantined, personEntriesExcluded: excluded, restorable: i.signer !== undefined && datasets.some((d) => d.coverage === 'COMPLETE') };
+  return { ok: true, snapshotId: i.snapshotId, digest: sealed.record.digest, collectedAtUtc, provenance: i.signer ? 'SIGNED' : 'UNSIGNED_COMPARISON_ONLY', coverage, objectsStored: payloads.length, quarantinedForPersonData: quarantined, personEntriesExcluded: excluded, payload: { chunkCount: built.built.ref.chunkCount, totalBytes: built.built.ref.totalBytes, manifestDigest: built.built.ref.digest }, restorable: i.signer !== undefined && datasets.some((d) => d.coverage === 'COMPLETE') };
 }
 
 /** Adapts the saved result of `ft_collectExtendedDatasets_v1` (an ExtendedResult plus its collection time) to a source dataset. Entries are `{ i, n, a, b, c }`: ids, names and counts only. */

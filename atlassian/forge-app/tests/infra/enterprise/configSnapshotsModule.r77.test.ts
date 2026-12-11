@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { KvStore } from '../../../src/domain/enterprise/kvPort';
 import type { HttpResponseLike } from '../../../src/domain/enterprise/collection/quotaGovernor';
+import { MAX_STORED_SNAPSHOTS } from '../../../src/infra/enterprise/configSnapshotStore';
 import { createConfigSnapshotsModule, configSnapshotsModule, RESTORE_DATASETS, type SnapshotTrust } from '../../../src/resolvers/enterprise/modules/configSnapshots';
 import { ENTERPRISE_MODULES } from '../../../src/resolvers/enterprise/modules';
 import type { EnterpriseCall } from '../../../src/resolvers/enterprise/registry';
@@ -38,14 +39,14 @@ const ON = { ENTERPRISE_SNAPSHOT_COLLECTOR: 'true', ENTERPRISE_SIGNING_ENVIRONME
 const trusted: SnapshotTrust = { policy: C9_POLICY, signer: { seedHex: C9_SEED, generation: 1 } };
 const mod = (j = jira(), trust: SnapshotTrust = trusted) => ({ j, m: createConfigSnapshotsModule({ readPort: () => j.port, trust: () => trust }) });
 const run = (m: ReturnType<typeof createConfigSnapshotsModule>, key: string, payload: unknown, kv: Kv, o: Parameters<typeof callFor>[2] = {}) => (m.resolvers[key] as (r: unknown, c: EnterpriseCall) => Promise<any>)({ payload }, callFor(kv, key, o));
-const COLLECT = 'ft_collectConfigSnapshot_v1', LIST = 'ft_listConfigSnapshots_v1', VERIFY = 'ft_verifyConfigSnapshot_v1';
+const COLLECT = 'ft_collectConfigSnapshot_v1', LIST = 'ft_listConfigSnapshots_v1', VERIFY = 'ft_verifyConfigSnapshot_v1', PREVIEW = 'ft_previewConfigSnapshotRestore_v1';
 const collectOk = async (m: ReturnType<typeof createConfigSnapshotsModule>, kv: Kv, id = 'req-00000001', o: Parameters<typeof callFor>[2] = {}) => { const r = await run(m, COLLECT, { clientRequestId: id, datasets: ['permissionSchemes', 'projectRoleActors'] }, kv, o); expect(r.ok, JSON.stringify(r)).toBe(true); return r.data; };
 
 describe('registration', () => {
-  it('three ADMIN keys are registered once, in the registry, with the right capabilities; the production module injects no trust source and no signer', () => {
-    const m = ENTERPRISE_MODULES.find((x) => x.name === 'config-snapshots')!; expect(Object.keys(m.resolvers).sort()).toEqual([COLLECT, LIST, VERIFY].sort());
+  it('four ADMIN keys are registered once, in the registry, with the right capabilities; the production module injects no trust source and no signer', () => {
+    const m = ENTERPRISE_MODULES.find((x) => x.name === 'config-snapshots')!; expect(Object.keys(m.resolvers).sort()).toEqual([COLLECT, LIST, VERIFY, PREVIEW].sort()); expect(m.classification[PREVIEW]).toMatchObject({ class: 'ADMIN', capability: 'VIEW_EVIDENCE' });
     expect(m.classification[COLLECT]).toMatchObject({ class: 'ADMIN', capability: 'COLLECT', attribution: 'NONE' }); expect(m.classification[LIST]).toMatchObject({ class: 'ADMIN', capability: 'VIEW_EVIDENCE' }); expect(m.classification[VERIFY]).toMatchObject({ class: 'ADMIN', capability: 'VIEW_EVIDENCE' });
-    expect(ENTERPRISE_MODULES.filter((x) => Object.keys(x.resolvers).some((k) => [COLLECT, LIST, VERIFY].includes(k)))).toHaveLength(1); expect(RESTORE_DATASETS.slice().sort()).toEqual(['fields', 'permissionSchemes', 'projectRoleActors']);
+    expect(ENTERPRISE_MODULES.filter((x) => Object.keys(x.resolvers).some((k) => [COLLECT, LIST, VERIFY, PREVIEW].includes(k)))).toHaveLength(1); expect(RESTORE_DATASETS.slice().sort()).toEqual(['fields', 'permissionSchemes', 'projectRoleActors']);
   });
 });
 
@@ -53,19 +54,19 @@ describe('default OFF and gates', () => {
   it('flag absent or not exactly "true": no storage touched, no Jira call, a DISABLED answer for all three keys', async () => {
     for (const env of [{}, { ENTERPRISE_SNAPSHOT_COLLECTOR: '1' }, { ENTERPRISE_SNAPSHOT_COLLECTOR: 'TRUE' }, { ENTERPRISE_SNAPSHOT_COLLECTOR: 'on', ENTERPRISE_SIGNING_ENVIRONMENT: 'staging' }]) {
       const kv = new Kv(); const { m, j } = mod();
-      for (const [k, p] of [[COLLECT, { clientRequestId: 'req-00000001' }], [LIST, {}], [VERIFY, { snapshotId: 'snap_0123456789abcdef' }]] as const) expect((await run(m, k, p, kv, { env })).data, k).toMatchObject({ status: 'DISABLED', reason: 'FLAG_OFF' });
+      for (const [k, p] of [[COLLECT, { clientRequestId: 'req-00000001' }], [LIST, {}], [VERIFY, { snapshotId: 'snap_0123456789abcdef' }], [PREVIEW, { snapshotId: 'snap_0123456789abcdef' }]] as const) expect((await run(m, k, p, kv, { env })).data, k).toMatchObject({ status: 'DISABLED', reason: 'FLAG_OFF' });
       expect(kv.touched).toBe(0); expect(j.calls).toEqual([]);
     }
   });
   it('production module with the flag OFF behaves the same and never loads the Forge adapter', async () => {
-    const kv = new Kv(); for (const k of [COLLECT, LIST, VERIFY]) expect(((await (configSnapshotsModule.resolvers[k] as any)({ payload: {} }, callFor(kv, k, { env: {} }))).data)).toMatchObject({ status: 'DISABLED' }); expect(kv.touched).toBe(0);
+    const kv = new Kv(); for (const k of [COLLECT, LIST, VERIFY, PREVIEW]) expect(((await (configSnapshotsModule.resolvers[k] as any)({ payload: {} }, callFor(kv, k, { env: {} }))).data)).toMatchObject({ status: 'DISABLED' }); expect(kv.touched).toBe(0);
   });
   it('not a verified administrator, no tenant, unlabelled or invalid environment: refused before any read or write', async () => {
     const kv = new Kv(); const { m, j } = mod();
-    for (const k of [COLLECT, LIST, VERIFY]) expect(await run(m, k, k === COLLECT ? { clientRequestId: 'req-00000001' } : k === VERIFY ? { snapshotId: 'snap_0123456789abcdef' } : {}, kv, { admin: false }), k).toMatchObject({ ok: false, code: 'ADMINISTRATOR_REQUIRED' });
+    for (const k of [COLLECT, LIST, VERIFY, PREVIEW]) expect(await run(m, k, k === COLLECT ? { clientRequestId: 'req-00000001' } : k === VERIFY || k === PREVIEW ? { snapshotId: 'snap_0123456789abcdef' } : {}, kv, { admin: false }), k).toMatchObject({ ok: false, code: 'ADMINISTRATOR_REQUIRED' });
     expect(await run(m, LIST, {}, kv, { tenant: null })).toMatchObject({ ok: false, code: 'TENANT_UNKNOWN' });
     for (const env of [{ ENTERPRISE_SNAPSHOT_COLLECTOR: 'true' }, { ENTERPRISE_SNAPSHOT_COLLECTOR: 'true', ENTERPRISE_SIGNING_ENVIRONMENT: 'prod' }, { ENTERPRISE_SNAPSHOT_COLLECTOR: 'true', ENTERPRISE_SIGNING_ENVIRONMENT: 'Staging' }]) {
-      expect(await run(m, COLLECT, { clientRequestId: 'req-00000001' }, kv, { env })).toMatchObject({ ok: false, code: 'SIGNING_ENVIRONMENT_UNSET' }); expect(await run(m, VERIFY, { snapshotId: 'snap_0123456789abcdef' }, kv, { env })).toMatchObject({ ok: false, code: 'SIGNING_ENVIRONMENT_UNSET' });
+      expect(await run(m, COLLECT, { clientRequestId: 'req-00000001' }, kv, { env })).toMatchObject({ ok: false, code: 'SIGNING_ENVIRONMENT_UNSET' }); expect(await run(m, VERIFY, { snapshotId: 'snap_0123456789abcdef' }, kv, { env })).toMatchObject({ ok: false, code: 'SIGNING_ENVIRONMENT_UNSET' }); expect(await run(m, PREVIEW, { snapshotId: 'snap_0123456789abcdef' }, kv, { env })).toMatchObject({ ok: false, code: 'SIGNING_ENVIRONMENT_UNSET' });
     }
     expect(kv.touched).toBe(0); expect(j.calls).toEqual([]);
   });
@@ -73,7 +74,7 @@ describe('default OFF and gates', () => {
     const kv = new Kv(); const { m, j } = mod();
     for (const p of [{}, { clientRequestId: 'short' }, { clientRequestId: 'req-00000001', extra: 1 }, { clientRequestId: 'req 0000 0001' }, { clientRequestId: 'req-00000001', datasets: [] }, { clientRequestId: 'req-00000001', datasets: 'fields' }, { clientRequestId: 'req-00000001', datasets: ['groupMemberCounts'] }, { clientRequestId: 'req-00000001', datasets: ['auditLogSummary'] }, { clientRequestId: 'req-00000001', datasets: ['members'] }, { clientRequestId: 'req-00000001', datasets: [7] }])
       expect(await run(m, COLLECT, p, kv), JSON.stringify(p)).toMatchObject({ ok: false, code: 'REQUEST_INVALID' });
-    expect(await run(m, LIST, { x: 1 }, kv)).toMatchObject({ ok: false, code: 'REQUEST_INVALID' }); for (const p of [{}, { snapshotId: 'nope' }, { snapshotId: 'snap_0123456789abcdef', x: 1 }, { snapshotId: 'snap_../../x' }]) expect(await run(m, VERIFY, p, kv)).toMatchObject({ ok: false, code: 'REQUEST_INVALID' });
+    expect(await run(m, LIST, { x: 1 }, kv)).toMatchObject({ ok: false, code: 'REQUEST_INVALID' }); for (const p of [{}, { snapshotId: 'nope' }, { snapshotId: 'snap_0123456789abcdef', x: 1 }, { snapshotId: 'snap_../../x' }]) for (const k of [VERIFY, PREVIEW]) expect(await run(m, k, p, kv)).toMatchObject({ ok: false, code: 'REQUEST_INVALID' });
     expect(kv.touched).toBe(0); expect(j.calls).toEqual([]);
   });
 });
@@ -81,11 +82,11 @@ describe('default OFF and gates', () => {
 describe('collect -> list -> verify with an INJECTED synthetic trust source', () => {
   it('a signed snapshot is stored create-only, listed (claimed provenance only, verified:false) and verified (VERIFIED, key standing, environment, coverage); no person data in storage; restore stays BLOCKED_BY_PERMISSION_DECISION', async () => {
     const kv = new Kv(); const { m, j } = mod(); const d = await collectOk(m, kv);
-    expect(d).toMatchObject({ status: 'DONE', provenance: 'SIGNED', environment: 'staging', coverage: { permissionSchemes: 'COMPLETE', projectRoleActors: 'COMPLETE' }, objectsStored: 2, personEntriesExcluded: 2, restoreStatus: 'BLOCKED_BY_PERMISSION_DECISION', verified: false });
+    expect(d).toMatchObject({ status: 'DONE', provenance: 'SIGNED', environment: 'staging', coverage: { permissionSchemes: 'COMPLETE', projectRoleActors: 'COMPLETE' }, objectsStored: 2, payload: { chunkCount: 1 }, retention: { purgedExpiredSnapshots: 0, ceilingDays: 90 }, personEntriesExcluded: 2, restoreStatus: 'BLOCKED_BY_PERMISSION_DECISION', verified: false });
     expect(j.calls.every((c) => c.startsWith('/rest/api/3/'))).toBe(true); expect(JSON.stringify([...kv.m])).not.toMatch(/SYN_person/);
     const l = (await run(m, LIST, {}, kv)).data; expect(l.snapshots).toEqual([{ snapshotId: d.snapshotId, collectedAtUtc: '2026-12-10T10:00:00Z', digest: d.digest, provenance: 'SIGNED' }]); expect(l.verified).toBe(false);
     const v = (await run(m, VERIFY, { snapshotId: d.snapshotId }, kv, { now: NOW + 3_600_000 })).data;
-    expect(v).toMatchObject({ status: 'VERIFIED', verified: true, restoreStatus: 'BLOCKED_BY_PERMISSION_DECISION', evidence: { environment: 'staging', application: 'firsttry-evidence-for-jira', objectsVerified: 2, signerKeyId: C9_KEY.keyId, coverage: { permissionSchemes: 'COMPLETE' } } });
+    expect(v).toMatchObject({ status: 'VERIFIED', verified: true, payloadVerified: true, restoreState: 'ELIGIBLE', payload: { objectsVerified: 2, chunks: 1 }, restoreStatus: 'BLOCKED_BY_PERMISSION_DECISION', evidence: { environment: 'staging', application: 'firsttry-evidence-for-jira', objectsVerified: 2, signerKeyId: C9_KEY.keyId, coverage: { permissionSchemes: 'COMPLETE' } } });
     expect(JSON.stringify(v)).not.toMatch(/team-a|devs/);   // descriptors never leave through the API
   });
   it('replaying the same client request id is refused (create-only) and changes nothing; a different id makes another snapshot', async () => {
@@ -115,11 +116,21 @@ describe('collect -> list -> verify with an INJECTED synthetic trust source', ()
     const hk = [...kv.m.keys()].find((k) => k.endsWith(':h'))!; const h = kv.m.get(hk) as any; kv.m.set(hk, { ...h, datasets: h.datasets.map((x: any) => (x.datasetId === 'permissionSchemes' ? { ...x, coverage: 'COMPLETE', objectCount: 0, objects: [] } : x)) });
     expect((await run(mod().m, VERIFY, { snapshotId: id }, kv)).data).toMatchObject({ status: 'REFUSED' });
   });
-  it('a missing or swapped stored payload makes verification REFUSED; a header that is not a snapshot is REFUSED with SNAPSHOT_MALFORMED', async () => {
-    const kv = new Kv(); const { m } = mod(); const d = await collectOk(m, kv); const pk = [...kv.m.keys()].find((k) => k.includes(':p:'))!; const keep = kv.m.get(pk);
-    kv.m.delete(pk); expect((await run(m, VERIFY, { snapshotId: d.snapshotId }, kv)).data).toMatchObject({ status: 'REFUSED', code: 'SNAPSHOT_PAYLOAD_MISSING' });
-    kv.m.set(pk, { ...(keep as object), descriptor: { tampered: true } }); expect((await run(m, VERIFY, { snapshotId: d.snapshotId }, kv)).data).toMatchObject({ status: 'REFUSED' });
+  it('a missing, truncated or altered stored chunk makes verification REFUSED with a typed code and PAYLOAD NOT verified; a header that is not a snapshot is REFUSED with SNAPSHOT_MALFORMED', async () => {
+    const kv = new Kv(); const { m } = mod(); const d = await collectOk(m, kv); const ck = [...kv.m.keys()].find((k) => k.includes(':c:'))!; const keep = kv.m.get(ck) as string;
+    kv.m.delete(ck); expect((await run(m, VERIFY, { snapshotId: d.snapshotId }, kv)).data).toMatchObject({ status: 'REFUSED', code: 'SNAPSHOT_PAYLOAD_CHUNK_MISSING', payloadVerified: false, restoreState: 'PAYLOAD_NOT_VERIFIED', verified: false });
+    kv.m.set(ck, keep.slice(0, keep.length - 5)); expect((await run(m, VERIFY, { snapshotId: d.snapshotId }, kv)).data).toMatchObject({ status: 'REFUSED', code: 'SNAPSHOT_PAYLOAD_CHUNK_TRUNCATED', payloadVerified: false });
+    kv.m.set(ck, keep.slice(0, 40) + (keep[40] === 'a' ? 'b' : 'a') + keep.slice(41)); expect((await run(m, VERIFY, { snapshotId: d.snapshotId }, kv)).data).toMatchObject({ status: 'REFUSED', code: 'SNAPSHOT_PAYLOAD_CHUNK_DIGEST_MISMATCH', payloadVerified: false });
+    kv.m.set(ck, keep); expect((await run(m, VERIFY, { snapshotId: d.snapshotId }, kv)).data).toMatchObject({ status: 'VERIFIED' });
     const hk = [...kv.m.keys()].find((k) => k.endsWith(':h'))!; kv.m.set(hk, { junk: true }); expect((await run(m, VERIFY, { snapshotId: d.snapshotId }, kv)).data).toMatchObject({ status: 'REFUSED', code: 'SNAPSHOT_MALFORMED' });
+  });
+  it('retention and quota: a collection purges snapshots beyond the 90-day ceiling first, and a tenant at the stored-snapshot quota is refused (SNAPSHOT_STORE_QUOTA_REACHED) instead of growing without bound', async () => {
+    const t0 = NOW; const kv = new Kv(); const { m } = mod(); const old = await collectOk(m, kv); NOW += 91 * 86_400_000;
+    const d2 = await run(m, COLLECT, { clientRequestId: 'req-00000002', datasets: ['permissionSchemes', 'projectRoleActors'] }, kv); expect(d2.data).toMatchObject({ status: 'DONE', retention: { purgedExpiredSnapshots: 1 } });
+    expect([...kv.m.keys()].some((k) => k.includes(old.snapshotId))).toBe(false); expect((await run(m, LIST, {}, kv)).data.snapshots).toHaveLength(1);
+    const kv2 = new Kv(); const m2 = mod().m; for (let i = 0; i < MAX_STORED_SNAPSHOTS; i += 1) { NOW += 1000; await collectOk(m2, kv2, `req-${String(1000 + i)}`); }
+    expect(await run(m2, COLLECT, { clientRequestId: 'req-99999999', datasets: ['permissionSchemes'] }, kv2)).toMatchObject({ ok: false, code: 'SNAPSHOT_STORE_QUOTA_REACHED' });
+    NOW = t0;
   });
 });
 

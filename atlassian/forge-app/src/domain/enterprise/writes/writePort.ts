@@ -34,7 +34,7 @@ export type PortOutcome<T> =
   | { readonly status: 'NOT_FOUND' }                                            // 404 (or 400 "not in trash")
   | { readonly status: 'CONFLICT' }                                             // 409 / state changed under us
   | { readonly status: 'RATE_LIMITED'; readonly retryAfterSec: number | null }  // 429, capped by the caller
-  | { readonly status: 'ERROR'; readonly transient: boolean };                  // 5xx / timeout / malformed: the write MAY have been applied
+  | { readonly status: 'ERROR'; readonly transient: boolean; /** optional typed reason of a READ port (e.g. the snapshot payload code); never present on a write outcome */ readonly detail?: string };                  // 5xx / timeout / malformed: the write MAY have been applied
 
 export interface FieldState { readonly state: 'TRASHED' | 'ACTIVE' | 'ABSENT'; readonly name: string }
 

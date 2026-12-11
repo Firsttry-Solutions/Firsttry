@@ -4,8 +4,10 @@
  *
  *  ft_collectConfigSnapshot_v1 ADMIN COLLECT       {clientRequestId, datasets?}  one bounded collection: payloads first, the (signed when a signer is injected) header last, create-only, tenant-scoped.
  *  ft_listConfigSnapshots_v1   ADMIN VIEW_EVIDENCE {}                            the stored snapshots' listing entries (id, time, digest, claimed provenance). NOT a verification.
- *  ft_verifyConfigSnapshot_v1  ADMIN VIEW_EVIDENCE {snapshotId}                  loads the stored header and every payload of its COMPLETE datasets and runs the restore's own provenance checks
- *                                                                                (tenant, application, environment, digest, signature of a TRUSTED key, key standing, age, coverage, payload digests).
+ *  ft_verifyConfigSnapshot_v1  ADMIN VIEW_EVIDENCE {snapshotId}                  READS BACK the whole stored payload set (manifest, every chunk: byte length, sha256, dataset hash, per-object digests against the sealed header) and runs the restore's own
+ *                                                                                provenance checks (tenant, application, environment, digest, signature of a TRUSTED key, key standing, age, coverage, payload digests). A payload failure is a typed refusal.
+ *  ft_previewConfigSnapshotRestore_v1 ADMIN VIEW_EVIDENCE {snapshotId}           a DRY-RUN restore preview (snapshotRestorePreview.ts): the verified payload against a read-only read of the live configuration, through the existing comparison engine.
+ *                                                                                NOT_COMPARABLE is never "no change". It answers the recovery state (ELIGIBLE / SIGNATURE_MISSING / KEY_REVOKED / EXPIRED / ENVIRONMENT_MISMATCH / ...) and ALWAYS executable:false, BLOCKED_BY_PERMISSION_DECISION.
  *
  * SOURCE: the existing inventory collector's saved fields and the saved extended datasets, plus bounded read-only GETs of permission schemes and project roles through the existing extended read port (snapshotJiraSource.ts).
  * No Jira WRITE, no manifest or scope change: the restore capability stays BLOCKED_BY_PERMISSION_DECISION. Person data is quarantined or counted-and-dropped before storage; group membership is never read.
@@ -17,9 +19,10 @@ import { scopeDigestOf } from '../../../domain/enterprise/auditEvent';
 import { sha256Hex } from '../../../domain/enterprise/canonical';
 import { SIGNING_ENVIRONMENT_VAR, parseSigningEnvironment } from '../../../domain/enterprise/signingEnvironment';
 import { COLLECTABLE_DATASETS, SNAPSHOT_COLLECTOR_FLAG, collectSnapshot, snapshotCollectorEnabled, type SnapshotSourcePort } from '../../../domain/enterprise/writes/snapshotCollector';
-import { fetchSnapshotHeader, loadAndVerifySnapshot, parseRecord, type SnapshotPolicy, type SnapshotRequirement } from '../../../domain/enterprise/writes/snapshotProvenance';
+import { loadAndVerifySnapshot, type SnapshotPolicy, type SnapshotRequirement } from '../../../domain/enterprise/writes/snapshotProvenance';
+import { RESTORE_STATE_ROWS, liveDatasetReadOf, previewRestore, restoreStateOfCode } from '../../../domain/enterprise/writes/snapshotRestorePreview';
 import { RESTORE_DATASET_OF } from '../../../domain/enterprise/writes/configRestore';
-import { createKvConfigSnapshotStore, createSavedExtendedDatasetsSource } from '../../../infra/enterprise/configSnapshotStore';
+import { MAX_STORED_SNAPSHOTS, createKvConfigSnapshotStore, createSavedExtendedDatasetsSource } from '../../../infra/enterprise/configSnapshotStore';
 import { composeSources, createJiraSnapshotSource, type SnapshotReadPort } from '../../../infra/enterprise/snapshotJiraSource';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 
@@ -60,17 +63,21 @@ export function createConfigSnapshotsModule(deps: ConfigSnapshotDeps): Enterpris
     }
     const environment = parseSigningEnvironment(g.env[SIGNING_ENVIRONMENT_VAR]); if (environment === null) return bad(call, 'SIGNING_ENVIRONMENT_UNSET');
     const scope = scopeDigestOf(g.tenantId); const h = sha256Hex(`ft-snapshot-id:v1\n${scope}\n${p.clientRequestId}`);
-    const nowMs = call.deps.clock.nowMs(); const store = createKvConfigSnapshotStore(call.deps.kv, true);
+    const nowMs = call.deps.clock.nowMs(); const store = createKvConfigSnapshotStore(call.deps.kv, true, () => call.deps.clock.nowMs());
+    const purged = await store.purgeExpired(scope, nowMs);   // retention is enforced here, not only left to the platform TTL
+    if (purged.status !== 'OK') return bad(call, 'SNAPSHOT_STORE_UNAVAILABLE', ['RETENTION_PURGE']);
+    const stored = await store.list(scope); if (stored.status !== 'OK') return bad(call, 'SNAPSHOT_STORE_UNAVAILABLE');
+    if (stored.entries.length + stored.invalid >= MAX_STORED_SNAPSHOTS) return bad(call, 'SNAPSHOT_STORE_QUOTA_REACHED', [`MAX_${MAX_STORED_SNAPSHOTS}`]);
     const source: SnapshotSourcePort = composeSources(createJiraSnapshotSource({ port: deps.readPort, kv: call.deps.kv, nowMs: () => call.deps.clock.nowMs(), deadlineMs: nowMs + BUDGET_MS }), createSavedExtendedDatasetsSource(call.deps.kv));
     const r = await collectSnapshot({ enabled: true, isAdministrator: true, tenantId: g.tenantId, environment, runId: `run_${h.slice(32, 48)}`, snapshotId: `snap_${h.slice(0, 32)}`, datasets, source, sink: store, signer: deps.trust(call).signer });
     if ('code' in r) return bad(call, r.code, r.detail === undefined ? [] : [String(r.detail).slice(0, 80)]);
-    return ok(call, { status: 'DONE', snapshotId: r.snapshotId, digest: r.digest, collectedAtUtc: r.collectedAtUtc, environment, provenance: r.provenance, coverage: r.coverage, objectsStored: r.objectsStored, quarantinedForPersonData: r.quarantinedForPersonData, personEntriesExcluded: r.personEntriesExcluded, listed: store.unlistedSnapshots() === 0, restoreStatus: 'BLOCKED_BY_PERMISSION_DECISION', verified: false, statement: STATEMENT });
+    return ok(call, { status: 'DONE', snapshotId: r.snapshotId, digest: r.digest, collectedAtUtc: r.collectedAtUtc, environment, provenance: r.provenance, coverage: r.coverage, objectsStored: r.objectsStored, payload: r.payload, retention: { purgedExpiredSnapshots: purged.deletedSnapshots, ceilingDays: 90 }, quarantinedForPersonData: r.quarantinedForPersonData, personEntriesExcluded: r.personEntriesExcluded, listed: store.unlistedSnapshots() === 0, restoreStatus: 'BLOCKED_BY_PERMISSION_DECISION', verified: false, statement: STATEMENT });
   };
 
   const list: EnterpriseHandler = async (request, call) => {
     if (Object.keys(payloadOf(request)).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
     const g = gate(call); if (g === 'OFF') return off(call); if ('code' in g) return bad(call, g.code);
-    const l = await createKvConfigSnapshotStore(call.deps.kv, true).list(scopeDigestOf(g.tenantId));
+    const l = await createKvConfigSnapshotStore(call.deps.kv, true, () => call.deps.clock.nowMs()).list(scopeDigestOf(g.tenantId));
     if (l.status !== 'OK') return bad(call, 'SNAPSHOT_STORE_UNAVAILABLE');
     return ok(call, { status: 'LISTED', snapshots: l.entries, invalidEntries: l.invalid, truncated: l.truncated, verified: false, note: 'Provenance is the label recorded when the snapshot was written. It is not a verification: run ft_verifyConfigSnapshot_v1.', statement: STATEMENT });
   };
@@ -81,24 +88,54 @@ export function createConfigSnapshotsModule(deps: ConfigSnapshotDeps): Enterpris
     const g = gate(call); if (g === 'OFF') return off(call); if ('code' in g) return bad(call, g.code);
     if (typeof p.snapshotId !== 'string' || !SNAP_ID.test(p.snapshotId)) return bad(call, 'REQUEST_INVALID', ['SNAPSHOT_ID_INVALID']);
     const environment = parseSigningEnvironment(g.env[SIGNING_ENVIRONMENT_VAR]); if (environment === null) return bad(call, 'SIGNING_ENVIRONMENT_UNSET');
-    const store = createKvConfigSnapshotStore(call.deps.kv, true);
-    const h = await fetchSnapshotHeader(store, g.tenantId, p.snapshotId); if ('code' in h) return bad(call, h.code);
-    const parsed = parseRecord(h.header); if ('code' in parsed) return ok(call, { status: 'REFUSED', code: parsed.code, detail: parsed.detail ?? null, verified: false });
-    const rec = parsed.rec;
+    const store = createKvConfigSnapshotStore(call.deps.kv, true, () => call.deps.clock.nowMs());
+    const rb = await store.readBack(scopeDigestOf(g.tenantId), p.snapshotId, call.deps.clock.nowMs());   // the WHOLE payload set, verified, before anything else is said about it
+    if ('code' in rb) {
+      if (rb.code === 'SNAPSHOT_NOT_FOUND' || rb.code === 'SNAPSHOT_STORE_UNAVAILABLE') return bad(call, rb.code);
+      const st = restoreStateOfCode(rb.code); const row = RESTORE_STATE_ROWS.get(st)!;
+      return ok(call, { status: 'REFUSED', code: rb.code, detail: rb.detail ?? null, restoreState: st, nextStep: row.nextStep, sentence: row.sentence, verified: false, payloadVerified: false, statement: STATEMENT });
+    }
+    const rec = rb.header;
     const claims = { collectedAtUtc: rec.collectedAtUtc, environment: rec.environment, signaturePresent: rec.signature !== undefined, coverage: Object.fromEntries(rec.datasets.map((d) => [d.datasetId, d.coverage])), objectCounts: Object.fromEntries(rec.datasets.map((d) => [d.datasetId, d.objectCount])), note: 'Claims read from the stored header; unverified until status is VERIFIED.' };
+    const payload = { objectsVerified: rb.payloads.objectCount, chunks: rb.payloads.chunkCount, bytes: rb.payloads.totalBytes, manifestDigest: rec.payloadManifest?.digest ?? null };
     const trust = deps.trust(call);
-    if (trust.policy === null) return ok(call, { status: 'NOT_VERIFIED', code: 'TRUST_SOURCE_NOT_CONFIGURED', verified: false, claims, statement: STATEMENT });
+    if (trust.policy === null) return ok(call, { status: 'NOT_VERIFIED', code: 'TRUST_SOURCE_NOT_CONFIGURED', restoreState: 'TRUST_SOURCE_NOT_CONFIGURED', nextStep: RESTORE_STATE_ROWS.get('TRUST_SOURCE_NOT_CONFIGURED')!.nextStep, sentence: RESTORE_STATE_ROWS.get('TRUST_SOURCE_NOT_CONFIGURED')!.sentence, verified: false, payloadVerified: true, payload, claims, statement: STATEMENT });
     const requirements: SnapshotRequirement[] = rec.datasets.filter((d) => d.coverage === 'COMPLETE').map((d) => ({ datasetId: d.datasetId, objects: d.objects.map((o) => ({ ref: o.ref, descriptorDigest: o.descriptorDigest })) }));
     const v = await loadAndVerifySnapshot(store, { tenantId: g.tenantId, snapshotId: p.snapshotId, snapshotDigest: rec.digest, nowMs: call.deps.clock.nowMs(), policy: { ...trust.policy, environment }, requirements });
-    if ('code' in v) return ok(call, { status: 'REFUSED', code: v.code, detail: v.detail ?? null, verified: false, claims, statement: STATEMENT });
+    if ('code' in v) return ok(call, { status: 'REFUSED', code: v.code, detail: v.detail ?? null, restoreState: restoreStateOfCode(v.code), nextStep: RESTORE_STATE_ROWS.get(restoreStateOfCode(v.code))!.nextStep, sentence: RESTORE_STATE_ROWS.get(restoreStateOfCode(v.code))!.sentence, verified: false, payloadVerified: true, payload, claims, statement: STATEMENT });
     const e = v.evidence;
-    return ok(call, { status: 'VERIFIED', verified: true, evidence: { snapshotId: e.snapshotId, digest: e.digest, collectedAtUtc: e.collectedAtUtc, environment: e.environment, application: e.application, signerKeyId: e.signerKeyId, keyStanding: e.keyStanding, coverage: e.coverage, objectsVerified: e.objectsMatched }, restoreStatus: 'BLOCKED_BY_PERMISSION_DECISION', statement: STATEMENT });
+    return ok(call, { status: 'VERIFIED', verified: true, payloadVerified: true, payload, restoreState: 'ELIGIBLE', nextStep: RESTORE_STATE_ROWS.get('ELIGIBLE')!.nextStep, sentence: RESTORE_STATE_ROWS.get('ELIGIBLE')!.sentence, evidence: { snapshotId: e.snapshotId, digest: e.digest, collectedAtUtc: e.collectedAtUtc, environment: e.environment, application: e.application, signerKeyId: e.signerKeyId, keyStanding: e.keyStanding, coverage: e.coverage, objectsVerified: e.objectsMatched }, restoreStatus: 'BLOCKED_BY_PERMISSION_DECISION', statement: STATEMENT });
+  };
+
+  const preview: EnterpriseHandler = async (request, call) => {
+    const p = payloadOf(request);
+    if (Object.keys(p).some((k) => k !== 'snapshotId')) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+    const g = gate(call); if (g === 'OFF') return off(call); if ('code' in g) return bad(call, g.code);
+    if (typeof p.snapshotId !== 'string' || !SNAP_ID.test(p.snapshotId)) return bad(call, 'REQUEST_INVALID', ['SNAPSHOT_ID_INVALID']);
+    const environment = parseSigningEnvironment(g.env[SIGNING_ENVIRONMENT_VAR]); if (environment === null) return bad(call, 'SIGNING_ENVIRONMENT_UNSET');
+    const nowMs = call.deps.clock.nowMs(); const store = createKvConfigSnapshotStore(call.deps.kv, true, () => call.deps.clock.nowMs());
+    const rb = await store.readBack(scopeDigestOf(g.tenantId), p.snapshotId, nowMs);
+    if ('code' in rb) {
+      if (rb.code === 'SNAPSHOT_NOT_FOUND' || rb.code === 'SNAPSHOT_STORE_UNAVAILABLE') return bad(call, rb.code);
+      const st = restoreStateOfCode(rb.code); const row = RESTORE_STATE_ROWS.get(st)!;
+      return ok(call, { status: 'REFUSED', code: rb.code, detail: rb.detail ?? null, restoreState: st, nextStep: row.nextStep, sentence: row.sentence, executable: false, executionStatus: 'BLOCKED_BY_PERMISSION_DECISION', verified: false, statement: STATEMENT });
+    }
+    const policy = deps.trust(call).policy;
+    const pre = previewRestore({ record: rb.header, payloads: rb.payloads, tenantId: g.tenantId, environment, nowMs, policy, live: [] });   // refuses (environment, tenant, signature shape, retention) BEFORE any read of Jira
+    if ('code' in pre) return ok(call, { status: 'REFUSED', code: pre.code, detail: pre.detail ?? null, restoreState: pre.restoreState, nextStep: pre.nextStep, sentence: pre.sentence, executable: false, executionStatus: 'BLOCKED_BY_PERMISSION_DECISION', verified: false, statement: STATEMENT });
+    // READ-ONLY reads of the live configuration, one per dataset the snapshot recorded (the same bounded source the collector uses); nothing is written to Jira or to storage
+    const source: SnapshotSourcePort = composeSources(createJiraSnapshotSource({ port: deps.readPort, kv: call.deps.kv, nowMs: () => call.deps.clock.nowMs(), deadlineMs: nowMs + BUDGET_MS }), createSavedExtendedDatasetsSource(call.deps.kv));
+    const live = [];
+    for (const d of rb.header.datasets) { let out; try { out = await source.readDataset(d.datasetId); } catch { out = { status: 'ERROR' as const, transient: true }; } live.push(liveDatasetReadOf(g.tenantId, d.datasetId, out)); }
+    const r = previewRestore({ record: rb.header, payloads: rb.payloads, tenantId: g.tenantId, environment, nowMs, policy, live });
+    if ('code' in r) return ok(call, { status: 'REFUSED', code: r.code, detail: r.detail ?? null, restoreState: r.restoreState, nextStep: r.nextStep, sentence: r.sentence, executable: false, executionStatus: 'BLOCKED_BY_PERMISSION_DECISION', verified: false, statement: STATEMENT });
+    return ok(call, { status: 'PREVIEW', verified: r.restoreState === 'ELIGIBLE', ...r, statement: STATEMENT });
   };
 
   return {
     name: 'config-snapshots',
-    resolvers: { ft_collectConfigSnapshot_v1: collect, ft_listConfigSnapshots_v1: list, ft_verifyConfigSnapshot_v1: verify },
-    classification: { ft_collectConfigSnapshot_v1: { class: 'ADMIN', capability: 'COLLECT' }, ft_listConfigSnapshots_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_verifyConfigSnapshot_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' } },
+    resolvers: { ft_collectConfigSnapshot_v1: collect, ft_listConfigSnapshots_v1: list, ft_verifyConfigSnapshot_v1: verify, ft_previewConfigSnapshotRestore_v1: preview },
+    classification: { ft_collectConfigSnapshot_v1: { class: 'ADMIN', capability: 'COLLECT' }, ft_listConfigSnapshots_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_verifyConfigSnapshot_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_previewConfigSnapshotRestore_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' } },
   };
 }
 
