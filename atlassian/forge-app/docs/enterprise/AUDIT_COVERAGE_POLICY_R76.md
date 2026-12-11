@@ -66,6 +66,14 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_writeRestoreFieldCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_writeRestoreFieldEnable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_SWITCH_ON | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_writeRestoreFieldDisable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_SWITCH_OFF | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsJourneyPropose_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_PLAN_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsJourneyApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_APPROVAL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsJourneyExecute_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_EXECUTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
+| `ft_opsJourneyVerify_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_VERIFICATION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsJourneyMonitor_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_MONITORING_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsJourneyCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsJourneyEnable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_SWITCH_ON | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsJourneyDisable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_SWITCH_OFF | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorRevoke_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_REVOKED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorScopeReduce_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_SCOPE_REDUCED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_exportOpen_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_EXPORT_OPENED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
@@ -193,6 +201,8 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_storagePublishStatus_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_storageReconcileDrafts_v1` | REGISTRY | NOT_AUDITED | NONE | - | HOUSEKEEPING_OF_OWN_DRAFTS: finishes or abandons the app's own incomplete publication drafts; the publication state record is the trace, no evidence or governance state changes |
 | `ft_verifyInventoryDocument_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_opsJourneyCollect_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_opsJourneyGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `getStatusSnapshot` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `getBuildInfo` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `getBackendBuildIdentity` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |

@@ -41,7 +41,9 @@ const ROUTINE_READ_KEYS: readonly string[] = Object.freeze([
   'ft_listRoles_v1', 'ft_planChange_v1', 'ft_privacyEraseContinue_v1', 'ft_privacyEraseList_v1',
   'ft_privacyErasePreview_v1', 'ft_privacyEraseStatus_v1', 'ft_queryHistory_v1', 'ft_remDiscover_v1',
   'ft_remRefresh_v1', 'ft_searchInventory_v1', 'ft_storagePublishStatus_v1', 'ft_storageReconcileDrafts_v1',
-  'ft_verifyInventoryDocument_v1'
+  'ft_verifyInventoryDocument_v1',
+  // R77 OPS-JOURNEY: identification and viewing read the customer's own configuration and stored records; nothing is persisted by them
+  'ft_opsJourneyCollect_v1', 'ft_opsJourneyGet_v1',
 ]);
 /** Legacy resolvers of src/gadget-resolver.ts (outside the enterprise registry). */
 const LEGACY_NOT_AUDITED: readonly string[] = Object.freeze([
