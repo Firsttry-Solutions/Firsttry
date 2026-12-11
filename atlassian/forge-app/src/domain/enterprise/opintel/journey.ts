@@ -9,12 +9,12 @@
 import { canonicalJson, sha256Hex } from '../canonical';
 import type { FieldTrashWritePort } from '../writes/trashField';
 import type { PortOutcome } from '../writes/writePort';
-import { recommendFieldCleanup, UNKNOWN_EFFECTS, type CleanupCandidate, type CleanupExclusion, type ExclusionReason, type FieldInventoryEntry } from '../writes/bulkCleanup';
+import { recommendFieldCleanup, NOT_INSPECTED, UNKNOWN_EFFECTS, type FieldDependencyPort, type CleanupCandidate, type CleanupExclusion, type ExclusionReason, type FieldInventoryEntry } from '../writes/bulkCleanup';
 
 export const MAX_INVENTORY_FIELDS = 200;
 /** The port the journey needs: the C3 trash port plus one paged READ of the custom-field list. Implemented only by the variant adapter (and fakes). */
 export interface ListedField { readonly fieldId: string; readonly name: string; readonly fieldType: string }
-export interface JourneyPort extends FieldTrashWritePort { listFields(): Promise<PortOutcome<{ readonly fields: readonly ListedField[]; readonly truncated: boolean }>> }
+export interface JourneyPort extends FieldTrashWritePort { /** saved-filter reference scan (complete or UNKNOWN; only the filters the acting person can see) */ readonly dependencies: FieldDependencyPort; listFields(): Promise<PortOutcome<{ readonly fields: readonly ListedField[]; readonly truncated: boolean }>> }
 export const EXCLUSION_TEXT: Readonly<Record<ExclusionReason, string>> = Object.freeze({
   NOT_A_CUSTOM_FIELD_ID: 'Not a custom field; never proposed.',
   ALREADY_TRASHED: 'Already in the trash; nothing to do.',
@@ -25,6 +25,8 @@ export const EXCLUSION_TEXT: Readonly<Record<ExclusionReason, string>> = Object.
   PERSON_DATA_IN_NAME: 'The name looks like it contains personal data; it is never copied into a proposal.',
   LIVE_RECHECK_IN_USE: 'Became used since it was identified.',
   LIVE_RECHECK_UNKNOWN: 'Usage could not be re-read.',
+  LIVE_RECHECK_REFERENCED_BY_FILTER: 'A saved filter refers to this field.',
+  LIVE_RECHECK_DEPENDENCY_UNKNOWN: 'The saved-filter scan could not be completed, so the field is NOT assumed unreferenced.',
 });
 export const CANDIDATE_TEXT: Readonly<Record<CleanupCandidate['reason'], string>> = Object.freeze({
   UNUSED_NO_ASSOCIATIONS: 'No context, project or screen uses this field.',
@@ -45,6 +47,7 @@ export function assessInventory(inventory: readonly FieldInventoryEntry[], trunc
   const by: Record<string, number> = {}; for (const e of rec.excluded) by[e.reason] = (by[e.reason] ?? 0) + 1;
   const limits = [
     ...UNKNOWN_EFFECTS.map((e) => `NOT READ: ${e}`),
+    ...NOT_INSPECTED.map((e) => `NOT INSPECTED: ${e}`),
     'Only contexts, projects and screens are read. A field can still matter to issue data, saved filters, automation rules, dashboards or apps.',
     ...(truncated ? [`INVENTORY INCOMPLETE: more than ${MAX_INVENTORY_FIELDS} fields exist; no candidate is offered because completeness cannot be shown.`] : []),
     ...((by.ASSOCIATIONS_UNKNOWN ?? 0) > 0 ? [`${by.ASSOCIATIONS_UNKNOWN} field(s) were left out because their usage could not be read.`] : []),
@@ -58,16 +61,16 @@ export function assessInventory(inventory: readonly FieldInventoryEntry[], trunc
 }
 
 export interface Impact {
-  readonly fieldId: string; readonly observed: { readonly contexts: number | null; readonly projects: number | null; readonly screens: number | null }; readonly notRead: readonly string[];
+  readonly fieldId: string; readonly observed: { readonly contexts: number | null; readonly projects: number | null; readonly screens: number | null }; readonly savedFilters: { readonly referencing: number | null; readonly scope: 'FILTERS_VISIBLE_TO_THE_ACTING_USER' }; readonly notRead: readonly string[];
   readonly verdict: 'NO_OBSERVED_DEPENDENCY' | 'OBSERVED_DEPENDENCY' | 'INSUFFICIENT_DATA'; readonly statement: string;
 }
 const n = (l: readonly string[] | null): number | null => (l === null ? null : l.length);
 /** Dependency / impact assessment from the live association read taken when the change was planned. It never says "safe". */
-export function impactOf(fieldId: string, a: { readonly contextIds: readonly string[] | null; readonly projectIds: readonly string[] | null; readonly screenIds: readonly string[] | null }): Impact {
+export function impactOf(fieldId: string, a: { readonly contextIds: readonly string[] | null; readonly projectIds: readonly string[] | null; readonly screenIds: readonly string[] | null }, filterRefs: number | null = null): Impact {
   const o = { contexts: n(a.contextIds), projects: n(a.projectIds), screens: n(a.screenIds) };
-  const unknown = o.contexts === null || o.projects === null || o.screens === null; const used = [o.contexts, o.projects, o.screens].some((x) => x !== null && x > 0);
+  const unknown = o.contexts === null || o.projects === null || o.screens === null || filterRefs === null; const used = [o.contexts, o.projects, o.screens, filterRefs].some((x) => x !== null && x > 0);
   const verdict = unknown ? 'INSUFFICIENT_DATA' : used ? 'OBSERVED_DEPENDENCY' : 'NO_OBSERVED_DEPENDENCY';
-  return { fieldId, observed: o, notRead: UNKNOWN_EFFECTS, verdict, statement: verdict === 'NO_OBSERVED_DEPENDENCY' ? 'No context, project or screen uses it. This is NOT proof that nothing else depends on it.' : verdict === 'OBSERVED_DEPENDENCY' ? 'It is used. Do not trash it.' : 'Usage could not be read. Do not trash it.' };
+  return { fieldId, observed: o, savedFilters: { referencing: filterRefs, scope: 'FILTERS_VISIBLE_TO_THE_ACTING_USER' }, notRead: [...UNKNOWN_EFFECTS, ...NOT_INSPECTED], verdict, statement: verdict === 'NO_OBSERVED_DEPENDENCY' ? 'No context, project, screen or visible saved filter uses it. This is NOT proof that nothing else depends on it.' : verdict === 'OBSERVED_DEPENDENCY' ? 'It is used. Do not trash it.' : 'Usage could not be read. Do not trash it.' };
 }
 
 export interface RecurrenceReport {

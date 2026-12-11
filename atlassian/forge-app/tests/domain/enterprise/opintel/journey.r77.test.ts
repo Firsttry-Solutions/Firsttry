@@ -14,8 +14,8 @@ describe('journey domain glue', () => {
     expect(f.candidates).toEqual([]); expect(f.excludedByReason).toMatchObject({ ASSOCIATIONS_UNKNOWN: 1, PERSON_DATA_IN_NAME: 1 }); expect(f.coverageLimitations.join(' ')).toMatch(/could not be read/);
   });
   it('impactOf never says safe: unknown usage is INSUFFICIENT_DATA, observed usage is a dependency', () => {
-    expect(impactOf('customfield_1', { contextIds: [], projectIds: [], screenIds: [] }).verdict).toBe('NO_OBSERVED_DEPENDENCY'); expect(impactOf('customfield_1', { contextIds: null, projectIds: [], screenIds: [] }).verdict).toBe('INSUFFICIENT_DATA');
-    expect(impactOf('customfield_1', { contextIds: [], projectIds: ['1'], screenIds: [] }).verdict).toBe('OBSERVED_DEPENDENCY'); expect(impactOf('customfield_1', { contextIds: [], projectIds: [], screenIds: [] }).statement).toMatch(/NOT proof/);
+    expect(impactOf('customfield_1', { contextIds: [], projectIds: [], screenIds: [] }, 0).verdict).toBe('NO_OBSERVED_DEPENDENCY'); expect(impactOf('customfield_1', { contextIds: [], projectIds: [], screenIds: [] }).verdict).toBe('INSUFFICIENT_DATA'); expect(impactOf('customfield_1', { contextIds: [], projectIds: [], screenIds: [] }, 2).verdict).toBe('OBSERVED_DEPENDENCY'); expect(impactOf('customfield_1', { contextIds: null, projectIds: [], screenIds: [] }).verdict).toBe('INSUFFICIENT_DATA');
+    expect(impactOf('customfield_1', { contextIds: [], projectIds: ['1'], screenIds: [] }, 0).verdict).toBe('OBSERVED_DEPENDENCY'); expect(impactOf('customfield_1', { contextIds: [], projectIds: [], screenIds: [] }, 0).statement).toMatch(/NOT proof/);
   });
   it('monitorRecurrence: ACTIVE regresses; look-alike candidates are flagged; read-back hash is stable and state-sensitive', () => {
     const f = assessInventory([e(9, 'Budget')], false);

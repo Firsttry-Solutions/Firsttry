@@ -94,8 +94,12 @@ export const opsJourneyModule: EnterpriseResolverModule = {
       const deps = depsOf(w, call); const c = await collect(call, deps.port as JourneyPort); if ('out' in c) return c.out;
       const cand = c.finding.candidates.find((x) => x.fieldId === fieldId);
       if (!cand) { const ex = c.finding.excluded.find((x) => x.fieldId === fieldId); return bad(call, 'FIELD_NOT_A_CANDIDATE', [ex ? ex.reason : 'NOT_IN_INVENTORY'], { explanation: ex ? ex.explanation : 'This field is not in the inventory that was just read.' }); }
+      // Dependency scan (saved filters visible to the acting administrator): complete or UNKNOWN. UNKNOWN refuses; a reference refuses. Private filters of other people are never visible (listed as NOT INSPECTED).
+      const dep = await deps.port.dependencies.readFilterReferences(fieldId, cand.name);
+      if (dep.status !== 'OK') return bad(call, 'FIELD_DEPENDENCY_UNKNOWN', [dep.status === 'ERROR' && dep.detail ? dep.detail : dep.status], { explanation: 'The saved-filter scan could not be completed, so the field is NOT assumed unreferenced.' });
+      if (dep.value.referencingFilterIds.length > 0) return bad(call, 'FIELD_REFERENCED_BY_FILTER', [`${dep.value.referencingFilterIds.length} saved filter(s)`], { explanation: 'A saved filter refers to this field.' });
       const r = await proposeTrash(deps, ctx, { fieldIds: [fieldId], acknowledgeEffects: str(p.acknowledgeEffects) }); if (r.ok !== true) return refusal(call, r as Refusal);
-      const view = r.view; const impact = impactOf(fieldId, view.items[0].before);
+      const view = r.view; const impact = impactOf(fieldId, view.items[0].before, dep.value.referencingFilterIds.length);
       const entry = c.entries.find((e) => e.fieldId === fieldId);
       const built = buildRecommendation({ kind: 'CLEAN_UP_CANDIDATE', intent: 'CLEAN_UP', subject: { section: 'custom_field', id: fieldId, name: cand.name }, basis: { source: 'DUPLICATE_UNUSED', evidenceHash: c.finding.inventoryHash, fromRef: null, toRef: null },
         rationale: cand.explanation, evidence: [cand.reason, `plan:${view.planHash.slice(0, 16)}`, `impact:${impact.verdict}`], limitations: c.finding.coverageLimitations, change: { operation: 'TRASH_FIELD', fieldId, fieldType: entry?.fieldType ?? 'unknown' }, proposedBy: ctx.actor, nowUtc: nowUtc(call) });

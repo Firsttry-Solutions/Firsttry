@@ -9,6 +9,7 @@
 import { createJiraConfigRestoreAdapter, type JiraResponse, type JiraTransport } from '../write-config-restore/jiraConfigRestorePort';
 import type { JourneyPort, ListedField } from '../../src/domain/enterprise/opintel/journey';
 import type { PortOutcome } from '../../src/domain/enterprise/writes/writePort';
+import { createJiraFieldDependencyPort } from '../common/jiraFieldDependencies';
 import { parseRetryAfter } from '../../src/domain/enterprise/collection/retryAfter';
 
 export type { JourneyPort, ListedField };
@@ -25,7 +26,9 @@ export function createJourneyPort(deps: JourneyAdapterDeps): JourneyPort {
     if (r.status === 429) { const ra = parseRetryAfter(r.headers.get('Retry-After'), deps.nowMs()); return { status: 'RATE_LIMITED', retryAfterSec: ra.kind === 'SECONDS' ? ra.seconds : null }; }
     return { status: 'ERROR', transient: r.status >= 500 };
   };
+  const dependencies = createJiraFieldDependencyPort(deps.transport);   // GET only, its own allowlist; complete scan or UNKNOWN
   return {
+    dependencies,
     readField: (id) => reads.readField(id),
     readAssociations: (id) => reads.readAssociations(id),
     async listFields() {
@@ -34,12 +37,13 @@ export function createJourneyPort(deps: JourneyAdapterDeps): JourneyPort {
         const path = `/rest/api/3/field/search?type=custom&maxResults=${PAGE}&startAt=${page * PAGE}`; if (!journeyPathAllowed('GET', path)) throw new Error('WRITE_PATH_NOT_ALLOWED');
         let r: JiraResponse; try { r = await deps.transport.request('GET', path); } catch { return { status: 'ERROR', transient: true }; }
         const f = classify(r); if (f) return f;
-        let b: { values?: unknown; isLast?: unknown } | null; try { b = (await r.json()) as typeof b; } catch { return { status: 'ERROR', transient: true }; }
-        if (!b || !Array.isArray(b.values)) return { status: 'ERROR', transient: false, detail: 'LIST_BODY_MALFORMED' };
+        let b: { values?: unknown; isLast?: unknown; startAt?: unknown } | null; try { b = (await r.json()) as typeof b; } catch { return { status: 'ERROR', transient: true }; }
+        if (!b || !Array.isArray(b.values) || typeof b.isLast !== 'boolean' || (b.startAt !== undefined && b.startAt !== page * PAGE)) return { status: 'ERROR', transient: false, detail: 'LIST_PAGINATION_INVALID' };   // completeness is never assumed from a body that does not say so
+        if (b.values.length === 0) return { status: 'ERROR', transient: false, detail: 'LIST_PAGINATION_STALLED' };   // not the last page yet nothing returned
         for (const v of b.values as { id?: unknown; name?: unknown; schema?: { custom?: unknown; type?: unknown } }[]) {
           if (v && typeof v.id === 'string' && /^customfield_[0-9]{1,10}$/.test(v.id)) out.push({ fieldId: v.id, name: typeof v.name === 'string' ? v.name : '', fieldType: typeof v.schema?.custom === 'string' ? v.schema.custom : typeof v.schema?.type === 'string' ? v.schema.type : 'unknown' });
         }
-        if (b.isLast === true || b.values.length === 0) return { status: 'OK', value: { fields: out, truncated: false } };
+        if (b.isLast === true) return { status: 'OK', value: { fields: out, truncated: false } };
       }
       return { status: 'OK', value: { fields: out, truncated: true } };   // the cap was reached while pages remained: the caller must not claim completeness
     },
