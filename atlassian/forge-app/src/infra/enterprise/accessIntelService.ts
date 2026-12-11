@@ -168,14 +168,12 @@ export async function accessCoverage(kv: KvStore) {
     deepRuns.push({ runId: a.runId, collectedAtUtc: a.collectedAtUtc, readable: true, grantsStatus: gs, projectsEvaluated: a.projects.length, projectsNotEvaluated: a.projectsFailed, datasets: a.coverage });
   }
   let groupMemberCounts: ExtendedState | null = null;
-  try {
-    const v = await kv.get(extendedDatasetKey('groupMemberCounts')) as { schema?: string; collectedAtUtc?: string; result?: { id?: string; state?: string } } | undefined;
-    if (v && v.schema === 'ft.extended-dataset@1' && v.result?.id === 'groupMemberCounts') {
-      const st = v.result.state; groupMemberCounts = { state: st === 'COMPLETE' || st === 'PARTIAL' || st === 'NOT_PERMITTED' || st === 'DISABLED' ? st : 'UNKNOWN', collectedAtUtc: typeof v.collectedAtUtc === 'string' ? v.collectedAtUtc : null };
-    }
-  } catch {
-    // AUDIT-ALLOW: an unreadable stored dataset is reported by the caller as UNKNOWN coverage (layer UNREADABLE), never as an empty group list
-    groupMemberCounts = { state: 'UNKNOWN', collectedAtUtc: null };
+  type Stored = { schema?: string; collectedAtUtc?: string; result?: { id?: string; state?: string } } | undefined;
+  // An unreadable stored dataset is an explicit UNKNOWN state (layer UNREADABLE), never an empty group list.
+  const got = await kv.get(extendedDatasetKey('groupMemberCounts')).then((x) => ({ read: true as const, v: x as Stored }), () => ({ read: false as const, v: undefined as Stored }));
+  if (!got.read) groupMemberCounts = { state: 'UNKNOWN', collectedAtUtc: null };
+  else if (got.v && got.v.schema === 'ft.extended-dataset@1' && got.v.result?.id === 'groupMemberCounts') {
+    const st = got.v.result.state; groupMemberCounts = { state: st === 'COMPLETE' || st === 'PARTIAL' || st === 'NOT_PERMITTED' || st === 'DISABLED' ? st : 'UNKNOWN', collectedAtUtc: typeof got.v.collectedAtUtc === 'string' ? got.v.collectedAtUtc : null };
   }
   return coverageOf({ deepRuns, nonDeepRuns: runs.length - deep.length, historyTruncated: truncated || deep.length > wanted.length, groupMemberCounts, retentionDays: DEFAULT_RETENTION_DAYS });
 }
