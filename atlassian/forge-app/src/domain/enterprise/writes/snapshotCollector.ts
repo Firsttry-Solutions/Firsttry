@@ -47,6 +47,9 @@ export interface SnapshotSinkPort {
 export interface CollectInput {
   readonly enabled: boolean; readonly isAdministrator: boolean; readonly tenantId: string; readonly environment: SigningEnvironment; readonly runId: string; readonly snapshotId: string; readonly datasets: readonly string[];
   readonly source: SnapshotSourcePort; readonly sink: SnapshotSinkPort; readonly signer?: { readonly seedHex: string; readonly generation: number };
+  /** Optional WRITE BUDGET on an injected clock (the Forge UI invocation limit is 25 s): before every write the collector checks that the writes still to do (chunks left, manifest, header, listing entry) fit at the pace observed so far, and otherwise stops
+   *  BEFORE writing it with SNAPSHOT_COLLECTION_DEADLINE. No header has been written, so nothing is visible; the caller rolls the unpublished chunks back. A timeout is never the way a collection ends. */
+  readonly writeBudget?: { readonly nowMs: () => number; readonly deadlineMs: number };
 }
 export type CollectResult =
   | { readonly ok: true; readonly snapshotId: string; readonly digest: string; readonly collectedAtUtc: string; readonly provenance: 'SIGNED' | 'UNSIGNED_COMPARISON_ONLY'; readonly coverage: Readonly<Record<string, CoverageState>>; readonly objectsStored: number; readonly quarantinedForPersonData: number; readonly restorable: boolean; readonly personEntriesExcluded: number; readonly payload: { readonly chunkCount: number; readonly totalBytes: number; readonly manifestDigest: string } }
@@ -88,12 +91,17 @@ export async function collectSnapshot(i: CollectInput): Promise<CollectResult> {
   const built = buildPayloadChunks(scope, i.snapshotId, payloads); if ('code' in built) return fail(built.code, built.detail);
   const sealed = sealSnapshot({ tenantId: i.tenantId, environment: i.environment, snapshotId: i.snapshotId, collectedAtUtc, runId: i.runId, datasets, payloadManifest: built.built.ref }, i.signer);
   if ('code' in sealed) return fail(sealed.code);
+  const wb = i.writeBudget; const writeStart = wb?.nowMs() ?? 0; const nChunks = built.built.chunks.length;
+  const outOfTime = (done: number, left: number): boolean => { if (!wb) return false; const now = wb.nowMs(); return now >= wb.deadlineMs || now + (done > 0 ? ((now - writeStart) / done) * left : 0) > wb.deadlineMs; };
   for (const c of built.built.chunks) {   // chunks FIRST, then the manifest, the header last
+    if (outOfTime(c.ref.index, nChunks - c.ref.index + 3)) return fail('SNAPSHOT_COLLECTION_DEADLINE', `CHUNK_${c.ref.index}_OF_${nChunks}`);
     let r: SinkResult; try { r = await i.sink.putChunk(scope, i.snapshotId, c.ref.index, c.text); } catch { r = 'ERROR'; }
     if (r === 'EXISTS') return fail('SNAPSHOT_ID_IN_USE', `CHUNK_${c.ref.index}`); if (r !== 'CREATED') return fail('SNAPSHOT_STORE_UNAVAILABLE', 'PAYLOAD');
   }
+  if (outOfTime(nChunks, 3)) return fail('SNAPSHOT_COLLECTION_DEADLINE', 'MANIFEST');
   let m: SinkResult; try { m = await i.sink.putManifest(scope, i.snapshotId, built.built.manifest); } catch { m = 'ERROR'; }
   if (m === 'EXISTS') return fail('SNAPSHOT_ID_IN_USE', 'MANIFEST'); if (m !== 'CREATED') return fail('SNAPSHOT_STORE_UNAVAILABLE', 'MANIFEST');
+  if (outOfTime(nChunks + 1, 2)) return fail('SNAPSHOT_COLLECTION_DEADLINE', 'HEADER');
   let h: SinkResult; try { h = await i.sink.putHeader(scope, i.snapshotId, sealed.record); } catch { h = 'ERROR'; }   // the header LAST
   if (h === 'EXISTS') return fail('SNAPSHOT_ID_IN_USE', 'HEADER'); if (h !== 'CREATED') return fail('SNAPSHOT_STORE_UNAVAILABLE', 'HEADER');
   const coverage = Object.freeze(Object.fromEntries(datasets.map((d) => [d.datasetId, d.coverage])));
