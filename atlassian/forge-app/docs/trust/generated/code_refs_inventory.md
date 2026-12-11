@@ -362,6 +362,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/disclosure_types.ts`
 
+### src/domain/enterprise/access/accessCoverage.ts {#accesscoverage-ts}
+
+**Path**: `src/domain/enterprise/access/accessCoverage.ts`
+
 ### src/domain/enterprise/access/accessIntelligence.ts {#accessintelligence-ts}
 
 **Path**: `src/domain/enterprise/access/accessIntelligence.ts`
@@ -805,10 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/dualRead.ts {#dualread-ts}
 
 **Path**: `src/domain/enterprise/dualRead.ts`
-
-### src/domain/enterprise/entitlement.ts {#entitlement-ts}
-
-**Path**: `src/domain/enterprise/entitlement.ts`
 
 
 ## Test Files
