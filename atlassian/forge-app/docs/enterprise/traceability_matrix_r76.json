@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "fc4415ecafba147547ede38ab6a9929a42f109af",
+  "asOfSha": "ec73bd05baea0db7b07d793794136e89afe4d2db",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -364,8 +364,16 @@
         "keyCount": 4
       },
       {
+        "name": "config-snapshots",
+        "keyCount": 4
+      },
+      {
         "name": "write-restore-field",
         "keyCount": 7
+      },
+      {
+        "name": "ops-journey",
+        "keyCount": 10
       },
       {
         "name": "migration",
@@ -432,7 +440,7 @@
         "keyCount": 3
       }
     ],
-    "enterpriseKeyCount": 146,
+    "enterpriseKeyCount": 160,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -543,6 +551,7 @@
       "ft_campRevise_v1",
       "ft_campTransition_v1",
       "ft_campVerifyIntegrity_v1",
+      "ft_collectConfigSnapshot_v1",
       "ft_collectExtendedDatasets_v1",
       "ft_collectInventory_v1",
       "ft_compareAccessConfig_v1",
@@ -605,6 +614,7 @@
       "ft_getVerificationPolicy_v1",
       "ft_identityConsentGet_v1",
       "ft_identityConsentSet_v1",
+      "ft_listConfigSnapshots_v1",
       "ft_listGovernanceAudit_v1",
       "ft_listGovernanceCampaigns_v1",
       "ft_listGovernanceDecisions_v1",
@@ -616,7 +626,18 @@
       "ft_listRemediation_v1",
       "ft_listRoles_v1",
       "ft_manageSigningKey_v1",
+      "ft_opsJourneyApprove_v1",
+      "ft_opsJourneyCancel_v1",
+      "ft_opsJourneyCollect_v1",
+      "ft_opsJourneyDisable_v1",
+      "ft_opsJourneyEnable_v1",
+      "ft_opsJourneyExecute_v1",
+      "ft_opsJourneyGet_v1",
+      "ft_opsJourneyMonitor_v1",
+      "ft_opsJourneyPropose_v1",
+      "ft_opsJourneyVerify_v1",
       "ft_planChange_v1",
+      "ft_previewConfigSnapshotRestore_v1",
       "ft_privacyEraseConfirm_v1",
       "ft_privacyEraseContinue_v1",
       "ft_privacyEraseList_v1",
@@ -642,6 +663,7 @@
       "ft_setVerificationPolicy_v1",
       "ft_startCollectionJob_v1",
       "ft_submitVerification_v1",
+      "ft_verifyConfigSnapshot_v1",
       "ft_verifyInventoryDocument_v1",
       "ft_writeRestoreFieldApprove_v1",
       "ft_writeRestoreFieldCancel_v1",
@@ -679,10 +701,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 254,
+      "srcDomainFiles": 282,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 543,
+    "bundleSize": 569,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

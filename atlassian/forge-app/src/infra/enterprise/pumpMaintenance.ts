@@ -42,6 +42,7 @@ import type { AlertingDeps } from '../../domain/enterprise/alerting/engine';
 import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
 import { DEFAULT_FEATURES, type FeatureSwitches, type FeatureSwitchName } from '../../domain/enterprise/collection/controlFlags';
 import { executeRetentionSweep } from './retentionSweep';
+import { detectDriftRecommendationsStep } from './opintelDriftStep';
 import { SYSTEM_AUDIT_POLICY } from '../../domain/enterprise/auditCoveragePolicy';
 import { failureCodeOf, foldStatus, readPumpStatus, writePumpStatus, type PumpStatusRecord } from './pumpStatus';
 
@@ -266,7 +267,14 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
       { name: 'V.recordObservedVerification' as const, run: () => autoVerificationStep({ ...rt, entitlement: p.entitlement, latestRun: () => latestCommittedRun(p.kv), ...(p.verificationPolicy ? { policy: p.verificationPolicy } : {}), ...(p.monitoringOptIn ? { monitoringOptIn: p.monitoringOptIn } : {}), ...(p.hasCorrectiveLink ? { hasCorrectiveLink: p.hasCorrectiveLink } : {}) }) },
     ] : []),
     // R74: independent of D (they need no governance or campaign port): each step has its own capability, gate and failure isolation; E before B so a briefing sees the ledger of the same pump.
-    { name: 'E.evaluateExceptions', run: () => evaluateExceptionsStep(gp()) },
+    { name: 'E.evaluateExceptions', run: async (): Promise<StepBody> => {
+      const e = await evaluateExceptionsStep(gp());
+      if (e !== null && typeof e === 'object' && (e.skip === 'LICENCE_NOT_ACTIVE' || e.skip === 'MONITORING_NOT_OPTED_IN')) return e;   // the gate said stop: nothing else of this feature runs
+      // R77 OPINTEL: stored inventory snapshot pair -> typed recommendations (read-only on Jira; same feature switch, same system capability: it is exception evaluation of stored evidence). An error here is reported by the step wrapper, not swallowed.
+      const d = await detectDriftRecommendationsStep({ kv: p.kv, clock: p.clock });
+      const parts = [typeof e === 'string' ? e : e === null ? null : `skip:${e.skip}`, typeof d === 'string' ? `drift:${d}` : d === null ? null : `drift-skip:${d.skip}`].filter((x): x is string => x !== null);
+      return parts.length === 0 ? null : typeof e === 'object' && e !== null && typeof d !== 'string' ? e : parts.join(' ');
+    } },
     { name: 'B.generateBriefings', run: () => generateBriefingsStep(gp()) },
     ...(p.alerting ? [{ name: 'N.deliverAlerts' as const, run: () => deliverAlertsStep({ kv: p.kv, clock: p.clock, alerting: { ...p.alerting!, kv: p.kv, clock: p.clock } }) }] : []),   // LMR-03: after E and B so a new briefing or escalation is alerted in the same pump
     { name: 'C.advanceDueRecurrences', run: async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createCompositeEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; } },

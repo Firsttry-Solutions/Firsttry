@@ -92,7 +92,7 @@ All executed in `tests/domain/enterprise/writes/restoreField.r77.test.ts` (27) a
 6. Production deploy, billing/licensing impact and external commitments: separate owner approvals as always.
 
 ## 9. Not implemented here
-Resolver, registry and lapse-table rows, storage adapter and inventories, gadget UI, Forge function entries, pump or scheduled behaviour (none by design), automated rollback, per-installation administrator switch UI, and every other capability C1, C3-C9.
+Resolver, registry and lapse-table rows, storage adapter and inventories, gadget UI, Forge function entries, pump or scheduled behaviour (none by design), automated rollback, per-installation administrator switch UI, and every other capability C4-C9 (C1: WRITE_CAPABILITY_CREATE_TASK_R77.md; C3, the trash inverse, domain level only: WRITE_CAPABILITY_TRASH_FIELD_R77.md). The change loader of this workflow also refuses a record of another capability (CHANGE_NOT_FOUND), added with C3 because both share the WRITE_CHANGE family.
 
 ## 10. Integration status and what blocks completion (second pass)
 | Item | State |

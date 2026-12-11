@@ -71,7 +71,7 @@ The family `ALERTING` (`ft:gov:v1:alr:`) and the registry row `SECRET:alert-webh
 ## 12. OWNER DECISION LIST
 
 1. Activate `permissions.external` (fetch.backend: `hooks.slack.com`, `*.webhook.office.com`). Consequences: major version, administrator consent screen, the Marketplace "Runs on Atlassian" eligibility must be reassessed.
-2. Privacy review of the DE-26 data element (inbox, destination configuration, payload contents) before any external delivery.
+2. Privacy review of the DE-27 data element (inbox, destination configuration, payload contents) before any external delivery.
 3. DPA and sub-processor disclosure change: Slack and Microsoft Teams would become recipients of counts-and-ids notifications.
 4. Whether to build a gadget panel for the inbox and a settings workflow for the destination (none exists; the three keys are classified in `tools/resolver_caller_classification_r76.json`).
 5. Whether to allow any generic (non Slack/Teams) host; the allowlist is empty.

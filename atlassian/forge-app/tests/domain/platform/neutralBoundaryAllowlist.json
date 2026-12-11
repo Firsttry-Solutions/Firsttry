@@ -66,8 +66,6 @@
   "src/domain/enterprise/reporting/viewModels.ts",
   "src/domain/enterprise/reporting/wire.ts",
   "src/domain/enterprise/retentionCoverage.ts",
-  "src/domain/enterprise/storageKeys.ts",
-  "src/domain/enterprise/writes/createTask.ts",
-  "src/domain/enterprise/writes/restoreField.ts"
+  "src/domain/enterprise/storageKeys.ts"
  ]
 }

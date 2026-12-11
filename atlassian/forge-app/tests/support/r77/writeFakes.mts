@@ -63,3 +63,26 @@ export function makeTaskDeps(over: { env?: Record<string, string | undefined>; n
   const deps: TaskDeps = { store, port, audit, nowMs: () => clock.t, env: () => env, killSwitchAllows: async () => kill.allow };
   return { deps, store, port, audit, env, clock, kill };
 }
+
+/** Fake Jira for C3 (trash a field): fields start ACTIVE; `trashField` is the only write; every call is logged; scriptable per op. */
+import type { ChangeRecord as TrashChangeRecord, WorkflowDeps as TrashWorkflowDeps } from '../../../src/domain/enterprise/writes/trashField';
+import type { FieldTrashWritePort } from '../../../src/domain/enterprise/writes/trashField';
+import { WRITE_FLAG_TRASH_FIELD } from '../../../src/domain/enterprise/writes/writePort';
+export type TrashScript = (op: 'read' | 'trash' | 'assoc', id: string, callNo: number, port: FakeTrashPort) => PortOutcome<any> | undefined;
+export class FakeTrashPort implements FieldTrashWritePort {
+  readonly fields = new Map<string, FieldState>(); readonly calls: { op: 'read' | 'trash' | 'assoc'; id: string; key?: string }[] = []; readonly assoc = new Map<string, FieldAssociations>(); script: TrashScript | null = null; trashNo = 0;
+  constructor(ids: string[] = []) { for (const id of ids) this.fields.set(id, { state: 'ACTIVE', name: `Field ${id}` }); }
+  get trashCalls() { return this.calls.filter((c) => c.op === 'trash'); }
+  async readField(id: string): Promise<PortOutcome<FieldState>> { this.calls.push({ op: 'read', id }); const s = this.script?.('read', id, this.calls.length, this); if (s) return s; const f = this.fields.get(id); return { status: 'OK', value: f ? { ...f } : { state: 'ABSENT', name: '' } }; }
+  async readAssociations(id: string): Promise<PortOutcome<FieldAssociations>> { this.calls.push({ op: 'assoc', id }); const s = this.script?.('assoc', id, this.calls.length, this); if (s) return s; return { status: 'OK', value: this.assoc.get(id) ?? { contextIds: ['10001'], projectIds: ['10000', '10002'], screenIds: ['10010'] } }; }
+  async trashField(id: string, key: string): Promise<PortOutcome<null>> {
+    this.calls.push({ op: 'trash', id, key }); this.trashNo += 1; const s = this.script?.('trash', id, this.trashNo, this); if (s) return s;
+    const f = this.fields.get(id); if (!f || f.state !== 'ACTIVE') return { status: 'NOT_FOUND' }; this.fields.set(id, { ...f, state: 'TRASHED' }); return { status: 'OK', value: null };
+  }
+}
+export function makeTrashDeps(over: { ids?: string[]; env?: Record<string, string | undefined>; now?: { t: number }; kill?: { allow: boolean } } = {}) {
+  const store = new MemoryWriteStore<TrashChangeRecord>(), port = new FakeTrashPort(over.ids ?? ['customfield_10001', 'customfield_10002', 'customfield_10003']), audit = new AuditSink();
+  const env: Record<string, string | undefined> = over.env ?? { [WRITE_FLAG_TRASH_FIELD]: 'true' }; const clock = over.now ?? { t: Date.parse('2026-12-09T10:00:00Z') }; const kill = over.kill ?? { allow: true };
+  const deps: TrashWorkflowDeps = { store, port, audit, nowMs: () => clock.t, env: () => env, killSwitchAllows: async () => kill.allow };
+  return { deps, store, port, audit, env, clock, kill };
+}

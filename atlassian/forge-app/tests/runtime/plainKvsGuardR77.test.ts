@@ -57,10 +57,13 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'infra/enterprise/freeTextRedactionService.ts': 1,
   'infra/enterprise/identityTransformationService.ts': 2,
   'infra/enterprise/installSecret.ts': 2,
+  'infra/enterprise/configSnapshotStore.ts': 2,   // CONFIG_SNAPSHOT family (csnp: header/payload create-only via createOnly, listing entry), flag ENTERPRISE_SNAPSHOT_COLLECTOR default OFF, registered
   'infra/enterprise/inventoryStore.ts': 4,
   'infra/enterprise/licenceCoordination.ts': 1,
   'infra/enterprise/policyUpgradeService.ts': 1,
   'infra/enterprise/priorityIndexBackfillStep.ts': 1,
+  'infra/enterprise/opintelDriftStep.ts': 1,   // R77 OPINTEL: pair marker, EXCEPTION_LEDGER family (exl:rec:m:), create-only, ttlFor('EXCEPTION_LEDGER')
+  'infra/enterprise/opintelStore.ts': 1,   // R77 OPINTEL: recommendation versions, EXCEPTION_LEDGER family (exl:rec:r:), create-only, ttlFor('EXCEPTION_LEDGER')
   'infra/enterprise/pumpMaintenance.ts': 1,
   'infra/enterprise/pumpStatus.ts': 1,
   'infra/enterprise/remediationActorErasure.ts': 2,

@@ -1,5 +1,5 @@
 /**
- * R77 post-write failure paths (INT BACKPORT: C2 restore only; trash C3 and the engine C5..C9 exist on dev/r77-write-caps and are covered there), through the ACTUAL execution path with fault injection AFTER the platform write has happened.
+ * R77 post-write failure paths (C2 restore, C3 trash and the generic engine for C5..C9), through the ACTUAL execution path with fault injection AFTER the platform write has happened.
  * Contract under test:
  *   - success ("ok", state COMPLETED) only after a read-back verified every item AND the outcome record AND final audit were written; otherwise a typed refusal
  *     (AUDIT_UNAVAILABLE with a detail, NEEDS_RECONCILIATION) or an honest non-COMPLETED state (PARTIAL / FAILED / PAUSED), never a thrown exception and never "executed";
@@ -10,20 +10,28 @@
  *   - diagnostics carry the Error class name only (no message).
  */
 import { describe, it, expect } from 'vitest';
+import { EFFECTS_HASH as TRASH_EFFECTS, approveTrash, executeTrash, proposeTrash, type PlanView as TrashView } from '../../../../src/domain/enterprise/writes/trashField';
 import { EFFECTS_HASH as RESTORE_EFFECTS, approveRestore, executeRestore, proposeRestore, type PlanView as RestoreView } from '../../../../src/domain/enterprise/writes/restoreField';
 import { scopeDigestOf } from '../../../../src/domain/enterprise/auditEvent';
-import { actorOf, ctxOf, makeDeps } from '../../../support/r77/writeFakes.mts';
+import { actorOf, ctxOf, makeDeps, makeTrashDeps } from '../../../support/r77/writeFakes.mts';
+import { FIXTURES } from '../../../support/r77/governedFixtures.mts';
+import { approved as engApproved, makeRig, run as engRun } from '../../../support/r77/governedHarness.mts';
 
 const A = 1, B = 2;
 const IDS = ['customfield_10001', 'customfield_10002', 'customfield_10003'];
 const LEASE_PLUS = 121_000;
 
 interface Cap {
-  name: string; verified: string; itemKind: string; finishedKind: string; make: typeof makeDeps;
+  name: string; verified: string; itemKind: string; finishedKind: string; make: typeof makeTrashDeps | typeof makeDeps;
   propose(h: any): Promise<any>; approve(h: any, v: any): Promise<any>; exec(h: any, v: any, who?: number): Promise<any>;
-  writes(h: any): { id: string; key?: string }[]; done(h: any, id: string): boolean; writeOp: 'restore';
+  writes(h: any): { id: string; key?: string }[]; done(h: any, id: string): boolean; writeOp: 'trash' | 'restore';
 }
 const CAPS: Cap[] = [
+  { name: 'trashField (C3)', verified: 'TRASHED_VERIFIED', itemKind: 'WRITE_TRASH_FIELD_ITEM', finishedKind: 'WRITE_TRASH_FIELD_EXECUTION_FINISHED', make: makeTrashDeps, writeOp: 'trash',
+    propose: (h) => proposeTrash(h.deps, ctxOf(A), { acknowledgeEffects: TRASH_EFFECTS, fieldIds: IDS }),
+    approve: (h, v: TrashView) => approveTrash(h.deps, ctxOf(B), { changeId: v.changeId, planHash: v.planHash }),
+    exec: (h, v: TrashView, who = B) => executeTrash(h.deps, ctxOf(who), { changeId: v.changeId, mode: 'EXECUTE', confirm: { planHash: v.planHash, effectsHash: TRASH_EFFECTS, actions: ['TRASH_FIELD'], itemCount: v.items.length, fieldIds: v.items.map((i) => i.fieldId) } }),
+    writes: (h) => h.port.trashCalls, done: (h, id) => h.port.fields.get(id).state === 'TRASHED' },
   { name: 'restoreField (C2)', verified: 'RESTORED_VERIFIED', itemKind: 'WRITE_RESTORE_FIELD_ITEM', finishedKind: 'WRITE_RESTORE_FIELD_EXECUTION_FINISHED', make: makeDeps, writeOp: 'restore',
     propose: (h) => proposeRestore(h.deps, ctxOf(A), { acknowledgeEffects: RESTORE_EFFECTS, fieldIds: IDS }),
     approve: (h, v: RestoreView) => approveRestore(h.deps, ctxOf(B), { changeId: v.changeId, planHash: v.planHash }),
@@ -104,3 +112,34 @@ for (const c of CAPS) {
     });
   });
 }
+
+describe('generic governed engine (C5..C9): failure AFTER the platform write', () => {
+  for (const fx of FIXTURES) {
+    describe(fx.name, () => {
+      it('a store failure right after the first applied write is NEEDS_RECONCILIATION; a retry inside the lease sends nothing; after the lease the read reconciles and the applied write is not re-sent', async () => {
+        const { r, view } = await engApproved(fx); const real = r.store.replace.bind(r.store); let thrown = false;
+        r.store.replace = async (...a: any[]) => { if (!thrown && r.world.writes().length >= 1) { thrown = true; throw new StoreDown(); } return real(...a); };
+        const res: any = await engRun(fx, r, view); expect(res).toMatchObject({ ok: false, code: 'NEEDS_RECONCILIATION', detail: 'RECORD_OR_PORT_ERROR:StoreDown' }); expect(JSON.stringify(res)).not.toMatch(/SECRET|jane\.doe/);
+        r.store.replace = real; const n = r.world.writes().length; expect(await engRun(fx, r, view)).toMatchObject({ ok: false, code: 'ALREADY_EXECUTING' }); expect(r.world.writes()).toHaveLength(n);
+        r.clock.t += LEASE_PLUS; const fin: any = await engRun(fx, r, view); expect(fin).toMatchObject({ ok: true, view: { state: 'COMPLETED' } });
+        expect(r.world.applied(0)).toBe(true); expect(r.world.writes().filter((w) => w.idx === 0)).toHaveLength(1);
+      });
+      it('final audit missing after all items verified: typed refusal with finalAuditPending on the record; repaired exactly once by the next call', async () => {
+        const { r, view } = await engApproved(fx); r.audit.failWith = new Error('down'); r.audit.failKind = `${fx.engine.spec.auditPrefix}_EXECUTION_FINISHED`;
+        const res: any = await engRun(fx, r, view); expect(res).toMatchObject({ ok: false, code: 'AUDIT_UNAVAILABLE', detail: 'OUTCOME_RECORDED_FINAL_AUDIT_MISSING' });
+        const sc = scopeDigestOf('tenant-A'); const stored = () => (r.store.rows.get(`${sc}|${view.changeId}`) as any).record;
+        expect(stored()).toMatchObject({ state: 'COMPLETED', finalAuditPending: 'COMPLETED' });
+        expect(await engRun(fx, r, view)).toMatchObject({ ok: false, detail: 'FINAL_AUDIT_STILL_PENDING' });
+        r.audit.failWith = null; expect(await engRun(fx, r, view)).toMatchObject({ ok: true, replayed: true }); expect(stored().finalAuditPending).toBeUndefined();
+        const k = r.audit.kinds().filter((x: string) => x === `${fx.engine.spec.auditPrefix}_EXECUTION_FINISHED`).length; await engRun(fx, r, view); expect(r.audit.kinds().filter((x: string) => x === `${fx.engine.spec.auditPrefix}_EXECUTION_FINISHED`)).toHaveLength(k);
+      });
+      it('item audit fails after the verified write and the final status write also fails: reported in the refusal detail; record never claims completion', async () => {
+        const { r, view } = await engApproved(fx); r.audit.failWith = new Error('down'); r.audit.failKind = `${fx.engine.spec.auditPrefix}_ITEM`;
+        const real = r.store.replace.bind(r.store); const origAppend = r.audit.append.bind(r.audit); let armed = false;
+        r.audit.append = async (i: any) => { try { return await origAppend(i); } catch (e) { armed = true; throw e; } }; r.store.replace = async (...a: any[]) => { if (armed) throw new StoreDown(); return real(...a); };
+        const res: any = await engRun(fx, r, view); expect(res).toMatchObject({ ok: false, code: 'AUDIT_UNAVAILABLE' }); expect(res.detail).toMatch(/FINAL_STATUS_WRITE_FAILED:STORE_ERROR/);
+        const sc = scopeDigestOf('tenant-A'); expect((r.store.rows.get(`${sc}|${view.changeId}`) as any).record.state).toBe('EXECUTING');
+      });
+    });
+  }
+});

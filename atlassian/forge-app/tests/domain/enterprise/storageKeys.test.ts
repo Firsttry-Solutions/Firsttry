@@ -51,7 +51,7 @@ describe('family registry', () => {
     for (const id of FAMILY_IDS) expect(KEY_FAMILIES[id].prefix).not.toMatch(/cloud|tenant|install|site|org/i);
   });
   it('transient run checkpoints and raw dataset chunks are the raw class; every durable governance record, manifest and history page is the audit-period class', () => {
-    const RAW = ['RUN_CHECKPOINT', 'DATASET_CHUNK', 'JOB_ENTITY', 'ERASURE_JOB', 'EXTENDED_DATASET', 'ALERTING'];   // R77: extended dataset results are raw collected data (90 days); LMR-03: alerts are bounded working state (90-day ceiling, 7/30-day record TTLs)
+    const RAW = ['RUN_CHECKPOINT', 'DATASET_CHUNK', 'JOB_ENTITY', 'ERASURE_JOB', 'EXTENDED_DATASET', 'CONFIG_SNAPSHOT', 'ALERTING'];   // LMR-03: alerts are bounded working state (90-day ceiling)   // R77: extended dataset results are raw collected data (90 days)
     for (const id of FAMILY_IDS) expect(KEY_FAMILIES[id].ttlClass, id).toBe(id === 'CONTROL_RECORD' ? 'CONTROL_NO_EXPIRY' : id === 'LICENCE_CACHE' ? 'SHORT_1D' : RAW.includes(id) ? 'RAW_90D' : 'AUDIT_PERIOD_MAX_365D');
   });
 });
