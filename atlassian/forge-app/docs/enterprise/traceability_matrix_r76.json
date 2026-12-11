@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "a1faa5b64f73497df685284a1b4fff15c4b24bf9",
+  "asOfSha": "cb06a6ca96ec5ecb71f4863f3274023673fe9c01",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -470,9 +470,13 @@
       {
         "name": "ops-licence-review",
         "keyCount": 4
+      },
+      {
+        "name": "ops-recert",
+        "keyCount": 4
       }
     ],
-    "enterpriseKeyCount": 209,
+    "enterpriseKeyCount": 213,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -726,6 +730,10 @@
       "ft_privacyEraseStatus_v1",
       "ft_privacyFreeText_v1",
       "ft_queryHistory_v1",
+      "ft_recertApproveRisk_v1",
+      "ft_recertDecide_v1",
+      "ft_recertObserve_v1",
+      "ft_recertStatus_v1",
       "ft_recordApproval_v1",
       "ft_recordDecision_v1",
       "ft_remConfirmLink_v1",
@@ -782,10 +790,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 288,
+      "srcDomainFiles": 290,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 597,
+    "bundleSize": 602,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -7587,8 +7595,9 @@
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
       "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_sealReview_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
+      "stateReason": "Customer entry point exists (ft_sealReview_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
+        "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
       ],
       "status139": "LOCAL_PROVEN",
@@ -7633,9 +7642,10 @@
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
-          "attribution": "NONE",
+          "attribution": "PERSON_ATTRIBUTED_WRITE",
           "gates": [
-            "LICENCE_NOT_ENABLED"
+            "LICENCE_NOT_ENABLED",
+            "IDENTITY_PERSISTENCE_OFF"
           ]
         }
       ],
@@ -7648,7 +7658,7 @@
           "ADMIN_LICENSED"
         ],
         "attribution": [
-          "NONE"
+          "PERSON_ATTRIBUTED_WRITE"
         ],
         "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
