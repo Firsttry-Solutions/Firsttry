@@ -53,7 +53,8 @@ async function populated(w = mkWorld()) {
     await kv.set(auditHeadKey(), { stub: 'audit trail head (R76)' }, ttl);
     await kv.set(auditRecordWatermarkKey(), { stub: 'Jira audit-record watermark (R77, flag-gated family)' }, ttl);
     await kv.set(writeChangeSlotKey('wc_' + 'a'.repeat(32), 1), { stub: 'write change slot (R77 WRITE C2, flag-gated family)' }, ttl);
-    await kv.set(configSnapshotHeaderKey('0123456789abcdef', 'snap_0123456789abcdef'), { stub: 'verified configuration snapshot header (R77, flag-gated family)' }, { ttl: { unit: 'DAYS', value: 90 } });     await kv.set(alertInboxKey('2026-01-01T00:00:00.000Z', 'alr_' + 'a'.repeat(24)), { stub: 'alert inbox record (LMR-03)' },
+    await kv.set(configSnapshotHeaderKey('0123456789abcdef', 'snap_0123456789abcdef'), { stub: 'verified configuration snapshot header (R77, flag-gated family)' }, { ttl: { unit: 'DAYS', value: 90 } });
+    await kv.set(alertInboxKey('2026-01-01T00:00:00.000Z', 'alr_' + 'a'.repeat(24)), { stub: 'alert inbox record (LMR-03)' }, { ttl: { unit: 'DAYS', value: 90 } });
     await kv.set(extendedDatasetKey('workflows'), { stub: 'extended dataset result (R77, flag-gated family)' }, { ttl: { unit: 'DAYS', value: 90 } });
     await kv.set(remediationLinkKey('rvw_' + 'a'.repeat(32)), { stub: 'remediation link ledger' }, ttl);
     await kv.set(erasureJobKey(), { stub: 'identity erasure control cell' }, { ttl: { unit: 'DAYS', value: 90 } });
