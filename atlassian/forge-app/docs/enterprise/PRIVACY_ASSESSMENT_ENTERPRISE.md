@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-26 elements. Classification: MCB 16, NON_BLOCKING 10.
+27 elements. Classification: MCB 17, NON_BLOCKING 10.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -54,7 +54,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-26 | Verified configuration snapshots (R77 restoration; flag ENTERPRISE_SNAPSHOT_COLLECTOR, default OFF; nothing is written while off or unwired) | NOT_PERSONAL | MCB | ADMINISTRATOR |
 | DE-25 | Governed change records of the field restore (R77 WRITE C2; flag ENTERPRISE_WRITE_RESTORE_FIELD, default OFF; nothing is written while off or unwired) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-24 | Extended inventory datasets (R77; flag ENTERPRISE_EXTENDED_DATASETS, default OFF; nothing is written while off) | NOT_PERSONAL | MCB | ADMINISTRATOR |
-| DE-26 | In-product alert inbox and optional external alert destination (LMR-03; the destination is OFF by default: nothing leaves Forge while the flag ENTERPRISE_ALERT_EGRESS is off or no delivery adapter is wired, which the shipped build does not do) | NOT_PERSONAL | MCB | ADMINISTRATOR |
+| DE-27 | In-product alert inbox and optional external alert destination (LMR-03; the destination is OFF by default: nothing leaves Forge while the flag ENTERPRISE_ALERT_EGRESS is off or no delivery adapter is wired, which the shipped build does not do) | NOT_PERSONAL | MCB | ADMINISTRATOR |
 
 ## DE-01 Actor pseudonym (ActorRef, format ap1_<16 hex>)
 
@@ -420,7 +420,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.
 
-## DE-26 In-product alert inbox and optional external alert destination (LMR-03; the destination is OFF by default: nothing leaves Forge while the flag ENTERPRISE_ALERT_EGRESS is off or no delivery adapter is wired, which the shipped build does not do)
+## DE-27 In-product alert inbox and optional external alert destination (LMR-03; the destination is OFF by default: nothing leaves Forge while the flag ENTERPRISE_ALERT_EGRESS is off or no delivery adapter is wired, which the shipped build does not do)
 
 - What it is: Inbox: one record per alert with a kind, a severity, a count, opaque hashed source and alert ids, UTC times and an acknowledged flag (no actor is stored). Optional destination: a configuration record (kind, host, enabled, minimum severity, a masked fingerprint) and the webhook URL in Forge secret storage; an outbox and dead-letter records hold only the alert id, attempt counters and fixed error codes; a rate window and counters. Payloads carry counts and ids only (never an account id, e-mail, name, project key or issue text).
 - Personal data: NOT_PERSONAL
