@@ -16,26 +16,27 @@ import { SNAPSHOT_MAX_PAYLOAD_CHUNKS } from '../../../src/domain/enterprise/writ
 import { CHUNK_BYTE_BUDGET } from '../../../src/domain/enterprise/shardedEvidence';
 import { configSnapshotChunkKey, configSnapshotHeaderKey, configSnapshotManifestKey, configSnapshotSlotKey, configSnapshotIndexKey, extendedDatasetKey } from '../../../src/domain/enterprise/storageKeys';
 import { C9_POLICY, C9_SEED, C9_SNAPSHOT_ID } from '../../support/r77/governedFixtures.mts';
+import { assertForgeKey, assertForgeValue, assertForgePrefix } from '../../support/r77/forgeKvsContract.mts';
 
 /** Fake KV with create-only semantics (atomic, like the existing fakes), an operation log, and a CRASH switch: after `crashAfterSets` successful writes the process is dead and every further call (including a rollback) throws. */
 class Kv implements KvStore {
   m = new Map<string, unknown>(); sets = 0; crashAfterSets = Infinity; dead = false; log: string[] = []; units = { write: 0, read: 0 };
   protected chk(): void { if (this.dead) throw new Error('PROCESS_DEAD'); }
   protected unitsOf(v: unknown): number { const n = typeof v === 'string' ? Buffer.byteLength(v) : Buffer.byteLength(JSON.stringify(v ?? null)); return Math.max(1, Math.ceil(n / 10_000)); }   // Forge counts request size rounded UP to 10 KB (10_000 here: the conservative reading)
-  async get(k: string) { this.chk(); await Promise.resolve(); const v = this.m.get(k); this.units.read += this.unitsOf(v); return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+  async get(k: string) { this.chk(); assertForgeKey(k); await Promise.resolve(); const v = this.m.get(k); this.units.read += this.unitsOf(v); return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
   async set(k: string, v: unknown, o?: { failIfExists?: boolean }) {
-    this.chk(); await Promise.resolve();
+    this.chk(); assertForgeKey(k); assertForgeValue(v); await Promise.resolve();
     if (o?.failIfExists && this.m.has(k)) throw Object.assign(new Error('key already exists'), { code: 'KEY_EXISTS' });
     if (this.sets >= this.crashAfterSets) { this.dead = true; throw new Error('PROCESS_DEAD'); }
     this.sets += 1; this.units.write += this.unitsOf(v); this.log.push(k); this.m.set(k, JSON.parse(JSON.stringify(v)));
   }
-  async delete(k: string) { this.chk(); this.m.delete(k); }
-  async list(p: string) { this.chk(); return { keys: [...this.m.keys()].filter((k) => k.startsWith(p)).sort(), nextCursor: null }; }
+  async delete(k: string) { this.chk(); assertForgeKey(k); this.m.delete(k); }
+  async list(p: string) { this.chk(); assertForgePrefix(p); return { keys: [...this.m.keys()].filter((k) => k.startsWith(p)).sort(), nextCursor: null }; }
   revive() { this.dead = false; this.crashAfterSets = Infinity; this.sets = 0; }
 }
 /** A KV whose create-only write is NOT atomic (check, yield, write): the platform behaviour the quota must not silently depend on if it is real. Used only as a negative control. */
 class NonAtomicKv extends Kv {
-  override async set(k: string, v: unknown, o?: { failIfExists?: boolean }) { this.chk(); const exists = this.m.has(k); await Promise.resolve(); await Promise.resolve(); if (o?.failIfExists && exists) throw Object.assign(new Error('key already exists'), { code: 'KEY_EXISTS' }); this.sets += 1; this.m.set(k, JSON.parse(JSON.stringify(v))); }
+  override async set(k: string, v: unknown, o?: { failIfExists?: boolean }) { this.chk(); assertForgeKey(k); assertForgeValue(v); const exists = this.m.has(k); await Promise.resolve(); await Promise.resolve(); if (o?.failIfExists && exists) throw Object.assign(new Error('key already exists'), { code: 'KEY_EXISTS' }); this.sets += 1; this.m.set(k, JSON.parse(JSON.stringify(v))); }
 }
 const keysOf = (kv: Kv, part: string) => [...kv.m.keys()].filter((k) => k.includes(part));
 const NOW0 = Date.parse('2026-12-10T10:00:00Z'); const T = 'tenant-A'; const SCOPE = scopeDigestOf(T); const S16 = SCOPE.slice(0, 16);

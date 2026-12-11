@@ -14,13 +14,14 @@ import { payloadManifestDigestOf } from '../../../src/domain/enterprise/writes/s
 import { sealSnapshot } from '../../../src/domain/enterprise/writes/snapshotProvenance';
 import { loadAndVerifySnapshot, descriptorDigestOf, SNAPSHOT_MAX_AGE_CEILING_MS } from '../../../src/domain/enterprise/writes/snapshotProvenance';
 import { C9_POLICY, C9_SEED, C9_SNAPSHOT_ID } from '../../support/r77/governedFixtures.mts';
+import { assertForgeKey, assertForgeValue, assertForgePrefix } from '../../support/r77/forgeKvsContract.mts';
 
 class CreateOnlyKv implements KvStore {
   m = new Map<string, unknown>(); sets: { key: string; ttl: unknown; failIfExists: boolean }[] = []; touched = 0; failGet = false;
-  async get(k: string) { this.touched++; if (this.failGet) throw new Error('down'); await Promise.resolve(); return this.m.has(k) ? JSON.parse(JSON.stringify(this.m.get(k))) : undefined; }
-  async set(k: string, v: unknown, o?: { ttl?: unknown; failIfExists?: boolean }) { this.touched++; await Promise.resolve(); if (o?.failIfExists && this.m.has(k)) throw Object.assign(new Error('key already exists'), { code: 'KEY_EXISTS' }); this.sets.push({ key: k, ttl: o?.ttl, failIfExists: !!o?.failIfExists }); this.m.set(k, JSON.parse(JSON.stringify(v))); }
-  async delete(k: string) { this.m.delete(k); }
-  async list(p: string) { return { keys: [...this.m.keys()].filter((k) => k.startsWith(p)).sort(), nextCursor: null }; }
+  async get(k: string) { assertForgeKey(k); this.touched++; if (this.failGet) throw new Error('down'); await Promise.resolve(); return this.m.has(k) ? JSON.parse(JSON.stringify(this.m.get(k))) : undefined; }
+  async set(k: string, v: unknown, o?: { ttl?: unknown; failIfExists?: boolean }) { assertForgeKey(k); assertForgeValue(v); this.touched++; await Promise.resolve(); if (o?.failIfExists && this.m.has(k)) throw Object.assign(new Error('key already exists'), { code: 'KEY_EXISTS' }); this.sets.push({ key: k, ttl: o?.ttl, failIfExists: !!o?.failIfExists }); this.m.set(k, JSON.parse(JSON.stringify(v))); }
+  async delete(k: string) { assertForgeKey(k); this.m.delete(k); }
+  async list(p: string) { assertForgePrefix(p); return { keys: [...this.m.keys()].filter((k) => k.startsWith(p)).sort(), nextCursor: null }; }
 }
 const NOW = Date.parse('2026-12-10T10:00:00Z'); const T = 'tenant-A'; const SCOPE = scopeDigestOf(T);
 const source = { async readDataset(id: string) { return id === 'fields' ? { status: 'OK' as const, value: { complete: true, collectedAtUtc: '2026-12-10T08:00:00Z', objects: [{ ref: 'C2_FIELD:field:customfield_10001', descriptor: { fieldId: 'customfield_10001' } }, { ref: 'C2_FIELD:field:customfield_10002', descriptor: { fieldId: 'customfield_10002' } }] } } : { status: 'NOT_FOUND' as const }; } };

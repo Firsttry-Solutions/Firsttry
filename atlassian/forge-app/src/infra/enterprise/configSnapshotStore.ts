@@ -19,6 +19,7 @@ import type { KvStore } from '../../domain/enterprise/kvPort';
 import { configSnapshotChunkKey, configSnapshotHeaderKey, configSnapshotIndexKey, configSnapshotIndexPrefix, configSnapshotKeyPrefix, configSnapshotManifestKey, configSnapshotSlotKey, configSnapshotSlotPrefix, extendedDatasetKey, ttlFor } from '../../domain/enterprise/storageKeys';
 import { byteLength, parseUtcIso } from '../../domain/enterprise/canonical';
 import { CHUNK_BYTE_BUDGET } from '../../domain/enterprise/shardedEvidence';
+import { KVS_VALUE_BUDGET_BYTES } from '../../domain/enterprise/valueBudget';
 import { EXTENDED_DATASET_IDS, type ExtendedResult } from '../../domain/enterprise/inventory/extendedDatasets';
 import { SNAPSHOT_MAX_AGE_CEILING_MS, parseRecord, snapshotDigestOf, snapshotPersonDataIn, type SnapshotBody, type SnapshotRecord, type SnapshotStorePort } from '../../domain/enterprise/writes/snapshotProvenance';
 import { verifyPayloadChunks, type PayloadManifest, type VerifiedPayloads } from '../../domain/enterprise/writes/snapshotPayloadChunks';
@@ -27,6 +28,8 @@ import type { PortOutcome } from '../../domain/enterprise/writes/writePort';
 import { isAlreadyExists } from '../kvlock';
 
 const scope16 = (scope: string): string => scope.slice(0, 16);
+const SNAP_ID = /^snap_[0-9a-f]{8,64}$/;   // the ONLY shape of a snapshot id that may reach a key (a bare `i` or `q` would alias the listing or quota key space)
+const storedBytes = (v: unknown): number => { const j = JSON.stringify(v); return j === undefined ? Number.POSITIVE_INFINITY : byteLength(j); };   // the platform measures the SERIALISED value
 const INDEX_SCHEMA = 'ft.configSnapshotIndex@1';
 export const configSnapshotStoreEnabled = (env: Readonly<Record<string, string | undefined>>): boolean => env[SNAPSHOT_COLLECTOR_FLAG] === 'true';
 
@@ -61,6 +64,7 @@ export function createKvConfigSnapshotStore(kv: KvStore, enabled: boolean, clock
 
   async function readBack(scope: string, snapshotId: string, nowMs: number, deadlineMs?: number): Promise<ReadBack> {
     if (!enabled) return fail('SNAPSHOT_STORE_DISABLED');
+    if (typeof snapshotId !== 'string' || !SNAP_ID.test(snapshotId)) return fail('SNAPSHOT_ID_INVALID');
     const ck = `${scope}:${snapshotId}`; const hit = cache.get(ck); if (hit && hit.ok) return expiredCheck(hit);
     let raw: unknown; try { raw = await kv.get(configSnapshotHeaderKey(scope16(scope), snapshotId)); } catch { return fail('SNAPSHOT_STORE_UNAVAILABLE', 'HEADER'); }
     if (raw === undefined || raw === null) return fail('SNAPSHOT_NOT_FOUND');
@@ -117,6 +121,7 @@ export function createKvConfigSnapshotStore(kv: KvStore, enabled: boolean, clock
     },
     async discard(scope, snapshotId): Promise<DiscardResult> {
       if (!enabled) return { status: 'DISABLED', deletedKeys: 0 };
+      if (typeof snapshotId !== 'string' || !SNAP_ID.test(snapshotId)) return { status: 'ERROR', deletedKeys: 0 };   // never a prefix delete for an id that is not a snapshot id
       let deleted = 0;
       try {
         const s16 = scope16(scope);
@@ -128,6 +133,7 @@ export function createKvConfigSnapshotStore(kv: KvStore, enabled: boolean, clock
     },
     async get(scope, snapshotId): Promise<PortOutcome<unknown>> {
       if (!enabled) return { status: 'FORBIDDEN' };
+      if (typeof snapshotId !== 'string' || !SNAP_ID.test(snapshotId)) return { status: 'NOT_FOUND' };
       try { const v = await kv.get(configSnapshotHeaderKey(scope16(scope), snapshotId)); return v === undefined || v === null ? { status: 'NOT_FOUND' } : { status: 'OK', value: v }; } catch { return { status: 'ERROR', transient: true }; }
     },
     /** One object's descriptor, served ONLY from a fully verified read-back of the snapshot's whole payload set (a chunk that fails verification serves nothing). */
@@ -140,19 +146,19 @@ export function createKvConfigSnapshotStore(kv: KvStore, enabled: boolean, clock
     readBack,
     async putChunk(scope, snapshotId, index, text): Promise<SinkResult> {
       if (!enabled) return 'ERROR';
-      if (typeof text !== 'string' || byteLength(text) > CHUNK_BYTE_BUDGET) return 'ERROR';   // value guard: never above the chunk budget (240 KiB platform limit)
+      if (typeof text !== 'string' || byteLength(text) > CHUNK_BYTE_BUDGET || storedBytes(text) > KVS_VALUE_BUDGET_BYTES) return 'ERROR';   // value guard: never above the chunk budget, and never a text whose SERIALISED (escaped) form exceeds the 240 KiB platform limit
       let key: string; try { key = configSnapshotChunkKey(scope16(scope), snapshotId, index); } catch { return 'ERROR'; }
       return createOnly(key, text);
     },
     async putManifest(scope, snapshotId, manifest: PayloadManifest): Promise<SinkResult> {
       if (!enabled) return 'ERROR';
-      if (manifest.snapshotId !== snapshotId || manifest.tenantScope !== scope || snapshotPersonDataIn(manifest)) return 'ERROR';
+      if (manifest.snapshotId !== snapshotId || manifest.tenantScope !== scope || snapshotPersonDataIn(manifest) || storedBytes(manifest) > KVS_VALUE_BUDGET_BYTES) return 'ERROR';
       let key: string; try { key = configSnapshotManifestKey(scope16(scope), snapshotId); } catch { return 'ERROR'; }
       return createOnly(key, manifest);
     },
     async putHeader(scope, snapshotId, record: SnapshotRecord): Promise<SinkResult> {
       if (!enabled) return 'ERROR';
-      if (record.snapshotId !== snapshotId || record.tenantScope !== scope || snapshotPersonDataIn(record)) return 'ERROR';
+      if (record.snapshotId !== snapshotId || record.tenantScope !== scope || snapshotPersonDataIn(record) || storedBytes(record) > KVS_VALUE_BUDGET_BYTES) return 'ERROR';
       let key: string; try { key = configSnapshotHeaderKey(scope16(scope), snapshotId); } catch { return 'ERROR'; }
       const r = await createOnly(key, record);
       if (r === 'CREATED') {   // listing entry AFTER the header; best effort: a snapshot whose entry is missing is still loadable by id, only unlisted
@@ -167,7 +173,8 @@ export function createKvConfigSnapshotStore(kv: KvStore, enabled: boolean, clock
       try {
         const s16 = scope16(scope); const keys = await keysUnder(configSnapshotIndexPrefix(s16)); const slots = await loadSlots(s16); const indexed = new Set<string>(); const released = new Set<number>();
         for (const k of keys.slice(0, 200)) {
-          const e = await kv.get(k) as { snapshotId?: unknown; collectedAtUtc?: unknown } | null;
+          const e = await kv.get(k) as { schema?: unknown; snapshotId?: unknown; collectedAtUtc?: unknown } | null;
+          if (!e || typeof e !== 'object' || e.schema !== INDEX_SCHEMA) { remaining += 1; continue; }   // FAIL CLOSED: an entry of an unknown or newer index schema is neither interpreted nor deleted (nor are the snapshot keys it names); it ages out with its own TTL
           const at = e && typeof e.collectedAtUtc === 'string' ? parseUtcIso(e.collectedAtUtc) : null; const id = e && typeof e.snapshotId === 'string' ? e.snapshotId : null;
           if (at === null || id === null || !/^snap_[0-9a-f]{8,64}$/.test(id)) { remaining += 1; continue; }   // unreadable entry: never deleted by guesswork (it ages out with its TTL)
           if (nowMs - at <= SNAPSHOT_MAX_AGE_CEILING_MS) { remaining += 1; indexed.add(id); continue; }
@@ -186,7 +193,8 @@ export function createKvConfigSnapshotStore(kv: KvStore, enabled: boolean, clock
     },
     async list(scope): Promise<SnapshotListing> {
       if (!enabled) return { status: 'DISABLED', entries: [], invalid: 0, truncated: false };
-      const prefix = configSnapshotIndexPrefix(scope16(scope)); const keys: string[] = []; let cursor: string | null = null;
+      let prefix: string; try { prefix = configSnapshotIndexPrefix(scope16(scope)); } catch { return { status: 'ERROR', entries: [], invalid: 0, truncated: false }; }   // a scope that is not a digest never becomes a key prefix
+      const keys: string[] = []; let cursor: string | null = null;
       try { do { const pg = await kv.list(prefix, cursor, 50); keys.push(...pg.keys); cursor = pg.nextCursor; } while (cursor !== null && keys.length <= 200); } catch { return { status: 'ERROR', entries: [], invalid: 0, truncated: false }; }
       const entries: SnapshotListEntry[] = []; let invalid = 0;
       for (const k of keys.slice(0, 200)) {

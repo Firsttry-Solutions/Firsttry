@@ -23,7 +23,8 @@ export const SIGN_DOMAIN_PREFIX = 'ft.sign.v1\n' as const;
 const HEX64 = /^[0-9a-f]{64}$/; const HEX128 = /^[0-9a-f]{128}$/; const KEY_ID = /^rk_[0-9a-f]{16}$/;
 const SPKI_ED25519_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 
-export interface PurposeSignedInput { formatVersion: number; scopeDigest: string; contentDigest: string }
+/** `generation` is OPTIONAL and is the signature-format switch: when present it is inside the signed bytes (the key generation is then authenticated); when absent the bytes are exactly those of every earlier signature (generation NOT authenticated). */
+export interface PurposeSignedInput { formatVersion: number; scopeDigest: string; contentDigest: string; generation?: number }
 export interface PurposeSignature { alg: typeof SIGNATURE_ALG; purpose: SigningPurpose; keyId: string; generation: number; publicKey: string; fingerprint: string; value: string }
 export type KeyProvenance = 'VERIFIED' | 'UNVERIFIED_KEY_PROVENANCE';
 export type PurposeVerdict =
@@ -31,9 +32,9 @@ export type PurposeVerdict =
   | { ok: false; code: 'SIGNATURE_MALFORMED' | 'SIGNATURE_PURPOSE_MISMATCH' | 'SIGNATURE_KEY_ID_MISMATCH' | 'SIGNATURE_FINGERPRINT_MISMATCH' | 'SIGNATURE_INVALID' | 'KEY_FINGERPRINT_NOT_TRUSTED' };
 
 const isPurpose = (p: unknown): p is SigningPurpose => typeof p === 'string' && (SIGNING_PURPOSES as readonly string[]).includes(p);
-const inputOk = (i: PurposeSignedInput): boolean => !!i && Number.isInteger(i.formatVersion) && i.formatVersion >= 1 && HEX64.test(String(i.scopeDigest)) && HEX64.test(String(i.contentDigest));
+const inputOk = (i: PurposeSignedInput): boolean => !!i && Number.isInteger(i.formatVersion) && i.formatVersion >= 1 && HEX64.test(String(i.scopeDigest)) && HEX64.test(String(i.contentDigest)) && (i.generation === undefined || (Number.isInteger(i.generation) && i.generation >= 1));
 export const purposeMessage = (purpose: SigningPurpose, i: PurposeSignedInput, keyId: string): Buffer =>
-  Buffer.from(SIGN_DOMAIN_PREFIX + canonicalJson({ purpose, formatVersion: i.formatVersion, scopeDigest: i.scopeDigest, contentDigest: i.contentDigest, keyId }), 'utf8');
+  Buffer.from(SIGN_DOMAIN_PREFIX + canonicalJson({ purpose, formatVersion: i.formatVersion, scopeDigest: i.scopeDigest, contentDigest: i.contentDigest, keyId, ...(i.generation === undefined ? {} : { generation: i.generation }) }), 'utf8');
 
 export function signWithPurpose(purpose: SigningPurpose, input: PurposeSignedInput, seedHex: string, generation: number): PurposeSignature {
   if (!isPurpose(purpose) || !inputOk(input) || !Number.isInteger(generation) || generation < 1) throw new Error('SIGN_INPUT_INVALID');

@@ -11,8 +11,7 @@
  */
 import { scopeDigestOf } from '../auditEvent';
 import { parseUtcIso } from '../canonical';
-import { verifyWithPurpose } from '../signingPurpose';
-import { SNAPSHOT_FUTURE_SKEW_MS, SNAPSHOT_MAX_AGE_CEILING_MS, SNAPSHOT_SIGNING_PURPOSE, parseRecord, snapshotDigestOf, snapshotPersonDataIn, type SnapshotBody, type SnapshotRecord } from './snapshotProvenance';
+import { SNAPSHOT_FUTURE_SKEW_MS, SNAPSHOT_MAX_AGE_CEILING_MS, parseRecord, snapshotDigestOf, snapshotPersonDataIn, verifySnapshotSignature, type SnapshotBody, type SnapshotRecord } from './snapshotProvenance';
 
 export type ComparisonProvenance = 'UNSIGNED_COMPARISON_ONLY' | 'SIGNED_UNTRUSTED_COMPARISON_ONLY' | 'SIGNED_TRUSTED_COMPARISON';
 export type ComparisonStatus = 'MATCH' | 'CONFLICT' | 'ABSENT_LIVE' | 'NOT_RECORDED' | 'UNREADABLE';
@@ -36,7 +35,7 @@ export function compareSnapshotToLive(i: ComparisonInput): ComparisonResult {
   if (i.nowMs - at > SNAPSHOT_MAX_AGE_CEILING_MS) return refuse('SNAPSHOT_BEYOND_RETENTION_CEILING');
   let provenance: ComparisonProvenance = 'UNSIGNED_COMPARISON_ONLY';
   if (rec.signature !== undefined) {
-    const v = verifyWithPurpose(SNAPSHOT_SIGNING_PURPOSE, { formatVersion: 1, scopeDigest: rec.tenantScope, contentDigest: rec.digest }, rec.signature, { trustedFingerprints: i.trustedFingerprints ?? [] });
+    const { v } = verifySnapshotSignature(rec, i.trustedFingerprints ?? []);
     if ('code' in v && v.code !== 'KEY_FINGERPRINT_NOT_TRUSTED') return refuse('SNAPSHOT_SIGNATURE_INVALID', v.code);   // present but invalid: never downgraded to "unsigned"
     provenance = !('code' in v) && v.provenance === 'VERIFIED' ? 'SIGNED_TRUSTED_COMPARISON' : 'SIGNED_UNTRUSTED_COMPARISON_ONLY';
   }
