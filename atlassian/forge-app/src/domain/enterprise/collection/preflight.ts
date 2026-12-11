@@ -12,6 +12,11 @@ export interface PreflightInput {
   readonly activeJobCount: number; readonly indicators: readonly string[]; readonly hasCommittedRun: boolean;
   /** R77 D1: the per-kind rows of the status view the server already computed (untrusted shape; absent = nothing known). */
   readonly datasets?: readonly unknown[] | null;
+  /**
+   * R77-L5: true only when THIS BUILD has licensing enabled (the manifest-derived build switch, never a request value). Absent or false = the FREE build: the licence row says nothing about paid features, subscriptions or upgrades,
+   * because no paid mode exists in that build. The licensed variant keeps the licence wording.
+   */
+  readonly licensingEnabled?: boolean;
 }
 export interface Preflight { readonly canStart: boolean; readonly checks: readonly PreflightCheck[]; readonly statement: string; readonly datasets: readonly DatasetReadiness[]; readonly disclosure: FirstRunDisclosure }
 export const PREFLIGHT_STATEMENT = 'This checklist covers what can be checked without reading Jira. It does not show that the collection will succeed or that any Jira data will be complete. After a collection, what it covers is shown for each kind of data.';
@@ -24,6 +29,7 @@ export function buildPreflight(i: PreflightInput): Preflight {
     i.collectionEnabled ? c('COLLECTION_SWITCH', 'READY', 'Collection is switched on', 'Collection has not been turned off.', null)
       : c('COLLECTION_SWITCH', 'ACTION_REQUIRED', 'Collection is switched off', 'Collection has been turned off, so no collection can start.', 'An administrator can turn collection on in the collection settings.', true),
     i.entitlement === 'LICENSED' || i.entitlement === 'TRIAL' ? c('LICENCE', 'READY', 'Licence state allows collection', `The licence state is ${i.entitlement}.`, null)
+      : i.licensingEnabled !== true ? c('LICENCE', 'READY', 'No licence is needed', 'This app is not licence-gated here. Starting a collection, opening saved evidence, export and deletion all work.', null)
       : i.entitlement === 'UNLICENSED' ? c('LICENCE', 'READY', 'No active licence or trial', 'Starting a collection and opening saved evidence still work without a licence. New paid work, such as campaigns and policies, is refused.', 'Check the app licence in Manage apps if you want paid features.')
       : c('LICENCE', 'UNKNOWN', 'Licence state unknown', 'We could not tell the licence state from this request.', null),
     i.activeJobCount === 0 ? c('NO_ACTIVE_JOB', 'READY', 'No collection is running', 'Nothing is running right now.', null)

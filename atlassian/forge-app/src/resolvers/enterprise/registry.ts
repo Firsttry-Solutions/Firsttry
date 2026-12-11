@@ -38,9 +38,11 @@ import type { GovernanceStore } from '../../domain/enterprise/decisions/ports';
 import type { CampaignRecordReader } from '../../infra/enterprise/decisionPorts';
 import type { AdminCheck, EntitlementState } from '../../domain/enterprise/sharedContracts';
 import { resolveLicenceEvidence } from '../../domain/enterprise/licenceFreshness';
-import { classifyEntitlement, readLicenseSnapshot } from '../../domain/enterprise/entitlement';
+import { classifyEntitlement, paidFeaturesAllowed, readLicenseSnapshot, type EntitlementAssessment } from '../../domain/enterprise/entitlement';
 import { type LicenceEvidence, type LicenceWorkClass } from '../../domain/enterprise/licenceFreshness';
-import { lapseClassOfKey } from '../../domain/enterprise/licenceLapsePolicy';
+import { lapseClassOfKey, licenceDenialCode, type LicenceDenialCode } from '../../domain/enterprise/licenceLapsePolicy';
+/** R77-L3: the handler-visible entitlement: the state plus, when it is not entitled, the SAME bounded reason code the central refusal uses (never a raw licence field). */
+const authzOf = (adminCheck: AdminCheck, a: EntitlementAssessment): { adminCheck: AdminCheck; entitlement: EntitlementState; licenceCode?: LicenceDenialCode } => ({ adminCheck, entitlement: a.state, ...(paidFeaturesAllowed(a) ? {} : { licenceCode: licenceDenialCode(a) }) });
 export type { Authority, Attribution, AttributionClass, GuardedDecision } from './authority';
 
 export type EnterpriseClass = Extract<ResolverClass, 'ADMIN' | 'ADMIN_LICENSED'>;
@@ -130,7 +132,7 @@ export interface EnterpriseCall {
   /** Sealed request-scoped context after an ALLOW (null only with doubles that return no authority). Never persist it. */
   readonly auth: AuthContext | null; readonly verifier: AuthVerifier | null; readonly attribution: Attribution | null;
   /** R67: what the central guard ALREADY established for this call (administrator verified by the single probe, entitlement classified from the server-side licence): handlers must not probe again. */
-  readonly authz?: { readonly adminCheck: AdminCheck; readonly entitlement: EntitlementState };
+  readonly authz?: { readonly adminCheck: AdminCheck; readonly entitlement: EntitlementState; /** R77-L3: the bounded reason of a non-entitled assessment (same mapping as the central refusal); set only when the state is not entitled. */ readonly licenceCode?: LicenceDenialCode };
   /** G20: set ONLY by the auditor guard after a live, in-scope grant was re-read for THIS call. Never persisted. */
   readonly auditor?: { readonly grant: AuditorGrantEntry; readonly tenantId: string; readonly actorRef: ActorRef; /** Fresh re-read and re-decision for a narrower need (e.g. the campaign of the request). */ readonly recheck: (need: AuditorNeed) => Promise<AuditorDecision> };
 }
@@ -303,7 +305,7 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
       const ev = authority ? await resolveLicenceEvidence(deps.license, request) : null;   // R76f: the display entitlement comes from the same evidence the decision used (a memo-less second read is bounded by the adapter cache and lease)
       return runWithMandatoryAudit(deps, key, authority?.context.tenantId ?? null, authority?.context.invocationId ?? null, authority?.attribution?.storedActor ?? null, request, () => handler(request, {
         deps, key, capability: c.capability, auth: authority?.context ?? null, verifier: authority?.verifier ?? null, attribution: authority?.attribution ?? null,
-        ...(authority && ev ? { authz: { adminCheck: authority.adminCheck, entitlement: classifyEntitlement(readLicenseSnapshot(ev.raw), deps.clock.nowMs(), ev.status).state } } : {}),
+        ...(authority && ev ? { authz: authzOf(authority.adminCheck, classifyEntitlement(readLicenseSnapshot(ev.raw), deps.clock.nowMs(), ev.status)) } : {}),
       }));
     };
     const bound: ResolverHandler = (request, authority) => (deps.aroundInvocation ? deps.aroundInvocation(() => boundInner(request, authority)) : boundInner(request, authority));   // R77: the invocation's raw-evidence retention scope (never throws because of the setting; default 90)

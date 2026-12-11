@@ -20,7 +20,6 @@
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { sharingInventory, projectReview, accountSectionAndGroups, advanceFields, advanceGroups, advanceIssueTypes, advanceTrashed, schemesOfDeepRun, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
 import { MAX_DRAFT_STEPS, emptySide, listIndex, loadListRaw, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type DraftSide, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
-import { LICENCE_DENIAL_TEXT, type LicenceDenialCode } from '../../../domain/enterprise/licenceLapsePolicy';
 import { readinessReport } from '../../../domain/enterprise/inventory/migrationReadiness';
 import { boundedDiff, pagedDiff, parsePaging } from '../../../domain/enterprise/inventory/diffView';
 import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, catalogCandidates, datasetIdFor, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
@@ -295,19 +294,9 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     const display = sharingDisplay(v);
     return ok(call, { ...v, display, text: displayToText(display) });
   };
-  const sharing: EnterpriseHandler = async (request, call) => {
-    if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
-    // HARDEN R76g: this key reads filters and dashboards LIVE from Jira (there is no stored version), so it is NEW ANALYSIS: it needs a valid, fresh entitlement even though the key is on the free-tier evidence capability (the stored review report is the free part).
-    // A throwing, missing or refusing decision is a denial. Zero Jira calls are made before the decision.
-    let live = false; let denial: { licenceCode?: unknown } | undefined; try { const d = await call.deps.authorize('VIEW_CAMPAIGNS', request, { attribution: 'NONE', separation: null, workClass: 'NEW_PAID_WORK' }); live = !!d && (d as { allow?: unknown }).allow === true; if (!live) denial = d as { licenceCode?: unknown }; } catch { live = false; }
-    if (!live) {
-      // R77 readiness: the refusal carries the SAME typed licence reason as every other gated key (bounded `licenceCode`, customer text, recovery) so the gadget can render it distinctly; untyped when the decision carried no bounded code (fail closed either way).
-      const code = typeof denial?.licenceCode === 'string' && Object.prototype.hasOwnProperty.call(LICENCE_DENIAL_TEXT, denial.licenceCode) ? (denial.licenceCode as LicenceDenialCode) : undefined;
-      const t = code ? LICENCE_DENIAL_TEXT[code] : undefined;
-      return { ...bad(call, 'LICENSE_REQUIRED', ['LIVE_ANALYSIS_NEEDS_ENTITLEMENT', 'The stored review report and the stored inventory stay available.']), ...(t ? { status: 'LICENSE_REQUIRED' as const, licenceCode: code, reason: t.reason, nextStep: t.nextStep, recoveryCode: t.recovery } : {}) };
-    }
-    return sharingRead(request, call);
-  };
+  // R77-L2: this key reads filters and dashboards LIVE from Jira (no stored version), so it is NEW_PAID_WORK in the lapse table (KEY_LAPSE_CLASS) and ADMIN_LICENSED in the registry: the CENTRAL decision refuses it, with the typed licence reason, BEFORE this handler runs (zero Jira calls).
+  // There is no second in-handler gate: the stored counterpart (ft_getReviewReport_v1) stays free floor. The report assembly below still probes the entitlement for its own live section.
+  const sharing: EnterpriseHandler = sharingRead;
   const projectRev: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
     if (Object.keys(p).some((k) => k !== 'key') || typeof p.key !== 'string' || !/^[A-Za-z][A-Za-z0-9_]{1,9}$/.test(p.key)) return bad(call, 'REQUEST_INVALID', ['PROJECT_KEY_INVALID']);
@@ -373,7 +362,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
       ft_exportInventorySnapshot_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_verifyInventoryDocument_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_compareInventoryDocument_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getReviewViews_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_saveReviewViews_v1: { class: 'ADMIN_LICENSED', capability: 'CONFIGURE' }, ft_getBeforeAfter_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_planChange_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getLicenceCandidates_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
-      ft_getSharingInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getProjectReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getReviewReport_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_getAppDisclosure_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_getSharingInventory_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' }, ft_getProjectReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getReviewReport_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_getAppDisclosure_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getConfigDocumentation_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_searchInventory_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }
     },
   };

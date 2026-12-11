@@ -9,7 +9,9 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 # Evidence directory for this run
 E="/tmp/ft_marketplace_trustfacts_$(date -u +%Y%m%dT%H%M%SZ)_$RANDOM"
 mkdir -p "$E"/{artifacts,verifiers/{00_env,01_scan,02_claims,02_contacts,03_generated,04_docs,05_links}}
-ln -sfn "$E" /tmp/ft_marketplace_trustfacts_latest
+# R77-L6: a job or worktree that must not share the machine-wide "latest" link sets FT_TRUSTFACTS_LATEST (tools/release/prefreeze_check.mjs does, per run); the default is unchanged.
+LATEST="${FT_TRUSTFACTS_LATEST:-/tmp/ft_marketplace_trustfacts_latest}"
+ln -sfn "$E" "$LATEST"
 
 echo "════════════════════════════════════════════════════════════"
 echo "REGENERATE TRUST FACTS"

@@ -73,9 +73,12 @@ describe('3. downgrade refusal: a record written by a NEWER bundle meets the shi
     for (const k of ['ft_getCollectionStatus_v1', 'ft_getCollectionPreflight_v1', 'ft_getFirstRunGuide_v1']) {
       const r = await a.call(k, {}, who); expect(r, k).toMatchObject({ ok: false, status: 'ERROR' }); expect(String(r.debugCode ?? ''), k).toMatch(/^[A-Za-z0-9_]{3,64}$/);   // bounded; no stack, no record content
       expect(JSON.stringify(r), k).not.toMatch(/schemaVersion|FLAGS_SCHEMA_VERSION|STORED_FLAGS_CORRUPT/);   // the internal reason is not leaked to the client
+      // R77-L4: a record from a NEWER schema is a PERSISTENT condition: typed, not retryable, never worded as a temporary outage, with recovery guidance (update the app; do not delete data)
+      expect(r, k).toMatchObject({ code: 'STORED_SCHEMA_INCOMPATIBLE', debugCode: 'STORED_SCHEMA_INCOMPATIBLE', retryable: false });
+      expect(`${r.reason} ${r.nextStep}`, k).not.toMatch(/temporarily unavailable|try again shortly|Please try again/i); expect(r.reason, k).toMatch(/newer version/); expect(r.nextStep, k).toMatch(/update the app/i); expect(r.nextStep, k).toMatch(/Do not delete data/);
     }
     for (const change of [{ expectedVersion: 1, scheduleEnabled: false }, { expectedVersion: 1, collectionEnabled: false }, { expectedVersion: 0, scheduleEnabled: true }]) {
-      expect(await a.call('ft_setCollectionFlags_v1', change, who), JSON.stringify(change)).toMatchObject({ ok: false });
+      expect(await a.call('ft_setCollectionFlags_v1', change, who), JSON.stringify(change)).toMatchObject({ ok: false, code: 'STORED_SCHEMA_INCOMPATIBLE', retryable: false });   // R77-L4
     }
     expect(JSON.stringify(w.kvs.entityRaw('ftjob', key)), 'the newer record is left exactly as found').toBe(rawBefore);
     expect(diffBytes(before, storeBytes(w)).changed).toEqual([]);
@@ -90,7 +93,9 @@ describe('3. downgrade refusal: a record written by a NEWER bundle meets the shi
       const a = world(); await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true }, who);
       const w: any = a.rt.world; const key = controlRecordKey('flags'); const raw = w.kvs.entityRaw('ftjob', key); const rec = clone(raw.record); mutate(rec);
       w.kvs.kvs.entity('ftjob').set(key, { ...raw, record: rec }); const before = JSON.stringify(w.kvs.entityRaw('ftjob', key));
-      expect(await a.call('ft_getCollectionStatus_v1', {}, who)).toMatchObject({ ok: false, status: 'ERROR' });
+      const r = await a.call('ft_getCollectionStatus_v1', {}, who); expect(r).toMatchObject({ ok: false, status: 'ERROR' });
+      // NEGATIVE CONTROL for R77-L4: only an unknown SCHEMA VERSION is typed STORED_SCHEMA_INCOMPATIBLE; a damaged record keeps the generic envelope (it is not the "newer bundle" condition, and the advice to update the app would be wrong)
+      expect(r.debugCode).not.toBe('STORED_SCHEMA_INCOMPATIBLE'); expect(r.code).toBeUndefined();
       expect(JSON.stringify(w.kvs.entityRaw('ftjob', key))).toBe(before);
     }
   });

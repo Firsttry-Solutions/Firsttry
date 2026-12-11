@@ -85,6 +85,12 @@ export type CasFlagsResult = { readonly ok: true; readonly current?: undefined }
 
 // ---- the store ------------------------------------------------------------------------------------------------------------------------------------
 
+/**
+ * R77-L4: a stored control record stamped with a schema version this bundle does not know (written by a NEWER bundle, or a rolled-back install) is a PERSISTENT condition, not an outage: retrying cannot help, only upgrading
+ * the app can. The reader refuses it (never coerces it) with an Error whose message is `STORED_FLAGS_CORRUPT:FLAGS_SCHEMA_VERSION`; this is the ONE place that recognises it, so callers can answer with the typed envelope.
+ */
+export const isStoredSchemaIncompatible = (e: unknown): boolean => e instanceof Error && /^STORED_FLAGS_CORRUPT:FLAGS_SCHEMA_VERSION$/.test(e.message);
+
 export class EntityJobStore implements JobStore {
   constructor(private readonly port: JobEntityPort) {
     if (!port || typeof port.get !== 'function' || typeof port.create !== 'function' || typeof port.replace !== 'function' || typeof port.listByPhase !== 'function') throw new Error('JOB_ENTITY_PORT_INVALID');
