@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "971553e547d02d75d0bf327dfe488412573a0a46",
+  "asOfSha": "19c8ece91b5d4f187f66000e696eabaebb47727f",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -438,9 +438,17 @@
       {
         "name": "ops-journey",
         "keyCount": 10
+      },
+      {
+        "name": "ops-bulk",
+        "keyCount": 4
+      },
+      {
+        "name": "ops-inbox",
+        "keyCount": 4
       }
     ],
-    "enterpriseKeyCount": 160,
+    "enterpriseKeyCount": 168,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -626,6 +634,14 @@
       "ft_listRemediation_v1",
       "ft_listRoles_v1",
       "ft_manageSigningKey_v1",
+      "ft_opsBulkApprove_v1",
+      "ft_opsBulkExecute_v1",
+      "ft_opsBulkPropose_v1",
+      "ft_opsBulkVerify_v1",
+      "ft_opsInboxApprove_v1",
+      "ft_opsInboxCancel_v1",
+      "ft_opsInboxList_v1",
+      "ft_opsInboxReject_v1",
       "ft_opsJourneyApprove_v1",
       "ft_opsJourneyCancel_v1",
       "ft_opsJourneyCollect_v1",
@@ -701,10 +717,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 282,
+      "srcDomainFiles": 283,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 570,
+    "bundleSize": 577,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
