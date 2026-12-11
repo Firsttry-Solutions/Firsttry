@@ -199,7 +199,7 @@ describe('the manifest and the source stay as the base left them', () => {
     const scopes = [...block![1].matchAll(/-\s*(\S+)/g)].map((x) => x[1]);
     expect(scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
   });
-  it('the manifest declares no Connect module, no web trigger, no scheduled trigger, no remote and no external permission', () => {
+  it('the manifest declares no Connect module, no web trigger, no remote and no external permission, and only the collection-plane scheduled trigger and queue consumer', () => {
     const code = manifest().split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
     expect(code).not.toMatch(/\bconnectModules\b|\bconnect:/i);
     // R66: ONLY the collection plane's `scheduledTrigger` and `consumer` module kinds are permitted (integration B); everything else stays forbidden
@@ -207,6 +207,19 @@ describe('the manifest and the source stay as the base left them', () => {
     expect((code.match(/^\s*queue:/gm) ?? []).length).toBe(1);   // the consumer module's queue name only
     expect(code).not.toMatch(/^\s*external:/m);
     expect(code).not.toMatch(/^\s*fetch:/m);
+  });
+  it('EA-56 states the trigger posture of THIS lineage\'s manifest and never claims a trigger-free posture while the manifest declares a trigger', () => {
+    const code = manifest().split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+    const hasScheduled = /^\s*scheduledTrigger:/m.test(code);
+    const hasConsumer = /^\s*consumer:/m.test(code);
+    const ea56 = MATRIX_ROWS.find((r) => r.id === 'EA-56')!;
+    const text = [ea56.title, ea56.note, ...ea56.evidence.map((e) => e.marker ?? '')].join(' ');
+    if (hasScheduled) expect(text).not.toMatch(/\bno scheduled trigger\b/i);
+    if (hasScheduled) { expect(ea56.note).toMatch(/scheduledTrigger/); expect(ea56.note).toMatch(/production 3\.0\.0 manifest declares neither/); }
+    if (hasConsumer) expect(ea56.note).toMatch(/queue consumer/);
+    if (!hasScheduled && !hasConsumer) expect(ea56.note).not.toMatch(/declares one scheduledTrigger/);
+    // the evidence marker of EA-44/45/56 must be a real test title in this file and must not say "no scheduled trigger" while one is declared
+    for (const id of ['EA-44', 'EA-45', 'EA-56']) for (const e of MATRIX_ROWS.find((r) => r.id === id)!.evidence) if (e.marker && hasScheduled) expect(e.marker, `${id} marker`).not.toMatch(/no scheduled trigger/i);
   });
   it('licensing is NOT enabled in the manifest (nothing is activated by this lane)', () => {
     expect(manifest().split('\n').filter((l) => !/^\s*#/.test(l)).join('\n')).not.toMatch(/^\s*licensing:/m);
