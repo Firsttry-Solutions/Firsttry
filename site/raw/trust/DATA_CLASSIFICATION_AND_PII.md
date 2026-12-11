@@ -16,7 +16,7 @@ We minimize personal data; Jira may contain personal data; we avoid issue conten
 
 The statement "the app handles no personal data" would be inaccurate, so we do not make it. Personal data is handled in two ways:
 
-1. **Read in memory only.** During an evidence collection that a Jira administrator starts ("Refresh now"), the app reads the Jira user list: account ID, display name, e-mail address and account type. These values are used to count and classify accounts. They are not stored, not logged and not exported.
+1. **Read in memory only.** During an evidence collection that a Jira administrator starts ("Refresh now") or that the opt-in weekly schedule starts (off by default), the app reads the Jira user list: account ID, display name, e-mail address and account type. These values are used to count and classify accounts. They are not stored, not logged and not exported.
 2. **Pseudonymous deletion-confirmation record.** A record holding a SHA-256 hash of a random token combined with the administrator's account ID is stored for 10 minutes. It never contains the raw account ID. It is pseudonymous personal data and is not claimed to be anonymous.
 
 Names of projects, groups and roles are stored in snapshots. These are business configuration values, but a customer can name them after a person.

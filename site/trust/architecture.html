@@ -258,10 +258,11 @@ Forge function (resolver)  --- checks Jira ADMINISTER permission on every call
 <h2 id="what-the-app-does-not-have">What the app does not have<a href="#what-the-app-does-not-have" class="anchor-link" aria-label="Link to section: What the app does not have">&#182;</a></h2>
 <ul>
 <li>No egress, no remote endpoints, no third-party services and no analytics</li>
-<li>No web triggers and no scheduled triggers</li>
+<li>No web triggers</li>
+<li>Two scheduled triggers: a daily drift monitor (app storage only; no Jira data is read in the current code) and an opt-in weekly snapshot (off by default)</li>
 <li>No write access to Jira</li>
 </ul>
-<p>Evidence is collected only when a Jira administrator selects &quot;Refresh now&quot;.</p>
+<p>Evidence snapshots are collected when a Jira administrator selects &quot;Refresh now&quot; or, only after the opt-in weekly schedule has been switched on (default off), by the weekly scheduled trigger.</p>
 <hr>
 <h2 id="trust-boundaries">Trust boundaries<a href="#trust-boundaries" class="anchor-link" aria-label="Link to section: Trust boundaries">&#182;</a></h2>
 <table>

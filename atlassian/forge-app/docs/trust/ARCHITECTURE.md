@@ -46,10 +46,11 @@ Forge function (resolver)  --- checks Jira ADMINISTER permission on every call
 ## What the app does not have
 
 - No egress, no remote endpoints, no third-party services and no analytics
-- No web triggers and no scheduled triggers
+- No web triggers
+- Two scheduled triggers: a daily drift monitor (app storage only; no Jira data is read in the current code) and an opt-in weekly snapshot (off by default)
 - No write access to Jira
 
-Evidence is collected only when a Jira administrator selects "Refresh now".
+Evidence snapshots are collected when a Jira administrator selects "Refresh now" or, only after the opt-in weekly schedule has been switched on (default off), by the weekly scheduled trigger.
 
 ---
 

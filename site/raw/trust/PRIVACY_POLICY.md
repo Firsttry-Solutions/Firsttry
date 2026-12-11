@@ -22,7 +22,7 @@ When a customer installs the app, the customer controls the Jira site and the da
 
 ## 2. What the app does
 
-The app lets a Jira administrator collect an access-governance evidence snapshot of their Jira site. Evidence is collected only when a Jira administrator selects "Refresh now". The app runs entirely on Atlassian's Forge platform. It has no remote endpoints, calls no third-party services, uses no analytics, and has no web triggers and no scheduled triggers.
+The app lets a Jira administrator collect an access-governance evidence snapshot of their Jira site. Evidence snapshots are collected when a Jira administrator selects "Refresh now" or, only after the opt-in weekly schedule has been switched on (default off), by the weekly scheduled trigger. The app runs entirely on Atlassian's Forge platform. It has no remote endpoints, calls no third-party services, uses no analytics and has no web triggers. It declares two scheduled triggers: a daily drift monitor that uses only the app's own storage, and a weekly snapshot that is opt-in and off by default.
 
 ---
 

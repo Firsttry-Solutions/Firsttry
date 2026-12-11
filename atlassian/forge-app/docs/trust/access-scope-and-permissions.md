@@ -21,7 +21,7 @@ The app has no write access to Jira and makes only GET requests to Jira. Collect
 
 ## Network access
 
-The app has no network egress, no remote endpoints, no web triggers and no scheduled triggers.
+The app has no network egress, no remote endpoints and no web triggers. It declares two scheduled triggers, a daily drift monitor that uses only the app's own Forge storage and a weekly snapshot that is opt-in and off by default. Neither needs a scope beyond the three listed above.
 
 ## External services
 

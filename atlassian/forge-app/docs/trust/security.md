@@ -13,7 +13,7 @@ This short page summarises the topic for release 3.0.0 of the app and points to 
 
 ## Security controls
 
-Collection, export and deletion require the Jira global ADMINISTER permission, checked on the server with the invoking user's identity on every call; any error denies. The app has three scopes (`read:jira-user`, `read:jira-work`, `storage:app`), no write access to Jira, no egress, no web triggers and no scheduled triggers.
+Collection, export and deletion require the Jira global ADMINISTER permission, checked on the server with the invoking user's identity on every call; any error denies. The app has three scopes (`read:jira-user`, `read:jira-work`, `storage:app`), no write access to Jira, no egress and no web triggers. It declares two scheduled triggers (a daily drift monitor that touches only the app's own storage, and an opt-in weekly snapshot that is off by default); see the Security Overview.
 
 ## Data isolation
 

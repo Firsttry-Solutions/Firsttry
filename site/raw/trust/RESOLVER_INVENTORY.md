@@ -18,7 +18,7 @@ This inventory lists the Forge function that the app exposes and the categories 
 
 ## Forge function
 
-The app declares one Forge function, `get-status-snapshot-fn`, used by both the dashboard gadget and the administration page. The manifest declares no web trigger, no scheduled trigger and no remote.
+The manifest declares three Forge functions: `get-status-snapshot-fn` (the resolver used by the dashboard gadget), `driftMonitorScheduled` (the daily drift-monitor trigger) and `ft-v565-sched-kickoff` (the weekly snapshot trigger, opt-in and off by default). It declares two `scheduledTrigger` modules (`drift-monitor-daily`, interval day; `ft-v565-weekly-snapshot`, interval week), no web trigger and no remote.
 
 ---
 

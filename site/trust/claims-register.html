@@ -242,11 +242,11 @@
 </tr>
 <tr>
 <td>C002</td>
-<td>No external network egress: no remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers</td>
+<td>No external network egress: no remote endpoints, no third-party services, no analytics, no web triggers. The manifest declares two scheduled triggers (a daily drift monitor and a weekly snapshot that is opt-in and off by default); neither makes an outbound call</td>
 <td>Networking</td>
 <td>EVIDENCE</td>
 <td>docs/trust/SECURITY_OVERVIEW.md</td>
-<td>Security page states the no-egress properties; evidence is collected only when a Jira administrator selects Refresh now</td>
+<td>Security page states the no-egress properties and the two scheduled triggers (manifest.yml scheduledTrigger: drift-monitor-daily, ft-v565-weekly-snapshot); evidence snapshots are collected on Refresh now or, only after the opt-in weekly schedule is switched on, by the weekly trigger</td>
 <td>Security</td>
 <td>2026-12-05</td>
 </tr>
