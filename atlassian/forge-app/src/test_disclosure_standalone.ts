@@ -1,3 +1,4 @@
+import { errorFields } from './shared/safeLog';
 /**
  * PHASE 4 DISCLOSURE HARDENING TESTS (Standalone - No Module Dependencies)
  * 
@@ -185,7 +186,7 @@ function runTest(name: string, fn: () => void) {
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     results.push({ name, passed: false, error });
-    console.log(`✗ ${name}: ${error}`);
+    console.log(`✗ ${name}: ${errorFields(error).errorClass}`);
   }
 }
 
@@ -438,10 +439,10 @@ if (failedTests.length > 0) {
     }
   } catch (err) {
     console.error('\n❌ DISCLOSURE HARDENING: TEST FAILED');
-    console.error(err instanceof Error ? err.message : String(err));
+    console.error(errorFields(err).errorClass);
     process.exit(1);
   }
 })().catch((err) => {
-  console.error(err);
+  console.error(errorFields(err));
   process.exit(1);
 });

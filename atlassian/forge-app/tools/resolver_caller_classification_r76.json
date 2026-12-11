@@ -113,30 +113,6 @@
     "file": "src/resolvers/getDashboardSnapshotV1.ts",
     "pattern": "@deprecated R76: no gadget caller"
    }
-  },
-  "getMonitoringConfig": {
-   "classification": "DEPRECATED",
-   "justification": "Phase 2 monitoring-domain/webhook configuration: its only UI (src/ui/adminConfig.tsx) is not mounted in the gadget or admin page, and the manifest declares no external fetch permission, so a saved webhook can never be delivered. A control would imply a capability that cannot work; the supported monitoring controls are the opt-in switches (ft_setCollectionFlags_v1).",
-   "proof": {
-    "file": "src/resolvers/phase2_config.ts",
-    "pattern": "@deprecated R76: no gadget caller"
-   },
-   "absent": {
-    "file": "manifest.yml",
-    "pattern": "^\\s*external:"
-   }
-  },
-  "saveMonitoringConfig": {
-   "classification": "DEPRECATED",
-   "justification": "Phase 2 monitoring-domain/webhook configuration: its only UI (src/ui/adminConfig.tsx) is not mounted in the gadget or admin page, and the manifest declares no external fetch permission, so a saved webhook can never be delivered. A control would imply a capability that cannot work; the supported monitoring controls are the opt-in switches (ft_setCollectionFlags_v1).",
-   "proof": {
-    "file": "src/resolvers/phase2_config.ts",
-    "pattern": "@deprecated R76: no gadget caller"
-   },
-   "absent": {
-    "file": "manifest.yml",
-    "pattern": "^\\s*external:"
-   }
   }
  }
 }

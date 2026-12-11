@@ -21,6 +21,7 @@ import { SnapshotCapturer } from '../phase6/snapshot_capture';
 import {
   getIdempotencyKey,
 } from '../phase6/constants';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Core handler logic (extracted to prevent top-level side effects)
@@ -73,7 +74,7 @@ async function dailySnapshotLogic(tenantId: string, cloudId: string): Promise<vo
 
     console.log(`Daily snapshot completed: ${run.run_id}, status=${run.status}`);
   } catch (error) {
-    console.error('Daily snapshot handler error:', error);
+    console.error('Daily snapshot handler error:', errorFields(error));
     throw error;
   }
 }
@@ -105,7 +106,7 @@ export async function handle(event: any, context: any) {
     await dailySnapshotLogic(tenantId, cloudId);
     return { statusCode: 200, body: 'Daily snapshot completed' };
   } catch (error) {
-    console.error('Daily snapshot handler error:', error);
+    console.error('Daily snapshot handler error:', errorFields(error));
     return { statusCode: 500, body: `Error: ${error}` };
   }
 }

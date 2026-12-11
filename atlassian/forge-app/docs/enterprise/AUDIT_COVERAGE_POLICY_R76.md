@@ -76,7 +76,6 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_evidenceRetention_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_RETENTION_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
 | `ft_sealReview_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ATTESTATION_SEALED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_attestSeal_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ATTESTATION_DECIDED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
-| `saveMonitoringConfig` | LEGACY | MANDATORY | INTENT_FIRST_OUTBOX | MONITORING_CONFIG_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_deleteSnapshots_v1` | LEGACY | MANDATORY | DELETION_RECEIPT | - | Delete-all of stored evidence. The audit family is part of the deleted dataset: writing an event between the authorised preview and the verification pass would create unauthorised residue, so the durable record is the signed deletion receipt (deletionReceipt.ts), not an audit event |
 | `ft_campCreateTemplate_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | CAMPAIGN_TEMPLATE_CREATED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_campCreateCampaign_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | CAMPAIGN_CREATED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
@@ -206,7 +205,6 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_getTrustPanelProof_v1` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `ft_getEnterpriseGovernanceState_v1` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `ft_uiLogRelay_v1` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
-| `getMonitoringConfig` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `ft_getEnterpriseSellabilityPanels_v1` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `ft_smokeIdentity_v1` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `D.expireDueExceptions` | SYSTEM | MANDATORY | SYSTEM_APPEND_WITH_OUTBOX | EXCEPTION_EXPIRED_SYSTEM | An exception stops suppressing: a governance state change made by the system |

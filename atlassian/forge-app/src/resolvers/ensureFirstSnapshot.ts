@@ -21,6 +21,7 @@ import { checkStorageProof } from "../security/storageProof";
 import { makeErrorEnvelope } from "../security/errorEnvelope";
 import type { ErrorEnvelopeV1 } from "../shared/invocationEnvelope";
 import { failClosed } from '../shared/failClosed';
+import { safeLog, tenantRef } from '../shared/safeLog';
 
 export interface EnsureFirstSnapshotResponse {
   ok: boolean;
@@ -101,16 +102,7 @@ async function writeFirstSnapshot(tenantKey: string): Promise<{
     await kvs.set(`snapshot:meta:${tenantKey}`, snapshotMeta);
     
     // Emit success marker for proof gates
-    console.log(JSON.stringify({
-      level: "info",
-      component: "resolver",
-      resolver: "ensureFirstSnapshot",
-      marker: "SNAPSHOT_WRITE_PROOF",
-      snapshotId,
-      tenantKeyHash: tenantKey.substring(0, 12),
-      mode: 'onload',
-      timestamp_iso: nowISO
-    }));
+    safeLog('info', 'SNAPSHOT_WRITE_PROOF', { resolver: 'ensureFirstSnapshot', tenantRef: tenantRef(tenantKey), mode: 'onload' });
     
     return {
       snapshotId,
@@ -183,18 +175,7 @@ export async function ensureFirstSnapshot(input?: any): Promise<EnsureFirstSnaps
     
     // Step 3: If snapshot exists, return success
     if (status.exists) {
-      console.log(JSON.stringify({
-        level: "info",
-        component: "resolver",
-        resolver: resolverName,
-        marker: "ENSURE_FIRST_SNAPSHOT_OK",
-        tenantKeyHash: tenantKey.substring(0, 12),
-        did_write: false,
-        snapshot_id: status.snapshotId,
-        lastSnapshotAtISO: status.lastSnapshotAtISO,
-        ui_req_id: uiReqId,
-        backend_build_sha: backendBuildSha
-      }));
+      safeLog('info', 'ENSURE_FIRST_SNAPSHOT_OK', { resolver: resolverName, tenantRef: tenantRef(tenantKey), mode: 'existing', ui_req_id: uiReqId, backend_build_sha: backendBuildSha });
 
       // Create success envelope
       const successTrace = [
@@ -223,18 +204,7 @@ export async function ensureFirstSnapshot(input?: any): Promise<EnsureFirstSnaps
     const writeResult = await writeFirstSnapshot(tenantKey);
     
     // Emit success marker
-    console.log(JSON.stringify({
-      level: "info",
-      component: "resolver",
-      resolver: resolverName,
-      marker: "ENSURE_FIRST_SNAPSHOT_OK",
-      tenantKeyHash: tenantKey.substring(0, 12),
-      did_write: true,
-      snapshot_id: writeResult.snapshotId,
-      lastSnapshotAtISO: writeResult.lastSnapshotAtISO,
-      ui_req_id: uiReqId,
-      backend_build_sha: backendBuildSha
-    }));
+    safeLog('info', 'ENSURE_FIRST_SNAPSHOT_OK', { resolver: resolverName, tenantRef: tenantRef(tenantKey), mode: 'wrote', ui_req_id: uiReqId, backend_build_sha: backendBuildSha });
 
     // Create success envelope
     const successTrace = [

@@ -9,6 +9,7 @@ import { runDriftScan } from "./detector";
 import { sendAlerts } from "./alerting";
 import { updateHealth, getMonitoringHealth } from "./health";
 import { MonitoringConfig } from "./types";
+import { errorFields } from '../shared/safeLog';
 
 const TIME_BUDGET_MS = 240 * 1000; // 240 seconds
 
@@ -28,7 +29,7 @@ export const run = async (): Promise<void> => {
     try {
       result = await runDriftScan();
     } catch (err: any) {
-      console.error(`[FT_DRIFT_SCAN_FAILED]`, err.message);
+      console.error(`[FT_DRIFT_SCAN_FAILED]`, errorFields(err).errorClass);
       const failureCode = err.message.includes("FT_DRIFT_SCAN_ABORT_REQUIRED_DATA_MISSING")
         ? "FT_DRIFT_SCAN_ABORT_REQUIRED_DATA_MISSING"
         : "FT_DRIFT_SCAN_FAILED";
@@ -66,7 +67,7 @@ export const run = async (): Promise<void> => {
         // AUDIT-ALLOWLIST FT-ALW-05-050
         configStr = await storage.get("phase2.config.webhooks");
       } catch (storageErr: any) {
-        console.error("[FT_PROOF_DRIFT_STORAGE_API_FAIL]", { marker:"FT_PROOF_DRIFT_STORAGE_API_FAIL", err: String(storageErr) });
+        console.error("[FT_PROOF_DRIFT_STORAGE_API_FAIL]", { marker:"FT_PROOF_DRIFT_STORAGE_API_FAIL", err: errorFields(storageErr).errorClass });
         throw storageErr;
       }
       const config: MonitoringConfig = { allowedDomains: [], webhooks: {} };
@@ -80,7 +81,7 @@ export const run = async (): Promise<void> => {
         await sendAlerts(result.drifts, config);
       }
     } catch (err) {
-      console.error(`[FT_DRIFT_ALERT_FAILED]`, err);
+      console.error(`[FT_DRIFT_ALERT_FAILED]`, errorFields(err));
       // Alert failure does not fail the scan
     }
 
@@ -98,7 +99,7 @@ export const run = async (): Promise<void> => {
       `[FT_DRIFT_SCHEDULED_COMPLETE] drifts=${result.drifts.length} duration=${scanDuration}ms baselineInitialized=${result.baselineInitialized}`
     );
   } catch (err: any) {
-    console.error(`[FT_DRIFT_SCHEDULED_FATAL]`, err);
+    console.error(`[FT_DRIFT_SCHEDULED_FATAL]`, errorFields(err));
 
     try {
       await updateHealth({
@@ -106,7 +107,7 @@ export const run = async (): Promise<void> => {
         lastFailureCode: "FT_DRIFT_SCAN_ABORT_REQUIRED_DATA_MISSING",
       });
     } catch (healthErr) {
-      console.error(`[FT_DRIFT_HEALTH_PERSIST_FAILED]`, healthErr);
+      console.error(`[FT_DRIFT_HEALTH_PERSIST_FAILED]`, errorFields(healthErr));
     }
   }
 

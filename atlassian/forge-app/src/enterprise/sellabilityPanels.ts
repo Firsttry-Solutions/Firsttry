@@ -18,6 +18,7 @@ import { getVerifyAudit, VerifyAuditState } from "../enterprise/verifyAudit";
 import { getSnapshotFrequency, SnapshotFrequencyResult } from "../enterprise/snapshotFrequency";
 import { getTimeline, TimelineEvent } from "../enterprise/timeline";
 import { runCertificationPrecheck, CertPrecheckResult } from "../enterprise/certPrecheck";
+import { errorFields } from '../shared/safeLog';
 
 export interface EnterpriseSellabilityPanelState {
   lifecycle: LifecyclePanelState | null;
@@ -54,49 +55,49 @@ export async function buildEnterpriseSellabilityPanels(
   try {
     lifecycle = await buildLifecyclePanelState(tenantKey, snapshot || {});
   } catch (err) {
-    console.error("[enterprise] Lifecycle panel error:", err);
+    console.error("[enterprise] Lifecycle panel error:", errorFields(err));
     errors.push(`Lifecycle panel failed: ${err}`);
   }
 
   try {
     storage = await getStorageMetrics(tenantKey);
   } catch (err) {
-    console.error("[enterprise] Storage metrics error:", err);
+    console.error("[enterprise] Storage metrics error:", errorFields(err));
     errors.push(`Storage metrics failed: ${err}`);
   }
 
   try {
     restore = await detectPossibleRestore(tenantKey);
   } catch (err) {
-    console.error("[enterprise] Restore detection error:", err);
+    console.error("[enterprise] Restore detection error:", errorFields(err));
     errors.push(`Restore detection failed: ${err}`);
   }
 
   try {
     verify = await getVerifyAudit(tenantKey);
   } catch (err) {
-    console.error("[enterprise] Verify audit error:", err);
+    console.error("[enterprise] Verify audit error:", errorFields(err));
     errors.push(`Verify audit failed: ${err}`);
   }
 
   try {
     frequency = await getSnapshotFrequency(tenantKey);
   } catch (err) {
-    console.error("[enterprise] Snapshot frequency error:", err);
+    console.error("[enterprise] Snapshot frequency error:", errorFields(err));
     errors.push(`Snapshot frequency failed: ${err}`);
   }
 
   try {
     timeline = await getTimeline(tenantKey);
   } catch (err) {
-    console.error("[enterprise] Timeline error:", err);
+    console.error("[enterprise] Timeline error:", errorFields(err));
     errors.push(`Timeline failed: ${err}`);
   }
 
   try {
     certPrecheck = await runCertificationPrecheck(tenantKey, snapshot);
   } catch (err) {
-    console.error("[enterprise] Cert precheck error:", err);
+    console.error("[enterprise] Cert precheck error:", errorFields(err));
     errors.push(`Cert precheck failed: ${err}`);
   }
 

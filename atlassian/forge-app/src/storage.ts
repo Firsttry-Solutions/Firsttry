@@ -15,6 +15,7 @@
 import api from '@forge/api';
 import { storage } from '@forge/api';
 import { makeStorageKey } from './shared/storageKey';
+import { errorFields } from './shared/safeLog';
 
 const SHARD_SIZE_LIMIT = 200;
 
@@ -29,7 +30,7 @@ export async function isEventSeen(orgKey: string, repoKey: string, eventId: stri
     const result = await storage.get(storageKey);
     return result !== undefined;
   } catch (error) {
-    console.error('[Storage] Error checking if event seen:', error);
+    console.error('[Storage] Error checking if event seen:', errorFields(error));
     throw error;
   }
 }
@@ -45,7 +46,7 @@ export async function markEventSeen(orgKey: string, repoKey: string, eventId: st
     // Store with 90-day TTL (in seconds)
     await storage.set(storageKey, true, { ttl: 7776000 });
   } catch (error) {
-    console.error('[Storage] Error marking event as seen:', error);
+    console.error('[Storage] Error marking event as seen:', errorFields(error));
     throw error;
   }
 }
@@ -76,7 +77,7 @@ export async function getCurrentShardId(orgKey: string, dateStr: string): Promis
     
     return currentShardId;
   } catch (error) {
-    console.error('[Storage] Error getting current shard ID:', error);
+    console.error('[Storage] Error getting current shard ID:', errorFields(error));
     throw error;
   }
 }
@@ -115,7 +116,7 @@ export async function storeRawEvent(
     
     return { shardId, storageKey };
   } catch (error) {
-    console.error('[Storage] Error storing raw event:', error);
+    console.error('[Storage] Error storing raw event:', errorFields(error));
     throw error;
   }
 }
@@ -130,7 +131,7 @@ export async function getShardEvents(orgKey: string, dateStr: string, shardId: s
     const events = await storage.get(storageKey);
     return (events as Record<string, unknown>[]) || [];
   } catch (error) {
-    console.error('[Storage] Error getting shard events:', error);
+    console.error('[Storage] Error getting shard events:', errorFields(error));
     throw error;
   }
 }
@@ -144,7 +145,7 @@ export async function getShardCount(orgKey: string, dateStr: string, shardId: st
     const countKey = makeStorageKey(orgKey, "rawshard", dateStr, shardId, "count");
     return (await storage.get(countKey)) as number || 0;
   } catch (error) {
-    console.error('[Storage] Error getting shard count:', error);
+    console.error('[Storage] Error getting shard count:', errorFields(error));
     throw error;
   }
 }

@@ -53,7 +53,6 @@ import { getDashboardSnapshotV1_resolver } from './resolvers/getDashboardSnapsho
 import { handler as ft_runAccessIntelligence_v1_handler } from './resolvers/ft_runAccessIntelligence_v1'; // PHASE 1
 import { handler as ft_exportAccessPack_v1_handler } from './resolvers/ft_exportAccessPack_v1'; // PHASE 1
 import { handler as ft_deleteSnapshots_v1_handler } from './resolvers/ft_deleteSnapshots_v1';
-import { getMonitoringConfig, saveMonitoringConfig } from './resolvers/phase2_config'; // PHASE 2
 import { buildEnterpriseSellabilityPanels } from './enterprise/sellabilityPanels'; // PHASE 5.1.8
 import { listGovernanceActions } from './governance/actionLog'; // ECL-2.1: Audit log reader
 import { getDriftAck } from './governance/driftAck'; // ECL-3: Drift acknowledgement reader
@@ -90,6 +89,8 @@ import { randomUUID } from 'node:crypto';
 import { withEnforcedEvidenceRetention } from './infra/enterprise/evidenceRetentionForge';
 import { ENTERPRISE_MODULES } from './resolvers/enterprise/modules';
 import { createForgeEnterpriseDeps } from './infra/enterprise/deps';
+import { safeLog, safeLogError, errorFields, safeToken } from './shared/safeLog';
+import { validateUiRelayPayload } from './shared/uiRelayValidation';
 import { forgePorts } from './infra/enterprise/forgeRuntime';
 import { createGuardHooks } from './infra/enterprise/guardHooks';
 import { readLive, liveHistory } from './infra/retention';
@@ -126,8 +127,7 @@ function safeResolver(name: string, handler: (req: any) => Promise<any>): (req: 
     try {
       return await inRetentionScope(req, () => handler(req));
     } catch (err: any) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      console.log(`[FT_PROOF_BACKEND_RESOLVER_ERR] resolver=${name} error=${errMsg.slice(0, 200)}`);
+      safeLogError('FT_PROOF_BACKEND_RESOLVER_ERR', err, { resolver: name });
       return { ok: false, status: 'ERROR', reason: 'Service temporarily unavailable. Please try again.', debugCode: `${name}_ERR` };
     }
   };
@@ -268,12 +268,7 @@ resolver.define('ft_getEnterpriseGovernanceState_v1', safeResolver('ft_getEnterp
     return state;
   } catch (err: any) {
     const errMsg = err instanceof Error ? err.message : String(err);
-    console.error(JSON.stringify({
-      marker: '[FT_ECL_ENTERPRISE_RESOLVER_ERROR]',
-      error: errMsg,
-      ts: new Date().toISOString(),
-    }));
-    console.log('[FT_PROOF] ECL_ENTERPRISE_RESOLVER_FAIL=1 reason=' + errMsg.slice(0, 120));
+    safeLogError('FT_ECL_ENTERPRISE_RESOLVER_ERROR', err, { resolver: 'ft_getEnterpriseGovernanceState_v1' });
     // Return a well-formed NOT_AVAILABLE response instead of throwing to the UI (prevents INVOKE_THROW)
     return {
       marker: 'FT_ECL_ENTERPRISE_STATE_V1',
@@ -288,28 +283,11 @@ resolver.define('ft_getEnterpriseGovernanceState_v1', safeResolver('ft_getEnterp
 }));
 
 // UI log relay resolver (UI → backend log relay for markers)
-resolver.define('ft_uiLogRelay_v1', safeResolver('ft_uiLogRelay_v1', ft_uiLogRelay_v1));
+resolver.define('ft_uiLogRelay_v1', adminOnly('ft_uiLogRelay_v1', ft_uiLogRelay_v1));
 
-// PHASE 2: Monitoring configuration resolvers
-resolver.define('getMonitoringConfig', adminOnly('getMonitoringConfig', async () => {
-  try {
-    return await getMonitoringConfig();
-  } catch (err: any) {
-    const debugCode = 'FT_MONITORING_CONFIG_READ_ERR';
-    console.log(`[FT_PROOF] RESOLVER_FAIL_getMonitoringConfig=1 code=${debugCode}`);
-    return { ok: false, status: 'ERROR', reason: 'Unable to load monitoring configuration. Please try again.', debugCode };
-  }
-}));
-resolver.define('saveMonitoringConfig', adminOnly('saveMonitoringConfig', legacyAudited('saveMonitoringConfig', async (req: any) => {
-  try {
-    await saveMonitoringConfig(req);
-    return { ok: true };
-  } catch (err: any) {
-    const debugCode = 'FT_MONITORING_CONFIG_WRITE_ERR';
-    console.log(`[FT_PROOF] RESOLVER_FAIL_saveMonitoringConfig=1 code=${debugCode}`);
-    return { ok: false, status: 'ERROR', reason: 'Unable to save monitoring configuration. Please try again.', debugCode };
-  }
-})));
+// LMR-01: the legacy monitoring resolvers (getMonitoringConfig / saveMonitoringConfig) are REMOVED from the shipped runtime. Records written by earlier
+// versions (the plain KVS key family listed in LEGACY_MONITORING_EXACT_KEYS) are inventoried by domain/enterprise/legacyMonitoringInventory.ts and removed only by the
+// administrator-confirmed delete-all engine (ft_deleteSnapshots_v1). See docs/enterprise/LOGGING_MONITORING_REMEDIATION_R77.md.
 
 // PHASE 5.1.8: Enterprise Sellability Panels (FT_PROOF_ENTERPRISE_SELLABILITY_PANELS_WIRED_v1)
 resolver.define('ft_getEnterpriseSellabilityPanels_v1', safeResolver('ft_getEnterpriseSellabilityPanels_v1', async (request: any) => {
@@ -338,7 +316,7 @@ resolver.define('ft_getEnterpriseSellabilityPanels_v1', safeResolver('ft_getEnte
       enterprisePanels: panelState,
     };
   } catch (err) {
-    console.error('[ft_getEnterpriseSellabilityPanels_v1] Error:', err);
+    console.error('[ft_getEnterpriseSellabilityPanels_v1] Error:', errorFields(err));
     return {
       ok: false,
       error: err instanceof Error ? err.message : 'Unknown error',
@@ -692,7 +670,7 @@ async function handlePhase1AccessReview(request: any): Promise<FtActionResultV1>
     } catch (handlerErr: any) {
       console.log('[FT_PROOF_PHASE1_HANDLER_THROWN]', JSON.stringify({
         name: handlerErr?.name || 'unknown',
-        message: handlerErr?.message || 'unknown',
+        message: errorFields(handlerErr).errorClass || 'unknown',
       }));
       throw handlerErr;
     }
@@ -800,7 +778,7 @@ async function handlePhase1AccessReview(request: any): Promise<FtActionResultV1>
     console.error(JSON.stringify({
       marker: '[FT_DASH_ACTION_ERROR]',
       action: 'RUN_ACCESS_REVIEW',
-      error: error?.message || String(error),
+      error: errorFields(error).errorClass || errorFields(error).errorClass,
       ts: new Date().toISOString(),
     }));
 
@@ -847,14 +825,16 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
     const requestSnapshotId = extraction.snapshotId;
 
     // v7.48: Proof marker BEFORE validation — shows exactly where snapshotId was found
+    const argKeyCount = Object.keys(request || {}).length; // key NAMES are caller-controlled and are never logged
+    const payloadKeyCount = Object.keys((request && request.payload) || {}).length;
     console.log('[FT_PROOF_BACKEND_EXPORT_REQ]', JSON.stringify({
-      action: request?.action || null,
+      action: safeToken(request?.action, 'none'),
       hasSnapshotIdTop: extraction.source === 'top',
       hasSnapshotIdPayload: extraction.source === 'payload',
-      snapshotId: requestSnapshotId || null,
-      source: extraction.source,
-      argKeys: Object.keys(request || {}),
-      payloadKeys: Object.keys((request && request.payload) || {}),
+      snapshotId: safeToken(requestSnapshotId, 'none'),
+      source: safeToken(extraction.source),
+      argKeyCount,
+      payloadKeyCount,
     }));
 
     console.log(JSON.stringify({
@@ -922,7 +902,7 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
         snapshot = null;
       }
     } catch (e) {
-      console.warn('[FT_SNAPSHOT_LOAD_ERROR]', e);
+      console.warn('[FT_SNAPSHOT_LOAD_ERROR]', errorFields(e));
       snapshot = null;
     }
     
@@ -993,7 +973,7 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
     } catch (handlerErr: any) {
       console.log('[FT_PROOF_PHASE1_HANDLER_THROWN]', JSON.stringify({
         name: handlerErr?.name || 'unknown',
-        message: handlerErr?.message || 'unknown',
+        message: errorFields(handlerErr).errorClass || 'unknown',
       }));
       throw handlerErr;
     }
@@ -1121,7 +1101,7 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
     console.error(JSON.stringify({
       marker: '[FT_DASH_ACTION_ERROR]',
       action: 'EXPORT_PHASE1_PACK',
-      error: error?.message || String(error),
+      error: errorFields(error).errorClass || errorFields(error).errorClass,
       ts: new Date().toISOString(),
     }));
 
@@ -1279,7 +1259,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
         const hash = crypto.createHash('sha256').update(cloudId).digest('hex');
         return hash.slice(0, 12);
       } catch (e) {
-        console.error('[FT_TENANT_HASH_FAILED]', e);
+        console.error('[FT_TENANT_HASH_FAILED]', errorFields(e));
         return null;
       }
     })();
@@ -1352,9 +1332,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
           return storedSnapshot;
         } catch (e) {
           console.error("[FT_STORAGE_FAIL] Storage read failed for ft:snapshot:last:v1", {
-            name: (e as any)?.name,
-            message: (e as any)?.message,
-            code: (e as any)?.code,
+            ...errorFields(e),
           });
           return null;
         }
@@ -1539,7 +1517,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 } catch (e: any) {
                   console.debug('[FT_PHASE1_SNAPSHOT_LOAD]', {
                     status: 'error',
-                    reason: e?.message || String(e),
+                    reason: errorFields(e).errorClass || errorFields(e).errorClass,
                   });
                 }
                 
@@ -1607,7 +1585,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
           } catch (repairErr) {
             console.log(JSON.stringify({
               marker: "[FT_RESOLVER_REPAIR_FAILED]",
-              error: repairErr instanceof Error ? repairErr.message : String(repairErr),
+              error: errorFields(repairErr).errorClass,
               ts: new Date().toISOString()
             }));
             // If repair fails, fall through to return invalid state
@@ -2062,7 +2040,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       json: wireJson,
       jsonHasStatus,
       jsonHasData,
-      jsonHasError,
+      jsonHasError: errorFields(jsonHasError),
       violatesExclusivity,
       buildSha: BACKEND_BUILD_SHA || "UNSET",
       ts: new Date().toISOString(),
@@ -2071,7 +2049,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
     return safe;
   } catch (e) {
     const errorMsg = e instanceof Error ? e.message : String(e);
-    console.error("[FT_L0_DASHBOARD] Resolver error:", errorMsg);
+    console.error("[FT_L0_DASHBOARD] Resolver error:", errorFields(e).errorClass);
     
     // BACKBONE FIX: Use hardErrorEnvelope which produces CORRECT envelope format
     // Note: dashboardContext may not be available if error occurred before extraction
@@ -2156,8 +2134,8 @@ export async function ft_contractProof_dashEnvelope_v1(request: any): Promise<Da
     console.log(JSON.stringify({
       marker: '[FT_RESOLVER_OK]',
       resolver: 'ft_getDashboardState_v1',
-      correlationId: request?.correlation_id || request?.correlationId || 'unknown',
-      uiReqId: request?.ui_req_id || request?.uiReqId || 'unknown',
+      correlationId: safeToken(request?.correlation_id || request?.correlationId, 'unknown'),
+      uiReqId: safeToken(request?.ui_req_id || request?.uiReqId, 'unknown'),
       okType: (envelope as any).okType || 'unknown',
       ts: new Date().toISOString(),
     }));
@@ -2171,9 +2149,9 @@ export async function ft_contractProof_dashEnvelope_v1(request: any): Promise<Da
     console.log(JSON.stringify({
       marker: '[FT_RESOLVER_ERR]',
       resolver: 'ft_getDashboardState_v1',
-      correlationId: request?.correlation_id || request?.correlationId || 'unknown',
-      uiReqId: request?.ui_req_id || request?.uiReqId || 'unknown',
-      error: errorMessage.slice(0, 100),
+      correlationId: safeToken(request?.correlation_id || request?.correlationId, 'unknown'),
+      uiReqId: safeToken(request?.ui_req_id || request?.uiReqId, 'unknown'),
+      ...errorFields(e),
       ts: new Date().toISOString(),
     }));
 
@@ -2273,7 +2251,7 @@ export async function ft_getRuntimeProof_v1(request: any): Promise<any> {
     console.log("[FT_RUNTIME_PROOF_UI] UI_RENDERED", { ok: proof.ok, release: proof.release, buildSha: proof.buildSha });
     return proof;
   } catch (e) {
-    console.error("[FT_RUNTIME_PROOF_UI] ERROR", { error: (e as any)?.message });
+    console.error("[FT_RUNTIME_PROOF_UI] ERROR", errorFields(e));
     return {
       ok: false,
       marker: "FT_RUNTIME_PROOF_UI",
@@ -2285,8 +2263,7 @@ export async function ft_getRuntimeProof_v1(request: any): Promise<any> {
 /**
  * UI Log Relay Resolver - ft_uiLogRelay_v1
  * 
- * Accepts markers from UI and logs them in backend logs for forensic analysis.
- * This allows UI-side events to be captured in Forge logs for deterministic proof.
+ * Accepts ENUMERATED markers from the UI (administrator callers only) and logs them in backend logs for forensic analysis.
  * 
  * Payload shape:
  * {
@@ -2299,62 +2276,22 @@ export async function ft_getRuntimeProof_v1(request: any): Promise<any> {
  * Returns: { ok: true } always (fire-and-forget)
  */
 export async function ft_uiLogRelay_v1(request: any): Promise<{ ok: boolean }> {
+  // LMR-01: administrator-only, strict schema, enumerated markers, length-capped ids, NO free text. The UI-supplied `extra` is never logged.
   try {
-    // DEFENSIVE UNWRAP: Accept both old nested { payload: { marker, ... } } and correct flat { marker, ... }
-    let payload = request?.payload || {};
-    if (
-      payload &&
-      typeof payload === "object" &&
-      (payload as any).payload &&
-      typeof (payload as any).payload === "object"
-    ) {
-      // Old nested format - unwrap it
-      payload = (payload as any).payload;
+    if (!(await isJiraAdmin())) {
+      safeLog('warn', 'UI_RELAY_DENIED', { resolver: 'ft_uiLogRelay_v1' });
+      return { ok: true }; // fire-and-forget contract: the UI never breaks; nothing from the caller is logged
     }
-    const marker = payload.marker || "UNKNOWN_MARKER";
-    const ui_git_sha = payload.ui_git_sha || "MISSING";
-    const ui_req_id = payload.ui_req_id || "MISSING";
-    const extra = payload.extra;
-
-    // Validate required fields are present
-    const presentKeys = Object.keys(payload);
-    let finalMarker = marker;
-    if (!payload.marker || !payload.ui_git_sha || !payload.ui_req_id) {
-      finalMarker = "MALFORMED_RELAY";
+    const v = validateUiRelayPayload(request?.payload);
+    if (v.ok !== true) {
+      safeLog('warn', 'UI_RELAY_REJECTED', { resolver: 'ft_uiLogRelay_v1', reasonCode: v.reasonCode });
+      return { ok: true };
     }
-
-    // Truncate extra if too large (max 500 chars when stringified)
-    let extraStr: string | any;
-    if (extra !== undefined) {
-      if (typeof extra === "string") {
-        extraStr = extra.length > 500 ? extra.substring(0, 500) : extra;
-      } else {
-        const extraJson = JSON.stringify(extra);
-        extraStr = extraJson.length > 500 ? extraJson.substring(0, 500) : extra;
-      }
-    }
-
-    // LINE 1: Strict JSON log for parsing
-    const jsonLog = {
-      marker: finalMarker,
-      ui_git_sha,
-      ui_req_id,
-      extra: extraStr || null,
-      presentKeys,
-      ts: new Date().toISOString(),
-    };
-    console.log(`[UI_RELAY_JSON] ${JSON.stringify(jsonLog)}`);
-
-    // LINE 2: Key=value log for grep binding
-    console.log(
-      `[UI_RELAY_BIND] marker=${finalMarker} ui_git_sha=${ui_git_sha} ui_req_id=${ui_req_id}`
-    );
-
+    safeLog('info', 'UI_RELAY', { marker: v.marker, ui_git_sha: v.ui_git_sha, ui_req_id: v.ui_req_id });
     return { ok: true };
   } catch (e) {
-    // Swallow errors (fire-and-forget relay)
-    console.error("[UI_RELAY_ERROR]", { error: (e as any)?.message });
-    return { ok: true };  // Still return ok so UI doesn't break
+    safeLogError('UI_RELAY_ERROR', e, { resolver: 'ft_uiLogRelay_v1' });
+    return { ok: true };
   }
 }
 

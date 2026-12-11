@@ -4,6 +4,7 @@
 
 import { storage } from "@forge/api";
 import { DriftBufferEntry } from "../continuous-drift/types";
+import { errorFields } from '../shared/safeLog';
 
 const BUFFER_KEY = "phase2.driftBuffer";
 const MAX_ENTRIES = 180;
@@ -30,7 +31,7 @@ export async function storeDriftBufferEntry(
       buffer = JSON.parse(existing);
     }
   } catch (err) {
-    console.error(`[FT_DRIFT_BUFFER_LOAD_FAILED]`, err);
+    console.error(`[FT_DRIFT_BUFFER_LOAD_FAILED]`, errorFields(err));
     buffer = [];
   }
 
@@ -74,7 +75,7 @@ export async function storeDriftBufferEntry(
     await storage.set(BUFFER_KEY, JSON.stringify(bufferToStore));
     console.log(`[FT_DRIFT_BUFFER_STORED] entries=${bufferToStore.length} usageRatio=${usageRatio.toFixed(3)}`);
   } catch (err) {
-    console.error(`[FT_DRIFT_BUFFER_STORE_FAILED]`, err);
+    console.error(`[FT_DRIFT_BUFFER_STORE_FAILED]`, errorFields(err));
     throw err; // Fail closed
   }
 
@@ -105,7 +106,7 @@ export async function getDriftCountLast30Days(): Promise<number> {
 
     return count;
   } catch (err) {
-    console.error(`[FT_DRIFT_COUNT_30D_FAILED]`, err);
+    console.error(`[FT_DRIFT_COUNT_30D_FAILED]`, errorFields(err));
     return 0;
   }
 }
@@ -121,7 +122,7 @@ export async function loadDriftBuffer(): Promise<DriftBufferEntry[]> {
     }
     return JSON.parse(bufferStr);
   } catch (err) {
-    console.error(`[FT_DRIFT_BUFFER_LOAD_FAILED]`, err);
+    console.error(`[FT_DRIFT_BUFFER_LOAD_FAILED]`, errorFields(err));
     return [];
   }
 }

@@ -11,8 +11,7 @@ export type Tier = 'FREE' | 'PAID';
 /**
  * Base tier of each shared capability. `COLLECT`, `EXPORT_EVIDENCE` and `VIEW_EVIDENCE` are the free floor; a PAID variant of a free capability (format-5
  * export, scheduled collection) is expressed through FEATURE_POLICY and can only RAISE the tier at authorisation time, never lower it.
- * `CONFIGURE` is the enterprise configuration capability (retention, cadence, policies); existing free `getMonitoringConfig` / `saveMonitoringConfig`
- * keep their `adminOnly` (free) wrapper and are not mapped to it.
+ * `CONFIGURE` is the enterprise configuration capability (retention, cadence, policies); the legacy `getMonitoringConfig` / `saveMonitoringConfig` resolvers were removed (LMR-01) and are not mapped to it.
  */
 export const CAPABILITY_TIER: Readonly<Record<Capability, Tier>> = Object.freeze({
   VIEW_PUBLIC_STATUS: 'FREE', VIEW_EVIDENCE: 'FREE', COLLECT: 'FREE', EXPORT_EVIDENCE: 'FREE', DELETE_EVIDENCE: 'FREE',

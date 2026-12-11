@@ -16,6 +16,7 @@
 
 import { ReviewConfig } from "./types";
 import { failClosed } from '../shared/failClosed';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Result of reviewer resolution attempt
@@ -238,7 +239,7 @@ export class ReviewerResolver {
         `[FT_REVIEWER_CONFIG_STORED] Config updated with ${config.reviewerAllowlist?.length || 0} allowlist entries`
       );
     } catch (err) {
-      console.error(`[FT_REVIEWER_CONFIG_STORE_ERROR] ${err}`);
+      console.error(`[FT_REVIEWER_CONFIG_STORE_ERROR] ${errorFields(err).errorClass}`);
       throw err;
     }
   }

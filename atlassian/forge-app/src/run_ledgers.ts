@@ -1,3 +1,4 @@
+import { errorFields } from './shared/safeLog';
 /**
  * Run Ledgers - Pipeline Execution Tracking
  * PHASE 3: Track daily/weekly pipeline attempts and successes
@@ -49,7 +50,7 @@ export async function record_daily_attempt(org: string, nowISO: string): Promise
     const key = `runs/${org}/daily/last_attempt_at`;
     await storage.set(key, nowISO);
   } catch (error) {
-    console.error(`[RunLedgers] Failed to record daily attempt for ${org}:`, error);
+    console.error(`[RunLedgers] Failed to record daily attempt for ${org}:`, errorFields(error));
     throw error;
   }
 }
@@ -62,7 +63,7 @@ export async function record_daily_success(org: string, nowISO: string): Promise
     const key = `runs/${org}/daily/last_success_at`;
     await storage.set(key, nowISO);
   } catch (error) {
-    console.error(`[RunLedgers] Failed to record daily success for ${org}:`, error);
+    console.error(`[RunLedgers] Failed to record daily success for ${org}:`, errorFields(error));
     throw error;
   }
 }
@@ -75,7 +76,7 @@ export async function record_weekly_attempt(org: string, nowISO: string): Promis
     const key = `runs/${org}/weekly/last_attempt_at`;
     await storage.set(key, nowISO);
   } catch (error) {
-    console.error(`[RunLedgers] Failed to record weekly attempt for ${org}:`, error);
+    console.error(`[RunLedgers] Failed to record weekly attempt for ${org}:`, errorFields(error));
     throw error;
   }
 }
@@ -88,7 +89,7 @@ export async function record_weekly_success(org: string, nowISO: string): Promis
     const key = `runs/${org}/weekly/last_success_at`;
     await storage.set(key, nowISO);
   } catch (error) {
-    console.error(`[RunLedgers] Failed to record weekly success for ${org}:`, error);
+    console.error(`[RunLedgers] Failed to record weekly success for ${org}:`, errorFields(error));
     throw error;
   }
 }
@@ -111,7 +112,7 @@ export async function record_last_error(
     const key = `runs/${org}/last_error`;
     await storage.set(key, { message: sanitized, recorded_at: nowISO });
   } catch (error) {
-    console.error(`[RunLedgers] Failed to record error for ${org}:`, error);
+    console.error(`[RunLedgers] Failed to record error for ${org}:`, errorFields(error));
     throw error;
   }
 }
@@ -125,7 +126,7 @@ export async function get_daily_last_success(org: string): Promise<string | null
     const result = await storage.get(key);
     return result || null;
   } catch (error) {
-    console.error(`[RunLedgers] Failed to get daily last success for ${org}:`, error);
+    console.error(`[RunLedgers] Failed to get daily last success for ${org}:`, errorFields(error));
     return null; // Treat read error as "never succeeded"
   }
 }
@@ -139,7 +140,7 @@ export async function get_weekly_last_success(org: string): Promise<string | nul
     const result = await storage.get(key);
     return result || null;
   } catch (error) {
-    console.error(`[RunLedgers] Failed to get weekly last success for ${org}:`, error);
+    console.error(`[RunLedgers] Failed to get weekly last success for ${org}:`, errorFields(error));
     return null;
   }
 }
@@ -165,7 +166,7 @@ export async function add_org_to_index(org: string): Promise<void> {
     
     await storage.set(indexKey, updated);
   } catch (error) {
-    console.error(`[RunLedgers] Failed to add org ${org} to index:`, error);
+    console.error(`[RunLedgers] Failed to add org ${org} to index:`, errorFields(error));
     // Non-fatal; continue processing
   }
 }
@@ -180,7 +181,7 @@ export async function get_all_orgs(): Promise<string[]> {
     const result = await storage.get(indexKey);
     return Array.isArray(result) ? result.sort() : [];
   } catch (error) {
-    console.error('[RunLedgers] Failed to get org index:', error);
+    console.error('[RunLedgers] Failed to get org index:', errorFields(error));
     return [];
   }
 }

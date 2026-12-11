@@ -27,6 +27,7 @@ import {
   extractUiReqId,
 } from "./backbone_error_handling";
 import { FT_BUILD_SHA } from "../shared/backend_build_meta";
+import { errorFields, safeLog, tenantRef } from '../shared/safeLog';
 
 /**
  * SnapshotVariant response - always structured, never throws
@@ -85,7 +86,7 @@ export async function getSnapshotVariant_resolver(req: any): Promise<SnapshotVar
       const tenantInfo = resolveTenantKeyOrNull(req?.context);
       if (tenantInfo) {
         tenantPresent = true;
-        console.log(`[getSnapshotVariant] Tenant resolved: ${tenantInfo.tenantKeyHash}`);
+        safeLog('info', 'SNAPSHOT_VARIANT_TENANT_RESOLVED', { resolver: 'getSnapshotVariant', tenantRef: tenantRef(tenantInfo.tenantKey) });
       }
     } catch (e) {
       // Ignore tenant resolution errors
@@ -111,7 +112,7 @@ export async function getSnapshotVariant_resolver(req: any): Promise<SnapshotVar
       snapshotData = await kvs.get(storageKey);
     } catch (storageErr) {
       // Storage access failed - return NO_DATA (not an error)
-      console.log(`[getSnapshotVariant] Storage read failed for key '${storageKey}': ${storageErr instanceof Error ? storageErr.message : String(storageErr)}`);
+      console.log(`[getSnapshotVariant] Storage read failed for key '${storageKey}': ${errorFields(storageErr).errorClass}`);
       return {
         ok: true,  // Not an error - just no data available
         status: "NO_DATA",

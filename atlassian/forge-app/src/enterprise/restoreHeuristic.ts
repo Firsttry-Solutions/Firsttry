@@ -9,6 +9,7 @@
 
 import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
+import { errorFields } from '../shared/safeLog';
 
 export interface RestoreDetectionResult {
   suspected: boolean;
@@ -38,7 +39,7 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
     try {
       head = typeof headData === "string" ? JSON.parse(headData) : headData;
     } catch (err) {
-      console.error(`[restoreHeuristic] Head parse failed: ${err}`);
+      console.error(`[restoreHeuristic] Head parse failed: ${errorFields(err).errorClass}`);
       return INDETERMINATE('ledger head unreadable');
     }
 
@@ -62,7 +63,7 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
             break;
           }
         } catch (err) {
-          console.error(`[restoreHeuristic] Error reading block chain: ${err}`);
+          console.error(`[restoreHeuristic] Error reading block chain: ${errorFields(err).errorClass}`);
           return INDETERMINATE('ledger chain unreadable');
         }
       } else {
@@ -143,7 +144,7 @@ export async function detectPossibleRestore(tenantKey: string): Promise<RestoreD
 
     return { suspected: false, reason: null };
   } catch (err) {
-    console.error(`[restoreHeuristic] Error: ${err}`);
+    console.error(`[restoreHeuristic] Error: ${errorFields(err).errorClass}`);
     return INDETERMINATE('storage error');
   }
 }

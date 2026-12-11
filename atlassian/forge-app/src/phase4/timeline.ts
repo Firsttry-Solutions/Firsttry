@@ -19,6 +19,7 @@ import {
   Phase4SchedulerResult,
   Phase4TimelinePayload,
 } from './types';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Get the storage key for Phase 4 timeline (tenant-scoped)
@@ -149,7 +150,7 @@ export async function detectChanges(
     return changes;
   } catch (error) {
     // Fail silently - do not propagate errors to scheduler
-    console.error(`[Phase4] Error detecting changes: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`[Phase4] Error detecting changes: ${errorFields(error).errorClass}`);
     return [];
   }
 }
@@ -281,7 +282,7 @@ export async function updateSchedulerState(
     await kvs.set(stateKey, state);
   } catch (error) {
     console.error(
-      `[Phase4] Error updating scheduler state: ${error instanceof Error ? error.message : String(error)}`
+      `[Phase4] Error updating scheduler state: ${errorFields(error).errorClass}`
     );
     // Fail silently - do not propagate
   }
@@ -304,7 +305,7 @@ export async function updateMetricsSnapshot(
     await kvs.set(metricsKey, metrics);
   } catch (error) {
     console.error(
-      `[Phase4] Error updating metrics snapshot: ${error instanceof Error ? error.message : String(error)}`
+      `[Phase4] Error updating metrics snapshot: ${errorFields(error).errorClass}`
     );
     // Fail silently
   }

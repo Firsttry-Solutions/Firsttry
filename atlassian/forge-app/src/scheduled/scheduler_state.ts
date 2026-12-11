@@ -18,6 +18,7 @@
 
 import api from '@forge/api';
 import { storage } from '@forge/api';
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 /**
  * Forge storage key pattern (required by Forge API)
@@ -179,7 +180,7 @@ async function readWithMigrate<T>(
           console.error('[SchedulerState] failed to migrate legacy key', {
             kind: migrationKind,
             from: `V${i + 1}`,
-            error: migrationError,
+            error: errorFields(migrationError),
           });
           // Don't re-throw; return the legacy value anyway
         }
@@ -233,7 +234,7 @@ async function readWithMigrateTrigger<T>(
           console.error('[SchedulerState] failed to migrate legacy key', {
             kind: migrationKind,
             from: `V${i + 1}`,
-            error: migrationError,
+            error: errorFields(migrationError),
           });
           // Don't re-throw; return the legacy value anyway
         }
@@ -291,7 +292,7 @@ export async function loadSchedulerState(cloudId: string): Promise<SchedulerStat
       auto_24h_attempt_count: 0,
     };
   } catch (error) {
-    console.error(`[SchedulerState] Error loading state for ${cloudId}:`, error);
+    console.error(`[SchedulerState] Error loading state for ${tenantRef(cloudId)}:`, errorFields(error));
     throw error;
   }
 }
@@ -306,7 +307,7 @@ export async function saveSchedulerState(cloudId: string, state: SchedulerState)
     // TTL: 90 days (in seconds)
     await storage.set(stateKey, state, { ttl: 7776000 });
   } catch (error) {
-    console.error(`[SchedulerState] Error saving state for ${cloudId}:`, error);
+    console.error(`[SchedulerState] Error saving state for ${tenantRef(cloudId)}:`, errorFields(error));
     throw error;
   }
 }
@@ -330,7 +331,7 @@ export async function hasCompletionMarker(
     );
     return marker !== undefined;
   } catch (error) {
-    console.error(`[SchedulerState] Error checking completion marker for ${trigger}:`, error);
+    console.error(`[SchedulerState] Error checking completion marker for ${trigger}:`, errorFields(error));
     throw error;
   }
 }
@@ -352,7 +353,7 @@ export async function writeCompletionMarker(
       await storage.set(doneKey, { completed_at: new Date().toISOString() }, { ttl: 7776000 });
     }
   } catch (error) {
-    console.error(`[SchedulerState] Error writing completion marker for ${trigger}:`, error);
+    console.error(`[SchedulerState] Error writing completion marker for ${trigger}:`, errorFields(error));
     throw error;
   }
 }
@@ -376,7 +377,7 @@ export async function getLastAttemptTime(
     );
     return (timestamp as string | null) ?? null;
   } catch (error) {
-    console.error(`[SchedulerState] Error getting last attempt time for ${trigger}:`, error);
+    console.error(`[SchedulerState] Error getting last attempt time for ${trigger}:`, errorFields(error));
     throw error;
   }
 }
@@ -393,7 +394,7 @@ export async function recordAttemptTime(
     const attemptKey = keyAttempt(cloudId, trigger);
     await storage.set(attemptKey, new Date().toISOString(), { ttl: 7776000 });
   } catch (error) {
-    console.error(`[SchedulerState] Error recording attempt time for ${trigger}:`, error);
+    console.error(`[SchedulerState] Error recording attempt time for ${trigger}:`, errorFields(error));
     throw error;
   }
 }
@@ -414,7 +415,7 @@ export async function isBackoffActive(cloudId: string): Promise<boolean> {
 
     return now < backoffUntil;
   } catch (error) {
-    console.error(`[SchedulerState] Error checking backoff for ${cloudId}:`, error);
+    console.error(`[SchedulerState] Error checking backoff for ${tenantRef(cloudId)}:`, errorFields(error));
     throw error;
   }
 }
@@ -454,7 +455,7 @@ export async function loadInstallationTimestamp(cloudId: string): Promise<string
 
     if (!installationEvidence || !installationEvidence.installed_at) {
       console.warn(
-        `[SchedulerState] FAIL_CLOSED: Installation timestamp not found in Phase-4 evidence for ${cloudId}`
+        `[SchedulerState] FAIL_CLOSED: Installation timestamp not found in Phase-4 evidence for ${tenantRef(cloudId)}`
       );
       return null;
     }
@@ -472,8 +473,8 @@ export async function loadInstallationTimestamp(cloudId: string): Promise<string
     return timestamp;
   } catch (error) {
     console.error(
-      `[SchedulerState] FAIL_CLOSED: Error loading installation timestamp from Phase-4 for ${cloudId}:`,
-      error
+      `[SchedulerState] FAIL_CLOSED: Error loading installation timestamp from Phase-4 for ${tenantRef(cloudId)}:`,
+      errorFields(error)
     );
     return null;
   }

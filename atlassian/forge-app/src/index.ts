@@ -20,13 +20,14 @@ try {
   enforceConsoleRedaction();
 } catch (err) {
   // If enforcement fails at startup, log and fail closed
-  console.error('[STARTUP] ❌ CRITICAL: Console enforcement failed:', err);
+  console.error('[STARTUP] ❌ CRITICAL: Console enforcement failed:', errorFields(err));
   // In production, this would cause app startup to fail safely
 }
 
 import api from '@forge/api';
 import { view } from '@forge/ui';
 import { getStorageProofSnapshot, checkDebugAccess, logDebugAccess } from './storage_debug';
+import { errorFields } from './shared/safeLog';
 
 /**
  * Admin Page Handler
@@ -39,7 +40,7 @@ export const adminPageHandler = async () => {
       AdminPage()
     );
   } catch (error) {
-    console.error('[AdminPageHandler] Error rendering admin page:', error);
+    console.error('[AdminPageHandler] Error rendering admin page:', errorFields(error));
     return view(
       errorPage('FirstTry Governance: Error', 'Failed to render admin page')
     );
@@ -93,7 +94,7 @@ export const storageProofHandler = async (request: any) => {
       headers: { 'Content-Type': 'application/json' },
     };
   } catch (error) {
-    console.error('[StorageProofHandler] Error:', error);
+    console.error('[StorageProofHandler] Error:', errorFields(error));
     return {
       statusCode: 500,
       body: JSON.stringify({
@@ -116,7 +117,7 @@ export const issuePanelHandler = async (_request: unknown) => {
       IssuePanel()
     );
   } catch (error) {
-    console.error('[IssuePanelHandler] Error rendering issue panel:', error);
+    console.error('[IssuePanelHandler] Error rendering issue panel:', errorFields(error));
     return view(
       errorPage('FirstTry Governance Panel: Error', 'Failed to load governance data')
     );

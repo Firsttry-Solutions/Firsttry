@@ -32,6 +32,7 @@ try {
 }
 
 import { get_raw_shards_for_day, get_daily_aggregates_for_day, get_weekly_aggregates_for_week, update_index_metadata } from '../storage_index';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Retention cleanup result
@@ -226,7 +227,7 @@ export async function retention_cleanup(
         error_count: errors.length,
       };
     } catch (error) {
-      console.error('[Retention] Error during cleanup:', error);
+      console.error('[Retention] Error during cleanup:', errorFields(error));
       return {
         deleted_keys: deletedKeys,
         skipped_keys_reason: 'Non-indexed keys cannot be enumerated safely',

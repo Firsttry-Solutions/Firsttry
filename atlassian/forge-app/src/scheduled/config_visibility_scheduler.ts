@@ -19,6 +19,7 @@
 import { storage } from '@forge/api';
 import { resolveTenantIdentity } from '../core/tenant_identity';
 import { computeSnapshot } from '../resolvers/config_visibility_resolver';
+import { errorFields } from '../shared/safeLog';
 
 const SNAPSHOT_KEY_PREFIX = 'config_visibility:snapshot';
 const LAST_RUN_KEY_PREFIX = 'config_visibility:lastRun';
@@ -87,8 +88,7 @@ export async function run(request: any, context: any): Promise<void> {
     }
   } catch (error) {
     // Log error but don't throw (Forge scheduler doesn't retry on throw)
-    const errorMsg = error instanceof Error ? error.message : String(error);
-    console.error('[ConfigVisibility] Scheduler error:', errorMsg);
+    console.error('[ConfigVisibility] Scheduler error:', errorFields(error).errorClass);
   }
 }
 
@@ -104,7 +104,7 @@ async function storeSnapshot(cloudId: string, snapshot: any): Promise<void> {
 
     await storage.set(key, snapshot);
   } catch (error) {
-    console.error('[ConfigVisibility] Failed to store snapshot:', error);
+    console.error('[ConfigVisibility] Failed to store snapshot:', errorFields(error));
     // Fail silently; do not throw
   }
 }
@@ -121,7 +121,7 @@ async function recordRunTime(cloudId: string, iso: string): Promise<void> {
 
     await storage.set(key, iso);
   } catch (error) {
-    console.error('[ConfigVisibility] Failed to record run time:', error);
+    console.error('[ConfigVisibility] Failed to record run time:', errorFields(error));
   }
 }
 
@@ -137,6 +137,6 @@ async function recordSuccessTime(cloudId: string, iso: string): Promise<void> {
 
     await storage.set(key, iso);
   } catch (error) {
-    console.error('[ConfigVisibility] Failed to record success time:', error);
+    console.error('[ConfigVisibility] Failed to record success time:', errorFields(error));
   }
 }

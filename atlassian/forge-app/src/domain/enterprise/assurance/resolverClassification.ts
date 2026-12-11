@@ -40,7 +40,6 @@ export const RESOLVER_CLASSIFICATION: readonly ResolverClassification[] = Object
   row('getBuildInfo', 'PUBLIC_NON_SENSITIVE', 'safeResolver', null, null, 'Build identity (version, sha, time); no tenant data.'),
   row('getBackendBuildIdentity', 'PUBLIC_NON_SENSITIVE', 'safeResolver', null, null, 'Backend build identity marker; no tenant data.'),
   row('ping', 'PUBLIC_NON_SENSITIVE', 'safeResolver', null, null, 'Liveness; static response.'),
-  row('ft_uiLogRelay_v1', 'PUBLIC_NON_SENSITIVE', 'safeResolver', null, null, 'Relays UI log markers to the backend log; returns { ok }; reads no tenant data (the relayed text is client-supplied and must not be trusted).'),
   row('ft_getTrustPanelProof_v1', 'PUBLIC_NON_SENSITIVE', 'safeResolver', null, null, 'Trust panel data classified from the source comment (ECL-5); payload not re-verified here (UNVERIFIED).'),
   row('getStatusSnapshot', 'PUBLIC_NON_SENSITIVE', 'safeResolver', 'ADMIN', null, `Gadget-load status read of the stored snapshot. ${MOVE}`),
   row('getSnapshotVariant', 'PUBLIC_NON_SENSITIVE', 'safeResolver', 'ADMIN', null, `Reads a stored snapshot by variant (latest or seed). ${MOVE}`),
@@ -50,6 +49,7 @@ export const RESOLVER_CLASSIFICATION: readonly ResolverClassification[] = Object
   row('ft_getEnterpriseGovernanceState_v1', 'PUBLIC_NON_SENSITIVE', 'safeResolver', 'ADMIN', null, `Enterprise governance aggregate. ${MOVE}`),
   row('ft_getEnterpriseSellabilityPanels_v1', 'PUBLIC_NON_SENSITIVE', 'safeResolver', 'ADMIN', 'tenant identity from the invocation context only (fails closed without it)', `Enterprise panels built from tenant data. ${MOVE}`),
   // ---- adminOnly today ---------------------------------------------------------------------------------------------------------------------------------
+  row('ft_uiLogRelay_v1', 'ADMIN', 'adminOnly', null, null, 'LMR-01: relays an ENUMERATED UI marker plus length-capped ids to the backend log; administrator-only, strict schema, no client free text is logged.'),
   row('refreshNow', 'ADMIN', 'adminOnly', null, null, 'Triggers a collection (free floor: manual collection).'),
   row('exportTrustSnapshot', 'ADMIN', 'adminOnly', null, null, 'Exports a snapshot (free floor).'),
   row('debugSnapshotState', 'ADMIN', 'adminOnly', null, null, 'Diagnostic read of snapshot state.'),
@@ -61,8 +61,6 @@ export const RESOLVER_CLASSIFICATION: readonly ResolverClassification[] = Object
   row('ft_contractProof_dashEnvelope_v1', 'ADMIN', 'adminOnly', null, null, 'Contract proof of the dashboard envelope.'),
   row('ft_getInstallMarker_v1', 'ADMIN', 'adminOnly', null, null, 'Reads the install marker from storage.'),
   row('ft_getSnapshotAnchor_v1', 'ADMIN', 'adminOnly', null, null, 'Reads the snapshot anchor from storage.'),
-  row('getMonitoringConfig', 'ADMIN', 'adminOnly', null, null, 'Reads monitoring configuration (existing free configuration surface).'),
-  row('saveMonitoringConfig', 'ADMIN', 'adminOnly', null, null, 'Writes monitoring configuration (existing free configuration surface).'),
   row('ft_smokeIdentity_v1', 'ADMIN', 'adminOnly', null, null, 'Backend build identity for UI coherence checks.'),
 ]);
 

@@ -65,11 +65,11 @@ We follow coordinated vulnerability disclosure:
 <!-- BEGIN: GENERATED_FACTS -->
 ### Outbound Egress (Generated)
 
-**Runtime external URL literals in src/:** 6
+**Runtime external URL literals in src/:** 1
 
-**Offline source scan:** Detected 6 external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
+**Offline source scan:** Detected 1 external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
-**Classification:** URL literals found in src/resolvers/phase2_config.ts are input validation patterns (ALLOWED_WEBHOOK_ORIGINS), not actual egress endpoints. Actual external service URLs, if configured, are provided via environment/Forge storage, not hardcoded.
+**Classification:** The shipped source declares no external service URL literal other than the JSON Schema identifier allow-listed in tools/marketplace/runtime_url_allowlist.json (the former webhook validation module was removed in LMR-01). The app makes no outbound request to a customer-configured destination.
 
 **Note:** This scan detects literal strings only. Dynamic URL construction or environment-based configuration is not detected.
 

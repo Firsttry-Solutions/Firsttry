@@ -1,3 +1,4 @@
+import { errorFields } from './shared/safeLog';
 /**
  * Canonicalize: Deterministic Ordering & Serialization (PHASE 2)
  * 
@@ -112,7 +113,7 @@ export function canonicalHash(obj: any): string {
     return crypto.createHash('sha256').update(canonical).digest('hex');
   } catch (e) {
     // R77 SILENT: an empty string is not a hash; never return a value a caller could store or compare as one.
-    console.error('[Canonicalize] Error computing hash:', e);
+    console.error('[Canonicalize] Error computing hash:', errorFields(e));
     throw new Error('CANONICAL_HASH_FAILED');
   }
 }
