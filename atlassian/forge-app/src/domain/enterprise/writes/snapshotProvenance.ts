@@ -58,10 +58,14 @@ const PERSON_KEY = /account.?id|e-?mail|display.?name|user.?name|user.?key|membe
 export interface SnapshotObject { readonly ref: string; readonly descriptorDigest: string; /** refs of recorded objects this one needs (a role actor needs its role, a grant its scheme); every one must be recorded in a COMPLETE dataset */ readonly dependsOn: readonly string[] }
 export interface SnapshotRef { readonly ref: string; readonly descriptorDigest: string }
 export interface SnapshotDataset { readonly datasetId: string; readonly coverage: CoverageState; readonly objectCount: number; readonly objects: readonly SnapshotObject[] }
+/** Sealed reference to the snapshot's chunked payload set (snapshotPayloadChunks.ts): the manifest digest is part of the signed header digest, so the payload set is bound to the signature. */
+export interface SnapshotPayloadManifestRef { readonly digest: string; readonly objectCount: number; readonly chunkCount: number; readonly totalBytes: number }
 export interface SnapshotCollector { readonly kind: typeof SNAPSHOT_COLLECTOR_KIND; readonly runId: string }
 export interface SnapshotBody {
   readonly schema: typeof SNAPSHOT_SCHEMA; readonly snapshotId: string; readonly tenantScope: string; readonly application: typeof SNAPSHOT_APPLICATION; readonly environment: SigningEnvironment; readonly collectedAtUtc: string; readonly collector: SnapshotCollector;
   readonly containsPersonData: boolean; readonly datasets: readonly SnapshotDataset[];
+  /** Optional only for records produced before the chunked payload store; every record the collector writes carries it. A record without it has no stored payload set and is never restorable from the store adapter. */
+  readonly payloadManifest?: SnapshotPayloadManifestRef;
 }
 export interface SnapshotRecord extends SnapshotBody { readonly digest: string; readonly signature?: PurposeSignature }
 
@@ -82,10 +86,10 @@ export const descriptorDigestOf = (tenantScope: string, ref: string, change: unk
 /** Short, stable key part of a ref (the store never puts a ref itself into a storage key). */
 export const refKeyDigestOf = (ref: string): string => sha256Hex(`ft-snapshot-ref:v1\n${ref}`).slice(0, 32);
 
-export interface SealInput { readonly tenantId: string; readonly environment: SigningEnvironment; readonly snapshotId: string; readonly collectedAtUtc: string; readonly runId: string; readonly datasets: readonly SnapshotDataset[] }
+export interface SealInput { readonly tenantId: string; readonly environment: SigningEnvironment; readonly snapshotId: string; readonly collectedAtUtc: string; readonly runId: string; readonly datasets: readonly SnapshotDataset[]; readonly payloadManifest?: SnapshotPayloadManifestRef }
 /** What the collector calls once it has a dataset list. Refuses anything the verifier would refuse for shape or person data; never stores descriptors (they travel as separate payloads). `sign` is an injected signer (the seed never enters this module's callers' data). */
 export function sealSnapshot(i: SealInput, sign?: { readonly seedHex: string; readonly generation: number }): { ok: true; record: SnapshotRecord } | { ok: false; code: string } {
-  const body: SnapshotBody = { schema: SNAPSHOT_SCHEMA, snapshotId: i.snapshotId, tenantScope: scopeDigestOf(i.tenantId), application: SNAPSHOT_APPLICATION, environment: i.environment, collectedAtUtc: i.collectedAtUtc, collector: { kind: SNAPSHOT_COLLECTOR_KIND, runId: i.runId }, containsPersonData: false, datasets: i.datasets };
+  const body: SnapshotBody = { schema: SNAPSHOT_SCHEMA, snapshotId: i.snapshotId, tenantScope: scopeDigestOf(i.tenantId), application: SNAPSHOT_APPLICATION, environment: i.environment, collectedAtUtc: i.collectedAtUtc, collector: { kind: SNAPSHOT_COLLECTOR_KIND, runId: i.runId }, containsPersonData: false, datasets: i.datasets, ...(i.payloadManifest === undefined ? {} : { payloadManifest: i.payloadManifest }) };
   if (!isJsonSafe(body)) return { ok: false, code: 'SNAPSHOT_MALFORMED' };
   if (personDataIn(body)) return { ok: false, code: 'SNAPSHOT_CONTAINS_PERSON_DATA' };
   const digest = snapshotDigestOf(body); const record: SnapshotRecord = { ...body, digest };
@@ -106,12 +110,12 @@ export const snapshotPersonDataIn = personDataIn;
 const refuse = (code: string, detail?: string): ProvenanceRefusal => (detail === undefined ? { ok: false, code } : { ok: false, code, detail });
 
 type Parsed = { ok: true; rec: SnapshotRecord } | ProvenanceRefusal;
-const ONLY = (o: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(o).every((k) => keys.includes(k)) && keys.every((k) => k === 'signature' || k in o);
+const ONLY = (o: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(o).every((k) => keys.includes(k)) && keys.every((k) => k === 'signature' || k === 'payloadManifest' || k in o);
 export function parseRecord(raw: unknown): Parsed {
   const bad = (d: string): Parsed => refuse('SNAPSHOT_MALFORMED', d);
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw) || !isJsonSafe(raw)) return bad('NOT_A_RECORD');
   const o = raw as Record<string, unknown>;
-  if (!ONLY(o, ['schema', 'snapshotId', 'tenantScope', 'application', 'environment', 'collectedAtUtc', 'collector', 'containsPersonData', 'datasets', 'digest', 'signature'])) return bad('FIELDS');
+  if (!ONLY(o, ['schema', 'snapshotId', 'tenantScope', 'application', 'environment', 'collectedAtUtc', 'collector', 'containsPersonData', 'datasets', 'digest', 'signature', 'payloadManifest'])) return bad('FIELDS');
   if (o.schema !== SNAPSHOT_SCHEMA) return bad('SCHEMA');
   if (o.application !== SNAPSHOT_APPLICATION) return bad('APPLICATION');
   if (typeof o.environment !== 'string' || !(SIGNING_ENVIRONMENTS as readonly string[]).includes(o.environment)) return bad('ENVIRONMENT');
@@ -140,6 +144,10 @@ export function parseRecord(raw: unknown): Parsed {
     }
     // A dataset claiming COMPLETE must list exactly the objects it counts: a complete-looking dataset with missing objects is inconsistent, never accepted.
     if (x.coverage === 'COMPLETE' && x.objectCount !== x.objects.length) return bad('COMPLETE_COUNT_MISMATCH');
+  }
+  if (o.payloadManifest !== undefined) {
+    const pm = o.payloadManifest as Record<string, unknown> | null;
+    if (typeof pm !== 'object' || pm === null || Array.isArray(pm) || Object.keys(pm).length !== 4 || typeof pm.digest !== 'string' || !HEX64.test(pm.digest) || !Number.isSafeInteger(pm.objectCount) || (pm.objectCount as number) < 0 || !Number.isSafeInteger(pm.chunkCount) || (pm.chunkCount as number) < 0 || !Number.isSafeInteger(pm.totalBytes) || (pm.totalBytes as number) < 0) return bad('PAYLOAD_MANIFEST');
   }
   if (o.signature !== undefined && (typeof o.signature !== 'object' || o.signature === null || Array.isArray(o.signature))) return bad('SIGNATURE_SHAPE');
   return { ok: true, rec: o as unknown as SnapshotRecord };
@@ -258,6 +266,7 @@ export async function verifyPayloads(store: SnapshotStorePort, tenantId: string,
     let out: PortOutcome<unknown>;
     try { out = await store.getPayload(scope, rec.snapshotId, ob.ref); } catch { return refuse('SNAPSHOT_STORE_UNAVAILABLE'); }
     if (out.status === 'NOT_FOUND') return refuse('SNAPSHOT_PAYLOAD_MISSING', ob.ref);
+    if (out.status === 'ERROR' && typeof out.detail === 'string' && /^SNAPSHOT_[A-Z_]{3,60}$/.test(out.detail)) return refuse(out.detail, ob.ref);   // a typed integrity failure of the payload store (chunk altered, truncated, manifest not the sealed one, ...)
     if (out.status !== 'OK') return refuse('SNAPSHOT_STORE_UNAVAILABLE', out.status);
     const v = out.value as { ref?: unknown; descriptor?: unknown } | null;
     if (v === null || v === undefined) return refuse('SNAPSHOT_PAYLOAD_MISSING', ob.ref);
