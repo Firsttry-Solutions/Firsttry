@@ -44,7 +44,7 @@ function failure(r: any, fallback: string): { state: 'LICENCE' | 'UNAUTHORISED' 
 
 export function mountCampaignDetailPanel(host: HTMLElement, invoke: GovInvoke): { root: HTMLElement; load(): void; open(campaignId: string): void } {
   host.setAttribute('data-ft-campaign-detail-panel', '1');
-  const root = el('section', { id: 'ft-campaign-detail-panel', 'aria-labelledby': 'ft-cd-title', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { id: 'ft-campaign-detail-panel', 'aria-labelledby': 'ft-cd-title', style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-cd-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Campaign progress and record check'));
   root.appendChild(el('p', { style: 'font-size:12px;margin:0 0 4px 0;' }, 'Shows one review campaign: its summary, how many items are in each state, whether the template\'s completion criteria are met, and a re-check that the stored campaign records agree with each other. These are reads of stored records; they are not a certification, an audit opinion or a signature, and a met criterion does not complete the campaign. Reading needs no subscription. Revising a campaign on newer evidence needs an active subscription and, if people are named in it, recording who acted must be enabled; otherwise it is refused and nothing is written. Nothing is read from Jira and nothing in Jira is changed.'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', 'data-ft-cd-status': '1', style: 'margin:4px 0;font-size:12px;' });
@@ -100,7 +100,7 @@ export function mountCampaignDetailPanel(host: HTMLElement, invoke: GovInvoke): 
     const my = ++token;
     detail.replaceChildren(); if (!keepWrite) setW('IDLE', '');
     if (!CAMPAIGN_ID.test(campaignId)) { part(detail as HTMLElement, 'NOT_FOUND', 'that campaign id is not valid. Reload the list.'); return; }
-    const region = el('section', { 'aria-labelledby': 'ft-cd-detail-title', tabindex: '-1', 'data-ft-cd-region': '1', style: 'margin:8px 0;padding:8px;border:1px solid #c1c7d0;border-radius:4px;' });
+    const region = el('section', { 'aria-labelledby': 'ft-cd-detail-title', tabindex: '-1', 'data-ft-cd-region': '1', style: 'margin:8px 0;padding:8px;border:1px solid var(--ft-border-strong);border-radius:4px;' });
     const h = el('h4', { id: 'ft-cd-detail-title', style: 'margin:0 0 4px 0;font-size:14px;' }, `Campaign ${shortId(campaignId)}`);
     const sum = el('div', { 'data-ft-cd-summary': '1', 'aria-live': 'polite' }), prog = el('div', { 'data-ft-cd-progress': '1', 'aria-live': 'polite' }), comp = el('div', { 'data-ft-cd-completion': '1', 'aria-live': 'polite' });
     const verify = el('div', { 'data-ft-cd-verify': '1' }), writes = el('div', { 'data-ft-cd-writes': '1' });
@@ -159,7 +159,7 @@ export function mountCampaignDetailPanel(host: HTMLElement, invoke: GovInvoke): 
 
   // ---- record check (read) -------------------------------------------------------------------------------------------------------------------------
   const renderVerify = (box: HTMLElement, campaignId: string, s: Record<string, any>, alive: () => boolean): void => {
-    box.replaceChildren(); const f = el('fieldset', { style: 'margin:8px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;' }); f.appendChild(el('legend', {}, 'Check the stored records'));
+    box.replaceChildren(); const f = el('fieldset', { style: 'margin:8px 0;border:1px solid var(--ft-border-strong);border-radius:4px;padding:6px 10px;' }); f.appendChild(el('legend', {}, 'Check the stored records'));
     f.appendChild(el('p', { style: 'font-size:12px;margin:2px 0;' }, 'Re-reads every stored version and item of this campaign and compares their links and hashes. It finds records that disagree with each other; it is not a signature and cannot show who changed storage.'));
     const lab = el('label', { for: 'ft-cd-expected', style: FIELD }, 'Expected evidence hash (optional): ');
     const exp = el('input', { id: 'ft-cd-expected', type: 'text', maxlength: '64', autocomplete: 'off', 'aria-describedby': 'ft-cd-expected-help', style: INPUT });
@@ -188,7 +188,7 @@ export function mountCampaignDetailPanel(host: HTMLElement, invoke: GovInvoke): 
 
   // ---- conditional writes --------------------------------------------------------------------------------------------------------------------------
   const renderWrites = (box: HTMLElement, campaignId: string, s: Record<string, any>, alive: () => boolean): void => {
-    box.replaceChildren(); const f = el('fieldset', { style: 'margin:8px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;', 'data-ft-cd-write-box': '1' }); f.appendChild(el('legend', {}, 'Changes (need a subscription)'));
+    box.replaceChildren(); const f = el('fieldset', { style: 'margin:8px 0;border:1px solid var(--ft-border-strong);border-radius:4px;padding:6px 10px;', 'data-ft-cd-write-box': '1' }); f.appendChild(el('legend', {}, 'Changes (need a subscription)'));
     const confirmBox = el('div', { 'data-ft-cd-confirm': '1' });
     const failWrite = (r: any, fallback: string): void => {
       const code = r && typeof r === 'object' ? String(r.code ?? '') : '';

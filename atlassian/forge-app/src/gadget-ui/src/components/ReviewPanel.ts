@@ -19,9 +19,9 @@ const isView = (v: unknown): v is ReviewDisplayView => !!v && typeof v === 'obje
 export function renderReview(v: unknown): HTMLElement | null {
   if (!isView(v)) return null;
   const tid = `ft-rv-${v.id}-title`;
-  const root = el('section', { 'aria-labelledby': tid, 'data-ft-review': v.id, style: 'margin:12px 0;border:2px solid #8993a4;border-left-width:6px;border-radius:6px;padding:12px 14px;', tabindex: '-1' });
+  const root = el('section', { 'aria-labelledby': tid, 'data-ft-review': v.id, class: 'ft-panel-unavailable', tabindex: '-1' });
   root.appendChild(el('h3', { id: tid, style: 'margin:0 0 6px 0;font-size:15px;' }, v.title));
-  if (v.statement) root.appendChild(el('p', { style: 'margin:0 0 8px 0;font-size:12px;color:#42526e;' }, v.statement));
+  if (v.statement) root.appendChild(el('p', { style: 'margin:0 0 8px 0;font-size:12px;color:var(--ft-text-muted);' }, v.statement));
   const legend = renderStateLegend(v.sections.flatMap((s) => s.rows.map((r) => r.state)));
   if (legend) root.appendChild(legend);
   v.sections.forEach((s, i) => {

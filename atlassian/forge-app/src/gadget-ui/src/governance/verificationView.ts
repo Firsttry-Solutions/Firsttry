@@ -31,7 +31,7 @@ export function mountVerification(host: HTMLElement, invoke: GovInvoke): { reloa
   };
 
   const row = (it: Record<string, any>): HTMLElement => {
-    const id = str(it.reviewItemId), li = el('li', { 'data-item': id, 'data-ft-stale': (it.state === 'STALE_EVIDENCE' || it.stale === true) ? '1' : '0', style: 'margin:8px 0;padding:6px;border:1px solid #DFE1E6;border-radius:3px;' });
+    const id = str(it.reviewItemId), li = el('li', { 'data-item': id, 'data-ft-stale': (it.state === 'STALE_EVIDENCE' || it.stale === true) ? '1' : '0', style: 'margin:8px 0;padding:6px;border:1px solid var(--ft-border);border-radius:3px;' });
     const ev = it.evidence && typeof it.evidence === 'object' ? it.evidence : null; const stale = it.state === 'STALE_EVIDENCE' || it.stale === true;
     li.appendChild(el('h5', { style: 'margin:0 0 4px 0;font-size:13px;' }, `${str(it.priority) || 'Unprioritised'} · ${str(it.findingId)} · project ${str(it.projectId)} · item ${shortId(id)}`));
     li.appendChild(el('p', { style: 'margin:0 0 4px 0;font-size:12px;' }, `${ev ? `Prepared evidence: snapshot ${shortId(ev.snapshotId)}, collected ${str(ev.collectedAtUtc)}. ` : ''}${str(it.remainingDecision)}`));

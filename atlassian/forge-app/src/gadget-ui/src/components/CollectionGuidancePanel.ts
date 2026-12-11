@@ -17,7 +17,7 @@ const isView = (g: unknown): g is GuidanceView => !!g && typeof g === 'object' &
 /** Returns null when the value is not a well-formed guidance (nothing is rendered rather than something invented). */
 export function renderCollectionGuidance(g: unknown, h: GuidanceHandlers = {}): HTMLElement | null {
   if (!isView(g)) return null;
-  const root = el('section', { 'aria-labelledby': 'ft-cg-title', 'data-ft-guidance-code': g.code, style: 'margin:12px 0;border:2px solid #8993a4;border-left-width:6px;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { 'aria-labelledby': 'ft-cg-title', 'data-ft-guidance-code': g.code, style: 'margin:12px 0;border:2px solid var(--ft-border-strong);border-left-width:6px;border-radius:6px;padding:12px 14px;' });
   const title = el('h3', { id: 'ft-cg-title', style: 'margin:0 0 6px 0;font-size:15px;' });
   title.appendChild(el('span', { 'aria-hidden': 'true' }, `${SYMBOL[g.code] ?? '?'} `)); title.appendChild(document.createTextNode(g.title));
   const live = el('div', { role: 'status', 'aria-live': 'polite' });
@@ -28,6 +28,6 @@ export function renderCollectionGuidance(g: unknown, h: GuidanceHandlers = {}): 
     const p = el('p', { style: 'margin:0 0 6px 0;' }, 'Next eligible attempt: '); p.appendChild(el('time', { datetime: iso }, iso)); live.appendChild(p);
   }
   root.append(title, live);
-  if (h.onRefresh) { const b = el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;' }, 'Refresh collection status'); b.addEventListener('click', () => h.onRefresh!()); root.appendChild(b); }
+  if (h.onRefresh) { const b = el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;' }, 'Refresh collection status'); b.addEventListener('click', () => h.onRefresh!()); root.appendChild(b); }
   return root;
 }

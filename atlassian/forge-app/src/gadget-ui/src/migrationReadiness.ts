@@ -16,7 +16,7 @@ export const LIMIT_NOTE = `Each file is read here and sent to FirstTry. Both fil
 export const NO_GAPS_WORDS = 'No gaps were found in the datasets that could be compared. This is not a statement that a migration is ready or will succeed: every dataset listed as Unknown was not compared.';
 const HEAD: Readonly<Record<string, string>> = { NOT_ASSESSABLE: 'Not assessable: none of the datasets could be compared.', ATTENTION_NEEDED: 'Check: gaps, conflicts or datasets that could not be compared were found. Open the details below.', NO_GAPS_IN_COMPARED_DATASETS: NO_GAPS_WORDS };
 const LEGEND: ReadonlyArray<[string, string]> = [['✓ Observed', 'Read from the files at the time shown. It does not mean the whole site was read.'], ['! Check', 'Worth a look by a person; an indication, not a confirmed finding.'], ['? Unknown', 'Not established. Unknown is not a pass and not a fail.'], ['– Not available', 'Nothing was read for this item, so nothing can be said about it.']];
-const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 8px 4px 0;';
+const BTN = 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 8px 4px 0;';
 const defaultRead = (f: File): Promise<string> => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('READ_FAILED')); r.readAsText(f); });
 const say = (r: any, fb: string): string => String((r && ((r.message && r.message !== r.code ? r.message : null) || (Array.isArray(r.reasons) && r.reasons.length ? `${r.code}: ${r.reasons[0]}` : r.code))) || fb).slice(0, 300);
 
@@ -24,12 +24,12 @@ export function mountMigrationReadiness(host: HTMLElement, invoke: MrInvoke, dep
   const doc = deps.doc ?? document; const readFile = deps.readFile ?? defaultRead;
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };
   const btn = (text: string, on: () => void): HTMLButtonElement => { const b = el('button', { type: 'button', style: BTN }, text); b.addEventListener('click', on); return b; };
-  const root = el('section', { id: 'ft-migration-readiness-mount', 'aria-labelledby': 'ft-mr-title', 'data-ft-migration': '1', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:8px 12px;' });
+  const root = el('section', { id: 'ft-migration-readiness-mount', 'aria-labelledby': 'ft-mr-title', 'data-ft-migration': '1', style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:8px 12px;' });
   root.appendChild(el('h3', { id: 'ft-mr-title', style: 'margin:0 0 4px 0;font-size:15px;' }, 'Migration readiness (limited, read only)'));
   root.appendChild(el('p', { style: 'margin:0 0 6px 0;font-size:12px;' }, 'Compare two inventory files exported with "Download inventory file" (one from the source site, one from the target site). Nothing in Jira is read or changed here.'));
   root.appendChild(el('p', { 'data-ft-not-covered': '1', style: 'margin:0 0 6px 0;font-size:12px;font-weight:600;' }, NOT_COVERED));
   root.appendChild(el('p', { id: 'ft-mr-limit', style: 'margin:0 0 6px 0;font-size:12px;' }, LIMIT_NOTE));
-  const fs = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;' }); fs.appendChild(el('legend', {}, 'Two inventory files'));
+  const fs = el('fieldset', { style: 'margin:6px 0;border:1px solid var(--ft-border-strong);border-radius:4px;padding:6px 10px;' }); fs.appendChild(el('legend', {}, 'Two inventory files'));
   const mk = (id: string, label: string): HTMLInputElement => { fs.appendChild(el('label', { for: id, style: 'margin-right:4px;' }, label)); const i = el('input', { id, type: 'file', accept: '.json,application/json', 'aria-describedby': 'ft-mr-limit', style: 'margin-right:12px;' }); fs.appendChild(i); return i; };
   const src = mk('ft-mr-source', 'Source site file: '); const tgt = mk('ft-mr-target', 'Target site file: ');
   root.appendChild(fs);
@@ -80,7 +80,7 @@ export function mountMigrationReadiness(host: HTMLElement, invoke: MrInvoke, dep
 
   const bar = el('div'); bar.appendChild(btn('Readiness report', () => { void run('ft_getMigrationReadiness_v1'); })); bar.appendChild(btn('Dry-run plan', () => { void run('ft_getMigrationPlan_v1'); }));
   root.appendChild(bar);
-  const rm = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;' }); rm.appendChild(el('legend', {}, 'Candidate id remap'));
+  const rm = el('fieldset', { style: 'margin:6px 0;border:1px solid var(--ft-border-strong);border-radius:4px;padding:6px 10px;' }); rm.appendChild(el('legend', {}, 'Candidate id remap'));
   rm.appendChild(el('label', { for: 'ft-mr-ds' }, 'Dataset: ')); const ds = el('select', { id: 'ft-mr-ds' });
   for (const [v, t] of [['fields', 'Fields'], ['trashedFields', 'Trashed fields'], ['groupCatalogue', 'Groups'], ['issueTypes', 'Issue types'], ['schemes', 'Permission schemes'], ['workflows', 'Workflows (if present)'], ['workflowSchemes', 'Workflow schemes (if present)'], ['issueTypeSchemes', 'Issue type schemes (if present)'], ['screens', 'Screens (if present)'], ['screenSchemes', 'Screen schemes (if present)'], ['notificationSchemes', 'Notification schemes (if present)'], ['fieldContexts', 'Field contexts (if present)']]) ds.appendChild(el('option', { value: v }, t));
   rm.appendChild(ds); rm.appendChild(el('label', { for: 'ft-mr-ids', style: 'margin:0 4px 0 12px;' }, 'Source ids to look up (optional, comma separated, up to 100): ')); const ids = el('input', { id: 'ft-mr-ids', type: 'text', maxlength: '4000', style: 'width:20em;' }); rm.appendChild(ids);

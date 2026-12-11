@@ -281,7 +281,8 @@ declare const __FT_BUILD_TIME__: string | undefined;
 })();
 
 // Import invoke from @forge/bridge (now bundled, not injected as global)
-import { invoke } from '@forge/bridge';
+import { invoke, view as forgeView } from '@forge/bridge';
+import { initTheme } from './brand/theme';
 import './styles.css';
 
 // Import build info (injected by Vite)
@@ -2545,7 +2546,7 @@ function initScopeScreenExportProvenance(): void {
     exportBtnWrapper.style.marginTop = '10px';
     const exportBtn = document.createElement('button');
     exportBtn.id = 'scope-screen-export-snapshot-btn';
-    exportBtn.style.cssText = 'padding:6px 14px;font-size:12px;cursor:pointer;border:1px solid #1565c0;border-radius:3px;background:#e3f2fd;color:#1565c0;';
+    exportBtn.style.cssText = 'padding:6px 14px;font-size:12px;cursor:pointer;border:1px solid var(--ft-info);border-radius:3px;background:var(--ft-info-bg);color:var(--ft-info);';
     exportBtn.textContent = 'Export Trust Snapshot';
     const exportStatus = document.createElement('span');
     exportStatus.id = 'export-status';
@@ -2557,16 +2558,16 @@ function initScopeScreenExportProvenance(): void {
 
     // Export Provenance card (same logic as EnterpriseGovernancePanel.ts)
     const provCard = document.createElement('div');
-    provCard.style.cssText = 'margin-top:16px;border:1px solid #c8e6c9;border-radius:6px;padding:12px;background:#f9fffe;font-family:monospace;';
+    provCard.style.cssText = 'margin-top:16px;border:1px solid var(--ft-success-bg);border-radius:6px;padding:12px;background:var(--ft-success-bg);font-family:monospace;';
     const provHeader = document.createElement('div');
-    provHeader.style.cssText = 'font-weight:bold;font-size:13px;color:#1a237e;margin-bottom:8px;';
+    provHeader.style.cssText = 'font-weight:bold;font-size:13px;color:var(--ft-text);margin-bottom:8px;';
     provHeader.textContent = 'Export Provenance (Offline Verifiable)';
     provCard.appendChild(provHeader);
 
     const renderProvCard = () => {
       while (provCard.children.length > 1) provCard.removeChild(provCard.lastChild!);
-      provCard.style.border = '1px solid #c8e6c9';
-      provCard.style.background = '#f9fffe';
+      provCard.style.border = '1px solid var(--ft-success-bg)';
+      provCard.style.background = 'var(--ft-success-bg)';
       try {
         const builderFn = (window as any).__ft_buildCombinedExportForVerifier;
         if (typeof builderFn !== 'function') throw new Error('BUILDER_NOT_AVAILABLE: Click "Export Trust Snapshot" first.');
@@ -2581,18 +2582,18 @@ function initScopeScreenExportProvenance(): void {
         const jsonText = JSON.stringify({ manifest, payload }, null, 2);
 
         const taLabel = document.createElement('div');
-        taLabel.style.cssText = 'font-size:11px;color:#555;margin-bottom:4px;';
+        taLabel.style.cssText = 'font-size:11px;color:var(--ft-text-muted);margin-bottom:4px;';
         taLabel.textContent = 'Combined export JSON (copy for offline verification):';
         provCard.appendChild(taLabel);
 
         const ta = document.createElement('textarea');
         ta.readOnly = true; ta.rows = 6;
-        ta.style.cssText = 'width:100%;font-family:monospace;font-size:10px;resize:vertical;box-sizing:border-box;border:1px solid #ccc;border-radius:3px;padding:6px;background:#fafafa;';
+        ta.style.cssText = 'width:100%;font-family:monospace;font-size:10px;resize:vertical;box-sizing:border-box;border:1px solid var(--ft-border);border-radius:3px;padding:6px;background:var(--ft-surface-subtle);';
         ta.value = jsonText;
         provCard.appendChild(ta);
 
         const copyBtn = document.createElement('button');
-        copyBtn.style.cssText = 'margin-top:6px;padding:4px 12px;font-size:11px;cursor:pointer;border:1px solid #1565c0;border-radius:3px;background:#e3f2fd;color:#1565c0;';
+        copyBtn.style.cssText = 'margin-top:6px;padding:4px 12px;font-size:11px;cursor:pointer;border:1px solid var(--ft-info);border-radius:3px;background:var(--ft-info-bg);color:var(--ft-info);';
         copyBtn.textContent = 'Copy JSON';
         copyBtn.addEventListener('click', () => {
           navigator.clipboard.writeText(jsonText).then(() => {
@@ -2609,8 +2610,8 @@ function initScopeScreenExportProvenance(): void {
         const mkHashRow = (lbl: string, val: string) => {
           const row = document.createElement('div');
           row.style.cssText = 'display:flex;gap:8px;font-size:11px;margin-top:4px;word-break:break-all;';
-          const l = document.createElement('span'); l.style.cssText = 'font-weight:bold;color:#555;min-width:200px;'; l.textContent = lbl;
-          const v = document.createElement('span'); v.style.color = '#1565c0'; v.textContent = val;
+          const l = document.createElement('span'); l.style.cssText = 'font-weight:bold;color:var(--ft-text-muted);min-width:200px;'; l.textContent = lbl;
+          const v = document.createElement('span'); v.style.color = 'var(--ft-info)'; v.textContent = val;
           row.appendChild(l); row.appendChild(v); return row;
         };
         const hashSec = document.createElement('div'); hashSec.style.marginTop = '10px';
@@ -2621,20 +2622,20 @@ function initScopeScreenExportProvenance(): void {
         provCard.appendChild(hashSec);
 
         const rbHdr = document.createElement('div');
-        rbHdr.style.cssText = 'font-weight:bold;font-size:11px;color:#333;margin-top:10px;margin-bottom:4px;';
+        rbHdr.style.cssText = 'font-weight:bold;font-size:11px;color:var(--ft-text);margin-top:10px;margin-bottom:4px;';
         rbHdr.textContent = 'Offline verification runbook:';
         provCard.appendChild(rbHdr);
         const rb = document.createElement('pre');
-        rb.style.cssText = 'font-size:10px;font-family:monospace;background:#f5f5f5;border:1px solid #e0e0e0;border-radius:3px;padding:8px;white-space:pre-wrap;word-break:break-all;';
+        rb.style.cssText = 'font-size:10px;font-family:monospace;background:var(--ft-surface-subtle);border:1px solid var(--ft-border);border-radius:3px;padding:8px;white-space:pre-wrap;word-break:break-all;';
         rb.textContent = '1. Save the JSON above to export.json\n2. node tools/verify_ecl_state.mjs export.json\n3. Expect: VERIFIER_RESULT=FULL_PASS (exit 0)';
         provCard.appendChild(rb);
         console.log('[FT_PROOF] UI_EXPORT_PROVENANCE_RENDERED=1');
       } catch (err: any) {
         provCard.style.border = '1px solid #ef9a9a';
-        provCard.style.background = '#fff8f8';
+        provCard.style.background = 'var(--ft-danger-bg)';
         const errMsg = err instanceof Error ? err.message : String(err);
         const errDiv = document.createElement('div');
-        errDiv.style.cssText = 'color:#c62828;font-size:11px;font-family:monospace;';
+        errDiv.style.cssText = 'color:var(--ft-danger);font-size:11px;font-family:monospace;';
         errDiv.textContent = `Export provenance not available: ${errMsg}`;
         provCard.appendChild(errDiv);
         console.log(`[FT_PROOF] UI_EXPORT_PROVENANCE_FAIL_CLOSED=1 reason=${errMsg.split(':')[0]}`);
@@ -3290,6 +3291,9 @@ async function proceedWithBoot() {
     // ========================================================================
     // NATIVE RESIZE HANDLER (CSP-safe, no iframe-resizer)
     // ========================================================================
+    // Theme (light/dark): view.theme.enable() when hosted, browser colour scheme otherwise. Never throws; no timers.
+    initTheme({ view: forgeView as any }).catch(() => undefined);
+
     initResizeHandler().catch((err) => {
       console.warn("[UI_BOOT] Failed to initialize resize handler:", err);
       // Non-fatal - gadget continues to work
@@ -3634,7 +3638,7 @@ async function proceedWithBoot() {
                 // The snapshot control (resumable read): pressing it again continues a paused read.
                 const _snBtn = document.createElement('button');
                 _snBtn.type = 'button'; _snBtn.textContent = 'Take field inventory snapshot';
-                _snBtn.setAttribute('style', 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:8px 0;');
+                _snBtn.setAttribute('style', 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:8px 0;');
                 const _snOut = document.createElement('p'); _snOut.setAttribute('role', 'status'); _snOut.setAttribute('aria-live', 'polite');
                 let _snPendingId: string | null = null;   // kept while a read is paused, so pressing the button again CONTINUES it
                 _snBtn.addEventListener('click', () => {
@@ -4028,7 +4032,7 @@ async function proceedWithBoot() {
                   fullResponse: result,
                 });
                 runAccessButton.textContent = `Scan Failed: CONTRACT_BREACH wrong envelopeKind (traceId=${traceIdForBreach})`;
-                runAccessButton.style.backgroundColor = '#f44336';
+                runAccessButton.style.backgroundColor = 'var(--ft-danger)';
                 runAccessButton.disabled = false;
                 return;
               }
@@ -4048,7 +4052,7 @@ async function proceedWithBoot() {
                     traceId: actionResult.traceId,
                   });
                   runAccessButton.textContent = `Scan Failed: ${failMsg} (traceId=${actionResult.traceId})`;
-                  runAccessButton.style.backgroundColor = '#f44336';
+                  runAccessButton.style.backgroundColor = 'var(--ft-danger)';
                   runAccessButton.disabled = false;
                   throw new Error(failMsg);
                 }
@@ -4062,7 +4066,7 @@ async function proceedWithBoot() {
                     traceId: actionResult.traceId,
                   });
                   runAccessButton.textContent = `Scan Failed: ${failMsg}`;
-                  runAccessButton.style.backgroundColor = '#f44336';
+                  runAccessButton.style.backgroundColor = 'var(--ft-danger)';
                   runAccessButton.disabled = false;
                   throw new Error(failMsg);
                 }
@@ -4112,12 +4116,12 @@ async function proceedWithBoot() {
                   const traceId = actionResult.error.traceId || actionResult.traceId || 'unknown';
                   runAccessButton.textContent = `Scan Failed: ${errorMsg} (traceId=${traceId})`;
                 }
-                runAccessButton.style.backgroundColor = '#f44336';
+                runAccessButton.style.backgroundColor = 'var(--ft-danger)';
               }
             } catch (error: any) {
               console.error('[PHASE1_ACCESS_SCAN_ERROR]', error);
               runAccessButton.textContent = 'Error: ' + error.message;
-              runAccessButton.style.backgroundColor = '#f44336';
+              runAccessButton.style.backgroundColor = 'var(--ft-danger)';
             } finally {
               runAccessButton.disabled = false;
             }
@@ -4150,19 +4154,19 @@ async function proceedWithBoot() {
               const fullHash = reviewData.sealHash || "No hash available";
               
               sealStatusDiv.innerHTML = `
-                <div style="color: #0052CC; font-weight: 600;">
+                <div style="color: var(--ft-link); font-weight: 600;">
                   🔒 SEALED by ${role}
                 </div>
-                <div style="color: #666; margin-top: 5px; font-size: 12px;">
+                <div style="color: var(--ft-text-muted); margin-top: 5px; font-size: 12px;">
                   Sealed: ${timestamp}<br/>
                   <div style="margin-top: 8px;">
                     <strong>Seal ID (hash):</strong>
-                    <div style="background: #f5f5f5; padding: 6px 8px; margin-top: 4px; font-family: monospace; font-size: 11px; word-break: break-all; border-radius: 3px; max-height: 60px; overflow-y: auto;">
+                    <div style="background: var(--ft-surface-subtle); padding: 6px 8px; margin-top: 4px; font-family: monospace; font-size: 11px; word-break: break-all; border-radius: 3px; max-height: 60px; overflow-y: auto;">
                       ${fullHash}
                     </div>
                   </div>
                 </div>
-                <div style="color: #f44336; margin-top: 5px; font-weight: 600;">
+                <div style="color: var(--ft-danger); margin-top: 5px; font-weight: 600;">
                   ⛔ IMMUTABLE - No mutations allowed
                 </div>
               `;
@@ -4202,7 +4206,7 @@ async function proceedWithBoot() {
 
               if (!reviewId) {
                 sealStatusDiv.textContent = "❌ Error: No review ID available for sealing.";
-                sealStatusDiv.style.color = "#f44336";
+                sealStatusDiv.style.color = "var(--ft-danger)";
                 sealReviewButton.textContent = originalText;
                 sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
                 return;
@@ -4239,14 +4243,14 @@ async function proceedWithBoot() {
                 console.error('[REVIEW_SEAL_ERROR]', result);
                 
                 sealStatusDiv.textContent = 'Seal unavailable. Review state could not be updated.';
-                sealStatusDiv.style.color = "#f44336";
+                sealStatusDiv.style.color = "var(--ft-danger)";
                 sealReviewButton.textContent = originalText;
                 sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
               }
             } catch (error: any) {
               console.error('[REVIEW_SEAL_EXCEPTION]', error);
               sealStatusDiv.textContent = 'Seal unavailable. Service error during seal operation.';
-              sealStatusDiv.style.color = "#f44336";
+              sealStatusDiv.style.color = "var(--ft-danger)";
               sealReviewButton.textContent = originalText;
               sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
             }

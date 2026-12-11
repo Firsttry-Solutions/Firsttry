@@ -15,7 +15,7 @@
   padding: 20px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
   font-size: 14px;
-  color: #333;
+  color: var(--ft-text);
   display: flex;
   flex-direction: column;
   min-height: 100%;
@@ -34,13 +34,13 @@
 }
 
 .l0-dashboard-title-available {
-  color: #0052cc;
+  color: var(--ft-link);
   margin: 0 0 16px 0;
   font-size: 18px;
 }
 
 .l0-dashboard-details {
-  background: #f1f2f4;
+  background: var(--ft-surface-subtle);
   padding: 12px;
   border-radius: 4px;
 }
@@ -52,8 +52,8 @@
 .l0-dashboard-seed-notice {
   margin: 8px 0 0 0;
   font-size: 12px;
-  color: #974f0c;
-  background: #fff7d6;
+  color: var(--ft-warning);
+  background: var(--ft-warning-bg);
   padding: 8px;
   border-radius: 2px;
 }
@@ -61,17 +61,17 @@
 .l0-dashboard-detail-note {
   margin: 8px 0 0 0;
   font-size: 12px;
-  color: #626f86;
+  color: var(--ft-text-muted);
 }
 
 .l0-dashboard-title-inactive {
-  color: #626f86;
+  color: var(--ft-text-muted);
   margin: 0 0 16px 0;
   font-size: 18px;
 }
 
 .l0-dashboard-message {
-  background: #f1f2f4;
+  background: var(--ft-surface-subtle);
   border-left: 4px solid #626f86;
   padding: 12px;
   border-radius: 4px;
@@ -79,13 +79,13 @@
 
 .l0-dashboard-message-text {
   margin: 0;
-  color: #626f86;
+  color: var(--ft-text-muted);
 }
 
 .l0-dashboard-error-code {
   margin: 8px 0 0 0;
   font-size: 12px;
-  color: #626f86;
+  color: var(--ft-text-muted);
 }
 
 .l0-dashboard-title-error {
@@ -106,11 +106,11 @@
   margin-top: 20px;
   padding-top: 12px;
   font-size: 12px;
-  color: #626f86;
+  color: var(--ft-text-muted);
 }
 
 .l0-dashboard-support-link {
-  color: #0052cc;
+  color: var(--ft-link);
   text-decoration: none;
   font-weight: 600;
 }
@@ -121,7 +121,7 @@
 
 .l0-dashboard-metadata-section {
   margin-top: 20px;
-  border-top: 1px solid #ccc;
+  border-top: 1px solid var(--ft-border);
   padding-top: 12px;
 }
 
@@ -129,7 +129,7 @@
   font-size: 14px;
   font-weight: bold;
   margin: 0 0 12px 0;
-  color: #333;
+  color: var(--ft-text);
 }
 
 .l0-dashboard-metadata-block {
@@ -142,12 +142,12 @@
 }
 
 .l0-dashboard-metadata-block-title {
-  color: #333;
+  color: var(--ft-text);
 }
 
 .l0-dashboard-metadata-block-value {
   margin-top: 4px;
-  color: #626f86;
+  color: var(--ft-text-muted);
 }
 
 .l0-dashboard-metadata-block-note {
@@ -172,7 +172,7 @@
 
 .l0-dashboard-disclaimer-item {
   margin: 4px 0;
-  color: #333;
+  color: var(--ft-text);
 }
 
 /* ============================================================================
@@ -188,7 +188,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: var(--ft-surface);
   z-index: 999999;
   font-family: system-ui, -apple-system, sans-serif;
   overflow: auto;
@@ -207,7 +207,7 @@
 }
 
 .fatal-bridge-explanation {
-  color: #666;
+  color: var(--ft-text-muted);
   margin: 0 0 16px 0;
   font-size: 16px;
 }
@@ -215,18 +215,18 @@
 .fatal-bridge-diagnostics-label {
   display: block;
   margin-top: 20px;
-  color: #333;
+  color: var(--ft-text);
   font-size: 14px;
 }
 
 .fatal-bridge-diagnostics-block {
-  background: #f5f5f5;
+  background: var(--ft-surface-subtle);
   padding: 12px;
   border-radius: 4px;
   margin: 8px 0;
   text-align: left;
   font-size: 12px;
-  color: #333;
+  color: var(--ft-text);
   overflow-x: auto;
   border: 1px solid #ddd;
 }
@@ -265,7 +265,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: var(--ft-surface);
   z-index: 999999;
   font-family: system-ui, -apple-system, sans-serif;
 }
@@ -283,7 +283,7 @@
 }
 
 .ft-bridge-timeout-message {
-  color: #666;
+  color: var(--ft-text-muted);
   font-size: 16px;
 }
 
@@ -293,7 +293,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: #fff;
+  background: var(--ft-surface);
   z-index: 9999;
 }
 
@@ -312,7 +312,7 @@
 
 .ft-error-panel-text {
   margin: 0;
-  color: #333;
+  color: var(--ft-text);
   font-family: monospace;
   font-size: 12px;
   white-space: pre-wrap;
@@ -378,7 +378,7 @@
 }
 
 .ft-serve-mismatch-banner.mismatch {
-  background-color: #ffeceb;
+  background-color: var(--ft-danger-bg);
   border-bottom: 3px solid #cc0000;
   color: #660000;
 }
@@ -395,7 +395,7 @@
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-word;
-  color: #333;
+  color: var(--ft-text);
 }
 
 .error-boundary-title {
@@ -478,7 +478,7 @@
 .l0-variant-controls {
   margin: 12px 0;
   padding: 8px 12px;
-  background: #f1f2f4;
+  background: var(--ft-surface-subtle);
   border-radius: 4px;
 }
 
@@ -534,7 +534,7 @@
 
 .l0-provenance-label {
   font-weight: 600;
-  color: #0052cc;
+  color: var(--ft-link);
   white-space: nowrap;
 }
 
@@ -543,7 +543,7 @@
   padding: 2px 6px;
   border-radius: 2px;
   font-family: 'Courier New', monospace;
-  color: #333;
+  color: var(--ft-text);
   word-break: break-all;
   flex: 1;
   min-width: 60px;

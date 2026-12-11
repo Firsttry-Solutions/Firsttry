@@ -19,7 +19,7 @@ const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v)
 
 export function mountConfigComparisonPanel(host: HTMLElement, invoke: GovInvoke): { run(): void } {
   host.setAttribute('data-ft-config-comparison-panel', '1');
-  const root = el('section', { 'aria-labelledby': 'ft-cfgcmp-title', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { 'aria-labelledby': 'ft-cfgcmp-title', style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-cfgcmp-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Configuration comparison and health'));
   root.appendChild(el('p', { style: 'font-size:12px;margin:0 0 4px 0;' }, 'Read-only. Compares the previous and the current stored capture of the configuration datasets (workflows, schemes, screens, contexts) of this installation, and applies fixed health rules to what was read. Nothing is read from Jira now and nothing is changed. A dataset that was not read in full is shown as not comparable or unknown, never as unchanged, unused or healthy.'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', 'data-ft-cfgcmp-status': '1', style: 'margin:4px 0;font-size:12px;' });
@@ -28,7 +28,7 @@ export function mountConfigComparisonPanel(host: HTMLElement, invoke: GovInvoke)
   const setState = (state: CmpState, text: string, retry?: () => void): void => {
     const p = el('p', { 'data-ft-state': state, role: state === 'LOADING' ? 'status' : 'alert', style: 'font-size:12px;margin:6px 0;' }, `${LEAD[state]}${text}`);
     out.setAttribute('data-ft-state', state); out.removeAttribute('data-ft-flags'); out.replaceChildren(p);
-    if (retry && state === 'ERROR') { const b = el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;' }, 'Try again'); b.addEventListener('click', () => { setState('LOADING', 'Reading the stored captures...'); retry(); }); out.appendChild(b); }
+    if (retry && state === 'ERROR') { const b = el('button', { type: 'button', style: 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;' }, 'Try again'); b.addEventListener('click', () => { setState('LOADING', 'Reading the stored captures...'); retry(); }); out.appendChild(b); }
   };
 
   const run = (): void => {

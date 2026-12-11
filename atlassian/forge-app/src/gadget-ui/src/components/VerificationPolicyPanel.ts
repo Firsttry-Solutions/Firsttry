@@ -18,7 +18,7 @@ export function renderVerificationPolicy(data: unknown, h: PolicyHandlers): { ro
   const d = data && typeof data === 'object' ? data as Record<string, any> : null;
   const eff = d && d.effective && typeof d.effective === 'object' ? d.effective as Record<string, any> : null;
   if (!d || !eff || !eff.params || typeof eff.source !== 'string' || !(eff.source in SOURCE) || !d.strictestFallback || !Array.isArray(d.classification)) return null;
-  const root = el('section', { 'aria-labelledby': 'ft-vp-title', 'data-ft-verification-policy': String(eff.source), style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { 'aria-labelledby': 'ft-vp-title', 'data-ft-verification-policy': String(eff.source), style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-vp-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Verification policy'));
   root.appendChild(el('p', { style: 'font-size:13px;margin:2px 0;' }, str(d.summary)));
   root.appendChild(el('p', { 'data-ft-vp-source': String(eff.source), style: 'font-size:12px;margin:2px 0;font-weight:600;' }, `Source: ${SOURCE[eff.source]}${Number.isInteger(eff.version) ? `, version ${eff.version}` : ''}.${eff.fallbackReason ? ` Reason: ${str(eff.fallbackReason, 200)}.` : ''}`));
@@ -43,7 +43,7 @@ export function renderVerificationPolicy(data: unknown, h: PolicyHandlers): { ro
   form.appendChild(ids);
   form.appendChild(el('p', { style: 'font-size:12px;margin:6px 0;' }, 'Saving needs a Jira administrator, an active licence and a person who may be recorded as accountable. Reading is always free. The floors above apply whatever is saved.'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', 'data-ft-vp-status': '1', style: 'font-size:12px;margin:4px 0;' });
-  const save = el('button', { type: 'submit', style: 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;' }, 'Save policy');
+  const save = el('button', { type: 'submit', style: 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;' }, 'Save policy');
   form.appendChild(save);
   form.addEventListener('submit', () => {
     const pick = (k: 'H' | 'I' | 'M'): string[] => boxes.filter((b) => b.kind === k && b.cb.checked).map((b) => b.value);

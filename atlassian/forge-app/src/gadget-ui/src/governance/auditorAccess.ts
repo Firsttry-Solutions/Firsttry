@@ -20,8 +20,8 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const el = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => {
   const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e;
 };
-const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
-const SECTION = 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;';
+const BTN = 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 6px 4px 0;';
+const SECTION = 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;';
 const say = (r: any, fallback: string): string => str(r && (r.nextStep ? `${str(r.reason)} ${str(r.nextStep)}` : r.reason || (Array.isArray(r.reasons) && r.reasons[0]) || r.message || r.code) || fallback, 400) || fallback;
 const rid = (p: string): string => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 

@@ -47,7 +47,7 @@ describe('migration readiness panel', () => {
     const inv2 = vi.fn(async () => ({ ok: true, data: { status: 'NO_GAPS_IN_COMPARED_DATASETS', display: display() } })); const r2 = mount(inv2);
     setFiles(r2.querySelector('#ft-mr-source')!, file('a.json', 5)); setFiles(r2.querySelector('#ft-mr-target')!, file('b.json', 5)); click(r2, 'Readiness report'); await tick(); await tick(); await tick();
     expect(r2.querySelector('[data-ft-headline]')!.textContent).toBe(NO_GAPS_WORDS); expect(NO_GAPS_WORDS).toMatch(/not a statement that a migration is ready/); expect(r2.querySelector('[data-ft-legend]')).not.toBeNull();
-    expect(r2.querySelector('[data-ft-review] ul li')!.textContent).toMatch(/Unknown/);
+    expect(r2.querySelector('[data-ft-review] ul li')!.textContent).toMatch(/Unverified/);
   });
   it('plan and remap send exactly the parsed files and validated lookup; invalid lookup is refused locally; download is the server result; text is never HTML', async () => {
     const dl = vi.fn(); const inv = vi.fn(async (k: string) => ({ ok: true, data: { status: 'OK', display: display('<img src=x onerror=alert(1)>') } })); const root = mount(inv, { download: dl });

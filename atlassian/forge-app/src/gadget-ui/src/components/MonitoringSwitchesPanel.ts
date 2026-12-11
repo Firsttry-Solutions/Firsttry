@@ -31,10 +31,10 @@ const isData = (d: unknown): d is MonitoringData => !!d && typeof d === 'object'
 /** Returns null when the value is not well formed (nothing is rendered rather than something invented). */
 export function renderMonitoringSwitches(data: unknown, h: MonitoringHandlers): { root: HTMLElement; status: HTMLElement } | null {
   if (!isData(data)) return null;
-  const root = el('section', { 'aria-labelledby': 'ft-mon-title', 'data-ft-monitoring': '1', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { 'aria-labelledby': 'ft-mon-title', 'data-ft-monitoring': '1', style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-mon-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Scheduled monitoring'));
   if (isHealth(data.health)) {
-    const hh = data.health; const box = el('div', { 'data-ft-mon-health': hh.state, role: 'group', 'aria-label': 'Monitoring health', style: 'margin:6px 0 10px 0;padding:8px 10px;border-left:4px solid #8993a4;' });
+    const hh = data.health; const box = el('div', { 'data-ft-mon-health': hh.state, role: 'group', 'aria-label': 'Monitoring health', style: 'margin:6px 0 10px 0;padding:8px 10px;border-left:4px solid var(--ft-border-strong);' });
     box.appendChild(el('p', { style: 'margin:0;font-size:13px;font-weight:700;' }, `Monitoring status: ${HEALTH_LABEL[hh.state] ?? 'Unknown'}`));
     if (hh.blockageReason) box.appendChild(el('p', { 'data-ft-mon-blockage': '1', style: 'margin:2px 0;font-size:12px;' }, `Why: ${str(hh.blockageReason, 400)}`));
     box.appendChild(el('p', { style: 'margin:2px 0;font-size:12px;' }, `Last successful collection: ${hh.lastSuccessfulCollectionAtUtc ? str(hh.lastSuccessfulCollectionAtUtc, 40) : 'none recorded'}${hh.nextExpectedSlotUtc ? `; next expected: ${str(hh.nextExpectedSlotUtc, 40)}` : ''}`));

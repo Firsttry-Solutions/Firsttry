@@ -12,19 +12,19 @@ type State = 'IDLE' | 'LOADING' | 'READY' | 'NOT_AVAILABLE' | 'UNAUTHORISED_OR_R
 const LEAD: Readonly<Record<State, string>> = { IDLE: '', LOADING: 'Loading: ', READY: '', NOT_AVAILABLE: 'Not available: ', UNAUTHORISED_OR_REFUSED: 'Not available to you: ', ERROR: 'Error: ' };
 const KEY_RE = /^[A-Za-z][A-Za-z0-9_]{1,9}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const BTN = 'padding:6px 12px;border:1px solid #0052CC;background:#fff;color:#0052CC;border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 8px 4px 0;';
+const BTN = 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:4px 8px 4px 0;';
 const say = (r: any, fallback: string): string => String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.message && r.message !== r.code ? r.message : (r.reasons && r.reasons[0]) || r.code))) || fallback).slice(0, 400);
 
 export function mountAccessIntelligence(host: HTMLElement, invoke: AiInvoke, deps: AiDeps = {}): { root: HTMLElement } {
   const doc = deps.doc ?? document;
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };
-  const field = (legend: string): HTMLFieldSetElement => { const f = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;' }); f.appendChild(el('legend', {}, legend)); return f; };
+  const field = (legend: string): HTMLFieldSetElement => { const f = el('fieldset', { style: 'margin:6px 0;border:1px solid var(--ft-border-strong);border-radius:4px;padding:6px 10px;' }); f.appendChild(el('legend', {}, legend)); return f; };
   const labelled = (id: string, label: string, attrs: Record<string, string> = {}): [HTMLLabelElement, HTMLInputElement] => [el('label', { for: id, style: 'margin-right:4px;' }, label), el('input', { id, type: 'text', autocomplete: 'off', ...attrs })];
   const btn = (text: string, on: () => void): HTMLButtonElement => { const b = el('button', { type: 'button', style: BTN }, text); b.addEventListener('click', on); return b; };
 
-  const root = el('section', { id: 'ft-access-intel-mount', 'aria-labelledby': 'ft-ai-title', 'data-ft-access-intel': '1', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:8px 12px;' });
+  const root = el('section', { id: 'ft-access-intel-mount', 'aria-labelledby': 'ft-ai-title', 'data-ft-access-intel': '1', style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:8px 12px;' });
   root.appendChild(el('h3', { id: 'ft-ai-title', style: 'margin:0 0 4px 0;font-size:15px;' }, 'Access intelligence'));
-  root.appendChild(el('p', { style: 'margin:0 0 6px 0;font-size:12px;color:#42526e;' }, 'Read from the collections FirstTry has already stored. Nothing is collected or changed here. Group membership, issue-level security and app permissions are not read, and who changed a setting is unknown.'));
+  root.appendChild(el('p', { style: 'margin:0 0 6px 0;font-size:12px;color:var(--ft-text-muted);' }, 'Read from the collections FirstTry has already stored. Nothing is collected or changed here. Group membership, issue-level security and app permissions are not read, and who changed a setting is unknown.'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', style: 'margin:4px 0;font-size:12px;', 'data-ft-ai-status': '1' });
   const out = el('div', { 'data-ft-state': 'IDLE', 'aria-live': 'polite' });
   const more = el('div');

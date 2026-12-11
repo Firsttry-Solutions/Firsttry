@@ -20,7 +20,7 @@ export interface AttDeps { readonly doc?: Document; readonly download?: (name: s
 
 export function mountAttestationPanel(host: HTMLElement, invoke: GovInvoke, deps: AttDeps = {}): { root: HTMLElement; load(): void } {
   host.setAttribute('data-ft-attestation-panel', '1');
-  const root = el('section', { id: 'ft-attestation-panel', 'aria-labelledby': 'ft-att-title', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;' });
+  const root = el('section', { id: 'ft-attestation-panel', 'aria-labelledby': 'ft-att-title', style: 'margin:12px 0;border:1px solid var(--ft-border-strong);border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-att-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Review attestation ledger'));
   root.appendChild(el('p', { style: 'font-size:12px;margin:0 0 4px 0;' }, 'A record that one person sealed a stored review and a different person attested or rejected it. It is not a certification, an audit opinion or a statement that a review was adequate. The ledger is linked by hashes but it is not signed. Reading the ledger and downloading it need no subscription. Sealing and attesting need an active subscription and recording who acted must be enabled for this installation; otherwise they are refused and nothing is written. Nothing is read from Jira and nothing in Jira is changed.'));
   const status = el('p', { role: 'status', 'aria-live': 'polite', 'data-ft-att-status': '1', style: 'margin:4px 0;font-size:12px;' });
@@ -100,7 +100,7 @@ export function mountAttestationPanel(host: HTMLElement, invoke: GovInvoke, deps
     if (!writable) return;
 
     // seal a run (the person asks for exactly one run; nothing is chosen for them)
-    const sf = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;', 'data-ft-att-seal': '1' });
+    const sf = el('fieldset', { style: 'margin:6px 0;border:1px solid var(--ft-border-strong);border-radius:4px;padding:6px 10px;', 'data-ft-att-seal': '1' });
     sf.appendChild(el('legend', {}, 'Seal a stored review'));
     const rl = el('label', { for: 'ft-att-run' }, 'Run id of the stored collection to seal: ');
     const run = el('input', { id: 'ft-att-run', type: 'text', maxlength: '128', autocomplete: 'off', 'aria-describedby': 'ft-att-run-help' });
@@ -120,7 +120,7 @@ export function mountAttestationPanel(host: HTMLElement, invoke: GovInvoke, deps
 
     // decide an open seal (the server refuses the sealer, a stale binding and a LIMITED attestation)
     const open = seals.filter((s) => s && s.state === 'OPEN' && isInt(s.sealSeq) && s.sealSeq >= 1);
-    const df = el('fieldset', { style: 'margin:6px 0;border:1px solid #c1c7d0;border-radius:4px;padding:6px 10px;', 'data-ft-att-decide': '1' });
+    const df = el('fieldset', { style: 'margin:6px 0;border:1px solid var(--ft-border-strong);border-radius:4px;padding:6px 10px;', 'data-ft-att-decide': '1' });
     df.appendChild(el('legend', {}, 'Attest or reject an open seal'));
     if (open.length === 0) df.appendChild(el('p', { style: 'font-size:12px;margin:2px 0;' }, 'There is no open seal waiting for a decision.'));
     else {
