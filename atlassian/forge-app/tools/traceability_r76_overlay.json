@@ -70,7 +70,8 @@
    "r64Status": "DEFERRED",
    "type": "CONSTRAINT",
    "entries": [
-    "r:ft_getEffectiveAccessReview_v1"
+    "r:ft_getEffectiveAccessReview_v1",
+    "r:ft_getAccessCoverage_v1"
    ]
   },
   "F07": {
@@ -826,6 +827,9 @@
    ],
    "r64Status": "DEFERRED",
    "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getAccessCoverage_v1"
+   ],
    "competitor": [
     "P07",
     "ACCESS_APPS"
@@ -1609,15 +1613,21 @@
     "E01"
    ],
    "entries": [
-    "r:ft_getEffectiveAccessReview_v1"
+    "r:ft_getEffectiveAccessReview_v1",
+    "r:ft_getAccessCoverage_v1"
    ],
    "impl": [
     "src/domain/enterprise/grantAnalysis.ts",
-    "src/infra/enterprise/inventoryService.ts"
+    "src/infra/enterprise/inventoryService.ts",
+    "src/domain/enterprise/access/accessCoverage.ts",
+    "src/gadget-ui/src/governance/accessCoveragePanel.ts"
    ],
    "tests": [
     "tests/runtime/acceptance/11_intelligence.test.ts",
-    "tests/runtime/acceptance/23_user_groups_membership.test.ts"
+    "tests/runtime/acceptance/23_user_groups_membership.test.ts",
+    "tests/domain/enterprise/access/accessCoverage.test.ts",
+    "tests/domain/enterprise/access/accessCoveragePanel.dom.test.ts",
+    "tests/runtime/acceptance/ws_effective_access_coverage_path.test.ts"
    ],
    "competitor": [
     "P07",

@@ -3,6 +3,7 @@
  * here claims more than the stored evidence shows. Pure.
  */
 import type { ReviewDisplay, ReviewRow, ReviewSection, RowState } from '../inventory/display';
+import type { AccessCoverage, LayerState } from './accessCoverage';
 import { INACTIVE_DEFINITION, UTILISATION_UNKNOWNS, reconcile, trendOf, type RunPoint } from './utilisation';
 
 const row = (state: RowState, label: string, detail: string): ReviewRow => ({ state, label, detail });
@@ -69,4 +70,20 @@ export function utilisationDisplay(v: { series: RunPoint[]; unreadableRuns: numb
       { heading: 'Not available with the current scopes', rows: UTILISATION_UNKNOWNS.map((u) => row('UNKNOWN', u.datum, u.reason)) },
       ...(v.unreadableRuns || v.historyTruncated ? [{ heading: 'History', rows: [row('ATTENTION', 'Some collections could not be read', `${v.unreadableRuns} collection(s) skipped (expired or failed verification).`)] }] : []),
     ] };
+}
+
+const LAYER_ROW: Readonly<Record<LayerState, RowState>> = { EVALUATED: 'OBSERVED', PARTIAL: 'PARTIAL', NOT_COLLECTED: 'NOT_AVAILABLE', NOT_PERMITTED: 'NOT_PERMITTED', NOT_READ: 'UNKNOWN', UNREADABLE: 'UNKNOWN' };
+const LAYER_WORD: Readonly<Record<LayerState, string>> = { EVALUATED: 'evaluated', PARTIAL: 'partly read', NOT_COLLECTED: 'not collected', NOT_PERMITTED: 'not permitted', NOT_READ: 'not read', UNREADABLE: 'unreadable' };
+
+/** Coverage of effective access and the completeness of its history (XP07 / F03 / F06 / G17). Server-built; every layer carries its state word and none is ever worded as "no access". */
+export function accessCoverageDisplay(r: AccessCoverage): ReviewDisplay {
+  const id = 'accesscoverage', title = 'Effective-access coverage and history';
+  if (r.status === 'NOT_AVAILABLE') return { id, title, statement: r.statement, sections: [{ heading: 'Status', rows: [row('NOT_AVAILABLE', 'Not available', `Reason: ${r.reason}. Nothing is shown rather than an empty result that could be mistaken for no access.`)] }, { heading: 'Layers', rows: r.layers.map((l) => row(LAYER_ROW[l.state], `${l.label}: ${LAYER_WORD[l.state]}`, l.detail)) }] };
+  const h = r.history;
+  const overall = row(r.overall === 'COMPLETE' ? 'OBSERVED' : 'PARTIAL', `Overall: ${r.overall.toLowerCase()}`, r.overall === 'COMPLETE' ? 'Every layer was evaluated.' : `${r.layers.filter((l) => l.state !== 'EVALUATED').length} of ${r.layers.length} layers were not evaluated completely. Effective access is therefore NOT fully known: read each layer below.`);
+  const newest = r.latest ? [row('OBSERVED', `Newest readable collection ${r.latest.runId.slice(0, 12)}`, `Collected ${r.latest.collectedAtUtc}. Projects evaluated ${r.latest.projectsEvaluated}; not evaluated ${r.latest.projectsNotEvaluated}.`)] : [row('UNKNOWN', 'No readable collection', 'The stored collections that hold the permission datasets could not be read.')];
+  const hs: RowState = h.state === 'OBSERVED_SERIES' || h.state === 'SINGLE_OBSERVATION' ? 'OBSERVED' : h.state === 'NONE' ? 'NOT_AVAILABLE' : 'PARTIAL';
+  const hist: ReviewRow[] = [row(hs, `History: ${h.state.replace(/_/g, ' ').toLowerCase()}`, `${h.runsRead} deep collection(s) read${h.oldestUtc ? `, ${h.oldestUtc} to ${h.newestUtc}` : ''}; retention default ${h.retentionDays} days.${h.unreadable ? ` ${h.unreadable} could not be read.` : ''}${h.truncated ? ' Older collections exist or could not be listed.' : ''}${h.nonDeepRuns ? ` ${h.nonDeepRuns} collection(s) without permission datasets are not part of this history.` : ''} ${h.statement}`)];
+  for (const p of h.pairs) hist.push(p.comparability === 'COMPARABLE' ? row('OBSERVED', `Comparable: ${p.fromUtc} to ${p.toUtc}`, 'Both collections read every project\'s grants completely, so a before-and-after comparison is meaningful.') : row('PARTIAL', `Not comparable: ${p.fromUtc} to ${p.toUtc}`, `Reason: ${p.reasons.join(', ').replace(/_/g, ' ').toLowerCase()}. A comparison of these two would not show every change; it is not a statement that nothing changed.`));
+  return { id, title, statement: r.statement, sections: [{ heading: 'Overall', rows: [overall, ...newest] }, { heading: `Layers (${r.layers.length})`, rows: r.layers.map((l) => row(LAYER_ROW[l.state], `${l.label}: ${LAYER_WORD[l.state]}`, l.detail)) }, { heading: 'History', rows: hist }] };
 }

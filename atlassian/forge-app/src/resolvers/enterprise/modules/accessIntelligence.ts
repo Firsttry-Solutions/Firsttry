@@ -5,13 +5,14 @@
  *  ft_getAccessAsOf_v1           ADMIN VIEW_EVIDENCE   {key, date:'YYYY-MM-DD'}                      project access on a UTC day from the nearest retained collections, with coverage, gap and verdict.
  *  ft_compareAccessConfig_v1     ADMIN VIEW_EVIDENCE   {} | {fromRunId,toRunId} [,offset]            access-relevant configuration before/after (existing drift engine), paged, attribution slot per change.
  *  ft_getUtilisationReview_v1    ADMIN VIEW_EVIDENCE   {}                                           account counts (active/inactive/type) over retained collections; last-active, seats and cost UNKNOWN.
- *  ft_exportAccessIntelligence_v1 ADMIN EXPORT_EVIDENCE {view:'ACCESS'|'ASOF'|'COMPARE'|'UTILISATION', ...that view's arguments}              hash-bound text and JSON document of one view (existing evidence only).
+ *  ft_getAccessCoverage_v1       ADMIN VIEW_EVIDENCE   {}                                           which layers of effective access were evaluated / partly read / not collected / not read, and whether retained collections are comparable (XP07/F03/F06/G17).
+ *  ft_exportAccessIntelligence_v1 ADMIN EXPORT_EVIDENCE {view:'ACCESS'|'ASOF'|'COMPARE'|'UTILISATION'|'COVERAGE', ...that view's arguments}              hash-bound text and JSON document of one view (existing evidence only).
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
-import { accessAsOf, compareAccessRuns, effectiveAccess, utilisationReview, COMPARE_PAGE, MAX_COMPARE_ITEMS } from '../../../infra/enterprise/accessIntelService';
+import { accessAsOf, compareAccessRuns, effectiveAccess, utilisationReview, accessCoverage, COMPARE_PAGE, MAX_COMPARE_ITEMS } from '../../../infra/enterprise/accessIntelService';
 import { validateGroupNames, type LensQuery } from '../../../domain/enterprise/access/accessIntelligence';
 import { dayOf } from '../../../domain/enterprise/access/pointInTime';
-import { accessAsOfDisplay, accessChangeDisplay, accessMatrixDisplay, utilisationDisplay } from '../../../domain/enterprise/access/display';
+import { accessAsOfDisplay, accessChangeDisplay, accessMatrixDisplay, accessCoverageDisplay, utilisationDisplay } from '../../../domain/enterprise/access/display';
 import { displayToText } from '../../../domain/enterprise/inventory/display';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
@@ -58,15 +59,16 @@ export function createAccessIntelligenceModule(): EnterpriseResolverModule {
   const viewAsOf = async (c: EnterpriseCall, p: Json) => { const l = parseAsOf(p, c.deps.clock.nowMs()); if ('reasons' in l) return { err: l.reasons }; const r = await accessAsOf(c.deps.kv, l.value.key, l.value.day, c.deps.clock.nowMs()); return { data: { ...r, display: accessAsOfDisplay(r) } }; };
   const viewCompare = async (c: EnterpriseCall, p: Json) => { const l = parseCompare(p); if ('reasons' in l) return { err: l.reasons }; const r = await compareAccessRuns(c.deps.kv, { fromRunId: l.value.from, toRunId: l.value.to }, l.value.offset, at(c)); return { data: { ...r, display: accessChangeDisplay(r) } }; };
   const viewUtil = async (c: EnterpriseCall, p: Json) => { if (Object.keys(p).length > 0) return { err: ['REQUEST_UNKNOWN_FIELD'] }; const r = await utilisationReview(c.deps.kv); return { data: { ...r, display: utilisationDisplay(r) } }; };
+  const viewCoverage = async (c: EnterpriseCall, p: Json) => { if (Object.keys(p).length > 0) return { err: ['REQUEST_UNKNOWN_FIELD'] }; const r = await accessCoverage(c.deps.kv); return { data: { ...r, display: accessCoverageDisplay(r) } }; };
   const wrap = (f: (c: EnterpriseCall, p: Json) => Promise<{ err: string[] } | { data: unknown }>): EnterpriseHandler => async (request, call) => { const r = await f(call, payloadOf(request)); return 'err' in r ? bad(call, 'REQUEST_INVALID', r.err) : ok(call, r.data); };
 
   const exportView: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request); const { view, ...rest } = p;
-    const r = view === 'ACCESS' ? await viewAccess(call, rest, true) : view === 'ASOF' ? await viewAsOf(call, rest) : view === 'COMPARE' ? await viewCompare(call, rest) : view === 'UTILISATION' ? await viewUtil(call, rest) : { err: ['VIEW_INVALID'] };
+    const r = view === 'ACCESS' ? await viewAccess(call, rest, true) : view === 'ASOF' ? await viewAsOf(call, rest) : view === 'COMPARE' ? await viewCompare(call, rest) : view === 'UTILISATION' ? await viewUtil(call, rest) : view === 'COVERAGE' ? await viewCoverage(call, rest) : { err: ['VIEW_INVALID'] };
     if ('err' in r) return bad(call, 'REQUEST_INVALID', r.err);
     const d = r.data as { status?: string; series?: unknown[]; display: ReturnType<typeof accessMatrixDisplay> };
     // Only a view that actually holds stored evidence is exported; a refusal, a missing collection or an unusable pair is not turned into a document.
-    const exportable = view === 'UTILISATION' ? (d.series?.length ?? 0) > 0 : view === 'ASOF' ? d.status === 'OK' : ['EVALUATED', 'PARTIAL', 'COMPARED'].includes(String(d.status));
+    const exportable = view === 'COVERAGE' ? d.status === 'OK' : view === 'UTILISATION' ? (d.series?.length ?? 0) > 0 : view === 'ASOF' ? d.status === 'OK' : ['EVALUATED', 'PARTIAL', 'COMPARED'].includes(String(d.status));
     if (!exportable) return bad(call, 'NOTHING_TO_EXPORT', [String((d as { reason?: string }).reason ?? d.status ?? 'NO_EVIDENCE')]);
     const body = { schema: 'ft.access-intelligence-export@1', view, generatedAtUtc: at(call), request: rest, result: d };
     const contentHash = sha256Hex(canonicalJson(body));
@@ -78,10 +80,10 @@ export function createAccessIntelligenceModule(): EnterpriseResolverModule {
 
   return {
     name: 'access-intelligence',
-    resolvers: { ft_getEffectiveAccess_v1: wrap((c, p) => viewAccess(c, p, false)), ft_getAccessAsOf_v1: wrap(viewAsOf), ft_compareAccessConfig_v1: wrap(viewCompare), ft_getUtilisationReview_v1: wrap(viewUtil), ft_exportAccessIntelligence_v1: exportView },
+    resolvers: { ft_getEffectiveAccess_v1: wrap((c, p) => viewAccess(c, p, false)), ft_getAccessAsOf_v1: wrap(viewAsOf), ft_compareAccessConfig_v1: wrap(viewCompare), ft_getUtilisationReview_v1: wrap(viewUtil), ft_getAccessCoverage_v1: wrap(viewCoverage), ft_exportAccessIntelligence_v1: exportView },
     classification: {
       ft_getEffectiveAccess_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getAccessAsOf_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_compareAccessConfig_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
-      ft_getUtilisationReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_exportAccessIntelligence_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' },
+      ft_getUtilisationReview_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_getAccessCoverage_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_exportAccessIntelligence_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' },
     },
   };
 }
