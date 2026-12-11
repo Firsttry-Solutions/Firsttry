@@ -39,6 +39,10 @@ FAILURES=()
 
 # Load data
 EXTERNAL_URL_COUNT=$(jq -r '.external_url_count' "$FACTS")
+EGRESS_SCANNER=$(jq -r '.egress_scanner // "missing"' "$FACTS")
+# jq's // treats false as absent, so test key presence explicitly.
+MANIFEST_EXTERNAL=$(jq -r 'if has("manifest_declares_external_access") then .manifest_declares_external_access else "missing" end' "$FACTS")
+UNVERIFIED_DEST_COUNT=$(jq -r '.unverified_destination_count // "missing"' "$FACTS")
 SCOPES=$(jq -r '.scopes | join(",")' "$FACTS")
 HAS_WEBTRIGGER=$(jq -r '.has_webtrigger' "$FACTS")
 HAS_SCHEDULED=$(jq -r '.has_scheduled' "$FACTS")
@@ -73,6 +77,19 @@ if [[ "$NO_EGRESS_SEC" != "null" ]] || [[ "$NO_EGRESS_PERM" != "null" ]]; then
     FAIL_COUNT=$((FAIL_COUNT + 1))
     FAILURES+=("FAIL: Docs claim no external egress, but code contains $EXTERNAL_URL_COUNT external URLs")
     echo "    ❌ FAIL: Documentation claims no egress but code has external URLs"
+  elif [[ "$MANIFEST_EXTERNAL" != "false" ]]; then
+    # Primary control: the manifest must declare no external or remote access.
+    FAIL_COUNT=$((FAIL_COUNT + 1))
+    FAILURES+=("FAIL: Docs claim no external egress, but the manifest declares external/remote access or the fact is missing ($MANIFEST_EXTERNAL)")
+    echo "    ❌ FAIL: Documentation claims no egress but manifest external access is not confirmed absent"
+  elif [[ "$EGRESS_SCANNER" != "ok" ]] || ! [[ "$UNVERIFIED_DEST_COUNT" =~ ^[0-9]+$ ]]; then
+    FAIL_COUNT=$((FAIL_COUNT + 1))
+    FAILURES+=("FAIL: Docs claim no external egress, but the complementary egress scanner did not run (status: $EGRESS_SCANNER)")
+    echo "    ❌ FAIL: egress scanner unavailable; the no-egress claim cannot be checked"
+  elif [[ "$UNVERIFIED_DEST_COUNT" -gt 0 ]]; then
+    FAIL_COUNT=$((FAIL_COUNT + 1))
+    FAILURES+=("FAIL: Docs claim no external egress, but $UNVERIFIED_DEST_COUNT network call(s) have an unverified destination and need review (see unverified_destinations in product facts)")
+    echo "    ❌ FAIL: unreviewed non-literal network call destinations"
   else
     PASS_COUNT=$((PASS_COUNT + 1))
     echo "    ✅ PASS: No-egress claim consistent with code"
