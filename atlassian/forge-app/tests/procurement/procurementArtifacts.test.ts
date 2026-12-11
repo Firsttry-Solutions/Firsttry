@@ -12,7 +12,7 @@ import { SBOM_TARGETS, buildSbom, renderSbom } from '../../tools/procurement/gen
 import { LOCKS, INVENTORY_OUT, buildInventory, renderInventory, classifyExpression } from '../../tools/procurement/gen_licences.mjs';
 // @ts-expect-error plain ESM tools
 import { parseLock, runtimeEntries, closureOfRoot, sha256 } from '../../tools/procurement/lock_lib.mjs';
-import { renderSecurityFacts, buildSecurityFacts, SECURITY_FACTS_PATH } from '../support/procurement/securityFacts';
+import { renderSecurityFacts, buildSecurityFacts, SECURITY_FACTS_PATH } from '../support/procurement/securityFacts.mts';
 
 const APP = join(__dirname, '../..'); const read = (p: string) => readFileSync(join(APP, p), 'utf8'); const WRITE = process.env.FT_WRITE_PROCUREMENT === '1';
 const policy = JSON.parse(read('tools/procurement/licence_policy.json'));
