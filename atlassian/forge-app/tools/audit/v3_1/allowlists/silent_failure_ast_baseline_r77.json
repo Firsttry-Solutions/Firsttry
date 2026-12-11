@@ -1,0 +1,1333 @@
+{
+ "schema": "ft.silent-failure-ast-baseline.v1",
+ "status": "RATCHETED_BASELINE",
+ "total": 221,
+ "sites": {
+  "src/access-review/locks.ts::withLock::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] [reviewed AUDIT-ALLOW reason present in source] RETENTION / DELETION CONFIRMATION / LOCK. A failed purge or a failed revoke is logged or ignored: expired records stay stored (purgeExpiredSnapshots returns only the count removed and its caller ignores it), a deletion confirmation is not revoked (the dataset fingerprint check still refuses a stale one) or a lock is not released (it expires by lease).",
+   "reachable": false
+  },
+  "src/admin/admin_page_loader.ts::loadLatestReport::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/admin/admin_page_loader.ts::loadLatestReport::CATCH_DISCARDS_FAILURE#2": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/admin/admin_page_loader.ts::loadLatestReport::CATCH_DISCARDS_FAILURE#3": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/admin/admin_page_loader.ts::loadSchedulerStateSummary::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/admin/admin_page_loader.ts::loadAdminPageState::CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/admin/phase5_admin_page.ts::handleGenerateNowRequest::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/aggregation/daily.ts::<module>::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/aggregation/daily.ts::<module>::CATCH_DISCARDS_FAILURE#2": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/aggregation/weekly.ts::<module>::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/aggregation/weekly.ts::<module>::CATCH_DISCARDS_FAILURE#2": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/auth/oauth_handler.ts::onDemandTokenRefresh::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SECURITY / AUTH. An identity, tenant-key or token failure becomes null / log. Fail-closed (a null tenant key refuses the request) provided every caller checks it; the log line is the only record.",
+   "reachable": false
+  },
+  "src/backfill_selector.ts::parseISODate::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/backfill_selector.ts::select_backfill_dates::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/continuous-drift/detector.ts::runDriftScan::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/continuous-drift/health.ts::getMonitoringHealth::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/continuous-drift/health.ts::updateHealth::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/continuous-drift/scheduled.ts::run::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/continuous-drift/scheduled.ts::run::CATCH_DISCARDS_FAILURE#2": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/core/audit_snapshot/generateTrustSnapshot.ts::generateTrustSnapshot::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P2",
+   "consequence": "EVIDENCE COMPLETENESS. A failed Phase 4 timeline read is swallowed (\"may not be available yet\"): the trust snapshot is generated without the timeline and nothing says it is partial.",
+   "reachable": true
+  },
+  "src/domain/enterprise/auditRetention.ts::parseRetentionStats::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P1",
+   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/campaigns/priorityIndex.ts::verifyShard::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/campaigns/priorityIndex.ts::parseManifest::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/campaigns/service.ts::createCampaignAs::PROMISE_CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/campaigns/service.ts::assignItem::PROMISE_CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/exceptions/ledgerStore.ts::decodeCursor::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/identityErasure.ts::parseErasureState::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/legacyMonitoringInventory.ts::inventoryLegacyMonitoringConfig::CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/remediationDiscovery/service.ts::decodeListCursor::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/remediationHistory/history.ts::parseHead::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/remediationHistory/history.ts::verifyAttributionBound::PROMISE_CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/reporting/dashboardService.ts::safe::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/reporting/exportMultipart.ts::parseIndex::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": false
+  },
+  "src/domain/enterprise/reporting/scopedExtractSigning.ts::parse::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/domain/enterprise/shardedEvidence.ts::parseEnvelope::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/enterprise/installation.ts::getOrCreateInstallationId::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "INSTALLATION ID / AUDIT-VERIFY STATE. A failed store or read of the installation id or of the last audit-verification state is logged and a null / empty state is shown (an installation id that cannot be stored is regenerated, an audit-verify timestamp reads as never verified).",
+   "reachable": true
+  },
+  "src/enterprise/installation.ts::readInstallationId::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "INSTALLATION ID / AUDIT-VERIFY STATE. A failed store or read of the installation id or of the last audit-verification state is logged and a null / empty state is shown (an installation id that cannot be stored is regenerated, an audit-verify timestamp reads as never verified).",
+   "reachable": true
+  },
+  "src/enterprise/lifecyclePanel.ts::buildLifecyclePanelState::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": true
+  },
+  "src/enterprise/scheduled.ts::composeMaintenance::PROMISE_CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": true
+  },
+  "src/enterprise/snapshotFrequency.ts::parseIsoToMinutes::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": true
+  },
+  "src/enterprise/snapshotFrequency.ts::getSnapshotFrequency::CATCH_DISCARDS_FAILURE#1": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": true
+  },
+  "src/enterprise/snapshotFrequency.ts::getSnapshotFrequency::CATCH_DISCARDS_FAILURE#2": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": true
+  },
+  "src/enterprise/storageMetrics.ts::getStorageMetrics::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": true
+  },
+  "src/enterprise/storageMetrics.ts::getStorageMetrics::CATCH_DISCARDS_FAILURE#2": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": true
+  },
+  "src/enterprise/storageMetrics.ts::getStorageMetrics::CATCH_DISCARDS_FAILURE#3": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": true
+  },
+  "src/enterprise/storageMetrics.ts::getStorageMetrics::CATCH_DISCARDS_FAILURE#4": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": true
+  },
+  "src/enterprise/timeline.ts::getTimeline::CATCH_DISCARDS_FAILURE#1": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": true
+  },
+  "src/enterprise/timeline.ts::getTimeline::CATCH_DISCARDS_FAILURE#2": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": true
+  },
+  "src/enterprise/verifyAudit.ts::getVerifyAudit::CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P3",
+   "consequence": "INSTALLATION ID / AUDIT-VERIFY STATE. A failed store or read of the installation id or of the last audit-verification state is logged and a null / empty state is shown (an installation id that cannot be stored is regenerated, an audit-verify timestamp reads as never verified).",
+   "reachable": true
+  },
+  "src/enterprise/verifyAudit.ts::getVerifyAudit::CATCH_DISCARDS_FAILURE#2": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P3",
+   "consequence": "INSTALLATION ID / AUDIT-VERIFY STATE. A failed store or read of the installation id or of the last audit-verification state is logged and a null / empty state is shown (an installation id that cannot be stored is regenerated, an audit-verify timestamp reads as never verified).",
+   "reachable": true
+  },
+  "src/evidence/evidenceVault.ts::safeReadJson::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] [reviewed AUDIT-ALLOW reason present in source] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": false
+  },
+  "src/evidence/evidenceVault.ts::safeReadText::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] [reviewed AUDIT-ALLOW reason present in source] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": false
+  },
+  "src/evidence/evidenceVault.ts::sumDirBytesDeterministic::CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] [reviewed AUDIT-ALLOW reason present in source] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": false
+  },
+  "src/evidence/evidenceVault.ts::sumDirBytesDeterministic::CATCH_DISCARDS_FAILURE#2": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] [reviewed AUDIT-ALLOW reason present in source] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": false
+  },
+  "src/evidence/evidenceVault.ts::listProofBundles::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] [reviewed AUDIT-ALLOW reason present in source] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": false
+  },
+  "src/gadget-resolver.ts::ft_getDashboardState_v1::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "RESOLVER READ. A failed read falls back to an empty / default value shown on the dashboard; the primary data is not changed.",
+   "reachable": true
+  },
+  "src/gadget-resolver.ts::__impl::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "RESOLVER READ. A failed read falls back to an empty / default value shown on the dashboard; the primary data is not changed.",
+   "reachable": true
+  },
+  "src/gadget-resolver.ts::__impl::CATCH_DISCARDS_FAILURE#2": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "RESOLVER READ. A failed read falls back to an empty / default value shown on the dashboard; the primary data is not changed.",
+   "reachable": true
+  },
+  "src/gadget-resolver.ts::__impl::CATCH_DISCARDS_FAILURE#3": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "RESOLVER READ. A failed read falls back to an empty / default value shown on the dashboard; the primary data is not changed.",
+   "reachable": true
+  },
+  "src/gadget-resolver.ts::__impl::CATCH_DISCARDS_FAILURE#4": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "RESOLVER READ. A failed read falls back to an empty / default value shown on the dashboard; the primary data is not changed.",
+   "reachable": true
+  },
+  "src/gadget-resolver.ts::__impl::CATCH_DISCARDS_FAILURE#5": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P3",
+   "consequence": "RESOLVER READ. A failed read falls back to an empty / default value shown on the dashboard; the primary data is not changed.",
+   "reachable": true
+  },
+  "src/gadget-resolver.ts::ft_getRuntimeProof_v1::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P3",
+   "consequence": "RESOLVER READ. A failed read falls back to an empty / default value shown on the dashboard; the primary data is not changed.",
+   "reachable": true
+  },
+  "src/index.ts::<module>::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "SECURITY CONTROL FAILS OPEN. Console-redaction enforcement failure is logged and startup continues although the comment says \"fail closed\" (logs would then be unredacted). src/index.ts is the legacy demo entry and is not reachable from a manifest handler; fix by rethrowing when it is wired in.",
+   "reachable": false
+  },
+  "src/infra/enterprise/accessIntelService.ts::read::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/accessIntelService.ts::accountCountsOf::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/actors.ts::stable::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/actors.ts::prepare::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/attributionMigrationService.ts::migrateOne::PROMISE_CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/attributionStore.ts::get::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/auditCallSite.ts::withMandatoryAudit::PROMISE_CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/auditStore.ts::parsePending::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/auditStore.ts::readEntry::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/auditStore.ts::append::CATCH_DISCARDS_FAILURE#1": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/auditStore.ts::countPending::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/auditStore.ts::clearIntent::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/auditStore.ts::pendingCountOrNull::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/auditStore.ts::headAsOf::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/auditStore.ts::scrubAttribution::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/changesService.ts::readDesc::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/customerVerificationPolicy.ts::changeAttributionSealingOf::CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/customerVerificationPolicy.ts::proposeVerificationPolicy::CATCH_DISCARDS_FAILURE#1": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/customerVerificationPolicy.ts::proposeVerificationPolicy::CATCH_DISCARDS_FAILURE#2": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/decisionLinkMigrationService.ts::peekKey::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/deletionVerification.ts::count::CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/deletionVerification.ts::countSecretsPresent::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/deletionVerification.ts::enumeratePopulation::PROMISE_THEN_REJECTION_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/deletionVerification.ts::countAuthorisedRunKeys::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/deletionVerification.ts::directVerifyKeys::CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/deps.ts::attribution::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/exportSource.ts::load::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/extendedDatasetCollector.ts::body::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/freeTextDiscovery.ts::parse::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/freeTextRedactionService.ts::resumePendingRedactions::PROMISE_CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/identityConsentStore.ts::readConsentSafe::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/identityWiring.ts::identityErasureExtras::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/identityWiring.ts::signer::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/inventoryService.ts::read::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/licenseApiAdapter.ts::safeGet::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] LICENCE / ENTITLEMENT. A cache or coordinator failure becomes a miss or a typed UNAVAILABLE / ERROR answer; the adapter documents fail-closed (reservation, UNKNOWN) and only an OK answer is ever served stale. Wrong entitlement requires the typed answer to be ignored by a caller, which no test shows; the failure CODE is not surfaced.",
+   "reachable": true
+  },
+  "src/infra/enterprise/licenseApiAdapter.ts::safeSet::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] LICENCE / ENTITLEMENT. A cache or coordinator failure becomes a miss or a typed UNAVAILABLE / ERROR answer; the adapter documents fail-closed (reservation, UNKNOWN) and only an OK answer is ever served stale. Wrong entitlement requires the typed answer to be ignored by a caller, which no test shows; the failure CODE is not surfaced.",
+   "reachable": true
+  },
+  "src/infra/enterprise/licenseApiAdapter.ts::hold::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "LICENCE / ENTITLEMENT. A cache or coordinator failure becomes a miss or a typed UNAVAILABLE / ERROR answer; the adapter documents fail-closed (reservation, UNKNOWN) and only an OK answer is ever served stale. Wrong entitlement requires the typed answer to be ignored by a caller, which no test shows; the failure CODE is not surfaced.",
+   "reachable": true
+  },
+  "src/infra/enterprise/packCoverageWiring.ts::migrationPending::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/packCoverageWiring.ts::packHeadsReader::PROMISE_CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/packCoverageWiring.ts::packHeadsReader::PROMISE_CATCH_DISCARDS_FAILURE#2": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/packCoverageWiring.ts::chainSegmentReader::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/packCoverageWiring.ts::createPackCoverageDeps::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/packCoverageWiring.ts::signingMaterial::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/packCoverageWiring.ts::createSigningKeyView::PROMISE_CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/policyUpgradeService.ts::readDecision::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/provisionedSigningSeed.ts::provisionedFingerprint::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/pumpMaintenance.ts::once::PROMISE_CATCH_DISCARDS_FAILURE#1": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P4",
+   "consequence": "DETECTOR LIMIT (accepted false positive): the handler only evicts a cache entry on rejection; the same rejection still propagates to the caller through the returned promise.",
+   "reachable": true
+  },
+  "src/infra/enterprise/remediationActorErasure.ts::safeParse::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/remediationActorErasure.ts::unattributeRecordKey::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/remediationHistoryReader.ts::readLedger::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
+   "reachable": true
+  },
+  "src/infra/enterprise/shardedEvidenceDocument.ts::evidenceDocument::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": true
+  },
+  "src/infra/enterprise/workspaceEventsSource.ts::nextCursor::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] [reviewed AUDIT-ALLOW reason present in source] EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
+   "reachable": false
+  },
+  "src/infra/retention.ts::purgeExpiredSnapshots::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P1",
+   "consequence": "RETENTION / DELETION CONFIRMATION / LOCK. A failed purge or a failed revoke is logged or ignored: expired records stay stored (purgeExpiredSnapshots returns only the count removed and its caller ignores it), a deletion confirmation is not revoked (the dataset fingerprint check still refuses a stale one) or a lock is not released (it expires by lease).",
+   "reachable": true
+  },
+  "src/infra/storageWriteGuard.ts::wrapMethod::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] RETENTION / DELETION CONFIRMATION / LOCK. A failed purge or a failed revoke is logged or ignored: expired records stay stored (purgeExpiredSnapshots returns only the count removed and its caller ignores it), a deletion confirmation is not revoked (the dataset fingerprint check still refuses a stale one) or a lock is not released (it expires by lease).",
+   "reachable": true
+  },
+  "src/ingest.ts::ingestEventHandler::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/ingest.ts::ingestEventHandler::CATCH_DISCARDS_FAILURE#2": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/ingest_timeline.ts::<module>::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/ingest_timeline.ts::<module>::CATCH_DISCARDS_FAILURE#2": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/ingest_timeline.ts::parseISO::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/ingest_timeline.ts::update_ingest_timeline::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/ingest_timeline.ts::get_ingest_timeline::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/jobs/v565/snapshotMasterEnqueueAdapter.ts::enqueueSnapshotMaster::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P2",
+   "consequence": "SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": true
+  },
+  "src/jobs/v565/snapshotScheduleKickoff.ts::run::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/ops/cadence_gate.ts::isCadenceDue::CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/ops/handler_wrapper.ts::wrapHandler::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/ops/heartbeat_recorder.ts::recordHeartbeatCheck::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/ops/heartbeat_recorder.ts::recordSnapshot::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/ops/heartbeat_recorder.ts::recordPlatformPing::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/ops/heartbeat_recorder.ts::getHeartbeat::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/phase4/timeline.ts::detectChanges::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": true
+  },
+  "src/phase4/timeline.ts::updateSchedulerState::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P2",
+   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": true
+  },
+  "src/phase4/timeline.ts::updateMetricsSnapshot::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P2",
+   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": true
+  },
+  "src/phase6/distributed_lock.ts::release::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P2",
+   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": true
+  },
+  "src/phase6/snapshot_storage.ts::storageListByPrefix::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P2",
+   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": true
+  },
+  "src/phase6/snapshot_storage.ts::listRuns::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P2",
+   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": true
+  },
+  "src/phase6/snapshot_storage.ts::listSnapshots::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P2",
+   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": true
+  },
+  "src/phase7/drift_storage.ts::getDriftEventById::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/phase7/pagination_utils.ts::decodeCursor::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/pipelines/daily_pipeline.ts::<module>::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/pipelines/daily_pipeline.ts::dailyPipelineHandler::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/pipelines/daily_pipeline.ts::process_org_daily::CATCH_DISCARDS_FAILURE#1": {
+   "why": "UNREAD_VARIABLE",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/pipelines/daily_pipeline.ts::process_org_daily::CATCH_DISCARDS_FAILURE#2": {
+   "why": "UNREAD_VARIABLE",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/pipelines/weekly_pipeline.ts::<module>::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/pipelines/weekly_pipeline.ts::weeklyPipelineHandler::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/pipelines/weekly_pipeline.ts::process_org_weekly::CATCH_DISCARDS_FAILURE#1": {
+   "why": "UNREAD_VARIABLE",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/pipelines/weekly_pipeline.ts::process_org_weekly::CATCH_DISCARDS_FAILURE#2": {
+   "why": "UNREAD_VARIABLE",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/probes/asapp_shape_probe.ts::<module>::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/probes/asapp_shape_probe.ts::asappShapeProbe::CATCH_DISCARDS_FAILURE#1": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/probes/asapp_shape_probe.ts::asappShapeProbe::CATCH_DISCARDS_FAILURE#2": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
+   "reachable": false
+  },
+  "src/readiness_gate.ts::<module>::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/readiness_gate.ts::get_install_at::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/readiness_gate.ts::get_event_count_for_org::CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/resolvers/enterprise/modules/remediation.ts::discover::PROMISE_CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P3",
+   "consequence": "RESOLVER READ. A failed read falls back to an empty / default value shown on the dashboard; the primary data is not changed.",
+   "reachable": true
+  },
+  "src/resolvers/ft_deleteSnapshots_v1.ts::listOptional::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] DELETION PATH. Diagnostic counters / best-effort listings that sit next to an authoritative re-verification (present keys are re-read, a DIRTY result restarts verification, a non-proven listing downgrades to DELETED_IDENTIFIED). No false DELETED claim was found, but the failure detail is only logged or dead-stored (keyStoreError / signingInfoError are written and never read; the comment on listOptional claims receipt notes that do not exist). Fix next: carry attempt() codes into the receipt / response.",
+   "reachable": true
+  },
+  "src/resolvers/ft_deleteSnapshots_v1.ts::runBatchCore::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] DELETION PATH. Diagnostic counters / best-effort listings that sit next to an authoritative re-verification (present keys are re-read, a DIRTY result restarts verification, a non-proven listing downgrades to DELETED_IDENTIFIED). No false DELETED claim was found, but the failure detail is only logged or dead-stored (keyStoreError / signingInfoError are written and never read; the comment on listOptional claims receipt notes that do not exist). Fix next: carry attempt() codes into the receipt / response.",
+   "reachable": true
+  },
+  "src/resolvers/ft_deleteSnapshots_v1.ts::keyStore::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "DELETION PATH. Diagnostic counters / best-effort listings that sit next to an authoritative re-verification (present keys are re-read, a DIRTY result restarts verification, a non-proven listing downgrades to DELETED_IDENTIFIED). No false DELETED claim was found, but the failure detail is only logged or dead-stored (keyStoreError / signingInfoError are written and never read; the comment on listOptional claims receipt notes that do not exist). Fix next: carry attempt() codes into the receipt / response.",
+   "reachable": true
+  },
+  "src/resolvers/ft_deleteSnapshots_v1.ts::directLite::CATCH_DISCARDS_FAILURE#1": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P1",
+   "consequence": "DELETION PATH. Diagnostic counters / best-effort listings that sit next to an authoritative re-verification (present keys are re-read, a DIRTY result restarts verification, a non-proven listing downgrades to DELETED_IDENTIFIED). No false DELETED claim was found, but the failure detail is only logged or dead-stored (keyStoreError / signingInfoError are written and never read; the comment on listOptional claims receipt notes that do not exist). Fix next: carry attempt() codes into the receipt / response.",
+   "reachable": true
+  },
+  "src/resolvers/ft_deleteSnapshots_v1.ts::pass::CATCH_DISCARDS_FAILURE#1": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P1",
+   "consequence": "DELETION PATH. Diagnostic counters / best-effort listings that sit next to an authoritative re-verification (present keys are re-read, a DIRTY result restarts verification, a non-proven listing downgrades to DELETED_IDENTIFIED). No false DELETED claim was found, but the failure detail is only logged or dead-stored (keyStoreError / signingInfoError are written and never read; the comment on listOptional claims receipt notes that do not exist). Fix next: carry attempt() codes into the receipt / response.",
+   "reachable": true
+  },
+  "src/resolvers/ft_deleteSnapshots_v1.ts::verifyStage::CATCH_DISCARDS_FAILURE#1": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P1",
+   "consequence": "DELETION PATH. Diagnostic counters / best-effort listings that sit next to an authoritative re-verification (present keys are re-read, a DIRTY result restarts verification, a non-proven listing downgrades to DELETED_IDENTIFIED). No false DELETED claim was found, but the failure detail is only logged or dead-stored (keyStoreError / signingInfoError are written and never read; the comment on listOptional claims receipt notes that do not exist). Fix next: carry attempt() codes into the receipt / response.",
+   "reachable": true
+  },
+  "src/resolvers/ft_deleteSnapshots_v1.ts::verifyStage::CATCH_DISCARDS_FAILURE#2": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P1",
+   "consequence": "DELETION PATH. Diagnostic counters / best-effort listings that sit next to an authoritative re-verification (present keys are re-read, a DIRTY result restarts verification, a non-proven listing downgrades to DELETED_IDENTIFIED). No false DELETED claim was found, but the failure detail is only logged or dead-stored (keyStoreError / signingInfoError are written and never read; the comment on listOptional claims receipt notes that do not exist). Fix next: carry attempt() codes into the receipt / response.",
+   "reachable": true
+  },
+  "src/resolvers/ft_deleteSnapshots_v1.ts::handle::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "DELETION PATH. Diagnostic counters / best-effort listings that sit next to an authoritative re-verification (present keys are re-read, a DIRTY result restarts verification, a non-proven listing downgrades to DELETED_IDENTIFIED). No false DELETED claim was found, but the failure detail is only logged or dead-stored (keyStoreError / signingInfoError are written and never read; the comment on listOptional claims receipt notes that do not exist). Fix next: carry attempt() codes into the receipt / response.",
+   "reachable": true
+  },
+  "src/resolvers/ft_runAccessIntelligence_v1.ts::handler::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P2",
+   "consequence": "[reviewed AUDIT-ALLOW reason present in source] RETENTION / DELETION CONFIRMATION / LOCK. A failed purge or a failed revoke is logged or ignored: expired records stay stored (purgeExpiredSnapshots returns only the count removed and its caller ignores it), a deletion confirmation is not revoked (the dataset fingerprint check still refuses a stale one) or a lock is not released (it expires by lease).",
+   "reachable": true
+  },
+  "src/resolvers/getBuildInfo.ts::getBuildInfo_resolver::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "RESOLVER READ. A failed read falls back to an empty / default value shown on the dashboard; the primary data is not changed.",
+   "reachable": true
+  },
+  "src/resolvers/getOperationalState.ts::probeStorage::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P3",
+   "consequence": "RESOLVER READ. A failed read falls back to an empty / default value shown on the dashboard; the primary data is not changed.",
+   "reachable": false
+  },
+  "src/resolvers/getSnapshotVariant.ts::getSnapshotVariant_resolver::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "RESOLVER READ. A failed read falls back to an empty / default value shown on the dashboard; the primary data is not changed.",
+   "reachable": true
+  },
+  "src/retention/cleanup.ts::<module>::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/retention/cleanup.ts::<module>::CATCH_DISCARDS_FAILURE#2": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/run_ledgers.ts::<module>::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/run_ledgers.ts::get_daily_last_success::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/run_ledgers.ts::get_weekly_last_success::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/run_ledgers.ts::add_org_to_index::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/run_ledgers.ts::get_all_orgs::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/scheduled/config_visibility_scheduler.ts::run::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/config_visibility_scheduler.ts::storeSnapshot::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/config_visibility_scheduler.ts::recordRunTime::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/config_visibility_scheduler.ts::recordSuccessTime::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/perf_signals_scheduler.ts::run::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/perf_signals_scheduler.ts::storeSchedulerData::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/phase4_scheduler.ts::getCurrentPhase2Metrics::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/phase5_scheduler.ts::updateSchedulerHeartbeat::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/phase5_scheduler.ts::writeStatusSnapshot::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/phase5_scheduler.ts::updateMetrics::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/phase5_scheduler.ts::decideDueTrigger::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/phase5_scheduler.ts::phase5SchedulerHandler::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/phase5_scheduler.ts::phase5SchedulerHandler::CATCH_DISCARDS_FAILURE#2": {
+   "why": "UNREAD_VARIABLE",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/scheduler_state.ts::readWithMigrate::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/scheduled/scheduler_state.ts::readWithMigrate::CATCH_DISCARDS_FAILURE#2": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/scheduler_state.ts::readWithMigrate::CATCH_DISCARDS_FAILURE#3": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/scheduler_state.ts::readWithMigrateTrigger::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/scheduled/scheduler_state.ts::readWithMigrateTrigger::CATCH_DISCARDS_FAILURE#2": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/scheduler_state.ts::readWithMigrateTrigger::CATCH_DISCARDS_FAILURE#3": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/scheduler_state.ts::loadInstallationTimestamp::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/token_refresh_scheduler.ts::handle::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/scheduled/token_refresh_scheduler.ts::getAllInstallations::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
+   "reachable": false
+  },
+  "src/security/resolveTenantKey.ts::resolveTenantKeyOrNull::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "SECURITY / AUTH. An identity, tenant-key or token failure becomes null / log. Fail-closed (a null tenant key refuses the request) provided every caller checks it; the log line is the only record.",
+   "reachable": true
+  },
+  "src/shared/evidenceMetrics.ts::computeEvidenceAgeDays::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": false
+  },
+  "src/shared/snapshotIntegrity.ts::computeSnapshotIntegrityHash::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  },
+  "src/status/collectSnapshotCore.ts::collectSnapshotCore::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P2",
+   "consequence": "COLLECTION STATUS. The previous last-error record is not cleared after a successful collection (an old failure with its own timestamp stays visible), a failed error-persist leaves no last-error record, a run-ledger read failure reads as 0 failures (false reassurance on a status tile), a proof-hash fallback is used silently.",
+   "reachable": true
+  },
+  "src/status/collectSnapshotCore.ts::collectSnapshotCore::CATCH_DISCARDS_FAILURE#2": {
+   "why": "LOG_ONLY",
+   "priority": "P2",
+   "consequence": "COLLECTION STATUS. The previous last-error record is not cleared after a successful collection (an old failure with its own timestamp stays visible), a failed error-persist leaves no last-error record, a run-ledger read failure reads as 0 failures (false reassurance on a status tile), a proof-hash fallback is used silently.",
+   "reachable": true
+  },
+  "src/status/runCollection.ts::runCollection::CATCH_DISCARDS_FAILURE#1": {
+   "why": "NON_ACCOUNTING_STATEMENTS",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] COLLECTION STATUS. The previous last-error record is not cleared after a successful collection (an old failure with its own timestamp stays visible), a failed error-persist leaves no last-error record, a run-ledger read failure reads as 0 failures (false reassurance on a status tile), a proof-hash fallback is used silently.",
+   "reachable": false
+  },
+  "src/status/runCollection.ts::runCollection::CATCH_DISCARDS_FAILURE#2": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] COLLECTION STATUS. The previous last-error record is not cleared after a successful collection (an old failure with its own timestamp stays visible), a failed error-persist leaves no last-error record, a run-ledger read failure reads as 0 failures (false reassurance on a status tile), a proof-hash fallback is used silently.",
+   "reachable": false
+  },
+  "src/status/runLedger.ts::getFailuresLast7d::CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] COLLECTION STATUS. The previous last-error record is not cleared after a successful collection (an old failure with its own timestamp stays visible), a failed error-persist leaves no last-error record, a run-ledger read failure reads as 0 failures (false reassurance on a status tile), a proof-hash fallback is used silently.",
+   "reachable": false
+  },
+  "src/storage/ringBuffer.ts::getDriftCountLast30Days::CATCH_DISCARDS_FAILURE#1": {
+   "why": "CONSTANT_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/storage/ringBuffer.ts::loadDriftBuffer::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/storage_debug.ts::getStorageProofSnapshot::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/storage_debug.ts::getStorageProofSnapshot::CATCH_DISCARDS_FAILURE#2": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/storage_debug.ts::getStorageProofSnapshot::CATCH_DISCARDS_FAILURE#3": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/storage_index.ts::<module>::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/storage_index.ts::<module>::CATCH_DISCARDS_FAILURE#2": {
+   "why": "EMPTY_HANDLER",
+   "priority": "P4",
+   "consequence": "TEST / ENVIRONMENT FALLBACK. Optional import of the Forge runtime (absent in unit tests) or a standalone diagnostic script; the empty handler is the intended \"module not available\" branch. No customer data path.",
+   "reachable": false
+  },
+  "src/storage_index.ts::index_raw_shard::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/storage_index.ts::get_raw_shards_for_day::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/storage_index.ts::index_daily_aggregate::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/storage_index.ts::get_daily_aggregates_for_day::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/storage_index.ts::index_weekly_aggregate::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/storage_index.ts::get_weekly_aggregates_for_week::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/storage_index.ts::get_index_metadata::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/storage_index.ts::update_index_metadata::CATCH_DISCARDS_FAILURE#1": {
+   "why": "LOG_ONLY",
+   "priority": "P3",
+   "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
+   "reachable": false
+  },
+  "src/trust/proofBundleReader.ts::findLatestProofBundleDir::CATCH_DISCARDS_FAILURE#1": {
+   "why": "EMPTY_RETURN",
+   "priority": "P1",
+   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
+   "reachable": true
+  }
+ }
+}
