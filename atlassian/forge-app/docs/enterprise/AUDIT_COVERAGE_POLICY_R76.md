@@ -80,6 +80,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_opsBulkVerify_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_BULK_VERIFICATION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_recertObserve_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | RECERT_OBSERVATION_RECORDED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_recertDecide_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | RECERT_DECISION_RECORDED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_recertApproveRisk_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | RECERT_RISK_APPROVED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsInboxApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_INBOX_APPROVED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsInboxReject_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_INBOX_REJECTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsInboxCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_INBOX_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |

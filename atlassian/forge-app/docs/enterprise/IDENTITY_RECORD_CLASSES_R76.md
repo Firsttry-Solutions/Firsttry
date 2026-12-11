@@ -31,6 +31,7 @@ DISPLAY_REDACTION (readers hide) < EXPORT_REDACTION (packs omit) < STORAGE_RESTR
 | WRITE_CHANGE_PLAN_ACTORS | `wchg` (WRITE_CHANGE) | `proposer`, `approver`, `plan.proposer` | plan.proposer INSIDE the plan hash | SEALED_REDACTION | R77 OPS-JOURNEY 3: pseudonym -> erased pseudonym; the ORIGINAL plan hash stays (change id, idempotency keys, receipts bind to it) and an `erasure` seal holds the original hash and a hash of the redacted plan; later edits are still detected; the original hash is no longer recomputable (stated) |
 | RECOMMENDATION_LIFECYCLE_ACTORS | `exl:rec:r` (EXCEPTION_LEDGER) | `lifecycle.proposedBy`, `approval.approvedBy`, `history[].actor` | outside the proposal hash | SEALED_REDACTION | replaced in place; proposal hash and recommendation id unchanged |
 | RECERT_DECISION_ACTOR | `exl:rcd` (EXCEPTION_LEDGER) | `decidedBy` | inside the record hash | SEALED_REDACTION | original record hash retained; seal over the redacted record |
+| RECERT_APPROVAL_ACTOR | `exl:rca` (EXCEPTION_LEDGER) | `approvedBy` | outside the approval hash | SEALED_REDACTION | second-person approval of an ACCEPT_RISK decision; replaced in place, the approval hash and its binding to the decision hash are unchanged |
 | ERASURE_JOB_TARGET | `erj` | open-job `targetRef` | plain | BY_CONSTRUCTION | removed when the job closes |
 | SUBJECT_BINDING_KEY | secret store | per-subject binding key | n/a | KEY_DELETE | new (C6.3) |
 | INSTALL_ACTOR_SECRET | secret store | pseudonym HMAC secret | n/a | n/a | destroyed only by delete-all; see privacy analysis |

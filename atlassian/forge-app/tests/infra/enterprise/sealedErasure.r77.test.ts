@@ -72,11 +72,18 @@ describe('person erasure of sealed-redaction families', () => {
   it('the bounded stepper (the administrator path) reaches the sealed prefixes and ends DONE; an unreadable value in a sealed family makes the scan NOT complete (never clean)', async () => {
     const { w } = await seeded(); let c = ERASURE_START; let guard = 0; const seen = new Set<string>();
     while (c.phase !== 'DONE' && guard++ < 200) { const r = await eraseActorStep({ store, kv: w.kv as never, links, nowMs: w.clock.t }, { actorRef: refOf(2) }, c, { maxPages: 1 }); c = r.cursor; seen.add(`${c.phase}`); }
-    expect(c.phase).toBe('DONE'); expect(dump(w)).not.toContain(refOf(2)); expect(SEALED_PREFIXES.length).toBe(3);
+    expect(c.phase).toBe('DONE'); expect(dump(w)).not.toContain(refOf(2)); expect(SEALED_PREFIXES.length).toBe(4);
     w.kv.data.set([...w.kv.data.keys()].find((k) => k.includes(':rcd:'))!, 'not json {'); const s = await scan(w); expect(s.complete).toBe(false); expect(s.unreadableCells).toBeGreaterThan(0);
   });
   it('an approved plan whose approver is erased cannot be executed by anyone (fails closed) and a different proposer-less approver is still separated from the proposer', async () => {
     const { w, p1 } = await seeded(); await erase(w, refOf(2));
     const ex = await w.invoke('ft_opsJourneyExecute_v1', { changeId: p1.data.view.changeId, recId: p1.data.recommendation.recId, mode: 'DRY_RUN' }, 4); expect(ex.ok, JSON.stringify(ex)).toBe(false);
+  });
+  it('a second-person risk approval survives erasure of its approver AND of its decider: the approval hash and its binding to the decision hash are unchanged, the entitlement stays RISK_ACCEPTED', async () => {
+    const { w } = await seeded(); const K2 = 'acc:AAA:BROWSE_PROJECTS:GROUP_DIRECT:g';
+    expect((await w.invoke('ft_recertDecide_v1', { key: K2, outcome: 'ACCEPT_RISK' }, 5)).ok).toBe(true); const ap = await w.invoke('ft_recertApproveRisk_v1', { key: K2, seq: 3 }, 6); expect(ap.ok, JSON.stringify(ap)).toBe(true);
+    const status = async () => (await w.invoke('ft_recertStatus_v1', {}, 7)).data; expect((await status()).rows.find((r: any) => r.key === K2).state).toBe('RISK_ACCEPTED');
+    await erase(w, refOf(6)); expect(dump(w)).not.toContain(refOf(6)); expect((await status()).rows.find((r: any) => r.key === K2).state).toBe('RISK_ACCEPTED');
+    await erase(w, refOf(5)); expect(dump(w)).not.toContain(refOf(5)); const d = await status(); expect(d.rows.find((r: any) => r.key === K2).state).toBe('RISK_ACCEPTED'); expect(d.invalidRecords).toBe(0);
   });
 });

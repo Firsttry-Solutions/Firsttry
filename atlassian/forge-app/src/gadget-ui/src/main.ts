@@ -376,6 +376,7 @@ import { wireWriteRestore } from './governance/writeRestore';
 import { wireOpsJourney } from './governance/opsJourney';
 import { wireOpsBulk } from './governance/opsBulk';
 import { wireOpsInbox } from './governance/opsInbox';
+import { wireOpsRecert } from './governance/opsRecert';
 import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
 import { mountGovernanceSections } from './governanceSections';
 import { mountAccessIntelligence } from './accessIntelligence';
@@ -3406,6 +3407,7 @@ async function proceedWithBoot() {
         wireIdentityConsent((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 IDENT: customer-controlled identity-persistence consent card
         wireWriteRestore((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 WRITE C2: closed section, requests nothing until opened; off by default, not wired in the shell
         wireOpsInbox((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY 2: recommendation inbox (closed section; free-floor list works in the shipped build)
+        wireOpsRecert((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY 3: access recertification (closed section; observation, decisions, second-person risk approval)
         wireOpsJourney((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY: closed section, requests nothing until opened; off by default, not wired in the shell
         wireOpsBulk((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY 2: bulk clean-up screens (closed section; execution adapter not wired in the shell)
         wireSigningKeys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76H: read-only signing key id / fingerprint / history card (compare with the published list)

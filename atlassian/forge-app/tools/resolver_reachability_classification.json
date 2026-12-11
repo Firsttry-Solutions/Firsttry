@@ -46,21 +46,6 @@
     "file": "src/infra/enterprise/pumpMaintenance.ts",
     "pattern": "executeRetentionSweep"
    }
-  },
-  "ft_recertObserve_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Recertification data source (R77 OPINTEL): the resolver, storage, deletion coverage and tests exist; the gadget recertification screen that would call it is not built in this slice."
-  },
-  "ft_recertStatus_v1": {
-   "category": "CUSTOMER_FACING",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Recertification data source (R77 OPINTEL): the resolver, storage, deletion coverage and tests exist; the gadget recertification screen that would call it is not built in this slice."
-  },
-  "ft_recertDecide_v1": {
-   "category": "PRIVILEGED_ADMIN",
-   "status": "WORKFLOW_PENDING",
-   "justification": "Recertification data source (R77 OPINTEL): the resolver, storage, deletion coverage and tests exist; the gadget recertification screen that would call it is not built in this slice."
   }
  }
 }

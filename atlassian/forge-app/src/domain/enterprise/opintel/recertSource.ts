@@ -8,6 +8,7 @@
  * observation can say an entitlement is ABSENT; an incomplete one can only confirm presence, and everything else is `null` (UNKNOWN) - which the state machine never treats as absent.
  */
 import type { ActorRef } from '../actorRef';
+import { isSameActor } from '../actorRef';
 import { canonicalJson, parseUtcIso, sha256Hex } from '../canonical';
 import { rowsOfProject, type AccessRow, type HolderKind } from '../access/accessIntelligence';
 import type { ProjectAccess } from '../grantAnalysis';
@@ -21,6 +22,7 @@ export const ENTITLEMENT_HOLDER_KINDS: ReadonlySet<HolderKind> = new Set<HolderK
 export const RECERT_REASON_CODES: readonly string[] = Object.freeze(['ACCESS_STILL_NEEDED', 'NO_LONGER_NEEDED', 'ROLE_CHANGE', 'BUSINESS_EXCEPTION', 'NEEDS_MORE_TIME']);
 export const OBSERVATION_SCHEMA = 'ft.recertObservation@1' as const;
 export const DECISION_SCHEMA = 'ft.recertDecision@1' as const;
+export const APPROVAL_SCHEMA = 'ft.recertApproval@1' as const;
 
 export const entitlementKeyOf = (r: AccessRow): string | null => {
   if (!ENTITLEMENT_HOLDER_KINDS.has(r.holderKind)) return null;
@@ -94,14 +96,40 @@ export function redactDecision(rec: Json, ref: string | null): { value: Json; ch
   return { value: { ...redacted, recordHash, erasure: { schema: SEAL_SCHEMA, originalHash: String(recordHash), redactedSha256: redactedHashOf(redacted) } satisfies ErasureSeal }, changed: 1 };
 }
 
+/**
+ * SECOND-PERSON APPROVAL of an ACCEPT_RISK decision. A separate create-only record bound to the decision's record hash: the decision stays immutable. `approvedBy` is OUTSIDE the approval hash (so person
+ * erasure replaces it without a seal); the hash binds key, decision sequence, decision hash and time. Valid only when the approver is a different person than the decider (re-checked on every read).
+ */
+export interface RecertApprovalRecord { readonly schema: typeof APPROVAL_SCHEMA; readonly key: string; readonly decisionSeq: number; readonly decisionHash: string; readonly approvedAtUtc: string; readonly approvedBy: ActorRef; readonly approvalHash: string }
+const approvalHashOf = (o: { key: string; decisionSeq: number; decisionHash: string; approvedAtUtc: string }): string => sha256Hex(canonicalJson({ schema: APPROVAL_SCHEMA, key: o.key, decisionSeq: o.decisionSeq, decisionHash: o.decisionHash, approvedAtUtc: o.approvedAtUtc }));
+export function buildApproval(d: RecertDecisionRecord, approvedBy: ActorRef, approvedAtUtc: string): RecertApprovalRecord | { code: string } {
+  if (d.outcome !== 'ACCEPT_RISK') return { code: 'NOT_A_RISK_ACCEPTANCE' };
+  if (approvedBy.kind !== 'PSEUDONYM') return { code: 'APPROVER_NOT_A_PERSON' };
+  if (isSameActor(approvedBy, d.decidedBy)) return { code: 'SELF_APPROVAL_REFUSED' };
+  if (parseUtcIso(approvedAtUtc) === null) return { code: 'TIME_INVALID' };
+  const base = { key: d.key, decisionSeq: d.seq, decisionHash: d.recordHash, approvedAtUtc }; return { schema: APPROVAL_SCHEMA, ...base, approvedBy, approvalHash: approvalHashOf(base) };
+}
+/** Does this stored approval validly approve THIS decision? Hash-bound to the decision's retained record hash; separation re-checked unless one side was erased (erasure keeps the approval valid). */
+export function approvalHolds(a: unknown, d: RecertDecisionRecord): a is RecertApprovalRecord {
+  const o = a as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || o.schema !== APPROVAL_SCHEMA || o.key !== d.key || o.decisionSeq !== d.seq || o.decisionHash !== d.recordHash || d.outcome !== 'ACCEPT_RISK') return false;
+  if (typeof o.approvedAtUtc !== 'string' || parseUtcIso(o.approvedAtUtc) === null || o.approvalHash !== approvalHashOf({ key: d.key, decisionSeq: d.seq, decisionHash: d.recordHash, approvedAtUtc: o.approvedAtUtc })) return false;
+  const by = o.approvedBy as { kind?: string; ref?: unknown } | null; if (!by || by.kind !== 'PSEUDONYM' || typeof by.ref !== 'string') return false;
+  const erased = by.ref === ERASED_ACTOR_REF || (d.decidedBy.kind === 'PSEUDONYM' && d.decidedBy.ref === ERASED_ACTOR_REF);
+  return erased || !(d.decidedBy.kind === 'PSEUDONYM' && d.decidedBy.ref === by.ref);
+}
+/** Person erasure of an approval: approvedBy is outside the approval hash, so it is replaced in place. */
+export function redactApproval(rec: Json, ref: string | null): { value: Json; changed: number } { const r = redactActor(rec.approvedBy, ref); return r.changed === 0 ? { value: rec, changed: 0 } : { value: { ...rec, approvedBy: r.value }, changed: 1 }; }
+
+export const approvalIdOf = (key: string, seq: number): string => `${digestOfKey(key)}:${String(seq).padStart(6, '0')}`;
 export interface SourceInputs { readonly entitlements: Entitlement[]; readonly events: RecertEvent[]; readonly observations: PresenceObservation[] }
 /** The recertification evaluator's inputs, from stored records. Observations are produced for every DECIDED key (history before a decision is irrelevant). */
-export function recertInputs(decisions: readonly RecertDecisionRecord[], observations: readonly ObservationRecord[]): SourceInputs & { entitlementsComplete: boolean; latestObservationAtUtc: string | null } {
+export function recertInputs(decisions: readonly RecertDecisionRecord[], observations: readonly ObservationRecord[], approvals: ReadonlyMap<string, unknown> = new Map()): SourceInputs & { entitlementsComplete: boolean; latestObservationAtUtc: string | null } {
   const obs = [...observations].sort((a, b) => (a.observedAtUtc < b.observedAtUtc ? -1 : 1)); const latest = obs[obs.length - 1] ?? null;
   // Known entitlements: those of the latest observation, PLUS those of the newest COMPLETE one when the latest is incomplete (an incomplete observation cannot remove an entitlement from the list: its silence is UNKNOWN).
   const lastComplete = [...obs].reverse().find((o) => o.complete) ?? null; const known = [...new Set([...(latest?.keys ?? []), ...(latest && !latest.complete ? lastComplete?.keys ?? [] : [])])].sort();
   const entitlements: Entitlement[] = known.map((key) => ({ key, label: key, change: null }));
-  const events: RecertEvent[] = decisions.map((d) => ({ key: d.key, outcome: d.outcome, decidedAtUtc: d.decidedAtUtc, approved: false }));
+  const events: RecertEvent[] = decisions.map((d) => ({ key: d.key, outcome: d.outcome, decidedAtUtc: d.decidedAtUtc, approved: approvalHolds(approvals.get(approvalIdOf(d.key, d.seq)), d) }));
   const decided = [...new Set(decisions.map((d) => d.key))].sort(); const out: PresenceObservation[] = [];
   for (const key of decided) for (const o of obs) out.push({ key, present: presenceIn(o, key), observedAtUtc: o.observedAtUtc });
   return { entitlements, events, observations: out, entitlementsComplete: latest?.complete === true, latestObservationAtUtc: latest?.observedAtUtc ?? null };

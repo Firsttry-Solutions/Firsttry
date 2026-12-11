@@ -127,7 +127,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_opsBulkPropose_v1: 'NEW_PAID_WORK', ft_opsBulkApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsBulkExecute_v1: 'NEW_PAID_WORK', ft_opsBulkVerify_v1: 'CONTINUE_AUTHORISED_WORK',
   ft_opsInboxList_v1: 'EVIDENCE_ACCESS', ft_opsInboxApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsInboxReject_v1: 'FREE_FLOOR', ft_opsInboxCancel_v1: 'FREE_FLOOR',
   // R77 OPINTEL recertification data source (table OPS_RECERT_LAPSE_CLASS in resolvers/enterprise/modules/opsRecert.ts, pinned equal by a test)
-  ft_recertObserve_v1: 'FREE_FLOOR', ft_recertStatus_v1: 'EVIDENCE_ACCESS', ft_recertDecide_v1: 'NEW_PAID_WORK',
+  ft_recertObserve_v1: 'FREE_FLOOR', ft_recertStatus_v1: 'EVIDENCE_ACCESS', ft_recertDecide_v1: 'NEW_PAID_WORK', ft_recertApproveRisk_v1: 'CONTINUE_AUTHORISED_WORK',
   // remediation
   ft_remDiscover_v1: 'NEW_PAID_WORK',
   ft_remRefresh_v1: 'NEW_PAID_WORK',

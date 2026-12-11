@@ -69,10 +69,34 @@ describe('recertification data source', () => {
     const w2 = journeyWorld(); const c2 = w2.call(1) as any; await collectObservation(w2.kv, '2026-12-01T10:00:00.000Z', sourceOf('run-1', GRANTS())); w2.clock.t = Date.parse('2026-12-02T10:00:00Z'); await opsRecertModule.resolvers.ft_recertDecide_v1({ payload: { key: K_USERS, outcome: 'REVOKE_REQUESTED' } }, c2);
     await collectObservation(w2.kv, '2026-12-01T12:00:00.000Z', sourceOf('run-0', GRANTS('EVALUATED', 0, []))); w2.clock.t = Date.parse('2026-12-03T10:00:00Z'); expect(rowOf(((await opsRecertModule.resolvers.ft_recertStatus_v1({ payload: {} }, c2)) as any).data)).toMatchObject({ state: 'REVOKE_PENDING' });
   });
-  it('ACCEPT_RISK is recorded UNAPPROVED and stays DUE (no second-person approval exists in this slice); a CONFIRM_ACCESS certifies', async () => {
+  it('SECOND-PERSON APPROVAL: ACCEPT_RISK stays DUE until a DIFFERENT administrator approves it; then RISK_ACCEPTED; self-approval, wrong sequence, superseded, repeated and non-risk approvals are refused; a CONFIRM_ACCESS certifies', async () => {
     const w = journeyWorld(); const call = w.call(1) as any; await collectObservation(w.kv, T0, sourceOf('run-1', GRANTS()));
-    await opsRecertModule.resolvers.ft_recertDecide_v1({ payload: { key: K_ADM, outcome: 'ACCEPT_RISK', reasonCode: 'BUSINESS_EXCEPTION' } }, call); await opsRecertModule.resolvers.ft_recertDecide_v1({ payload: { key: K_USERS, outcome: 'CONFIRM_ACCESS' } }, call);
-    const d: any = ((await opsRecertModule.resolvers.ft_recertStatus_v1({ payload: {} }, call)) as any).data; expect(d.rows.find((r: any) => r.key === K_ADM)).toMatchObject({ state: 'DUE', reasons: ['RISK_ACCEPTANCE_NOT_APPROVED'] }); expect(d.rows.find((r: any) => r.key === K_USERS).state).toBe('CERTIFIED'); expect(d.rows.find((r: any) => r.key === K_ANY).state).toBe('NEVER_CERTIFIED');
+    const dec = (p: object) => opsRecertModule.resolvers.ft_recertDecide_v1({ payload: p }, call) as Promise<any>; const appr = (who: number, p: object) => w.invoke('ft_recertApproveRisk_v1', p, who);
+    await dec({ key: K_ADM, outcome: 'ACCEPT_RISK', reasonCode: 'BUSINESS_EXCEPTION' }); await dec({ key: K_USERS, outcome: 'CONFIRM_ACCESS' });
+    const st = async (who = 1) => (await w.invoke('ft_recertStatus_v1', {}, who)).data; const adm = (d: any) => d.rows.find((r: any) => r.key === K_ADM);
+    let d = await st(); expect(adm(d)).toMatchObject({ state: 'DUE', reasons: ['RISK_ACCEPTANCE_NOT_APPROVED'] }); expect(d.rows.find((r: any) => r.key === K_USERS).state).toBe('CERTIFIED'); expect(d.rows.find((r: any) => r.key === K_ANY).state).toBe('NEVER_CERTIFIED');
+    expect(d.decisions.find((x: any) => x.key === K_ADM)).toMatchObject({ approved: false, canApprove: false }); expect((await st(2)).decisions.find((x: any) => x.key === K_ADM).canApprove).toBe(true);
+    expect(await appr(1, { key: K_ADM, seq: 1 })).toMatchObject({ ok: false });                                     // the decider (central separation rule)
+    expect(await appr(2, { key: K_USERS, seq: 1 })).toMatchObject({ ok: false });                                   // not a risk acceptance
+    expect(await appr(2, { key: K_ADM, seq: 7 })).toMatchObject({ ok: false, code: 'DECISION_NOT_FOUND' }); expect(await appr(2, { key: 'acc:nope', seq: 1 })).toMatchObject({ ok: false });
+    expect(await appr(2, { key: K_ADM, seq: 1, extra: 1 })).toMatchObject({ ok: false, code: 'REQUEST_INVALID' }); expect(await appr(2, { key: K_ADM, seq: 'x' })).toMatchObject({ ok: false, code: 'REQUEST_INVALID' });
+    expect((await st()).byState.RISK_ACCEPTED).toBeUndefined();
+    const ok = await appr(2, { key: K_ADM, seq: 1 }); expect(ok.ok, JSON.stringify(ok)).toBe(true); expect(ok.data.statement).toMatch(/Nothing was changed in Jira|nothing was changed in Jira/i);
+    d = await st(); expect(adm(d).state).toBe('RISK_ACCEPTED'); expect(d.decisions.find((x: any) => x.key === K_ADM)).toMatchObject({ approved: true, canApprove: false });
+    expect(await appr(3, { key: K_ADM, seq: 1 })).toMatchObject({ ok: false, code: 'ALREADY_APPROVED' });
+    await dec({ key: K_ADM, outcome: 'ACCEPT_RISK' });                                                               // a NEW decision supersedes: unapproved again, the old approval does not carry over
+    expect(adm(await st()).state).toBe('DUE'); expect(await appr(2, { key: K_ADM, seq: 1 })).toMatchObject({ ok: false, code: 'DECISION_SUPERSEDED' });
+    expect((await appr(2, { key: K_ADM, seq: 2 })).ok).toBe(true); expect(adm(await st()).state).toBe('RISK_ACCEPTED');
+  });
+  it('NEGATIVE: a forged or transplanted approval (wrong decision hash, tampered time, approver equal to the decider) is not an approval and is counted invalid; the entitlement stays DUE', async () => {
+    const w = journeyWorld(); const call = w.call(1) as any; await collectObservation(w.kv, T0, sourceOf('run-1', GRANTS()));
+    await opsRecertModule.resolvers.ft_recertDecide_v1({ payload: { key: K_ADM, outcome: 'ACCEPT_RISK' } }, call); expect((await w.invoke('ft_recertApproveRisk_v1', { key: K_ADM, seq: 1 }, 2)).ok).toBe(true);
+    const k = [...w.kv.data.keys()].find((x) => x.includes(':rca:'))!; const good = JSON.parse(JSON.stringify(w.kv.data.get(k)));
+    const status = async () => (await w.invoke('ft_recertStatus_v1', {}, 1)).data;
+    for (const forged of [{ ...good, decisionHash: 'f'.repeat(64) }, { ...good, approvedAtUtc: '2026-12-09T10:00:00.000Z' }, { ...good, approvedBy: (w.call(1) as any).attribution.storedActor }]) {
+      w.kv.data.set(k, forged); const d = await status(); expect(d.rows.find((r: any) => r.key === K_ADM).state, JSON.stringify(forged).slice(0, 40)).toBe('DUE'); expect(d.invalidRecords).toBeGreaterThan(0);
+    }
+    w.kv.data.set(k, good); expect((await status()).rows.find((r: any) => r.key === K_ADM).state).toBe('RISK_ACCEPTED');
   });
   it('a tampered observation (claims COMPLETE while truncated) is not trusted; keys and classification are registered', async () => {
     const w = journeyWorld(); await collectObservation(w.kv, T0, sourceOf('run-1', GRANTS())); const k = [...w.kv.data.keys()].find((x) => x.includes(':rco:'))!; w.kv.data.set(k, { ...(w.kv.data.get(k) as any), truncated: true }); const l = await loadObservations(w.kv); expect(l.invalid).toBe(1); expect(l.observations).toEqual([]);

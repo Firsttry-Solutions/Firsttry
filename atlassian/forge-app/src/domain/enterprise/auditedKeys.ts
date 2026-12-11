@@ -18,7 +18,7 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   ft_opsJourneyCancel_v1: 'OPS_JOURNEY_CANCEL_REQUESTED', ft_opsJourneyEnable_v1: 'OPS_JOURNEY_SWITCH_ON', ft_opsJourneyDisable_v1: 'OPS_JOURNEY_SWITCH_OFF',
   // R77 OPS-JOURNEY 2: bulk clean-up (each chunk is its own governed plan with its own audit chain) and the recommendation inbox decisions
   ft_opsBulkPropose_v1: 'OPS_BULK_PLAN_REQUESTED', ft_opsBulkApprove_v1: 'OPS_BULK_APPROVAL_REQUESTED', ft_opsBulkExecute_v1: 'OPS_BULK_EXECUTION_REQUESTED', ft_opsBulkVerify_v1: 'OPS_BULK_VERIFICATION_REQUESTED',
-  ft_recertObserve_v1: 'RECERT_OBSERVATION_RECORDED', ft_recertDecide_v1: 'RECERT_DECISION_RECORDED', ft_opsInboxApprove_v1: 'OPS_INBOX_APPROVED', ft_opsInboxReject_v1: 'OPS_INBOX_REJECTED', ft_opsInboxCancel_v1: 'OPS_INBOX_CANCEL_REQUESTED',
+  ft_recertObserve_v1: 'RECERT_OBSERVATION_RECORDED', ft_recertDecide_v1: 'RECERT_DECISION_RECORDED', ft_recertApproveRisk_v1: 'RECERT_RISK_APPROVED', ft_opsInboxApprove_v1: 'OPS_INBOX_APPROVED', ft_opsInboxReject_v1: 'OPS_INBOX_REJECTED', ft_opsInboxCancel_v1: 'OPS_INBOX_CANCEL_REQUESTED',
   // R76 AUDIT3: the remaining privileged mutations and exports of the coverage policy (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md)
   ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',
   ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED', ft_manageSigningKey_v1: 'SIGNING_KEY_CHANGED', ft_evidenceRetention_v1: 'EVIDENCE_RETENTION_CHANGED',

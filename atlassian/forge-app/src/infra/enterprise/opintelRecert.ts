@@ -7,7 +7,7 @@ import type { KvStore } from '../../domain/enterprise/kvPort';
 import { KEY_FAMILIES, ttlFor } from '../../domain/enterprise/storageKeys';
 import type { ActorRef } from '../../domain/enterprise/actorRef';
 import type { ProjectAccess } from '../../domain/enterprise/grantAnalysis';
-import { buildDecision, buildObservation, digestOfKey, isDecisionShape, isObservationShape, type ObservationRecord, type RecertDecisionRecord } from '../../domain/enterprise/opintel/recertSource';
+import { approvalHolds, approvalIdOf, buildApproval, buildDecision, buildObservation, digestOfKey, isDecisionShape, isObservationShape, type ObservationRecord, type RecertApprovalRecord, type RecertDecisionRecord } from '../../domain/enterprise/opintel/recertSource';
 import { isAlreadyExists } from '../kvlock';
 import { latestRun } from './inventoryService';
 
@@ -16,6 +16,7 @@ export const MAX_OBSERVATIONS_READ = 24;
 const P = (s: string): string => `${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}${s}`;
 const decisionKey = (key: string, seq: number): string => P(`rcd:${digestOfKey(key)}:${String(seq).padStart(6, '0')}`);
 const decisionPrefix = (key: string): string => P(`rcd:${digestOfKey(key)}:`);
+const approvalKey = (key: string, seq: number): string => P(`rca:${approvalIdOf(key, seq)}`);
 const observationKey = (runId: string): string => P(`rco:${digestOfKey(runId)}`);
 const listAll = async (kv: KvStore, prefix: string, cap: number): Promise<{ keys: string[]; truncated: boolean }> => {
   const keys: string[] = []; let cursor: string | null = null; let truncated = false;
@@ -75,3 +76,25 @@ export async function loadDecisions(kv: KvStore): Promise<{ decisions: RecertDec
   for (const k of l.keys) { const v = await kv.get(k); if (isDecisionShape(v)) out.push(v); else invalid++; }
   return { decisions: out, invalid, truncated: l.truncated };
 }
+
+export type ApproveOutcome = { readonly status: 'APPROVED'; readonly approval: RecertApprovalRecord } | { readonly status: 'REFUSED'; readonly code: string };
+/** Second-person approval of the LATEST decision of an entitlement when that decision is ACCEPT_RISK. Create-only: a second approval of the same decision is refused. */
+export async function approveRisk(kv: KvStore, i: { key: string; seq: number; approvedBy: ActorRef; approvedAtUtc: string }): Promise<ApproveOutcome> {
+  const keys = (await listAll(kv, decisionPrefix(i.key), 1000)).keys; if (keys.length === 0) return { status: 'REFUSED', code: 'DECISION_NOT_FOUND' };
+  const latest = await kv.get(keys[keys.length - 1]); if (!isDecisionShape(latest) || latest.key !== i.key) return { status: 'REFUSED', code: 'DECISION_UNREADABLE' };
+  if (latest.seq !== i.seq) return { status: 'REFUSED', code: i.seq < latest.seq ? 'DECISION_SUPERSEDED' : 'DECISION_NOT_FOUND' };
+  const a = buildApproval(latest, i.approvedBy, i.approvedAtUtc); if ('code' in a) return { status: 'REFUSED', code: a.code };
+  try { await kv.set(approvalKey(i.key, i.seq), a, { failIfExists: true, ttl: ttlFor('EXCEPTION_LEDGER') }); return { status: 'APPROVED', approval: a }; }
+  catch (e) { if (isAlreadyExists(e)) return { status: 'REFUSED', code: 'ALREADY_APPROVED' }; throw e; }
+}
+/** Stored approvals by id; each is validated against its decision by `recertInputs` (a stored approval that does not hold is simply not an approval). */
+export async function loadApprovals(kv: KvStore, decisions: readonly RecertDecisionRecord[]): Promise<{ approvals: Map<string, unknown>; invalid: number }> {
+  const approvals = new Map<string, unknown>(); let invalid = 0;
+  for (const d of decisions) {
+    if (d.outcome !== 'ACCEPT_RISK') continue;
+    const v = await kv.get(approvalKey(d.key, d.seq)); if (v === undefined || v === null) continue;
+    if (approvalHolds(v, d)) approvals.set(approvalIdOf(d.key, d.seq), v); else invalid++;
+  }
+  return { approvals, invalid };
+}
+export const decisionOf = async (kv: KvStore, key: string): Promise<RecertDecisionRecord | null> => { const ks = (await listAll(kv, decisionPrefix(key), 1000)).keys; if (ks.length === 0) return null; const v = await kv.get(ks[ks.length - 1]); return isDecisionShape(v) ? v : null; };

@@ -46,6 +46,7 @@ export const IDENTITY_RECORD_CLASSES: readonly IdentityRecordClass[] = Object.fr
   c('WRITE_CHANGE_PLAN_ACTORS', 'wchg (WRITE_CHANGE)', 'proposer, approver, plan.proposer (inside the plan hash)', 'PLAIN_CELL', 'PSEUDONYM', 'SEALED_REDACTION'),
   c('RECOMMENDATION_LIFECYCLE_ACTORS', 'exl:rec:r (EXCEPTION_LEDGER)', 'lifecycle.proposedBy, approval.approvedBy, history[].actor (outside the proposal hash)', 'PLAIN_CELL', 'PSEUDONYM', 'SEALED_REDACTION'),
   c('RECERT_DECISION_ACTOR', 'exl:rcd (EXCEPTION_LEDGER)', 'decidedBy (inside the record hash)', 'PLAIN_CELL', 'PSEUDONYM', 'SEALED_REDACTION'),
+  c('RECERT_APPROVAL_ACTOR', 'exl:rca (EXCEPTION_LEDGER)', 'approvedBy (outside the approval hash)', 'PLAIN_CELL', 'PSEUDONYM', 'SEALED_REDACTION'),
   c('ERASURE_JOB_TARGET', 'erj', 'job.targetRef (open job only)', 'PLAIN_CELL', 'PSEUDONYM', 'BY_CONSTRUCTION', false),
   c('SUBJECT_BINDING_KEY', 'secret store bindsec:<selector>', 'per-subject attribution binding key', 'SECRET', 'KEY_MATERIAL', 'KEY_DELETE'),
   c('INSTALL_ACTOR_SECRET', 'secret store actsec:1', 'per-install pseudonym HMAC secret', 'SECRET', 'KEY_MATERIAL', 'NOT_DETECTABLE', false),

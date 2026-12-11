@@ -12,7 +12,7 @@ describe('person-attributed write keys', () => {
     expect(writes.filter((r) => r.c.attribution !== 'PERSON_ATTRIBUTED_WRITE').map((r) => `${r.m}:${r.k}`)).toEqual([]);
   });
   it('the opexec restore keys, the journey, bulk and inbox keys are covered explicitly', () => {
-    for (const p of ['ft_writeRestoreField', 'ft_opsJourney', 'ft_opsBulk', 'ft_opsInbox']) for (const r of rows.filter((x) => x.k.startsWith(p))) { const read = /(Get|List|Collect)_v1$/.test(r.k); expect(r.c.attribution, r.k).toBe(read ? 'NONE' : 'PERSON_ATTRIBUTED_WRITE'); }
+    for (const p of ['ft_writeRestoreField', 'ft_opsJourney', 'ft_opsBulk', 'ft_opsInbox', 'ft_recert']) for (const r of rows.filter((x) => x.k.startsWith(p))) { const read = /(Get|List|Collect|Observe|Status)_v1$/.test(r.k); expect(r.c.attribution, r.k).toBe(read ? 'NONE' : 'PERSON_ATTRIBUTED_WRITE'); }
   });
   it('negative control: the read and collection keys are not mislabelled as writes', () => {
     for (const r of rows.filter((x) => READISH.test(x.k) && !WRITEISH.test(x.k))) expect(r.c.attribution, r.k).toBe('NONE');

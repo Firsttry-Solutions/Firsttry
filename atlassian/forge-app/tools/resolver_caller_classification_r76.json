@@ -113,30 +113,6 @@
     "file": "src/resolvers/getDashboardSnapshotV1.ts",
     "pattern": "@deprecated R76: no gadget caller"
    }
-  },
-  "ft_recertObserve_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Recertification data source (R77 OPINTEL): reads the newest committed deep run and stores one complete-or-UNKNOWN observation. The gadget recertification screen that would call it is not built in this slice; the resolver, storage and tests exist.",
-   "proof": {
-    "file": "src/resolvers/enterprise/modules/opsRecert.ts",
-    "pattern": "ft_recertObserve_v1: observe"
-   }
-  },
-  "ft_recertStatus_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Recertification data source (R77 OPINTEL): evaluates the recertification state machine over the stored decision ledger and observations. No gadget screen consumes it yet (not built in this slice).",
-   "proof": {
-    "file": "src/resolvers/enterprise/modules/opsRecert.ts",
-    "pattern": "ft_recertStatus_v1: status"
-   }
-  },
-  "ft_recertDecide_v1": {
-   "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Recertification decision ledger (R77 OPINTEL): appends one person-attributed decision. The review screen that would call it is not built in this slice; the resolver, storage, deletion coverage and tests exist.",
-   "proof": {
-    "file": "src/resolvers/enterprise/modules/opsRecert.ts",
-    "pattern": "ft_recertDecide_v1: decide"
-   }
   }
  }
 }
