@@ -44,6 +44,8 @@ const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
   'ft_acceptPolicyUpgrade_v1', 'ft_auditorGrant_v1', 'ft_auditorRevoke_v1', 'ft_auditorScopeReduce_v1',
   // R77 OPS-JOURNEY / OPS-JOURNEY 2: the governed clean-up journey, its bulk form and the recommendation inbox decide and write as an identified person (refused while identity persistence is off)
   'ft_opsJourneyPropose_v1', 'ft_opsJourneyApprove_v1', 'ft_opsJourneyExecute_v1', 'ft_opsJourneyVerify_v1', 'ft_opsJourneyMonitor_v1', 'ft_opsJourneyCancel_v1', 'ft_opsJourneyEnable_v1', 'ft_opsJourneyDisable_v1',
+  'ft_sealReview_v1', 'ft_attestSeal_v1',   // attestation: the module declares PERSON_ATTRIBUTED_WRITE but declareWiring overrides the declaration
+  'ft_writeRestoreFieldPropose_v1', 'ft_writeRestoreFieldApprove_v1', 'ft_writeRestoreFieldExecute_v1', 'ft_writeRestoreFieldEnable_v1', 'ft_writeRestoreFieldDisable_v1', 'ft_writeRestoreFieldCancel_v1',
   'ft_opsBulkPropose_v1', 'ft_opsBulkApprove_v1', 'ft_opsBulkExecute_v1', 'ft_opsBulkVerify_v1', 'ft_opsInboxApprove_v1', 'ft_opsInboxReject_v1', 'ft_opsInboxCancel_v1',
 ]);
 /** Paid variants of free capabilities. The class becomes ADMIN_LICENSED (the registry refuses a PAID tier under the free class). */

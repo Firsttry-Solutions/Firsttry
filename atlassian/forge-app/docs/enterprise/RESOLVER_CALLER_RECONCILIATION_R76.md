@@ -39,7 +39,7 @@ Enterprise keys with no gadget caller: **5**.
 | `ft_acceptPolicyUpgrade_v1` | ENTERPRISE | ADMIN_LICENSED/CONFIGURE/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_acknowledgeChanges_v1` | ENTERPRISE | ADMIN_LICENSED/CONFIGURE/NONE | NEW_PAID_WORK | `changesPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_assignRole_v1` | ENTERPRISE | ADMIN_LICENSED/CONFIGURE/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/rolesPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_attestSeal_v1` | ENTERPRISE | ADMIN_LICENSED/APPROVE/NONE | NEW_PAID_WORK | `governance/attestationPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_attestSeal_v1` | ENTERPRISE | ADMIN_LICENSED/APPROVE/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/attestationPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_auditRetention_v1` | ENTERPRISE | ADMIN/DELETE_EVIDENCE/NONE | FREE_FLOOR | `governance/auditRetention.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_auditorAudit_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_auditorDecisions_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
@@ -190,7 +190,7 @@ Enterprise keys with no gadget caller: **5**.
 | `ft_revokeRole_v1` | ENTERPRISE | ADMIN_LICENSED/CONFIGURE/PERSON_ATTRIBUTED_WRITE | FREE_FLOOR | `governance/rolesPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_saveRemediation_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/remediationPlanPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_saveReviewViews_v1` | ENTERPRISE | ADMIN_LICENSED/CONFIGURE/NONE | NEW_PAID_WORK | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_sealReview_v1` | ENTERPRISE | ADMIN_LICENSED/REVIEW/NONE | NEW_PAID_WORK | `governance/attestationPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_sealReview_v1` | ENTERPRISE | ADMIN_LICENSED/REVIEW/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/attestationPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_searchInventory_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_selectEvaluationPolicy_v1` | ENTERPRISE | ADMIN_LICENSED/CONFIGURE/NONE | NEW_PAID_WORK | `governance/policyPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_setCollectionFlags_v1` | ENTERPRISE | ADMIN_LICENSED/CONFIGURE/NONE | FREE_FLOOR | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
@@ -206,13 +206,13 @@ Enterprise keys with no gadget caller: **5**.
 | `ft_uiLogRelay_v1` | SHIPPED | ADMIN | n/a (shipped) | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_verifyConfigSnapshot_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_VERIFICATION | `governance/snapshotPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_verifyInventoryDocument_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_VERIFICATION | `governance/inventoryPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_writeRestoreFieldApprove_v1` | ENTERPRISE | ADMIN_LICENSED/APPROVE/NONE | CONTINUE_AUTHORISED_WORK | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_writeRestoreFieldCancel_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_writeRestoreFieldDisable_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_writeRestoreFieldEnable_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/NONE | NEW_PAID_WORK | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_writeRestoreFieldExecute_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/NONE | NEW_PAID_WORK | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_writeRestoreFieldApprove_v1` | ENTERPRISE | ADMIN_LICENSED/APPROVE/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_writeRestoreFieldCancel_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/PERSON_ATTRIBUTED_WRITE | FREE_FLOOR | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_writeRestoreFieldDisable_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/PERSON_ATTRIBUTED_WRITE | FREE_FLOOR | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_writeRestoreFieldEnable_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_writeRestoreFieldExecute_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_writeRestoreFieldGet_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_writeRestoreFieldPropose_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/NONE | NEW_PAID_WORK | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_writeRestoreFieldPropose_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `getBackendBuildIdentity` | SHIPPED | PUBLIC_NON_SENSITIVE | n/a (shipped) | none | `src/domain/enterprise/assurance/resolverClassification.ts#row\('getBackendBuildIdentity', 'PUBLIC_NON_SENSITIVE'` | DIAGNOSTIC | `get-status-snapshot-fn` |
 | `getBuildInfo` | SHIPPED | PUBLIC_NON_SENSITIVE | n/a (shipped) | `legacy_flow_detector.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `getDashboardSnapshotV1` | SHIPPED | PUBLIC_NON_SENSITIVE | n/a (shipped) | none | `src/resolvers/getDashboardSnapshotV1.ts#@deprecated R76: no gadget caller` | DEPRECATED | `get-status-snapshot-fn` |
