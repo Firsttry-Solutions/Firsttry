@@ -5,13 +5,13 @@
  * Guarantees: POST only; the URL is re-validated against the destination allowlist immediately before the request (the stored value is never trusted); redirects are never followed (a 3xx is a permanent refusal);
  * the response BODY is never read, stored or logged; no error text from the network is propagated (fixed codes only); a hard timeout; the URL is never put in a log or an error.
  */
-import { fetch } from '@forge/api';
+import api from '@forge/api';
 import type { DeliveryPort, DeliveryResult } from '../../src/domain/enterprise/alerting/engine';
 import { validateWebhookUrl } from '../../src/domain/enterprise/alerting/model';
 
 interface Resp { readonly status: number; readonly headers: { get(n: string): string | null } }
 type Fetch = (url: string, init: Record<string, unknown>) => Promise<Resp>;
-export function forgeWebhookPort(fetchImpl: Fetch = fetch as unknown as Fetch): DeliveryPort {
+export function forgeWebhookPort(fetchImpl: Fetch = (api as unknown as { fetch: Fetch }).fetch): DeliveryPort {
   return {
     async post(req): Promise<DeliveryResult> {
       const v = validateWebhookUrl(req.url, req.kind);

@@ -42,7 +42,7 @@ describe('nothing under src/ can send; the variant is not imported', () => {
   const alertFiles = [...walk(join(root, 'src/domain/enterprise/alerting')), join(root, 'src/infra/enterprise/alertingStep.ts'), join(root, 'src/infra/enterprise/alertSecrets.ts'), join(root, 'src/resolvers/enterprise/modules/alerting.ts')];
   it('the alerting sources contain no fetch / http / axios / XMLHttpRequest / @forge/api import', () => { for (const f of alertFiles) { const t = strip(readFileSync(f, 'utf8')); expect(t, relative(root, f)).not.toMatch(/\bfetch\s*\(|from ['"]https?['"]|require\(['"]https?['"]\)|axios|XMLHttpRequest|from ['"]@forge\/api['"]|node-fetch|\bnet\.connect/); } });
   it('no file under src/ imports from variants/', () => { for (const f of walk(join(root, 'src'))) expect(readFileSync(f, 'utf8'), relative(root, f)).not.toMatch(/from ['"][./]*variants\//); });
-  it('only the variant adapter imports fetch from @forge/api for alerting', () => { expect(strip(read('variants/alerting-egress/forgeWebhookPort.ts'))).toMatch(/import \{ fetch \} from '@forge\/api'/); });
+  it('only the variant adapter imports @forge/api for alerting and uses its fetch', () => { const t = strip(read('variants/alerting-egress/forgeWebhookPort.ts')); expect(t).toMatch(/import api from '@forge\/api'/); expect(t).toMatch(/api as unknown as \{ fetch: Fetch \}\)\.fetch/); });
 });
 
 type Call = { url: string; init: any };
