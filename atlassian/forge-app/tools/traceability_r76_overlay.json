@@ -1,0 +1,2877 @@
+{
+ "rows": {
+  "F01": {
+   "epics": [
+    "E01",
+    "E16"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CAPABILITY",
+   "entries": [
+    "s:refreshNow"
+   ]
+  },
+  "F02": {
+   "epics": [
+    "E01",
+    "E03"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CAPABILITY",
+   "entries": [
+    "s:refreshNow",
+    "r:ft_startCollectionJob_v1"
+   ]
+  },
+  "F03": {
+   "epics": [
+    "E01",
+    "E05"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CAPABILITY",
+   "entries": [
+    "s:refreshNow"
+   ],
+   "competitor": [
+    "ACCESS_APPS"
+   ]
+  },
+  "F04": {
+   "epics": [
+    "E01"
+   ],
+   "r64Status": "PARTIAL (name-regex only; U calls per run)",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getHygieneView_v1"
+   ],
+   "competitor": [
+    "P09"
+   ]
+  },
+  "F05": {
+   "epics": [
+    "E01",
+    "E02",
+    "E15"
+   ],
+   "r64Status": "DONE-in-3.0.0 (extend)",
+   "type": "CONSTRAINT",
+   "entries": [
+    "s:refreshNow",
+    "r:ft_getCollectionStatus_v1"
+   ]
+  },
+  "F06": {
+   "epics": [
+    "E01"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getEffectiveAccessReview_v1"
+   ]
+  },
+  "F07": {
+   "epics": [
+    "E03",
+    "E04"
+   ],
+   "r64Status": "DONE-in-3.0.0 (counts-only)",
+   "type": "CAPABILITY",
+   "entries": [
+    "s:getStatusSnapshot"
+   ]
+  },
+  "F08": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CONSTRAINT",
+   "entries": [
+    "s:refreshNow"
+   ]
+  },
+  "F09": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "DONE-in-candidate (format 4); DONE-in-3.0.0 (format 3)",
+   "type": "CAPABILITY",
+   "entries": [
+    "s:exportTrustSnapshot",
+    "r:ft_exportOpen_v1"
+   ],
+   "competitor": [
+    "P04"
+   ]
+  },
+  "F10": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "DONE-in-candidate",
+   "type": "CAPABILITY",
+   "entries": [
+    "s:exportTrustSnapshot"
+   ],
+   "competitor": [
+    "P04"
+   ]
+  },
+  "F11": {
+   "epics": [
+    "E13",
+    "E16"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_deleteSnapshots_v1"
+   ],
+   "competitor": []
+  },
+  "F12": {
+   "epics": [
+    "E13",
+    "E08"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_deleteSnapshots_v1"
+   ]
+  },
+  "F13": {
+   "epics": [
+    "E13",
+    "E03"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CONSTRAINT",
+   "entries": [
+    "s:refreshNow"
+   ]
+  },
+  "F14": {
+   "epics": [
+    "E15"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CAPABILITY",
+   "entries": [
+    "m:firsttry-evidence-admin-page",
+    "m:governance-dashboard-gadget-v2"
+   ]
+  },
+  "F15": {
+   "epics": [
+    "E03",
+    "E08"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CONSTRAINT",
+   "entries": [
+    "s:refreshNow",
+    "r:ft_startCollectionJob_v1"
+   ]
+  },
+  "F16": {
+   "epics": [
+    "E13",
+    "E16"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getCollectionStatus_v1",
+    "s:getStatusSnapshot"
+   ]
+  },
+  "F17": {
+   "epics": [
+    "E15",
+    "E08"
+   ],
+   "r64Status": "DONE-in-3.0.0 (admin summary); PARTIAL (other keys)",
+   "type": "CONSTRAINT",
+   "entries": [
+    "s:getStatusSnapshot",
+    "r:ft_getDashboardState_v1"
+   ]
+  },
+  "F18": {
+   "epics": [
+    "E03",
+    "E16"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CONSTRAINT",
+   "entries": [
+    "m:firsttry-evidence-admin-page"
+   ]
+  },
+  "C01": {
+   "epics": [
+    "E02"
+   ],
+   "r64Status": "DONE-in-candidate",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getCollectionStatus_v1"
+   ]
+  },
+  "C02": {
+   "epics": [
+    "E02",
+    "E03"
+   ],
+   "r64Status": "DONE-in-candidate",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_startCollectionJob_v1"
+   ]
+  },
+  "C03": {
+   "epics": [
+    "E02",
+    "E15"
+   ],
+   "r64Status": "DONE-in-candidate",
+   "type": "CONSTRAINT",
+   "entries": [
+    "s:refreshNow",
+    "s:exportTrustSnapshot"
+   ]
+  },
+  "C04": {
+   "epics": [
+    "E02",
+    "E04",
+    "E12"
+   ],
+   "r64Status": "DONE-in-candidate",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getDriftMonitor_v1"
+   ]
+  },
+  "C05": {
+   "epics": [
+    "E12"
+   ],
+   "r64Status": "DONE-in-candidate (classifier); persisted records NOT STARTED",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_submitVerification_v1"
+   ]
+  },
+  "C06": {
+   "epics": [
+    "E12",
+    "E04"
+   ],
+   "r64Status": "DONE-in-candidate",
+   "type": "CONSTRAINT",
+   "entries": [
+    "s:getStatusSnapshot"
+   ]
+  },
+  "C07": {
+   "epics": [
+    "E02"
+   ],
+   "r64Status": "DONE-in-candidate",
+   "type": "CONSTRAINT",
+   "entries": [
+    "s:refreshNow"
+   ]
+  },
+  "C08": {
+   "epics": [
+    "E02",
+    "E13"
+   ],
+   "r64Status": "DONE-in-candidate",
+   "type": "CONSTRAINT",
+   "entries": [
+    "s:getStatusSnapshot"
+   ]
+  },
+  "C09": {
+   "epics": [
+    "E02",
+    "E15"
+   ],
+   "r64Status": "DONE-in-candidate",
+   "type": "CONSTRAINT",
+   "entries": [
+    "s:refreshNow"
+   ]
+  },
+  "C10": {
+   "epics": [
+    "E02",
+    "E01"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "tierProposed": "FREE_FLOOR"
+  },
+  "C11": {
+   "epics": [
+    "E02"
+   ],
+   "r64Status": "BLOCKED",
+   "type": "PROCESS",
+   "competitor": [
+    "P03"
+   ]
+  },
+  "C12": {
+   "epics": [
+    "E02",
+    "E08",
+    "E12"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_submitVerification_v1"
+   ]
+  },
+  "C13": {
+   "epics": [
+    "E02",
+    "E03"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getCollectionJobStatus_v1"
+   ]
+  },
+  "C14": {
+   "epics": [
+    "E02",
+    "E03"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getCollectionPreflight_v1"
+   ],
+   "competitor": [
+    "P01"
+   ]
+  },
+  "D01": {
+   "epics": [
+    "E04"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getDriftMonitor_v1"
+   ]
+  },
+  "D02": {
+   "epics": [
+    "E04"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getDriftMonitor_v1"
+   ]
+  },
+  "D03": {
+   "epics": [
+    "E04"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getDriftMonitor_v1"
+   ],
+   "competitor": [
+    "CMJ"
+   ]
+  },
+  "D04": {
+   "epics": [
+    "E04",
+    "E12"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getDriftMonitor_v1"
+   ]
+  },
+  "D05": {
+   "epics": [
+    "E04",
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getDriftMonitor_v1"
+   ]
+  },
+  "D06": {
+   "epics": [
+    "E04",
+    "E01"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "forced": {
+    "state": "DESIGN_ONLY",
+    "why": "Privacy assessment records the blocker; no person identifier is stored and nothing is built.",
+    "checks": []
+   },
+   "tierProposed": "PAID"
+  },
+  "D07": {
+   "epics": [
+    "E04"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "tierProposed": "PAID"
+  },
+  "D08": {
+   "epics": [
+    "E04",
+    "E08"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "tierProposed": "PAID"
+  },
+  "D09": {
+   "epics": [
+    "E04"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getBeforeAfter_v1",
+    "r:ft_diffInventory_v1"
+   ],
+   "competitor": [
+    "P08",
+    "CMJ"
+   ]
+  },
+  "D10": {
+   "epics": [
+    "E04",
+    "E03"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "forced": {
+    "state": "PLANNED",
+    "why": "Requires a new scope and an owner decision; nothing built.",
+    "checks": []
+   },
+   "tierProposed": "PAID"
+  },
+  "D11": {
+   "epics": [
+    "E04",
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getDriftMonitor_v1"
+   ]
+  },
+  "S01": {
+   "epics": [
+    "E03"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "entries": [
+    "m:ft-collection-pump",
+    "r:ft_setCollectionFlags_v1"
+   ]
+  },
+  "S02": {
+   "epics": [
+    "E03",
+    "E02"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "entries": [
+    "m:ft-collection-pump"
+   ]
+  },
+  "S03": {
+   "epics": [
+    "E03",
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "entries": [
+    "m:ft-collection-pump"
+   ]
+  },
+  "S04": {
+   "epics": [
+    "E03",
+    "E02"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getCollectionJobStatus_v1"
+   ]
+  },
+  "S05": {
+   "epics": [
+    "E03",
+    "E06",
+    "E15"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getCollectionStatus_v1"
+   ]
+  },
+  "S06": {
+   "epics": [
+    "E03"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "m:ft-collection-pump"
+   ]
+  },
+  "S07": {
+   "epics": [
+    "E03",
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "m:ft-collection-pump"
+   ]
+  },
+  "S08": {
+   "epics": [
+    "E03",
+    "E02"
+   ],
+   "r64Status": "BLOCKED",
+   "type": "PROCESS"
+  },
+  "S09": {
+   "epics": [
+    "E03"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "forced": {
+    "state": "DESIGN_ONLY",
+    "why": "Offline impersonation is assessed in the privacy assessment and not built.",
+    "checks": []
+   },
+   "tierProposed": "PAID"
+  },
+  "S10": {
+   "epics": [
+    "E03",
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_startCollectionJob_v1"
+   ]
+  },
+  "S11": {
+   "epics": [
+    "E03",
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "PROCESS"
+  },
+  "S12": {
+   "epics": [
+    "E03"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "forced": {
+    "state": "PLANNED",
+    "why": "Product-event triggers need manifest and possibly scope changes; nothing built.",
+    "checks": []
+   },
+   "tierProposed": "PAID"
+  },
+  "S13": {
+   "epics": [
+    "E03",
+    "E15"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getFirstRunGuide_v1",
+    "r:ft_setCollectionFlags_v1"
+   ],
+   "competitor": [
+    "P01"
+   ]
+  },
+  "G01": {
+   "epics": [
+    "E08"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P07",
+    "ACCESS_APPS"
+   ]
+  },
+  "G02": {
+   "epics": [
+    "E10",
+    "E08"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P07"
+   ]
+  },
+  "G03": {
+   "epics": [
+    "E08",
+    "E09"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P07",
+    "ACCESS_APPS"
+   ]
+  },
+  "G04": {
+   "epics": [
+    "E08",
+    "E09"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "forced": {
+    "state": "DEFAULT_OFF",
+    "why": "Identity persistence is OFF by default (flag ENTERPRISE_IDENTITY_PERSISTENCE; anything but the exact value ON is OFF); person-attributed writes are refused.",
+    "checks": [
+     {
+      "kind": "present",
+      "file": "src/infra/enterprise/actors.ts",
+      "pattern": "IDENTITY_PERSISTENCE_FLAG_NAME\\] === 'ON'"
+     },
+     {
+      "kind": "present",
+      "file": "src/infra/enterprise/actors.ts",
+      "pattern": "IDENTITY_FLAGS_OFF"
+     }
+    ]
+   }
+  },
+  "G05": {
+   "epics": [
+    "E09",
+    "E08"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P07"
+   ]
+  },
+  "G06": {
+   "epics": [
+    "E13",
+    "E08",
+    "E10",
+    "E12"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_queryHistory_v1"
+   ]
+  },
+  "G07": {
+   "epics": [
+    "E12",
+    "E11"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY"
+  },
+  "G08": {
+   "epics": [
+    "E07"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P07",
+    "ACCESS_APPS"
+   ]
+  },
+  "G09": {
+   "epics": [
+    "E07",
+    "E08"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P07"
+   ]
+  },
+  "G10": {
+   "epics": [
+    "E07",
+    "E03"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "tierProposed": "PAID"
+  },
+  "G11": {
+   "epics": [
+    "E07",
+    "E08",
+    "E13"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "tierProposed": "PAID"
+  },
+  "G12": {
+   "epics": [
+    "E09"
+   ],
+   "r64Status": "PARTIAL (by design) / catalogue DEFERRED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_recordApproval_v1"
+   ]
+  },
+  "G13": {
+   "epics": [
+    "E05"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getHealthQueue_v1"
+   ],
+   "competitor": [
+    "P08"
+   ]
+  },
+  "G14": {
+   "epics": [
+    "E06"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "ACCESS_APPS"
+   ]
+  },
+  "G15": {
+   "epics": [
+    "E11"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P07"
+   ]
+  },
+  "G16": {
+   "epics": [
+    "E10"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY"
+  },
+  "G17": {
+   "epics": [
+    "E01"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P07",
+    "ACCESS_APPS"
+   ]
+  },
+  "G18": {
+   "epics": [
+    "E01"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P09"
+   ]
+  },
+  "G19": {
+   "epics": [
+    "E08",
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY"
+  },
+  "G20": {
+   "epics": [
+    "E15",
+    "E08"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "entries": [
+    "r:ft_getGovernanceDashboard_v1"
+   ],
+   "forced": {
+    "state": "IMPLEMENTED_UNREACHABLE",
+    "why": "The governance dashboard is reachable only by a Jira administrator (class ADMIN); the row requires read-only auditor access WITHOUT Administer, and although the candidate now has a scoped read-only auditor module (src/resolvers/enterprise/modules/auditorAccess.ts: admin-granted GRANTED_AUDITOR audience keys, gated by ENTERPRISE_AUDITOR_ACCESS and identity persistence) a non-administrator has no place to open the app: the manifest declares no jira:globalPage module (needs a manifest change and a version bump), and none of this is in production 3.0.0 or hosted-tested.",
+    "checks": [
+     {
+      "kind": "present",
+      "file": "src/resolvers/enterprise/modules/reporting.ts",
+      "pattern": "GOVERNANCE_RESOLVERS\\.dashboard\\]: \\{ class: 'ADMIN'"
+     },
+     {
+      "kind": "present",
+      "file": "src/resolvers/enterprise/modules/auditorAccess.ts",
+      "pattern": "audience: 'GRANTED_AUDITOR'"
+     },
+     {
+      "kind": "absent",
+      "pattern": "jira:globalPage",
+      "paths": [
+       "manifest.yml"
+      ]
+     }
+    ]
+   }
+  },
+  "P01": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P04",
+    "P07"
+   ]
+  },
+  "P02": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "NOT STARTED (2/3/4 DONE-in-candidate)",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_exportOpen_v1"
+   ],
+   "competitor": [
+    "P04"
+   ]
+  },
+  "P03": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_exportOpen_v1"
+   ]
+  },
+  "P04": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P04"
+   ]
+  },
+  "P05": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY"
+  },
+  "P06": {
+   "epics": [
+    "E13",
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY"
+  },
+  "P07": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_storageDeleteRuns_v1"
+   ]
+  },
+  "P08": {
+   "epics": [
+    "E13",
+    "E03"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_exportOpen_v1"
+   ]
+  },
+  "P09": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "CONSTRAINT",
+   "entries": [
+    "s:exportTrustSnapshot"
+   ]
+  },
+  "P10": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CAPABILITY",
+   "tierProposed": "PAID"
+  },
+  "P11": {
+   "epics": [
+    "E13",
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_startCollectionJob_v1"
+   ]
+  },
+  "P12": {
+   "epics": [
+    "E13",
+    "E14"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_exportOpen_v1"
+   ]
+  },
+  "M01": {
+   "epics": [
+    "E14"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "competitor": [
+    "P07"
+   ]
+  },
+  "M02": {
+   "epics": [
+    "E14",
+    "E15"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "entries": [
+    "g:EnterpriseGovernancePanel"
+   ]
+  },
+  "M03": {
+   "epics": [
+    "E15"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "CAPABILITY"
+  },
+  "M04": {
+   "epics": [
+    "E15",
+    "E05"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getGovernanceDashboard_v1"
+   ]
+  },
+  "M05": {
+   "epics": [
+    "ALL"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "PROCESS"
+  },
+  "M06": {
+   "epics": [
+    "E15",
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "g:ReviewPanel",
+    "g:ReviewToolbar"
+   ]
+  },
+  "M07": {
+   "epics": [
+    "E13",
+    "E16"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "PROCESS",
+   "competitor": [
+    "P13"
+   ]
+  },
+  "L01": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "PROCESS"
+  },
+  "L02": {
+   "epics": [
+    "E16",
+    "E08"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT"
+  },
+  "L03": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getCollectionStatus_v1"
+   ]
+  },
+  "L04": {
+   "epics": [
+    "E16",
+    "E13"
+   ],
+   "r64Status": "DONE-in-3.0.0 (floor exists); gate test NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_deleteSnapshots_v1",
+    "r:ft_getCollectionStatus_v1"
+   ]
+  },
+  "L05": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "PROCESS"
+  },
+  "L06": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "BLOCKED",
+   "type": "PROCESS"
+  },
+  "L07": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "PROCESS"
+  },
+  "L08": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "BLOCKED",
+   "type": "PROCESS"
+  },
+  "L09": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "DEFERRED",
+   "type": "PROCESS"
+  },
+  "L10": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "BLOCKED",
+   "type": "PROCESS"
+  },
+  "L11": {
+   "epics": [
+    "E16",
+    "E13"
+   ],
+   "r64Status": "BLOCKED",
+   "type": "PROCESS"
+  },
+  "L12": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "BLOCKED (activation)",
+   "type": "PROCESS"
+  },
+  "L13": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "BLOCKED",
+   "type": "PROCESS"
+  },
+  "L14": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getCollectionStatus_v1"
+   ]
+  },
+  "L15": {
+   "epics": [
+    "E16",
+    "E03"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "PROCESS",
+   "competitor": [
+    "PP-UPG-1"
+   ]
+  },
+  "L16": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CAPABILITY",
+   "forced": {
+    "state": "NOT_STARTED",
+    "why": "Unwired legacy entitlement model is not reconciled; no work done.",
+    "checks": []
+   },
+   "tierProposed": "n/a"
+  },
+  "L17": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "PROCESS",
+   "competitor": [
+    "P13"
+   ]
+  },
+  "L18": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "PROCESS"
+  },
+  "X01": {
+   "epics": [
+    "E08",
+    "E10",
+    "E11"
+   ],
+   "r64Status": "DONE-in-3.0.0 (collector)",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getCollectionStatus_v1"
+   ]
+  },
+  "X02": {
+   "epics": [
+    "E08",
+    "E10"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_recordDecision_v1"
+   ]
+  },
+  "X03": {
+   "epics": [
+    "E08",
+    "E16"
+   ],
+   "r64Status": "BLOCKED",
+   "type": "PROCESS"
+  },
+  "X04": {
+   "epics": [
+    "E08",
+    "E15",
+    "E16"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getCollectionStatus_v1"
+   ]
+  },
+  "X05": {
+   "epics": [
+    "E08",
+    "E03"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_recordDecision_v1"
+   ]
+  },
+  "X06": {
+   "epics": [
+    "E08",
+    "E10"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_recordDecision_v1"
+   ]
+  },
+  "X07": {
+   "epics": [
+    "E08",
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_recordDecision_v1"
+   ]
+  },
+  "X08": {
+   "epics": [
+    "E08",
+    "E13"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_recordDecision_v1"
+   ]
+  },
+  "X09": {
+   "epics": [
+    "E08",
+    "E03",
+    "E06"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_recordDecision_v1"
+   ]
+  },
+  "X10": {
+   "epics": [
+    "E13",
+    "E15"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_exportOpen_v1"
+   ]
+  },
+  "X11": {
+   "epics": [
+    "E13"
+   ],
+   "r64Status": "DONE-in-3.0.0 (existing); NOT STARTED (new)",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getCollectionStatus_v1"
+   ]
+  },
+  "X12": {
+   "epics": [
+    "E13",
+    "E16"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_startCollectionJob_v1"
+   ]
+  },
+  "X13": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "BLOCKED",
+   "type": "PROCESS"
+  },
+  "X14": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "DONE-in-3.0.0",
+   "type": "PROCESS"
+  },
+  "X15": {
+   "epics": [
+    "E16"
+   ],
+   "r64Status": "BLOCKED",
+   "type": "PROCESS"
+  },
+  "X16": {
+   "epics": [
+    "E08",
+    "E10"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "CONSTRAINT",
+   "entries": [
+    "r:ft_getHealthQueue_v1"
+   ]
+  },
+  "Q01": {
+   "epics": [
+    "ALL"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "PROCESS"
+  },
+  "Q02": {
+   "epics": [
+    "ALL"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "PROCESS"
+  },
+  "Q03": {
+   "epics": [
+    "E16",
+    "E03"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "PROCESS"
+  },
+  "Q04": {
+   "epics": [
+    "ALL"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "PROCESS"
+  },
+  "Q05": {
+   "epics": [
+    "ALL"
+   ],
+   "r64Status": "BLOCKED",
+   "type": "PROCESS",
+   "competitor": [
+    "P03"
+   ]
+  },
+  "Q06": {
+   "epics": [
+    "ALL"
+   ],
+   "r64Status": "DONE-in-3.0.0 (analysis)",
+   "type": "PROCESS",
+   "competitor": [
+    "P03"
+   ]
+  },
+  "Q07": {
+   "epics": [
+    "ALL"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "PROCESS"
+  },
+  "Q08": {
+   "epics": [
+    "ALL"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "PROCESS"
+  },
+  "Q09": {
+   "epics": [
+    "ALL"
+   ],
+   "r64Status": "PARTIAL",
+   "type": "PROCESS"
+  },
+  "Q10": {
+   "epics": [
+    "ALL"
+   ],
+   "r64Status": "NOT STARTED",
+   "type": "PROCESS"
+  }
+ },
+ "xp": {
+  "XP01": {
+   "epics": [
+    "E01"
+   ],
+   "entries": [
+    "r:ft_collectInventory_v1",
+    "r:ft_getInventorySnapshot_v1",
+    "r:ft_getConfigDocumentation_v1",
+    "r:ft_searchInventory_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/inventory/inventory.ts",
+    "src/domain/enterprise/inventory/documentation.ts",
+    "src/infra/enterprise/inventoryService.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/10_inventory.test.ts",
+    "tests/runtime/acceptance/14_catalogs.test.ts",
+    "tests/runtime/acceptance/25_documentation_search.test.ts"
+   ],
+   "competitor": [
+    "P05",
+    "SMARTCFG",
+    "OPT"
+   ]
+  },
+  "XP02": {
+   "epics": [
+    "E04"
+   ],
+   "entries": [
+    "r:ft_getBeforeAfter_v1",
+    "r:ft_diffInventory_v1",
+    "r:ft_listInventorySnapshots_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/inventory/inventory.ts",
+    "src/infra/enterprise/inventoryStore.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/10_inventory.test.ts",
+    "tests/runtime/acceptance/16_views_report.test.ts"
+   ],
+   "competitor": [
+    "P06",
+    "CMJ"
+   ]
+  },
+  "XP03": {
+   "epics": [
+    "E03",
+    "E04"
+   ],
+   "entries": [
+    "r:ft_getDriftMonitor_v1",
+    "m:ft-collection-pump"
+   ],
+   "impl": [
+    "src/domain/enterprise/drift/driftEngine.ts",
+    "src/infra/enterprise/inventoryService.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/11_intelligence.test.ts",
+    "tests/runtime/acceptance/21_scheduled_deep.test.ts"
+   ],
+   "competitor": [
+    "CMJ"
+   ]
+  },
+  "XP04": {
+   "epics": [
+    "E01"
+   ],
+   "entries": [
+    "r:ft_getDependencyImpact_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/inventory/health.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/11_intelligence.test.ts"
+   ],
+   "competitor": [
+    "OPT",
+    "P08"
+   ]
+  },
+  "XP05": {
+   "epics": [
+    "E05"
+   ],
+   "entries": [
+    "r:ft_getHealthQueue_v1",
+    "r:ft_getReviewViews_v1",
+    "r:ft_saveReviewViews_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/inventory/health.ts",
+    "src/domain/enterprise/inventory/views.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/inventory/healthQuality.test.ts",
+    "tests/runtime/acceptance/16_views_report.test.ts"
+   ],
+   "competitor": [
+    "OPT"
+   ]
+  },
+  "XP06": {
+   "epics": [
+    "E01"
+   ],
+   "entries": [
+    "r:ft_getSharingInventory_v1",
+    "r:ft_getProjectReview_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/inventory/sharing.ts",
+    "src/domain/enterprise/inventory/inventory.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/20_sharing_project.test.ts"
+   ],
+   "competitor": [
+    "P08",
+    "OPT"
+   ]
+  },
+  "XP07": {
+   "epics": [
+    "E01"
+   ],
+   "entries": [
+    "r:ft_getEffectiveAccessReview_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/grantAnalysis.ts",
+    "src/infra/enterprise/inventoryService.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/11_intelligence.test.ts",
+    "tests/runtime/acceptance/23_user_groups_membership.test.ts"
+   ],
+   "competitor": [
+    "P07",
+    "ACCESS_APPS"
+   ]
+  },
+  "XP08": {
+   "epics": [
+    "E01",
+    "E16"
+   ],
+   "entries": [
+    "r:ft_getLicenceCandidates_v1",
+    "r:ft_getHygieneView_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/inventory/changePlan.ts",
+    "src/domain/enterprise/inventory/health.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/17_plan_licence.test.ts",
+    "tests/domain/enterprise/inventory/healthQuality.test.ts"
+   ],
+   "competitor": [
+    "P09"
+   ]
+  },
+  "XP09": {
+   "epics": [
+    "E16"
+   ],
+   "entries": [],
+   "impl": [],
+   "tests": [],
+   "competitor": [
+    "P09"
+   ],
+   "tierProposed": "PAID"
+  },
+  "XP10": {
+   "epics": [
+    "E06",
+    "E08"
+   ],
+   "entries": [
+    "r:ft_createPolicyVersion_v1",
+    "r:ft_campCreateCampaign_v1",
+    "r:ft_recordDecision_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/policyVersion.ts",
+    "src/domain/enterprise/campaigns/service.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/07_policy_controls.test.ts",
+    "tests/runtime/acceptance/08_sharded_lifecycle.test.ts"
+   ],
+   "competitor": [
+    "P07",
+    "ACCESS_APPS"
+   ]
+  },
+  "XP11": {
+   "epics": [
+    "E11",
+    "E12"
+   ],
+   "entries": [
+    "r:ft_submitVerification_v1",
+    "r:ft_remDiscover_v1",
+    "r:ft_saveRemediation_v1"
+   ],
+   "impl": [
+    "src/resolvers/enterprise/modules/remediation.ts",
+    "src/resolvers/enterprise/modules/decisions.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/02_governance.test.ts",
+    "tests/runtime/acceptance/22_sharded_regression.test.ts"
+   ]
+  },
+  "XP12": {
+   "epics": [
+    "E13"
+   ],
+   "entries": [
+    "r:ft_compareInventoryDocument_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/inventory/transfer.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/15_transfer.test.ts"
+   ],
+   "competitor": [
+    "P02",
+    "OPT",
+    "CMJ"
+   ]
+  },
+  "XP13": {
+   "epics": [
+    "E11"
+   ],
+   "entries": [
+    "r:ft_planChange_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/inventory/changePlan.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/17_plan_licence.test.ts"
+   ],
+   "competitor": [
+    "CMJ",
+    "OPT"
+   ]
+  },
+  "XP14": {
+   "epics": [
+    "E11"
+   ],
+   "entries": [],
+   "impl": [],
+   "tests": [],
+   "competitor": [
+    "OPT"
+   ],
+   "tierProposed": "PAID",
+   "forced": {
+    "state": "PLANNED",
+    "why": "BLOCKED: write scopes unapproved; read-only boundary stays until each write capability is assessed and approved (CLAUDE.md R68). No write path exists.",
+    "checks": [
+     {
+      "kind": "present",
+      "file": "manifest.yml",
+      "pattern": "read:jira-work"
+     },
+     {
+      "kind": "absent",
+      "pattern": "write:jira",
+      "paths": [
+       "manifest.yml"
+      ]
+     }
+    ]
+   }
+  },
+  "XP15": {
+   "epics": [
+    "E13"
+   ],
+   "entries": [
+    "r:ft_exportInventorySnapshot_v1",
+    "r:ft_verifyInventoryDocument_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/inventory/transfer.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/15_transfer.test.ts"
+   ],
+   "competitor": [
+    "P06",
+    "REVYZ"
+   ]
+  },
+  "XP16": {
+   "epics": [
+    "E04"
+   ],
+   "entries": [],
+   "impl": [],
+   "tests": [],
+   "competitor": [
+    "CMJ",
+    "REVYZ"
+   ],
+   "tierProposed": "PAID"
+  },
+  "XP17": {
+   "epics": [
+    "E13",
+    "E15"
+   ],
+   "entries": [
+    "r:ft_exportOpen_v1",
+    "r:ft_getReviewReport_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/reporting/packFormat5.ts",
+    "src/domain/enterprise/inventory/report.ts",
+    "src/gadget-ui/src/components/ExportAction.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/13_first_run.test.ts",
+    "tests/runtime/acceptance/16_views_report.test.ts",
+    "tests/domain/enterprise/reporting/packFormat5.test.ts"
+   ],
+   "competitor": [
+    "P04",
+    "OPT"
+   ]
+  },
+  "XP18": {
+   "epics": [
+    "E02"
+   ],
+   "entries": [
+    "r:ft_getFirstRunGuide_v1",
+    "r:ft_getCollectionPreflight_v1",
+    "g:FirstRunPanel",
+    "g:CollectionGuidancePanel"
+   ],
+   "impl": [
+    "src/domain/enterprise/collection/firstRun.ts",
+    "src/domain/enterprise/collection/preflight.ts",
+    "src/domain/enterprise/collection/jobGuidance.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/13_first_run.test.ts",
+    "tests/runtime/acceptance/09_collection_guidance.test.ts"
+   ],
+   "competitor": [
+    "P01"
+   ]
+  },
+  "XP19": {
+   "epics": [
+    "E15"
+   ],
+   "entries": [
+    "r:ft_getSupportDetails_v1",
+    "r:ft_getAppDisclosure_v1"
+   ],
+   "impl": [
+    "src/domain/enterprise/collection/supportDetails.ts",
+    "src/domain/enterprise/inventory/disclosure.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/20_sharing_project.test.ts",
+    "tests/domain/enterprise/inventory/disclosure.test.ts"
+   ],
+   "competitor": [
+    "P12",
+    "P13",
+    "P05",
+    "P08"
+   ]
+  },
+  "XP20": {
+   "epics": [
+    "ALL"
+   ],
+   "entries": [],
+   "impl": [],
+   "tests": [],
+   "tierProposed": "n/a"
+  },
+  "XP21": {
+   "epics": [
+    "ALL"
+   ],
+   "entries": [],
+   "impl": [
+    "src/domain"
+   ],
+   "tests": [],
+   "type": "PROCESS"
+  },
+  "XP22": {
+   "epics": [
+    "ALL"
+   ],
+   "entries": [],
+   "impl": [],
+   "tests": [],
+   "tierProposed": "n/a",
+   "forced": {
+    "state": "DESIGN_ONLY",
+    "why": "Feasibility research only (CLAUDE.md R68 cross-platform objective); no per-platform verdict, no implementation, no platform support claimed.",
+    "checks": []
+   }
+  },
+  "XP23": {
+   "epics": [
+    "ALL"
+   ],
+   "entries": [],
+   "impl": [],
+   "tests": [],
+   "tierProposed": "n/a"
+  }
+ },
+ "epics": {
+  "E01": {
+   "title": "Access intelligence",
+   "problem": "A Jira administrator cannot see, from one place, who can reach which projects and through which grants, so over-broad access goes unnoticed."
+  },
+  "E02": {
+   "title": "Coverage assurance",
+   "problem": "An access review can look complete while parts of the data could not be read, so a reviewer may rely on an all-clear that is not supported."
+  },
+  "E03": {
+   "title": "Continuous monitoring",
+   "problem": "Access and configuration are reviewed on demand only, so changes between reviews are missed."
+  },
+  "E04": {
+   "title": "Drift detection",
+   "problem": "Nobody can tell what changed in access or configuration between two points in time, or whether two snapshots are comparable."
+  },
+  "E05": {
+   "title": "Risk intelligence",
+   "problem": "Findings are not ranked or explained, so administrators do not know what to look at first."
+  },
+  "E06": {
+   "title": "Policy management",
+   "problem": "Review rules are fixed or ad hoc, so the organisation cannot author, version and select the policy its evidence is judged against."
+  },
+  "E07": {
+   "title": "Access review campaigns",
+   "problem": "Periodic user-access reviews (SOC 2 / ISO 27001 style) are run by hand in spreadsheets with no scoped, assignable, recurring process."
+  },
+  "E08": {
+   "title": "Review decisions and approval",
+   "problem": "Review outcomes are not recorded as attributable decisions with independent approval, so auditors cannot see who decided what."
+  },
+  "E09": {
+   "title": "Segregation of duties",
+   "problem": "The same person can review and approve their own finding, which weakens the review as audit evidence."
+  },
+  "E10": {
+   "title": "Exception management",
+   "problem": "Accepted risks have no expiry, owner or register, so exceptions silently become permanent."
+  },
+  "E11": {
+   "title": "Remediation management",
+   "problem": "Findings have no tracked corrective action or owner, and corrective Jira work is not linked to the finding."
+  },
+  "E12": {
+   "title": "Verified remediation",
+   "problem": "A finding that stops appearing is taken as fixed without fresh, complete, identity-matched evidence."
+  },
+  "E13": {
+   "title": "Audit evidence management",
+   "problem": "Evidence for auditors cannot be exported, verified offline, retained for an audit period or deleted on request with proof."
+  },
+  "E14": {
+   "title": "Compliance control mapping",
+   "problem": "Evidence is not related to the review objectives an auditor asks about, and over-claiming (scores, certification) is a risk."
+  },
+  "E15": {
+   "title": "Governance dashboard",
+   "problem": "Administrators and auditors have no single, honest view of governance state; composite scores would overstate certainty."
+  },
+  "E16": {
+   "title": "Commercial licensing",
+   "problem": "Paid capabilities need server-side entitlement enforcement without ever paywalling stored-data access, export or deletion."
+  }
+ },
+ "crossProblem": "Cross-cutting rule or release/assurance gate that every capability depends on; not a single customer-facing feature.",
+ "r76": [
+  {
+   "id": "R76-01",
+   "title": "Deletion receipts: verifiable proof that stored evidence was deleted",
+   "epics": [
+    "E13",
+    "E16"
+   ],
+   "problem": "A customer deleting evidence (DPA obligation) cannot show an auditor that deletion happened and what was covered.",
+   "impl": [
+    "src/domain/enterprise/deletionReceipt.ts",
+    "src/infra/enterprise/deletionVerification.ts",
+    "src/infra/enterprise/deletionWiring.ts",
+    "src/resolvers/ft_deleteSnapshots_v1.ts",
+    "src/gadget-ui/src/receiptDisplay.ts"
+   ],
+   "tests": [
+    "tests/runtime/deletionReceiptR76.test.ts",
+    "tests/runtime/governanceDeletionR74.test.ts",
+    "tests/retention/ui_deletion_receipt.test.ts"
+   ],
+   "entries": [
+    "r:ft_deleteSnapshots_v1"
+   ],
+   "docs": [
+    "docs/enterprise/HOSTED_PERSISTENCE_AND_DELETION_TEST_PLAN.md"
+   ],
+   "type": "CAPABILITY",
+   "limitations": "The terminal answer of the deletion section offers the signed receipt for download and shows the signing key fingerprint for out-of-band comparison (an unsigned receipt says so). Hosted delete-all not run (HOSTED_PERSISTENCE_AND_DELETION_TEST_PLAN.md); receipt content limits as stated in the domain module.",
+   "remaining": "Hosted deletion proof; wording check of the receipt for customer-facing claims.",
+   "source": "R76 owner directive (deletion receipts); DELETE_STORED_EVIDENCE is a free-floor feature (capabilityTiers.ts)",
+   "tierProposed": "FREE_FLOOR",
+   "checks": [
+    {
+     "kind": "present",
+     "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+     "pattern": "buildCompleteDeletionReceipt"
+    }
+   ]
+  },
+  {
+   "id": "R76-02",
+   "title": "Identity erasure: unattributing governance and remediation records for an erased actor link",
+   "epics": [
+    "E08",
+    "E13",
+    "E16"
+   ],
+   "problem": "When a person leaves or requests erasure, their name-linked actor reference must be removable without breaking the integrity of the governance record.",
+   "impl": [
+    "src/infra/enterprise/actorErasure.ts",
+    "src/infra/enterprise/remediationActorErasure.ts",
+    "src/infra/enterprise/actorLinkStore.ts",
+    "src/domain/enterprise/actorLink.ts",
+    "src/resolvers/enterprise/modules/privacy.ts",
+    "src/infra/enterprise/identityErasureService.ts",
+    "src/gadget-ui/src/privacyErasure.ts"
+   ],
+   "tests": [
+    "tests/runtime/identityErasure.test.ts",
+    "tests/domain/enterprise/remediationHistory/erasure.test.ts",
+    "tests/domain/enterprise/decisions/verificationModeErasure.test.ts",
+    "tests/domain/enterprise/privacy/privacySection.dom.test.ts",
+    "tests/domain/enterprise/privacy/freeTextRedactionR76.test.ts",
+    "tests/domain/enterprise/privacy/freeTextResolverR76.test.ts",
+    "tests/domain/enterprise/privacy/personalDataInventoryR76.test.ts"
+   ],
+   "entries": [
+    "r:ft_privacyEraseList_v1",
+    "r:ft_privacyErasePreview_v1",
+    "r:ft_privacyEraseConfirm_v1",
+    "r:ft_privacyEraseContinue_v1",
+    "r:ft_privacyEraseStatus_v1",
+    "r:ft_privacyFreeText_v1"
+   ],
+   "docs": [],
+   "type": "CAPABILITY",
+   "limitations": "Administrator-only privacy section in the gadget (free floor, independent of the licence and of the identity flag); the receipt is counts only and is offered for download (the app keeps no copy). Identity persistence is OFF by default, so actor links exist only where an installation enabled it. Hosted proof not run.",
+   "remaining": "Hosted proof; wording check of the receipt for customer-facing claims.",
+   "source": "R76 / ID-1 gap closure (TRACEABILITY_E01_E16.md R68 delta)",
+   "tierProposed": "FREE_FLOOR",
+   "checks": [
+    {
+     "kind": "present",
+     "file": "src/gadget-ui/src/privacyErasure.ts",
+     "pattern": "ft_privacyErasePreview_v1"
+    }
+   ]
+  },
+  {
+   "id": "R76-03",
+   "title": "Policy store: authored policy versions, selection for scheduled evaluation, recorded fallback reason",
+   "epics": [
+    "E06"
+   ],
+   "problem": "An organisation cannot author a review policy, select the version its scheduled evidence is judged against, or see when the default was used instead and why.",
+   "impl": [
+    "src/domain/enterprise/policyVersion.ts",
+    "src/domain/enterprise/policySelection.ts",
+    "src/domain/enterprise/policyDefaults.ts",
+    "src/infra/enterprise/evaluationPolicy.ts",
+    "src/resolvers/enterprise/modules/policy.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/policyVersion.test.ts",
+    "tests/runtime/acceptance/07_policy_controls.test.ts"
+   ],
+   "entries": [
+    "r:ft_createPolicyVersion_v1",
+    "r:ft_listPolicyVersions_v1",
+    "r:ft_selectEvaluationPolicy_v1",
+    "r:ft_getEvaluationPolicy_v1"
+   ],
+   "docs": [],
+   "type": "CAPABILITY",
+   "limitations": "API only: no gadget screen calls the policy keys. Authoring and selection are PAID (CONFIGURE); the scheduled evaluation is paid and opt-in.",
+   "remaining": "Gadget policy screen (or documented API-only status); hosted behaviour.",
+   "source": "R68 E06 DONE; R76 policy store",
+   "competitor": [
+    "ACCESS_APPS"
+   ],
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-04",
+   "title": "Monitoring switches: collection and schedule kill switches and per-feature monitoring opt-in",
+   "epics": [
+    "E03",
+    "E16"
+   ],
+   "problem": "Administrators need a way to switch collection and scheduled monitoring on or off; the default must be safe and an off switch must stop work.",
+   "impl": [
+    "src/domain/enterprise/collection/controlFlags.ts",
+    "src/domain/enterprise/collection/installationControl.ts",
+    "src/resolvers/enterprise/modules/collection.ts",
+    "src/infra/enterprise/systemGovernanceSteps.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/01_collection.test.ts",
+    "tests/runtime/acceptance/28_system_governance_pump.test.ts",
+    "tests/runtime/acceptance/24_idle_pump_budget.test.ts"
+   ],
+   "entries": [
+    "r:ft_setCollectionFlags_v1"
+   ],
+   "docs": [
+    "docs/enterprise/IDLE_PUMP_BUDGET.md"
+   ],
+   "type": "CAPABILITY",
+   "limitations": "The switch is reachable only through the resolver key (API, PAID: CONFIGURE); no gadget control calls it, so a customer cannot enable scheduled monitoring from the product.",
+   "remaining": "Settings screen for the switches (S13 gap); owner decision on exposure.",
+   "source": "R74 monitoringOptIn; R66 kill switches",
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-05",
+   "title": "Priority index for campaign and remediation items",
+   "epics": [
+    "E05",
+    "E07",
+    "E11"
+   ],
+   "problem": "Large review and remediation lists have no stable ordering, so administrators cannot work the most important items first.",
+   "impl": [
+    "src/domain/enterprise/campaigns/priorityIndex.ts",
+    "src/domain/enterprise/campaigns/service.ts",
+    "src/resolvers/enterprise/modules/remediation.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/remediationDiscovery/priorityIndexR76.test.ts",
+    "tests/domain/enterprise/integration/storageFamiliesR66.test.ts"
+   ],
+   "entries": [
+    "r:ft_remDiscover_v1"
+   ],
+   "docs": [],
+   "type": "CAPABILITY",
+   "limitations": "Ordering rules only: no composite score by design. PAID (VIEW_CAMPAIGNS). Hosted measurement not run.",
+   "remaining": "Hosted list measurement; exact-SHA CI evidence.",
+   "source": "R76 priority index",
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-06",
+   "title": "Severity integrity: rule coverage and propagation so CRITICAL and HIGH findings are not lost",
+   "epics": [
+    "E05"
+   ],
+   "problem": "A finding classified at the wrong severity, or a CRITICAL severity that never occurs, misleads prioritisation and escalation.",
+   "impl": [
+    "src/domain/enterprise/policy/riskRules.ts",
+    "src/infra/enterprise/collectionEvaluation.ts",
+    "src/resolvers/enterprise/modules/policy.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/lane2/severityR76.test.ts",
+    "tests/domain/enterprise/lane2/riskRules.test.ts"
+   ],
+   "entries": [
+    "r:ft_listGovernanceRisks_v1",
+    "r:ft_createPolicyVersion_v1"
+   ],
+   "docs": [
+    "docs/enterprise/SEVERITY_COVERAGE.md"
+   ],
+   "type": "CAPABILITY",
+   "limitations": "Severity is consumed by the scheduled evaluation and by the paid risk list (API only). Hosted behaviour UNVERIFIED.",
+   "remaining": "Customer-visible severity surface; hosted run.",
+   "source": "R76 severity integrity",
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-07",
+   "title": "Licence fallback: Forge License API self-query, freshness and coordination",
+   "epics": [
+    "E16"
+   ],
+   "problem": "If the platform licence value is absent or stale the app must fail closed on paid features without breaking free-floor access.",
+   "impl": [
+    "src/domain/enterprise/licenceFallback.ts",
+    "src/domain/enterprise/licenceFreshness.ts",
+    "src/infra/enterprise/licenseApiAdapter.ts",
+    "src/infra/enterprise/licenceComposition.ts",
+    "src/infra/enterprise/licenceCoordination.ts",
+    "src/infra/enterprise/licenceBuildConfig.ts",
+    "src/infra/enterprise/licenceForge.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/licenceFallbackR75.test.ts",
+    "tests/domain/enterprise/licenceFreshnessR76.test.ts",
+    "tests/runtime/licenceCoordinationR76.test.ts",
+    "tests/runtime/acceptance/29_licence_fallback_wiring_r76.test.ts"
+   ],
+   "entries": [],
+   "docs": [
+    "docs/enterprise/LICENCE_API_FALLBACK.md",
+    "docs/enterprise/LICENCE_CONTRACT.md",
+    "docs/enterprise/LICENCE_NONPROD_VALIDATION_PLAN.md"
+   ],
+   "type": "CAPABILITY",
+   "limitations": "Fallback is compiled but disabled; activation needs a dedicated non-production candidate commit with owner approval (LICENCE_NONPROD_VALIDATION_PLAN.md). No hosted run.",
+   "remaining": "Owner-approved non-production licence validation (L06); marketplace licensing decisions (L01, L08).",
+   "source": "R74/R75/R76 licence fallback",
+   "forced": {
+    "state": "DEFAULT_OFF",
+    "why": "The adapter switch is DERIVED FROM THE MANIFEST at build time (LICENCE_FALLBACK_BUILD.enabled = app.licensing.enabled of the manifest the bundle is built for); the production manifest has no app.licensing.enabled, so the adapter does not exist in the production bundle. A licensing-enabled manifest variant (staging only) would enable it.",
+    "checks": [
+     {
+      "kind": "present",
+      "file": "src/infra/enterprise/licenceBuildConfig.ts",
+      "pattern": "MANIFEST_LICENSING_ENABLED"
+     },
+     {
+      "kind": "absent",
+      "pattern": "licensing:",
+      "paths": [
+       "manifest.yml"
+      ]
+     }
+    ]
+   },
+   "tierProposed": "n/a"
+  },
+  {
+   "id": "R76-08",
+   "title": "Delegated (non-administrator) evidence export of the remediation-history section",
+   "epics": [
+    "E13",
+    "E08"
+   ],
+   "problem": "Auditors and delegated reviewers who are not Jira administrators cannot receive evidence exports.",
+   "impl": [
+    "src/domain/enterprise/reporting/exportDelegation.ts",
+    "src/domain/enterprise/reporting/remediationHistoryExport.ts",
+    "src/resolvers/enterprise/modules/reporting.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/reporting/delegatedExport.test.ts"
+   ],
+   "entries": [],
+   "docs": [
+    "docs/enterprise/DELEGATED_EXPORT_ACCEPTANCE.md"
+   ],
+   "type": "CAPABILITY",
+   "limitations": "Scope: remediation-history section only. Hosted behaviour UNVERIFIED.",
+   "remaining": "Owner decision to enable; criteria in DELEGATED_EXPORT_ACCEPTANCE.md.",
+   "source": "R76 delegated export",
+   "forced": {
+    "state": "DEFAULT_OFF",
+    "why": "EXPORT_DELEGATION_ENABLED is the constant false; ft_exportOpen_v1 / ft_exportPage_v1 stay ADMIN class and a non-administrator exporter is denied.",
+    "checks": [
+     {
+      "kind": "present",
+      "file": "src/domain/enterprise/reporting/exportDelegation.ts",
+      "pattern": "EXPORT_DELEGATION_ENABLED = false"
+     }
+    ]
+   },
+   "competitor": [
+    "P07"
+   ],
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-09",
+   "title": "Installation-isolated keyed references (HMAC subkeys in secret storage)",
+   "epics": [
+    "E13",
+    "E08"
+   ],
+   "problem": "References to issues and source heads in evidence must not be linkable across installations or reversible to Jira identifiers.",
+   "impl": [
+    "src/infra/enterprise/keyedRefProvider.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/reporting/keyedRefProvider.test.ts"
+   ],
+   "entries": [],
+   "docs": [
+    "docs/enterprise/KEYED_REFERENCES.md"
+   ],
+   "type": "CAPABILITY",
+   "limitations": "Secret-storage conflict and latency semantics UNVERIFIED (needs a hosted run).",
+   "remaining": "Owner approval to wire; hosted run.",
+   "source": "R76 keyed references",
+   "forced": {
+    "state": "DEFAULT_OFF",
+    "why": "Nothing constructs the provider in production (KEYED_REFERENCES.md); the reporting module only references its type and uses it if remediationHistory.refKeys is supplied.",
+    "checks": [
+     {
+      "kind": "absent",
+      "pattern": "createKeyedRefProvider",
+      "paths": [
+       "src/gadget-resolver.ts",
+       "src/infra/enterprise/forgeRuntime.ts",
+       "src/infra/enterprise/deps.ts",
+       "src/resolvers/enterprise/modules.ts"
+      ]
+     },
+     {
+      "kind": "present",
+      "file": "src/resolvers/enterprise/modules/reporting.ts",
+      "pattern": "KeyedRefProvider"
+     }
+    ]
+   },
+   "tierProposed": "n/a"
+  },
+  {
+   "id": "R76-10",
+   "title": "Evidence pack remediation history section (format 5)",
+   "epics": [
+    "E13",
+    "E12"
+   ],
+   "problem": "An auditor needs the history of how a finding was linked to corrective work and verified, inside the verifiable evidence pack.",
+   "impl": [
+    "src/domain/enterprise/reporting/remediationHistoryExport.ts",
+    "src/domain/enterprise/remediationHistory/history.ts",
+    "src/infra/enterprise/remediationHistoryReader.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/reporting/remediationHistoryExport.test.ts",
+    "tests/domain/enterprise/remediationHistory/history.test.ts",
+    "tests/domain/enterprise/remediationHistory/durable.test.ts"
+   ],
+   "entries": [
+    "r:ft_exportOpen_v1",
+    "r:ft_exportPage_v1"
+   ],
+   "docs": [
+    "docs/enterprise/REMEDIATION_HISTORY.md"
+   ],
+   "type": "CAPABILITY",
+   "limitations": "Format 5 export is PAID (EXPORT_PACK_V5); history is empty while identity persistence is OFF for person-made links. Hosted export not run.",
+   "remaining": "Hosted large-pack export; owner licensing activation.",
+   "source": "R74/R75 remediation history",
+   "competitor": [
+    "P04",
+    "P07"
+   ],
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-11",
+   "title": "Remediation history reconciliation (pump step H)",
+   "epics": [
+    "E11",
+    "E03"
+   ],
+   "problem": "Remediation history can diverge from its anchors after partial failures and must heal without Jira calls.",
+   "impl": [
+    "src/infra/enterprise/historyPumpStep.ts",
+    "src/domain/enterprise/remediationHistory/history.ts",
+    "src/infra/enterprise/pumpMaintenance.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/remediationHistory/durable.test.ts",
+    "tests/domain/enterprise/remediationHistory/continuity.test.ts"
+   ],
+   "entries": [
+    "p:H.reconcileRemediationHistory"
+   ],
+   "docs": [],
+   "type": "CAPABILITY",
+   "limitations": "Runs only inside the opt-in hourly pump (default OFF, no customer switch); FREE_FLOOR step.",
+   "remaining": "Hosted scheduled observation; settings screen for the opt-in.",
+   "source": "R75 pump step H",
+   "tierProposed": "FREE_FLOOR"
+  },
+  {
+   "id": "R76-12",
+   "title": "Remediation discovery and corrective-link confirmation (read-only reuse of existing Jira tasks)",
+   "epics": [
+    "E11"
+   ],
+   "problem": "Administrators re-create corrective Jira work that already exists, and nobody records which task fixes which finding.",
+   "impl": [
+    "src/domain/enterprise/remediationDiscovery/service.ts",
+    "src/resolvers/enterprise/modules/remediation.ts",
+    "src/infra/enterprise/remediationIssueReader.ts",
+    "src/infra/enterprise/correctiveLinkPort.ts",
+    "src/gadget-ui/src/components/RemediationSection.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/remediationDiscovery/discovery.test.ts",
+    "tests/domain/enterprise/remediationDiscovery/section.dom.test.ts",
+    "tests/runtime/remediationReach.test.ts"
+   ],
+   "entries": [
+    "r:ft_remDiscover_v1",
+    "r:ft_remRefresh_v1",
+    "r:ft_remConfirmLink_v1",
+    "r:ft_remRejectLink_v1"
+   ],
+   "docs": [
+    "docs/enterprise/REMEDIATION_DISCOVERY.md",
+    "docs/enterprise/REMEDIATION_LIST_MEASUREMENTS.md"
+   ],
+   "type": "CAPABILITY",
+   "limitations": "All four keys are PAID; confirm and reject are person-attributed and refused while identity persistence is OFF. Read-only against Jira.",
+   "remaining": "Hosted run; owner activation of licensing and identity.",
+   "source": "R71/R72 remediation discovery",
+   "competitor": [
+    "P07"
+   ],
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-13",
+   "title": "Human verification list: items awaiting a person to verify",
+   "epics": [
+    "E12",
+    "E11"
+   ],
+   "problem": "Machine-observed verification needs a person to look at what could not be confirmed automatically.",
+   "impl": [
+    "src/infra/enterprise/autoVerificationStep.ts",
+    "src/resolvers/enterprise/modules/remediation.ts",
+    "src/gadget-ui/src/components/RemediationSection.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/30_human_verification_list.test.ts",
+    "tests/domain/enterprise/remediationDiscovery/humanVerification.dom.test.ts",
+    "tests/enterprise_briefing/humanVerificationSection.test.ts"
+   ],
+   "entries": [
+    "r:ft_remDiscover_v1",
+    "r:ft_submitVerification_v1"
+   ],
+   "docs": [],
+   "type": "CAPABILITY",
+   "limitations": "Appended to the paid ft_remDiscover_v1 response; submitting a verification is person-attributed (refused while identity is OFF).",
+   "remaining": "Hosted usability check; owner activation.",
+   "source": "R75 human verification",
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-14",
+   "title": "Machine-observed verification of remediation (pump step V)",
+   "epics": [
+    "E12",
+    "E03"
+   ],
+   "problem": "Fresh complete evidence can show a finding is gone without a person re-running a review.",
+   "impl": [
+    "src/infra/enterprise/autoVerificationStep.ts",
+    "src/infra/enterprise/verificationPolicy.ts",
+    "src/infra/enterprise/pumpMaintenance.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/29_auto_verification.test.ts"
+   ],
+   "entries": [
+    "p:V.recordObservedVerification"
+   ],
+   "docs": [],
+   "type": "CAPABILITY",
+   "limitations": "PROPOSED, NOT APPROVED records; paid step in the opt-in pump (no customer switch).",
+   "remaining": "Hosted scheduled observation; policy for acceptance.",
+   "source": "R75 pump step V",
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-15",
+   "title": "Governance-by-exception ledger (pump step E)",
+   "epics": [
+    "E10",
+    "E05"
+   ],
+   "problem": "Reviewers need only the exceptions that matter (new, widened, escalated) instead of re-reading every finding.",
+   "impl": [
+    "src/domain/enterprise/exceptions/findingLedger.ts",
+    "src/domain/enterprise/exceptions/escalation.ts",
+    "src/infra/enterprise/systemGovernanceSteps.ts",
+    "src/resolvers/enterprise/modules/governanceViews.ts",
+    "src/gadget-ui/src/components/GovernanceExceptionsPanel.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/exceptions/governanceByException.test.ts",
+    "tests/domain/enterprise/exceptions/ledgerPersistence.test.ts",
+    "tests/runtime/acceptance/28_system_governance_pump.test.ts",
+    "tests/runtime/acceptance/32_governance_views_reach.test.ts",
+    "tests/domain/enterprise/governanceSections.dom.test.ts"
+   ],
+   "entries": [
+    "r:ft_getExceptionsView_v1",
+    "p:E.evaluateExceptions"
+   ],
+   "docs": [
+    "docs/enterprise/GOVERNANCE_BY_EXCEPTION.md"
+   ],
+   "type": "CAPABILITY",
+   "limitations": "Read surface (ft_getExceptionsView_v1, free-floor stored read) and gadget section exist; the ledger itself is written only by the opt-in PAID pump step, so a site that never enabled it sees \"no ledger stored yet\". The administrator view is a headline (summary counts plus the top 200 actionable items) with a cursor-paged complete detail (limit 1 to 200 per page, stable order, one pinned snapshot, server-side filters; MEASURED_LOCAL at 1k to 90k findings, SCALE_RESULTS_R76H.md); the headline still reads every actionable bucket. No acknowledgement/notification delivery channel: delivery state is shown, not sent. Output PROPOSED, NOT APPROVED.",
+   "remaining": "Owner decision on the output; delivery channel (BRIEFING_DELIVERY_OPTIONS.md); hosted rendering in a real Jira iframe (UNVERIFIED).",
+   "source": "R71/R72/R74 governance by exception",
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-16",
+   "title": "Management briefing generation (pump step B)",
+   "epics": [
+    "E15",
+    "E14"
+   ],
+   "problem": "Managers need a periodic briefing of governance state without opening the product.",
+   "impl": [
+    "src/domain/enterprise/briefing/generate.ts",
+    "src/domain/enterprise/briefing/scheduled.ts",
+    "src/infra/enterprise/systemGovernanceSteps.ts",
+    "src/resolvers/enterprise/modules/governanceViews.ts",
+    "src/gadget-ui/src/components/BriefingPanel.ts"
+   ],
+   "tests": [
+    "tests/enterprise_briefing/briefing.test.ts",
+    "tests/enterprise_briefing/hardening.test.ts",
+    "tests/runtime/acceptance/28_system_governance_pump.test.ts",
+    "tests/runtime/acceptance/32_governance_views_reach.test.ts",
+    "tests/domain/enterprise/governanceSections.dom.test.ts"
+   ],
+   "entries": [
+    "r:ft_getBriefing_v1",
+    "r:ft_downloadBriefing_v1",
+    "p:B.generateBriefings"
+   ],
+   "docs": [
+    "docs/enterprise/MANAGEMENT_BRIEFING.md",
+    "docs/enterprise/BRIEFING_DELIVERY_OPTIONS.md"
+   ],
+   "type": "CAPABILITY",
+   "limitations": "Reader (ft_getBriefing_v1) and portable download (ft_downloadBriefing_v1) exist and re-authorise the current viewer at view and download time; briefings are generated only by the opt-in PAID pump step (a site that never enabled it sees \"no briefing generated yet\"). Delivery (e-mail, Slack) is undecided; no egress.",
+   "remaining": "Delivery decision (owner); hosted rendering in a real Jira iframe (UNVERIFIED).",
+   "source": "R74 management briefing",
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-17",
+   "title": "Link-first attribution of person-made governance records",
+   "epics": [
+    "E08",
+    "E09"
+   ],
+   "problem": "Material actions must be attributable to a person while the stored record carries only an erasable link.",
+   "impl": [
+    "src/domain/enterprise/actionAttribution.ts",
+    "src/domain/enterprise/actorLink.ts",
+    "src/infra/enterprise/actorLinkStore.ts"
+   ],
+   "tests": [
+    "tests/runtime/attributionAtomicity.test.ts",
+    "tests/domain/enterprise/identityId1.test.ts"
+   ],
+   "entries": [
+    "r:ft_remConfirmLink_v1",
+    "r:ft_recordDecision_v1"
+   ],
+   "docs": [],
+   "type": "CAPABILITY",
+   "limitations": "MATERIAL actions are refused while identity persistence is OFF (default).",
+   "remaining": "Owner approval of identity persistence (ID-0..ID-4).",
+   "source": "R76b link-first attribution",
+   "tierProposed": "PAID"
+  },
+  {
+   "id": "R76-18",
+   "title": "Pump candidate path (not in production 3.0.0): per-step system authority, tiers and idle budget",
+   "epics": [
+    "E03",
+    "E16"
+   ],
+   "problem": "The hourly scheduled entry must be cheap when idle, run only authorised steps, and keep the free floor running after a licence lapse.",
+   "impl": [
+    "src/enterprise/scheduled.ts",
+    "src/infra/enterprise/scheduleRuntime.ts",
+    "src/infra/enterprise/pumpMaintenance.ts"
+   ],
+   "tests": [
+    "tests/runtime/acceptance/30_pump_shipped_path.test.ts",
+    "tests/runtime/acceptance/24_idle_pump_budget.test.ts",
+    "tests/runtime/acceptance/26_pump_cache_correctness.test.ts"
+   ],
+   "entries": [
+    "m:ft-collection-pump"
+   ],
+   "docs": [
+    "docs/enterprise/PUMP_SHIPPED_PATH_PROOF.md",
+    "docs/enterprise/IDLE_PUMP_BUDGET.md",
+    "docs/enterprise/SYSTEM_GOVERNANCE_PUMP.md"
+   ],
+   "type": "CAPABILITY",
+   "limitations": "SOURCE-level proof with the platform SDK as a double; hosted scheduled invocation not observed.",
+   "remaining": "Hosted scheduled run (owner action).",
+   "source": "R76 item 11",
+   "tierProposed": "FREE_FLOOR"
+  },
+  {
+   "id": "R76-19",
+   "title": "Silent-failure audit scanner (Phase 10) as a release gate",
+   "epics": [
+    "ALL"
+   ],
+   "problem": "Swallowed errors hide defects in evidence-handling code; a scanner must flag them before release.",
+   "impl": [
+    "tools/audit/v3_1/lib/silent_failures.sh"
+   ],
+   "tests": [
+    "tests/audit_scanner/silent_failure_catch_scan.test.ts",
+    "tests/audit_scanner/silent_failure_expanded_classes.test.ts"
+   ],
+   "entries": [],
+   "docs": [],
+   "type": "PROCESS",
+   "limitations": "Reviewed AUDIT-ALLOW list; baseline counts recorded in Q09.",
+   "remaining": "Exact-SHA CI attachment.",
+   "source": "R76b scanner"
+  },
+  {
+   "id": "R76-20",
+   "title": "Atlassian Enterprise Certified readiness register (desk research, no application)",
+   "epics": [
+    "E16"
+   ],
+   "problem": "Enterprise buyers may require the AEC badge; the gaps must be known before any submission.",
+   "impl": [],
+   "tests": [],
+   "entries": [],
+   "docs": [],
+   "type": "PROCESS",
+   "limitations": "Register lives outside the repository (firsttry-private/r70/aec_gap_register.md); desk research only; no application, form, spend or outreach.",
+   "remaining": "Owner decision on pursuing AEC; pen test and bug bounty are external actions.",
+   "source": "R70 AEC gap register"
+  },
+  {
+   "id": "R76-21",
+   "title": "Customer verification policy: who must verify a correction (view free, edit paid, mandatory floors)",
+   "epics": [
+    "E12",
+    "E08"
+   ],
+   "problem": "An organisation cannot see or tune which corrections need a person and an independent reviewer, so the rule that decides when a machine observation is enough is hidden.",
+   "impl": [
+    "src/domain/enterprise/verificationPolicy/policy.ts",
+    "src/infra/enterprise/customerVerificationPolicy.ts",
+    "src/resolvers/enterprise/modules/verificationPolicy.ts",
+    "src/gadget-ui/src/components/VerificationPolicyPanel.ts",
+    "src/gadget-ui/src/governanceSections.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/governanceSections.dom.test.ts",
+    "tests/runtime/acceptance/32_governance_views_reach.test.ts",
+    "tests/runtime/acceptance/31_customer_policy_store.test.ts"
+   ],
+   "entries": [
+    "r:ft_getVerificationPolicy_v1",
+    "r:ft_setVerificationPolicy_v1"
+   ],
+   "docs": [],
+   "type": "CAPABILITY",
+   "limitations": "Reading the policy in force (DEFAULT / CUSTOMER version / FALLBACK_STRICTEST with the reason) is the free floor. Editing is PAID (CONFIGURE), administrator only and person-attributed (refused while identity persistence is OFF); CRITICAL and the mandatory control classes can never be weakened. Not a certification.",
+   "remaining": "Hosted rendering in a real Jira iframe (UNVERIFIED); owner decision on edit exposure.",
+   "source": "R76b customer verification policy; R76d reachability",
+   "tierProposed": "FREE_FLOOR + PAID",
+   "checks": [
+    {
+     "kind": "present",
+     "file": "src/gadget-ui/src/governanceSections.ts",
+     "pattern": "ft_setVerificationPolicy_v1"
+    }
+   ]
+  }
+ ],
+ "competitors": [
+  {
+   "id": "P01",
+   "kind": "PAIN_POINT",
+   "title": "Unclear which Jira permission is required to run the tool",
+   "cls": "V-review (CMJ review 2026-02-18; 1 of 5 visible CMJ Cloud reviews)",
+   "solved": "Preflight panel and first-run guide show the viewer's actual permission and which datasets are readable before any collection; every denial carries a plain next step.",
+   "measured": "Install to first reviewed result: 6 resolver calls, 13.6 s virtual, small site.",
+   "label": "LOCAL_HARNESS (fake Jira, virtual time; hosted NONE)",
+   "note": "Hosted stopwatch run with a new administrator is owner-side and UNVERIFIED."
+  },
+  {
+   "id": "P02",
+   "kind": "PAIN_POINT",
+   "title": "Migration attempt fails or cannot complete",
+   "cls": "V-review (CMJ 2026-07-22; 1 of 5)",
+   "solved": "Read-only readiness comparison of an inventory file against this site (ids never matched across sites; same names are candidates only; sections not complete on both sides are NOT_COMPARABLE). FirstTry does not migrate or write.",
+   "measured": "Large site (3,000 projects) full admin collection commits (PARTIAL_COMMITTED) in 45.3 h virtual at the ASSUMED 3,000 points/h cap; longest UI call 15.9 s.",
+   "label": "LOCAL_HARNESS (fake Jira, virtual time; hosted NONE)",
+   "note": "Quota figure is an assumption; workflow and scheme reads need scopes that are not requested."
+  },
+  {
+   "id": "P03",
+   "kind": "PAIN_POINT",
+   "title": "Cloud edition perceived as buggy",
+   "cls": "V-review (CMJ 2026-01-08; 1 of 5)",
+   "solved": "Per-view coverage, reason and limits plus the owner-side hosted checklist; no reliability claim without hosted proof.",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "No hosted evidence exists either way (Q05 BLOCKED)."
+  },
+  {
+   "id": "P04",
+   "kind": "PAIN_POINT",
+   "title": "Cannot export snapshot data outside Jira",
+   "cls": "V-review (CMJ 2025-11-21; 1 of 5)",
+   "solved": "Portable, offline-verifiable evidence pack (format 5, paid) and inventory document with integrity check; review text can be copied as plain text.",
+   "measured": "1 call per export or text; verification offline, 0 Jira calls.",
+   "label": "LOCAL_HARNESS (fake Jira, virtual time; hosted NONE)",
+   "note": "Format 3 pack is what released 3.0.0 produces; format 5 and the inventory file are unreleased."
+  },
+  {
+   "id": "P05",
+   "kind": "PAIN_POINT",
+   "title": "Manual documentation of project configuration for non-admins",
+   "cls": "V-review praise (Smart Configuration 2025-09-05; 1 of 3 text reviews)",
+   "solved": "Per-project review and configuration documentation of one saved inventory version (OBSERVED, PARTIAL and UNKNOWN per section), with plain text.",
+   "measured": "1 call, 0 Jira calls after a full collection; text identical on repeat.",
+   "label": "LOCAL_HARNESS (fake Jira, virtual time; hosted NONE)",
+   "note": "Workflows, screens, contexts and notification schemes are NOT read; Confluence/PDF export not built."
+  },
+  {
+   "id": "P06",
+   "kind": "PAIN_POINT",
+   "title": "Fear of losing configuration; want backup and granular restore",
+   "cls": "V-review praise (Revyz; 2 of 4 text reviews)",
+   "solved": "Versioned read-only inventory snapshots with semantic diff and a portable verified file. Explicitly NOT a backup and cannot restore (no write scope).",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "Restore needs write scopes: BLOCKED, owner approval. No restore claim is made."
+  },
+  {
+   "id": "P07",
+   "kind": "PAIN_POINT",
+   "title": "Audit evidence for periodic user access review (SOC 2 / ISO 27001 style)",
+   "cls": "S (vendor claims, 5+ apps)",
+   "solved": "Review campaigns with recorded decisions, independent approval, exceptions with expiry and a verifiable evidence pack.",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "Campaign and decision keys are API-only, paid and identity-gated in the candidate configuration and absent from production 3.0.0 (see matrix). Group-member expansion needs a new scope (proposed, not requested)."
+  },
+  {
+   "id": "P08",
+   "kind": "PAIN_POINT",
+   "title": "Duplicate and unused custom fields and schemes clutter",
+   "cls": "S (Optimizer listing)",
+   "solved": "Duplicate and no-screen field candidates and schemes with no project, labelled OBSERVED vs UNKNOWN usage.",
+   "measured": "1 call, 0 Jira calls.",
+   "label": "LOCAL_HARNESS (fake Jira, virtual time; hosted NONE)",
+   "note": "Cleanup itself is a write capability (BLOCKED); no claim that a listed item is unused."
+  },
+  {
+   "id": "P09",
+   "kind": "PAIN_POINT",
+   "title": "Licence cost from inactive users",
+   "cls": "H (hypothesis)",
+   "solved": "Inactive-account candidates with stated data limits (counts only).",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "Last-active dates and seat counts are UNKNOWN (need an organisation API key and egress, or a licence scope); no savings figure is produced."
+  },
+  {
+   "id": "P10",
+   "kind": "PAIN_POINT",
+   "title": "Cannot exclude items from comparison or export",
+   "cls": "V-review (Project Configurator, Data Center only)",
+   "solved": "Not actionable for Cloud per the register (Data Center reviews only).",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "Recorded only.",
+   "actionable": false
+  },
+  {
+   "id": "P11",
+   "kind": "PAIN_POINT",
+   "title": "Tool perceived obsolete or too weak for complex configuration",
+   "cls": "V-review (Project Configurator, Data Center only)",
+   "solved": "Not actionable for Cloud per the register.",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "Recorded only.",
+   "actionable": false
+  },
+  {
+   "id": "P12",
+   "kind": "PAIN_POINT",
+   "title": "Responsive support is the most-cited positive across apps",
+   "cls": "V-review (6 positive mentions across 17 text reviews seen)",
+   "solved": "Downloadable support details (statuses only, no Jira content or identifiers) the administrator can attach to a request.",
+   "measured": "1 call, 0 Jira calls (test 20_sharing_project). Not claimed: that it shortens support time (no data).",
+   "label": "LOCAL_HARNESS (fake Jira, virtual time; hosted NONE)",
+   "note": "Same problem in FirstTry: UNKNOWN (no support-request data)."
+  },
+  {
+   "id": "P13",
+   "kind": "PAIN_POINT",
+   "title": "Tools are hard to evaluate before install",
+   "cls": "H (hypothesis)",
+   "solved": "In-app disclosure of permissions, what is never done, what is stored and what cannot be seen; a test checks the scope list against manifest.yml and that no egress is declared.",
+   "measured": "1 call, 0 Jira calls.",
+   "label": "LOCAL_HARNESS (fake Jira, virtual time; hosted NONE)",
+   "note": "Marketplace listing text and pricing are owner actions and UNVERIFIED here."
+  },
+  {
+   "id": "PP-UPG-1",
+   "kind": "PAIN_POINT",
+   "title": "Forge major-version updates need admin approval and produce no administrator email",
+   "cls": "documented limitation (Atlassian Forge versions page, fetched 2026-12-07)",
+   "solved": "Release notes, docs and an approved in-app notice proposed; 2.x notification NOT deployed because of the backport risk.",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "Status OPEN. Two external installs remain on major 2 (cause unknown)."
+  },
+  {
+   "id": "CMJ",
+   "kind": "COMPETITOR",
+   "title": "Configuration Manager for Jira (CMJ), Appfire",
+   "cls": "V = listing/REST summary; reviews V",
+   "solved": "Documented capabilities (V): capture, compare and deploy configuration changes across sites; scheduled recurring snapshots; preserved audit evidence.",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "FirstTry covers read-only snapshot and compare only; deploy is a write capability and is not built. No comparison of quality or coverage has been made."
+  },
+  {
+   "id": "REVYZ",
+   "kind": "COMPETITOR",
+   "title": "Revyz Command Center for Jira (Backup, Configuration, Restore)",
+   "cls": "V for review quotes; S for capability summaries",
+   "solved": "Features named in reviews (V): data cloning and granular restore, configuration snapshots, cross-site management. Backup/restore is not a FirstTry capability.",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "Which Atlassian scopes it holds is not retrieved."
+  },
+  {
+   "id": "OPT",
+   "kind": "COMPETITOR",
+   "title": "Optimizer for Jira (Health Checks and Cleanup), AppFox",
+   "cls": "V listing text",
+   "solved": "Listing capabilities (V): health checks with score, duplicate detection, bulk actions, CSV export, dependency analysis (S). FirstTry offers a no-score prioritised queue and candidates; no bulk or cleanup actions.",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "Review text not retrieved; pricing UNVERIFIED."
+  },
+  {
+   "id": "SMARTCFG",
+   "kind": "COMPETITOR",
+   "title": "Smart Configuration: Documentation for Jira, Eisonesoft",
+   "cls": "S capability summary; V reviews",
+   "solved": "Documents project configuration for non-admins; export to Confluence and PDF (S).",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "FirstTry documents only what it reads (permission scheme, fields, groups, issue types, accounts); no Confluence/PDF export."
+  },
+  {
+   "id": "ACCESS_APPS",
+   "kind": "COMPETITOR",
+   "title": "Direct access-review apps: Recert, Access Assertions, Access Governance (Schema), Keyring (Worqflow), Certia (FLT)",
+   "cls": "S (search-result summaries of listings; vendor claims)",
+   "solved": "Claimed capabilities (S): snapshots of who can see or administer projects, recertification campaigns, effective access per user, evidence export, AI pre-sorting.",
+   "measured": "UNKNOWN",
+   "label": "none",
+   "note": "Nothing verified on the listing pages themselves; no hands-on comparison; absence of a feature here means not found, never that the app lacks it."
+  }
+ ],
+ "asOfNote": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping)."
+}

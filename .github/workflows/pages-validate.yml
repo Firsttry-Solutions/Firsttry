@@ -1,0 +1,45 @@
+# VALIDATION ONLY. This workflow never uploads a Pages artifact and never deploys: it has read-only permissions.
+# The only workflow allowed to publish is .github/workflows/docs.yml (single controlled deployer).
+name: Validate Pages Publication
+
+on:
+  pull_request:
+    paths:
+      - "atlassian/forge-app/docs/**"
+      - "atlassian/forge-app/tools/pages_pack_manifest.json"
+      - "atlassian/forge-app/tools/build_*.mjs"
+      - "atlassian/forge-app/tools/verify_pages_site_artifact.sh"
+      - "atlassian/forge-app/tools/verify_publication.mjs"
+      - "tools/build_pages.sh"
+      - "tools/pages_source_gates.sh"
+      - "tests/pages_publication/**"
+      - "atlassian/forge-app/tools/enterprise_docs_gate.sh"
+      - "docs/CONTACTS_VERIFIED.json"
+      - "site/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js v20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Source gates (incl. blocking enterprise_docs_gate) + deterministic build + byte-equality of site/ (same as the deployer)
+        run: bash tools/pages_source_gates.sh
+
+      - name: Publication tests (mutation self-tests)
+        run: bash tests/pages_publication/run.sh

@@ -1,5 +1,7 @@
 # Atlassian Marketplace Privacy & Data Questionnaire — Answer Key
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact, `contact.us@opsiq.solutions` (see `docs/CONTACTS.md`). Any other address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
 This document defines the approved responses for Atlassian Marketplace privacy, data handling, and security questionnaires. Changes require a change request and security owner approval. Each answer cites proof anchors in docs/SECURITY_SUMMARY.md and docs/PRIVACY.md.
 
 ---
@@ -128,7 +130,7 @@ This document provides a single source of truth for all data handling and privac
 ✅ **Encryption**: In transit (TLS) + at rest (AES-256)  
 ✅ **Audit Trail**: Immutable policy decisions (UUID-based)  
 ✅ **User Rights**: All 5 rights implemented (access, rectify, delete, restrict, portability)  
-✅ **Data Processing**: Atlassian Forge is certified DPA processor  
+✅ **Data Processing**: Data is stored in Atlassian Forge storage; Atlassian's own terms govern its role as platform provider (no certification is claimed by FirstTry)  
 **Proof**: [PRIVACY.md:L112-L118](PRIVACY.md#L112-L118)
 
 ### CCPA (California Consumer Privacy Act)

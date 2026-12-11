@@ -4,7 +4,7 @@
 
 set -e
 
-WORKSPACE="/workspaces/Firsttry/atlassian/forge-app"
+WORKSPACE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 COLORS_GREEN='\033[0;32m'
 COLORS_RED='\033[0;31m'
 COLORS_YELLOW='\033[1;33m'

@@ -1,11 +1,9 @@
 # Offline Proof Pack Verification
 
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Annual
-
-This page describes the release proof pack that FirstTry Solutions produces for its own release audit. It is separate from the customer evidence pack that a Jira administrator exports from the app (see the Export Spec).
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
 
 A security reviewer or procurement auditor can independently verify the production readiness evidence without network access and without trusting the CI system.
 

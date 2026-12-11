@@ -1,0 +1,371 @@
+{
+ "evidenceClass": "LOCAL_HARNESS",
+ "note": "FakeKvs/FakeJira and in-memory governance doubles, virtual time; not hosted; wall-clock fields excluded from comparison",
+ "cases": {
+  "product_small": {
+   "collectionAsync900s": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 5615,
+    "responseBytes": 790,
+    "kvsReads": 10,
+    "kvsWrites": 5,
+    "bytesRead": 49159,
+    "bytesWritten": 53868,
+    "jiraCalls": 202,
+    "jiraPoints": 1571,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 8,
+     "entitySet": 1,
+     "query": 2,
+     "set": 2,
+     "transact": 2
+    },
+    "largestValueBytes": 49159,
+    "wallMs": 42
+   },
+   "dashboardRead": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 290,
+    "responseBytes": 20792,
+    "kvsReads": 7,
+    "kvsWrites": 0,
+    "bytesRead": 55328,
+    "bytesWritten": 0,
+    "jiraCalls": 1,
+    "jiraPoints": 2,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 6,
+     "query": 1
+    },
+    "largestValueBytes": 49159,
+    "wallMs": 4
+   },
+   "exportPack": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 210,
+    "responseBytes": 316225,
+    "kvsReads": 3,
+    "kvsWrites": 0,
+    "bytesRead": 99910,
+    "bytesWritten": 0,
+    "jiraCalls": 1,
+    "jiraPoints": 2,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 3
+    },
+    "largestValueBytes": 49159,
+    "wallMs": 9
+   },
+   "collectionAsUi25s": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 5615,
+    "kvsReads": 10,
+    "kvsWrites": 5,
+    "bytesRead": 49159,
+    "bytesWritten": 53868,
+    "jiraCalls": 202,
+    "jiraPoints": 1571,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 8,
+     "entitySet": 1,
+     "query": 2,
+     "set": 2,
+     "transact": 2
+    },
+    "largestValueBytes": 49159,
+    "wallMs": 13
+   },
+   "storedSnapshotBytes": 49211
+  },
+  "product_medium": {
+   "collectionAsync900s": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 23169,
+    "responseBytes": 790,
+    "kvsReads": 10,
+    "kvsWrites": 5,
+    "bytesRead": 42894,
+    "bytesWritten": 46882,
+    "jiraCalls": 1036,
+    "jiraPoints": 13723,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 8,
+     "entitySet": 1,
+     "query": 2,
+     "set": 2,
+     "transact": 2
+    },
+    "largestValueBytes": 42894,
+    "wallMs": 30
+   },
+   "dashboardRead": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 290,
+    "responseBytes": 10695,
+    "kvsReads": 7,
+    "kvsWrites": 0,
+    "bytesRead": 48103,
+    "bytesWritten": 0,
+    "jiraCalls": 1,
+    "jiraPoints": 2,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 6,
+     "query": 1
+    },
+    "largestValueBytes": 42894,
+    "wallMs": 2
+   },
+   "exportPack": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 210,
+    "responseBytes": 285601,
+    "kvsReads": 3,
+    "kvsWrites": 0,
+    "bytesRead": 87141,
+    "bytesWritten": 0,
+    "jiraCalls": 1,
+    "jiraPoints": 2,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 3
+    },
+    "largestValueBytes": 42894,
+    "wallMs": 6
+   },
+   "collectionAsUi25s": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 23169,
+    "kvsReads": 10,
+    "kvsWrites": 5,
+    "bytesRead": 42894,
+    "bytesWritten": 46882,
+    "jiraCalls": 1036,
+    "jiraPoints": 13723,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 8,
+     "entitySet": 1,
+     "query": 2,
+     "set": 2,
+     "transact": 2
+    },
+    "largestValueBytes": 42894,
+    "wallMs": 23
+   },
+   "storedSnapshotBytes": 42946
+  },
+  "product_large": {
+   "collectionAsync900s": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 222676,
+    "responseBytes": 387,
+    "kvsReads": 9,
+    "kvsWrites": 4,
+    "bytesRead": 0,
+    "bytesWritten": 644,
+    "jiraCalls": 10326,
+    "jiraPoints": 156868,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 8,
+     "entitySet": 1,
+     "query": 1,
+     "set": 2,
+     "transact": 2
+    },
+    "largestValueBytes": 419,
+    "wallMs": 176
+   },
+   "dashboardRead": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 60,
+    "responseBytes": 463,
+    "kvsReads": 2,
+    "kvsWrites": 1,
+    "bytesRead": 0,
+    "bytesWritten": 26,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 2,
+     "set": 1
+    },
+    "largestValueBytes": 419,
+    "wallMs": 1
+   },
+   "exportPack": null,
+   "collectionAsUi25s": {
+    "status": "KILLED_TIMEOUT",
+    "virtualInvocationMs": 25000,
+    "kvsReads": 2,
+    "kvsWrites": 1,
+    "bytesRead": 0,
+    "bytesWritten": 132,
+    "jiraCalls": 145,
+    "jiraPoints": 14386,
+    "queuePushes": 0,
+    "opsByKind": {
+     "get": 2,
+     "entitySet": 1
+    },
+    "largestValueBytes": 0,
+    "wallMs": 18
+   },
+   "storedSnapshotBytes": null
+  },
+  "remediationList_20": {
+   "campaignItems": 20,
+   "page1Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 48,
+    "kvsWrites": 0,
+    "bytesRead": 14541,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 13001,
+    "wallMs": 14
+   },
+   "page2Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 48,
+    "kvsWrites": 0,
+    "bytesRead": 14541,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 12791,
+    "wallMs": 7
+   },
+   "discoverEightRows": {
+    "kvsReads": 56,
+    "kvsWrites": 24,
+    "bytesRead": 36544,
+    "jiraSearch": 16,
+    "jiraDirectReads": 16
+   },
+   "page1EightLinked": {
+    "visibleRows": 8,
+    "kvsReads": 36,
+    "kvsWrites": 0,
+    "bytesRead": 18773,
+    "listCalls": 1,
+    "jiraSearch": 0,
+    "jiraBatchedSearch": 0,
+    "jiraDirectReads": 8,
+    "jiraProjectKey": 0,
+    "responseBytes": 14372,
+    "wallMs": 5
+   }
+  },
+  "remediationList_300": {
+   "campaignItems": 300,
+   "page1Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 59,
+    "kvsWrites": 0,
+    "bytesRead": 48992,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 13006,
+    "wallMs": 19
+   },
+   "page2Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 59,
+    "kvsWrites": 0,
+    "bytesRead": 48992,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 12796,
+    "wallMs": 19
+   },
+   "discoverEightRows": {
+    "kvsReads": 56,
+    "kvsWrites": 24,
+    "bytesRead": 123928,
+    "jiraSearch": 16,
+    "jiraDirectReads": 16
+   },
+   "page1EightLinked": {
+    "visibleRows": 8,
+    "kvsReads": 47,
+    "kvsWrites": 0,
+    "bytesRead": 53224,
+    "listCalls": 1,
+    "jiraSearch": 0,
+    "jiraBatchedSearch": 0,
+    "jiraDirectReads": 8,
+    "jiraProjectKey": 0,
+    "responseBytes": 14377,
+    "wallMs": 16
+   }
+  },
+  "remediationList_990": {
+   "campaignItems": 990,
+   "page1Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 87,
+    "kvsWrites": 0,
+    "bytesRead": 134082,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 13006,
+    "wallMs": 47
+   },
+   "page2Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 87,
+    "kvsWrites": 0,
+    "bytesRead": 134082,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 12796,
+    "wallMs": 45
+   },
+   "discoverEightRows": {
+    "kvsReads": 56,
+    "kvsWrites": 24,
+    "bytesRead": 339208,
+    "jiraSearch": 16,
+    "jiraDirectReads": 16
+   },
+   "page1EightLinked": {
+    "visibleRows": 8,
+    "kvsReads": 75,
+    "kvsWrites": 0,
+    "bytesRead": 138314,
+    "listCalls": 1,
+    "jiraSearch": 0,
+    "jiraBatchedSearch": 0,
+    "jiraDirectReads": 8,
+    "jiraProjectKey": 0,
+    "responseBytes": 14377,
+    "wallMs": 37
+   }
+  }
+ }
+}

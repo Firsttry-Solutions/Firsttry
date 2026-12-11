@@ -215,3 +215,9 @@ verify_backbone_l0_PROOF.txt
 **/test-results/
 **/*.webm
 **/*.trace
+
+# --- SECURITY CLEANUP r77: artifacts that held credentials/PII (guarded by tests/security/forbidden_tracked_artifacts.test.ts) ---
+.playwright-smoke-artifacts/
+**/rg_secrets*.txt
+**/smoke_trace*.zip
+**/S3_INTEGRATION_GUIDE.md

@@ -150,7 +150,7 @@ run_exfiltration() {
   echo "[04] Scanning node_modules for embedded telemetry beacons..." | tee -a "$summary_txt"
   for pat in "${telemetry_patterns[@]}"; do
     local nm_hits
-    nm_hits=$(rg -rl --glob '*.js' "$pat" "${repo_dir}/node_modules" 2>/dev/null | \
+    nm_hits=$(rg -l --glob '*.js' "$pat" "${repo_dir}/node_modules" 2>/dev/null | \
       grep -v '\.map$' | head -10 || true)
     if [[ -n "$nm_hits" ]]; then
       echo "  [NM TELEMETRY] ${pat}: $(echo "$nm_hits" | wc -l) files" | tee -a "$summary_txt"

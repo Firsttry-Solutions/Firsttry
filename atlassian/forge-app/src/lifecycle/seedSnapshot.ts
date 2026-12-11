@@ -13,10 +13,11 @@
  * - Timestamp extracted from release version format
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { FT_SNAPSHOT_LAST_KEY, FT_INSTALL_MARKER_KEY } from "../backbone/keys";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { FT_RELEASE_VERSION } from "../release/release_version";
+import { readLive } from '../infra/retention';
 
 /**
  * Generate deterministic snapshot ID using build metadata
@@ -145,7 +146,7 @@ export async function seedFirstSnapshotIfMissingOrRepair(): Promise<{
 
   try {
     // Step 1: Check if snapshot already exists
-    const existing = await storage.get(FT_SNAPSHOT_LAST_KEY);
+    const existing = await readLive(FT_SNAPSHOT_LAST_KEY);
 
     // Case 1: Valid snapshot exists - IDEMPOTENT SUCCESS
     if (existing && isValidSnapshot(existing)) {
@@ -172,7 +173,7 @@ export async function seedFirstSnapshotIfMissingOrRepair(): Promise<{
       })();
 
       const snapshot = createFirstSnapshotAnchor();
-      await storage.set(FT_SNAPSHOT_LAST_KEY, snapshot);
+      await kvs.set(FT_SNAPSHOT_LAST_KEY, snapshot);
 
       return {
         ran: true,
@@ -187,7 +188,7 @@ export async function seedFirstSnapshotIfMissingOrRepair(): Promise<{
 
     // Case 3: No snapshot exists - CREATE IT
     const snapshot = createFirstSnapshotAnchor();
-    await storage.set(FT_SNAPSHOT_LAST_KEY, snapshot);
+    await kvs.set(FT_SNAPSHOT_LAST_KEY, snapshot);
 
     // Step 4: Write seed marker for proof
     const seedMarker = {
@@ -198,7 +199,7 @@ export async function seedFirstSnapshotIfMissingOrRepair(): Promise<{
       releaseVersion,
       schemaVersion: "L0"
     };
-    await storage.set(FT_INSTALL_MARKER_KEY, seedMarker);
+    await kvs.set(FT_INSTALL_MARKER_KEY, seedMarker);
 
     return {
       ran: true,

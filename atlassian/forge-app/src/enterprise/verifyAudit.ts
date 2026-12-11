@@ -7,7 +7,7 @@
  * No Date. Reads only from stored state.
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
 
 export type VerifyWindowStatus = "OK_VERIFIED" | "DEGRADED_STORAGE_READ" | "FAIL_MISMATCH" | null;
@@ -32,7 +32,7 @@ export async function getVerifyAudit(tenantKey: string): Promise<VerifyAuditStat
   const key = getVerifyAuditKey(tenantKey);
 
   try {
-    const data = await storage.get(key);
+    const data = await kvs.get(key);
     if (!data) {
       return {
         lastFullVerifyAtUtc: null,
@@ -92,10 +92,11 @@ export async function recordWindowVerify(
       lastWindowStatus: status || null,
     };
 
-    await storage.set(key, JSON.stringify(updated));
+    await kvs.set(key, JSON.stringify(updated));
   } catch (err) {
+    // R77 SILENT: the caller must learn that the verification result was NOT recorded (the stored status would otherwise stay at an older, possibly OK_VERIFIED, value).
     console.error(`[verifyAudit] Record error: ${err}`);
-    // Non-fatal: continue without storing
+    throw err;
   }
 }
 
@@ -120,9 +121,9 @@ export async function recordFullVerify(tenantKey: string, observedAtUtc: string)
       lastWindowStatus: existing.lastWindowStatus || null,
     };
 
-    await storage.set(key, JSON.stringify(updated));
+    await kvs.set(key, JSON.stringify(updated));
   } catch (err) {
     console.error(`[verifyAudit] Record full verify error: ${err}`);
-    // Non-fatal
+    throw err;   // R77 SILENT: the caller must learn the result was not recorded
   }
 }

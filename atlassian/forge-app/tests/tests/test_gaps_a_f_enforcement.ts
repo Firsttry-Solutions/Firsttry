@@ -10,6 +10,7 @@
  * 4. Types prevent compilation of violations
  */
 
+import { describe, it } from 'vitest';
 import {
   PHASE,
   assertValidDisclosure,

@@ -19,7 +19,7 @@
  */
 
 import * as crypto from "crypto";
-import { ReviewWorkflow, ReviewItem, ReviewDecision, ReviewException } from "../access-review/types";
+import { ReviewWorkflow, ReviewItem, LegacyReviewDecision as ReviewDecision, LegacyReviewException as ReviewException } from "../access-review/types";
 import { ComplianceEvidenceGenerator } from "../compliance/controlMapping";
 
 /**

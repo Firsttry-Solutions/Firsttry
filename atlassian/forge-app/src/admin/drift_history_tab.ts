@@ -297,7 +297,7 @@ export async function renderDriftHistoryList(
             <li><strong>Deterministic:</strong> Same snapshot pair always produces identical drift list</li>
             <li><strong>Snapshot-based:</strong> No Jira API calls required, computed from snapshots</li>
             <li><strong>Classified:</strong> Changes categorized as Structural, Config, or Visibility changes</li>
-            <li><strong>READ-ONLY:</strong> Drift events are immutable, no modifications possible</li>
+            <li><strong>READ-ONLY:</strong> Drift events are write-once in the app's storage logic; the app offers no way to modify them</li>
             <li><strong>Completeness:</strong> Each change includes a completeness percentage (0-100%)</li>
             <li><strong>Tenant-isolated:</strong> Each tenant sees only their own drift events</li>
           </ul>
@@ -556,7 +556,7 @@ export async function renderDriftEventDetail(
 
           <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd;">
             <p style="font-size: 12px; color: #999;">
-              Drift events are immutable and deterministic. This event was computed from snapshot pair 
+              Drift events are deterministic and write-once in the app's storage logic. This event was computed from snapshot pair 
               <code>${htmlEscape(event.from_snapshot_id.substring(0, 8))}</code> → 
               <code>${htmlEscape(event.to_snapshot_id.substring(0, 8))}</code>
             </p>

@@ -11,7 +11,8 @@
  * FT_ECL_PHASE: ECL-2 ACTION_LOG
  */
 
-import { storage } from "@forge/api";
+import { listByPrefix } from '../infra/list_by_prefix';
+import { kvs } from "@forge/kvs";
 import { sha256Hex, canonicalJsonString } from "../milestone1/canonicalize";
 import { EclAction, EclRole } from "./rbac";
 import { BACKEND_GIT_SHA_SHORT, BACKEND_BUILD_TIME_UTC } from "../build/buildIdentityBackend.gen";
@@ -122,7 +123,7 @@ export async function logGovernanceAction(
   const storageKey = `ecl.audit.actions.${timestampUtc}.${recordSha256}`;
 
   try {
-    await storage.set(storageKey, JSON.stringify(completeRecord));
+    await kvs.set(storageKey, JSON.stringify(completeRecord));
   } catch (err) {
     throw new Error(`FAIL_CLOSED: Cannot persist action record: ${err}`);
   }
@@ -142,6 +143,8 @@ export async function logGovernanceAction(
  * Fail-closed semantics:
  * - If storage read fails for ANY reason -> throws with code "FT_ECL_AUDIT_LOG_READ_FAILED"
  * - If ANY record fails hash verification -> throws with code "FT_ECL_AUDIT_LOG_TAMPER_DETECTED"
+ *   (R77 wording note: the code name is kept because tests, stored migration fixtures and error-code consumers match on it. It means "a record does not match its recorded
+ *   digest" (internal consistency failure). The hash is unkeyed, so this is NOT proof of who changed what and NOT independently authenticated evidence.)
  * - Only returns [] if successful read finds zero action records
  * 
  * Tamper detection:
@@ -282,17 +285,9 @@ export async function listGovernanceActions(limit: number = 20): Promise<Governa
  * This is a helper that encapsulates the actual storage API call pattern
  */
 async function attemptStorageList(prefix: string): Promise<Array<{ key: string; value: any }>> {
-  try {
-    // Attempt to use Forge storage API to list entries
-    // The exact method depends on @forge/api version and capabilities
-    // Current fallback: return empty array (successful read, zero entries)
-    // In production, this would be enhanced with actual prefix query
-    
-    // For now, simulate an empty result (successful, no entries yet)
-    return [];
-  } catch (err) {
-    throw new Error(`Storage list failed: ${err}`);
-  }
+  // Supported prefix enumeration (query builder with cursor pagination). Errors propagate: the caller fails closed.
+  const items = await listByPrefix(prefix);
+  return items as Array<{ key: string; value: any }>;
 }
 
 /**

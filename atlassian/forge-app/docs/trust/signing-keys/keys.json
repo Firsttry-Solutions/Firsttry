@@ -1,0 +1,42 @@
+{
+  "schema": "ft.signing-key-list/1",
+  "version": 1,
+  "publicationState": "STAGING_TEST_ENTRY_ONLY_NOTHING_PUBLISHED",
+  "publishedAtUtc": null,
+  "notice": "STAGING TEST ENTRY ONLY. This file has not been published. The production signing key is not yet published. Do not pin anything from this file for production use.",
+  "keys": [
+    {
+      "keyId": "rk_c49a184ac6210108",
+      "algorithm": "Ed25519",
+      "fingerprint": "c49a184ac62101087ceb5ba9dea5aaea4032e99bca81094590637d5a2cc43da5",
+      "publicKey": "94ebf7e9646be09fefbc290ee757c1ae101f9dc7df3c69b2424be02aec857bd9",
+      "environment": "staging",
+      "label": "STAGING TEST ENTRY (ft-staging-rk_c49a184ac6210108): a test key whose private half was destroyed at generation; the owner replaces this entry with the real staging key produced by tools/gen_signing_key.mjs",
+      "validFromUtc": "2026-12-09T06:22:01.862Z",
+      "status": "active",
+      "retiredAtUtc": null,
+      "revokedAtUtc": null,
+      "revocationReason": null,
+      "revocationStrict": false
+    },
+    {
+      "keyId": null,
+      "algorithm": "Ed25519",
+      "fingerprint": null,
+      "environment": "production",
+      "label": "Production signing key: not yet published",
+      "status": "not_yet_published",
+      "validFromUtc": null,
+      "retiredAtUtc": null,
+      "revokedAtUtc": null,
+      "revocationReason": null,
+      "revocationStrict": false
+    }
+  ],
+  "listSignature": null,
+  "rootKey": {
+    "required": false,
+    "decision": "NOT_USED_AT_THIS_STAGE",
+    "description": "This list is not signed by a long-lived root key. Its authenticity rests on the channel it is published on (a FirstTry-controlled page served over HTTPS) and on the fingerprint the customer records in their own change records at first use. A root key would add a second offline key with its own custody and rotation burden; it becomes worthwhile when several signing keys are published for many customers. If it is introduced later the field listSignature carries a detached Ed25519 signature over the canonical JSON of this document without that field, and the root fingerprint is published separately; the verifier ignores the field until that decision is taken."
+  }
+}

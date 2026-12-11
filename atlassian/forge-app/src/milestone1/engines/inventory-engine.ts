@@ -31,7 +31,7 @@ import api from '@forge/api';
 const { route } = require('@forge/api') as typeof import('@forge/api');
 import type { ConfigInventory } from '../models';
 import { canonicalizeValue } from '../canonicalize';
-import { failClosed } from '../shared/failClosed';
+import { failClosed } from '../../shared/failClosed';
 
 interface GlobalPermission {
   id: string;

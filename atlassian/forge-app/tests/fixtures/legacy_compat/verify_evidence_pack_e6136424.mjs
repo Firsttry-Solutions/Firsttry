@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+// FirstTry Evidence Pack offline verifier (format firsttry-evidence-pack/2). Node 18+, no dependencies.
+// Usage: node verify.mjs <evidence-pack.zip>      Exit 0 = INTEGRITY_VERIFIED, 1 = verification failed, 2 = usage error.
+// Verifies INTEGRITY only (files present, listed, unmodified, mutually consistent). It does not prove authenticity or origin.
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { inflateRawSync } from 'node:zlib';
+
+const EXPECTED = ['README.txt', 'evidence.json', 'manifest.json', 'report.pdf', 'verify.mjs'];
+const sha256 = (b) => createHash('sha256').update(b).digest('hex');
+const canonicalJson = (v) => { const sort = (x) => Array.isArray(x) ? x.map(sort) : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => { o[k] = sort(x[k]); return o; }, {}) : x; return JSON.stringify(sort(v)); };
+const crcTable = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let j = 0; j < 8; j++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
+const crc32 = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcTable[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+
+export function readZip(buf) {
+  const failures = [];
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) return { entries: new Map(), failures: ['NOT_A_ZIP: end-of-central-directory record not found'] };
+  const count = buf.readUInt16LE(eocd + 10), cdOff = buf.readUInt32LE(eocd + 16);
+  const entries = new Map();
+  let p = cdOff;
+  for (let n = 0; n < count; n++) {
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) { failures.push('ZIP_CORRUPT: bad central directory'); break; }
+    const method = buf.readUInt16LE(p + 10), crc = buf.readUInt32LE(p + 16), csize = buf.readUInt32LE(p + 20), usize = buf.readUInt32LE(p + 24);
+    const nlen = buf.readUInt16LE(p + 28), xlen = buf.readUInt16LE(p + 30), clen = buf.readUInt16LE(p + 32), lho = buf.readUInt32LE(p + 42);
+    const name = buf.slice(p + 46, p + 46 + nlen).toString('utf8');
+    p += 46 + nlen + xlen + clen;
+    if (entries.has(name)) { failures.push(`DUPLICATE_ENTRY: ${name}`); continue; }
+    if (name.includes('..') || name.startsWith('/') || name.includes('\\') || name.endsWith('/')) { failures.push(`UNSAFE_PATH: ${name}`); continue; }
+    if (lho + 30 > buf.length || buf.readUInt32LE(lho) !== 0x04034b50) { failures.push(`ZIP_CORRUPT: bad local header for ${name}`); continue; }
+    const ds = lho + 30 + buf.readUInt16LE(lho + 26) + buf.readUInt16LE(lho + 28);
+    let data;
+    try { const raw = buf.slice(ds, ds + csize); data = method === 0 ? raw : method === 8 ? inflateRawSync(raw) : null; } catch { data = null; }
+    if (!data) { failures.push(`ZIP_UNREADABLE: ${name} (method ${method})`); continue; }
+    if (data.length !== usize || crc32(data) !== crc) { failures.push(`ZIP_CRC_MISMATCH: ${name}`); continue; }
+    entries.set(name, data);
+  }
+  return { entries, failures };
+}
+
+export function verifyPack(buf) {
+  const { entries, failures } = readZip(buf);
+  const fail = (code, detail) => failures.push(detail ? `${code}: ${detail}` : code);
+  for (const name of EXPECTED) if (!entries.has(name)) fail('MISSING_FILE', name);
+  for (const name of entries.keys()) if (!EXPECTED.includes(name)) fail('UNEXPECTED_FILE', name);
+
+  let manifest = null;
+  if (entries.has('manifest.json')) {
+    try { manifest = JSON.parse(entries.get('manifest.json').toString('utf8')); } catch { fail('MALFORMED_MANIFEST', 'manifest.json is not valid JSON'); }
+  }
+  if (manifest) {
+    if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) { fail('MALFORMED_MANIFEST', 'manifest is not an object'); manifest = null; }
+  }
+  if (manifest) {
+    if (manifest.format !== 'firsttry-evidence-pack' || manifest.formatVersion !== 2) { fail('UNSUPPORTED_FORMAT', `${manifest.format} v${manifest.formatVersion}`); manifest = null; }
+  }
+  if (manifest) {
+    if (!Array.isArray(manifest.files) || typeof manifest.evidenceCanonicalSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(manifest.evidenceCanonicalSha256)) { fail('MALFORMED_MANIFEST', 'files/evidenceCanonicalSha256 invalid'); manifest = null; }
+  }
+  if (manifest) {
+    const listed = new Map();
+    for (const f of manifest.files) {
+      if (!f || typeof f.path !== 'string' || !Number.isInteger(f.bytes) || typeof f.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(f.sha256)) { fail('MALFORMED_MANIFEST', 'file entry invalid'); continue; }
+      if (listed.has(f.path)) fail('MALFORMED_MANIFEST', `duplicate manifest entry ${f.path}`);
+      listed.set(f.path, f);
+    }
+    for (const name of EXPECTED.filter(n => n !== 'manifest.json')) if (!listed.has(name)) fail('MANIFEST_OMITS_FILE', name);
+    for (const name of listed.keys()) if (!EXPECTED.includes(name) || name === 'manifest.json') fail('MANIFEST_LISTS_UNEXPECTED_FILE', name);
+    for (const [name, f] of listed) {
+      const data = entries.get(name);
+      if (!data) continue;
+      if (data.length !== f.bytes) fail('SIZE_MISMATCH', name);
+      if (sha256(data) !== f.sha256) fail('HASH_MISMATCH', name);
+    }
+    // evidence.json: parse, schema, canonical hash, report binding
+    if (entries.has('evidence.json')) {
+      let ev = null;
+      try { ev = JSON.parse(entries.get('evidence.json').toString('utf8')); } catch { fail('MALFORMED_EVIDENCE', 'evidence.json is not valid JSON'); }
+      if (ev) {
+        const ok = ev && ev.schema === 'firsttry-evidence/2' && ev.collection && typeof ev.collection.collectedAtUtc === 'string' && ev.collection.pagination && ev.collection.pagination.usersComplete === true && ev.collection.pagination.projectsComplete === true
+          && ev.accounts && Number.isInteger(ev.accounts.total) && ev.projects && Array.isArray(ev.projects.inventory) && ev.evaluation && typeof ev.evaluation === 'object' && Array.isArray(ev.limitations) && Array.isArray(ev.observations);
+        if (!ok) fail(ev && ev.schema !== 'firsttry-evidence/2' ? 'UNSUPPORTED_SCHEMA' : 'INVALID_EVIDENCE', 'evidence.json fails the documented schema or is incomplete/partial');
+        else {
+          const h = sha256(canonicalJson(ev));
+          if (h !== manifest.evidenceCanonicalSha256) fail('EVIDENCE_HASH_MISMATCH', 'canonical hash of evidence.json differs from the manifest');
+          if (ev.accounts.total !== ev.accounts.byType.atlassian + ev.accounts.byType.customer + ev.accounts.byType.app + ev.accounts.byType.other) fail('INVALID_EVIDENCE', 'account totals are inconsistent');
+          if (ev.projects.total !== ev.projects.inventory.length) fail('INVALID_EVIDENCE', 'project total does not match the inventory');
+          const pdf = entries.get('report.pdf');
+          if (pdf) {
+            const t = pdf.toString('latin1');
+            if (!t.startsWith('%PDF-')) fail('REPORT_NOT_PDF', 'report.pdf is not a PDF');
+            else if (!t.includes(manifest.evidenceCanonicalSha256.slice(0, 32)) || !t.includes(manifest.evidenceCanonicalSha256.slice(32))) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf does not state the evidence hash');
+            else if (!t.includes(`${ev.accounts.total} accounts`) || !t.includes(`${ev.projects.total} projects.`)) fail('REPORT_EVIDENCE_MISMATCH', 'report.pdf figures differ from evidence.json');
+          }
+        }
+      }
+    }
+  }
+  return { ok: failures.length === 0, failures, evidenceSha256: manifest ? manifest.evidenceCanonicalSha256 : null };
+}
+
+const isMain = process.argv[1] && import.meta.url === new URL(process.argv[1], 'file://').href || (process.argv[1] && process.argv[1].endsWith('verify.mjs'));
+if (isMain && !process.env.FT_VERIFY_NO_MAIN) {
+  const path = process.argv[2];
+  if (!path) { console.error('Usage: node verify.mjs <evidence-pack.zip>'); process.exit(2); }
+  let buf; try { buf = readFileSync(path); } catch (e) { console.error('CANNOT_READ: ' + e.message); process.exit(2); }
+  const r = verifyPack(buf);
+  if (r.ok) {
+    console.log('INTEGRITY_VERIFIED');
+    console.log('evidence canonical sha256: ' + r.evidenceSha256);
+    console.log('Note: this verifies integrity only (files unmodified and mutually consistent). It does not prove who created the pack or that Jira data is unchanged.');
+    process.exit(0);
+  }
+  console.log('VERIFICATION_FAILED');
+  for (const f of r.failures) console.log(' - ' + f);
+  process.exit(1);
+}
