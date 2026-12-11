@@ -59,20 +59,20 @@ export const STORED_SCHEMA_INCOMPATIBLE = Object.freeze({
   nextStep: 'An administrator can update the app to the latest version (Settings > Apps > Manage apps), or contact support with the time of the attempt. Do not delete data to fix this.',
 });
 const schemaIncompatible = (c: EnterpriseCall) => ({ ok: false as const, status: 'ERROR' as const, code: STORED_SCHEMA_INCOMPATIBLE.code, reason: STORED_SCHEMA_INCOMPATIBLE.reason, debugCode: STORED_SCHEMA_INCOMPATIBLE.code, retryable: false, nextStep: STORED_SCHEMA_INCOMPATIBLE.nextStep, generatedAtUtc: now(c) });
-/** True only when the stored audit trail (bounded read: 5 pages of 100) holds an ALLOWED evidence-export-opened event. Absent trail, unreadable trail or no such event: false (NOT SEEN; never read as "not done"). Reads storage only. */
-async function exportSeen(call: EnterpriseCall): Promise<boolean> {
-  if (!call.deps.audit || !call.auth) return false;
+/** The saved audit trail (bounded read: 5 pages of 100): SEEN only when an ALLOWED evidence-export-opened event is present; NOT_SEEN otherwise (never read as "not done": the trail may be absent or only partly kept); UNREADABLE when it cannot be read. Reads storage only. */
+async function exportSeen(call: EnterpriseCall): Promise<'SEEN' | 'NOT_SEEN' | 'UNREADABLE'> {
+  if (!call.deps.audit || !call.auth) return 'NOT_SEEN';
   try {
     let cursor: string | null = null;
     for (let i = 0; i < 5; i++) {
       const pg = await call.deps.audit.page({ tenantId: call.auth.tenantId, cursor, limit: 100 });
-      if ('status' in pg) return false;
-      if (pg.records.some((r) => r.kind === 'EVIDENCE_EXPORT_OPENED' && r.outcome === 'ALLOWED')) return true;
-      if (pg.nextCursor === null) return false;
+      if ('status' in pg) return 'UNREADABLE';
+      if (pg.records.some((r) => r.kind === 'EVIDENCE_EXPORT_OPENED' && r.outcome === 'ALLOWED')) return 'SEEN';
+      if (pg.nextCursor === null) return 'NOT_SEEN';
       cursor = pg.nextCursor;
     }
-  } catch (e) { void e; return false; }   // AUDIT-ALLOW: an unreadable trail leaves the step as YOUR_STEP (not seen); nothing is claimed
-  return false;
+  } catch { return 'UNREADABLE'; }
+  return 'NOT_SEEN';
 }
 const good = <T,>(c: EnterpriseCall, data: T) => ({ ok: true as const, data, generatedAtUtc: now(c) });
 /** R76f: the invocation's entitlement assessment from the SERVER-SIDE licence port (the same evidence the central guard decided on), with its freshness. Never from the payload. */
@@ -172,7 +172,8 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     if (Object.keys(((request as { payload?: Record<string, unknown> } | null)?.payload) ?? {}).length > 0) return { ok: false as const, code: 'REQUEST_INVALID', message: 'REQUEST_INVALID', reasons: ['REQUEST_UNKNOWN_FIELD'], generatedAtUtc: new Date(call.deps.clock.nowMs()).toISOString() };
     const g = await firstRun(request, call) as { ok: boolean; data?: Parameters<typeof buildFirstResultChecklist>[0] & { exportRunId: string | null } } & Record<string, unknown>;
     if (!g.ok || !g.data) return g;
-    return good(call, { ...buildFirstResultChecklist(g.data, { exportOpened: await exportSeen(call) }), exportRunId: g.data.exportRunId });
+    const seen = await exportSeen(call);
+    return good(call, { ...buildFirstResultChecklist(g.data, { exportOpened: seen === 'SEEN' }), exportEvidence: seen, exportRunId: g.data.exportRunId });
   };
 
   /** Support details (P12): checklist, settings, running collections and saved results as plain text for a support request. Reads no Jira data and no Jira content. */
