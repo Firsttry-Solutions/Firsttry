@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "25e9954900c4200c547f90bf8096681bee707664",
+  "asOfSha": "be0279589555685dbe7b6f3a855eb95951b546a2",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -49,6 +49,7 @@
       "r:ft_exportInventorySnapshot_v1": false,
       "r:ft_exportOpen_v1": false,
       "r:ft_exportPage_v1": false,
+      "r:ft_getAccessCoverage_v1": false,
       "r:ft_getAppDisclosure_v1": false,
       "r:ft_getBeforeAfter_v1": false,
       "r:ft_getBriefing_v1": false,
@@ -96,6 +97,7 @@
     },
     "files": {
       "src/domain": false,
+      "src/domain/enterprise/access/accessCoverage.ts": false,
       "src/domain/enterprise/actionAttribution.ts": false,
       "src/domain/enterprise/actorLink.ts": false,
       "src/domain/enterprise/actorRef.ts": false,
@@ -174,6 +176,7 @@
       "src/gadget-ui/src/components/RemediationSection.ts": false,
       "src/gadget-ui/src/components/ReviewPanel.ts": false,
       "src/gadget-ui/src/components/VerificationPolicyPanel.ts": false,
+      "src/gadget-ui/src/governance/accessCoveragePanel.ts": false,
       "src/gadget-ui/src/governance/auditorAccess.ts": false,
       "src/gadget-ui/src/governance/campaignDetailPanel.ts": false,
       "src/gadget-ui/src/governanceSections.ts": false,
@@ -219,6 +222,7 @@
       "src/resolvers/accessGrants.ts": true,
       "src/resolvers/enterprise/licensedAdminOnly.ts": false,
       "src/resolvers/enterprise/modules.ts": false,
+      "src/resolvers/enterprise/modules/accessIntelligence.ts": false,
       "src/resolvers/enterprise/modules/attestation.ts": false,
       "src/resolvers/enterprise/modules/auditorAccess.ts": false,
       "src/resolvers/enterprise/modules/campaigns.ts": false,
@@ -374,7 +378,7 @@
       },
       {
         "name": "access-intelligence",
-        "keyCount": 5
+        "keyCount": 6
       },
       {
         "name": "licence-review",
@@ -425,7 +429,7 @@
         "keyCount": 4
       }
     ],
-    "enterpriseKeyCount": 142,
+    "enterpriseKeyCount": 143,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -551,6 +555,7 @@
       "ft_exportOpen_v1",
       "ft_exportPage_v1",
       "ft_getAccessAsOf_v1",
+      "ft_getAccessCoverage_v1",
       "ft_getAppDisclosure_v1",
       "ft_getAttestationLedger_v1",
       "ft_getBeforeAfter_v1",
@@ -667,10 +672,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 247,
+      "srcDomainFiles": 248,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 528,
+    "bundleSize": 530,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -1283,8 +1288,8 @@
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "Nested groups, issue-level security and per-user effective access not read (see F06, G17).",
-      "remainingWork": "Nested groups, issue-level security and per-user effective access not read (see F06, G17).",
+      "knownLimitations": "Nested groups, issue-level security and per-user effective access not read (see F06, G17); the coverage view `ft_getAccessCoverage_v1` states each as not read.",
+      "remainingWork": "Nested groups, issue-level security and per-user effective access not read (see F06, G17); the coverage view `ft_getAccessCoverage_v1` states each as not read.",
       "commercialRelevance": "FREE_FLOOR",
       "maturityLabel": "LOCALLY_REACHABLE"
     },
@@ -1498,7 +1503,7 @@
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
       "state": "CANDIDATE_REACHABLE",
-      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getEffectiveAccessReview_v1.",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getEffectiveAccessReview_v1, ft_getAccessCoverage_v1.",
       "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "DEFERRED",
@@ -1508,6 +1513,10 @@
         "entries": [
           {
             "spec": "r:ft_getEffectiveAccessReview_v1",
+            "inProductionTree": false
+          },
+          {
+            "spec": "r:ft_getAccessCoverage_v1",
             "inProductionTree": false
           }
         ],
@@ -1526,11 +1535,13 @@
         "CUSTOMER_VALIDATED": false
       },
       "implementation": [
-        "src/infra/enterprise/inventoryService.ts"
+        "src/domain/enterprise/access/accessCoverage.ts",
+        "src/infra/enterprise/inventoryService.ts",
+        "src/resolvers/enterprise/modules/accessIntelligence.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getEffectiveAccessReview_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_getEffectiveAccessReview_v1 <- gadget main.ts; resolver ft_getAccessCoverage_v1 <- gadget accessCoveragePanel.ts",
       "entries": [
         {
           "spec": "r:ft_getEffectiveAccessReview_v1",
@@ -1539,6 +1550,20 @@
           "reach": "UI",
           "callers": [
             "src/gadget-ui/src/main.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
+        {
+          "spec": "r:ft_getAccessCoverage_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/accessCoveragePanel.ts"
           ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
@@ -1561,13 +1586,14 @@
         "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
-        "tests/runtime/acceptance/11_intelligence.test.ts"
+        "tests/runtime/acceptance/11_intelligence.test.ts",
+        "tests/runtime/acceptance/ws_effective_access_coverage_path.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "Non-coverage is stated on every review; the capability itself stays deferred (needs an owner decision and new scopes for membership).",
-      "remainingWork": "Non-coverage is stated on every review; the capability itself stays deferred (needs an owner decision and new scopes for membership).",
+      "knownLimitations": "Non-coverage is stated on every review and, from R77 XP07, as a per-layer coverage view in the gadget (nested groups, issue-level security, membership and per-person access shown as NOT_READ). The capability itself stays deferred (needs an owner decision and new scopes for membership).",
+      "remainingWork": "Non-coverage is stated on every review and, from R77 XP07, as a per-layer coverage view in the gadget (nested groups, issue-level security, membership and per-person access shown as NOT_READ). The capability itself stays deferred (needs an owner decision and new scopes for membership).",
       "commercialRelevance": "FREE_FLOOR",
       "maturityLabel": "LOCALLY_REACHABLE"
     },
@@ -1588,7 +1614,7 @@
       ],
       "source": "TRACEABILITY_139_ROWS.md",
       "state": "CANDIDATE_REACHABLE",
-      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getEffectiveAccessReview_v1.",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getAccessCoverage_v1, ft_getEffectiveAccessReview_v1.",
       "gates": [],
       "status139": "PARTIAL",
       "r64Status": "DEFERRED",
@@ -1596,6 +1622,10 @@
       "productionTreeCheck": {
         "productionSha": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
         "entries": [
+          {
+            "spec": "r:ft_getAccessCoverage_v1",
+            "inProductionTree": false
+          },
           {
             "spec": "r:ft_getEffectiveAccessReview_v1",
             "inProductionTree": false
@@ -1616,13 +1646,28 @@
         "CUSTOMER_VALIDATED": false
       },
       "implementation": [
+        "src/domain/enterprise/access/accessCoverage.ts",
         "src/domain/enterprise/grantAnalysis.ts",
         "src/resolvers/enterprise/modules/inventory.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getEffectiveAccessReview_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_getAccessCoverage_v1 <- gadget accessCoveragePanel.ts; resolver ft_getEffectiveAccessReview_v1 <- gadget main.ts",
       "entries": [
+        {
+          "spec": "r:ft_getAccessCoverage_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/accessCoveragePanel.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
         {
           "spec": "r:ft_getEffectiveAccessReview_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
@@ -1659,8 +1704,8 @@
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "Dynamic holders and groups-in-grants observed; nested groups, membership, issue security, last-active not read.",
-      "remainingWork": "Dynamic holders and groups-in-grants observed; nested groups, membership, issue security, last-active not read.",
+      "knownLimitations": "Dynamic holders and groups-in-grants observed; nested groups, membership, issue security, last-active not read. A coverage and history-comparability view (`ft_getAccessCoverage_v1`, UI) states which layers were evaluated, partly read, not collected or not read; it adds no new read.",
+      "remainingWork": "Dynamic holders and groups-in-grants observed; nested groups, membership, issue security, last-active not read. A coverage and history-comparability view (`ft_getAccessCoverage_v1`, UI) states which layers were evaluated, partly read, not collected or not read; it adds no new read.",
       "commercialRelevance": "FREE_FLOOR",
       "maturityLabel": "LOCALLY_REACHABLE"
     },
@@ -2126,7 +2171,7 @@
       ],
       "source": "REQUIREMENTS_EXTENSION_X01_X23.md",
       "state": "CANDIDATE_REACHABLE",
-      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getEffectiveAccessReview_v1.",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_getEffectiveAccessReview_v1, ft_getAccessCoverage_v1.",
       "gates": [],
       "status139": "PARTIAL",
       "r64Status": null,
@@ -2136,6 +2181,10 @@
         "entries": [
           {
             "spec": "r:ft_getEffectiveAccessReview_v1",
+            "inProductionTree": false
+          },
+          {
+            "spec": "r:ft_getAccessCoverage_v1",
             "inProductionTree": false
           }
         ],
@@ -2155,11 +2204,13 @@
       },
       "implementation": [
         "src/domain/enterprise/grantAnalysis.ts",
-        "src/infra/enterprise/inventoryService.ts"
+        "src/infra/enterprise/inventoryService.ts",
+        "src/domain/enterprise/access/accessCoverage.ts",
+        "src/gadget-ui/src/governance/accessCoveragePanel.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getEffectiveAccessReview_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_getEffectiveAccessReview_v1 <- gadget main.ts; resolver ft_getAccessCoverage_v1 <- gadget accessCoveragePanel.ts",
       "entries": [
         {
           "spec": "r:ft_getEffectiveAccessReview_v1",
@@ -2168,6 +2219,20 @@
           "reach": "UI",
           "callers": [
             "src/gadget-ui/src/main.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "VIEW_EVIDENCE",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
+        {
+          "spec": "r:ft_getAccessCoverage_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/accessCoveragePanel.ts"
           ],
           "class": "ADMIN",
           "capability": "VIEW_EVIDENCE",
@@ -2190,8 +2255,11 @@
         "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
+        "tests/domain/enterprise/access/accessCoverage.test.ts",
+        "tests/domain/enterprise/access/accessCoveragePanel.dom.test.ts",
         "tests/runtime/acceptance/11_intelligence.test.ts",
-        "tests/runtime/acceptance/23_user_groups_membership.test.ts"
+        "tests/runtime/acceptance/23_user_groups_membership.test.ts",
+        "tests/runtime/acceptance/ws_effective_access_coverage_path.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
@@ -14140,7 +14208,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, changesPanel.ts, RemediationSection.ts, attestationPanel.ts, configComparisonPanel.ts, licenceReview.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
+      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, changesPanel.ts, RemediationSection.ts, accessCoveragePanel.ts, attestationPanel.ts, configComparisonPanel.ts, licenceReview.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
       "entries": [
         {
           "spec": "g:ReviewPanel",
@@ -14151,6 +14219,7 @@
             "src/gadget-ui/src/accessIntelligence.ts",
             "src/gadget-ui/src/changesPanel.ts",
             "src/gadget-ui/src/components/RemediationSection.ts",
+            "src/gadget-ui/src/governance/accessCoveragePanel.ts",
             "src/gadget-ui/src/governance/attestationPanel.ts",
             "src/gadget-ui/src/governance/configComparisonPanel.ts",
             "src/gadget-ui/src/licenceReview.ts",
