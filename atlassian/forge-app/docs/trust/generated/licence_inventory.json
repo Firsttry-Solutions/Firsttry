@@ -1,0 +1,1711 @@
+{
+  "schema": "firsttry.licence_inventory/1",
+  "claims": "Declared licence fields of the lockfiles classified by tools/procurement/licence_policy.json. No claim about the actual licence text of any package; UNKNOWN means not declared, not assumed.",
+  "policySha256": "215aab9dec76acbfad6926624a1fda0721b470e03e23a3222f37cd1d58e63a1a",
+  "locks": [
+    {
+      "lock": "package-lock.json",
+      "lockfileSha256": "12a4c8f7febe9c3bb9c0129dd8bb15fcfc9e3ca4ce9ec083b689bde8bda2fc89",
+      "counts": {
+        "runtime": {
+          "total": 164,
+          "ALLOWED": 153,
+          "ALLOWED_WITH_NOTE": 0,
+          "REVIEWED_EXCEPTION": 10,
+          "UNKNOWN": 1,
+          "NEEDS_REVIEW": 0,
+          "DENIED": 0
+        },
+        "development": {
+          "total": 281,
+          "ALLOWED": 268,
+          "ALLOWED_WITH_NOTE": 12,
+          "REVIEWED_EXCEPTION": 0,
+          "UNKNOWN": 1,
+          "NEEDS_REVIEW": 0,
+          "DENIED": 0
+        }
+      },
+      "byLicence": {
+        "runtime": {
+          "0BSD": 1,
+          "<not declared>": 1,
+          "Apache-2.0": 30,
+          "BSD-2-Clause": 10,
+          "BSD-3-Clause": 1,
+          "BlueOak-1.0.0": 6,
+          "ISC": 5,
+          "MIT": 99,
+          "Python-2.0": 1,
+          "SEE LICENSE IN LICENSE.txt": 10
+        },
+        "development": {
+          "(WTFPL OR MIT)": 1,
+          "<not declared>": 1,
+          "Apache-2.0": 18,
+          "BSD-2-Clause": 8,
+          "BSD-3-Clause": 4,
+          "CC0-1.0": 1,
+          "ISC": 8,
+          "MIT": 226,
+          "MIT-0": 2,
+          "MPL-2.0": 12
+        }
+      },
+      "runtimePackages": [
+        {
+          "path": "node_modules/@atlaskit/adf-schema",
+          "name": "@atlaskit/adf-schema",
+          "version": "56.7.3",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/adf-schema-generator",
+          "name": "@atlaskit/adf-schema-generator",
+          "version": "4.0.4",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/adf-schema-generator/node_modules/@atlaskit/editor-prosemirror",
+          "name": "@atlaskit/editor-prosemirror",
+          "version": "9.0.1",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/adf-schema/node_modules/@atlaskit/atlassian-context",
+          "name": "@atlaskit/atlassian-context",
+          "version": "2.0.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/adf-schema/node_modules/@atlaskit/feature-gate-js-client",
+          "name": "@atlaskit/feature-gate-js-client",
+          "version": "8.0.2",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/adf-schema/node_modules/@atlaskit/platform-feature-flags",
+          "name": "@atlaskit/platform-feature-flags",
+          "version": "2.2.2",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/atlassian-context",
+          "name": "@atlaskit/atlassian-context",
+          "version": "1.2.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/browser-apis",
+          "name": "@atlaskit/browser-apis",
+          "version": "1.2.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/ds-lib",
+          "name": "@atlaskit/ds-lib",
+          "version": "2.7.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/editor-prosemirror",
+          "name": "@atlaskit/editor-prosemirror",
+          "version": "8.0.3",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/feature-gate-js-client",
+          "name": "@atlaskit/feature-gate-js-client",
+          "version": "6.0.2",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/flag-client",
+          "name": "@atlaskit/flag-client",
+          "version": "1.2.2",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/interaction-context",
+          "name": "@atlaskit/interaction-context",
+          "version": "4.2.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/platform-feature-flags",
+          "name": "@atlaskit/platform-feature-flags",
+          "version": "0.3.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/react-compiler-gating",
+          "name": "@atlaskit/react-compiler-gating",
+          "version": "0.2.7",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/react-compiler-gating/node_modules/@atlaskit/atlassian-context",
+          "name": "@atlaskit/atlassian-context",
+          "version": "2.0.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/react-compiler-gating/node_modules/@atlaskit/feature-gate-js-client",
+          "name": "@atlaskit/feature-gate-js-client",
+          "version": "8.0.2",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/react-ufo",
+          "name": "@atlaskit/react-ufo",
+          "version": "7.13.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/react-ufo/node_modules/@atlaskit/platform-feature-flags",
+          "name": "@atlaskit/platform-feature-flags",
+          "version": "2.2.2",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/react-ufo/node_modules/@atlaskit/platform-feature-flags/node_modules/@atlaskit/atlassian-context",
+          "name": "@atlaskit/atlassian-context",
+          "version": "2.0.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/react-ufo/node_modules/@atlaskit/platform-feature-flags/node_modules/@atlaskit/feature-gate-js-client",
+          "name": "@atlaskit/feature-gate-js-client",
+          "version": "8.0.2",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/tmp-editor-statsig",
+          "name": "@atlaskit/tmp-editor-statsig",
+          "version": "147.1.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@atlaskit/atlassian-context",
+          "name": "@atlaskit/atlassian-context",
+          "version": "2.0.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@atlaskit/platform-feature-flags",
+          "name": "@atlaskit/platform-feature-flags",
+          "version": "2.2.2",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@atlaskit/platform-feature-flags/node_modules/@atlaskit/feature-gate-js-client",
+          "name": "@atlaskit/feature-gate-js-client",
+          "version": "8.0.2",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@atlaskit/tokens",
+          "name": "@atlaskit/tokens",
+          "version": "1.61.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@babel/code-frame",
+          "name": "@babel/code-frame",
+          "version": "7.28.6",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@babel/generator",
+          "name": "@babel/generator",
+          "version": "7.28.6",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@babel/helper-globals",
+          "name": "@babel/helper-globals",
+          "version": "7.28.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@babel/helper-string-parser",
+          "name": "@babel/helper-string-parser",
+          "version": "7.27.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@babel/helper-validator-identifier",
+          "name": "@babel/helper-validator-identifier",
+          "version": "7.28.5",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@babel/parser",
+          "name": "@babel/parser",
+          "version": "7.28.6",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@babel/runtime",
+          "name": "@babel/runtime",
+          "version": "7.28.6",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@babel/template",
+          "name": "@babel/template",
+          "version": "7.28.6",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@babel/traverse",
+          "name": "@babel/traverse",
+          "version": "7.28.6",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@babel/types",
+          "name": "@babel/types",
+          "version": "7.28.6",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@forge/api",
+          "name": "@forge/api",
+          "version": "8.5.1",
+          "scope": "runtime",
+          "license": "SEE LICENSE IN LICENSE.txt",
+          "verdict": "REVIEWED_EXCEPTION",
+          "reason": "Atlassian Forge platform SDK, distributed under Atlassian's own terms (a licence file in the package). It is not an open-source licence and its terms are not evaluated by this tool."
+        },
+        {
+          "path": "node_modules/@forge/auth",
+          "name": "@forge/auth",
+          "version": "1.0.0",
+          "scope": "runtime",
+          "license": "SEE LICENSE IN LICENSE.txt",
+          "verdict": "REVIEWED_EXCEPTION",
+          "reason": "Atlassian Forge platform SDK, distributed under Atlassian's own terms (a licence file in the package). It is not an open-source licence and its terms are not evaluated by this tool."
+        },
+        {
+          "path": "node_modules/@forge/bridge",
+          "name": "@forge/bridge",
+          "version": "7.4.0",
+          "scope": "runtime",
+          "license": "SEE LICENSE IN LICENSE.txt",
+          "verdict": "REVIEWED_EXCEPTION",
+          "reason": "Atlassian Forge platform SDK, distributed under Atlassian's own terms (a licence file in the package). It is not an open-source licence and its terms are not evaluated by this tool."
+        },
+        {
+          "path": "node_modules/@forge/egress",
+          "name": "@forge/egress",
+          "version": "3.0.1",
+          "scope": "runtime",
+          "license": "SEE LICENSE IN LICENSE.txt",
+          "verdict": "REVIEWED_EXCEPTION",
+          "reason": "Atlassian Forge platform SDK, distributed under Atlassian's own terms (a licence file in the package). It is not an open-source licence and its terms are not evaluated by this tool."
+        },
+        {
+          "path": "node_modules/@forge/events",
+          "name": "@forge/events",
+          "version": "3.0.11",
+          "scope": "runtime",
+          "license": "SEE LICENSE IN LICENSE.txt",
+          "verdict": "REVIEWED_EXCEPTION",
+          "reason": "Atlassian Forge platform SDK, distributed under Atlassian's own terms (a licence file in the package). It is not an open-source licence and its terms are not evaluated by this tool."
+        },
+        {
+          "path": "node_modules/@forge/i18n",
+          "name": "@forge/i18n",
+          "version": "1.0.2",
+          "scope": "runtime",
+          "license": "SEE LICENSE IN LICENSE.txt",
+          "verdict": "REVIEWED_EXCEPTION",
+          "reason": "Atlassian Forge platform SDK, distributed under Atlassian's own terms (a licence file in the package). It is not an open-source licence and its terms are not evaluated by this tool."
+        },
+        {
+          "path": "node_modules/@forge/kvs",
+          "name": "@forge/kvs",
+          "version": "2.1.3",
+          "scope": "runtime",
+          "license": "SEE LICENSE IN LICENSE.txt",
+          "verdict": "REVIEWED_EXCEPTION",
+          "reason": "Atlassian Forge platform SDK, distributed under Atlassian's own terms (a licence file in the package). It is not an open-source licence and its terms are not evaluated by this tool."
+        },
+        {
+          "path": "node_modules/@forge/manifest",
+          "name": "@forge/manifest",
+          "version": "13.9.1",
+          "scope": "runtime",
+          "license": "SEE LICENSE IN LICENSE.txt",
+          "verdict": "REVIEWED_EXCEPTION",
+          "reason": "Atlassian Forge platform SDK, distributed under Atlassian's own terms (a licence file in the package). It is not an open-source licence and its terms are not evaluated by this tool."
+        },
+        {
+          "path": "node_modules/@forge/resolver",
+          "name": "@forge/resolver",
+          "version": "2.0.2",
+          "scope": "runtime",
+          "license": "SEE LICENSE IN LICENSE.txt",
+          "verdict": "REVIEWED_EXCEPTION",
+          "reason": "Atlassian Forge platform SDK, distributed under Atlassian's own terms (a licence file in the package). It is not an open-source licence and its terms are not evaluated by this tool."
+        },
+        {
+          "path": "node_modules/@forge/util",
+          "name": "@forge/util",
+          "version": "4.1.0",
+          "scope": "runtime",
+          "license": "SEE LICENSE IN LICENSE.txt",
+          "verdict": "REVIEWED_EXCEPTION",
+          "reason": "Atlassian Forge platform SDK, distributed under Atlassian's own terms (a licence file in the package). It is not an open-source licence and its terms are not evaluated by this tool."
+        },
+        {
+          "path": "node_modules/@isaacs/nonrecursive-glob-match",
+          "name": "@isaacs/nonrecursive-glob-match",
+          "version": "1.1.0",
+          "scope": "runtime",
+          "license": "BlueOak-1.0.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@jridgewell/gen-mapping",
+          "name": "@jridgewell/gen-mapping",
+          "version": "0.3.13",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@jridgewell/resolve-uri",
+          "name": "@jridgewell/resolve-uri",
+          "version": "3.1.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@jridgewell/sourcemap-codec",
+          "name": "@jridgewell/sourcemap-codec",
+          "version": "1.5.5",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@jridgewell/trace-mapping",
+          "name": "@jridgewell/trace-mapping",
+          "version": "0.3.31",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@opentelemetry/api",
+          "name": "@opentelemetry/api",
+          "version": "1.10.0",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@sentry-internal/tracing",
+          "name": "@sentry-internal/tracing",
+          "version": "7.106.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@sentry/core",
+          "name": "@sentry/core",
+          "version": "7.106.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@sentry/node",
+          "name": "@sentry/node",
+          "version": "7.106.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@sentry/types",
+          "name": "@sentry/types",
+          "version": "7.106.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@sentry/utils",
+          "name": "@sentry/utils",
+          "version": "7.106.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@statsig/client-core",
+          "name": "@statsig/client-core",
+          "version": "3.30.2",
+          "scope": "runtime",
+          "license": "ISC",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@statsig/js-client",
+          "name": "@statsig/js-client",
+          "version": "3.30.2",
+          "scope": "runtime",
+          "license": "ISC",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@swc/helpers",
+          "name": "@swc/helpers",
+          "version": "0.5.18",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@types/history",
+          "name": "@types/history",
+          "version": "4.7.11",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@types/iframe-resizer",
+          "name": "@types/iframe-resizer",
+          "version": "3.5.13",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@types/linkify-it",
+          "name": "@types/linkify-it",
+          "version": "5.0.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@types/markdown-it",
+          "name": "@types/markdown-it",
+          "version": "14.2.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@types/mdurl",
+          "name": "@types/mdurl",
+          "version": "2.0.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@types/prop-types",
+          "name": "@types/prop-types",
+          "version": "15.7.15",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/@types/react",
+          "name": "@types/react",
+          "version": "18.3.27",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/ajv",
+          "name": "ajv",
+          "version": "8.18.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/ajv-formats",
+          "name": "ajv-formats",
+          "version": "2.1.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/argparse",
+          "name": "argparse",
+          "version": "2.0.1",
+          "scope": "runtime",
+          "license": "Python-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/balanced-match",
+          "name": "balanced-match",
+          "version": "4.0.4",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/base64-js",
+          "name": "base64-js",
+          "version": "1.5.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/bind-event-listener",
+          "name": "bind-event-listener",
+          "version": "3.0.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/boolbase",
+          "name": "boolbase",
+          "version": "1.0.0",
+          "scope": "runtime",
+          "license": "ISC",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/bowser-ultralight",
+          "name": "bowser-ultralight",
+          "version": "1.0.6",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/brace-expansion",
+          "name": "brace-expansion",
+          "version": "5.1.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/brotli",
+          "name": "brotli",
+          "version": "1.3.3",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/cheerio",
+          "name": "cheerio",
+          "version": "1.2.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/cheerio-select",
+          "name": "cheerio-select",
+          "version": "2.1.0",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/clone",
+          "name": "clone",
+          "version": "2.1.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/crypto-js",
+          "name": "crypto-js",
+          "version": "4.2.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/css-color-names",
+          "name": "css-color-names",
+          "version": "0.0.4",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/css-select",
+          "name": "css-select",
+          "version": "5.2.2",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/css-what",
+          "name": "css-what",
+          "version": "8.1.0",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/csstype",
+          "name": "csstype",
+          "version": "3.2.3",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/debug",
+          "name": "debug",
+          "version": "4.4.3",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/dfa",
+          "name": "dfa",
+          "version": "1.2.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/dom-serializer",
+          "name": "dom-serializer",
+          "version": "2.0.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/domelementtype",
+          "name": "domelementtype",
+          "version": "2.3.0",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/domhandler",
+          "name": "domhandler",
+          "version": "5.0.3",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/domutils",
+          "name": "domutils",
+          "version": "3.2.2",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/encoding-sniffer",
+          "name": "encoding-sniffer",
+          "version": "0.2.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/entities",
+          "name": "entities",
+          "version": "4.5.0",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/eventemitter3",
+          "name": "eventemitter3",
+          "version": "4.0.7",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/fast-deep-equal",
+          "name": "fast-deep-equal",
+          "version": "3.1.3",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/fast-uri",
+          "name": "fast-uri",
+          "version": "3.1.9",
+          "scope": "runtime",
+          "license": "BSD-3-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/fontkit",
+          "name": "fontkit",
+          "version": "2.0.4",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/glob",
+          "name": "glob",
+          "version": "14.0.7",
+          "scope": "runtime",
+          "license": "BlueOak-1.0.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/hash-wasm",
+          "name": "hash-wasm",
+          "version": "4.13.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/headers-utils",
+          "name": "headers-utils",
+          "version": "3.0.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/htmlparser2",
+          "name": "htmlparser2",
+          "version": "10.1.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/htmlparser2/node_modules/entities",
+          "name": "entities",
+          "version": "7.0.1",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/iconv-lite",
+          "name": "iconv-lite",
+          "version": "0.6.3",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/iframe-resizer",
+          "name": "iframe-resizer",
+          "version": "4.4.5",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/jpeg-exif",
+          "name": "jpeg-exif",
+          "version": "1.1.4",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/js-tokens",
+          "name": "js-tokens",
+          "version": "4.0.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/jsesc",
+          "name": "jsesc",
+          "version": "3.1.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/json-schema-traverse",
+          "name": "json-schema-traverse",
+          "version": "1.0.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/linebreak",
+          "name": "linebreak",
+          "version": "1.1.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/linebreak/node_modules/base64-js",
+          "name": "base64-js",
+          "version": "0.0.8",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/linkify-it",
+          "name": "linkify-it",
+          "version": "5.0.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/lodash",
+          "name": "lodash",
+          "version": "4.18.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/loose-envify",
+          "name": "loose-envify",
+          "version": "1.4.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/lru-cache",
+          "name": "lru-cache",
+          "version": "11.5.4",
+          "scope": "runtime",
+          "license": "BlueOak-1.0.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/markdown-it",
+          "name": "markdown-it",
+          "version": "14.3.3",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/mdurl",
+          "name": "mdurl",
+          "version": "2.1.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/memoize-one",
+          "name": "memoize-one",
+          "version": "6.0.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/mime-db",
+          "name": "mime-db",
+          "version": "1.52.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/mime-types",
+          "name": "mime-types",
+          "version": "2.1.35",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/minimatch",
+          "name": "minimatch",
+          "version": "11.0.10",
+          "scope": "runtime",
+          "license": "BlueOak-1.0.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/minipass",
+          "name": "minipass",
+          "version": "7.1.3",
+          "scope": "runtime",
+          "license": "BlueOak-1.0.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/ms",
+          "name": "ms",
+          "version": "2.1.3",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/nth-check",
+          "name": "nth-check",
+          "version": "2.1.1",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/orderedmap",
+          "name": "orderedmap",
+          "version": "2.1.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/pako",
+          "name": "pako",
+          "version": "0.2.9",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/parse5",
+          "name": "parse5",
+          "version": "7.3.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/parse5-htmlparser2-tree-adapter",
+          "name": "parse5-htmlparser2-tree-adapter",
+          "version": "7.1.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/parse5-parser-stream",
+          "name": "parse5-parser-stream",
+          "version": "7.1.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/parse5/node_modules/entities",
+          "name": "entities",
+          "version": "6.0.1",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/path-scurry",
+          "name": "path-scurry",
+          "version": "3.0.3",
+          "scope": "runtime",
+          "license": "BlueOak-1.0.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/pdfkit",
+          "name": "pdfkit",
+          "version": "0.17.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/picocolors",
+          "name": "picocolors",
+          "version": "1.1.1",
+          "scope": "runtime",
+          "license": "ISC",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/png-js",
+          "name": "png-js",
+          "version": "1.0.0",
+          "scope": "runtime",
+          "license": null,
+          "verdict": "UNKNOWN",
+          "reason": "No licence field in the lockfile. Not assumed to be anything; a licence determination is an open owner action."
+        },
+        {
+          "path": "node_modules/prosemirror-commands",
+          "name": "prosemirror-commands",
+          "version": "1.7.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/prosemirror-dropcursor",
+          "name": "prosemirror-dropcursor",
+          "version": "1.8.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/prosemirror-history",
+          "name": "prosemirror-history",
+          "version": "1.5.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/prosemirror-keymap",
+          "name": "prosemirror-keymap",
+          "version": "1.2.3",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/prosemirror-markdown",
+          "name": "prosemirror-markdown",
+          "version": "1.13.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/prosemirror-model",
+          "name": "prosemirror-model",
+          "version": "1.25.4",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/prosemirror-state",
+          "name": "prosemirror-state",
+          "version": "1.4.4",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/prosemirror-transform",
+          "name": "prosemirror-transform",
+          "version": "1.10.5",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/prosemirror-utils",
+          "name": "prosemirror-utils",
+          "version": "1.2.2",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/prosemirror-view",
+          "name": "prosemirror-view",
+          "version": "1.44.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/prosemirror-view/node_modules/prosemirror-model",
+          "name": "prosemirror-model",
+          "version": "1.25.13",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/punycode.js",
+          "name": "punycode.js",
+          "version": "2.3.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/react",
+          "name": "react",
+          "version": "18.3.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/react-uid",
+          "name": "react-uid",
+          "version": "2.4.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/require-from-string",
+          "name": "require-from-string",
+          "version": "2.0.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/restructure",
+          "name": "restructure",
+          "version": "3.0.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/rope-sequence",
+          "name": "rope-sequence",
+          "version": "1.3.4",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/safer-buffer",
+          "name": "safer-buffer",
+          "version": "2.1.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/scheduler",
+          "name": "scheduler",
+          "version": "0.23.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/tiny-inflate",
+          "name": "tiny-inflate",
+          "version": "1.0.3",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/tslib",
+          "name": "tslib",
+          "version": "2.8.1",
+          "scope": "runtime",
+          "license": "0BSD",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/typescript",
+          "name": "typescript",
+          "version": "5.9.3",
+          "scope": "runtime",
+          "license": "Apache-2.0",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/uc.micro",
+          "name": "uc.micro",
+          "version": "2.1.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/undici",
+          "name": "undici",
+          "version": "7.30.2",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/unicode-properties",
+          "name": "unicode-properties",
+          "version": "1.4.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/unicode-trie",
+          "name": "unicode-trie",
+          "version": "2.0.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/uuid",
+          "name": "uuid",
+          "version": "11.1.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/w3c-keyname",
+          "name": "w3c-keyname",
+          "version": "2.2.8",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/whatwg-encoding",
+          "name": "whatwg-encoding",
+          "version": "3.1.1",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/whatwg-mimetype",
+          "name": "whatwg-mimetype",
+          "version": "4.0.0",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/yaml",
+          "name": "yaml",
+          "version": "2.9.1",
+          "scope": "runtime",
+          "license": "ISC",
+          "verdict": "ALLOWED",
+          "reason": null
+        }
+      ],
+      "developmentNotPlainAllowed": [
+        {
+          "path": "node_modules/lightningcss",
+          "name": "lightningcss",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/lightningcss-android-arm64",
+          "name": "lightningcss-android-arm64",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/lightningcss-darwin-arm64",
+          "name": "lightningcss-darwin-arm64",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/lightningcss-darwin-x64",
+          "name": "lightningcss-darwin-x64",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/lightningcss-freebsd-x64",
+          "name": "lightningcss-freebsd-x64",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/lightningcss-linux-arm-gnueabihf",
+          "name": "lightningcss-linux-arm-gnueabihf",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/lightningcss-linux-arm64-gnu",
+          "name": "lightningcss-linux-arm64-gnu",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/lightningcss-linux-arm64-musl",
+          "name": "lightningcss-linux-arm64-musl",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/lightningcss-linux-x64-gnu",
+          "name": "lightningcss-linux-x64-gnu",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/lightningcss-linux-x64-musl",
+          "name": "lightningcss-linux-x64-musl",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/lightningcss-win32-arm64-msvc",
+          "name": "lightningcss-win32-arm64-msvc",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/lightningcss-win32-x64-msvc",
+          "name": "lightningcss-win32-x64-msvc",
+          "version": "1.33.0",
+          "scope": "development",
+          "license": "MPL-2.0",
+          "verdict": "ALLOWED_WITH_NOTE",
+          "reason": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory"
+        },
+        {
+          "path": "node_modules/union",
+          "name": "union",
+          "version": "0.5.0",
+          "scope": "development",
+          "license": null,
+          "verdict": "UNKNOWN",
+          "reason": "No licence field in the lockfile (development-only package)."
+        }
+      ]
+    },
+    {
+      "lock": "src/gadget-ui/package-lock.json",
+      "lockfileSha256": "20eb88f473d87e940d70cdafc1f6734e0311f4b81ca571be4375275ab356b48c",
+      "counts": {
+        "runtime": {
+          "total": 2,
+          "ALLOWED": 1,
+          "ALLOWED_WITH_NOTE": 0,
+          "REVIEWED_EXCEPTION": 1,
+          "UNKNOWN": 0,
+          "NEEDS_REVIEW": 0,
+          "DENIED": 0
+        },
+        "development": {
+          "total": 65,
+          "ALLOWED": 65,
+          "ALLOWED_WITH_NOTE": 0,
+          "REVIEWED_EXCEPTION": 0,
+          "UNKNOWN": 0,
+          "NEEDS_REVIEW": 0,
+          "DENIED": 0
+        }
+      },
+      "byLicence": {
+        "runtime": {
+          "MIT": 1,
+          "UNLICENSED": 1
+        },
+        "development": {
+          "Apache-2.0": 1,
+          "BSD-3-Clause": 1,
+          "ISC": 1,
+          "MIT": 62
+        }
+      },
+      "runtimePackages": [
+        {
+          "path": "node_modules/@forge/bridge",
+          "name": "@forge/bridge",
+          "version": "3.5.0",
+          "scope": "runtime",
+          "license": "UNLICENSED",
+          "verdict": "REVIEWED_EXCEPTION",
+          "reason": "Atlassian Forge platform bridge declared UNLICENSED in the lockfile; the platform's own terms apply. Not evaluated by this tool."
+        },
+        {
+          "path": "node_modules/@types/history",
+          "name": "@types/history",
+          "version": "4.7.11",
+          "scope": "runtime",
+          "license": "MIT",
+          "verdict": "ALLOWED",
+          "reason": null
+        }
+      ],
+      "developmentNotPlainAllowed": []
+    }
+  ]
+}

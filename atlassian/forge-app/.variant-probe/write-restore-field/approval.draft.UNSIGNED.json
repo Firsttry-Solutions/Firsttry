@@ -1,0 +1,16 @@
+{
+  "DRAFT_UNSIGNED": true,
+  "notice": "DRAFT ONLY. Not an approval, not signed, creates no authority. The owner completes and signs it in the release-guard repository; this build never deploys.",
+  "applicationSha": "579a8e737ceac2e1fcb3efd3887fbfe6caf8dbf7",
+  "target": "variant",
+  "appId": "11111111-2222-4333-8444-555555555555",
+  "environment": "staging",
+  "assetsSha256": "376ad6e2f34836f4d2efa5b2fa019276f1d651638ec938439f473a40e585a919",
+  "manifestPath": "manifest.yml (staged variant)",
+  "manifestSha256": "1201e9d1f4d78cb47524d82070f50ff892ca3bce9dd4984b7c0d27d5c6b543e5",
+  "variant": "write-restore-field",
+  "buildId": "8153203eb094535f646eafac63357527",
+  "approvedBy": "[FILL: owner]",
+  "approvedAt": "[FILL: ISO-8601]",
+  "productionReleaseApproved": false
+}

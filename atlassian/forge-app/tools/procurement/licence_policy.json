@@ -1,0 +1,15 @@
+{
+  "schema": "firsttry.licence_policy/1",
+  "note": "Licence gate policy for the dependency inventory. It states how licences DECLARED IN THE LOCKFILE are classified; it is not legal advice and makes no claim about the actual licence text of any package, only about the declared SPDX id or expression. A package whose licence is not declared is listed as UNKNOWN, never assumed.",
+  "allow": ["0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BlueOak-1.0.0", "CC0-1.0", "ISC", "MIT", "MIT-0", "Python-2.0"],
+  "allowWithNote": { "MPL-2.0": "file-level weak copyleft: acceptable while the package files are used unmodified; note kept in the inventory" },
+  "denyPrefixes": ["AGPL-", "BUSL-", "CC-BY-NC", "Commons-Clause", "GPL-", "LGPL-", "SSPL-"],
+  "reviewed": [
+    { "lock": "package-lock.json", "license": "SEE LICENSE IN LICENSE.txt", "scope": "runtime", "packages": ["@forge/api", "@forge/auth", "@forge/bridge", "@forge/egress", "@forge/events", "@forge/i18n", "@forge/kvs", "@forge/manifest", "@forge/resolver", "@forge/util"], "reason": "Atlassian Forge platform SDK, distributed under Atlassian's own terms (a licence file in the package). It is not an open-source licence and its terms are not evaluated by this tool." },
+    { "lock": "src/gadget-ui/package-lock.json", "license": "UNLICENSED", "scope": "runtime", "packages": ["@forge/bridge"], "reason": "Atlassian Forge platform bridge declared UNLICENSED in the lockfile; the platform's own terms apply. Not evaluated by this tool." }
+  ],
+  "acknowledgedUnknown": [
+    { "lock": "package-lock.json", "scope": "runtime", "packages": ["png-js"], "reason": "No licence field in the lockfile. Not assumed to be anything; a licence determination is an open owner action." },
+    { "lock": "package-lock.json", "scope": "development", "packages": ["union"], "reason": "No licence field in the lockfile (development-only package)." }
+  ]
+}

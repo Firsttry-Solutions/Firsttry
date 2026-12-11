@@ -1,0 +1,135 @@
+/* FirstTry Evidence - shared design layer (R77 brand consistency). ONE token set + minimal shared component classes.
+ * Rules: (1) brand palette = identity surfaces only (header, primary button, focus ring); (2) functional states use Atlassian tokens (--ds-*) first, a local fallback only when the
+ * Atlassian token CSS is not loaded; (3) light + dark: data-color-mode (set by view.theme.enable, see brand/theme.ts) with prefers-color-scheme as the fallback; (4) status is never colour only;
+ * (5) class based, no inline style attributes in anything new. Values mirror src/brand/palette.ts (tests compare them). */
+
+:root {
+  /* Brand reference palette */
+  --ft-navy: #102B50; --ft-gold: #FFC107; --ft-slate: #445B78; --ft-bg: #F4F6FA; --ft-white: #FFFFFF; --ft-brand-border: #DFE4EC;
+  /* Scale */
+  --ft-space-1: 4px; --ft-space-2: 8px; --ft-space-3: 12px; --ft-space-4: 16px; --ft-space-5: 24px; --ft-radius: 6px; --ft-radius-lg: 8px;
+  --ft-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ft-fs-title: 20px; --ft-fs-section: 16px; --ft-fs-body: 14px; --ft-fs-small: 12px;
+  /* Light fallbacks (used only where the matching --ds-* token is absent) */
+  --ft-fb-text: #172B4D; --ft-fb-text-muted: #44546F; --ft-fb-surface: #FFFFFF; --ft-fb-surface-subtle: #F4F6FA; --ft-fb-border: #DFE4EC; --ft-fb-border-strong: #626F86;
+  --ft-fb-link: #0052CC; --ft-fb-danger: #AE2A19; --ft-fb-success: #216E4E; --ft-fb-warning: #7F5F01; --ft-fb-info: #0055CC;
+  --ft-fb-danger-bg: #FFECEB; --ft-fb-success-bg: #DCFFF1; --ft-fb-warning-bg: #FFF7D6; --ft-fb-info-bg: #E9F2FF;
+  /* Brand-driven (not Atlassian-semantic) */
+  --ft-btn-bg: var(--ft-navy); --ft-btn-text: #FFFFFF; --ft-btn-border: var(--ft-navy); --ft-focus: var(--ft-navy);
+  --ft-header-bg: var(--ft-navy); --ft-header-text: #FFFFFF; --ft-header-accent: var(--ft-gold);
+  color-scheme: light;
+}
+:root[data-color-mode="dark"] {
+  --ft-fb-text: #C7D1DB; --ft-fb-text-muted: #9FADBC; --ft-fb-surface: #1D2125; --ft-fb-surface-subtle: #161A1D; --ft-fb-border: #38414A; --ft-fb-border-strong: #738496;
+  --ft-fb-link: #579DFF; --ft-fb-danger: #FD9891; --ft-fb-success: #7EE2B8; --ft-fb-warning: #F5CD47; --ft-fb-info: #85B8FF;
+  --ft-fb-danger-bg: #42221F; --ft-fb-success-bg: #1C3329; --ft-fb-warning-bg: #3A2C1F; --ft-fb-info-bg: #1C2B41;
+  --ft-btn-bg: var(--ft-gold); --ft-btn-text: var(--ft-navy); --ft-btn-border: var(--ft-gold); --ft-focus: var(--ft-gold);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-mode]) {
+    --ft-fb-text: #C7D1DB; --ft-fb-text-muted: #9FADBC; --ft-fb-surface: #1D2125; --ft-fb-surface-subtle: #161A1D; --ft-fb-border: #38414A; --ft-fb-border-strong: #738496;
+    --ft-fb-link: #579DFF; --ft-fb-danger: #FD9891; --ft-fb-success: #7EE2B8; --ft-fb-warning: #F5CD47; --ft-fb-info: #85B8FF;
+    --ft-fb-danger-bg: #42221F; --ft-fb-success-bg: #1C3329; --ft-fb-warning-bg: #3A2C1F; --ft-fb-info-bg: #1C2B41;
+    --ft-btn-bg: var(--ft-gold); --ft-btn-text: var(--ft-navy); --ft-btn-border: var(--ft-gold); --ft-focus: var(--ft-gold);
+    color-scheme: dark;
+  }
+}
+/* Semantic tokens: Atlassian token first, local fallback second */
+:root {
+  --ft-text: var(--ds-text, var(--ft-fb-text));
+  --ft-text-muted: var(--ds-text-subtle, var(--ft-fb-text-muted));
+  --ft-surface: var(--ds-surface, var(--ft-fb-surface));
+  --ft-surface-subtle: var(--ds-surface-sunken, var(--ft-fb-surface-subtle));
+  --ft-border: var(--ds-border, var(--ft-fb-border));
+  --ft-border-strong: var(--ds-border-bold, var(--ft-fb-border-strong));
+  --ft-link: var(--ds-link, var(--ft-fb-link));
+  --ft-danger: var(--ds-text-danger, var(--ft-fb-danger));
+  --ft-success: var(--ds-text-success, var(--ft-fb-success));
+  --ft-warning: var(--ds-text-warning, var(--ft-fb-warning));
+  --ft-info: var(--ds-text-information, var(--ft-fb-info));
+  --ft-danger-bg: var(--ds-background-danger, var(--ft-fb-danger-bg));
+  --ft-success-bg: var(--ds-background-success, var(--ft-fb-success-bg));
+  --ft-warning-bg: var(--ds-background-warning, var(--ft-fb-warning-bg));
+  --ft-info-bg: var(--ds-background-information, var(--ft-fb-info-bg));
+}
+
+/* Legacy variable names used by the older stylesheets, pointed at the shared tokens (doubled specificity so load order does not matter) */
+html:root {
+  --color-bg-page: var(--ft-surface-subtle); --color-bg-card: var(--ft-surface); --color-bg-primary: var(--ft-surface); --color-bg-secondary: var(--ft-surface-subtle); --color-bg-subtle: var(--ft-surface-subtle); --color-bg-light: var(--ft-surface-subtle);
+  --color-border: var(--ft-border-strong); --color-text-primary: var(--ft-text); --color-text-secondary: var(--ft-text-muted); --color-text-tertiary: var(--ft-text-muted); --color-text-muted: var(--ft-text-muted); --color-text-placeholder: var(--ft-text-muted);
+  --color-text-success: var(--ft-success); --color-text-error: var(--ft-danger); --color-text-info: var(--ft-link); --color-text-warn: var(--ft-warning);
+  --color-bg-warn: var(--ft-warning-bg); --color-bg-error: var(--ft-danger-bg); --color-accent: var(--ft-link);
+  --color-status-running: var(--ft-success-bg); --color-status-running-text: var(--ft-success); --color-status-degraded: var(--ft-warning-bg); --color-status-degraded-text: var(--ft-warning);
+  --color-status-error: var(--ft-danger-bg); --color-status-error-text: var(--ft-danger); --color-status-initializing: var(--ft-surface-subtle); --color-status-initializing-text: var(--ft-text-muted);
+  --font-family: var(--ft-font);
+}
+html:root body { font-family: var(--ft-font); font-size: var(--ft-fs-body); color: var(--ft-text); background: var(--ft-surface); margin: 0; }
+html:root .container { max-width: 1200px; margin: 0 auto; padding: var(--ft-space-4); box-sizing: border-box; }
+html:root h1 { font-size: var(--ft-fs-title); color: var(--ft-text); }
+html:root a { color: var(--ft-link); }
+
+/* Focus: visible on every interactive element (navy on light, gold on dark; neither is relied on alone, the outline is 2px solid with an offset) */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--ft-focus); outline-offset: 2px; box-shadow: 0 0 0 4px var(--ft-surface);
+}
+.ft-skip { position: absolute; left: -9999px; top: 0; background: var(--ft-btn-bg); color: var(--ft-btn-text); padding: var(--ft-space-2) var(--ft-space-3); z-index: 10; }
+.ft-skip:focus { left: var(--ft-space-2); top: var(--ft-space-2); }
+
+/* Header: navy bar, white text (contrast 14.6:1), gold rule as decoration only */
+.ft-header { background: var(--ft-header-bg); color: var(--ft-header-text); border-bottom: 4px solid var(--ft-header-accent); }
+.ft-header__inner { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ft-space-2) var(--ft-space-4); padding: var(--ft-space-3) var(--ft-space-4); }
+.ft-wordmark { font-size: var(--ft-fs-section); font-weight: 700; letter-spacing: 0.2px; }
+.ft-header__context { font-size: var(--ft-fs-small); }
+
+/* Navigation: wraps instead of overflowing in a narrow gadget */
+.ft-nav { display: flex; flex-wrap: wrap; gap: var(--ft-space-1) var(--ft-space-3); margin: var(--ft-space-2) 0; padding: 0; list-style: none; }
+.ft-nav a { display: inline-block; padding: var(--ft-space-1) var(--ft-space-2); min-height: 24px; border-bottom: 2px solid transparent; }
+.ft-nav a[aria-current="page"] { border-bottom-color: var(--ft-text); font-weight: 600; text-decoration: none; }
+
+/* Cards, sections */
+.ft-card { background: var(--ft-surface); border: 1px solid var(--ft-border-strong); border-radius: var(--ft-radius-lg); padding: var(--ft-space-4); margin: var(--ft-space-3) 0; }
+.ft-card > h2, .ft-card > h3 { margin: 0 0 var(--ft-space-2) 0; font-size: var(--ft-fs-section); color: var(--ft-text); }
+.ft-muted { color: var(--ft-text-muted); font-size: var(--ft-fs-small); }
+
+/* Buttons (primary = brand; default = outlined) */
+.ft-btn { font: inherit; font-size: 13px; min-height: 32px; padding: 6px 12px; border-radius: 3px; cursor: pointer; background: var(--ft-surface); color: var(--ft-link); border: 1px solid var(--ft-btn-border); margin: 4px 6px 4px 0; }
+.ft-btn--primary { background: var(--ft-btn-bg); color: var(--ft-btn-text); border-color: var(--ft-btn-border); }
+.ft-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+
+/* Forms */
+.ft-field { display: block; margin: var(--ft-space-2) 0; font-size: 13px; }
+.ft-field > label { display: block; font-weight: 600; margin-bottom: 2px; }
+.ft-input { display: block; width: 100%; max-width: 420px; box-sizing: border-box; padding: 6px 8px; font: inherit; font-size: 13px; color: var(--ft-text); background: var(--ft-surface); border: 1px solid var(--ft-border-strong); border-radius: 3px; }
+
+/* Tables: scroll inside the wrapper rather than breaking the page at 320px */
+.ft-table-wrap { overflow-x: auto; max-width: 100%; }
+.ft-table { border-collapse: collapse; width: 100%; font-size: var(--ft-fs-small); }
+.ft-table th, .ft-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--ft-border); vertical-align: top; }
+.ft-table th { color: var(--ft-text-muted); font-weight: 600; }
+
+/* Evidence status indicator: glyph + text always; border + tint are secondary cues */
+.ft-state { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 12px; border: 1px solid currentColor; font-size: var(--ft-fs-small); font-weight: 600; white-space: nowrap; background: var(--ft-surface); }
+.ft-state__glyph { font-weight: 700; }
+.ft-state--ok { color: var(--ft-success); background: var(--ft-success-bg); }
+.ft-state--warn { color: var(--ft-warning); background: var(--ft-warning-bg); }
+.ft-state--danger { color: var(--ft-danger); background: var(--ft-danger-bg); }
+.ft-state--info { color: var(--ft-info); background: var(--ft-info-bg); }
+.ft-state--neutral { color: var(--ft-text-muted); background: var(--ft-surface-subtle); }
+
+/* Empty / notice */
+.ft-empty { border: 1px dashed var(--ft-border-strong); border-radius: var(--ft-radius-lg); padding: var(--ft-space-4); margin: var(--ft-space-3) 0; background: var(--ft-surface-subtle); }
+.ft-empty__title { margin: 0 0 var(--ft-space-1) 0; font-size: var(--ft-fs-section); }
+.ft-empty__detail { margin: 0; color: var(--ft-text-muted); }
+.ft-panel-unavailable { margin: 12px 0; border: 2px solid var(--ft-border-strong); border-left-width: 6px; border-radius: var(--ft-radius); padding: 12px 14px; background: var(--ft-surface); }
+.ft-notice { font-size: var(--ft-fs-small); margin: 6px 0; }
+
+/* Narrow gadget (about 320 to 480 px) */
+@media (max-width: 480px) {
+  html:root .container { padding: var(--ft-space-2); }
+  .ft-header__inner { padding: var(--ft-space-2) var(--ft-space-3); }
+  .ft-card { padding: var(--ft-space-3); }
+  html:root h1 { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (forced-colors: active) { .ft-state, .ft-btn, .ft-card { border: 1px solid CanvasText; } .ft-header { border-bottom: 4px solid CanvasText; } }

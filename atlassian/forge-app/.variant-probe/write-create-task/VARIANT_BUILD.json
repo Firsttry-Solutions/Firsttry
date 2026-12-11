@@ -1,0 +1,48 @@
+{
+  "schema": "firsttry.variant_build/1",
+  "variant": "write-create-task",
+  "environment": "staging",
+  "nonProduction": true,
+  "deployed": false,
+  "signed": false,
+  "sourceSha": "e8941b6d43e8fdd3882e7ed0b54cc362cde5feeb",
+  "shippedManifestSha256": "181abc6c92f8faad20bcb8d74ef5c48badc558823f2e1857b9f023ebf80ef1c9",
+  "variantManifestSha256": "5bc0ce6793fd399bdc04e32b752a3fee53bd40eee3a6c1ea3fa87b2e0bb3fb91",
+  "outputManifestSha256": "b98e3d30c8fd5f4ece4952cda9b97ce506d63ff249566899b635bd7860378bf3",
+  "outputAppId": "ari:cloud:ecosystem::app/11111111-2222-4333-8444-555555555555",
+  "manifestAddedLines": [
+    "    - write:issue:jira",
+    "    - write:comment:jira",
+    "    - write:comment.property:jira",
+    "    - write:attachment:jira",
+    "    - read:issue:jira",
+    "    - read:issue-meta:jira",
+    "    - read:issue-security-level:jira",
+    "    - read:issue.vote:jira",
+    "    - read:issue.changelog:jira",
+    "    - read:avatar:jira",
+    "    - read:status:jira",
+    "    - read:user:jira",
+    "    - read:field-configuration:jira",
+    "    - read:issue-details:jira",
+    "    - read:field.default-value:jira",
+    "    - read:field.option:jira",
+    "    - read:field:jira",
+    "    - read:group:jira"
+  ],
+  "assetsSha256": "376ad6e2f34836f4d2efa5b2fa019276f1d651638ec938439f473a40e585a919",
+  "stagedFilesSha256": "2414b3071d58c68a4a5e4ffdea7298a0eb5945bece8f14773a7fe84e2171c290",
+  "stagedFileCount": 923,
+  "adapters": [
+    {
+      "path": "variants/write-create-task/forgeTaskPort.ts",
+      "sha256": "b53896c16e69ea12fb8b85956b804a207a554543370ab799f699c40e00915a42"
+    }
+  ],
+  "overlay": [],
+  "wires": [],
+  "adaptersWired": false,
+  "changes": "permissions.scopes (write:issue and related); INERT: no deps field consumes the task adapter",
+  "doc": "docs/enterprise/WRITE_CAPABILITY_CREATE_TASK_R77.md",
+  "buildId": "598ea4941e5878c606aa65f55987223b"
+}

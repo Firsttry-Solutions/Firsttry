@@ -1,0 +1,61 @@
+{
+  "schema": "firsttry.variant_build/1",
+  "variant": "ops-restore",
+  "environment": "staging",
+  "nonProduction": true,
+  "deployed": false,
+  "signed": false,
+  "sourceSha": "9b1a7b24e42c58bd6dfe59341d82037bffe48af1",
+  "shippedManifestSha256": "181abc6c92f8faad20bcb8d74ef5c48badc558823f2e1857b9f023ebf80ef1c9",
+  "variantManifestSha256": "97635c0ebf66895950c61502564260ee46eae78308b5d6684cd438f7f04dca64",
+  "outputManifestSha256": "0b0c74ae5b362c5601d0be7952738b7b687a0b8603d108c0aafe561b505a3266",
+  "outputAppId": "ari:cloud:ecosystem::app/11111111-2222-4333-8444-555555555555",
+  "manifestAddedLines": [
+    "    - read:custom-field-contextual-configuration:jira",
+    "    - read:field-configuration:jira",
+    "    - read:field:jira",
+    "    - read:project-category:jira",
+    "    - read:project:jira",
+    "    - read:screen-tab:jira",
+    "    - read:screen:jira",
+    "    - read:user:jira",
+    "    - read:avatar:jira",
+    "    - write:field:jira",
+    "    - write:permission:jira",
+    "    - write:project-role:jira"
+  ],
+  "assetsSha256": "376ad6e2f34836f4d2efa5b2fa019276f1d651638ec938439f473a40e585a919",
+  "stagedFilesSha256": "3f0fd20c79220973455b41aa0ec89158e9af128217bb95ff4eec0f639b87b908",
+  "stagedFileCount": 934,
+  "adapters": [
+    {
+      "path": "variants/write-config-restore/jiraConfigRestorePort.ts",
+      "sha256": "23e2b9040e6a957960d51229dbc95624b8bd4a16efcb24ee579bcc2620ebf086"
+    },
+    {
+      "path": "variants/write-config-restore/forgeTransport.ts",
+      "sha256": "e88a5801a140bbf7486221896ee938f9a786ec65c07cef8495c473b39762b3b7"
+    },
+    {
+      "path": "variants/ops-restore/restoreAccessPolicy.ts",
+      "sha256": "bb132fabe07f0a67101bf59f59db1521e9579ff9b6b6cb0d8655238655b91b2d"
+    }
+  ],
+  "overlay": [
+    {
+      "kind": "shim",
+      "target": "src/infra/enterprise/deps.ts",
+      "keptAs": "src/infra/enterprise/deps.base.ts",
+      "source": "variants/ops-restore/overlay/deps.overlay.ts",
+      "shippedSha256": "b06fb048224bd619f281fbcfbfdaec3246eb14d4bbfdf88b7584daec54244123",
+      "stagedSha256": "90ab48d0172eb3aacffde0c7b59c3bf19b9c81875325324c34c8cc020306458a"
+    }
+  ],
+  "wires": [
+    "deps.opsRestore"
+  ],
+  "adaptersWired": true,
+  "changes": "permissions.scopes (write:field, write:permission, write:project-role and reads)",
+  "doc": "docs/enterprise/OPEXEC_R77.md",
+  "buildId": "d01bb03cd036f5080d3488093acbef67"
+}

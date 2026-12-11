@@ -1,0 +1,101 @@
+/**
+ * Queue seam of the collection plane over Forge Queues (R66 integration B): the `QueueAdapter` of Lane 2 and the consumer handler wrapper.
+ *
+ * BLOCKED, ONE PIECE: the real Forge binding. `Queue` and `InvocationError` live in `@forge/events`, which is NOT a dependency of this app (no `node_modules/@forge/events`,
+ * not in package.json or the lockfile). Adding a dependency needs owner approval, so this file imports nothing from Forge: the adapter and the consumer wrapper are written
+ * against two injected ports (`QueuePort`, `InvocationErrorFactory`) and the production composition root binds `createUnboundQueuePort()`, which FAILS LOUDLY with
+ * `QUEUE_DEPENDENCY_NOT_APPROVED` the first time a push is attempted. Once the dependency is approved the binding is ~10 lines (`new Queue({ key }).push(payload, { delayInSeconds })`
+ * and `new InvocationError({ retryOptions })`), written in the composition root only. Everything else here is proven locally against the harness FakeQueue.
+ *
+ * Rules enforced before anything is pushed (a violation throws, nothing is clamped or truncated silently):
+ *   - every event passes `validateWakeEvent` (ids and counters only: never Jira data or personal data);
+ *   - at most `queueEventsPerPush` events per push, each at most `queueBytesPerEventLongConsumer` bytes (the consumer runs above 55 s), `0 <= delayInSeconds <= queueMaxDelaySeconds`.
+ * The consumer wrapper never treats a quota wait as a retry (SCALE 1.11): the runner persists WAITING_QUOTA and returns normally. A retry is requested ONLY for a transient platform
+ * fault (a rate-limited or 5xx storage call) and ONLY through the documented InvocationError mechanism, bounded by the delivery's retry count; without the factory the error propagates and
+ * the hourly pump recovers the job (a delay, never a loss).
+ */
+import { PLATFORM_LIMITS } from '../../domain/enterprise/platformLimits';
+import { validateWakeEvent, type QueueAdapter, type WakeEvent } from '../../domain/enterprise/collection/queueAdapter';
+
+export interface QueuePort {
+  /** Pushes the payloads to the wake queue and returns one event id per payload. */
+  push(payloads: readonly unknown[], opts?: { delayInSeconds?: number }): Promise<readonly string[]>;
+}
+
+export class QueueDependencyNotApprovedError extends Error {
+  readonly code = 'QUEUE_DEPENDENCY_NOT_APPROVED';
+  constructor() { super('QUEUE_DEPENDENCY_NOT_APPROVED: @forge/events is not a dependency of this app; adding it needs owner approval'); this.name = 'QueueDependencyNotApprovedError'; }
+}
+export class QueuePushRefusedError extends Error {
+  constructor(readonly code: 'QUEUE_EVENT_INVALID' | 'QUEUE_EMPTY_PUSH' | 'QUEUE_TOO_MANY_EVENTS' | 'QUEUE_EVENT_TOO_LARGE' | 'QUEUE_DELAY_OUT_OF_RANGE') { super(code); this.name = 'QueuePushRefusedError'; }
+}
+
+/** The production queue port until the dependency is approved: every push fails loudly. Nothing is dropped silently. */
+export function createUnboundQueuePort(): QueuePort {
+  return { push: async () => { throw new QueueDependencyNotApprovedError(); } };
+}
+
+export interface QueueLimits { readonly queueEventsPerPush: number; readonly queueBytesPerEventLongConsumer: number; readonly queueMaxDelaySeconds: number }
+const DEFAULT_LIMITS: QueueLimits = PLATFORM_LIMITS;
+
+export class ForgeQueueAdapter implements QueueAdapter {
+  constructor(private readonly port: QueuePort, private readonly limits: QueueLimits = DEFAULT_LIMITS) {
+    if (!port || typeof port.push !== 'function') throw new Error('QUEUE_PORT_INVALID');
+  }
+  async push(events: readonly WakeEvent[], opts: { delayInSeconds?: number } = {}): Promise<{ eventIds: string[] }> {
+    if (!Array.isArray(events) || events.length === 0) throw new QueuePushRefusedError('QUEUE_EMPTY_PUSH');
+    if (events.length > this.limits.queueEventsPerPush) throw new QueuePushRefusedError('QUEUE_TOO_MANY_EVENTS');
+    const delay = opts?.delayInSeconds ?? 0;
+    if (!Number.isFinite(delay) || delay < 0 || delay > this.limits.queueMaxDelaySeconds) throw new QueuePushRefusedError('QUEUE_DELAY_OUT_OF_RANGE');
+    const payloads: WakeEvent[] = [];
+    for (const e of events) {
+      const v = validateWakeEvent(e);
+      if (!v.ok) throw new QueuePushRefusedError('QUEUE_EVENT_INVALID');
+      if (Buffer.byteLength(JSON.stringify(v.value), 'utf8') > this.limits.queueBytesPerEventLongConsumer) throw new QueuePushRefusedError('QUEUE_EVENT_TOO_LARGE');
+      payloads.push(v.value);
+    }
+    const ids = await this.port.push(payloads, delay > 0 ? { delayInSeconds: Math.ceil(delay) } : undefined);
+    return { eventIds: [...ids] };
+  }
+}
+
+// ---- consumer wrapper -----------------------------------------------------------------------------------------------------------------------------
+
+/** What the platform hands a consumer. The exact property that carries the pushed body (`payload` or `body`) and the retry counter are UNVERIFIED until a deployment; both spellings are read. */
+export interface ConsumerEvent { readonly payload?: unknown; readonly body?: unknown; readonly retryContext?: { readonly retryCount?: number }; readonly retryCount?: number }
+
+/** Builds the documented retry request (`new InvocationError({ retryOptions: { retryAfter, retryReason, retryData } })`). Injected: `@forge/events` is not available (see the file header). */
+export interface InvocationErrorFactory { retry(o: { retryAfterSeconds: number; retryData?: unknown }): unknown }
+
+export interface ConsumerDeps {
+  /** Processes one validated-by-the-runner wake event. Its report is returned to the caller only for tests; the platform ignores a consumer's return value. */
+  handle(event: unknown): Promise<unknown>;
+  readonly invocationError?: InvocationErrorFactory;
+  readonly maxPlatformRetries?: number;
+}
+
+/** A storage call refused with a rate limit or a 5xx: the only faults worth a platform retry. An invocation kill, a validation failure or a bug is NEVER retried (it propagates). */
+export function isTransientPlatformFault(e: unknown): boolean {
+  if (!e || typeof e !== 'object') return false;
+  const x = e as { code?: unknown; status?: unknown; responseDetails?: { status?: unknown } };
+  const status = typeof x.status === 'number' ? x.status : typeof x.responseDetails?.status === 'number' ? x.responseDetails.status : null;
+  return x.code === 'RATE_LIMITED' || status === 429 || (status !== null && status >= 500 && status <= 599);
+}
+
+export function createConsumerHandler(d: ConsumerDeps): (event: ConsumerEvent, context?: unknown) => Promise<unknown> {
+  if (!d || typeof d.handle !== 'function') throw new Error('CONSUMER_DEPS_INVALID');
+  const maxRetries = d.maxPlatformRetries ?? 5;
+  return async (event) => {
+    const body = event === null || typeof event !== 'object' ? undefined : (event.payload !== undefined ? event.payload : event.body);
+    try {
+      await d.handle(body);
+      return undefined;
+    } catch (e) {
+      const count = Number.isInteger(event?.retryContext?.retryCount) ? (event.retryContext as { retryCount: number }).retryCount : Number.isInteger(event?.retryCount) ? (event.retryCount as number) : 0;
+      if (d.invocationError && isTransientPlatformFault(e) && count < maxRetries) {
+        return d.invocationError.retry({ retryAfterSeconds: Math.min(PLATFORM_LIMITS.queueRetryMaxAfterSeconds, 30 * 2 ** count) });
+      }
+      throw e;
+    }
+  };
+}

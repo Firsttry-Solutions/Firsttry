@@ -1,0 +1,535 @@
+{
+  "schema": "firsttry.security_facts/1",
+  "claims": "Derived from manifest.yml and source at generation time. Facts about the shipped build only; no hosted-behaviour, certification or customer-environment claim.",
+  "manifest": {
+    "sha256": "181abc6c92f8faad20bcb8d74ef5c48badc558823f2e1857b9f023ebf80ef1c9",
+    "appId": "ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+    "runtime": "nodejs22.x",
+    "modules": {
+      "jira:dashboardGadget": [
+        "governance-dashboard-gadget-v2"
+      ],
+      "jira:adminPage": [
+        "firsttry-evidence-admin-page"
+      ],
+      "scheduledTrigger": [
+        "ft-collection-pump"
+      ],
+      "consumer": [
+        "ft-collection-wake-consumer"
+      ],
+      "function": [
+        "ft-collect-consumer-fn",
+        "ft-collection-pump-fn",
+        "get-status-snapshot-fn"
+      ]
+    },
+    "functionHandlers": [
+      {
+        "key": "ft-collect-consumer-fn",
+        "handler": "enterprise/consumer.handler"
+      },
+      {
+        "key": "ft-collection-pump-fn",
+        "handler": "enterprise/scheduled.handler"
+      },
+      {
+        "key": "get-status-snapshot-fn",
+        "handler": "gadget-resolver.handler"
+      }
+    ],
+    "storageEntities": [
+      "ftgov",
+      "ftjob",
+      "ftlock"
+    ],
+    "resources": [
+      {
+        "key": "govGadget2141",
+        "path": "src/gadget-ui/dist"
+      }
+    ]
+  },
+  "permissions": {
+    "scopes": [
+      "read:jira-user",
+      "read:jira-work",
+      "storage:app"
+    ],
+    "hasWriteOrDeleteScope": false,
+    "jiraReadScopes": [
+      "read:jira-user",
+      "read:jira-work"
+    ],
+    "storageScope": true
+  },
+  "egress": {
+    "manifestExternalDeclared": false,
+    "declaredFetchBackendHosts": [],
+    "declaredFetchClientHosts": [],
+    "backendEgressPermittedByManifest": false,
+    "runtimeUrlLiteralAllowlist": {
+      "entries": 1,
+      "classes": [
+        "schema-identifier"
+      ],
+      "allowedClasses": [
+        "schema-identifier",
+        "ui-help-text",
+        "validation-pattern"
+      ],
+      "note": "Reviewed URL literals in runtime source that are NOT network destinations (schema identifiers, patterns, help text)."
+    }
+  },
+  "storage": {
+    "namespace": "ft:gov:v1:",
+    "familyCount": 35,
+    "families": [
+      {
+        "id": "ACTOR_LINK",
+        "prefix": "ft:gov:v1:actlink:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "ACTOR_REFERENCES"
+      },
+      {
+        "id": "APPROVAL",
+        "prefix": "ft:gov:v1:apr:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "AUDIT_EVENT",
+        "prefix": "ft:gov:v1:aud:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "AUDIT_EVENTS"
+      },
+      {
+        "id": "AUDIT_RECORD",
+        "prefix": "ft:gov:v1:arec:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "AUDIT_EVENTS"
+      },
+      {
+        "id": "CAMPAIGN",
+        "prefix": "ft:gov:v1:cmp:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "CAMPAIGN_PRIORITY_INDEX",
+        "prefix": "ft:gov:v1:cpx:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "CONFIG_SNAPSHOT",
+        "prefix": "ft:gov:v1:csnp:",
+        "ttlClass": "RAW_90D",
+        "ttlDays": 90,
+        "retentionClass": "RAW_EVIDENCE_CHUNKS"
+      },
+      {
+        "id": "CONTROL_RECORD",
+        "prefix": "ft:gov:v1:ectl:",
+        "ttlClass": "CONTROL_NO_EXPIRY",
+        "ttlDays": null,
+        "retentionClass": "CONTROL_DATA"
+      },
+      {
+        "id": "DATASET_CHUNK",
+        "prefix": "ft:gov:v1:chunk:",
+        "ttlClass": "RAW_90D",
+        "ttlDays": 90,
+        "retentionClass": "RAW_EVIDENCE_CHUNKS"
+      },
+      {
+        "id": "DATASET_MANIFEST",
+        "prefix": "ft:gov:v1:manifest:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "MANIFESTS"
+      },
+      {
+        "id": "DECISION",
+        "prefix": "ft:gov:v1:dec:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "ENTITLEMENT_OBSERVATION",
+        "prefix": "ft:gov:v1:entl:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "AUDIT_EVENTS"
+      },
+      {
+        "id": "ERASURE_JOB",
+        "prefix": "ft:gov:v1:erj:",
+        "ttlClass": "RAW_90D",
+        "ttlDays": 90,
+        "retentionClass": "ERASURE_CONTROL"
+      },
+      {
+        "id": "EVIDENCE_REF",
+        "prefix": "ft:gov:v1:evref:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "MANIFESTS"
+      },
+      {
+        "id": "EXCEPTION",
+        "prefix": "ft:gov:v1:exc:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "EXCEPTION_LEDGER",
+        "prefix": "ft:gov:v1:exl:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "EXTENDED_DATASET",
+        "prefix": "ft:gov:v1:xds:",
+        "ttlClass": "RAW_90D",
+        "ttlDays": 90,
+        "retentionClass": "RAW_EVIDENCE_CHUNKS"
+      },
+      {
+        "id": "HISTORY_INDEX",
+        "prefix": "ft:gov:v1:hindex:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "AUDIT_EVENTS"
+      },
+      {
+        "id": "HISTORY_PAGE",
+        "prefix": "ft:gov:v1:hpage:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "AUDIT_EVENTS"
+      },
+      {
+        "id": "JOB_ENTITY",
+        "prefix": "ft:gov:v1:ejob:",
+        "ttlClass": "RAW_90D",
+        "ttlDays": 90,
+        "retentionClass": "WORKING_STATE"
+      },
+      {
+        "id": "JOB_STATE",
+        "prefix": "ft:gov:v1:job:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "MANIFESTS"
+      },
+      {
+        "id": "LICENCE_CACHE",
+        "prefix": "ft:gov:v1:lic:",
+        "ttlClass": "SHORT_1D",
+        "ttlDays": 1,
+        "retentionClass": "LICENCE_CACHE"
+      },
+      {
+        "id": "LINEAGE_HEAD",
+        "prefix": "ft:gov:v1:head:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "POLICY_EVAL",
+        "prefix": "ft:gov:v1:pev:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "POLICY_VERSION",
+        "prefix": "ft:gov:v1:policy:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "REMEDIATION",
+        "prefix": "ft:gov:v1:rem:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "REMEDIATION_LINK",
+        "prefix": "ft:gov:v1:rdl:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "REVIEW_ITEM",
+        "prefix": "ft:gov:v1:rvw:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "RUN_CHECKPOINT",
+        "prefix": "ft:gov:v1:ckpt:",
+        "ttlClass": "RAW_90D",
+        "ttlDays": 90,
+        "retentionClass": "RAW_EVIDENCE_CHUNKS"
+      },
+      {
+        "id": "RUN_MANIFEST",
+        "prefix": "ft:gov:v1:rman:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "MANIFESTS"
+      },
+      {
+        "id": "SCHEDULE_RUN",
+        "prefix": "ft:gov:v1:run:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "AUDIT_EVENTS"
+      },
+      {
+        "id": "TEMPLATE",
+        "prefix": "ft:gov:v1:tpl:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "TRANSFORM_CERT",
+        "prefix": "ft:gov:v1:rdx:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "VERIFICATION",
+        "prefix": "ft:gov:v1:ver:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      },
+      {
+        "id": "WRITE_CHANGE",
+        "prefix": "ft:gov:v1:wchg:",
+        "ttlClass": "AUDIT_PERIOD_MAX_365D",
+        "ttlDays": 365,
+        "retentionClass": "GOVERNANCE_RECORDS"
+      }
+    ],
+    "ttlClasses": [
+      {
+        "id": "AUDIT_PERIOD_MAX_365D",
+        "days": 365
+      },
+      {
+        "id": "RAW_90D",
+        "days": 90
+      },
+      {
+        "id": "SHORT_1D",
+        "days": 1
+      }
+    ],
+    "noExpiryClass": "CONTROL_NO_EXPIRY",
+    "maxTtlDays": 365
+  },
+  "retention": {
+    "classes": [
+      {
+        "id": "ACTOR_REFERENCES",
+        "defaultDays": 365,
+        "maxDays": 365,
+        "configurableWithinAuditPeriod": true,
+        "personalData": "PSEUDONYM_INSIDE_RECORDS",
+        "extendsPersonalDataRetention": false,
+        "keyFamilies": [
+          "ACTOR_LINK"
+        ]
+      },
+      {
+        "id": "AUDIT_EVENTS",
+        "defaultDays": 365,
+        "maxDays": 365,
+        "configurableWithinAuditPeriod": true,
+        "personalData": "PSEUDONYM_INSIDE_RECORDS",
+        "extendsPersonalDataRetention": false,
+        "keyFamilies": [
+          "AUDIT_EVENT",
+          "AUDIT_RECORD",
+          "ENTITLEMENT_OBSERVATION",
+          "HISTORY_INDEX",
+          "HISTORY_PAGE",
+          "SCHEDULE_RUN"
+        ]
+      },
+      {
+        "id": "CONTROL_DATA",
+        "defaultDays": null,
+        "maxDays": null,
+        "configurableWithinAuditPeriod": false,
+        "personalData": "NONE",
+        "extendsPersonalDataRetention": false,
+        "keyFamilies": [
+          "CONTROL_RECORD"
+        ]
+      },
+      {
+        "id": "ERASURE_CONTROL",
+        "defaultDays": 90,
+        "maxDays": 90,
+        "configurableWithinAuditPeriod": false,
+        "personalData": "PSEUDONYM_INSIDE_RECORDS",
+        "extendsPersonalDataRetention": false,
+        "keyFamilies": [
+          "ERASURE_JOB"
+        ]
+      },
+      {
+        "id": "GOVERNANCE_RECORDS",
+        "defaultDays": 365,
+        "maxDays": 365,
+        "configurableWithinAuditPeriod": true,
+        "personalData": "PSEUDONYM_INSIDE_RECORDS",
+        "extendsPersonalDataRetention": false,
+        "keyFamilies": [
+          "APPROVAL",
+          "CAMPAIGN",
+          "CAMPAIGN_PRIORITY_INDEX",
+          "DECISION",
+          "EXCEPTION",
+          "EXCEPTION_LEDGER",
+          "LINEAGE_HEAD",
+          "POLICY_EVAL",
+          "POLICY_VERSION",
+          "REMEDIATION",
+          "REMEDIATION_LINK",
+          "REVIEW_ITEM",
+          "TEMPLATE",
+          "TRANSFORM_CERT",
+          "VERIFICATION",
+          "WRITE_CHANGE"
+        ]
+      },
+      {
+        "id": "LICENCE_CACHE",
+        "defaultDays": 1,
+        "maxDays": 1,
+        "configurableWithinAuditPeriod": false,
+        "personalData": "NONE",
+        "extendsPersonalDataRetention": false,
+        "keyFamilies": [
+          "LICENCE_CACHE"
+        ]
+      },
+      {
+        "id": "MANIFESTS",
+        "defaultDays": 365,
+        "maxDays": 365,
+        "configurableWithinAuditPeriod": true,
+        "personalData": "NONE",
+        "extendsPersonalDataRetention": false,
+        "keyFamilies": [
+          "DATASET_MANIFEST",
+          "EVIDENCE_REF",
+          "JOB_STATE",
+          "RUN_MANIFEST"
+        ]
+      },
+      {
+        "id": "RAW_EVIDENCE_CHUNKS",
+        "defaultDays": 90,
+        "maxDays": 90,
+        "configurableWithinAuditPeriod": false,
+        "personalData": "NONE",
+        "extendsPersonalDataRetention": false,
+        "keyFamilies": [
+          "CONFIG_SNAPSHOT",
+          "DATASET_CHUNK",
+          "EXTENDED_DATASET",
+          "RUN_CHECKPOINT"
+        ]
+      },
+      {
+        "id": "WORKING_STATE",
+        "defaultDays": 90,
+        "maxDays": 90,
+        "configurableWithinAuditPeriod": false,
+        "personalData": "NONE",
+        "extendsPersonalDataRetention": false,
+        "keyFamilies": [
+          "JOB_ENTITY"
+        ]
+      }
+    ],
+    "familiesWithoutRetentionClass": [],
+    "trustPolicyFile": {
+      "default_retention": "until_uninstall_or_customer_request",
+      "deletion_sla_days": null,
+      "notes": "Data is retained until the app is uninstalled OR customer explicitly requests deletion via support channel."
+    }
+  },
+  "logging": {
+    "safeLogAllowedFields": [
+      "action",
+      "attempts",
+      "backend_build_sha",
+      "code",
+      "completeness",
+      "component",
+      "count",
+      "deleted",
+      "durationMs",
+      "errorClass",
+      "errorCode",
+      "expireMetaReturned",
+      "failed",
+      "found",
+      "keys",
+      "kind",
+      "level",
+      "marker",
+      "mode",
+      "ok",
+      "phase",
+      "reasonCode",
+      "records",
+      "remaining",
+      "resolver",
+      "result",
+      "retryAfterSeconds",
+      "runs",
+      "saved",
+      "snapshots",
+      "source",
+      "stage",
+      "status",
+      "stillPresent",
+      "swapShape",
+      "tenantRef",
+      "trigger",
+      "ui_git_sha",
+      "ui_req_id",
+      "version"
+    ],
+    "consoleStatements": {
+      "src/domain/enterprise": 0,
+      "src/infra/enterprise": 0
+    },
+    "note": "The structured logger only emits the listed field names; the enterprise domain and infra layers contain no direct console statements (pinned). Other layers log through the resolvers and are not claimed here."
+  }
+}
