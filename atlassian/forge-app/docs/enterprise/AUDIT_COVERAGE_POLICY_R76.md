@@ -78,6 +78,8 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_opsBulkApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_BULK_APPROVAL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsBulkExecute_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_BULK_EXECUTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
 | `ft_opsBulkVerify_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_BULK_VERIFICATION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_recertObserve_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | RECERT_OBSERVATION_RECORDED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_recertDecide_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | RECERT_DECISION_RECORDED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsInboxApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_INBOX_APPROVED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsInboxReject_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_INBOX_REJECTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsInboxCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_INBOX_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
@@ -208,6 +210,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_opsJourneyCollect_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_opsJourneyGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_opsInboxList_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_recertStatus_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `getStatusSnapshot` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `getBuildInfo` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `getBackendBuildIdentity` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |

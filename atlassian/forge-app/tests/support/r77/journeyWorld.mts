@@ -2,6 +2,7 @@
 import { opsJourneyModule } from '../../../src/resolvers/enterprise/modules/opsJourney';
 import { opsBulkModule } from '../../../src/resolvers/enterprise/modules/opsBulk';
 import { opsInboxModule } from '../../../src/resolvers/enterprise/modules/opsInbox';
+import { opsRecertModule } from '../../../src/resolvers/enterprise/modules/opsRecert';
 import { createJourneyPort } from '../../../variants/ops-journey/jiraJourneyPort';
 import { scopeDigestOf } from '../../../src/domain/enterprise/auditEvent';
 import { WRITE_FLAG_TRASH_FIELD } from '../../../src/domain/enterprise/writes/writePort';
@@ -13,7 +14,7 @@ import { listIndex } from '../../../src/infra/enterprise/inventoryStore';
 import type { AdminInventoryPort } from '../../../src/infra/enterprise/inventoryService';
 import { AuditSink, MemoryWriteStore, actorOf } from './writeFakes.mts';
 
-const ALL: Record<string, (r: unknown, c: never) => Promise<unknown>> = { ...opsJourneyModule.resolvers, ...opsBulkModule.resolvers, ...opsInboxModule.resolvers } as never;
+const ALL: Record<string, (r: unknown, c: never) => Promise<unknown>> = { ...opsJourneyModule.resolvers, ...opsBulkModule.resolvers, ...opsInboxModule.resolvers, ...opsRecertModule.resolvers } as never;
 export function memoryKv(): KvStore & { data: Map<string, unknown>; ttls: Map<string, unknown> } {
   const data = new Map<string, unknown>(); const ttls = new Map<string, unknown>(); const o = { data, ttls } as { data: Map<string, unknown>; ttls: Map<string, unknown> };
   return Object.assign(o, {

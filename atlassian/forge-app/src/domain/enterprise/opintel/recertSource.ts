@@ -1,0 +1,92 @@
+/**
+ * Recertification DATA SOURCE (R77 OPINTEL, XP07/F03). PURE. Two inputs the recertification state machine (recertification.ts) needs and the repo did not hold:
+ *  1. DECISION LEDGER records (`RecertDecisionRecord`): one record per administrator decision on one entitlement, create-only, chained per entitlement.
+ *  2. OBSERVATIONS (`ObservationRecord`): the entitlements present in ONE committed deep run, with an explicit completeness verdict.
+ *
+ * Entitlements are non-person grants only (anyone, any logged-in user, application role, group, project role) of the stored grant analysis; individual users are counted by the analysis, not named, so they are
+ * never an entitlement here. COMPLETE-OR-UNKNOWN: an observation is COMPLETE only when the run's grant evaluation covered every project (status EVALUATED, no failed project, nothing truncated). Only a COMPLETE
+ * observation can say an entitlement is ABSENT; an incomplete one can only confirm presence, and everything else is `null` (UNKNOWN) - which the state machine never treats as absent.
+ */
+import type { ActorRef } from '../actorRef';
+import { canonicalJson, parseUtcIso, sha256Hex } from '../canonical';
+import { rowsOfProject, type AccessRow, type HolderKind } from '../access/accessIntelligence';
+import type { ProjectAccess } from '../grantAnalysis';
+import { RECERT_OUTCOMES, type PresenceObservation, type RecertEvent, type Entitlement } from './recertification';
+
+export const MAX_OBSERVED_KEYS = 3000;
+export const MAX_KEY_LENGTH = 300;
+export const ENTITLEMENT_HOLDER_KINDS: ReadonlySet<HolderKind> = new Set<HolderKind>(['ANYONE', 'ANY_LOGGED_IN', 'APPLICATION_ROLE', 'GROUP_DIRECT', 'GROUP_VIA_ROLE', 'PROJECT_ROLE']);
+export const RECERT_REASON_CODES: readonly string[] = Object.freeze(['ACCESS_STILL_NEEDED', 'NO_LONGER_NEEDED', 'ROLE_CHANGE', 'BUSINESS_EXCEPTION', 'NEEDS_MORE_TIME']);
+export const OBSERVATION_SCHEMA = 'ft.recertObservation@1' as const;
+export const DECISION_SCHEMA = 'ft.recertDecision@1' as const;
+
+export const entitlementKeyOf = (r: AccessRow): string | null => {
+  if (!ENTITLEMENT_HOLDER_KINDS.has(r.holderKind)) return null;
+  const k = `acc:${r.projectKey}:${r.permission}:${r.holderKind}:${r.holder ?? '-'}`;
+  return k.length <= MAX_KEY_LENGTH && /^[\x21-\x7E ]+$/.test(k) ? k : null;
+};
+export const digestOfKey = (key: string): string => sha256Hex(key).slice(0, 32);
+
+export interface ObservationRecord {
+  readonly schema: typeof OBSERVATION_SCHEMA; readonly runId: string; readonly runContentHash: string; readonly observedAtUtc: string;
+  readonly complete: boolean; readonly reasons: readonly string[]; readonly projectsEvaluated: number; readonly projectsNotEvaluated: number; readonly skippedHolders: number;
+  readonly keys: readonly string[]; readonly truncated: boolean;
+}
+export function buildObservation(i: { runId: string; runContentHash: string; observedAtUtc: string; grantsStatus: string; projectsFailed: number; projects: readonly ProjectAccess[] }): ObservationRecord {
+  const keys = new Set<string>(); let skipped = 0; let unkeyable = 0;
+  // skipped = counts and unresolvable classes (never entitlements); unkeyable = a real holder the key cannot represent
+  for (const p of i.projects) for (const r of rowsOfProject(p)) { const k = entitlementKeyOf(r); if (k === null) { if (ENTITLEMENT_HOLDER_KINDS.has(r.holderKind)) unkeyable++; else skipped++; continue; } keys.add(k); }
+  const sorted = [...keys].sort(); const truncated = sorted.length > MAX_OBSERVED_KEYS;
+  const reasons: string[] = [];
+  if (i.grantsStatus !== 'EVALUATED') reasons.push(`GRANT_ANALYSIS_${i.grantsStatus}`);
+  if (i.projectsFailed > 0) reasons.push('PROJECTS_NOT_EVALUATED');
+  if (i.projects.length === 0) reasons.push('NO_PROJECTS_EVALUATED');
+  if (truncated) reasons.push('OBSERVATION_TRUNCATED');
+  if (unkeyable > 0) reasons.push('HOLDER_NOT_REPRESENTABLE');
+  return { schema: OBSERVATION_SCHEMA, runId: i.runId, runContentHash: i.runContentHash, observedAtUtc: i.observedAtUtc, complete: reasons.length === 0, reasons, projectsEvaluated: i.projects.length, projectsNotEvaluated: i.projectsFailed, skippedHolders: skipped, keys: sorted.slice(0, MAX_OBSERVED_KEYS), truncated };
+}
+export function isObservationShape(v: unknown): v is ObservationRecord {
+  const o = v as Record<string, unknown> | null;
+  return !!o && typeof o === 'object' && o.schema === OBSERVATION_SCHEMA && typeof o.runId === 'string' && typeof o.runContentHash === 'string' && typeof o.observedAtUtc === 'string' && parseUtcIso(o.observedAtUtc) !== null && typeof o.complete === 'boolean'
+    && Array.isArray(o.keys) && (o.keys as unknown[]).length <= MAX_OBSERVED_KEYS && (o.keys as unknown[]).every((k) => typeof k === 'string' && k.length <= MAX_KEY_LENGTH) && Array.isArray(o.reasons) && typeof o.truncated === 'boolean'
+    && (o.complete === false || (o.truncated === false && (o.reasons as unknown[]).length === 0));   // a record that claims COMPLETE while truncated or carrying reasons is not trusted
+}
+/** present: true = seen; false = absent, ONLY from a complete observation; null = UNKNOWN (incomplete and not seen). */
+export const presenceIn = (o: ObservationRecord, key: string): boolean | null => (o.keys.includes(key) ? true : o.complete ? false : null);
+
+export interface RecertDecisionRecord {
+  readonly schema: typeof DECISION_SCHEMA; readonly key: string; readonly seq: number; readonly outcome: string; readonly reasonCode: string; readonly decidedAtUtc: string;
+  readonly approved: false; readonly decidedBy: ActorRef; readonly observationRunId: string; readonly recordHash: string;
+}
+const hashOf = (r: Omit<RecertDecisionRecord, 'recordHash'>): string => sha256Hex(canonicalJson(r));
+export function buildDecision(i: { key: string; seq: number; outcome: string; reasonCode: string; decidedAtUtc: string; decidedBy: ActorRef; observationRunId: string }): RecertDecisionRecord | { code: string } {
+  if (!(RECERT_OUTCOMES as readonly string[]).includes(i.outcome)) return { code: 'OUTCOME_INVALID' };
+  if (!RECERT_REASON_CODES.includes(i.reasonCode)) return { code: 'REASON_CODE_INVALID' };
+  if (i.key.length === 0 || i.key.length > MAX_KEY_LENGTH || !i.key.startsWith('acc:')) return { code: 'KEY_INVALID' };
+  if (parseUtcIso(i.decidedAtUtc) === null) return { code: 'TIME_INVALID' };
+  if (i.decidedBy.kind !== 'PSEUDONYM') return { code: 'DECIDER_NOT_ATTRIBUTABLE' };
+  if (!Number.isInteger(i.seq) || i.seq < 1 || i.seq > 999_999) return { code: 'SEQ_INVALID' };
+  const base = { schema: DECISION_SCHEMA, key: i.key, seq: i.seq, outcome: i.outcome, reasonCode: i.reasonCode, decidedAtUtc: i.decidedAtUtc, approved: false as const, decidedBy: i.decidedBy, observationRunId: i.observationRunId };
+  return { ...base, recordHash: hashOf(base) };
+}
+/** Re-verified on every read: a tampered or malformed stored record is never trusted. */
+export function isDecisionShape(v: unknown): v is RecertDecisionRecord {
+  const o = v as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || o.schema !== DECISION_SCHEMA || typeof o.recordHash !== 'string' || o.approved !== false) return false;
+  const { recordHash, ...rest } = o; void recordHash;
+  const b = buildDecision({ key: String(o.key), seq: Number(o.seq), outcome: String(o.outcome), reasonCode: String(o.reasonCode), decidedAtUtc: String(o.decidedAtUtc), decidedBy: o.decidedBy as ActorRef, observationRunId: String(o.observationRunId) });
+  return !('code' in b) && b.recordHash === o.recordHash && hashOf(rest as never) === o.recordHash;
+}
+
+export interface SourceInputs { readonly entitlements: Entitlement[]; readonly events: RecertEvent[]; readonly observations: PresenceObservation[] }
+/** The recertification evaluator's inputs, from stored records. Observations are produced for every DECIDED key (history before a decision is irrelevant). */
+export function recertInputs(decisions: readonly RecertDecisionRecord[], observations: readonly ObservationRecord[]): SourceInputs & { entitlementsComplete: boolean; latestObservationAtUtc: string | null } {
+  const obs = [...observations].sort((a, b) => (a.observedAtUtc < b.observedAtUtc ? -1 : 1)); const latest = obs[obs.length - 1] ?? null;
+  // Known entitlements: those of the latest observation, PLUS those of the newest COMPLETE one when the latest is incomplete (an incomplete observation cannot remove an entitlement from the list: its silence is UNKNOWN).
+  const lastComplete = [...obs].reverse().find((o) => o.complete) ?? null; const known = [...new Set([...(latest?.keys ?? []), ...(latest && !latest.complete ? lastComplete?.keys ?? [] : [])])].sort();
+  const entitlements: Entitlement[] = known.map((key) => ({ key, label: key, change: null }));
+  const events: RecertEvent[] = decisions.map((d) => ({ key: d.key, outcome: d.outcome, decidedAtUtc: d.decidedAtUtc, approved: false }));
+  const decided = [...new Set(decisions.map((d) => d.key))].sort(); const out: PresenceObservation[] = [];
+  for (const key of decided) for (const o of obs) out.push({ key, present: presenceIn(o, key), observedAtUtc: o.observedAtUtc });
+  return { entitlements, events, observations: out, entitlementsComplete: latest?.complete === true, latestObservationAtUtc: latest?.observedAtUtc ?? null };
+}

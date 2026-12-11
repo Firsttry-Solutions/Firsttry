@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { ENTERPRISE_MODULES } from '../../../../src/resolvers/enterprise/modules';
 
-const WRITEISH = /(Propose|Approve|Execute|Verify|Monitor|Enable|Disable|Cancel|Reject|Seal|Attest)/;
+const WRITEISH = /(Decide|Propose|Approve|Execute|Verify|Monitor|Enable|Disable|Cancel|Reject|Seal|Attest)/;
 const READISH = /(Get|List|Export|Collect)/;
 describe('person-attributed write keys', () => {
   const rows = ENTERPRISE_MODULES.flatMap((m) => Object.entries(m.classification).map(([k, c]) => ({ m: m.name, k, c })));

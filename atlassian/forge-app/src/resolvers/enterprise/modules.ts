@@ -27,6 +27,7 @@ import { writeRestoreFieldModule } from './modules/writeRestoreField';
 import { opsJourneyModule } from './modules/opsJourney';
 import { opsBulkModule } from './modules/opsBulk';
 import { opsInboxModule } from './modules/opsInbox';
+import { opsRecertModule } from './modules/opsRecert';
 import { remediationModule } from './modules/remediation';
 import { privacyModule } from './modules/privacy';
 import { verificationPolicyModule } from './modules/verificationPolicy';
@@ -46,7 +47,7 @@ const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
   'ft_opsJourneyPropose_v1', 'ft_opsJourneyApprove_v1', 'ft_opsJourneyExecute_v1', 'ft_opsJourneyVerify_v1', 'ft_opsJourneyMonitor_v1', 'ft_opsJourneyCancel_v1', 'ft_opsJourneyEnable_v1', 'ft_opsJourneyDisable_v1',
   'ft_sealReview_v1', 'ft_attestSeal_v1',   // attestation: the module declares PERSON_ATTRIBUTED_WRITE but declareWiring overrides the declaration
   'ft_writeRestoreFieldPropose_v1', 'ft_writeRestoreFieldApprove_v1', 'ft_writeRestoreFieldExecute_v1', 'ft_writeRestoreFieldEnable_v1', 'ft_writeRestoreFieldDisable_v1', 'ft_writeRestoreFieldCancel_v1',
-  'ft_opsBulkPropose_v1', 'ft_opsBulkApprove_v1', 'ft_opsBulkExecute_v1', 'ft_opsBulkVerify_v1', 'ft_opsInboxApprove_v1', 'ft_opsInboxReject_v1', 'ft_opsInboxCancel_v1',
+  'ft_opsBulkPropose_v1', 'ft_opsBulkApprove_v1', 'ft_opsBulkExecute_v1', 'ft_opsBulkVerify_v1', 'ft_opsInboxApprove_v1', 'ft_opsInboxReject_v1', 'ft_opsInboxCancel_v1', 'ft_recertDecide_v1',
 ]);
 /** Paid variants of free capabilities. The class becomes ADMIN_LICENSED (the registry refuses a PAID tier under the free class). */
 const FEATURE_OF_KEY: Readonly<Record<string, FeatureId>> = Object.freeze({
@@ -70,4 +71,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, opsJourneyModule, opsBulkModule, opsInboxModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, opsJourneyModule, opsBulkModule, opsInboxModule, opsRecertModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule].map(declareWiring));

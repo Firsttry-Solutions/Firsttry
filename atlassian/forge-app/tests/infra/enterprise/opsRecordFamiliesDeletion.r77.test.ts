@@ -9,6 +9,7 @@ import { KVS_KEY_MAX_LENGTH, familyForKey } from '../../../src/domain/enterprise
 import { STORAGE_REGISTRY, unregisteredKeys, registryRowsOfKey } from '../../../src/domain/enterprise/deletionCoverage';
 import { installationKeys, deleteEnterpriseStep } from '../../../src/infra/enterprise/deletionWiring';
 import { detectDriftRecommendationsStep } from '../../../src/infra/enterprise/opintelDriftStep';
+import { collectObservation } from '../../../src/infra/enterprise/opintelRecert';
 import { journeyWorld } from '../../support/r77/journeyWorld.mts';
 
 async function exercise() {
@@ -21,13 +22,16 @@ async function exercise() {
   w.jira.fields.get('customfield_10002')!.name = 'Team renamed'; await w.collect('del-inv-0002');
   await detectDriftRecommendationsStep({ kv: w.kv, clock: { nowMs: () => w.clock.t } as never });
   const l = await w.invoke('ft_opsInboxList_v1', {}, 1); const drift = l.data.items.find((i: any) => i.kind.startsWith('DRIFT_')); if (drift) await w.invoke('ft_opsInboxApprove_v1', { recId: drift.recId }, 2);
+  const grants = { status: 'EVALUATED', projectsFailed: 0, projects: [{ key: 'AAA', name: 'A', style: 'classic', schemeId: '1', schemeName: 'S', browse: { anyone: false, anyLoggedIn: false, applicationRoles: [], customerPortalOnly: false, groups: [{ name: 'g', via: 'direct' }], roles: [], directUserGrants: 0, roleUserActors: 0, dynamicHolders: [] }, administer: { anyone: false, anyLoggedIn: false, applicationRoles: [], customerPortalOnly: false, groups: [], roles: [], directUserGrants: 0, roleUserActors: 0, dynamicHolders: [] } }] };
+  await collectObservation(w.kv, new Date(w.clock.t).toISOString(), async () => ({ status: 'OK', run: { runId: 'r-del', contentHash: 'h'.repeat(64), grants: grants as never } }));   // recertification observation + decision ledger
+  const rd = await w.invoke('ft_recertDecide_v1', { key: 'acc:AAA:BROWSE_PROJECTS:GROUP_DIRECT:g', outcome: 'REVOKE_REQUESTED' }, 1); expect(rd.ok, JSON.stringify(rd)).toBe(true);
   return { w, b };
 }
 
 describe('ops-journey record families: enumeration and delete-all', () => {
   it('every key the journeys write is compliant, registered, deletion-covered, retention-bounded, and free of raw account ids', async () => {
     const { w } = await exercise(); const keys = [...w.kv.data.keys()];
-    expect(keys.length).toBeGreaterThan(8);
+    expect(keys.length).toBeGreaterThan(8); expect(keys.some((k) => k.includes(':rcd:')) && keys.some((k) => k.includes(':rco:')), 'recertification ledger and observation keys are written').toBe(true);
     expect(unregisteredKeys(keys)).toEqual([]);
     for (const k of keys) {
       expect(k.length, k).toBeLessThanOrEqual(KVS_KEY_MAX_LENGTH); expect(k, k).toMatch(/^[A-Za-z0-9:._-]+$/); expect(familyForKey(k.slice(k.indexOf('ft:gov:v1:')) ) ?? registryRowsOfKey(k)[0], k).toBeTruthy();

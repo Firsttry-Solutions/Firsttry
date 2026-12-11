@@ -237,7 +237,7 @@ describe('static: nothing in the shipped app can reach the write workflow', () =
     expect(iface).not.toMatch(/delete|restore/i);
   });
   // R77 OPS-JOURNEY: the only src/ files that compose the C3 workflow outside the writes folder (default OFF, adapter only in a non-shipped variant)
-  const JOURNEY_FILES = new Set(['src/resolvers/enterprise/modules/opsJourney.ts', 'src/resolvers/enterprise/modules/opsBulk.ts', 'src/resolvers/enterprise/modules/opsInbox.ts', 'src/domain/enterprise/opintel/journey.ts', 'src/resolvers/enterprise/registry.ts']);
+  const JOURNEY_FILES = new Set(['src/resolvers/enterprise/modules/opsJourney.ts', 'src/resolvers/enterprise/modules/opsBulk.ts', 'src/resolvers/enterprise/modules/opsInbox.ts', 'src/resolvers/enterprise/modules/opsRecert.ts', 'src/infra/enterprise/opintelRecert.ts', 'src/domain/enterprise/opintel/journey.ts', 'src/resolvers/enterprise/registry.ts']);
   it('nothing in src/ outside the domain writes folder references the C3 workflow, its flag or its keys (not reachable from any resolver, gadget or Forge function); the mainline manifest still holds exactly three scopes', () => {
     for (const f of walk(join(root, 'src'))) { const rel = f.slice(root.length + 1); if (rel.includes('domain/enterprise/writes/') || JOURNEY_FILES.has(rel)) continue; expect(readFileSync(f, 'utf8'), rel).not.toMatch(/writes\/trashField|ft_writeTrashField|ENTERPRISE_WRITE_TRASH_FIELD|WRITE_TRASH_RESOLVER_LAPSE_CLASS/); }
     for (const f of ['src/infra/enterprise/deps.ts', 'src/infra/enterprise/forgeRuntime.ts']) expect(readFileSync(join(root, f), 'utf8'), f).not.toMatch(/opsJourney|writes\/trashField/);   // the shell never supplies the journey port or store
