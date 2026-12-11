@@ -44,7 +44,7 @@ export function acceptanceRefusals({ registry, variant, env, appId, site, build,
 const cli = (id, title, argv, expect = {}) => ({ id, title, kind: 'cli', argv, expect });
 const http = (id, title, path, expect = {}) => ({ id, title, kind: 'http', method: 'GET', path, expect });
 const manual = (id, title, instruction) => ({ id, title, kind: 'manual', instruction });
-export function scenariosFor({ variant, env, appId, wires = [] }) {
+export function scenariosFor({ variant, env, appId }) {
   const uuid = appId.split('/')[1];
   const flagOf = { 'alerting-egress': 'ENTERPRISE_ALERT_EGRESS', 'write-restore-field': 'ENTERPRISE_WRITE_RESTORE_FIELD', 'ops-journey': 'ENTERPRISE_WRITE_TRASH_FIELD', 'ops-restore': 'ENTERPRISE_WRITE_CONFIG_RESTORE', 'ops-access-removal': 'ENTERPRISE_WRITE_ACCESS_REMOVAL' }[variant];
   const base = [
@@ -76,7 +76,7 @@ export async function runAcceptance({ registry, variant, env, appId, site, build
   const refused = acceptanceRefusals({ registry, variant, env, appId, site, build, processEnv, execute, confirmSyntheticSite });
   const head = { schema: EVIDENCE_SCHEMA, variant, environment: env, appId, buildId: build?.buildId ?? null, sourceSha: build?.sourceSha ?? null, claims: 'NONE: instrumentation observations only; not hosted proof, not release approval, not customer behaviour', tokenPresent: Boolean(processEnv.FORGE_API_TOKEN) };
   if (refused.length) return { ok: false, refused, evidence: { ...head, evidenceClass: CLASS_DRY, executed: false, refused, steps: [] } };
-  const steps = scenariosFor({ variant, env, appId, wires: build.wires ?? [] }); const results = []; let failed = 0;
+  const steps = scenariosFor({ variant, env, appId }); const results = []; let failed = 0;
   for (const s of steps) {
     const r = { id: s.id, title: s.title, kind: s.kind };
     if (s.kind === 'manual') { const a = attest[s.id]; r.status = a === 'PASS' || a === 'FAIL' ? 'OPERATOR_ATTESTED' : 'MANUAL_PENDING'; if (a) r.attestedOutcome = a === 'PASS' ? 'PASS' : 'FAIL'; r.instruction = s.instruction; if (a === 'FAIL') failed++; results.push(r); continue; }
