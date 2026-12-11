@@ -24,6 +24,7 @@ import { migrationModule } from './modules/migration';
 import { extendedDatasetsModule } from './modules/extendedDatasets';
 import { configSnapshotsModule } from './modules/configSnapshots';
 import { writeRestoreFieldModule } from './modules/writeRestoreField';
+import { opsJourneyModule } from './modules/opsJourney';
 import { remediationModule } from './modules/remediation';
 import { privacyModule } from './modules/privacy';
 import { verificationPolicyModule } from './modules/verificationPolicy';
@@ -62,4 +63,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, opsJourneyModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule].map(declareWiring));

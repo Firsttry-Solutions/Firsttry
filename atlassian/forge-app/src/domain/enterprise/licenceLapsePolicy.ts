@@ -121,6 +121,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_collectConfigSnapshot_v1: 'FREE_FLOOR', ft_listConfigSnapshots_v1: 'EVIDENCE_ACCESS', ft_verifyConfigSnapshot_v1: 'EVIDENCE_VERIFICATION', ft_previewConfigSnapshotRestore_v1: 'EVIDENCE_ACCESS',
   // R77 WRITE C2 (restore a trashed field; default OFF, not wired in production): the table is WRITE_RESOLVER_LAPSE_CLASS in writes/writePort.ts, pinned equal by a test
   ft_writeRestoreFieldPropose_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_writeRestoreFieldExecute_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldEnable_v1: 'NEW_PAID_WORK', ft_writeRestoreFieldDisable_v1: 'FREE_FLOOR', ft_writeRestoreFieldCancel_v1: 'FREE_FLOOR', ft_writeRestoreFieldGet_v1: 'EVIDENCE_ACCESS',
+  // R77 OPS-JOURNEY (unused/duplicate field journey; default OFF, not wired in production): the table is OPS_JOURNEY_LAPSE_CLASS in resolvers/enterprise/modules/opsJourney.ts, pinned equal by a test
+  ft_opsJourneyCollect_v1: 'FREE_FLOOR', ft_opsJourneyGet_v1: 'EVIDENCE_ACCESS', ft_opsJourneyPropose_v1: 'NEW_PAID_WORK', ft_opsJourneyApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsJourneyExecute_v1: 'NEW_PAID_WORK', ft_opsJourneyVerify_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsJourneyMonitor_v1: 'NEW_PAID_WORK', ft_opsJourneyEnable_v1: 'NEW_PAID_WORK', ft_opsJourneyDisable_v1: 'FREE_FLOOR', ft_opsJourneyCancel_v1: 'FREE_FLOOR',
   // remediation
   ft_remDiscover_v1: 'NEW_PAID_WORK',
   ft_remRefresh_v1: 'NEW_PAID_WORK',
