@@ -27,7 +27,7 @@ export type LicenceFreshness = 'FRESH' | 'STALE';
  */
 export const LICENCE_EVIDENCE_STATUSES = ['FRESH', 'STALE', 'MISSING', 'UNAVAILABLE'] as const;
 export type LicenceEvidenceStatus = typeof LICENCE_EVIDENCE_STATUSES[number];
-export const LICENCE_EVIDENCE_SOURCES = ['PLATFORM_CONTEXT', 'INSTALLATION_OBSERVATION', 'NONE'] as const;
+export const LICENCE_EVIDENCE_SOURCES = ['PLATFORM_CONTEXT', 'APP_CONTEXT', 'INSTALLATION_OBSERVATION', 'TEST_INJECTION', 'NONE'] as const;
 export type LicenceEvidenceSource = typeof LICENCE_EVIDENCE_SOURCES[number];
 export interface LicenceEvidence {
   /** The licence value (a `context.license` shape) to hand to the entitlement mapper; undefined = "no licence object" (documented free / never licensed). */
@@ -40,6 +40,8 @@ export interface LicenceEvidence {
 }
 export const unavailableEvidence = (why: string): LicenceEvidence => Object.freeze({ raw: undefined, status: 'UNAVAILABLE' as const, source: 'NONE' as const, observedAtMs: null, anomalies: Object.freeze([why]) });
 export const missingEvidence = (why: string): LicenceEvidence => Object.freeze({ raw: undefined, status: 'MISSING' as const, source: 'NONE' as const, observedAtMs: null, anomalies: Object.freeze([why]) });
+/** R77: `getAppContext().license` read server-side in the invocation (documented runtime API). FRESH: it is the platform's own answer for this invocation. */
+export const appContextEvidence = (raw: unknown, nowMs: number): LicenceEvidence => Object.freeze({ raw, status: 'FRESH' as const, source: 'APP_CONTEXT' as const, observedAtMs: nowMs, anomalies: Object.freeze([] as string[]) });
 export const platformContextEvidence = (raw: unknown): LicenceEvidence => Object.freeze({ raw, status: 'FRESH' as const, source: 'PLATFORM_CONTEXT' as const, observedAtMs: null, anomalies: Object.freeze([] as string[]) });
 
 /** Validate whatever an evidence port returned. Anything that is not exactly the documented shape is UNAVAILABLE (never FRESH). */

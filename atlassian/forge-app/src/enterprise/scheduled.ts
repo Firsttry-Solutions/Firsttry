@@ -31,7 +31,7 @@ import { privacyMaintenanceStep, attributionMigrationEnabled } from '../infra/en
 import { createActorLinkStore } from '../infra/enterprise/actorLinkStore';
 import { withLicenceFallback } from '../infra/enterprise/licenceComposition';
 import { LICENCE_FALLBACK_BUILD } from '../infra/enterprise/licenceBuildConfig';
-import { forgeRequestAtlassian } from '../infra/enterprise/licenceForge';
+import { forgeRequestAtlassian, forgeAppContextView } from '../infra/enterprise/licenceForge';
 
 export function createScheduledHandler(portsFor: (context: unknown) => CollectionPorts | Promise<CollectionPorts>, maintenanceFor?: (ports: CollectionPorts, context: unknown) => ((entitlement: EntitlementState, mode?: MaintenanceMode) => Promise<ReadonlyArray<{ step: string; status: string; detail: string }>>)) {
   return async (_event: unknown, context: unknown) => {
@@ -73,7 +73,7 @@ const productionMaintenance = (ports: CollectionPorts, context: unknown) => comp
 
 /** R76: the licence fallback is attached here and only here, and only when the build switch is on (off in production: `withLicenceFallback` then returns the ports unchanged). It must run before the pump gate, so it wraps the ports, ahead of `composeMaintenance`. */
 export const composePorts = async (context: unknown): Promise<CollectionPorts> => {
-  return withLicenceFallback(forgeCollectionPorts(context), context, LICENCE_FALLBACK_BUILD, () => ({ requestAtlassian: forgeRequestAtlassian }));
+  return withLicenceFallback(forgeCollectionPorts(context), context, LICENCE_FALLBACK_BUILD, () => ({ requestAtlassian: forgeRequestAtlassian, appContext: forgeAppContextView }));
 };
 const scheduledEntry = createScheduledHandler(composePorts, productionMaintenance);
 /** R77: the customer's raw-evidence retention is enforced for this whole invocation (default 90 when unset or unreadable). */

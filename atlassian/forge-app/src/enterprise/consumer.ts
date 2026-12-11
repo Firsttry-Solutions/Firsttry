@@ -18,7 +18,7 @@ export const composeConsumerPorts = async (context: unknown): Promise<Collection
   const { forgeCollectionPorts } = require('../infra/enterprise/collectionForge') as typeof import('../infra/enterprise/collectionForge');
   const { withLicenceFallback } = require('../infra/enterprise/licenceComposition') as typeof import('../infra/enterprise/licenceComposition');
   const { LICENCE_FALLBACK_BUILD } = require('../infra/enterprise/licenceBuildConfig') as typeof import('../infra/enterprise/licenceBuildConfig');
-  return withLicenceFallback(forgeCollectionPorts(context), context, LICENCE_FALLBACK_BUILD, () => ({ requestAtlassian: (require('../infra/enterprise/licenceForge') as typeof import('../infra/enterprise/licenceForge')).forgeRequestAtlassian }));
+  return withLicenceFallback(forgeCollectionPorts(context), context, LICENCE_FALLBACK_BUILD, () => { const lf = require('../infra/enterprise/licenceForge') as typeof import('../infra/enterprise/licenceForge'); return { requestAtlassian: lf.forgeRequestAtlassian, appContext: lf.forgeAppContextView }; });   // lazy: only a licensing-enabled build reaches it
 };
 const consumerEntry = createConsumerEntry(composeConsumerPorts, { retry: (o) => (require('../infra/enterprise/queueForge') as typeof import('../infra/enterprise/queueForge')).createForgeInvocationErrorFactory().retry(o) });   // lazy: the platform binding loads only when a retry is needed
 /** R77: the customer's raw-evidence retention is enforced for this whole invocation (default 90 when unset or unreadable). */
