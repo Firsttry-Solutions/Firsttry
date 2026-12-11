@@ -32,7 +32,7 @@ export interface GovernedChangePlan {
 }
 export const PLAN_STATEMENT = 'This is a dry-run plan generated from two stored inventories. Nothing was changed and FirstTry has no way to change anything: it holds no write permission. The plan is not an approval, not an instruction and not a prediction of outcome.';
 export const PLAN_ROLLBACK = 'No rollback is provided or verified. A restore re-creates only what the inventory recorded (id, name and a few attributes); workflows, contexts, screens, permissions and issue data tied to the original object are not held and are not recreated.';
-const NOT_HELD: Readonly<Record<PlannedSection, readonly string[]>> = Object.freeze({
+export const NOT_HELD: Readonly<Record<PlannedSection, readonly string[]>> = Object.freeze({
   fields: ['Field contexts, options, screen placement and the data stored in issues'], trashedFields: ['Everything except id, name and trashed date'], groupCatalogue: ['Group members and the permissions and roles that referenced the group'],
   issueTypes: ['Issue type scheme and workflow mappings, screens and issues of that type'], schemes: ['The scheme contents (grants, mappings) and the projects using it beyond a count'],
 });
