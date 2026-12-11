@@ -642,6 +642,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/collection/degradation.ts`
 
+### src/domain/enterprise/collection/firstResult.ts {#firstresult-ts}
+
+**Path**: `src/domain/enterprise/collection/firstResult.ts`
+
 ### src/domain/enterprise/collection/firstRun.ts {#firstrun-ts}
 
 **Path**: `src/domain/enterprise/collection/firstRun.ts`
@@ -805,10 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/deletionReceipt.ts {#deletionreceipt-ts}
 
 **Path**: `src/domain/enterprise/deletionReceipt.ts`
-
-### src/domain/enterprise/drift/comparableSubset.ts {#comparablesubset-ts}
-
-**Path**: `src/domain/enterprise/drift/comparableSubset.ts`
 
 
 ## Test Files
