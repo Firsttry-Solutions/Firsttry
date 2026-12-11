@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "0656cd2d18f9954b9c33931d72a4c49eb6d62a2f",
+  "asOfSha": "a1faa5b64f73497df685284a1b4fff15c4b24bf9",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -462,9 +462,17 @@
       {
         "name": "access-deepening",
         "keyCount": 2
+      },
+      {
+        "name": "ops-backup-journey",
+        "keyCount": 5
+      },
+      {
+        "name": "ops-licence-review",
+        "keyCount": 4
       }
     ],
-    "enterpriseKeyCount": 200,
+    "enterpriseKeyCount": 209,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -662,6 +670,11 @@
       "ft_opsAccessMonitor_v1",
       "ft_opsAccessPropose_v1",
       "ft_opsAccessVerify_v1",
+      "ft_opsBackupCoverage_v1",
+      "ft_opsBackupDifferences_v1",
+      "ft_opsBackupExport_v1",
+      "ft_opsBackupRecommend_v1",
+      "ft_opsBackupRun_v1",
       "ft_opsBulkApprove_v1",
       "ft_opsBulkExecute_v1",
       "ft_opsBulkPropose_v1",
@@ -680,6 +693,10 @@
       "ft_opsJourneyMonitor_v1",
       "ft_opsJourneyPropose_v1",
       "ft_opsJourneyVerify_v1",
+      "ft_opsLicenceDecide_v1",
+      "ft_opsLicenceGet_v1",
+      "ft_opsLicenceQueue_v1",
+      "ft_opsLicenceReport_v1",
       "ft_opsRecertApprove_v1",
       "ft_opsRecertCancel_v1",
       "ft_opsRecertCollect_v1",
@@ -765,10 +782,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 287,
+      "srcDomainFiles": 288,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 591,
+    "bundleSize": 597,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

@@ -26,7 +26,7 @@
      "set": 1
     },
     "largestValueBytes": 378,
-    "wallMs": 30
+    "wallMs": 33
    },
    "pumpNotOptedInSteady": {
     "outcome": "NOT_OPTED_IN",
@@ -73,7 +73,7 @@
      "entitySet": 2
     },
     "largestValueBytes": 4128,
-    "wallMs": 32
+    "wallMs": 33
    },
    "collection1": {
     "state": "COMMITTED",
@@ -97,7 +97,7 @@
      "query": 1
     },
     "largestValueBytes": 4128,
-    "wallMs": 52
+    "wallMs": 33
    },
    "pumpsAfterFirstEvidence": [
     {
@@ -128,7 +128,7 @@
       "transact": 1
      },
      "largestValueBytes": 4128,
-     "wallMs": 24
+     "wallMs": 16
     },
     {
      "outcome": "RAN",
@@ -154,7 +154,7 @@
       "query": 14
      },
      "largestValueBytes": 4128,
-     "wallMs": 12
+     "wallMs": 6
     },
     {
      "outcome": "RAN",
@@ -180,7 +180,7 @@
       "query": 14
      },
      "largestValueBytes": 4128,
-     "wallMs": 5
+     "wallMs": 4
     },
     {
      "outcome": "RAN",
@@ -206,7 +206,7 @@
       "query": 14
      },
      "largestValueBytes": 4128,
-     "wallMs": 8
+     "wallMs": 4
     },
     {
      "outcome": "RAN",
@@ -232,7 +232,7 @@
       "query": 14
      },
      "largestValueBytes": 4128,
-     "wallMs": 8
+     "wallMs": 4
     },
     {
      "outcome": "RAN",
@@ -258,7 +258,7 @@
       "query": 14
      },
      "largestValueBytes": 4128,
-     "wallMs": 7
+     "wallMs": 4
     }
    ],
    "pumpIdleSteady": {
@@ -285,7 +285,7 @@
      "query": 14
     },
     "largestValueBytes": 4128,
-    "wallMs": 7
+    "wallMs": 4
    },
    "pumpDailyDueAfter25h": {
     "outcome": "RAN",
@@ -315,7 +315,7 @@
      "set": 3
     },
     "largestValueBytes": 4128,
-    "wallMs": 7
+    "wallMs": 6
    },
    "collection2": {
     "state": "COMMITTED",
@@ -339,7 +339,7 @@
      "query": 1
     },
     "largestValueBytes": 4128,
-    "wallMs": 17
+    "wallMs": 10
    },
    "pumpsAfterSecondEvidence": [
     {
@@ -370,7 +370,7 @@
       "transact": 1
      },
      "largestValueBytes": 4128,
-     "wallMs": 13
+     "wallMs": 9
     },
     {
      "outcome": "RAN",
@@ -396,7 +396,7 @@
       "query": 14
      },
      "largestValueBytes": 4128,
-     "wallMs": 13
+     "wallMs": 6
     },
     {
      "outcome": "RAN",
@@ -422,7 +422,7 @@
       "query": 14
      },
      "largestValueBytes": 4128,
-     "wallMs": 4
+     "wallMs": 3
     },
     {
      "outcome": "RAN",
@@ -479,7 +479,7 @@
      "set": 24
     },
     "largestValueBytes": 5449,
-    "wallMs": 19
+    "wallMs": 13
    },
    "pumpAfterBriefing": {
     "outcome": "RAN",
@@ -505,7 +505,7 @@
      "query": 14
     },
     "largestValueBytes": 5449,
-    "wallMs": 14
+    "wallMs": 6
    },
    "footprintAfterTwoRuns": {
     "govKeys": 46,
@@ -538,7 +538,7 @@
      "set": 1
     },
     "largestValueBytes": 378,
-    "wallMs": 3
+    "wallMs": 2
    },
    "pumpNotOptedInSteady": {
     "outcome": "NOT_OPTED_IN",
@@ -609,7 +609,7 @@
      "query": 1
     },
     "largestValueBytes": 17684,
-    "wallMs": 63
+    "wallMs": 45
    },
    "pumpsAfterFirstEvidence": [
     {
@@ -640,7 +640,33 @@
       "transact": 1
      },
      "largestValueBytes": 17684,
-     "wallMs": 17
+     "wallMs": 11
+    },
+    {
+     "outcome": "RAN",
+     "activeSteps": [
+      "A.reconcileDrafts:DONE",
+      "D.expireDueExceptions:DONE",
+      "E.evaluateExceptions:DONE",
+      "B.generateBriefings:DONE",
+      "N.deliverAlerts:DONE",
+      "C.advanceDueRecurrences:DONE"
+     ],
+     "virtualInvocationMs": 800,
+     "kvsReads": 40,
+     "kvsWrites": 0,
+     "bytesRead": 25801,
+     "bytesWritten": 0,
+     "jiraCalls": 0,
+     "jiraPoints": 0,
+     "queuePushes": 0,
+     "opsByKind": {
+      "entityGet": 11,
+      "get": 15,
+      "query": 14
+     },
+     "largestValueBytes": 17684,
+     "wallMs": 3
     },
     {
      "outcome": "RAN",
@@ -692,33 +718,7 @@
       "query": 14
      },
      "largestValueBytes": 17684,
-     "wallMs": 4
-    },
-    {
-     "outcome": "RAN",
-     "activeSteps": [
-      "A.reconcileDrafts:DONE",
-      "D.expireDueExceptions:DONE",
-      "E.evaluateExceptions:DONE",
-      "B.generateBriefings:DONE",
-      "N.deliverAlerts:DONE",
-      "C.advanceDueRecurrences:DONE"
-     ],
-     "virtualInvocationMs": 800,
-     "kvsReads": 40,
-     "kvsWrites": 0,
-     "bytesRead": 25801,
-     "bytesWritten": 0,
-     "jiraCalls": 0,
-     "jiraPoints": 0,
-     "queuePushes": 0,
-     "opsByKind": {
-      "entityGet": 11,
-      "get": 15,
-      "query": 14
-     },
-     "largestValueBytes": 17684,
-     "wallMs": 4
+     "wallMs": 3
     },
     {
      "outcome": "RAN",
@@ -744,7 +744,7 @@
       "query": 14
      },
      "largestValueBytes": 17684,
-     "wallMs": 7
+     "wallMs": 4
     },
     {
      "outcome": "RAN",
@@ -770,7 +770,7 @@
       "query": 14
      },
      "largestValueBytes": 17684,
-     "wallMs": 4
+     "wallMs": 3
     }
    ],
    "pumpIdleSteady": {
@@ -797,7 +797,7 @@
      "query": 14
     },
     "largestValueBytes": 17684,
-    "wallMs": 9
+    "wallMs": 5
    },
    "pumpDailyDueAfter25h": {
     "outcome": "RAN",
@@ -827,7 +827,7 @@
      "set": 3
     },
     "largestValueBytes": 17684,
-    "wallMs": 11
+    "wallMs": 6
    },
    "collection2": {
     "state": "COMMITTED",
@@ -882,7 +882,7 @@
       "transact": 1
      },
      "largestValueBytes": 17684,
-     "wallMs": 17
+     "wallMs": 15
     },
     {
      "outcome": "RAN",
@@ -908,7 +908,7 @@
       "query": 14
      },
      "largestValueBytes": 17684,
-     "wallMs": 4
+     "wallMs": 3
     },
     {
      "outcome": "RAN",
@@ -934,7 +934,7 @@
       "query": 14
      },
      "largestValueBytes": 17684,
-     "wallMs": 6
+     "wallMs": 5
     },
     {
      "outcome": "RAN",
@@ -960,7 +960,7 @@
       "query": 14
      },
      "largestValueBytes": 17684,
-     "wallMs": 4
+     "wallMs": 3
     }
    ],
    "pumpWeeklyBriefingDue": {
@@ -991,7 +991,7 @@
      "set": 24
     },
     "largestValueBytes": 17684,
-    "wallMs": 12
+    "wallMs": 9
    },
    "pumpAfterBriefing": {
     "outcome": "RAN",
@@ -1017,7 +1017,7 @@
      "query": 14
     },
     "largestValueBytes": 17684,
-    "wallMs": 4
+    "wallMs": 5
    },
    "footprintAfterTwoRuns": {
     "govKeys": 56,
@@ -1050,7 +1050,7 @@
      "set": 1
     },
     "largestValueBytes": 378,
-    "wallMs": 48
+    "wallMs": 15
    },
    "pumpNotOptedInSteady": {
     "outcome": "NOT_OPTED_IN",
@@ -1097,7 +1097,7 @@
      "entitySet": 2
     },
     "largestValueBytes": 4128,
-    "wallMs": 12
+    "wallMs": 5
    },
    "collection1": {
     "state": "COMMITTED",
@@ -1121,7 +1121,7 @@
      "query": 1
     },
     "largestValueBytes": 17760,
-    "wallMs": 530
+    "wallMs": 264
    },
    "pumpsAfterFirstEvidence": [
     {
@@ -1152,7 +1152,7 @@
       "transact": 1
      },
      "largestValueBytes": 17760,
-     "wallMs": 66
+     "wallMs": 50
     },
     {
      "outcome": "RAN",
@@ -1178,7 +1178,7 @@
       "query": 14
      },
      "largestValueBytes": 17760,
-     "wallMs": 5
+     "wallMs": 3
     },
     {
      "outcome": "RAN",
@@ -1204,7 +1204,7 @@
       "query": 14
      },
      "largestValueBytes": 17760,
-     "wallMs": 4
+     "wallMs": 3
     },
     {
      "outcome": "RAN",
@@ -1230,7 +1230,7 @@
       "query": 14
      },
      "largestValueBytes": 17760,
-     "wallMs": 4
+     "wallMs": 3
     },
     {
      "outcome": "RAN",
@@ -1256,7 +1256,7 @@
       "query": 14
      },
      "largestValueBytes": 17760,
-     "wallMs": 4
+     "wallMs": 3
     },
     {
      "outcome": "RAN",
@@ -1282,7 +1282,7 @@
       "query": 14
      },
      "largestValueBytes": 17760,
-     "wallMs": 4
+     "wallMs": 3
     }
    ],
    "pumpIdleSteady": {
@@ -1309,7 +1309,7 @@
      "query": 14
     },
     "largestValueBytes": 17760,
-    "wallMs": 5
+    "wallMs": 3
    },
    "pumpDailyDueAfter25h": {
     "outcome": "RAN",
@@ -1339,7 +1339,7 @@
      "set": 3
     },
     "largestValueBytes": 17760,
-    "wallMs": 4
+    "wallMs": 3
    },
    "collection2": {
     "state": "COMMITTED",
@@ -1363,7 +1363,7 @@
      "query": 1
     },
     "largestValueBytes": 17760,
-    "wallMs": 332
+    "wallMs": 213
    },
    "pumpsAfterSecondEvidence": [
     {
@@ -1394,7 +1394,7 @@
       "transact": 1
      },
      "largestValueBytes": 17760,
-     "wallMs": 115
+     "wallMs": 95
     },
     {
      "outcome": "RAN",
@@ -1533,7 +1533,7 @@
      "set": 2
     },
     "largestValueBytes": 17760,
-    "wallMs": 6
+    "wallMs": 7
    },
    "footprintAfterTwoRuns": {
     "govKeys": 182,
