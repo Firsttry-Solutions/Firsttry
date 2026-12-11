@@ -323,7 +323,7 @@ async function runBatch(job: any): Promise<any> {
     next += chunk.length;
   }
   // A historical slash key is deleted on its own, inside try/catch (the platform may refuse it); it never rides in a batch whose rejection would hide the other keys' outcome.
-  for (const k of todo.filter(isHistoricalSlashKey)) { try { await kvs.delete(k); } catch { failed++; } }
+  for (const k of todo.filter(isHistoricalSlashKey)) { const deletedOk = await kvs.delete(k).then(() => true, () => false); if (!deletedOk) failed++; }
   const batchTodo = todo.filter((k) => !isHistoricalSlashKey(k));
   for (let i = 0; i < batchTodo.length; i += PAGE) {
     const res: any = await kvs.batchDelete(batchTodo.slice(i, i + PAGE).map((key) => ({ key })));
