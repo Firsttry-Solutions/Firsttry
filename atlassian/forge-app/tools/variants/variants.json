@@ -59,7 +59,7 @@
         "variants/write-config-restore/jiraConfigRestorePort.ts",
         "variants/write-config-restore/forgeTransport.ts"
       ],
-      "changes": "permissions.scopes (write:permission, write:project-role, write:field)",
+      "changes": "permissions.scopes (write:permission, write:project-role, write:field); INERT alone: the restore port is consumed by the ops-restore variant",
       "doc": "docs/enterprise/WRITE_CAPABILITY_CONFIG_RESTORE_R77.md"
     },
     "write-restore-field-rollback": {
@@ -77,6 +77,36 @@
       ],
       "changes": "permissions.scopes (write:issue and related); INERT: no deps field consumes the task adapter",
       "doc": "docs/enterprise/WRITE_CAPABILITY_CREATE_TASK_R77.md"
+    },
+    "ops-restore": {
+      "manifest": "variants/write-config-restore/manifest.write-config-restore.variant.yml",
+      "adapters": [
+        "variants/write-config-restore/jiraConfigRestorePort.ts",
+        "variants/write-config-restore/forgeTransport.ts",
+        "variants/ops-restore/restoreAccessPolicy.ts"
+      ],
+      "overlay": "variants/ops-restore/overlay.json",
+      "changes": "permissions.scopes (write:field, write:permission, write:project-role and reads)",
+      "doc": "docs/enterprise/OPEXEC_R77.md"
+    },
+    "ops-access-removal": {
+      "manifest": "variants/write-access-removal/manifest.write-access-removal.variant.yml",
+      "adapters": [
+        "variants/write-access-removal/jiraAccessRemovalPort.ts",
+        "variants/write-access-removal/forgeRemovalTransport.ts"
+      ],
+      "overlay": "variants/ops-access-removal/overlay.json",
+      "changes": "permissions.scopes (delete:permission:jira, write:project-role:jira and reads)",
+      "doc": "docs/enterprise/OPEXEC_R77.md"
+    },
+    "write-access-removal": {
+      "manifest": "variants/write-access-removal/manifest.write-access-removal.variant.yml",
+      "adapters": [
+        "variants/write-access-removal/jiraAccessRemovalPort.ts",
+        "variants/write-access-removal/forgeRemovalTransport.ts"
+      ],
+      "changes": "permissions.scopes (delete:permission:jira, write:project-role:jira); INERT alone: the removal port is consumed by the ops-access-removal variant",
+      "doc": "docs/enterprise/OPEXEC_R77.md"
     }
   },
   "allowedOverlayTargets": [

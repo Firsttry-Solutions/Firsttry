@@ -102,7 +102,7 @@ const readApp = (r: string) => { try { return readFileSync(join(APP, r), 'utf8')
 const cleanOverlay = (v: string) => ({ registry, variant: v, overlay: ovl(v), read: readApp });
 
 describe('overlay: only the allow-listed shell wiring modules may be replaced, only from the variant\'s own overlay directory', () => {
-  it('the wired variants are exactly alerting-egress, write-restore-field and ops-journey; the others stay inert', () => { expect(WIRED.sort()).toEqual(['alerting-egress', 'ops-journey', 'write-restore-field']); });
+  it('the wired variants are exactly alerting-egress, ops-access-removal, ops-journey, ops-restore and write-restore-field; the others stay inert', () => { expect([...WIRED].sort()).toEqual(['alerting-egress', 'ops-access-removal', 'ops-journey', 'ops-restore', 'write-restore-field']); expect(Object.keys(registry.variants).filter((v) => !registry.variants[v].overlay).sort()).toEqual(['write-access-removal', 'write-config-restore', 'write-create-task', 'write-restore-field-rollback', 'write-trash-field']); });
   it.each(WIRED)('%s: its overlay descriptor passes the guard', (v) => { expect(overlayRefusals(cleanOverlay(v))).toEqual([]); });
   it('refuses a target outside the allow-list (manifest, domain code, resolvers, dist), a path escape and a source outside the variant', () => {
     const o = ovl('ops-journey');
@@ -156,6 +156,11 @@ describe('overlay: the shipped source and manifest are byte-unchanged; the stage
     expect(deps).toMatch(/allowWrites: \(\) => sw\.enabled\(\)/); expect(existsSync(join(out, 'app/variants/ops-journey/jiraJourneyPort.ts'))).toBe(true); expect(existsSync(join(out, 'app/variants/common/kvChangeStore.ts'))).toBe(true);
     const added = rec.manifestAddedLines.join('\n'); expect(added).toMatch(/delete:field:jira/); expect(added).not.toMatch(/write:(?!field)|external/);
   });
+  it('ops-restore / ops-access-removal: staged deps.ts supplies exactly their slots, with the schema-bound stores, the kill switch and the default-deny / unavailable-source wiring', () => {
+    const r = run('ops-restore'); const d1 = readFileSync(join(r.out, 'app/src/infra/enterprise/deps.ts'), 'utf8'); expect(r.r.record.wires).toEqual(['deps.opsRestore']); expect(d1).toMatch(/opsRestore:/); expect(d1).not.toMatch(/opsAccess|opsRecert|opsJourney/); expect(d1).toMatch(/restoreAccessPolicyProvider/); expect(d1).toMatch(/resolveSnapshotPolicy/); expect(d1).toMatch(/allowWrites: \(\) => sw\.enabled\(\)/); expect(d1).toMatch(/WRITE_CAPABILITY_CONFIG_RESTORE/);
+    expect(existsSync(join(r.out, 'app/variants/ops-restore/restoreAccessPolicy.ts'))).toBe(true); expect(r.r.record.manifestAddedLines.join('\n')).toMatch(/write:permission:jira/);
+    const a = run('ops-access-removal'); const d2 = readFileSync(join(a.out, 'app/src/infra/enterprise/deps.ts'), 'utf8'); expect(a.r.record.wires).toEqual(['deps.opsAccess', 'deps.opsRecert']); expect(d2).toMatch(/opsAccess:/); expect(d2).toMatch(/opsRecert:/); expect(d2).not.toMatch(/opsRestore|opsJourney/); expect(d2).toMatch(/WRITE_CAPABILITY_ACCESS_REMOVAL/); expect(d2).toMatch(/load: async \(\) => null/); expect(a.r.record.manifestAddedLines.join('\n')).toMatch(/delete:permission:jira/);
+  });
   it('write-restore-field: staged deps.ts supplies deps.writeRestore only; alerting-egress: deps.alerting.delivery and exactly two anchored lines of scheduled.ts', () => {
     const wr = run('write-restore-field'); const d1 = readFileSync(join(wr.out, 'app/src/infra/enterprise/deps.ts'), 'utf8'); expect(d1).toMatch(/writeRestore:/); expect(d1).not.toMatch(/opsJourney|delivery/); expect(wr.r.record.wires).toEqual(['deps.writeRestore']);
     const al = run('alerting-egress'); const d2 = readFileSync(join(al.out, 'app/src/infra/enterprise/deps.ts'), 'utf8'); expect(d2).toMatch(/delivery: forgeWebhookPort\(\)/); expect(d2).not.toMatch(/opsJourney|writeRestore/);
@@ -175,8 +180,8 @@ describe('overlay: the shipped source and manifest are byte-unchanged; the stage
 });
 
 describe('overlay: the local offline bundler probe (esbuild over every handler entry plus tsc --noEmit on the staged tree)', () => {
-  const MARK: Record<string, string[]> = { 'ops-journey': ['createJourneyPort'], 'write-restore-field': ['forgeRestoreFieldWritePort'], 'alerting-egress': ['forgeWebhookPort'] };
-  const ALLM = ['createJourneyPort', 'forgeRestoreFieldWritePort', 'forgeWebhookPort'];
+  const MARK: Record<string, string[]> = { 'ops-journey': ['createJourneyPort', 'createJiraConfigRestoreAdapter'], 'ops-restore': ['createJiraConfigRestoreAdapter'], 'ops-access-removal': ['createJiraAccessRemovalAdapter'], 'write-restore-field': ['forgeRestoreFieldWritePort'], 'alerting-egress': ['forgeWebhookPort'] };
+  const ALLM = ['createJourneyPort', 'forgeRestoreFieldWritePort', 'forgeWebhookPort', 'createJiraConfigRestoreAdapter', 'createJiraAccessRemovalAdapter'];
   it('the SHIPPED tree bundles with 0 errors and contains none of the variant wiring', async () => {
     const r = await probe({ stageApp: APP, typecheck: false, markers: ALLM }); if (r.unavailable) return;   // no esbuild installed: nothing to prove, nothing claimed
     expect(r.bundleErrors).toBe(0); for (const e of r.entries) expect(e.markerHits, e.entry).toEqual([]);
