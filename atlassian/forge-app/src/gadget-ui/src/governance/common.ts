@@ -63,6 +63,11 @@ const SENTENCE: Readonly<Record<string, string>> = {
   TEMPLATE_INVALID_SHAPE: 'The template is not valid.', ENTERPRISE_ADAPTER_NOT_WIRED: 'This function is not available in this installation.',
   SNAPSHOT_NOT_FOUND: 'That inventory version is not stored.', SNAPSHOT_UNREADABLE_OR_ALTERED: 'A stored inventory version failed its integrity check, so it was not used.', SEQ_RANGE_INVALID: 'Choose an older version in "From" and a newer one in "To".',
   DOCUMENT_REQUIRED: 'A file is required.', LIMIT_INVALID: 'The page size is not valid.', SECTION_INVALID: 'That section is not valid.', CURSOR_INVALID: 'The page position is not valid.', CURSOR_REQUIRES_SECTION: 'A page position needs a section.',
+  CAMPAIGN_NOT_FOUND: 'That campaign was not found. Reload the list.',
+  EVIDENCE_NOT_NEWER: 'The latest stored evidence is the evidence this campaign already uses, so there is nothing to revise. Collect again first.',
+  EVIDENCE_NOT_CHRONOLOGICALLY_NEWER: 'The latest stored evidence is not newer than the evidence this campaign uses, so there is nothing to revise.',
+  PRIOR_CAMPAIGN_COMPLETED: 'A completed campaign cannot be revised.', PRIOR_CAMPAIGN_CANCELLED_NOTHING_TO_REVISE: 'This campaign is cancelled and was not replaced because of newer evidence, so there is nothing to revise.',
+  CLOCK_REGRESSION: 'The clock moved backwards since the last instance was created, so the next instance was not prepared.',
   STALE_EVIDENCE: 'The evidence is out of date. Collect again and retry.', CANDIDATE_NOT_FRESHER: 'The evidence offered is not newer than the decision.',
 };
 const known = (c: unknown): string | null => (typeof c === 'string' && SENTENCE[c] ? SENTENCE[c] : null);

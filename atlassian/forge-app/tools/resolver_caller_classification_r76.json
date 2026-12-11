@@ -10,30 +10,6 @@
     "pattern": "row\\('debugSnapshotState', 'ADMIN', 'adminOnly', null, null, 'Diagnostic read"
    }
   },
-  "ft_campAdvanceRecurrence_v1": {
-   "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Advancing a recurring campaign to its next period. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
-  },
-  "ft_campCompletion_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Campaign completion statement. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
-  },
-  "ft_campGet_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Reads one campaign. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
-  },
-  "ft_campProgress_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Campaign progress counts. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
-  },
-  "ft_campRevise_v1": {
-   "classification": "WRITE_WORKFLOW_NEEDED",
-   "justification": "Revising a campaign scope with a new version. PAID, person-attributed write: the owner's R76 final-closure directive requires the guided workflow (validation, review-then-confirm, visible outcome, idempotent submit, server-side authorisation); it belongs to the campaign/decision/exception workflow slice and has no gadget caller on this branch yet."
-  },
-  "ft_campVerifyIntegrity_v1": {
-   "classification": "READ_NEEDED",
-   "justification": "Verifies a campaign record chain. Customer-facing read: depends on records that only the pending write workflows create (campaigns, decisions, exceptions, policy versions), so a screen now would show an empty list for every site; built with its write workflow."
-  },
   "ft_contractProof_dashEnvelope_v1": {
    "classification": "DIAGNOSTIC",
    "justification": "Contract proof for the dashboard envelope, called by the proof harness only; it returns no customer data and is administrator-gated. No control is added.",
