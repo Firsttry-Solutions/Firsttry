@@ -149,6 +149,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getSigningKeys_v1: 'FREE_FLOOR',   // R76H: the fingerprint of the key that signs delivered evidence is readable in every licence state (public data only, read only)
   ft_evidenceRetention_v1: 'FREE_FLOOR',   // R77: viewing and REDUCING the raw-evidence retention is a privacy-preserving act in every licence state; an increase is refused inside the handler without an entitlement
   ft_auditRetention_v1: 'FREE_FLOOR',   // R76 AUDIT3: viewing and REDUCING the audit retention is a privacy-preserving act in every licence state; an increase is refused inside the handler without an entitlement
+  // LMR-03 alerting: the in-product inbox of EXISTING alerts and the clear (privacy) are free floor; storing an external destination is new premium work
+  ft_alertInbox_v1: 'EVIDENCE_ACCESS', ft_alertConfig_v1: 'NEW_PAID_WORK', ft_alertConfigClear_v1: 'EVIDENCE_DELETION',
   // verification-policy
   ft_getVerificationPolicy_v1: 'EVIDENCE_ACCESS',
   ft_setVerificationPolicy_v1: 'NEW_PAID_WORK',
@@ -221,7 +223,7 @@ export const POLICY_CLASS_OF: Readonly<Record<LicenceWorkClass, string>> = Objec
 export const PUMP_STEP_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Object.freeze({
   'R.sweepRetention': 'INTEGRITY_CRITICAL', 'A.reconcileDrafts': 'INTEGRITY_CRITICAL', 'D.expireDueExceptions': 'INTEGRITY_CRITICAL', 'H.reconcileRemediationHistory': 'INTEGRITY_CRITICAL',
   'P.privacyMaintenance': 'EVIDENCE_DELETION', 'P.backfillPriorityIndex': 'INTEGRITY_CRITICAL',
-  'D.reevaluateAfterCollection': 'NEW_PAID_WORK', 'V.recordObservedVerification': 'NEW_PAID_WORK', 'E.evaluateExceptions': 'NEW_PAID_WORK', 'B.generateBriefings': 'NEW_PAID_WORK', 'C.advanceDueRecurrences': 'NEW_PAID_WORK',
+  'D.reevaluateAfterCollection': 'NEW_PAID_WORK', 'V.recordObservedVerification': 'NEW_PAID_WORK', 'E.evaluateExceptions': 'NEW_PAID_WORK', 'B.generateBriefings': 'NEW_PAID_WORK', 'C.advanceDueRecurrences': 'NEW_PAID_WORK', 'N.deliverAlerts': 'NEW_PAID_WORK',
 });
 /**
  * Every manifest function / trigger / consumer and what the licence does to it. The pump ADMITS new collection only when entitled and FRESH (`scheduledRunGate`); the queue consumer is

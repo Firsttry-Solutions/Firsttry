@@ -31,9 +31,9 @@ describe('the shipped source: every resolver key is classified', () => {
     const v = checkRegistrations(real.definitions, { resolverFiles: real.resolverFiles, allowedResolverFiles: REGISTRATION_FILES });
     expect(v).toEqual([]);
   });
-  it('24 keys are registered today: 11 through safeResolver and 13 through adminOnly (LMR-01: two monitoring resolvers removed, the log relay moved to adminOnly) (measured by the scanner, not asserted from the table)', () => {
-    expect(real.definitions.length).toBe(24);
-    expect(summarize(real.definitions)).toEqual({ safeResolver: 11, adminOnly: 13 });
+  it('23 keys are registered today: 11 through safeResolver and 12 through adminOnly (LMR-01: two monitoring resolvers removed; LMR-02: the UI log relay removed) (measured by the scanner, not asserted from the table)', () => {
+    expect(real.definitions.length).toBe(23);
+    expect(summarize(real.definitions)).toEqual({ safeResolver: 11, adminOnly: 12 });
   });
   it('no licensedAdminOnly key exists yet: nothing is activated by this lane', () => {
     expect(real.definitions.filter((d) => d.wrappers.includes('licensedAdminOnly'))).toEqual([]);
@@ -73,7 +73,7 @@ describe('table integrity', () => {
   });
   it('the keys that stay public are not evidence-bearing (build identity, liveness, trust panel)', () => {
     const stay = RESOLVER_CLASSIFICATION.filter((r) => r.classification === 'PUBLIC_NON_SENSITIVE' && !r.expectedToMoveTo).map((r) => r.key).sort();
-    expect(stay).toEqual(['ft_getTrustPanelProof_v1', 'getBackendBuildIdentity', 'getBuildInfo', 'ping']);   // LMR-01: ft_uiLogRelay_v1 is now administrator-only
+    expect(stay).toEqual(['ft_getTrustPanelProof_v1', 'getBackendBuildIdentity', 'getBuildInfo', 'ping']);   // LMR-02: ft_uiLogRelay_v1 was removed
   });
   it('the deletion, collection and export resolvers (free floor) are administrator-only', () => {
     for (const k of ['ft_deleteSnapshots_v1', 'refreshNow', 'exportTrustSnapshot', 'ensureFirstSnapshot']) expect(classificationFor(k)!.classification).toBe('ADMIN');
@@ -193,7 +193,7 @@ describe('R66: enterprise modules are covered by the same gate automatically', (
     expect(table.length).toBe(RESOLVER_CLASSIFICATION.length + rows.length);
   });
   it('R67: the shipped key set is exactly the scanned set (enterprise keys are registered through registerEnterpriseModules, not scanned as resolver.define literals), and the enterprise modules carry 91 keys', () => {
-    expect(enterpriseClassificationRows(ENTERPRISE_MODULES).length).toBe(147);   // R77 EFFECTIVE-ACCESS: +1 ft_getAccessCoverage_v1; R77 SNAPSHOT-STORE: +1 ft_previewConfigSnapshotRestore_v1; R77 SNAPSHOT-ADAPTER: +3 (ft_collectConfigSnapshot_v1, ft_listConfigSnapshots_v1, ft_verifyConfigSnapshot_v1); R77 WS1: +4 attestation keys; R77 CFG-CMP: +1 ft_compareExtendedDatasets_v1; R77 FEAT-FIN: +2 (ft_getLicenceReview_v1, ft_exportLicenceReview_v1); R77 RETENTION: +1 evidence-retention key; R77 WRITE C2: +7 (write-restore-field keys); R77 SCOPES: +3 (ft_getExtendedCoverage_v1, ft_getChangeAttribution_v1, ft_collectExtendedDatasets_v1); R77 B17: +1 ft_manageSigningKey_v1; R77 MIGRATION: +3 keys (ft_getMigrationReadiness_v1, ft_getMigrationPlan_v1, ft_getMigrationIdRemap_v1); R77 ACCESS: +5 access intelligence keys (ft_getEffectiveAccess_v1, ft_getAccessAsOf_v1, ft_compareAccessConfig_v1, ft_getUtilisationReview_v1, ft_exportAccessIntelligence_v1); R77 CR-14/A9/A10: +3 (changes since review, baseline, acknowledgement); SIGN: +ft_getSigningKeys_v1; PRIV4: +ft_privacyFreeText_v1; R76H: +1 ft_getSigningKeys_v1; AUDIT3: +1 ft_auditRetention_v1; AUDITOR2: +1 ft_auditorScopeReduce_v1; R76 GOVB: +1 role-ledger read (ft_listRoles_v1); G20: +11 delegated-auditor keys; R76 IDENT: +2 identity-consent keys (get, set); R76d: +3 governance-views keys (exceptions view, briefing view, briefing download); R72: +4 remediation keys; R76 B: +5 privacy erasure keys; R76b: +2 verification-policy keys; R76c: +4 policy-upgrade keys
+    expect(enterpriseClassificationRows(ENTERPRISE_MODULES).length).toBe(150);   // LMR-03: +3 alerting keys; R77 EFFECTIVE-ACCESS: +1 ft_getAccessCoverage_v1; R77 SNAPSHOT-STORE: +1 ft_previewConfigSnapshotRestore_v1; R77 SNAPSHOT-ADAPTER: +3 (ft_collectConfigSnapshot_v1, ft_listConfigSnapshots_v1, ft_verifyConfigSnapshot_v1); R77 WS1: +4 attestation keys; R77 CFG-CMP: +1 ft_compareExtendedDatasets_v1; R77 FEAT-FIN: +2 (ft_getLicenceReview_v1, ft_exportLicenceReview_v1); R77 RETENTION: +1 evidence-retention key; R77 WRITE C2: +7 (write-restore-field keys); R77 SCOPES: +3 (ft_getExtendedCoverage_v1, ft_getChangeAttribution_v1, ft_collectExtendedDatasets_v1); R77 B17: +1 ft_manageSigningKey_v1; R77 MIGRATION: +3 keys (ft_getMigrationReadiness_v1, ft_getMigrationPlan_v1, ft_getMigrationIdRemap_v1); R77 ACCESS: +5 access intelligence keys (ft_getEffectiveAccess_v1, ft_getAccessAsOf_v1, ft_compareAccessConfig_v1, ft_getUtilisationReview_v1, ft_exportAccessIntelligence_v1); R77 CR-14/A9/A10: +3 (changes since review, baseline, acknowledgement); SIGN: +ft_getSigningKeys_v1; PRIV4: +ft_privacyFreeText_v1; R76H: +1 ft_getSigningKeys_v1; AUDIT3: +1 ft_auditRetention_v1; AUDITOR2: +1 ft_auditorScopeReduce_v1; R76 GOVB: +1 role-ledger read (ft_listRoles_v1); G20: +11 delegated-auditor keys; R76 IDENT: +2 identity-consent keys (get, set); R76d: +3 governance-views keys (exceptions view, briefing view, briefing download); R72: +4 remediation keys; R76 B: +5 privacy erasure keys; R76b: +2 verification-policy keys; R76c: +4 policy-upgrade keys     expect(enterpriseClassificationRows(ENTERPRISE_MODULES).length).toBe(146);   // LMR-03: +3 alerting keys (ft_alertInbox_v1, ft_alertConfig_v1, ft_alertConfigClear_v1); R77 WS1: +4 attestation keys; R77 CFG-CMP: +1 ft_compareExtendedDatasets_v1; R77 FEAT-FIN: +2 (ft_getLicenceReview_v1,
     expect(combinedClassification([]).map((r) => r.key).sort()).toEqual(real.definitions.map((d) => d.key).sort());
   });
   it('a derived row for a licensed key uses the licensedAdminOnly wrapper and a free-floor key the adminOnly wrapper; a collision with a shipped key throws', () => {

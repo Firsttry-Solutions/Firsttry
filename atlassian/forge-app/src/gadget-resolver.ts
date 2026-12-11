@@ -89,8 +89,7 @@ import { randomUUID } from 'node:crypto';
 import { withEnforcedEvidenceRetention } from './infra/enterprise/evidenceRetentionForge';
 import { ENTERPRISE_MODULES } from './resolvers/enterprise/modules';
 import { createForgeEnterpriseDeps } from './infra/enterprise/deps';
-import { safeLog, safeLogError, errorFields, safeToken } from './shared/safeLog';
-import { validateUiRelayPayload } from './shared/uiRelayValidation';
+import { safeLogError, errorFields, safeToken } from './shared/safeLog';
 import { forgePorts } from './infra/enterprise/forgeRuntime';
 import { createGuardHooks } from './infra/enterprise/guardHooks';
 import { readLive, liveHistory } from './infra/retention';
@@ -283,7 +282,6 @@ resolver.define('ft_getEnterpriseGovernanceState_v1', safeResolver('ft_getEnterp
 }));
 
 // UI log relay resolver (UI → backend log relay for markers)
-resolver.define('ft_uiLogRelay_v1', adminOnly('ft_uiLogRelay_v1', ft_uiLogRelay_v1));
 
 // LMR-01: the legacy monitoring resolvers (getMonitoringConfig / saveMonitoringConfig) are REMOVED from the shipped runtime. Records written by earlier
 // versions (the plain KVS key family listed in LEGACY_MONITORING_EXACT_KEYS) are inventoried by domain/enterprise/legacyMonitoringInventory.ts and removed only by the
@@ -2257,41 +2255,6 @@ export async function ft_getRuntimeProof_v1(request: any): Promise<any> {
       marker: "FT_RUNTIME_PROOF_UI",
       error: "internal_error",
     };
-  }
-}
-
-/**
- * UI Log Relay Resolver - ft_uiLogRelay_v1
- * 
- * Accepts ENUMERATED markers from the UI (administrator callers only) and logs them in backend logs for forensic analysis.
- * 
- * Payload shape:
- * {
- *   marker: string,          // e.g., "UI_ENTRY_RUNTIME_PROOF", "L0_DASHBOARD_RENDERED"
- *   ui_git_sha?: string,     // UI build git SHA
- *   ui_req_id?: string,      // Request ID for correlation
- *   extra?: any              // Additional context (status, reasonCode, etc)
- * }
- * 
- * Returns: { ok: true } always (fire-and-forget)
- */
-export async function ft_uiLogRelay_v1(request: any): Promise<{ ok: boolean }> {
-  // LMR-01: administrator-only, strict schema, enumerated markers, length-capped ids, NO free text. The UI-supplied `extra` is never logged.
-  try {
-    if (!(await isJiraAdmin())) {
-      safeLog('warn', 'UI_RELAY_DENIED', { resolver: 'ft_uiLogRelay_v1' });
-      return { ok: true }; // fire-and-forget contract: the UI never breaks; nothing from the caller is logged
-    }
-    const v = validateUiRelayPayload(request?.payload);
-    if (v.ok !== true) {
-      safeLog('warn', 'UI_RELAY_REJECTED', { resolver: 'ft_uiLogRelay_v1', reasonCode: v.reasonCode });
-      return { ok: true };
-    }
-    safeLog('info', 'UI_RELAY', { marker: v.marker, ui_git_sha: v.ui_git_sha, ui_req_id: v.ui_req_id });
-    return { ok: true };
-  } catch (e) {
-    safeLogError('UI_RELAY_ERROR', e, { resolver: 'ft_uiLogRelay_v1' });
-    return { ok: true };
   }
 }
 

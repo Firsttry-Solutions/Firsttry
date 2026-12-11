@@ -183,9 +183,9 @@ See [Privacy Policy](privacy-policy.md) for more on data subject rights.
 <!-- BEGIN: GENERATED_FACTS -->
 ### Outbound Egress (Generated)
 
-**Runtime external URL literals in src/:** 1
+**Runtime external URL literals in src/:** 4
 
-**Offline source scan:** Detected 1 external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
+**Offline source scan:** Detected 4 external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
 **Classification:** The shipped source declares no external service URL literal other than the JSON Schema identifier allow-listed in tools/marketplace/runtime_url_allowlist.json (the former webhook validation module was removed in LMR-01). The app makes no outbound request to a customer-configured destination.
 

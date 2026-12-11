@@ -398,6 +398,18 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/actorRef.ts`
 
+### src/domain/enterprise/alerting/engine.ts {#engine-ts}
+
+**Path**: `src/domain/enterprise/alerting/engine.ts`
+
+### src/domain/enterprise/alerting/model.ts {#model-ts}
+
+**Path**: `src/domain/enterprise/alerting/model.ts`
+
+### src/domain/enterprise/alerting/sources.ts {#sources-ts}
+
+**Path**: `src/domain/enterprise/alerting/sources.ts`
+
 ### src/domain/enterprise/assurance/assuranceDocs.ts {#assurancedocs-ts}
 
 **Path**: `src/domain/enterprise/assurance/assuranceDocs.ts`
@@ -797,18 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/drift/comparableSubset.ts {#comparablesubset-ts}
 
 **Path**: `src/domain/enterprise/drift/comparableSubset.ts`
-
-### src/domain/enterprise/drift/driftEngine.ts {#driftengine-ts}
-
-**Path**: `src/domain/enterprise/drift/driftEngine.ts`
-
-### src/domain/enterprise/drift/index.ts {#index-ts}
-
-**Path**: `src/domain/enterprise/drift/index.ts`
-
-### src/domain/enterprise/dualRead.ts {#dualread-ts}
-
-**Path**: `src/domain/enterprise/dualRead.ts`
 
 
 ## Test Files

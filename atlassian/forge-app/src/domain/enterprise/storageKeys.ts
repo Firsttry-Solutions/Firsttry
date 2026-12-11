@@ -32,7 +32,7 @@ export const NO_EXPIRY_CLASS = 'CONTROL_NO_EXPIRY' as const;
 export type TtlClass = keyof typeof TTL_CLASSES | typeof NO_EXPIRY_CLASS;
 
 export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'RUN_MANIFEST' | 'JOB_STATE' | 'HISTORY_PAGE' | 'HISTORY_INDEX'
-  | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD' | 'ACTOR_LINK' | 'EXCEPTION_LEDGER' | 'REMEDIATION_LINK' | 'CAMPAIGN_PRIORITY_INDEX' | 'LICENCE_CACHE' | 'ERASURE_JOB' | 'TRANSFORM_CERT' | 'AUDIT_EVENT' | 'AUDIT_RECORD' | 'EXTENDED_DATASET' | 'WRITE_CHANGE' | 'CONFIG_SNAPSHOT';
+  | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD' | 'ACTOR_LINK' | 'EXCEPTION_LEDGER' | 'ALERTING' | 'REMEDIATION_LINK' | 'CAMPAIGN_PRIORITY_INDEX' | 'LICENCE_CACHE' | 'ERASURE_JOB' | 'TRANSFORM_CERT' | 'AUDIT_EVENT' | 'AUDIT_RECORD' | 'EXTENDED_DATASET' | 'WRITE_CHANGE' | 'CONFIG_SNAPSHOT';
 export interface KeyFamily { prefix: string; ttlClass: TtlClass; recordKind: RecordKind | null; description: string }
 
 const rec = (seg: string, kind: RecordKind, description: string): KeyFamily => ({ prefix: `${KEY_NAMESPACE}${seg}:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: kind, description });
@@ -73,6 +73,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
   CONFIG_SNAPSHOT: { prefix: `${KEY_NAMESPACE}csnp:`, ttlClass: 'RAW_90D', recordKind: null, description: 'R77 verified configuration snapshots (collector flag ENTERPRISE_SNAPSHOT_COLLECTOR, default OFF; nothing is written while off or unwired): per snapshot one create-only header `<scope16>:<id>:h` (provenance, coverage, per-object descriptor digests, payload-manifest digest, signature), one create-only payload MANIFEST `<scope16>:<id>:m` (per-chunk byte length and sha256, dataset hash over the ordered chunk hashes, manifest digest sealed into the signed header) and create-only CHUNKS `<scope16>:<id>:c:<index>` (at most 192 KiB each, the authorised configuration DESCRIPTORS of every recorded object: ids and group/role/permission keys only, never person data), and one create-only listing entry `<scope16>:i:<id>` (id, time, digest, provenance label: no descriptor). Plus one create-only quota SLOT `<scope16>:q:<NN>` per stored or in-flight snapshot (snapshot id and start time only: an atomic reservation before any payload write, and the intent record from which orphaned payloads of an interrupted collection are reaped). Raw evidence class (90 days).' },
   EXTENDED_DATASET: { prefix: `${KEY_NAMESPACE}xds:`, ttlClass: 'RAW_90D', recordKind: null, description: 'R77 (flag ENTERPRISE_EXTENDED_DATASETS, default OFF, not written while off): one minimised result per extended inventory dataset (workflows, schemes, screens, contexts, notification schemes, licence counts, group member counts, audit-log counts): names, ids and counts only, never a person identifier. Raw class: expires with raw evidence.' },
   WRITE_CHANGE: { prefix: `${KEY_NAMESPACE}wchg:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'R77 WRITE C2 (flag ENTERPRISE_WRITE_RESTORE_FIELD, default OFF, nothing is written while off or while the adapter is not wired): the governed change records of a field restore (plan, approval, execution state, per-item outcome, rollback plan) as append-only version slots `<changeId>:s:<n>` (compare-and-set = create-only of the next slot), plus per-day item counters `day:<date>:s:<n>`. Field ids, bounded redacted field names, config association ids and per-installation actor PSEUDONYMS only. Audit-period class: governance evidence.', },
+  ALERTING: { prefix: `${KEY_NAMESPACE}alr:`, ttlClass: 'RAW_90D', recordKind: null, description: 'LMR-03 alerting: in-product alert inbox `in:` (kind, severity, count, opaque ids only; no personal data), delivery outbox `out:` (7-day TTL), dead letters `dl:` (30-day TTL), non-secret destination settings and counters `cfg:` (destination kind and host only: the webhook URL is NEVER stored here, it lives in secret storage `ft:gov:v1:alsec:1`). Erased by delete-all.' },
   CONTROL_RECORD: { prefix: `${KEY_NAMESPACE}ectl:`, ttlClass: NO_EXPIRY_CLASS, recordKind: null, description: 'Installation control records in the ftjob Custom Entity: `installation` (active-job slots, execution lease, quota window) and `flags` (kill switches) and `roles` (R67: the delegated role-assignment ledger: opaque actor pseudonyms, slots, grant and expiry instants) and `identity` (R76 IDENT: the customer identity-persistence consent: state, consent text version and hash, instants; no identity) and `auditret` (R76 AUDIT3: the customer audit-trail retention settings: ttl days and event cap, counts only, no identity) and `auditors` (G20: the delegated auditor grant ledger: pseudonym, evidence classes, optional campaign ids, export flag, grant and expiry instants). Never expire: an expiry would silently re-enable what an administrator disabled; removed only by delete-all.' },
 });
 
@@ -103,6 +104,17 @@ export function recordKey(kind: RecordKind, recordId: string): string {
   return finish(`${KEY_FAMILIES[kind].prefix}${id}`);
 }
 /** The single erasure control cell (confirmation, open job, last tombstone). */
+/** LMR-03 alerting keys (family ALERTING). */
+export const alertInboxPrefix = (): string => `${KEY_FAMILIES.ALERTING.prefix}in:`;
+export const alertInboxKey = (occurredAtUtc: string, alertId: string): string => finish(`${alertInboxPrefix()}${String(Date.parse(occurredAtUtc)).padStart(14, '0')}-${part(alertId)}`);
+export const alertOutboxPrefix = (): string => `${KEY_FAMILIES.ALERTING.prefix}out:`;
+export const alertOutboxKey = (alertId: string): string => finish(`${alertOutboxPrefix()}${part(alertId)}`);
+export const alertDeadPrefix = (): string => `${KEY_FAMILIES.ALERTING.prefix}dl:`;
+export const alertDeadKey = (alertId: string): string => finish(`${alertDeadPrefix()}${part(alertId)}`);
+export const alertConfigKey = (): string => finish(`${KEY_FAMILIES.ALERTING.prefix}cfg:current`);
+export const alertStatsKey = (): string => finish(`${KEY_FAMILIES.ALERTING.prefix}cfg:stats`);
+export const alertRateKey = (hourBucket: number): string => finish(`${KEY_FAMILIES.ALERTING.prefix}cfg:rate:${idx(hourBucket)}`);
+
 export const erasureJobKey = (): string => finish(`${KEY_FAMILIES.ERASURE_JOB.prefix}current`);
 /** The single licence-cache key of an installation (family LICENCE_CACHE). */
 /** R77 audit-record source: the coverage watermark and one shard per UTC day. */

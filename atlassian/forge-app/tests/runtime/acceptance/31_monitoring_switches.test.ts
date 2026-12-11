@@ -66,14 +66,16 @@ const monitoring = async (a: any) => ((await a.call('ft_getCollectionStatus_v1',
 const exlKeys = (a: any) => a.rt.world.kvs.rawKeys('ft:gov:v1:exl:').filter((k: string) => !k.startsWith('ft:gov:v1:exl:pst:'));
 const exlState = (a: any, brf: boolean) => exlKeys(a).filter((k: string) => brf === k.includes(':brf:')).map((k: string) => `${k}=${JSON.stringify(a.rt.world.kvs.rawGet(k))}`);
 const FEATURE_STEP: Record<string, string> = { exceptionEvaluation: 'E.evaluateExceptions', remediationVerification: 'V.recordObservedVerification', briefingGeneration: 'B.generateBriefings', reevaluation: 'D.reevaluateAfterCollection', campaignRecurrence: 'C.advanceDueRecurrences' };
+const ALERT_STEP = 'N.deliverAlerts';
 const OPTIONAL = Object.values(FEATURE_STEP); const ESSENTIAL = ['A.reconcileDrafts', 'D.expireDueExceptions', 'H.reconcileRemediationHistory', 'R.sweepRetention', 'P.privacyMaintenance', 'P.backfillPriorityIndex'];
 
 describe('R76 switch model: administrator-controlled, versioned, audited, readable', () => {
   it('the registry classifies every step: FREE_FLOOR = essential (never switchable), PAID = optional with exactly one feature switch; the gadget status panel lists the same essential steps', () => {
-    const essential = Object.entries(PUMP_STEP_TIERS).filter(([, r]) => r.tier === 'FREE_FLOOR').map(([n]) => n).sort(); const optional = Object.entries(PUMP_STEP_TIERS).filter(([, r]) => r.tier === 'PAID');
+    const essential = Object.entries(PUMP_STEP_TIERS).filter(([, r]) => r.tier === 'FREE_FLOOR').map(([n]) => n).sort(); const optional = Object.entries(PUMP_STEP_TIERS).filter(([n, r]) => r.tier === 'PAID' && n !== ALERT_STEP);   // LMR-03: N.deliverAlerts is PAID work with NO administrator feature switch (it only fills the in-product inbox; external delivery has its own default-OFF flag and licence gate), pinned separately below
     expect(essential).toEqual([...ESSENTIAL].sort()); expect([...ESSENTIAL_STEP_NAMES].sort()).toEqual(essential);
     for (const [n, r] of optional) expect((r as any).feature, n).toBeTruthy(); for (const [n, r] of Object.entries(PUMP_STEP_TIERS).filter(([, r]) => r.tier === 'FREE_FLOOR')) expect((r as any).feature, n).toBeUndefined();
     expect(optional.map(([, r]) => (r as any).feature).sort()).toEqual([...FEATURE_SWITCHES].sort());
+    expect(PUMP_STEP_TIERS[ALERT_STEP]).toMatchObject({ tier: 'PAID' }); expect((PUMP_STEP_TIERS[ALERT_STEP] as any).feature).toBeUndefined();
   });
   it('default OFF for the master opt-in; features default ON (an install that opted in earlier keeps behaviour); a change needs the administrator, is version-checked, audited with the changed switch, and is readable', async () => {
     const na = makeAcceptance({ probe: 'NOT_ADMIN' } as never); const w0 = na.rt.writes();   // unauthorised: not an administrator, no identity, or licence inactive -> refused before any effect

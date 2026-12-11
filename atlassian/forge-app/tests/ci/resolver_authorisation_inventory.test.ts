@@ -11,7 +11,7 @@ import { join } from 'path';
 type Perm = 'ADMIN' | 'VIEWER_READ';
 const INVENTORY: Record<string, Perm> = {
   // privileged: collect / export / configure / schedule / diagnostics that expose internals or write
-  refreshNow: 'ADMIN', exportTrustSnapshot: 'ADMIN', ensureFirstSnapshot: 'ADMIN', ft_uiLogRelay_v1: 'ADMIN',   // LMR-01: administrator-only; getMonitoringConfig / saveMonitoringConfig were REMOVED
+  refreshNow: 'ADMIN', exportTrustSnapshot: 'ADMIN', ensureFirstSnapshot: 'ADMIN',   // LMR-02: ft_uiLogRelay_v1 REMOVED; getMonitoringConfig / saveMonitoringConfig were REMOVED
   ft_getRuntimeProof_v1: 'ADMIN',
   debugSnapshotState: 'ADMIN', getSnapshotDebug: 'ADMIN', probe: 'ADMIN', ft_smokeIdentity_v1: 'ADMIN',
   ft_contractProof_dashEnvelope_v1: 'ADMIN', ft_getInstallMarker_v1: 'ADMIN', ft_getSnapshotAnchor_v1: 'ADMIN', ft_deleteSnapshots_v1: 'ADMIN', ft_setUiBuildSha_v1: 'ADMIN',

@@ -75,6 +75,9 @@ export interface ForgePorts {
   readonly installActorSecret?: InstallActorSecretProvider | null;
   /** R76F IDENT2: secret storage for the attribution binding keys (the same SecretPort pattern as the actor secret). Absent: v1 writes. */
   readonly attributionSecrets?: SecretPort;
+  /** LMR-03: secret storage of the alert destination URL, and the OPTIONAL egress adapter (wired only by the separate manifest variant; absent in the shipped build). */
+  readonly alertSecrets?: import('../../domain/enterprise/alerting/engine').AlertSecretPort;
+  readonly alertDelivery?: import('../../domain/enterprise/alerting/engine').DeliveryPort;
   /** Forge-secret sealing source: used only when the identity flag is ON. */
   readonly sealingSecret?: ForgeSecretSource | null;
   readonly licensing?: LicensingConfig;
@@ -160,6 +163,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     migrationReadinessEnabled: () => MIGRATION_READINESS_ENABLED(forge.env),
     configComparisonEnabled: () => CONFIG_COMPARISON_ENABLED(forge.env),
     flagEnv: () => forge.env ?? {},
+    ...(forge.alertSecrets ? { alerting: { secrets: forge.alertSecrets, env: () => forge.env ?? {}, ...(forge.alertDelivery ? { delivery: forge.alertDelivery } : {}) } } : {}),   // LMR-03
     ...(forge.roleSlots ? { roleSlots: forge.roleSlots } : forge.roleStore ? { roleSlots: createRoleSlotsProvider(forge.roleStore, forge.clock ?? { nowMs: () => Date.now() }) } : {}),
     ...(forge.licensing ? { licensing: { config: forge.licensing, ...(forge.loadLicenseObservation ? { loadObservation: forge.loadLicenseObservation } : {}) } } : {}),
     ...(forge.platformInvocationId ? { platformInvocationId: forge.platformInvocationId } : {}),

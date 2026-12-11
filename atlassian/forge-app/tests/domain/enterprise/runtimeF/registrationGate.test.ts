@@ -27,7 +27,7 @@ describe('classification gate', () => {
     expect(validateEnterpriseModules([demo])).toEqual([]); expect(enterpriseGaps([demo])).toEqual([]);
     const rows = enterpriseClassificationRows([demo]);
     expect(rows.length).toBe(Object.keys(demo.resolvers).length);
-    expect(combinedClassification(rows).length).toBe(24 + rows.length);
+    expect(combinedClassification(rows).length).toBe(23 + rows.length);
   });
   it('registration defines exactly the classified keys: recording resolver double, real handler map', () => {
     const r = fakeResolver(); const fx = makeFixture();
@@ -76,7 +76,7 @@ describe('all runtime modules present in this tree (fixture for merge time)', ()
     const r = fakeResolver(); const fx = makeFixture({ env: { ENTERPRISE_IDENTITY_PERSISTENCE: 'ON' }, installSecret: syntheticInstallSecret('s') });
     const keys = registerEnterpriseModules(r, loaded, fx.deps);
     expect([...keys].sort()).toEqual(enterpriseClassificationRows(loaded).map((x) => x.key).sort());
-    expect(combinedClassification(enterpriseClassificationRows(loaded)).length).toBe(24 + keys.length);
+    expect(combinedClassification(enterpriseClassificationRows(loaded)).length).toBe(23 + keys.length);
   });
   it('every registered key (demo + loaded modules) refuses: no identity, wrong tenant, non-administrator, and (paid) unlicensed, before any handler effect', async () => {
     const { loaded } = await loadRuntimeModules(); const effects = newEffects();

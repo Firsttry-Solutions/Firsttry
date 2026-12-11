@@ -35,15 +35,14 @@ Every `console.*` call that passed a raw tenant identifier, a raw caught error, 
 
 Ratchet (`tests/ci/log_hygiene_ratchet_r77.test.ts`, scanner `tools/log_hygiene_scan.mjs`, AST based): rules TENANT_RAW, ERROR_RAW, REQUEST_RAW, HASH_MISLABEL; the committed baseline `tests/ci/log_hygiene_baseline_r77.json` is **empty** and may not be exceeded or be below actual. There is no suppression comment, ignore list or allowlist (asserted by the test). Limits of the scanner: it inspects `console.*` calls only (not logs routed through other helpers such as `emitResolverErrorLog`, covered by their own tests) and recognises error variables by name; a differently named error variable is not detected.
 
-## 4. UI log relay: secured, not removed
+## 4. UI log relay: removed (LMR-02)
 
-`ft_uiLogRelay_v1` is used by the shipped UI bundle for proof markers, and the dist invoke-allowlist gate and `tests/ui_prod_runtime_proof_markers_contract.test.ts` require it, so it is **secured** (no UI rebuild needed):
+LMR-01 secured `ft_uiLogRelay_v1`; LMR-02 removes it, the resolver and every UI caller:
 
-* registered through `adminOnly` (and re-checked inside the handler); a non-administrator or a failed permission check is refused and nothing from the payload is logged;
-* strict schema (`src/shared/uiRelayValidation.ts`): marker from a closed enumeration of the eight markers the UI emits; `ui_git_sha` lowercase hex 7..64 or `UNSET`; `ui_req_id` of the form `ui_<digits>_<hex>` (at most 40 characters); any unknown top-level key, non-object payload or payload over 8192 bytes is rejected; the legacy nested `{payload:{payload}}` shape is no longer accepted;
-* `extra` (accepted so deployed bundles keep working) is discarded and never logged; no free text reaches the log.
-
-Consequence to disclose: a non-administrator viewing the dashboard no longer produces relay lines (the relay is diagnostic only). Removing the relay and its UI calls instead is an option for a later UI-rebuild batch (requirement row LMR-02).
+* `ft_uiLogRelay_v1` is no longer defined in `gadget-resolver.ts`; the relay payload validator module and its hostile test (both named uiRelay*) are deleted; the rows in the resolver classification and audit policy are gone. The shipped invoke surface of the gadget is `ft_getDashboardState_v1` and `ping` plus the enterprise modules.
+* The UI proof markers (the same eight markers) are now recorded by `src/gadget-ui/src/ui_proof_markers.ts` into a bounded, sanitised, browser-only ring (50 entries; at most 16 fields per entry, strings cut at 80 characters, safe keys only), mirrored into a hidden node `#ft-ui-markers` (`data-ft-proof="ui-markers"`, excluded from customer-visible text) and the existing `[FT_PROOF_UI_*]` console line. There is no network call, no invoke and no server log for a marker.
+* `tools/verify_dist_invoke_allowlist.sh` now allows only `ft_getDashboardState_v1` and `ping` in the built gadget bundle; `tests/ui_prod_runtime_proof_markers_contract.test.ts` asserts that `main.ts` contains no relay call, imports the recorder, records only allowlisted markers, and that the resolver and the manifest carry no relay. It was rewritten, not weakened: the marker, field and ordering assertions are kept. New: `tests/ui/ui_proof_markers_lmr02.test.ts`.
+* Hosted runtime proof without the relay: open the Jira gadget (or the app page) in a browser, open the developer tools, select the app iframe context and read `document.getElementById('ft-ui-markers').textContent` (a JSON array of `{marker, seq, data}`) or the console lines `[FT_PROOF_UI_*]`. The `ft_getRuntimeProof_v1` and `ft_getDashboardState_v1` resolvers remain the server side of the same proof (build sha, install marker). Nothing from the browser is sent to the Forge function log. Not proven on a hosted installation by this change (it needs a deploy, which was not done).
 
 ## 5. Legacy monitoring resolver: removed; inventory and procedure
 
@@ -93,8 +92,8 @@ Every maintained lineage contains every defect; none is fixed there. Production 
 
 ## 8. Tests
 
-`tests/logging/safeLog_hostile_r77.test.ts` (secret / e-mail / account injection, excessive payloads, hostile objects, tenantRef properties and cross-tenant distinctness), `ui_relay_hostile_r77.test.ts` (non-admin, failed check, forged hints, injection, oversize, nested shape, enumeration vs the shipped UI), `legacy_monitoring_inventory_r77.test.ts` (removal, value-free inventory, storage failure, hostile stored shapes, only the two exact keys read, delete-all coverage reuse), `delete_logs_r77.test.ts`, `resolver_logs_r77.test.ts` (storage failure carrying a secret / e-mail / tenant key, two tenants), `tests/ci/log_hygiene_ratchet_r77.test.ts` (static ratchet with negative controls), and the delete-all test extended to both legacy keys.
+`tests/logging/safeLog_hostile_r77.test.ts` (secret / e-mail / account injection, excessive payloads, hostile objects, tenantRef properties and cross-tenant distinctness), (its hostile test was removed together with the relay in LMR-02), `legacy_monitoring_inventory_r77.test.ts` (removal, value-free inventory, storage failure, hostile stored shapes, only the two exact keys read, delete-all coverage reuse), `delete_logs_r77.test.ts`, `resolver_logs_r77.test.ts` (storage failure carrying a secret / e-mail / tenant key, two tenants), `tests/ci/log_hygiene_ratchet_r77.test.ts` (static ratchet with negative controls), and the delete-all test extended to both legacy keys.
 
 ## 9. Residuals
 
-LMR-02 remove the relay and its UI calls in a UI-rebuild batch; LMR-03 external alert delivery gap; set `FT_LOG_PSEUDONYM_KEY`; the unkeyed `tenantKeyHash` response field; the scanner covers `console.*` only; owner-approved inventory and deletion on named installations; hosted verification that Forge log lines match.
+LMR-02 done in source (hosted proof pending a deploy); LMR-03 in-product inbox built, external delivery is an owner decision (docs/enterprise/ALERTING_LMR03_R77.md); set `FT_LOG_PSEUDONYM_KEY`; the unkeyed `tenantKeyHash` response field; the scanner covers `console.*` only; owner-approved inventory and deletion on named installations; hosted verification that Forge log lines match.

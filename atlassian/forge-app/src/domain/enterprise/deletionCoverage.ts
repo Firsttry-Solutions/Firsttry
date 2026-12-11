@@ -73,10 +73,11 @@ export const SECRET_KEY_PREFIXES = Object.freeze({
   ACTOR_SECRET: 'ft:gov:v1:actsec:',       // R68 ID-1 per-install actor secret (generation 1)
   KEYED_REF: 'ft:gov:v1:refsec:',          // R76 keyed-reference master secret, one key per generation (rotation deletes the older generation)
   RECEIPT_SIGNING: 'ft:gov:v1:rcpsec:',    // R76 receipt signing key, one key per generation
+  ALERT_WEBHOOK: 'ft:gov:v1:alsec:',     // LMR-03 alert destination webhook URL (secret storage only; never a KVS value, never returned, never logged); generation 1
   BINDING_ROOT: 'ft:gov:v1:bindsec:',    // R76F attribution binding ROOT secret (per-subject keys are HKDF(root, per-subject salt); deleting the root makes every subject key unrecoverable)
 });
 /** Generations scanned per secret prefix (the keyed-reference provider allows 64 rotations; the actor secret has generation 1 only; the receipt key allows 16 rotations). */
-export const SECRET_GENERATIONS = Object.freeze({ ACTOR_SECRET: 1, KEYED_REF: 64, RECEIPT_SIGNING: 16, BINDING_ROOT: 1 } as const);
+export const SECRET_GENERATIONS = Object.freeze({ ACTOR_SECRET: 1, KEYED_REF: 64, RECEIPT_SIGNING: 16, BINDING_ROOT: 1, ALERT_WEBHOOK: 1 } as const);
 export const secretKeysOf = (prefix: string, generations: number): string[] => Array.from({ length: generations }, (_v, i) => `${prefix}${i + 1}`);
 /** Every secret key the deletion must remove and then read back as absent. */
 export const ALL_SECRET_KEYS: readonly string[] = Object.freeze((Object.keys(SECRET_KEY_PREFIXES) as Array<keyof typeof SECRET_KEY_PREFIXES>).flatMap((k) => secretKeysOf(SECRET_KEY_PREFIXES[k], SECRET_GENERATIONS[k])));
@@ -99,6 +100,7 @@ export const STORAGE_REGISTRY: readonly RegistryItem[] = Object.freeze([
   { id: 'SECRET:actor', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.ACTOR_SECRET, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'per-install actor secret (derived secret: it could re-identify the records that are deleted)' },
   { id: 'SECRET:keyed-ref', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.KEYED_REF, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'keyed-reference master secret generations (derived secret: pseudonymous export references)' },
   { id: 'SECRET:receipt-signing', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.RECEIPT_SIGNING, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'receipt signing private key generations; loaded into memory, deleted and verified absent, THEN the receipt is signed from memory' },
+  { id: 'SECRET:alert-webhook', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.ALERT_WEBHOOK, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'LMR-03 alert destination webhook URL (the URL path carries the credential); written only when the egress flag is on; deleted by delete-all and by clearing the destination' },
   { id: 'SECRET:binding-root', store: 'SECRET_PREFIX', pattern: SECRET_KEY_PREFIXES.BINDING_ROOT, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'attribution binding root secret; per-subject salts (bindsec:s:<selector>) are not listable but are useless without the root, and a subject erasure deletes that subject salt' },
   /** R77: every legacy plain-KVS family (legacyStorageFamilies.ts, the single source) is deleted by complete deletion. */
   ...LEGACY_FAMILIES.flatMap((f) => f.patterns.map((p, i): RegistryItem => ({ id: `LEGACYFAMILY:${f.id}:${i}`, store: p.kind === 'EXACT' ? 'KVS_KEY' as const : 'KVS_PREFIX' as const, pattern: p.value, disposition: 'DELETED_BY_COMPLETE_DELETION' as const, verification: p.kind === 'EXACT' ? 'DIRECT_ONLY' as const : 'ENUMERATION_AND_DIRECT' as const, note: `${f.classification}; ${f.content}`.slice(0, 160), ...(p.kind === 'TENANT_PREFIX' ? { tenantFirst: true } : {}) }))),

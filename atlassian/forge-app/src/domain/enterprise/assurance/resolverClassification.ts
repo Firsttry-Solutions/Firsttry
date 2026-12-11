@@ -49,7 +49,6 @@ export const RESOLVER_CLASSIFICATION: readonly ResolverClassification[] = Object
   row('ft_getEnterpriseGovernanceState_v1', 'PUBLIC_NON_SENSITIVE', 'safeResolver', 'ADMIN', null, `Enterprise governance aggregate. ${MOVE}`),
   row('ft_getEnterpriseSellabilityPanels_v1', 'PUBLIC_NON_SENSITIVE', 'safeResolver', 'ADMIN', 'tenant identity from the invocation context only (fails closed without it)', `Enterprise panels built from tenant data. ${MOVE}`),
   // ---- adminOnly today ---------------------------------------------------------------------------------------------------------------------------------
-  row('ft_uiLogRelay_v1', 'ADMIN', 'adminOnly', null, null, 'LMR-01: relays an ENUMERATED UI marker plus length-capped ids to the backend log; administrator-only, strict schema, no client free text is logged.'),
   row('refreshNow', 'ADMIN', 'adminOnly', null, null, 'Triggers a collection (free floor: manual collection).'),
   row('exportTrustSnapshot', 'ADMIN', 'adminOnly', null, null, 'Exports a snapshot (free floor).'),
   row('debugSnapshotState', 'ADMIN', 'adminOnly', null, null, 'Diagnostic read of snapshot state.'),

@@ -17,6 +17,7 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',
   ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED', ft_manageSigningKey_v1: 'SIGNING_KEY_CHANGED', ft_evidenceRetention_v1: 'EVIDENCE_RETENTION_CHANGED',
   // R77 WS1 G11: sealing and attesting a review are mandatory-class governance writes
+  ft_alertConfig_v1: 'ALERT_DESTINATION_CHANGED', ft_alertConfigClear_v1: 'ALERT_DESTINATION_CLEARED',   // LMR-03: non-identifying; no URL, host or secret is ever in the event
   ft_sealReview_v1: 'ATTESTATION_SEALED', ft_attestSeal_v1: 'ATTESTATION_DECIDED',
 });
 
