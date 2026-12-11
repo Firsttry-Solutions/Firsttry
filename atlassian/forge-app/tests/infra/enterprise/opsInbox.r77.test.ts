@@ -66,3 +66,12 @@ describe('recommendation inbox', () => {
   });
   it('fixture sanity: the synthetic Jira used here is the shared journey fixture', () => { expect(fixtureJira().fields.size).toBe(6); });
 });
+
+describe('inbox: separation hook (central rule for approve)', () => {
+  it('a person may approve a system-raised item; the proposer of a person-raised item may not; an unreadable or unknown item is UNKNOWN (refused)', async () => {
+    const w = journeyWorld({ autoCollect: false }); await withDrift(w); const drift = (await list(w)).items[0]; const hook = opsInboxModule.separation!.ft_opsInboxApprove_v1; const call = w.call(1) as any; const actor = call.attribution.storedActor;
+    expect(await hook({ request: { payload: { recId: drift.recId } }, actor, deps: call.deps } as never)).toBe('DIFFERENT_ACTOR');
+    const p = await w.invoke('ft_opsJourneyPropose_v1', { fieldId: 'customfield_10001', acknowledgeEffects: EFFECTS_HASH }, 1); expect(await hook({ request: { payload: { recId: p.data.recommendation.recId } }, actor, deps: call.deps } as never)).toBe('SAME_ACTOR');
+    expect(await hook({ request: { payload: { recId: 'rec_' + '0'.repeat(32) } }, actor, deps: call.deps } as never)).toBe('UNKNOWN'); expect(await hook({ request: { payload: {} }, actor, deps: call.deps } as never)).toBe('UNKNOWN');
+  });
+});

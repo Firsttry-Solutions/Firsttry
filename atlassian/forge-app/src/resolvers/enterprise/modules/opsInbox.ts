@@ -11,7 +11,8 @@
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { cancelTrash, getTrash, type Refusal } from '../../../domain/enterprise/writes/trashField';
 import { approve, countsAsRemediation, isFail, reject, summarise, type Recommendation } from '../../../domain/enterprise/opintel/controlEngine';
-import { listRecommendations } from '../../../infra/enterprise/opintelStore';
+import { isSameActor } from '../../../domain/enterprise/actorRef';
+import { listRecommendations, loadRecommendation } from '../../../infra/enterprise/opintelStore';
 import { CHANGE_ID, REC_ID, bad, contextOf, depsOf, nowUtc, ok, payloadOf, recSummary, refusal, save, str, loadRec, type Json } from './opsJourney';
 
 export const REJECT_REASONS: readonly string[] = Object.freeze(['REJECTED_BY_ADMIN', 'NOT_RELEVANT', 'ALREADY_HANDLED', 'WILL_NOT_ACT']);
@@ -68,6 +69,15 @@ const cancel: EnterpriseHandler = async (request, call) => {
 export const opsInboxModule: EnterpriseResolverModule = {
   name: 'ops-inbox',
   resolvers: { ft_opsInboxList_v1: list, ft_opsInboxApprove_v1: decide('APPROVE'), ft_opsInboxReject_v1: decide('REJECT'), ft_opsInboxCancel_v1: cancel },
+  separation: {
+    // Central rule for APPROVE: the approver must differ from the recorded proposer of the recommendation (a system job proposer is nobody, so any administrator may approve); unreadable = UNKNOWN (refused). The control engine enforces it again.
+    ft_opsInboxApprove_v1: async ({ request, actor, deps }) => {
+      const id = payloadOf(request).recId; if (typeof id !== 'string' || !REC_ID.test(id) || actor.kind !== 'PSEUDONYM') return 'UNKNOWN';
+      let l: Awaited<ReturnType<typeof loadRecommendation>>; try { l = await loadRecommendation(deps.kv, id); } catch (e) { void e; return 'UNKNOWN'; }
+      if (l.status !== 'FOUND') return 'UNKNOWN'; const by = l.rec.lifecycle.proposedBy;
+      return by.kind === 'PSEUDONYM' && isSameActor(actor, by) ? 'SAME_ACTOR' : 'DIFFERENT_ACTOR';
+    },
+  },
   classification: {
     ft_opsInboxList_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
     ft_opsInboxApprove_v1: { class: 'ADMIN_LICENSED', capability: 'APPROVE' },
