@@ -23,7 +23,7 @@ describe('first-result checklist from stored state', () => {
     const a = world(); const jira = () => a.rt.world.meter.jira.calls; const b = jira();
     const r = await a.call('ft_getFirstResultChecklist_v1', {}, admin); expect(r.ok, JSON.stringify(r).slice(0, 300)).toBe(true);
     expect(stateOf(r.data)).toEqual({ INSTALLED: 'DONE', FIRST_COLLECTION: 'NEXT', REVIEW_FINDINGS: 'LATER', FIRST_EXPORT: 'LATER', VERIFY_OFFLINE: 'LATER' });
-    expect(r.data.currentStep).toBe('FIRST_COLLECTION'); expect(r.data.observedDone).toBe(1); expect(r.data.observedTotal).toBe(2); expect(jira()).toBe(b);
+    expect(r.data.currentStep).toBe('FIRST_COLLECTION'); expect(r.data.observedDone).toBe(1); expect(r.data.observedTotal).toBe(3); expect(jira()).toBe(b);
     const bad = await a.call('ft_getFirstResultChecklist_v1', { x: 1 }, admin); expect(bad.ok).toBe(false);
   }, 120000);
 
@@ -49,6 +49,16 @@ describe('first-result checklist from stored state', () => {
     a.transport.script = 'NOT_ADMIN' as never; const na = await a.call('ft_getFirstResultChecklist_v1', {}, admin); expect(na.ok).toBe(false);
   }, 180000);
 
+  it('the first export is OBSERVED from the saved audit trail once an evidence export was opened; nothing else becomes DONE', async () => {
+    const a = world(); await a.rt.world.advance(25 * 3_600_000); const done = await full(a, 'wsonb-export-0001');
+    const before = await a.call('ft_getFirstResultChecklist_v1', {}, admin); expect(stateOf(before.data).FIRST_EXPORT).toBe('YOUR_STEP');
+    const open = await a.call('ft_exportOpen_v1', { runRef: done.data.job.jobId }, admin); expect(open.ok, JSON.stringify(open).slice(0, 200)).toBe(true);
+    const b = a.rt.world.meter.jira.calls; const after = await a.call('ft_getFirstResultChecklist_v1', {}, admin); expect(a.rt.world.meter.jira.calls).toBe(b);
+    expect(stateOf(after.data)).toEqual({ INSTALLED: 'DONE', FIRST_COLLECTION: 'DONE', REVIEW_FINDINGS: 'YOUR_STEP', FIRST_EXPORT: 'DONE', VERIFY_OFFLINE: 'YOUR_STEP' });
+    expect(after.data.observedDone).toBe(3); expect(after.data.observedTotal).toBe(3); expect(JSON.stringify(after.data)).toMatch(/not that the file was saved/);
+    for (const [name, lic] of [['expired', LICENSE.expired]] as Array<[string, unknown]>) { const r = await a.call('ft_getFirstResultChecklist_v1', {}, { ...admin, license: lic } as never); expect(stateOf(r.data).FIRST_EXPORT, name).toBe('DONE'); }
+  }, 180000);
+
   it('the domain never marks an unobservable step DONE, whatever the guide says', () => {
     const mk = (collect: string, pre: string) => ({ currentStep: null, statement: 's', steps: [{ id: 'PREFLIGHT', state: pre, title: 't', detail: 'blocked because X', action: null }, { id: 'COLLECT', state: collect, title: 't', detail: 'd', action: null }] }) as never;
     for (const [c, p] of [['DONE', 'DONE'], ['WAITING', 'DONE'], ['LOCKED', 'BLOCKED'], ['NEXT', 'DONE']]) { const o = buildFirstResultChecklist(mk(c, p)); for (const s of o.steps) if (s.basis === 'YOUR_STEP') expect(s.state).not.toBe('DONE'); }
@@ -68,7 +78,7 @@ describe('first-result checklist from stored state', () => {
     const start = q<HTMLButtonElement>(panel, '[data-ft-onb-start]'); expect(start.tagName).toBe('BUTTON'); expect(start.getAttribute('type')).toBe('button'); start.click(); await flush();
     for (let i = 0; i < 30 && !panel.querySelector('li[data-ft-step="FIRST_COLLECTION"][data-ft-state="DONE"]'); i++) { await a.rt.world.advance(60_000); q<HTMLButtonElement>(panel, '[data-ft-onb-refresh]').click(); await flush(); }
     expect(panel.querySelector('li[data-ft-step="FIRST_COLLECTION"]')!.getAttribute('data-ft-state')).toBe('DONE');
-    const yours = [...panel.querySelectorAll('li[data-ft-basis="YOUR_STEP"]')]; expect(yours.length).toBe(3); for (const li of yours) { expect(li.getAttribute('data-ft-state')).toBe('YOUR_STEP'); expect(li.textContent).toMatch(/your step: FirstTry cannot see this/); }
+    const yours = [...panel.querySelectorAll('li[data-ft-basis="YOUR_STEP"]')]; expect(yours.length).toBe(3); for (const li of yours) { expect(li.getAttribute('data-ft-state')).toBe('YOUR_STEP'); expect(li.textContent).toMatch(/your step: FirstTry has not seen this/); }
     expect(panel.querySelector('[data-ft-onb-pointer="SHOW_REVIEWS"]')).toBeTruthy(); expect(panel.querySelector('[data-ft-onb-start]')).toBeNull();
   }, 240000);
 

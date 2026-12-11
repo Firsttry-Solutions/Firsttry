@@ -12,7 +12,7 @@ export type OnbState = 'LOADING' | 'READY' | 'UNAUTHORISED' | 'ERROR';
 const WORD: Readonly<Record<string, { text: string; symbol: string }>> = {
   DONE: { text: 'Done', symbol: '✓' }, NEXT: { text: 'Next', symbol: '▶' }, IN_PROGRESS: { text: 'In progress', symbol: '…' }, BLOCKED: { text: 'Blocked', symbol: '✕' }, LATER: { text: 'Later', symbol: '–' }, YOUR_STEP: { text: 'Your step', symbol: '☐' },
 };
-const BASIS: Readonly<Record<string, string>> = { OBSERVED: 'from stored state', YOUR_STEP: 'your step: FirstTry cannot see this' };
+const BASIS: Readonly<Record<string, string>> = { OBSERVED: 'from stored state', YOUR_STEP: 'your step: FirstTry has not seen this' };
 const ACTION_LABEL: Readonly<Record<string, string>> = { START_COLLECTION: 'Start the first full collection', SHOW_REVIEWS: 'Where to find the reviews', EXPORT_EVIDENCE: 'Where to download the file' };
 const POINTER: Readonly<Record<string, string>> = { SHOW_REVIEWS: 'Use "Show administrator reviews" in the Getting started list on this page.', EXPORT_EVIDENCE: 'Use "Download evidence pack" in the Getting started list on this page.' };
 const isStep = (s: unknown): s is { id: string; state: string; basis: string; title: string; why: string; detail: string; limit: string; action: string | null } =>
