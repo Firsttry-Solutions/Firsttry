@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "b13215e8152be7bf3ea33aa47301869795bd5a91",
+  "asOfSha": "55b8a10de9d24c97a82d9f6e1575639af4d64ef7",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -452,14 +452,12 @@
       "getBackendBuildIdentity",
       "getBuildInfo",
       "getDashboardSnapshotV1",
-      "getMonitoringConfig",
       "getSnapshotDebug",
       "getSnapshotVariant",
       "getStatusSnapshot",
       "ping",
       "probe",
-      "refreshNow",
-      "saveMonitoringConfig"
+      "refreshNow"
     ],
     "pumpSteps": {
       "R.sweepRetention": {
@@ -679,10 +677,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 265,
+      "srcDomainFiles": 266,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 549,
+    "bundleSize": 551,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

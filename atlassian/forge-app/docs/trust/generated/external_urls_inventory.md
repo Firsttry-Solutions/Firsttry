@@ -9,7 +9,7 @@ This file documents external URLs detected in the codebase.
 
 ## Runtime External URLs
 
-**Count:** 6
+**Count:** 1
 
 URLs detected in `src/**`:
 
@@ -24,7 +24,7 @@ Actual runtime egress, if any, is configured per-deployment and not hardcoded.
 
 ## Non-Runtime External URLs
 
-**Count:** 565
+**Count:** 564
 
 URLs in documentation, tests, or build scripts (not runtime-loaded).
 
