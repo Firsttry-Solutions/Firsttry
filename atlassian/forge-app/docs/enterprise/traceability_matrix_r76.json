@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "23216aa58338460108c31f8c05de01b4711aa942",
+  "asOfSha": "17fbbbfde40885f5f966749542d2b86f47f1a6b0",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -384,6 +384,10 @@
         "keyCount": 4
       },
       {
+        "name": "ops-recert",
+        "keyCount": 3
+      },
+      {
         "name": "migration",
         "keyCount": 3
       },
@@ -444,7 +448,7 @@
         "keyCount": 4
       }
     ],
-    "enterpriseKeyCount": 165,
+    "enterpriseKeyCount": 168,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -681,6 +685,9 @@
     ],
     "gadgetUncalledEnterpriseKeys": [
       "ft_getCollectionJobStatus_v1",
+      "ft_recertDecide_v1",
+      "ft_recertObserve_v1",
+      "ft_recertStatus_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
@@ -707,10 +714,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 280,
+      "srcDomainFiles": 281,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 569,
+    "bundleSize": 573,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -750,13 +757,15 @@
     ],
     "resolverClassification": {
       "byCategory": {
+        "CUSTOMER_FACING": 2,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
-        "PRIVILEGED_ADMIN": 1
+        "PRIVILEGED_ADMIN": 2
       },
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
-        "PUMP_EQUIVALENT": 2
+        "PUMP_EQUIVALENT": 2,
+        "WORKFLOW_PENDING": 3
       }
     }
   },
@@ -7512,8 +7521,9 @@
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
       "state": "DEFAULT_OFF",
-      "stateReason": "Customer entry point exists (ft_sealReview_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
+      "stateReason": "Customer entry point exists (ft_sealReview_v1) but is disabled by default: LICENCE_NOT_ENABLED, IDENTITY_PERSISTENCE_OFF.",
       "gates": [
+        "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
       ],
       "status139": "LOCAL_PROVEN",
@@ -7558,9 +7568,10 @@
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
-          "attribution": "NONE",
+          "attribution": "PERSON_ATTRIBUTED_WRITE",
           "gates": [
-            "LICENCE_NOT_ENABLED"
+            "LICENCE_NOT_ENABLED",
+            "IDENTITY_PERSISTENCE_OFF"
           ]
         }
       ],
@@ -7573,7 +7584,7 @@
           "ADMIN_LICENSED"
         ],
         "attribution": [
-          "NONE"
+          "PERSON_ATTRIBUTED_WRITE"
         ],
         "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
