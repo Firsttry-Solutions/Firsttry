@@ -34,6 +34,8 @@ export interface ActorErasureReport {
   ledgerCellsScrubbed: number; ledgerCellsUnreadable: number; ledgerResidual: number; recordsUnattributed: number; linksRemoved: number; conflicts: number; audit: AuditEvent[];
   /** R76F: lineages rewritten by an authorised transformation, and lineages left MIGRATION_PENDING (never counted as erased). */
   lineagesTransformed?: number; migrationPending?: number; migrationUnreadable?: number;
+  /** Formal record cells that could not be parsed and so were not checked for the actor (present only when > 0). */
+  recordsUnreadable?: number;
 }
 const PAGE = 50, ATTEMPTS = 4;
 async function* keysOf(kv: Pick<KvStore, 'list'>, prefix: string): AsyncGenerator<string> {
@@ -156,7 +158,7 @@ async function resumeCertKey(deps: ErasureDeps, key: string, ref: string | null,
 }
 async function unattributeRecordKey(deps: ErasureDeps, key: string, ref: string | null, rep: ActorErasureReport): Promise<void> {
   const cell = await deps.store.get(key); if (!cell) return;
-  let raw: unknown; try { raw = JSON.parse(cell.value); } catch { return; }
+  let raw: unknown; try { raw = JSON.parse(cell.value); } catch { rep.recordsUnreadable = (rep.recordsUnreadable ?? 0) + 1; return; }   // an unparseable record could not be checked for the actor: counted, never silently skipped
   const v = validateGovernanceRecord(raw, { payloadValidators: PAYLOAD_VALIDATORS });
   if (!v.ok || v.value.actor.kind !== 'PSEUDONYM' || (ref !== null && v.value.actor.ref !== ref)) return;
   const e = await eraseActorAttribution({ store: deps.store, links: deps.links, nowMs: deps.nowMs }, v.value.recordId);

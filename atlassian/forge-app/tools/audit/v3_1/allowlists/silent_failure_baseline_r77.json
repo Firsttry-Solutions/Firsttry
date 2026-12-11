@@ -220,38 +220,13 @@
     "catch_silent_failure": 2
    }
   },
-  "src/infra/enterprise/customerVerificationPolicy.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_inert": 2
-   }
-  },
-  "src/infra/enterprise/deletionVerification.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 2,
-    "then_error_swallow": 1
-   }
-  },
   "src/infra/enterprise/deps.ts": {
    "reachable": true,
    "findings": {
     "catch_silent_failure": 1
    }
   },
-  "src/infra/enterprise/exportSource.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_empty": 1
-   }
-  },
   "src/infra/enterprise/freeTextDiscovery.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
-  "src/infra/enterprise/freeTextRedactionService.ts": {
    "reachable": true,
    "findings": {
     "catch_silent_failure": 1
@@ -278,7 +253,7 @@
   "src/infra/enterprise/packCoverageWiring.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 7
+    "catch_silent_failure": 1
    }
   },
   "src/infra/enterprise/privacyMaintenanceStep.ts": {
@@ -294,12 +269,6 @@
    }
   },
   "src/infra/enterprise/remediationHistoryReader.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
-  "src/infra/enterprise/shardedEvidenceDocument.ts": {
    "reachable": true,
    "findings": {
     "catch_silent_failure": 1

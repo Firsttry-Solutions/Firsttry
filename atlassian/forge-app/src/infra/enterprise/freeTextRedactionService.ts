@@ -166,8 +166,8 @@ export async function resumePendingRedactions(p: RedactionPorts, max = 10): Prom
   for (const key of pg.keys) {
     const itemId = key.slice(CERT_PREFIX.length);
     const cert = await readRedactionCertificate(p.kv, itemId); if (cert === null || cert === 'UNREADABLE' || cert.state !== 'PENDING') continue;
-    const r = await redactItemLedger(p, itemId, cert.scope).catch(() => null);
-    if (r !== null && r.status === 'REDACTED') resumed++; else stillPending++;
+    const r = await redactItemLedger(p, itemId, cert.scope).catch(() => ({ status: 'UNREADABLE', code: 'STORE_ERROR' }) as ItemResult);
+    if (r.status === 'REDACTED') resumed++; else stillPending++;
   }
   return { resumed, stillPending };
 }

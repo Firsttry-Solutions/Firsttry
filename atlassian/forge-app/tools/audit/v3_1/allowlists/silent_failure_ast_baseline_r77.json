@@ -1,7 +1,7 @@
 {
  "schema": "ft.silent-failure-ast-baseline.v1",
  "status": "RATCHETED_BASELINE",
- "total": 188,
+ "total": 185,
  "sites": {
   "src/access-review/locks.ts::withLock::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_HANDLER",
@@ -459,12 +459,6 @@
    "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
    "reachable": true
   },
-  "src/infra/enterprise/freeTextRedactionService.ts::resumePendingRedactions::PROMISE_CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
-   "reachable": true
-  },
   "src/infra/enterprise/identityConsentStore.ts::readConsentSafe::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
    "priority": "P2",
@@ -525,22 +519,10 @@
    "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
    "reachable": true
   },
-  "src/infra/enterprise/remediationActorErasure.ts::unattributeRecordKey::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
-   "reachable": true
-  },
   "src/infra/enterprise/remediationHistoryReader.ts::readLedger::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
    "priority": "P2",
    "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
-   "reachable": true
-  },
-  "src/infra/enterprise/shardedEvidenceDocument.ts::evidenceDocument::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
    "reachable": true
   },
   "src/infra/enterprise/workspaceEventsSource.ts::nextCursor::CATCH_DISCARDS_FAILURE#1": {

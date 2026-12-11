@@ -108,8 +108,8 @@ export async function proposeVerificationPolicy(kv: KvStore, i: ProposeInput): P
   await links.put(link);   // attribution first: an active version never lacks its accountable person
   try { await kv.set(policyVersionKey(pv.policyId, pv.version), pv, { failIfExists: true } /* no TTL: see RETENTION */); } catch (e) {
     let orphanLinkNotErased = false;
-    if (!isAlreadyExists(e)) { try { await links.erase(recordId); } catch (e2) { orphanLinkNotErased = true; if (e && typeof e === 'object') (e as { orphanLinkNotErased?: boolean }).orphanLinkNotErased = true; } throw e; }
-    try { await links.erase(recordId); } catch (e3) { orphanLinkNotErased = true; }
+    if (!isAlreadyExists(e)) { try { await links.erase(recordId); } catch { orphanLinkNotErased = true; } if (orphanLinkNotErased && e && typeof e === 'object') (e as { orphanLinkNotErased?: boolean }).orphanLinkNotErased = true; throw e; }
+    try { await links.erase(recordId); } catch { orphanLinkNotErased = true; }
     const again = await latest(kv);
     if (again.status === 'OK' && again.pv.version === pv.version && sameParams(again.params, v.value)) return { status: 'REPLAY', version: again.pv.version, contentHash: again.pv.contentHash, previousVersion: again.pv.previous ? again.pv.previous.version : null };
     return { status: 'REFUSED', code: 'POLICY_CHANGED', reasons: orphanLinkNotErased ? ['CONCURRENT_ACTIVATION', 'ORPHAN_LINK_NOT_ERASED'] : ['CONCURRENT_ACTIVATION'] };

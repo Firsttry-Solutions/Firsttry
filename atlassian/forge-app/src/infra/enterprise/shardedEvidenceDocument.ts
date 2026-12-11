@@ -13,12 +13,16 @@ import { materializeShardedSnapshot } from './shardedSnapshot';
 import { buildEvidenceDocument } from '../../export/evidencePack';
 import type { EvidenceDocumentPort } from './exportSource';
 
-export function createShardedEvidenceDocumentPort(kv: KvStore): EvidenceDocumentPort {
+export type EvidenceDocumentOutcome = { ok: true; doc: NonNullable<Awaited<ReturnType<EvidenceDocumentPort['evidenceDocument']>>> } | { ok: false; code: string };
+
+export function createShardedEvidenceDocumentPort(kv: KvStore): EvidenceDocumentPort & { evidenceDocumentOutcome(run: Parameters<EvidenceDocumentPort['evidenceDocument']>[0], ctx: Parameters<EvidenceDocumentPort['evidenceDocument']>[1]): Promise<EvidenceDocumentOutcome> } {
+  const outcome = async (run: Parameters<EvidenceDocumentPort['evidenceDocument']>[0], ctx: Parameters<EvidenceDocumentPort['evidenceDocument']>[1]): Promise<EvidenceDocumentOutcome> => {
+    const m = await materializeShardedSnapshot(kv, run.runId);
+    if (m.status !== 'OK') return { ok: false, code: `SNAPSHOT_${String(m.status)}` };
+    try { return { ok: true, doc: buildEvidenceDocument(m.snapshot, ctx) }; } catch { return { ok: false, code: 'EVIDENCE_DOCUMENT_BUILD_FAILED' }; }
+  };
   return {
-    async evidenceDocument(run, ctx) {
-      const m = await materializeShardedSnapshot(kv, run.runId);
-      if (m.status !== 'OK') return null;
-      try { return buildEvidenceDocument(m.snapshot, ctx); } catch { return null; }
-    },
+    evidenceDocumentOutcome: outcome,
+    async evidenceDocument(run, ctx) { const o = await outcome(run, ctx); return o.ok ? o.doc : null; },
   };
 }
