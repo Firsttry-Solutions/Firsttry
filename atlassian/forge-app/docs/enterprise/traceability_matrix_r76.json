@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "d8f94a3809b3d9bd679e85916f9526069b703fd1",
+  "asOfSha": "914d7d00899285c1eac62bf8dd3fb6c85c8f3eb3",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -372,10 +372,6 @@
         "keyCount": 7
       },
       {
-        "name": "ops-journey",
-        "keyCount": 10
-      },
-      {
         "name": "migration",
         "keyCount": 3
       },
@@ -436,7 +432,7 @@
         "keyCount": 4
       }
     ],
-    "enterpriseKeyCount": 157,
+    "enterpriseKeyCount": 147,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -616,16 +612,6 @@
       "ft_listRemediation_v1",
       "ft_listRoles_v1",
       "ft_manageSigningKey_v1",
-      "ft_opsJourneyApprove_v1",
-      "ft_opsJourneyCancel_v1",
-      "ft_opsJourneyCollect_v1",
-      "ft_opsJourneyDisable_v1",
-      "ft_opsJourneyEnable_v1",
-      "ft_opsJourneyExecute_v1",
-      "ft_opsJourneyGet_v1",
-      "ft_opsJourneyMonitor_v1",
-      "ft_opsJourneyPropose_v1",
-      "ft_opsJourneyVerify_v1",
       "ft_planChange_v1",
       "ft_previewConfigSnapshotRestore_v1",
       "ft_privacyEraseConfirm_v1",
@@ -691,10 +677,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 277,
+      "srcDomainFiles": 271,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 561,
+    "bundleSize": 552,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

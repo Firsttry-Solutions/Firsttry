@@ -7,6 +7,7 @@
 import api from '@forge/api';
 import { MAX_ASSOCIATION_IDS, type FieldAssociations, type FieldRestoreWritePort, type FieldState, type PortOutcome } from '../../src/domain/enterprise/writes/writePort';
 import { parseRetryAfter } from '../../src/domain/enterprise/collection/retryAfter';
+import { completePage } from '../common/pagedRead';
 
 const { assumeTrustedRoute } = require('@forge/api') as { assumeTrustedRoute: (r: string) => unknown };
 const FIELD_ID = /^customfield_[0-9]{1,10}$/;
@@ -35,9 +36,11 @@ const send = async (method: 'GET' | 'POST', path: string): Promise<Resp> => {
   if (!pathAllowed(method, path)) throw new Error('WRITE_PATH_NOT_ALLOWED');
   return (api as any).asUser().requestJira(assumeTrustedRoute(path), method === 'GET' ? { headers: { Accept: 'application/json' } } : { method: 'POST', headers: { Accept: 'application/json' } });
 };
-const firstName = async (res: Resp, id: string): Promise<string | null> => {
-  const body = (await res.json()) as { values?: { id?: unknown; name?: unknown }[] } | null;
-  const v = Array.isArray(body?.values) ? body!.values!.find((x) => x && x.id === id) : undefined;
+/** null = the (complete) page holds no such field; 'UNKNOWN' = the page cannot be trusted (malformed, partial, contradictory): never read as "absent". */
+const firstName = async (res: Resp, id: string): Promise<string | null | 'UNKNOWN'> => {
+  let raw: unknown; try { raw = await res.json(); } catch { return 'UNKNOWN'; }
+  const pg = completePage(raw); if (!pg.ok) return 'UNKNOWN';
+  const v = (pg.values as { id?: unknown; name?: unknown }[]).find((x) => x && x.id === id);
   return v && typeof v.name === 'string' ? v.name : null;
 };
 
@@ -47,9 +50,9 @@ export function forgeRestoreFieldWritePort(nowMs: () => number = Date.now): Fiel
       if (!FIELD_ID.test(fieldId)) throw new Error('WRITE_PATH_NOT_ALLOWED');
       try {
         const t = await send('GET', READ_TRASHED_PATH(fieldId)); const tc = classify(t, nowMs); if (tc) return tc;
-        const tn = await firstName(t, fieldId); if (tn !== null) return { status: 'OK', value: { state: 'TRASHED', name: tn } };
+        const tn = await firstName(t, fieldId); if (tn === 'UNKNOWN') return { status: 'ERROR', transient: false, detail: 'READ_INCOMPLETE' }; if (tn !== null) return { status: 'OK', value: { state: 'TRASHED', name: tn } };
         const a = await send('GET', READ_ACTIVE_PATH(fieldId)); const ac = classify(a, nowMs); if (ac) return ac;
-        const an = await firstName(a, fieldId); return { status: 'OK', value: an !== null ? { state: 'ACTIVE', name: an } : { state: 'ABSENT', name: '' } };
+        const an = await firstName(a, fieldId); if (an === 'UNKNOWN') return { status: 'ERROR', transient: false, detail: 'READ_INCOMPLETE' }; return { status: 'OK', value: an !== null ? { state: 'ACTIVE', name: an } : { state: 'ABSENT', name: '' } };
       } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; }
     },
     /** Each list is read independently; a list that cannot be read (403, malformed, error) is null = UNKNOWN. A 429 aborts the whole read so the workflow pauses instead of recording a false UNKNOWN. */
@@ -58,8 +61,8 @@ export function forgeRestoreFieldWritePort(nowMs: () => number = Date.now): Fiel
       const one = async (path: string, pick: (v: any) => unknown): Promise<readonly string[] | null | 'LIMIT'> => {
         try {
           const r = await send('GET', path); if (r.status === 429) return 'LIMIT'; if (!r.ok) return null;
-          const body = (await r.json()) as { values?: unknown[] } | null; if (!body || !Array.isArray(body.values)) return null;
-          const ids = body.values.map(pick).filter((x): x is string | number => typeof x === 'string' || typeof x === 'number').map(String); return ids.slice(0, MAX_ASSOCIATION_IDS + 1);
+          const pg = completePage(await r.json()); if (!pg.ok) return null;   // malformed, partial, misleadingly empty or contradictory pagination: UNKNOWN, never "none"
+          const ids = pg.values.map(pick).filter((x): x is string | number => typeof x === 'string' || typeof x === 'number').map(String); return ids.slice(0, MAX_ASSOCIATION_IDS + 1);
         } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return null; }
       };
       const [c, p, s] = [await one(ASSOC_PATHS.contexts(fieldId), (v) => v?.id), await one(ASSOC_PATHS.projects(fieldId), (v) => v?.projectId ?? v?.id), await one(ASSOC_PATHS.screens(fieldId), (v) => v?.id)];

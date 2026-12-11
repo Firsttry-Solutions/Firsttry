@@ -7,6 +7,8 @@ vi.mock('@forge/api', () => ({ default: { asUser: () => ({ requestJira: async (r
 import { forgeTrashFieldWritePort } from '../../../variants/write-trash-field/forgeTrashFieldWritePort';
 import { EFFECTS_HASH, proposeTrash, approveTrash, executeTrash } from '../../../src/domain/enterprise/writes/trashField';
 import { ctxOf, makeTrashDeps } from '../../support/r77/writeFakes.mts';
+/** a realistic COMPLETE page: the adapters require pagination metadata (isLast/total/startAt/maxResults) before they treat a list as read */
+const pg = (values: unknown[]) => ({ values, startAt: 0, maxResults: 50, total: values.length, isLast: true });
 
 function resp(status: number, body: unknown = {}, headers: Record<string, string> = {}) { return { ok: status >= 200 && status < 300, status, headers: { get: (n: string) => headers[n] ?? null }, json: async () => body }; }
 const root = join(__dirname, '../../..'); const reset = () => { calls.length = 0; handler = () => resp(200); };
@@ -25,7 +27,7 @@ describe('C3 variant adapter: reads plus the single trash call, as the invoking 
   });
   it('no verb other than GET (reads) and one POST (trash) is ever sent, whatever the workflow does', async () => {
     reset(); const h = makeTrashDeps({ ids: [] }); let active = true;
-    handler = (path, init) => { if (init?.method === 'POST') { active = false; return resp(200); } return path.includes('/trashed') ? resp(200, { values: active ? [] : [{ id: 'customfield_10001', name: 'Cost centre' }] }) : path.includes('/field/search') ? resp(200, { values: active ? [{ id: 'customfield_10001', name: 'Cost centre' }] : [] }) : resp(200, { values: [{ id: '1' }] }); };
+    handler = (path, init) => { if (init?.method === 'POST') { active = false; return resp(200); } return path.includes('/trashed') ? resp(200, pg(active ? [] : [{ id: 'customfield_10001', name: 'Cost centre' }]) ) : path.includes('/field/search') ? resp(200, pg(active ? [{ id: 'customfield_10001', name: 'Cost centre' }] : []) ) : resp(200, pg([{ id: '1' }]) ); };
     const deps = { ...h.deps, port: forgeTrashFieldWritePort() };
     const p = await proposeTrash(deps, ctxOf(1), { fieldIds: ['customfield_10001'], acknowledgeEffects: EFFECTS_HASH }); expect(p.ok).toBe(true); if (!p.ok) return;
     await approveTrash(deps, ctxOf(2), { changeId: p.view.changeId, planHash: p.view.planHash });
@@ -35,7 +37,7 @@ describe('C3 variant adapter: reads plus the single trash call, as the invoking 
   });
   it('through the real workflow with the adapter: a 200 that changed nothing is a FAILURE (read-back decides)', async () => {
     reset(); const h = makeTrashDeps({ ids: [] });
-    handler = (path, init) => { if (init?.method === 'POST') return resp(200); return path.includes('/trashed') ? resp(200, { values: [] }) : path.includes('/field/search') ? resp(200, { values: [{ id: 'customfield_10001', name: 'Cost centre' }] }) : resp(200, { values: [] }); };
+    handler = (path, init) => { if (init?.method === 'POST') return resp(200); return path.includes('/trashed') ? resp(200, pg([]) ) : path.includes('/field/search') ? resp(200, pg([{ id: 'customfield_10001', name: 'Cost centre' }]) ) : resp(200, pg([]) ); };
     const deps = { ...h.deps, port: forgeTrashFieldWritePort() };
     const p = await proposeTrash(deps, ctxOf(1), { fieldIds: ['customfield_10001'], acknowledgeEffects: EFFECTS_HASH }); if (!p.ok) throw new Error(p.code);
     await approveTrash(deps, ctxOf(2), { changeId: p.view.changeId, planHash: p.view.planHash });

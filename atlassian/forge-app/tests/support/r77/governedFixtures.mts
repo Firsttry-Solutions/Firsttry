@@ -11,6 +11,15 @@ import type { KeyHistoryEntry } from '../../../src/domain/enterprise/reporting/p
 import { descriptorDigestOf, sealSnapshot, type SnapshotObject, type SnapshotDataset, type SnapshotPolicy, type SnapshotRecord, type SnapshotStorePort } from '../../../src/domain/enterprise/writes/snapshotProvenance';
 import { scopeDigestOf } from '../../../src/domain/enterprise/auditEvent';
 import { FakeFieldPort } from './writeFakes.mts';
+import type { HolderKind, RestoreAccessPolicy, RestoreAccessPort } from '../../../src/domain/enterprise/writes/restoreAccessSafety';
+
+/** Synthetic current-authorisation port: scriptable policy, holder existence and actor right; every read is recorded. */
+export class FakeAccessPort implements RestoreAccessPort {
+  policy: RestoreAccessPolicy = { version: 'policy-1', allowedComponents: ['C5_PERMISSION', 'C6_ROLE_ACTOR'], deniedPermissions: [] }; missingHolders = new Set<string>(); unknownHolders = new Set<string>(); mayAdminister: boolean | 'ERROR' = true; policyFails = false; readonly reads: string[] = [];
+  async readPolicy() { this.reads.push('policy'); return this.policyFails ? { status: 'ERROR' as const, transient: true } : { status: 'OK' as const, value: { ...this.policy } }; }
+  async holderExistsNow(kind: HolderKind, parameter: string) { this.reads.push(`holder:${kind}:${parameter}`); if (this.unknownHolders.has(parameter)) return { status: 'ERROR' as const, transient: true }; return { status: 'OK' as const, value: !this.missingHolders.has(parameter) }; }
+  async actorMayAdminister() { this.reads.push('auth'); return this.mayAdminister === 'ERROR' ? { status: 'ERROR' as const, transient: true } : { status: 'OK' as const, value: this.mayAdminister }; }
+}
 
 export interface Call { readonly op: 'read' | 'write'; readonly idx: number; readonly key?: string }
 export type ScriptFn = (op: 'read' | 'write', idx: number, callNo: number) => PortOutcome<any> | undefined;
@@ -145,7 +154,7 @@ export function makeC9(): World {
     async addGroupActor(_p, _r, _g, key) { return w.write(2, key); }, async removeGroupActor() { throw new Error('remove not expected'); },
   };
   const snapshots = new FakeSnapshotStore(); snapshots.putParts(scopeDigestOf(C9_TENANT), buildC9Parts());
-  const base = w.asWorld({ fields: fieldPort, permissions, roles, snapshots, snapshotPolicy: C9_POLICY } as ConfigRestoreWritePort);
+  const base = w.asWorld({ fields: fieldPort, permissions, roles, snapshots, snapshotPolicy: C9_POLICY, access: new FakeAccessPort() } as ConfigRestoreWritePort);
   void fieldNo;
   return { ...base, snapshots, get script() { return w.script; }, set script(v) { w.script = v; fieldScript = v; }, drift: (i) => { if (i === 0) field.fields.set('customfield_10001', { state: 'TRASHED', name: 'Renamed' }); else w.st[i].rev += 1; },
     applied: (i) => (i === 0 ? field.fields.get('customfield_10001')!.state === 'ACTIVE' : w.st[i].applied), setApplied: (i, v) => { if (i === 0) field.fields.set('customfield_10001', { state: v ? 'ACTIVE' : 'TRASHED', name: 'Field customfield_10001' }); else w.st[i].applied = v; },
