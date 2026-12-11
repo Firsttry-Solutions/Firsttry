@@ -39,7 +39,7 @@ The app does not send your data to FirstTry Solutions or to any third party. Atl
 
 ## Security
 
-The app relies on the security of the Atlassian Forge platform. It holds no certification under any scheme, and no independent audit or penetration test is claimed. See [Security](security.md).
+The app relies on the security of the Atlassian Forge platform. It holds no certification under any scheme, and no independent audit or penetration test is claimed. See [Security](security.html).
 
 ## Your rights
 

@@ -20,4 +20,4 @@
 
 - Added an administration page. Requested no scopes.
 
-See [Security](security.md), [Privacy](privacy.html) and [Support](support.md).
+See [Security](security.html), [Privacy](privacy.html) and [Support](support.html).

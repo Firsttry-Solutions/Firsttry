@@ -1,129 +1,80 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FirstTry - Audit Evidence Snapshot for Jira – Privacy Policy</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            line-height: 1.6;
-            max-width: 900px;
-            margin: 0 auto;
-            padding: 2rem;
-            color: #333;
-        }
-        h1 {
-            color: #0052CC;
-            border-bottom: 3px solid #0052CC;
-            padding-bottom: 0.5rem;
-        }
-        h2 {
-            color: #0052CC;
-            margin-top: 2rem;
-            border-bottom: 1px solid #ddd;
-            padding-bottom: 0.3rem;
-        }
-        .last-updated {
-            font-style: italic;
-            color: #666;
-            margin-bottom: 2rem;
-        }
-        .section {
-            margin-bottom: 2rem;
-        }
-        ul {
-            margin: 0.5rem 0;
-        }
-        li {
-            margin: 0.3rem 0;
-        }
-        strong {
-            color: #000;
-        }
-        .contact {
-            background: #f4f5f7;
-            padding: 1rem;
-            border-left: 4px solid #0052CC;
-            margin: 1rem 0;
-        }
-        footer {
-            margin-top: 3rem;
-            padding-top: 1rem;
-            border-top: 1px solid #ddd;
-            font-size: 0.9rem;
-            color: #666;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="What the FirstTry Evidence app reads and stores, how data is retained, exported and deleted, and known limits for release 3.0.0.">
+<title>Privacy policy | FirstTry - Audit Evidence Snapshot for Jira</title>
+<link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-    <h1>FirstTry - Audit Evidence Snapshot for Jira &ndash; Privacy Policy</h1>
-    <p class="last-updated"><strong>Last updated:</strong> 2026-12-11 &nbsp;|&nbsp; <strong>Applies to:</strong> release 3.0.0</p>
-
-    <div class="section">
-        <h2>Who We Are</h2>
-        <p>FirstTry - Audit Evidence Snapshot for Jira is an Atlassian Forge app published by FirstTry Solutions on the Atlassian Marketplace. It helps a Jira administrator collect access evidence about their own Jira Cloud site.</p>
-        <p><strong>Contact:</strong> <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a> (privacy, data requests, support and security reports)</p>
-    </div>
-
-    <div class="section">
-        <h2>What Data the App Accesses</h2>
-        <p>While a Jira administrator runs a collection (selects <strong>Refresh now</strong>), the app reads the following from your Jira site, read-only, through Atlassian Forge APIs:</p>
-        <ul>
-            <li><strong>Projects, project roles, groups and permission schemes</strong> (scope <code>read:jira-work</code>)</li>
-            <li><strong>Jira user and group information</strong> (scope <code>read:jira-user</code>): the user list and group membership, including account ID, display name, e-mail address and account type, used to count and classify accounts</li>
-        </ul>
-        <p>The app does not read issue descriptions, comments, attachments or work logs, and it has no Jira write permission.</p>
-    </div>
-
-    <div class="section">
-        <h2>Personal Data</h2>
-        <p>The statement that the app handles no personal data is not made. User attributes are read in memory during a collection. Whether account identifiers are retained in stored snapshots has not been verified for release 3.0.0, so stored evidence must not be treated as free of personal data. Project, group and role names are defined by you and can contain personal information if you have named them after a person; the app cannot detect this.</p>
-    </div>
-
-    <div class="section">
-        <h2>Where Data is Processed and Stored</h2>
-        <p>Data is processed and stored in Atlassian Forge app storage (scope <code>storage:app</code>) that is part of your own installation of the app. The app declares no external network permission and no remote endpoint, and it uses no analytics or third-party service. FirstTry Solutions does not receive a copy of your evidence. Storage, encryption, tenant isolation and data location are provided by Atlassian; the app does not control them.</p>
-    </div>
-
-    <div class="section">
-        <h2>Sharing</h2>
-        <p>The app does not send your data to FirstTry Solutions or to any third party. Atlassian operates the platform on which the app runs; see <a href="subprocessors.md">Subprocessors</a>.</p>
-    </div>
-
-    <div class="section">
-        <h2>Retention, Export and Deletion</h2>
-        <p><strong>Retention:</strong> do not rely on automatic expiry of stored records. Expiry of stored snapshot records has not been verified for release 3.0.0.</p>
-        <p><strong>Export:</strong> a Jira administrator can export the stored evidence as an evidence pack (a ZIP of JSON, CSV and PDF files). The pack is unsigned. A pack you download is a file you hold; delete it separately if you need to.</p>
-        <p><strong>Deletion in the app:</strong> a Jira administrator can start a deletion of stored evidence in the app. Known limit in 3.0.0: in-app deletion does not remove every stored record and can still report completion (status records and an installation identifier remain). This was reproduced in a synthetic test only; behaviour on a customer site has not been observed or confirmed. Do not rely on it for full erasure. A fix is in preparation; no date is given.</p>
-        <p><strong>Uninstalling:</strong> when the app is uninstalled, Atlassian removes the app's Forge storage. Soft-deleted copies and backups that Atlassian keeps follow Atlassian's own retention policy, which FirstTry Solutions cannot shorten or verify.</p>
-    </div>
-
-    <div class="section">
-        <h2>Security</h2>
-        <p>The app relies on the security of the Atlassian Forge platform. It holds no certification under any scheme, and no independent audit or penetration test is claimed. See <a href="security.md">Security</a>.</p>
-    </div>
-
-    <div class="section">
-        <h2>Your Rights</h2>
-        <p>Depending on where you are, you may have rights over personal data, including access, correction, deletion and portability. For requests about data held in your own installation, use the export and deletion functions described above, and contact us at the address below if you need help. Atlassian's own terms apply to the platform.</p>
-    </div>
-
-    <div class="section">
-        <h2>Changes to This Policy</h2>
-        <p>This policy can be updated. The "Last updated" date above shows the latest revision.</p>
-    </div>
-
-    <div class="section">
-        <h2>Contact</h2>
-        <div class="contact">
-            <p><strong>Privacy and data requests, support, security reports:</strong> <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
-        </div>
-    </div>
-
-    <footer>
-        <p><a href="index.html">&larr; Back to documentation</a></p>
-        <p>FirstTry - Audit Evidence Snapshot for Jira is an Atlassian Forge app. Atlassian Forge is a trademark of Atlassian Pty Ltd.</p>
-    </footer>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header">
+<div class="wrap">
+<a class="wordmark" href="index.html">FirstTry <span>Evidence</span></a>
+<nav aria-label="Primary">
+<ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="privacy.html" aria-current="page">Privacy</a></li>
+<li><a href="security.html">Security</a></li>
+<li><a href="support.html">Support</a></li>
+<li><a href="vulnerability-disclosure.html">Vulnerability disclosure</a></li>
+<li><a href="terms.html">Terms</a></li>
+</ul>
+</nav>
+</div>
+</header>
+<main id="main" class="wrap">
+<h1>Privacy policy</h1>
+<p class="meta"><strong>App:</strong> FirstTry - Audit Evidence Snapshot for Jira &nbsp;|&nbsp; <strong>Applies to:</strong> release 3.0.0 &nbsp;|&nbsp; <strong>Last updated:</strong> 2026-12-11</p>
+<h2>Who we are</h2>
+<p>FirstTry - Audit Evidence Snapshot for Jira is an Atlassian Forge app published by FirstTry Solutions on the Atlassian Marketplace. It helps a Jira administrator collect access evidence about their own Jira Cloud site.</p>
+<div class="contact">
+<p><strong>Contact:</strong> <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a> (privacy, data requests, support and security reports)</p>
+</div>
+<h2>What data the app accesses</h2>
+<p>While a Jira administrator runs a collection (selects <strong>Refresh now</strong>), the app reads the following from your Jira site, read-only, through Atlassian Forge APIs:</p>
+<ul>
+<li><strong>Projects, project roles, groups and permission schemes</strong> (scope <code>read:jira-work</code>).</li>
+<li><strong>Jira user and group information</strong> (scope <code>read:jira-user</code>): the user list and group membership, including account ID, display name, e-mail address and account type, used to count and classify accounts.</li>
+</ul>
+<p>The app does not read issue descriptions, comments, attachments or work logs, and it has no Jira write permission.</p>
+<h2>Personal data</h2>
+<p>The statement that the app handles no personal data is not made. User attributes are read in memory during a collection. Whether account identifiers are retained in stored snapshots has not been verified for release 3.0.0, so stored evidence must not be treated as free of personal data. Project, group and role names are defined by you and can contain personal information if you have named them after a person; the app cannot detect this.</p>
+<h2>Where data is processed and stored</h2>
+<p>Data is processed and stored in Atlassian Forge app storage (scope <code>storage:app</code>) that is part of your own installation of the app. The app declares no external network permission and no remote endpoint, and it uses no analytics or third-party service. FirstTry Solutions does not receive a copy of your evidence. Storage, encryption, tenant isolation and data location are provided by Atlassian; the app does not control them.</p>
+<h2>Sharing</h2>
+<p>The app does not send your data to FirstTry Solutions or to any third party. Atlassian operates the platform on which the app runs; see <a href="subprocessors.md">Subprocessors</a>.</p>
+<h2>Retention, export and deletion</h2>
+<p><strong>Retention by FirstTry Solutions:</strong> none is claimed. FirstTry Solutions holds no independent copy of your evidence and sets no retention period of its own. Do not rely on automatic expiry of stored records inside the app; expiry of stored snapshot records has not been verified for release 3.0.0.</p>
+<p><strong>Export:</strong> a Jira administrator can export the stored evidence as an evidence pack (a ZIP of JSON, CSV and PDF files). The pack is unsigned. A pack you download is a file you hold; delete it separately if you need to.</p>
+<p><strong>Deletion in the app:</strong> a Jira administrator can start a deletion of stored evidence in the app. Known limit in 3.0.0: in-app deletion does not remove every stored record and can still report completion (status records and an installation identifier remain). This was reproduced in synthetic tests only; behaviour on a customer site has not been observed or confirmed. Do not rely on it for full erasure. A fix is in preparation; no date is given.</p>
+<h3>Atlassian platform retention after uninstall (documented by Atlassian)</h3>
+<div class="callout">
+<p>This subsection reports what Atlassian's own platform documentation states. It is Atlassian's behaviour, not a FirstTry Solutions retention period or commitment. FirstTry Solutions does not operate, extend, shorten or verify it, and Atlassian can change it. Check the source: <a href="https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/">Forge hosted storage data lifecycle</a>.</p>
+</div>
+<ul>
+<li>Atlassian documents that when an app is uninstalled, its Forge hosted storage data is soft deleted and the existing storage retention period is 28 days from that uninstallation.</li>
+<li>Atlassian documents that a request to recover an app installation must be submitted within 21 days of uninstalling the original installation, and that recovery applies only to retained Forge-hosted storage data.</li>
+<li>Whether and when your data is removed on the Atlassian side is determined by Atlassian. The 28-day figure is not a promise by FirstTry Solutions, and it does not make in-app deletion complete.</li>
+</ul>
+<h2>Security</h2>
+<p>The app relies on the security of the Atlassian Forge platform. It holds no certification under any scheme, and no independent audit or penetration test is claimed. See <a href="security.html">Security</a>.</p>
+<h2>Your rights</h2>
+<p>Depending on where you are, you may have rights over personal data, including access, correction, deletion and portability. For requests about data held in your own installation, use the export and deletion functions described above, and contact us at the address below if you need help. Atlassian's own terms apply to the platform.</p>
+<h2>Changes to this policy</h2>
+<p>This policy can be updated. The &ldquo;Last updated&rdquo; date above shows the latest revision.</p>
+<h2>Contact</h2>
+<div class="contact">
+<p><strong>Privacy and data requests, support, security reports:</strong> <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
+</div>
+</main>
+<footer class="site-footer wrap">
+<p>FirstTry - Audit Evidence Snapshot for Jira is an Atlassian Forge app published by FirstTry Solutions for Jira Cloud. Release 3.0.0. Last updated 2026-12-11.</p>
+<p>Contact: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
+<p>Atlassian, Jira and Forge are trademarks of Atlassian Pty Ltd.</p>
+</footer>
 </body>
 </html>

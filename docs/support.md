@@ -7,7 +7,7 @@
 
 E-mail **contact.us@opsiq.solutions**. This is the single mailbox for support, privacy and data requests, and security reports.
 
-Support is best effort. We aim to acknowledge a message within two business days, but this is a target and not a commitment. We do not promise any resolution time, fixed support hours, availability, or service credits.
+Support is best effort. We do not commit to any acknowledgement time or response time, and we do not promise any resolution time, fixed support hours, availability, or service credits.
 
 ## What to include
 

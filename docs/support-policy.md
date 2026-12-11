@@ -14,7 +14,7 @@ FirstTry - Audit Evidence Snapshot for Jira is supported on a best-effort basis.
 ## What is offered
 
 - **Contact**: `contact@firsttry.run` for support requests and `security@firsttry.run` for security reports. See [Support](support.md) and [Security](security.md).
-- **Acknowledgement**: requests are acknowledged on a best-effort basis; the stated target is two business days (see [Support](support.md)). A target is not a guarantee.
+- **Acknowledgement**: requests are handled on a best-effort basis; no acknowledgement or response time is committed (see [Support](support.md)).
 - **Availability of support**: no support hours, on-call cover or weekend cover are promised.
 
 ## What is not offered

@@ -42,4 +42,4 @@ A Jira administrator can start a deletion of stored evidence in the app. The app
 
 ## Help
 
-See [Support](support.md). Contact: contact.us@opsiq.solutions.
+See [Support](support.html). Contact: contact.us@opsiq.solutions.

@@ -27,7 +27,7 @@ export const DEFAULT_REPO_ROOT = path.resolve(HERE, '..', '..');
 export const MANIFEST_REL = 'docs/public-docs-allowlist.json';
 
 // Only these extensions can ever be published, whatever the manifest says.
-const ALLOWED_EXT = new Set(['.html', '.md']);
+const ALLOWED_EXT = new Set(['.html', '.md', '.css']);
 const ALLOWED_BASENAMES = new Set(['.nojekyll']);
 
 // Paths that must never be published (checked on the allowlist itself and on the staging output).
@@ -68,6 +68,7 @@ const CLAIM_RULES = [
   { id: 'sla', re: /\bSLAs?\b|service[\s-]*level[\s-]*(agreement|objective)|uptime\b|availability commitment/i, why: 'SLA or availability claim', negatedOk: true },
   { id: 'support-hours', re: /\b24\s*[/x×*]\s*[57]\b|\b24\s*(hours?|hrs?)\s*(a|per)\s*day\b|support hours|hours of (operation|support)|business hours|\b\d{1,2}\s*(a\.?m\.?|p\.?m\.?)\b[^.\n]{0,20}\b(UTC|GMT|EST|PST|CET)\b|\b(Monday|Mon)\s*[-–]\s*(Friday|Fri)\b/i, why: 'fixed support hours', negatedOk: true },
   { id: 'response-commitment', re: /within\s+\d+\s*(minutes?|hours?|hrs?)\b|\bRTO\b|\bRPO\b|response time target\s*:\s*\d/i, why: 'numeric response or recovery commitment' },
+  { id: 'response-target', re: /\b(business|working)[\s-]+days?\b|\backnowledg\w*[^.\n]{0,80}\b(within|in|inside|under)\s+(\d+|one|two|three|four|five|a few|a couple of|several)\b[^.\n]{0,20}\b(minutes?|hours?|days?|weeks?)\b|\b(respon\w+|reply|replies|answer\w*)[^.\n]{0,40}\b(within|in|inside|under)\s+(\d+|one|two|three|four|five|a few|a couple of|several)\b[^.\n]{0,20}\b(minutes?|hours?|days?|weeks?)\b/i, why: 'acknowledgement or response-time target' },
   { id: 'pricing', re: /[$€£]\s?\d|\b\d+\s*(usd|eur|gbp)\b|per\s+(user|month|year|seat)\b|[\d\s]\/\s*(month|mo|yr|year|user|seat)\b(?![-\w.\/])|\b(free|standard|premium|pro|enterprise|starter|basic)\s+(tier|plan)\b|pricing\s+tier|pricing\s+plan/i, why: 'pricing tier or amount' },
   { id: 'aws-backup', re: /\bAWS\b|\bAmazon\b|\bS3\b|CloudTrail|\bKMS\b|\bEC2\b|multi[\s-]*region|disaster recovery|business continuity|cold storage/i, why: 'AWS infrastructure or backup promise' },
   { id: 'backup', re: /\bback[\s-]?ups?\b/i, why: 'backup promise', negatedOk: true, atlassianOk: true },
@@ -76,6 +77,23 @@ const CLAIM_RULES = [
   { id: 'governing-law', re: /governing law|governed by the laws?|exclusive jurisdiction|consent to personal jurisdiction|courts?\s+(located\s+)?in\b|\bDelaware\b/i, why: 'unverified governing-law or venue claim' },
   { id: 'legal-entity', re: /legal entity|\bincorporated in\b|registered (company|office)|\b(Inc|LLC|GmbH|Ltd|Pty Ltd|S\.A\.)\b\.?(?!\s*is a trademark)/i, why: 'unverified legal-entity claim', allowLine: /Atlassian Pty Ltd/ },
   { id: 'unreleased', re: /\broad(?:map)\b|planned\s+capabilit|future\s+releases?\b|\bup(?:coming)\b|coming\s+soon|will be (released|available|added)|scheduled snapshots?|scheduled (collection|evidence|export)|daily snapshots?|weekly snapshots?/i, why: 'unreleased capability presented as available', negatedOk: true },
+];
+
+// Static-page policy for published HTML and CSS: no scripts, no inline event handlers, no external
+// resources (fonts, scripts, trackers, images, frames, imports). Plain <a href> links to the
+// allowlisted external hosts remain allowed and are policed by checkLink.
+const HTML_POLICY = [
+  ['HTML_SCRIPT', /<script\b|<\/script\b|javascript:/i, 'script element or javascript: URL'],
+  ['HTML_INLINE_HANDLER', /<[^>]+\son[a-z]+\s*=/i, 'inline event handler'],
+  ['HTML_EXTERNAL_RESOURCE', /<(?:link|img|source|iframe|frame|embed|object|video|audio|track|input)\b[^>]*\b(?:href|src|srcset|data|poster)\s*=\s*["']?\s*(?:https?:)?\/\//i, 'external resource (font, image, frame or stylesheet)'],
+  ['HTML_PRELOAD_OR_FONT', /<link\b[^>]*\brel\s*=\s*["']?(?:preload|prefetch|preconnect|dns-prefetch|modulepreload)/i, 'preload or preconnect hint'],
+  ['HTML_FORM', /<form\b/i, 'form element'],
+];
+const CSS_POLICY = [
+  ['CSS_IMPORT', /@import\b/i, '@import'],
+  ['CSS_EXTERNAL_URL', /url\(\s*["']?\s*(?:https?:)?\/\//i, 'external url()'],
+  ['CSS_FONT_FACE', /@font-face\b/i, 'web font'],
+  ['CSS_DATA_OR_SCRIPT_URL', /url\(\s*["']?\s*(?:data|javascript):/i, 'data: or javascript: url()'],
 ];
 
 // -------------------------------------------------------------------------------------------------
@@ -221,7 +239,7 @@ export function validate(repoRoot = DEFAULT_REPO_ROOT, options = {}) {
     const ext = path.posix.extname(rel);
     if (!(ALLOWED_EXT.has(ext) || ALLOWED_BASENAMES.has(base))) fail(errors, 'EXTENSION_NOT_ALLOWED', rel);
     for (const [label, re] of SENSITIVE_PATH_PATTERNS) {
-      if (label === 'credential or key file' && (ext === '.html' || ext === '.md')) continue;
+      if (label === 'credential or key file' && (ext === '.html' || ext === '.md' || ext === '.css')) continue;
       if (re.test(rel)) { fail(errors, 'SENSITIVE_PATH', `${rel} (${label})`); }
     }
     const abs = path.join(docsDir, rel);
@@ -236,6 +254,10 @@ export function validate(repoRoot = DEFAULT_REPO_ROOT, options = {}) {
     if (text.includes('\u0000')) { fail(errors, 'BINARY_CONTENT', rel); continue; }
     const publishSet = new Set(publish);
 
+    // 0. static-page policy (no scripts, handlers or external resources)
+    if (ext === '.html') for (const [code, re, why] of HTML_POLICY) if (re.test(text)) fail(errors, code, `${rel} (${why})`);
+    if (ext === '.css') for (const [code, re, why] of CSS_POLICY) if (re.test(text)) fail(errors, code, `${rel} (${why})`);
+    if (ext === '.html' && /\sstyle\s*=/i.test(text)) fail(errors, 'HTML_INLINE_STYLE', `${rel} (inline style attribute)`);
     // 1. secrets and internal references
     for (const [label, re] of SENSITIVE_CONTENT_PATTERNS) {
       if (re.test(text)) fail(errors, 'SENSITIVE_CONTENT', `${rel} (${label})`);
@@ -313,7 +335,7 @@ export function build(repoRoot, outDir, options = {}) {
     if (f.symlink) fail(post, 'SYMLINK_IN_STAGING', f.rel);
     if (!want.has(f.rel)) fail(post, 'NON_ALLOWLISTED_FILE', f.rel);
     for (const [label, re] of SENSITIVE_PATH_PATTERNS) {
-      if (label === 'credential or key file' && /\.(html|md)$/.test(f.rel)) continue;
+      if (label === 'credential or key file' && /\.(html|md|css)$/.test(f.rel)) continue;
       if (re.test(f.rel)) fail(post, 'SENSITIVE_PATH', `${f.rel} (${label})`);
     }
   }
