@@ -18,6 +18,8 @@ import { GRANT_LIMITATIONS } from '../../domain/enterprise/grantAnalysis';
 import { NOT_EVALUATED, PAGE_SIZE, cursorBinding, lensRows, pageOf, parseCursor, factsHashOf, rowsOfProject, type LensQuery } from '../../domain/enterprise/access/accessIntelligence';
 import { AS_OF_LIMITATIONS, DAY_MS, DEFAULT_RETENTION_DAYS, decideAsOf, type Obs } from '../../domain/enterprise/access/pointInTime';
 import { UNKNOWN_ATTRIBUTION, type Attribution } from '../../domain/enterprise/access/attribution';
+import { coverageOf, type ExtendedState, type RunCoverage } from '../../domain/enterprise/access/accessCoverage';
+import { extendedDatasetKey } from '../../domain/enterprise/storageKeys';
 import { MAX_SERIES, seriesOf, type AccountCounts, type RunPoint } from '../../domain/enterprise/access/utilisation';
 
 type OkProbe = Extract<RunProbe, { status: 'OK' }>;
@@ -33,7 +35,7 @@ export async function listRuns(kv: KvStore): Promise<{ runs: RunInfo[]; probes: 
   return { runs: probes.map((p) => ({ runId: p.rec.runId, collectedAtUtc: p.run.createdAtUtc, context: String(p.run.collectionContext), deep: isDeep(p) })), probes, truncated };
 }
 
-type RunAccess = { status: 'OK'; runId: string; collectedAtUtc: string; contentHash: string; projects: ProjectAccess[]; projectsFailed: number; failedByCode: Record<string, number>; coverage: Record<string, string> } | { status: 'UNREADABLE' };
+type RunAccess = { status: 'OK'; runId: string; collectedAtUtc: string; contentHash: string; grantsStatus: string; projects: ProjectAccess[]; projectsFailed: number; failedByCode: Record<string, number>; coverage: Record<string, string> } | { status: 'UNREADABLE' };
 async function readRunAccess(kv: KvStore, runId: string): Promise<RunAccess> {
   try {
     const s = await materializeShardedSnapshot(kv, runId);
@@ -41,7 +43,7 @@ async function readRunAccess(kv: KvStore, runId: string): Promise<RunAccess> {
     const g = s.snapshot.accessGrants as { status: string; projects: ProjectAccess[]; projectsFailed: number; failedByCode: Record<string, number> };
     if (g.status === 'NOT_EVALUATED' && g.projects.length === 0 && g.projectsFailed === 0) return { status: 'UNREADABLE' };
     const cov = s.snapshot.collection.coverage as Record<string, { state?: string }>;
-    return { status: 'OK', runId, collectedAtUtc: s.snapshot.collection.collectedAtUtc as string, contentHash: s.contentHash, projects: g.projects, projectsFailed: g.projectsFailed, failedByCode: g.failedByCode, coverage: Object.fromEntries(['projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'].map((k) => [k, String(cov[k]?.state ?? 'UNKNOWN')])) };
+    return { status: 'OK', runId, collectedAtUtc: s.snapshot.collection.collectedAtUtc as string, contentHash: s.contentHash, grantsStatus: g.status, projects: g.projects, projectsFailed: g.projectsFailed, failedByCode: g.failedByCode, coverage: Object.fromEntries(['projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'].map((k) => [k, String(cov[k]?.state ?? 'UNKNOWN')])) };
   } catch { return { status: 'UNREADABLE' }; }
 }
 
@@ -150,4 +152,30 @@ export async function utilisationReview(kv: KvStore) {
   const pts: RunPoint[] = []; let unreadable = 0;
   for (const p of probes) { const c = await accountCountsOf(kv, p); if (c) pts.push({ runId: p.rec.runId, collectedAtUtc: p.run.createdAtUtc, state: c.state, counts: c.counts }); else unreadable++; }
   return { series: seriesOf(pts), unreadableRuns: unreadable, historyTruncated: truncated };
+}
+
+// ---- coverage and historical completeness (XP07 / F03 / F06 / G17) -------------------------------------------------------------------------------------
+export const MAX_COVERAGE_RUN_READS = 12;
+/** Reads the coverage facts of the newest deep collections through the EXISTING run reader (no Jira call, no write, no account identifier) and states what each layer and each pair of collections can support. */
+export async function accessCoverage(kv: KvStore) {
+  const { runs, truncated } = await listRuns(kv);
+  const deep = runs.filter((x) => x.deep); const wanted = deep.slice(0, MAX_COVERAGE_RUN_READS);
+  const deepRuns: RunCoverage[] = [];
+  for (const x of wanted) {
+    const a = await readRunAccess(kv, x.runId);
+    if (a.status !== 'OK') { deepRuns.push({ runId: x.runId, collectedAtUtc: x.collectedAtUtc, readable: false, grantsStatus: null, projectsEvaluated: 0, projectsNotEvaluated: 0, datasets: {} }); continue; }
+    const gs = a.grantsStatus === 'EVALUATED' || a.grantsStatus === 'PARTIAL' || a.grantsStatus === 'NOT_EVALUATED' ? a.grantsStatus : null;
+    deepRuns.push({ runId: a.runId, collectedAtUtc: a.collectedAtUtc, readable: true, grantsStatus: gs, projectsEvaluated: a.projects.length, projectsNotEvaluated: a.projectsFailed, datasets: a.coverage });
+  }
+  let groupMemberCounts: ExtendedState | null = null;
+  try {
+    const v = await kv.get(extendedDatasetKey('groupMemberCounts')) as { schema?: string; collectedAtUtc?: string; result?: { id?: string; state?: string } } | undefined;
+    if (v && v.schema === 'ft.extended-dataset@1' && v.result?.id === 'groupMemberCounts') {
+      const st = v.result.state; groupMemberCounts = { state: st === 'COMPLETE' || st === 'PARTIAL' || st === 'NOT_PERMITTED' || st === 'DISABLED' ? st : 'UNKNOWN', collectedAtUtc: typeof v.collectedAtUtc === 'string' ? v.collectedAtUtc : null };
+    }
+  } catch {
+    // AUDIT-ALLOW: an unreadable stored dataset is reported by the caller as UNKNOWN coverage (layer UNREADABLE), never as an empty group list
+    groupMemberCounts = { state: 'UNKNOWN', collectedAtUtc: null };
+  }
+  return coverageOf({ deepRuns, nonDeepRuns: runs.length - deep.length, historyTruncated: truncated || deep.length > wanted.length, groupMemberCounts, retentionDays: DEFAULT_RETENTION_DAYS });
 }
