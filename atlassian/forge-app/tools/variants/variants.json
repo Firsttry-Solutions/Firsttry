@@ -1,20 +1,87 @@
 {
   "schema": "firsttry.variant_registry/1",
-  "note": "Non-production enterprise variants. Each entry names a manifest variant under variants/ and its inert adapter sources. A variant build NEVER deploys and NEVER touches manifest.yml. ops-journey is not defined: no variant of that name exists in the tree and none is invented here.",
+  "note": "Non-production enterprise variants. Each entry names a manifest variant under variants/ and its adapter sources. A variant build NEVER deploys and NEVER touches manifest.yml, src/ or dist in the checkout. A variant with an `overlay` descriptor is WIRED in the staged tree only: the build replaces the shell deps-wiring module (and, for alerting, two anchored lines of the pump entry) with the variant's own overlay; variants without one stay inert (adapters staged, not reachable).",
   "shippedManifest": "manifest.yml",
   "refuse": {
-    "environments": ["production"],
+    "environments": [
+      "production"
+    ],
     "appIds": [
       "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
       "21f0bae2-05f4-49ab-96a6-cc4f245bde86",
       "1cbac178-8cf3-49cc-aa81-74f7401b96c6"
     ]
   },
-  "allowedEnvironments": ["development", "staging"],
+  "allowedEnvironments": [
+    "development",
+    "staging"
+  ],
   "variants": {
-    "alerting-egress": { "manifest": "variants/alerting-egress/manifest.alerting-egress.example.yml", "adapters": ["variants/alerting-egress/forgeWebhookPort.ts"], "changes": "permissions.external (fetch.backend: hooks.slack.com, *.webhook.office.com)", "doc": "docs/enterprise/ALERTING_LMR03_R77.md" },
-    "write-create-task": { "manifest": "variants/write-create-task/manifest.write-create-task.variant.yml", "adapters": ["variants/write-create-task/forgeTaskPort.ts"], "changes": "permissions.scopes (write:issue and related)", "doc": "docs/enterprise/WRITE_CAPABILITY_CREATE_TASK_R77.md" },
-    "write-trash-field": { "manifest": "variants/write-restore-field-rollback/manifest.write-restore-field-rollback.variant.yml", "adapters": ["variants/write-restore-field-rollback/forgeTrashFieldPort.ts"], "changes": "permissions.scopes (write:field:jira, delete:field:jira and reads)", "doc": "docs/enterprise/WRITE_CAPABILITY_RESTORE_FIELD_ROLLBACK_SCOPE_R77.md" },
-    "write-config-restore": { "manifest": "variants/write-restore-field/manifest.write-restore-field.variant.yml", "adapters": ["variants/write-restore-field/forgeRestoreFieldPort.ts"], "changes": "permissions.scopes (write:field:jira and reads)", "doc": "docs/enterprise/WRITE_CAPABILITY_RESTORE_FIELD_R77.md" }
-  }
+    "alerting-egress": {
+      "manifest": "variants/alerting-egress/manifest.alerting-egress.example.yml",
+      "adapters": [
+        "variants/alerting-egress/forgeWebhookPort.ts"
+      ],
+      "overlay": "variants/alerting-egress/overlay.json",
+      "changes": "permissions.external (fetch.backend: hooks.slack.com, *.webhook.office.com)",
+      "doc": "docs/enterprise/ALERTING_LMR03_R77.md"
+    },
+    "write-restore-field": {
+      "manifest": "variants/write-restore-field/manifest.write-restore-field.variant.yml",
+      "adapters": [
+        "variants/write-restore-field/forgeRestoreFieldPort.ts"
+      ],
+      "overlay": "variants/write-restore-field/overlay.json",
+      "changes": "permissions.scopes (write:field:jira and reads)",
+      "doc": "docs/enterprise/WRITE_CAPABILITY_RESTORE_FIELD_R77.md"
+    },
+    "ops-journey": {
+      "manifest": "variants/write-trash-field/manifest.write-trash-field.variant.yml",
+      "adapters": [
+        "variants/ops-journey/jiraJourneyPort.ts",
+        "variants/write-trash-field/forgeTrashFieldWritePort.ts"
+      ],
+      "overlay": "variants/ops-journey/overlay.json",
+      "changes": "permissions.scopes (delete:field:jira and reads)",
+      "doc": "docs/enterprise/OPS_JOURNEY_R77.md"
+    },
+    "write-trash-field": {
+      "manifest": "variants/write-trash-field/manifest.write-trash-field.variant.yml",
+      "adapters": [
+        "variants/write-trash-field/forgeTrashFieldWritePort.ts"
+      ],
+      "changes": "permissions.scopes (delete:field:jira and reads); INERT alone: the consuming port (JourneyPort) is supplied by the ops-journey variant",
+      "doc": "docs/enterprise/WRITE_CAPABILITY_TRASH_FIELD_R77.md"
+    },
+    "write-config-restore": {
+      "manifest": "variants/write-config-restore/manifest.write-config-restore.variant.yml",
+      "adapters": [
+        "variants/write-config-restore/jiraConfigRestorePort.ts",
+        "variants/write-config-restore/forgeTransport.ts"
+      ],
+      "changes": "permissions.scopes (write:permission, write:project-role, write:field)",
+      "doc": "docs/enterprise/WRITE_CAPABILITY_CONFIG_RESTORE_R77.md"
+    },
+    "write-restore-field-rollback": {
+      "manifest": "variants/write-restore-field-rollback/manifest.write-restore-field-rollback.variant.yml",
+      "adapters": [
+        "variants/write-restore-field-rollback/forgeTrashFieldPort.ts"
+      ],
+      "changes": "permissions.scopes (write:field:jira, delete:field:jira and reads); INERT: no deps field consumes the rollback adapter",
+      "doc": "docs/enterprise/WRITE_CAPABILITY_RESTORE_FIELD_ROLLBACK_SCOPE_R77.md"
+    },
+    "write-create-task": {
+      "manifest": "variants/write-create-task/manifest.write-create-task.variant.yml",
+      "adapters": [
+        "variants/write-create-task/forgeTaskPort.ts"
+      ],
+      "changes": "permissions.scopes (write:issue and related); INERT: no deps field consumes the task adapter",
+      "doc": "docs/enterprise/WRITE_CAPABILITY_CREATE_TASK_R77.md"
+    }
+  },
+  "allowedOverlayTargets": [
+    "src/infra/enterprise/deps.ts",
+    "src/infra/enterprise/forgeRuntime.ts",
+    "src/enterprise/scheduled.ts"
+  ]
 }
