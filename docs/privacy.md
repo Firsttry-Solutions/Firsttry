@@ -43,7 +43,7 @@ The app relies on the security of the Atlassian Forge platform. It holds no cert
 
 ## Your rights
 
-Depending on where you are, you may have rights over personal data, including access, correction, deletion and portability. For requests about data held in your own installation, use the export and deletion functions described above, and contact us if you need help. Atlassian's own terms and data processing documentation apply to the platform.
+Depending on where you are, you may have rights over personal data, including access, correction, deletion and portability. For requests about data held in your own installation, use the export and deletion functions described above, and contact us if you need help. Atlassian's own terms apply to the platform.
 
 ## Changes
 

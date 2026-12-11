@@ -1,10 +1,14 @@
-name: Enterprise Documentation Validation & Publish
+name: Enterprise Documentation Validation (no publication)
 
 on:
   workflow_dispatch:
 
+# PUBLICATION DISABLED (2026-12-11): this workflow validates and audits only. The Pages upload and
+# deployment jobs were removed (history retained in git). deploy-pages.yml is the sole publisher and
+# publishes only the allowlisted bundle built by tools/pages/public_docs_bundle.mjs.
+# A repository test (public_pages_sole_publisher.test.ts) fails if any other workflow publishes.
 concurrency:
-  group: pages-deploy
+  group: docs-validation
   cancel-in-progress: true
 
 env:
@@ -12,11 +16,10 @@ env:
 
 jobs:
   build:
-    name: Validate and build documentation site
+    name: Validate and build documentation site (validation only; nothing is uploaded or deployed)
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write   # actions/configure-pages (unchanged from the single-job workflow)
 
     steps:
       - name: Checkout code
@@ -82,123 +85,3 @@ jobs:
         with:
           name: portal-source-audit-${{ github.run_number }}
           path: ${{ env.AUDIT_DIR }}/source_audit*
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v4
-      
-      - name: Upload Pages artifact (repo-root site/)
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: 'site'
-
-  deploy:
-    name: Deploy validated artifact and verify live site
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read     # checkout of the same SHA for the live-verification scripts
-      actions: read      # list this run's artifacts (availability check)
-      pages: write       # actions/deploy-pages
-      id-token: write    # actions/deploy-pages OIDC
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    steps:
-      - name: Checkout code (same SHA as build; used only by live-verification scripts)
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-
-      - name: Setup Node.js v20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Verify exactly one github-pages artifact exists for this run (bounded, fail-closed)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # Bounded discovery check. REST visibility of the artifact does NOT guarantee that
-          # deploy-pages (which uses a different lookup) can see it; this only rejects the
-          # missing, duplicate and expired cases before attempting deployment. It never uploads
-          # or rebuilds. Artifacts expire (retention default 1 day for Pages artifacts): a
-          # deployment-only rerun after expiry fails here and needs a full new run.
-          MAX_TRIES=6
-          SLEEP_SEC=10
-          attempt=0
-          while true; do
-            attempt=$((attempt + 1))
-            # Name-filtered, paginated, run-scoped listing; only artifacts whose workflow_run.id
-            # equals this run are counted.
-            summary=$(gh api --paginate \
-              "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=github-pages&per_page=100" \
-              --jq '.artifacts[] | select(.workflow_run.id == (env.GITHUB_RUN_ID | tonumber)) | (if .expired then "expired" else "live" end)' | sort | uniq -c)
-            live=$(printf '%s\n' "$summary" | awk '$2=="live"{print $1}')
-            expired=$(printf '%s\n' "$summary" | awk '$2=="expired"{print $1}')
-            live=${live:-0}; expired=${expired:-0}
-            echo "Attempt $attempt / $MAX_TRIES: github-pages artifacts for run ${GITHUB_RUN_ID}: live=$live expired=$expired"
-            if [ "$live" = "1" ] && [ "$expired" = "0" ]; then
-              exit 0
-            fi
-            if [ "$live" -gt 1 ] || [ "$expired" -gt 0 ]; then
-              echo "FAIL: duplicate or expired github-pages artifact(s) (live=$live expired=$expired); refusing to deploy" >&2
-              exit 1
-            fi
-            if [ $attempt -ge $MAX_TRIES ]; then
-              echo "FAIL: github-pages artifact not discoverable after $MAX_TRIES attempts; not deploying" >&2
-              exit 1
-            fi
-            sleep $SLEEP_SEC
-          done
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-
-      - name: Record deployment result (deployment succeeded; live content NOT yet verified)
-        run: |
-          echo "Deployment step succeeded. Live content verification follows and is reported separately." | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Verify live GitHub Pages (fail-closed, 10-min backoff retries)
-        run: |
-          set -euo pipefail
-          # 20 retries × 30s = 10 minutes max for Pages propagation
-          MAX_TRIES=20
-          SLEEP_SEC=30
-          attempt=0
-          while true; do
-            attempt=$((attempt + 1))
-            echo "=== Attempt $attempt / $MAX_TRIES ==="
-            if bash atlassian/forge-app/tools/verify_pages_live.sh; then
-              echo "Live verification PASSED on attempt $attempt"
-              exit 0
-            fi
-            if [ $attempt -ge $MAX_TRIES ]; then
-              echo "FAIL: Live verification failed after $MAX_TRIES attempts (10 min)" >&2
-              exit 1
-            fi
-            echo "Waiting ${SLEEP_SEC}s for GitHub Pages propagation..."
-            sleep $SLEEP_SEC
-          done
-
-      - name: Audit trust portal live — full (fail-closed per-page version + doc-id + email)
-        run: node atlassian/forge-app/tools/audit_trust_portal_live_full.mjs
-        env:
-          AUDIT_DIR: ${{ env.AUDIT_DIR }}
-
-      - name: Upload live audit report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: portal-live-audit-${{ github.run_number }}
-          path: ${{ env.AUDIT_DIR }}/live_audit*
-
-      - name: Report success
-        if: success()
-        run: |
-          echo "Deployment succeeded AND live content verification passed (live verification + full live audit)" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "Enterprise Documentation Validation and Publish PASSED"
-          echo "Pages URL: https://firsttry-solutions.github.io/Firsttry/"
