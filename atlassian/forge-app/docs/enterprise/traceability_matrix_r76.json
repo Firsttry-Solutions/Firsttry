@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "3b2309f26bc2b67e0d6fa87db8c1acf24cdc25dc",
+  "asOfSha": "ab0e1df8469f5567310dcf50a41d80afd77e764b",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -511,6 +511,9 @@
     "gadgetInvokedEnterpriseKeys": [
       "ft_acceptPolicyUpgrade_v1",
       "ft_acknowledgeChanges_v1",
+      "ft_alertConfigClear_v1",
+      "ft_alertConfig_v1",
+      "ft_alertInbox_v1",
       "ft_assignRole_v1",
       "ft_attestSeal_v1",
       "ft_auditRetention_v1",
@@ -649,9 +652,6 @@
       "ft_writeRestoreFieldPropose_v1"
     ],
     "gadgetUncalledEnterpriseKeys": [
-      "ft_alertConfigClear_v1",
-      "ft_alertConfig_v1",
-      "ft_alertInbox_v1",
       "ft_getCollectionJobStatus_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
@@ -682,7 +682,7 @@
       "srcDomainFiles": 254,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 542,
+    "bundleSize": 543,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -722,13 +722,12 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 1,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
-        "PRIVILEGED_ADMIN": 3
+        "PRIVILEGED_ADMIN": 1
       },
       "byStatus": {
-        "ALTERNATIVE_UI_PATH": 6,
+        "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2
       }
     }
