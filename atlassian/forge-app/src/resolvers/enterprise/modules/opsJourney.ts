@@ -11,67 +11,59 @@ import { isSameActor } from '../../../domain/enterprise/actorRef';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { EFFECTS_HASH, TRASH_EFFECTS, SCOPES_REQUIRED, WRITE_DISCLOSURE, approveTrash, cancelTrash, executeTrash, getTrash, proposeTrash, type PlanView, type Refusal } from '../../../domain/enterprise/writes/trashField';
 import { TRASH_MAX_ITEMS_PER_DAY, WRITE_FLAG_TRASH_FIELD, writeFlagEnabled, type WriteContext } from '../../../domain/enterprise/writes/writePort';
-import { MAX_ASSOCIATION_IDS } from '../../../domain/enterprise/writes/writePort';
-import type { FieldInventoryEntry } from '../../../domain/enterprise/writes/bulkCleanup';
-import { MAX_INVENTORY_FIELDS, assessInventory, impactOf, monitorRecurrence, readBackHash, type Finding, type JourneyPort } from '../../../domain/enterprise/opintel/journey';
+import { impactOf, monitorRecurrence, readBackHash } from '../../../domain/enterprise/opintel/journey';
+import type { SnapshotFinding } from '../../../domain/enterprise/opintel/inventoryIdentify';
+import { latestFinding } from '../../../infra/enterprise/opintelInventory';
 import { approve, buildRecommendation, countsAsRemediation, handoffOf, isFail, markHandedOff, recordExecution, recordMonitoring, recordProof, recordVerification, reject, summarise, type Recommendation } from '../../../domain/enterprise/opintel/controlEngine';
 import { listRecommendations, loadRecommendation, saveRecommendationVersion } from '../../../infra/enterprise/opintelStore';
 
-type Json = Record<string, unknown>;
-type W = NonNullable<EnterpriseCall['deps']['opsJourney']>;
-const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
-const payloadOf = (r: unknown): Json => plain(plain(r)?.payload) ?? {};
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
-const nowUtc = (c: EnterpriseCall): string => new Date(c.deps.clock.nowMs()).toISOString();
-const bad = (c: EnterpriseCall, code: string, reasons: string[] = [], extra: Json = {}) => ({ ok: false as const, code, message: code, reasons, generatedAtUtc: nowUtc(c), ...extra });
-const ok = (c: EnterpriseCall, data: unknown) => ({ ok: true as const, generatedAtUtc: nowUtc(c), data });
-const refusal = (c: EnterpriseCall, f: Refusal) => ({ ok: false as const, code: f.code, message: f.code, reasons: f.detail ? [String(f.detail).slice(0, 80)] : [], licenceCode: f.licenceCode, retryAfterSeconds: f.retryAfterSec, generatedAtUtc: nowUtc(c) });
-const FIELD_ID = /^customfield_[0-9]{1,10}$/; const CHANGE_ID = /^wc_[0-9a-f]{32}$/; const REC_ID = /^rec_[0-9a-f]{32}$/;
+export type Json = Record<string, unknown>;
+export type W = NonNullable<EnterpriseCall['deps']['opsJourney']>;
+export const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
+export const payloadOf = (r: unknown): Json => plain(plain(r)?.payload) ?? {};
+export const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+export const nowUtc = (c: EnterpriseCall): string => new Date(c.deps.clock.nowMs()).toISOString();
+export const bad = (c: EnterpriseCall, code: string, reasons: string[] = [], extra: Json = {}) => ({ ok: false as const, code, message: code, reasons, generatedAtUtc: nowUtc(c), ...extra });
+export const ok = (c: EnterpriseCall, data: unknown) => ({ ok: true as const, generatedAtUtc: nowUtc(c), data });
+export const refusal = (c: EnterpriseCall, f: Refusal) => ({ ok: false as const, code: f.code, message: f.code, reasons: f.detail ? [String(f.detail).slice(0, 80)] : [], licenceCode: f.licenceCode, retryAfterSeconds: f.retryAfterSec, generatedAtUtc: nowUtc(c) });
+export const FIELD_ID = /^customfield_[0-9]{1,10}$/; export const CHANGE_ID = /^wc_[0-9a-f]{32}$/; export const REC_ID = /^rec_[0-9a-f]{32}$/;
 
-function contextOf(call: EnterpriseCall): WriteContext | null {
+export function contextOf(call: EnterpriseCall): WriteContext | null {
   const tenantId = call.auth?.tenantId; const attr = call.attribution;
   if (!tenantId || !attr || !attr.persistable || attr.storedActor.kind !== 'PSEUDONYM' || !call.authz) return null;
   return { tenantId, actor: attr.storedActor, administrator: call.authz.adminCheck === 'VERIFIED_ADMIN', entitlement: { state: 'LICENSED', reason: 'ACTIVE' } };
 }
-const depsOf = (w: W, call: EnterpriseCall) => ({
+export const depsOf = (w: W, call: EnterpriseCall) => ({
   store: w.store, port: w.port(), audit: { append: async (i: Parameters<NonNullable<EnterpriseCall['deps']['audit']>['append']>[0]) => { if (!call.deps.audit) throw new Error('AUDIT_UNAVAILABLE'); await call.deps.audit.append(i); } },
   nowMs: () => call.deps.clock.nowMs(), env: () => call.deps.flagEnv?.() ?? {}, killSwitchAllows: w.killSwitchAllows,
 });
 
 /** Guard shared by every key: wired, no unknown request fields, an attributable verified administrator. */
-const run = (allowed: readonly string[], fn: (p: Json, ctx: WriteContext, w: W, call: EnterpriseCall) => Promise<unknown>): EnterpriseHandler => async (request, call) => {
+export const run = (allowed: readonly string[], fn: (p: Json, ctx: WriteContext, w: W, call: EnterpriseCall) => Promise<unknown>): EnterpriseHandler => async (request, call) => {
   const w = call.deps.opsJourney; if (!w) return bad(call, 'ENTERPRISE_ADAPTER_NOT_WIRED');
   const p = payloadOf(request); if (Object.keys(p).some((k) => !allowed.includes(k))) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
   const ctx = contextOf(call); if (!ctx) return bad(call, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
   try { return await fn(p, ctx, w, call); } catch (e) { void e; return bad(call, 'JOURNEY_STEP_FAILED', ['UNEXPECTED_ERROR_NOTHING_ASSUMED']); }   // reported as a value: never "done"
 };
 
-/** DISCOVER: read the custom-field inventory and the usage lists of each field. A failed read is an ERROR, never a partial inventory presented as complete. */
-async function collect(call: EnterpriseCall, port: JourneyPort): Promise<{ ok: true; finding: Finding; entries: readonly FieldInventoryEntry[] } | { ok: false; out: ReturnType<typeof bad> }> {
-  const l = await port.listFields();
-  if (l.status !== 'OK') return { ok: false, out: bad(call, l.status === 'RATE_LIMITED' ? 'RATE_LIMITED' : l.status === 'FORBIDDEN' ? 'READ_FORBIDDEN' : 'INVENTORY_READ_FAILED', [l.status], l.status === 'RATE_LIMITED' ? { retryAfterSeconds: l.retryAfterSec } : {}) };
-  const over = l.value.truncated || l.value.fields.length > MAX_INVENTORY_FIELDS; const fields = l.value.fields.slice(0, MAX_INVENTORY_FIELDS);
-  const entries: FieldInventoryEntry[] = [];
-  for (const f of fields) {
-    const a = await port.readAssociations(f.fieldId);
-    if (a.status === 'RATE_LIMITED') return { ok: false, out: bad(call, 'RATE_LIMITED', ['RATE_LIMITED'], { retryAfterSeconds: a.retryAfterSec }) };
-    const v = a.status === 'OK' ? a.value : { contextIds: null, projectIds: null, screenIds: null };
-    const trunc = [v.contextIds, v.projectIds, v.screenIds].some((x) => x !== null && x.length > MAX_ASSOCIATION_IDS);
-    entries.push({ fieldId: f.fieldId, name: f.name, fieldType: f.fieldType, state: 'ACTIVE', associations: v, ...(trunc ? { associationsTruncated: true } : {}) });
-  }
-  return { ok: true, finding: assessInventory(entries, over), entries };
+/** DISCOVER (shipped build): the newest STORED inventory snapshot of the durable collector (ft_collectInventory_v1: paged, resumable, complete-or-UNKNOWN), never a capped live read. Needs only storage and the clock, so it works when the execution adapter is not wired. */
+export async function stored(call: EnterpriseCall): Promise<{ f: SnapshotFinding } | { out: ReturnType<typeof bad> }> {
+  const l = await latestFinding(call.deps.kv, call.deps.clock.nowMs());
+  if (l.status === 'NO_SNAPSHOT') return { out: bad(call, 'NO_INVENTORY_SNAPSHOT', ['NO_STORED_INVENTORY'], { nextStep: 'Collect the inventory first (the existing inventory collection, ft_collectInventory_v1). It reads Jira with read scopes only, in resumable pages, and stores a versioned snapshot.' }) };
+  if (l.status === 'UNREADABLE') return { out: bad(call, 'INVENTORY_SNAPSHOT_UNREADABLE', [l.code], { nextStep: 'Collect the inventory again.' }) };
+  return { f: l.result };
 }
 
-const recSummary = (r: Recommendation) => ({ recId: r.recId, proposalHash: r.proposalHash, state: r.lifecycle.state, version: r.lifecycle.version, kind: r.proposal.kind, subject: r.proposal.subject, change: r.proposal.change, limitations: r.proposal.limitations, expiresAtUtc: r.proposal.expiresAtUtc,
+export const recSummary = (r: Recommendation) => ({ recId: r.recId, proposalHash: r.proposalHash, state: r.lifecycle.state, version: r.lifecycle.version, kind: r.proposal.kind, subject: r.proposal.subject, change: r.proposal.change, limitations: r.proposal.limitations, expiresAtUtc: r.proposal.expiresAtUtc,
   executedOutcome: r.lifecycle.execution?.outcome ?? null, verification: r.lifecycle.verification?.outcome ?? null, proofRef: r.lifecycle.proofRef, countsAsRemediation: countsAsRemediation(r), history: r.lifecycle.history.slice(-8) });
 /** Stores the next version of a recommendation. A refused or conflicting save is reported, never hidden. */
-async function save(call: EnterpriseCall, r: Recommendation): Promise<string | null> { const s = await saveRecommendationVersion(call.deps.kv, r); return s.status === 'REFUSED' ? s.code ?? 'REC_STORE_REFUSED' : null; }
-async function loadRec(call: EnterpriseCall, id: string): Promise<{ rec: Recommendation } | { err: ReturnType<typeof bad> }> {
+export async function save(call: EnterpriseCall, r: Recommendation): Promise<string | null> { const s = await saveRecommendationVersion(call.deps.kv, r); return s.status === 'REFUSED' ? s.code ?? 'REC_STORE_REFUSED' : null; }
+export async function loadRec(call: EnterpriseCall, id: string): Promise<{ rec: Recommendation } | { err: ReturnType<typeof bad> }> {
   if (!REC_ID.test(id)) return { err: bad(call, 'REQUEST_INVALID', ['RECOMMENDATION_ID_INVALID']) };
   const l = await loadRecommendation(call.deps.kv, id);
   if (l.status === 'FOUND') return { rec: l.rec }; return { err: bad(call, l.status === 'NOT_FOUND' ? 'RECOMMENDATION_NOT_FOUND' : 'RECOMMENDATION_INVALID', [l.status === 'INVALID' ? l.code : 'NOT_FOUND']) };
 }
-const fieldOf = (r: Recommendation): string => String(r.proposal.change?.fieldId ?? '');
+export const fieldOf = (r: Recommendation): string => String(r.proposal.change?.fieldId ?? '');
 const refOk = (r: Recommendation, view: PlanView): boolean => view.items.length === 1 && view.items[0].fieldId === fieldOf(r) && r.proposal.evidence.includes(`plan:${view.planHash.slice(0, 16)}`);
 const statusOf = async (w: W, call: EnterpriseCall) => {
   const flagOn = writeFlagEnabled(call.deps.flagEnv?.() ?? {}, WRITE_FLAG_TRASH_FIELD); const switchOn = flagOn ? await w.killSwitchAllows() : false;
@@ -88,10 +80,13 @@ export const opsJourneyModule: EnterpriseResolverModule = {
   name: 'ops-journey',
   resolvers: {
     // Free-floor read: finding + coverage limits. Changes nothing.
-    ft_opsJourneyCollect_v1: run([], async (_p, _ctx, w, call) => { const c = await collect(call, w.port()); return 'out' in c ? c.out : ok(call, { finding: c.finding }); }),
+    ft_opsJourneyCollect_v1: async (request, call) => {
+      const p = payloadOf(request); if (Object.keys(p).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+      try { const c = await stored(call); return 'out' in c ? c.out : ok(call, { finding: c.f.finding, snapshot: c.f.snapshot, source: 'STORED_INVENTORY_SNAPSHOT', executionAvailable: !!call.deps.opsJourney }); } catch (e) { void e; return bad(call, 'INVENTORY_READ_FAILED', ['UNEXPECTED_ERROR_NOTHING_ASSUMED']); }
+    },
     ft_opsJourneyPropose_v1: run(['fieldId', 'acknowledgeEffects'], async (p, ctx, w, call) => {
       const fieldId = str(p.fieldId); if (!FIELD_ID.test(fieldId)) return bad(call, 'REQUEST_INVALID', ['FIELD_ID_INVALID']);
-      const deps = depsOf(w, call); const c = await collect(call, deps.port as JourneyPort); if ('out' in c) return c.out;
+      const deps = depsOf(w, call); const sc = await stored(call); if ('out' in sc) return sc.out; const c = { finding: sc.f.finding, entries: sc.f.entries };
       const cand = c.finding.candidates.find((x) => x.fieldId === fieldId);
       if (!cand) { const ex = c.finding.excluded.find((x) => x.fieldId === fieldId); return bad(call, 'FIELD_NOT_A_CANDIDATE', [ex ? ex.reason : 'NOT_IN_INVENTORY'], { explanation: ex ? ex.explanation : 'This field is not in the inventory that was just read.' }); }
       // Dependency scan (saved filters visible to the acting administrator): complete or UNKNOWN. UNKNOWN refuses; a reference refuses. Private filters of other people are never visible (listed as NOT INSPECTED).
@@ -150,12 +145,12 @@ export const opsJourneyModule: EnterpriseResolverModule = {
     // MONITOR: recurrence. A later inventory read; a field active again regresses the record.
     ft_opsJourneyMonitor_v1: run(['recId'], async (p, ctx, w, call) => {
       void ctx; const deps = depsOf(w, call); const l = await loadRec(call, str(p.recId)); if ('err' in l) return l.err;
-      const fieldId = fieldOf(l.rec); const c = await collect(call, deps.port as JourneyPort); if ('out' in c) return c.out;
+      const fieldId = fieldOf(l.rec); const sc = await stored(call); if ('out' in sc) return sc.out; const c = { finding: sc.f.finding };
       const rb = await deps.port.readField(fieldId); if (rb.status !== 'OK') return bad(call, 'READ_BACK_UNAVAILABLE', [rb.status]);
       const rep = monitorRecurrence(fieldId, { name: l.rec.proposal.subject.name ?? '', fieldType: String(l.rec.proposal.change?.fieldType ?? '') }, rb.value.state, c.finding);
       const m = recordMonitoring(l.rec, { conditionStillHolds: rep.conditionStillHolds, observedAtUtc: nowUtc(call) }, nowUtc(call)); if (isFail(m)) return bad(call, m.code, [m.detail.slice(0, 80)]);
       const e = await save(call, m.rec); if (e) return bad(call, 'RECOMMENDATION_NOT_STORED', [e]);
-      return ok(call, { recommendation: recSummary(m.rec), recurrence: rep, newFinding: { candidates: c.finding.candidates, coverageLimitations: c.finding.coverageLimitations } });
+      return ok(call, { recommendation: recSummary(m.rec), recurrence: rep, newFinding: { candidates: c.finding.candidates, coverageLimitations: c.finding.coverageLimitations }, snapshot: sc.f.snapshot });
     }),
     ft_opsJourneyCancel_v1: run(['changeId', 'recId'], async (p, ctx, w, call) => {
       const deps = depsOf(w, call); const r = await cancelTrash(deps, ctx, { changeId: str(p.changeId) }); if (r.ok !== true) return refusal(call, r as Refusal);
@@ -164,12 +159,13 @@ export const opsJourneyModule: EnterpriseResolverModule = {
     }),
     // No ids: status + the list of recommendations. With changeId and/or recId: the stored records.
     ft_opsJourneyGet_v1: async (request, call) => {
-      const w = call.deps.opsJourney; if (!w) return bad(call, 'ENTERPRISE_ADAPTER_NOT_WIRED');
+      const w = call.deps.opsJourney;
       const p = payloadOf(request); if (Object.keys(p).some((k) => k !== 'changeId' && k !== 'recId')) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
       if (p.changeId === undefined && p.recId === undefined) {
         const ls = await listRecommendations(call.deps.kv); const mine = ls.recommendations.filter((r) => r.proposal.kind === 'CLEAN_UP_CANDIDATE' && r.proposal.subject.section === 'custom_field');
-        return ok(call, { ...(await statusOf(w, call)), recommendations: mine.map(recSummary), summary: summarise(mine), invalidRecords: ls.invalid.length, truncated: ls.truncated });
+        return ok(call, { ...(w ? await statusOf(w, call) : { status: 'EXECUTION_NOT_AVAILABLE', executionAvailable: false, statement: 'This installation identifies unused custom fields from the stored inventory and lists recommendations. Moving a field to the trash is not available here.' }), executionAvailable: !!w, recommendations: mine.map(recSummary), summary: summarise(mine), invalidRecords: ls.invalid.length, truncated: ls.truncated });
       }
+      if (!w) return bad(call, 'ENTERPRISE_ADAPTER_NOT_WIRED');
       return run(['changeId', 'recId'], async (q, ctx, w2, c) => {
         const out: Json = {}; if (q.recId !== undefined) { const l = await loadRec(c, str(q.recId)); if ('err' in l) return l.err; out.recommendation = recSummary(l.rec); }
         if (q.changeId !== undefined) { const g = await getTrash(depsOf(w2, c), ctx, { changeId: str(q.changeId) }); if (g.ok !== true) return refusal(c, g as Refusal); out.view = g.view; }
@@ -181,12 +177,7 @@ export const opsJourneyModule: EnterpriseResolverModule = {
   },
   separation: {
     // Central rule for APPROVE: the approver must differ from the recorded proposer; unreadable = UNKNOWN (refused). The workflow and the control engine enforce the same rule again.
-    ft_opsJourneyApprove_v1: async ({ request, actor, deps }) => {
-      const id = payloadOf(request).changeId; const w = deps.opsJourney; if (!w || typeof id !== 'string' || !CHANGE_ID.test(id)) return 'UNKNOWN';
-      let proposer: Awaited<ReturnType<typeof w.proposerOf>>; try { proposer = await w.proposerOf(id); } catch (e) { void e; return 'UNKNOWN'; }
-      if (!proposer || proposer.kind !== 'PSEUDONYM' || actor.kind !== 'PSEUDONYM') return 'UNKNOWN';
-      return isSameActor(actor, proposer) ? 'SAME_ACTOR' : 'DIFFERENT_ACTOR';
-    },
+    ft_opsJourneyApprove_v1: (a) => changeSeparation(a),
   },
   classification: {
     ft_opsJourneyCollect_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },   // identification is a read of the customer's own configuration: free floor
@@ -202,6 +193,13 @@ export const opsJourneyModule: EnterpriseResolverModule = {
   },
 };
 const view0 = (v: PlanView): string => v.changeId;
+/** Separation of duties for any key that approves one governed change (`changeId` in the payload): proposer unreadable = UNKNOWN (refused). */
+export async function changeSeparation({ request, actor, deps }: { request: unknown; actor: { kind: string }; deps: EnterpriseCall['deps'] }): Promise<'SAME_ACTOR' | 'DIFFERENT_ACTOR' | 'UNKNOWN'> {
+  const id = payloadOf(request).changeId; const w = deps.opsJourney; if (!w || typeof id !== 'string' || !CHANGE_ID.test(id)) return 'UNKNOWN';
+  let proposer: Awaited<ReturnType<typeof w.proposerOf>>; try { proposer = await w.proposerOf(id); } catch (e) { void e; return 'UNKNOWN'; }
+  if (!proposer || proposer.kind !== 'PSEUDONYM' || actor.kind !== 'PSEUDONYM') return 'UNKNOWN';
+  return isSameActor(actor as never, proposer) ? 'SAME_ACTOR' : 'DIFFERENT_ACTOR';
+}
 /** Lapse class of every key (licence gating; pinned equal to KEY_LAPSE_CLASS by a test). */
 export const OPS_JOURNEY_LAPSE_CLASS: Readonly<Record<string, 'NEW_PAID_WORK' | 'CONTINUE_AUTHORISED_WORK' | 'FREE_FLOOR' | 'EVIDENCE_ACCESS'>> = Object.freeze({
   ft_opsJourneyCollect_v1: 'FREE_FLOOR', ft_opsJourneyGet_v1: 'EVIDENCE_ACCESS', ft_opsJourneyPropose_v1: 'NEW_PAID_WORK', ft_opsJourneyApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsJourneyExecute_v1: 'NEW_PAID_WORK',

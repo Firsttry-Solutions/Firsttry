@@ -39,6 +39,7 @@ export function wireOpsJourney(invoke: OpsJourneyInvoke, doc: Document = documen
     if (v.state === 'APPROVED' || v.state === 'PAUSED') h.appendChild(mk('p', 'Only the approving administrator can run it. Check what a dry run would do first; a real run needs the typed confirmation.'));
     const steps = v.rollback?.steps ?? []; if (steps.length > 0) h.appendChild(mk('p', `Reversal (manual, FirstTry does not run it): ${steps.map((s: any) => `restore ${String(s.fieldId)} in Jira (Settings > Issues > Custom fields > Trash)`).join('; ')}.`));
   };
+  const renderSnap = (sn: any) => { const h = hold('ft-oj-finding'); if (!h || !sn) return; h.insertBefore(mk('p', `Stored inventory ${String(sn.seq)} taken ${String(sn.createdAtUtc)}${sn.ageDays === null ? '' : ` (${String(sn.ageDays)} day(s) ago)`}: ${sn.complete ? 'complete' : `INCOMPLETE (${String(sn.incompleteReason)}); no candidate is offered`}${sn.stale ? '. It is stale: collect the inventory again.' : '.'}`, { 'data-ft-oj-snapshot': '1' }), h.firstChild); };
   const typedWord = (fid: string): string => `TRASH ${fid}`;
   const ids = () => ({ changeId: val('ft-oj-cid'), recId: val('ft-oj-rid') });
 
@@ -46,6 +47,9 @@ export function wireOpsJourney(invoke: OpsJourneyInvoke, doc: Document = documen
     body.textContent = '';
     if (!st) { body.appendChild(mk('p', 'Not available in this installation.')); return; }
     body.appendChild(mk('p', String(st.statement)));
+    const finding = mk('div', undefined, { id: 'ft-oj-finding' });
+    body.append(btn('1. Find unused fields (reads the stored inventory, changes nothing)', 'ft-oj-find', async () => { const r = await invoke('ft_opsJourneyCollect_v1', {}); if (!r?.ok || !r.data?.finding) { say(r?.code === 'NO_INVENTORY_SNAPSHOT' ? `No inventory has been collected yet. ${String(r.nextStep ?? '')}` : reason(r, 'The fields could not be read. Nothing was assumed.')); return; } renderFinding(r.data.finding); renderSnap(r.data.snapshot); say('Finding shown with what it does not cover. Nothing has been changed.'); }), finding);
+    if (!st.effects) { body.appendChild(mk('p', 'Moving a field to the trash is not available in this installation. Identification and the recommendation list are.', { id: 'ft-oj-no-exec' })); return; }
     body.appendChild(mk('p', `State: ${st.status === 'AVAILABLE' ? 'available' : st.status === 'SWITCHED_OFF' ? 'switched off for this installation' : 'not enabled in this deployment'}. One field per change, at most ${st.caps?.perDay} per day.`));
     const eff = mk('div', undefined, { 'data-ft-oj-effects': '1', style: 'border:1px solid var(--ft-danger);padding:6px 10px;margin:6px 0;' }); eff.appendChild(mk('strong', 'What moving a field to the trash does, and what is NOT known'));
     const ul = mk('ul'); for (const e of (st.effects ?? [])) { const li = mk('li'); li.appendChild(mk('strong', `${e.status === 'VERIFIED' ? 'Documented' : 'UNKNOWN'}: `)); li.appendChild(doc.createTextNode(String(e.text))); ul.appendChild(li); } eff.appendChild(ul); body.appendChild(eff);
@@ -53,8 +57,6 @@ export function wireOpsJourney(invoke: OpsJourneyInvoke, doc: Document = documen
     body.append(btn('Switch ON for this installation', 'ft-oj-on', async () => { const r = await invoke('ft_opsJourneyEnable_v1', {}); say(r?.ok ? 'Switched on. Every change still needs two administrators.' : reason(r, 'Could not switch on.')); await refresh(); }),
       btn('Switch OFF now (kill switch)', 'ft-oj-off', async () => { const r = await invoke('ft_opsJourneyDisable_v1', {}); say(r?.ok ? 'Switched off. Nothing more will be changed.' : reason(r, 'Could not switch off.')); await refresh(); }));
     if (st.status !== 'AVAILABLE') return;
-    const finding = mk('div', undefined, { id: 'ft-oj-finding' });
-    body.append(btn('1. Find unused fields (reads Jira, changes nothing)', 'ft-oj-find', async () => { const r = await invoke('ft_opsJourneyCollect_v1', {}); if (!r?.ok || !r.data?.finding) { say(reason(r, 'The fields could not be read. Nothing was assumed.')); return; } renderFinding(r.data.finding); say('Finding shown with what it does not cover. Nothing has been changed.'); }), finding);
     const fid = field('2. Field to propose (for example customfield_10001)', 'ft-oj-fid'); const ack = mk('input', undefined, { type: 'checkbox', id: 'ft-oj-ack' }); const ackL = mk('label', ' I have read the effects above, including every one marked UNKNOWN.', { for: 'ft-oj-ack' });
     const cid = field('Change id (a second administrator pastes it)', 'ft-oj-cid'); const rid = field('Recommendation id', 'ft-oj-rid'); const typed = field('Type the confirmation shown in the plan: TRASH <field id>', 'ft-oj-typed'); const host2 = mk('div', undefined, { id: 'ft-oj-change-host' }); const proof = mk('div', undefined, { id: 'ft-oj-proof' });
     body.append(fid.w, ack, ackL, btn('Propose (reads Jira, changes nothing)', 'ft-oj-propose', async () => {
@@ -81,7 +83,7 @@ export function wireOpsJourney(invoke: OpsJourneyInvoke, doc: Document = documen
     btn('6. Check for recurrence (reads Jira, changes nothing)', 'ft-oj-monitor', async () => { const r = await invoke('ft_opsJourneyMonitor_v1', { recId: val('ft-oj-rid') }); if (!r?.ok) { say(reason(r, 'Monitoring could not run.')); return; } say(String(r.data.recurrence.statement)); const p = hold('ft-oj-proof'); if (p) p.appendChild(mk('p', `Monitoring: ${String(r.data.recurrence.status)}. Counts as a clean-up now: ${r.data.recommendation.countsAsRemediation ? 'yes' : 'no'}.`, { 'data-ft-oj-monitor': String(r.data.recurrence.status) })); }),
     btn('Cancel this change', 'ft-oj-cancel', async () => { const r = await invoke('ft_opsJourneyCancel_v1', ids()); if (!r?.ok) { say(reason(r, 'Not cancelled.')); return; } renderView(r.data.view); say('Cancelled. A field already in the trash stays there; the reversal is listed.'); }), host2, proof);
   };
-  const refresh = async () => { const r = await invoke('ft_opsJourneyGet_v1', {}); st = r?.ok && r.data?.effects ? r.data : null; if (!st) say(r && r.code === 'ENTERPRISE_ADAPTER_NOT_WIRED' ? 'The unused-field clean-up is not available in this installation.' : reason(r, 'The status could not be read.')); build(); };
+  const refresh = async () => { const r = await invoke('ft_opsJourneyGet_v1', {}); st = r?.ok && r.data?.statement ? r.data : null; if (st && !st.effects) say('Moving a field to the trash is not available in this installation. You can still see what looks unused.'); else if (!st) say(r && r.code === 'ENTERPRISE_ADAPTER_NOT_WIRED' ? 'The unused-field clean-up is not available in this installation.' : reason(r, 'The status could not be read.')); build(); };
   let opened = false; root.addEventListener('toggle', () => { if ((root as HTMLDetailsElement).open && !opened) { opened = true; void refresh().catch(() => say('The status could not be read.')); } });
   return root;
 }

@@ -25,6 +25,8 @@ import { extendedDatasetsModule } from './modules/extendedDatasets';
 import { configSnapshotsModule } from './modules/configSnapshots';
 import { writeRestoreFieldModule } from './modules/writeRestoreField';
 import { opsJourneyModule } from './modules/opsJourney';
+import { opsBulkModule } from './modules/opsBulk';
+import { opsInboxModule } from './modules/opsInbox';
 import { remediationModule } from './modules/remediation';
 import { privacyModule } from './modules/privacy';
 import { verificationPolicyModule } from './modules/verificationPolicy';
@@ -40,6 +42,9 @@ const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
   'ft_assignRole_v1', 'ft_revokeRole_v1', 'ft_recordDecision_v1', 'ft_recordApproval_v1', 'ft_createException_v1', 'ft_renewException_v1', 'ft_revokeException_v1', 'ft_saveRemediation_v1', 'ft_submitVerification_v1', 'ft_remConfirmLink_v1', 'ft_setVerificationPolicy_v1', 'ft_remRejectLink_v1',
   'ft_campCreateTemplate_v1', 'ft_campCreateCampaign_v1', 'ft_campMaterialize_v1', 'ft_campTransition_v1', 'ft_campAssign_v1', 'ft_campRevise_v1',
   'ft_acceptPolicyUpgrade_v1', 'ft_auditorGrant_v1', 'ft_auditorRevoke_v1', 'ft_auditorScopeReduce_v1',
+  // R77 OPS-JOURNEY / OPS-JOURNEY 2: the governed clean-up journey, its bulk form and the recommendation inbox decide and write as an identified person (refused while identity persistence is off)
+  'ft_opsJourneyPropose_v1', 'ft_opsJourneyApprove_v1', 'ft_opsJourneyExecute_v1', 'ft_opsJourneyVerify_v1', 'ft_opsJourneyMonitor_v1', 'ft_opsJourneyCancel_v1', 'ft_opsJourneyEnable_v1', 'ft_opsJourneyDisable_v1',
+  'ft_opsBulkPropose_v1', 'ft_opsBulkApprove_v1', 'ft_opsBulkExecute_v1', 'ft_opsBulkVerify_v1', 'ft_opsInboxApprove_v1', 'ft_opsInboxReject_v1', 'ft_opsInboxCancel_v1',
 ]);
 /** Paid variants of free capabilities. The class becomes ADMIN_LICENSED (the registry refuses a PAID tier under the free class). */
 const FEATURE_OF_KEY: Readonly<Record<string, FeatureId>> = Object.freeze({
@@ -63,4 +68,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, opsJourneyModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, opsJourneyModule, opsBulkModule, opsInboxModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule].map(declareWiring));

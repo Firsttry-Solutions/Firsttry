@@ -41,6 +41,7 @@ import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type Gove
 import { DEFAULT_FEATURES, type FeatureSwitches, type FeatureSwitchName } from '../../domain/enterprise/collection/controlFlags';
 import { executeRetentionSweep } from './retentionSweep';
 import { detectDriftRecommendationsStep } from './opintelDriftStep';
+import { monitorRecurrenceStep } from './opintelMonitorStep';
 import { SYSTEM_AUDIT_POLICY } from '../../domain/enterprise/auditCoveragePolicy';
 import { failureCodeOf, foldStatus, readPumpStatus, writePumpStatus, type PumpStatusRecord } from './pumpStatus';
 
@@ -267,8 +268,10 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
       if (e !== null && typeof e === 'object' && (e.skip === 'LICENCE_NOT_ACTIVE' || e.skip === 'MONITORING_NOT_OPTED_IN')) return e;   // the gate said stop: nothing else of this feature runs
       // R77 OPINTEL: stored inventory snapshot pair -> typed recommendations (read-only on Jira; same feature switch, same system capability: it is exception evaluation of stored evidence). An error here is reported by the step wrapper, not swallowed.
       const d = await detectDriftRecommendationsStep({ kv: p.kv, clock: p.clock });
-      const parts = [typeof e === 'string' ? e : e === null ? null : `skip:${e.skip}`, typeof d === 'string' ? `drift:${d}` : d === null ? null : `drift-skip:${d.skip}`].filter((x): x is string => x !== null);
-      return parts.length === 0 ? null : typeof e === 'object' && e !== null && typeof d !== 'string' ? e : parts.join(' ');
+      // R77 OPS-JOURNEY 2: recurrence monitoring of verified clean-ups against the newest stored snapshot (idle: one recommendation listing, no write).
+      const mo = await monitorRecurrenceStep({ kv: p.kv, clock: p.clock });
+      const parts = [typeof e === 'string' ? e : e === null ? null : `skip:${e.skip}`, typeof d === 'string' ? `drift:${d}` : d === null ? null : `drift-skip:${d.skip}`, typeof mo === 'string' ? `monitor:${mo}` : mo === null ? null : `monitor-skip:${mo.skip}`].filter((x): x is string => x !== null);
+      return parts.length === 0 ? null : typeof e === 'object' && e !== null && typeof d !== 'string' && typeof mo !== 'string' ? e : parts.join(' ');
     } },
     { name: 'B.generateBriefings', run: () => generateBriefingsStep(gp()) },
     { name: 'C.advanceDueRecurrences', run: async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createCompositeEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; } },
