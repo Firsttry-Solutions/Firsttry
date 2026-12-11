@@ -106,6 +106,8 @@ describe('the legacy gadget path (dashboard, 3.0.0 evidence export, deletion pre
     const { a, f } = fresh(); await warmUp(); const { handler } = await import('../../src/gadget-resolver');
     const call = (action: string, extra: Record<string, unknown>, license: unknown) => a.rt.world.runUi(() => (handler as any)({ call: { functionKey: action === 'DELETE_PREVIEW' ? 'ft_deleteSnapshots_v1' : 'ft_getDashboardState_v1', payload: extra }, context: { ...CTX, ...(license === undefined ? {} : { license }) }, ...extra }), { limitMs: 25_000 });
     const norm = (v: unknown) => JSON.stringify(v).replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '<T>').replace(/"(expiresAt|expiresAtMs|token)":("[^"]*"|\d+)/g, '"$1":"<X>"');
+    // ROOT CAUSE of an intermittent CI failure: the legacy dashboard computes evidenceFreshness.ageSeconds from the REAL wall clock (gadget-resolver.ts, Date.now), not the injected virtual clock. Three dashboard calls straddling a second boundary (slow CI runner) differ in exactly that one field. Date.now is therefore pinned to one instant for the three licence states; every other byte is still compared, and the licence state is the only variable.
+    const pinned = Date.now(); const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(pinned);
     const s0 = storeBytes(a.rt.world); const outs: Record<string, string[]> = {};
     for (const [label, lic] of [['none', undefined], ['active', LICENSE.active], ['expired', LICENSE.expired]] as const) {
       for (const [n, action, extra] of [['dashboard', 'DASH', {}], ['export', 'EXPORT', { action: 'EXPORT_PHASE1_PACK', snapshotId: f.reference.latestSnapshotKey }]] as const) {
@@ -113,6 +115,7 @@ describe('the legacy gadget path (dashboard, 3.0.0 evidence export, deletion pre
         expect(r.value.ok, `${label} ${n}`).toBe(true);
       }
     }
+    nowSpy.mockRestore();
     for (const n of Object.keys(outs)) {  expect(new Set(outs[n]).size, `${n}: identical under every licence state`).toBe(1); }
     expect(diffBytes(s0, storeBytes(a.rt.world))).toEqual({ changed: [], added: [], removed: [] });
   });
