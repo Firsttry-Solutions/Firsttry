@@ -7,12 +7,13 @@
  * RULES:
  * - Deterministic per Jira site/installation (stable across page loads)
  * - Fails closed if required identity missing
- * - Returns both raw tenantKey and tenantKeyHash (privacy-safe for logs)
+ * - Returns both raw tenantKey and tenantKeyHash (an UNKEYED 12-hex SHA-256 prefix: a response/proof field only; LMR-01: logs use tenantRef() from shared/safeLog, a keyed pseudonym)
  * - NOT dependent on viewer/user account identity
  */
 
 import * as crypto from 'crypto';
 import { isValidTenantToken } from '../core/tenant_identity';
+import { errorFields } from '../shared/safeLog';
 
 export type TenantKeyInfo = {
   tenantKey: string;
@@ -82,7 +83,7 @@ export function resolveTenantKeyOrNull(context: any): TenantKeyInfo | null {
   try {
     return resolveTenantKey(context);
   } catch (err) {
-    console.error('[resolveTenantKey] Error:', err instanceof Error ? err.message : String(err));
+    console.error('[resolveTenantKey] Error:', errorFields(err).errorClass);
     return null;
   }
 }

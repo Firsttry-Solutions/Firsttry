@@ -26,6 +26,7 @@ const { route } = require('@forge/api') as typeof import('@forge/api');
 import type { AccessReport } from '../models';
 import { canonicalizeValue, sha256Hex } from '../canonicalize';
 import { failClosed } from '../../shared/failClosed';
+import { errorFields } from '../../shared/safeLog';
 
 interface PermissionSource {
   viaGroup: string;
@@ -144,7 +145,7 @@ export async function buildAccessReport(
 
     return report;
   } catch (error) {
-    console.error('[AccessEngine] Error building access report:', error);
+    console.error('[AccessEngine] Error building access report:', errorFields(error));
     throw error;
   }
 }

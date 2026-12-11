@@ -17,6 +17,7 @@ import { kvs } from "@forge/kvs";
 import { resolveTenantKey } from "../security/resolveTenantKey";
 import { FT_BUILD_SHA } from "../shared/backend_build_meta";
 import { FT_BUILD_TIME_UTC } from "../shared/build_meta";
+import { errorFields } from '../shared/safeLog';
 
 export interface CollectedSnapshot {
   snapshotId: string;
@@ -288,7 +289,7 @@ export async function collectSnapshotCore(
         uiReqId,
         stage,
         code: errorCode,
-        message: errorMessage,
+        message: errorFields(err).errorClass,
         tenantKeyHash,
         ts: nowUtc
       })

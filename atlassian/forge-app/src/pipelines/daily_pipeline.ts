@@ -26,6 +26,7 @@ import {
 import { select_backfill_dates } from '../backfill_selector';
 import { recompute_daily } from '../aggregation/daily';
 import { retention_cleanup } from '../retention/cleanup';
+import { errorFields } from '../shared/safeLog';
 
 let api: any;
 try {
@@ -76,7 +77,7 @@ export async function dailyPipelineHandler(event: any): Promise<{ statusCode: nu
           error instanceof Error
             ? error.message
             : String(error);
-        console.error(`[DailyPipeline] Error processing org ${org}:`, errorMsg);
+        console.error(`[DailyPipeline] Error processing org ${org}:`, errorFields(error).errorClass);
         
         // Record error (non-fatal)
         try {
@@ -102,7 +103,7 @@ export async function dailyPipelineHandler(event: any): Promise<{ statusCode: nu
     };
   } catch (error) {
     // Fatal error: pipeline cannot execute at all
-    console.error('[DailyPipeline] Fatal error:', error);
+    console.error('[DailyPipeline] Fatal error:', errorFields(error));
     const errorMsg = error instanceof Error ? error.message : String(error);
     return {
       statusCode: 500,
@@ -146,8 +147,8 @@ export async function process_org_daily(org: string, nowISO: string): Promise<vo
       console.info(`[DailyPipeline] Org ${org}: running daily agg for ${date}`);
       await recompute_daily(org, date);
     } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : String(error);
-      console.error(`[DailyPipeline] Org ${org}: daily agg failed for ${date}: ${errorMsg}`);
+      const errorClass = errorFields(error).errorClass;
+      console.error(`[DailyPipeline] Org ${org}: daily agg failed for ${date}: ${errorClass}`);
       // Continue to next date (best-effort)
     }
   }
@@ -157,8 +158,8 @@ export async function process_org_daily(org: string, nowISO: string): Promise<vo
     console.info(`[DailyPipeline] Org ${org}: running retention cleanup`);
     await retention_cleanup(org, nowISO);
   } catch (error) {
-    const errorMsg = error instanceof Error ? error.message : String(error);
-    console.error(`[DailyPipeline] Org ${org}: retention cleanup failed: ${errorMsg}`);
+    const errorClass = errorFields(error).errorClass;
+    console.error(`[DailyPipeline] Org ${org}: retention cleanup failed: ${errorClass}`);
     // Continue anyway (best-effort)
   }
 

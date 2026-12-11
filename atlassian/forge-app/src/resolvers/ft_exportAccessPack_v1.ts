@@ -24,6 +24,7 @@ import { makeDeterministicZip, ZipInputFile } from '../zip/deterministicZip'; //
 import { failClosed } from '../shared/failClosed';
 import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../build/buildIdentityBackend.gen';
 import { readLive } from '../infra/retention';
+import { errorFields } from '../shared/safeLog';
 
 // ============================================================================
 // v7.49: Phase1 stats validation — pure, exported for testing
@@ -143,7 +144,7 @@ export const handler = async (request: any): Promise<any> => {
     };
   } catch (error: any) {
     const errorMsg = error?.message || String(error);
-    console.error(JSON.stringify({ marker: '[FT_ACCESS_EXPORT_ERROR]', error: errorMsg }));
+    console.error(JSON.stringify({ marker: '[FT_ACCESS_EXPORT_ERROR]', error: errorFields(error).errorClass }));
     throw failClosed('FT_RESOLVER_EXPORT_ACCESSPACK_FAILED', `Access pack export failed: ${errorMsg}`, error);
   }
 };

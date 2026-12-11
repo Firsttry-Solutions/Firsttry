@@ -1,3 +1,4 @@
+import { errorFields } from './shared/safeLog';
 /**
  * PHASE 4 Unit Tests: Jira Data Ingestion + Evidence Storage + Coverage Matrix
  * 
@@ -472,7 +473,7 @@ function runAllPhase4Tests(): void {
       test();
       passed++;
     } catch (error) {
-      console.error(`✗ ${test.name} FAILED: ${error}`);
+      console.error(`✗ ${test.name} FAILED: ${errorFields(error).errorClass}`);
       failed++;
     }
   }
@@ -494,10 +495,10 @@ function runAllPhase4Tests(): void {
     process.exit(0);
   } catch (err) {
     console.error('\n❌ PHASE 4 STANDALONE: TEST FAILED');
-    console.error(err instanceof Error ? err.message : String(err));
+    console.error(errorFields(err).errorClass);
     process.exit(1);
   }
 })().catch((err) => {
-  console.error(err);
+  console.error(errorFields(err));
   process.exit(1);
 });

@@ -17,6 +17,7 @@
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { FT_RELEASE_VERSION } from "../release/release_version";
 import { seedFirstSnapshotIfMissingOrRepair } from "./seedSnapshot";
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Main handler: Wired to avi:forge:upgraded:app trigger
@@ -36,6 +37,7 @@ import { seedFirstSnapshotIfMissingOrRepair } from "./seedSnapshot";
  */
 export const handler = async (event: any) => {
   const startTs = new Date().toISOString();
+  const eventKeys = event && typeof event === 'object' ? Object.keys(event).length : 0;
   
   console.log(JSON.stringify({
     marker: "[FT_UPGRADED_TRIGGER_START]",
@@ -43,7 +45,8 @@ export const handler = async (event: any) => {
     ts: startTs,
     buildSha: BACKEND_BUILD_SHA,
     releaseVersion: FT_RELEASE_VERSION,
-    event: JSON.stringify(event || {})
+    // LMR-01: the raw upgrade event (installer account, site context) is never logged.
+    eventKeys
   }));
   
   try {
@@ -73,19 +76,18 @@ export const handler = async (event: any) => {
     
     return result;
   } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
     
     console.log(JSON.stringify({
       marker: "[FT_UPGRADED_TRIGGER_END]",
       action: "FAILED",
       ran: false,
       ts: new Date().toISOString(),
-      error: errorMsg,
+      error: errorFields(err).errorClass,
       buildSha: BACKEND_BUILD_SHA,
       releaseVersion: FT_RELEASE_VERSION
     }));
     
-    console.error("[FT_UPGRADED] Fatal error during upgrade handler:", errorMsg);
+    console.error("[FT_UPGRADED] Fatal error during upgrade handler:", errorFields(err).errorClass);
     throw err;
   }
 };

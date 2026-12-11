@@ -18,7 +18,6 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED', ft_manageSigningKey_v1: 'SIGNING_KEY_CHANGED', ft_evidenceRetention_v1: 'EVIDENCE_RETENTION_CHANGED',
   // R77 WS1 G11: sealing and attesting a review are mandatory-class governance writes
   ft_sealReview_v1: 'ATTESTATION_SEALED', ft_attestSeal_v1: 'ATTESTATION_DECIDED',
-  saveMonitoringConfig: 'MONITORING_CONFIG_CHANGED',   // legacy resolver (src/gadget-resolver.ts), same hook
 });
 
 /** BEST_EFFORT class: appended after the operation; a failure is counted and never changes the outcome. Same single hook as the MANDATORY keys. */

@@ -42,6 +42,8 @@ import { isRateLimited } from '../domain/enterprise/kvPort';
 import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS, LEGACY_OPTIONAL_PREFIXES, tenantPrefixes } from '../domain/enterprise/legacyStorageFamilies';
 import { guardStats, UNDECLARED_MARKER_KEY } from '../infra/storageWriteGuard';
 import { resolveTenantIdentity } from '../core/tenant_identity';
+import { safeLog, errorFields } from '../shared/safeLog';
+import { LEGACY_MONITORING_EXACT_KEYS } from '../domain/enterprise/legacyMonitoringInventory';
 
 /** R66: the enterprise key families (every registered governance family plus the ftjob entity) are deleted by ONE extra stage (infra/enterprise/deletionWiring.ts) after the legacy keys; the legacy protocol and responses are unchanged when no enterprise data exists. */
 const ENTERPRISE_BATCH_KEYS = 100;
@@ -57,7 +59,7 @@ const settleMs = (): number => { const v = Number(process.env.FT_DELETION_SETTLE
 export { DELETE_JOB_KEY };
 const TOKEN_MS = 10 * 60_000;
 /** R77: the exact keys of the legacy plain-KVS families (FT_BASELINE_V1, FT_ATTESTATION_LEDGER_V1, ft:ledger:v1) join the pointer keys: bound by value hash, deleted, and read back absent like every other single record. */
-export const POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', 'phase2.config.webhooks', ...LEGACY_EXACT_KEYS] as const;
+export const POINTER_KEYS = ['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', ...LEGACY_MONITORING_EXACT_KEYS, ...LEGACY_EXACT_KEYS] as const;
 /** `snapshot:meta:` (ensureFirstSnapshot's per-tenant first-snapshot metadata) is listed and deleted with the evidence: it is derived from customer data and must not survive delete-all. */
 export const LEGACY_META_PREFIX = 'snapshot:meta:';
 /** R77: plus the fixed-prefix legacy families (legacyStorageFamilies.ts). The tenant-first phase6 keys are listed under the per-installation prefixes (`tenantPrefixes`), carried in the token record and the job. */
@@ -255,7 +257,8 @@ export async function revokeDeletionConfirmation(): Promise<void> {
 
 /** Operational log: action, outcome code and counts only. Never a token, account identifier, key name or evidence. */
 function logCall(action: string, r: any, extra: Record<string, unknown> = {}): any {
-  console.log('[FT_DELETE_CALL]', JSON.stringify({ action, ok: !!r?.ok, status: r?.status, reasonCode: r?.reasonCode, deleted: r?.deleted, remaining: r?.remaining, ...extra }));
+  // LMR-01: central allowlisted log only; no token, binding, fingerprint or key reference (not even a prefix) is ever logged.
+  safeLog('info', 'FT_DELETE_CALL', { action, ok: !!r?.ok, status: r?.status, reasonCode: r?.reasonCode, deleted: r?.deleted, remaining: r?.remaining, ...extra });
   return r;
 }
 
@@ -361,7 +364,7 @@ async function runBatchCore(job: any): Promise<any> {
       // A tranche removes the oldest authorised runs only; installation-level enterprise records and the legacy single records are removed by the final, ordinary round.
       const lite = await directLite(job);
       try { await closeJobRecords(job); } catch (closeErr) {
-        console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total + edel, code: (closeErr as { code?: unknown })?.code ?? 'ERROR' }));
+        console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total + edel, code: errorFields(closeErr).errorCode }));
         return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total + edel, remaining: 0, reason: 'This part of the evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
       }
       const more = (job.enterprise as EnterpriseAuthorisation).moreRuns;
@@ -516,7 +519,7 @@ async function verifyStage(job: any, ctx: { deleted: number }): Promise<{ respon
     if ((e as { code?: unknown })?.code === 'FORGE_INVOCATION_KILLED') throw e;
     if (isRateLimited(e)) { let saveError: unknown = null; try { await save(); } catch (se) { saveError = se; } console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'VERIFY_RATE_LIMITED', saved: saveError === null })); return pendingResponse('VERIFYING', ctx.deleted, 'The storage request quota was reached during verification. Nothing was lost; select "Resume deletion" after a minute.', { retryAfterSeconds: 60 }); }
     v.attempts += 1; let saveFailure: unknown = null; try { await save(); } catch (se) { saveFailure = se; }
-    console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'VERIFICATION_ERROR', attempts: v.attempts, saved: saveFailure === null, code: (e as { code?: unknown })?.code ?? 'ERROR' }));
+    console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'VERIFICATION_ERROR', attempts: v.attempts, saved: saveFailure === null, code: errorFields(e).errorCode }));
     if (v.attempts >= MAX_VERIFY_ATTEMPTS) return { outcome: { after: { families: {} }, verification: { listingPasses: 0, settleMs: sm, directKeysChecked: 0, directKeysPresent: 0, manifestKeys: known.manifestKeys, manifestComplete: false, secretsChecked: 0, secretsPresent: 0, signingKeyDeleted: null }, signing: null, gaveUp: false, dirtyCount: 0 } };
     return { response: { ok: true, status: 'IN_PROGRESS', deletionState: 'VERIFICATION_FAILED', phase: 'VERIFYING' as DeletionPhase, reasonCode: 'VERIFICATION_FAILED', deleted: ctx.deleted, remaining: 1, reason: 'The verification could not complete (storage error). Nothing was lost; select "Resume deletion" to retry.' } };
   }
@@ -624,7 +627,7 @@ const handle = async (request: any): Promise<any> => {
       } })();
       const receiptBefore = (await enumeratePopulation(enterpriseRuntime())).families;
       await kvs.set(DELETE_TOKEN_KEY, { receiptBefore, tokenHash: bindHash(token, adminId), issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.keys, hashes: d.hashes, ptr: d.ptr, legacy: d.legacy, mode: d.mode, completeness: d.completeness, range: d.range, ...(d.enterprise ? { enterprise: d.enterprise.auth } : {}) }, { ttl: { unit: 'MINUTES', value: 10 } });
-      return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, mode: d.mode, completeness: d.completeness, moreCollections: d.moreCollections, ...(d.enterprise ? { enterprise: { runCount: d.enterprise.runCount, keyCount: d.enterprise.keyCount, moreRuns: d.enterprise.moreRuns, mode: d.enterprise.auth.mode } } : {}), confirmationToken: token, expiresInMinutes: 10, settleSeconds: Math.ceil(settleMs() / 1000), ...(signingInfo ? { receiptSigning: signingInfo } : {}) }, { snapshots: d.snapshotCount, tokenRef: bindHash(token, adminId).slice(0, 8), fingerprintRef: d.fingerprint.slice(0, 8) });
+      return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, mode: d.mode, completeness: d.completeness, moreCollections: d.moreCollections, ...(d.enterprise ? { enterprise: { runCount: d.enterprise.runCount, keyCount: d.enterprise.keyCount, moreRuns: d.enterprise.moreRuns, mode: d.enterprise.auth.mode } } : {}), confirmationToken: token, expiresInMinutes: 10, settleSeconds: Math.ceil(settleMs() / 1000), ...(signingInfo ? { receiptSigning: signingInfo } : {}) }, { snapshots: d.snapshotCount,  });
     }
 
     if (action === 'CONTINUE') {
@@ -649,7 +652,7 @@ const handle = async (request: any): Promise<any> => {
     const wantRef = typeof peek?.tokenHash === 'string' ? peek.tokenHash : '';
     const givenHash = bindHash(p.confirmationToken, adminId);
     if (!wantRef || peek?.spent || peek?.revoked || wantRef !== givenHash) {
-      return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request, or it has expired or was already used. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: wantRef.slice(0, 8) });
+      return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request, or it has expired or was already used. Start again.'), {});
     }
     // Authoritative consumption: replace the record with a tombstone and receive what it replaced, atomically. Validation uses THAT value, not
     // a read that might lag, so a replaced, revoked, expired or already used confirmation cannot pass.
@@ -659,15 +662,15 @@ const handle = async (request: any): Promise<any> => {
     const physicallyExpired = typeof swapped?.expireTime === 'string' && Date.parse(swapped.expireTime) <= nowMs;
     const rec = swapped && typeof swapped === 'object' && 'value' in swapped ? swapped.value : swapped;
     const okRec = rec && typeof rec.tokenHash === 'string' && !rec.spent && !rec.revoked && typeof rec.expiresAtMs === 'number' && rec.expiresAtMs > nowMs && !physicallyExpired;
-    if (!okRec) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation has expired, was replaced or was already used. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: String(rec?.tokenHash ?? '').slice(0, 8), ...diag });
+    if (!okRec) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation has expired, was replaced or was already used. Start again.'), { ...diag });
     const given = Buffer.from(givenHash, 'hex');
     const want = Buffer.from(String(rec.tokenHash), 'hex');
-    if (given.length !== want.length || !timingSafeEqual(given, want) ) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request. Start again.'), { tokenRef: givenHash.slice(0, 8), storedRef: String(rec.tokenHash).slice(0, 8), ...diag });
+    if (given.length !== want.length || !timingSafeEqual(given, want) ) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation does not match this request. Start again.'), { ...diag });
 
     const tenantPfx = tenantPrefixesOf(request);
     const d = await buildDataset(tenantPfx);
     if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be enumerated completely enough to confirm, so nothing was deleted.'));
-    if (d.fingerprint !== rec.fingerprint) return logCall(action, fail('CONFIRMATION_STALE', 'The stored evidence changed after the preview. Review it again before deleting.'), { fingerprintRef: d.fingerprint.slice(0, 8), storedFingerprintRef: String(rec.fingerprint).slice(0, 8), ...diag });
+    if (d.fingerprint !== rec.fingerprint) return logCall(action, fail('CONFIRMATION_STALE', 'The stored evidence changed after the preview. Review it again before deleting.'), { ...diag });
 
     if (!Array.isArray(rec.keys) || !rec.keys.every((k: unknown) => typeof k === 'string') || !Array.isArray(rec.hashes) || rec.hashes.length !== rec.keys.length) return logCall(action, fail('CONFIRMATION_INVALID', 'The confirmation is not valid. Start again.'));
     // The authorised key list is the one the administrator was shown, and it must equal what is stored now (the fingerprint covers both).

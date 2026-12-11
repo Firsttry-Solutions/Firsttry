@@ -189,8 +189,8 @@ describe('structured hosted-observation logging is privacy-safe and shows the pl
     vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => { lines.push(a.map((x) => String(x)).join(' ')); });
     seed(3); const p = await preview(); const r = await confirm(p.confirmationToken); expect(r.status).toBe('DELETED');
     const all = lines.join('\n');
-    const rec = JSON.parse(lines.find((l) => l.startsWith('[FT_DELETE_CALL]') && l.includes('"action":"CONFIRM"'))!.replace('[FT_DELETE_CALL] ', ''));
-    expect(rec).toMatchObject({ action: 'CONFIRM', ok: true, status: 'DELETED', swapShape: 'wrapped', expireMetaReturned: true, authorisedKeys: 6 });
+    const rec = JSON.parse(lines.find((l) => l.includes('"event":"FT_DELETE_CALL"') && l.includes('"action":"CONFIRM"'))!);
+    expect(rec).toMatchObject({ action: 'CONFIRM', ok: true, status: 'DELETED', swapShape: 'wrapped', expireMetaReturned: true });
     expect(all).not.toContain(p.confirmationToken); expect(all).not.toContain('admin-1'); expect(all).not.toContain(SNAPSHOT_KEY_PREFIX); expect(all).not.toContain('ft:unrelated');
   });
 });

@@ -47,7 +47,7 @@ const LEGACY_NOT_AUDITED: readonly string[] = Object.freeze([
   'getSnapshotDebug', 'getSnapshotVariant', 'ping', 'ensureFirstSnapshot',
   'probe', 'getDashboardSnapshotV1', 'ft_getDashboardState_v1', 'ft_setUiBuildSha_v1',
   'ft_contractProof_dashEnvelope_v1', 'ft_getInstallMarker_v1', 'ft_getSnapshotAnchor_v1', 'ft_getRuntimeProof_v1',
-  'ft_getTrustPanelProof_v1', 'ft_getEnterpriseGovernanceState_v1', 'ft_uiLogRelay_v1', 'getMonitoringConfig',
+  'ft_getTrustPanelProof_v1', 'ft_getEnterpriseGovernanceState_v1', 'ft_uiLogRelay_v1',
   'ft_getEnterpriseSellabilityPanels_v1', 'ft_smokeIdentity_v1',
 ]);
 const LEGACY_BASIS: Readonly<Record<string, string>> = Object.freeze({
@@ -55,7 +55,7 @@ const LEGACY_BASIS: Readonly<Record<string, string>> = Object.freeze({
 });
 
 const mk = (key: string, surface: AuditPolicyRow['surface'], cls: AuditPolicyClass, mechanism: AuditMechanism, kind: string | null, basis: string): AuditPolicyRow => Object.freeze({ key, surface, cls, mechanism, kind, basis });
-const LEGACY_KEYS: ReadonlySet<string> = new Set(['saveMonitoringConfig', 'refreshNow', 'exportTrustSnapshot']);
+const LEGACY_KEYS: ReadonlySet<string> = new Set(['refreshNow', 'exportTrustSnapshot']);
 const MAND_BASIS = 'Governance state, policy, role, delegation, privacy or privileged export: durable audit required';
 const BEST_BASIS = 'Operational, presentation or delegated-read activity: recorded when possible, never blocks';
 

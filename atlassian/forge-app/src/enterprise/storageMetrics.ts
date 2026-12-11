@@ -9,6 +9,7 @@
 
 import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
+import { errorFields } from '../shared/safeLog';
 
 export interface StorageMetrics {
   totalBlocks: number;
@@ -45,11 +46,11 @@ export async function getStorageMetrics(tenantKey: string): Promise<StorageMetri
           }
         }
       } catch (err) {
-        console.error(`[storageMetrics] Meta parse error: ${err}`);
+        console.error(`[storageMetrics] Meta parse error: ${errorFields(err).errorClass}`);
       }
     }
   } catch (err) {
-    console.error(`[storageMetrics] Meta read error: ${err}`);
+    console.error(`[storageMetrics] Meta read error: ${errorFields(err).errorClass}`);
   }
 
   // Estimate size from last 200 blocks
@@ -93,7 +94,7 @@ export async function getStorageMetrics(tenantKey: string): Promise<StorageMetri
       }
     }
   } catch (err) {
-    console.error(`[storageMetrics] Size estimation error: ${err}`);
+    console.error(`[storageMetrics] Size estimation error: ${errorFields(err).errorClass}`);
   }
 
   return {

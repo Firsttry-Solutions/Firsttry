@@ -18,6 +18,7 @@ import { FT_SNAPSHOT_LAST_KEY, FT_INSTALL_MARKER_KEY } from "../backbone/keys";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { FT_RELEASE_VERSION } from "../release/release_version";
 import { readLive } from '../infra/retention';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Generate deterministic snapshot ID using build metadata
@@ -212,7 +213,7 @@ export async function seedFirstSnapshotIfMissingOrRepair(): Promise<{
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : String(err);
 
-    console.error("[SEED_SNAPSHOT] Error during seed:", errorMsg);
+    console.error("[SEED_SNAPSHOT] Error during seed:", errorFields(err).errorClass);
 
     return {
       ran: false,

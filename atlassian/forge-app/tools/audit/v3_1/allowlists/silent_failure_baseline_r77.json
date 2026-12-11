@@ -185,7 +185,7 @@
   "src/gadget-resolver.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 7,
+    "catch_silent_failure": 6,
     "catch_empty": 2
    }
   },

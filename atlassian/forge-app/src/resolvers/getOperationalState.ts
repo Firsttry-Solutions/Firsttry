@@ -18,6 +18,7 @@ import { resolveTenantKey } from "../security/resolveTenantKey";
 import { UI_GIT_SHA } from "../gadget-ui/src/ui_build_meta";
 import { FT_BUILD_SHA } from "../shared/backend_build_meta";
 import { FT_BUILD_TIME_UTC } from "../shared/build_meta";
+import { errorFields } from '../shared/safeLog';
 
 export interface OperationalState {
   nowUtc: string;
@@ -248,7 +249,7 @@ export async function getOperationalState_resolver(
       const errMsg = err instanceof Error ? err.message : String(err);
       metadataReadError = `Storage read failed: ${errMsg}`;
       console.error(
-        `[getOperationalState] Failed to read snapshot metadata: ${errMsg}`
+        `[getOperationalState] Failed to read snapshot metadata: ${errorFields(err).errorClass}`
       );
     }
   }

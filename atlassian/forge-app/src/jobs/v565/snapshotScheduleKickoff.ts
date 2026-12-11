@@ -27,6 +27,7 @@ import {
 import { setJobStatus } from "./jobStatus";
 import { abortIfMasterFailed } from "./workerAbort";
 import { enqueueSnapshotMaster } from "./snapshotMasterEnqueueAdapter";
+import { errorFields } from '../../shared/safeLog';
 
 /** ISO-week string: YYYY-WNN */
 function isoWeekKey(d: Date): string {
@@ -166,7 +167,7 @@ export const run = async (event?: any): Promise<void> => {
 
   } catch (e: any) {
     const errMsg = capReason(String(e?.message || e));
-    console.error("FT_PROOF_SCHEDULE_FAILED_v1 weekKey=" + weekKey + " jobId=" + jobId + " error=" + errMsg);
+    console.error("FT_PROOF_SCHEDULE_FAILED_v1 weekKey=" + weekKey + " jobId=" + jobId + " error=" + errorFields(e).errorClass);
     try {
       await setJobStatus(jobId, "FAILED");
       await storage.set(SCHEDULE_STATUS_KEY, {

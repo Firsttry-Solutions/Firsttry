@@ -17,6 +17,7 @@
  * (3) two listing passes separated by a settle interval, and (4) a deletion-in-progress fence that stops writers. What no client can do is prove that a never-listed, never-known key does not exist:
  * that residual is stated in every receipt (`CONSISTENCY_STATEMENTS`).
  */
+import { LEGACY_MONITORING_EXACT_KEYS } from './legacyMonitoringInventory';
 import { KEY_FAMILIES, GOVERNANCE_ENTITY_PREFIXES, familyForKey, type KeyFamilyId } from './storageKeys';
 import { LEGACY_FAMILIES } from './legacyStorageFamilies';
 
@@ -88,7 +89,7 @@ export const STORAGE_REGISTRY: readonly RegistryItem[] = Object.freeze([
   { id: 'LEGACY:snapshots', store: 'KVS_PREFIX', pattern: 'ft:snapshot:governance:', disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'ENUMERATION_AND_DIRECT', note: 'legacy evidence snapshots' },
   { id: 'LEGACY:snapshot-meta', store: 'KVS_PREFIX', pattern: 'snapshot:meta:', disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'ENUMERATION_AND_DIRECT', note: 'per-tenant first-snapshot metadata (ensureFirstSnapshot)' },
   { id: 'LEGACY:chain', store: 'KVS_PREFIX', pattern: 'ft:chain:v2:e:', disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'ENUMERATION_AND_DIRECT', note: 'legacy hash-chain entries' },
-  ...['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', 'ft:chain:v2:head', 'phase2.config.webhooks'].map((k): RegistryItem => ({ id: `LEGACY:${k}`, store: 'KVS_KEY', pattern: k, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'legacy pointer' })),
+  ...['ft:snapshot:last:v1', 'ft:snapshot:latest:governance', 'ft:snapshot:index:v1', 'ft:snapshot:seed:v1', 'ft:chain:v2:head', ...LEGACY_MONITORING_EXACT_KEYS].map((k): RegistryItem => ({ id: `LEGACY:${k}`, store: 'KVS_KEY', pattern: k, disposition: 'DELETED_BY_COMPLETE_DELETION', verification: 'DIRECT_ONLY', note: 'legacy pointer' })),
   { id: 'OPS:delete-job', store: 'KVS_KEY', pattern: 'ft:delete:job:v1', disposition: 'OPERATIONAL_RELEASED_AT_CLOSE', verification: 'DIRECT_ONLY', note: 'the deletion-in-progress fence; removed when the job closes' },
   { id: 'OPS:delete-verify', store: 'KVS_KEY', pattern: 'ft:delete:verify:v1', disposition: 'OPERATIONAL_RELEASED_AT_CLOSE', verification: 'DIRECT_ONLY', note: 'verification phase, pass timestamps and counters of the job (no keys); removed when the job closes' },
   { id: 'OPS:delete-progress', store: 'KVS_KEY', pattern: 'ft:delete:progress:v1', disposition: 'OPERATIONAL_RELEASED_AT_CLOSE', verification: 'DIRECT_ONLY', note: 'cursor and verification phase of the job' },

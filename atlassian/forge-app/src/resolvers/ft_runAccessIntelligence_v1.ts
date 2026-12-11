@@ -36,6 +36,7 @@ import * as crypto from 'crypto';
 import { failClosed } from '../shared/failClosed';
 import { canonicalizeToJSON } from '../canonicalize';
 import { BACKEND_GIT_SHA_SHORT, BACKEND_APP_VERSION } from '../build/buildIdentityBackend.gen';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Validate that a value is a full 64-character lowercase hex SHA-256.
@@ -403,7 +404,7 @@ async function fetchAllUsersReadOnly(stats: { usersPages: number; jiraCalls: num
       startAt += data.length;
       if (stats.usersPages >= MAX_PAGES) throw failClosed('FT_ACCESS_USERS_PAGE_LIMIT', `User listing exceeded ${MAX_PAGES} pages; refusing to report a partial account list as complete`);
     } catch (error) {
-      console.error(`[FT_ACCESS_ERROR] User fetch failed at offset ${startAt}: ${error}`);
+      console.error(`[FT_ACCESS_ERROR] User fetch failed at offset ${startAt}: ${errorFields(error).errorClass}`);
       throw error;
     }
   }
@@ -473,7 +474,7 @@ async function fetchProjectListing(identity: 'app' | 'user', stats: { jiraCalls:
         throw failClosed('FT_ACCESS_PROJECTS_PAGE_LIMIT', `Project listing exceeded ${MAX_PAGES} pages; refusing to report a partial inventory as complete`);
       }
     } catch (error) {
-      console.error(`[FT_ACCESS_ERROR] Project listing (${identity}) failed at offset ${startAt}: ${error}`);
+      console.error(`[FT_ACCESS_ERROR] Project listing (${identity}) failed at offset ${startAt}: ${errorFields(error).errorClass}`);
       if (mode === 'report') return failed('REQUEST_ERROR');
       throw error;
     }

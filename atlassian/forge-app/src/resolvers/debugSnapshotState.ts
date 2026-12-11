@@ -17,6 +17,7 @@ import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { FT_RELEASE_VERSION } from "../release/release_version";
 import { isValidSnapshot } from "../lifecycle/seedSnapshot";
 import { readLive } from '../infra/retention';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Debug endpoint: Returns snapshot state for testing/verification
@@ -79,7 +80,7 @@ export async function debugSnapshotState_resolver(): Promise<{
     // AUDIT-ALLOW: Returns structured error response with valid=false
     const errorMsg = err instanceof Error ? err.message : String(err);
     
-    console.error("[FT_DEBUG_SNAPSHOT_STATE] Error:", errorMsg);
+    console.error("[FT_DEBUG_SNAPSHOT_STATE] Error:", errorFields(err).errorClass);
     
     return {
       hasLastKey: false,

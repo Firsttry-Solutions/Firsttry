@@ -35,10 +35,12 @@ beforeEach(() => { kv.clear(); perm = 'admin'; });
  * HARDEN R76g: the four DEPRECATED endpoints (getDashboardSnapshotV1, ft_getEnterpriseSellabilityPanels_v1, getMonitoringConfig, saveMonitoringConfig). (1) No shipped caller needs them (gadget bundle sources, manifest);
  * (2) while they remain registered for an older cached bundle they cannot bypass authorisation / tenant isolation / identity / persistence controls. Compatibility paths are NOT removed.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 const ROOT = join(__dirname, '../..');
-const DEPRECATED = ['getDashboardSnapshotV1', 'ft_getEnterpriseSellabilityPanels_v1', 'getMonitoringConfig', 'saveMonitoringConfig'];
+const DEPRECATED = ['getDashboardSnapshotV1', 'ft_getEnterpriseSellabilityPanels_v1'];
+/** LMR-01: REMOVED from the shipped runtime (no resolver, no source module, no UI page). */
+const REMOVED = ['getMonitoringConfig', 'saveMonitoringConfig'];
 const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? (['node_modules', 'dist', 'build'].includes(n) ? [] : walk(p)) : /\.(ts|tsx|js|mjs|html|yml)$/.test(n) ? [p] : []; });
 
 describe('no shipped caller requires a deprecated endpoint', () => {
@@ -47,23 +49,24 @@ describe('no shipped caller requires a deprecated endpoint', () => {
     expect(ui.filter((f) => readFileSync(f, 'utf8').includes(k))).toEqual([]);
     for (const m of ['manifest.yml', 'manifest.nonprod-licence.yml']) expect(readFileSync(join(ROOT, m), 'utf8')).not.toContain(k);
   });
-  it('the only non-resolver source reference is the unmounted admin page (src/ui/adminConfig.tsx), which no manifest module loads', () => {
+  it('LMR-01: the removed monitoring resolvers have no resolver definition, no module (phase2_config.ts, adminConfig.tsx), no gadget caller and no manifest reference', () => {
+    for (const f of ['src/resolvers/phase2_config.ts', 'src/ui/adminConfig.tsx']) expect(existsSync(join(ROOT, f)), f).toBe(false);
+    const src = readFileSync(join(ROOT, 'src/gadget-resolver.ts'), 'utf8');
+    for (const k of REMOVED) { expect(src, k).not.toMatch(new RegExp(`resolver\\.define\\(\\s*['"]${k}['"]`)); for (const m of ['manifest.yml', 'manifest.nonprod-licence.yml']) expect(readFileSync(join(ROOT, m), 'utf8')).not.toContain(k); }
+    expect(ui.filter((f) => REMOVED.some((k) => readFileSync(f, 'utf8').includes(k)))).toEqual([]);
+  });
+  it('the only non-resolver source reference to the remaining deprecated endpoints is in the registries', () => {
     const hits = walk(join(ROOT, 'src')).filter((f) => !/gadget-ui|\.test\.|__tests__/.test(f) && DEPRECATED.some((k) => readFileSync(f, 'utf8').includes(k))).map((f) => f.slice(ROOT.length + 1)).sort();
-    expect(hits.filter((h) => !/^src\/(gadget-resolver\.ts|resolvers\/|domain\/enterprise\/(assurance|capabilityTiers|auditCoveragePolicy|auditedKeys)|enterprise\/sellabilityPanels|shared\/|ui\/adminConfig|__tests__)/.test(h))).toEqual([]);
+    expect(hits.filter((h) => !/^src\/(gadget-resolver\.ts|resolvers\/|domain\/enterprise\/(assurance|capabilityTiers|auditCoveragePolicy|auditedKeys)|enterprise\/sellabilityPanels|shared\/|__tests__)/.test(h))).toEqual([]);
     expect(readFileSync(join(ROOT, 'manifest.yml'), 'utf8')).not.toMatch(/adminConfig/);
   });
 });
 
 describe('while registered they cannot bypass the controls', () => {
   const OPEN_MON = { allowedDomains: ['example.com'], webhooks: { slackWebhookUrl: 'https://hooks.slack.com/services/T0/B0/SECRETSECRET' } };
-  it('saveMonitoringConfig: a viewer or a failed permission check is refused (also with forged admin hints) and NOTHING is written; an administrator\'s invalid input is refused and nothing is written', async () => {
-    for (const mode of ['viewer', 'error'] as const) { perm = mode; for (const hints of [{}, { isAdmin: true, role: 'admin', accountId: 'adm-1', permissions: { ADMINISTER: { havePermission: true } }, ui_req_id: 'admin', correlation_id: 'admin' }]) { kv.clear(); const r: any = await call('saveMonitoringConfig', { ...OPEN_MON, ...hints }); expect(r.ok, mode).toBe(false); expect(JSON.stringify(r)).toMatch(/administrator permission is required/i); expect([...kv.keys()].filter((k) => /phase2|webhook/.test(k)), mode).toEqual([]); } }
-    perm = 'admin'; kv.clear(); for (const bad of [{ allowedDomains: ['https://evil.example/x'] }, { allowedDomains: [], webhooks: { slackWebhookUrl: 'https://evil.example/hook' } }, { allowedDomains: [], webhooks: { genericWebhookUrl: 'https://evil.example/hook' } }, { allowedDomains: 'x' }]) { const r: any = await call('saveMonitoringConfig', bad); expect(r.ok, JSON.stringify(bad)).toBe(false); expect([...kv.keys()].filter((k) => /phase2|webhook/.test(k))).toEqual([]); }
-  });
-  it('getMonitoringConfig: refused for a viewer / failed check and never returns a stored webhook (negative control: an administrator is not refused)', async () => {
-    kv.set('phase2.config.webhooks', JSON.stringify({ allowedDomains: ['example.com'], webhooks: OPEN_MON.webhooks }));
-    for (const mode of ['viewer', 'error'] as const) { perm = mode; const r: any = await call('getMonitoringConfig', { isAdmin: true }); expect(r.ok).toBe(false); expect(JSON.stringify(r)).not.toContain('SECRETSECRET'); }
-    perm = 'admin'; expect(JSON.stringify(await call('getMonitoringConfig', {}))).not.toMatch(/administrator permission is required/i);
+  it('LMR-01: a call to a removed monitoring resolver is not served (no handler), so nothing can be read or written through it', async () => {
+    for (const k of REMOVED) await expect(call(k, { allowedDomains: ['example.com'], webhooks: { slackWebhookUrl: 'https://hooks.slack.com/services/T0/B0/SECRETSECRET' } })).rejects.toThrow();
+    expect([...kv.keys()]).toEqual([]);
   });
   it('ft_getEnterpriseSellabilityPanels_v1: tenant comes ONLY from the invocation context (a client tenantKey is ignored; no context fails closed before any read); nothing is persisted; a client-supplied snapshot is never stored', async () => {
     const { handler } = await import('../../src/gadget-resolver'); const raw = (ctx: unknown, extra: object = {}) => (handler as any)({ call: { functionKey: 'ft_getEnterpriseSellabilityPanels_v1', payload: {} }, ...(ctx ? { context: ctx } : {}), ...extra });

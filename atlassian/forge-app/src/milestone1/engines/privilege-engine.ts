@@ -21,6 +21,7 @@ const { route } = require('@forge/api') as typeof import('@forge/api');
 import type { Snapshot, PrivilegeBoundary } from '../models';
 import { canonicalizeValue } from '../canonicalize';
 import { failClosed } from '../../shared/failClosed';
+import { errorFields } from '../../shared/safeLog';
 
 /**
  * Build privilege boundary from snapshot and runtime context
@@ -88,7 +89,7 @@ export async function buildPrivilegeBoundaryDeclaration(
 
     return boundary;
   } catch (error) {
-    console.error('[PrivilegeEngine] Error building privilege boundary:', error);
+    console.error('[PrivilegeEngine] Error building privilege boundary:', errorFields(error));
     throw error;
   }
 }

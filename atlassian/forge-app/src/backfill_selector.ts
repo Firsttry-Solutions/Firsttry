@@ -10,6 +10,7 @@
  */
 
 import { MAX_DAILY_BACKFILL_DAYS } from './config/constants';
+import { errorFields } from './shared/safeLog';
 
 /**
  * Parse ISO date string to Date object (UTC)
@@ -102,7 +103,7 @@ export function select_backfill_dates(
 
     return result;
   } catch (error) {
-    console.error('[BackfillSelector] Unexpected error:', error);
+    console.error('[BackfillSelector] Unexpected error:', errorFields(error));
     return [];
   }
 }

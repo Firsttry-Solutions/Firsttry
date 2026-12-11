@@ -1,3 +1,4 @@
+import { errorFields } from './shared/safeLog';
 /**
  * Storage Index Ledger (PHASE 2 - CRITICAL)
  * 
@@ -67,7 +68,7 @@ export async function index_raw_shard(org: string, dateStr: string, shardKey: st
 
     await storage.set(indexKey, updated);
   } catch (error) {
-    console.error('[Index] Error indexing raw shard:', error);
+    console.error('[Index] Error indexing raw shard:', errorFields(error));
     // Do not throw; index is optional for Phase 2
   }
 }
@@ -80,7 +81,7 @@ export async function get_raw_shards_for_day(org: string, dateStr: string): Prom
     const indexKey = `index/raw/${org}/${dateStr}`;
     return (await storage.get(indexKey) as string[] | undefined) || [];
   } catch (error) {
-    console.error('[Index] Error getting raw shards:', error);
+    console.error('[Index] Error getting raw shards:', errorFields(error));
     return [];
   }
 }
@@ -105,7 +106,7 @@ export async function index_daily_aggregate(org: string, dateStr: string, aggKey
 
     await storage.set(indexKey, updated);
   } catch (error) {
-    console.error('[Index] Error indexing daily aggregate:', error);
+    console.error('[Index] Error indexing daily aggregate:', errorFields(error));
     // Do not throw
   }
 }
@@ -118,7 +119,7 @@ export async function get_daily_aggregates_for_day(org: string, dateStr: string)
     const indexKey = `index/agg/daily/${org}/${dateStr}`;
     return (await storage.get(indexKey) as string[] | undefined) || [];
   } catch (error) {
-    console.error('[Index] Error getting daily aggregates:', error);
+    console.error('[Index] Error getting daily aggregates:', errorFields(error));
     return [];
   }
 }
@@ -141,7 +142,7 @@ export async function index_weekly_aggregate(org: string, weekKey: string, aggKe
 
     await storage.set(indexKey, updated);
   } catch (error) {
-    console.error('[Index] Error indexing weekly aggregate:', error);
+    console.error('[Index] Error indexing weekly aggregate:', errorFields(error));
   }
 }
 
@@ -153,7 +154,7 @@ export async function get_weekly_aggregates_for_week(org: string, weekKey: strin
     const indexKey = `index/agg/weekly/${org}/${weekKey}`;
     return (await storage.get(indexKey) as string[] | undefined) || [];
   } catch (error) {
-    console.error('[Index] Error getting weekly aggregates:', error);
+    console.error('[Index] Error getting weekly aggregates:', errorFields(error));
     return [];
   }
 }
@@ -166,7 +167,7 @@ export async function get_index_metadata(org: string): Promise<Record<string, un
     const indexKey = `index/meta/${org}`;
     return (await storage.get(indexKey) as Record<string, unknown> | undefined) || {};
   } catch (error) {
-    console.error('[Index] Error getting index metadata:', error);
+    console.error('[Index] Error getting index metadata:', errorFields(error));
     return {};
   }
 }
@@ -182,6 +183,6 @@ export async function update_index_metadata(
     const indexKey = `index/meta/${org}`;
     await storage.set(indexKey, meta);
   } catch (error) {
-    console.error('[Index] Error updating index metadata:', error);
+    console.error('[Index] Error updating index metadata:', errorFields(error));
   }
 }

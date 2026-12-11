@@ -10,6 +10,7 @@
 import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
 import { classifyLedgerEvidence, type LedgerEvidenceClass } from "../backbone/ledger";
+import { errorFields } from '../shared/safeLog';
 
 export type VerifyWindowStatus = "OK_VERIFIED" | "DEGRADED_STORAGE_READ" | "FAIL_MISMATCH" | null;
 
@@ -94,7 +95,7 @@ export async function getVerifyAudit(tenantKey: string): Promise<VerifyAuditStat
         lastWindowEvidence: sanitizeEvidence(state.lastWindowEvidence),
       };
     } catch (err) {
-      console.error(`[verifyAudit] Parse error: ${err}`);
+      console.error(`[verifyAudit] Parse error: ${errorFields(err).errorClass}`);
       return {
         lastFullVerifyAtUtc: null,
         lastWindowVerifyAtUtc: null,
@@ -102,7 +103,7 @@ export async function getVerifyAudit(tenantKey: string): Promise<VerifyAuditStat
       };
     }
   } catch (err) {
-    console.error(`[verifyAudit] Read error: ${err}`);
+    console.error(`[verifyAudit] Read error: ${errorFields(err).errorClass}`);
     return {
       lastFullVerifyAtUtc: null,
       lastWindowVerifyAtUtc: null,
@@ -143,7 +144,7 @@ export async function recordWindowVerify(
     await kvs.set(key, JSON.stringify(updated));
   } catch (err) {
     // R77 SILENT: the caller must learn that the verification result was NOT recorded (the stored status would otherwise stay at an older, possibly OK_VERIFIED, value).
-    console.error(`[verifyAudit] Record error: ${err}`);
+    console.error(`[verifyAudit] Record error: ${errorFields(err).errorClass}`);
     throw err;
   }
 }
@@ -172,7 +173,7 @@ export async function recordFullVerify(tenantKey: string, observedAtUtc: string)
 
     await kvs.set(key, JSON.stringify(updated));
   } catch (err) {
-    console.error(`[verifyAudit] Record full verify error: ${err}`);
+    console.error(`[verifyAudit] Record full verify error: ${errorFields(err).errorClass}`);
     throw err;   // R77 SILENT: the caller must learn the result was not recorded
   }
 }
