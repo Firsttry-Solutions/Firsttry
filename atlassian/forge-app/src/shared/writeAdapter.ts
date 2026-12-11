@@ -38,6 +38,11 @@ export const platformWrites = {
     atlassianRecords: `Jira records the change in its own audit log under the approving administrator's account. The exact audit event name and its retention are UNVERIFIED until a hosted run.`,
   }),
 
+  /** Removal-only composition (R77 OPS-ACCESS): scopes of the NON-SHIPPED removal variant manifest; UNVERIFIED until a staging run. */
+  accessRemoval: {
+    scopes: { write: ['delete:permission:jira', 'write:project-role:jira'], read: ['UNVERIFIED_SET: union of the component read scopes'], rejectedClassic: [] as string[], note: 'Only in variants/write-access-removal/manifest.write-access-removal.variant.yml (non-shipped, UNVERIFIED until a staging run); the shipped manifest declares none of them.' },
+  },
+
   permissionScheme: {
     scopes: { write: ['write:permission:jira', 'delete:permission:jira'], read: ['UNVERIFIED_SET: 6-10 granular read scopes, see design doc section 1'], rejectedClassic: ['manage:jira-configuration'], note: 'Not in manifest.yml; no variant manifest exists; granular scopes are Beta and unproven without the classic scope (design doc section 0).' },
     /** Inverse of a removed grant (`add` true: the grant is added again) or of an added grant (removed again). */

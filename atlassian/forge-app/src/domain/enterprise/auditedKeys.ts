@@ -19,6 +19,12 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   // R77 OPS-JOURNEY 2: bulk clean-up (each chunk is its own governed plan with its own audit chain) and the recommendation inbox decisions
   ft_opsBulkPropose_v1: 'OPS_BULK_PLAN_REQUESTED', ft_opsBulkApprove_v1: 'OPS_BULK_APPROVAL_REQUESTED', ft_opsBulkExecute_v1: 'OPS_BULK_EXECUTION_REQUESTED', ft_opsBulkVerify_v1: 'OPS_BULK_VERIFICATION_REQUESTED',
   ft_opsInboxApprove_v1: 'OPS_INBOX_APPROVED', ft_opsInboxReject_v1: 'OPS_INBOX_REJECTED', ft_opsInboxCancel_v1: 'OPS_INBOX_CANCEL_REQUESTED',
+  ft_opsRestorePropose_v1: 'OPS_RESTORE_PLAN_REQUESTED', ft_opsRestoreApprove_v1: 'OPS_RESTORE_APPROVAL_REQUESTED', ft_opsRestoreExecute_v1: 'OPS_RESTORE_EXECUTION_REQUESTED', ft_opsRestoreVerify_v1: 'OPS_RESTORE_VERIFICATION_REQUESTED', ft_opsRestoreMonitor_v1: 'OPS_RESTORE_MONITORING_REQUESTED',
+  ft_opsRestoreCancel_v1: 'OPS_RESTORE_CANCEL_REQUESTED', ft_opsRestoreEnable_v1: 'OPS_RESTORE_SWITCH_ON', ft_opsRestoreDisable_v1: 'OPS_RESTORE_SWITCH_OFF',
+  ft_opsAccessPropose_v1: 'OPS_ACCESS_PLAN_REQUESTED', ft_opsAccessApprove_v1: 'OPS_ACCESS_APPROVAL_REQUESTED', ft_opsAccessExecute_v1: 'OPS_ACCESS_EXECUTION_REQUESTED', ft_opsAccessVerify_v1: 'OPS_ACCESS_VERIFICATION_REQUESTED', ft_opsAccessMonitor_v1: 'OPS_ACCESS_MONITORING_REQUESTED',
+  ft_opsAccessCancel_v1: 'OPS_ACCESS_CANCEL_REQUESTED', ft_opsAccessEnable_v1: 'OPS_ACCESS_SWITCH_ON', ft_opsAccessDisable_v1: 'OPS_ACCESS_SWITCH_OFF',
+  ft_opsRecertPropose_v1: 'OPS_RECERT_PLAN_REQUESTED', ft_opsRecertApprove_v1: 'OPS_RECERT_APPROVAL_REQUESTED', ft_opsRecertExecute_v1: 'OPS_RECERT_EXECUTION_REQUESTED', ft_opsRecertVerify_v1: 'OPS_RECERT_VERIFICATION_REQUESTED', ft_opsRecertMonitor_v1: 'OPS_RECERT_MONITORING_REQUESTED',
+  ft_opsRecertCancel_v1: 'OPS_RECERT_CANCEL_REQUESTED', ft_opsRecertEnable_v1: 'OPS_RECERT_SWITCH_ON', ft_opsRecertDisable_v1: 'OPS_RECERT_SWITCH_OFF',
   // R76 AUDIT3: the remaining privileged mutations and exports of the coverage policy (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md)
   ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',
   ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED', ft_manageSigningKey_v1: 'SIGNING_KEY_CHANGED', ft_evidenceRetention_v1: 'EVIDENCE_RETENTION_CHANGED',
