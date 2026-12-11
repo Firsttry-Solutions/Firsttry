@@ -17,7 +17,7 @@ import { createEntityKeyHistoryStore } from './keyHistoryStore';
 import { EntityStore } from './entityStore';
 import { randomBytes } from 'crypto';
 import { lazy, type ForgePorts } from './deps';
-import { forgeRequestAtlassian } from './licenceForge';
+import { forgeRequestAtlassian, forgeAppContextView } from './licenceForge';
 import { listLiveChainEntries } from '../../governance/hashChain';
 // @ts-ignore route() is exported from @forge/api but TS definitions may lag (same pattern as security/requireJiraAdmin.ts)
 const { route } = require('@forge/api') as typeof import('@forge/api');
@@ -42,6 +42,7 @@ export function forgePorts(): ForgePorts {
     random: { bytes: (length: number) => Uint8Array.from(randomBytes(length)) },
     timers: { start: (ms: number, onTimeout: () => void) => { const h = setTimeout(onTimeout, ms); return () => clearTimeout(h); } },
     licenceRequest: forgeRequestAtlassian,   // R76f: reached only in a licensing-enabled build with no context licence (licenceEvidence.ts)
+    licenceAppContext: forgeAppContextView,   // R77: getAppContext() licence source, precedence (2)
     env: process.env,
   };
 }
