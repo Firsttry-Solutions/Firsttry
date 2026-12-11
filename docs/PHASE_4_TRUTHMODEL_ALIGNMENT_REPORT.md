@@ -6,9 +6,12 @@
 
 ---
 
+> **Historical engineering record (2026-01-16).** This report describes the development line that carried version 2.14.0, which declared scheduled triggers. The deployed release 3.0.0 declares no scheduled triggers; evidence is collected only when a Jira administrator selects Refresh now. Statements below about scheduled triggers do not describe the deployed release.
+
+
 ## EXECUTIVE SUMMARY
 
-This phase implements a **deterministic, single-source-of-truth state machine** for the FirstTry Governance Dashboard, aligns copy with actual operational behavior (Option 2: scheduled triggers + snapshots), and makes the proof-loop marker verification **reliable and non-flaky**.
+This phase implements a **deterministic, single-source-of-truth state machine** for FirstTry - Audit Evidence Snapshot for Jira, aligns copy with actual operational behavior (Option 2: scheduled triggers + snapshots), and makes the proof-loop marker verification **reliable and non-flaky**.
 
 ### Key Achievements
 
@@ -356,12 +359,12 @@ cd atlassian/forge-app && npm run build && forge lint
 
 ### Phase 6 — Build, Lint, Type-Check (in progress)
 - ✅ Type-check passes (no new errors)
-- ⏳ Build & forge lint (to run after commit)
+- (pending) Build & forge lint (to run after commit)
 
 ### Phase 7 — Git Discipline
 - ✅ All changes to source files only (no /tmp artifacts)
 - ✅ This report created
-- ⏳ Commit to be made
+- (pending) Commit to be made
 
 ---
 
@@ -374,7 +377,7 @@ cd atlassian/forge-app && npm run build && forge lint
 | No contradictory combinations | ✅ | Invariant enforcement in compute function |
 | Keep "No Jira writes" guarantee | ✅ | Reviewed all resolvers; read-only only |
 | Copy matches actual functionality | ✅ | scopeBoundaries.ts Option 2 reality |
-| Every widget uses GovernanceViewModel | ⏳ | UI refactor pending (next phase) |
+| Every widget uses GovernanceViewModel | pending | UI refactor pending (next phase) |
 | Deterministic proof markers | ✅ | FT_PROOF_MARKER in logs |
 | Proof-loop reliable & non-flaky | ✅ | Extended window, anchored grep, fallback patterns |
 

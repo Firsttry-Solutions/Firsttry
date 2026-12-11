@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if rg -n "window\.invoke" src/gadget-ui/src >/dev/null; then
   echo "FAIL: window.invoke still present in UI source"
   rg -n "window\.invoke" src/gadget-ui/src || true

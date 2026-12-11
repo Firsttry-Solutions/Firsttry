@@ -12,7 +12,7 @@
  */
 
 import * as crypto from "crypto";
-import { ReviewError, ReviewErrorCode } from "./types";
+import { ReviewError } from "./types";
 import { failClosed } from "../shared/failClosed";
 
 // ============================================================================
@@ -21,9 +21,8 @@ import { failClosed } from "../shared/failClosed";
 
 export class MigrationError extends ReviewError {
   constructor(message: string, public reason: string) {
-    super(message);
+    super("MIGRATION_FAILED", message);
     this.name = "MigrationError";
-    this.code = "MIGRATION_FAILED" as ReviewErrorCode;
   }
 }
 

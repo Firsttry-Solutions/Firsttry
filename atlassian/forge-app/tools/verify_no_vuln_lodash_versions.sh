@@ -3,22 +3,25 @@ set -euo pipefail
 
 # Hybrid lodash gate: lockfile authoritative + npm ls sanity
 # 
-# Purpose: Ensure all lodash in dependency tree is ONLY 4.17.23 (no CVE versions 4.17.21/22)
+# Purpose: Ensure no lodash in the dependency tree is below the patched baseline (MIN_SAFE_LODASH).
+# History: this gate originally pinned exactly 4.17.23. That version is now in the vulnerable range of
+# GHSA-f23m-r3pf-42rh and GHSA-r5fr-rjxr-66jc (lodash 4.0.0 - 4.17.23), so the policy is now "at least 4.18.1".
 #
 # Design (fail-closed, deterministic, offline):
 # 1. PRIMARY: Parse package-lock.json (authoritative, works from repo state)
 #    - Recursively extract ALL lodash versions anywhere in lockfile
-#    - FAIL if missing, empty, or any version != 4.17.23
+#    - FAIL if missing, empty, or any version < MIN_SAFE_LODASH
 # 2. SECONDARY: If node_modules exists, sanity check npm ls (runtime reality)
 #    - Parse npm ls --all --json output
-#    - Verify installed versions also 4.17.23 only
-#    - FAIL if npm ls fails or non-4.17.23 found
+#    - Verify installed versions also >= MIN_SAFE_LODASH
+#    - FAIL if npm ls fails or a version below MIN_SAFE_LODASH is found
 #    - SKIP if node_modules absent (lockfile already authoritative)
 #
 # No network calls, no npm audit, deterministic markers for audit trail.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCKFILE="${FT_LOCKFILE_PATH:-$ROOT/package-lock.json}"
+MIN_SAFE_LODASH="4.18.1"
 
 # ============================================================================
 # PART A: LOCKFILE SCAN (authoritative)
@@ -84,14 +87,16 @@ if [[ "$LOCKFILE_COUNT" -eq 0 ]]; then
 fi
 
 # Verify all lockfile versions are exactly 4.17.23
-echo "$LOCKFILE_VERSIONS" | node -e "
+echo "$LOCKFILE_VERSIONS" | MIN="$MIN_SAFE_LODASH" node -e "
 const arr = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
-const bad = arr.filter(v => v !== '4.17.23');
+const p = v => v.split('-')[0].split('.').map(Number);
+const lt = (a, b) => { const x = p(a), y = p(b); for (let i = 0; i < 3; i++) { if ((x[i]||0) !== (y[i]||0)) return (x[i]||0) < (y[i]||0); } return false; };
+const bad = arr.filter(v => lt(v, process.env.MIN));
 if (bad.length > 0) {
-  console.log('[LODASH_GATE] FAIL: lockfile contains non-4.17.23 lodash: ' + bad.join(', '));
+  console.log('[LODASH_GATE] FAIL: lockfile contains lodash below ' + process.env.MIN + ': ' + bad.join(', '));
   process.exit(1);
 }
-console.log('[LODASH_GATE] PASS: lockfile scan verified, all versions are 4.17.23');
+console.log('[LODASH_GATE] PASS: lockfile scan verified, all versions are >= ' + process.env.MIN);
 " || exit 1
 
 # ============================================================================
@@ -147,7 +152,7 @@ if echo "$INSTALLED_VERSIONS" | grep -q '"error"'; then
 fi
 
 # Verify installed versions
-echo "$INSTALLED_VERSIONS" | node -e "
+echo "$INSTALLED_VERSIONS" | MIN="$MIN_SAFE_LODASH" node -e "
 const arr = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
 
 if (arr.length === 0) {
@@ -155,14 +160,16 @@ if (arr.length === 0) {
   process.exit(1);
 }
 
-const bad = arr.filter(v => v !== '4.17.23');
+const p = v => v.split('-')[0].split('.').map(Number);
+const lt = (a, b) => { const x = p(a), y = p(b); for (let i = 0; i < 3; i++) { if ((x[i]||0) !== (y[i]||0)) return (x[i]||0) < (y[i]||0); } return false; };
+const bad = arr.filter(v => lt(v, process.env.MIN));
 if (bad.length > 0) {
-  console.log('[LODASH_GATE] FAIL: npm ls found non-4.17.23 lodash: ' + bad.join(', '));
+  console.log('[LODASH_GATE] FAIL: npm ls found lodash below ' + process.env.MIN + ': ' + bad.join(', '));
   process.exit(1);
 }
 
-console.log('[LODASH_GATE] PASS: installed tree sanity verified, all versions are 4.17.23');
+console.log('[LODASH_GATE] PASS: installed tree sanity verified, all versions are >= ' + process.env.MIN);
 " || exit 1
 
-echo "[LODASH_GATE] PASS: hybrid gate complete (lockfile + installed tree both verified to be 4.17.23 only)"
+echo "[LODASH_GATE] PASS: hybrid gate complete (lockfile + installed tree both verified to be >= $MIN_SAFE_LODASH)"
 exit 0

@@ -60,23 +60,16 @@ for (const file of backboneFiles) {
   }
 }
 
-// Verify manifest has backbone functions wired
+// Manifest wiring is verified against the CURRENT product contract by tools/verify_backbone_contract.mjs
+// (handler resolution, no webtrigger, scheduler WIRED or NOT_WIRED with NOT_CONFIGURED supported).
+// ftBackboneScheduled/ftRunNow were removed from the manifest in 06737ccb (ccfb31790 on main); this script only reports
+// whether they are present and no longer fails on their absence.
 const manifestPath = join(__dirname, "../manifest.yml");
 const manifestContent = fs.readFileSync(manifestPath, "utf-8");
-
-if (!manifestContent.includes("ftBackboneScheduled")) {
-  console.error("FAIL: Manifest missing ftBackboneScheduled function");
-  hasError = true;
-} else {
-  console.log("✓ Manifest has ftBackboneScheduled");
-}
-
-if (!manifestContent.includes("ftRunNow")) {
-  console.error("FAIL: Manifest missing ftRunNow function");
-  hasError = true;
-} else {
-  console.log("✓ Manifest has ftRunNow");
-}
+const wiredScheduled = manifestContent.includes("ftBackboneScheduled");
+const wiredRunNow = manifestContent.includes("ftRunNow");
+console.log(`manifest ftBackboneScheduled present: ${wiredScheduled} (informational)`);
+console.log(`manifest ftRunNow present: ${wiredRunNow} (informational)`);
 
 // Print proof JSON
 const proof = {
@@ -96,10 +89,10 @@ const proof = {
     "forge-entry": "present",
   },
   manifest_wired: {
-    ftBackboneScheduled: manifestContent.includes("ftBackboneScheduled"),
-    ftRunNow: manifestContent.includes("ftRunNow"),
+    ftBackboneScheduled: wiredScheduled,
+    ftRunNow: wiredRunNow,
   },
-  forbidden_strings_clean: !hasError,
+  contract_checks_clean: !hasError,
 };
 
 console.log("\n" + JSON.stringify(proof, null, 2));

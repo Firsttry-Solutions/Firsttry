@@ -14,11 +14,11 @@ URLs detected in `src/**`:
 
 
 
-**Note:** These are literal strings in source code and are not evidence of outbound calls. The app has no egress; see the Security page.
+**Note:** These are literal strings in source code and are not evidence of outbound calls. The primary egress control is the Forge manifest, which declares no external access; see the Security page.
 
 ## Non-Runtime External URLs
 
-**Count:** 372
+**Count:** 390
 
 URLs in documentation, tests, or build scripts (not runtime-loaded).
 

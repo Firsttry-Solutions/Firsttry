@@ -66,6 +66,9 @@ for i in {1..5}; do
   for artifact in results.json FINAL_REPORT.md 99_FINAL_DECISION.txt SCORING_SUMMARY.json; do
     if [[ ! -f "${LATEST_EVIDENCE}/${artifact}" ]]; then
       echo "[FAIL] Run ${i}: Missing canonical artifact: ${artifact}"
+      echo "---- tail of ${STABILITY_DIR}/run_${i}.log (why the audit produced no ${artifact}) ----"
+      tail -n 40 "${STABILITY_DIR}/run_${i}.log" 2>/dev/null || true
+      echo "---- end of run log ----"
       echo "FAIL: Run ${i} missing ${artifact}" > "${STABILITY_DIR}/FAILURE.txt"
       exit 1
     fi

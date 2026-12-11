@@ -43,3 +43,6 @@ Baselines are retained indefinitely as part of the repository history. Historica
 **Owner**: FirstTry Solutions  
 **Last Updated**: 2026-12-05  
 **Review Cycle**: Annual (changes trigger interim updates via change management policy)
+
+## Advisory baseline refresh: css-what 8.1.0 (2026-12-10)
+`package-lock.json.sha256` refreshed after the `css-what` override (8.1.0) for GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff. Verified: the lockfile diff against 625f64d6 contains only the `node_modules/css-what` entry (6.2.2 to 8.1.0) and its integrity equals `npm view css-what@8.1.0 dist.integrity`. `manifest.yml.sha256` unchanged.

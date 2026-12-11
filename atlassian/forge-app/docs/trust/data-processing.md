@@ -31,5 +31,5 @@ Producing access-governance evidence for the customer's Jira administrators.
 
 **Offline source scan:** Detected 20 external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
-**Classification:** These are literal strings in the repository source and are not evidence of outbound calls. The app has no egress; see the Security page.
+**Classification:** These are literal strings in the repository source and are not evidence of outbound calls. The primary egress control is the Forge manifest, which declares no external access; see the Security page.
 <!-- END: GENERATED_FACTS -->

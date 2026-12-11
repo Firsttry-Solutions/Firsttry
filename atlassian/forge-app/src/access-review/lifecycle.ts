@@ -11,7 +11,7 @@
  */
 
 import { canonicalizeJson } from "./phase3Workflow";
-import { ReviewError, ReviewErrorCode } from "./types";
+import { ReviewError } from "./types";
 import * as crypto from "crypto";
 
 // ============================================================================
@@ -20,9 +20,8 @@ import * as crypto from "crypto";
 
 export class LifecycleError extends ReviewError {
   constructor(message: string, public reason: string) {
-    super(message);
+    super("LIFECYCLE_ERROR", message);
     this.name = "LifecycleError";
-    this.code = "LIFECYCLE_ERROR" as ReviewErrorCode;
   }
 }
 
@@ -221,7 +220,8 @@ export async function purgeExpiredRecords(
   config: LifecycleConfig,
   reason: string
 ): Promise<PurgeResult> {
-  const strategy = config.gdprMode ? "ANONYMIZE" : "HARD_DELETE";
+  // Widened to PurgeStrategy so the ANONYMIZE_AND_COMPACT branch below stays type-valid; behaviour unchanged (config.purgeStrategy is not consulted here).
+  const strategy = (config.gdprMode ? "ANONYMIZE" : "HARD_DELETE") as PurgeStrategy;
 
   if (records.length === 0) {
     return {

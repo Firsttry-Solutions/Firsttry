@@ -14,7 +14,6 @@
 
 import { Phase5Report } from '../phase5_report_contract';
 import { failClosed } from '../shared/failClosed';
-import { failClosed } from '../shared/failClosed';
 
 /**
  * Export Phase5Report as canonical JSON.

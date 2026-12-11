@@ -52,7 +52,8 @@ async function dailySnapshotLogic(tenantId: string, cloudId: string): Promise<vo
 
     // Capture snapshot
     const capturer = new SnapshotCapturer(tenantId, cloudId, 'daily');
-    const { run, snapshot } = await capturer.capture();
+    const startedAtISO = new Date().toISOString(); // capture() takes explicit ISO timestamps (clock-injection contract); wall clock here is non-canonical run metadata
+    const { run, snapshot } = await capturer.capture(startedAtISO, startedAtISO, startedAtISO, new Date().toISOString());
 
     // Save run record
     await runStorage.createRun(run);
@@ -64,7 +65,7 @@ async function dailySnapshotLogic(tenantId: string, cloudId: string): Promise<vo
 
       // Enforce retention
       const enforcer = new RetentionEnforcer(tenantId, cloudId);
-      const { deleted_count, reason } = await enforcer.enforceRetention('daily');
+      const { deleted_count, reason } = await enforcer.enforceRetention('daily', new Date().toISOString());
       if (deleted_count > 0) {
         console.log(`Retention enforcement: ${reason}`);
       }

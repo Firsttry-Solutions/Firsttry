@@ -178,7 +178,7 @@ if [[ "$RUNTIME_URL_COUNT" -eq 0 ]]; then
 
 **Offline source scan:** No outbound runtime egress URL literals detected in src/** (see evidence: tools/marketplace/inventory_external_urls.sh).
 
-**Note:** This scan detects literal strings only. The app has no egress; see the Security page."
+**Note:** This scan detects literal strings only and is a complementary check. The primary egress control is the Forge manifest, which declares no external access; see the Security page."
 else
   EGRESS_BLOCK="### Outbound Egress (Generated)
 
@@ -186,7 +186,7 @@ else
 
 **Offline source scan:** Detected $RUNTIME_URL_COUNT external URL literal(s) in src/ (see tools/marketplace/inventory_external_urls.sh).
 
-**Classification:** These are literal strings in the repository source and are not evidence of outbound calls. The app has no egress; see the Security page."
+**Classification:** These are literal strings in the repository source and are not evidence of outbound calls. The primary egress control is the Forge manifest, which declares no external access; see the Security page."
 fi
 
 # security.md gets egress + security contact
@@ -352,7 +352,7 @@ fi
     echo ""
     echo "$URLS_LIST"
     echo ""
-    echo "**Note:** These are literal strings in source code and are not evidence of outbound calls. The app has no egress; see the Security page."
+    echo "**Note:** These are literal strings in source code and are not evidence of outbound calls. The primary egress control is the Forge manifest, which declares no external access; see the Security page."
   else
     echo "No runtime external URL literals detected in \`src/**\`."
   fi
