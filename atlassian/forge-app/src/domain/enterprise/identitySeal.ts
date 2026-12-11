@@ -58,5 +58,4 @@ export function redactRecommendation(rec: Json, ref: string | null): { value: Js
   return { value: changed === 0 ? rec : { ...rec, lifecycle: l }, changed };
 }
 /** Any pseudonym still present (other than the erased one) in a value: used by the residual check. */
-export const REF_G = /ap1_[0-9a-f]{16}/g;
-export const refsIn = (v: unknown): string[] => [...new Set(JSON.stringify(v).match(REF_G) ?? [])].filter((x) => x !== ERASED_ACTOR_REF);
+export const refsIn = (v: unknown): string[] => [...new Set(JSON.stringify(v).match(/ap1_[0-9a-f]{16}/g) ?? [])].filter((x) => x !== ERASED_ACTOR_REF);
