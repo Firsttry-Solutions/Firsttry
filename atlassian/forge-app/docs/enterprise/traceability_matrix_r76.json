@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "7cffa736c6a269659cd3bfde9ff1b303a06ebe2d",
+  "asOfSha": "971553e547d02d75d0bf327dfe488412573a0a46",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -434,9 +434,13 @@
       {
         "name": "alerting",
         "keyCount": 3
+      },
+      {
+        "name": "ops-journey",
+        "keyCount": 10
       }
     ],
-    "enterpriseKeyCount": 150,
+    "enterpriseKeyCount": 160,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -622,6 +626,16 @@
       "ft_listRemediation_v1",
       "ft_listRoles_v1",
       "ft_manageSigningKey_v1",
+      "ft_opsJourneyApprove_v1",
+      "ft_opsJourneyCancel_v1",
+      "ft_opsJourneyCollect_v1",
+      "ft_opsJourneyDisable_v1",
+      "ft_opsJourneyEnable_v1",
+      "ft_opsJourneyExecute_v1",
+      "ft_opsJourneyGet_v1",
+      "ft_opsJourneyMonitor_v1",
+      "ft_opsJourneyPropose_v1",
+      "ft_opsJourneyVerify_v1",
       "ft_planChange_v1",
       "ft_previewConfigSnapshotRestore_v1",
       "ft_privacyEraseConfirm_v1",
@@ -687,10 +701,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 281,
+      "srcDomainFiles": 282,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 565,
+    "bundleSize": 570,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
