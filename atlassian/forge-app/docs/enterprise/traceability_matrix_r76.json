@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "f3dd679684e1d45e621f7ddf74c1769aa509f167",
+  "asOfSha": "7b28a0beb63605aa33a7c03205bf13bdef17215a",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -175,6 +175,7 @@
       "src/gadget-ui/src/components/ReviewPanel.ts": false,
       "src/gadget-ui/src/components/VerificationPolicyPanel.ts": false,
       "src/gadget-ui/src/governance/auditorAccess.ts": false,
+      "src/gadget-ui/src/governance/campaignDetailPanel.ts": false,
       "src/gadget-ui/src/governanceSections.ts": false,
       "src/gadget-ui/src/l0_snapshot_mapper.ts": true,
       "src/gadget-ui/src/privacyErasure.ts": false,
@@ -7182,7 +7183,9 @@
         "CUSTOMER_VALIDATED": false
       },
       "implementation": [
+        "docs/enterprise/WS5_SHELL_MOUNT_R77.md",
         "src/domain/enterprise/campaigns/service.ts",
+        "src/gadget-ui/src/governance/campaignDetailPanel.ts",
         "src/infra/enterprise/campaignEvidence.ts",
         "src/resolvers/enterprise/modules/campaigns.ts"
       ],
@@ -7222,15 +7225,17 @@
         "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
+        "tests/domain/enterprise/campaigns/campaignDetailPanel.dom.test.ts",
         "tests/domain/enterprise/campaigns/service.test.ts",
         "tests/domain/enterprise/campaigns/templateRecurrence.test.ts",
-        "tests/runtime/acceptance/08_sharded_lifecycle.test.ts"
+        "tests/runtime/acceptance/08_sharded_lifecycle.test.ts",
+        "tests/runtime/acceptance/ws5_shell_campaign_path.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
-      "knownLimitations": "Campaigns read committed sharded runs and legacy snapshots through one composite reader; items beyond 2,000 projects or 500 findings per descriptor are NOT_AVAILABLE; hosted run not done.",
-      "remainingWork": "Campaigns read committed sharded runs and legacy snapshots through one composite reader; items beyond 2,000 projects or 500 findings per descriptor are NOT_AVAILABLE; hosted run not done.",
+      "knownLimitations": "Campaigns read committed sharded runs and legacy snapshots through one composite reader; items beyond 2,000 projects or 500 findings per descriptor are NOT_AVAILABLE; R77 WS5 detail panel: reads (get, progress, completion, record check) reachable for administrators, revise and next-instance are licence-gated conditional writes, no campaign export key exists; hosted run not done.",
+      "remainingWork": "Campaigns read committed sharded runs and legacy snapshots through one composite reader; items beyond 2,000 projects or 500 findings per descriptor are NOT_AVAILABLE; R77 WS5 detail panel: reads (get, progress, completion, record check) reachable for administrators, revise and next-instance are licence-gated conditional writes, no campaign export key exists; hosted run not done.",
       "commercialRelevance": "ENTERPRISE (premium candidate)",
       "maturityLabel": "IMPLEMENTED"
     },
