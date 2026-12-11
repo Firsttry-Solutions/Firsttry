@@ -1,5 +1,5 @@
 # Data Handling Policy
-## FirstTry Governance Dashboard for Atlassian Jira
+## FirstTry - Audit Evidence Snapshot for Jira
 
 **Version**: 1.0 | **Last Updated**: 2026-01-30
 
@@ -7,12 +7,12 @@
 
 ## Executive Summary
 
-The FirstTry Governance Dashboard operates under a **strict read-only, no-store model**:
+FirstTry - Audit Evidence Snapshot for Jira is **read-only towards Jira**: it declares no Jira write scope and writes only to its own Atlassian Forge app storage:
 
 - **Scope**: Dashboard reads live Jira project governance data (permissions, workflows, automation rules)
 - **Data Storage**: Zero data stored off-platform; all snapshots stored in Jira Storage API (on-platform)
 - **Data Transit**: HTTPS only; no third-party logging or analytics
-- **Compliance**: SOC 2 Type II ready (audit-in-progress); ISO 27001 scoped
+- **Compliance**: No independent security certification is held by this app (no SOC 2 report, no ISO 27001 certificate); platform-level controls are those of Atlassian Forge
 
 ---
 

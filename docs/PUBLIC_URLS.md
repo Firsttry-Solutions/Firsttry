@@ -1,4 +1,4 @@
-# Public URLs — FirstTry Governance Dashboard
+# Public URLs — FirstTry - Audit Evidence Snapshot for Jira
 ## Marketplace + Support Documentation
 
 **Status**: Ready for Publication  

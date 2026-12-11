@@ -362,7 +362,7 @@ export async function resolveArExportPack(input: {
 
     return {
       success: true,
-      pack: pack as Record<string, string>,
+      pack: { ...pack }, // plain copy typed as a string map (ExportPackFiles has only string members)
       packHash,
       exportedUtc: new Date().toISOString(),
     };
@@ -414,7 +414,7 @@ export async function resolveArExportTenantData(input: {
     validateSiteId(input.siteId);
 
     // Privilege check (admin only)
-    if (!input.privilegeContext.isAdmin) {
+    if (!(input.privilegeContext.isJiraSiteAdmin || input.privilegeContext.isGlobalAdmin)) {
       throw new ReviewError("INSUFFICIENT_PRIVILEGE", "Admin privilege required");
     }
 
@@ -525,7 +525,7 @@ export async function resolveArRequestPurgeTenant(input: {
     validateSiteId(input.siteId);
 
     // Privilege check (admin only)
-    if (!input.privilegeContext.isAdmin) {
+    if (!(input.privilegeContext.isJiraSiteAdmin || input.privilegeContext.isGlobalAdmin)) {
       throw new ReviewError("INSUFFICIENT_PRIVILEGE", "Admin privilege required");
     }
 
@@ -541,7 +541,7 @@ export async function resolveArRequestPurgeTenant(input: {
     const auditEntry = {
       timestamp: new Date().toISOString(),
       action: "PURGE_REQUESTED",
-      actor: input.privilegeContext.userId || "UNKNOWN",
+      actor: input.privilegeContext.accountId || "UNKNOWN",
       itemId: input.siteId,
       details: JSON.stringify({ purgeMode, purgeId }),
     };

@@ -167,7 +167,7 @@ FirstTry cannot access:
 - ✅ **Encrypted in transit** — TLS encryption to Jira
 - ✅ **Encrypted at rest** — Forge storage encryption
 - ✅ **No logging** — FirstTry does not log user data
-- ✅ **Auto-delete on uninstall** — all data removed within 24 hours
+- ✅ **Uninstall** — Atlassian removes the app's Forge storage on uninstall; the timing is governed by Atlassian's platform retention policy and is not controlled by FirstTry
 
 ---
 
@@ -289,9 +289,9 @@ See [installation.md](installation.md#troubleshooting-installation) for detailed
 
 - **Installation Issues**: [installation.md](installation.md)
 - **Troubleshooting**: [troubleshooting.md](troubleshooting.md)
-- **Privacy & Data**: [docs/privacy.md](../privacy.md)
-- **Security**: [docs/security.md](../security.md)
-- **FAQ**: [docs/marketplace/MARKETPLACE_REVIEWER_FAQ.md](../marketplace/MARKETPLACE_REVIEWER_FAQ.md)
+- **Privacy & Data**: [docs/privacy.md](privacy.md)
+- **Security**: [docs/security.md](security.md)
+- **FAQ**: [docs/marketplace/MARKETPLACE_REVIEWER_FAQ.md](marketplace/MARKETPLACE_REVIEWER_FAQ.md)
 
 ### Getting Help
 

@@ -35,9 +35,14 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "18"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: "atlassian/forge-app/package-lock.json"
+
+      - name: Forbidden tracked paths guard (credential/PII artifacts; not bypassable by git commit --no-verify)
+        run: |
+          set -euo pipefail
+          bash tools/security/forbidden_tracked_paths.sh
 
       - name: Verify lockfile exists (fast fail)
         working-directory: atlassian/forge-app
@@ -49,6 +54,13 @@ jobs:
             echo "Run: npm install (to generate lockfile)"
             exit 1
           }
+
+      - name: Install ripgrep (required by repository gates)
+        run: |
+          set -euo pipefail
+          # Pinned, SHA-256-verified, fail-closed (see docs/ops/06_ci_and_artifacts.md); no apt dependency.
+          bash scripts/ci/provision_ripgrep.sh
+          # PATH for later steps is exported via GITHUB_PATH by the script (a child process cannot change this shell's PATH); the script already ran the installed rg --version.
 
       - name: Run cold-install proof (deterministic validation - single source)
         working-directory: atlassian/forge-app
@@ -69,6 +81,13 @@ jobs:
           fi
           echo "OK: repo clean after proof"
 
+      - name: Audit the packaged UI toolchain (src/gadget-ui lockfile; production and dev, moderate and above fail)
+        working-directory: atlassian/forge-app/src/gadget-ui
+        run: |
+          set -euo pipefail
+          npm ci
+          npm audit --audit-level=moderate
+
       - name: Verify UI naming contract (enforce non-bypassable)
         working-directory: atlassian/forge-app
         run: |
@@ -81,6 +100,13 @@ jobs:
           set -euo pipefail
           npm run verify:backbone:l0
 
+      - name: TypeScript type-check (tsc --noEmit; strict flags unchanged, zero errors required)
+        working-directory: atlassian/forge-app
+        run: |
+          set -euo pipefail
+          # pretype-check generates the git-ignored build-identity modules that tsc imports
+          npm run type-check
+
       - name: Run tests (forge-app)
         working-directory: atlassian/forge-app
         run: |
@@ -92,6 +118,14 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+
+      - name: Install official Forge CLI (required by the enterprise audit; pinned)
+        run: |
+          set -euo pipefail
+          npm install -g @forge/cli@16.0.0
+          forge --version
+          # Non-interactive CLI use requires the analytics preference to be saved (local setting, no credentials involved).
+          forge settings set usage-analytics false
 
       - name: Run enterprise audit v3.1 (F100 offline - 5x stability)
         working-directory: atlassian/forge-app

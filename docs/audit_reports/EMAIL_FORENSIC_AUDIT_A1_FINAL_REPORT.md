@@ -76,7 +76,7 @@
 
 ---
 
-### CATEGORY F: TEST/PLACEHOLDER DATA (✅ Correct usage)
+### CATEGORY F: TEST/SAMPLE DATA (✅ Correct usage)
 | Email | Count | Context | Status |
 |-------|-------|---------|--------|
 | `admin@example.com` | 9 | Test data | ✅ OK |

@@ -84,9 +84,9 @@ Initial documentation set:
 
 ---
 
-## Future Releases
+## Version Numbering
 
-Version numbers will follow semantic versioning:
+Version numbers follow semantic versioning:
 - **MAJOR** (x.0.0): Breaking changes or major architectural changes
 - **MINOR** (2.x.0): New features (backward-compatible)
 - **PATCH** (2.0.x): Bug fixes (backward-compatible)

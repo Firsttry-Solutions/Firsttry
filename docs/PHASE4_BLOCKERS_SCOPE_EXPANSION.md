@@ -363,7 +363,7 @@ Rationale:
 
 ## Related Documents
 
-- [OV_REPORT.md](../atlassian/forge-app/audit/operator_verification/OV_REPORT.md) — Current verification results
+- OV_REPORT.md — Current verification results
 - [ov_matrix.json](../atlassian/forge-app/tests/operator_verification/ov_matrix.json) — Check registry
 - [PHASE4_COMPLETION_MANIFEST.md](#phase4-completion-manifest) — What Phase 4 delivered
 

@@ -371,7 +371,7 @@ This runs all checks without requiring Jira login:
 
 ## Related Documentation
 
-- [DASHBOARD_FEATURE_AUDIT.md](DASHBOARD_FEATURE_AUDIT.md) - Automated audit design
+- DASHBOARD_FEATURE_AUDIT.md (not present in this repository) - Automated audit design
 - [atlassian/forge-app/src/gadget-resolver.ts](../atlassian/forge-app/src/gadget-resolver.ts) - Resolver registration
 - [atlassian/forge-app/src/gadget-ui/index.html](../atlassian/forge-app/src/gadget-ui/index.html) - DOM structure
 - [atlassian/forge-app/src/shared/statusSchema.ts](../atlassian/forge-app/src/shared/statusSchema.ts) - Type definitions

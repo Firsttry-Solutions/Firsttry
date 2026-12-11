@@ -223,7 +223,7 @@ bash scripts/proof/ship_phase32_boring_reliability_gate.sh
 ## Reviewer Clarity
 
 **For Security Reviewers**:
-> "Phase 4 is a roadmap to policy compliance, not a new operational commitment. All proofs come from Phases 1-3. Phase 4 just organizes and maps them to your control frameworks."
+> "Phase 4 is a mapping guide to policy compliance, not a new operational commitment. All proofs come from Phases 1-3. Phase 4 just organizes and maps them to your control frameworks."
 
 **For Engineering**:
 > "Phase 4 is read-only resolvers + metadata. No code enforcement, no new build gates, no new dependencies. Minimal risk, high reviewer value."

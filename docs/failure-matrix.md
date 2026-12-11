@@ -13,4 +13,4 @@ No partial data is exported in failure scenarios.
 
 Notes:
 - Exact emitted error strings depend on implementation; tests enforce fail-closed behavior and "no partial artifact" guarantees:
-  - [atlassian/forge-app/tests/security/failureCompleteness.spec.ts](../../atlassian/forge-app/tests/security/failureCompleteness.spec.ts)
+  - [atlassian/forge-app/tests/security/failureCompleteness.spec.ts](../atlassian/forge-app/tests/security/failureCompleteness.spec.ts)

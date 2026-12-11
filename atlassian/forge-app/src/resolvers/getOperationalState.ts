@@ -59,6 +59,8 @@ export interface OperationalState {
       code: string;
       message: string;
     };
+    /** Set when the snapshot metadata keys could not be read from storage (read failure is surfaced, never reported as zero snapshots). */
+    metadataReadError?: string;
   };
   export: {
     enabled: boolean;

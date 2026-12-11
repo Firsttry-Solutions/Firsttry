@@ -7,7 +7,7 @@ permalink: /
 > This document mirrors the content used for Atlassian Marketplace review.  
 > Any functional claims are constrained by the app manifest, scopes, and runtime behavior.
 
-# FirstTry Audit Evidence for Jira
+# FirstTry - Audit Evidence Snapshot for Jira
 
 **Marketplace Version**: 2.14.0  
 **Platform**: Jira Cloud  

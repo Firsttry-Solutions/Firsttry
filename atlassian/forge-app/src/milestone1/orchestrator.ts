@@ -19,6 +19,7 @@ import api from '@forge/api';
 const { route } = require('@forge/api') as typeof import('@forge/api');
 import type { Snapshot, AccessReport, ConfigInventory } from './models';
 import { Clock, SystemClock } from '../shared/clock';
+import { failClosed } from '../shared/failClosed';
 import { computeCanonicalHash, canonicalJsonString } from './canonicalize';
 import { BACKEND_BUILD_SHA } from '../build/backend_build';
 import { BACKEND_BUILD_TIME_UTC } from '../build/buildIdentityBackend.gen';
@@ -165,7 +166,7 @@ export async function buildCompleteSnapshot(snapshotId?: string, clock: Clock = 
       errors.push('Access report validation failed');
     }
 
-    const accessStoreResult = await storeAccessReport(finalSnapshotId, accessReport);
+    const accessStoreResult = await storeAccessReport(siteId, finalSnapshotId, accessReport);
     if (!accessStoreResult.success) {
       errors.push(`Failed to store access report: ${accessStoreResult.error}`);
     }
@@ -177,7 +178,7 @@ export async function buildCompleteSnapshot(snapshotId?: string, clock: Clock = 
       errors.push('Configuration inventory validation failed');
     }
 
-    const inventoryStoreResult = await storeConfigInventory(finalSnapshotId, configInventory);
+    const inventoryStoreResult = await storeConfigInventory(siteId, finalSnapshotId, configInventory);
     if (!inventoryStoreResult.success) {
       errors.push(`Failed to store configuration inventory: ${inventoryStoreResult.error}`);
     }
@@ -189,7 +190,7 @@ export async function buildCompleteSnapshot(snapshotId?: string, clock: Clock = 
       errors.push('Dependency graph validation failed');
     }
 
-    const dependencyStoreResult = await storeDependencyGraph(finalSnapshotId, dependencyGraph);
+    const dependencyStoreResult = await storeDependencyGraph(siteId, finalSnapshotId, dependencyGraph);
     if (!dependencyStoreResult.success) {
       errors.push(`Failed to store dependency graph: ${dependencyStoreResult.error}`);
     }
@@ -205,7 +206,7 @@ export async function buildCompleteSnapshot(snapshotId?: string, clock: Clock = 
       errors.push('Audit coverage report validation failed');
     }
 
-    await cacheAuditCoverage(finalSnapshotId, auditCoverage);
+    await cacheAuditCoverage(siteId, finalSnapshotId, auditCoverage);
 
     // Build privilege boundary (derived from snapshot)
     console.log('[Orchestrator] Building privilege boundary...');
@@ -218,10 +219,10 @@ export async function buildCompleteSnapshot(snapshotId?: string, clock: Clock = 
       errors.push('Privilege boundary validation failed');
     }
 
-    await cachePrivilegeBoundary(finalSnapshotId, privilegeBoundary);
+    await cachePrivilegeBoundary(siteId, finalSnapshotId, privilegeBoundary);
 
     // Check completeness
-    const completeness = await checkSnapshotCompleteness(finalSnapshotId);
+    const completeness = await checkSnapshotCompleteness(siteId, finalSnapshotId);
 
     if (!completeness.isComplete) {
       errors.push('Snapshot is not complete - missing required derived objects');

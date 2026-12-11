@@ -1,0 +1,7 @@
+# Reviewed non-literal network call destinations (path | needle that must appear on the call line | reason).
+# An entry exempts one reviewed call site from the unverified-destination gate. It is not a claim that the
+# scanner proves anything: each entry records a human review. Keep this list as small as possible.
+# These three are the same-origin admin page handlers also pinned in src/security/scanAllowlist.ts.
+src/admin/phase5_admin_page.ts | ?action=generateNow | same-origin fetch to the admin page handler (window.location.href)
+src/admin/phase5_admin_page.ts | ?export=json | same-origin fetch to the admin page JSON export handler (window.location.href)
+src/admin/phase5_admin_page.ts | ?export=pdf | same-origin fetch to the admin page PDF export handler (window.location.href)

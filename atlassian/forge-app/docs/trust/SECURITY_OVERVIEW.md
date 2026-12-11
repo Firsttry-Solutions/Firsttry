@@ -32,6 +32,12 @@ The app declares three scopes: `read:jira-user`, `read:jira-work` and `storage:a
 
 The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
 
+How this statement is evidenced:
+
+- Primary control: the Forge manifest (`manifest.yml`) declares no external access. It has no `permissions.external` section and no `remotes` section. Under the Forge platform's network permission model, an app that declares no external fetch permission is not permitted to send requests to hosts outside Atlassian. A test in the repository (`tests/security/egress_coverage_classes.test.ts`) fails if either section appears in the manifest.
+- Complementary control: an offline, lexical scan of the source (`tools/marketplace/scan_egress_calls.mjs`) classifies every call to a network primitive. It fails the claims check on an inline absolute URL (including a call split over several lines), and it fails on a call whose destination is a variable, a constructed string or a configuration value unless a reviewer has recorded that call in a short allowlist. The only reviewed calls are three requests from the admin page to its own address.
+- Limits: the source scan is lexical. It does not prove the absence of egress, and it cannot see code generated at run time or a literal address passed to a helper that lives in a third-party package. Calls to Jira and to Forge storage through the Forge API are not network egress to a third party and are outside this scan. The statement above therefore rests on the manifest, with the scan as a cross-check.
+
 ### Minimal personal data
 
 Account IDs, display names and e-mail addresses are read in memory during a collection to count and classify accounts. They are not stored, not logged and not exported. See [Privacy Policy](PRIVACY_POLICY.md).

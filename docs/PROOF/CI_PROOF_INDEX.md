@@ -173,8 +173,8 @@ f83a0d90 ci(proof): failure injection... (proves this fails)
 ## 🔗 Cross References
 
 **Related Documentation**:
-- [POLICY_DRIFT_ROOT_ENFORCEMENT_FINAL.md](../POLICY_DRIFT_ROOT_ENFORCEMENT_FINAL.md) - Previous phase (moved drift to root)
-- [CI_REPRO_ENFORCEMENT_FINAL.md](../CI_REPRO_ENFORCEMENT_FINAL.md) - Earlier phase (CI reproducibility)
+- POLICY_DRIFT_ROOT_ENFORCEMENT_FINAL.md - Previous phase (moved drift to root)
+- [CI_REPRO_ENFORCEMENT_FINAL.md](CI_REPRO_ENFORCEMENT_FINAL.md) - Earlier phase (CI reproducibility)
 
 **Source Files**:
 - [.github/workflows/ci-core.yml](../../.github/workflows/ci-core.yml) - Main CI workflow
