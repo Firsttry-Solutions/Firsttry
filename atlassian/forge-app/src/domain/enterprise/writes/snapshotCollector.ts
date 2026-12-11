@@ -15,7 +15,8 @@
  */
 import { containsDirectIdentifier } from '../actorRef';
 import { scopeDigestOf } from '../auditEvent';
-import { isJsonSafe, parseUtcIso } from '../canonical';
+import { byteLength, isJsonSafe, parseUtcIso } from '../canonical';
+import { KVS_VALUE_BUDGET_BYTES } from '../valueBudget';
 import { EXTENDED_DATASET_IDS, type CoverageState, type ExtendedResult } from '../inventory/extendedDatasets';
 import type { SigningEnvironment } from '../signingEnvironment';
 import { RESTORE_DATASET_OF } from './configRestore';
@@ -91,6 +92,7 @@ export async function collectSnapshot(i: CollectInput): Promise<CollectResult> {
   const built = buildPayloadChunks(scope, i.snapshotId, payloads); if ('code' in built) return fail(built.code, built.detail);
   const sealed = sealSnapshot({ tenantId: i.tenantId, environment: i.environment, snapshotId: i.snapshotId, collectedAtUtc, runId: i.runId, datasets, payloadManifest: built.built.ref }, i.signer);
   if ('code' in sealed) return fail(sealed.code);
+  if (byteLength(JSON.stringify(sealed.record)) > KVS_VALUE_BUDGET_BYTES) return fail('SNAPSHOT_HEADER_TOO_LARGE', `HEADER_BYTES_${byteLength(JSON.stringify(sealed.record))}`);   // the signed header is ONE value listing every object: refused BEFORE any chunk is written (never found out at the header write, after the payload)
   const wb = i.writeBudget; const writeStart = wb?.nowMs() ?? 0; const nChunks = built.built.chunks.length;
   const outOfTime = (done: number, left: number): boolean => { if (!wb) return false; const now = wb.nowMs(); return now >= wb.deadlineMs || now + (done > 0 ? ((now - writeStart) / done) * left : 0) > wb.deadlineMs; };
   for (const c of built.built.chunks) {   // chunks FIRST, then the manifest, the header last

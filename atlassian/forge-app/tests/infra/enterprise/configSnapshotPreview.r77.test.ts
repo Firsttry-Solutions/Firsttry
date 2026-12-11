@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { KvStore } from '../../../src/domain/enterprise/kvPort';
+import { assertForgeKey, assertForgeValue, assertForgePrefix } from '../../support/r77/forgeKvsContract.mts';
 import type { HttpResponseLike } from '../../../src/domain/enterprise/collection/quotaGovernor';
 import { createConfigSnapshotsModule, type SnapshotTrust } from '../../../src/resolvers/enterprise/modules/configSnapshots';
 import type { EnterpriseCall } from '../../../src/resolvers/enterprise/registry';
@@ -12,10 +13,10 @@ import { C9_KEY, C9_OTHER_KEY, C9_POLICY, C9_SEED, c9HistoryEntry } from '../../
 
 class Kv implements KvStore {
   m = new Map<string, unknown>(); writes = 0;
-  async get(k: string) { await Promise.resolve(); return this.m.has(k) ? JSON.parse(JSON.stringify(this.m.get(k))) : undefined; }
-  async set(k: string, v: unknown, o?: { failIfExists?: boolean }) { this.writes++; await Promise.resolve(); if (o?.failIfExists && this.m.has(k)) throw Object.assign(new Error('key already exists'), { code: 'KEY_EXISTS' }); this.m.set(k, JSON.parse(JSON.stringify(v))); }
-  async delete(k: string) { this.writes++; this.m.delete(k); }
-  async list(p: string) { return { keys: [...this.m.keys()].filter((k) => k.startsWith(p)).sort(), nextCursor: null }; }
+  async get(k: string) { assertForgeKey(k); await Promise.resolve(); return this.m.has(k) ? JSON.parse(JSON.stringify(this.m.get(k))) : undefined; }
+  async set(k: string, v: unknown, o?: { failIfExists?: boolean }) { assertForgeKey(k); assertForgeValue(v); this.writes++; await Promise.resolve(); if (o?.failIfExists && this.m.has(k)) throw Object.assign(new Error('key already exists'), { code: 'KEY_EXISTS' }); this.m.set(k, JSON.parse(JSON.stringify(v))); }
+  async delete(k: string) { assertForgeKey(k); this.writes++; this.m.delete(k); }
+  async list(p: string) { assertForgePrefix(p); return { keys: [...this.m.keys()].filter((k) => k.startsWith(p)).sort(), nextCursor: null }; }
 }
 const res = (status: number, body: unknown): HttpResponseLike => ({ ok: status >= 200 && status < 300, status, headers: { get: () => null }, json: async () => body });
 const PS = '/rest/api/3/permissionscheme?expand=permissions';

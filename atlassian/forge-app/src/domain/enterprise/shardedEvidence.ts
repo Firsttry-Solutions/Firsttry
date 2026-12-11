@@ -69,10 +69,11 @@ export function buildChunks(identity: DatasetIdentity, items: readonly unknown[]
 }
 
 /** `startIndex` lets a dataset be packed in several invocations (R68 resumable inventory): the chunk indexes continue where the previous batch ended. The kind-agnostic packer behind `buildChunks` (R68: the configuration inventory packs its own datasets with the SAME chunk format, budget and hashing, outside any run). */
-export function packChunks(datasetIdIn: string, items: readonly unknown[], startIndex = 0): { ok: true; chunks: BuiltChunk[]; errors?: undefined } | { ok: false; errors: string[]; chunks?: undefined } {
+export function packChunks(datasetIdIn: string, items: readonly unknown[], startIndex = 0, budgetBytes: number = CHUNK_BYTE_BUDGET): { ok: true; chunks: BuiltChunk[]; errors?: undefined } | { ok: false; errors: string[]; chunks?: undefined } {
   const identity = { datasetId: datasetIdIn };
   if (!/^ds_[0-9a-f]{32}$/.test(identity.datasetId)) return fail('DATASET_IDENTITY_INVALID');
   if (!Array.isArray(items) || !isJsonSafe(items)) return fail('ITEMS_NOT_JSON_SAFE_ARRAY');
+  if (!Number.isSafeInteger(budgetBytes) || budgetBytes < 1024 || budgetBytes > CHUNK_BYTE_BUDGET) return fail('CHUNK_BUDGET_INVALID');   // a caller may only TIGHTEN the budget (R77 snapshot payloads: a text stored as a string value is escaped, so its stored size can be up to twice its text size)
   const overhead = byteLength(canonicalJson({ datasetId: identity.datasetId, index: 9_999_999_999, items: [], schemaVersion: CHUNK_SCHEMA_VERSION }));
   const out: BuiltChunk[] = []; let cur: unknown[] = []; let curBytes = overhead;
   const flush = () => {
@@ -84,8 +85,8 @@ export function packChunks(datasetIdIn: string, items: readonly unknown[], start
   };
   for (let i = 0; i < items.length; i++) {
     const size = byteLength(canonicalJson(items[i])) + 1;
-    if (overhead + size > CHUNK_BYTE_BUDGET) return fail(`ITEM_EXCEEDS_CHUNK_BUDGET:${i}`);
-    if (curBytes + size > CHUNK_BYTE_BUDGET) flush();
+    if (overhead + size > budgetBytes) return fail(`ITEM_EXCEEDS_CHUNK_BUDGET:${i}`);
+    if (curBytes + size > budgetBytes) flush();
     cur.push(items[i]); curBytes += size;
   }
   flush();

@@ -14,6 +14,7 @@
  */
 import { byteLength, canonicalJson, isJsonSafe, sha256Hex } from '../canonical';
 import { CHUNK_BYTE_BUDGET, datasetHashOf, packChunks, type BuiltChunk, type ChunkRef } from '../shardedEvidence';
+import { KVS_VALUE_BUDGET_BYTES } from '../valueBudget';
 import { descriptorDigestOf, snapshotPersonDataIn, type SnapshotPayloadManifestRef, type SnapshotRecord } from './snapshotProvenance';
 
 export const PAYLOAD_MANIFEST_SCHEMA = 'ft.configSnapshotPayloadManifest@1' as const;
@@ -46,7 +47,11 @@ export function buildPayloadChunks(tenantScope: string, snapshotId: string, payl
     items.push({ ref: p.ref, descriptor: p.descriptor, descriptorDigest: descriptorDigestOf(tenantScope, p.ref, p.descriptor) });
   }
   const datasetId = payloadDatasetIdOf(tenantScope, snapshotId);
-  const packed = items.length === 0 ? { ok: true as const, chunks: [] as BuiltChunk[] } : packChunks(datasetId, items);
+  // A chunk is STORED as a string value, which the platform measures serialised: every quote and backslash of the chunk text is escaped (up to twice the text size). Pack at the full budget; if any chunk would not fit
+  // as a stored value, pack again at half the budget (twice the text size is then still inside the value limit). Never a chunk the store would have to refuse at write time.
+  const storedFits = (cs: readonly BuiltChunk[]): boolean => cs.every((c) => byteLength(JSON.stringify(c.text)) <= KVS_VALUE_BUDGET_BYTES);
+  let packed = items.length === 0 ? { ok: true as const, chunks: [] as BuiltChunk[] } : packChunks(datasetId, items);
+  if (packed.ok && !storedFits(packed.chunks)) packed = packChunks(datasetId, items, 0, CHUNK_BYTE_BUDGET / 2);
   if (!packed.ok) return refuse('SNAPSHOT_PAYLOAD_TOO_LARGE', packed.errors[0]);
   if (packed.chunks.length > SNAPSHOT_MAX_PAYLOAD_CHUNKS) return refuse('SNAPSHOT_PAYLOAD_TOO_LARGE', `CHUNKS_${packed.chunks.length}`);
   const refs = packed.chunks.map((c) => c.ref);
