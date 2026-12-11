@@ -104,7 +104,9 @@ export async function raiseAlert(d: AlertingDeps, raw: unknown): Promise<RaiseOu
   const rec: InboxRecord = { schemaVersion: 1, alertId, kind: e.kind, severity: e.severity, count: e.count, refs: e.refs, occurredAtUtc: e.occurredAtUtc, raisedAtUtc: iso(d.clock.nowMs()), acknowledgedAtUtc: null };
   const inboxKey = alertInboxKey(e.occurredAtUtc, alertId);
   // read first: a replay (the pump re-harvests every run) must cost a read, not a write attempt; create-only below still closes the race
-  try { const present = await d.kv.get(inboxKey); if (present !== undefined && present !== null) return { status: 'DUPLICATE', alertId, external: 'NOT_CONFIGURED' }; } catch { /* fall through: create-only decides */ }
+  let present: unknown; let readOk = true;
+  try { present = await d.kv.get(inboxKey); } catch { readOk = false; }   // an unreadable key falls through: create-only decides
+  if (readOk && present !== undefined && present !== null) return { status: 'DUPLICATE', alertId, external: 'NOT_CONFIGURED' };
   let created: 'CREATED' | 'EXISTS';
   try { created = await createOnly(d.kv, inboxKey, rec, ttlFor('ALERTING')); } catch { return { status: 'STORE_FAILED', code: 'INBOX_WRITE_FAILED', alertId, external: 'NOT_CONFIGURED' }; }
   let external: RaiseOutcome['external'] = 'NOT_CONFIGURED';
