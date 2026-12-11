@@ -7,6 +7,8 @@ vi.mock('@forge/api', () => ({ default: { asUser: () => ({ requestJira: async (r
 import { forgeRestoreFieldWritePort, pathAllowed } from '../../../variants/write-restore-field/forgeRestoreFieldPort';
 import { EFFECTS_HASH, proposeRestore, approveRestore, executeRestore } from '../../../src/domain/enterprise/writes/restoreField';
 import { ctxOf, makeDeps } from '../../support/r77/writeFakes.mts';
+/** a realistic COMPLETE page: the adapters require pagination metadata (isLast/total/startAt/maxResults) before they treat a list as read */
+const pg = (values: unknown[]) => ({ values, startAt: 0, maxResults: 50, total: values.length, isLast: true });
 
 function resp(status: number, body: unknown = {}, headers: Record<string, string> = {}) { return { ok: status >= 200 && status < 300, status, headers: { get: (n: string) => headers[n] ?? null }, json: async () => body }; }
 const root = join(__dirname, '../../..'); const reset = () => { calls.length = 0; handler = () => resp(204); };
@@ -29,16 +31,16 @@ describe('variant Forge adapter: the only write it can express is the documented
   });
   it('read: trashed list first, then the active list; only the id and name are used; absent when neither lists it; errors classified', async () => {
     reset(); const p = forgeRestoreFieldWritePort();
-    handler = () => resp(200, { values: [{ id: 'customfield_10001', name: 'Cost centre', lastUsed: { by: { accountId: 'x' } } }] }); expect(await p.readField('customfield_10001')).toEqual({ status: 'OK', value: { state: 'TRASHED', name: 'Cost centre' } });
-    calls.length = 0; handler = (path) => (path.includes('/trashed') ? resp(200, { values: [] }) : resp(200, { values: [{ id: 'customfield_10001', name: 'Cost centre' }] })); expect(await p.readField('customfield_10001')).toEqual({ status: 'OK', value: { state: 'ACTIVE', name: 'Cost centre' } });
+    handler = () => resp(200, pg([{ id: 'customfield_10001', name: 'Cost centre', lastUsed: { by: { accountId: 'x' } } }]) ); expect(await p.readField('customfield_10001')).toEqual({ status: 'OK', value: { state: 'TRASHED', name: 'Cost centre' } });
+    calls.length = 0; handler = (path) => (path.includes('/trashed') ? resp(200, pg([]) ) : resp(200, pg([{ id: 'customfield_10001', name: 'Cost centre' }]) )); expect(await p.readField('customfield_10001')).toEqual({ status: 'OK', value: { state: 'ACTIVE', name: 'Cost centre' } });
     expect(calls.map((c) => c.path)).toEqual(['/rest/api/3/field/search/trashed?id=customfield_10001&maxResults=1', '/rest/api/3/field/search?id=customfield_10001&maxResults=1']); expect(calls.every((c) => c.init.method === undefined)).toBe(true);
-    handler = () => resp(200, { values: [] }); expect(await p.readField('customfield_10009')).toEqual({ status: 'OK', value: { state: 'ABSENT', name: '' } });
+    handler = () => resp(200, pg([]) ); expect(await p.readField('customfield_10009')).toEqual({ status: 'OK', value: { state: 'ABSENT', name: '' } });
     handler = () => resp(403); expect((await p.readField('customfield_10009')).status).toBe('FORBIDDEN'); handler = () => resp(429, {}, { 'Retry-After': '5' }); expect(await p.readField('customfield_10009')).toEqual({ status: 'RATE_LIMITED', retryAfterSec: 5 });
   });
   it('through the real workflow with the adapter: a 204 that changed nothing is a FAILURE (read-back decides); a 204 that restored the field is verified', async () => {
     for (const effective of [false, true]) {
       reset(); const h = makeDeps({ ids: [] }); let trashed = true; const restores: string[] = [];
-      handler = (path, init) => { if (init?.method === 'POST') { restores.push(path); if (effective) trashed = false; return resp(204); } return path.includes('/trashed') ? resp(200, { values: trashed ? [{ id: 'customfield_10001', name: 'Cost centre' }] : [] }) : resp(200, { values: trashed ? [] : [{ id: 'customfield_10001', name: 'Cost centre' }] }); };
+      handler = (path, init) => { if (init?.method === 'POST') { restores.push(path); if (effective) trashed = false; return resp(204); } return path.includes('/trashed') ? resp(200, pg(trashed ? [{ id: 'customfield_10001', name: 'Cost centre' }] : []) ) : resp(200, pg(trashed ? [] : [{ id: 'customfield_10001', name: 'Cost centre' }]) ); };
       const deps = { ...h.deps, port: forgeRestoreFieldWritePort() };
       const p = await proposeRestore(deps, ctxOf(1), { fieldIds: ['customfield_10001'], acknowledgeEffects: EFFECTS_HASH }); expect(p.ok).toBe(true); if (!p.ok) return;
       await approveRestore(deps, ctxOf(2), { changeId: p.view.changeId, planHash: p.view.planHash });
@@ -82,10 +84,10 @@ describe('rollback adapter (variant): trash only, as the invoking administrator'
 describe('variant adapter: association reads (GET only, three documented endpoints)', () => {
   it('reads contexts, project associations and screens; a list that cannot be read is UNKNOWN (null), a 429 aborts the read', async () => {
     reset(); const p = forgeRestoreFieldWritePort();
-    handler = (path) => (path.includes('/context?') ? resp(200, { values: [{ id: '10001' }, { id: '10002' }] }) : path.includes('/association/project?') ? resp(200, { values: [{ projectId: '10000' }] }) : resp(403));
+    handler = (path) => (path.includes('/context?') ? resp(200, pg([{ id: '10001' }, { id: '10002' }]) ) : path.includes('/association/project?') ? resp(200, pg([{ projectId: '10000' }]) ) : resp(403));
     expect(await p.readAssociations('customfield_10001')).toEqual({ status: 'OK', value: { contextIds: ['10001', '10002'], projectIds: ['10000'], screenIds: null } });
     expect(calls.map((c) => c.path)).toEqual(['/rest/api/3/field/customfield_10001/context?maxResults=101', '/rest/api/3/field/customfield_10001/association/project?maxResults=101', '/rest/api/3/field/customfield_10001/screens?maxResults=101']); expect(calls.every((c) => c.init.method === undefined)).toBe(true);
-    handler = (path) => (path.includes('/screens') ? resp(429, {}, { 'Retry-After': '9' }) : resp(200, { values: [] })); expect((await p.readAssociations('customfield_10001')).status).toBe('RATE_LIMITED');
+    handler = (path) => (path.includes('/screens') ? resp(429, {}, { 'Retry-After': '9' }) : resp(200, pg([]) )); expect((await p.readAssociations('customfield_10001')).status).toBe('RATE_LIMITED');
     handler = () => resp(200, { values: 'x' }); expect(await p.readAssociations('customfield_10001')).toEqual({ status: 'OK', value: { contextIds: null, projectIds: null, screenIds: null } });
     for (const bad of ['/rest/api/3/field/customfield_1/context', '/rest/api/3/field/customfield_1/screens?maxResults=1&x=1', '/rest/api/3/field/customfield_1/context/defaultValue?maxResults=1']) expect(pathAllowed('GET', bad), bad).toBe(false);
   });
